@@ -34,6 +34,7 @@ namespace ESportsClub.Editor
                     string.IsNullOrEmpty((string)Invoke(communication, "TradeBlocker", Id(offer), day)));
             }
             Require(firstTraining != null && trade != null, "Scheduled original invitations include actual cash-for-experience.");
+            ValidateLanguage(communication, firstTraining);
             Require(league.Teams.Any(team => team.ClubId == (int)Read(trade, "ClubId")) &&
                 Date(firstTraining, "ExpiresOn") == Date(firstTraining, "OfferedOn").AddDays(30),
                 "Same-league club and original request validity.");
@@ -59,6 +60,23 @@ namespace ESportsClub.Editor
             var cash = Entries(trade, "Requested").First(item => Name(item, "Kind") == "Money");
             var experience = Entries(trade, "Offered").First(item => Name(item, "Kind") == "Experience");
             int recipient = (int)Read(experience, "MemberId");
+            int originalRecipient = recipient;
+            int index = Array.FindIndex(Entries(trade, "Offered"), entry => Name(entry, "Kind") == "Experience");
+            recipient = league.Teams.Single(team => team.Name == "Communication Validation").Members
+                .First(m => m.Id != originalRecipient && m.Experience < m.Draft.Growth.ExperienceMax).Id;
+            Require(!(bool)Invoke(communication, "TryChooseTradeRecipient", Id(trade), day, index, -1) &&
+                !(bool)Invoke(communication, "TryChooseTradeRecipient", Id(trade), day, -1, recipient) &&
+                !(bool)Invoke(communication, "TryChooseTradeRecipient", Id(firstTraining), day, index, recipient) &&
+                !(bool)Invoke(communication, "TryChooseTradeRecipient", Id(trade), Date(trade, "ExpiresOn"), index, recipient) &&
+                (bool)Invoke(communication, "TryChooseTradeRecipient", Id(trade), day, index, recipient),
+                "Only an outstanding trade can redirect incoming player resources to an actual squad member.");
+            var redirected = Invoke(communication, "Capture");
+            Invoke(communication, "Restore", JsonUtility.FromJson(JsonUtility.ToJson(redirected), redirected.GetType()), day);
+            firstTraining = Entries(communication, "Offers").Single(entry => Id(entry) == Id(firstTraining));
+            trade = Entries(communication, "Offers").Single(entry => Id(entry) == Id(trade));
+            var after = Entries(trade, "Offered")[index];
+            Require((int)Read(after, "MemberId") == recipient && (float)Read(after, "Amount") == (float)Read(experience, "Amount"),
+                "Changing a recipient must survive reload without changing the trade's value.");
             float beforeExp = Member(league, recipient).Experience;
             long beforeCash = league.Balance;
             int id = Id(trade);
@@ -74,6 +92,9 @@ namespace ESportsClub.Editor
                 "Accepted trade debits actual money and applies real roster experience.");
             Require(!(bool)Invoke(communication, "TryAcceptTrade", id, day, null),
                 "A settled trade cannot debit twice.");
+            Require(!(bool)Invoke(communication, "TryChooseTradeRecipient", id, day, index, originalRecipient) &&
+                (int)Read(Entries(trade, "Offered")[index], "MemberId") == recipient,
+                "A completed trade must retain its actual recipient.");
 
             int trained = Member(league, recipient).Experience < Member(league, recipient).Draft.Growth.ExperienceMax
                 ? recipient : league.Teams.First(team => team.Name == "Communication Validation").Members.First(member => member.Id != recipient).Id;
@@ -138,6 +159,52 @@ namespace ESportsClub.Editor
                 "Older checkpoints do not backfill expired mail or credit charges.");
             VerifyCupPointRestore();
             Debug.Log($"Original club communication validation passed; trade {id}, training {Id(finished)}, focus reward {afterUnderstanding - beforeUnderstanding}.");
+        }
+
+        private static void ValidateLanguage(object communication, object training)
+        {
+            const string key = "ESC2027.Language";
+            bool present = PlayerPrefs.HasKey(key);
+            int original = PlayerPrefs.GetInt(key);
+            var view = communication.GetType().Assembly.GetType("ESportsClub.Club.LegacyOpeningCommunicationView", true);
+            string Focus() => (string)view.GetMethod("TrainingFocus", Static).Invoke(null, new[] { training });
+            var status = view.GetMethod("StatusLabel", Static);
+            string[] Labels() => Enum.GetValues(Read(training, "Status").GetType()).Cast<object>()
+                .Select(value => (string)status.Invoke(null, new[] { value })).ToArray();
+            string Blocker() => (string)Invoke(communication, "TrainingMemberBlocker", -1, 3);
+            var card = communication.GetType().Assembly.GetType("ESportsClub.Club.LegacyOpeningTeamActivityCard", true);
+            var catalog = card.GetField("Copy", Static).GetValue(null);
+            var labels = (IDictionary)catalog.GetType().GetProperty("Value").GetValue(catalog);
+            string Activity(string name) => (string)card.GetMethod("Localize", Static).Invoke(null, new object[] { name });
+            string Relation(int value) => (string)card.GetMethod("RelationName", Static).Invoke(null, new object[] { value });
+            var before = JsonUtility.ToJson(Invoke(communication, "Capture"));
+            try
+            {
+                PlayerPrefs.SetInt(key, 0);
+                string chinese = Focus();
+                Require(chinese.Contains("经验重点") && Labels().First() == "待回复" && Blocker().Contains("本俱乐部"),
+                    "Chinese training focus, invitation state and player eligibility.");
+                PlayerPrefs.SetInt(key, 1);
+                Require(labels.Count == 52 && labels.Keys.Cast<string>().All(name =>
+                    Activity(name) != name && Activity(name).Length > 0 &&
+                    !Activity(name).Any(character => character >= '\u4e00' && character <= '\u9fff')) &&
+                    Enumerable.Range(-2, 5).Select(Relation).SequenceEqual(new[] { "Hostile", "Cold", "Neutral", "Friendly", "Close" }),
+                    "Activity cards, coach options and mail must share all translated names and descriptions.");
+                Require(Focus().StartsWith("XP focus: ") && Focus().Contains("Knowledge: ") &&
+                    !Focus().Any(character => character >= '\u4e00' && character <= '\u9fff') &&
+                    Labels().SequenceEqual(new[] { "Pending", "In progress", "Accepted", "Declined", "Expired", "Completed" }) &&
+                    Blocker() == "Only club members can join training.", "English training and trade states.");
+                PlayerPrefs.SetInt(key, 0);
+                Require(labels.Keys.Cast<string>().All(name => Activity(name) == (string)labels[name]) &&
+                    Relation(-2) == "恶劣" && Relation(2) == "亲密", "Activity labels must switch back without reloading.");
+                Require(Focus() == chinese && JsonUtility.ToJson(Invoke(communication, "Capture")) == before,
+                    "Switching language must not read, defer or accept an invitation.");
+            }
+            finally
+            {
+                if (present) PlayerPrefs.SetInt(key, original);
+                else PlayerPrefs.DeleteKey(key);
+            }
         }
 
         private static void VerifyCupPointRestore()

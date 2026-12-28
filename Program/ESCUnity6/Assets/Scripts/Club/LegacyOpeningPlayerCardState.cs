@@ -43,7 +43,8 @@ namespace ESportsClub.Club
     internal sealed partial class LegacyOpeningTeamRelations
     {
         internal (EmotionState Mood, bool Discontent, bool Angry) GetPlayerCardEmotion(int memberId) =>
-            (GetEmotion(memberId), HasDiscontent(memberId) && !HasWaitingEmotion(memberId),
-                players.TryGetValue(memberId, out var player) && player.angry);
+            (GetEmotion(memberId), HasUnsettledConcern(memberId),
+                (players.TryGetValue(memberId, out var player) && player.angry) ||
+                (salaryConcerns.TryGetValue(memberId, out var salary) && salary.Active && salary.angry));
     }
 }

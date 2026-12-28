@@ -6,7 +6,9 @@ using ESportsClub.Simulation;
 using UnityEngine;
 using UnityEngine.UI;
 using static ESportsClub.Club.LegacyOpeningScheduleView;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 using Object = UnityEngine.Object;
+using Reward = ESportsClub.Club.LegacyPlayerCareer.ThirdEveningReward;
 
 namespace ESportsClub.Club
 {
@@ -15,28 +17,41 @@ namespace ESportsClub.Club
         private static readonly string[] Positions = { "上单", "打野", "中单", "射手", "辅助" };
         private static readonly string[] Offer = { "", "遭遇了一场Gank!", "对敌方实施了一次Gank!", "局部战斗爆发了!", "团战爆发了!" };
         private static readonly string[] Controls = { "指挥全队", "专注自身", "敷衍一下" };
+        private static readonly string[] EnglishOffers = { "", "You are being ganked!", "Your team starts a gank!", "A skirmish breaks out!", "A teamfight breaks out!" };
+        private readonly Action refreshCaptions;
         private readonly GameObject root, picker, dialogue, running, saveRetry;
         private readonly Transform content, rewardItems, template;
         private readonly RectTransform choices;
-        private readonly Text goal, score, condition, speech, automatic;
-        private readonly Button start, close;
+        private readonly Text goal, score, condition, speech;
+        private readonly GameObject quickPass;
+        private readonly Button start, close, again, finish;
+        private readonly Button earlierGoal, laterGoal;
+        private readonly ScrollRect rewardScroll;
+        private readonly LegacyCareerTalentWindow effectHint;
+        private readonly RectTransform itemHint;
+        private readonly Text itemDescription;
+        private int goalIndex, lastGoal, goalChangedFrame = -1;
+        internal Action<Reward, Action> ResearchReward { get; set; }
+        private readonly Button[] controls;
         private readonly RectTransform host;
         private readonly Font font;
-        private readonly Action leaveLadder;
-        private readonly Button saveAutomatic;
+        private readonly Action returnToCareerMenu;
+        private readonly Button saveAutomatic, returnSaved, cancelRetry, retryButton;
+        private readonly Text saveMessage;
         private readonly LegacyPlayerCareerTrainingHeroes heroes;
         private LegacyPlayerCareerLadderResultView result;
         private LegacyCareerChessView chess;
         private LegacyPlayerCareer career;
         private LegacyCareerChessBoard board;
-        private Action retrySave;
-        private bool autoplay;
+        private Action retrySave, cancelSave;
+        private bool autoplay, reviewingBattle;
         internal Action SettlementLevelUp { get; set; }
 
-        internal LegacyPlayerCareerEveningLadderView(Transform parent, Font font, Action onClose)
+        internal LegacyPlayerCareerEveningLadderView(Transform parent, Font font, Action onClose, Action returnToCareerMenu,
+            Action finishTraining)
         {
             this.font = font;
-            leaveLadder = onClose;
+            this.returnToCareerMenu = returnToCareerMenu;
             host = Rect("Player Career Ladder", parent, Vector2.zero, Vector2.one);
             root = Object.Instantiate(Resources.Load<GameObject>("PlayerCareer/Training/evening_ladder"), host, false);
             root.name = "Original Player Career Evening Ladder";
@@ -49,6 +64,13 @@ namespace ESportsClub.Club
             rewardItems = content.Find("Scroll View/Viewport/Content");
             template = rewardItems.Find("Item");
             template.gameObject.SetActive(false);
+            rewardScroll = content.Find("Scroll View").GetComponent<ScrollRect>();
+            rewardScroll.viewport.anchorMin = Vector2.zero;
+            rewardScroll.viewport.anchorMax = Vector2.one;
+            rewardScroll.viewport.offsetMin = rewardScroll.viewport.offsetMax = Vector2.zero;
+            rewardScroll.movementType = ScrollRect.MovementType.Clamped;
+            if (!rewardScroll.viewport.GetComponent<Mask>() && !rewardScroll.viewport.GetComponent<RectMask2D>())
+                rewardScroll.viewport.gameObject.AddComponent<RectMask2D>();
             content.Find("Image").GetComponent<Image>().sprite = Resources.Load<Sprite>("PlayerCareer/Practice/player_0");
             start = root.transform.Find("BtnConfirm").GetComponent<Button>();
             close = Object.Instantiate(start, start.transform.parent, false);
@@ -63,6 +85,32 @@ namespace ESportsClub.Club
             start.GetComponentInChildren<Text>(true).text = "开始";
             start.gameObject.SetActive(true);
             condition = TextAt("CostText");
+            LegacyPlayerCareerHeroCatalogView.Fit(condition);
+            earlierGoal = GoalButton(-1, "Previous Player Career Ladder Goal");
+            laterGoal = GoalButton(1, "Next Player Career Ladder Goal");
+            effectHint = new LegacyCareerTalentWindow(content, font, "Player Career Ladder Effect Hint");
+            itemHint = (RectTransform)LegacyOpeningCareerMenu.Instantiate("PlayerCareer/Training/item_hint",
+                content, "Player Career Ladder Item Hint", font).transform;
+            foreach (var hint in new[] { effectHint.Root, itemHint })
+            {
+                hint.anchorMin = hint.anchorMax = hint.pivot = Vector2.one * .5f;
+                hint.anchoredPosition = new Vector2(-524, -285);
+                hint.sizeDelta = new Vector2(710, 196);
+                foreach (var graphic in hint.GetComponentsInChildren<Graphic>(true))
+                    graphic.raycastTarget = false;
+            }
+            var body = (RectTransform)itemHint.Find("ContentDesc");
+            body.anchorMin = Vector2.zero;
+            body.anchorMax = Vector2.one;
+            body.offsetMin = body.offsetMax = Vector2.zero;
+            itemDescription = body.Find("Desc").GetComponent<Text>();
+            itemDescription.rectTransform.anchorMin = Vector2.zero;
+            itemDescription.rectTransform.anchorMax = Vector2.one;
+            itemDescription.rectTransform.offsetMin = new Vector2(18, 8);
+            itemDescription.rectTransform.offsetMax = new Vector2(-18, -8);
+            itemDescription.fontSize = 22;
+            itemDescription.alignment = TextAnchor.MiddleLeft;
+            LegacyPlayerCareerHeroCatalogView.Fit(itemDescription);
 
             picker = Rect("Player Career Ladder Hero Picker", host, Vector2.zero, Vector2.one).gameObject;
             heroes = new LegacyPlayerCareerTrainingHeroes(picker.transform, font, null, SelectHero, ShowGoals);
@@ -73,11 +121,20 @@ namespace ESportsClub.Club
             subtitles.Find("Portrait").gameObject.SetActive(false);
             subtitles.Find("WaitInput").gameObject.SetActive(false);
             speech = subtitles.Find("Speech").GetComponent<Text>();
+            speech.resizeTextForBestFit = true;
+            speech.resizeTextMinSize = 18;
+            speech.resizeTextMaxSize = speech.fontSize;
             choices = (RectTransform)dialogue.transform.Find("DialogueOptionsGroup/Options");
             var original = choices.Find("Option");
             var options = new[] { original, Object.Instantiate(original, choices, false), Object.Instantiate(original, choices, false) };
-            var buttons = new Button[Controls.Length];
-            for (int index = 0; index < buttons.Length; index++)
+            again = Object.Instantiate(original, choices, false).GetComponent<Button>();
+            finish = Object.Instantiate(original, choices, false).GetComponent<Button>();
+            again.name = "Continue Player Career Ladder Training";
+            finish.name = "Finish Player Career Ladder Training";
+            again.onClick.AddListener(ShowGoals);
+            finish.onClick.AddListener(() => { Hide(); finishTraining(); });
+            controls = new Button[Controls.Length];
+            for (int index = 0; index < controls.Length; index++)
             {
                 var mode = (LegacyPlayerCareer.LadderControl)(index + 1);
                 var option = options[index];
@@ -87,30 +144,49 @@ namespace ESportsClub.Club
                 option.GetComponentInChildren<Text>(true).text = Controls[index];
                 option.gameObject.SetActive(true);
                 button.onClick.AddListener(() => StartBoard(mode));
-                buttons[index] = button;
+                controls[index] = button;
             }
             foreach (var graphic in dialogue.GetComponentsInChildren<Graphic>(true))
-                graphic.raycastTarget = Array.Exists(buttons, button => button.targetGraphic == graphic);
+                graphic.raycastTarget = graphic == again.targetGraphic || graphic == finish.targetGraphic ||
+                    Array.Exists(controls, button => button.targetGraphic == graphic);
             var modal = Rect("Running Player Career Ladder Match", host, Vector2.zero, Vector2.one);
             running = modal.gameObject;
-            automatic = Label("Playing Player Career Ladder Automatically", modal, font, "天梯训练进行中……",
-                32, new Vector2(.1f, .40f), new Vector2(.9f, .60f), TextAnchor.MiddleCenter);
+            quickPass = Object.Instantiate(Resources.Load<GameObject>("PlayerCareer/Chess/quick_pass"), modal, false);
+            quickPass.name = "DeepBlackBg";
+            // QuickPlay only enables the match warning when MobaGame exists.
+            quickPass.transform.Find("Content/Warning").gameObject.SetActive(false);
+            var automatic = quickPass.transform.Find("Content/Text").GetComponent<Text>();
+            automatic.font = font;
+            automatic.text = "天梯训练进行中……";
+            automatic.raycastTarget = false;
+            automatic.resizeTextForBestFit = true;
+            automatic.resizeTextMinSize = 16;
+            automatic.resizeTextMaxSize = 40;
+            automatic.rectTransform.anchorMin = new Vector2(.1f, .88f);
+            automatic.rectTransform.anchorMax = new Vector2(.9f, .96f);
+            automatic.rectTransform.offsetMin = automatic.rectTransform.offsetMax = Vector2.zero;
             saveAutomatic = LegacyOpeningBusinessView.AddButton("Save Automatic Ladder Progress", modal, font, "保存并返回",
                 new Vector2(.39f, .31f), new Vector2(.61f, .39f), SaveAndReturn);
             modal.gameObject.AddComponent<LegacyCareerChessViewDriver>().Bind(_ => UpdateBattle(), null, null, null);
+            returnSaved = LegacyOpeningBusinessView.AddButton("Return From Saved Ladder", host, font, "",
+                new Vector2(.79f, .91f), new Vector2(.98f, .975f), returnToCareerMenu.Invoke);
             var retry = Rect("Player Career Ladder Save Error", host, Vector2.zero, Vector2.one);
             saveRetry = retry.gameObject;
             saveRetry.AddComponent<Image>().color = new Color(0, 0, 0, .8f);
-            Label("Player Career Ladder Save Message", retry, font, "无法保存天梯结算，请重试",
-                32, new Vector2(.1f, .53f), new Vector2(.9f, .65f), TextAnchor.MiddleCenter);
-            LegacyOpeningBusinessView.AddButton("Retry Player Career Ladder Save", retry, font, "重试",
-                new Vector2(.4f, .38f), new Vector2(.6f, .48f), () => retrySave?.Invoke());
+            saveMessage = Label("Player Career Ladder Save Message", retry, font, "",
+                28, new Vector2(.08f, .52f), new Vector2(.92f, .71f), TextAnchor.MiddleCenter);
+            retryButton = LegacyOpeningBusinessView.AddButton("Retry Player Career Ladder Save", retry, font, "重试",
+                new Vector2(.52f, .38f), new Vector2(.76f, .47f), () => ResolveSave(retrySave));
+            cancelRetry = LegacyOpeningBusinessView.AddButton("Cancel Player Career Ladder Save", retry, font, "",
+                new Vector2(.24f, .38f), new Vector2(.48f, .47f), () => ResolveSave(cancelSave));
+            refreshCaptions = BindCaptions(host.gameObject);
             Hide();
         }
 
-        internal void Show(LegacyPlayerCareer state)
+        internal void Show(LegacyPlayerCareer state, bool afterAllocation = false)
         {
             career = state;
+            refreshCaptions();
             host.gameObject.SetActive(true);
             host.SetAsLastSibling();
             if (career.PendingLadderResult is { } receipt)
@@ -119,31 +195,78 @@ namespace ESportsClub.Club
                 StartBoard(career.ActiveLadderAttempt.control);
             else if (career.HasPendingLadder)
                 ShowOffer();
+            else if (afterAllocation)
+                ShowContinuation();
             else
                 ShowGoals();
         }
 
-        private void ShowGoals()
+        private Button GoalButton(int direction, string name)
+        {
+            var button = Object.Instantiate(start, content, false);
+            button.name = name;
+            button.onClick.RemoveAllListeners();
+            button.onClick.AddListener(() => ShowGoal(goalIndex + direction));
+            var rect = (RectTransform)button.transform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one * .5f;
+            rect.anchoredPosition = new Vector2(376 + direction * 380, 344);
+            rect.sizeDelta = new Vector2(204, 52);
+            rect.Find("Image").gameObject.SetActive(false);
+            var caption = button.GetComponentInChildren<Text>(true);
+            button.targetGraphic = caption;
+            caption.rectTransform.anchoredPosition = Vector2.zero;
+            caption.rectTransform.sizeDelta = rect.sizeDelta;
+            caption.alignment = TextAnchor.MiddleCenter;
+            LegacyPlayerCareerHeroCatalogView.Fit(caption);
+            caption.raycastTarget = true;
+            return button;
+        }
+
+        private void ShowGoals() => OpenGoals(null, 0);
+
+        private void OpenGoals(int? page, int slot)
         {
             ResetPanels();
             root.SetActive(true);
             root.transform.SetAsLastSibling();
+            root.transform.Find("Bg/Title").GetComponent<Text>().text = Localize("天梯练习", "Ladder practice");
             score.text = career.LadderScore.ToString(CultureInfo.InvariantCulture);
-            TextAt("LadderScoreText").text = "当前天梯积分";
-            TextAt("StressText").text = "当前压力 / 上限";
+            TextAt("LadderScoreText").text = Localize("当前天梯积分", "Ladder points");
+            TextAt("StressText").text = Localize("当前压力 / 上限", "Stress / Limit");
             TextAt("StressText/StressLimit").text = $"{career.Stress:0.#}/";
             TextAt("StressText/StressLimit/StressCurrent").text = career.StressLimit.ToString(CultureInfo.InvariantCulture);
-            TextAt("StaminaText").text = "当前行动力 / 上限";
+            TextAt("StaminaText").text = Localize("当前行动力 / 上限", "Stamina / Limit");
             TextAt("StaminaText/StressLimit").text = $"{career.Stamina}/";
             TextAt("StaminaText/StressLimit/StressCurrent").text = LegacyPlayerCareer.Original.startingStamina.ToString(CultureInfo.InvariantCulture);
-            TextAt("GoalText").text = "下一个目标";
-            TextAt("RewardText").text = "目标奖励";
             string block = career.LadderStartBlock;
             start.interactable = block == null;
-            condition.text = "每一轮天梯练习 消耗行动力10/压力增加10" + (block == null ? "" : "\n" + block);
-            var next = career.ActiveLadderGoal;
-            goal.text = next == null ? "无" : $"天梯积分达到{next.score}";
+            condition.text = Localize($"每局行动力 -{LegacyPlayerCareer.LadderStaminaCost}，压力 +{LegacyPlayerCareer.LadderStressCost}",
+                $"Per match: -{LegacyPlayerCareer.LadderStaminaCost} stamina, +{LegacyPlayerCareer.LadderStressCost} stress") +
+                (block == null ? "" : "\n" + block);
+            ShowGoal(page, slot);
+        }
+
+        private void ShowGoal(int? index, int selected = 0)
+        {
+            var earned = career.EarnedLadderGoals;
+            lastGoal = earned.Length;
+            goalIndex = Mathf.Clamp(index ?? lastGoal, 0, lastGoal);
+            goalChangedFrame = Time.frameCount;
+            bool claimed = goalIndex < lastGoal;
+            var next = claimed ? earned[goalIndex] : career.ActiveLadderGoal;
+            earlierGoal.gameObject.SetActive(goalIndex > 0);
+            laterGoal.gameObject.SetActive(claimed);
+            earlierGoal.GetComponentInChildren<Text>(true).text = Localize("上一档", "Previous goal");
+            laterGoal.GetComponentInChildren<Text>(true).text = Localize("下一档", "Next goal");
+            TextAt("GoalText").text = claimed ? Localize("已领取", "Claimed") : Localize("下一个目标", "Next goal");
+            TextAt("RewardText").text = Localize("目标奖励", "Rewards");
+            goal.text = next == null ? Localize("无", "None") : claimed
+                ? Localize($"天梯积分 {next.score}", $"{next.score} ladder points")
+                : Localize($"天梯积分达到 {next.score}", $"Reach {next.score} points");
+            TextAt("RewardEmpty").text = Localize("无", "None");
             content.Find("RewardEmpty").gameObject.SetActive(next == null);
+            effectHint.Root.gameObject.SetActive(false);
+            itemHint.gameObject.SetActive(false);
             foreach (Transform item in rewardItems)
             {
                 if (item == template)
@@ -152,25 +275,76 @@ namespace ESportsClub.Club
                 Object.Destroy(item.gameObject);
             }
             if (next != null)
-                foreach (var reward in next.rewards)
+                for (int i = 0; i < next.rewards.Length; i++)
                 {
+                    int slot = i;
+                    var reward = next.rewards[slot];
                     var item = Object.Instantiate(template, rewardItems, false);
-                    item.Find("Text").GetComponent<Text>().text = reward.amount > 1 ? $"{reward.name} +{reward.amount}" : reward.name;
+                    bool research = claimed && ResearchReward != null && career.CanResearchLadderReward(reward);
+                    var label = item.Find("Text").GetComponent<Text>();
+                    label.rectTransform.sizeDelta = new Vector2(400, 54);
+                    label.text = reward.Description + (research ? Localize(" · 去研发", " · Research") : "");
+                    LegacyPlayerCareerHeroCatalogView.Fit(label);
+                    var button = item.Find("Bg").GetComponent<Button>();
+                    button.name = $"Player Career Ladder Reward {next.score} {slot}";
+                    button.gameObject.AddComponent<LegacyCareerTalentHint>().Preview = () => Preview(reward);
+                    button.onClick.AddListener(() =>
+                    {
+                        Preview(reward);
+                        if (research && root.activeInHierarchy && career.CanResearchLadderReward(reward))
+                            ResearchReward(reward, () =>
+                            {
+                                host.gameObject.SetActive(true);
+                                host.SetAsLastSibling();
+                                OpenGoals(index, slot);
+                            });
+                    });
+                    if (slot == selected)
+                        Preview(reward);
                     item.gameObject.SetActive(true);
                 }
             LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)rewardItems);
+            rewardScroll.StopMovement();
+            rewardScroll.verticalNormalizedPosition = 1;
+
+            void Preview(Reward reward)
+            {
+                bool skill = reward.kind == LegacyPlayerCareer.ThirdEveningRewardKind.SkillEffect;
+                effectHint.Root.gameObject.SetActive(skill);
+                itemHint.gameObject.SetActive(!skill);
+                string detail = career.LadderRewardDetail(reward, claimed);
+                if (skill)
+                    effectHint.ShowSkillEffect(reward.Description, detail);
+                else
+                    itemDescription.text = reward.Description + "\n" + detail;
+            }
         }
+
+        internal void UpdateShortcuts() => heroes.UpdateShortcuts();
 
         internal bool TryClose()
         {
             if (!host.gameObject.activeInHierarchy)
                 return false;
             if (saveRetry.activeInHierarchy)
+            {
+                ResolveSave(cancelSave);
                 return true;
-            if (heroes.IsOpen)
-                ShowGoals();
+            }
+            if (chess?.TryCloseRoster() == true)
+                return true;
+            if (reviewingBattle)
+                OpenReceipt();
+            else if (heroes.IsOpen)
+                heroes.Back();
+            else if (finish.gameObject.activeInHierarchy)
+                finish.onClick.Invoke();
+            else if (dialogue.activeInHierarchy)
+                returnToCareerMenu();
             else if (result?.IsOpen == true)
                 ConfirmResult();
+            else if (root.activeInHierarchy && goalIndex != lastGoal)
+                ShowGoal(lastGoal);
             else if (close.gameObject.activeInHierarchy)
                 close.onClick.Invoke();
             return true;
@@ -180,7 +354,14 @@ namespace ESportsClub.Club
         {
             if (!host.gameObject.activeInHierarchy)
                 return false;
-            if (start.gameObject.activeInHierarchy && start.IsInteractable())
+            if (saveRetry.activeInHierarchy)
+                return true;
+            if (root.activeInHierarchy && Input.GetKeyDown(KeyCode.Return) &&
+                (goalChangedFrame == Time.frameCount || LegacyPlayerCareerTrainingHeroes.HasButtonFocus(root.transform)))
+                return true;
+            if (finish.gameObject.activeInHierarchy)
+                (again.gameObject.activeInHierarchy ? again : finish).onClick.Invoke();
+            else if (start.gameObject.activeInHierarchy && start.IsInteractable())
                 start.onClick.Invoke();
             else if (heroes.IsOpen)
                 heroes.TryConfirm();
@@ -195,13 +376,15 @@ namespace ESportsClub.Club
 
         private void ResetPanels()
         {
+            reviewingBattle = false;
             root.SetActive(false);
             heroes.Hide();
             picker.SetActive(false);
             dialogue.SetActive(false);
             running.SetActive(false);
+            returnSaved.gameObject.SetActive(false);
             saveRetry.SetActive(false);
-            retrySave = null;
+            retrySave = cancelSave = null;
             result?.Hide();
             chess?.Hide();
         }
@@ -215,37 +398,101 @@ namespace ESportsClub.Club
             heroes.Show(career);
         }
 
-        private void SelectHero(int hero)
+        private void SelectHero(int hero) => SaveHero(hero, UnityEngine.Random.Range(1, int.MaxValue));
+
+        private void SaveHero(int hero, int seed)
         {
-            if (career.TrySelectLadderHero(hero, UnityEngine.Random.Range(1, int.MaxValue)))
-                ShowOffer();
+            try
+            {
+                if (!career.TrySelectLadderHero(hero, seed))
+                    return;
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                picker.SetActive(false);
+                OfferSaveRetry(Localize("未能保存所选英雄。重试将保留本次匹配。", "Could not save your hero. Retry to keep this matchup."),
+                    () => SaveHero(hero, seed), () => picker.SetActive(true), Localize("返回选人", "Back to heroes"));
+                return;
+            }
+            ShowOffer();
         }
 
         private void ShowOffer()
         {
             ResetPanels();
+            again.gameObject.SetActive(false);
+            finish.gameObject.SetActive(false);
+            foreach (var button in controls)
+                button.gameObject.SetActive(true);
             dialogue.SetActive(true);
-            speech.text = "天梯训练进行中……\n" + Offer[(int)career.ActiveLadderAttempt.kind];
+            var attempt = career.ActiveLadderAttempt;
+            string hero = LegacyPlayerCareer.Training.heroes.Single(item => item.id == attempt.hero).DisplayName;
+            speech.text = hero + " · " + (English ? EnglishOffers : Offer)[(int)attempt.kind] +
+                Localize("\n请选择指挥方式。", "\nChoose how to play.");
             LayoutRebuilder.ForceRebuildLayoutImmediate(choices);
+            ShowSavedExit();
+        }
+
+        private void ShowContinuation()
+        {
+            ResetPanels();
+            foreach (var button in controls)
+                button.gameObject.SetActive(false);
+            string block = career.LadderStartBlock;
+            again.gameObject.SetActive(block == null);
+            finish.gameObject.SetActive(true);
+            again.GetComponentInChildren<Text>(true).text = Localize("再来一局", "Play again");
+            finish.GetComponentInChildren<Text>(true).text = Localize("返回自由活动", "Back to free time");
+            int stamina = LegacyPlayerCareer.LadderStaminaCost, stress = LegacyPlayerCareer.LadderStressCost;
+            speech.text = Localize($"本局行动力 -{stamina}，压力 +{stress}。", $"This match: -{stamina} stamina, +{stress} stress.") +
+                "\n" + (block == null ? Localize("继续天梯练习吗？", "Play another ladder match?") :
+                    Localize($"无法再战：{block}。", $"Cannot play again: {block}."));
+            dialogue.SetActive(true);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(choices);
+        }
+
+        // Both the offer and the unclaimed receipt are already committed. Neither can enter coach activities.
+        private void ShowSavedExit()
+        {
+            returnSaved.GetComponentInChildren<Text>(true).text = Localize("已保存 · 返回生涯菜单", "Saved · Career menu");
+            returnSaved.transform.SetAsLastSibling();
+            returnSaved.gameObject.SetActive(true);
         }
 
         private void StartBoard(LegacyPlayerCareer.LadderControl control)
         {
-            board = career.TryStartLadderBoard(control);
+            try
+            {
+                board = career.TryStartLadderBoard(control);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                dialogue.SetActive(false);
+                returnSaved.gameObject.SetActive(false);
+                OfferSaveRetry(Localize("未能保存指挥方式。战斗尚未开始。", "Could not save your control choice. The battle has not started."),
+                    () => StartBoard(control), ShowOffer, Localize("重新选择", "Choose again"));
+                return;
+            }
             if (board == null)
                 return;
             ResetPanels();
             autoplay = control == LegacyPlayerCareer.LadderControl.Automatic;
             running.SetActive(true);
-            automatic.gameObject.SetActive(autoplay);
+            quickPass.SetActive(autoplay);
             saveAutomatic.gameObject.SetActive(autoplay);
             if (autoplay)
                 return;
-            chess ??= new LegacyCareerChessView(host, font, CompleteBoard);
-            chess.SetSaveAction(SaveAndReturn);
+            ShowBoard();
+        }
+
+        private void ShowBoard()
+        {
+            chess ??= new LegacyCareerChessView(host, font, OpenReceipt, ladder: true);
+            chess.SetCareer(career);
+            chess.SetSaveAction(reviewingBattle ? null : SaveAndReturn);
             var pieces = board.Capture().Pieces;
-            chess.Show(board, "蓝方", "红方", (side, id) => id == 0 ? career.PlayerNickname :
-                Positions[pieces.First(piece => piece.Side == side && piece.Participant.MemberId == id).Participant.Position], CompleteBoard);
+            chess.Show(board, Localize("蓝方", "Blue"), Localize("红方", "Red"), (side, id) => id == 0 ? career.PlayerNickname :
+                LegacyMobaEnglish.LaneNames(Positions)[pieces.First(piece => piece.Side == side && piece.Participant.MemberId == id).Participant.Position], CompleteBoard);
         }
 
         private void SaveAndReturn()
@@ -254,15 +501,16 @@ namespace ESportsClub.Club
             {
                 if (!career.TrySaveLadderProgress())
                     return;
-                Hide();
-                leaveLadder();
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
                 running.SetActive(false);
                 chess?.Hide();
-                OfferSaveRetry(SaveAndReturn);
+                OfferSaveRetry(Localize("未能保存战棋进度。可重试或继续本局。", "Could not save battle progress. Retry or resume this battle."),
+                    SaveAndReturn, () => StartBoard(career.ActiveLadderAttempt.control), Localize("继续战斗", "Resume battle"));
+                return;
             }
+            returnToCareerMenu();
         }
 
         private void UpdateBattle()
@@ -278,15 +526,28 @@ namespace ESportsClub.Club
         {
             try
             {
-                if (career.TryRecordLadderResult(board) && career.PendingLadderResult is { } receipt)
-                    ShowResult(receipt);
+                if (!career.TryRecordLadderResult(board))
+                    return;
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
                 running.SetActive(false);
                 chess?.Hide();
-                OfferSaveRetry(CompleteBoard);
+                OfferSaveRetry(Localize("未能保存天梯战果。重试将保留本局结果。", "Could not save the ladder result. Retry to keep this outcome."),
+                    CompleteBoard);
+                return;
             }
+            // Persist first. A reload resumes the receipt without replaying or rerolling the battle.
+            running.SetActive(false);
+            saveRetry.SetActive(false);
+            reviewingBattle = true;
+            ShowBoard();
+        }
+
+        private void OpenReceipt()
+        {
+            if (reviewingBattle && career.PendingLadderResult is { } receipt)
+                ShowResult(receipt);
         }
 
         private void ShowResult(LegacyPlayerCareer.LadderReceipt receipt)
@@ -294,6 +555,7 @@ namespace ESportsClub.Club
             ResetPanels();
             result ??= new LegacyPlayerCareerLadderResultView(host, font, ConfirmResult);
             result.Show(career, receipt);
+            ShowSavedExit();
         }
 
         private void ConfirmResult()
@@ -302,22 +564,42 @@ namespace ESportsClub.Club
             {
                 if (!career.TryConfirmLadderResult())
                     return;
-                if (career.HasPendingSettlementAllocation && SettlementLevelUp != null)
-                    SettlementLevelUp();
-                else
-                    ShowGoals();
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
-                OfferSaveRetry(ConfirmResult);
+                returnSaved.gameObject.SetActive(false);
+                result.Hide();
+                OfferSaveRetry(Localize("未能保存积分和奖励。本局仍待确认。", "Could not save points and rewards. Confirmation is still pending."),
+                    ConfirmResult, () => ShowResult(career.PendingLadderResult.Value), Localize("返回结算", "Back to results"));
+                return;
             }
+            if (career.HasPendingSettlementAllocation && SettlementLevelUp != null)
+                SettlementLevelUp();
+            else
+                ShowContinuation();
         }
 
-        private void OfferSaveRetry(Action action)
+        private void OfferSaveRetry(string message, Action retry, Action cancel = null, string caption = null)
         {
-            retrySave = action;
+            retrySave = retry;
+            cancelSave = cancel;
+            saveMessage.text = message;
+            cancelRetry.gameObject.SetActive(cancel != null);
+            cancelRetry.GetComponentInChildren<Text>(true).text = caption ?? "";
+            var rect = (RectTransform)retryButton.transform;
+            rect.anchorMin = new Vector2(cancel == null ? .38f : .52f, .38f);
+            rect.anchorMax = new Vector2(cancel == null ? .62f : .76f, .47f);
             saveRetry.transform.SetAsLastSibling();
             saveRetry.SetActive(true);
+        }
+
+        private void ResolveSave(Action action)
+        {
+            if (action == null || !saveRetry.activeInHierarchy)
+                return;
+            saveRetry.SetActive(false);
+            retrySave = cancelSave = null;
+            action();
         }
 
         private Text TextAt(string path) => content.Find(path).GetComponent<Text>();

@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using static ESportsClub.Club.LegacyOpeningBusinessView;
 using static ESportsClub.Club.LegacyOpeningScheduleView;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 using Email = ESportsClub.Club.LegacyOpeningSettings.EmailType;
 using Notice = ESportsClub.Club.LegacyOpeningInjuries.Notice;
 using NoticeType = ESportsClub.Club.LegacyOpeningInjuries.NoticeType;
@@ -15,6 +16,7 @@ namespace ESportsClub.Club
     public sealed partial class LegacyOpeningMailbox
     {
         private const int PlayerCategory = 3;
+        private Action refreshInjuryCaptions;
         private readonly Dictionary<(DateTime Day, int MemberId, NoticeType Type), LegacyOpeningMailGroup> injuryGroups = new();
         private Notice showingInjury;
         private RectTransform injuryPanel;
@@ -40,7 +42,7 @@ namespace ESportsClub.Club
                     group.name = "Player Health Mail";
                     var rect = (RectTransform)group.transform;
                     rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.up;
-                    group.Initialize("选手", () =>
+                    group.Initialize(Localize("选手", "Player"), () =>
                     {
                         var selected = league.Injuries.Visible(currentDate).FirstOrDefault(item => item.Id == key);
                         if (selected != null)
@@ -51,6 +53,7 @@ namespace ESportsClub.Club
                 string date = notice.Day == currentDate.Date ? todayLabel :
                     string.Format(CultureInfo.InvariantCulture, daysAgoFormat, (currentDate.Date - notice.Day).Days);
                 group.gameObject.SetActive(true);
+                group.SetCategoryLabel(Localize("选手", "Player"));
                 group.Show(true, date, notice.Title, notice.MemberName);
                 group.SetReadState(notice.IsRead, showingInjury == notice);
             }
@@ -112,6 +115,7 @@ namespace ESportsClub.Club
 
         private void RefreshInjuryPanel()
         {
+            refreshInjuryCaptions();
             injuryTitle.text = showingInjury.Title;
             injuryBody.text = showingInjury.Body;
             acknowledgeInjury.gameObject.SetActive(!showingInjury.IsAcknowledged);
@@ -142,6 +146,7 @@ namespace ESportsClub.Club
                     RefreshInjuryPanel();
                     InjuryNoticeChanged?.Invoke();
                 });
+            refreshInjuryCaptions = BindCaptions(injuryPanel.gameObject);
         }
     }
 }

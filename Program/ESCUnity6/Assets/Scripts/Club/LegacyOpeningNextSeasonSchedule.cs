@@ -80,7 +80,7 @@ namespace ESportsClub.Club
             var companion = level == config.Level ? null : level == config.Level + 1 ? GetMiddleRoster() :
                 level == config.Level + 2 ? GetTopRoster() : throw new ArgumentOutOfRangeException(nameof(level));
             if (day.Date < NextSeasonStartDate)
-                return (companion?.Teams ?? Teams).Reverse();
+                return (companion?.TeamList ?? bottomTeams).Reverse();
 
             int leagueId = companion?.Config.LeagueId ?? config.LeagueId;
             return GetSignedClubIds(GetDomesticFixturesOn(leagueId, day)).Select(ResolveFixtureClub);
@@ -101,7 +101,7 @@ namespace ESportsClub.Club
                 day.Date >= Summer2018StartDate ? GetSummer2018Fixtures(leagueId, day) :
                 day.Date >= WinterSeasonStartDate ? GetSpring2018Fixtures(leagueId, day) :
                 day.Date >= NextSeasonStartDate ? GetSummerRegularFixtures(leagueId, day) :
-                leagueId == config.LeagueId ? RegularFixtures :
+                leagueId == config.LeagueId ? bottomFixtures :
                 leagueId == GetMiddleRoster().Config.LeagueId ? GetMiddleRoster().Fixtures : GetTopRoster().Fixtures;
 
         private IEnumerable<IReadOnlyList<LegacyRegularSchedule.Fixture>> GetSummerWorldSchedules(DateTime day) =>

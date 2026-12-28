@@ -5,6 +5,22 @@ namespace ESportsClub.Simulation
 {
     public sealed partial class LegacyCareerChessBoard
     {
+        internal bool QuickPass => input.QuickPass;
+
+        // Bound work per frame without changing the clock step, turn order or match RNG.
+        internal void AdvanceQuickPass()
+        {
+            if (!QuickPass || !CanFight || IsComplete)
+                return;
+            for (int step = 0; step < 12 && !IsComplete; step++)
+            {
+                if (activeIndex < 0)
+                    Advance(ActionClockStepSeconds);
+                if (activeIndex >= 0 && !IsComplete && !TryAutoTurn())
+                    break;
+            }
+        }
+
         // The shared attack branch, including the first equipped talent and original spirit reserve.
         public bool TryAutoTurn()
         {
@@ -112,8 +128,8 @@ namespace ESportsClub.Simulation
 
         private void MoveAutoAway(Actor actor)
         {
-            if (input.Kind != LegacyCareerChessEventKind.Teamfight && InDanger(actor, actor.Location))
-                FollowAutoRoute(actor, FindAutoRoute(actor, cell => !InDanger(actor, cell)));
+            if (input.Kind != LegacyCareerChessEventKind.Teamfight && actor.Side == input.AttackingSide && InDanger(actor.Location))
+                FollowAutoRoute(actor, FindAutoRoute(actor, cell => !InDanger(cell)));
         }
 
         private void FollowAutoRoute(Actor actor, Vector2Int[] route)

@@ -12,13 +12,15 @@ internal static class PrepareOriginalPlayer
         var data = Path.Combine(args[0], "ESports Club_Data");
         var managed = Path.Combine(data, "Managed");
         var assembly = Path.Combine(managed, "Assembly-CSharp.dll");
+        bool fps = args.Length == 2 && args[1] == "fps";
+        string probe = fps ? "OriginalFpsProbe" : "OriginalBo1Probe";
         var resolver = new DefaultAssemblyResolver();
         resolver.AddSearchDirectory(managed);
 
         using (var game = ModuleDefinition.ReadModule(assembly, new ReaderParameters { AssemblyResolver = resolver }))
-        using (var harness = ModuleDefinition.ReadModule(Path.Combine(managed, "OriginalBo1Probe.dll")))
+        using (var harness = ModuleDefinition.ReadModule(Path.Combine(managed, probe + ".dll")))
         {
-            var run = game.ImportReference(harness.GetType("OriginalBo1Probe").Methods.Single(method => method.Name == "Run"));
+            var run = game.ImportReference(harness.GetType(probe).Methods.Single(method => method.Name == "Run"));
             foreach (string platformName in new[] { "SteamManager", "WeGameManager" })
             {
                 var platform = game.GetType(platformName);
@@ -37,19 +39,78 @@ internal static class PrepareOriginalPlayer
             Replace(startup.Methods.Single(method => method.Name == "Start"), run);
 
             // The probe drives the original match itself and renders with the null device.
-            var moba = game.GetType("MobaGame");
-            foreach (var method in moba.Methods.Where(method =>
-                method.Name == "Start" || method.Name == "OnDisable" || method.Name == "ShowBlurEffect"))
+            var spectator = game.GetType(fps ? "CSGameManager" : "MobaGame");
+            foreach (var method in spectator.Methods.Where(method => method.Name == "Start" ||
+                method.Name == "ShowBlurEffect" || (!fps && method.Name == "OnDisable")))
             {
                 Replace(method);
             }
 
+            // Only the disposable FPS test copy receives these observational callbacks.
+            // Keep every original instruction and random call, including early returns.
+            if (fps)
+            {
+                var player = game.GetType("CSPlayer");
+                var source = harness.GetType(probe);
+                var signal = player.Methods.Single(method => method.Name == "StimulatePlayer" &&
+                    method.Parameters.Count == 4 && method.Parameters[0].ParameterType.Name == "CSPlayerStimulation" &&
+                    method.Parameters[1].ParameterType.FullName == "UnityEngine.Vector2" &&
+                    method.Parameters[2].ParameterType.MetadataType == MetadataType.Single);
+                ObserveHoldComparison(game.GetType("BehaviorDesigner.Runtime.Tasks.Hold").Methods.Single(method =>
+                    method.Name == "OnUpdate" && !method.HasParameters),
+                    game.ImportReference(source.Methods.Single(method => method.Name == "ObserveHoldComparison")));
+                ObserveEntry(signal, game.ImportReference(source.Methods.Single(method => method.Name == "ObserveSignal")));
+                ObserveEntry(player.Methods.Single(method => method.Name == "ChooseHotPoint" && !method.HasParameters),
+                    game.ImportReference(source.Methods.Single(method => method.Name == "ObserveHold")));
+            }
             game.Write(assembly + ".probe");
         }
 
         File.Replace(assembly + ".probe", assembly, null);
-        SetTestIdentity(Path.Combine(data, "app.info"), 1);
-        SetTestIdentity(Path.Combine(data, "globalgamemanagers"), 2);
+        string product = fps ? "Es2027 FPS X" : "Es2027 BO1 X";
+        SetTestIdentity(Path.Combine(data, "app.info"), product, 1);
+        SetTestIdentity(Path.Combine(data, "globalgamemanagers"), product, 2);
+    }
+
+    // Observe the operands already read from the behaviour tree and the actual
+    // branch result. Never evaluate a SharedVariable getter or equality twice.
+    private static void ObserveHoldComparison(MethodDefinition target, MethodReference observer)
+    {
+        var code = target.Body.Instructions;
+        var comparison = code.Single(instruction => instruction.OpCode == OpCodes.Call &&
+            ((MethodReference)instruction.Operand).FullName ==
+                "System.Boolean UnityEngine.Vector2::op_Equality(UnityEngine.Vector2,UnityEngine.Vector2)");
+        var branch = comparison.Next;
+        var player = (FieldReference)code.Single(instruction => instruction.OpCode == OpCodes.Ldfld &&
+            ((FieldReference)instruction.Operand).FullName == "CSPlayer BehaviorDesigner.Runtime.Tasks.BaseAction::_player").Operand;
+        if (branch.OpCode != OpCodes.Brfalse && branch.OpCode != OpCodes.Brfalse_S)
+            throw new InvalidOperationException("Unexpected Hold comparison branch.");
+        var vector = ((MethodReference)comparison.Operand).Parameters[0].ParameterType;
+        var position = new VariableDefinition(vector);
+        var destination = new VariableDefinition(vector);
+        target.Body.Variables.Add(position);
+        target.Body.Variables.Add(destination);
+        var il = target.Body.GetILProcessor();
+        il.InsertBefore(comparison, il.Create(OpCodes.Stloc, destination));
+        il.InsertBefore(comparison, il.Create(OpCodes.Stloc, position));
+        il.InsertBefore(comparison, il.Create(OpCodes.Ldloc, position));
+        il.InsertBefore(comparison, il.Create(OpCodes.Ldloc, destination));
+        il.InsertBefore(branch, il.Create(OpCodes.Dup));
+        il.InsertBefore(branch, il.Create(OpCodes.Ldarg_0));
+        il.InsertBefore(branch, il.Create(OpCodes.Ldfld, player));
+        il.InsertBefore(branch, il.Create(OpCodes.Ldloc, position));
+        il.InsertBefore(branch, il.Create(OpCodes.Ldloc, destination));
+        il.InsertBefore(branch, il.Create(OpCodes.Call, observer));
+    }
+
+    private static void ObserveEntry(MethodDefinition target, MethodReference observer)
+    {
+        var il = target.Body.GetILProcessor();
+        var first = target.Body.Instructions.First();
+        var arguments = new[] { OpCodes.Ldarg_0, OpCodes.Ldarg_1, OpCodes.Ldarg_2, OpCodes.Ldarg_3 };
+        for (int i = 0; i < observer.Parameters.Count; i++)
+            il.InsertBefore(first, il.Create(arguments[i]));
+        il.InsertBefore(first, il.Create(OpCodes.Call, observer));
     }
 
     private static void KeepBaseAwake(MethodDefinition method)
@@ -77,11 +138,11 @@ internal static class PrepareOriginalPlayer
         il.Append(il.Create(OpCodes.Ret));
     }
 
-    private static void SetTestIdentity(string path, int productOccurrences)
+    private static void SetTestIdentity(string path, string product, int productOccurrences)
     {
         byte[] data = File.ReadAllBytes(path);
         ReplaceIdentity(data, "CraftsmanGames", "Es2027TestLabX", 1);
-        ReplaceIdentity(data, "ESports Club", "Es2027 BO1 X", productOccurrences);
+        ReplaceIdentity(data, "ESports Club", product, productOccurrences);
         File.WriteAllBytes(path, data);
     }
 

@@ -104,9 +104,10 @@ namespace ESportsClub.Club
         internal long RetiredMarketValue(LeagueMember member) => config.Contracts.PlayerValue(member.Draft);
         internal int RetirementUnread => retiredPlayers.Count(item => !item.Read) + retirementReports.Count(item => !item.Read);
 
-        private bool IsRetirementWindow(DateTime day, int delay)
+        private bool IsRetirementWindow(DateTime day, int delay) => IsPostseasonClose(day.AddDays(-delay));
+
+        private bool IsPostseasonClose(DateTime close)
         {
-            DateTime close = day.AddDays(-delay);
             if (close < OpeningDate)
                 return false;
             if (GameType == LegacyOpeningConfig.Game.FPS)
@@ -209,22 +210,26 @@ namespace ESportsClub.Club
         {
             var team = PlayerTeam;
             int slot = Array.IndexOf(team.Members.ToArray(), member);
+            if (slot >= 0 && RunningMobaDraft != null)
+                return false;
+            teamRelations?.OnPlayerDeparture(member.Id);
+            mobaResearch?.InterruptForPlayer(member.Id);
+            fpsResearch?.InterruptForPlayer(member.Id);
             if (slot >= 0)
             {
-                if (RunningMobaDraft != null)
-                    return false;
                 var starters = team.Members.Where(player => player.Id != member.Id).ToList();
                 for (int index = slot; index < starters.Count; index++)
                     team.MobaTactics?.ExchangeMembers(index, index + 1);
-                team.MobaTactics?.ClearRetiredPreference(starters.Count);
+                team.MobaTactics?.ClearPickPreferences(starters.Count);
                 if (Reserves.Count > 0)
                 {
                     // Original registration promotes the first existing reserve after starters shift.
                     var replacement = Reserves[0];
+                    team.MobaTactics?.ExchangeReservePreference(starters.Count, 0);
                     starters.Add(replacement);
                     Recruitment.RemoveReserve(replacement.Id);
                 }
-                slots[config.PlayerSlotIndex] = team.WithMembers(starters.ToArray());
+                PlayerSlot = team.WithMembers(starters.ToArray());
             }
 
             Recruitment.RemoveReserve(member.Id);

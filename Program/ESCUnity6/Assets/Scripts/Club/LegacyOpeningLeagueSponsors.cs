@@ -14,28 +14,66 @@ namespace ESportsClub.Club
     {
         internal enum Funding { Signing, NextSeason, Promotion }
 
+        // The released UI resolves sponsor.name, not the unused nameCN column.
+        // Cup sponsorId controls the badge; the localized key and logo can refer to a different brand.
+        private static readonly Lazy<Dictionary<int, (string Chinese, string English)>> Brands = new(() =>
+        {
+            var file = Resources.Load<TextAsset>("UI/Club/SponsorMail/SponsorNames") ??
+                throw new FileNotFoundException("Missing original sponsor names.");
+            return file.text.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                .Select(line => line.TrimEnd('\r').Split('\t'))
+                .ToDictionary(fields => int.Parse(fields[0], System.Globalization.CultureInfo.InvariantCulture),
+                    fields => (fields[1], fields[2]));
+        });
+
+        internal static int ReadBrand(LuaTable row, string icon)
+        {
+            const string prefix = "STRINGS.CONFIG.ENDORSEMENT.SPONSORNAME";
+            string key = row.Get<string>("name");
+            if (key == null || !key.StartsWith(prefix, StringComparison.Ordinal) ||
+                !int.TryParse(key.Substring(prefix.Length), out int id) ||
+                icon != $"sponsorname{id}" || !Brands.Value.ContainsKey(id))
+                throw new InvalidDataException($"Unknown or inconsistent sponsor name {key} and icon {icon}.");
+            return id;
+        }
+
+        internal static string SponsorLabel(int id)
+        {
+            var brand = Brands.Value[id];
+            return LegacyTitleGameSettings.English ? brand.English : brand.Chinese;
+        }
+
         internal sealed class Offer
         {
             internal readonly int Key, SponsorId, Months, Money, PromotionBonus;
-            internal readonly string Name, Icon;
+            internal readonly float Attraction;
+            internal readonly string Icon;
+            internal string DisplayName => SponsorLabel(SponsorId);
+            internal string TermLabel => LegacyTitleGameSettings.Localize(
+                $"{Months / 6} 个赛季", Months == 6 ? "1 season" : $"{Months / 6} seasons");
+            internal string BonusTerms => PromotionBonus == 0
+                ? LegacyTitleGameSettings.Localize("本合同无赛季成绩奖金。", "This contract has no season bonus.")
+                : LegacyTitleGameSettings.Localize("升入上级联赛或夺得超级联赛冠军后，可另领赛季成绩奖金。",
+                    "Earn a separate season bonus for promotion or a top-flight title.");
 
             internal Offer(int key, LuaTable row, LuaTable sponsors)
             {
                 Key = key;
+                Attraction = (float)Number(row, "attractive", "league sponsor");
                 SponsorId = Integer(row, "sponsorId", "league sponsor");
                 using var sponsor = Table(sponsors, SponsorId, "CfgSponsor");
-                Name = sponsor.Get<string>("nameCN");
                 Icon = sponsor.Get<string>("icon");
                 Months = checked(Integer(row, "seasonCount", "league sponsor") * 6);
                 Money = Integer(row, "money", "league sponsor");
                 PromotionBonus = Integer(row, "promotionBonus", "league sponsor");
-                if (string.IsNullOrWhiteSpace(Name) || Months <= 0 || Money < 0 || PromotionBonus < 0)
+                if (ReadBrand(sponsor, Icon) != SponsorId || Months <= 0 || Money < 0 || PromotionBonus < 0)
                     throw new InvalidDataException($"Invalid league sponsor contract {key}.");
             }
         }
 
         private sealed class Rules
         {
+            internal readonly Dictionary<(int Division, int RankBand), float> Attraction = new();
             internal readonly Dictionary<int, Offer> Contracts = new();
             internal readonly Dictionary<(int Division, int RankBand), (int Level, float Weight)[]> Weights = new();
             internal readonly List<(int Low, int High, int Offers, float WeightAdd, float BonusAdd)> Impressions = new();
@@ -69,6 +107,7 @@ namespace ESportsClub.Club
                         using var row = Table(group, rank, "CfgSponsorContractWeight");
                         using var levels = Table(row, "contractLevel", "CfgSponsorContractWeight");
                         using var values = Table(row, "contractWeight", "CfgSponsorContractWeight");
+                        Attraction.Add((division, rank), (float)Number(row, "attractive", "CfgSponsorContractWeight"));
                         Weights.Add((division, rank), Enumerable.Range(1, levels.Length)
                             .Select(i => (Integer(levels, i, "contractLevel"), (float)Number(values, i, "contractWeight")))
                             .ToArray());
@@ -100,6 +139,21 @@ namespace ESportsClub.Club
         {
             public Funding kind;
             public long dayTicks;
+            // 905 posts on collection. Older saves and season prizes retain the notice date.
+            public long renewalPaidTicks;
+            internal DateTime LedgerDay => new(renewalPaidTicks == 0 ? dayTicks : renewalPaidTicks);
+
+            internal bool SamePayment(Entry other) => kind == other.kind && seasonId == other.seasonId &&
+                contract == other.contract && dayTicks == other.dayTicks;
+
+            internal DateTime PostingDay(DateTime day) => !paid && kind == Funding.NextSeason ? day.Date : LedgerDay;
+
+            internal void Collect(DateTime day)
+            {
+                if (kind == Funding.NextSeason)
+                    renewalPaidTicks = PostingDay(day).Ticks;
+                paid = mailRead = true;
+            }
             public int contract, seasonId;
             public bool paid, mailRead;
             public float impressionBonus;
@@ -138,11 +192,15 @@ namespace ESportsClub.Club
             (this.league, this.config, this.seed) = (league, config, seed);
         }
 
-        private (int Low, int High, int Offers, float WeightAdd, float BonusAdd) Impression(DateTime day)
-        {
-            int value = league.Publicity.Impression(LegacyOpeningPublicity.Audience.Sponsor, day);
-            return Original.Value.Impressions.Single(row => row.Low <= value && value <= row.High);
-        }
+        private static (int Low, int High, int Offers, float WeightAdd, float BonusAdd) ImpressionRule(int value) =>
+            Original.Value.Impressions.Single(row => row.Low <= value && value <= row.High);
+
+        private (int Low, int High, int Offers, float WeightAdd, float BonusAdd) Impression(DateTime day) =>
+            ImpressionRule(league.Publicity.Impression(LegacyOpeningPublicity.Audience.Sponsor, day));
+
+        // A campaign report must never generate or replace an issued batch.
+        internal static int OfferLimit(int sponsorImpression) => ImpressionRule(sponsorImpression).Offers;
+
         private float FinanceWeight => Original.Value.Difficulty[(int)config.FinanceLevel];
 
         private Entry? SigningOn(DateTime day) => entries.LastOrDefault(entry =>
@@ -157,6 +215,8 @@ namespace ESportsClub.Club
                 return (null, default, default);
             return (Original.Value.Contracts[active.contract], new DateTime(active.dayTicks), Expires(active));
         }
+
+        internal float AttractionOn(DateTime day) => Original.Value.Attraction[league.LeagueSponsorRank(day)];
 
         internal IReadOnlyList<Offer> OffersOn(DateTime day)
         {
@@ -203,12 +263,53 @@ namespace ESportsClub.Club
         internal long SigningAmount(Offer offer) => SigningAmountOn(offer, issued);
 
         internal long SigningAmountOn(Offer offer, DateTime date) =>
-            Convert.ToInt64((FinanceWeight + Impression(date).BonusAdd) * offer.Money);
+            SigningWithBonus(offer, Impression(date).BonusAdd);
 
-        internal (long Base, int Impression) OfferSigningAmounts(Offer offer, DateTime day) =>
-            (Convert.ToInt64(FinanceWeight * offer.Money), (int)(Impression(day).BonusAdd * offer.Money));
+        private long SigningWithBonus(Offer offer, float bonus) =>
+            Convert.ToInt64((FinanceWeight + bonus) * offer.Money);
 
-        internal long OfferPromotionAmount(Offer offer) => Convert.ToInt64(FinanceWeight * offer.PromotionBonus);
+        // Every option in a signed batch shared the same impression rate, including rejected offers.
+        internal long QuoteSigningAmount(Offer offer, DateTime? signedDay)
+        {
+            if (!signedDay.HasValue)
+                return SigningAmount(offer);
+            var receipt = entries.Single(entry => entry.kind == Funding.Signing && entry.dayTicks == signedDay.Value.Date.Ticks);
+            return SigningWithBonus(offer, receipt.impressionBonus);
+        }
+
+        internal long RenewalAmount(Offer offer) => Convert.ToInt64(FinanceWeight * offer.Money);
+
+        private bool RenewalDue(DateTime date, DateTime expires) =>
+            date >= league.NextSeasonStartDate && (expires - date).Days > 30 &&
+            league.ContractMarket.WindowStart(date) == date;
+
+        internal DateTime[] RenewalDates(Offer offer, DateTime start, DateTime through)
+        {
+            var expires = start.Date.AddMonths(offer.Months);
+            var dates = new List<DateTime>();
+            for (int year = through.Year; year <= expires.Year; year++)
+                foreach (int ordinal in config.SeasonStartDays)
+                {
+                    var date = new DateTime(year, 1, 1).AddDays(ordinal - 1);
+                    if (date > through.Date && date > start.Date && RenewalDue(date, expires))
+                        dates.Add(date);
+                }
+            return dates.OrderBy(date => date).ToArray();
+        }
+
+        internal Offer[] SignedOffers(DateTime start)
+        {
+            // Older saves can have a signing entry without the original set of offers.
+            var mail = signedMail.SingleOrDefault(item => item.signedTicks == start.Date.Ticks);
+            if (mail != null)
+                return mail.options.Select(key => Original.Value.Contracts[key]).ToArray();
+            return SigningOn(start) is { } entry && entry.dayTicks == start.Date.Ticks
+                ? new[] { PaymentContract(entry) } : Array.Empty<Offer>();
+        }
+
+        // A signed receipt uses the recorded impression, even if publicity changed after the offer.
+        internal long SignedAmount(Offer offer, DateTime signedDay) => Amount(entries.Single(entry =>
+            entry.kind == Funding.Signing && entry.dayTicks == signedDay.Date.Ticks && entry.contract == offer.Key));
 
         internal bool TrySign(int key, DateTime day)
         {
@@ -235,10 +336,22 @@ namespace ESportsClub.Club
             if (SigningOn(day) is not { } active || active.dayTicks >= day.Date.Ticks || day.Date > Expires(active))
                 return;
 
-            if (day.Date >= league.NextSeasonStartDate && Expires(active).Subtract(day.Date).Days > 30 &&
-                league.ContractMarket.WindowStart(day.Date) == day.Date)
+            if (RenewalDue(day.Date, Expires(active)))
                 Queue(Funding.NextSeason, active.contract, league.GetActiveRegularFixtures(day)[0].SeasonId, day);
 
+            QueueSeasonBonus(active, day);
+        }
+
+        // Only the live win establishes that a same-day signing preceded the playoff.
+        // Reopening the sponsor page later that day must never pay a post-match signing.
+        internal void RecordPlayoffWin(DateTime day)
+        {
+            if (SigningOn(day) is { } active && day.Date <= Expires(active))
+                QueueSeasonBonus(active, day);
+        }
+
+        private void QueueSeasonBonus(Entry active, DateTime day)
+        {
             if (Original.Value.Contracts[active.contract].PromotionBonus > 0 &&
                 league.LeagueSponsorPromotion(day) is int seasonId)
                 Queue(Funding.Promotion, active.contract, seasonId, day);
@@ -257,15 +370,59 @@ namespace ESportsClub.Club
             entries.Add(entry);
         }
 
-        private void PostPayment(Entry entry)
+        private static string PaymentTitle(Funding kind) => kind switch
         {
-            string title = entry.kind switch
-            {
-                Funding.Signing => "联赛赞助签约款",
-                Funding.NextSeason => "联赛赞助续季款",
-                _ => "联赛赞助晋级奖金"
-            };
-            league.PostCash(new DateTime(entry.dayTicks), LegacyOpeningFinanceLedger.Kind.Sponsorship, Amount(entry), title);
+            Funding.Signing => "联赛赞助签约款",
+            Funding.NextSeason => "联赛赞助续季款",
+            _ => "联赛赞助晋级奖金"
+        };
+
+        internal static string PaymentLabel(Funding kind) => kind switch
+        {
+            Funding.Signing => LegacyTitleGameSettings.Localize("签约款", "Signing payment"),
+            Funding.NextSeason => LegacyTitleGameSettings.Localize("续季赞助款", "New season payment"),
+            _ => LegacyTitleGameSettings.Localize("赛季成绩奖金", "Season bonus")
+        };
+
+        internal string PaymentDescription(Entry entry)
+        {
+            string label = PaymentLabel(entry.kind);
+            if (entry.kind != Funding.Promotion)
+                return label;
+            var division = league.LeagueOptions.FirstOrDefault(option => option.Id == entry.seasonId % 1000);
+            if (division == null)
+                return label;
+            return label + (division.Level == 4
+                ? LegacyTitleGameSettings.Localize(" · 超级联赛冠军", " · Top-flight title")
+                : LegacyTitleGameSettings.Localize(" · 晋级", " · Promotion"));
+        }
+
+        private void PostPayment(Entry entry) => league.PostCash(entry.LedgerDay,
+            LegacyOpeningFinanceLedger.Kind.Sponsorship, Amount(entry), PaymentTitle(entry.kind));
+
+        internal Entry? RecordedPayment(LegacyOpeningFinanceLedger.Entry cash) => RecordedPaymentAt(cash, 0);
+
+        // Multiple seasons can be collected together when mail is disabled. Identical ledger
+        // lines have no contract ID, so assign each a distinct receipt in notice order.
+        internal Entry? RecordedPaymentAt(LegacyOpeningFinanceLedger.Entry cash, int occurrence)
+        {
+            if (cash.kind != LegacyOpeningFinanceLedger.Kind.Sponsorship)
+                return null;
+            foreach (var entry in entries)
+                if (entry.paid && entry.LedgerDay.Ticks == cash.dateTicks && PaymentTitle(entry.kind) == cash.title &&
+                    Amount(entry) == cash.amount && occurrence-- == 0)
+                    return entry;
+            return null;
+        }
+
+        internal Entry[] ContractPayments(DateTime signed, DateTime through)
+        {
+            // A later contract can reuse the same offer key. Group by signing, not by brand.
+            int first = entries.FindIndex(entry => entry.kind == Funding.Signing && entry.dayTicks == signed.Date.Ticks);
+            if (first < 0)
+                return Array.Empty<Entry>();
+            return entries.Skip(first).TakeWhile((entry, index) => entry.dayTicks <= through.Date.Ticks &&
+                (index == 0 || entry.kind != Funding.Signing)).ToArray();
         }
 
         internal long Amount(Entry entry)
@@ -273,8 +430,8 @@ namespace ESportsClub.Club
             var offer = Original.Value.Contracts[entry.contract];
             return entry.kind switch
             {
-                Funding.Signing => Convert.ToInt64((FinanceWeight + entry.impressionBonus) * offer.Money),
-                Funding.NextSeason => Convert.ToInt64(FinanceWeight * offer.Money),
+                Funding.Signing => SigningWithBonus(offer, entry.impressionBonus),
+                Funding.NextSeason => RenewalAmount(offer),
                 _ => offer.PromotionBonus
             };
         }
@@ -282,20 +439,30 @@ namespace ESportsClub.Club
         internal IEnumerable<Entry> Pending(DateTime day) =>
             entries.Where(entry => !entry.paid && entry.dayTicks <= day.Date.Ticks);
 
-        internal Entry LastPayment(DateTime day) =>
-            entries.LastOrDefault(entry => entry.paid && entry.dayTicks <= day.Date.Ticks);
+        internal Entry[] PaymentsOn(DateTime day) =>
+            entries.Where(entry => entry.dayTicks <= day.Date.Ticks).ToArray();
 
-        internal bool TryClaim(Entry payment, DateTime day)
+        internal Entry? SeasonBonus(int seasonId, DateTime through)
         {
-            int index = entries.FindIndex(entry => !entry.paid && entry.kind == payment.kind &&
-                entry.seasonId == payment.seasonId && entry.contract == payment.contract &&
-                entry.dayTicks == payment.dayTicks && entry.dayTicks <= day.Date.Ticks);
+            foreach (var entry in entries)
+                if (entry.kind == Funding.Promotion && entry.seasonId == seasonId && entry.dayTicks <= through.Date.Ticks)
+                    return entry;
+            return null;
+        }
+
+        internal bool TryClaim(Entry payment, DateTime day) => TryCollectPayment(payment, day, out _);
+
+        internal bool TryCollectPayment(Entry payment, DateTime day, out Entry posted)
+        {
+            posted = default;
+            int index = entries.FindIndex(entry => !entry.paid && entry.SamePayment(payment) &&
+                entry.dayTicks <= day.Date.Ticks);
             if (index < 0)
                 return false;
-            var entry = entries[index];
-            PostPayment(entry);
-            entry.paid = entry.mailRead = true;
-            entries[index] = entry;
+            posted = entries[index];
+            posted.Collect(day);
+            PostPayment(posted);
+            entries[index] = posted;
             return true;
         }
 
@@ -307,7 +474,9 @@ namespace ESportsClub.Club
             internal readonly LegacyOpeningCupSponsors.Reminder Cup;
             internal readonly bool IsRead;
 
-            internal bool Pending => Cup != null ? !Cup.acknowledged : Payment == null && Signed == null;
+            internal bool Pending => Cup != null ? !Cup.acknowledged :
+                Payment is { } payment ? !payment.paid : Signed == null;
+            internal Email MailType => Cup != null ? Email.CupSponsorRemind : PaymentMailType(Payment?.kind ?? Funding.Signing);
             internal (long Day, Funding Kind, int Season) Key =>
                 (Day.Ticks, Payment?.kind ?? Funding.Signing, Cup != null ? -1 : Payment?.seasonId ?? 0);
 
@@ -317,16 +486,19 @@ namespace ESportsClub.Club
             internal Notice(LegacyOpeningCupSponsors.Reminder cup) =>
                 (Day, Payment, IsRead, Signed, Cup) = (new DateTime(cup.dayTicks), null, cup.read, null, cup);
 
-            internal string Subject => Cup != null ? "获得了新的杯赛赞助" : Payment?.kind switch
+            internal string Subject => Cup != null ? LegacyTitleGameSettings.Localize("获得了新的杯赛赞助", "New cup sponsor offers") :
+                (Signed != null ? Funding.Signing : Payment?.kind) switch
             {
-                Funding.Signing => "联赛赞助签约回执",
-                Funding.Promotion => "联赛赞助成绩奖金",
-                Funding.NextSeason => "联赛续季赞助款",
-                _ => "收到了新的联赛赞助"
+                Funding.Signing => LegacyTitleGameSettings.Localize("联赛赞助签约回执", "League sponsorship receipt"),
+                Funding.Promotion => LegacyTitleGameSettings.Localize("联赛赞助成绩奖金", "League performance bonus"),
+                Funding.NextSeason => LegacyTitleGameSettings.Localize("联赛续季赞助款", "New season sponsorship payment"),
+                _ => LegacyTitleGameSettings.Localize("收到了新的联赛赞助", "New league sponsor offers")
             };
         }
 
-        internal bool HasPendingMail => offers.Length != 0 && MailEnabled(Funding.Signing);
+        // Like the offer, 904 and 905 require a response even after the letter has been read.
+        internal bool HasPendingPayment => entries.Any(entry => !entry.paid && MailEnabled(entry.kind));
+        internal bool HasPendingMail => (offers.Length != 0 && MailEnabled(Funding.Signing)) || HasPendingPayment;
 
         internal IReadOnlyList<Offer> MailOffers(Notice notice) =>
             (notice.Signed?.options ?? offers).Select(key => Original.Value.Contracts[key]).ToArray();
@@ -337,12 +509,14 @@ namespace ESportsClub.Club
                 OffersOn(day);
         }
 
-        private bool MailEnabled(Funding kind) => league.Settings.IsEmailEnabled(kind switch
+        private bool MailEnabled(Funding kind) => league.Settings.IsEmailEnabled(PaymentMailType(kind));
+
+        internal static Email PaymentMailType(Funding kind) => kind switch
         {
             Funding.Promotion => Email.LeagueSponsorPromotion,
             Funding.NextSeason => Email.LeagueSponsorNextSeason,
             _ => Email.LeagueSponsorGet
-        });
+        };
 
         internal int UnreadMailCount => (offers.Length > 0 && !offerMailRead && MailEnabled(Funding.Signing) ? 1 : 0) +
             entries.Count(payment => !payment.paid && !payment.mailRead && MailEnabled(payment.kind));
@@ -408,6 +582,9 @@ namespace ESportsClub.Club
             {
                 var date = new DateTime(entry.dayTicks);
                 if (date < league.OpeningDate || date > day.Date || date != date.Date || entry.dayTicks < lastDate ||
+                    (entry.renewalPaidTicks != 0 && (entry.kind != Funding.NextSeason || !entry.paid ||
+                        entry.renewalPaidTicks < entry.dayTicks || entry.renewalPaidTicks > day.Date.Ticks ||
+                        entry.renewalPaidTicks % TimeSpan.TicksPerDay != 0)) ||
                     !Original.Value.Contracts.ContainsKey(entry.contract) || !Enum.IsDefined(typeof(Funding), entry.kind) ||
                     !Original.Value.Impressions.Any(row => row.BonusAdd == entry.impressionBonus) ||
                     (entry.kind != Funding.Signing && entry.impressionBonus != 0f) ||
@@ -446,6 +623,7 @@ namespace ESportsClub.Club
                 LeagueSponsors.IssueOffer(day);
         }
         internal bool HasPendingSponsorMail => leagueSponsors?.HasPendingMail == true || cupSponsors?.HasPendingMail == true;
+        internal bool HasPendingSponsorPayment => leagueSponsors?.HasPendingPayment == true;
         internal int LeagueSponsorUnread => (leagueSponsors?.UnreadMailCount ?? 0) + (cupSponsors?.UnreadMailCount ?? 0);
         internal IEnumerable<LegacyOpeningLeagueSponsors.Notice> LeagueSponsorNotices(DateTime day) =>
             (leagueSponsors?.Notices(day) ?? Enumerable.Empty<LegacyOpeningLeagueSponsors.Notice>())
@@ -477,10 +655,15 @@ namespace ESportsClub.Club
         {
             var schedule = GetActiveRegularFixtures(day);
             var close = schedule[^1].Date.Date.AddDays(1);
-            bool wonPlayoff = matchResults.Values.Any(result => result.Fixture.Date.Date == day.Date &&
-                result.Fixture.IsPromotionPlayoff && !result.Fixture.IsRelegationPlayoff &&
-                result.WinnerTeamId == PlayerTeam.Id);
-            if (day.Date < close || (day.Date != close && !wonPlayoff))
+            if (day.Date < close)
+                return null;
+            // Only the completed series decides promotion. Individual maps never qualify.
+            bool Promoted(PlayerFixture fixture, int winner) => fixture.Date.Date == day.Date &&
+                fixture.IsPromotionPlayoff && !fixture.IsRelegationPlayoff && winner == PlayerTeam.Id;
+            bool wonPlayoff = GameType == LegacyOpeningConfig.Game.FPS
+                ? fpsPlayerResults.Values.Any(result => Promoted(result.Fixture, result.WinnerTeamId))
+                : matchResults.Values.Any(result => Promoted(result.Fixture, result.WinnerTeamId));
+            if (day.Date != close && !wonPlayoff)
                 return null;
             var table = GetStandings(close);
             int rank = table.Rows.Single(row => row.IsPlayer).Rank;

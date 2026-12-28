@@ -22,6 +22,17 @@ namespace ESportsClub.Club
             internal Email Type => methodId == 0 ? Email.StaffPositionUnlock : Email.StaffRecruitStyleUnlock;
             internal int MailId => methodId != 0 ? methodId : (int)role * 8 + slots[0];
 
+            internal string Subject
+            {
+                get
+                {
+                    string job = role == Role.Coach ? LegacyTitleGameSettings.Localize("教练", "Coach")
+                        : LegacyTitleGameSettings.Localize("分析师", "Analyst");
+                    return job + (methodId == 0 ? LegacyTitleGameSettings.Localize("席位解锁", " slot unlocked") :
+                        LegacyTitleGameSettings.Localize("招募方式解锁", " recruitment method unlocked"));
+                }
+            }
+
             internal bool Confirm()
             {
                 if (!Pending)
@@ -45,9 +56,12 @@ namespace ESportsClub.Club
             if (item.methodId != 0)
             {
                 var method = FindMethod(item.methodId);
-                return $"现可通过{method.Tier}招募{method.RoleName}。";
+                return LegacyTitleGameSettings.Localize($"现可通过{method.Tier}招募{method.RoleName}。",
+                    $"{method.DisplayTier} recruitment unlocked for {(method.Role == Role.Coach ? "coaches" : "analysts")}.");
             }
             string role = item.role == Role.Coach ? "教练" : "分析师";
+            if (LegacyTitleGameSettings.English)
+                return $"{(item.role == Role.Coach ? "Coach" : "Analyst")} slots unlocked: {string.Join(", ", item.slots.Select(index => index + 1))}.";
             return $"已解锁{role}席位 {string.Join("、", item.slots.Select(index => index + 1))}。";
         }
 

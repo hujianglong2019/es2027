@@ -18,31 +18,68 @@ namespace ESportsClub.Editor
         internal static void ValidateFacilityMaintenance()
         {
             var league = CreateLeague();
+            league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.ClubFacilityRomeLevelUp, true);
             var due = new DateTime(league.OpeningDate.Year, 2, 15);
             var construction = RetireProperty(league, "Construction");
             var quote = InvokeRetirement(construction, "GetQuote", "TrainingRoom");
             var terms = RecruitmentField(quote, "Terms");
             int days = (int)RecruitmentField(terms, "Days");
             long fee = (long)RecruitmentField(terms, "MonthlyFee");
-            Require(fee == 1024 && (bool)InvokeRetirement(construction, "TryOrder", "TrainingRoom", due.AddDays(-days)),
-                "The original training room upgrade can be scheduled to finish on the fifteenth.");
+            long price = (long)RecruitmentField(terms, "Price");
+            long opening = league.Balance;
+            Require(fee == 1024 && days == 7, "The original training room upgrade takes seven days.");
             object model = RetireProperty(league, "FacilityMaintenance");
+            var late = ((DateTime Day, long Amount))InvokeRetirement(model, "Forecast", due.AddDays(1 - days), quote);
+            Require(late.Day == due && late.Amount == 512, "Completion on the sixteenth cannot increase this month's bill.");
             InvokeRetirement(model, "ProcessDay", due.AddDays(-1));
             Require(MaintenanceStatements(model, due).Length == 0, "Maintenance cannot be billed early.");
 
-            long beforeBill = league.Balance;
+            long beforeBill = opening - price;
             var canvas = new GameObject("Facility Maintenance QA", typeof(Canvas), typeof(GraphicRaycaster));
+            const string language = "ESC2027.Language";
+            bool hadLanguage = PlayerPrefs.HasKey(language);
+            int savedLanguage = PlayerPrefs.GetInt(language);
+            bool hadCurrency = PlayerPrefs.HasKey("currency");
+            int currency = PlayerPrefs.GetInt("currency");
             try
             {
+                PlayerPrefs.SetInt(language, 0);
+                PlayerPrefs.SetInt("currency", 0);
                 var home = Object.Instantiate(Resources.Load<GameObject>("UI/Club/game_main"), canvas.transform, false)
                     .GetComponent<LegacyOpeningHomeView>();
                 Require(home != null, "The real manager home must load.");
                 home.gameObject.SetActive(true);
                 if (!Application.isPlaying)
                     InvokeRetirement(home, "Awake");
-                SetStaffHome(home, league, due.AddDays(-1));
+                SetStaffHome(home, league, due.AddDays(-days));
+                typeof(LegacyOpeningHomeView).GetField("isFixtureFinished", Internal).SetValue(home,
+                    new Predicate<LegacyOpeningLeague.PlayerFixture>(_ => false));
                 InvokeRetirement(home, "CreateNavigation");
                 var mailbox = TestStaffMailbox(home);
+                var facilityEvent = typeof(LegacyOpeningMailbox).GetEvent("FacilityRequested", Internal);
+                var openFacility = typeof(LegacyOpeningHomeView).GetMethod("OpenFacility", Internal);
+                facilityEvent.GetAddMethod(true).Invoke(mailbox, new object[]
+                {
+                    Delegate.CreateDelegate(facilityEvent.EventHandlerType, home, openFacility)
+                });
+                InvokeRetirement(home, "OpenFacility");
+                var card = home.transform.Find("Facility Management/Facility Details");
+                Text ForecastLabel() => card.Find("Upkeep Forecast").GetComponent<Text>();
+                void ClickFacility(string name) => SaleButton(card, name).onClick.Invoke();
+                ClickFacility("Order TrainingRoom");
+                Require(ForecastLabel().text.Contains("$1,024") && league.Balance == opening &&
+                    MaintenanceStatements(model, due).Length == 0, "Same-day completion belongs in the preview only.");
+                ClickFacility("Cancel Construction Quote");
+                Require(ForecastLabel().text.Contains("$512") && league.Balance == opening &&
+                    !card.Find("Confirm Construction").gameObject.activeSelf, "Cancel must drop the proposed room level.");
+                ClickFacility("Order TrainingRoom");
+                var confirm = SaleButton(card, "Confirm Construction");
+                confirm.onClick.Invoke();
+                confirm.onClick.Invoke();
+                Require(league.Balance == beforeBill && ForecastLabel().text.Contains("$1,024"),
+                    "The active project must still be forecast after a single debit.");
+                ClickFacility("Close Facility");
+                SetStaffHome(home, league, due.AddDays(-1));
                 var daily = (IEnumerator)InvokeRetirement(home, "AdvanceToMatchDay", due.AddDays(2));
                 while (daily.MoveNext())
                 {
@@ -55,24 +92,44 @@ namespace ESportsClub.Editor
                 InvokeRetirement(model, "ProcessDay", due);
                 Require(MaintenanceStatements(model, due).Length == 1,
                     "Processing the same maintenance day again must not duplicate the invoice.");
+                ((Dropdown)ReadRegionalCup(mailbox, "category")).value = 9;
+                SaleButton(mailbox, "Manage Completed Facility").onClick.Invoke();
+                Require(card.gameObject.activeInHierarchy && !mailbox.gameObject.activeSelf &&
+                    ForecastLabel().text.Contains("$1,024") && league.Balance == beforeBill,
+                    "Completion mail leads back to the new level without paying the pending bill.");
+                ClickFacility("Close Facility");
 
                 (league, _) = Reload(league, due);
                 var confirmation = due.AddDays(1);
                 model = RetireProperty(league, "FacilityMaintenance");
                 Require((long)RetireProperty(MaintenanceStatements(model, confirmation).Single(), "Amount") == fee,
                     "An unpaid bill must restore from the completed level recorded at issue date.");
-                mailbox.Show(league, confirmation);
-                OpenMaintenanceMail(mailbox);
+                SetStaffHome(home, league, confirmation);
+                InvokeRetirement(home, "OpenFacility");
+                Require(SaleButton(card, "Open Maintenance Bill").GetComponentInChildren<Text>().text.Contains("待付"),
+                    "A restored unpaid invoice remains actionable from construction.");
+                ClickFacility("Open Maintenance Bill");
                 var body = mailbox.GetComponentsInChildren<Transform>().Single(item => item.name == "Original Content_Finance 101");
                 var rows = body.Find("Items").GetComponentsInChildren<Text>().Select(label => label.text).ToArray();
                 Require(body.Find("title/Text").GetComponent<Text>().text == "财政结算" &&
                     rows.Contains("训练房") && rows.Contains("总计") && !rows.Contains("基地"),
                     "The original type 101 body must itemize built rooms and exclude the base.");
+                PlayerPrefs.SetInt(language, 1);
+                InvokeRetirement(home, "OpenFacility");
+                Require(ForecastLabel().text.Contains("Est. upkeep") &&
+                    SaleButton(card, "Open Maintenance Bill").GetComponentInChildren<Text>().text.Contains("Bill due"),
+                    "The reused facilities view must reflect the active language.");
+                ClickFacility("Open Maintenance Bill");
+                var english = body.Find("Items").GetComponentsInChildren<Text>().Select(label => label.text).ToArray();
+                Require(body.Find("title/Text").GetComponent<Text>().text == "Finance report" &&
+                    english.Contains("Training room") && english.Contains("Total") && !english.Contains("Base") &&
+                    league.Balance == beforeBill, "Reopening translated upkeep must preserve the unpaid room breakdown.");
                 var pay = SaleButton(mailbox, "Confirm Facility Maintenance");
                 Require(pay.interactable, "The original confirmation button is available for an unpaid bill.");
                 pay.onClick.Invoke();
                 pay.onClick.Invoke();
-                Require(!pay.interactable && league.Balance == beforeBill - fee,
+                Require(!pay.interactable && league.Balance == beforeBill - fee &&
+                    body.Find("information").GetComponent<Text>().text.Contains("Paid "),
                     "Confirmation must debit the amount once, even if triggered twice.");
 
                 var report = InvokeRetirement(RetireProperty(league, "FinanceLedger"), "Report", league.OpeningDate, confirmation);
@@ -89,6 +146,13 @@ namespace ESportsClub.Editor
                     "The paid bill and its cash movement must survive exactly once after reload.");
 
                 construction = RetireProperty(league, "Construction");
+                SetStaffHome(home, league, confirmation);
+                InvokeRetirement(home, "OpenFacility");
+                Require(SaleButton(card, "Open Maintenance Bill").GetComponentInChildren<Text>().text.Contains("Paid bill"),
+                    "The paid invoice must reopen as a receipt.");
+                ClickFacility("Open Maintenance Bill");
+                Require(!SaleButton(mailbox, "Confirm Facility Maintenance").interactable && league.Balance == beforeBill - fee,
+                    "Opening a paid invoice cannot charge the club again.");
                 Require((bool)InvokeRetirement(construction, "TryOrder", "BedRoom", confirmation),
                     "A subsequent room can be completed before the next monthly invoice.");
                 var nextMonth = due.AddMonths(1);
@@ -99,14 +163,23 @@ namespace ESportsClub.Editor
                 Require(nextFee > fee, "A new completed room must increase the next month's fee.");
                 long beforeAuto = league.Balance;
                 league.Settings.SetEmailAutoConfirmed(LegacyOpeningSettings.EmailType.FinanceMaintenanceFee, true);
-                mailbox.Show(league, nextMonth);
-                OpenMaintenanceMail(mailbox);
+                SetStaffHome(home, league, nextMonth);
+                InvokeRetirement(home, "OpenFacility");
+                Require(SaleButton(card, "Open Maintenance Bill").GetComponentInChildren<Text>().text.Contains("Open & pay"),
+                    "Opening the bill with auto-confirm enabled must disclose the immediate payment.");
+                ClickFacility("Open Maintenance Bill");
                 Require(league.Balance == beforeAuto - nextFee && (bool)RetireProperty(nextBill, "IsPaid") &&
                     !(bool)RetireProperty(model, "HasPending"),
                     "The existing auto-confirm setting must apply to the actual type 101 mail.");
+                VerifyMaintenanceReceipt(canvas.transform, league, nextMonth, beforeAuto - nextFee);
+                VerifyRehabConstructionPlan(canvas.transform);
             }
             finally
             {
+                if (hadLanguage) PlayerPrefs.SetInt(language, savedLanguage);
+                else PlayerPrefs.DeleteKey(language);
+                if (hadCurrency) PlayerPrefs.SetInt("currency", currency);
+                else PlayerPrefs.DeleteKey("currency");
                 Object.DestroyImmediate(canvas);
             }
 
@@ -122,11 +195,75 @@ namespace ESportsClub.Editor
             Require(MaintenanceStatements(oldModel, due.AddDays(1)).Length == 0 && restored.Balance == old.Balance,
                 "An older checkpoint cannot retroactively receive or pay a maintenance invoice.");
             restored.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.FinanceMaintenanceFee, false);
+            Require(InvokeRetirement(oldModel, "Forecast", due, null) == null, "Blocked billing must not promise a future invoice.");
             InvokeRetirement(oldModel, "ProcessDay", due.AddMonths(1));
             Require(MaintenanceStatements(oldModel, due.AddMonths(1)).Length == 0,
                 "The original disabled mail setting suppresses that month's invoice.");
             VerifyFpsMaintenance(due);
             Debug.Log("Facility maintenance validation passed for the day-15 calendar gate, built-room fees, original mail, confirmation history and old saves.");
+        }
+
+        private static void VerifyRehabConstructionPlan(Transform parent)
+        {
+            var league = CreateLeague();
+            var day = league.OpeningDate;
+            var home = Object.Instantiate(Resources.Load<LegacyOpeningHomeView>("UI/Club/game_main"), parent, false);
+            home.gameObject.SetActive(true);
+            if (!Application.isPlaying)
+                InvokeRetirement(home, "Awake");
+            void Click(string name) => SaleButton(home, name).onClick.Invoke();
+            (string Next, long Remaining, DateTime Earliest) Plan() =>
+                ((string, long, DateTime))InvokeRetirement(RetireProperty(league, "Construction"), "RehabPlan", day);
+            var initial = Plan();
+            long opening = league.Balance;
+            OpenHealthTreatmentFixture(home, league, day);
+            Click("Health Records Or Plan");
+            Require(home.GetComponentsInChildren<Text>().Single(t => t.name == "Facility Status").text
+                .Contains("Rehab incl. prerequisites"), "The health shortcut must open an English quote with the combined estimate.");
+            Click("Cancel Construction Quote");
+            Require(league.Balance == opening && Plan() == initial, "Preview and cancel must neither order nor charge.");
+
+            for (int step = 0; step < 7; step++)
+            {
+                var before = Plan();
+                Click("Plan Rehab Center");
+                var confirm = SaleButton(home, "Confirm Construction");
+                confirm.onClick.Invoke();
+                confirm.onClick.Invoke();
+                var model = RetireProperty(league, "Construction");
+                var project = RetireProperty(model, "Active");
+                var quote = RecruitmentField(project, "Quote");
+                long price = (long)RecruitmentField(RecruitmentField(quote, "Terms"), "Price");
+                Require((string)RecruitmentField(quote, "RoomId") == before.Next &&
+                    Plan().Remaining == before.Remaining - price && Plan().Earliest == initial.Earliest &&
+                    league.Balance == opening - initial.Remaining + Plan().Remaining,
+                    "A confirmed prerequisite must be charged once and excluded from remaining costs.");
+                Click("Close Facility");
+                if (step == 0)
+                {
+                    var paid = Plan();
+                    (league, _) = Reload(league, day);
+                    model = RetireProperty(league, "Construction");
+                    project = RetireProperty(model, "Active");
+                    Require(Plan() == paid && league.Balance == opening - price, "Reload must preserve the active paid order.");
+                }
+                SetStaffHome(home, league, day);
+                InvokeRetirement(home, "OpenFacility");
+                Click("Plan Rehab Center");
+                Require(TreatmentButton(home, "Confirm Construction") == null,
+                    "The plan cannot place a second order while work is in progress.");
+                Click("Close Facility");
+                day = (DateTime)RecruitmentField(project, "CompletionDay");
+                InvokeRetirement(model, "AdvanceThrough", day);
+                SetStaffHome(home, league, day);
+                InvokeRetirement(home, "OpenFacility");
+            }
+            Require(day == initial.Earliest && Plan().Remaining == 0 && Plan().Next == null &&
+                TreatmentButton(home, "Plan Rehab Center") == null && league.Balance == opening - initial.Remaining,
+                "Consecutive prerequisites must finish on the estimated day for exactly the estimated price.");
+            Click("Open Club Health");
+            Require((bool)RetireProperty(RetireProperty(league, "Injuries"), "HasTreatmentRoom") &&
+                TreatmentButton(home, "Health Records Or Plan") == null, "Completion must unlock treatment without creating a payment.");
         }
 
         private static void VerifyFpsMaintenance(DateTime due)
@@ -137,6 +274,8 @@ namespace ESportsClub.Editor
             league.SelectLeague(config.LeagueId);
             league.ConfirmTeam();
             object model = RetireProperty(league, "FacilityMaintenance");
+            var estimate = ((DateTime Day, long Amount))InvokeRetirement(model, "Forecast", due.AddDays(-1), null);
+            Require(estimate.Day == due && estimate.Amount == 512, "FPS forecasts must exclude base costs.");
             InvokeRetirement(model, "ProcessDay", due);
             var statement = MaintenanceStatements(model, due).Single();
             Require((long)RetireProperty(statement, "Amount") == 512 &&
@@ -151,11 +290,34 @@ namespace ESportsClub.Editor
         private static object[] MaintenanceStatements(object model, DateTime date) =>
             RegionalCupItems(InvokeRetirement(model, "Visible", date)).ToArray();
 
-        private static void OpenMaintenanceMail(LegacyOpeningMailbox mailbox)
+        private static void VerifyMaintenanceReceipt(Transform parent, LegacyOpeningLeague league, DateTime day, long balance)
         {
-            var group = mailbox.GetComponentsInChildren<LegacyOpeningMailGroup>(true)
-                .First(item => item.name == "Facility Maintenance Mail 101" && item.gameObject.activeSelf);
-            InvokeRetirement(group, "Open");
+            var type = typeof(LegacyOpeningLeague).Assembly.GetType("ESportsClub.Club.LegacyOpeningSeasonFinanceView", true);
+            var view = Activator.CreateInstance(type, Internal, null, new object[]
+            {
+                parent, Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"), (Action)(() => { }), (Action)(() => { })
+            }, null);
+            InvokeRetirement(view, "SetCareer", league, day);
+            InvokeRetirement(view, "Open");
+            parent.GetComponentsInChildren<Button>().Single(button => button.name == "Finance Expense Construction").onClick.Invoke();
+            var panel = parent.Find("Season Finance");
+            Text Label(string name) => panel.GetComponentsInChildren<Text>().Single(text => text.name == name);
+            var links = panel.GetComponentsInChildren<Button>().Where(button => button.enabled &&
+                button.name.StartsWith("Finance Transaction ", StringComparison.Ordinal) &&
+                button.GetComponent<Text>().text == "Monthly maintenance  >").ToArray();
+            Require(links.Length == 2, "Both issued bills must link to the matching debit.");
+            int withBedroom = 0;
+            foreach (var link in links)
+            {
+                link.onClick.Invoke();
+                string lines = Label("League Receipt Payments").text;
+                Require(lines.Contains("Training room · Lv. 2") && !lines.Contains("Base") &&
+                    Label("League Receipt Heading").text.Contains("Paid "), "Use the levels at issue, excluding the base.");
+                if (lines.Contains("Rest room"))
+                    withBedroom++;
+                SaleButton(panel, "Back To Season Report").onClick.Invoke();
+            }
+            Require(withBedroom == 1 && league.Balance == balance, "Later rooms must not change the first bill or reapply payment.");
         }
     }
 }

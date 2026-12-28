@@ -25,6 +25,30 @@ namespace ESportsClub.Club
             public int id, level, exp, heroCount, understand, stamina, fans, stress, character, roleCharacter, roleCharacterAbility;
             public string name, icon;
             public bool isCommon, isAll;
+
+            internal string DisplayName
+            {
+                get
+                {
+                    if (!LegacyTitleGameSettings.English)
+                        return name;
+                    string number = new string(name.Reverse().TakeWhile(char.IsDigit).Reverse().ToArray());
+                    string category = name.Substring(0, name.Length - number.Length);
+                    if (category == "基本训练方案")
+                        return $"Basic training {number}";
+                    if (category == "天梯训练方案")
+                        return $"Ranked training {number}";
+                    if (character > 0 && character < TrainingHeroClasses.Length)
+                    {
+                        string role = TrainingHeroClasses[character];
+                        if (category == $"粉丝驱动{role}训练")
+                            return $"{EnglishTrainingClasses[character]} fan training {number}";
+                        if (category == $"经验强化{role}训练")
+                            return $"{EnglishTrainingClasses[character]} XP training {number}";
+                    }
+                    return name;
+                }
+            }
         }
 
         [Serializable]
@@ -32,6 +56,7 @@ namespace ESportsClub.Club
         {
             public int id;
             public string name, portrait;
+            internal string DisplayName => LegacyMobaEnglish.CareerHero(id, name);
         }
 
         [Serializable]
@@ -144,8 +169,8 @@ namespace ESportsClub.Club
             int playerSeat = Array.IndexOf(opening.lineup, 0);
             if (openingResult.tick > 0 && openingResult.Won && playerSeat is >= 0 and < 5)
             {
-                var selected = LegacyPlayerCareerDraftRules.PlayAgainst(opening.draftSeed, opening.lineup,
-                    Original.roles[save.position].id, opening.draftTurn, Practice).Single(pick =>
+                var selected = LegacyPlayerCareerDraftRules.PlayAutomatic(opening,
+                    Original.roles[save.position].id, Practice).Single(pick =>
                     !pick.IsBan && pick.Side == 0 && pick.Slot == playerSeat);
                 if (selected.HeroId == heroId)
                     understanding++;

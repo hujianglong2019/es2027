@@ -9,6 +9,7 @@ namespace ESportsClub.Club
     internal sealed class LegacyOpeningFacilityMaintenance
     {
         internal const string Subject = "每月设施维护费";
+        internal const string LedgerTitle = "每月维护费";
         private const int BillingDay = 15;
 
         [Serializable]
@@ -46,6 +47,43 @@ namespace ESportsClub.Club
         internal IEnumerable<Statement> Visible(DateTime day) => statements.Values.Reverse().Where(statement =>
             statement.Day <= day.Date && (!statement.IsPaid || statement.Day >= day.Date.AddDays(-30)));
 
+        internal Statement LatestBill(DateTime day)
+        {
+            var visible = Visible(day);
+            return visible.FirstOrDefault(statement => !statement.IsPaid) ?? visible.FirstOrDefault();
+        }
+
+        internal static bool IsBillableRoom(string id) => id != LegacyOpeningFacilityCatalog.Home;
+
+        internal static long RoomFee(string id, long configured) => IsBillableRoom(id) ? configured : 0;
+
+        // A view of today's completed rooms, independent of the monthly invoice and its paid state.
+        internal Statement EstimateOn(DateTime day) => BuildStatement(day.Date);
+
+        internal Statement RecordedBill(LegacyOpeningFinanceLedger.Entry cash)
+        {
+            if (cash.kind != LegacyOpeningFinanceLedger.Kind.Construction || cash.title != LedgerTitle)
+                return null;
+            // Old ledgers have no invoice ID. Don't guess if multiple bills match.
+            var matches = statements.Values.Where(bill => bill.PaidOn == cash.Day && -bill.Amount == cash.amount)
+                .Take(2).ToArray();
+            return matches.Length == 1 ? matches[0] : null;
+        }
+
+        // Today's invoice is already fixed. Preview the next billing day without issuing mail.
+        internal (DateTime Day, long Amount)? Forecast(DateTime today, LegacyOpeningConstruction.Quote? proposed)
+        {
+            if (!league.Settings.IsEmailEnabled(Email.FinanceMaintenanceFee))
+                return null;
+            var due = new DateTime(today.Year, today.Month, BillingDay);
+            if (today.Date >= due)
+                due = due.AddMonths(1);
+            var active = league.Construction.Active;
+            var quote = active?.Quote ?? proposed;
+            var completion = active?.CompletionDay ?? today.Date.AddDays(quote?.Terms.Days ?? 0);
+            return (due, BuildStatement(due, completion <= due ? quote : null).Amount);
+        }
+
         internal void ProcessDay(DateTime date)
         {
             DateTime day = date.Date;
@@ -58,15 +96,16 @@ namespace ESportsClub.Club
                 statements.Add(day, statement);
         }
 
-        private Statement BuildStatement(DateTime day)
+        private Statement BuildStatement(DateTime day, LegacyOpeningConstruction.Quote? preview = null)
         {
             var construction = league.Construction;
             var lines = new List<(string, long)>();
             foreach (var (id, _) in LegacyOpeningFacilityCatalog.Rooms)
             {
-                if (id == LegacyOpeningFacilityCatalog.Home)
+                if (!IsBillableRoom(id))
                     continue;
-                int level = construction.LevelOn(id, day);
+                int level = preview is { } project && project.RoomId == id
+                    ? project.Level : construction.LevelOn(id, day);
                 if (level > 0)
                     lines.Add((id, construction.MonthlyFee(id, level)));
             }
@@ -79,7 +118,7 @@ namespace ESportsClub.Club
             if (statement == null || statement.IsPaid || day < statement.Day ||
                 !statements.TryGetValue(statement.Day, out var known) || statement != known)
                 return false;
-            league.PostCash(day, LegacyOpeningFinanceLedger.Kind.Construction, -statement.Amount, "每月维护费");
+            league.PostCash(day, LegacyOpeningFinanceLedger.Kind.Construction, -statement.Amount, LedgerTitle);
             statement.PaidOn = day;
             statement.IsRead = true;
             return true;

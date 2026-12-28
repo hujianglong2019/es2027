@@ -28,6 +28,8 @@ namespace ESportsClub.Club
 
         private readonly List<Image> fills = new();
         private Image emotionIcon;
+        private Button emotionButton;
+        private Action openEmotion;
         internal void Show(LegacyStarterRoster.Starter member, float moraleAdjustment = 0f)
         {
             if (fills.Count == 0)
@@ -51,11 +53,23 @@ namespace ESportsClub.Club
             ShowMorale(member, moraleAdjustment);
         }
 
-        internal void ShowEmotion(LegacyOpeningPlayerCardState state)
+        internal void ShowEmotion(LegacyOpeningPlayerCardState state, Action open = null)
         {
             emotionIcon ??= transform.Find("content/emotion")?.GetComponent<Image>();
-            if (emotionIcon != null)
-                emotionIcon.sprite = LegacyOpeningPlayerCardArt.EmotionIcon(state.Emotion, state.Discontent, state.Angry);
+            if (emotionIcon == null)
+                return;
+            emotionIcon.sprite = LegacyOpeningPlayerCardArt.EmotionIcon(state.Emotion, state.Discontent, state.Angry);
+            openEmotion = open;
+            if (open != null && emotionButton == null)
+            {
+                emotionButton = emotionIcon.gameObject.AddComponent<Button>();
+                emotionButton.targetGraphic = emotionIcon;
+                emotionButton.transition = Selectable.Transition.None;
+                emotionButton.onClick.AddListener(() => openEmotion?.Invoke());
+            }
+            if (emotionButton != null)
+                emotionButton.interactable = open != null;
+            emotionIcon.raycastTarget = open != null;
         }
 
         internal float GetMorale(LegacyStarterRoster.Starter member, float adjustment)

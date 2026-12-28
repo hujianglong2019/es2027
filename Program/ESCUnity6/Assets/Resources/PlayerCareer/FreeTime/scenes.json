@@ -2,6 +2,9 @@
   "locations": [
     {
       "id": 7,
+      "mapX": 58,
+      "mapY": -357,
+      "mapIcon": "icon_shaokao2",
       "parent": 0,
       "label": "烧烤摊",
       "image": "barbecue",
@@ -12,6 +15,9 @@
     },
     {
       "id": 6,
+      "mapX": -486,
+      "mapY": -178,
+      "mapIcon": "icon_xunlianshi",
       "parent": 0,
       "label": "网吧",
       "image": "netbar",
@@ -21,6 +27,9 @@
     },
     {
       "id": 2,
+      "mapX": -139,
+      "mapY": 196,
+      "mapIcon": "icon_xunlianshi2",
       "parent": 13,
       "label": "训练室",
       "image": "club",
@@ -31,6 +40,9 @@
     },
     {
       "id": 5,
+      "mapX": 96,
+      "mapY": -81,
+      "mapIcon": "icon_sushe2",
       "parent": 13,
       "label": "选手宿舍",
       "image": "PlayerCareer/Room/bedroom_afternoon",
@@ -40,6 +52,9 @@
     },
     {
       "id": 1,
+      "mapX": -664,
+      "mapY": -54,
+      "mapIcon": "icon_jiuba2",
       "parent": 0,
       "label": "深夜酒吧",
       "image": "bar",
@@ -49,6 +64,10 @@
     },
     {
       "id": 4,
+      "mapX": -435,
+      "mapY": 327,
+      "mapIcon": "icon_chenshisaichang2",
+      "mapBackground": "bg_yuan4",
       "parent": 0,
       "label": "城市赛场",
       "image": "arena",
@@ -58,6 +77,9 @@
     },
     {
       "id": 10,
+      "mapX": 243,
+      "mapY": 208,
+      "mapIcon": "icon_huoguo",
       "parent": 9,
       "label": "辣出火火锅店",
       "image": "hotpot",
@@ -67,6 +89,9 @@
     },
     {
       "id": 11,
+      "mapX": -386,
+      "mapY": 233,
+      "mapIcon": "icon_kuaican",
       "parent": 9,
       "label": "菜多多快餐店",
       "image": "fastfood",
@@ -76,6 +101,9 @@
     },
     {
       "id": 12,
+      "mapX": 114,
+      "mapY": -113,
+      "mapIcon": "icon_mianguan",
       "parent": 9,
       "label": "康帅傅牛肉面馆",
       "image": "noodles",
@@ -85,6 +113,9 @@
     },
     {
       "id": 14,
+      "mapX": 101,
+      "mapY": 362,
+      "mapIcon": "icon_book",
       "parent": 8,
       "label": "闲适书馆",
       "image": "books",
@@ -95,6 +126,9 @@
     },
     {
       "id": 15,
+      "mapX": -507,
+      "mapY": 206,
+      "mapIcon": "icon_jianshen",
       "parent": 8,
       "label": "花花健身馆",
       "image": "gym",
@@ -105,6 +139,9 @@
     },
     {
       "id": 16,
+      "mapX": 147,
+      "mapY": 36,
+      "mapIcon": "icon_dianying",
       "parent": 8,
       "label": "星光电影院",
       "image": "cinema",
@@ -115,6 +152,9 @@
     },
     {
       "id": 8,
+      "mapX": 386,
+      "mapY": 268,
+      "mapIcon": "icon_shangchen2",
       "label": "购物广场",
       "slots": [
         1
@@ -122,6 +162,9 @@
     },
     {
       "id": 9,
+      "mapX": 309,
+      "mapY": -172,
+      "mapIcon": "icon_meishijie2",
       "label": "美食街",
       "slots": [
         1
@@ -129,6 +172,10 @@
     },
     {
       "id": 13,
+      "mapX": -115,
+      "mapY": -16,
+      "mapIcon": "icon_jidi2",
+      "mapBackground": "bg_yuan5",
       "label": "战队基地",
       "slots": [
         1,

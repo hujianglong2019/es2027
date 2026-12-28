@@ -16,16 +16,16 @@ namespace ESportsClub.Simulation
         private const string NoSkill = "NONE";
         private readonly Random random;
         private readonly Dictionary<int, Skill> definitions = new();
-        private readonly Dictionary<(string Attack, string Target), float> counters = new();
+        private readonly Dictionary<(string Attack, string Target), float> counters;
         private readonly Dictionary<LegacyMobaHeroActor, SkillEffect[]> active = new();
 
-        private enum Effect
+        internal enum Effect
         {
             AttckCD, EveryAttckChance, AttckTimesCD, LostCreepMoneyChance, LostCreepExpChance,
             LostCreepExpMoneyChance, RangeAlliesTimesAddAttck, RangeEnemyTimesReduceAttck
         }
 
-        private readonly struct Definition
+        internal readonly struct Definition
         {
             public readonly Effect Kind;
             public readonly float First;
@@ -42,11 +42,17 @@ namespace ESportsClub.Simulation
             }
         }
 
-        private sealed class Skill
+        internal sealed class Skill
         {
             public readonly string Type;
             public readonly Definition[][] Mastery = new Definition[5][];
-            public Skill(string type) => Type = type;
+            internal Skill(LuaTable row)
+            {
+                Type = row.Get<string>("skillType");
+                for (int index = 0; index < Mastery.Length; index++)
+                    Mastery[index] = Array.ConvertAll(Strings(row, "effect" + (index + 1), ResourcePath),
+                        value => new Definition(value));
+            }
         }
 
         private sealed class SkillEffect
@@ -99,14 +105,16 @@ namespace ESportsClub.Simulation
             {
                 using (row)
                 {
-                    var skill = new Skill(row.Get<string>("skillType"));
-                    for (int index = 0; index < skill.Mastery.Length; index++)
-                        skill.Mastery[index] = Array.ConvertAll(Strings(row, "effect" + (index + 1), ResourcePath),
-                            value => new Definition(value));
-                    definitions.Add(id, skill);
+                    definitions.Add(id, new Skill(row));
                 }
             });
 
+            counters = ReadCounters(scope);
+        }
+
+        internal static Dictionary<(string Attack, string Target), float> ReadCounters(LuaTable scope)
+        {
+            var counters = new Dictionary<(string, string), float>();
             using var oppositions = Table(scope, "CfgMobaSkillRestrain", ResourcePath);
             oppositions.ForEach<string, LuaTable>((attacker, targets) =>
             {
@@ -128,6 +136,7 @@ namespace ESportsClub.Simulation
                         }
                     });
             });
+            return counters;
         }
 
         public void Tick(LegacyMobaHeroActor hero)

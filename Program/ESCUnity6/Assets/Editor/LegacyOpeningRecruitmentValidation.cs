@@ -88,15 +88,47 @@ namespace ESportsClub.Editor
                 var replacement = ((IEnumerable)Invoke(model, "Market", next)).Cast<object>().ToArray();
                 Check(replacement.Length == 5 && !(bool)Invoke(model, "TrySign", replacement[0], next, choice),
                     "the next day replenishes special players but blocks signings into a full roster.");
+                Invoke(home, "Show", league, next);
+                Click(home, "scouting");
+                Click(home, "Open Free Market");
+                var submit = ButtonByName(home, "Submit Free Agent Offer");
+                Check(!submit.IsInteractable() && submit.GetComponentInChildren<Text>().text.Contains("10") &&
+                    !ButtonByName(home, "Confirm Free Agent Signing").IsInteractable(),
+                    "The offer action identifies the ten-player limit even when another message is visible.");
+                Click(home, "Review Market Reserve 4");
+                Check((LegacyOpeningLeague.LeagueMember)Read(Read(home, "contractMarketView"), "member") == Reserves(league)[4],
+                    "A full squad can still inspect the fifth reserve.");
+                Click(home, "Close Contract Market");
+                Check(!submit.IsInteractable() && league.Balance == league.InitialFunds - fee && Reserves(league).Length == 5,
+                    "Contract inspection cannot release a slot or charge a fee.");
+                Click(home, "Close Free Market");
                 var end = new DateTime(2017, 1, 31);
                 var payroll = Read(league, "Payroll");
                 Invoke(payroll, "ProcessDay", end);
                 Invoke(home, "Show", league, end);
                 Invoke(home, "OpenEmail");
-                var payrollLines = home.GetComponentsInChildren<Text>().Single(label => label.name == "Payroll Salaries");
+                var payrollItems = home.GetComponentsInChildren<RectTransform>().Single(item => item.name == "Original Content_Finance 100").Find("Items");
+                string[] Wages() => payrollItems.Cast<Transform>().Where(row => row.gameObject.activeSelf && row.name != "Payroll Total")
+                    .Select(row => row.Find("value").GetComponent<Text>()).Select(label =>
+                    {
+                        Check(label.preferredHeight <= label.rectTransform.rect.height, "Wage must fit the original transaction row.");
+                        return label.text;
+                    }).ToArray();
                 Canvas.ForceUpdateCanvases();
-                Check(payrollLines.text.Split('\n').Length == 12 && payrollLines.preferredHeight <= payrollLines.rectTransform.rect.height,
-                    "month-end presents wages for all ten players and two staff.");
+                string[] firstPage = Wages();
+                Check(firstPage.Length == 7,
+                    "the first payroll page fits the original mail body.");
+                Click(home, "Next Payroll Page");
+                Canvas.ForceUpdateCanvases();
+                var statement = ((IEnumerable)Invoke(payroll, "VisibleStatements", end)).Cast<object>().Single();
+                var lines = ((IEnumerable)Read(statement, "Salaries")).Cast<object>().ToArray();
+                var format = typeof(LegacyOpeningLeague).Assembly.GetType("ESportsClub.Club.LegacyTitleGameSettings", true)
+                    .GetMethod("FormatMoney", BindingFlags.Static | BindingFlags.NonPublic);
+                Check(lines.Length == 12 && firstPage.Concat(Wages()).SequenceEqual(lines.Select(line =>
+                        (string)format.Invoke(null, new object[] { -(long)Read(line, "salary"), false }))),
+                    "both pages present wages in statement order for all ten players and two staff.");
+                Click(home, "Previous Payroll Page");
+                Check(firstPage.SequenceEqual(Wages()), "returning preserves the first seven wages.");
                 Click(home, "Confirm Payroll");
                 var paid = Restore(league, end);
                 Check(paid.Balance == league.InitialFunds - fee - (long)Read(league, "MonthlyPayroll") &&

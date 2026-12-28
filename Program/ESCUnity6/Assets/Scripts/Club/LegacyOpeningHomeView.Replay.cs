@@ -5,6 +5,7 @@ using ESportsClub.Simulation;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using Review = ESportsClub.Club.LegacyOpeningMobaResultView.Review;
 
 namespace ESportsClub.Club
 {
@@ -17,7 +18,7 @@ namespace ESportsClub.Club
         {
             if (game.Moba is { } moba)
             {
-                if (ShowMobaResultPage(moba, nowPlaying: false, fromMail: true, fromArchive: true) && watch)
+                if (ShowMobaResultPage(moba, nowPlaying: false, readOnly: true) && watch)
                     OpenMobaReplay(moba);
             }
             else if (watch)
@@ -26,26 +27,50 @@ namespace ESportsClub.Club
                 ShowSavedFpsResult(game.Fps);
         }
 
-        private void OpenMobaReplay(LegacyOpeningMobaResult result)
+        private void OpenMobaReplay(LegacyOpeningMobaResult result, Review review = Review.Replay)
         {
-            if (mobaResult?.IsOpen != true || mobaReplayCoroutine != null ||
-                result.Replay?.CanPlay(result.FinishedTick) != true)
+            if (mobaResult?.Displays(result) != true || mobaReplayCoroutine != null || !result.CanReplay ||
+                mobaResult.ReviewOpen)
                 return;
-            mobaReplayCoroutine = StartCoroutine(RunMobaReplay(result));
+            mobaReplayCoroutine = StartCoroutine(RunMobaReplay(result, review, mobaResult.ReplayPlayer));
         }
 
-        private IEnumerator RunMobaReplay(LegacyOpeningMobaResult result)
+        private IEnumerator RunMobaReplay(LegacyOpeningMobaResult result, Review review, int player)
         {
             yield return null;
+            // A click can be followed by leaving the scorecard or selecting another game in the same frame.
+            if (mobaResult?.Displays(result) != true || mobaResult.ReplayPlayer != player)
+            {
+                mobaReplayCoroutine = null;
+                yield break;
+            }
+            if (!result.CanReplay)
+            {
+                mobaReplayCoroutine = null;
+                mobaResult.ReportReplayFailure(result);
+                yield break;
+            }
+            bool finalOnly = review != Review.Replay;
+            mobaResult.SetWatchingReplay(true, finalOnly);
             var replay = result.Replay;
-            var input = replay.CreateInput(result);
-            var playback = new LegacyMobaPlayback(input.Player);
+            LegacyOpeningMobaMatchInput input = null;
+            LegacyMobaPlayback playback = null;
             var frames = new List<LegacyMobaLiveFrame>();
-            var build = replay.Rebuild(input, result, frames);
+            IEnumerator build = null;
             int frame = 0;
             bool MoveNext()
             {
-                try { return build.MoveNext(); }
+                try
+                {
+                    if (build == null)
+                    {
+                        input = replay.CreateInput(result);
+                        if (!finalOnly)
+                            playback = new LegacyMobaPlayback(input.Player);
+                        build = finalOnly ? replay.RebuildFinal(input, result, frames) : replay.Rebuild(input, result, frames);
+                    }
+                    return build.MoveNext();
+                }
                 catch (Exception error)
                 {
                     Debug.LogWarning($"Opening MOBA replay could not be rebuilt: {error.Message}");
@@ -54,32 +79,61 @@ namespace ESportsClub.Club
                 }
             }
 
+            LegacyOpeningMobaSpectatorView CreateViewer()
+            {
+                var viewer = new LegacyOpeningMobaSpectatorView(transform, funds.font, league, input,
+                    playback, frames[0], CloseMobaReplay);
+                viewer.FocusReplayPlayer(player);
+                return viewer;
+            }
+
             while (MoveNext())
             {
-                if (mobaReplay == null)
+                if (!finalOnly && mobaReplay == null)
                 {
-                    mobaReplay = new LegacyOpeningMobaSpectatorView(transform, funds.font, league, input,
-                        playback, frames[0], CloseMobaReplay);
+                    mobaReplay = CreateViewer();
                     mobaReplay.Show(frames[0]);
                 }
                 yield return null;
             }
 
-            if (frames.Count == 0)
+            if (frames.Count == 0 || !mobaResult.Displays(result) || result.Replay != replay)
             {
-                mobaReplay?.Close();
-                mobaReplay = null;
                 mobaReplayCoroutine = null;
+                ReleaseReplayView();
+                mobaResult?.ReportReplayFailure(result);
                 yield break;
             }
 
-            mobaReplay ??= new LegacyOpeningMobaSpectatorView(transform, funds.font, league, input,
-                playback, frames[0], CloseMobaReplay);
+            if (finalOnly)
+            {
+                mobaReplayCoroutine = null;
+                mobaResult.SetWatchingReplay(false);
+                try
+                {
+                    mobaResult.ShowFinalReview(review, input, frames[^1]);
+                }
+                catch (Exception error)
+                {
+                    Debug.LogWarning($"Opening MOBA final chart could not be shown: {error.Message}");
+                    mobaResult.ReportReplayFailure(result);
+                }
+                yield break;
+            }
+
+            mobaReplay ??= CreateViewer();
             var cursor = new LegacyOpeningMobaReplayProgress(mobaReplay.ReplayParent, frames, index =>
             {
                 mobaReplay.SeekReplay(frames, frame, index);
                 frame = index;
             });
+            void ShowResult()
+            {
+                CloseMobaReplay();
+                mobaResult.ShowReplayResult(result);
+            }
+            mobaReplay.BindReplayEnd(() => cursor.GoTo(0), ShowResult);
+            mobaReplay.BindReplayBattles(frames, cursor);
             mobaReplay.Show(frames[0]);
             float elapsed = 0f;
             while (true)
@@ -95,17 +149,33 @@ namespace ESportsClub.Club
                 {
                     elapsed -= playback.SecondsPerTick;
                     cursor.GoTo(frame + 1);
+                    // MobaUIMain.GameEnd opens the result on natural completion.
+                    // A manual seek instead leaves the final frame available for inspection.
+                    if (frame == frames.Count - 1)
+                    {
+                        mobaReplayCoroutine = null;
+                        ShowResult();
+                        yield break;
+                    }
                 }
             }
         }
 
         private void CloseMobaReplay()
         {
+            if (mobaReplayCoroutine == null && mobaReplay == null)
+                return;
             if (mobaReplayCoroutine != null)
                 StopCoroutine(mobaReplayCoroutine);
             mobaReplayCoroutine = null;
+            ReleaseReplayView();
+        }
+
+        private void ReleaseReplayView()
+        {
             mobaReplay?.Close();
             mobaReplay = null;
+            mobaResult?.SetWatchingReplay(false);
         }
     }
 
@@ -120,6 +190,7 @@ namespace ESportsClub.Club
         private int current;
 
         internal bool Dragging { get; private set; }
+        internal int Current => current;
 
         internal LegacyOpeningMobaReplayProgress(Transform parent, IReadOnlyList<LegacyMobaLiveFrame> frames, Action<int> show)
         {
@@ -161,7 +232,7 @@ namespace ESportsClub.Club
                 return;
             Dragging = false;
             int index = Mathf.RoundToInt(bar.value * (frames.Count - 1));
-            if (Math.Abs(index - current) <= MinimumSeekTicks)
+            if (index != 0 && index != frames.Count - 1 && Math.Abs(index - current) <= MinimumSeekTicks)
                 index = current;
             GoTo(index);
         }

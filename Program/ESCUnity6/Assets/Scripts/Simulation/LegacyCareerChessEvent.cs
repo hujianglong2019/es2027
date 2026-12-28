@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace ESportsClub.Simulation
@@ -83,6 +84,7 @@ namespace ESportsClub.Simulation
         public int DefenderAttitude { get; }
         public bool DefenderHasTower { get; }
         public bool IsLateTeamfight { get; }
+        public bool QuickPass { get; }
         public float BlueDefenseAttitude { get; }
         public float RedDefenseAttitude { get; }
         public IReadOnlyList<LegacyCareerChessParticipant> Blue { get; }
@@ -91,7 +93,7 @@ namespace ESportsClub.Simulation
         public LegacyCareerChessEventInput(LegacyCareerChessEventKind kind, int attackingSide, int defenderAttitude,
             IReadOnlyList<LegacyCareerChessParticipant> blue, IReadOnlyList<LegacyCareerChessParticipant> red,
             LegacyCareerChessLane lane = LegacyCareerChessLane.Middle, bool defenderHasTower = false,
-            bool isLateTeamfight = false, float blueDefenseAttitude = 0, float redDefenseAttitude = 0)
+            bool isLateTeamfight = false, float blueDefenseAttitude = 0, float redDefenseAttitude = 0, bool quickPass = false)
         {
             if ((uint)kind > (uint)LegacyCareerChessEventKind.Teamfight || (uint)attackingSide >= 2
                 || defenderAttitude is < RandomDefenderAttitude or >= 3 || (uint)lane > (uint)LegacyCareerChessLane.Bottom
@@ -108,6 +110,9 @@ namespace ESportsClub.Simulation
             RedDefenseAttitude = redDefenseAttitude;
             Blue = CopyTeam(blue);
             Red = CopyTeam(red);
+            if (quickPass && (isLateTeamfight || Blue.Any(actor => actor.IsManual) || Red.Any(actor => actor.IsManual)))
+                throw new ArgumentException("Quick battles require automatic participants outside deep late game.");
+            QuickPass = quickPass;
         }
 
         private static IReadOnlyList<LegacyCareerChessParticipant> CopyTeam(IReadOnlyList<LegacyCareerChessParticipant> team)
@@ -135,6 +140,7 @@ namespace ESportsClub.Simulation
         public float ActionValue { get; }
         public int MovesRemaining { get; }
         public int TurnsTaken { get; }
+        public int SafeRounds { get; }
         public float Health { get; }
         public float MaximumHealth { get; }
         public bool IsAlive => Health > 0;
@@ -146,7 +152,7 @@ namespace ESportsClub.Simulation
 
         internal LegacyCareerChessPiece(LegacyCareerChessParticipant participant, int side, Vector2Int location,
             float actionValue, int movesRemaining, int turnsTaken, float health, float maximumHealth, int heroLevel,
-            float spirit, float stress)
+            float spirit, float stress, int safeRounds)
         {
             Participant = participant;
             Side = side;
@@ -154,6 +160,7 @@ namespace ESportsClub.Simulation
             ActionValue = actionValue;
             MovesRemaining = movesRemaining;
             TurnsTaken = turnsTaken;
+            SafeRounds = safeRounds;
             Health = health;
             MaximumHealth = maximumHealth;
             HeroLevel = heroLevel;

@@ -21,13 +21,20 @@ namespace ESportsClub.Club
                 RefreshBalance();
                 UpdateUnread();
                 CheckpointChanged?.Invoke(currentDate);
+            }, () =>
+            {
+                if (advancing != null || DraftOpen || health?.IsOpen != true)
+                    return;
+                health.Close();
+                OpenFacility();
+                facility?.ShowRehabPlan();
             });
             health.Show(league, currentDate);
         }
 
         private void OpenTraining()
         {
-            if (advancing != null || DraftOpen || training?.IsOpen == true)
+            if (advancing != null || DraftOpen || FpsPanelOpen || training?.IsOpen == true)
                 return;
             CloseScouting();
             CloseFacility();
@@ -42,14 +49,29 @@ namespace ESportsClub.Club
             email.SetSelected(false);
             pregameNav.SetSelected(false);
             training ??= new LegacyOpeningTrainingView(transform, funds.font,
-                () => CheckpointChanged?.Invoke(currentDate), CloseTraining, OpenMobaResearch);
+                () => CheckpointChanged?.Invoke(currentDate), CloseTraining, OpenTrainingReports, () => OpenPlayerResearch());
             trainingNav.SetSelected(true);
             training.Show(league, currentDate);
+            StartTrainingTutorial();
+        }
+
+        private void OpenTrainingResult(int memberId, System.DateTime completed)
+        {
+            OpenTraining();
+            if (training?.IsOpen == true)
+                training.ShowResult(memberId, completed);
+        }
+
+        private void OpenTrainingReports()
+        {
+            OpenMailboxForDay(false, teamOnly: true, trainee: training.SelectedLetter);
         }
 
         private void CloseTraining()
         {
+            CancelPanelTutorial(LegacyManagerTutorial.Sequence.Training);
             research?.Close();
+            fpsResearchView?.Close();
             training?.Close();
             trainingNav?.SetSelected(false);
         }

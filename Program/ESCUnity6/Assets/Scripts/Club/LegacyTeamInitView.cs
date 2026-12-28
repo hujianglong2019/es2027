@@ -23,20 +23,35 @@ namespace ESportsClub.Club
         private CanvasGroup input;
         private int selectedMember;
         private Detail selectedDetail;
+        private Action refreshCaptions;
+        private LegacyOpeningLeague.LeagueMember heroPoolOwner;
+        private LegacyOpeningMobaPickSelector heroPool;
+        private Button moreHeroes;
 
         public event Action Back;
         internal event Action Confirmed;
         internal event Action<int> EditPlayer;
         internal event Action<LegacyOpeningStaff.Role> EditStaff;
-        internal event Action<LegacyOpeningLeague.LeagueMember> ListingRequested;
+        internal void BindContracts(Action<LegacyOpeningLeague.LeagueMember> listing,
+            Action<LegacyOpeningLeague.LeagueMember> renewal, Action<LegacyOpeningLeague.LeagueMember> terminate)
+        {
+            playerDetail.BindListing(listing);
+            playerDetail.BindRenewal(renewal);
+            playerDetail.BindTermination(terminate);
+        }
+
+        internal void BindPlayerEmotion(Action<int> open) => playerDetail.BindEmotion(open);
+        internal void RefreshPlayerEmotion() => playerDetail.RefreshEmotion(league, viewDate);
 
         private void Awake()
         {
             input = gameObject.AddComponent<CanvasGroup>();
+            moreHeroes = playerDetail.GetComponentInChildren<LegacyOpeningHeroPool>(true)
+                .transform.Find("DetailBtn").GetComponent<Button>();
+            moreHeroes.onClick.AddListener(OpenMemberHeroes);
             start.interactable = true;
             start.onClick.AddListener(() => Confirmed?.Invoke());
             playerDetail.BindEdit(() => EditPlayer?.Invoke(selectedMember));
-            playerDetail.BindListing(member => ListingRequested?.Invoke(member));
             staffDetail.BindEdit(role => EditStaff?.Invoke(role));
             coach.BindSelection(() => ShowStaff(Detail.Coach));
             observer.BindSelection(() => ShowStaff(Detail.Observer));
@@ -81,6 +96,9 @@ namespace ESportsClub.Club
         private void ShowLineup(LegacyOpeningLeague state, string competition, Color[] badgePalette,
             DateTime day, bool readOnly)
         {
+            // Capture the authored labels before a club name or player identity is assigned.
+            refreshCaptions ??= LegacyTitleGameSettings.BindCaptions(gameObject);
+            refreshCaptions();
             league = state;
             viewDate = day;
             selectedMember = 0;
@@ -108,6 +126,19 @@ namespace ESportsClub.Club
 
         internal void RefreshPlayerEdits() => ShowMembers();
 
+        internal void ReturnToContract(int memberId)
+        {
+            // The profile may have opened on a reserve, or the manager may have changed the lineup.
+            var player = league.AllPlayerMembers.FirstOrDefault(item => item.Id == memberId);
+            if (player == null)
+            {
+                ShowMembers();
+                return;
+            }
+            RefreshCards();
+            ShowMailMemberDetail(player);
+        }
+
         internal void RefreshStaffEdits()
         {
             StaffCard(coach, Detail.Coach);
@@ -132,7 +163,7 @@ namespace ESportsClub.Club
                 card.Show(current.Staff, viewDate, league.StaffRecruitment.BirthDateOn(current.Staff, viewDate));
         }
 
-        private void ShowMembers()
+        private void RefreshCards()
         {
             var lineup = league.PlayerTeam.Members;
             members ??= CreateMemberCards(MembersPerRow);
@@ -143,6 +174,12 @@ namespace ESportsClub.Club
                 if (active)
                     members[i].Show(lineup[i].Draft, viewDate, league.RatingMagnification, PositionLabel);
             }
+        }
+
+        private void ShowMembers()
+        {
+            RefreshCards();
+            var lineup = league.PlayerTeam.Members;
             if (lineup.Count == 0)
                 playerDetail.SetVisible(false);
             else if (selectedDetail == Detail.Player)
@@ -157,6 +194,33 @@ namespace ESportsClub.Club
             playerDetail.SetVisible(true);
             playerDetail.SetPlayerClub(league.PlayerTeam, league.IdentityEditConfig.Colors);
             playerDetail.Show(league.PlayerTeam.Members[index], league, PositionLabel, viewDate);
+            BindMemberHeroes(league.PlayerTeam.Members[index]);
+        }
+
+        private void BindMemberHeroes(LegacyOpeningLeague.LeagueMember member)
+        {
+            heroPoolOwner = league.GameType == LegacyOpeningConfig.Game.MOBA && member != null &&
+                league.AllPlayerMembers.Contains(member) ? member : null;
+            moreHeroes.interactable = heroPoolOwner != null;
+        }
+
+        private void OpenMemberHeroes()
+        {
+            if (!moreHeroes.isActiveAndEnabled || !moreHeroes.IsInteractable() || heroPoolOwner == null ||
+                !league.AllPlayerMembers.Contains(heroPoolOwner))
+                return;
+            if (heroPool == null)
+            {
+                heroPool = Instantiate(Resources.Load<LegacyOpeningMobaPickSelector>("UI/Club/moba_pick_preferences"),
+                    transform, false);
+                heroPool.name = "Team Member Hero Pool";
+                heroPool.GetComponent<Image>().raycastTarget = true;
+                heroPool.gameObject.AddComponent<CanvasGroup>().ignoreParentGroups = true;
+                heroPool.Closed += () => SetInputEnabled(true);
+            }
+            heroPool.transform.SetAsLastSibling();
+            heroPool.InspectPool(league, heroPoolOwner);
+            SetInputEnabled(false);
         }
 
         internal void ShowRetiredMemberDetail(LegacyOpeningLeague.RetirementNotice notice)
@@ -166,6 +230,53 @@ namespace ESportsClub.Club
             playerDetail.SetVisible(true);
             playerDetail.SetPlayerClub(league.GetMatchTeam(notice.Member.TeamId), league.IdentityEditConfig.Colors);
             playerDetail.Show(notice.Member, league, PositionLabel, notice.Day, retired: true);
+            BindMemberHeroes(null);
+            if (ProfileOnly)
+                profileHeading.text = notice.Member.Draft.PlayerIdentity.Nickname;
+        }
+
+        private Text profileHeading;
+        internal bool ProfileOnly => profileHeading != null;
+
+        internal void UseProfileSidebar()
+        {
+            if (ProfileOnly)
+                return;
+            // UITeamMember is a side sheet. The setup cards, reroll controls and opaque backdrop stay in team setup.
+            foreach (string path in new[] { "Title", "Player", "Coach", "Observer", "Image", "Bg (1)", "Buttons" })
+                transform.Find(path).gameObject.SetActive(false);
+            var shade = transform.Find("Bg").GetComponent<Image>();
+            shade.sprite = null;
+            shade.color = new Color(0f, 0f, 0f, .5f);
+            shade.raycastTarget = true;
+
+            var panel = (RectTransform)Instantiate(Resources.Load<GameObject>("UI/Club/fps_lineup_profile_frame"),
+                transform, false).transform;
+            panel.name = "Team Member Profile";
+            panel.anchorMin = panel.anchorMax = new Vector2(1f, .5f);
+            panel.anchoredPosition = new Vector2(-246, -7);
+            back = panel.Find("Btn_Close").GetComponent<Button>();
+            back.name = "Close Team Member";
+            back.onClick.AddListener(() => Back?.Invoke());
+            profileHeading = panel.Find("Title/Text").GetComponent<Text>();
+            profileHeading.supportRichText = false;
+            profileHeading.resizeTextForBestFit = true;
+            profileHeading.resizeTextMinSize = 12;
+            profileHeading.resizeTextMaxSize = profileHeading.fontSize;
+
+            var body = (RectTransform)transform.Find("Detail");
+            body.SetParent(panel, false);
+            body.anchorMin = body.anchorMax = new Vector2(.5f, .5f);
+            body.anchoredPosition = Vector2.zero;
+            body.sizeDelta = panel.sizeDelta;
+            var player = (RectTransform)body.Find("Member");
+            foreach (Transform section in body)
+                section.gameObject.SetActive(section == player);
+            player.anchorMin = player.anchorMax = Vector2.one * .5f;
+            player.anchoredPosition = Vector2.zero;
+            var view = (RectTransform)player.Find("Scroll View");
+            view.anchoredPosition = new Vector2(232.5f, -461.5f);
+            view.sizeDelta = new Vector2(435, 807);
         }
 
         internal void ShowMailMemberDetail(LegacyOpeningLeague.LeagueMember member)
@@ -176,6 +287,15 @@ namespace ESportsClub.Club
             var club = member.TeamId == 0 ? league.PlayerTeam : league.GetMatchTeam(member.TeamId);
             playerDetail.SetPlayerClub(club, league.IdentityEditConfig.Colors);
             playerDetail.Show(member, league, PositionLabel, viewDate);
+            BindMemberHeroes(member);
+            if (ProfileOnly)
+                profileHeading.text = member.Draft.PlayerIdentity.Nickname;
+        }
+
+        internal void ShowEndorser(LegacyOpeningLeague.LeagueMember member)
+        {
+            ShowMailMemberDetail(member);
+            playerDetail.ShowOverview();
         }
 
         private void ShowStaff(Detail role)
@@ -184,11 +304,14 @@ namespace ESportsClub.Club
             bool isCoach = role == Detail.Coach;
             if (StaffFor(role) is not { } appointment)
             {
-                ShowMemberDetail(selectedMember);
+                staffDetail.gameObject.SetActive(false);
+                selectedDetail = Detail.Player;
+                ShowMembers();
                 return;
             }
             playerDetail.SetVisible(false);
-            staffDetail.Show(appointment, viewDate, isCoach, league.StaffRecruitment.BirthDateOn(appointment.Staff, viewDate));
+            staffDetail.Show(appointment, viewDate, isCoach, league.GameType == LegacyOpeningConfig.Game.FPS,
+                league.StaffRecruitment.BirthDateOn(appointment.Staff, viewDate), league.IdentityEditConfig);
         }
 
         private LegacyRosterCard[] CreateMemberCards(int count)
@@ -221,7 +344,7 @@ namespace ESportsClub.Club
             int index = Array.IndexOf(positionKeys, position);
             if (index < 0)
                 throw new InvalidOperationException($"Missing original opening label for MOBA position '{position}'.");
-            return positionLabels[index];
+            return LegacyTitleGameSettings.Position(position, positionLabels[index]);
         }
     }
 }

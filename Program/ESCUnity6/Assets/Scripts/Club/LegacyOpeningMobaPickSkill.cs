@@ -9,6 +9,13 @@ namespace ESportsClub.Club
         [SerializeField] private Image typeIcon, targetIcon;
         [SerializeField] private LegacyRosterSegmentedBar stars;
 
+        internal void EnableHint()
+        {
+            skillName.raycastTarget = targetIcon.raycastTarget = true;
+            if (typeIcon != null)
+                typeIcon.raycastTarget = true;
+        }
+
         internal void Show(string name, Sprite type, Sprite target, int level)
         {
             skillName.text = name;

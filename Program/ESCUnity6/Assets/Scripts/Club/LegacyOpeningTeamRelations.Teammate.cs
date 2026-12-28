@@ -28,10 +28,10 @@ namespace ESportsClub.Club
 
         internal bool TryAnswerTeammate(AppearanceDialogue dialogue, int option)
         {
-            if (option is < 0 or > 2 || FindMember(dialogue.Member.Id) == null ||
-                !players.TryGetValue(dialogue.Member.Id, out var player) || player.concern != Concern.Teammate || player.angry ||
-                player.teammate is not { pending: true } concern || concern.startedTicks != dialogue.Day.Ticks)
+            if (option is < 0 or > 2 || !CurrentLineupReply(dialogue, Concern.Teammate))
                 return false;
+            var player = players[dialogue.Member.Id];
+            var concern = player.teammate;
             concern.pending = false;
             if (option != 2)
             {
@@ -40,6 +40,17 @@ namespace ESportsClub.Club
                 player.waitingUntilTicks = through.AddDays(ConcernDuration).Ticks;
             }
             return true;
+        }
+
+        internal int SquadSearchClaim(Member member, DateTime day)
+        {
+            // A later sale can leave several requirements unmet. Address the one
+            // the manager actually promised first, without replacing the ongoing event.
+            var market = league.ContractMarket;
+            if (players.TryGetValue(member.Id, out var state) && state.concern == Concern.Teammate &&
+                state.teammate is { promise: 1 } request && !market.SatisfiesTeammateClaim(member, request.claimId, day))
+                return request.claimId;
+            return market.MissingTeammateClaim(member, day);
         }
 
         private void UpdateTeammateConcerns(IReadOnlyDictionary<int, Member> owned)

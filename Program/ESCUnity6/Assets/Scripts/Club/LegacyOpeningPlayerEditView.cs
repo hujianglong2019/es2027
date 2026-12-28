@@ -29,12 +29,21 @@ namespace ESportsClub.Club
         [SerializeField] private int portraitsPerRow;
         [SerializeField] private float portraitStep, rowGap;
 
+        // Reuse the original labels without mounting a second editor or retaining its prefab.
+        private static readonly Lazy<System.Collections.Generic.Dictionary<string, string>> NationNames = new(() =>
+            Resources.Load<GameObject>("UI/Club/team_member_edit").GetComponentInChildren<LegacyOpeningPlayerEditView>(true)
+                .nationLabels.ToDictionary(entry => entry.code, entry => entry.label, StringComparer.Ordinal));
+
+        internal static string ChineseNation(string code, string fallback) =>
+            !string.IsNullOrEmpty(code) && NationNames.Value.TryGetValue(code, out var name) ? name : fallback;
+
         private LegacyCreateClubConfig config;
         private LegacyOpeningEditNations nations;
         private LegacyOpeningPortraitGrid gallery;
         private PlayerEdit[] edits;
         private LegacyOpeningLeague league;
         private int selectedMember;
+        private Action refreshCaptions;
         private static readonly string[] Portraits = Enumerable.Range(1, LegacyRosterPortraits.PlayerPortraitCount)
             .Select(LegacyRosterPortraits.PlayerPortraitFilename).OrderBy(filename => filename, StringComparer.Ordinal).ToArray();
 
@@ -60,6 +69,8 @@ namespace ESportsClub.Club
 
         internal void Show(LegacyOpeningLeague state, int index)
         {
+            refreshCaptions ??= LegacyTitleGameSettings.BindCaptions(gameObject);
+            refreshCaptions();
             league = state;
             edits = league.CapturePlayerEdits();
             if (edits.Length > roster.Length)

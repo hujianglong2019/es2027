@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 
 namespace ESportsClub.Club
 {
@@ -13,6 +14,8 @@ namespace ESportsClub.Club
             public int memberId, poolLeague, recycleDays;
             public long dayTicks;
             public bool read, special;
+            public bool terminated;
+            public long terminationFee;
             public float experience;
             public float[] abilities;
 
@@ -55,16 +58,75 @@ namespace ESportsClub.Club
             var expired = AllPlayerMembers.Where(member => IsContractEnding(member, day)).ToArray();
             foreach (var member in expired)
             {
-                if (!RemoveRegisteredPlayer(member, day))
+                if (!RemoveContractPlayer(member, day))
                     continue;
-                AddContractDeparture(member, new SavedContractDeparture
-                {
-                    memberId = member.Id, dayTicks = day.Ticks, poolLeague = GetEnrolledLeagueId(day),
-                    recycleDays = FreeAgentLifetime(member.Id), special = member.Draft.TemplateId is 1999999 or 2999999,
-                    experience = member.Experience, abilities = member.Draft.Abilities.ToArray()
-                });
+                AddContractDeparture(member, DepartureRecord(member, day));
             }
         }
+
+        private SavedContractDeparture DepartureRecord(LeagueMember member, DateTime day) => new()
+        {
+            memberId = member.Id, dayTicks = day.Date.Ticks, poolLeague = GetEnrolledLeagueId(day),
+            recycleDays = FreeAgentLifetime(member.Id), special = member.Draft.TemplateId is 1999999 or 2999999,
+            experience = member.Experience, abilities = member.Draft.Abilities.ToArray()
+        };
+
+        internal string TerminationBlock(LeagueMember member, DateTime day)
+        {
+            if (Stage != OpeningStage.Confirmed || member == null || !AllPlayerMembers.Contains(member))
+                return Localize("该选手已不在队中。", "This player is no longer on your roster.");
+            if (MobaLineupLocked)
+                return Localize("备赛或比赛期间阵容已锁定。", "Roster locked for the match.");
+            var current = ContractAt(member, day);
+            if (day.Date < current.StartDate || day.Date > current.EndDate || current.Penalty < 0)
+                return Localize("当前没有生效的合同。", "No active contract.");
+            if (CanAffordCash(current.Penalty))
+                return "";
+            string shortfall = FormatMoney(current.Penalty - Balance);
+            return Localize($"资金不足，违约金还差 {shortfall}。", $"Insufficient funds. You need another {shortfall}.");
+        }
+
+        private static string TerminationTitle(LeagueMember member) =>
+            member.Draft.PlayerIdentity.Nickname + " 终止合同赔偿违约金";
+
+        private bool RemoveContractPlayer(LeagueMember member, DateTime day)
+        {
+            if (RunningMobaDraft != null && PlayerTeam.Members.Contains(member))
+                return false;
+            // Resolve friendships before removing either the player or their relationship entries.
+            teamRelations?.ApplyTerminationMood(member.Id, day);
+            return RemoveRegisteredPlayer(member, day);
+        }
+
+        internal bool TryTerminatePlayer(LeagueMember member, DateTime day, long quotedFee)
+        {
+            day = day.Date;
+            if (IsReplayingFinance || TerminationBlock(member, day).Length != 0 ||
+                quotedFee != ContractAt(member, day).Penalty)
+                return false;
+            var record = DepartureRecord(member, day);
+            record.terminated = record.read = true;
+            record.terminationFee = quotedFee;
+            if (!RemoveContractPlayer(member, day))
+                return false;
+            contractMarket?.CancelPendingContract(member, day);
+            if (ActiveListing(member.Id) is { } listing)
+                listing.closedTicks = day.Ticks;
+            PostCash(day, LegacyOpeningFinanceLedger.Kind.Transfer, -quotedFee, TerminationTitle(member));
+            AddContractDeparture(member, record);
+            return true;
+        }
+
+        // EMDataFunctionTransferContract.JustBeenFiredByPlayer lasts 30 days, including
+        // when another club has already picked up the released free agent.
+        internal bool RecentlyTerminated(int id, DateTime day) => contractDepartures.Any(item =>
+            item.Record.terminated && item.Member.Id == id && item.Day <= day.Date && day.Date < item.Day.AddDays(30));
+
+        internal bool LeftClubBetween(int id, DateTime start, DateTime end) =>
+            contractDepartures.Any(item => item.Member.Id == id && item.Day >= start && item.Day <= end) ||
+            retiredPlayers.Any(item => item.Member.Id == id && item.Day >= start && item.Day <= end) ||
+            outgoingSales.Any(item => item.Sold && item.memberId == id &&
+                item.closedTicks >= start.Ticks && item.closedTicks <= end.Ticks);
 
         private int FreeAgentLifetime(int memberId) => new Random(unchecked((unitySeed * 397) ^ memberId)).Next(30, 90);
 
@@ -119,6 +181,8 @@ namespace ESportsClub.Club
             {
                 if (item.memberId <= 0 || !ids.Add((item.memberId, item.dayTicks)) || item.dayTicks < previous ||
                     item.dayTicks > checkpoint.Date.Ticks || item.dayTicks % TimeSpan.TicksPerDay != 0 ||
+                    (item.terminated ? !item.read || item.terminationFee < 0 || item.recycleDays != FreeAgentLifetime(item.memberId)
+                        : item.terminationFee != 0) ||
                     (item.recycleDays != 0 && (item.recycleDays is < 30 or > 89 || !LeagueOptions.Any(option => option.Id == item.poolLeague))))
                     throw new InvalidDataException("Invalid contract departure in the club journal.");
                 previous = item.dayTicks;
@@ -134,13 +198,31 @@ namespace ESportsClub.Club
                 if (contractDepartures.Any(departure => departure.Member.Id == item.memberId && departure.Day == day))
                     continue;
                 var member = AllPlayerMembers.FirstOrDefault(player => player.Id == item.memberId);
-                if (member == null || lineup.Contains(item.memberId) || !IsContractEnding(member, day))
-                    throw new InvalidDataException("The saved player departure does not match an expired club contract.");
-
-                DiscardReplayedPlayerRegistration(item.memberId);
-                AddContractDeparture(member, item);
+                if (member == null || lineup.Contains(item.memberId))
+                    throw new InvalidDataException("The saved player departure does not match the club roster.");
+                RestoreContractDeparture(member, item);
             }
             contractDepartureReplay = Array.Empty<SavedContractDeparture>();
+        }
+
+        // AI free-agent signings can consume the departure before the final lineup is restored.
+        private void RestoreContractDeparture(LeagueMember member, SavedContractDeparture item)
+        {
+            if (item.terminated)
+            {
+                var terms = ContractAt(member, item.Day);
+                if (item.Day < terms.StartDate || item.Day > terms.EndDate || terms.Penalty != item.terminationFee ||
+                    item.poolLeague != GetEnrolledLeagueId(item.Day) ||
+                    outgoingSales.Concat(outgoingSalesReplay).Any(row => row.memberId == member.Id &&
+                        row.postedTicks <= item.dayTicks && (row.closedTicks == 0 || row.closedTicks > item.dayTicks)))
+                    throw new InvalidDataException("Invalid saved player termination or fee.");
+                PostCash(item.Day, LegacyOpeningFinanceLedger.Kind.Transfer, -terms.Penalty, TerminationTitle(member));
+                contractMarket?.CancelPendingContract(member, item.Day);
+            }
+            else if (!IsContractEnding(member, item.Day))
+                throw new InvalidDataException("The saved player departure does not match an expired club contract.");
+            AddContractDeparture(member, item);
+            DiscardReplayedPlayerRegistration(item.memberId);
         }
 
         private void DiscardReplayedPlayerRegistration(int memberId)
@@ -148,7 +230,7 @@ namespace ESportsClub.Club
             Recruitment.RemoveReserve(memberId);
             var team = PlayerTeam;
             if (team.Members.Any(player => player.Id == memberId))
-                slots[config.PlayerSlotIndex] = team.WithMembers(team.Members.Where(player => player.Id != memberId).ToArray());
+                PlayerSlot = team.WithMembers(team.Members.Where(player => player.Id != memberId).ToArray());
         }
     }
 }

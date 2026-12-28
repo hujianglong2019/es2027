@@ -12,10 +12,14 @@ using static ESportsClub.Club.LegacyOpeningConfig;
 
 namespace ESportsClub.Club
 {
-    /// <summary>Original MOBA world cup calendar, qualification and bracket. The caller supplies actual league rankings and results.</summary>
+    /// <summary>Original world cup calendar, qualification and bracket. The caller supplies actual league rankings and results.</summary>
     public sealed class LegacyOpeningWorldCup
     {
         public const int MidSeason = 37, GlobalFinals = 38;
+        public const int FpsMidSeason = 1037, FpsGlobalFinals = 1038;
+
+        internal static bool Supports(Game game, int id) => game == Game.FPS
+            ? id is FpsMidSeason or FpsGlobalFinals : id is MidSeason or GlobalFinals;
 
         public readonly struct Match
         {
@@ -43,15 +47,16 @@ namespace ESportsClub.Club
             internal readonly int[] Days, Formats;
             internal readonly int TeamCount;
 
-            internal Phase(LuaTable row, bool groups, IReadOnlyDictionary<string, int> leagues)
+            internal Phase(LuaTable row, bool groups, int knockoutFormat, IReadOnlyDictionary<string, int> leagues)
             {
-                const string context = "CfgCupPhase for a MOBA world cup";
+                const string context = "CfgCupPhase for a world cup";
                 var seeds = Strings(row, "teams", context);
                 Seeds = seeds.Select(seed => ReadSeed(seed, groups, leagues)).ToArray();
                 Days = Integers(row, "roundDay", context);
                 Formats = Strings(row, "system", context).Select(format => format switch
                 {
                     "BO1" => 1,
+                    "BO3" => 3,
                     "BO5" => 5,
                     _ => throw new InvalidDataException("Unexpected original world cup format.")
                 }).ToArray();
@@ -62,11 +67,11 @@ namespace ESportsClub.Club
                     TeamCount < 2 || TeamCount % 2 != 0 || Seeds.Length != TeamCount ||
                     Days.Length == 0 || Days.Length != Formats.Length || Days[0] < 0 ||
                     !Days.SequenceEqual(Days.OrderBy(day => day)) ||
-                    Formats.Any(format => format != (groups ? 1 : 5)) ||
+                    Formats.Any(format => format != (groups ? 1 : knockoutFormat)) ||
                     (groups ? Days.Length != Math.Max(1, cycles) * (TeamCount - 1) :
                         cycles != 0 || Days.Length > 3 || TeamCount != (1 << Days.Length) ||
                         Integer(row, "randomBye", context) != 0 || Days.Distinct().Count() != Days.Length))
-                    throw new InvalidDataException("Invalid original MOBA world cup phase.");
+                    throw new InvalidDataException("Invalid original world cup phase.");
             }
         }
 
@@ -79,25 +84,28 @@ namespace ESportsClub.Club
         public DateTime QualificationDate { get; }
         public IReadOnlyDictionary<int, int> RequiredLeagueRanks { get; }
         public IReadOnlyList<DateTime> KnockoutDates { get; }
+        internal int KnockoutBestOf => knockout.Formats[0];
+        internal bool HasWildcard => groups.Any(group => group.Seeds.Any(seed => seed.Source == Source.Wildcard));
 
-        private LegacyOpeningWorldCup(int id, int year, LuaTable cup, LuaTable phases, IReadOnlyDictionary<string, int> leagues)
+        private LegacyOpeningWorldCup(int id, int year, Game game, LuaTable cup, LuaTable phases, IReadOnlyDictionary<string, int> leagues)
         {
             Id = id;
             Name = cup.Get<string>("nameCN");
-            const string context = "CfgCup for a MOBA world cup";
+            const string context = "CfgCup for a world cup";
+            bool fps = game == Game.FPS;
             using var layout = Table(cup, "phase", context);
             using var groupIds = Table(layout, 1, context);
             using var knockoutIds = Table(layout, 2, context);
             int[] cycle = Integers(cup, "cycle", context);
-            if (cup.Get<string>("game") != "MOBA" || cup.Get<string>("type") != "WORLD" || string.IsNullOrWhiteSpace(Name) ||
+            if (cup.Get<string>("game") != game.ToString() || cup.Get<string>("type") != "WORLD" || string.IsNullOrWhiteSpace(Name) ||
                 layout.Length != 2 || groupIds.Length == 0 || knockoutIds.Length != 1 ||
                 cycle.Length != 2 || cycle[1] <= 0 || year < cycle[0] || (year - cycle[0]) % cycle[1] != 0)
-                throw new InvalidDataException("Invalid original MOBA world cup edition.");
+                throw new InvalidDataException("Invalid original world cup edition.");
 
             Phase ReadPhase(LuaTable ids, int slot, bool group)
             {
                 using var row = Table(phases, Integer(ids, slot, context), "CfgCupPhase");
-                return new Phase(row, group, leagues);
+                return new Phase(row, group, fps ? 3 : 5, leagues);
             }
 
             groups = Enumerable.Range(1, groupIds.Length).Select(slot => ReadPhase(groupIds, slot, true)).ToArray();
@@ -107,7 +115,7 @@ namespace ESportsClub.Club
                 knockout.Seeds.Any(seed => seed.Source == Source.OverallRank ? seed.Rank > groupSeeds.Length :
                     seed.Pool >= groups.Length || seed.Rank > groups[seed.Pool].TeamCount))
                 throw new InvalidDataException("Invalid original world cup qualification slots.");
-            FirstMatch = new DateTime(year, 1, 1, 11, 0, 0).AddDays(Integer(cup, "date", context));
+            FirstMatch = new DateTime(year, 1, 1, fps ? 8 : 11, 0, 0).AddDays(Integer(cup, "date", context));
             // EMGame builds the forced entrants on the first day of the cup's month, before the first match date.
             QualificationDate = new DateTime(year, FirstMatch.Month, 1);
             var knockoutStart = FirstMatch.AddDays(groups.Max(group => group.Days[^1]) + 1);
@@ -119,7 +127,8 @@ namespace ESportsClub.Club
 
         public static LegacyOpeningWorldCup Load(int cupId, int year)
         {
-            if (cupId is not (MidSeason or GlobalFinals))
+            Game game = cupId is FpsMidSeason or FpsGlobalFinals ? Game.FPS : Game.MOBA;
+            if (!Supports(game, cupId))
                 throw new ArgumentOutOfRangeException(nameof(cupId));
             const string resource = "Configuration/LegacyOpening/CfgCompetition.lua";
             using var lua = new LuaEnv();
@@ -134,14 +143,16 @@ namespace ESportsClub.Club
             {
                 using (row)
                 {
-                    if (row.Get<string>("type") != "MOBALEAGUE")
+                    if (row.Get<string>("type") != game + "LEAGUE")
                         return;
                     string division = row.Get<string>("division");
+                    if (game == Game.FPS)
+                        division = division switch { "NASA" => "NA", "AFME" => "AF", _ => division };
                     int level = Integer(row, "level", "CfgCompetition");
                     leagues.Add(division + level.ToString(CultureInfo.InvariantCulture), id);
                 }
             });
-            return new LegacyOpeningWorldCup(cupId, year, cup, phases, leagues);
+            return new LegacyOpeningWorldCup(cupId, year, game, cup, phases, leagues);
         }
 
         private static Seed ReadSeed(string seed, bool groups, IReadOnlyDictionary<string, int> leagues)
@@ -180,7 +191,7 @@ namespace ESportsClub.Club
             if (ranked.Any(team => team < 0) || entered.Count != ranked.Length)
                 throw new ArgumentException("World cup ranked slots must refer to distinct real teams.", nameof(leagueRanks));
 
-            bool usesWildcard = groups.Any(group => group.Seeds.Any(seed => seed.Source == Source.Wildcard));
+            bool usesWildcard = HasWildcard;
             var pool = usesWildcard ? allMobaTeams?.ToList() : null;
             if (usesWildcard)
             {

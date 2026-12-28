@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using UnityEngine;
 
 namespace ESportsClub.Club
@@ -7,6 +8,9 @@ namespace ESportsClub.Club
     public sealed partial class LegacyOpeningHomeView
     {
         private GameObject fpsPregame, fpsResult;
+        private LegacyOpeningFpsCupView fpsCup;
+        private LegacyOpeningLeagueSponsorView fpsPlayoffSponsors;
+        private Action refreshPlayoffSponsors;
         private LegacyOpeningFpsSpectatorView fpsSpectator;
         private LegacyOpeningFpsMapDraft fpsMapDraft;
         private LegacyOpeningFpsDaggerView fpsKnife;
@@ -18,6 +22,25 @@ namespace ESportsClub.Club
             fpsMapDraft?.Advance(Time.unscaledDeltaTime);
             fpsKnife?.Advance(Time.unscaledDeltaTime);
             fpsSpectator?.Advance(Time.unscaledDeltaTime);
+        }
+
+        private void EnterFpsFixture(LegacyOpeningLeague.PlayerFixture fixture)
+        {
+            if (advancing != null || fpsSpectator != null || fpsResult != null || fpsMapDraft != null ||
+                fpsKnife != null || fixture == null || league.GameType != LegacyOpeningConfig.Game.FPS ||
+                league.GetDuePlayerFixture(currentDate, isFixtureFinished) != fixture)
+                return;
+
+            if (FixtureEntryRequirement() != null)
+            {
+                schedule?.Close();
+                if (league.WelcomeMail is { IsRead: false } || league.MandatoryClubMailPending)
+                    OpenRequiredMail();
+                else
+                    OpenRecruitment();
+                return;
+            }
+            TryShowMatchDay(currentDate, isFixtureFinished);
         }
 
         private bool ShowFpsMatchDay(DateTime day, Predicate<LegacyOpeningLeague.PlayerFixture> isFinished)
@@ -35,18 +58,100 @@ namespace ESportsClub.Club
         private void ShowFpsPregame(LegacyOpeningLeague.PlayerFixture fixture, Action start)
         {
             CloseFpsPregame();
+            if (fixture is { IsCup: true })
+                fpsCup = new LegacyOpeningFpsCupView(league, fixture, () => OpenBusiness(fixture),
+                    () => ShowPregameCupDetails(fixture));
             fpsPregame = LegacyOpeningFpsPresentation.ShowPregame(transform, league, fixture, start,
-                () => CheckpointChanged?.Invoke(currentDate), currentDate);
+                () => CheckpointChanged?.Invoke(currentDate), currentDate,
+                fpsCup, game => ShowSavedFpsResult(game));
+            if (fixture is { IsPromotionPlayoff: true, IsRelegationPlayoff: false })
+                refreshPlayoffSponsors = LegacyOpeningFpsPresentation.BindPlayoffSponsors(
+                    fpsPregame.transform, league, fixture, currentDate, OpenSponsors);
+
+            void OpenSponsors()
+            {
+                if (fpsPregame == null || fpsMapDraft != null || fpsKnife != null || fpsSpectator != null ||
+                    fpsResult != null || league.GetFpsMatchResult(fixture) != null)
+                    return;
+                fpsPlayoffSponsors ??= new LegacyOpeningLeagueSponsorView(transform, funds.font,
+                    OnClubMailSettlement, CloseSponsors, CloseSponsors);
+                fpsPlayoffSponsors.ShowForPlayoff(league, currentDate);
+                OnClubMailSettlement();
+            }
+
+            void CloseSponsors()
+            {
+                fpsPlayoffSponsors.Close();
+                refreshPlayoffSponsors?.Invoke();
+            }
+        }
+
+        private void ShowPregameCupDetails(LegacyOpeningLeague.PlayerFixture fixture)
+        {
+            if (!fixture.IsWorldCup)
+            {
+                CupBrowser.ShowEdition(league, currentDate,
+                    league.GetOpeningCupEdition(fixture.CompetitionId, fixture.SeasonId / 1000000));
+                return;
+            }
+
+            string project = league.GameType == LegacyOpeningConfig.Game.MOBA ? "MOBA" : "FPS";
+            var panel = LegacyOpeningScheduleView.Rect($"{project} World Cup Details", transform, Vector2.zero, Vector2.one);
+            panel.gameObject.AddComponent<UnityEngine.UI.Image>().color = new Color32(12, 21, 33, 255);
+            var calendar = new LegacyOpeningWorldCupView(panel, date.font);
+            calendar.ShowEdition(league, currentDate, fixture.CompetitionId);
+            LegacyOpeningBusinessView.AddButton($"Back To {project} Cup", panel, date.font,
+                LegacyTitleGameSettings.Localize("返回", "Back"), new Vector2(.84f, .9f), new Vector2(.97f, .97f),
+                () =>
+                {
+                    panel.gameObject.SetActive(false);
+                    Destroy(panel.gameObject);
+                });
         }
 
         private void OpenFpsMapDraft(LegacyOpeningLeague.PlayerFixture fixture)
         {
             if (fpsMapDraft != null || fpsSpectator != null || fpsResult != null || fpsKnife != null ||
+                fpsPlayoffSponsors?.IsOpen == true ||
                 fixture != league.GetDuePlayerFixture(currentDate, isFixtureFinished))
                 return;
-            int seed = unchecked((int)fixture.Date.Ticks ^ fixture.Team1Id * 397 ^ fixture.Team2Id ^ fixture.MatchId);
-            fpsMapDraft = new LegacyOpeningFpsMapDraft(transform.parent, league, fixture, seed,
-                mapId => OpenFpsKnifeRound(fixture, seed, mapId));
+            if (fixture.IsPromotionPlayoff && league.HasPendingSponsorMail)
+            {
+                OpenRequiredMail();
+                return;
+            }
+            int seed = league.FpsMapSeed(fixture);
+            if (league.NextFpsSeriesMap(fixture) is int nextMap)
+            {
+                OpenFpsKnifeRound(fixture, seed, nextMap);
+                fpsPregame.SetActive(false);
+                LockFpsHome();
+                if (fixture.IsCup)
+                    CheckpointChanged?.Invoke(currentDate);
+                return;
+            }
+            void PauseVeto()
+            {
+                CloseFpsMapDraft();
+                ReturnToFpsPreparation();
+            }
+
+            fpsMapDraft = new LegacyOpeningFpsMapDraft(transform.parent, league, fixture,
+                () => CheckpointChanged?.Invoke(currentDate), PauseVeto, (maps, prepareFirst) =>
+            {
+                if (fixture != league.GetDuePlayerFixture(currentDate, isFixtureFinished) ||
+                    !league.TrySetFpsSeriesMaps(fixture, maps))
+                    return;
+                if (prepareFirst)
+                {
+                    if (fixture.IsCup)
+                        league.CupSponsors.Lock(fixture);
+                    PauseVeto();
+                    return;
+                }
+                OpenFpsKnifeRound(fixture, seed, maps[0]);
+                CheckpointChanged?.Invoke(currentDate);
+            });
             fpsPregame.SetActive(false);
             LockFpsHome();
         }
@@ -64,6 +169,8 @@ namespace ESportsClub.Club
                 return;
             fpsKnife = new LegacyOpeningFpsDaggerView(transform.parent, league, fixture, seed, mapId,
                 (firstOnDefense, configureOpeningRound) => StartFpsMatch(fixture, seed, mapId, firstOnDefense, configureOpeningRound));
+            if (fixture.IsCup)
+                league.CupSponsors.Lock(fixture);
             CloseFpsMapDraft();
         }
 
@@ -107,11 +214,12 @@ namespace ESportsClub.Club
                         continueButton.interactable = true;
                         UpdateUnread();
                         CheckpointChanged?.Invoke(currentDate);
-                        var result = league.GetFpsMatchResult(fixture);
-                        fpsResult = LegacyOpeningFpsPresentation.ShowResult(transform.parent, league, result,
-                            FinishFpsResult, result.Replay == null ? null : () => OpenFpsReplay(result));
+                        var result = league.GetFpsGames(fixture).Last();
+                        ShowFpsMapResult(result, live: true);
                     },
                     CloseFpsSpectator, configureOpeningRound: configureOpeningRound, firstOnDefense: firstOnDefense);
+                if (configureOpeningRound && fpsKnife?.OpeningTacticId is int tacticId)
+                    fpsSpectator.PreviewOpeningTactic(tacticId);
                 CloseFpsKnifeRound();
                 CloseFpsPregame();
                 LockFpsHome();
@@ -130,9 +238,27 @@ namespace ESportsClub.Club
                 UnlockFpsHome();
         }
 
-        private void FinishFpsResult()
+        private void ReturnToFpsPreparation()
+        {
+            CloseFpsPregame();
+            UnlockFpsHome();
+            if (TryShowMatchDay(currentDate, isFixtureFinished))
+                return;
+            CheckpointChanged?.Invoke(currentDate);
+            if (league.MandatoryClubMailPending)
+                OpenRequiredMail();
+            else if (league.NeedsStartingPlayers)
+                OpenRecruitment();
+        }
+
+        private void FinishFpsResult(LegacyOpeningLeague.PlayerFixture fixture)
         {
             CloseFpsResult();
+            if (league.NextFpsSeriesMap(fixture) is int nextMap)
+            {
+                OpenFpsKnifeRound(fixture, league.FpsMapSeed(fixture), nextMap);
+                return;
+            }
             UnlockFpsHome();
             TryShowMatchDay(currentDate, isFixtureFinished);
         }
@@ -140,21 +266,99 @@ namespace ESportsClub.Club
         private bool ShowSavedFpsResult(LegacyOpeningFpsMatchResult result)
         {
             if (fpsResult != null || fpsSpectator != null || fpsMapDraft != null || fpsKnife != null || result == null ||
-                league.GetFpsMatchResult(result.Fixture) != result)
+                !league.GetFpsGames(result.Fixture).Contains(result))
                 return false;
-            fpsResult = LegacyOpeningFpsPresentation.ShowResult(transform.parent, league, result, () =>
-            {
-                CloseFpsResult();
-                UnlockFpsHome();
-            }, result.Replay == null ? null : () => OpenFpsReplay(result));
+            ShowFpsMapResult(result, live: false);
             LockFpsHome();
             return true;
         }
 
-        private void OpenFpsReplay(LegacyOpeningFpsMatchResult result)
+        private void ShowFpsMapResult(LegacyOpeningFpsMatchResult result, bool live)
+        {
+            var fixture = result.Fixture;
+            GameObject page = null;
+            page = LegacyOpeningFpsPresentation.ShowResult(transform.parent, league, result, currentDate, Finish,
+                result.Replay == null ? null : Replay);
+            fpsResult = page;
+            int? nextMap = live ? league.NextFpsSeriesMap(fixture) : null;
+            if (fixture.BestOf > 1)
+                LegacyOpeningFpsPresentation.BindSeriesResult(page.transform, league, result, Select,
+                    nextMap.HasValue ? Prepare : null);
+            LegacyOpeningFpsPresentation.BindPlayoffBonus(page.transform, league, result, currentDate,
+                live ? ClaimBonus : null);
+            LegacyOpeningFpsPresentation.BindDevelopment(page.transform, league, result, nextMap, ApplyLineup);
+            if (!live)
+                LegacyOpeningFpsPresentation.Label(page.transform, "Btn_Finish/txt_timer").text =
+                    LegacyTitleGameSettings.Localize("返回", "Back");
+
+            // A report opened from history stays read-only even when the series is still in progress.
+            bool Current() => page != null && page == fpsResult && fpsSpectator == null;
+
+            void ClaimBonus(LegacyOpeningLeagueSponsors.Entry payment)
+            {
+                if (!live || !Current() || !page.activeInHierarchy || !page.GetComponent<CanvasGroup>().interactable ||
+                    !league.LeagueSponsors.TryClaim(payment, currentDate))
+                    return;
+                OnClubMailSettlement();
+            }
+
+            bool ApplyLineup(int slot, LegacyOpeningLeague.LeagueMember outgoing, LegacyOpeningLeague.LeagueMember incoming)
+            {
+                if (!Current() || !page.activeInHierarchy || !live || !nextMap.HasValue ||
+                    league.NextFpsSeriesMap(fixture) != nextMap ||
+                    fixture != league.GetDuePlayerFixture(currentDate, isFixtureFinished) ||
+                    !league.TryChangeFpsLineupOn(currentDate, slot, outgoing, incoming))
+                    return false;
+                CheckpointChanged?.Invoke(currentDate);
+                return true;
+            }
+
+            void Replay(LegacyOpeningFpsScorecard.Player focus, LegacyFpsHistoryPage history)
+            {
+                if (Current() && page.activeInHierarchy)
+                    StartFpsReplay(result, focus, history);
+            }
+
+            void Select(LegacyOpeningFpsMatchResult game)
+            {
+                if (!Current() || game == result || game.Fixture != fixture || !league.GetFpsGames(fixture).Contains(game))
+                    return;
+                CloseFpsResult();
+                ShowFpsMapResult(game, live);
+            }
+
+            void Prepare()
+            {
+                if (!Current() || !live || !league.NextFpsSeriesMap(fixture).HasValue ||
+                    fixture != league.GetDuePlayerFixture(currentDate, isFixtureFinished))
+                    return;
+                CloseFpsResult();
+                ReturnToFpsPreparation();
+            }
+
+            void Finish()
+            {
+                if (!Current())
+                    return;
+                if (live)
+                    FinishFpsResult(fixture);
+                else
+                {
+                    CloseFpsResult();
+                    UnlockFpsHome();
+                    if (fpsPregame != null && fpsPregame.activeSelf)
+                        pregameNav.SetSelected(true);
+                }
+            }
+        }
+
+        private void OpenFpsReplay(LegacyOpeningFpsMatchResult result) => StartFpsReplay(result, null);
+
+        private void StartFpsReplay(LegacyOpeningFpsMatchResult result, LegacyOpeningFpsScorecard.Player focus,
+            LegacyFpsHistoryPage history = LegacyFpsHistoryPage.Rounds)
         {
             if (result?.Replay == null || fpsSpectator != null || fpsMapDraft != null || fpsKnife != null ||
-                league.GetFpsMatchResult(result.Fixture) != result ||
+                !league.GetFpsGames(result.Fixture).Contains(result) ||
                 (fpsResult == null && !ShowSavedFpsResult(result)))
                 return;
 
@@ -168,6 +372,8 @@ namespace ESportsClub.Club
                             fpsResult.SetActive(true);
                     }, archive: result);
                 fpsResult.SetActive(false);
+                if (focus != null)
+                    fpsSpectator.OpenPlayerHistory(focus, history);
             }
             catch (InvalidDataException exception)
             {
@@ -195,6 +401,9 @@ namespace ESportsClub.Club
 
         private void CloseFpsPregame()
         {
+            fpsCup = null;
+            refreshPlayoffSponsors = null;
+            fpsPlayoffSponsors?.Close();
             if (fpsPregame == null)
                 return;
             CloseFpsPage(ref fpsPregame);

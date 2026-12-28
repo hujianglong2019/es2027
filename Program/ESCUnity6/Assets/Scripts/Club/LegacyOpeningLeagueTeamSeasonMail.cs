@@ -53,6 +53,30 @@ namespace ESportsClub.Club
 
         internal bool HasPendingTeamSeason => teamSeasons.Values.Any(item => item.Pending);
 
+        // A ledger credit has no season id. Don't link an ambiguous row to another season's sponsor.
+        internal TeamSeason RecordedTeamPrize(LegacyOpeningFinanceLedger.Entry cash)
+        {
+            if (cash.kind != LegacyOpeningFinanceLedger.Kind.TournamentPrize || cash.title != SeasonPrizeTitle ||
+                cash.amount <= 0)
+                return null;
+            TeamSeason match = null;
+            foreach (var item in teamSeasons.Values)
+            {
+                if (item.Pending || item.Data.claimedTicks != cash.dateTicks || item.Data.prize != cash.amount)
+                    continue;
+                if (match != null)
+                    return null;
+                match = item;
+            }
+            return match;
+        }
+
+        // The playoff may belong to another division. Only 904 carries the regular season id of 903.
+        internal TeamSeason TeamResultForBonus(LegacyOpeningLeagueSponsors.Entry payment, DateTime day) =>
+            payment.kind == LegacyOpeningLeagueSponsors.Funding.Promotion
+                ? VisibleTeamSeasons(day).FirstOrDefault(item => item.Data.season == payment.seasonId)
+                : null;
+
         internal bool TryClaim(TeamSeason season, DateTime day)
         {
             if (season == null || !season.Pending || day.Date < season.Day || day.Date > through ||

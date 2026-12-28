@@ -3,13 +3,14 @@ using System.Globalization;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
+using Fixture = ESportsClub.Club.LegacyOpeningLeague.PlayerFixture;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 
 namespace ESportsClub.Club
 {
-    internal sealed class LegacyOpeningScheduleView
+    internal sealed partial class LegacyOpeningScheduleView
     {
-        private static readonly Color Surface = new(0.10f, 0.15f, 0.23f, 1f);
-        private static readonly Color DaySurface = new(0.14f, 0.20f, 0.29f, 1f);
         private static readonly Color MatchSurface = new(0.17f, 0.29f, 0.41f, 1f);
         private static readonly Color TodaySurface = new(0.22f, 0.40f, 0.52f, 1f);
         private static readonly Color Muted = new(0.60f, 0.69f, 0.79f, 1f);
@@ -31,10 +32,10 @@ namespace ESportsClub.Club
         private readonly RectTransform panel, grid, weekdays;
         private readonly Font font;
         private readonly Text title, monthTitle, standingsToggleLabel;
-        private readonly Button previous, next, close;
+        private readonly Button previous, next, close, resumeFixture;
         private LegacyManagerTutorialOverlay tutorial;
         private GameObject monthTutorialTarget;
-        private readonly Button worldButton, cupButton;
+        private readonly Button cupButton;
         private readonly DayCell[] days = new DayCell[Columns * Rows];
         private readonly LegacyOpeningLeague.PlayerFixture[][] dayFixtures = new LegacyOpeningLeague.PlayerFixture[Columns * Rows][];
         private readonly Func<LegacyOpeningMobaResult, bool> showResult;
@@ -42,17 +43,22 @@ namespace ESportsClub.Club
         private LegacyOpeningStandingsView standings;
         private LegacyOpeningAiResultsView aiResults;
         private LegacyOpeningMatchDayView matchDay;
+        private LegacyOpeningLeague.PlayerFixture dueFixture;
+        private string entryCaption;
+        private Action<LegacyOpeningLeague.PlayerFixture> enterFixture;
         private LegacyOpeningWorldCupView worldCup;
         private LegacyOpeningMatchArchiveView archive;
         private bool standingsOpen, aiResultsOpen;
         private LegacyOpeningLeague league;
         private DateTime today, month, firstMonth, lastMonth;
         private DateTime calendarEnd;
+        private readonly Action refreshCaptions;
         private bool summerScheduleActive, spring2018ScheduleActive, summer2018ScheduleActive;
         private bool spring2019ScheduleActive, summer2019ScheduleActive, spring2020ScheduleActive, summer2020ScheduleActive, spring2021ScheduleActive, summer2021ScheduleActive;
         private bool spring2022ScheduleActive, summer2022ScheduleActive, spring2023ScheduleActive, summer2023ScheduleActive;
 
         internal bool IsOpen => root.activeInHierarchy;
+        internal Action OnDismissed { get; set; }
 
         internal LegacyOpeningScheduleView(Transform parent, Font font, Func<LegacyOpeningMobaResult, bool> showResult = null,
             Action showCup = null, Func<LegacyOpeningFpsMatchResult, bool> showFpsResult = null,
@@ -65,81 +71,118 @@ namespace ESportsClub.Club
             root = overlay.gameObject;
             root.AddComponent<Image>().color = new Color(0.035f, 0.05f, 0.08f, 0.74f);
 
-            panel = Rect("Schedule Panel", overlay, new Vector2(0.075f, 0.105f), new Vector2(0.925f, 0.895f));
-            panel.gameObject.AddComponent<Image>().color = Surface;
-            title = Label("Schedule Title", panel, font, "俱乐部赛程", 22, new Vector2(0.025f, 0.88f),
-                new Vector2(0.156f, 0.985f), TextAnchor.MiddleLeft);
-            monthTitle = Label("Month", panel, font, string.Empty, 24, new Vector2(0.40f, 0.88f), new Vector2(0.60f, 0.985f));
-            previous = MakeButton("Previous Month", panel, font, "‹", 0.35f, 0.39f, () => MoveMonth(-1));
-            next = MakeButton("Next Month", panel, font, "›", 0.61f, 0.65f, () => MoveMonth(1));
-            var standingsToggle = MakeButton("Toggle Standings", panel, font, "积分榜", 0.69f, 0.78f, ToggleStandings);
-            worldButton = MakeButton("Open World Cups", panel, font, "世界赛", 0.785f, 0.875f, OpenWorldCup);
+            // UICalendar owns the six-row month. UICenter supplies the title, month arrows and close control.
+            panel = LegacyOpeningSocialPanel.LoadPanel("club_calendar", overlay, "Schedule Panel", font);
+            panel.anchoredPosition = Vector2.zero;
+            LegacyOpeningSocialPanel.Shell(panel, font, "俱乐部赛程", "Schedule Title", "Close Schedule", () =>
+            {
+                var resume = OnDismissed;
+                Close();
+                resume?.Invoke();
+            }).gameObject.SetActive(false);
+            var shell = panel.Find("UICenter");
+            title = MoveLabel(shell.Find("Title/Schedule Title"), panel, "Schedule Title", 112, -29, 178, 37, 22);
+            close = shell.Find("Close Schedule").GetComponent<Button>();
+            Place(close.transform, panel, 1051, -33, 88, 40);
+            clock = shell.Find("Time").gameObject;
+            clock.SetActive(true);
+            var date = clock.transform.Find("YearMonth");
+            previous = LegacyOpeningSocialPanel.Wire(date.Find("Last"), "Previous Month", () => MoveMonth(-1));
+            next = LegacyOpeningSocialPanel.Wire(date.Find("Next"), "Next Month", () => MoveMonth(1));
+            Place(previous.transform, panel, 419, -34, 32, 25);
+            Place(next.transform, panel, 677, -34, 32, 25);
+            monthTitle = MoveLabel(date, panel, "Month", 548, -34, 210, 35, 23);
+            monthTitle.alignment = TextAnchor.MiddleCenter;
+            var standingsToggle = MakeButton("Toggle Standings", panel, font, "积分榜", .684f, .788f, ToggleStandings);
+            MakeButton("Open World Cups", panel, font, "世界赛", .794f, .906f, OpenWorldCup);
             if (openArchivedGame != null)
-                MakeButton("Open Match Archive", panel, font, "历史", .157f, .22f, () =>
+                MakeButton("Open Match Archive", panel, font, "历史", .192f, .255f, () =>
                 {
                     archive ??= new LegacyOpeningMatchArchiveView(root.transform, font, openArchivedGame);
                     archive.Show(league, today);
                 });
             if (showCup != null)
-                cupButton = MakeButton("Open Club Cup", panel, font, "杯赛", 0.226f, 0.323f, () => showCup());
+                cupButton = MakeButton("Open Club Cup", panel, font, "杯赛", .26f, .32f, () => showCup());
             standingsToggleLabel = standingsToggle.GetComponentInChildren<Text>();
-            close = MakeButton("Close Schedule", panel, font, "关闭", 0.885f, 0.975f, Close);
+            resumeFixture = MakeButton("Resume MOBA Fixture", overlay, font, "", 0.18f, 0.82f,
+                () => enterFixture?.Invoke(dueFixture));
+            var resumeRect = (RectTransform)resumeFixture.transform;
+            resumeRect.anchorMin = new Vector2(0.18f, 0.02f);
+            resumeRect.anchorMax = new Vector2(0.82f, 0.088f);
+            resumeFixture.targetGraphic.color = TodaySurface;
+            resumeFixture.gameObject.SetActive(false);
 
             var weekday = new[] { "星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六" };
-            float leftEdge = 0.022f;
-            float cellWidth = (1f - 2 * leftEdge) / Columns;
-            grid = Rect("Days", panel, new Vector2(leftEdge, 0.035f), new Vector2(1f - leftEdge, 0.83f));
-            weekdays = Rect("Weekdays", panel, Vector2.zero, Vector2.one);
+            grid = (RectTransform)panel.Find("MonthPanel");
+            grid.name = "Days";
+            weekdays = (RectTransform)panel.Find("MonthPanelTitle");
+            weekdays.name = "Weekdays";
+            lines = panel.Find("bg").gameObject;
             for (int col = 0; col < Columns; col++)
             {
-                float x = leftEdge + col * cellWidth;
-                Label("Weekday", weekdays, font, weekday[col], 16, new Vector2(x, 0.835f),
-                    new Vector2(x + cellWidth, 0.884f)).color = Muted;
+                var label = weekdays.GetChild(col).GetComponent<Text>();
+                label.name = "Weekday";
+                label.text = weekday[col];
             }
+            var template = (RectTransform)grid.Find("Day");
             for (int index = 0; index < days.Length; index++)
             {
-                int row = index / Columns;
-                int col = index % Columns;
-                var cell = Rect("Day " + index, grid, new Vector2((float)col / Columns, 1f - (row + 1f) / Rows),
-                    new Vector2((col + 1f) / Columns, 1f - (float)row / Rows));
-                cell.offsetMin = new Vector2(2, 2);
-                cell.offsetMax = new Vector2(-2, -2);
-                var background = cell.gameObject.AddComponent<Image>();
-                background.raycastTarget = false;
+                // Never clone an initialized button, its callbacks and child bindings belong to a single date.
+                var cell = UnityEngine.Object.Instantiate(template, grid, false);
+                cell.name = "Day " + index;
+                cell.pivot = new Vector2(0, 1);
+                var step = new Vector2(grid.rect.width / Columns, grid.rect.height / Rows);
+                cell.sizeDelta = step - Vector2.one * 2;
+                cell.anchoredPosition = new Vector2(1 + index % Columns * step.x, -1 - index / Columns * step.y);
+                foreach (var graphic in cell.GetComponentsInChildren<Graphic>(true))
+                    graphic.raycastTarget = false;
+                var background = cell.GetComponent<Image>();
+                artwork[index] = new CalendarArt(cell);
                 Button resultButton = null;
                 if (showResult != null || showFpsResult != null)
                 {
                     int cellIndex = index;
                     resultButton = cell.gameObject.AddComponent<Button>();
                     resultButton.targetGraphic = background;
+                    resultButton.transition = Selectable.Transition.None;
                     resultButton.interactable = false;
                     resultButton.onClick.AddListener(() => OpenDay(cellIndex));
+                    BindMatchDetail(cell, cellIndex);
                 }
-                var number = Label("Day Number", cell, font, string.Empty, 18,
-                    new Vector2(0.08f, 0.68f), new Vector2(0.92f, 0.98f), TextAnchor.MiddleLeft);
-                var opponent = Label("Opponent", cell, font, string.Empty, 18,
-                    new Vector2(0.08f, 0.31f), new Vector2(0.92f, 0.67f), TextAnchor.MiddleLeft);
-                var kickoff = Label("Kickoff", cell, font, string.Empty, 15,
-                    new Vector2(0.08f, 0.02f), new Vector2(0.92f, 0.31f), TextAnchor.MiddleLeft);
-                kickoff.color = Muted;
-                var aiBadge = Rect("AI Schedule", cell, new Vector2(0.48f, 0.67f), new Vector2(0.95f, 0.98f));
-                aiBadge.gameObject.AddComponent<Image>().color = MatchSurface;
+                var number = MoveLabel(cell.Find("Day/Text_Day"), cell, "Day Number", 17, -11, 30, 21, 18);
+                var opponent = MoveLabel(cell.Find("clubicon (1)/name"), cell, "Opponent", 77, -117, 150, 23, 18);
+                var kickoff = MoveLabel(cell.Find("clubicon (1)/Text_CompetitionPhase"), cell,
+                    "Kickoff", 77, -52, 152, 21, 16);
+                number.alignment = opponent.alignment = kickoff.alignment = TextAnchor.MiddleCenter;
+                var aiBadge = Rect("AI Schedule", cell, new Vector2(.52f, .67f), new Vector2(.99f, .826f));
+                aiBadge.gameObject.AddComponent<Image>().color = new Color(.13f, .18f, .27f, .94f);
                 var aiButton = aiBadge.gameObject.AddComponent<Button>();
                 int aiIndex = index;
                 aiButton.onClick.AddListener(() => OpenAiDay(aiIndex));
-                var aiCount = Label("AI Coverage", aiBadge, font, string.Empty, 13, Vector2.zero, Vector2.one);
+                var aiCount = Label("AI Coverage", aiBadge, font, string.Empty, 14, Vector2.zero, Vector2.one);
                 days[index] = new DayCell(background, resultButton, number, opponent, kickoff, aiButton, aiCount);
             }
+            template.gameObject.SetActive(false);
+            template.SetParent(root.transform, false);
+            refreshCaptions = BindCaptions(root);
             Close();
+        }
+
+        internal void SetFixtureEntry(LegacyOpeningLeague.PlayerFixture fixture, string caption,
+            Action<LegacyOpeningLeague.PlayerFixture> enter)
+        {
+            dueFixture = fixture;
+            entryCaption = caption;
+            enterFixture = enter;
         }
 
         internal void Show(LegacyOpeningLeague state, DateTime currentDate)
         {
+            refreshCaptions();
             league = state;
-            bool isFps = league.GameType == LegacyOpeningConfig.Game.FPS;
-            worldButton.gameObject.SetActive(!isFps);
             if (cupButton != null)
-                cupButton.gameObject.SetActive(!isFps);
+                cupButton.gameObject.SetActive(league.GetOpeningCups(currentDate.Year).Any());
+            completedByOpponent = null;
             today = currentDate.Date;
             month = MonthOf(today);
             firstMonth = MonthOf(league.OpeningDate);
@@ -173,12 +216,17 @@ namespace ESportsClub.Club
             lastMonth = MonthOf(calendarEnd > today ? calendarEnd : today);
             root.transform.SetAsLastSibling();
             root.SetActive(true);
+            var bounds = ((RectTransform)root.transform).rect;
+            panel.localScale = Vector3.one * Mathf.Clamp(Mathf.Min(bounds.width / 1120f,
+                bounds.height / 900f), .1f, 1f);
             SetStandingsOpen((careerEnd ?? summer2023End ?? spring2023End ?? summer2022End ?? spring2022End ?? summer2021End ?? spring2021End ?? summer2020End ?? spring2020End ?? summer2019End ?? spring2019End ?? summer2018End ?? spring2018End) is { } end ? today == end :
                 today >= league.RegularSeasonEndDate && (!summerScheduleActive || today >= league.GetSummerSeasonEndDate(today)));
         }
 
         internal void Close()
         {
+            OnDismissed = null;
+            HideMatchDetail();
             archive?.Close();
             root.SetActive(false);
         }
@@ -195,9 +243,12 @@ namespace ESportsClub.Club
             month.offsetMin = month.offsetMax = Vector2.zero;
             tutorial = LegacyManagerTutorialOverlay.Show(root.transform, font, league, "Manager Calendar Tutorial",
                 null, () => { CancelTutorial(); onFinished(); },
-                new LegacyManagerTutorialOverlay.Step("日程表可以查看最近的比赛安排,每年的1月和7月份是联赛的转会期.", grid),
-                new LegacyManagerTutorialOverlay.Step("这里可以切换月份，查看战队未来几个月的比赛安排.", month),
-                new LegacyManagerTutorialOverlay.Step("关闭该窗口.", (RectTransform)close.transform, () => close.onClick.Invoke()));
+                new LegacyManagerTutorialOverlay.Step(LegacyTitleGameSettings.Localize("日程表可以查看最近的比赛安排,每年的1月和7月份是联赛的转会期.",
+                    "Check upcoming matches on the calendar. League transfer windows open in January and July."), grid),
+                new LegacyManagerTutorialOverlay.Step(LegacyTitleGameSettings.Localize("这里可以切换月份，查看战队未来几个月的比赛安排.",
+                    "Switch months to see matches scheduled later in the year."), month),
+                new LegacyManagerTutorialOverlay.Step(LegacyTitleGameSettings.Localize("关闭该窗口.",
+                    "Close this window."), (RectTransform)close.transform, () => close.onClick.Invoke()));
         }
 
         internal void CancelTutorial()
@@ -210,6 +261,149 @@ namespace ESportsClub.Club
             monthTutorialTarget = null;
         }
 
+        private RectTransform detail;
+        private int detailIndex = -1, historyPage;
+        private Fixture[] meetings;
+        private ILookup<int, Fixture> completedByOpponent;
+        private readonly Text[] historyRows = new Text[4];
+        private Sprite[] leagueIcons;
+
+        private void BindMatchDetail(RectTransform cell, int index)
+        {
+            var trigger = cell.gameObject.AddComponent<EventTrigger>();
+            void Listen(EventTriggerType type, Action<BaseEventData> handler)
+            {
+                var entry = new EventTrigger.Entry { eventID = type };
+                entry.callback.AddListener(data => handler(data));
+                trigger.triggers.Add(entry);
+            }
+            Listen(EventTriggerType.PointerEnter, _ => ShowMatchDetail(index));
+            Listen(EventTriggerType.PointerExit, _ =>
+            {
+                if (detailIndex == index)
+                    HideMatchDetail();
+            });
+            Listen(EventTriggerType.Scroll, data =>
+            {
+                if (detailIndex != index || data is not PointerEventData pointer || pointer.scrollDelta.y == 0)
+                    return;
+                historyPage = Mathf.Clamp(historyPage - Math.Sign(pointer.scrollDelta.y), 0,
+                    Math.Max(0, meetings.Length - 1) / historyRows.Length);
+                RefreshMeetings();
+            });
+        }
+
+        private void HideMatchDetail()
+        {
+            detailIndex = -1;
+            if (detail != null)
+                detail.gameObject.SetActive(false);
+        }
+
+        private void ShowMatchDetail(int index)
+        {
+            HideMatchDetail();
+            if (dayFixtures[index] is not { Length: 1 } fixtures || !grid.gameObject.activeInHierarchy)
+                return;
+            var fixture = fixtures[0];
+            if (detail == null)
+            {
+                detail = (RectTransform)LegacyOpeningCareerMenu.Instantiate("UI/Club/calendar_detail",
+                    panel, "Match Detail", font).transform;
+                foreach (var label in detail.GetComponentsInChildren<Text>(true))
+                {
+                    label.supportRichText = false;
+                    label.resizeTextForBestFit = true;
+                    label.resizeTextMinSize = 12;
+                    label.resizeTextMaxSize = label.fontSize;
+                }
+                var list = detail.Find("bg/fighthistory");
+                for (int i = 0; i < historyRows.Length; i++)
+                    historyRows[i] = Label("Meeting " + i, list, font, "", 17,
+                        new Vector2(.02f, .75f - i * .25f), new Vector2(.98f, 1 - i * .25f));
+            }
+            detailIndex = index;
+            detail.gameObject.SetActive(true);
+            detail.SetAsLastSibling();
+            bool left = index % Columns >= Columns / 2;
+            detail.anchorMin = detail.anchorMax = detail.pivot = new Vector2(left ? 0 : 1, .5f);
+            detail.anchoredPosition = new Vector2(left ? 8 : -8, 0);
+            detail.localScale = Vector3.one * Mathf.Min(1, panel.rect.width * .39f / detail.sizeDelta.x,
+                panel.rect.height * .96f / detail.sizeDelta.y);
+
+            var icon = detail.Find("bg/competition/leagueIcon").GetComponent<Image>();
+            var option = league.LeagueOptions.FirstOrDefault(item => item.Id == fixture.CompetitionId);
+            if (fixture.IsCup)
+            {
+                var (_, _, rewards) = league.GetCupPreview(fixture);
+                icon.sprite = rewards?.Icon is { Length: > 0 } key ? Resources.Load<Sprite>("UI/cuplogo/" + key) : null;
+            }
+            else
+            {
+                leagueIcons ??= Resources.LoadAll<Sprite>("UI/league_logos");
+                icon.sprite = fixture.IsFriendly ? null : leagueIcons.FirstOrDefault(item => item.name == option?.Icon);
+            }
+            icon.enabled = icon.sprite != null;
+            icon.preserveAspect = true;
+            icon.transform.Find("name").GetComponent<Text>().text = fixture.IsCup ? league.GetCupMatchLabels(fixture).Name :
+                fixture.IsFriendly ? Localize("友谊赛", "Friendly") : option?.DisplayName ?? Localize("联赛", "League");
+            icon.transform.Find("phase").GetComponent<Text>().text = $"{FixturePhase(league, fixture)} · BO{fixture.BestOf}";
+            detail.Find("bg/bg/title").GetComponent<Text>().text = FormatShortDate(fixture.Date, includeTime: true);
+            void Badge(string path, int id)
+            {
+                var team = league.GetMatchTeam(id);
+                LegacyClubBadgeView.BindOriginal(detail.Find("bg/team/" + path))
+                    .ShowNamedBadge(team.Name, team.BadgeFigure, league.IdentityEditConfig.Colors);
+            }
+            Badge("clubicon", fixture.Team1Id);
+            Badge("clubicon (1)", fixture.Team2Id);
+            var score = detail.Find("bg/team/vs").GetComponent<Text>();
+            score.rectTransform.sizeDelta = new Vector2(125, 54);
+            bool started = league.GetFpsGames(fixture).Count > 0 || league.GetLatestMobaGame(fixture) != null;
+            score.text = started ? FixtureScoreOrTime(league, fixture) : "VS";
+            if (started && !Winner(fixture).HasValue)
+                score.text += Localize("\n未完赛", "\nIn progress");
+            score.color = OutcomeColor(fixture);
+
+            // Archive rows represent maps/games. Count a completed series only once.
+            completedByOpponent ??= league.GetMatchArchive(today).Select(game => game.Match).Distinct()
+                .Where(match => Winner(match).HasValue).ToLookup(match => match.Team2Id);
+            meetings = completedByOpponent[fixture.Team2Id].ToArray();
+            historyPage = 0;
+            RefreshMeetings();
+        }
+
+        private int? Winner(Fixture match) =>
+            league.GetFpsMatchResult(match)?.WinnerTeamId ?? league.GetMobaResult(match)?.WinnerTeamId;
+
+        private Color OutcomeColor(Fixture match) => Winner(match) is not int winner ? Color.white :
+            winner == league.PlayerTeam.Id ? new Color32(166, 240, 101, 255) : new Color32(232, 90, 74, 255);
+
+        private void RefreshMeetings()
+        {
+            int pages = (meetings.Length + historyRows.Length - 1) / historyRows.Length;
+            var title = detail.Find("bg/history/title").GetComponent<Text>();
+            title.rectTransform.sizeDelta = new Vector2(390, 30);
+            title.text = Localize("已完赛交锋", "Completed meetings") + (pages > 1 ?
+                Localize($" · 滚轮翻页 {historyPage + 1}/{pages}", $" · Scroll {historyPage + 1}/{pages}") : "");
+            for (int i = 0; i < historyRows.Length; i++)
+            {
+                int index = historyPage * historyRows.Length + i;
+                var label = historyRows[i];
+                if (index >= meetings.Length)
+                {
+                    label.color = Color.white;
+                    label.text = index == 0 ? Localize("暂无交锋记录", "No completed meetings") : "";
+                    continue;
+                }
+                var match = meetings[index];
+                string outcome = Winner(match) == league.PlayerTeam.Id ? Localize("胜", "Win") : Localize("负", "Loss");
+                string phase = match.IsCup ? league.GetCupMatchLabels(match).Name : FixturePhase(league, match);
+                label.color = OutcomeColor(match);
+                label.text = $"{FormatDate(match.Date)} · {phase} · BO{match.BestOf} · {FixtureScoreOrTime(league, match)} {outcome}";
+            }
+        }
+
         private void OpenDay(int index)
         {
             var fixtures = dayFixtures[index];
@@ -219,12 +413,17 @@ namespace ESportsClub.Club
                 return;
             }
             if (fixtures.Length == 0)
+            {
+                if (artwork[index].Edition is { } edition)
+                    OnCupDay?.Invoke(edition);
                 return;
+            }
 
-            title.text = "当日赛程";
-            standingsToggleLabel.text = "赛程";
+            title.text = Localize("当日赛程", "Daily schedule");
+            standingsToggleLabel.text = Localize("赛程", "Fixtures");
             SetCalendarVisible(false);
             matchDay ??= new LegacyOpeningMatchDayView(panel, font, OpenResult);
+            matchDay.SetFixtureEntry(dueFixture, entryCaption);
             matchDay.Show(league, fixtures);
         }
 
@@ -235,19 +434,23 @@ namespace ESportsClub.Club
                 var fps = league.GetFpsMatchResult(fixture);
                 if (fps != null && showFpsResult?.Invoke(fps) == true)
                     Close();
+                else if (fps == null && fixture == dueFixture)
+                    enterFixture?.Invoke(fixture);
                 return;
             }
             var result = league.GetLatestMobaGame(fixture);
             if (result != null && showResult?.Invoke(result) == true)
                 Close();
+            else if (result == null && fixture == dueFixture)
+                enterFixture?.Invoke(fixture);
         }
 
         private void OpenAiDay(int index)
         {
             var day = CalendarStart().AddDays(index);
             aiResultsOpen = true;
-            title.text = "AI 对局";
-            standingsToggleLabel.text = "赛程";
+            title.text = Localize("AI 对局", "AI matches");
+            standingsToggleLabel.text = Localize("赛程", "Fixtures");
             SetCalendarVisible(false);
             aiResults ??= new LegacyOpeningAiResultsView(panel, font);
             aiResults.Show(league, day);
@@ -256,8 +459,8 @@ namespace ESportsClub.Club
         private void OpenWorldCup()
         {
             SetStandingsOpen(false);
-            title.text = "世界赛";
-            standingsToggleLabel.text = "赛程";
+            title.text = Localize("世界赛", "World cups");
+            standingsToggleLabel.text = Localize("赛程", "Fixtures");
             SetCalendarVisible(false);
             worldCup ??= new LegacyOpeningWorldCupView(panel, font);
             worldCup.Show(league, today);
@@ -273,12 +476,13 @@ namespace ESportsClub.Club
             matchDay?.Close();
             worldCup?.Close();
             standingsOpen = open;
-            title.text = open ? "联赛积分榜" : "俱乐部赛程";
-            standingsToggleLabel.text = open ? "赛程" : "积分榜";
+            title.text = open ? Localize("联赛积分榜", "Standings") : Localize("俱乐部赛程", "Club schedule");
+            standingsToggleLabel.text = open ? Localize("赛程", "Fixtures") : Localize("积分榜", "Standings");
             SetCalendarVisible(!open);
             if (open)
             {
-                standings ??= new LegacyOpeningStandingsView(panel, font, league.Teams.Count);
+                standings ??= new LegacyOpeningStandingsView(panel, font, league.Teams.Count, OpenResult,
+                    fixture => enterFixture?.Invoke(fixture));
                 var monthEnd = month.AddMonths(1).AddDays(-1);
                 var tableDay = monthEnd < today ? monthEnd : today;
                 var table = league.GetStandings(tableDay);
@@ -291,17 +495,15 @@ namespace ESportsClub.Club
                     {
                         var (fpsMembership, fpsPlayoff) = league.GetFpsPostseason(tableDay, today);
                         if (fpsMembership is { } fpsNext)
-                            fpsNextSeason = FormattableString.Invariant(
-                                $"下季 {LegacyTitleGameSettings.FormatDate(fpsNext.StartsOn)} 参赛 {league.GetDomesticLeagueName(fpsNext.LeagueId)}");
+                            fpsNextSeason = NextSeasonCaption(LegacyTitleGameSettings.FormatDate(fpsNext.StartsOn), league.GetDomesticLeagueName(fpsNext.LeagueId));
                         else if (fpsPlayoff != null)
                             fpsNextSeason = PlayoffCaption(fpsPlayoff);
                     }
                     if (table.SeasonId != league.RegularFixtures[0].SeasonId)
                     {
-                        string fpsSeason = table.SeasonId / 1000 % 1000 == 0 ? "春季" : "夏季";
-                        title.text = $"{tableDay.Year} {fpsSeason}积分榜";
+                        title.text = SeasonHeading(tableDay.Year, table.SeasonId / 1000 % 1000 == 0, true);
                     }
-                    standings.Show(table, null, fpsNextSeason, fpsSeasonComplete);
+                    standings.Show(league, table, dueFixture, entryCaption, null, fpsNextSeason, fpsSeasonComplete);
                     return;
                 }
                 DateTime? careerEnd = league.GetCareerSeasonEndDate(tableDay);
@@ -320,44 +522,43 @@ namespace ESportsClub.Club
                 bool spring2018 = spring2018ScheduleActive && tableDay >= league.WinterSeasonStartDate && tableDay < league.Summer2018StartDate;
                 bool summer = tableDay < league.WinterSeasonStartDate && table.SeasonId != league.RegularFixtures[0].SeasonId;
                 if (careerEnd.HasValue)
-                    title.text = CareerTitle(tableDay, "积分榜");
+                    title.text = CareerTitle(tableDay, true);
                 else if (summer2023)
-                    title.text = "2023 夏季积分榜";
+                    title.text = SeasonHeading(2023, false, true);
                 else if (spring2023)
-                    title.text = "2023 春季积分榜";
+                    title.text = SeasonHeading(2023, true, true);
                 else if (summer2022)
-                    title.text = "2022 夏季积分榜";
+                    title.text = SeasonHeading(2022, false, true);
                 else if (spring2022)
-                    title.text = "2022 春季积分榜";
+                    title.text = SeasonHeading(2022, true, true);
                 else if (summer2021)
-                    title.text = "2021 夏季积分榜";
+                    title.text = SeasonHeading(2021, false, true);
                 else if (spring2021)
-                    title.text = "2021 春季积分榜";
+                    title.text = SeasonHeading(2021, true, true);
                 else if (summer2020)
-                    title.text = "2020 夏季积分榜";
+                    title.text = SeasonHeading(2020, false, true);
                 else if (spring2020)
-                    title.text = "2020 春季积分榜";
+                    title.text = SeasonHeading(2020, true, true);
                 else if (summer2019)
-                    title.text = "2019 夏季积分榜";
+                    title.text = SeasonHeading(2019, false, true);
                 else if (spring2019)
-                    title.text = "2019 春季积分榜";
+                    title.text = SeasonHeading(2019, true, true);
                 else if (summer2018)
-                    title.text = "2018 夏季积分榜";
+                    title.text = SeasonHeading(2018, false, true);
                 else if (spring2018)
-                    title.text = "2018 春季积分榜";
+                    title.text = SeasonHeading(2018, true, true);
                 else if (summer)
-                    title.text = "次季联赛积分榜";
+                    title.text = Localize("次季联赛积分榜", "Next season standings");
                 var closing = league.GetRegularSeasonResult(table);
                 string nextSeason = null;
                 if (closing.HasValue && league.GetNextSeasonMembership(today) is { } membership)
                 {
-                    var option = league.LeagueOptions.Single(option => option.Id == membership.LeagueId);
-                    string division = option.Level == 3 ? "甲级联赛" : "乙级联赛";
-                    nextSeason = FormattableString.Invariant($"下季 {LegacyTitleGameSettings.FormatShortDate(membership.StartsOn)} 参赛 {division}");
+                    string division = league.GetDomesticLeagueName(membership.LeagueId);
+                    nextSeason = NextSeasonCaption(LegacyTitleGameSettings.FormatShortDate(membership.StartsOn), division);
                 }
-                else if (closing?.Qualification == LegacyOpeningLeague.PromotionQualification.Playoff &&
+                else if (closing.HasValue &&
                     league.GetPromotionPlayoff() is { } playoff)
-                    nextSeason = FormattableString.Invariant($"附加赛 {LegacyTitleGameSettings.FormatShortDate(playoff.Date)} {league.GetMatchTeam(playoff.Team2Id).Name}");
+                    nextSeason = FormattableString.Invariant($"{playoff.PlayoffName} {LegacyTitleGameSettings.FormatShortDate(playoff.Date)} {league.GetMatchTeam(playoff.Team2Id).Name}");
                 bool summerComplete = summer && tableDay >= league.GetSummerSeasonEndDate(tableDay) &&
                     table.SettledMatches == league.GetNextSeasonFixtures(tableDay).Count;
                 if (summerComplete)
@@ -365,7 +566,7 @@ namespace ESportsClub.Club
                     if (league.GetWinterMembership(today) is { } winter)
                     {
                         string division = league.GetDomesticLeagueName(winter.LeagueId);
-                        nextSeason = FormattableString.Invariant($"下季 {LegacyTitleGameSettings.FormatDate(winter.StartsOn)} 参赛 {division}");
+                        nextSeason = NextSeasonCaption(LegacyTitleGameSettings.FormatDate(winter.StartsOn), division);
                     }
                     else if (league.GetWinterPlayoff() is { } winterPlayoff)
                         nextSeason = FormattableString.Invariant(
@@ -376,8 +577,7 @@ namespace ESportsClub.Club
                 if (spring2018Complete)
                 {
                     if (league.GetSummer2018Membership(today) is { } summerEntry)
-                        nextSeason = FormattableString.Invariant(
-                            $"下季 {LegacyTitleGameSettings.FormatShortDate(summerEntry.StartsOn)} 参赛 {league.GetDomesticLeagueName(summerEntry.LeagueId)}");
+                        nextSeason = NextSeasonCaption(LegacyTitleGameSettings.FormatShortDate(summerEntry.StartsOn), league.GetDomesticLeagueName(summerEntry.LeagueId));
                     else if (league.GetSpring2018Playoff() is { } springPlayoff)
                         nextSeason = PlayoffCaption(springPlayoff);
                 }
@@ -387,8 +587,7 @@ namespace ESportsClub.Club
                 if (summer2018Complete)
                 {
                     if (league.GetSpring2019Membership(today) is { } springEntry)
-                        nextSeason = FormattableString.Invariant(
-                            $"下季 {LegacyTitleGameSettings.FormatDate(springEntry.StartsOn)} 参赛 {league.GetDomesticLeagueName(springEntry.LeagueId)}");
+                        nextSeason = NextSeasonCaption(LegacyTitleGameSettings.FormatDate(springEntry.StartsOn), league.GetDomesticLeagueName(springEntry.LeagueId));
                     else if (league.GetSummer2018Playoff() is { } summerPlayoff)
                         nextSeason = PlayoffCaption(summerPlayoff);
                 }
@@ -398,8 +597,7 @@ namespace ESportsClub.Club
                 if (spring2019Complete)
                 {
                     if (league.GetSummer2019Membership(today) is { } summerEntry)
-                        nextSeason = FormattableString.Invariant(
-                            $"下季 {LegacyTitleGameSettings.FormatShortDate(summerEntry.StartsOn)} 参赛 {league.GetDomesticLeagueName(summerEntry.LeagueId)}");
+                        nextSeason = NextSeasonCaption(LegacyTitleGameSettings.FormatShortDate(summerEntry.StartsOn), league.GetDomesticLeagueName(summerEntry.LeagueId));
                     else if (league.GetSpring2019Playoff() is { } springPlayoff)
                         nextSeason = PlayoffCaption(springPlayoff);
                 }
@@ -409,8 +607,7 @@ namespace ESportsClub.Club
                 if (summer2019Complete)
                 {
                     if (league.GetSpring2020Membership(today) is { } springEntry)
-                        nextSeason = FormattableString.Invariant(
-                            $"下季 {LegacyTitleGameSettings.FormatDate(springEntry.StartsOn)} 参赛 {league.GetDomesticLeagueName(springEntry.LeagueId)}");
+                        nextSeason = NextSeasonCaption(LegacyTitleGameSettings.FormatDate(springEntry.StartsOn), league.GetDomesticLeagueName(springEntry.LeagueId));
                     else if (league.GetSummer2019Playoff() is { } summer2019Playoff)
                         nextSeason = PlayoffCaption(summer2019Playoff);
                 }
@@ -420,8 +617,7 @@ namespace ESportsClub.Club
                 if (spring2020Complete)
                 {
                     if (league.GetSummer2020Membership(today) is { } summerEntry)
-                        nextSeason = FormattableString.Invariant(
-                            $"下季 {LegacyTitleGameSettings.FormatShortDate(summerEntry.StartsOn)} 参赛 {league.GetDomesticLeagueName(summerEntry.LeagueId)}");
+                        nextSeason = NextSeasonCaption(LegacyTitleGameSettings.FormatShortDate(summerEntry.StartsOn), league.GetDomesticLeagueName(summerEntry.LeagueId));
                     else if (league.GetSpring2020Playoff() is { } spring2020Playoff)
                         nextSeason = PlayoffCaption(spring2020Playoff);
                 }
@@ -431,8 +627,7 @@ namespace ESportsClub.Club
                 if (summer2020Complete)
                 {
                     if (league.GetSpring2021Membership(today) is { } springEntry)
-                        nextSeason = FormattableString.Invariant(
-                            $"下季 {LegacyTitleGameSettings.FormatDate(springEntry.StartsOn)} 参赛 {league.GetDomesticLeagueName(springEntry.LeagueId)}");
+                        nextSeason = NextSeasonCaption(LegacyTitleGameSettings.FormatDate(springEntry.StartsOn), league.GetDomesticLeagueName(springEntry.LeagueId));
                     else if (league.GetSummer2020Playoff() is { } summer2020Playoff)
                         nextSeason = PlayoffCaption(summer2020Playoff);
                 }
@@ -441,8 +636,7 @@ namespace ESportsClub.Club
                 if (spring2021Complete)
                 {
                     if (league.GetSummer2021Membership(today) is { } summerEntry)
-                        nextSeason = FormattableString.Invariant(
-                            $"下季 {LegacyTitleGameSettings.FormatShortDate(summerEntry.StartsOn)} 参赛 {league.GetDomesticLeagueName(summerEntry.LeagueId)}");
+                        nextSeason = NextSeasonCaption(LegacyTitleGameSettings.FormatShortDate(summerEntry.StartsOn), league.GetDomesticLeagueName(summerEntry.LeagueId));
                     else if (league.GetSpring2021Playoff() is { } spring2021Playoff)
                         nextSeason = PlayoffCaption(spring2021Playoff);
                 }
@@ -452,8 +646,7 @@ namespace ESportsClub.Club
                 if (summer2021Complete)
                 {
                     if (league.GetSpring2022Membership(today) is { } springEntry)
-                        nextSeason = FormattableString.Invariant(
-                            $"下季 {LegacyTitleGameSettings.FormatDate(springEntry.StartsOn)} 参赛 {league.GetDomesticLeagueName(springEntry.LeagueId)}");
+                        nextSeason = NextSeasonCaption(LegacyTitleGameSettings.FormatDate(springEntry.StartsOn), league.GetDomesticLeagueName(springEntry.LeagueId));
                     else if (league.GetSummer2021Playoff() is { } summer2021Playoff)
                         nextSeason = PlayoffCaption(summer2021Playoff);
                 }
@@ -463,8 +656,7 @@ namespace ESportsClub.Club
                 if (spring2022Complete)
                 {
                     if (league.GetSummer2022Membership(today) is { } summerEntry)
-                        nextSeason = FormattableString.Invariant(
-                            $"下季 {LegacyTitleGameSettings.FormatShortDate(summerEntry.StartsOn)} 参赛 {league.GetDomesticLeagueName(summerEntry.LeagueId)}");
+                        nextSeason = NextSeasonCaption(LegacyTitleGameSettings.FormatShortDate(summerEntry.StartsOn), league.GetDomesticLeagueName(summerEntry.LeagueId));
                     else if (league.GetSpring2022Playoff() is { } spring2022Playoff)
                         nextSeason = PlayoffCaption(spring2022Playoff);
                 }
@@ -474,8 +666,7 @@ namespace ESportsClub.Club
                 if (summer2022Complete)
                 {
                     if (league.GetSpring2023Membership(today) is { } springEntry)
-                        nextSeason = FormattableString.Invariant(
-                            $"下季 {LegacyTitleGameSettings.FormatDate(springEntry.StartsOn)} 参赛 {league.GetDomesticLeagueName(springEntry.LeagueId)}");
+                        nextSeason = NextSeasonCaption(LegacyTitleGameSettings.FormatDate(springEntry.StartsOn), league.GetDomesticLeagueName(springEntry.LeagueId));
                     else if (league.GetSummer2022Playoff() is { } summer2022Playoff)
                         nextSeason = PlayoffCaption(summer2022Playoff);
                 }
@@ -485,8 +676,7 @@ namespace ESportsClub.Club
                 if (spring2023Complete)
                 {
                     if (league.GetSummer2023Membership(today) is { } summerEntry)
-                        nextSeason = FormattableString.Invariant(
-                            $"下季 {LegacyTitleGameSettings.FormatShortDate(summerEntry.StartsOn)} 参赛 {league.GetDomesticLeagueName(summerEntry.LeagueId)}");
+                        nextSeason = NextSeasonCaption(LegacyTitleGameSettings.FormatShortDate(summerEntry.StartsOn), league.GetDomesticLeagueName(summerEntry.LeagueId));
                     else if (league.GetSpring2023Playoff() is { } spring2023Playoff)
                         nextSeason = PlayoffCaption(spring2023Playoff);
                 }
@@ -499,12 +689,12 @@ namespace ESportsClub.Club
                 {
                     DateTime qualificationDay = summer2023Complete && today < league.FirstCareerSeasonStartDate ? today : tableDay;
                     if (league.GetFollowingCareerMembership(qualificationDay) is { } nextEntry)
-                        nextSeason = FormattableString.Invariant(
-                            $"下季 {LegacyTitleGameSettings.FormatDate(nextEntry.StartsOn)} 参赛 {league.GetDomesticLeagueName(nextEntry.LeagueId)}");
+                        nextSeason = NextSeasonCaption(LegacyTitleGameSettings.FormatDate(nextEntry.StartsOn), league.GetDomesticLeagueName(nextEntry.LeagueId));
                     else if ((summer2023Complete ? league.GetSummer2023Playoff() : league.GetCareerSeasonPlayoff(tableDay)) is { } playoff)
                         nextSeason = PlayoffCaption(playoff);
                 }
-                standings.Show(table, closing, nextSeason, summerComplete || spring2018Complete || summer2018Complete ||
+                standings.Show(league, table, dueFixture, entryCaption, closing, nextSeason,
+                    summerComplete || spring2018Complete || summer2018Complete ||
                     spring2019Complete || summer2019Complete || spring2020Complete || summer2020Complete ||
                     spring2021Complete || summer2021Complete || spring2022Complete || summer2022Complete ||
                     spring2023Complete || summer2023Complete || careerComplete);
@@ -516,18 +706,31 @@ namespace ESportsClub.Club
             }
         }
 
+        private static string NextSeasonCaption(string start, string division) =>
+            Localize($"下季 {start} 参赛 {division}", $"Next season  {start} · {division}");
+
+        private static string SeasonHeading(int year, bool spring, bool table)
+        {
+            string split = spring ? Localize("春季", "Spring ") : Localize("夏季", "Summer ");
+            return $"{year} {split}" + (table ? Localize("积分榜", "standings") : Localize("赛程", "schedule"));
+        }
+
         private string PlayoffCaption(LegacyOpeningLeague.PlayerFixture fixture)
         {
             var result = league.GetMobaResult(fixture);
-            string outcome = result == null ? string.Empty : result.WinnerTeamId == league.PlayerTeam.Id ? " · 胜" : " · 负";
+            string outcome = result == null ? string.Empty : result.WinnerTeamId == league.PlayerTeam.Id ? Localize(" · 胜", " · W") : Localize(" · 负", " · L");
             return FormattableString.Invariant(
                 $"{fixture.PlayoffName} {LegacyTitleGameSettings.FormatShortDate(fixture.Date)} {league.GetMatchTeam(fixture.Team2Id).Name}{outcome}");
         }
 
         private void SetCalendarVisible(bool visible)
         {
+            HideMatchDetail();
+            resumeFixture.gameObject.SetActive(false);
             grid.gameObject.SetActive(visible);
             weekdays.gameObject.SetActive(visible);
+            clock.SetActive(visible);
+            lines.SetActive(visible);
             monthTitle.gameObject.SetActive(visible);
             previous.gameObject.SetActive(visible);
             next.gameObject.SetActive(visible);
@@ -541,34 +744,49 @@ namespace ESportsClub.Club
             Refresh();
         }
 
-        private string CareerTitle(DateTime day, string suffix)
+        private string CareerTitle(DateTime day, bool table)
         {
             DateTime start = league.GetCareerSeasonStart(day);
-            return $"{start.Year} {(start.DayOfYear == 1 ? "春季" : "夏季")}{suffix}";
+            return SeasonHeading(start.Year, start.DayOfYear == 1, table);
         }
 
         private void Refresh()
         {
+            HideMatchDetail();
             bool isFps = league.GameType == LegacyOpeningConfig.Game.FPS;
+            bool showEntry = dueFixture != null && month == MonthOf(today);
+            resumeFixture.gameObject.SetActive(showEntry);
+            if (showEntry)
+            {
+                var opponent = league.GetMatchTeam(dueFixture.Team2Id);
+                resumeFixture.name = isFps ? "Resume FPS Fixture" : "Resume MOBA Fixture";
+                int game = isFps ? league.GetFpsGames(dueFixture).Count + 1 : league.GetNextMobaGameNumber(dueFixture);
+                string progress = dueFixture.BestOf == 1 ? "" : isFps ?
+                    Localize($" · 第{game}图", $" · Map {game}") :
+                    Localize($" · 第{game}/{dueFixture.BestOf}局", $" · Game {game}/{dueFixture.BestOf}");
+                resumeFixture.GetComponentInChildren<Text>().text = FormattableString.Invariant(
+                    $"{FormatShortDate(dueFixture.Date, includeTime: true)} · {opponent.Name} · BO{dueFixture.BestOf}{progress} · {entryCaption}");
+            }
             var displayedDay = month == MonthOf(today) ? today : month;
-            title.text = displayedDay >= league.FirstCareerSeasonStartDate ? CareerTitle(displayedDay, "赛程") :
-                summer2023ScheduleActive && month >= MonthOf(league.Summer2023StartDate) ? "2023 夏季赛程" :
-                spring2023ScheduleActive && month >= MonthOf(league.Spring2023StartDate) ? "2023 春季赛程" :
-                summer2022ScheduleActive && month >= MonthOf(league.Summer2022StartDate) ? "2022 夏季赛程" :
-                spring2022ScheduleActive && month >= MonthOf(league.Spring2022StartDate) ? "2022 春季赛程" :
-                summer2021ScheduleActive && month >= MonthOf(league.Summer2021StartDate) ? "2021 夏季赛程" :
-                spring2021ScheduleActive && month >= MonthOf(league.Spring2021StartDate) ? "2021 春季赛程" :
-                summer2020ScheduleActive && month >= MonthOf(league.Summer2020StartDate) ? "2020 夏季赛程" :
-                spring2020ScheduleActive && month >= MonthOf(league.Spring2020StartDate) ? "2020 春季赛程" :
-                summer2019ScheduleActive && month >= MonthOf(league.Summer2019StartDate) ? "2019 夏季赛程" :
-                spring2019ScheduleActive && month >= MonthOf(league.Spring2019StartDate) ? "2019 春季赛程" :
-                summer2018ScheduleActive && month >= MonthOf(league.Summer2018StartDate) ? "2018 夏季赛程" :
-                spring2018ScheduleActive && month >= MonthOf(league.WinterSeasonStartDate) ? "2018 春季赛程" :
-                summerScheduleActive && month >= MonthOf(league.NextSeasonStartDate) ? "次季赛程" : "俱乐部赛程";
-            monthTitle.text = month.ToString("yyyy年 M月", CultureInfo.InvariantCulture);
+            title.text = displayedDay >= league.FirstCareerSeasonStartDate ? CareerTitle(displayedDay, false) :
+                summer2023ScheduleActive && month >= MonthOf(league.Summer2023StartDate) ? SeasonHeading(2023, false, false) :
+                spring2023ScheduleActive && month >= MonthOf(league.Spring2023StartDate) ? SeasonHeading(2023, true, false) :
+                summer2022ScheduleActive && month >= MonthOf(league.Summer2022StartDate) ? SeasonHeading(2022, false, false) :
+                spring2022ScheduleActive && month >= MonthOf(league.Spring2022StartDate) ? SeasonHeading(2022, true, false) :
+                summer2021ScheduleActive && month >= MonthOf(league.Summer2021StartDate) ? SeasonHeading(2021, false, false) :
+                spring2021ScheduleActive && month >= MonthOf(league.Spring2021StartDate) ? SeasonHeading(2021, true, false) :
+                summer2020ScheduleActive && month >= MonthOf(league.Summer2020StartDate) ? SeasonHeading(2020, false, false) :
+                spring2020ScheduleActive && month >= MonthOf(league.Spring2020StartDate) ? SeasonHeading(2020, true, false) :
+                summer2019ScheduleActive && month >= MonthOf(league.Summer2019StartDate) ? SeasonHeading(2019, false, false) :
+                spring2019ScheduleActive && month >= MonthOf(league.Spring2019StartDate) ? SeasonHeading(2019, true, false) :
+                summer2018ScheduleActive && month >= MonthOf(league.Summer2018StartDate) ? SeasonHeading(2018, false, false) :
+                spring2018ScheduleActive && month >= MonthOf(league.WinterSeasonStartDate) ? SeasonHeading(2018, true, false) :
+                summerScheduleActive && month >= MonthOf(league.NextSeasonStartDate) ? Localize("次季赛程", "Next season schedule") : Localize("俱乐部赛程", "Club schedule");
+            monthTitle.text = month.ToString(Localize("yyyy年 M月", "MMMM yyyy"), CultureInfo.InvariantCulture);
             previous.interactable = month > firstMonth;
             next.interactable = month < lastMonth;
             var start = CalendarStart();
+            var entries = league.CalendarCupEntries(month.Year);
             for (int index = 0; index < days.Length; index++)
             {
                 var day = start.AddDays(index);
@@ -589,16 +807,24 @@ namespace ESportsClub.Club
                 bool hasResult = fixture != null && (isFps ?
                     showFpsResult != null && league.GetFpsMatchResult(fixture) != null :
                     league.GetLatestMobaGame(fixture) != null);
+                bool canEnter = fixture != null && fixture == dueFixture && !hasResult;
+                var edition = inMonth ? entries.FirstOrDefault(cup => cup.FirstDay.Date <= day && day <= cup.LastDay.Date) : null;
+                artwork[index].SetDate(day, today, inMonth, league.ContractMarket.WindowOpen(day), edition, fixture != null);
+                DrawMatch(artwork[index], fixture, fixtures.Length);
                 if (cell.ResultButton != null)
-                    cell.ResultButton.interactable = cell.Background.raycastTarget = fixtures.Length > 1 || hasResult;
-                cell.Background.color = day == today ? TodaySurface : fixture != null ? MatchSurface : DaySurface;
+                {
+                    bool cupDay = fixtures.Length == 0 && artwork[index].Edition != null && OnCupDay != null;
+                    cell.Background.raycastTarget = fixtures.Length > 0 || cupDay;
+                    cell.ResultButton.interactable = fixtures.Length > 1 || hasResult || canEnter || cupDay;
+                }
                 cell.Number.color = inMonth ? Color.white : Muted;
                 cell.Number.text = day.Day.ToString(CultureInfo.InvariantCulture);
                 if (fixtures.Length > 1)
                 {
-                    int settled = fixtures.Count(match => league.GetMobaResult(match) != null);
-                    cell.Opponent.text = FormattableString.Invariant($"当日 {fixtures.Length} 场");
-                    cell.Kickoff.text = FormattableString.Invariant($"已完赛 {settled}/{fixtures.Length}");
+                    int settled = fixtures.Count(match => isFps ? league.GetFpsMatchResult(match) != null :
+                        league.GetMobaResult(match) != null);
+                    cell.Opponent.text = Localize($"当日 {fixtures.Length} 场", $"{fixtures.Length} matches");
+                    cell.Kickoff.text = Localize("已完赛 ", "Completed ") + $"{settled}/{fixtures.Length}";
                 }
                 else
                 {
@@ -611,6 +837,11 @@ namespace ESportsClub.Club
 
         internal static string FixtureScoreOrTime(LegacyOpeningLeague league, LegacyOpeningLeague.PlayerFixture fixture)
         {
+            if (fixture.BestOf > 1 && league.GetFpsGames(fixture).Count > 0)
+            {
+                var (player, opponent) = league.GetFpsSeriesScore(fixture);
+                return FormattableString.Invariant($"{player}-{opponent}");
+            }
             if (league.GetFpsMatchResult(fixture) is { } fps)
                 return FormattableString.Invariant($"{fps.PlayerRounds}-{fps.OpponentRounds}");
             if (league.GetLatestMobaGame(fixture) == null)
@@ -621,16 +852,17 @@ namespace ESportsClub.Club
 
         internal static string FixturePhase(LegacyOpeningLeague league, LegacyOpeningLeague.PlayerFixture fixture) =>
             fixture.IsCup ? league.GetCupMatchLabels(fixture).Round :
-                fixture.RegularFixture is { } regular ? "联赛第 " + (regular.RoundIndex + 1) + " 轮" :
-                fixture.IsPromotionPlayoff ? fixture.PlayoffName : "友谊赛";
+                fixture.RegularFixture is { } regular ? Localize($"联赛第 {regular.RoundIndex + 1} 轮", $"League round {regular.RoundIndex + 1}") :
+                fixture.IsPromotionPlayoff ? Localize(fixture.PlayoffName,
+                    fixture.IsRelegationPlayoff ? "Relegation playoff" : "Promotion playoff") : Localize("友谊赛", "Friendly");
 
         private static DateTime MonthOf(DateTime value) => new(value.Year, value.Month, 1);
 
         private static Button MakeButton(string name, Transform parent, Font font, string caption, float left, float right,
             UnityEngine.Events.UnityAction click)
         {
-            var bounds = new Vector2(left, 0.902f);
-            var top = new Vector2(right, 0.97f);
+            var bounds = new Vector2(left, .946f);
+            var top = new Vector2(right, .985f);
             var rect = Rect(name, parent, bounds, top);
             var background = rect.gameObject.AddComponent<Image>();
             background.color = MatchSurface;

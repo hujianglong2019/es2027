@@ -77,7 +77,7 @@ namespace ESportsClub.Editor
             Type type = typeof(LegacyOpeningPreview).Assembly.GetType("ESportsClub.Club.LegacyPlayerCareerCoachRosterView", true);
             var view = Activator.CreateInstance(type, Members, null, new object[] { canvas.transform,
                 Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"), (Action)(() => closed++) }, null);
-            type.GetMethod("Show", Members).Invoke(view, null);
+            ShowOpeningTeam();
             yield return null;
 
             string[] names = { "MaHao", "WaterKing", "WangB", "NONONO", "DaLao" };
@@ -109,12 +109,33 @@ namespace ESportsClub.Editor
             Pointer("Close Player Career Coach Scout");
             Require(closed == 1 && !(bool)type.GetProperty("IsOpen", Members).GetValue(view), "Return must close back to the coach.");
 
-            type.GetMethod("Show", Members).Invoke(view, null);
+            const string language = "ESC2027.Language";
+            bool hadLanguage = PlayerPrefs.HasKey(language);
+            int previous = PlayerPrefs.GetInt(language);
+            try
+            {
+                foreach (int option in new[] { 0, 1, 0 })
+                {
+                    PlayerPrefs.SetInt(language, option);
+                    ShowOpeningTeam();
+                    var labels = canvas.GetComponentsInChildren<Text>();
+                    Require(labels.Any(label => label.text == (option == 1 ? "Player profile" : "选手资料")) &&
+                        labels.Any(label => label.text.StartsWith(option == 1 ? "Laning(" : "对线(", StringComparison.Ordinal)) &&
+                        Read("Player Career Coach Scout Nickname") == names[0],
+                        "Reopening the same opponent must refresh captions and abilities without translating the nickname.");
+                }
+            }
+            finally
+            {
+                if (hadLanguage) PlayerPrefs.SetInt(language, previous);
+                else PlayerPrefs.DeleteKey(language);
+            }
             Require(Read("Player Career Coach Scout Nickname") == names[0] &&
                 (bool)type.GetMethod("TryBack", Members).Invoke(view, null) && closed == 2,
                 "Opening should reset the profile and the back contract must close once.");
             Debug.Log("Original Team_B002 / 9902 scout passed: five named source players, original hero and talent tabs, cycling and close.");
 
+            void ShowOpeningTeam() => type.GetMethod("Show", Members).Invoke(view, new object[] { null });
             string Read(string name) => canvas.GetComponentsInChildren<Text>().Single(item => item.name == name).text;
 
             void Pointer(string name)

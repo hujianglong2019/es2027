@@ -19,7 +19,7 @@ namespace ESportsClub.Simulation
         internal int WinnerSide { get; }
         internal bool FirstOnDefense { get; }
 
-        internal LegacyFpsKnifeRound(int seed) : this(new Random(seed))
+        internal LegacyFpsKnifeRound(int seed) : this(LegacyFpsMatchSimulation.CreateRandom(seed, LegacyFpsMatchSimulation.CurrentRules))
         {
         }
 

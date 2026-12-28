@@ -5,6 +5,7 @@ using System.Linq;
 using ESportsClub.Simulation;
 using UnityEngine;
 using UnityEngine.UI;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 
 namespace ESportsClub.Club
 {
@@ -13,10 +14,13 @@ namespace ESportsClub.Club
         private static readonly Color Defense = new Color32(82, 125, 202, 255);
         private static readonly Color Attack = new Color32(214, 83, 71, 255);
         private static readonly Color Lower = new Color32(166, 175, 191, 255);
-        private const string Next = "开始下一局";
+        private static string Next => Localize("开始下一局", "Next round");
 
         private readonly GameObject root;
         private readonly Text finishText;
+        private readonly Text planText, countdownTip;
+        private readonly LegacyFpsMatchSimulation simulation;
+        private readonly Button restoreAuto;
         private readonly Action finish;
         private readonly bool finalRound;
         private float remaining = 5f;
@@ -24,10 +28,11 @@ namespace ESportsClub.Club
 
         internal LegacyOpeningFpsRoundReviewView(Transform parent, LegacyOpeningLeague league,
             LegacyOpeningLeague.LeagueTeam[] teams, IReadOnlyList<LegacyOpeningLeague.LeagueMember>[] members,
-            LegacyFpsMatchFrame frame, IReadOnlyList<LegacyFpsRoundResult> history, Func<string, Sprite> sprite,
-            Action setting, Action finish)
+            LegacyFpsMatchFrame frame, LegacyFpsMatchSimulation simulation, Func<string, Sprite> sprite,
+            Action setting, Action finish, Action history, Action<int> watch)
         {
             this.finish = finish;
+            this.simulation = simulation;
             finalRound = frame.WinnerSide.HasValue;
             root = LegacyOpeningFpsPresentation.Load("fps_round_end", parent);
             root.name = "FPS Round Review";
@@ -50,11 +55,31 @@ namespace ESportsClub.Club
             }
             scoreboard.Find("win").gameObject.SetActive(round.WinnerSide == 0);
             scoreboard.Find("lose").gameObject.SetActive(round.WinnerSide == 1);
-            LegacyOpeningFpsPresentation.Label(scoreboard, "txt_round").text = $"第{round.Round}回合";
-            LegacyOpeningFpsPresentation.Label(panel, "txt_win").text = $"{SideName(round.WinnerSide, round)}获得胜利";
-            LegacyOpeningFpsPresentation.Label(panel, "txt_roundDesc").text = "";
+            LegacyOpeningFpsPresentation.Label(scoreboard, "txt_round").text = Localize($"第{round.Round}回合", $"Round {round.Round}");
+            LegacyOpeningFpsPresentation.Label(panel, "txt_win").text = SideName(round.WinnerSide, round) + Localize("获得胜利", " wins");
+            planText = LegacyOpeningFpsPresentation.Label(panel, "txt_roundDesc");
+            planText.text = "";
+            planText.supportRichText = false;
+            planText.alignment = TextAnchor.MiddleCenter;
+            planText.resizeTextForBestFit = true;
+            planText.resizeTextMinSize = 16;
+            planText.resizeTextMaxSize = 24;
+            countdownTip = LegacyOpeningFpsPresentation.Label(panel, "txt_tip");
+            var tip = countdownTip.rectTransform;
+            tip.anchorMin = Vector2.zero;
+            tip.anchorMax = Vector2.right;
+            tip.pivot = new Vector2(0, .5f);
+            tip.anchoredPosition = new Vector2(24, 45);
+            tip.sizeDelta = new Vector2(-1526, 54);
+            countdownTip.resizeTextForBestFit = true;
+            countdownTip.resizeTextMinSize = 16;
+            countdownTip.resizeTextMaxSize = 24;
 
             var scorePanel = panel.Find("Score");
+            LegacyOpeningFpsPresentation.Label(scorePanel, "TextMeshPro Text (2)").text =
+                Localize("开局人均装备价值", "Avg. starting\ngear value");
+            LegacyOpeningFpsPresentation.Label(scorePanel, "TextMeshPro Text (4)").text =
+                Localize("本局总评", "Round rating");
             float firstRating = AverageRating(members[0], league);
             float secondRating = AverageRating(members[1], league);
             ShowComparison(scorePanel, 1, round.FirstTacticPower * 100, round.SecondTacticPower * 100, 100, colors);
@@ -63,19 +88,58 @@ namespace ESportsClub.Club
             ShowComparison(scorePanel, 4, Overall(firstRating, round.FirstStartingEquipment, round.FirstTacticPower),
                 Overall(secondRating, round.SecondStartingEquipment, round.SecondTacticPower), 100, colors);
             ShowMvp(panel.Find("Mvp"), league, teams, members, round);
-            ShowHistory(panel.Find("RoundHistory"), history, sprite);
             panel.Find("Tutoria").gameObject.SetActive(false);
 
             var next = panel.Find("Btn_Finish").GetComponent<Button>();
             finishText = LegacyOpeningFpsPresentation.Label(next.transform, "Text");
             next.onClick.AddListener(finish.Invoke);
             var tactics = panel.Find("Btn_Setting").GetComponent<Button>();
+            var replay = UnityEngine.Object.Instantiate(tactics, panel, false);
+            replay.name = "Watch round";
+            ((RectTransform)replay.transform).anchoredPosition += Vector2.left * 1184f;
+            LegacyOpeningFpsPresentation.FitCaption(LegacyOpeningFpsPresentation.Label(replay.transform, "Text"),
+                Localize("回看本回合", "Watch round"), 24);
+            void Watch(int number)
+            {
+                Pause();
+                watch(number);
+            }
+            replay.onClick.AddListener(() => Watch(round.Round));
+            var rounds = UnityEngine.Object.Instantiate(tactics, panel, false);
+            rounds.name = "Round history";
+            ((RectTransform)rounds.transform).anchoredPosition += Vector2.left * 888f;
+            LegacyOpeningFpsPresentation.Label(rounds.transform, "Text").text = Localize("回合记录", "Round history");
+            rounds.onClick.AddListener(() =>
+            {
+                Pause();
+                history();
+            });
+            restoreAuto = UnityEngine.Object.Instantiate(tactics, panel, false);
+            restoreAuto.name = "Restore Auto";
+            ((RectTransform)restoreAuto.transform).anchoredPosition += Vector2.left * 592f;
+            LegacyOpeningFpsPresentation.FitCaption(LegacyOpeningFpsPresentation.Label(restoreAuto.transform, "Text"),
+                Localize("战术和采购全自动", "Reset both to auto"), 23);
+            restoreAuto.onClick.AddListener(() =>
+            {
+                Pause();
+                // Keep the earlier instructions for replay. Only the last one takes effect.
+                if (simulation.TrySetNextRoundPlan(0, null, LegacyFpsBuyMode.Auto))
+                    ShowNextPlan();
+                else
+                    planText.text = Localize("未能恢复自动安排。", "Could not restore the automatic plan.");
+            });
             tactics.interactable = !finalRound;
             tactics.onClick.AddListener(setting.Invoke);
             var pause = panel.Find("btn_pause").GetComponent<Button>();
+            // The full-screen transparent pause target must sit behind the round icons.
+            pause.transform.SetAsFirstSibling();
             pause.onClick.AddListener(Pause);
             foreach (var graphic in panel.GetComponentsInChildren<Graphic>(true))
-                graphic.raycastTarget = graphic == next.targetGraphic || graphic == tactics.targetGraphic || graphic == pause.targetGraphic;
+                graphic.raycastTarget = graphic == next.targetGraphic || graphic == tactics.targetGraphic ||
+                    graphic == restoreAuto.targetGraphic || graphic == rounds.targetGraphic || graphic == pause.targetGraphic ||
+                    graphic == replay.targetGraphic;
+            ShowHistory(panel.Find("RoundHistory"), simulation.Rounds, sprite, Watch);
+            ShowNextPlan();
             RefreshCountdown();
         }
 
@@ -90,9 +154,40 @@ namespace ESportsClub.Club
                 RefreshCountdown();
         }
 
+        private void ShowNextPlan()
+        {
+            var plan = simulation.GetPendingNextRoundPlan(0);
+            bool manual = plan != null && (plan.TacticId.HasValue || plan.BuyMode != LegacyFpsBuyMode.Auto);
+            restoreAuto.gameObject.SetActive(!finalRound && manual);
+            if (finalRound)
+                return;
+            bool defense = simulation.IsNextRoundDefense(0);
+            string side = LegacyOpeningFpsPresentation.SideName(defense);
+            string phase = LegacyOpeningFpsRoundTacticsView.EconomyResetLabel(simulation,
+                simulation.Rounds[simulation.Rounds.Count - 1].FirstOnDefense);
+            string label = manual ? Localize("已安排", "Scheduled") : Localize("自动安排", "Automatic");
+            string buy = LegacyOpeningFpsRoundTacticsView.BuyPlanLabel(plan?.BuyMode ?? LegacyFpsBuyMode.Auto);
+            if (plan?.BuyMode == LegacyFpsBuyMode.Custom)
+            {
+                var draft = simulation.CreateNextRoundEquipmentDraft(0);
+                buy += $" · {LegacyOpeningFpsRoundTacticsView.CustomPlanCost(draft)}";
+            }
+            else if ((plan == null || plan.BuyMode == LegacyFpsBuyMode.Auto) &&
+                simulation.GetPredictedPurchase(0, false) is { } predicted)
+                buy += $" ({LegacyOpeningFpsRoundTacticsView.PurchaseLabel(predicted)})";
+            int round = simulation.NextRound;
+            string title = Localize($"第 {round} 回合", $"Round {round}");
+            string tactic = LegacyOpeningFpsRoundTacticsView.TacticLabel(simulation.GetNextRoundTactic(0).Name,
+                plan?.TacticId == null);
+            planText.text = $"{title} · {label} · {side}" + (phase.Length == 0 ? "" : $" · {phase}") +
+                $"\n{tactic} · {buy}";
+        }
+
         internal void SetVisible(bool visible)
         {
             Pause();
+            if (visible)
+                ShowNextPlan();
             root.SetActive(visible);
         }
 
@@ -110,11 +205,14 @@ namespace ESportsClub.Club
 
         private void RefreshCountdown()
         {
-            finishText.text = finalRound ? "确定" : countdownPaused ? Next : $"{Next}({Mathf.CeilToInt(remaining)})";
+            countdownTip.text = finalRound ? "" : countdownPaused
+                ? Localize("倒计时已暂停", "Countdown paused")
+                : Localize("点击空白处暂停倒计时", "Click the background to pause the countdown");
+            finishText.text = finalRound ? Localize("确定", "Confirm") : countdownPaused ? Next : $"{Next}({Mathf.CeilToInt(remaining)})";
         }
 
         private static string SideName(int side, LegacyFpsRoundResult round) =>
-            (side == 0) == round.FirstOnDefense ? "反恐精英" : "恐怖分子";
+            LegacyOpeningFpsPresentation.SideName((side == 0) == round.FirstOnDefense);
 
         private static float AverageRating(IReadOnlyList<LegacyOpeningLeague.LeagueMember> members, LegacyOpeningLeague league) =>
             members.Take(5).Average(member => member.Draft.GetOverallRating(league.RatingMagnification));
@@ -154,13 +252,14 @@ namespace ESportsClub.Club
                 member.GetOverallRating(league.RatingMagnification));
             LegacyOpeningFpsPresentation.Label(panel, "txt_mvpDesc").text = round.MvpObjective switch
             {
-                LegacyFpsMatchEventKind.BombDefused => $"{person.Name}成功拆除了炸药包！",
-                LegacyFpsMatchEventKind.BombPlanted => $"{person.Name}成功引爆了炸药包！",
-                _ => $"{person.Name}成功击杀了{round.MvpKills}名敌人！"
+                LegacyFpsMatchEventKind.BombDefused => person.Name + Localize("成功拆除了炸药包！", " defused the bomb!"),
+                LegacyFpsMatchEventKind.BombPlanted => person.Name + Localize("成功安放了炸药包！", " planted the bomb!"),
+                _ => Localize($"{person.Name}成功击杀了{round.MvpKills}名敌人！", $"{person.Name} · Kills {round.MvpKills}")
             };
         }
 
-        private static void ShowHistory(Transform panel, IReadOnlyList<LegacyFpsRoundResult> history, Func<string, Sprite> sprite)
+        private static void ShowHistory(Transform panel, IReadOnlyList<LegacyFpsRoundResult> history,
+            Func<string, Sprite> sprite, Action<int> watch)
         {
             var round = history[history.Count - 1];
             int overtimeSize = LegacyFpsMatchSimulation.OvertimeRounds;
@@ -182,6 +281,13 @@ namespace ESportsClub.Club
                     icon.enabled = result.WinnerSide == side;
                     icon.sprite = sprite(WinSprite(result));
                     icon.gameObject.SetActive(true);
+                    if (icon.enabled)
+                    {
+                        icon.raycastTarget = true;
+                        var button = icon.gameObject.AddComponent<Button>();
+                        button.targetGraphic = icon;
+                        button.onClick.AddListener(() => watch(result.Round));
+                    }
                 }
             }
         }

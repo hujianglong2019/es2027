@@ -52,7 +52,8 @@ namespace ESportsClub.Editor
                 var groups = (IDictionary)mail.GetType().GetField("staffContractGroups", Internal).GetValue(mail);
                 InvokeRetirement(groups[coachNotice], "Open");
                 var description = mail.GetComponentsInChildren<Text>().Single(label =>
-                    label.text.Contains(coach.Staff.Name + "合同即将到期"));
+                    label.text.Contains(coach.Staff.Name + (PlayerPrefs.GetInt("ESC2027.Language") == 1
+                        ? "'s Contract is about to end." : "合同即将到期")));
                 Require(description.gameObject.activeInHierarchy && (bool)RecruitmentField(coachNotice, "read"),
                     "Original type 400 must show the correct staff sender and mark the selected reminder as read.");
                 SaleButton(home, "Open Staff Contract Mail Profile").onClick.Invoke();
@@ -232,12 +233,17 @@ namespace ESportsClub.Editor
                 var center = Activator.CreateInstance(type, Internal, null,
                     new object[] { canvas.transform, font, (Action)(() => { }), (Action)(() => { }) }, null);
                 InvokeRetirement(center, "OpenProfile", league, day, analyst.Staff.Id, false);
+                var scouting = canvas.GetComponentInChildren<LegacyOpeningObserverArea>();
+                Require(scouting != null && scouting.GetComponentsInChildren<LegacyOpeningObserverAreaRow>().Length ==
+                    analyst.Staff.ScoutingAreas.Count && scouting.GetComponentInParent<ScrollRect>().content == scouting.transform,
+                    "An analyst must show all assigned scouting leagues in the contract panel.");
                 SaleButton(canvas.transform, "Open Staff Dismissal Expense").onClick.Invoke();
                 long before = league.Balance;
                 SaleButton(canvas.transform, "Cancel Staff Dismissal").onClick.Invoke();
                 Require(league.Balance == before && InvokeRetirement(RetireProperty(league, "StaffRecruitment"),
                     "TermsFor", analyst.Staff.Id, day) != null, "Canceling the original expense dialog must retain staff and funds.");
                 InvokeRetirement(center, "OpenProfile", league, day, coach.Staff.Id, false);
+                Require(!scouting.gameObject.activeInHierarchy, "A coach must not inherit the analyst's scouting section.");
                 SaleButton(canvas.transform, "Open Staff Renewal Offer").onClick.Invoke();
                 StaffDropdown(canvas.transform, "Staff Contract Salary").value = choice.Salary;
                 StaffDropdown(canvas.transform, "Staff Contract Duration").value = choice.Seasons;

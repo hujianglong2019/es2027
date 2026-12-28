@@ -754,7 +754,7 @@ namespace ESportsClub.Editor
             return league;
         }
 
-        private static void SettleControlledRegularSeason(LegacyOpeningLeague league, bool runnerUp) =>
+        internal static void SettleControlledRegularSeason(LegacyOpeningLeague league, bool runnerUp) =>
             SettleControlledSeason(league, league.RegularFixtures, runnerUp ? 2 : 1);
 
         private static void SettleControlledSeason(LegacyOpeningLeague league,

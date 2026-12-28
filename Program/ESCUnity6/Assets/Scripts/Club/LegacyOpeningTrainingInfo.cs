@@ -19,7 +19,7 @@ namespace ESportsClub.Club
             IReadOnlyList<string> positions, IReadOnlyList<string> abilityNames)
         {
             if (plan.MainFocus.Count > abilities.Length)
-                throw new InvalidOperationException($"Training plan {plan.Id} exceeds the original MOBA ability rows.");
+                throw new InvalidOperationException($"Training plan {plan.Id} exceeds the original ability rows.");
             icon.sprite = logo;
             title.text = name;
             age.text = FormattableString.Invariant($"{plan.MinAge}-{plan.MaxAge}");

@@ -23,19 +23,24 @@ namespace ESportsClub.Club
         internal void Bind(LegacyStarterRoster.Starter starter, string lane, float magnification,
             Action showAdvice, float adjustment)
         {
-            member = starter;
-            moraleAdjustment = adjustment;
-            position.text = lane;
+            RefreshStarter(starter, lane, adjustment);
             nickname.supportRichText = false;
             nickname.text = starter.PlayerIdentity.Nickname;
             face.Show(starter.PlayerIdentity.Figure, starter.PlayerIdentity.CustomFigure);
             stars.Show(starter.GetPotentialRating(magnification), starter.GetOverallRating(magnification));
-            status.ShowMorale(starter, adjustment);
             if (adviceButton != null)
             {
                 adviceButton.onClick.AddListener(() => showAdvice());
                 rowButton.onClick.AddListener(() => showAdvice());
             }
+        }
+
+        internal void RefreshStarter(LegacyStarterRoster.Starter starter, string lane, float adjustment)
+        {
+            member = starter;
+            moraleAdjustment = adjustment;
+            position.text = lane;
+            status.ShowMorale(starter, adjustment);
         }
 
         internal float Morale => status.GetMorale(member, moraleAdjustment);

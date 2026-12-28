@@ -5,6 +5,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using static ESportsClub.Club.LegacyOpeningBusinessView;
 using static ESportsClub.Club.LegacyOpeningScheduleView;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 using Object = UnityEngine.Object;
 
 namespace ESportsClub.Club
@@ -16,20 +17,30 @@ namespace ESportsClub.Club
         private readonly LegacyPlayerCareerTrainingHeroes heroes;
         private readonly Text stamina, researchLine, practice, researchStep, resultMoney, resultDate;
         private readonly Button selectPlan, confirmResult;
+        private readonly Text researchHeading, advanceCaption, leaveCaption, resultCosts;
         private readonly Transform resultRows, resultTemplate;
         private readonly List<GameObject> shownRows = new();
         private readonly RectTransform planList;
+        private readonly ScrollRect planScroll;
+        private readonly Dropdown planSort;
         private readonly List<Button> planCards = new();
+        private IReadOnlyList<LegacyPlayerCareer.TrainingPlan> displayedPlans;
         private LegacyPlayerCareer.TrainingPlan selectedPlan;
+        private DateTime planDate;
+        private int planShownFrame;
         private LegacyPlayerCareer career;
 
         internal LegacyPlayerCareerTrainingView(Transform parent, Font font, Action<Func<bool>> act, Action close)
         {
             plan = Load("plan", parent);
-            planList = (RectTransform)plan.Find("Left/Scroll View/Viewport/Content");
+            planScroll = plan.Find("Left/Scroll View").GetComponent<ScrollRect>();
+            planList = planScroll.content;
+            planSort = plan.Find("Left/Sort").GetComponent<Dropdown>();
+            planSort.onValueChanged.AddListener(_ => BindPlans(false));
+            foreach (var label in plan.GetComponentsInChildren<Text>(true))
+                LegacyPlayerCareerHeroCatalogView.Fit(label);
             var card = (RectTransform)planList.Find("Item");
             planCards.Add(BindPlanCard(card));
-            BindPlanLabels();
             stamina = TextAt(plan, "Left/StaminaText/StaminaCurrent");
             selectPlan = plan.Find("Buttons/BtnConfirm").GetComponent<Button>();
             selectPlan.gameObject.name = "Confirm Player Career Training Plan";
@@ -38,12 +49,11 @@ namespace ESportsClub.Club
             leavePlan.gameObject.SetActive(true);
             leavePlan.gameObject.name = "Leave Player Career Training Plan";
             leavePlan.onClick.AddListener(() => close());
-            leavePlan.GetComponentInChildren<Text>(true).text = "主菜单";
+            leaveCaption = leavePlan.GetComponentInChildren<Text>(true);
 
             heroes = new LegacyPlayerCareerTrainingHeroes(parent, font, act);
 
             result = Load("result", parent);
-            TextAt(result, "Bg/Title").text = "训练结算";
             resultRows = result.Find("Content/Viewport/Content");
             resultRows.Find("Money").gameObject.SetActive(false);
             resultTemplate = resultRows.Find("Player");
@@ -52,14 +62,18 @@ namespace ESportsClub.Club
             bar.SetAsLastSibling();
             resultMoney = TextAt(bar, "Content/Money");
             resultDate = TextAt(bar, "Content/Date");
+            resultCosts = Label("Career Training Costs Paid", bar.Find("Content"), font, "", 24,
+                new Vector2(.26f, .04f), new Vector2(.85f, .96f));
             confirmResult = bar.GetComponentInChildren<Button>(true);
+            LegacyPlayerCareerHeroCatalogView.Fit(confirmResult.GetComponentInChildren<Text>(true));
+            LegacyPlayerCareerHeroCatalogView.Fit(resultDate);
             confirmResult.gameObject.SetActive(true);
             confirmResult.name = "Confirm Player Career Training Result";
             confirmResult.onClick.AddListener(() => act(() => career.SettleTraining()));
 
             research = Rect("Player Career Research Tutorial", parent, Vector2.zero, Vector2.one);
             AddSurface(research);
-            Label("Player Career Research Heading", research, font, "开发英雄技巧", 37, new Vector2(.10f, .79f), new Vector2(.90f, .91f),
+            researchHeading = Label("Player Career Research Heading", research, font, "", 37, new Vector2(.10f, .79f), new Vector2(.90f, .91f),
                 TextAnchor.MiddleLeft);
             practice = Label("Player Career Research Preview", research, font, "", 25,
                 new Vector2(.10f, .44f), new Vector2(.90f, .73f), TextAnchor.UpperLeft);
@@ -67,8 +81,8 @@ namespace ESportsClub.Club
                 new Vector2(.10f, .23f), new Vector2(.90f, .41f), TextAnchor.MiddleLeft);
             researchStep = Label("Player Career Research Step", research, font, "", 21,
                 new Vector2(.10f, .097f), new Vector2(.30f, .16f), TextAnchor.MiddleLeft);
-            AddButton("Advance Player Career Research Tutorial", research, font, "继续", new Vector2(.72f, .09f), new Vector2(.90f, .17f),
-                () => act(() => career.AdvanceResearchTutorial()));
+            advanceCaption = AddButton("Advance Player Career Research Tutorial", research, font, "继续", new Vector2(.72f, .09f), new Vector2(.90f, .17f),
+                () => act(() => career.AdvanceResearchTutorial())).GetComponentInChildren<Text>(true);
             Hide();
         }
 
@@ -82,25 +96,46 @@ namespace ESportsClub.Club
 
         internal void Show(LegacyPlayerCareer state)
         {
+            bool sameMorning = career == state && planDate == state.Date;
             career = state;
             Hide();
             switch (state.Node.action)
             {
                 case "TrainingPlan":
+                    planShownFrame = Time.frameCount;
                     plan.gameObject.SetActive(true);
+                    planDate = state.Date;
+                    int direction = sameMorning ? planSort.value : 0;
+                    planSort.ClearOptions();
+                    planSort.AddOptions(new List<string>
+                    {
+                        Localize("等级降序", "Level (high to low)"), Localize("等级升序", "Level (low to high)")
+                    });
+                    planSort.SetValueWithoutNotify(direction);
+                    BindPlanLabels();
+                    selectPlan.GetComponentInChildren<Text>(true).text = Localize("选择英雄", "Select hero");
+                    leaveCaption.text = Localize("主菜单", "Main menu");
                     stamina.text = $"{state.Stamina}/";
                     TextAt(plan, "Left/StressText/StressCurrent").text = $"{state.Stress:0.#}/";
                     TextAt(plan, "Left/StressText/StressCurrent/StressLimit").text = $"{state.StressLimit:0.#}";
-                    BindPlans(state.AvailableCareerTrainingPlans);
+                    BindPlans(sameMorning);
                     break;
                 case "TrainingHero":
+                    // A resumed hero selection can return to its saved plan without paying for it.
+                    if (!sameMorning)
+                        planSort.SetValueWithoutNotify(0);
+                    planDate = state.Date;
+                    selectedPlan = state.ActiveCareerTrainingPlan;
                     heroes.Show(state);
                     break;
                 case "TrainingResult":
                     result.gameObject.SetActive(true);
+                    TextAt(result, "Bg/Title").text = Localize("训练结算", "Training results");
+                    confirmResult.GetComponentInChildren<Text>(true).text = Localize("领取奖励", "Claim rewards");
+                    resultCosts.text = PaidCosts();
                     resultMoney.text = state.Money.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
                     resultDate.text = LegacyTitleGameSettings.FormatDate(state.Date) +
-                        (LegacyPlayerCareer.IsThirdDay(state.Node.id) ? "    上午" : "    中午");
+                        (LegacyPlayerCareer.IsThirdDay(state.Node.id) ? Localize("    上午", "    Morning") : Localize("    中午", "    Noon"));
                     BindResult();
                     break;
                 case "ResearchTutorial":
@@ -118,16 +153,24 @@ namespace ESportsClub.Club
             button.targetGraphic.raycastTarget = true;
             button.onClick.AddListener(() =>
             {
-                var options = career.AvailableCareerTrainingPlans;
                 int index = planCards.IndexOf(button);
-                if (index >= 0 && index < options.Count)
-                    SelectPlan(options[index], index);
+                if (index >= 0 && index < displayedPlans.Count)
+                {
+                    SelectPlan(displayedPlans[index], index);
+                    if (selectPlan.IsInteractable())
+                        selectPlan.Select();
+                }
             });
             return button;
         }
 
-        private void BindPlans(IReadOnlyList<LegacyPlayerCareer.TrainingPlan> options)
+        private void BindPlans(bool restoreSelection)
         {
+            // AvailableCareerTrainingPlans already orders by level, then ID, both descending.
+            var options = career.AvailableCareerTrainingPlans;
+            if (planSort.value == 1)
+                options = options.Reverse().ToArray();
+            displayedPlans = options;
             while (planCards.Count < options.Count)
             {
                 var copy = Object.Instantiate((RectTransform)planCards[0].transform, planList, false);
@@ -135,6 +178,7 @@ namespace ESportsClub.Club
                 button.onClick.RemoveAllListeners();
                 planCards.Add(BindPlanCard(copy));
             }
+            int selected = 0;
             for (int index = 0; index < planCards.Count; index++)
             {
                 var card = planCards[index];
@@ -142,15 +186,17 @@ namespace ESportsClub.Club
                 if (index >= options.Count)
                     continue;
                 var option = options[index];
+                if (restoreSelection && option.id == selectedPlan?.id)
+                    selected = index;
                 card.name = $"Select Player Career Training Plan {option.id}";
                 card.transform.Find("Icon").GetComponent<Image>().sprite = Resources.Load<Sprite>(option.icon);
-                TextAt(card.transform, "Name").text = option.name;
+                TextAt(card.transform, "Name").text = option.DisplayName;
                 TextAt(card.transform, "Level").text = $"Lv. {option.level}";
             }
-            int selected = options.ToList().FindIndex(option => option == selectedPlan);
-            selected = Mathf.Max(0, selected);
             SelectPlan(options[selected], selected);
             LayoutRebuilder.ForceRebuildLayoutImmediate(planList);
+            planScroll.StopMovement();
+            planScroll.verticalNormalizedPosition = options.Count <= 1 ? 1f : 1f - (float)selected / (options.Count - 1);
         }
 
         private void SelectPlan(LegacyPlayerCareer.TrainingPlan choice, int index)
@@ -164,29 +210,43 @@ namespace ESportsClub.Club
             TextAt(info, "Hero/Value").text = choice.heroCount.ToString();
             TextAt(info, "Understand/Value").text = $"+ {choice.understand}";
             string heroClass = career.TrainingPlanClass(choice);
-            TextAt(info, "Understand/Info").text = heroClass.Length == 0 ? "专用英雄理解" : $"{heroClass}理解";
+            TextAt(info, "Understand/Info").text = heroClass.Length == 0 ? Localize("专用英雄理解", "Hero knowledge") :
+                Localize($"{heroClass}英雄理解", $"Hero knowledge ({heroClass})");
             TextAt(info, "Stamina/Value").text = $"- {choice.stamina}";
             info.Find("Stamina/Warning").gameObject.SetActive(career.Stamina < choice.stamina);
             info.Find("Fans").gameObject.SetActive(choice.fans > 0);
-            TextAt(info, "Fans/Info").text = "粉丝";
+            if (choice.fans > 0)
+                TextAt(info, "Fans/Info").text = Localize($"粉丝（现有 {career.CareerFans}）", $"Fans ({career.CareerFans} available)");
             TextAt(info, "Fans/Value").text = $"- {choice.fans}";
             info.Find("Fans/Warning").gameObject.SetActive(!career.CanPayTrainingFans(choice));
             info.Find("Character").gameObject.SetActive(choice.roleCharacterAbility > 0);
-            TextAt(info, "Character/Info").text = "品格点数";
-            TextAt(info, "Character/Value").text = career.TrainingPlanTraitCost(choice);
+            if (choice.roleCharacterAbility > 0)
+            {
+                var trait = career.StatusTrait(choice.roleCharacter);
+                TextAt(info, "Character/Info").text = Localize($"{trait.Name}（本级可用 {trait.Available}）",
+                    $"{trait.Name} ({trait.Available} available at this level)");
+                TextAt(info, "Character/Value").text = $"- {choice.roleCharacterAbility}";
+            }
             info.Find("Character/Warning").gameObject.SetActive(!career.CanPayTrainingTrait(choice));
         }
 
         private void BindPlanLabels()
         {
-            TextAt(plan, "Left/StaminaText").text = "当前行动力 / 上限";
-            TextAt(plan, "Left/StressText").text = "当前压力 / 上限";
+            TextAt(plan, "Bg (1)/Title").text = Localize("训练计划选择", "Select a training plan");
+            TextAt(plan, "Left/StaminaText").text = Localize("当前行动力 / 上限", "Stamina / Max");
+            TextAt(plan, "Left/StressText").text = Localize("当前压力 / 上限", "Stress / Max");
             TextAt(plan, "Left/StaminaText/StaminaCurrent/StaminaLimit").text = LegacyPlayerCareer.Original.startingStamina.ToString();
             TextAt(plan, "Left/StressText/StressCurrent").text = "0/";
-            plan.Find("Left/Sort").gameObject.SetActive(false);
             var info = plan.Find("Right/Detail");
-            TextAt(info, "Exp/Info").text = "选手经验";
-            TextAt(info, "Understand/Info").text = "专用英雄理解";
+            TextAt(info, "Hero/Info").text = Localize("最多训练英雄数量", "Hero limit");
+            TextAt(info, "Stamina/Info").text = Localize("行动力", "Stamina");
+            info.Find("Stamina/Warning").GetComponentInChildren<Text>(true).text =
+                Localize("当前行动力不足，无法选择", "Not enough stamina");
+            info.Find("Fans/Warning").GetComponentInChildren<Text>(true).text =
+                Localize("当前粉丝数不足，无法选择", "Not enough fans");
+            info.Find("Character/Warning").GetComponentInChildren<Text>(true).text =
+                Localize("当前品格点数不足，无法选择", "Not enough trait points");
+            TextAt(info, "Exp/Info").text = Localize("选手经验", "Player XP");
             info.Find("Fans").gameObject.SetActive(false);
             info.Find("Character").gameObject.SetActive(false);
             info.Find("Stress").gameObject.SetActive(false);
@@ -194,6 +254,10 @@ namespace ESportsClub.Club
 
         internal bool TryConfirm()
         {
+            if (plan.gameObject.activeInHierarchy && (LegacyPlayerCareerTrainingHeroes.UsingDropdown(planSort) ||
+                Input.GetKeyDown(KeyCode.Return) && (Time.frameCount == planShownFrame ||
+                    LegacyPlayerCareerTrainingHeroes.HasButtonFocus(plan))))
+                return true;
             if (heroes.TryConfirm())
                 return true;
             var open = result.gameObject.activeInHierarchy ? confirmResult : plan.gameObject.activeInHierarchy ? selectPlan : null;
@@ -205,6 +269,11 @@ namespace ESportsClub.Club
 
         internal bool TryBack()
         {
+            if (plan.gameObject.activeInHierarchy && planSort.transform.Find("Dropdown List") != null)
+            {
+                planSort.Hide();
+                return true;
+            }
             if (result.gameObject.activeInHierarchy)
             {
                 confirmResult.onClick.Invoke();
@@ -214,6 +283,34 @@ namespace ESportsClub.Club
                 return false;
             heroes.Back();
             return true;
+        }
+
+        internal void UpdateShortcuts() => heroes.UpdateShortcuts();
+
+        internal bool TryShowClaimError()
+        {
+            if (!result.gameObject.activeInHierarchy)
+                return false;
+            resultCosts.text = PaidCosts() + Localize("\n奖励未保存，请重新领取。", "\nRewards not saved. Try claiming again.");
+            return true;
+        }
+
+        private string PaidCosts()
+        {
+            // The result checkpoint already includes the charge. Only the rewards are still pending.
+            var paid = career.ActiveCareerTrainingPlan;
+            string costs = Localize($"行动力 -{paid.stamina}（剩余 {career.Stamina}）",
+                $"Stamina -{paid.stamina} ({career.Stamina} left)");
+            if (paid.fans > 0)
+                costs += Localize($"  ·  粉丝 -{paid.fans}（剩余 {career.CareerFans}）",
+                    $"  ·  Fans -{paid.fans} ({career.CareerFans} left)");
+            if (paid.roleCharacterAbility > 0)
+            {
+                var trait = career.StatusTrait(paid.roleCharacter);
+                costs += Localize($"  ·  {trait.Name} -{paid.roleCharacterAbility}（本级剩余 {trait.Available}）",
+                    $"  ·  {trait.Name} -{paid.roleCharacterAbility} ({trait.Available} left at this level)");
+            }
+            return paid.DisplayName + "\n" + costs;
         }
 
         private void BindResult()
@@ -248,9 +345,10 @@ namespace ESportsClub.Club
                     continue;
                 var specific = panel.Find("Hero/Specific");
                 specific.gameObject.SetActive(true);
+                TextAt(specific, "Text").text = Localize("英雄理解", "Hero knowledge");
                 TextAt(specific, "Understand").text = $"+ {career.ActiveCareerTrainingPlan.understand}";
                 var trained = career.TrainedHero;
-                TextAt(specific, "Hero/Name").text = trained.name;
+                TextAt(specific, "Hero/Name").text = trained.DisplayName;
                 specific.Find("Hero/Icon").GetComponent<Image>().sprite = Resources.Load<Sprite>(trained.portrait);
                 specific.Find("Hero/Level").gameObject.SetActive(false);
                 specific.Find("Hero/UnderstandCount").gameObject.SetActive(false);
@@ -259,15 +357,43 @@ namespace ESportsClub.Club
             LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)resultRows);
         }
 
+        // Keep the original step indices so a language change can resume any saved lesson.
+        private static readonly string[] ResearchEnglish =
+        {
+            "Today we'll learn how to develop hero skills.",
+            "Mastering hero skills is one of the things that sets a pro apart.",
+            "In the training room at night, select my portrait.",
+            "Choose Develop hero skills.",
+            "Let's use this hero to see how much hero knowledge you need.",
+            "Skills come in tiers. Higher tiers give you stronger abilities.",
+            "They also cost more hero knowledge to develop.",
+            "You can unlock advanced skills by challenging other teams and through other activities.",
+            "For now, select the first tier.",
+            "The main skill types are burst, melee, ranged and support.",
+            "Each type can counter other types.",
+            "A hero can develop only the types they support.",
+            "The hero's attack type determines whether a skill deals physical or magic damage.",
+            "Select the first skill type.",
+            "You can add a special effect to each hero skill.",
+            "You'll earn these effects through other activities.",
+            "Let's choose this effect.",
+            "You can now preview the finished skill.",
+            "Select Confirm to develop the skill.",
+            "That's it! Try different combinations as you grow as a player."
+        };
+
         private void BindResearch()
         {
+            researchHeading.text = Localize("开发英雄技巧", "Develop hero skills");
+            advanceCaption.text = Localize("继续", "Continue");
             int step = career.ResearchStep;
             var example = rules.heroes[0];
             int actual = career.HeroUnderstanding(example.id);
-            practice.text = step >= 4 ? $"演示英雄　{example.name}\n现有英雄理解　{actual}\n演示理解　{actual + rules.tutorialUnderstanding}" : "";
+            practice.text = step >= 4 ? Localize($"演示英雄　{example.name}\n现有英雄理解　{actual}\n演示理解　{actual + rules.tutorialUnderstanding}",
+                $"Example hero  {example.DisplayName}\nCurrent knowledge  {actual}\nDemo knowledge  {actual + rules.tutorialUnderstanding}") : "";
             if (step >= 5)
-                practice.text += "\n各等级所需理解　" + string.Join(" / ", rules.skillCosts);
-            researchLine.text = rules.tutorial[step];
+                practice.text += Localize("\n各等级所需理解　", "\nKnowledge per tier  ") + string.Join(" / ", rules.skillCosts);
+            researchLine.text = English && step < ResearchEnglish.Length ? ResearchEnglish[step] : rules.tutorial[step];
             researchStep.text = $"{step + 1} / {rules.tutorial.Length}";
         }
 

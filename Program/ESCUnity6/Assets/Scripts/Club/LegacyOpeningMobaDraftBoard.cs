@@ -22,6 +22,7 @@ namespace ESportsClub.Club
         {
             public Image portrait;
             public GameObject highlight;
+            public Button Control => portrait.transform.parent.GetComponent<Button>();
         }
 
         [Serializable]
@@ -67,25 +68,43 @@ namespace ESportsClub.Club
         private Team opposingTeam;
         private System.Random random;
         private LegacyOpeningMobaSkillGuide skillGuide;
+        private LegacyOpeningMobaSkillHint.Panel skillHint;
         private LegacyOpeningMobaDraftDetails draftDetails;
         private Button returnToClub;
+        private Text returnLabel;
         private bool matchRunnerAvailable, matchRunning;
         private bool CanStartMatch => matchRunnerAvailable && Fixture != null &&
             LegacyOpeningLeague.SupportsMobaSeries(Fixture.BestOf) && !matchRunning;
+        [SerializeField] private Sprite swapIcon;
+        [SerializeField] private Sprite lineupArrow, lineupFrame;
         private LegacyOpeningMobaDraftSwap.Session heroSwap;
+        private RectTransform swapMenu;
+        private LegacyOpeningMobaDraftHero[] swapChoices;
+        private int swapSource = -1;
         private int? advicePosition;
         private float timeRemaining;
         private int shownSeconds = -1;
+        private Action refreshCaptions;
 
         internal void Show(LegacyOpeningLeague state, LegacyOpeningMobaDraft activeDraft)
         {
+            refreshCaptions = LegacyTitleGameSettings.BindCaptions(gameObject);
+            turnTip.resizeTextForBestFit = passLabel.resizeTextForBestFit = true;
+            turnTip.resizeTextMinSize = passLabel.resizeTextMinSize = 14;
+            turnTip.resizeTextMaxSize = turnTip.fontSize;
+            passLabel.resizeTextMaxSize = passLabel.fontSize;
             league = state;
             draft = activeDraft;
+            skillHint = new LegacyOpeningMobaSkillHint.Panel((RectTransform)transform, turnTip.font, league.DevelopmentRules,
+                Localize, type => FindIcon(typeIcons, type), SkillTarget);
+            league.PreparedMobaDraft = draft;
             random = new System.Random();
             opposingTeam = state.GetMatchTeam(draft.Fixture.Team2Id);
             BindSide(player, league.PlayerTeam, true);
             BindSide(opponent, opposingTeam, false);
-            advice.Bind(ChooseHero, ChooseSkill);
+            foreach (var slot in player.bans)
+                slot.Control.onClick.AddListener(CycleBanAdvice);
+            advice.Bind(ChooseHero, ChooseSkill, OpenDraftDetails);
             manual.onClick.AddListener(() => SelectMode(Mode.Hand));
             fullAuto.onClick.AddListener(() => SelectMode(Mode.FullAuto));
             customAuto.onClick.AddListener(() => SelectMode(Mode.CustomAuto));
@@ -94,17 +113,48 @@ namespace ESportsClub.Club
             detail.onClick.AddListener(OpenDraftDetails);
             returnToClub = Instantiate(customAuto, customAuto.transform.parent, false);
             returnToClub.name = "Return To Club";
-            returnToClub.GetComponentInChildren<Text>(true).text = "返回俱乐部";
+            returnLabel = returnToClub.GetComponentInChildren<Text>(true);
+            returnLabel.resizeTextForBestFit = true;
+            returnLabel.resizeTextMinSize = 12;
+            returnLabel.resizeTextMaxSize = returnLabel.fontSize;
             returnToClub.onClick.AddListener(() =>
             {
                 if (!matchRunning)
                     ReturnToClub?.Invoke();
             });
             gameObject.SetActive(true);
-            BeginTurn();
+            DisplayTurn();
             if (EventSystem.current != null)
                 EventSystem.current.SetSelectedGameObject(null);
         }
+
+        internal void RefreshAfterClub()
+        {
+            // Keep the same board, picks and seed. Research and settings can change while BP is parked.
+            refreshCaptions();
+            var names = LegacyMobaEnglish.LaneNames(lanes);
+            for (int slot = 0; slot < player.Rows.Length; slot++)
+            {
+                var member = league.PlayerTeam.Members[slot];
+                player.Rows[slot].RefreshStarter(member.Draft, names[slot], league.TeamMoraleAdjustment(member.Id));
+                opponent.Rows[slot].RefreshStarter(opposingTeam.Members[slot].Draft, names[slot], 0f);
+            }
+            Refresh();
+        }
+
+        internal void ReleaseLineup()
+        {
+            if (league != null && league.PreparedMobaDraft == draft)
+                league.PreparedMobaDraft = null;
+        }
+
+        private void OnDisable()
+        {
+            CloseSwapMenu();
+            skillHint?.Hide();
+        }
+
+        private void OnDestroy() => ReleaseLineup();
 
         internal void SetMatchRunnerAvailable(bool available)
         {
@@ -119,9 +169,9 @@ namespace ESportsClub.Club
             SetBoardInput(!running);
             pass.interactable = CanStartMatch;
             if (running)
-                turnTip.text = "比赛进行中";
+                turnTip.text = LegacyTitleGameSettings.Localize("比赛进行中", "Match in progress");
             else if (failed)
-                turnTip.text = "比赛未完成，请重试";
+                turnTip.text = LegacyTitleGameSettings.Localize("比赛未完成，请重试", "Match incomplete. Try again.");
         }
 
         internal void UpdateMatchStatus(int gameSeconds, LegacyOpeningMobaResult.TeamTotals player,
@@ -159,15 +209,20 @@ namespace ESportsClub.Club
                 (skillGuide != null && skillGuide.gameObject.activeSelf))
                 return;
             draftDetails ??= new LegacyOpeningMobaDraftDetails(transform, turnTip.font, lanes, levelLabels,
-                Localize, CloseDraftDetails, ChooseDetailedHero, ApplyDetailedSkill);
+                Localize, CloseDraftDetails, ChooseDetailedHero, ApplyDetailedSkill, skillHint,
+                player.bans[0].Control, player.badge,
+                player.template.GetComponentInChildren<LegacyRosterFaceView>(true),
+                player.Rows, opponent.Rows, lineupArrow, lineupFrame);
             SetBoardInput(false);
-            draftDetails.Show(league, draft, opposingTeam);
+            draftDetails.Show(league, draft, opposingTeam, advicePosition ?? 0);
         }
 
         private void CloseDraftDetails()
         {
             draftDetails.Close();
             SetBoardInput(true);
+            if (draft.IsComplete && advicePosition.HasValue && advicePosition != draftDetails.PlayerLane)
+                Inspect(draftDetails.PlayerLane);
         }
 
         private void ChooseDetailedHero(int hero)
@@ -180,8 +235,12 @@ namespace ESportsClub.Club
 
         private void SetBoardInput(bool enabled)
         {
+            skillHint.Hide();
             if (!enabled)
+            {
+                CloseSwapMenu();
                 heroSwap?.Cancel();
+            }
             boardInput.interactable = enabled;
             boardInput.blocksRaycasts = enabled || matchRunning;
             if (EventSystem.current != null)
@@ -199,7 +258,7 @@ namespace ESportsClub.Club
                 var row = Instantiate(side.template, side.content, false);
                 var rect = (RectTransform)row.transform;
                 rect.anchoredPosition = Vector2.down * (i * (rowHeight + rowGap));
-                row.Bind(team.Members[i].Draft, lanes[i], league.RatingMagnification,
+                row.Bind(team.Members[i].Draft, LegacyMobaEnglish.LaneNames(lanes)[i], league.RatingMagnification,
                     isPlayer ? () => Inspect(position) : null, isPlayer ? league.TeamMoraleAdjustment(team.Members[i].Id) : 0f);
                 row.name = i.ToString(CultureInfo.InvariantCulture);
                 row.gameObject.SetActive(true);
@@ -211,6 +270,11 @@ namespace ESportsClub.Club
 
         private void Update()
         {
+            if (Input.GetMouseButtonDown(1))
+            {
+                draftDetails?.CloseLineup();
+                CloseSwapMenu();
+            }
             if (draft == null || draft.IsComplete || draft.RequiresPlayerChoice)
                 return;
             timeRemaining -= Time.deltaTime;
@@ -225,12 +289,16 @@ namespace ESportsClub.Club
 
         private void BeginTurn()
         {
+            DisplayTurn();
+            SelectionCompleted?.Invoke();
+        }
+
+        private void DisplayTurn()
+        {
             timeRemaining = draft.IsComplete ? 0f : roundSeconds;
             ShowTime((int)timeRemaining);
             advicePosition = DefaultAdvicePosition();
             Refresh();
-            if (draft.IsComplete)
-                SelectionCompleted?.Invoke();
         }
 
         private int? DefaultAdvicePosition() =>
@@ -241,6 +309,7 @@ namespace ESportsClub.Club
             draft.SetMode(mode);
             advicePosition = DefaultAdvicePosition();
             Refresh();
+            SelectionCompleted?.Invoke();
         }
 
         private void PassOrStart()
@@ -277,9 +346,20 @@ namespace ESportsClub.Club
         {
             if (matchRunning)
                 return;
+            if (draft.PlayerPicks[position]?.SkillIndex == index)
+                return;
             draft.SetPlayerSkill(position, index);
+            advicePosition = position;
             Refresh();
             SelectionCompleted?.Invoke();
+        }
+
+        private void CycleBanAdvice()
+        {
+            if (!boardInput.interactable || !draft.RequiresPlayerChoice ||
+                draft.CurrentTurn is not { StarterPosition: null } || advicePosition is not int position)
+                return;
+            Inspect((position + 1) % player.Rows.Length);
         }
 
         private void Inspect(int position)
@@ -295,6 +375,8 @@ namespace ESportsClub.Club
 
         private void Refresh()
         {
+            skillHint.Hide();
+            CloseSwapMenu();
             bool done = draft.IsComplete;
             var turn = draft.CurrentTurn;
             bool isBan = turn is { StarterPosition: null };
@@ -304,8 +386,19 @@ namespace ESportsClub.Club
                 SetSideColor(opponent, !current.IsPlayer);
                 turnTip.text = current.StarterPosition is int lane
                     ? string.Format(CultureInfo.InvariantCulture, Copy(current.IsPlayer ? "BLUEPICK_0S" : "REDPICK_0S")
-                        .Replace("{0:S}", "{0}"), lanes[lane])
+                        .Replace("{0:S}", "{0}"), LegacyMobaEnglish.LaneNames(lanes)[lane])
                     : Copy(current.IsPlayer ? "BLUEBAN" : "REDBAN");
+                if (isBan && draft.RequiresPlayerChoice && advicePosition is int target)
+                {
+                    string role = LegacyMobaEnglish.LaneNames(lanes)[target];
+                    turnTip.text = LegacyTitleGameSettings.Localize(
+                        $"禁用英雄 · 对方{role} · 点空槽切换位置",
+                        $"Ban a hero · Enemy {role} · Click an empty slot to cycle");
+                }
+                if (draft.ResumedTurn)
+                    turnTip.text = LegacyTitleGameSettings.Localize(
+                        $"已恢复第{draft.GameNumber}局 · {turnTip.text}",
+                        $"Game {draft.GameNumber} resumed · {turnTip.text}");
             }
             else
             {
@@ -313,15 +406,24 @@ namespace ESportsClub.Club
                 SetSideColor(opponent, true);
                 turnTip.text = string.Empty;
             }
-            player.phase.text = opponent.phase.text = isBan ? "Ban" : "Pick";
+            player.phase.text = opponent.phase.text = isBan ? LegacyTitleGameSettings.Localize("禁用", "Ban")
+                : LegacyTitleGameSettings.Localize("选用", "Pick");
             var threat = isBan ? draft.GetBanWarningPositions() : Array.Empty<int>();
             RefreshSide(player, league.PlayerTeam, draft.PlayerBans, draft.PlayerPicks, true, threat);
             RefreshSide(opponent, opposingTeam, draft.OpponentBans, draft.OpponentPicks, false, Array.Empty<int>());
             if (done)
             {
-                turnTip.text = "拖动己方英雄头像交换英雄";
-                heroSwap ??= new LegacyOpeningMobaDraftSwap.Session((RectTransform)transform,
-                    player.Rows.Select(row => row.Hero.Portrait).ToArray(), SwapPlayerHeroes);
+                returnLabel.text = LegacyTitleGameSettings.Localize("返回俱乐部", "Back to club");
+                turnTip.text = LegacyTitleGameSettings.Localize("点击或拖动己方英雄头像交换英雄", "Click or drag a hero portrait to swap heroes.");
+                if (draft.Fixture.BestOf > 1)
+                {
+                    var (blue, red) = league.GetMobaSeriesScore(draft.Fixture);
+                    turnTip.text = LegacyTitleGameSettings.Localize(
+                        $"第{draft.GameNumber}局 · {blue}:{red} · 点击或拖动头像交换英雄",
+                        $"Game {draft.GameNumber} · {blue}:{red} · Click or drag to swap heroes");
+                }
+                if (heroSwap == null)
+                    BindHeroSwap();
             }
 
             var mode = league.MobaBanPickMode;
@@ -338,8 +440,12 @@ namespace ESportsClub.Club
             else if (done)
             {
                 var (expression, dialogue) = Feedback(position);
-                advice.ShowSkills(Copy("SUGGESTION_SKILL"), dialogue, expressions[expression + 1],
-                    draft.GetPlayerSkillSuggestions(position), ShowSkill);
+                var options = draft.GetPlayerSkillSuggestions(position);
+                string title = options.Count == 0 ? LegacyTitleGameSettings.Localize("无适用技巧", "No eligible skills")
+                    : Copy("SUGGESTION_SKILL");
+                advice.ShowSkills(title, dialogue, expressions[expression + 1],
+                    draft.PlayerPicks[position].Value.SkillIndex, options,
+                    (card, skill) => ShowSkill(card, skill, true, position, draft.PlayerPicks[position].Value.HeroId));
             }
             else
             {
@@ -347,6 +453,81 @@ namespace ESportsClub.Club
                     Copy(isBan ? "BPDIALOG1" : "BPDIALOG2"), expressions[1], isBan,
                     draft.GetHeroSuggestions(position), ShowHero);
             }
+        }
+
+        private void BindHeroSwap()
+        {
+            heroSwap = new LegacyOpeningMobaDraftSwap.Session((RectTransform)transform,
+                player.Rows.Select(row => row.Hero.Portrait).ToArray(), SwapPlayerHeroes, OpenSwapMenu, CloseSwapMenu);
+            foreach (var row in player.Rows)
+            {
+                var change = new GameObject("Change", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+                change.transform.SetParent(row.transform.Find("Member"), false);
+                change.sprite = swapIcon;
+                change.raycastTarget = false;
+                change.rectTransform.sizeDelta = new Vector2(29f, 21f);
+                change.rectTransform.anchoredPosition = new Vector2(191.2f, -30.8f);
+            }
+
+            swapMenu = (RectTransform)player.content.parent.parent.Find("HeroSelect");
+            swapChoices = new LegacyOpeningMobaDraftHero[player.Rows.Length - 1];
+            for (int i = 0; i < swapChoices.Length; i++)
+            {
+                int choice = i;
+                var item = swapMenu.GetChild(i);
+                var view = swapChoices[i] = LegacyOpeningMobaDraftHero.BindSwapChoice(item);
+                var button = item.GetComponent<Button>();
+                button.targetGraphic = view.Portrait;
+                button.transition = Selectable.Transition.ColorTint;
+                button.interactable = true;
+                button.onClick.AddListener(() =>
+                {
+                    if (swapSource < 0 || !boardInput.interactable || matchRunning)
+                        return;
+                    int source = swapSource;
+                    CloseSwapMenu();
+                    SwapPlayerHeroes(source, choice < source ? choice : choice + 1);
+                });
+            }
+            var exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
+            exit.callback.AddListener(_ => CloseSwapMenu());
+            swapMenu.gameObject.AddComponent<EventTrigger>().triggers.Add(exit);
+        }
+
+        private void OpenSwapMenu(int position)
+        {
+            bool repeat = swapSource == position;
+            CloseSwapMenu();
+            if (repeat || matchRunning || !boardInput.interactable || !draft.IsComplete)
+                return;
+
+            swapSource = position;
+            var member = league.PlayerTeam.Members[position].Draft;
+            player.Rows[position].Hero.transform.Find("select").gameObject.SetActive(true);
+            int choice = 0;
+            for (int i = 0; i < player.Rows.Length; i++)
+            {
+                if (i == position)
+                    continue;
+                int hero = draft.PlayerPicks[i].Value.HeroId;
+                ShowHero(swapChoices[choice++], hero, Mastery(member, hero));
+            }
+            var row = (RectTransform)player.Rows[position].transform;
+            swapMenu.gameObject.SetActive(true);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(swapMenu);
+            float y = row.anchoredPosition.y - row.rect.height;
+            if (position == player.Rows.Length - 1)
+                y = row.anchoredPosition.y + swapMenu.rect.height;
+            swapMenu.anchoredPosition = new Vector2(0f, y);
+        }
+
+        private void CloseSwapMenu()
+        {
+            if (swapSource < 0)
+                return;
+            player.Rows[swapSource].Hero.transform.Find("select").gameObject.SetActive(false);
+            swapSource = -1;
+            swapMenu.gameObject.SetActive(false);
         }
 
         private void SwapPlayerHeroes(int first, int second)
@@ -367,6 +548,8 @@ namespace ESportsClub.Club
             for (int i = 0; i < side.bans.Length; i++)
             {
                 var slot = side.bans[i];
+                if (isPlayer)
+                    slot.Control.interactable = isBan && draft.RequiresPlayerChoice && i >= bans.Count;
                 slot.portrait.gameObject.SetActive(i < bans.Count);
                 if (i < bans.Count)
                     slot.portrait.sprite = Portrait(bans[i]);
@@ -378,33 +561,43 @@ namespace ESportsClub.Club
                 var row = side.Rows[i];
                 var pick = picks[i];
                 row.Hero.gameObject.SetActive(pick.HasValue);
-                row.Skill.gameObject.SetActive(pick is { SkillIndex: > 0 });
+                bool showSkill = pick is { SkillIndex: > 0 } equipped &&
+                    (isPlayer || member.Development.Skills[equipped.SkillIndex - 1].HiddenUses <= 0);
+                row.Skill.gameObject.SetActive(showSkill);
+                // UIBanPickNew's own Skill/Hide includes the original eye icon and overlay.
+                if (isPlayer)
+                    row.Skill.transform.Find("Hide").gameObject.SetActive(showSkill &&
+                        member.Development.Skills[pick.Value.SkillIndex - 1].HiddenUses > 0);
                 if (pick is { } entry)
                 {
-                    ShowHero(row.Hero, entry.HeroId, Mastery(member, entry.HeroId));
-                    if (entry.SkillIndex > 0)
-                        ShowSkill(row.Skill, member.Development.Skills[entry.SkillIndex - 1]);
+                    ShowHero(row.Hero, entry.HeroId, Mastery(member, entry.HeroId, isPlayer));
+                    if (showSkill)
+                        ShowSkill(row.Skill, member.Development.Skills[entry.SkillIndex - 1], isPlayer, i, entry.HeroId);
                 }
                 var expression = isPlayer && draft.IsComplete ? expressions[Feedback(i).Expression + 1] : null;
                 row.Refresh(acting && turn.Value.StarterPosition == i, isPlayer && isBan, threats.Contains(i),
-                    isPlayer && advicePosition == i, expression, pick is { SkillIndex: > 0 },
+                    isPlayer && advicePosition == i, expression, showSkill,
                     draft.IsComplete || (isBan && draft.RequiresPlayerChoice));
             }
         }
 
-        private int Mastery(Starter member, int id) => league.DevelopmentRules
+        private int Mastery(Starter member, int id, bool own = true) => league.DevelopmentRules
             .GetHeroSkills(member.Development, league.DevelopmentRules.GetChampion(id))
+            .Where(skill => own || skill.HiddenUses <= 0)
             .Select(skill => skill.Stars).DefaultIfEmpty().Max();
 
         private (int Expression, string Dialogue) Feedback(int position)
         {
             var current = draft.PlayerPicks[position].Value;
-            var other = draft.OpponentPicks[position].Value;
-            var member = league.PlayerTeam.Members[position].Draft;
-            var rival = opposingTeam.Members[position].Draft;
             float morale = player.Rows[position].Morale;
-            int level = Mathf.Max(0, Mastery(member, current.HeroId) - (morale <= -5 ? 1 : 0));
-            int comparison = level.CompareTo(Mastery(rival, other.HeroId));
+            var own = draft.PreviewSkill(true, position, current.HeroId, current.SkillEffectId);
+            if (current.SkillIndex > 0 && own.Type == "NONE")
+                return (-1, Copy("MORALEEFFECT_BAD"));
+            string note = morale <= -5 ? Copy("MORALEEFFECT_POOR") + "\n" : string.Empty;
+            if (draft.OpposingSkill(position) is not { } enemy)
+                return (0, note + LegacyTitleGameSettings.Localize("对面的技巧还没公开，我暂时看不出谁克制谁。",
+                    "They haven't revealed their skill yet. I can't tell who has the edge."));
+            int comparison = own.Level.CompareTo(enemy.Level);
             string key;
             if (comparison != 0)
                 key = comparison > 0 ? "BPDIALOG3" : "BPDIALOG4";
@@ -412,24 +605,12 @@ namespace ESportsClub.Club
                 key = "BPDIALOG5";
             else
             {
-                string own = morale is > -5 and <= -3 ? "Common" : member.Development.Skills[current.SkillIndex - 1].Type;
-                string enemy = other.SkillIndex == 0 ? "NONE" : rival.Development.Skills[other.SkillIndex - 1].Type;
-                comparison = SkillCounter(own, enemy);
+                comparison = league.DevelopmentRules.Counters(own.Type, enemy.Type) ? 1 :
+                    league.DevelopmentRules.Counters(enemy.Type, own.Type) ? -1 : 0;
                 key = comparison > 0 ? "BPDIALOG6" : comparison < 0 ? "BPDIALOG7" : "BPDIALOG8";
             }
-            string note = morale <= -5 ? Copy("MORALEEFFECT_POOR") + "\n"
-                : morale <= -3 ? Copy("MORALEEFFECT_BAD") + "\n" : string.Empty;
             return (comparison, note + Copy(key));
         }
-
-        private static int SkillCounter(string own, string enemy) => own == enemy ? 0 : own switch
-        {
-            "Dart" => enemy == "MeleeAttack" ? -1 : 1,
-            "MeleeAttack" => enemy == "RemotePoke" ? -1 : 1,
-            "RemotePoke" => enemy == "Dart" ? -1 : 1,
-            "Protect" => enemy is "Common" or "NONE" ? 1 : -1,
-            _ => -1
-        };
 
         private void ShowTime(int seconds)
         {
@@ -459,18 +640,25 @@ namespace ESportsClub.Club
         {
             var hero = league.DevelopmentRules.GetChampion(id);
             view.Show(id, LegacyRosterPortraits.ResolveHero(hero.Image), Localize(hero.NameKey),
-                levelLabels[level], LegacyOpeningMobaPickSelector.MasteryColor(level));
+                LegacyMobaEnglish.LevelNames(levelLabels)[level], LegacyOpeningMobaPickSelector.MasteryColor(level));
         }
 
-        private void ShowSkill(LegacyOpeningMobaPickSkill view, LegacyStarterRoster.HeroSkill skill)
+        private Sprite SkillTarget(LegacyStarterRoster.HeroSkill skill) =>
+            skill.HeroId == 0 ? FindIcon(characterIcons, skill.Character) : Portrait(skill.HeroId);
+
+        private void ShowSkill(LegacyOpeningMobaPickSkill view, LegacyStarterRoster.HeroSkill skill,
+            bool own, int position, int hero)
         {
-            string type = Array.Exists(typeIcons, entry => entry.key == skill.Type) ? skill.Type : "Common";
-            var target = skill.HeroId == 0 ? FindIcon(characterIcons, skill.Character) : Portrait(skill.HeroId);
+            string type = league.DevelopmentRules.LaneSkill(skill.EffectId).Type;
             view.Show(Localize(league.DevelopmentRules.GetSkillNameKey(skill.EffectId)), FindIcon(typeIcons, type),
-                target, skill.Stars);
+                SkillTarget(skill), skill.Stars);
+            view.EnableHint();
+            LegacyOpeningMobaSkillHint.Bind(view, skillHint, skill, draft.PreviewSkill(own, position, hero, skill.EffectId));
         }
 
         private static Sprite FindIcon(SkillIcon[] icons, string key) => icons.Single(entry => entry.key == key).sprite;
+        internal Sprite SkillTypeIcon(string type) => FindIcon(typeIcons, type);
+        internal Sprite SkillClassIcon(string character) => FindIcon(characterIcons, character);
         private string Copy(string key) => Localize(CopyRoot + key);
         internal string Localize(string key) => LocalizedCopy.Resolve(labels, key);
     }

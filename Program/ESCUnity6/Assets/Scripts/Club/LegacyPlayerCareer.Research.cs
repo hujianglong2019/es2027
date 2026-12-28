@@ -22,6 +22,8 @@ namespace ESportsClub.Club
             public int character;
             public string name, icon;
             public int[] types;
+            internal string DisplayName => LegacyTitleGameSettings.English && character > 0 && character < EnglishTrainingClasses.Length
+                ? EnglishTrainingClasses[character] : name;
         }
 
         [Serializable]
@@ -29,6 +31,14 @@ namespace ESportsClub.Club
         {
             public int id, type, tag;
             public string name, description, icon;
+            internal string DisplayName => AttackName(id, name);
+            internal string DisplayDescription => !LegacyTitleGameSettings.English ? description : id switch
+            {
+                901 => "Basic attack", 101 => "Burst physical attack", 102 => "Burst magic attack",
+                301 => "Melee physical attack", 302 => "Melee magic attack",
+                401 => "Physical support attack", 402 => "Magic support attack",
+                201 => "Ranged physical attack", 202 => "Ranged magic attack", _ => description
+            };
         }
 
         [Serializable]
@@ -38,7 +48,78 @@ namespace ESportsClub.Club
             public string name, description, icon;
             public int[] types;
             public bool initial;
+            internal string DisplayName => EffectName(id, name);
+            internal string DisplayDescription => !LegacyTitleGameSettings.English ? description : id switch
+            {
+                40409011 => "In battle, physical and magic attack +5.",
+                40409012 => "In battle, physical and magic attack +10%.",
+                40409013 => "In battle, physical and magic defense +2.",
+                40409014 => "In battle, physical and magic defense +10%.",
+                40409015 => "In battle, physical and magic penetration +10%.",
+                40409501 => "In battle, physical and magic attack +10.",
+                40409502 => "In battle, physical and magic attack +15%.",
+                40409503 => "In battle, physical and magic defense +4.",
+                40409504 => "In battle, physical and magic defense +15%.",
+                40409505 => "In battle, physical and magic penetration +15%.",
+                40402011 => "After attacking with at most 2 units in range, own action value +50 for 1 turn.",
+                40402012 => "Enter burst mode in battle.",
+                40402013 => "After attacking a target at 50% HP or less, own action value +50 for 1 turn.",
+                40402014 => "Before attacking a target at 50% HP or less, physical and magic attack +25% for this attack.",
+                40402015 => "After defeating the target, own action value +50 for 1 turn.",
+                40402016 => "Before attacking a target with action value 60 or less, physical and magic attack +25% for this attack.",
+                40402017 or 40401017 or 40403017 =>
+                    "Before attacking a matching skill type, physical and magic attack +25% for this attack.",
+                40401012 => "After attacking at 50% HP or less, target action value -40.",
+                40401013 => "After attacking at 75% HP or more, target physical and magic attack -25% for 1 turn.",
+                40401014 => "After attacking at 50% HP or less, target physical and magic defense +25% for 1 turn.",
+                40401015 => "After attacking with at least 3 units in range, target action value -40.",
+                40401016 or 40404011 => "After attacking with at most 2 units in range, target action value -40.",
+                40401011 => "After attacking at 75% HP or more, target action value -40.",
+                40404012 or 40404013 => "After attacking, transfer 50% of your player ability to an ally for 1 turn.",
+                40404014 => "After attacking, target physical and magic attack -30% for 1 turn.",
+                40404015 => "After attacking, target physical and magic defense -30% for 1 turn.",
+                40404016 => "After attacking a target at 60% HP or more, target action value +50.",
+                40404017 => "After attacking, target action value +30.",
+                40403011 => "After attacking with 0 units in range, own action value +35 for 1 turn.",
+                40403012 => "After attacking from a distance of at least 2, physical and magic attack +10% for 3 turns.",
+                40403013 => "After attacking at 50% HP or more, physical penetration +5% for 3 turns.",
+                40403014 => "After attacking from a distance of at least 2, own action value +35 for 1 turn.",
+                40403015 => "After attacking a matching skill type, magic attack +7% for 3 turns.",
+                40403016 => "After attacking a matching skill type, physical attack +7% for 3 turns.",
+                _ => description
+            };
         }
+
+        // Local translations for PlayerCareer/Research/catalog. Keep the released IDs,
+        // including effects with the same name but different conditions or modifiers.
+        // 301/302 use the attacker's AD/AP in CalculateDamage. Keep the original data and save keys.
+        internal static string AttackName(int id, string original) => !LegacyTitleGameSettings.English ? id switch
+        {
+            301 => "近身物攻", 302 => "近身魔攻", _ => original
+        } : id switch
+        {
+            901 => "Basic skill", 101 => "Physical burst", 102 => "Magic burst",
+            301 => "Physical melee", 302 => "Magic melee",
+            401 => "Physical support", 402 => "Magic support", 201 => "Ranged physical", 202 => "Ranged magic",
+            _ => original
+        };
+
+        internal static string EffectName(int id, string original) => !LegacyTitleGameSettings.English ? original : id switch
+        {
+            40409011 => "Battle Surge", 40409012 => "Fighting Spirit", 40409013 => "Iron Skin",
+            40409014 => "Arcane Armor", 40409015 => "True Sight", 40409501 => "Pristine",
+            40409502 => "War God's Blessing", 40409503 => "Iron Shield", 40409504 => "Arcane Shield",
+            40409505 => "Piercing Shot", 40402011 => "Absorb Hostility", 40402012 => "Dual Nature",
+            40402013 => "Absorb Weakness", 40402014 or 40404014 => "Twin Blade Charge",
+            40402015 or 40404015 => "Soul Drain", 40402016 or 40404016 => "Nightmare Strike",
+            40402017 or 40404017 => "Range Check", 40401012 or 40401014 => "Bloodlust",
+            40401013 => "Suppression", 40401015 => "King's Order", 40401016 => "General's Order",
+            40401017 => "Super Ignite", 40401011 => "Vine of Life", 40404011 => "Aura of Pressure",
+            40404012 => "Knighting", 40404013 => "Combat Link", 40403011 => "Rest",
+            40403012 => "Take Aim", 40403013 => "Eagle Eye", 40403014 => "Act Again",
+            40403015 => "Gather Mana", 40403016 => "Reload", 40403017 => "Armor Break",
+            _ => original
+        };
 
         [Serializable]
         internal struct ResearchEntry
@@ -142,21 +223,24 @@ namespace ESportsClub.Club
         internal string ResearchBlock(int hero, int character, int level, int attack, int effect)
         {
             if (!CanOpenResearch || PendingResearch.HasValue)
-                return "当前无法研发技巧";
+                return LegacyTitleGameSettings.Localize("当前无法研发技巧", "Skill research is unavailable.");
             if (ResearchDraftSkills.Count >= ResearchCapacity)
-                return "技巧池已满，请先遗忘一项技巧";
+                return LegacyTitleGameSettings.Localize("技巧池已满，请先遗忘一项技巧", "Your skill list is full. Forget a skill first.");
             if (!ValidResearchTarget(hero, character, level, out var champion) ||
                 !ResearchLevelUnlocked(current, champion, character, level))
-                return "尚未解锁该熟练度等级";
+                return LegacyTitleGameSettings.Localize("尚未解锁该熟练度等级", "This mastery level is locked.");
             if (SettledMemberLevel(0) < ResearchRoleLevelRequired(level))
-                return $"需要选手达到 Lv.{ResearchRoleLevelRequired(level)}";
+                return LegacyTitleGameSettings.Localize($"需要选手达到 Lv.{ResearchRoleLevelRequired(level)}",
+                    $"Requires player Lv.{ResearchRoleLevelRequired(level)}.");
             if (ResearchUnderstanding(hero, character) < ResearchSkillCost(level))
-                return "英雄理解不足";
+                return hero == 0 ? LegacyTitleGameSettings.Localize("职业理解不足", "Not enough class knowledge.") :
+                    LegacyTitleGameSettings.Localize("英雄理解不足", "Not enough hero knowledge.");
             var skill = ResearchRules.attacks.FirstOrDefault(item => item.id == attack);
             if (skill == null || !ResearchAttackFits(skill, champion, character))
-                return "请选择该英雄可用的技巧类型";
+                return hero == 0 ? LegacyTitleGameSettings.Localize("请选择该职业可用的技巧类型", "Choose a skill type for this class.") :
+                    LegacyTitleGameSettings.Localize("请选择该英雄可用的技巧类型", "Choose a skill type this hero can use.");
             if (!ResearchEffectUnlocked(current, effect) || !ResearchEffectFits(effect, skill.type))
-                return "请选择已经解锁且可搭配的效果";
+                return LegacyTitleGameSettings.Localize("请选择已经解锁且可搭配的效果", "Choose an unlocked, compatible effect.");
             return null;
         }
 

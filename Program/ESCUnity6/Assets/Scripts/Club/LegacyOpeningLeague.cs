@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Linq;
 using ESportsClub.Simulation;
 using Save = ESportsClub.Club.LegacyOpeningSave;
@@ -83,7 +84,11 @@ namespace ESportsClub.Club
         public sealed class LeagueTeam
         {
             public readonly int Id, ClubId, OriginalSlotClubId;
-            public readonly string Name, BadgeFigure, Nation, Region;
+            public readonly string Nation, Region;
+            public string Name { get; private set; }
+            public string BadgeFigure { get; private set; }
+
+            internal void SetClubAppearance(string name, string badge) => (Name, BadgeFigure) = (name, badge);
             public readonly IReadOnlyList<LeagueMember> Members;
             public readonly LegacyOpeningMobaTactics MobaTactics;
 
@@ -129,7 +134,8 @@ namespace ESportsClub.Club
             public bool IsPromotionPlayoff { get; }
             public bool IsRelegationPlayoff { get; }
             public bool IsWorldCup { get; }
-            internal string PlayoffName => IsRelegationPlayoff ? "保级附加赛" : "晋级附加赛";
+            internal string PlayoffName => IsRelegationPlayoff ? LegacyTitleGameSettings.Localize("保级附加赛", "Relegation playoff") :
+                LegacyTitleGameSettings.Localize("晋级附加赛", "Promotion playoff");
             public int CupRound { get; } = -1;
             public bool IsCup => CupRound >= 0;
             public bool IsFriendly => !RegularFixture.HasValue && !IsPromotionPlayoff && !IsCup;
@@ -185,25 +191,34 @@ namespace ESportsClub.Club
         private static readonly IReadOnlyDictionary<int, float> NoRelations =
             new ReadOnlyDictionary<int, float>(new Dictionary<int, float>());
         private readonly LegacyOpeningConfig config;
-        private readonly LegacyStarterRoster generator;
+        private readonly LegacyStarterRoster bottomGenerator;
+        private LegacyStarterRoster generator;
         private readonly LeagueTeam[] slots;
+        private readonly IReadOnlyList<LegacyRegularSchedule.Fixture> bottomFixtures;
+        private LegacyOpeningConfig openingConfig;
+        private PromotionLeague openingCompanion;
         private LeagueTeam replacedTeam;
         private readonly int firstPlayerMemberId;
-        private readonly LegacyOpeningStaff[] coaches, observers;
+        private readonly LegacyOpeningStaff[] bottomCoaches, bottomObservers;
+        private LegacyOpeningStaff[] coaches, observers;
         private IReadOnlyList<LegacyStarterRoster.Starter> playerDraft;
         private LegacyOpeningMobaTactics playerMobaTactics;
         private IReadOnlyDictionary<DateTime, PlayerFixture> firstPlayerFixtureByDay;
         private readonly Dictionary<PlayerFixture, LegacyOpeningMobaResult> matchResults = new();
         internal LegacyOpeningMobaDraft RunningMobaDraft { get; private set; }
+        // Returning to the club keeps the picks and skill indices bound to this starting five.
+        internal LegacyOpeningMobaDraft PreparedMobaDraft { get; set; }
+        internal bool MobaLineupLocked => PreparedMobaDraft != null || RunningMobaDraft != null;
         private string[] entryPlayerNames;
         private LegacyCreateClubConfig editConfig;
         private readonly int gameSeed, unitySeed;
         private readonly List<Save.SetupStep> setupSteps = new();
         private LegacyOpeningScouting scouting;
 
-        public readonly ClubIdentity PlayerClub;
-        public readonly IReadOnlyList<LeagueTeam> Teams;
-        public readonly IReadOnlyList<LegacyRegularSchedule.Fixture> RegularFixtures;
+        public ClubIdentity PlayerClub { get; private set; }
+        private readonly IReadOnlyList<LeagueTeam> bottomTeams;
+        public IReadOnlyList<LeagueTeam> Teams => openingCompanion?.TeamList ?? bottomTeams;
+        public IReadOnlyList<LegacyRegularSchedule.Fixture> RegularFixtures => openingCompanion?.Fixtures ?? bottomFixtures;
         public IReadOnlyList<FriendlyFixture> FriendlyFixtures { get; private set; } = Array.Empty<FriendlyFixture>();
         public WelcomeLetter WelcomeMail { get; private set; }
         public LegacyOpeningSettings Settings { get; } = new();
@@ -225,7 +240,8 @@ namespace ESportsClub.Club
         internal LegacyOpeningPayroll Payroll => payroll ??= new LegacyOpeningPayroll(this);
         internal bool MandatoryClubMailPending => (financeLedger?.HasPendingRisk ?? false) ||
             (facilityMaintenance?.HasPending ?? false) || publicity?.HasPending == true || endorsements?.HasPending == true || Payroll.HasPending || HasPendingCupRewards || HasPendingCupRegistration ||
-            HasPendingWinterTransfer || training?.HasPending == true || injuries?.HasPending == true || mobaResearch?.HasPending == true ||
+            HasPendingWinterTransfer || training?.HasPending == true || injuries?.HasPending == true ||
+            mobaResearch?.HasPending == true || fpsResearch?.HasPending == true ||
             HasPendingTeamRelations || communication?.HasPending == true || matchMail?.HasPending == true || HasPendingSponsorMail ||
             staffRecruitment?.HasPending == true || leagueResultMail?.HasPendingTeamSeason == true || scouting?.HasPendingSeek == true ||
             memberEvents?.HasPending == true || HasPendingRetirementMail || HasPendingContractDeparture || UnpaidOutgoingSaleReceipts != 0 || UnconfirmedContractReminders != 0;
@@ -234,6 +250,7 @@ namespace ESportsClub.Club
             (facilityMaintenance?.UnreadCount ?? 0) + (publicity?.UnreadCount ?? 0) + (endorsements?.UnreadCount ?? 0) +
             CupRewardsUnread + CupRegistrationUnread +
             WinterTransferUnread + LeagueSponsorUnread + (training?.UnreadCount ?? 0) + (injuries?.UnreadCount ?? 0) + (mobaResearch?.UnreadCount ?? 0) +
+            (fpsResearch?.UnreadCount ?? 0) +
             TeamRelationsUnread + (communication?.UnreadCount ?? 0) + (memberEvents?.UnreadCount ?? 0) +
             (staffRecruitment?.Unread ?? 0) + (staffRecruitment?.ContractUnread ?? 0) + (scouting?.UnreadSeeks ?? 0) +
             (leagueResultMail?.UnreadCount ?? 0) + (matchMail?.UnreadCount ?? 0) + RetirementUnread + UnreadContractDepartures + UnpaidOutgoingSaleReceipts + UnconfirmedContractReminders;
@@ -243,6 +260,10 @@ namespace ESportsClub.Club
         private DateTime staffPayDate = LegacyOpeningConfig.StartDate;
         public int InitialCredit => config.InitialCredit;
         public int SupportedLeagueId => config.LeagueId;
+        public int StartingLeagueId => openingConfig.LeagueId;
+        internal bool StartsInHigherLeague => openingCompanion != null;
+        private LeagueTeam[] OpeningSlots => openingCompanion?.Teams ?? slots;
+        private ref LeagueTeam PlayerSlot => ref OpeningSlots[openingConfig.PlayerSlotIndex];
         public LegacyOpeningConfig.Game GameType => config.GameType;
         internal LegacyOpeningConfig.Finance FinanceLevel => config.FinanceLevel;
         internal LegacyOpeningScouting Scouting => scouting ??= new LegacyOpeningScouting(this, config.Scouting, gameSeed);
@@ -258,7 +279,7 @@ namespace ESportsClub.Club
             {
                 if (Stage == OpeningStage.LeagueSelection)
                     throw new InvalidOperationException("Select the original league before reading the player lineup.");
-                return slots[config.PlayerSlotIndex];
+                return PlayerSlot;
             }
         }
 
@@ -271,11 +292,13 @@ namespace ESportsClub.Club
             PlayerClub = club ?? throw new ArgumentNullException(nameof(club));
             if (club.Nation != config.Nation)
                 throw new ArgumentException("The selected league configuration does not match the club's nation.", nameof(club));
-            generator = new LegacyStarterRoster(config, gameSeed, unitySeed);
+            openingConfig = config;
+            generator = bottomGenerator = new LegacyStarterRoster(config, gameSeed, unitySeed);
             if (!config.StarterRules.PlayerRegions.Any(region => region.Trim() == club.Region.Trim()))
                 throw new ArgumentException($"'{club.Region}' is not an original region for '{club.Nation}'.", nameof(club));
             var clubIdentities = generator.CreateLeagueClubIdentity();
             (coaches, observers) = generator.CreateStaffPools();
+            (bottomCoaches, bottomObservers) = (coaches, observers);
             var rosters = generator.CreateAiRosters();
             slots = new LeagueTeam[rosters.Length];
             int nextMemberId = 1;
@@ -287,44 +310,88 @@ namespace ESportsClub.Club
                 var members = rosters[i].Select(entry => new LeagueMember(nextMemberId++, teamId, entry.Member,
                     entry.Contract, 0, entry.Member.Growth.Personality, entry.Member.Growth.TeamClaims, NoRelations)).ToArray();
                 slots[i] = new LeagueTeam(teamId, slot.ClubId, slot.ClubId, slot.Name, clubIdentities[i].Badge,
-                    slot.Nation, clubIdentities[i].Region, members, CreateMobaTactics(slot, members.Length));
+                    slot.Nation, clubIdentities[i].Region, members, CreateMobaTactics(config, slot, members.Length));
             }
             replacedTeam = slots[config.PlayerSlotIndex];
             firstPlayerMemberId = nextMemberId;
-            Teams = Array.AsReadOnly(slots);
-            RegularFixtures = LegacyRegularSchedule.BuildFirstSeason(config, OpeningDate);
+            bottomTeams = Array.AsReadOnly(slots);
+            bottomFixtures = LegacyRegularSchedule.BuildFirstSeason(config, OpeningDate);
         }
 
-        public void SelectLeague(int leagueId)
+        internal bool CanStartInLeague(int leagueId) => LeagueOptions.Any(option => option.Id == leagueId);
+
+        internal IReadOnlyList<LeagueTeam> GetOpeningLeagueTeams(int leagueId) => leagueId == config.LeagueId ? bottomTeams :
+            (leagueId == config.HigherLeagueId ? GetMiddleRoster() : GetTopRoster()).TeamList;
+
+        public void SelectLeague(int leagueId) => SelectOpeningLeague(leagueId, null);
+
+        internal void SelectOpeningLeague(int leagueId, IReadOnlyList<PlayerEdit> savedIdentities)
         {
             RequireStage(OpeningStage.LeagueSelection);
-            if (leagueId != config.LeagueId)
+            if (!CanStartInLeague(leagueId))
                 throw new NotSupportedException($"Team setup for league {leagueId} is not migrated.");
-            playerDraft = playerDraft == null ? generator.CreateTeamInitDraft() : generator.Reroll(playerDraft);
-            slots[config.PlayerSlotIndex] = MakePlayerTeam(confirmed: false);
+            if (leagueId != StartingLeagueId)
+            {
+                if (leagueId == config.LeagueId)
+                {
+                    openingConfig = config;
+                    openingCompanion = null;
+                    generator = bottomGenerator;
+                    (coaches, observers) = (bottomCoaches, bottomObservers);
+                }
+                else
+                {
+                    var division = leagueId == config.HigherLeagueId ? GetMiddleRoster() : GetTopRoster();
+                    openingConfig = LegacyOpeningConfig.Load(config.Nation, GameType, division.Config.Level, FinanceLevel);
+                    openingCompanion = division;
+                    generator = new LegacyStarterRoster(openingConfig, gameSeed ^ leagueId, unitySeed ^ leagueId);
+                    (coaches, observers) = generator.CreateStaffPools();
+                }
+                replacedTeam = PlayerSlot;
+                playerMobaTactics = null;
+            }
+            bool firstSelection = playerDraft == null;
+            playerDraft = firstSelection ? generator.CreateTeamInitDraft() : generator.Reroll(playerDraft);
+            if (savedIdentities != null)
+            {
+                if (!firstSelection || savedIdentities.Count != playerDraft.Count ||
+                    savedIdentities.Any(identity => identity.Nation != config.Nation))
+                    throw new InvalidDataException("Saved opening identities do not match the first roster selection.");
+                playerDraft = Array.AsReadOnly(playerDraft.Select((member, index) =>
+                    member.WithIdentity(member.PlayerIdentity.WithEdits(savedIdentities[index]))).ToArray());
+            }
+            PlayerSlot = MakePlayerTeam(confirmed: false);
             entryPlayerNames = playerDraft.Select(member => member.PlayerIdentity.Name).ToArray();
             Stage = OpeningStage.TeamSetup;
             Coach = DrawStaff(coaches);
             Observer = DrawStaff(observers);
-            RecordSetup(Save.Operation.Select);
+            setupSteps.Add(new Save.SetupStep
+            {
+                operation = Save.Operation.Select,
+                selectedLeagueId = leagueId,
+                // The first name draw depends on the Lua nation pool's enumeration order.
+                players = firstSelection
+                    ? CapturePlayerEdits().Select(edit => new Save.PlayerEdit(edit)).ToArray() : null
+            });
         }
 
         public (IReadOnlyList<float> RoleWidths, float TotalWidth) GetLeagueSkillChart(int leagueId, float maxWidth)
         {
             RequireStage(OpeningStage.LeagueSelection);
-            if (leagueId != config.LeagueId)
+            if (!CanStartInLeague(leagueId))
                 throw new NotSupportedException($"AI rosters for league {leagueId} are not migrated.");
             if (maxWidth < 0 || float.IsNaN(maxWidth) || float.IsInfinity(maxWidth))
                 throw new ArgumentOutOfRangeException(nameof(maxWidth));
 
+            var teams = GetOpeningLeagueTeams(leagueId);
             var widths = new float[5];
             for (int i = 0; i < widths.Length; i++)
             {
                 float cost = 0;
-                foreach (LeagueTeam team in Teams)
+                foreach (LeagueTeam team in teams)
                     if (i < team.Members.Count)
                         cost += team.Members[i].Draft.Development.SkillCost;
-                widths[i] = maxWidth * cost / 100f / Teams.Count;
+                widths[i] = maxWidth * cost / 100f / teams.Count;
             }
             return (Array.AsReadOnly(widths), widths.Aggregate(0f, (sum, width) => sum + width) / widths.Length);
         }
@@ -333,7 +400,7 @@ namespace ESportsClub.Club
         {
             RequireStage(OpeningStage.TeamSetup);
             playerDraft = generator.Reroll(playerDraft);
-            slots[config.PlayerSlotIndex] = MakePlayerTeam(confirmed: false);
+            PlayerSlot = MakePlayerTeam(confirmed: false);
             RecordSetup(Save.Operation.Reroll);
         }
 
@@ -349,7 +416,7 @@ namespace ESportsClub.Club
                     member.Draft.PlayerIdentity.WithName(entryPlayerNames[i])));
             }
             replacedTeam = replacedTeam.WithMembers(restoredMembers);
-            slots[config.PlayerSlotIndex] = replacedTeam;
+            PlayerSlot = replacedTeam;
             Coach = null;
             Observer = null;
             Stage = OpeningStage.LeagueSelection;
@@ -396,7 +463,7 @@ namespace ESportsClub.Club
                 members[i] = members[i].WithDraft(draft[i]);
             }
             playerDraft = Array.AsReadOnly(draft);
-            slots[config.PlayerSlotIndex] = PlayerTeam.WithMembers(members);
+            PlayerSlot = PlayerTeam.WithMembers(members);
             setupSteps.Add(new Save.SetupStep
             {
                 operation = Save.Operation.EditPlayers,
@@ -420,7 +487,7 @@ namespace ESportsClub.Club
         }
 
         private LegacyOpeningStaff.Appointment DrawStaff(LegacyOpeningStaff[] pool) =>
-            new(generator.DrawStaff(pool), replacedTeam.Id, config.Contracts);
+            new(generator.DrawStaff(pool), replacedTeam.Id, openingConfig.Contracts);
 
         private void RecordSetup(Save.Operation operation) => setupSteps.Add(new Save.SetupStep { operation = operation });
 
@@ -484,7 +551,7 @@ namespace ESportsClub.Club
             var lineup = MakePlayerTeam(confirmed: true);
             var friendlyFixtures = BuildWelcomeFriendlies(lineup.Id);
             firstPlayerFixtureByDay = IndexPlayerFixtures(RegularFixtures, lineup.OriginalSlotClubId, friendlyFixtures);
-            slots[config.PlayerSlotIndex] = lineup;
+            PlayerSlot = lineup;
             FriendlyFixtures = friendlyFixtures;
             if (Settings.IsEmailEnabled(LegacyOpeningSettings.EmailType.Welcome))
                 WelcomeMail = new WelcomeLetter(OpeningDate);
@@ -540,16 +607,22 @@ namespace ESportsClub.Club
                 if (matchResults.ContainsKey(input.Fixture))
                 {
                     Injuries.RecordSeries(input.Fixture);
-                    TeamRelations.RecordMatchMorale(input.Fixture, result.WinnerTeamId == PlayerTeam.Id,
-                        statistics.Player.Select(line => (line.MemberId, LegacyOpeningTraining.MatchRating(line.Kills, line.Deaths, line.Assists))));
+                    bool won = result.WinnerTeamId == PlayerTeam.Id;
+                    if (GetMobaGames(input.Fixture).All(game => game.Statistics != null))
+                        result.MatchMorale = TeamRelations.RecordMobaMorale(input.Fixture, won);
+                    else
+                        // A totals-only game cannot establish first appearances. Keep the legacy decider rule.
+                        TeamRelations.RecordMatchMorale(input.Fixture, won, statistics.Player.Select(line =>
+                            (line.MemberId, LegacyOpeningTraining.MatchRating(line.Kills, line.Deaths, line.Assists))));
                 }
             }
             if (recorded && input.Fixture.IsWorldCup && matchResults.ContainsKey(input.Fixture))
                 RecordWorldCupPlayerResult(input.Fixture);
             else if (recorded && input.Fixture.IsCup && !input.Fixture.IsWorldCup)
                 AdvanceOpeningCupThrough(input.Fixture.Date);
-            if (recorded && input.Fixture.IsPromotionPlayoff)
-                AdvanceLeagueSponsors(input.Fixture.Date.Date);
+            if (recorded && input.Fixture.IsPromotionPlayoff && !input.Fixture.IsRelegationPlayoff &&
+                matchResults.TryGetValue(input.Fixture, out var completed) && completed.WinnerTeamId == PlayerTeam.Id)
+                leagueSponsors?.RecordPlayoffWin(input.Fixture.Date.Date);
             return recorded;
         }
 
@@ -568,8 +641,6 @@ namespace ESportsClub.Club
             RequireStage(OpeningStage.Confirmed);
             if (GetLeagueOrFriendlyFixture(day.Date) is { } leagueFixture)
                 yield return leagueFixture;
-            if (GameType == LegacyOpeningConfig.Game.FPS)
-                yield break;
             foreach (var fixture in GetOpeningCupFixtures(day.Date).Concat(GetWorldCupPlayerFixtures(day.Date))
                 .OrderBy(match => match.SeasonId).ThenBy(match => match.MatchId))
                 yield return fixture;
@@ -584,7 +655,8 @@ namespace ESportsClub.Club
             if (firstPlayerFixtureByDay.TryGetValue(day, out var fixture))
                 return fixture;
             if (GameType == LegacyOpeningConfig.Game.FPS && day < NextSeasonStartDate)
-                return day > RegularSeasonEndDate && day == FpsPostseasonClose ? GetPromotionPlayoff() : null;
+                return day > RegularSeasonEndDate && GetPromotionPlayoff() is { } openingPlayoff &&
+                    day == openingPlayoff.Date.Date ? openingPlayoff : null;
             if (day >= FirstCareerSeasonStartDate)
                 return GetCareerSeasonPlayerFixture(day);
             if (day >= Summer2023StartDate)
@@ -672,8 +744,8 @@ namespace ESportsClub.Club
         public void ExchangeMobaStarters(int first, int second)
         {
             RequireStage(OpeningStage.Confirmed);
-            if (RunningMobaDraft != null)
-                throw new InvalidOperationException("The starting lineup is locked during the match.");
+            if (MobaLineupLocked)
+                throw new InvalidOperationException("The starting lineup is locked during the draft and match.");
             if (first < 0 || first >= PlayerTeam.Members.Count)
                 throw new ArgumentOutOfRangeException(nameof(first));
             if (second < 0 || second >= PlayerTeam.Members.Count)
@@ -685,7 +757,7 @@ namespace ESportsClub.Club
             var members = team.Members.ToArray();
             (members[first], members[second]) = (members[second], members[first]);
             team.MobaTactics?.ExchangeMembers(first, second);
-            slots[config.PlayerSlotIndex] = team.WithMembers(members);
+            PlayerSlot = team.WithMembers(members);
         }
 
         public PlayerFixture GetNextPlayerFixture(DateTime currentDate, Predicate<PlayerFixture> isFinished)
@@ -744,16 +816,16 @@ namespace ESportsClub.Club
             var candidates = new List<int>();
             foreach (int clubId in config.FriendlyOpponentClubIds)
             {
-                var team = slots.FirstOrDefault(entry => entry.ClubId == clubId);
+                var team = OpeningSlots.FirstOrDefault(entry => entry.ClubId == clubId);
                 if (team != null && team.Id != playerTeamId && !candidates.Contains(team.Id))
                     candidates.Add(team.Id);
             }
             if (candidates.Count < 2)
             {
                 // The first season signs the league teams up in reverse configuration order.
-                for (int i = slots.Length - 1; i >= 0; i--)
-                    if (slots[i].Id != playerTeamId && !candidates.Contains(slots[i].Id))
-                        candidates.Add(slots[i].Id);
+                for (int i = OpeningSlots.Length - 1; i >= 0; i--)
+                    if (OpeningSlots[i].Id != playerTeamId && !candidates.Contains(OpeningSlots[i].Id))
+                        candidates.Add(OpeningSlots[i].Id);
             }
 
             var (first, second) = generator.DrawFriendlyOpponents(candidates);
@@ -765,9 +837,9 @@ namespace ESportsClub.Club
         }
 
         public LeagueTeam ResolveFixtureClub(int originalSlotClubId) =>
-            Teams.FirstOrDefault(team => team.OriginalSlotClubId == originalSlotClubId) ??
-            promotionLeague?.Teams.FirstOrDefault(team => team.ClubId == originalSlotClubId) ??
-            topLeague?.Teams.FirstOrDefault(team => team.ClubId == originalSlotClubId) ??
+            slots.FirstOrDefault(team => team.OriginalSlotClubId == originalSlotClubId) ??
+            promotionLeague?.Teams.FirstOrDefault(team => team.OriginalSlotClubId == originalSlotClubId) ??
+            topLeague?.Teams.FirstOrDefault(team => team.OriginalSlotClubId == originalSlotClubId) ??
             throw new ArgumentOutOfRangeException(nameof(originalSlotClubId), originalSlotClubId, "No league slot for this club.");
 
         private LeagueTeam MakePlayerTeam(bool confirmed)
@@ -797,16 +869,18 @@ namespace ESportsClub.Club
                     relations = new ReadOnlyDictionary<int, float>(values);
                 }
                 members[i] = new LeagueMember(firstPlayerMemberId + i, replacedTeam.Id, draft,
-                    config.Contracts.CreatePlayer(draft, OpeningDate), 5, personalities[i], claims, relations);
+                    openingConfig.Contracts.CreatePlayer(draft, OpeningDate), 5, personalities[i], claims, relations);
             }
             // The original reuses the AI team object and replaces its members, not its tactics or preferences.
-            playerMobaTactics ??= CreateMobaTactics(config.PlayerSlot, members.Length);
+            playerMobaTactics ??= CreateMobaTactics(openingConfig, openingConfig.PlayerSlot, members.Length);
             return new LeagueTeam(replacedTeam.Id, PlayerClubId, replacedTeam.OriginalSlotClubId, PlayerClub.Name,
                 PlayerClub.BadgeFigure, PlayerClub.Nation, PlayerClub.Region, members, playerMobaTactics);
         }
 
-        private LegacyOpeningMobaTactics CreateMobaTactics(LegacyOpeningConfig.ClubSlot slot, int rosterSize) =>
-            GameType == LegacyOpeningConfig.Game.FPS ? null : new(config.MobaTactics[slot.TeamTemplateId], rosterSize, DevelopmentRules);
+        private static LegacyOpeningMobaTactics CreateMobaTactics(LegacyOpeningConfig definition,
+            LegacyOpeningConfig.ClubSlot slot, int rosterSize) =>
+            definition.GameType == LegacyOpeningConfig.Game.FPS ? null :
+                new(definition.MobaTactics[slot.TeamTemplateId], rosterSize, definition.StarterRules.Development);
 
         private void RequireStage(OpeningStage expected)
         {

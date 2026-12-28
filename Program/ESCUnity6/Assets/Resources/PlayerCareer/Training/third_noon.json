@@ -40,7 +40,31 @@
     {
       "id": "noon3:room",
       "action": "Bedroom",
-      "next": ["noon3:rest-question", "noon3:free"]
+      "next": ["noon3:rest-question", "noon3:free", "noon3:rest-computer-game"]
+    },
+    {
+      "id": "noon3:rest-computer-game",
+      "action": "BedroomDialogue",
+      "text": "玩了一会游戏……",
+      "next": ["noon3:rest-computer-news"]
+    },
+    {
+      "id": "noon3:rest-computer-news",
+      "action": "BedroomDialogue",
+      "text": "浏览了一下新闻……",
+      "next": ["noon3:rest-computer-movies"]
+    },
+    {
+      "id": "noon3:rest-computer-movies",
+      "action": "BedroomDialogue",
+      "text": "看了一些电影……",
+      "next": ["noon3:rest-computer-relaxed"]
+    },
+    {
+      "id": "noon3:rest-computer-relaxed",
+      "action": "BedroomDialogue",
+      "text": "稍微放松了一下。",
+      "next": ["noon3:rest-stress"]
     },
     {
       "id": "noon3:rest-question",

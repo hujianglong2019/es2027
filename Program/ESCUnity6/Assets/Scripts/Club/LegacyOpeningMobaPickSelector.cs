@@ -70,15 +70,30 @@ namespace ESportsClub.Club
         private readonly List<LegacyOpeningMobaPickSkill> skillCards = new();
         private List<(Catalog.Champion Hero, int Level)> pool;
         private LegacyOpeningLeague league;
+        private LegacyOpeningLeague.LeagueMember inspectedMember;
+        private LegacyOpeningMobaSkillHint.Panel skillHint;
+        private Button priorityAction;
+        private Text priorityLabel;
+        private int memberId;
+        private string memberName;
+        private float RowHeight => rowTemplate.rect.height + (tactics == null ? 24f : 0f);
         private LegacyOpeningMobaTactics tactics;
         private LegacyStarterRoster.Specialization development;
         private LegacyOpeningMobaHeroDrag drag;
         private RectTransform[] dropTargets;
-        private int position, draggedHero;
+        private int position, draggedHero, focusedHero;
+        private int openedFrame;
         private float relationsHeight;
+        private Image categoryHeader, categoryIcon;
+        private Text categoryName;
+        private int visibleSkills;
         private bool relationsExpanded = true, skillsExpanded = true;
 
         internal event Action Closed;
+        internal event Action Changed;
+        internal event Action<int> EditHero;
+
+        private System.Action refreshCaptions;
 
         private void Awake()
         {
@@ -88,8 +103,11 @@ namespace ESportsClub.Club
                 int slot = i;
                 slots[i].remove.onClick.AddListener(() =>
                 {
+                    if (tactics == null)
+                        return;
                     tactics.RemovePick(position, slot);
                     RefreshPicks();
+                    Changed?.Invoke();
                 });
             }
             foreach (var filter in levelFilters.Concat(roleFilters))
@@ -103,6 +121,7 @@ namespace ESportsClub.Club
             relationsHeight = relations.panel.rect.height;
             relations.toggle.onClick.AddListener(() => { relationsExpanded = !relationsExpanded; LayoutDetails(); });
             skills.toggle.onClick.AddListener(() => { skillsExpanded = !skillsExpanded; LayoutDetails(); });
+            detailScroll.onValueChanged.AddListener(_ => skillHint?.Hide());
             dropTargets = slots.Select(slot => slot.area).ToArray();
             drag = new LegacyOpeningMobaHeroDrag((RectTransform)transform);
         }
@@ -114,25 +133,126 @@ namespace ESportsClub.Club
             if (state.Stage != LegacyOpeningLeague.OpeningStage.Confirmed || !state.CanEditMobaPreferences)
                 throw new InvalidOperationException("Pick preferences can only be edited in Custom Auto after confirming the lineup.");
             var team = state.PlayerTeam;
-            if (starterPosition < 0 || starterPosition >= team.Members.Count)
+            int reserve = starterPosition - LegacyOpeningMobaTactics.StarterCount;
+            if (starterPosition < 0 || (starterPosition >= team.Members.Count &&
+                (reserve < 0 || reserve >= state.Reserves.Count)))
                 throw new ArgumentOutOfRangeException(nameof(starterPosition));
 
+            ShowHeroes(state, reserve < 0 ? team.Members[starterPosition] : state.Reserves[reserve], starterPosition);
+        }
+
+        internal void InspectPool(LegacyOpeningLeague state, LegacyOpeningLeague.LeagueMember member)
+        {
+            if (!state.AllPlayerMembers.Contains(member))
+                throw new ArgumentException("Only the current lineup and bench can be inspected.", nameof(member));
+            ShowHeroes(state, member, -1);
+        }
+
+        private void ShowHeroes(LegacyOpeningLeague state, LegacyOpeningLeague.LeagueMember member, int preferenceSlot)
+        {
             gameObject.SetActive(true);
+            refreshCaptions ??= LegacyTitleGameSettings.BindCaptions(gameObject);
+            refreshCaptions();
             league = state;
-            tactics = team.MobaTactics;
-            position = starterPosition;
-            development = team.Members[position].Draft.Development;
+            inspectedMember = member;
+            memberId = member.Id;
+            memberName = member.Draft.PlayerIdentity.Nickname;
+            position = preferenceSlot;
+            tactics = position < 0 ? null : state.PlayerTeam.MobaTactics;
+            development = member.Draft.Development;
+            transform.Find("Select").gameObject.SetActive(tactics != null);
+            if (tactics == null)
+            {
+                var heading = transform.Find("Tittle").GetComponent<Text>();
+                heading.supportRichText = false;
+                heading.resizeTextForBestFit = true;
+                heading.resizeTextMinSize = 14;
+                heading.resizeTextMaxSize = heading.fontSize;
+                heading.text = LegacyTitleGameSettings.Localize("英雄池 · ", "Hero pool · ") + member.Draft.PlayerIdentity.Nickname;
+                close.GetComponentInChildren<Text>(true).text = LegacyTitleGameSettings.Localize("返回", "Back");
+            }
             pool = league.DevelopmentRules.GetHeroPool(development);
-            CreateRows((pool.Count + columns - 1) / columns);
+            int capacity = pool.Count + (tactics == null ? roles.Length - 1 : 0);
+            CreateRows((capacity + columns - 1) / columns);
             levelFilters[0].SetIsOnWithoutNotify(true);
             roleFilters[0].SetIsOnWithoutNotify(true);
+            focusedHero = 0;
             RefreshGrid();
-            detailScroll.gameObject.SetActive(pool.Count != 0);
-            if (pool.Count != 0)
-                SelectHero(pool[0].Hero.Id);
-            detailScroll.StopMovement();
-            detailScroll.verticalNormalizedPosition = 1f;
             transform.SetAsLastSibling();
+        }
+
+        private Sprite SkillTarget(LegacyStarterRoster.HeroSkill skill) =>
+            skill.HeroId == 0 ? Icon(characterIcons, skill.Character) :
+                LegacyRosterPortraits.ResolveHero(league.DevelopmentRules.GetChampion(skill.HeroId).Image);
+
+        // Keep the pool read-only. Only the Custom Auto profile can open the editor from here.
+        private void RefreshPriorityAction()
+        {
+            if (focusedHero == 0 || (tactics == null && EditHero == null))
+            {
+                if (priorityAction != null)
+                    priorityAction.gameObject.SetActive(false);
+                return;
+            }
+            if (priorityAction == null)
+            {
+                priorityAction = Instantiate(close, transform, false);
+                priorityAction.name = "Hero Priority";
+                priorityAction.onClick = new Button.ButtonClickedEvent();
+                priorityAction.onClick.AddListener(ApplyPriority);
+                var rect = (RectTransform)priorityAction.transform;
+                rect.anchorMin = rect.anchorMax = new Vector2(.5f, .5f);
+                rect.anchoredPosition = new Vector2(665f, 421f);
+                priorityLabel = priorityAction.GetComponentInChildren<Text>(true);
+                priorityLabel.resizeTextForBestFit = true;
+                priorityLabel.resizeTextMinSize = 14;
+                priorityLabel.resizeTextMaxSize = priorityLabel.fontSize;
+            }
+            priorityAction.gameObject.SetActive(true);
+            var order = tactics?.GetPickPreferences(position);
+            bool first = order != null && order[0] == focusedHero;
+            bool full = order != null && !order.Contains(focusedHero) && !order.Contains(0);
+            priorityAction.interactable = league.CanEditMobaPreferences && !first && !full;
+            priorityLabel.text = order == null ? LegacyTitleGameSettings.Localize("编辑此英雄的优先级", "Edit hero priority") :
+                first ? LegacyTitleGameSettings.Localize("已是首选", "First choice") :
+                full ? LegacyTitleGameSettings.Localize("已满，拖动头像替换", "Full · Drag to replace") :
+                LegacyTitleGameSettings.Localize("设为首选", "Make first choice");
+        }
+
+        private void ApplyPriority()
+        {
+            if (!isActiveAndEnabled || focusedHero == 0 || !league.CanEditMobaPreferences ||
+                !priorityAction.IsInteractable())
+                return;
+            if (tactics == null)
+            {
+                EditHero?.Invoke(focusedHero);
+                return;
+            }
+            if (!tactics.TryPromotePick(position, focusedHero))
+                return;
+            RefreshPicks();
+            Changed?.Invoke();
+        }
+
+        internal void FocusPriorityAction()
+        {
+            if (EventSystem.current != null && priorityAction != null && priorityAction.IsInteractable())
+                EventSystem.current.SetSelectedGameObject(priorityAction.gameObject);
+        }
+
+        private void ShowFirstHero(List<(Catalog.Champion Hero, int Level)> visible)
+        {
+            detailScroll.gameObject.SetActive(visible.Count != 0);
+            if (visible.Count != 0)
+                SelectHero(visible[0].Hero.Id);
+            else
+            {
+                focusedHero = 0;
+                MarkInspected(null);
+                RefreshPriorityAction();
+                skillHint?.Hide();
+            }
         }
 
         private void CreateRows(int count)
@@ -141,7 +261,6 @@ namespace ESportsClub.Club
             {
                 var row = Instantiate(rowTemplate, grid.content, false);
                 row.anchorMin = row.anchorMax = row.pivot = Vector2.up;
-                row.anchoredPosition = new Vector2(0f, -i * (row.rect.height + rowGap));
                 var first = row.GetComponentInChildren<LegacyOpeningMobaPickCard>(true);
                 var firstRect = (RectTransform)first.transform;
                 for (int column = 0; column < columns; column++)
@@ -154,6 +273,8 @@ namespace ESportsClub.Club
                 }
                 rows.Add(row);
             }
+            for (int i = 0; i < count; i++)
+                rows[i].anchoredPosition = new Vector2(0f, -i * (RowHeight + rowGap));
         }
 
         private void RefreshGrid()
@@ -163,34 +284,155 @@ namespace ESportsClub.Club
             string role = roles[Array.FindIndex(roleFilters, toggle => toggle.isOn)];
             var visible = pool.Where(entry => (level < 0 || entry.Level == level) &&
                 (string.IsNullOrEmpty(role) || Array.IndexOf(entry.Hero.Roles, role) >= 0)).ToList();
-            for (int i = 0; i < cards.Count; i++)
+            // UIMemberHeroPool keeps class cards independent of the mastery filter.
+            int offset = 0;
+            if (tactics == null)
+                foreach (string entry in roles)
+                    if (!string.IsNullOrEmpty(entry) && (string.IsNullOrEmpty(role) || role == entry))
+                    {
+                        var card = cards[offset++];
+                        card.ShowCategory(entry, Icon(characterIcons, entry), CategoryName(entry));
+                        card.ShowKnowledge(league.Communication.HeroUnderstanding(memberId, -Array.IndexOf(roles, entry)));
+                    }
+            for (int i = offset; i < cards.Count; i++)
             {
-                if (i < visible.Count)
+                if (i - offset < visible.Count)
                 {
-                    var (hero, stars) = visible[i];
+                    var (hero, stars) = visible[i - offset];
                     cards[i].Show(hero.Id, LegacyRosterPortraits.ResolveHero(hero.Image), Localize(hero.NameKey),
-                        levelLabels[stars], MasteryColor(stars));
+                        LegacyMobaEnglish.LevelNames(levelLabels)[stars], MasteryColor(stars));
+                    if (tactics == null)
+                        cards[i].ShowKnowledge(league.Communication.HeroUnderstanding(memberId, hero.Id));
                 }
                 else
                     cards[i].gameObject.SetActive(false);
             }
-            int visibleRows = (visible.Count + columns - 1) / columns;
+            int visibleRows = (offset + visible.Count + columns - 1) / columns;
             for (int i = 0; i < rows.Count; i++)
                 rows[i].gameObject.SetActive(i < visibleRows);
             grid.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,
-                visibleRows == 0 ? 0f : visibleRows * (rowTemplate.rect.height + rowGap) - rowGap);
+                visibleRows == 0 ? 0f : visibleRows * (RowHeight + rowGap) - rowGap);
             grid.StopMovement();
             grid.verticalNormalizedPosition = 1f;
-            RefreshPicks();
+            if (tactics != null)
+            {
+                if (!visible.Any(entry => entry.Hero.Id == focusedHero))
+                    ShowFirstHero(visible);
+                else
+                    MarkInspected(null);
+                RefreshPicks();
+                var tip = transform.Find("TipText").GetComponent<Text>();
+                tip.resizeTextForBestFit = true;
+                tip.resizeTextMinSize = 14;
+                tip.resizeTextMaxSize = tip.fontSize;
+                tip.supportRichText = false;
+                tip.text = visible.Count == 0
+                    ? LegacyTitleGameSettings.Localize($"{memberName} · 无匹配英雄，请调整筛选。", $"{memberName} · No matching heroes. Change the filters.")
+                    : LegacyTitleGameSettings.Localize($"{memberName} · 选英雄后点“设为首选”。拖到上方添加或替换，点上方头像移除。修改立即生效。",
+                        $"{memberName} · Select a hero, then click Make first choice. Drag to add or replace. Click a top slot to remove. Changes apply immediately.");
+            }
+            else
+            {
+                foreach (var card in cards)
+                    card.MarkPicked(false);
+                var tip = transform.Find("TipText").GetComponent<Text>();
+                tip.resizeTextForBestFit = true;
+                tip.resizeTextMinSize = 16;
+                tip.resizeTextMaxSize = tip.fontSize;
+                tip.text = visible.Count == 0
+                    ? LegacyTitleGameSettings.Localize("无匹配英雄。绿色数字为理解值，点类别查看通用技巧。", "No matching heroes. Green numbers show knowledge. Select a class for shared skills.")
+                    : LegacyTitleGameSettings.Localize("绿色数字为理解值。点类别查看通用技巧，点英雄后悬停技巧查看效果。", "Green numbers show knowledge. Select a class for shared skills. Select a hero, then hover over a skill to see its effects.");
+                if (string.IsNullOrEmpty(role))
+                    ShowFirstHero(visible);
+                else
+                    SelectCategory(role);
+            }
+        }
+
+        private string CategoryName(string role) => Localize(league.DevelopmentRules.GetHeroCopy(role).NameKey);
+
+        internal void SelectCategory(string role)
+        {
+            if (tactics != null)
+                return;
+            var filter = roleFilters[Array.IndexOf(roles, role)];
+            if (!filter.isOn)
+            {
+                filter.isOn = true; // RefreshGrid also selects the matching class.
+                return;
+            }
+            detailScroll.gameObject.SetActive(true);
+            focusedHero = 0;
+            MarkInspected(role);
+            RefreshPriorityAction();
+            if (categoryHeader == null)
+                CreateCategoryHeader();
+            categoryHeader.gameObject.SetActive(true);
+            categoryIcon.sprite = Icon(characterIcons, role);
+            categoryName.text = CategoryName(role);
+            baseInfo.gameObject.SetActive(false);
+            relations.panel.gameObject.SetActive(false);
+            ShowSkills(development.Skills.Where(skill => skill.HeroId == 0 && skill.Character == role));
+            if (visibleSkills == 0)
+                categoryName.text += LegacyTitleGameSettings.Localize("\n暂无该类别通用技巧", "\nNo shared skills for this class");
+        }
+
+        private void CreateCategoryHeader()
+        {
+            // UIMemberHeroPool/CharacterDetail, above the existing skills foldout.
+            categoryHeader = new GameObject("CharacterDetail", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            var rect = categoryHeader.rectTransform;
+            rect.SetParent(detailScroll.content, false);
+            rect.anchorMin = rect.pivot = Vector2.up;
+            rect.anchorMax = Vector2.one;
+            rect.anchoredPosition = Vector2.zero;
+            rect.sizeDelta = new Vector2(0, baseInfo.rect.height);
+            categoryHeader.color = new Color32(79, 85, 113, 46);
+            categoryIcon = new GameObject("CharacterIcon", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            categoryIcon.rectTransform.SetParent(rect, false);
+            categoryIcon.rectTransform.sizeDelta = new Vector2(150, 150);
+            categoryIcon.rectTransform.anchoredPosition = new Vector2(0, rect.rect.height / 2 - 114);
+            categoryName = new GameObject("Name", typeof(RectTransform), typeof(Text)).GetComponent<Text>();
+            categoryName.rectTransform.SetParent(rect, false);
+            categoryName.rectTransform.sizeDelta = new Vector2(320, 70);
+            categoryName.rectTransform.anchoredPosition = new Vector2(0, rect.rect.height / 2 - 225);
+            categoryName.font = transform.Find("Tittle").GetComponent<Text>().font;
+            categoryName.color = Color.white;
+            categoryName.fontSize = 20;
+            categoryName.alignment = TextAnchor.MiddleCenter;
+            categoryName.resizeTextForBestFit = true;
+            categoryName.resizeTextMinSize = 14;
+            categoryName.resizeTextMaxSize = 20;
+        }
+
+        private void MarkInspected(string role)
+        {
+            foreach (var card in cards)
+                if (card.gameObject.activeSelf)
+                    card.MarkInspected(focusedHero, role);
         }
 
         internal void SelectHero(int heroId)
         {
             var catalog = league.DevelopmentRules;
             var hero = catalog.GetChampion(heroId);
+            focusedHero = heroId;
+            MarkInspected(null);
+            RefreshPriorityAction();
+            detailScroll.gameObject.SetActive(true);
+            if (categoryHeader != null)
+                categoryHeader.gameObject.SetActive(false);
+            baseInfo.gameObject.SetActive(true);
+            relations.panel.gameObject.SetActive(true);
             detail.Show(catalog, hero, Localize);
+            ShowSkills(catalog.GetHeroSkills(development, hero));
+        }
+
+        private void ShowSkills(IEnumerable<LegacyStarterRoster.HeroSkill> entries)
+        {
+            var catalog = league.DevelopmentRules;
             int count = 0;
-            foreach (var skill in catalog.GetHeroSkills(development, hero))
+            foreach (var skill in entries)
             {
                 if (count == skillCards.Count)
                 {
@@ -200,29 +442,42 @@ namespace ESportsClub.Club
                     rect.anchoredPosition = templateRect.anchoredPosition + Vector2.down * count * templateRect.rect.height;
                     skillCards.Add(card);
                 }
-                var target = skill.HeroId == 0 ? Icon(characterIcons, skill.Character) : LegacyRosterPortraits.ResolveHero(hero.Image);
-                var type = Array.Exists(typeIcons, entry => entry.key == skill.Type) ? skill.Type : "Common";
-                skillCards[count++].Show(Localize(catalog.GetSkillNameKey(skill.EffectId)), Icon(typeIcons, type), target, skill.Stars);
+                var type = catalog.LaneSkill(skill.EffectId).Type;
+                var view = skillCards[count++];
+                view.Show(Localize(catalog.GetSkillNameKey(skill.EffectId)), Icon(typeIcons, type), SkillTarget(skill), skill.Stars);
+                view.EnableHint();
+                skillHint ??= new LegacyOpeningMobaSkillHint.Panel((RectTransform)transform,
+                    transform.Find("TipText").GetComponent<Text>().font, catalog, Localize,
+                    key => Icon(typeIcons, key), SkillTarget);
+                var preview = focusedHero == 0 ? (0, type) :
+                    LegacyOpeningMobaDraft.PreviewMemberSkill(league, inspectedMember, true, focusedHero, skill.EffectId);
+                LegacyOpeningMobaSkillHint.Bind(view, skillHint, skill, preview, focusedHero == 0);
             }
             for (int i = count; i < skillCards.Count; i++)
                 skillCards[i].gameObject.SetActive(false);
+            visibleSkills = count;
             skillsExpanded = true;
             LayoutDetails();
+            detailScroll.StopMovement();
+            detailScroll.verticalNormalizedPosition = 1f;
         }
 
         private void LayoutDetails()
         {
+            skillHint?.Hide();
             relations.Show(relationsExpanded, relationsHeight);
-            float skillHeight = ((RectTransform)skillTemplate.transform).rect.height * Math.Max(1, skillCards.Count);
+            float top = baseInfo.rect.height + (relations.panel.gameObject.activeSelf ? relations.panel.rect.height : 0f);
+            skills.panel.gameObject.SetActive(visibleSkills != 0 || baseInfo.gameObject.activeSelf);
+            float skillHeight = ((RectTransform)skillTemplate.transform).rect.height * Math.Max(1, visibleSkills);
             skills.Show(skillsExpanded, skills.closedHeight + skillHeight);
-            skills.panel.anchoredPosition = new Vector2(skills.panel.anchoredPosition.x, -baseInfo.rect.height - relations.panel.rect.height);
+            skills.panel.anchoredPosition = new Vector2(skills.panel.anchoredPosition.x, -top);
             detailScroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,
-                baseInfo.rect.height + relations.panel.rect.height + skills.panel.rect.height);
+                top + (skills.panel.gameObject.activeSelf ? skills.panel.rect.height : 0f));
         }
 
         internal bool BeginHeroDrag(int heroId, Sprite portrait, PointerEventData pointer)
         {
-            if (tactics.GetPickPreferences(position).Contains(heroId))
+            if (tactics == null || tactics.GetPickPreferences(position).Contains(heroId))
                 return false;
             SelectHero(heroId);
             draggedHero = heroId;
@@ -235,13 +490,14 @@ namespace ESportsClub.Club
         internal void EndHeroDrag(PointerEventData pointer)
         {
             int slot = drag.Finish(pointer, dropTargets);
-            if (slot >= 0 && draggedHero != 0)
+            if (tactics != null && slot >= 0 && draggedHero != 0)
             {
                 if (tactics.GetPickPreferences(position)[slot] == 0)
                     tactics.AddPick(position, draggedHero);
                 else
                     tactics.ReplacePick(position, slot, draggedHero);
                 RefreshPicks();
+                Changed?.Invoke();
             }
             draggedHero = 0;
         }
@@ -254,6 +510,7 @@ namespace ESportsClub.Club
 
         private void RefreshPicks()
         {
+            RefreshPriorityAction();
             var picks = tactics.GetPickPreferences(position);
             for (int i = 0; i < slots.Length; i++)
             {
@@ -276,14 +533,69 @@ namespace ESportsClub.Club
             Closed?.Invoke();
         }
 
+        // Escape from the priority editor can reactivate the pool in this same frame.
+        private void OnEnable() => openedFrame = Time.frameCount;
+
         private void Update()
         {
-            if (Input.GetKeyDown(KeyCode.Escape))
+            if (Time.frameCount != openedFrame && Input.GetKeyDown(KeyCode.Escape))
                 Close();
         }
 
-        private void OnDisable() => CancelHeroDrag();
+        private void OnDisable()
+        {
+            skillHint?.Hide();
+            CancelHeroDrag();
+        }
         private string Localize(string key) => LocalizedCopy.Resolve(labels, key);
+
+        internal string MasteryName(int level) => LegacyMobaEnglish.LevelNames(levelLabels)[level];
+
+        // Quick training uses the same UIMemberHeroPool details (matchups, skills and hover hints).
+        // Keep the training dialog's own picker, close action and selection rules.
+        internal void PrepareTrainingDetails(RectTransform slot)
+        {
+            gameObject.SetActive(true);
+            enabled = false;
+            var rect = (RectTransform)transform;
+            rect.anchorMin = rect.offsetMin = rect.offsetMax = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.sizeDelta = rect.anchoredPosition = Vector2.zero;
+            foreach (var graphic in GetComponents<Graphic>())
+                graphic.enabled = false;
+            var detailRect = (RectTransform)detailScroll.transform;
+            detailRect.SetParent(rect, false);
+            foreach (Transform child in rect)
+                child.gameObject.SetActive(child == detailRect);
+            detailRect.anchorMin = slot.anchorMin;
+            detailRect.anchorMax = slot.anchorMax;
+            detailRect.pivot = slot.pivot;
+            detailRect.sizeDelta = slot.sizeDelta;
+            detailRect.anchoredPosition = slot.anchoredPosition;
+            slot.gameObject.SetActive(false);
+        }
+
+        internal void ShowTrainingDetail(LegacyOpeningLeague state, LegacyOpeningLeague.LeagueMember member, int target)
+        {
+            refreshCaptions ??= LegacyTitleGameSettings.BindCaptions(detailScroll.gameObject);
+            refreshCaptions();
+            league = state;
+            inspectedMember = member;
+            memberId = member.Id;
+            development = member.Draft.Development;
+            skillHint?.Hide();
+            if (target > 0)
+                SelectHero(target);
+            else
+            {
+                roleFilters[-target].SetIsOnWithoutNotify(true);
+                SelectCategory(roles[-target]);
+            }
+            detailScroll.StopMovement();
+            detailScroll.content.anchoredPosition = Vector2.zero;
+        }
+
+        internal Sprite RolePortrait(string role) => Icon(characterIcons, role);
 
         private static Sprite Icon(SkillIcon[] entries, string key)
         {

@@ -207,7 +207,7 @@ namespace ESportsClub.Editor
                 var semifinal = league.GetDuePlayerFixture(semifinalDate, _ => false);
                 Require(semifinal is { IsWorldCup: true, BestOf: 5 }, "The real group qualifiers must enter the original June BO5 semifinal.");
                 var nativeOpening = RunNativeWorldGame(league, semifinalDate, year * 10000 + 614);
-                PlayControlledWorldGame(league, semifinalDate, nativeOpening.WinnerSide != 0);
+                PlayControlledWorldGame(league, semifinalDate, nativeOpening.WinnerSide != 0, withStats: year == 2018);
                 Require(league.GetMobaGames(semifinal).Count == 2 && league.GetMobaResult(semifinal) == null,
                     "A semifinal at one win each must remain in progress.");
                 var (resumedLeague, resumed) = Reload(league, semifinalDate);
@@ -218,6 +218,12 @@ namespace ESportsClub.Editor
                     restoredGames[0].Statistics?.Player.SequenceEqual(nativeOpening.Statistics.Player) == true &&
                     league.CreateDueMobaDraft(resumed, _ => false).GameNumber == 3,
                     "Reload must preserve the exact BO5, both games and the original native report.");
+                if (year == 2018)
+                {
+                    var rotation = ValidateWorldCupRotation(home, Reload(league, resumed).League, resumed);
+                    while (rotation.MoveNext())
+                        yield return rotation.Current;
+                }
                 PlayControlledWorldGame(league, resumed, true);
                 Require(league.GetMobaResult(semifinal) == null, "Two wins must not resolve a BO5.");
                 PlayControlledWorldGame(league, resumed, true);
@@ -473,6 +479,104 @@ namespace ESportsClub.Editor
                 "Transfer sellers must come from the newly signed domestic rosters at their actual levels.");
         }
 
+        // Use a separate checkpoint so the extra signing cannot change the payroll and reward assertions.
+        private static IEnumerator ValidateWorldCupRotation(LegacyOpeningHomeView home, LegacyOpeningLeague league, DateTime day)
+        {
+            LegacyOpeningLeague.LeagueTeam Team() => (LegacyOpeningLeague.LeagueTeam)ReadRegionalCup(league, "PlayerTeam");
+            var outgoing = Team().Members[4];
+            var original = Team().MobaTactics.GetPickPreferences(4).ToArray();
+            var incoming = LegacyOpeningCupValidation.SignSeriesReserve(league, day);
+            Require((bool)InvokeRegionalCup(league, "TryStartReserve", incoming, 4), "Rotate Support at 1-1.");
+            Team().MobaTactics.AddPick(4, 6);
+            var third = RunNativeWorldGame(league, day, 20180615);
+            Require(third.GameNumber == 3 && third.Statistics.Player[4].MemberId == incoming.Id &&
+                league.GetMobaResult(third.Fixture) == null, "The substitute plays game three, before either side has three wins.");
+            (league, _) = Reload(league, day);
+            var returning = RegionalCupItems(ReadRegionalCup(league, "Reserves")).Cast<LegacyOpeningLeague.LeagueMember>()
+                .Single(member => member.Id == outgoing.Id);
+            Require(Team().Members[4].Id == incoming.Id && Team().MobaTactics.GetPickPreferences(4)[0] == 6 &&
+                (bool)InvokeRegionalCup(league, "TryStartReserve", returning, 4) &&
+                Team().MobaTactics.GetPickPreferences(4).SequenceEqual(original), "Reload and restore the original Support priorities.");
+            PlayControlledWorldGame(league, day, third.WinnerSide != 0, withStats: true);
+            (league, _) = Reload(league, day);
+            var decider = league.GetDuePlayerFixture(day, _ => false);
+            Require(decider is { IsWorldCup: true, BestOf: 5 } && league.GetMobaGames(decider).Count == 4 &&
+                league.GetMobaGames(decider)[2].Statistics.Player[4].MemberId == incoming.Id &&
+                Team().Members[4].Id == outgoing.Id, "Reopen at 2-2 without changing earlier scorecards.");
+            InvokeRegionalCup(home, "Show", league, day);
+            Require(home.TryShowMatchDay(day, _ => false), "Prepare the deciding game at 2-2.");
+            var overview = home.GetComponentInChildren<LegacyOpeningMobaOverview>();
+            LegacyOpeningCupValidation.ValidateCupPage(home, league, overview, decider,
+                PlayerPrefs.GetInt("ESC2027.Language", 0) == 1);
+            ((UnityEngine.UI.Button)ReadRegionalCup(overview, "overviewTab")).onClick.Invoke();
+            LegacyOpeningCupValidation.ValidatePregameReports(home, league, overview, decider,
+                PlayerPrefs.GetInt("ESC2027.Language", 0) == 1);
+            league = LegacyOpeningCupValidation.ValidateDeciderPreparation(home, league, day);
+            LegacyOpeningMobaDraft draft;
+            (league, draft) = LegacyOpeningCupValidation.ValidatePartialDraft(home, league, day, 201806, 5, overview);
+            InvokeRegionalCup(home, "ParkDraft");
+            bool english = PlayerPrefs.GetInt("ESC2027.Language", 0) == 1;
+            int seed = (int)InvokeRegionalCup(draft, "GetSimulationSeed");
+            var picks = draft.PlayerPicks.ToArray();
+            var parked = LegacyOpeningCupValidation.CaptureParked(home, league, day);
+            (league, draft) = LegacyOpeningCupValidation.RestoreParked(home, parked, day, seed);
+            decider = draft.Fixture;
+            Require(draft.GameNumber == 5 && draft.PlayerPicks.SequenceEqual(picks) &&
+                league.GetMobaGames(decider)[2].Statistics.Player[4].MemberId == incoming.Id,
+                "Restoring the decider must retain all five picks and the game-three substitute.");
+            LegacyOpeningCupValidation.ValidateParkedReport(home, league, draft, english);
+            var fifth = draft.CreateMatchInput(seed);
+            var clock = new LegacyMobaMatchClock(false);
+            clock.BeginTick(false, true, 0, 0);
+            float ReserveMorale() => (float)InvokeRegionalCup(ReadRegionalCup(league, "TeamRelations"),
+                "GetBaseMorale", incoming.Id);
+            float before = ReserveMorale();
+            var stats = LegacyOpeningCupValidation.NativeGame(fifth);
+            Require((bool)InvokeRegionalCup(home, "CompleteMobaMatch", fifth, clock, stats.Player, stats.Opponent, stats.Statistics) &&
+                !home.TryCompleteMobaMatch(fifth, clock, default, default) &&
+                league.GetMobaResult(decider)?.GameNumber == 5 && league.GetDuePlayerFixture(day, _ => false) == null &&
+                home.ShowMobaResult(league.GetMobaResult(decider)), "The third victory ends this BO5 exactly once.");
+            var report = home.transform.Find("MOBA Result/Result Panel");
+            Require(report.Find("Match Score").GetComponent<Text>().text == "3 : 2" &&
+                report.Find("Outcome").GetComponent<Text>().text.Contains(english ? "Series won" : "系列赛获胜"),
+                "The deciding report must distinguish the series victory from one game win.");
+            report.Find("Show Game Performance").GetComponent<Button>().onClick.Invoke();
+            LegacyMobaSpectatorValidation.ValidatePerformance(report, league.GetMobaResult(decider), english);
+            report.Find("Show Match Morale").GetComponent<Button>().onClick.Invoke();
+            Require(!report.Find("Game Performance").gameObject.activeSelf, "Morale replaces the deciding game's stats.");
+            var support = report.Find("Match Morale").GetComponentsInChildren<Button>().Single(item =>
+                item.transform.Find("First appearance").GetComponent<Text>().text.StartsWith(english ? "Game 3" : "第3局"));
+            Require(support.transform.Find("First appearance").GetComponent<Text>().text.Contains("\n"),
+                "The benched support has a post-match mood on the BO5 receipt.");
+            support.onClick.Invoke();
+            Require(report.Find("Match Details").GetComponent<Text>().text.Contains(english ? "Game 3" : "第 3 局"),
+                "The benched Support must lead to game three, even from the fifth game.");
+            report.Find("Close MOBA Result").GetComponent<Button>().onClick.Invoke();
+            (league, _) = Reload(league, day);
+            var settled = (LegacyOpeningLeague.PlayerFixture)InvokeRegionalCup(league, "FindScheduledPlayerFixture",
+                decider.Date, ReadRegionalCup(decider, "SeasonId"), ReadRegionalCup(decider, "MatchId"));
+            var games = league.GetMobaGames(settled);
+            Require(games[4].Statistics.Player.SequenceEqual(stats.Statistics.Player) &&
+                games[4].Statistics.Opponent.SequenceEqual(stats.Statistics.Opponent) &&
+                games[2].Statistics.Player.SequenceEqual(third.Statistics.Player),
+                "Reload the BO5 without replacing the third game's damage with the decider's.");
+            float gain = LegacyOpeningCupValidation.MoraleAmount(games[4], incoming.Id);
+            Require(gain is >= 1f and <= 2.5f && Math.Abs(ReserveMorale() - before - gain) < 0.0001f &&
+                games.Count == 5 && games.Count(game => game.WinnerSide == 0) == 3 &&
+                league.GetMobaResult(settled) == games[4] && league.GetDuePlayerFixture(day, _ => false) == null,
+                "Reload the 3-2 victory without scheduling game six.");
+
+            // Keep the controlled victory above. Independently play the same parked BP to either outcome.
+            yield return null;
+            home.EnableNativeMobaMatchRunner();
+            (league, draft) = LegacyOpeningCupValidation.RestoreParked(home, parked, day, seed);
+            LegacyOpeningCupValidation.ValidateParkedReport(home, league, draft, english);
+            var live = LegacyMobaSpectatorValidation.ValidateDeciderPause(home, league, draft.CreateMatchInput(seed));
+            while (live.MoveNext())
+                yield return live.Current;
+            home.SetMobaMatchRunner(LegacyMobaNativeRunner.Run);
+        }
+
         private static LegacyOpeningMobaMatchInput DraftWorldGame(LegacyOpeningLeague league, DateTime day, int seed)
         {
             var draft = league.CreateDueMobaDraft(day, _ => false);
@@ -494,12 +598,13 @@ namespace ESportsClub.Editor
             return league.GetMobaGames(input.Fixture)[^1];
         }
 
-        private static void PlayControlledWorldGame(LegacyOpeningLeague league, DateTime day, bool win)
+        private static void PlayControlledWorldGame(LegacyOpeningLeague league, DateTime day, bool win, bool withStats = false)
         {
             var input = DraftWorldGame(league, day, 201806);
             var clock = new LegacyMobaMatchClock(false);
             clock.BeginTick(!win, win, 0, 0);
-            Require(league.TryRecordMobaResult(input, clock, default, default),
+            var stats = withStats ? LegacyOpeningCupValidation.NativeGame(input) : default;
+            Require(league.TryRecordMobaResult(input, clock, stats.Player, stats.Opponent, stats.Statistics),
                 "The controlled result must settle via the real World Cup result and series path.");
         }
     }

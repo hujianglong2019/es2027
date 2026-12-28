@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 
 namespace ESportsClub.Club
 {
@@ -64,6 +65,11 @@ namespace ESportsClub.Club
         internal int GetLevel(string roomId) => levels.TryGetValue(roomId, out int level) ? level : 0;
         internal LegacyOpeningFacilityCatalog.TrainingEffect GetTrainingEffect(int level) => catalog.GetTrainingEffect(level);
 
+        internal int ExpectedTrainingRoomLevel(DateTime completion) =>
+            Active is { } project && project.Quote.RoomId == LegacyOpeningFacilityCatalog.TrainingRoom &&
+            project.CompletionDay <= completion.Date ? project.Quote.Level :
+                LevelOn(LegacyOpeningFacilityCatalog.TrainingRoom, completion);
+
         internal LegacyOpeningFacilityCatalog.TrainingEffect GetTrainingEffectOn(DateTime date) =>
             catalog.GetTrainingEffect(LevelOn(LegacyOpeningFacilityCatalog.TrainingRoom, date));
 
@@ -85,28 +91,66 @@ namespace ESportsClub.Club
         internal long MonthlyFee(string roomId, int level) =>
             level > 0 ? catalog.GetLevel(roomId, level).MonthlyFee : 0;
 
+        // Project the earliest opening with consecutive orders. Active work is already paid.
+        internal (string Next, long Remaining, DateTime Earliest) RehabPlan(DateTime day)
+        {
+            const string home = LegacyOpeningFacilityCatalog.Home;
+            const string center = "HealthCenter";
+            if (GetLevel(center) > 0)
+                return (null, 0, day.Date);
+
+            var projected = new Dictionary<string, int>(levels, StringComparer.Ordinal);
+            DateTime finish = day.Date;
+            if (Active is { } active)
+            {
+                projected[active.Quote.RoomId] = active.Quote.Level;
+                finish = active.CompletionDay;
+            }
+
+            string next = null;
+            long remaining = 0;
+            void Include(string room)
+            {
+                var terms = catalog.GetLevel(room, ++projected[room]);
+                next ??= room;
+                remaining += terms.Price;
+                finish = finish.AddDays(terms.Days);
+            }
+
+            while (projected[home] < catalog.UnlockLevel(center))
+            {
+                foreach (string room in catalog.AvailableRooms(projected[home])
+                    .Where(id => projected[id] == 0).OrderBy(id => catalog.GetLevel(id, 1).Price))
+                    Include(room);
+                Include(home);
+            }
+            if (projected[center] == 0)
+                Include(center);
+            return (next, remaining, finish);
+        }
+
         internal Quote GetQuote(string roomId)
         {
             int level = levels[roomId];
             if (level >= catalog.MaxLevel(roomId))
-                return new Quote(roomId, 0, default, "已达最高等级");
+                return new Quote(roomId, 0, default, Localize("已达最高等级", "Max level"));
 
             int target = level + 1;
             var terms = catalog.GetLevel(roomId, target);
             int baseLevel = levels[LegacyOpeningFacilityCatalog.Home];
             int unlock = catalog.UnlockLevel(roomId);
-            string requirement = unlock > baseLevel ? $"基地 {unlock} 级解锁" : string.Empty;
+            string requirement = unlock > baseLevel ? Localize($"基地 {unlock} 级解锁", $"Requires base Lv. {unlock}") : string.Empty;
             if (roomId == LegacyOpeningFacilityCatalog.Home)
             {
                 var unmet = catalog.AvailableRooms(baseLevel).Where(room => levels[room] == 0);
-                string names = string.Join("、", unmet.Select(LegacyOpeningFacilityCatalog.Name));
+                string names = string.Join(Localize("、", ", "), unmet.Select(LegacyOpeningFacilityCatalog.DisplayName));
                 if (names.Length > 0)
-                    requirement = "需先建造" + names;
+                    requirement = Localize("需先建造", "Build first: ") + names;
             }
             if (requirement.Length == 0 && Active != null)
-                requirement = "已有工程在施工";
+                requirement = Localize("已有工程在施工", "Another project is underway");
             if (requirement.Length == 0 && !league.CanAffordCash(terms.Price))
-                requirement = "资金不足";
+                requirement = Localize("资金不足", "Insufficient funds");
             return new Quote(roomId, target, terms, requirement);
         }
 

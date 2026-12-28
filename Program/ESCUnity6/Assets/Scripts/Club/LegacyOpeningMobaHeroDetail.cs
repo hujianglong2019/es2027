@@ -16,7 +16,7 @@ namespace ESportsClub.Club
             internal static string Resolve(LocalizedCopy[] entries, string key)
             {
                 int index = Array.FindIndex(entries, entry => entry.key == key);
-                return index >= 0 ? entries[index].label :
+                return index >= 0 ? LegacyMobaEnglish.Resolve(key, entries[index].label) :
                     throw new InvalidOperationException($"Missing original MOBA localization '{key}'.");
             }
         }

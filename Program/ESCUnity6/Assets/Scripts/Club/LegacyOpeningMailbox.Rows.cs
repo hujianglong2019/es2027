@@ -39,7 +39,7 @@ namespace ESportsClub.Club
         private Sprite welcomeSenderPortrait;
 
         private string SecretaryName => league.Secretary.Name == LegacyOpeningLeague.DefaultSecretaryName ?
-            "俱乐部秘书-幻月" : league.Secretary.Name;
+            LegacyTitleGameSettings.Localize("俱乐部秘书-幻月", "Club secretary · Huanyue") : league.Secretary.Name;
         private Sprite SecretaryPortrait => LegacyRosterPortraits.ResolveStaff(league.Secretary.Portrait);
 
         private void InitializeMailShell()
@@ -52,6 +52,7 @@ namespace ESportsClub.Club
             senderPortrait = senderFrame.Find("iconOther").GetComponent<Image>();
             welcomeSenderPortrait = senderPortrait.sprite;
             nativeMailFrame = (RectTransform)senderFrame.parent;
+            close.name = "Close Mailbox";
             var original = (RectTransform)message.transform;
             sharedMailFrame = CopyFrame(original, original.parent, "Shared Email Content");
             var surface = CopyFrame(nativeMailFrame, sharedMailFrame, "Email Content Surface");
@@ -100,7 +101,11 @@ namespace ESportsClub.Club
                 group.SetExpanded(true);
         }
 
-        private void HideMailShell() => sharedMailFrame.gameObject.SetActive(false);
+        private void HideMailShell()
+        {
+            sharedMailFrame.gameObject.SetActive(false);
+            close.transform.SetParent(message.activeSelf ? message.transform : transform, false);
+        }
 
         private void UseCommonBody(RectTransform panel)
         {
@@ -122,6 +127,9 @@ namespace ESportsClub.Club
             sender.text = addressLabel + ":" + source.From;
             senderPortrait.sprite = source.SenderPortrait ?? welcomeSenderPortrait;
             sharedMailFrame.gameObject.SetActive(!welcome);
+            // The source X is part of the welcome paper. Keep it on the visible letter after changing rows.
+            close.transform.SetParent(welcome ? message.transform : sharedMailFrame, false);
+            close.transform.SetAsLastSibling();
             if (selectedRetirement != source)
                 HideRetirementMail();
             if (shownStaffRecruitment == null || staffRecruitmentGroups[shownStaffRecruitment] != source)
@@ -208,8 +216,7 @@ namespace ESportsClub.Club
             {
                 if (sponsorGroups.TryGetValue(notice.Key, out var group))
                     Add(group, notice.Day, SponsorCategory,
-                        () => FindSponsorNotice(notice.Key) is { } current &&
-                            (current.Pending || current.Payment is { paid: false }));
+                        () => FindSponsorNotice(notice.Key) is { Pending: true });
             }
             foreach (var report in league.Training.Visible(currentDate))
             {

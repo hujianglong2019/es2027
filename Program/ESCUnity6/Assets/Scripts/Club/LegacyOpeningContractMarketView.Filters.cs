@@ -1,0 +1,619 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using static ESportsClub.Club.LegacyTitleGameSettings;
+using UnityEngine;
+using UnityEngine.UI;
+using Comparison = ESportsClub.Club.LegacyOpeningContractMarket.Comparison;
+using FilterKind = ESportsClub.Club.LegacyOpeningContractMarket.FilterKind;
+using MarketCondition = ESportsClub.Club.LegacyOpeningContractMarket.MarketCondition;
+using Object = UnityEngine.Object;
+
+namespace ESportsClub.Club
+{
+    internal sealed partial class LegacyOpeningContractMarketView
+    {
+        private const int FilterPageSize = 5;
+
+        private static readonly string[] EnglishFilters = { "Position", "Age", "Nation", "Value", "Ability", "League", "Contract" };
+        private static readonly string[] EnglishComparisons = { "Is", "Is not", "At least", "At most", "Between", "Outside" };
+        private static readonly string[] EnglishFpsAbilities = { "Aim", "Agility", "Awareness", "Reaction", "Tactics" };
+        private static readonly string[] EnglishMobaAbilities = { "Laning", "Teamfights", "Last hitting", "Awareness", "Judgment" };
+        private static string[] FilterNames => English ? EnglishFilters : ChineseFilters;
+        private static string[] ComparisonNames => English ? EnglishComparisons : ChineseComparisons;
+        private static readonly string[] ChineseFilters = { "位置", "年龄", "国籍", "身价", "能力", "联赛", "合同状态" };
+        private static readonly string[] ChineseComparisons = { "等于", "不等于", "至少", "至多", "介于", "不在区间" };
+        private static readonly Comparison[] ChoiceComparisons = { Comparison.Equal, Comparison.Unequal };
+        private static readonly Comparison[] NumberComparisons = { Comparison.AtLeast, Comparison.AtMost, Comparison.Between, Comparison.Outside };
+        private static readonly Comparison[] AgeComparisons = { Comparison.Equal, Comparison.Unequal, Comparison.AtLeast,
+            Comparison.AtMost, Comparison.Between, Comparison.Outside };
+        private static readonly string[] MobaPositions = { "Top", "Jungle", "Mid", "Adc", "Support" };
+        private static readonly string[] FpsPositions = { "EntryFragger", "Support", "Lurker", "IGL", "Sniper" };
+        private static readonly string[] MobaPositionLabels = { "上单", "打野", "中单", "ADC", "辅助" };
+        private static readonly string[] MobaAbilityLabels = { "对线", "团战", "补刀", "意识", "判断" };
+        private static readonly string[] FpsAbilityLabels = { "枪法", "身法", "意识", "反应", "战术能力" };
+
+        private readonly Button filterButton;
+        private readonly Text filterStatus;
+        private readonly List<MarketCondition> draftFilters = new();
+        private RectTransform filterDialog, filterRows, filterPanel, filterStrip, menuDismiss;
+        private Text filterHeading;
+        private readonly List<(Text Label, FilterKind Kind, int Ability)> filterShortcuts = new();
+        private Dictionary<int, LegacyOpeningConfig> filterDivisions;
+        private Sprite filterCheckmark;
+        private Dropdown filterKind, filterComparison, filterOption, filterRegion, filterJoin;
+        private string[] regionKeys = Array.Empty<string>();
+        private InputField filterFirst, filterLast;
+        private Text filterError, filterUnit, filterPageText, filterSaveText;
+        private Button previousFilterPage, nextFilterPage;
+        private (string Key, string Label)[] editorOptions;
+        private LegacyCurrency editorCurrency;
+        private int filterPage, editingFilter;
+        private bool editorChanged;
+        private Action returnToFreeMarket;
+        private bool FreeAgentEditor => returnToFreeMarket != null;
+        private Button searchFreeAgents, filterFavourites;
+        private bool draftFollowed;
+        private Text sharedFilterHint;
+        internal Action<bool> FreeAgentSearchRequested { get; set; }
+        private Action refreshFilterCaptions;
+
+        private bool IsFps => league.GameType == LegacyOpeningConfig.Game.FPS;
+
+        private string PositionLabel(string position)
+        {
+            if (IsFps)
+                return LegacyOpeningFpsPresentation.RoleLabel(position);
+            int index = Array.IndexOf(MobaPositions, position);
+            return index >= 0 ? LegacyTitleGameSettings.Position(position, MobaPositionLabels[index]) : position;
+        }
+
+        internal void ShowFreeAgentFilters(LegacyOpeningLeague state, DateTime today, bool followed, Action onClose)
+        {
+            league = state;
+            date = today.Date;
+            renewing = false;
+            returnToFreeMarket = onClose;
+            followedOnly = followed;
+            panel.gameObject.SetActive(false);
+            root.SetAsLastSibling();
+            root.gameObject.SetActive(true);
+            OpenFilters();
+        }
+
+        private void OpenFilters()
+        {
+            if (filterDialog == null)
+                BuildFilters();
+            refreshFilterCaptions();
+            filterDivisions = league.TransferDivisions().ToDictionary(division => division.LeagueId);
+            var size = root.rect.size;
+            filterPanel.localScale = Vector3.one * (size.x > 0 && size.y > 0 ? Mathf.Min(1, size.x / 1120f, size.y / 728f) : 1);
+            if (!FreeAgentEditor)
+                offerControls.interactable = false;
+            draftFollowed = renewing ? followedSquad : followedOnly;
+            filterFavourites.name = renewing ? "Followed Squad Only" : "Followed Free Agents Only";
+            filterFavourites.gameObject.SetActive(FreeAgentEditor || renewing);
+            filterFavourites.GetComponentInChildren<Text>(true).text = Localize("只看关注", "Followed only");
+            filterFavourites.transform.Find("Background/Checkmark").gameObject.SetActive(draftFollowed);
+            searchFreeAgents.gameObject.SetActive(!renewing && !FreeAgentEditor && FreeAgentSearchRequested != null);
+            searchFreeAgents.GetComponentInChildren<Text>(true).text = followedOnly
+                ? Localize("查已关注的自由选手", "Find followed free agents") : Localize("搜索自由选手", "Find free agents");
+            sharedFilterHint.text = renewing
+                ? Localize("与转会市场共用条件。只搜索本队在约选手。", "Shared market rules. Only your squad is searched.")
+                : Localize("转会市场与本队共用条件。自由选手不属于任何联赛。",
+                    "Rules are shared with your squad. Free agents have no league.");
+            filterHeading.text = renewing ? Localize("筛选本队选手", "Filter squad members") : FreeAgentEditor
+                ? Localize("筛选自由选手", "Filter free agents")
+                : followedOnly
+                ? Localize("筛选已关注的在约选手", "Filter followed players under contract") : directOffers
+                ? Localize("未挂牌转会筛选", "Filter unlisted players") : Localize("挂牌转会筛选", "Filter listed players");
+            filterStrip.Find("title").GetComponent<Text>().text = Localize("条件", "Conditions");
+            filterStrip.Find("title2").GetComponent<Text>().text = Localize("选手能力", "Player abilities");
+            filterStrip.Find("Clear Listed Transfer Filters/Text").GetComponent<Text>().text = Localize("重置条件", "Reset filters");
+            filterStrip.Find("Apply Listed Transfer Filters/Text").GetComponent<Text>().text = Localize("搜索选手", "Search players");
+            foreach (var (label, kind, ability) in filterShortcuts)
+                label.text = ability < 0 ? FilterNames[(int)kind] : AbilityNames[ability];
+            HideFilterMenus();
+            SetDropdown(filterKind, FilterNames, 0);
+            SetDropdown(filterJoin, new[] { Localize("同时满足", "AND"), Localize("满足其一", "OR") }, 0);
+            draftFilters.Clear();
+            draftFilters.AddRange(league.ContractMarket.CaptureFilters());
+            filterPage = 0;
+            EditCondition(-1);
+            filterDialog.SetAsLastSibling();
+            filterDialog.gameObject.SetActive(true);
+            filterKind.Select();
+        }
+
+        private void BuildFilters()
+        {
+            filterDialog = Rect("Listed Transfer Filters", root, 0, 0, 1, 1);
+            Tint(filterDialog, new Color(0.025f, 0.035f, 0.06f, 0.92f));
+            var body = filterPanel = LegacyOpeningFreeMarketView.ComparisonShell("Listed Transfer Filter Panel", filterDialog, root, font);
+            body.Find("TabsBg").gameObject.SetActive(false);
+            LegacyOpeningCareerMenu.Bind(body, "Btn_Close", "Dismiss Listed Transfer Filters", CloseFilters);
+            filterHeading = body.Find("Title/Text").GetComponent<Text>();
+            filterHeading.name = "Filter Heading";
+            LegacyOpeningFreeMarketView.FitLabels(body);
+            Button("New Listed Transfer Condition", body, "新条件", () => { if (CommitEditor()) EditCondition(-1); }, 0.04f, 0.35f, 0.22f, 0.42f);
+            filterRows = Rect("Listed Transfer Conditions", body, 0.04f, 0.44f, 0.96f, 0.82f);
+            previousFilterPage = Button("Previous Filter Page", body, "上一页", () => ChangeFilterPage(-1), 0.62f, 0.35f, 0.73f, 0.42f);
+            filterPageText = Label("Filter Pages", body, "", 16, 0.74f, 0.35f, 0.84f, 0.42f, TextAnchor.MiddleCenter);
+            nextFilterPage = Button("Next Filter Page", body, "下一页", () => ChangeFilterPage(1), 0.85f, 0.35f, 0.96f, 0.42f);
+            // UITransfers/Filter uses the same common/select sprite as the settings toggles.
+            filterCheckmark = Resources.Load<GameObject>("UI/Club/title_settings")
+                .GetComponentsInChildren<Image>(true).Select(image => image.sprite)
+                .FirstOrDefault(sprite => sprite != null && sprite.name == "select");
+            filterKind = FilterDropdown(body, "Listed Filter Kind", 0.04f, 0.225f, 0.17f, 0.30f, FilterNames);
+            filterComparison = FilterDropdown(body, "Listed Filter Comparison", 0.18f, 0.225f, 0.32f, 0.30f);
+            filterOption = FilterDropdown(body, "Listed Filter Option", 0.33f, 0.225f, 0.54f, 0.30f);
+            filterRegion = FilterDropdown(body, "Listed Filter Region", 0.55f, 0.225f, 0.76f, 0.30f);
+            filterFirst = FilterInput(body, "Listed Filter First", 0.55f, 0.65f);
+            filterLast = FilterInput(body, "Listed Filter Last", 0.66f, 0.76f);
+            filterJoin = FilterDropdown(body, "Listed Filter Join", 0.40f, 0.35f, 0.60f, 0.42f, "同时满足", "满足其一");
+            filterSaveText = Button("Save Listed Transfer Condition", body, Localize("添加条件", "Add rule"), () =>
+            {
+                editorChanged = true;
+                if (CommitEditor())
+                    EditCondition(-1);
+            }, 0.78f, 0.225f, 0.96f, 0.30f).GetComponentInChildren<Text>();
+            filterUnit = Label("Listed Filter Unit", body, "", 15, 0.04f, 0.16f, 0.96f, 0.21f);
+            filterError = Label("Listed Filter Error", body, "", 16, 0.04f, 0.10f, 0.70f, 0.15f);
+            Button("Cancel Listed Transfer Filters", body, "取消", CloseFilters, 0.78f, 0.025f, 0.96f, 0.095f);
+            sharedFilterHint = Label("Shared Market Filters", body, "", 16, .04f, .025f, .515f, .095f);
+            searchFreeAgents = Button("Search Free Agents With Filters", body, "", () =>
+            {
+                HideFilterMenus();
+                if (CommitEditor()) ApplyFilters(findFreeAgents: true);
+            }, .525f, .025f, .765f, .095f);
+            var favourites = (RectTransform)LegacyOpeningCareerMenu.Instantiate("UI/Club/market_favourites", body,
+                "Followed Free Agents Only", font).transform;
+            favourites.anchorMin = new Vector2(.54f, .035f);
+            favourites.anchorMax = new Vector2(.75f, .085f);
+            favourites.offsetMin = favourites.offsetMax = Vector2.zero;
+            LegacyOpeningFreeMarketView.FitLabels(favourites);
+            filterFavourites = favourites.GetComponent<Button>();
+            filterFavourites.onClick.AddListener(() =>
+            {
+                draftFollowed = !draftFollowed;
+                favourites.Find("Background/Checkmark").gameObject.SetActive(draftFollowed);
+            });
+            BuildFilterStrip(body);
+            refreshFilterCaptions = BindCaptions(filterDialog.gameObject);
+            filterKind.onValueChanged.AddListener(_ => { SetConditionFields(null); MarkEdited(); });
+            filterComparison.onValueChanged.AddListener(_ => { RefreshNumericFields(); MarkEdited(); });
+            filterOption.onValueChanged.AddListener(_ => { SetRegions(null); RefreshNumericFields(); MarkEdited(); });
+            filterRegion.onValueChanged.AddListener(_ => { RefreshNumericFields(); MarkEdited(); });
+            filterJoin.onValueChanged.AddListener(_ => MarkEdited());
+            filterFirst.onValueChanged.AddListener(_ => MarkEdited());
+            filterLast.onValueChanged.AddListener(_ => MarkEdited());
+        }
+
+        private string[] AbilityNames => IsFps ? (English ? EnglishFpsAbilities : FpsAbilityLabels) :
+            (English ? EnglishMobaAbilities : MobaAbilityLabels);
+
+        // UITransfers/PlayerMarket/Filter/condition. Reuse both original menus and their
+        // hidden row templates. Selecting a shortcut opens the existing ordered rule editor.
+        private void BuildFilterStrip(RectTransform body)
+        {
+            menuDismiss = Rect("Dismiss Filter Menus", body, 0, 0, 1, 1);
+            var shade = Tint(menuDismiss, Color.clear);
+            var dismiss = menuDismiss.gameObject.AddComponent<Button>();
+            dismiss.targetGraphic = shade;
+            dismiss.onClick.AddListener(HideFilterMenus);
+            filterStrip = (RectTransform)LegacyOpeningCareerMenu.Instantiate("UI/Club/market_filter_conditions",
+                body, "Market Filter Conditions", font).transform;
+            filterStrip.anchoredPosition = new Vector2(-523, -72);
+            LegacyOpeningCareerMenu.Bind(filterStrip, "btnReset", "Clear Listed Transfer Filters", () =>
+            {
+                draftFilters.Clear();
+                if (FreeAgentEditor || renewing)
+                    draftFollowed = false;
+                ApplyFilters();
+            });
+            LegacyOpeningCareerMenu.Bind(filterStrip, "btnSearch", "Apply Listed Transfer Filters", () =>
+            {
+                HideFilterMenus();
+                if (CommitEditor()) ApplyFilters();
+            });
+            void Menu(string path, bool abilities)
+            {
+                var list = filterStrip.Find(path + "/Scroll View").GetComponent<ScrollRect>();
+                var template = list.content.Find("Item").GetComponent<Button>();
+                LegacyOpeningCareerMenu.Bind(filterStrip, path, path, () =>
+                {
+                    bool open = !list.gameObject.activeSelf;
+                    HideFilterMenus();
+                    list.gameObject.SetActive(open);
+                    menuDismiss.gameObject.SetActive(open);
+                });
+                void Add(FilterKind kind, int ability)
+                {
+                    var item = Object.Instantiate(template, list.content, false);
+                    item.name = ability < 0 ? "Market Condition " + kind : "Market Ability " + ability;
+                    filterShortcuts.Add((item.transform.Find("year").GetComponent<Text>(), kind, ability));
+                    item.onClick.AddListener(() =>
+                    {
+                        HideFilterMenus();
+                        if (!CommitEditor()) return;
+                        EditCondition(-1);
+                        filterKind.value = (int)kind;
+                        if (ability >= 0) filterOption.value = ability;
+                        MarkEdited();
+                        if (filterOption.gameObject.activeSelf) filterOption.Select();
+                        else filterFirst.Select();
+                    });
+                    item.gameObject.SetActive(true);
+                }
+                if (abilities)
+                    for (int i = 0; i < AbilityNames.Length; i++) Add(FilterKind.Ability, i);
+                else
+                    foreach (FilterKind kind in Enum.GetValues(typeof(FilterKind)))
+                        if (kind != FilterKind.Ability) Add(kind, -1);
+            }
+            Menu("condition", false);
+            Menu("attribute", true);
+            LegacyOpeningFreeMarketView.FitLabels(filterStrip);
+        }
+
+        private void HideFilterMenus()
+        {
+            filterStrip.Find("condition/Scroll View").gameObject.SetActive(false);
+            filterStrip.Find("attribute/Scroll View").gameObject.SetActive(false);
+            menuDismiss.gameObject.SetActive(false);
+        }
+
+        private Dropdown FilterDropdown(RectTransform parent, string name, float left, float bottom, float right, float top,
+            params string[] options)
+        {
+            var prefab = Resources.Load<GameObject>("UI/Club/transfer_history");
+            var control = Object.Instantiate(prefab.transform.Find("Season").GetComponent<Dropdown>(), parent, false);
+            control.name = name;
+            var rect = (RectTransform)control.transform;
+            rect.anchorMin = new Vector2(left, bottom);
+            rect.anchorMax = new Vector2(right, top);
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            control.targetGraphic.color = new Color32(62, 68, 84, 255);
+            rect.Find("Arrow").GetComponent<Image>().color = new Color32(148, 158, 173, 255);
+            control.template.GetComponent<Image>().color = new Color32(23, 25, 35, 212);
+            if (filterCheckmark != null)
+                control.template.Find("Viewport/Content/Item/Item Checkmark").GetComponent<Image>().sprite = filterCheckmark;
+            foreach (var label in control.GetComponentsInChildren<Text>(true))
+            {
+                label.font = font;
+                label.fontSize = label.resizeTextMaxSize = 16;
+                label.resizeTextForBestFit = true;
+                label.resizeTextMinSize = 12;
+            }
+            SetDropdown(control, options, 0);
+            return control;
+        }
+
+        private static void SetDropdown(Dropdown control, IEnumerable<string> options, int selected)
+        {
+            control.ClearOptions();
+            control.AddOptions(options.ToList());
+            control.SetValueWithoutNotify(Math.Max(0, selected));
+            control.RefreshShownValue();
+        }
+
+        private InputField FilterInput(RectTransform parent, string name, float left, float right)
+        {
+            var rect = Rect(name, parent, left, 0.225f, right, 0.30f);
+            var input = rect.gameObject.AddComponent<InputField>();
+            input.targetGraphic = Tint(rect, new Color(0.16f, 0.23f, 0.34f));
+            input.textComponent = Label("Value", rect, "", 18, 0.06f, 0, 0.94f, 1, TextAnchor.MiddleCenter);
+            input.contentType = InputField.ContentType.IntegerNumber;
+            return input;
+        }
+
+        private void EditCondition(int index)
+        {
+            editingFilter = index;
+            var condition = index >= 0 ? draftFilters[index] : null;
+            filterKind.SetValueWithoutNotify((int)(condition?.Kind ?? FilterKind.Position));
+            filterJoin.SetValueWithoutNotify(condition?.Or == true ? 1 : 0);
+            filterJoin.interactable = index != 0 && draftFilters.Count != 0;
+            filterSaveText.text = condition == null ? Localize("添加条件", "Add rule") : Localize("更新条件", "Update");
+            SetConditionFields(condition);
+            editorChanged = false;
+            filterError.text = "";
+            DrawConditions();
+        }
+
+        private void SetConditionFields(MarketCondition condition)
+        {
+            var kind = (FilterKind)filterKind.value;
+            var comparisons = Comparisons(kind);
+            SetDropdown(filterComparison, comparisons.Select(value => ComparisonNames[(int)value]),
+                Array.IndexOf(comparisons, condition?.Compare ?? comparisons[0]));
+            editorOptions = Options(kind);
+            if (condition?.Option != null && !editorOptions.Any(item => item.Key == condition.Option))
+                editorOptions = editorOptions.Append((condition.Option, condition.Label)).ToArray();
+            SetDropdown(filterOption, editorOptions.Select(option => OptionLabel(kind, option.Key, option.Label)),
+                Array.FindIndex(editorOptions, option => option.Key == (condition?.Option ??
+                    (FreeAgentEditor && kind == FilterKind.Contract ? "FreeAgent" : null))));
+            filterOption.gameObject.SetActive(editorOptions.Length != 0);
+            SetRegions(condition?.Region);
+            editorCurrency = condition?.Currency ?? LegacyTitleGameSettings.Currency;
+            filterFirst.SetTextWithoutNotify(condition?.First.ToString(CultureInfo.InvariantCulture) ?? "");
+            filterLast.SetTextWithoutNotify(condition?.Last.ToString(CultureInfo.InvariantCulture) ?? "");
+            filterUnit.text = kind != FilterKind.Value ? "" : renewing
+                ? Localize($"按本队选手当前身价筛选，单位 {editorCurrency}。", $"Current squad market values in {editorCurrency}.")
+                : Localize($"身价输入单位 {editorCurrency}。未完全考察的选手按 0 筛选。",
+                    $"Value in {editorCurrency}. Players without a full scouting report count as 0.");
+            RefreshNumericFields();
+        }
+
+        private static Comparison[] Comparisons(FilterKind kind) => kind switch
+        {
+            FilterKind.Age => AgeComparisons,
+            FilterKind.Value or FilterKind.Ability => NumberComparisons,
+            _ => ChoiceComparisons
+        };
+
+        private IEnumerable<LegacyStarterRoster.Identity> FilterIdentities()
+        {
+            if (renewing)
+                return league.AllPlayerMembers.Select(member => member.Draft.PlayerIdentity);
+            var free = league.Recruitment.Market(date).Select(candidate => candidate.Player.PlayerIdentity);
+            return FreeAgentEditor ? free : MarketOffers().Select(row => row.Player.Draft.PlayerIdentity).Concat(free);
+        }
+
+        private (string Key, string Label)[] Options(FilterKind kind) => kind switch
+        {
+            FilterKind.Position => (IsFps ? FpsPositions : MobaPositions).Select(code => (code, PositionLabel(code))).ToArray(),
+            FilterKind.Nation => league.IdentityEditConfig.Nations.Select(nation => (nation.Code, nation.Name))
+                .Concat(FilterIdentities().Select(identity => identity.Nation)
+                    .Select(code => (code, code))).GroupBy(entry => entry.Item1).Select(group => group.First()).ToArray(),
+            FilterKind.Ability => (IsFps ? FpsAbilityLabels : MobaAbilityLabels)
+                .Select((label, index) => (index.ToString(CultureInfo.InvariantCulture), label)).ToArray(),
+            FilterKind.League => (FreeAgentEditor || renewing ? filterDivisions.Keys.AsEnumerable() : MarketOffers().Select(row => row.Division.LeagueId))
+                .Concat(league.LeagueOptions.Select(option => option.Id)).Distinct()
+                .Select(id => (id.ToString(CultureInfo.InvariantCulture), filterDivisions[id].LeagueAbbreviation)).ToArray(),
+            FilterKind.Contract => new[] { ("NoFreeAgent", "在约未挂牌"), ("FreeAgent", "自由选手"), ("Listing", "挂牌中") },
+            _ => Array.Empty<(string, string)>()
+        };
+
+        private void SetRegions(string selected)
+        {
+            bool nation = (FilterKind)filterKind.value == FilterKind.Nation && editorOptions.Length > 0;
+            filterRegion.gameObject.SetActive(nation);
+            if (!nation)
+                return;
+            string code = editorOptions[filterOption.value].Key;
+            var configured = league.IdentityEditConfig.Nations.FirstOrDefault(item => item.Code == code)?.Regions;
+            var identities = FilterIdentities()
+                .Where(player => player.Nation == code).Select(player => player.Region?.Trim());
+            regionKeys = (configured ?? Array.Empty<string>()).Concat(identities).Append(selected)
+                .Where(region => !string.IsNullOrWhiteSpace(region)).Distinct().ToArray();
+            var labels = regionKeys.Select(region => LegacyRegionLabels.Display(code, region));
+            SetDropdown(filterRegion, labels.Prepend(Localize("全部地区", "All regions")),
+                Array.IndexOf(regionKeys, selected) + 1);
+            filterRegion.interactable = regionKeys.Length > 0;
+        }
+
+        private string SelectedRegion => filterRegion.gameObject.activeSelf && filterRegion.value > 0
+            ? regionKeys[filterRegion.value - 1] : null;
+
+        private void RefreshNumericFields()
+        {
+            var kind = (FilterKind)filterKind.value;
+            var comparison = Comparisons(kind)[filterComparison.value];
+            if (kind == FilterKind.League && int.TryParse(editorOptions[filterOption.value].Key, out int leagueId))
+                filterUnit.text = filterDivisions.TryGetValue(leagueId, out var division) ? division.LeagueDisplayName : "";
+            if (kind == FilterKind.Nation)
+            {
+                bool exclude = comparison == Comparison.Unequal && SelectedRegion != null;
+                filterComparison.options[1].text = SelectedRegion != null ? Localize("排除异国同名地区", "Exclude elsewhere") : ComparisonNames[1];
+                filterComparison.RefreshShownValue();
+                filterUnit.text = exclude ? Localize("只排除其他国家中来自同名地区的选手。",
+                    "Excludes only players from a region with the same name in another country.") : "";
+            }
+            filterFirst.gameObject.SetActive(kind is FilterKind.Age or FilterKind.Value or FilterKind.Ability);
+            filterLast.gameObject.SetActive(comparison is Comparison.Between or Comparison.Outside);
+        }
+
+        private void MarkEdited()
+        {
+            editorChanged = true;
+            filterError.text = "";
+        }
+
+        private bool CommitEditor()
+        {
+            if (!editorChanged)
+                return true;
+            var kind = (FilterKind)filterKind.value;
+            var compare = Comparisons(kind)[filterComparison.value];
+            long first = 0, last = 0;
+            if (filterFirst.gameObject.activeSelf && (!long.TryParse(filterFirst.text, out first) || first < (kind == FilterKind.Age ? 1 : 0)))
+            {
+                filterError.text = Localize("请输入有效数值。", "Enter a valid number.");
+                return false;
+            }
+            if (filterLast.gameObject.activeSelf && (!long.TryParse(filterLast.text, out last) || last < first))
+            {
+                filterError.text = Localize("区间上限须大于或等于下限。", "The maximum cannot be less than the minimum.");
+                return false;
+            }
+            var (option, label) = editorOptions.Length == 0 ? (null, null) : editorOptions[filterOption.value];
+            var condition = new MarketCondition
+            {
+                Kind = kind, Compare = compare, Option = option, Label = label, Region = SelectedRegion, First = first, Last = last,
+                Currency = editorCurrency, Or = filterJoin.value == 1,
+                Disabled = editingFilter >= 0 && draftFilters[editingFilter].Disabled
+            };
+            if (editingFilter < 0)
+            {
+                editingFilter = draftFilters.Count;
+                draftFilters.Add(condition);
+            }
+            else
+                draftFilters[editingFilter] = condition;
+            filterPage = editingFilter / FilterPageSize;
+            editorChanged = false;
+            return true;
+        }
+
+        private void DrawConditions()
+        {
+            Clear(filterRows);
+            int pages = Math.Max(1, (draftFilters.Count + FilterPageSize - 1) / FilterPageSize);
+            filterPage = Math.Clamp(filterPage, 0, pages - 1);
+            previousFilterPage.interactable = filterPage > 0;
+            nextFilterPage.interactable = filterPage + 1 < pages;
+            filterPageText.text = $"{filterPage + 1} / {pages}";
+            for (int i = 0; i < FilterPageSize && filterPage * FilterPageSize + i < draftFilters.Count; i++)
+            {
+                int index = filterPage * FilterPageSize + i;
+                var condition = draftFilters[index];
+                float top = 1f - i / (float)FilterPageSize, bottom = top - 0.18f;
+                Button("Toggle Listed Filter " + index, filterRows, condition.Disabled ? Localize("已停用", "Off") : Localize("已启用", "On"), () =>
+                {
+                    if (!CommitEditor())
+                        return;
+                    draftFilters[index].Disabled = !draftFilters[index].Disabled;
+                    DrawConditions();
+                }, 0, bottom, 0.12f, top);
+                Button("Edit Listed Filter " + index, filterRows, Describe(condition, index), () =>
+                {
+                    if (CommitEditor())
+                        EditCondition(index);
+                }, 0.13f, bottom, 0.66f, top);
+                Button("Move Listed Filter Up " + index, filterRows, Localize("上移", "Up"), () => MoveCondition(index, -1),
+                    0.67f, bottom, 0.76f, top).interactable = index > 0;
+                Button("Move Listed Filter Down " + index, filterRows, Localize("下移", "Down"), () => MoveCondition(index, 1),
+                    0.77f, bottom, 0.87f, top).interactable = index < draftFilters.Count - 1;
+                Button("Remove Listed Filter " + index, filterRows, Localize("删除", "Delete"), () =>
+                {
+                    if (!CommitEditor())
+                        return;
+                    draftFilters.RemoveAt(index);
+                    EditCondition(-1);
+                }, 0.88f, bottom, 1, top);
+            }
+        }
+
+        // Saved keys determine the rule. Rebuild display text even when the stored fallback is in another language.
+        private string OptionLabel(FilterKind kind, string key, string fallback)
+        {
+            if (kind == FilterKind.Nation)
+                return league.IdentityEditConfig.DisplayNation(key, fallback);
+            if (kind == FilterKind.Position)
+                return PositionLabel(key);
+            if (kind == FilterKind.League && int.TryParse(key, out int leagueId))
+            {
+                if (filterDivisions.TryGetValue(leagueId, out var division))
+                    return Localize(division.LeagueNameChinese, division.LeagueAbbreviation);
+            }
+            if (kind == FilterKind.Ability && int.TryParse(key, out int index) && index is >= 0 and < 5)
+            {
+                return AbilityNames[index];
+            }
+            if (kind == FilterKind.Contract)
+                return key switch
+                {
+                    "NoFreeAgent" => Localize("在约未挂牌", "Unlisted"),
+                    "FreeAgent" => Localize("自由选手", "Free agent"),
+                    "Listing" => Localize("挂牌中", "Listed"),
+                    _ => fallback
+                };
+            return fallback;
+        }
+
+        private string Describe(MarketCondition condition, int index)
+        {
+            string join = index == 0 ? "" : condition.Or ? Localize("或  ", "OR  ") : Localize("且  ", "AND  ");
+            string comparison = ComparisonNames[(int)condition.Compare];
+            string value = condition.Kind is FilterKind.Age or FilterKind.Value or FilterKind.Ability
+                ? condition.Compare is Comparison.Between or Comparison.Outside ? $"{condition.First}–{condition.Last}" : $"{condition.First}"
+                : "";
+            if (condition.Kind == FilterKind.Value)
+                value += " " + condition.Currency;
+            string label = OptionLabel(condition.Kind, condition.Option, condition.Label);
+            if (condition.Kind == FilterKind.Nation && !string.IsNullOrEmpty(condition.Region))
+            {
+                string region = LegacyRegionLabels.Display(condition.Option, condition.Region);
+                if (condition.Compare == Comparison.Unequal)
+                    return join + Localize($"排除 {label} 以外的同名地区 {region}",
+                        $"Exclude {region} outside {label}");
+                return join + Localize($"国籍与地区为 {label} · {region}", $"Nation and region: {label} · {region}");
+            }
+            string kind = FilterNames[(int)condition.Kind];
+            if (English && condition.Kind == FilterKind.Contract && condition.Option == "FreeAgent")
+                return join + (condition.Compare == Comparison.Equal ? "Free agent" : "Not a free agent");
+            if (condition.Kind is FilterKind.Contract or FilterKind.Nation or FilterKind.Position or FilterKind.League)
+                return $"{join}{kind} {comparison} {label}";
+            return $"{join}{kind} {label} {comparison} {value}".Trim();
+        }
+
+        private void ChangeFilterPage(int direction)
+        {
+            if (!CommitEditor())
+                return;
+            filterPage += direction;
+            DrawConditions();
+        }
+
+        private void MoveCondition(int index, int direction)
+        {
+            if (!CommitEditor())
+                return;
+            int target = index + direction;
+            (draftFilters[index], draftFilters[target]) = (draftFilters[target], draftFilters[index]);
+            filterPage = target / FilterPageSize;
+            EditCondition(target);
+        }
+
+        private void ApplyFilters(bool findFreeAgents = false)
+        {
+            if (!filterDialog.gameObject.activeInHierarchy)
+                return;
+            var market = league.ContractMarket;
+            market.RestoreFilters(draftFilters);
+            if (renewing)
+            {
+                CloseFilters();
+                ApplySquadSearch(market.HasActiveFilters, draftFollowed);
+                changed();
+                return;
+            }
+            if (FreeAgentSearchRequested != null && (FreeAgentEditor || findFreeAgents || market.FreeAgentsOnly))
+            {
+                bool followed = draftFollowed;
+                Close();
+                FreeAgentSearchRequested(followed);
+                changed();
+                return;
+            }
+            CloseFilters();
+            page = 0;
+            Select(null, null);
+            changed();
+        }
+
+        private void CloseFilters()
+        {
+            if (filterDialog == null || !filterDialog.gameObject.activeSelf)
+                return;
+            HideFilterMenus();
+            filterDialog.gameObject.SetActive(false);
+            if (returnToFreeMarket != null)
+            {
+                var resume = returnToFreeMarket;
+                returnToFreeMarket = null;
+                root.gameObject.SetActive(false);
+                resume();
+                return;
+            }
+            offerControls.interactable = true;
+            if (renewing && renewalSearch.isActiveAndEnabled)
+                renewalSearch.Select();
+            else if (filterButton.isActiveAndEnabled)
+                filterButton.Select();
+        }
+    }
+}

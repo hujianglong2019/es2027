@@ -25,6 +25,9 @@ namespace ESportsClub.Editor
             Require(!ReadRounds(league, delivery).Any(), "An unfinished player match must not appear as a settled result.");
             PlayRegionalGame(league, kickoff, native: true, win: true);
 
+            const string languageKey = "ESC2027.Language";
+            bool hadLanguage = PlayerPrefs.HasKey(languageKey);
+            int previousLanguage = PlayerPrefs.GetInt(languageKey);
             var canvas = new GameObject("Round Mail Canvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
             canvas.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
             var scaler = canvas.GetComponent<CanvasScaler>();
@@ -55,6 +58,7 @@ namespace ESportsClub.Editor
                 Require(!(bool)ReadRegionalCup(restored, "IsRead"),
                     "The v1 checkpoint must preserve unread mail alongside the settled match data.");
                 long funds = league.Balance;
+                PlayerPrefs.SetInt(languageKey, 0);
                 var mailbox = Object.Instantiate(Resources.Load<LegacyOpeningMailbox>("UI/Club/mailbox"), canvas.transform, false);
                 mailbox.Show(league, delivery);
                 yield return null;
@@ -76,6 +80,17 @@ namespace ESportsClub.Editor
                 Require(row.Find("Text (1)").GetComponent<Text>().text == $"{blue} : {red}" &&
                     (bool)ReadRegionalCup(restored, "IsRead") && league.Balance == funds,
                     "The mailbox must show the real player score and mark the optional mail read without moving funds.");
+                PlayerPrefs.SetInt(languageKey, 1);
+                mailbox.Show(league, delivery);
+                InvokeRegionalCup(mailbox, "OpenLeagueResultMail", restored);
+                yield return null;
+                body = mailbox.GetComponentsInChildren<RectTransform>().Single(item => item.name == "Content_ThisRoundResult");
+                Require(((Text)ReadRegionalCup(mailbox, "sharedSubject")).text == "Round results" &&
+                    body.Find("Text").GetComponent<Text>().text.StartsWith("Round 1 was fiercely contested.") &&
+                    body.Find("Matchs").Cast<Transform>().Any(item => item.gameObject.activeSelf && item.name == "MatchItem" &&
+                        item.Find("Text").GetComponent<Text>().text == playerName &&
+                        item.Find("Text (1)").GetComponent<Text>().text == $"{blue} : {red}") && league.Balance == funds,
+                    "A translated round report must keep the archived pairing and score.");
                 (league, _) = Reload(league, delivery);
                 InvokeRegionalCup(league, "AdvanceLeagueResultMail", delivery);
                 Require((bool)ReadRegionalCup(ReadRounds(league, delivery).Single(), "IsRead"),
@@ -91,6 +106,8 @@ namespace ESportsClub.Editor
             }
             finally
             {
+                if (hadLanguage) PlayerPrefs.SetInt(languageKey, previousLanguage);
+                else PlayerPrefs.DeleteKey(languageKey);
                 Object.Destroy(canvas);
             }
         }

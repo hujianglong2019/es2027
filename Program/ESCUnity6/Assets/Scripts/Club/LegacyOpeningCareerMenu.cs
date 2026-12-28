@@ -15,6 +15,7 @@ namespace ESportsClub.Club
     {
         private enum Page { Title, Modes, Manager, Story }
 
+        private readonly Action refreshCaptions;
         private readonly GameObject root, exitDialog;
         private readonly RectTransform[] panels;
         private readonly LegacyOpeningTitleAnimation animation;
@@ -29,6 +30,8 @@ namespace ESportsClub.Club
         private Func<Entry, bool> deleteEntry;
         private UnityAction browseDirectory;
         private Func<Entry> latestRecovery;
+        private Action<string, string> importStory;
+        private Func<string[]> originalCopies = () => Array.Empty<string>();
 
         internal LegacyOpeningCareerMenu(Transform parent, Font font, UnityAction newGame,
             UnityAction<string> open, UnityAction playerCareer, UnityAction showSettings = null,
@@ -75,6 +78,7 @@ namespace ESportsClub.Club
             notice = Label("Career Menu Notice", root.transform, font, "", 20,
                 new Vector2(.08f, .035f), new Vector2(.92f, .10f), TextAnchor.MiddleLeft);
             notice.raycastTarget = false;
+            refreshCaptions = LegacyTitleGameSettings.BindCaptions(root);
             savePanel = new LegacyOpeningTitleSaves(root.transform, font, "Career Save Slots",
                 "Career Save Slot", "Confirm Career Load", "Cancel Career Load");
             exitDialog = Instantiate("Title/dialog", root.transform, "Career Exit Confirmation", font);
@@ -83,6 +87,7 @@ namespace ESportsClub.Club
             dialog.Find("title").GetComponent<Text>().text = "\u9000\u51fa";
             Bind(dialog, "btn/btnCancel", "Cancel Career Exit", () => exitDialog.SetActive(false));
             Bind(dialog, "btn/btnConfirm", "Confirm Career Exit", Application.Quit);
+            refreshCaptions += LegacyTitleGameSettings.BindCaptions(exitDialog);
             exitDialog.SetActive(false);
             Hide();
 
@@ -91,6 +96,7 @@ namespace ESportsClub.Club
 
         internal void Show(IReadOnlyList<Entry> slots, string message = "")
         {
+            RefreshLanguage();
             entries = slots;
             root.transform.SetAsLastSibling();
             root.SetActive(true);
@@ -99,8 +105,8 @@ namespace ESportsClub.Club
             notice.text = message;
             var latest = Latest();
             resume.interactable = latest != null;
-            load.interactable = entries.Count != 0;
-            UpdateSubtitle(resume, latest == null ? "" : $"{latest.DisplayName}    {latest.Day:yyyy-MM-dd}");
+            load.interactable = entries.Count != 0 || originalCopies().Length > 0;
+            UpdateResumeSubtitle(latest);
             Select(page, false);
         }
 
@@ -111,14 +117,23 @@ namespace ESportsClub.Club
             browseDirectory = browse;
         }
 
+        internal void BindStoryImport(Action<string, string> import) => importStory = import;
+
+        internal void BindOriginalCopies(Func<string[]> copies) => originalCopies = copies;
+
         internal void BindLatestRecovery(Func<Entry> latest) => latestRecovery = latest;
 
         internal Transform Root => root.transform;
+
+        internal void RefreshLanguage() => refreshCaptions();
 
         internal void ShowTitle() => Select(Page.Title);
         internal void Hide() => root.SetActive(false);
 
         private Entry Latest() => latestRecovery?.Invoke() ?? entries.FirstOrDefault(item => item.Available);
+
+        private void UpdateResumeSubtitle(Entry latest) => UpdateSubtitle(resume, latest?.Day is DateTime day
+            ? $"{latest.DisplayName}    {LegacyTitleGameSettings.FormatDate(day)}" : "");
 
         private void Continue()
         {
@@ -140,12 +155,14 @@ namespace ESportsClub.Club
                 entries = refreshEntries();
                 var latest = Latest();
                 resume.interactable = latest != null;
-                load.interactable = entries.Count != 0;
-                UpdateSubtitle(resume, latest == null ? "" : $"{latest.DisplayName}    {latest.Day:yyyy-MM-dd}");
+                load.interactable = entries.Count != 0 || originalCopies().Length > 0;
+                UpdateResumeSubtitle(latest);
             }
             return entries.Select(entry => new LegacyOpeningTitleSaves.Slot(entry.DisplayName, entry.Day,
                 entry.ModifiedAtUtc, entry.Available ? (UnityAction)(() => open(entry.FileName)) : null,
-                deleteEntry == null ? null : () => deleteEntry(entry), automatic: entry.Automatic)).ToArray();
+                deleteEntry == null ? null : () => deleteEntry(entry), automatic: entry.Automatic,
+                pendingTacticsGame: entry.PendingTacticsGame))
+                .Concat(originalCopies().Select(path => LegacyOpeningTitleSaves.OriginalSlot(path, importStory))).ToArray();
         }
 
         private void Select(Page next, bool animate = true)
@@ -218,6 +235,14 @@ namespace ESportsClub.Club
         internal static Button Bind(Transform panel, string path, string name, UnityAction action)
         {
             var button = panel.Find(path).GetComponent<Button>();
+            // UICenter mirrors its close artwork. Keep its hit rectangle facing the canvas.
+            if (path == "Btn_Close" && button.transform.localScale.x < 0f &&
+                button.transform.Find("Close Hit Area") == null)
+            {
+                var hit = LegacyOpeningScheduleView.Rect("Close Hit Area", button.transform, Vector2.zero, Vector2.one);
+                hit.localScale = new Vector3(-1, 1, 1);
+                hit.gameObject.AddComponent<Image>().color = Color.clear;
+            }
             button.name = name;
             button.onClick.RemoveAllListeners();
             button.interactable = action != null;

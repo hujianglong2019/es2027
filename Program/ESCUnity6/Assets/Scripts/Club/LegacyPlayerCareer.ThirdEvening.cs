@@ -16,6 +16,32 @@ namespace ESportsClub.Club
             public int itemId, amount, character, level;
             public bool common;
             public string name;
+
+            internal string Description
+            {
+                get
+                {
+                    bool english = LegacyTitleGameSettings.English;
+                    string role = character > 0 && character < TrainingHeroClasses.Length
+                        ? (english ? EnglishTrainingClasses : TrainingHeroClasses)[character] : name;
+                    switch (kind)
+                    {
+                        case ThirdEveningRewardKind.UnlockSkillLevel:
+                            string type = common ? LegacyTitleGameSettings.Localize("通用技巧", "common skill") :
+                                LegacyTitleGameSettings.Localize("专属技巧", "hero-specific skill");
+                            return english ? $"Unlock {role} {type} Lv. {level}" : $"解锁 {role}·{type} Lv. {level}";
+                        case ThirdEveningRewardKind.HeroUnderstanding:
+                            return english ? $"{role} knowledge +{amount}" : $"{role}理解 +{amount}";
+                        case ThirdEveningRewardKind.TrainingPlan:
+                            return english && name != null && name.StartsWith("天梯训练方案", StringComparison.Ordinal)
+                                ? "Ranked training " + name.Substring("天梯训练方案".Length) : name;
+                        case ThirdEveningRewardKind.SkillEffect when english:
+                            return EffectName(itemId, name);
+                        default:
+                            return name;
+                    }
+                }
+            }
         }
 
         [Serializable]

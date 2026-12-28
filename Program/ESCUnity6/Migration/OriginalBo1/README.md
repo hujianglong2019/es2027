@@ -1,4 +1,21 @@
-# Original MOBA BO1 reference
+# Original match trace probes
+
+## Original FPS BO1 trace
+
+Pass `-Fps` to the same PowerShell runner to export a fixed team fixture (Mirage by default) from Steam Build 3483620. The isolated FPS player uses the original `CSGame.GameInit`, `RoundInit`, `TickRound` and overtime path. The fixture starts with team 0 on CT and team 1 on T. It drives the simulation through the map result with seed 1729 by default.
+
+    .\Program\ESCUnity6\Migration\OriginalBo1\Run-OriginalBo1.ps1 -Fps -SteamGameDirectory "<installed ESports Club>" -UnityEditorDirectory "<Unity 6000.3.30f1 Editor>" -OutputDirectory "<new directory>" -Seed 1729
+
+`match-input.csv` contains the generated starters, their applied abilities and each team's purchase tendency. `tactics.csv` contains the applied starting tactic ratings. `trace.csv` records each starter every simulation tick, `rounds.csv` records the round results and tactics, and `opening-random.csv` records the first 80 simulation RNG calls. The launcher uses an isolated FPS product identity. The evidence archive retains the comparison data and hashes.
+
+Run `ESportsClub.Editor.LegacyFpsOriginalTraceValidation.Run` in a Unity 6 batch editor with `ES2027_ORIGINAL_FPS_TRACE` set to the original output directory and `ES2027_UNITY6_FPS_TRACE` set to a separate existing output directory. The validator writes the native CSVs and `comparison.txt`.
+V18 checks every player field at every step and all round results. Set `ES2027_UNITY6_FPS_RULES` to 14, 15, 16 or 17 to compare a historical version using its original thresholds.
+
+For a six-match comparison, run the FPS probe once per row in the [comparison report](../../../doc/unity6-fps-v18.md). Name the output directories `Map1` through `Map5` for seed 1729 and `Map3-2027` for the additional seed. Choose the map via `-FpsMapId` and the random seed via `-Seed`. Leave the installations and their save directories untouched.
+
+Set `ES2027_ORIGINAL_FPS_TRACE` to their parent, `ES2027_UNITY6_FPS_TRACE` to an empty directory and `ES2027_UNITY6_FPS_RULES` to 18. Invoke `ESportsClub.Editor.LegacyFpsOriginalTraceValidation.RunMatrix`. This validates the input map and seed for each directory. Each output folder has its own comparison, player and round data. The seed 1729 Mirage run also writes a separate V15 control. Keep working copies, local logs and all game binaries out of source control.
+
+## MOBA BO1 trace
 
 Run from the repository root with Windows PowerShell and a locally installed original Steam game. Pass the directory that contains Unity.exe for the Unity 6 editor.
 

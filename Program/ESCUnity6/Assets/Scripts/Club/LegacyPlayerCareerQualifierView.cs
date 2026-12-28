@@ -65,7 +65,6 @@ namespace ESportsClub.Club
                 section.gameObject.SetActive(section == value);
             foreach (var graphic in stressReceipt.GetComponentsInChildren<Graphic>(true))
                 graphic.raycastTarget = false;
-            value.Find("Title").GetComponent<Text>().text = "压力增加";
             stressAmount = value.Find("Value").GetComponent<Text>();
             effectTitle = value.Find("Title").GetComponent<Text>();
 
@@ -79,6 +78,11 @@ namespace ESportsClub.Club
             Hide();
         }
 
+        private static string RewardTitle(bool fans, bool experience) => fans
+            ? LegacyTitleGameSettings.Localize("粉丝增加", "Fans gained")
+            : experience ? LegacyTitleGameSettings.Localize("经验增加", "XP gained")
+            : LegacyTitleGameSettings.Localize("压力增加", "Stress increased");
+
         internal void Show(LegacyPlayerCareer career)
         {
             var node = career.Node;
@@ -90,7 +94,7 @@ namespace ESportsClub.Club
             bool experience = april?.action == "MayExamExperience" || april?.id is "may:live:24" or "may:june:live:24";
             bool fans = april?.id is "may:live:90" or "may:live:105" or "may:june:live:90" or "may:june:live:105";
             if (stress || experience || fans)
-                effectTitle.text = fans ? "粉丝增加" : experience ? "经验增加" : "压力增加";
+                effectTitle.text = RewardTitle(fans, experience);
             if (experience || fans)
                 stressAmount.text = "+" + (april.id == "may:june:live:24" ? career.JuneStreamReward : april.award);
             if (stress)
@@ -130,7 +134,8 @@ namespace ESportsClub.Club
                 node is LegacyPlayerCareer.InterviewNode && node.text != null &&
                 !node.text.Contains("{", StringComparison.Ordinal) &&
                 node.text.Contains("<color=", StringComparison.Ordinal);
-            text.text = career.Substitute(node.text);
+            text.text = settlementLevelUp ? LegacyTitleGameSettings.Localize(node.text, "Level up!") :
+                career.Substitute(LegacyPlayerCareerView.StoryLine(node.id, node.text));
             stressReceipt.SetActive(stress || experience || fans);
             subtitlesPanel.SetActive(!stress && !experience && !fans && (!hasChoices || !string.IsNullOrEmpty(node.text)));
             arrow.SetActive(!hasChoices);
@@ -144,7 +149,8 @@ namespace ESportsClub.Club
                 bool available = index < (node.choices?.Length ?? 0);
                 button.gameObject.SetActive(available);
                 if (available)
-                    button.GetComponentInChildren<Text>(true).text = career.Substitute(node.choices[index]);
+                    button.GetComponentInChildren<Text>(true).text = career.Substitute(
+                        LegacyPlayerCareerView.StoryChoice(node.id, index, node.choices[index]));
             }
             LayoutRebuilder.ForceRebuildLayoutImmediate(options);
         }

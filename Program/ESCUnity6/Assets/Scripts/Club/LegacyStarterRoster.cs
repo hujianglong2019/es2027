@@ -122,6 +122,9 @@ namespace ESportsClub.Club
                 HiddenUses = hiddenUses;
             }
 
+            // EMTeamMember.MemberSkill.HideProbability, before the current game is settled.
+            internal int HidePercent => HiddenUses >= 5 ? 100 : HiddenUses >= 3 ? 80 : HiddenUses > 0 ? 50 : 0;
+
             internal HeroSkill WithHiddenUses(int hiddenUses) => new(Type, Stars, EffectId, HeroId, Character, hiddenUses);
         }
 
@@ -177,7 +180,7 @@ namespace ESportsClub.Club
             }
         }
 
-        private static readonly string[] MobaSlots = { "Top", "Jungle", "Mid", "Adc", "Support" };
+        internal static readonly string[] MobaSlots = { "Top", "Jungle", "Mid", "Adc", "Support" };
         internal static readonly string[] FpsSlots = { "EntryFragger", "Support", "Lurker", "IGL", "Sniper" };
         private IReadOnlyList<string> RoleSlots => config.GameType == LegacyOpeningConfig.Game.FPS ? FpsSlots : MobaSlots;
         private readonly LegacyOpeningConfig config;

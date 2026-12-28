@@ -125,8 +125,17 @@ namespace ESportsClub.Editor
                 "Damaged entries and unselected loads must stay disabled.");
             Click("Career Save Slot 1");
             yield return null;
+            string expectedDate = PlayerPrefs.GetInt("timeformat", 0) switch
+            {
+                1 => "01/21/2017", 2 => "2017/01/21", _ => "21/01/2017"
+            };
+            string localTime = oldSave.ToLocalTime().ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+            Require(Button("Career Save Slot 1").transform.Find("Text").GetComponent<Text>().text.EndsWith(expectedDate) &&
+                Button("Continue Latest Career").transform.Find("Newgame1 (1)").GetComponent<Text>().text.EndsWith(expectedDate),
+                "Continue and the manager save row must follow the selected date order.");
             Require(opened == null && root.GetComponentsInChildren<Text>().Any(text =>
-                text.name == "Career Save Preview" && text.text.Contains("Local club") && text.text.Contains("2017-01-21")),
+                text.name == "Career Save Preview" && text.text.Contains("Local club") &&
+                text.text.Contains(expectedDate + "\n") && text.text.EndsWith(localTime)),
                 "A physical pointer must select the row and preview its actual checkpoint before opening.");
             Click("Confirm Career Load");
             yield return null;

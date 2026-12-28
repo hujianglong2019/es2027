@@ -2,107 +2,347 @@ using System;
 using System.IO;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
-using static ESportsClub.Club.LegacyOpeningBusinessView;
 using static ESportsClub.Club.LegacyOpeningScheduleView;
+using static ESportsClub.Club.LegacyTitleGameSettings;
+using Food = ESportsClub.Club.LegacyPlayerCareer.RestaurantFood;
+using Trade = ESportsClub.Club.LegacyPlayerCareer.FoodTrade;
+using Object = UnityEngine.Object;
 
 namespace ESportsClub.Club
 {
     internal sealed class LegacyPlayerCareerFoodView
     {
-        private readonly RectTransform root;
-        private readonly Text title, detail, amount, feedback;
-        private readonly Button buy, sell, bag, less, more, confirm, cancel;
-        private readonly Button[] foods = new Button[3], recipients = new Button[6];
+        private static readonly string[] Positions = { "上单", "打野", "中单", "射手", "辅助" };
+        private readonly RectTransform root, store, bag, picker, storePanel, bagPanel, marker;
+        private readonly Text feedback, prompt, forecast, storeName, bagName, storeDetail, bagDetail, count;
+        private readonly Button buy, sell, openBag, back, less, more, confirm, use, foodTab, toolsTab;
+        private readonly Button[] storeRows, bagRows, recipients, planRows;
+        private LegacyPlayerCareer.TrainingShop merchant;
+        private LegacyPlayerCareer.TrainingOffer offer;
+        private bool BrowsingPlans => merchant != null && trade == Trade.Buy;
         private readonly Action refreshProfile;
         private LegacyPlayerCareer career;
-        private LegacyPlayerCareer.FoodTrade trade;
-        private LegacyPlayerCareer.RestaurantFood selected;
-        private int scene, quantity, recipient;
-        private bool confirming;
+        private Trade trade, previousTrade;
+        private Food selected, previousFood;
+        private int? fixedRecipient;
+        internal bool IsOpen => root.gameObject.activeInHierarchy;
+        private int scene, quantity, recipient, previousQuantity;
+        private bool confirming, tools;
+        private readonly GameObject transaction, optionsGroup, waitInput;
+        private readonly Button acknowledge;
+        private readonly int[] recipientIds;
+        private readonly Text question;
+        private readonly Button approve, cancelTrade;
 
         internal LegacyPlayerCareerFoodView(Transform owner, Font font, Action refreshProfile)
         {
             this.refreshProfile = refreshProfile;
             root = Rect("Career Restaurant Shop and Bag", owner, Vector2.zero, Vector2.one);
             root.gameObject.AddComponent<Image>().color = new Color(.015f, .025f, .036f, .86f);
-            var window = Rect("Career Goods Window", root, new Vector2(.20f, .14f), new Vector2(.84f, .86f));
-            window.gameObject.AddComponent<Image>().color = new Color(.045f, .067f, .086f);
-            title = Label("Career Goods Title", window, font, "", 28, new Vector2(.04f, .87f), new Vector2(.75f, .98f), TextAnchor.MiddleLeft);
-            AddButton("Close Career Goods", window, font, "关闭", new Vector2(.82f, .885f), new Vector2(.96f, .96f), Hide);
-            buy = AddButton("Career Goods Buy Tab", window, font, "购买", new Vector2(.04f, .77f), new Vector2(.20f, .85f),
-                () => SetTrade(LegacyPlayerCareer.FoodTrade.Buy));
-            sell = AddButton("Career Goods Sell Tab", window, font, "出售", new Vector2(.21f, .77f), new Vector2(.37f, .85f),
-                () => SetTrade(LegacyPlayerCareer.FoodTrade.Sell));
-            bag = AddButton("Career Goods Bag Tab", window, font, "背包", new Vector2(.38f, .77f), new Vector2(.54f, .85f),
-                () => SetTrade(LegacyPlayerCareer.FoodTrade.Gift));
-            for (int index = 0; index < foods.Length; index++)
+            store = Load("Store", root);
+            storePanel = Load("StorePanel", store);
+            bag = Load("Bag", root);
+            bagPanel = Load("BagPanel", bag);
+            picker = Load("TeamMemberSelect", root);
+
+            store.Find("Bg/Title").name = bag.Find("Bg/Title").name = "Career Goods Title";
+            storeDetail = At(storePanel, "detail/Text_Des");
+            bagDetail = At(bagPanel, "Text/Text_Des");
+            storeName = At(storePanel, "detail/Text");
+            bagName = At(bagPanel, "Text");
+            storeName.name = bagName.name = "Career Food Name";
+            storeDetail.name = bagDetail.name = "Career Food Details";
+            count = At(storePanel, "detail/BuyItemPanel/Text (1)");
+            count.name = "Career Goods Quantity";
+            buy = Bind(store, "Btn/BtnBuy", "Career Goods Buy Tab", () => ChangePage(Trade.Buy));
+            sell = Bind(store, "Btn/BtnSell", "Career Goods Sell Tab", () => ChangePage(Trade.Sell));
+            openBag = Bind(store, "Btn/BtnUse", "Career Goods Bag Tab", () =>
             {
-                int item = index;
-                float bottom = .58f - index * .15f;
-                foods[item] = AddButton($"Career Food Row {item}", window, font, "", new Vector2(.04f, bottom), new Vector2(.40f, bottom + .11f),
-                    () => Select(VisibleFoods()[item]));
-            }
-            var icon = Rect("Original Restaurant Item Icon", window, new Vector2(.46f, .58f), new Vector2(.56f, .71f));
-            var texture = icon.gameObject.AddComponent<RawImage>();
-            texture.texture = Resources.Load<Texture2D>("PlayerCareer/FreeTime/restaurant-item");
-            texture.raycastTarget = false;
-            var fit = icon.gameObject.AddComponent<AspectRatioFitter>();
-            fit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
-            fit.aspectRatio = 44f / 52f;
-            detail = Label("Career Food Details", window, font, "", 22, new Vector2(.59f, .49f), new Vector2(.95f, .73f), TextAnchor.UpperLeft);
-            for (int index = 0; index < recipients.Length; index++)
-            {
-                int slot = index;
-                float x = .46f + (index % 3) * .165f;
-                float y = .32f - (index / 3) * .10f;
-                recipients[index] = AddButton($"Career Food Recipient {index}", window, font, "", new Vector2(x, y), new Vector2(x + .15f, y + .075f),
-                    () =>
-                    {
-                        recipient = career.TeamMembers()[slot];
-                        confirming = true;
-                        Refresh();
-                    });
-            }
-            less = AddButton("Decrease Career Goods Quantity", window, font, "−", new Vector2(.46f, .34f), new Vector2(.54f, .43f), () => ChangeQuantity(-1));
-            amount = Label("Career Goods Quantity", window, font, "", 23, new Vector2(.56f, .34f), new Vector2(.65f, .43f), TextAnchor.MiddleCenter);
-            more = AddButton("Increase Career Goods Quantity", window, font, "+", new Vector2(.67f, .34f), new Vector2(.75f, .43f), () => ChangeQuantity(1));
-            confirm = AddButton("Confirm Career Goods", window, font, "", new Vector2(.76f, .06f), new Vector2(.96f, .16f), Confirm);
-            cancel = AddButton("Cancel Career Goods Confirmation", window, font, "取消", new Vector2(.59f, .06f), new Vector2(.73f, .16f),
-                () => { confirming = false; Refresh(); });
-            feedback = Label("Career Goods Feedback", window, font, "", 19, new Vector2(.04f, .045f), new Vector2(.57f, .19f), TextAnchor.MiddleLeft);
+                previousTrade = trade;
+                previousFood = selected;
+                previousQuantity = quantity;
+                ChangePage(Trade.Gift);
+            });
+            less = Bind(storePanel, "detail/BuyItemPanel/btn_reduce", "Decrease Career Goods Quantity", () => ChangeQuantity(-1));
+            more = Bind(storePanel, "detail/BuyItemPanel/btn_add", "Increase Career Goods Quantity", () => ChangeQuantity(1));
+            confirm = Bind(store, "Btn/BtnConfirm", "Confirm Career Goods", Confirm);
+            use = Bind(bagPanel, "Btn/BtnConfirm", "Use Career Food", Confirm);
+            foodTab = Bind(bagPanel, "Panel/Food", "Career Bag Food Tab", () => ChangePage(Trade.Gift));
+            toolsTab = Bind(bagPanel, "Panel/Tools", "Career Bag Tools Tab", () => ChangePage(Trade.Gift, true));
+            marker = (RectTransform)bagPanel.Find("Panel/Selected");
+            marker.GetComponent<Image>().raycastTarget = false;
+            var item = storePanel.Find("detail/Items/Viewport/Content/Item");
+            storeRows = Rows(item);
+            planRows = Rows(item, true);
+            bagRows = Rows(bagPanel.Find("Items/Viewport/Content/Item"));
+            recipients = Enumerable.Range(0, LegacyPlayerCareer.Practice.squad.Length)
+                .Select(index => Recipient(picker.Find("PlayerSelect/Item"), index)).ToArray();
+            recipientIds = new int[recipients.Length];
+            prompt = Label("Career Food Recipient Prompt", picker, font, "", 26,
+                new Vector2(.22f, .79f), new Vector2(.78f, .85f));
+            forecast = Label("Career Food Forecast", picker, font, "", 26,
+                new Vector2(.12f, .105f), new Vector2(.88f, .21f));
+            feedback = Label("Career Goods Feedback", root, font, "", 22, new Vector2(.025f, .01f),
+                new Vector2(.45f, .087f), TextAnchor.MiddleLeft);
+
+            // Keep the original rightmost action available above the picker as well.
+            back = Bind(store, "Btn/BtnBack", "Close Career Goods", () => TryClose());
+            var rect = (RectTransform)back.transform;
+            rect.SetParent(root, false);
+            rect.anchorMin = rect.anchorMax = new Vector2(1, 0);
+            rect.pivot = new Vector2(1, .5f);
+            rect.anchoredPosition = new Vector2(-12, 50);
+            back.gameObject.SetActive(true);
+
+            // DialogueCustom shares the room dialogue's subtitle and option layout.
+            var overlay = Rect("Career Store Confirmation", root, Vector2.zero, Vector2.one);
+            transaction = overlay.gameObject;
+            transaction.AddComponent<Image>().color = new Color(0, 0, 0, .62f);
+            var dialogue = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/Room/dialogue", overlay,
+                "Career Store Dialogue", font).transform;
+            var subtitles = dialogue.Find("SubtitlesGroup");
+            subtitles.Find("NameBG").gameObject.SetActive(false);
+            waitInput = subtitles.Find("WaitInput").gameObject;
+            waitInput.SetActive(false);
+            subtitles.Find("Portrait").gameObject.SetActive(false);
+            question = At(subtitles, "Speech");
+            question.name = "Career Store Question";
+            question.supportRichText = false;
+            question.verticalOverflow = VerticalWrapMode.Overflow;
+            var options = dialogue.Find("DialogueOptionsGroup/Options");
+            optionsGroup = options.parent.gameObject;
+            optionsGroup.SetActive(true);
+            var first = options.Find("Option");
+            var second = Object.Instantiate(first, options, false);
+            approve = LegacyPlayerCareerTrainingShopView.Choice(first, "Confirm Career Goods", Confirm);
+            cancelTrade = LegacyPlayerCareerTrainingShopView.Choice(second, "Cancel Career Goods Confirmation", () => TryClose());
+            foreach (var graphic in dialogue.GetComponentsInChildren<Graphic>(true))
+                graphic.raycastTarget = graphic == approve.targetGraphic || graphic == cancelTrade.targetGraphic;
+            approve.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnDown = cancelTrade };
+            cancelTrade.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnUp = approve };
+            var advance = Rect("Continue Career Food Result", overlay, Vector2.zero, Vector2.one);
+            var hit = advance.gameObject.AddComponent<Image>();
+            hit.color = Color.clear;
+            hit.canvasRenderer.cullTransparentMesh = false;
+            acknowledge = advance.gameObject.AddComponent<Button>();
+            acknowledge.targetGraphic = hit;
+            acknowledge.navigation = new Navigation { mode = Navigation.Mode.None };
+            acknowledge.onClick.AddListener(() => TryClose());
+            advance.gameObject.SetActive(false);
+            transaction.SetActive(false);
             Hide();
+
+            RectTransform Load(string asset, Transform parent)
+            {
+                var view = Object.Instantiate(Resources.Load<GameObject>("PlayerCareer/FreeTime/UICareer" + asset), parent, false);
+                foreach (var text in view.GetComponentsInChildren<Text>(true))
+                {
+                    text.font = font;
+                    text.supportRichText = false;
+                    text.resizeTextMaxSize = text.fontSize;
+                    text.resizeTextMinSize = 15;
+                    text.resizeTextForBestFit = true;
+                }
+                return (RectTransform)view.transform;
+            }
+        }
+
+        private static Text At(Transform panel, string path) => panel.Find(path).GetComponent<Text>();
+        private static void Caption(Button button, string text) => At(button.transform, "Text").text = text;
+
+        private static Button Bind(Transform panel, string path, string name, Action click)
+        {
+            var button = panel.Find(path).GetComponent<Button>();
+            button.name = name;
+            button.onClick.AddListener(() => click());
+            return button;
+        }
+
+        private Button[] Rows(Transform template, bool plans = false)
+        {
+            return Enumerable.Range(0, plans ? LegacyPlayerCareer.TrainingCatalogSize : LegacyPlayerCareer.RestaurantCatalogSize).Select(index =>
+            {
+                var row = Object.Instantiate(template, template.parent, false);
+                row.name = plans ? $"Select Career Training Offer {index}" : $"Career Food Row {index}";
+                var button = row.gameObject.AddComponent<Button>();
+                button.targetGraphic = row.Find("bg").GetComponent<Image>();
+                button.onClick.AddListener(() =>
+                {
+                    if (plans)
+                    {
+                        offer = merchant.goods[index];
+                        Select(null);
+                    }
+                    else
+                        Select(VisibleFoods()[index]);
+                });
+                return button;
+            }).ToArray();
+        }
+
+        private Button Recipient(Transform template, int index)
+        {
+            var row = Object.Instantiate(template, template.parent, false);
+            row.name = $"Career Food Recipient {index}";
+            var highlight = row.Find("Selected").gameObject;
+            highlight.SetActive(false);
+            var trigger = row.gameObject.AddComponent<EventTrigger>();
+            var button = row.GetComponent<Button>();
+            BindSelection(EventTriggerType.PointerEnter, () => button.Select());
+            BindSelection(EventTriggerType.Select, () =>
+            {
+                highlight.SetActive(true);
+                int member = recipientIds[index];
+                forecast.text = MemberName(member) + "\n" + FoodForecast(member);
+            });
+            BindSelection(EventTriggerType.Deselect, () =>
+            {
+                highlight.SetActive(false);
+                forecast.text = "";
+            });
+            button.onClick.AddListener(() =>
+            {
+                recipient = recipientIds[index];
+                confirming = true;
+                picker.gameObject.SetActive(false);
+                Refresh();
+            });
+            return button;
+
+            void BindSelection(EventTriggerType type, Action update)
+            {
+                var entry = new EventTrigger.Entry { eventID = type };
+                entry.callback.AddListener(_ => update());
+                trigger.triggers.Add(entry);
+            }
         }
 
         internal void Show(LegacyPlayerCareer state, int restaurant = 0)
         {
+            Open(state, restaurant, null);
+        }
+
+        internal void ShowForMember(LegacyPlayerCareer state, int member)
+        {
+            if (state.CanOpenFoodBag && state.TeamMembers().Contains(member))
+                Open(state, 0, null, member);
+        }
+
+        internal void ShowTrainingShop(LegacyPlayerCareer state, LegacyPlayerCareer.TrainingShop shop)
+        {
+            if (state.TrainingShopAt(shop.scene) == shop && state.CanTradeForTraining(shop))
+                Open(state, shop.scene, shop);
+        }
+
+        private void Open(LegacyPlayerCareer state, int location, LegacyPlayerCareer.TrainingShop shop, int? target = null)
+        {
+            fixedRecipient = target;
+            if (target.HasValue && EventSystem.current is { } events && !events.alreadySelecting)
+                events.SetSelectedGameObject(null);
             career = state;
-            scene = restaurant;
+            merchant = shop;
+            offer = null;
+            scene = location;
+            acknowledge.gameObject.SetActive(false);
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);
-            SetTrade(scene == 0 ? LegacyPlayerCareer.FoodTrade.Gift : LegacyPlayerCareer.FoodTrade.Buy);
+            ChangePage(scene == 0 ? Trade.Gift : Trade.Buy);
         }
 
         internal void Hide() => root.gameObject.SetActive(false);
+
+        internal void UpdateStoreShortcuts()
+        {
+            // Clicking empty space can clear the EventSystem selection while the dialogue is still open.
+            if (trade == Trade.Gift && EventSystem.current != null && EventSystem.current.currentSelectedGameObject == null)
+                FocusConfirm();
+            if (!store.gameObject.activeInHierarchy || confirming)
+                return;
+            if (Input.GetKeyDown(KeyCode.U))
+                StoreShortcut(KeyCode.U);
+            else if (Input.GetKeyDown(KeyCode.S))
+                StoreShortcut(KeyCode.S);
+            else if (Input.GetKeyDown(KeyCode.B))
+                StoreShortcut(KeyCode.B);
+        }
+
+        internal void StoreShortcut(KeyCode key)
+        {
+            var action = key switch
+            {
+                KeyCode.U => openBag,
+                KeyCode.S => sell,
+                KeyCode.B => buy,
+                _ => null
+            };
+            if (action != null && action.isActiveAndEnabled && action.IsInteractable())
+                action.onClick.Invoke();
+        }
+
+        private void FocusConfirm()
+        {
+            // StandaloneInputModule submits Return to the selected button. Do not submit it again in Update.
+            var target = confirming ? approve : confirm;
+            if (trade == Trade.Gift && !confirming)
+            {
+                if (acknowledge.gameObject.activeSelf)
+                    target = acknowledge;
+                else if (picker.gameObject.activeSelf)
+                    target = recipients[0];
+                else
+                    target = selected != null ? use : tools ? foodTab : back;
+            }
+            var events = EventSystem.current;
+            if (events != null && !events.alreadySelecting)
+                events.SetSelectedGameObject(target.isActiveAndEnabled && target.IsInteractable() ? target.gameObject : null);
+        }
 
         internal bool TryClose()
         {
             if (!root.gameObject.activeInHierarchy)
                 return false;
-            Hide();
+            if (acknowledge.gameObject.activeSelf)
+            {
+                acknowledge.gameObject.SetActive(false);
+                feedback.text = "";
+                Refresh();
+            }
+            else if (picker.gameObject.activeSelf || confirming)
+            {
+                picker.gameObject.SetActive(false);
+                confirming = false;
+                feedback.text = "";
+                Refresh();
+            }
+            else if (trade == Trade.Gift && scene != 0)
+            {
+                ChangePage(previousTrade);
+                if (previousFood != null && VisibleFoods().Contains(previousFood))
+                {
+                    selected = previousFood;
+                    quantity = Mathf.Clamp(previousQuantity, 1, Math.Max(1, MaximumQuantity));
+                    Refresh();
+                }
+            }
+            else
+                Hide();
             return true;
         }
 
-        private LegacyPlayerCareer.RestaurantFood[] VisibleFoods() => career.Foods.Where(food =>
-            trade == LegacyPlayerCareer.FoodTrade.Buy ? food.scene == scene : career.FoodCount(food.id) > 0).ToArray();
+        private Food[] VisibleFoods() => career.Foods.Where(food => trade == Trade.Buy
+            ? food.scene == scene && career.FoodStock(food.id) > 0 : !tools && career.FoodCount(food.id) > 0).ToArray();
 
-        private void SetTrade(LegacyPlayerCareer.FoodTrade value)
+        private void ChangePage(Trade page, bool showTools = false)
         {
-            trade = value;
-            Select(VisibleFoods().FirstOrDefault());
+            trade = page;
+            tools = showTools;
+            picker.gameObject.SetActive(false);
+            Select(BrowsingPlans ? null : VisibleFoods().FirstOrDefault());
         }
 
-        private void Select(LegacyPlayerCareer.RestaurantFood food)
+        private void Select(Food food)
         {
             selected = food;
             quantity = 1;
@@ -111,7 +351,7 @@ namespace ESportsClub.Club
             Refresh();
         }
 
-        private int MaximumQuantity => selected == null ? 0 : trade == LegacyPlayerCareer.FoodTrade.Buy
+        private int MaximumQuantity => selected == null ? 0 : trade == Trade.Buy
             ? career.BuyableFoodCount(selected.id) : career.FoodCount(selected.id);
 
         private void ChangeQuantity(int change)
@@ -120,99 +360,395 @@ namespace ESportsClub.Club
             Refresh();
         }
 
-        private string MemberName(int id) => id == 0 ? "自己" : career.ActorName(id);
+        private string MemberName(int id) => id == 0 ? Localize("自己", "Self") : career.PracticeMember(id).nickname;
+
+        // Automatic navigation can otherwise move to the team sheet or the map behind the bag.
+        private void BagNavigation(Food[] visible)
+        {
+            var tab = tools ? foodTab : toolsTab;
+            int index = Array.IndexOf(visible, selected);
+            var item = index < 0 ? tab : bagRows[index];
+            tab.navigation = Links(null, visible.Length == 0 ? back : bagRows[0], null, back);
+            for (int i = 0; i < visible.Length; i++)
+                bagRows[i].navigation = Links(i == 0 ? tab : bagRows[i - 1],
+                    i + 1 < visible.Length ? bagRows[i + 1] : use, null, use);
+            use.navigation = Links(item, null, item, back);
+            back.navigation = Links(item, null, index < 0 ? tab : use, null);
+
+            static Navigation Links(Button up, Button down, Button left, Button right) => new Navigation
+            {
+                mode = Navigation.Mode.Explicit, selectOnUp = up, selectOnDown = down,
+                selectOnLeft = left, selectOnRight = right
+            };
+        }
 
         private void Refresh()
         {
-            bool gifting = trade == LegacyPlayerCareer.FoodTrade.Gift;
-            title.text = $"{(gifting ? "背包" : "餐厅商店")}　资金 {career.Money}G";
-            buy.gameObject.SetActive(scene != 0);
-            sell.gameObject.SetActive(scene != 0);
-            bag.gameObject.SetActive(scene != 0);
+            bool gifting = trade == Trade.Gift;
+            bool buying = trade == Trade.Buy;
+            store.gameObject.SetActive(!gifting);
+            bag.gameObject.SetActive(gifting);
+            string title = gifting ? Localize("背包", "Bag") : merchant?.DisplayName ?? Localize("餐厅商店", "Restaurant shop");
+            At(gifting ? bag : store, "Bg/Career Goods Title").text =
+                Localize($"{title}　资金 {career.Money}G", $"{title}    Funds {career.Money}G");
+            bool result = acknowledge.gameObject.activeSelf;
+            bool modal = confirming || result;
+            bag.GetComponent<CanvasGroup>().interactable = !modal && !picker.gameObject.activeSelf;
+            feedback.enabled = !modal;
+            transaction.SetActive(modal);
+            back.gameObject.SetActive(!modal);
+            optionsGroup.SetActive(!result);
+            waitInput.SetActive(result);
+            if (result)
+                question.text = feedback.text;
+            else if (confirming)
+                ShowTransaction(buying);
+            bool cancel = confirming || picker.gameObject.activeSelf;
+            back.name = cancel ? "Cancel Career Goods Confirmation" :
+                BrowsingPlans ? "Close Career Training Shop" : "Close Career Goods";
+            Caption(back, cancel ? Localize("取消", "Cancel") : Localize("返回", "Back"));
+            storePanel.name = BrowsingPlans ? "Career Training Plan Stock" : "UICareerStorePanel";
+            confirm.name = BrowsingPlans ? "Buy Career Training Plan" : "Confirm Career Goods";
+            less.gameObject.SetActive(!BrowsingPlans);
+            more.gameObject.SetActive(!BrowsingPlans);
+            if (!gifting)
+            {
+                back.navigation = Navigation.defaultNavigation;
+                buy.gameObject.SetActive(!buying && !confirming);
+                sell.gameObject.SetActive(buying && !confirming);
+                openBag.gameObject.SetActive(!confirming);
+                Caption(buy, merchant == null ? Localize("购买", "Buy") : Localize("训练计划", "Plans"));
+                Caption(sell, Localize("出售", "Sell"));
+                Caption(openBag, Localize("背包", "Bag"));
+            }
+            if (BrowsingPlans)
+            {
+                foreach (var row in storeRows)
+                    row.gameObject.SetActive(false);
+                RefreshPlans();
+                FocusConfirm();
+                return;
+            }
+            foreach (var row in planRows)
+                row.gameObject.SetActive(false);
+
             var visible = VisibleFoods();
-            for (int index = 0; index < foods.Length; index++)
+            var rows = gifting ? bagRows : storeRows;
+            for (int i = 0; i < rows.Length; i++)
             {
-                foods[index].gameObject.SetActive(index < visible.Length);
-                if (index >= visible.Length)
+                var row = rows[i];
+                row.gameObject.SetActive(i < visible.Length);
+                if (i >= visible.Length)
                     continue;
-                var food = visible[index];
-                int count = trade == LegacyPlayerCareer.FoodTrade.Buy ? career.FoodStock(food.id) : career.FoodCount(food.id);
-                foods[index].GetComponentInChildren<Text>().text = $"{food.name} ×{count}";
+                var item = visible[i];
+                row.interactable = !confirming;
+                row.transform.Find("Selected").gameObject.SetActive(item == selected);
+                At(row.transform, "Text").text = item.DisplayName;
+                if (gifting)
+                    At(row.transform, "Text_Count").text = $"×{career.FoodCount(item.id)}";
+                else
+                    At(row.transform, "Text_cost").text = $"{(buying ? item.cost : item.cost / 2)}G";
             }
-            detail.text = selected == null ? "背包里没有商品。" : $"{selected.name}\n{selected.description}";
-            int price = selected == null ? 0 : quantity * (trade == LegacyPlayerCareer.FoodTrade.Buy ? selected.cost : selected.cost / 2);
-            if (selected != null && !gifting)
-                detail.text += $"\n{(trade == LegacyPlayerCareer.FoodTrade.Buy ? "总价" : "回收价")} {price}G";
-            if (confirming && gifting)
-                detail.text += $"\n赠送给 {MemberName(recipient)}";
+
+            if (gifting)
+            {
+                Caption(foodTab, Localize("食品", "Food"));
+                Caption(toolsTab, Localize("道具", "Tools"));
+                foodTab.interactable = tools && !confirming;
+                toolsTab.interactable = !tools && !confirming;
+                marker.anchoredPosition = new Vector2(tools ? 370 : 260, marker.anchoredPosition.y);
+                var empty = At(bagPanel, "Text_NoGood");
+                empty.gameObject.SetActive(selected == null);
+                empty.text = tools ? Localize("没有道具。", "No tools.") : Localize("没有食品。", "No food.");
+                bagName.text = selected?.DisplayName ?? "";
+                use.gameObject.SetActive(selected != null && !modal && !picker.gameObject.activeSelf);
+                Caption(use, Localize("使用", "Use"));
+                if (!modal && !picker.gameObject.activeSelf)
+                    BagNavigation(visible);
+                FocusConfirm();
+            }
+            else
+            {
+                Caption(confirm, buying ? Localize("购买", "Buy") : Localize("出售", "Sell"));
+                confirm.gameObject.SetActive(!modal && selected != null);
+                confirm.interactable = quantity <= MaximumQuantity;
+                At(storePanel, "Title/Text").text = buying ? Localize("购买", "Buy") : Localize("出售", "Sell");
+                storeName.text = selected?.DisplayName ?? "";
+                At(storePanel, "detail/CurrentHave/Text (1)").text = Localize("已拥有", "Owned");
+                At(storePanel, "detail/CurrentHave/Text").text = selected == null ? "—" : career.FoodCount(selected.id).ToString();
+                At(storePanel, "detail/BuyItemPanel/Text").text = buying ? Localize("数量 / 库存", "Quantity / Stock")
+                    : Localize("数量 / 持有", "Quantity / Owned");
+                count.text = selected == null ? "—" : $"{quantity}/{(buying ? career.FoodStock(selected.id) : career.FoodCount(selected.id))}";
+                less.interactable = !confirming && quantity > 1;
+                more.interactable = !confirming && quantity < MaximumQuantity;
+                var warning = At(storePanel, "detail/CantBuy");
+                warning.text = Localize("购买后须至少剩余 1G。", "You must have at least 1G left after buying.");
+                warning.gameObject.SetActive(buying && selected != null && MaximumQuantity == 0);
+                FocusConfirm();
+            }
+
+            var detail = gifting ? bagDetail : storeDetail;
+            if (selected == null)
+            {
+                detail.text = gifting ? "" : buying ? Localize("本店商品已售罄。", "Sold out.")
+                    : Localize("没有可出售的食品。", "No food to sell.");
+                return;
+            }
+
+            detail.text = selected.DisplayDescription + "\n";
+            if (selected.stress != 0)
+                detail.text += $"\n{Localize("压力", "Stress")} {selected.stress:+0;-0;0}";
+            if (selected.spirit != 0)
+                detail.text += $"\n{Localize("精神", "Spirit")} {selected.spirit:+0;-0;0}";
+            if (!gifting)
+            {
+                int price = quantity * (buying ? selected.cost : selected.cost / 2);
+                detail.text += $"\n{(buying ? Localize("总价", "Total") : Localize("回收价", "Sell for"))} {price}G";
+            }
+            else if (confirming || fixedRecipient.HasValue)
+            {
+                int member = fixedRecipient ?? recipient;
+                var before = career.FoodRecipientStats(member);
+                string target = member == 0 ? Localize("自己食用", "Use on yourself") :
+                    Localize($"赠送给 {MemberName(member)}", $"Give to {MemberName(member)}");
+                detail.text += $"\n\n{target} ×1" +
+                    $"\n{Localize("当前压力", "Current stress")} {before.Stress:0.#}    {Localize("当前精神", "Current spirit")} {before.Spirit:0.#}";
+            }
+        }
+
+        private static string ConditionChange((float Stress, float Spirit) before, (float Stress, float Spirit) after) =>
+            $"{Localize("压力", "Stress")} {before.Stress:0.#} → {after.Stress:0.#}    " +
+            $"{Localize("精神", "Spirit")} {before.Spirit:0.#} → {after.Spirit:0.#}";
+
+        private string FoodForecast(int member)
+        {
+            if (career.PreviewFoodUse(selected.id, member) is not { } after)
+                return Localize("无法使用该食品。", "This food is unavailable.");
+            var before = career.FoodRecipientStats(member);
+            return (before == after ? Localize("无变化，仍消耗 1 份", "No change. Uses 1 serving.") : Localize("预计", "Preview")) +
+                "    " + ConditionChange(before, after);
+        }
+
+        private void ShowTransaction(bool buying)
+        {
+            LegacyPlayerCareerTrainingShopView.Highlight(approve, true);
+            LegacyPlayerCareerTrainingShopView.Highlight(cancelTrade, false);
+            approve.name = BrowsingPlans ? "Buy Career Training Plan" : "Confirm Career Goods";
+            Caption(approve, trade == Trade.Gift ? Localize("确认使用", "Confirm use") :
+                buying ? Localize("确认支付", "Pay") : Localize("确认出售", "Sell"));
+            Caption(cancelTrade, Localize("取消", "Cancel"));
+            if (trade == Trade.Gift)
+            {
+                string food = selected.DisplayName;
+                question.text = (recipient == 0
+                    ? Localize($"自己食用「{food}」×1？", $"Eat this yourself?    {food} ×1")
+                    : Localize($"将「{food}」×1 给 {MemberName(recipient)} 食用？", $"Give this to {MemberName(recipient)}?    {food} ×1")) +
+                    "\n" + FoodForecast(recipient);
+            }
+            else if (BrowsingPlans)
+                question.text = Localize($"支付 {PlanPrice(offer.price)} 解锁「{offer.plan.DisplayName}」？",
+                    $"Spend {PlanPrice(offer.price)} to unlock {offer.plan.DisplayName}?");
+            else
+            {
+                int total = quantity * (buying ? selected.cost : selected.cost / 2);
+                question.text = buying
+                    ? Localize($"支付 {total}G 购买「{selected.DisplayName}」×{quantity}？", $"Buy {selected.DisplayName} ×{quantity} for {total}G?")
+                    : Localize($"出售「{selected.DisplayName}」×{quantity}，获得 {total}G？", $"Sell {selected.DisplayName} ×{quantity} for {total}G?");
+            }
+        }
+
+        private string PlanPrice(int price) => merchant.CostsFans ? Localize($"{price} 粉丝", price == 1 ? "1 fan" : $"{price} fans") : $"{price}G";
+
+        private void RefreshPlans()
+        {
+            if (merchant.CostsFans)
+                At(store, "Bg/Career Goods Title").text = Localize($"{merchant.DisplayName}　粉丝 {career.CareerFans}",
+                    $"{merchant.DisplayName}    Fans {career.CareerFans}");
+            At(storePanel, "Title/Text").text = Localize("训练计划", "Training plans");
+            if (offer == null || career.IsTrainingOfferSold(offer.id))
+                offer = merchant.goods.FirstOrDefault(item => !career.IsTrainingOfferSold(item.id));
+            for (int i = 0; i < planRows.Length; i++)
+            {
+                var row = planRows[i];
+                bool stocked = i < merchant.goods.Length && !career.IsTrainingOfferSold(merchant.goods[i].id);
+                row.gameObject.SetActive(stocked);
+                if (!stocked)
+                    continue;
+                var item = merchant.goods[i];
+                row.interactable = !confirming;
+                row.transform.Find("Selected").gameObject.SetActive(item == offer);
+                var icon = row.transform.Find("Image").GetComponent<Image>();
+                icon.sprite = Resources.Load<Sprite>(item.plan.icon);
+                icon.preserveAspect = true;
+                At(row.transform, "Text").text = item.plan.DisplayName;
+                At(row.transform, "Text_cost").text = PlanPrice(item.price);
+            }
+
+            var warning = At(storePanel, "detail/CantBuy");
+            confirm.gameObject.SetActive(!confirming && offer != null);
+            At(storePanel, "detail/CurrentHave/Text (1)").text = Localize("解锁费用", "Unlock cost");
+            At(storePanel, "detail/BuyItemPanel/Text").text = Localize("剩余计划", "Plans left");
+            count.text = merchant.goods.Count(item => !career.IsTrainingOfferSold(item.id)).ToString();
+            if (offer == null)
+            {
+                storeName.text = "";
+                storeDetail.text = Localize("本店本月的计划已全部解锁。", "You've unlocked all of this month's plans here.");
+                At(storePanel, "detail/CurrentHave/Text").text = "—";
+                warning.gameObject.SetActive(false);
+                return;
+            }
+            var plan = offer.plan;
+            bool available = career.CanBuyTraining(merchant, offer);
+            string cost = career.TrainingUseCost(offer);
+            storeName.text = plan.DisplayName;
+            storeDetail.text = $"Lv. {plan.level}    {career.TrainingPlanClass(plan)}\n" +
+                Localize($"每次训练一名英雄：经验 +{plan.exp}，英雄理解 +{plan.understand}\n每次消耗：{plan.stamina} 体力、{cost}\n次日起可在晨练中反复使用。",
+                    $"Train one hero per session: +{plan.exp} XP, +{plan.understand} hero knowledge\nPer session: {plan.stamina} stamina and {cost}\nReusable in morning training from the day after purchase.");
+            At(storePanel, "detail/CurrentHave/Text").text = PlanPrice(offer.price);
+            warning.gameObject.SetActive(!available);
+            warning.text = merchant.CostsFans
+                ? Localize("兑换后须至少剩余 1 名粉丝。", "You must have at least 1 fan left after the exchange.")
+                : Localize("购买后须至少剩余 1G。", "You must have at least 1G left after buying.");
+            confirm.interactable = available;
+            Caption(confirm, merchant.CostsFans ? Localize("兑换", "Exchange") : Localize("购买", "Buy"));
+        }
+
+        private void ConfirmPlan()
+        {
+            if (!confirming)
+            {
+                confirming = true;
+                feedback.text = "";
+                Refresh();
+                return;
+            }
+
+            string purchased = offer.plan.DisplayName;
+            bool applied = career.TryBuyTraining(scene, offer.id);
+            confirming = false;
+            Refresh();
+            feedback.text = applied ? Localize($"已解锁{purchased}。", $"Unlocked {purchased}.") :
+                Localize("商品或余额已变化。", "The offer or balance has changed.");
+            if (applied)
+                refreshProfile();
+        }
+
+        private void ChooseRecipient()
+        {
             var members = career.TeamMembers();
-            for (int index = 0; index < recipients.Length; index++)
+            var lanes = LegacyMobaEnglish.LaneNames(Positions);
+            prompt.text = Localize($"选择食用者 · {selected.DisplayName}", $"Choose a recipient · {selected.DisplayName}");
+            for (int i = 0; i < recipients.Length; i++)
             {
-                bool active = gifting && selected != null && !confirming && index < members.Count;
-                recipients[index].gameObject.SetActive(active);
-                if (active)
-                    recipients[index].GetComponentInChildren<Text>().text = MemberName(members[index]);
+                var row = recipients[i].transform;
+                row.gameObject.SetActive(i < members.Count);
+                if (i >= members.Count)
+                    continue;
+                int id = recipientIds[i] = members[i];
+                recipients[i].navigation = new Navigation
+                {
+                    mode = Navigation.Mode.Explicit,
+                    selectOnUp = i > 0 ? recipients[i - 1] : back,
+                    selectOnDown = i + 1 < members.Count ? recipients[i + 1] : back
+                };
+                var member = career.PracticeMember(id);
+                row.Find("Selected").gameObject.SetActive(false);
+                row.Find("Role").GetComponent<Image>().sprite = Resources.Load<Sprite>(member.portrait);
+                At(row, "Name").text = id == 0 ? $"{career.PlayerNickname} ({MemberName(id)})" : member.nickname;
+                At(row, "Position/Text").text = lanes[id == 0 ? career.PlayerRole.position : member.position];
             }
-            bool showQuantity = !gifting && selected != null && !confirming;
-            less.gameObject.SetActive(showQuantity);
-            more.gameObject.SetActive(showQuantity);
-            amount.gameObject.SetActive(showQuantity);
-            less.interactable = quantity > 1;
-            more.interactable = quantity < MaximumQuantity;
-            amount.text = quantity.ToString();
-            cancel.gameObject.SetActive(confirming);
-            confirm.gameObject.SetActive(selected != null && (!gifting || confirming));
-            confirm.interactable = quantity <= MaximumQuantity;
-            confirm.GetComponentInChildren<Text>().text = trade switch
+            forecast.text = "";
+            back.navigation = new Navigation
             {
-                LegacyPlayerCareer.FoodTrade.Buy => confirming ? "确认购买" : "购买",
-                LegacyPlayerCareer.FoodTrade.Sell => confirming ? "确认出售" : "出售",
-                _ => "确认赠送"
+                mode = Navigation.Mode.Explicit, selectOnUp = recipients[members.Count - 1], selectOnDown = recipients[0]
             };
+            picker.gameObject.SetActive(true);
+            Refresh();
         }
 
         private void Confirm()
         {
-            if (selected == null || quantity > MaximumQuantity)
-                return;
-            if (!confirming)
-            {
-                confirming = true;
-                Refresh();
-                return;
-            }
-            bool applied;
             try
             {
-                applied = trade switch
-                {
-                    LegacyPlayerCareer.FoodTrade.Buy => career.TryBuyFood(scene, selected.id, quantity),
-                    LegacyPlayerCareer.FoodTrade.Sell => career.TrySellFood(scene, selected.id, quantity),
-                    _ => career.TryGiftFood(selected.id, recipient)
-                };
+                if (BrowsingPlans)
+                    ConfirmPlan();
+                else
+                    ConfirmFood();
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
-                feedback.text = "保存失败，请重试。";
+                feedback.text = Localize("保存失败，请重试。", "Save failed. Please try again.");
+                if (transaction.activeSelf)
+                {
+                    ShowTransaction(trade == Trade.Buy);
+                    question.text += "\n" + feedback.text;
+                }
+            }
+        }
+
+        private void ConfirmFood()
+        {
+            if (selected == null || picker.gameObject.activeSelf || acknowledge.gameObject.activeSelf)
+                return;
+            if (quantity > MaximumQuantity)
+            {
+                if (trade == Trade.Gift)
+                {
+                    ChangePage(Trade.Gift);
+                    feedback.text = Localize("无法使用该食品。", "This food is unavailable.");
+                }
                 return;
             }
-            if (applied)
+            if (!confirming)
             {
-                if (trade != LegacyPlayerCareer.FoodTrade.Buy && career.FoodCount(selected.id) == 0)
-                    selected = VisibleFoods().FirstOrDefault();
-                feedback.text = trade switch
+                feedback.text = "";
+                if (trade == Trade.Gift && !fixedRecipient.HasValue)
+                    ChooseRecipient();
+                else
                 {
-                    LegacyPlayerCareer.FoodTrade.Buy => "已放入背包。",
-                    LegacyPlayerCareer.FoodTrade.Sell => "已出售。",
-                    _ => $"已赠送给 {MemberName(recipient)}。"
-                };
-                refreshProfile();
+                    if (fixedRecipient.HasValue)
+                        recipient = fixedRecipient.Value;
+                    confirming = true;
+                    Refresh();
+                }
+                return;
+            }
+            (float Stress, float Spirit) before = trade == Trade.Gift ? career.FoodRecipientStats(recipient) : default;
+            bool applied = trade switch
+            {
+                Trade.Buy => career.TryBuyFood(scene, selected.id, quantity),
+                Trade.Sell => career.TrySellFood(scene, selected.id, quantity),
+                _ => career.TryGiftFood(selected.id, recipient)
+            };
+
+            var remaining = VisibleFoods();
+            var next = remaining.Contains(selected) ? selected : remaining.FirstOrDefault();
+            if (!applied)
+            {
+                Select(next);
+                feedback.text = trade == Trade.Gift ? Localize("无法使用该食品。", "This food is unavailable.") :
+                    Localize("商品或资金已变化。", "Stock or funds have changed.");
+                return;
+            }
+            if (trade == Trade.Gift)
+            {
+                var after = career.FoodRecipientStats(recipient);
+                string serving = selected.EnglishServing;
+                feedback.text = (recipient == 0
+                    ? Localize($"你已食用「{selected.DisplayName}」。", $"You ate {serving}.")
+                    : Localize($"{MemberName(recipient)} 已食用「{selected.DisplayName}」。", $"{MemberName(recipient)} ate {serving}.")) +
+                    "\n" + ConditionChange(before, after);
+                selected = next;
+                confirming = false;
+                acknowledge.gameObject.SetActive(true);
+                Refresh();
             }
             else
-                feedback.text = "商品或资金已变化。";
-            confirming = false;
-            quantity = 1;
-            Refresh();
+            {
+                Select(next);
+                feedback.text = trade == Trade.Buy ? Localize("已放入背包。", "Added to your bag.") : Localize("已出售。", "Sold.");
+            }
+            refreshProfile();
         }
     }
 }

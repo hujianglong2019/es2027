@@ -5,6 +5,7 @@ using ESportsClub.Simulation;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 using Object = UnityEngine.Object;
 
 namespace ESportsClub.Club
@@ -16,9 +17,9 @@ namespace ESportsClub.Club
         private const float ChoiceRevealDuration = 1f;
         private const float ScoreExitDuration = 1.5f;
         private const int ChoiceSeconds = 10;
-        private const string StartLabel = "开始正式比赛";
-        private const string CtLabel = "反恐精英";
-        private const string TLabel = "恐怖分子";
+        private static string StartLabel => Localize("开始正式比赛", "Start match");
+        private static string CtLabel => LegacyOpeningFpsPresentation.SideName(true);
+        private static string TLabel => LegacyOpeningFpsPresentation.SideName(false);
         private const string CtKnife = "dagger-CT";
         private const string TKnife = "dagger-T";
 
@@ -40,6 +41,7 @@ namespace ESportsClub.Club
         private int nextStrike, firstKills, secondKills;
         private bool firstOnDefense, counterStopped;
         private Phase phase;
+        internal int? OpeningTacticId { get; private set; }
 
         internal LegacyOpeningFpsDaggerView(Transform parent, LegacyOpeningLeague league, LegacyOpeningLeague.PlayerFixture fixture,
             int seed, int mapId, Action<bool, bool> launch)
@@ -62,13 +64,13 @@ namespace ESportsClub.Club
             LegacyOpeningFpsPresentation.Badge(report, "clubicon2", second, league, named: false);
             Label(report, "txt_team1").text = first.Name;
             Label(report, "txt_team2").text = second.Name;
-            Label(report, "Title1").text = "刀局";
-            Label(report, "Title2").text = "刀局事件";
+            Label(report, "Title1").text = Localize("刀局", "Knife round");
+            Label(report, "Title2").text = Localize("刀局事件", "Round events");
             scoreFirst = Label(report, "Score/Score1");
             scoreSecond = Label(report, "Score/Score2");
             scoreFirst.text = scoreSecond.text = "0";
             log = report.Find("TextMeshPro Text").GetComponent<TMP_Text>();
-            log.text = "刀局即将开始…\n";
+            log.text = Localize("刀局即将开始…\n", "Knife round starting…\n");
             log.raycastTarget = false;
 
             var ctNode = choices.Find("CT");
@@ -84,7 +86,21 @@ namespace ESportsClub.Club
             cover = choices.Find("Cover").gameObject;
             configureOpeningRound = choices.Find("Toggle").GetComponent<Toggle>();
             configureOpeningRound.gameObject.name = "Opening Round Settings";
+            var setup = Label(configureOpeningRound.transform, "Label");
+            setup.text = Localize("首回合开始前设置战术和采购", "Set tactics and buys before round 1");
+            setup.resizeTextForBestFit = true;
+            setup.resizeTextMinSize = 16;
+            setup.resizeTextMaxSize = 22;
             configureOpeningRound.SetIsOnWithoutNotify(false);
+            string setupPrompt = setup.text;
+            configureOpeningRound.onValueChanged.AddListener(enabled =>
+            {
+                if (!enabled)
+                {
+                    OpeningTacticId = null;
+                    setup.text = setupPrompt;
+                }
+            });
             choices.gameObject.SetActive(false);
 
             ct.onClick.AddListener(() => SelectSide(true));
@@ -94,7 +110,7 @@ namespace ESportsClub.Club
             counter = Label(start.transform, "Text");
             counter.text = StartLabel;
             compare = choices.Find("Btn_VS").GetComponent<Button>();
-            Label(compare.transform, "Text").text = "战术对比";
+            Label(compare.transform, "Text").text = Localize("战术对比", "Compare tactics");
             compare.onClick.AddListener(() =>
             {
                 if (phase != Phase.Choose)
@@ -102,8 +118,17 @@ namespace ESportsClub.Club
                 counterStopped = true;
                 counter.text = StartLabel;
                 choices.gameObject.SetActive(false);
-                LegacyOpeningFpsTacticComparison.ShowBeforeMatch(screen, league, first, second, mapId, firstOnDefense,
-                    () => choices.gameObject.SetActive(true));
+                LegacyOpeningFpsTacticComparison.ShowOpeningChoice(screen, league, first, second, mapId, firstOnDefense,
+                    OpeningTacticId, option =>
+                    {
+                        if (option != null && option.IsDefense == firstOnDefense)
+                        {
+                            OpeningTacticId = option.Id;
+                            configureOpeningRound.isOn = true;
+                            setup.text = Localize($"首回合设置 · {option.Name}", $"Round 1 setup · {option.Name}");
+                        }
+                        choices.gameObject.SetActive(true);
+                    });
             });
             audio = root.AddComponent<AudioSource>();
             audio.playOnAwake = false;
@@ -123,7 +148,7 @@ namespace ESportsClub.Club
                 switch (phase)
                 {
                     case Phase.Intro:
-                        log.text += "刀局开始。\n";
+                        log.text += Localize("刀局开始。\n", "Knife round started.\n");
                         phase = Phase.Strikes;
                         remaining += knife.FirstStrikeDelay;
                         break;
@@ -132,7 +157,7 @@ namespace ESportsClub.Club
                             DrawStrike(knife.Kills[nextStrike++]);
                         else
                         {
-                            log.text += $"{Escape(knife.WinnerSide == 0 ? first.Name : second.Name)} 获胜！";
+                            log.text += $"{Escape(knife.WinnerSide == 0 ? first.Name : second.Name)}" + Localize(" 获胜！", " wins!");
                             phase = Phase.Winner;
                             remaining += 1;
                         }
@@ -173,7 +198,7 @@ namespace ESportsClub.Club
             int side = strike.Side;
             string icon = side == 0 ? CtKnife : TKnife;
             log.text += $"{Escape(names[side][strike.KillerSlot])}    <sprite name=\"{icon}\">   " +
-                $"{Escape(names[1 - side][strike.DeadSlot])}。\n";
+                Escape(names[1 - side][strike.DeadSlot]) + Localize("。\n", ".\n");
             if (side == 0)
                 scoreFirst.text = (++firstKills).ToString();
             else
@@ -189,8 +214,8 @@ namespace ESportsClub.Club
             win.SetActive(playerWon);
             lose.SetActive(!playerWon);
             cover.SetActive(!playerWon);
-            win.GetComponent<Text>().text = "刀局获胜，请选边";
-            lose.GetComponent<Text>().text = $"对手赢得了刀局并选择了{(firstOnDefense ? TLabel : CtLabel)}";
+            win.GetComponent<Text>().text = Localize("刀局获胜，请选边", "You won. Choose a side.");
+            lose.GetComponent<Text>().text = Localize("对手赢得了刀局并选择了", "Opponent won and chose ") + (firstOnDefense ? TLabel : CtLabel);
             choices.gameObject.SetActive(true);
             SetSideButtons();
         }
@@ -199,6 +224,12 @@ namespace ESportsClub.Club
         {
             if (knife.WinnerSide != 0 || phase is not (Phase.RevealChoice or Phase.Choose))
                 return;
+            if (firstOnDefense != defense && OpeningTacticId.HasValue)
+            {
+                OpeningTacticId = null;
+                Label(configureOpeningRound.transform, "Label").text = Localize("已换边 · 首回合重新选战术",
+                    "Side changed · Choose again in round 1");
+            }
             firstOnDefense = defense;
             SetSideButtons();
         }

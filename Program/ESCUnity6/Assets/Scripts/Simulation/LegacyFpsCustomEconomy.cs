@@ -18,7 +18,7 @@ namespace ESportsClub.Simulation
     [Serializable]
     internal sealed class LegacyFpsEquipmentItem
     {
-        public int id, price, damage, fireRate, killReward, attackTicks;
+        public int id, price, damage, fireRate, killReward, attackTicks, pellets;
         public float armorRatio, rangeModifier;
         public string name, category, side;
 
@@ -42,6 +42,13 @@ namespace ESportsClub.Simulation
             JsonUtility.FromJson<Catalog>(Resources.Load<TextAsset>("Configuration/LegacyFps/weapon_store").text).items);
         internal static IReadOnlyList<LegacyFpsEquipmentItem> Store => CatalogItems.Value;
         internal static LegacyFpsEquipmentItem Item(int id) => Store.FirstOrDefault(item => item.id == id);
+        internal static LegacyFpsEquipmentItem UtilityItem(LegacyFpsUtility? utility) => Item(utility switch
+        {
+            LegacyFpsUtility.Flashbang => Flash,
+            LegacyFpsUtility.Grenade => Grenade,
+            LegacyFpsUtility.Smoke => Smoke,
+            _ => throw new System.IO.InvalidDataException("Unknown FPS utility.")
+        });
         internal static int Id(string name) => Store.FirstOrDefault(item => item.name == name)?.id ?? 0;
 
         internal struct Wallet
@@ -58,6 +65,10 @@ namespace ESportsClub.Simulation
         internal Wallet[] Wallets { get; private set; }
         internal int StartingMoney(int slot) => initial[slot].Money;
         internal int StorePrice(LegacyFpsEquipmentItem item, int slot) => Price(item, Wallets[slot]);
+        internal bool CanEquipArmor(LegacyFpsEquipmentItem item, int slot) => CanEquipArmor(item, Wallets[slot]);
+
+        private static bool CanEquipArmor(LegacyFpsEquipmentItem item, Wallet wallet) =>
+            item.IsArmor && (wallet.Armor < 100 || item.id == Helmet && !wallet.Helmet);
 
         private static int Price(LegacyFpsEquipmentItem item, Wallet wallet) =>
             item.id == Helmet && wallet.Armor >= 100 && !wallet.Helmet ? item.price - Item(Vest).price : item.price;
@@ -71,6 +82,42 @@ namespace ESportsClub.Simulation
         }
 
         internal void Reset() => TryReplace(owned);
+
+        internal bool TryChangeBuyer(int index, int buyer, int armorId = 0)
+        {
+            if (index < 0 || index >= Orders.Count || buyer < 0 || buyer >= Wallets.Length)
+                return false;
+            var order = Orders[index];
+            int previous = order.from;
+            if (!order.purchase || previous == buyer || Item(order.itemId).IsArmor)
+                return false;
+
+            // Keep the exact order (even a displaced gun) and validate both wallets together.
+            var next = Orders.ToList();
+            order.from = buyer;
+            next[index] = order;
+            if (armorId != 0)
+            {
+                if (Item(armorId)?.IsArmor != true)
+                    return false;
+                next.Add(new LegacyFpsEquipmentOrder(armorId, previous, previous, true));
+            }
+            return TryReplace(next);
+        }
+
+        internal bool TryCancelPurchase(int index)
+        {
+            if (index < 0 || index >= Orders.Count || !Orders[index].purchase)
+                return false;
+            // Reprice the remaining orders from the original wallets, including vest upgrades.
+            var next = Orders.ToList();
+            next.RemoveAt(index);
+            return TryReplace(next);
+        }
+
+        private int[] prices;
+        internal int PurchasePrice(int index) => prices[index];
+        internal int UnassignedSpend => Orders.Select((order, index) => order.to < 0 ? prices[index] : 0).Sum();
 
         internal bool TryBuy(int itemId, int buyer, int recipient)
         {
@@ -87,6 +134,30 @@ namespace ESportsClub.Simulation
                 return false;
             var item = Item(Orders[orderIndex].itemId);
             return !item.IsArmor && Place(Orders.ToList(), orderIndex, recipient);
+        }
+
+        internal int AssignedGun(int holder, int slot) =>
+            holder is < 0 or > 4 || slot is < 0 or > 1 ? -1 :
+                Orders.FindIndex(order => order.to == holder && Item(order.itemId).Slot == slot);
+
+        internal bool TrySwapGuns(int index, int target)
+        {
+            if (index < 0 || index >= Orders.Count)
+                return false;
+            var first = Orders[index];
+            if (first.to < 0 || first.to == target)
+                return false;
+            int other = AssignedGun(target, Item(first.itemId).Slot);
+            if (other < 0 || Orders[other].itemId == first.itemId)
+                return false;
+            // Both give operations must succeed together. Keep each buyer and the original order sequence.
+            var second = Orders[other];
+            second.to = first.to;
+            first.to = target;
+            var next = Orders.ToArray();
+            next[index] = first;
+            next[other] = second;
+            return TryReplace(next);
         }
 
         private bool Place(List<LegacyFpsEquipmentOrder> next, int index, int recipient)
@@ -116,8 +187,10 @@ namespace ESportsClub.Simulation
             var remaining = owned.GroupBy(row => (row.itemId, row.from)).ToDictionary(group => group.Key, group => group.Count());
             var wallets = (Wallet[])initial.Clone();
             var recipientLoads = new Dictionary<(int Slot, int ItemSlot), int>();
-            foreach (var order in orders)
+            var costs = new int[orders.Count];
+            for (int index = 0; index < orders.Count; index++)
             {
+                var order = orders[index];
                 var item = Item(order.itemId);
                 if (item == null || order.from is < 0 or > 4 || order.to is < -1 or > 4)
                     return false;
@@ -129,7 +202,7 @@ namespace ESportsClub.Simulation
                     int price = Price(item, payer);
                     if (item.IsArmor)
                     {
-                        if (order.from != order.to || (payer.Armor >= 100 && (item.id == Vest || payer.Helmet)))
+                        if (order.from != order.to || !CanEquipArmor(item, payer))
                             return false;
                         payer.Armor = 100;
                         payer.Helmet = item.id == Helmet;
@@ -137,6 +210,7 @@ namespace ESportsClub.Simulation
                     if (payer.Money < price)
                         return false;
                     payer.Money -= price;
+                    costs[index] = price;
                 }
                 else
                 {
@@ -157,12 +231,127 @@ namespace ESportsClub.Simulation
                 return false;
             Orders = orders.ToList();
             Wallets = wallets;
+            prices = costs;
             return true;
         }
     }
 
+    // Quote against the editable draft. Never borrow assigned items or charge a teammate
+    // implicitly. Match execution uses the same player array index, not the role name.
+    internal sealed class LegacyFpsUtilityPlan
+    {
+        internal readonly struct Need
+        {
+            internal readonly int Slot, Throws, Held;
+            internal readonly LegacyFpsEquipmentItem Item;
+            internal int Target => Math.Min(Throws, Item.Capacity);
+            internal int Missing => Math.Max(0, Target - Held);
+
+            internal Need(int slot, LegacyFpsEquipmentItem item, int throws, int held) =>
+                (Slot, Item, Throws, Held) = (slot, item, throws, held);
+        }
+
+        internal readonly List<Need> Needs = new();
+        internal readonly int[] ExtraCost;
+        internal int FromInventory { get; private set; }
+        internal int Missing => Needs.Sum(need => need.Missing);
+        internal int Required => Needs.Sum(need => need.Target);
+        internal bool Limited => Needs.Any(need => need.Throws > need.Target);
+        private readonly LegacyFpsEquipmentOrder[] original;
+        private readonly List<LegacyFpsEquipmentOrder> proposed;
+        private readonly LegacyFpsEquipmentDraft draft;
+
+        internal LegacyFpsUtilityPlan(LegacyFpsBattlefield.Tactic tactic, LegacyFpsEquipmentDraft draft)
+            : this(draft, TacticNeeds(tactic)) { }
+
+        internal LegacyFpsUtilityPlan(int slot, LegacyFpsStartingUtility loadout, LegacyFpsEquipmentDraft draft)
+            : this(draft, new[]
+            {
+                (slot, LegacyFpsUtility.Flashbang, loadout.Flashbangs),
+                (slot, LegacyFpsUtility.Grenade, loadout.Grenades),
+                (slot, LegacyFpsUtility.Smoke, loadout.Smokes)
+            }) { }
+
+        private static IEnumerable<(int, LegacyFpsUtility, int)> TacticNeeds(LegacyFpsBattlefield.Tactic tactic)
+        {
+            for (int slot = 0; slot < tactic.players.Length; slot++)
+                foreach (var group in tactic.players[slot].orders.Where(order => order.IsThrow).GroupBy(order => order.kind))
+                    yield return (slot, (LegacyFpsUtility)group.Key, group.Count());
+        }
+
+        private LegacyFpsUtilityPlan(LegacyFpsEquipmentDraft draft, IEnumerable<(int, LegacyFpsUtility, int)> targets)
+        {
+            this.draft = draft;
+            original = draft.Orders.ToArray();
+            proposed = original.ToList();
+            ExtraCost = new int[draft.Wallets.Length];
+            foreach (var (slot, kind, count) in targets)
+            {
+                if (count == 0)
+                    continue;
+                var item = LegacyFpsEquipmentDraft.UtilityItem(kind);
+                int held = original.Count(order => order.to == slot && order.itemId == item.id);
+                var need = new Need(slot, item, count, held);
+                Needs.Add(need);
+                ExtraCost[slot] += need.Missing * item.price;
+            }
+
+            // Give spare items to the tightest budgets first. Keep their original buyer and price.
+            var shortages = Needs.SelectMany(need => Enumerable.Repeat(need, need.Missing)).ToList();
+            for (int i = 0; i < original.Length; i++)
+            {
+                var spare = original[i];
+                if (spare.to >= 0)
+                    continue;
+                int index = Enumerable.Range(0, shortages.Count).Where(iNeed => shortages[iNeed].Item.id == spare.itemId)
+                    .OrderBy(iNeed => draft.Wallets[shortages[iNeed].Slot].Money - ExtraCost[shortages[iNeed].Slot])
+                    .DefaultIfEmpty(-1).First();
+                if (index < 0)
+                    continue;
+                int slot = shortages[index].Slot;
+                ExtraCost[slot] -= shortages[index].Item.price;
+                shortages.RemoveAt(index);
+                spare.to = slot;
+                proposed[i] = spare;
+                FromInventory++;
+            }
+            foreach (var need in shortages)
+                proposed.Add(new LegacyFpsEquipmentOrder(need.Item.id, need.Slot, need.Slot, true));
+        }
+
+        internal bool TryApply() => Missing > 0 && original.SequenceEqual(draft.Orders) && draft.TryReplace(proposed);
+    }
+
+    // Snapshot the validated order at execution. Replay rebuilds this from the same
+    // command, without interpreting later kills, rewards or pickups as purchases.
+    internal sealed class LegacyFpsPurchaseReceipt
+    {
+        internal int Round { get; }
+        internal bool Defense { get; }
+        internal IReadOnlyList<LegacyFpsEquipmentOrder> Orders { get; }
+        private readonly int[] costs, startingMoney;
+        private readonly LegacyFpsEquipmentDraft.Wallet[] wallets;
+
+        internal LegacyFpsPurchaseReceipt(int round, LegacyFpsEquipmentDraft draft)
+        {
+            Round = round;
+            Defense = draft.Defense;
+            Orders = Array.AsReadOnly(draft.Orders.ToArray());
+            costs = Enumerable.Range(0, Orders.Count).Select(draft.PurchasePrice).ToArray();
+            wallets = draft.Wallets.ToArray();
+            startingMoney = Enumerable.Range(0, wallets.Length).Select(draft.StartingMoney).ToArray();
+        }
+
+        internal int Cost(int index) => costs[index];
+        internal LegacyFpsEquipmentDraft.Wallet Wallet(int slot) => wallets[slot];
+        internal int Spent(int slot) => startingMoney[slot] - wallets[slot].Money;
+    }
+
     public sealed partial class LegacyFpsMatchSimulation
     {
+        private readonly LegacyFpsPurchaseReceipt[] receipts = new LegacyFpsPurchaseReceipt[2];
+        internal LegacyFpsPurchaseReceipt RoundReceipt(int side) => receipts[side];
+
         internal bool CanEditNextRoundEquipment => CanSetNextRoundPlan && roundEnded;
 
         internal LegacyFpsEquipmentDraft CreateOpeningEquipmentDraft(int side)
@@ -223,6 +412,7 @@ namespace ESportsClub.Simulation
 
         private void ApplyCustomEquipment(int side, bool defense, LegacyFpsEquipmentDraft draft)
         {
+            receipts[side] = new LegacyFpsPurchaseReceipt(rounds.Count + 1, draft);
             foreach (var player in teams[side])
             {
                 var wallet = draft.Wallets[player.Slot];
@@ -240,7 +430,7 @@ namespace ESportsClub.Simulation
                 if (item.Slot <= 1)
                 {
                     var weapon = new Weapon(item.name, item.damage, item.fireRate, item.armorRatio, item.rangeModifier,
-                        item.price, item.killReward, item.attackTicks);
+                        item.price, item.killReward, item.attackTicks, Math.Max(1, item.pellets));
                     if (order.purchase)
                         RecordWeaponPurchase(teams[side][order.from], weapon);
                     if (player == null)

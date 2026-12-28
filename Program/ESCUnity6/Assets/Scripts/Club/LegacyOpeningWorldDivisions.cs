@@ -56,7 +56,7 @@ namespace ESportsClub.Club
             {
                 using (row)
                 {
-                    if (row.Get<string>("game") != "MOBA")
+                    if (row.Get<string>("game") != GameType.ToString())
                         return;
                     int tier = LegacyOpeningConfig.Integer(row, "level", resource);
                     string division = row.Get<string>("division");
@@ -72,13 +72,14 @@ namespace ESportsClub.Club
             if (worldAiDivisions.TryGetValue(tag, out var division))
                 return division;
             var original = WorldLeagueDefinitions().Single(row => row.Tag == tag);
-            string nation = tag.Substring(0, 2) switch
+            string nation = tag[..^1] switch
             {
                 "CN" => "CHN", "KR" => "KOR", "EU" => "GER", "NA" => "USA", "WC" => "AUS",
-                _ => throw new InvalidDataException($"Unknown original MOBA division '{tag}'.")
+                "AS" => "CHN", "NASA" => "USA", "AFME" => "KSA",
+                _ => throw new InvalidDataException($"Unknown original division '{tag}'.")
             };
-            int level = int.Parse(tag.Substring(2), CultureInfo.InvariantCulture);
-            var definition = LegacyOpeningConfig.LoadCupOpponentLeague(nation, level);
+            int level = tag[^1] - '0';
+            var definition = LegacyOpeningConfig.LoadCupOpponentLeague(nation, level, GameType);
             if (definition.LeagueId != original.Id || definition.ClubSlots.Count != original.Count)
                 throw new InvalidDataException($"The world league roster does not match its original division '{tag}'.");
             var generator = new LegacyStarterRoster(definition, gameSeed ^ definition.LeagueId, unitySeed ^ definition.LeagueId);
@@ -92,7 +93,7 @@ namespace ESportsClub.Club
                     200000 + slot.ClubId * 100 + position, teamId, member.Member, member.Contract,
                     0, member.Member.Growth.Personality, member.Member.Growth.TeamClaims, NoRelations)).ToArray();
                 return new LeagueTeam(teamId, slot.ClubId, slot.ClubId, slot.Name, identities[index].Badge,
-                    slot.Nation, identities[index].Region, members, new LegacyOpeningMobaTactics(
+                    slot.Nation, identities[index].Region, members, GameType == LegacyOpeningConfig.Game.FPS ? null : new LegacyOpeningMobaTactics(
                         definition.MobaTactics[slot.TeamTemplateId], members.Length, definition.StarterRules.Development));
             }).ToArray();
             worldAiDivisions.Add(tag, division = new WorldAiDivision(definition, teams, OpeningDate));
@@ -100,14 +101,16 @@ namespace ESportsClub.Club
         }
 
         /// <summary>Returns the original club-mode MOBA pool, with the player's club in its inherited slot.</summary>
-        public IReadOnlyList<LeagueTeam> GetWorldMobaTeams()
+        public IReadOnlyList<LeagueTeam> GetWorldMobaTeams() => GetWorldClubTeams();
+
+        private IReadOnlyList<LeagueTeam> GetWorldClubTeams()
         {
             RequireStage(OpeningStage.Confirmed);
             var pool = new List<LeagueTeam>();
             foreach (var definition in WorldLeagueDefinitions())
             {
-                // EMGame creates one team for each configured MOBA competition slot; promotions move those teams.
-                var entrants = definition.Id == config.LeagueId ? Teams :
+                // EMGame creates one team for each competition slot; promotions move those teams.
+                var entrants = definition.Id == config.LeagueId ? bottomTeams :
                     definition.Id == GetMiddleRoster().Config.LeagueId ? GetMiddleRoster().Teams :
                     definition.Id == GetTopRoster().Config.LeagueId ? GetTopRoster().Teams :
                     GetWorldAiDivision(definition.Tag).Teams;
@@ -129,6 +132,8 @@ namespace ESportsClub.Club
                 return Array.Empty<Fixture>();
             if (leagueId == top.Config.LeagueId)
             {
+                if (GameType == LegacyOpeningConfig.Game.FPS)
+                    return GetDomesticFixturesOn(leagueId, day);
                 if (day.Date >= FirstCareerSeasonStartDate)
                     return GetCareerSeasonFixtures(leagueId, day);
                 if (day.Year == Spring2023StartDate.Year)
@@ -155,6 +160,11 @@ namespace ESportsClub.Club
                 return null;
             if (leagueId == GetTopRoster().Config.LeagueId)
             {
+                if (GameType == LegacyOpeningConfig.Game.FPS)
+                {
+                    AdvanceFpsAiMatchesThrough(schedule, day);
+                    return CalculateStandings(schedule, day.Date);
+                }
                 if (day.Date >= FirstCareerSeasonStartDate)
                     return GetCareerSeasonStandings(leagueId, day);
                 if (day.Year == Spring2023StartDate.Year)
@@ -171,6 +181,11 @@ namespace ESportsClub.Club
                     return day.Date < Summer2018StartDate ? GetSpring2018Standings(leagueId, day) : GetSummer2018Standings(leagueId, day);
                 if (day.Date >= NextSeasonStartDate)
                     return GetSummerStandings(leagueId, day);
+                if (StartsInHigherLeague)
+                {
+                    AdvanceAiMatchesThrough(schedule, day);
+                    return CalculateStandings(schedule, day.Date);
+                }
                 var top = GetTopLeague();
                 return WorldAiTable(schedule, day, top.Teams, top.Results);
             }
@@ -181,7 +196,7 @@ namespace ESportsClub.Club
         {
             var tag = WorldLeagueDefinitions().FirstOrDefault(league => league.Id == leagueId).Tag;
             if (tag == null || !tag.EndsWith("4", StringComparison.Ordinal))
-                throw new ArgumentOutOfRangeException(nameof(leagueId), leagueId, "Unknown original first-tier MOBA league.");
+                throw new ArgumentOutOfRangeException(nameof(leagueId), leagueId, "Unknown original first-tier league.");
             return tag;
         }
 

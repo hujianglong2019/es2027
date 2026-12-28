@@ -33,26 +33,68 @@ namespace ESportsClub.Club
                 StringComparer.OrdinalIgnoreCase);
         });
 
-        internal static string Localize(string key) => Copy.Value.TryGetValue(key, out string label) ? label : key;
+        // Resolve at display time. Activity keys, staff specialties and historical mail stay language neutral.
+        internal static string Localize(string key)
+        {
+            if (!Copy.Value.TryGetValue(key, out string label))
+                return key;
+            if (!LegacyTitleGameSettings.English)
+                return label;
+            const string prefix = "STRINGS.CONFIG.TEAM_RELATION.TB_TEAMBUILDING";
+            if (!key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                return label;
+            return key.Substring(prefix.Length).ToUpperInvariant() switch
+            {
+                "NAME1" => "Battle royale", "NAME2" => "Hiking", "NAME3" => "Outdoor adventure",
+                "NAME4" => "Movie night", "NAME5" => "3D movie night", "NAME6" => "Beef noodles",
+                "NAME7" => "Street food", "NAME8" => "Hot pot", "NAME9" => "Live music bar",
+                "NAME10" => "Concert", "NAME11" => "Private party", "NAME12" => "Yacht party",
+                "NAME101" => "Air grievances", "NAME102" => "Share dreams", "NAME103" => "Talk about life",
+                "NAME104" => "Advice from a friend", "NAME105" => "Heart-to-heart over drinks",
+                "NAME201" => "Encouragement I", "NAME202" => "Encouragement II", "NAME203" => "Encouragement III",
+                "NAME204" => "Goals with friends I", "NAME205" => "Goals with friends II",
+                "NAME206" => "Team motivation I", "NAME207" => "Team motivation II",
+                "NAME208" => "Motivation with friends I", "NAME209" => "Motivation with friends II",
+                "DESC1" => "Playing battle royale together may bring teammates closer.",
+                "DESC2" => "A group hike may bring teammates closer.",
+                "DESC3" => "Exploring the outdoors together may improve relationships.",
+                "DESC4" or "DESC5" => "Seeing a new movie together may improve relationships.",
+                "DESC6" or "DESC7" or "DESC8" => "Talking over dinner may bring teammates closer.",
+                "DESC9" => "Relaxing together at a music bar may improve relationships.",
+                "DESC10" => "Seeing a favorite artist live may bring teammates closer.",
+                "DESC11" => "A private party may bring teammates closer.",
+                "DESC12" => "Unwinding together on a yacht may improve relationships.",
+                "DESC101" or "DESC102" or "DESC103" or "DESC104" or "DESC105" =>
+                    "Talking things over may give a player more time to reconsider or resolve their concern.",
+                "DESC201" or "DESC202" or "DESC203" => "Encouraging each other may raise morale.",
+                "DESC204" or "DESC205" => "Sharing short-term goals may raise morale.",
+                "DESC206" or "DESC207" => "Planning the team's next goal together may raise morale.",
+                "DESC208" or "DESC209" => "Planning the team's next goal with friends may raise morale.",
+                _ => label
+            };
+        }
 
-        internal static string RelationName(int relation) => Relations[relation + 2];
+        private static readonly string[] EnglishRelations = { "Hostile", "Cold", "Neutral", "Friendly", "Close" };
+        internal static string RelationName(int relation) =>
+            (LegacyTitleGameSettings.English ? EnglishRelations : Relations)[relation + 2];
         internal static string Name(Activity activity) => Localize(activity.NameKey);
+
+        internal static Sprite Icon(Activity activity) => Icons.Value.Single(sprite => sprite.name == activity.Icon);
 
         internal static void Show(Transform card, Activity activity, bool compact = false)
         {
             Text(card, compact ? "name" : "Name", Name(activity));
             Text(card, compact ? "desc" : "Desc", Localize(activity.DescriptionKey));
-            card.Find(compact ? "icon" : "Icon").GetComponent<Image>().sprite =
-                Icons.Value.Single(sprite => sprite.name == activity.Icon);
+            card.Find(compact ? "icon" : "Icon").GetComponent<Image>().sprite = Icon(activity);
             if (compact)
                 return;
 
-            Text(card, "Request", activity.Scope.Count == Relations.Length ? "全部" :
+            Text(card, "Request", activity.Scope.Count == Relations.Length ? LegacyTitleGameSettings.Localize("全部", "All") :
                 string.Join(",", activity.Scope.Select(RelationName)));
             Text(card, "Number", activity.MinMembers == activity.MaxMembers
                 ? activity.MinMembers.ToString()
                 : $"{activity.MinMembers}-{activity.MaxMembers}");
-            Text(card, "Time", activity.Days + "天");
+            Text(card, "Time", activity.Days + LegacyTitleGameSettings.Localize("天", activity.Days == 1 ? " day" : " days"));
             Text(card, "Cost", LegacyTitleGameSettings.FormatMoney(activity.Cost));
             SetRating(card.Find("Effect"), activity.Effect);
             SetRating(card.Find("Risk"), activity.Risk);

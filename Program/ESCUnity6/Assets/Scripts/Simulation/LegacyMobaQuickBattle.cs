@@ -7,9 +7,10 @@ namespace ESportsClub.Simulation
     public readonly struct LegacyMobaAttackModifiers
     {
         public readonly float PlayerAttributes, ChampionRole, Gold, StrongPeriod, Coordination, Mastery, SkillCounter;
+        internal readonly float TeammateContribution; // Already included in PlayerAttributes.
 
         public LegacyMobaAttackModifiers(float playerAttributes, float championRole, float gold,
-            float strongPeriod, float coordination, float mastery, float skillCounter)
+            float strongPeriod, float coordination, float mastery, float skillCounter, float teammateContribution = 0)
         {
             PlayerAttributes = playerAttributes;
             ChampionRole = championRole;
@@ -18,6 +19,7 @@ namespace ESportsClub.Simulation
             Coordination = coordination;
             Mastery = mastery;
             SkillCounter = skillCounter;
+            TeammateContribution = teammateContribution;
         }
     }
 
@@ -47,15 +49,19 @@ namespace ESportsClub.Simulation
         public readonly LegacyMobaFighter Attacker, Target;
         public readonly float RolledDamage, ReceivedDamage;
         public readonly bool GankInitiative;
+        internal readonly LegacyMobaAttackModifiers Attack;
+        internal readonly LegacyMobaDefenseModifiers Defense;
 
         internal LegacyMobaBattleHit(LegacyMobaFighter attacker, LegacyMobaFighter target, float rolledDamage,
-            float receivedDamage, bool gankInitiative)
+            float receivedDamage, bool gankInitiative, LegacyMobaAttackModifiers attack, LegacyMobaDefenseModifiers defense)
         {
             Attacker = attacker;
             Target = target;
             RolledDamage = rolledDamage;
             ReceivedDamage = receivedDamage;
             GankInitiative = gankInitiative;
+            Attack = attack;
+            Defense = defense;
         }
     }
 
@@ -107,6 +113,7 @@ namespace ESportsClub.Simulation
         public LegacyMobaBattleOutcome? Outcome { get; private set; }
         public int CompletedRounds { get; private set; }
         public event Action<LegacyMobaBattleHit> Hit;
+        internal event Action<LegacyMobaFighter, float, int> Reward;
 
         public bool AdvanceRound()
         {
@@ -195,7 +202,8 @@ namespace ESportsClub.Simulation
             var modifiers = rules.AttackModifiers(fighter, target, allies, enemies, attackType);
             float rolled = ComputeRolledDamage(fighter.GetAttack(), initiative, modifiers, random);
             // MobaCorePlayer.Attack passes its own live allies to the target's protection query.
-            float defended = ComputeDefendedDamage(rolled, target.ChampionLevel, rules.DefenseModifiers(target, fighter, allies));
+            var defense = rules.DefenseModifiers(target, fighter, allies);
+            float defended = ComputeDefendedDamage(rolled, target.ChampionLevel, defense);
             float received = target.ReceiveDamage(fighter, defended);
             fighter.RecordAttack();
 
@@ -205,7 +213,7 @@ namespace ESportsClub.Simulation
                 enemies.Remove(target);
             }
 
-            Hit?.Invoke(new LegacyMobaBattleHit(fighter, target, rolled, received, initiative));
+            Hit?.Invoke(new LegacyMobaBattleHit(fighter, target, rolled, received, initiative, modifiers, defense));
         }
 
         private LegacyMobaFighter ChooseTarget(LegacyMobaFighter attacker, List<LegacyMobaFighter> enemies)
@@ -241,14 +249,21 @@ namespace ESportsClub.Simulation
             {
                 float experience = (initiative ? GankInitiativeExperience : target.ExperienceToNextLevel * 0.75f) / allies.Count;
                 foreach (var ally in allies)
+                {
                     ally.AddExperience(experience);
+                    Reward?.Invoke(ally, experience, 0);
+                }
             }
 
             fighter.AddGold(KillGold);
+            Reward?.Invoke(fighter, 0, KillGold);
             foreach (LegacyMobaCombatActor contributor in target.DamageByPlayer.Keys)
                 if (contributor is LegacyMobaFighter assistant && assistant.Role != fighter.Role &&
                     Array.IndexOf(roster[fighter.Side], assistant) >= 0)
+                {
                     assistant.AddGold(AssistGold);
+                    Reward?.Invoke(assistant, 0, AssistGold);
+                }
         }
 
         private void RefreshSurvivors()

@@ -16,7 +16,7 @@ namespace ESportsClub.Editor
         private static readonly string[] Teams = { "CrazyPink", "KingBilil", "ACGame", "IBOX", "LG" };
         private static readonly int[] ReleaseBans = { 8, 12, 9 };
         private static readonly (string Team, int Trial, int Seed, int Tick, int Target, int DaysOff) ReleaseApril =
-            ("CrazyPink", 5, 934760956, 682, 0, 0);
+            ("CrazyPink", 1, 752298621, 898, 0, 0);
 
         internal static void Capture(string key, string path)
         {
@@ -228,10 +228,10 @@ namespace ESportsClub.Editor
                 foreach (var (team, trial, seed, tick, target, daysOff) in new[]
                 {
                     ReleaseApril,
-                    ("KingBilil", 1, 752298621, 642, 0, 0),
-                    ("ACGame", 1, 138080317, 738, 2250, 1),
-                    ("IBOX", 1, 1071936507, 621, 2750, 1),
-                    ("LG", 2, 1621759454, 675, 2750, 3)
+                    ("KingBilil", 1, 743183925, 741, 2250, 0),
+                    ("ACGame", 1, 1071936507, 655, 2500, 0),
+                    ("IBOX", 2, 237274705, 654, 2750, 0),
+                    ("LG", 9, 693492941, 594, 2750, 3)
                 })
                 {
                     string input = Train(winner, team, true, research: true, rest: true, daysOff: daysOff, ladderTarget: target);
@@ -259,7 +259,7 @@ namespace ESportsClub.Editor
         }
 
         private static string WinReleaseQualifier() => Search(Train(ReleaseOpening(), "FFG", true, rest: true),
-            new[] { "FFG" }, 2, 1, true, null, 1720500717, 642);
+            new[] { "FFG" }, 1, 1, true, null, 199432973, 600);
 
         internal static (string Receipt, int Money) CaptureReleaseAprilVictory()
         {

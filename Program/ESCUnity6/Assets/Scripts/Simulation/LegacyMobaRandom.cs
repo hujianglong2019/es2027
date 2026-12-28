@@ -2,7 +2,7 @@ using System;
 
 namespace ESportsClub.Simulation
 {
-    // The shipped Unity 5 Mono generator uses a lag of 31. A seeded Unity 6 Random uses a different sequence.
+    // Both original engines used Unity 5 Mono's lag of 31. A seeded Unity 6 Random uses a different sequence.
     public sealed class LegacyMobaRandom : Random
     {
         private const int BufferSize = 55;

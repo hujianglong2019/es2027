@@ -38,10 +38,33 @@ namespace ESportsClub.Club
             public int[] duties, tactics, customLanes;
             public int[] lineup, bans;
             public DraftMode mode;
+            public DraftModeChange[] modeChanges;
             public HeroPreferences[] picks;
             public PracticeHeroLock[] heroLocks;
             public PracticeSkillLock[] skillLocks;
+            public int[] bluePickOrder;
+
+            // The preference stays fixed. A switch only affects this turn and later turns.
+            internal DraftMode ModeAt(int turn)
+            {
+                for (int i = (modeChanges?.Length ?? 0) - 1; i >= 0; i--)
+                    if (modeChanges[i].turn <= turn)
+                        return modeChanges[i].mode;
+                return mode;
+            }
+
+            internal void SwitchMode(DraftMode target)
+            {
+                int turn = draftTurn;
+                var earlier = (modeChanges ?? Array.Empty<DraftModeChange>()).Where(change => change.turn < turn);
+                modeChanges = ModeAt(turn - 1) == target ? earlier.ToArray() :
+                    earlier.Append(new DraftModeChange { turn = turn, mode = target }).ToArray();
+                draftRules = modeChanges.Length == 0 ? 1 : 2;
+            }
         }
+
+        [Serializable]
+        internal struct DraftModeChange { public int turn; public DraftMode mode; }
 
         [Serializable]
         internal struct PracticeHeroLock { public int turn, hero; }
@@ -66,7 +89,8 @@ namespace ESportsClub.Club
         internal PracticePlayer PracticeMember(int id) =>
             (id < 0 ? ActivePracticeOpponent.opponents : Practice.squad).Single(item => item.id == id);
         internal DraftMode PreferredDraftMode => current.practice.mode;
-        internal DraftMode EffectivePracticeDraftMode => Node.id == "practice:tutorial" ? DraftMode.Hand : PreferredDraftMode;
+        internal DraftMode EffectivePracticeDraftMode => Node.id == "practice:tutorial" ? DraftMode.Hand :
+            current.practice.ModeAt(current.practice.draftTurn);
         internal IReadOnlyList<int> PracticeBans => Array.AsReadOnly(current.practice.bans ?? Array.Empty<int>());
         internal IReadOnlyList<int> PracticePicks(int memberId) =>
             Array.AsReadOnly(current.practice.picks?.FirstOrDefault(entry => entry.member == memberId).heroes ?? Array.Empty<int>());
@@ -186,9 +210,15 @@ namespace ESportsClub.Club
             var state = save.practice;
             var heroes = state.heroLocks ?? Array.Empty<PracticeHeroLock>();
             var skills = state.skillLocks ?? Array.Empty<PracticeSkillLock>();
+            if (state.bluePickOrder is { Length: > 0 } order &&
+                (state.draftRules == 0 && IsFollowUpMatchNode(save.node) ||
+                 state.draftTurn != LegacyPlayerCareerDraftRules.TurnCount ||
+                 order.Length != 5 || !order.OrderBy(slot => slot).SequenceEqual(Enumerable.Range(0, 5))))
+                return false;
+            var changes = state.modeChanges ?? Array.Empty<DraftModeChange>();
             if (state.draftRules == 0)
-                return heroes.Length == 0 && skills.Length == 0;
-            if (state.draftRules != 1 || !IsFollowUpMatchNode(save.node) || state.draftSeed <= 0 ||
+                return changes.Length == 0 && heroes.Length == 0 && skills.Length == 0;
+            if (state.draftRules != (changes.Length == 0 ? 1 : 2) || !IsFollowUpMatchNode(save.node) || state.draftSeed <= 0 ||
                 (uint)state.draftTurn > LegacyPlayerCareerDraftRules.TurnCount ||
                 !ValidMatchOpponent(save) ||
                 (uint)save.position >= Original.roles.Length || state.lineup == null ||
@@ -199,12 +229,23 @@ namespace ESportsClub.Club
                 skills.Any(skill => (uint)skill.slot >= 5 || skill.skill <= 0))
                 return false;
 
+            int lastTurn = -1;
+            var lastMode = state.mode;
+            foreach (var change in changes)
+            {
+                if (change.turn <= lastTurn || change.turn > state.draftTurn ||
+                    change.turn >= LegacyPlayerCareerDraftRules.TurnCount ||
+                    change.mode == lastMode || !Enum.IsDefined(typeof(DraftMode), change.mode))
+                    return false;
+                lastTurn = change.turn;
+                lastMode = change.mode;
+            }
             var source = PracticeOpponentFor(state.opponent, save.rosterVersion);
             var expected = Enumerable.Range(0, state.draftTurn)
-                .Where(turn => state.mode == DraftMode.Hand && LegacyPlayerCareerDraftRules.Turn(source, turn).Side == 0);
+                .Where(turn => state.ModeAt(turn) == DraftMode.Hand && LegacyPlayerCareerDraftRules.Turn(source, turn).Side == 0);
             if (!heroes.Select(choice => choice.turn).SequenceEqual(expected))
                 return false;
-            if (heroes.Length == 0 && skills.Length == 0)
+            if (changes.Length == 0 && heroes.Length == 0 && skills.Length == 0 && (state.bluePickOrder?.Length ?? 0) == 0)
                 return true;
 
             try

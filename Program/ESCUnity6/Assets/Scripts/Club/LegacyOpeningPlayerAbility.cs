@@ -13,7 +13,10 @@ namespace ESportsClub.Club
         [SerializeField] private Text[] values;
         [SerializeField] private LegacyOpeningHeroPool heroPool;
 
-        private static readonly string[] FpsLabels = { "枪法", "身法", "意识", "反应", "战术能力" };
+        private static readonly string[] ChineseFps = { "枪法", "身法", "意识", "反应", "战术能力" };
+        private static readonly string[] EnglishFps = { "Aim", "Agility", "Awareness", "Reaction", "Tactics" };
+        internal static readonly string[] EnglishMoba = { "Solo kills", "Teamfights", "Farming", "Awareness", "Judgment" };
+        internal static string[] FpsLabels => LegacyTitleGameSettings.English ? EnglishFps : ChineseFps;
         private string[] mobaLabels;
 
         internal bool IsHeroSection(GameObject section) => section == heroPool.gameObject;
@@ -31,7 +34,7 @@ namespace ESportsClub.Club
             {
                 values[i].text = ((int)draft.Abilities[i]).ToString(CultureInfo.InvariantCulture);
                 if (values[i].transform.parent.TryGetComponent<Text>(out var label))
-                    label.text = hasHeroes ? mobaLabels[i] : FpsLabels[i];
+                    label.text = !hasHeroes ? FpsLabels[i] : LegacyTitleGameSettings.English ? EnglishMoba[i] : mobaLabels[i];
             }
 
             // Opening morale is normal: the original ability display has no morale modifier.

@@ -23,6 +23,8 @@ namespace ESportsClub.Club
         private readonly Text date;
         private readonly Action<Fixture> openResult;
         private readonly List<Row> rows = new();
+        private Fixture dueFixture;
+        private string entryCaption;
 
         internal bool IsOpen => root.gameObject.activeSelf;
 
@@ -33,6 +35,12 @@ namespace ESportsClub.Club
             root = Rect("Match Day Fixtures", parent, new Vector2(0.03f, 0.06f), new Vector2(0.97f, 0.86f));
             date = Label("Match Day Date", root, font, string.Empty, 24, new Vector2(0, 0.86f), Vector2.one);
             Close();
+        }
+
+        internal void SetFixtureEntry(Fixture fixture, string caption)
+        {
+            dueFixture = fixture;
+            entryCaption = caption;
         }
 
         internal void Show(LegacyOpeningLeague league, IReadOnlyList<Fixture> fixtures)
@@ -53,8 +61,11 @@ namespace ESportsClub.Club
                 string name = fixture.IsCup ? league.GetCupMatchLabels(fixture).Name + " · " : string.Empty;
                 row.Opponent.text = FormattableString.Invariant(
                     $"{name}{FixturePhase(league, fixture)} BO{fixture.BestOf} · {league.GetMatchTeam(fixture.Team2Id).Name}");
-                row.Button.interactable = league.GetLatestMobaGame(fixture) != null;
-                row.Score.text = row.Button.interactable ? FixtureScoreOrTime(league, fixture) : "待赛";
+                bool hasReport = league.GameType == LegacyOpeningConfig.Game.FPS
+                    ? league.GetFpsMatchResult(fixture) != null : league.GetLatestMobaGame(fixture) != null;
+                row.Button.interactable = hasReport || fixture == dueFixture;
+                row.Score.text = hasReport ? FixtureScoreOrTime(league, fixture) :
+                    fixture == dueFixture ? entryCaption : LegacyTitleGameSettings.Localize("待赛", "Upcoming");
                 row.Rect.gameObject.SetActive(true);
             }
             for (int i = fixtures.Count; i < rows.Count; i++)

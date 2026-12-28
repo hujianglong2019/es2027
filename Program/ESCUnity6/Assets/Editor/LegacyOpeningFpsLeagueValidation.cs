@@ -175,15 +175,19 @@ namespace ESportsClub.Editor
             {
                 var type = typeof(LegacyOpeningLeague).Assembly.GetType("ESportsClub.Club.LegacyOpeningScheduleView", true);
                 LegacyOpeningFpsMatchResult selected = null;
+                int cupRequests = 0;
                 var view = Activator.CreateInstance(type, BindingFlags.Instance | BindingFlags.NonPublic, null,
                     new object[] { canvas.transform, Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"), null,
-                        (Action)(() => throw new InvalidOperationException("The FPS calendar cannot open MOBA cups.")),
-                        (Func<LegacyOpeningFpsMatchResult, bool>)(result => (selected = result) != null) }, null);
+                        (Action)(() => cupRequests++),
+                        (Func<LegacyOpeningFpsMatchResult, bool>)(result => (selected = result) != null), null }, null);
                 Invoke(view, "Show", league, day);
                 var buttons = canvas.GetComponentsInChildren<Button>(true);
-                Require(!buttons.Single(button => button.name == "Open World Cups").gameObject.activeSelf &&
-                    !buttons.Single(button => button.name == "Open Club Cup").gameObject.activeSelf,
-                    "The calendar must reserve MOBA world and cup entries for the supported mode.");
+                var cups = buttons.Single(button => button.name == "Open Club Cup");
+                Require(buttons.Single(button => button.name == "Open World Cups").gameObject.activeInHierarchy &&
+                    cups.gameObject.activeInHierarchy && cups.IsInteractable(),
+                    "FPS supports world qualification and club cup registration from the calendar.");
+                cups.onClick.Invoke();
+                Require(cupRequests == 1 && selected == null, "The cup button must request only the cup browser.");
                 var score = canvas.GetComponentsInChildren<Text>().Single(label =>
                     label.name == "Kickoff" && label.text.StartsWith("19-17", StringComparison.Ordinal));
                 var ai = score.transform.parent.GetComponentsInChildren<Text>()
@@ -197,7 +201,14 @@ namespace ESportsClub.Editor
                 Invoke(view, "Show", league, day);
                 var cell = score.GetComponentInParent<Button>();
                 Require(cell.IsInteractable(), "A completed FPS fixture must allow opening its saved result.");
+                cell.GetComponent<UnityEngine.EventSystems.EventTrigger>().OnPointerEnter(null);
+                var detail = canvas.transform.Find("Club Schedule/Schedule Panel/Match Detail");
+                Require(detail != null && detail.Find("bg/team/vs").GetComponent<Text>().text == "19-17" &&
+                    detail.Find("bg/fighthistory/Meeting 0").GetComponent<Text>().text.Contains("19-17") &&
+                    detail.Find("bg/fighthistory/Meeting 1").GetComponent<Text>().text == "" && selected == null,
+                    "A loaded BO1 must appear once with its round score, without opening the result on hover.");
                 cell.onClick.Invoke();
+                Require(!detail.gameObject.activeInHierarchy, "The report must dismiss the preview.");
                 Require(selected == settled, "The calendar click must reopen the exact results from the loaded checkpoint.");
             }
             finally

@@ -11,6 +11,7 @@ namespace ESportsClub.Club
     {
         private readonly RectTransform root;
         private readonly Text date;
+        private readonly Text[] header;
         private readonly Font font;
         private readonly List<Text[]> rows = new();
 
@@ -19,15 +20,14 @@ namespace ESportsClub.Club
             this.font = font;
             root = Rect("AI Match Results", parent, new Vector2(0.03f, 0.08f), new Vector2(0.97f, 0.865f));
             date = Label("AI Match Date", root, font, string.Empty, 20, new Vector2(0, 0.895f), Vector2.one);
-            var header = BuildRow("AI Match Header", 0.77f, 0.88f);
-            header[0].text = "队伍";
-            header[1].text = "赛果";
-            header[2].text = "队伍";
+            header = BuildRow("AI Match Header", 0.77f, 0.88f);
             Close();
         }
 
         internal void Show(LegacyOpeningLeague league, DateTime day)
         {
+            header[0].text = header[2].text = LegacyTitleGameSettings.Localize("队伍", "Team");
+            header[1].text = LegacyTitleGameSettings.Localize("赛果", "Result");
             date.text = LegacyTitleGameSettings.FormatDate(day);
             var fixtures = league.GetAiFixturesOn(day).ToArray();
             for (int i = 0; i < fixtures.Length; i++)
@@ -36,10 +36,8 @@ namespace ESportsClub.Club
                     rows.Add(BuildRow("AI Game " + (i + 1), 0.64f - i * 0.13f, 0.76f - i * 0.13f));
                 var row = rows[i];
                 var fixture = fixtures[i];
-                int? winnerSide = league.GameType == LegacyOpeningConfig.Game.FPS ?
-                    league.GetFpsAiWinnerSide(fixture) : league.GetAiResult(fixture)?.WinnerSide;
                 row[0].text = league.ResolveFixtureClub(fixture.ScheduledClub1Id).Name;
-                row[1].text = winnerSide == null ? "待赛" : winnerSide == 0 ? "1-0" : "0-1";
+                row[1].text = Score(league, fixture) ?? LegacyTitleGameSettings.Localize("待赛", "Upcoming");
                 row[2].text = league.ResolveFixtureClub(fixture.ScheduledClub2Id).Name;
                 row[0].transform.parent.gameObject.SetActive(true);
             }
@@ -49,6 +47,25 @@ namespace ESportsClub.Club
         }
 
         internal void Close() => root.gameObject.SetActive(false);
+
+        internal static string Score(LegacyOpeningLeague league, LegacyRegularSchedule.Fixture fixture)
+        {
+            if (league.GameType == LegacyOpeningConfig.Game.FPS)
+            {
+                if (league.GetFpsAiWinnerSide(fixture) is not int side)
+                    return null;
+                // FPS background matches only retain the winner.
+                if (fixture.MatchType == 1)
+                    return side == 0 ? "1-0" : "0-1";
+                return side == 0 ? LegacyTitleGameSettings.Localize("胜 - 负", "W - L") :
+                    LegacyTitleGameSettings.Localize("负 - 胜", "L - W");
+            }
+            var result = league.GetAiResult(fixture);
+            if (result == null)
+                return null;
+            int wins = fixture.MatchType / 2 + 1;
+            return result.WinnerSide == 0 ? $"{wins}-{result.LosingWins}" : $"{result.LosingWins}-{wins}";
+        }
 
         private Text[] BuildRow(string name, float bottom, float top)
         {

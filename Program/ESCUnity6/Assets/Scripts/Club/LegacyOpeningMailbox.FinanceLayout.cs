@@ -6,7 +6,7 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningMailbox
     {
-        // Mail types 101 and 102 are registered on the same original Content_Finance body.
+        // Mail types 100, 101 and 102 share the original Content_Finance body.
         private ScrollRect CreateFinanceMailScroll(RectTransform paper, string contentName)
         {
             var viewport = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D), typeof(Image));
@@ -17,7 +17,6 @@ namespace ESportsClub.Club
 
             var content = (RectTransform)LegacyOpeningCareerMenu.Instantiate("UI/Club/mail_content_finance_risk",
                 rect, contentName, sender.font).transform;
-            content.Find("title/Text").GetComponent<Text>().text = "财政结算";
             var scroll = paper.gameObject.AddComponent<ScrollRect>();
             scroll.viewport = rect;
             scroll.content = content;
@@ -26,6 +25,10 @@ namespace ESportsClub.Club
             scroll.scrollSensitivity = 24;
             return scroll;
         }
+
+        private static void RefreshFinanceMailTitle(ScrollRect scroll) =>
+            scroll.content.Find("title/Text").GetComponent<Text>().text =
+                LegacyTitleGameSettings.Localize("财政结算", "Finance report");
 
         private static void ResetFinanceMailScroll(ScrollRect scroll)
         {
@@ -50,7 +53,8 @@ namespace ESportsClub.Club
         private static void SetFinanceMailConfirmation(Button button, bool pending)
         {
             button.interactable = pending;
-            button.transform.GetChild(0).GetComponent<Text>().text = pending ? "确认" : "已确认";
+            button.transform.GetChild(0).GetComponent<Text>().text = pending
+                ? LegacyTitleGameSettings.Localize("确认", "Confirm") : LegacyTitleGameSettings.Localize("已确认", "Confirmed");
             button.transform.GetChild(1).gameObject.SetActive(pending);
         }
 
@@ -60,7 +64,7 @@ namespace ESportsClub.Club
             return line.Find("value").GetComponent<Text>();
         }
 
-        private static void SetFinanceAmount(Text target, long value)
+        internal static void SetFinanceAmount(Text target, long value)
         {
             target.text = Money(value);
             target.color = value > 0 ? new Color32(166, 240, 101, 255) : new Color32(253, 110, 110, 255);

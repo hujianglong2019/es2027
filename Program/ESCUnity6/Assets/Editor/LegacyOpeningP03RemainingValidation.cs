@@ -65,6 +65,9 @@ namespace ESportsClub.Editor
 
         private static void ConfirmReminderInMailbox(LegacyOpeningLeague league, Member player, DateTime before)
         {
+            const string language = "ESC2027.Language";
+            bool existed = PlayerPrefs.HasKey(language);
+            int previous = PlayerPrefs.GetInt(language);
             var host = new GameObject("Renewal Reminder Validation", typeof(Canvas));
             try
             {
@@ -73,7 +76,23 @@ namespace ESportsClub.Editor
                 mailbox.Show(league, before);
                 var sources = (IDictionary)mailbox.GetType().GetField("contractReminderGroups", Internal).GetValue(mailbox);
                 var group = (LegacyOpeningMailGroup)sources[(player.Id, before.Ticks)];
-                ((RectTransform)RetireProperty(group, "Row")).GetComponent<Button>().onClick.Invoke();
+                void CheckReminder(bool english, bool confirmed)
+                {
+                    PlayerPrefs.SetInt(language, english ? 1 : 0);
+                    mailbox.Show(league, before);
+                    ((RectTransform)RetireProperty(group, "Row")).GetComponent<Button>().onClick.Invoke();
+                    string Label(string field) => ((Text)mailbox.GetType().GetField(field, Internal).GetValue(mailbox)).text;
+                    var renew = (Button)mailbox.GetType().GetField("renewReminder", Internal).GetValue(mailbox);
+                    string subject = english ? "Player contract expiring soon" : "选手合同即将结束";
+                    Require((string)RetireProperty(group, "Subject") == subject &&
+                        Label("reminderDetails") == subject + (english ? ". Renew it before it expires." : "，请及时完成续约。") &&
+                        Label("reminderName") == player.Draft.PlayerIdentity.Nickname &&
+                        Label("reminderConfirmLabel") == (confirmed ? (english ? "Confirmed" : "已确认") : (english ? "Confirm" : "确认")) &&
+                        renew.GetComponentInChildren<Text>(true).text == (english ? "Renew contract" : "续签合同"),
+                        "Reopening cached renewal mail must refresh the language, retaining player and acknowledgement.");
+                }
+                CheckReminder(true, false);
+                CheckReminder(false, false);
                 var paper = (RectTransform)mailbox.GetType().GetField("contractReminderPaper", Internal).GetValue(mailbox);
                 int selected = 0;
                 Action<Member> open = value => selected = value.Id;
@@ -83,11 +102,17 @@ namespace ESportsClub.Editor
                     "The native renewal row must open the right player while acknowledgement remains a separate action.");
                 var confirm = (Button)mailbox.GetType().GetField("confirmReminder", Internal).GetValue(mailbox);
                 confirm.onClick.Invoke();
+                CheckReminder(true, true);
+                CheckReminder(false, true);
                 Require(!confirm.interactable && (int)RetireProperty(league, "UnconfirmedContractReminders") == ReminderCount(league) - 1,
                     "Clicking confirm must acknowledge only the selected notice.");
             }
             finally
             {
+                if (existed)
+                    PlayerPrefs.SetInt(language, previous);
+                else
+                    PlayerPrefs.DeleteKey(language);
                 Object.DestroyImmediate(host);
             }
         }
@@ -177,8 +202,14 @@ namespace ESportsClub.Editor
             foreach (var member in roster.Take(4))
                 Require(PostSale(league, member, window, 0), "FPS summer listings must accept an eligible signed player.");
             (league, _) = Reload(league, window);
+            bool reviewed = false;
             for (DateTime day = window.AddDays(1); day <= close; day = day.AddDays(1))
+            {
                 InvokeRetirement(league, "AdvanceOutgoingSales", day);
+                if (!reviewed)
+                    reviewed = LegacyOpeningContractMarketValidation.ValidatePendingSale(league, day);
+            }
+            Require(reviewed, "The first FPS buyer must be visible before settlement.");
             var sold = ((IEnumerable)RetireProperty(league, "OutgoingSaleReceipts")).Cast<IEnumerable>()
                 .SelectMany(batch => batch.Cast<object>()).ToArray();
             Require(sold.Length > 0 && sold.All(item => eligibleBuyers.Contains((int)SaleField(item, "buyerId"))),

@@ -228,6 +228,7 @@ namespace ESportsClub.Editor
                 CareerButton(home, "Next Contract Page").onClick.Invoke();
             home.GetComponentsInChildren<Button>().Where(button => button.name == "Contract Candidate")
                 .ElementAt(index % 10).onClick.Invoke();
+            CareerButton(home, "Back To Listing").onClick.Invoke();
             var confirm = CareerButton(home, "Confirm Contract Transaction");
             Require(confirm != null && confirm.IsInteractable(), "The new market must accept the eligible listing.");
             var player = Field<LegacyOpeningLeague.LeagueMember>(listing, "Player");

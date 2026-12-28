@@ -29,7 +29,7 @@ namespace ESportsClub.Editor
         private const string Running = "ESportsClub.ValidateLegacyLeaguePreview";
         private const string Failed = Running + ".Failed";
         private const string ValidationScope = Running + ".Scope";
-        private enum Scope { All, SuperLeague2018, WorldCup2018, Spring2019, WorldCup2019, Summer2019, WorldCup2020, Spring2020, Summer2020, CupSponsorBusiness, WorldCup2021, Spring2021, LeagueSponsorBusiness, Summer2021, LeagueSponsorMail, Spring2022, WorldCup2022, Summer2022, Spring2023, WorldCup2023, Summer2023, PlayerTraining, ClubSocial, CareerMenu, Career2024, MobaResearch, MobaSpectator, MatchMail, FpsPresentation, FpsMatchMail, OriginalFrontend, FacilityUpgrade, PracticeSettlement, PromotedSummer2017, PromotedSpring2018 }
+        private enum Scope { All, SuperLeague2018, WorldCup2018, Spring2019, WorldCup2019, Summer2019, WorldCup2020, Spring2020, Summer2020, CupSponsorBusiness, WorldCup2021, Spring2021, LeagueSponsorBusiness, Summer2021, LeagueSponsorMail, Spring2022, WorldCup2022, Summer2022, Spring2023, WorldCup2023, Summer2023, PlayerTraining, ClubSocial, CareerMenu, Career2024, MobaResearch, MobaSpectator, MatchMail, FpsPresentation, FpsMatchMail, OriginalFrontend, FacilityUpgrade, PracticeSettlement, PromotedSummer2017, PromotedSpring2018, ListedTransferFilters, CityCupRegistration }
         private static IEnumerator matchLaunchProbe;
 
         static LegacyLeaguePreviewValidation() => EditorApplication.playModeStateChanged += OnPlayModeChanged;
@@ -128,8 +128,12 @@ namespace ESportsClub.Editor
 
         public static void RunFpsMatchMail() => EnterValidation(Scope.FpsMatchMail);
 
+        public static void RunCityCupRegistration() => EnterValidation(Scope.CityCupRegistration);
+
         [MenuItem("Tools/ESports Club/Validate Original Frontend")]
         public static void RunOriginalFrontend() => EnterValidation(Scope.OriginalFrontend);
+
+        public static void RunListedTransferFilters() => EnterValidation(Scope.ListedTransferFilters);
 
         [MenuItem("Tools/ESports Club/Validate Original Career Settlement")]
         public static void RunPracticeSettlement() => EnterValidation(Scope.PracticeSettlement);
@@ -237,8 +241,10 @@ namespace ESportsClub.Editor
                         Scope.MatchMail => LegacyOpeningRegularSeasonValidation.ValidateMatchMail(),
                         Scope.FpsPresentation => LegacyOpeningRegularSeasonValidation.ValidateFpsPresentation(),
                         Scope.FpsMatchMail => LegacyOpeningRegularSeasonValidation.ValidateFpsMatchMail(),
+                        Scope.CityCupRegistration => LegacyOpeningCupRegistrationValidation.RunCityCups(),
                         Scope.PracticeSettlement => LegacyOpeningRegularSeasonValidation.ValidatePracticeSettlement(),
                         Scope.OriginalFrontend => LegacyOpeningRegularSeasonValidation.ValidateOriginalFrontend(),
+                        Scope.ListedTransferFilters => LegacyOpeningContractMarketValidation.ValidateListedTransferFilters(),
                         Scope.FacilityUpgrade => LegacyOpeningRegularSeasonValidation.ValidateFacilityUpgradeInHome(),
                         _ => ValidateMatchesAndSeason()
                     };
@@ -276,8 +282,10 @@ namespace ESportsClub.Editor
                     Scope.MobaResearch => "MOBA research Play Mode validation passed.",
                     Scope.FpsPresentation => "Original FPS pregame, tactical pause, settlement, mailbox and replay Play Mode validation passed.",
                     Scope.FpsMatchMail => "Original FPS match mail Play Mode validation passed.",
+                    Scope.CityCupRegistration => "FPS city cup and MOBA registration Play Mode validation passed.",
                     Scope.PracticeSettlement => "Original player career settlement Play Mode validation passed.",
                     Scope.OriginalFrontend => "Original startup, title settings and profile loading Play Mode validation passed.",
+                    Scope.ListedTransferFilters => "MOBA and FPS listed transfer filters, purchase and reload Play Mode validation passed.",
                     _ => "Legacy league preview validation passed, including the BO1 match runner lifecycle."
                 });
             }
@@ -328,11 +336,12 @@ namespace ESportsClub.Editor
             nickname.text = "";
             var finance = new SerializedObject(form).FindProperty("_finance");
             var normal = (Toggle)finance.GetArrayElementAtIndex((int)LegacyOpeningConfig.Finance.Normal).objectReferenceValue;
-            var other = (Toggle)finance.GetArrayElementAtIndex((int)LegacyOpeningConfig.Finance.Poor).objectReferenceValue;
-            other.isOn = true;
+            var poor = (Toggle)finance.GetArrayElementAtIndex((int)LegacyOpeningConfig.Finance.Poor).objectReferenceValue;
+            poor.isOn = true;
             Click(submit);
-            Require(form.gameObject.activeInHierarchy && !view.gameObject.activeSelf && status.gameObject.activeInHierarchy,
-                "Unsupported finance must stay on the form and report the restriction.");
+            Require(view.gameObject.activeInHierarchy && view.SelectedLeagueId == 231,
+                "The poor-finance option must reach the same league selection as the normal option.");
+            Click(Bound<Button>(view, "back"));
             normal.isOn = true;
             Click(submit);
             Require(!form.gameObject.activeSelf && view.gameObject.activeInHierarchy && view.SelectedLeagueId == 231,
@@ -360,15 +369,16 @@ namespace ESportsClub.Editor
                     $"Club badge {badge.name} has an empty name or missing sprite.");
 
             Click(Bound<Button>(cards[1], "button"));
-            Require(view.SelectedLeagueId == 221 && prize.text == "$150,000" && !heroInfo.activeSelf &&
-                badges.All(badge => !badge.gameObject.activeInHierarchy) && !next.interactable,
-                "League 221 must update its prize without showing league 231 rosters or enabling Next.");
+            Require(view.SelectedLeagueId == 221 && prize.text == "$150,000" && heroInfo.activeSelf &&
+                badges.Count(badge => badge.gameObject.activeInHierarchy) == 11 && next.IsInteractable(),
+                "League 221 must show its own prize, specialization chart, clubs and team setup action.");
             Click(Bound<Button>(cards[2], "button"));
-            Require(view.SelectedLeagueId == 211 && prize.text == "$450,000" && !next.interactable,
-                "League 211 must update its prize but remain display-only.");
+            Require(view.SelectedLeagueId == 211 && prize.text == "$450,000" && heroInfo.activeSelf &&
+                badges.Count(badge => badge.gameObject.activeInHierarchy) == 11 && next.IsInteractable(),
+                "League 211 must show its own prize, specialization chart, clubs and team setup action.");
             Click(Bound<Button>(cards[0], "button"));
             Require(view.SelectedLeagueId == 231 && heroInfo.activeSelf && next.IsInteractable(),
-                "Only league 231 must restore its chart and allow the original roster setup.");
+                "Returning to league 231 must restore its chart and team setup action.");
             ValidateRosterFlow(host, view, next);
             Click(Bound<Button>(view, "back"));
             Require(form.gameObject.activeInHierarchy && !view.gameObject.activeSelf &&
@@ -690,42 +700,53 @@ namespace ESportsClub.Editor
                 Bound<Image>(nav[0], "frame").color == new SerializedObject(nav[0]).FindProperty("selectedFrame").colorValue,
                 "Auto-opening the welcome letter must select Email and clear its unread badge.");
             Click(Bound<Button>(nav[3], "button"));
+            var closeStaff = home.GetComponentsInChildren<Button>().Single(button => button.name == "Close Staff Center");
+            Require(!mailbox.gameObject.activeInHierarchy && home.GetComponentInChildren<LegacyTeamInitView>() == null,
+                "Staff must open the original staff center, separate from the club badge.");
+            Click(closeStaff);
+            var teamButton = home.transform.Find("Team/Button").GetComponent<Button>();
+            Require(teamButton.IsInteractable() && teamButton.targetGraphic.raycastTarget,
+                "The original badge button must remain available outside the tutorial.");
+            Click(teamButton);
+            Button TeamAction(string name) => home.GetComponentsInChildren<Button>().Single(button => button.name == name);
+            var teamPage = home.transform.Find("Club Team Home/UITeam/Home");
+            Require(teamPage.gameObject.activeInHierarchy && home.GetComponentInChildren<LegacyTeamInitView>() == null &&
+                teamPage.Find("Profile/clubicon/name").GetComponent<Text>().text == league.PlayerClub.Name &&
+                TeamAction("Team Open Calendar").IsInteractable() && TeamAction("Team Open Transfers").IsInteractable(),
+                "The club badge must enter UITeam.Home without exposing the setup window.");
+            Click(TeamAction("Team Member 0"));
             var roster = home.GetComponentInChildren<LegacyTeamInitView>();
-            var staff = Bound<LegacyOpeningStaffDetail>(roster, "staffDetail");
-            Require(!mailbox.gameObject.activeInHierarchy &&
-                Bound<TMP_Text>(staff, "heading").text == league.Coach.Value.Staff.Name &&
-                !Bound<Button>(roster, "start").gameObject.activeSelf &&
-                !Bound<Button>(roster, "rerollMembers").gameObject.activeSelf &&
-                !Bound<Button>(roster, "rerollCoach").gameObject.activeSelf &&
-                !Bound<Button>(roster, "rerollObserver").gameObject.activeSelf,
-                "Club personnel must open the appointed coach without enabling team-creation actions.");
-            var observer = Bound<LegacyRosterCard>(roster, "observer");
-            Click(Bound<Button>(observer, "selectPlayer"));
-            Require(Bound<TMP_Text>(staff, "heading").text == league.Observer.Value.Staff.Name,
-                "The club roster must show the confirmed analyst.");
-            var player = Bound<LegacyRosterCard>(roster, "memberTemplate");
-            Click(Bound<Button>(player, "selectPlayer"));
             var detail = Bound<LegacyOpeningPlayerDetail>(roster, "playerDetail");
             Require(Bound<TMP_Text>(detail, "heading").text == league.Teams.Single(team => team.ClubId == int.MaxValue)
-                .Members[0].Draft.PlayerIdentity.Nickname && !Bound<Button>(detail, "edit").gameObject.activeSelf,
-                "The personnel view must show the confirmed starter without exposing the setup editor.");
+                .Members[0].Draft.PlayerIdentity.Nickname && !Bound<Button>(detail, "edit").gameObject.activeSelf &&
+                !roster.transform.Find("Title").gameObject.activeSelf && !Bound<Button>(roster, "start").gameObject.activeSelf,
+                "The member profile must show the confirmed starter without exposing the setup editor.");
             Click(Bound<Button>(roster, "back"));
-            Require(!roster.gameObject.activeSelf && continueButton.IsInteractable(),
-                "Back from club personnel must restore the home controls.");
+            Click(TeamAction("Close Team Home"));
+            Require(!home.transform.Find("Club Team Home").gameObject.activeSelf && continueButton.IsInteractable(),
+                "Back from a profile must return to the team page, then to the original home controls.");
             var financeButton = Bound<Button>(home, "financeButton");
             Require(financeButton.IsInteractable(), "The original Money button must open Current Finance.");
             Click(financeButton);
             var finance = home.transform.Find("Current Finance");
-            var amounts = finance.GetComponentsInChildren<Text>().Where(label => label.name == "Finance Value").ToArray();
+            var currentReport = finance.Find("Finance Center/Current Report");
+            var costs = currentReport.Find("Scroll ViewPay/Viewport/Content");
+            var amounts = costs.Cast<Transform>().Where(row => row.gameObject.activeSelf)
+                .Select(row => row.Find("Cost").GetComponent<Text>().text).ToArray();
             var players = league.Teams.Single(team => team.ClubId == int.MaxValue).Members;
             var salaries = players.Select(player => player.Contract.MonthlySalary)
                 .Concat(new[] { league.Coach.Value.MonthlySalary, league.Observer.Value.MonthlySalary }).ToArray();
             var monthly = salaries.Sum();
-            var expectedAmounts = new[] { "$300,000", (league.InitialFunds / monthly).ToString(CultureInfo.InvariantCulture) + " 个月" }
-                .Concat(salaries.Concat(new[] { monthly }).Select(salary => FormattableString.Invariant($"${salary:N0}")));
-            Require(amounts.Select(amount => amount.text).SequenceEqual(expectedAmounts) && !mailbox.gameObject.activeSelf,
-                "Finance must use the actual club funds and confirmed salaries.");
-            Click(finance.GetComponentInChildren<Button>());
+            var expectedAmounts = salaries.Select(salary => FormattableString.Invariant($"-${salary:N0}"));
+            Require(currentReport.Find("Money/Money Text").GetComponent<Text>().text == "$300,000" &&
+                currentReport.Find("Money/icon").GetComponent<Image>().sprite != null &&
+                currentReport.Find("Status Text/Status Text").GetComponent<Text>().text.Contains(
+                    (league.InitialFunds / monthly).ToString(CultureInfo.InvariantCulture) + " 个月") &&
+                amounts.Take(salaries.Length).SequenceEqual(expectedAmounts) && amounts.Contains("-$512") &&
+                currentReport.Find("LossCal/Total Cost Value").GetComponent<Text>().text ==
+                    FormattableString.Invariant($"-${monthly + 512:N0}") && !mailbox.gameObject.activeSelf,
+                "Current finance must split payroll coverage from the estimate including training room upkeep.");
+            Click(finance.GetComponentsInChildren<Button>().Single(item => item.name == "Close Finance"));
             Require(!finance.gameObject.activeSelf && continueButton.IsInteractable(),
                 "Closing finance must restore the home controls.");
             ValidateOpeningFacility(home, league, nav[1], continueButton, financeButton, Bound<Text>(home, "date"), Bound<Text>(home, "funds"));
@@ -806,8 +827,12 @@ namespace ESportsClub.Editor
                 var date = sourceLeague.OpeningDate;
                 var capture = typeof(LegacyOpeningLeague).GetMethod("CaptureCheckpoint", BindingFlags.Instance | BindingFlags.NonPublic);
                 var state = capture.Invoke(sourceLeague, new object[] { date });
-                string legacyJson = JsonUtility.ToJson(state).Replace(",\"scouting\":[]", "");
-                Require(!legacyJson.Contains("\"scouting\""), "The old checkpoint test must omit the new optional field.");
+                // The manager tutorial also saves a boolean named scouting. Remove only the assignment array.
+                const string field = ",\"scouting\":[]";
+                string originalJson = JsonUtility.ToJson(state);
+                string legacyJson = originalJson.Replace(field, "");
+                Require(legacyJson.Length == originalJson.Length - field.Length && !legacyJson.Contains("\"scouting\":["),
+                    "The old checkpoint test must omit only the optional scouting array.");
                 var restoredState = JsonUtility.FromJson(legacyJson, state.GetType());
                 var restore = state.GetType().GetMethod("Restore", BindingFlags.Instance | BindingFlags.NonPublic);
                 var (league, _) = ((LegacyOpeningLeague League, DateTime Day))restore.Invoke(restoredState, null);
@@ -819,7 +844,7 @@ namespace ESportsClub.Editor
                 Button Control(string key) => scouting.Find(key).GetComponent<Button>();
                 Text Label(string key) => scouting.Find(key).GetComponent<Text>();
                 var rival = league.Teams.First(team => team.ClubId != int.MaxValue);
-                Require(RendersFullLabel(Label("Header")) &&
+                Require(RendersFullLabel(Label("Title/Text")) &&
                     Label("Scouting Candidate").text.StartsWith(rival.Members[0].Draft.PlayerIdentity.Nickname, StringComparison.Ordinal) &&
                     Label("Assigned Observer").text.EndsWith(league.Observer.Value.Staff.Name, StringComparison.Ordinal) &&
                     Label("Investigation Status").text == "考察耗时 7 天",
@@ -843,6 +868,9 @@ namespace ESportsClub.Editor
                     Label("Investigation Status").text == "考察中 · 剩余 7 天",
                     "Starting an investigation must consume a slot and prevent a duplicate task.");
                 Click(cancel);
+                Require(!cancel.IsInteractable() && Label("Task Capacity").text == "进行中 1 / 3",
+                    "The original confirmation owns input and keeps the pending assignment.");
+                Click(scouting.parent.Find("Stop Search Confirmation/Animation/btn/Stop Scout Search").GetComponent<Button>());
                 Require(assign.IsInteractable() && !cancel.IsInteractable() && Label("Task Capacity").text == "进行中 0 / 3",
                     "Cancelling a pending investigation must free its slot.");
                 Click(assign);
@@ -854,17 +882,23 @@ namespace ESportsClub.Editor
                 }
                 Click(scouting.Find("Rival Players").GetComponentsInChildren<Button>()[3]);
                 Require(!assign.IsInteractable() && !cancel.IsInteractable() &&
-                    Label("Task Capacity").text == "进行中 3 / 3" && tasks.GetComponentsInChildren<Button>().Length == 3,
+                    Label("Task Capacity").text == "进行中 3 / 3" &&
+                    tasks.GetComponentsInChildren<Button>().Count(button => button.name == "Active Investigation") == 3 &&
+                    tasks.GetComponentsInChildren<Button>().Count(button => button.name.StartsWith("Cancel Scouting Task ")) == 3,
                     "A fourth concurrent investigation must be rejected.");
                 state = capture.Invoke(league, new object[] { date.AddDays(3) });
                 var (resumed, resumeDate) = ((LegacyOpeningLeague League, DateTime Day))restore.Invoke(
                     JsonUtility.FromJson(JsonUtility.ToJson(state), state.GetType()), null);
                 show.Invoke(home, new object[] { resumed, resumeDate });
                 Click(Bound<Button>(nav, "button"));
-                Click(tasks.GetComponentsInChildren<Button>()[0]);
-                Require(Label("Investigation Status").text == "考察中 · 剩余 4 天" &&
+                Click(tasks.GetComponentsInChildren<Button>().First(button => button.name == "Active Investigation"));
+                var taskProfile = scouting.parent.Find("Scouting Player Profile");
+                Require(taskProfile != null && taskProfile.gameObject.activeInHierarchy &&
+                    taskProfile.Find("Scouting Profile Progress").GetComponent<Text>().text == "考察中 · 剩余 4 天" &&
+                    Label("Investigation Status").text == "考察中 · 剩余 4 天" &&
                     Label("Task Capacity").text == "进行中 3 / 3",
                     "Restoring an opening save must preserve the remaining days and all investigation slots.");
+                Click(taskProfile.Find("Close Scouting Profile").GetComponent<Button>());
                 show.Invoke(home, new object[] { resumed, date.AddDays(7) });
                 Click(Bound<Button>(nav, "button"));
                 var resumedActor = typeof(LegacyOpeningLeague).GetProperty("Scouting", BindingFlags.Instance | BindingFlags.NonPublic)
@@ -899,7 +933,7 @@ namespace ESportsClub.Editor
             var rows = card.Cast<Transform>().Where(row => row.name.StartsWith("Facility Row ", StringComparison.Ordinal)).ToArray();
             var expected = new[]
             {
-                new[] { "基地", "1 级", "$1,250", "$20,000 / 10 天", "需先建造休息室、娱乐室" },
+                new[] { "基地", "1 级", "免收", "$20,000 / 10 天", "需先建造休息室、娱乐室" },
                 new[] { "训练房", "1 级", "$512", "$8,192 / 7 天", "可升级至 2 级" },
                 new[] { "休息室", "未建造", "$0", "$2,500 / 3 天", "满足建造条件" },
                 new[] { "娱乐室", "未建造", "$0", "$2,704 / 3 天", "满足建造条件" },
@@ -908,7 +942,7 @@ namespace ESportsClub.Editor
             };
             Require(facility.gameObject.activeInHierarchy && rows.Length == 9 &&
                 expected.SelectMany(item => item).SequenceEqual(rows.Take(expected.Length)
-                    .SelectMany(row => row.GetComponentsInChildren<Text>()).Select(label => label.text)) &&
+                    .SelectMany(row => row.GetComponentsInChildren<Text>()).Select(label => label.text.Split('\n')[0])) &&
                 rows.SelectMany(row => row.GetComponentsInChildren<Text>()).All(RendersFullLabel),
                 "Facility management must fit the original room levels, costs, upkeep and construction gates.");
             Click(advance);
@@ -941,6 +975,13 @@ namespace ESportsClub.Editor
             Require(!card.Find("Order Home").GetComponent<Button>().IsInteractable() &&
                 !card.Find("Order Gym").GetComponent<Button>().IsInteractable(),
                 "Construction must respect the original base prerequisites and room unlocks.");
+            Click(orderBed);
+            var estimate = card.Find("Upkeep Forecast").GetComponent<Text>();
+            Require(estimate.text.Contains("$825") && card.Find("Facility Status").GetComponent<Text>().text.Contains("$313"),
+                "The upkeep preview combines the completed bedroom and training room without base upkeep.");
+            Click(card.Find("Cancel Construction Quote").GetComponent<Button>());
+            Require(estimate.text.Contains("$512") && !confirm.gameObject.activeSelf && funds.text == "$300,000",
+                "Canceling the quote must restore the current total without debiting funds.");
             Click(orderBed);
             Require(confirm.gameObject.activeSelf && funds.text == "$300,000", "Choosing construction must wait for confirmation.");
             Click(confirm);
@@ -1345,7 +1386,7 @@ namespace ESportsClub.Editor
             Click(financeButton);
             var finance = home.transform.Find("Current Finance");
             Require(finance.gameObject.activeInHierarchy, "The parked draft must allow club finance.");
-            Click(finance.GetComponentInChildren<Button>());
+            Click(finance.GetComponentsInChildren<Button>().Single(item => item.name == "Close Finance"));
             Click(continueButton);
             Require(board.gameObject.activeInHierarchy && draft.IsComplete &&
                 draft.PlayerPicks.Select(pick => pick.Value.HeroId).SequenceEqual(playerHeroes) &&
@@ -1548,12 +1589,16 @@ namespace ESportsClub.Editor
                 .Count(button => button.name.StartsWith("Hero ", StringComparison.Ordinal)) &&
                 !pass.IsInteractable() && !confirm.IsInteractable(),
                 "The detail overlay must expose both full hero pools and suspend controls below it.");
-            Click(NamedButton(blue, "Mastery Filter"));
+            var mastery = blue.Find("Mastery Filter").GetComponent<Dropdown>();
+            var role = blue.Find("Role Filter").GetComponent<Dropdown>();
+            Require(mastery.IsInteractable() && role.IsInteractable() && mastery.options.Count == 7 &&
+                role.options.Count == 7, "Both draft filters must offer All and six direct choices.");
+            mastery.value = 1;
             Require(blue.GetComponentsInChildren<Button>().Count(button => button.name.StartsWith("Hero ", StringComparison.Ordinal)) < fullCount,
                 "The original exact mastery filter must narrow the active hero pool.");
-            Click(NamedButton(blue, "Role Filter"));
+            role.value = 6;
             Click(NamedButton(blue, "Starter 2"));
-            Require(blue.GetComponentsInChildren<Button>().Count(button => button.name.StartsWith("Hero ", StringComparison.Ordinal)) == fullCount,
+            Require(mastery.value == 0 && role.value == 0 && blue.GetComponentsInChildren<Button>().Count(button => button.name.StartsWith("Hero ", StringComparison.Ordinal)) == fullCount,
                 "Selecting a different starter must clear both filters.");
             Click(NamedButton(red, "Hero " + draft.OpponentBans[0]));
             Require(!confirm.IsInteractable(), "Already used heroes can be inspected without being selected.");
@@ -1561,6 +1606,11 @@ namespace ESportsClub.Editor
             Click(NamedButton(red, "Hero " + candidate));
             Require(confirm.IsInteractable() && draft.PlayerBans.Count == 1,
                 "Selecting an available opponent-pool hero must wait for confirmation.");
+            Click(NamedButton(blue, "Inspect Ban 1"));
+            Require(!confirm.IsInteractable() && blue.Find("Inspect Ban 1/select").gameObject.activeSelf &&
+                !panel.Find("Details Frame/Target Hero").gameObject.activeSelf && draft.PlayerBans.Count == 1,
+                "Inspecting our ban must highlight its slot and discard the pending ban.");
+            Click(NamedButton(red, "Hero " + candidate));
             Click(NamedButton(panel, "Close Details"));
             Require(!panel.gameObject.activeSelf && draft.PlayerBans.Count == 1 && pass.IsInteractable(),
                 "Closing details must discard the unconfirmed hero.");
@@ -2158,14 +2208,18 @@ namespace ESportsClub.Editor
             Click(apply);
 
             var players = league.ResolveFixtureClub(1043).Members;
-            Require(!editor.gameObject.activeSelf && Bound<Text>(cards[1], "displayName").text == "SecondSlot" &&
-                players[1].Draft.PlayerIdentity.Name == "Field Robin" && players[3].Draft.PlayerIdentity.Nation == "CAN" &&
-                players[3].Draft.PlayerIdentity.CustomFigure == "23.png" &&
-                Bound<TMP_Text>(detail, "heading").text == "FourthSlot" &&
-                Bound<Text>(detail, "nationRegion").text.StartsWith("\u52A0\u62FF\u5927,", StringComparison.Ordinal) &&
-                Bound<Image>(Bound<LegacyRosterFaceView>(cards[3], "face"), "head").sprite == LegacyRosterPortraits.ResolvePlayer("23.png") &&
+            Require(!editor.gameObject.activeSelf && Bound<Text>(cards[1], "displayName").text == "SecondSlot",
+                "Applying staged players must close the editor and update the second roster card.");
+            Require(players[1].Draft.PlayerIdentity.Name == "Field Robin" && players[3].Draft.PlayerIdentity.Nation == "CAN" &&
+                players[3].Draft.PlayerIdentity.CustomFigure == "23.png",
+                "Names, nation and portraits must be saved on the correct roster members.");
+            Require(Bound<TMP_Text>(detail, "heading").text == "FourthSlot",
+                "Applying edits must refresh the already-selected player detail.");
+            Require(Bound<Text>(detail, "nationRegion").text == "\u52A0\u62FF\u5927",
+                "The selected player detail must show the new country.");
+            Require(Bound<Image>(Bound<LegacyRosterFaceView>(cards[3], "face"), "head").sprite == LegacyRosterPortraits.ResolvePlayer("23.png") &&
                 Bound<Image>(Bound<LegacyRosterFaceView>(detail, "face"), "head").sprite == LegacyRosterPortraits.ResolvePlayer("23.png"),
-                "Applying all staged rows must refresh the matching cards and the already-selected roster detail.");
+                "Applying edits must update both roster and profile portraits.");
             Click(reroll);
             Require(league.CapturePlayerEdits()[3].CustomFigure == "23.png" &&
                 Bound<Text>(cards[3], "displayName").text == "FourthSlot", "The portrait and nickname must survive player rerolls.");
@@ -2262,7 +2316,7 @@ namespace ESportsClub.Editor
                     Bound<Text>(activityInfo, "members").text == (activity.MinMembers == activity.MaxMembers
                         ? $"{activity.MinMembers}" : $"{activity.MinMembers}-{activity.MaxMembers}") &&
                     Bound<Text>(activityInfo, "relationships").text == (activity.Scope.Count == 5
-                        ? "所有" : string.Join(",", activity.Scope.Select(relation => relationshipNames[relation + 2]))),
+                        ? "所有" : string.Join(", ", activity.Scope.Select(relation => relationshipNames[relation + 2]))),
                     $"Activity popup {activity.Id} must show its actual limits, scope, timing and grouped cost.");
                 ValidateCoachBar(Bound<LegacyRosterSegmentedBar>(activityInfo, "effect"), activity.Effect);
                 ValidateCoachBar(Bound<LegacyRosterSegmentedBar>(activityInfo, "risk"), activity.Risk);
@@ -2446,7 +2500,7 @@ namespace ESportsClub.Editor
                 !Bound<ScrollRect>(player, "scroll").gameObject.activeSelf &&
                 Bound<TMP_Text>(detail, "heading").text == staff.Name && Text("displayName") == staff.Name &&
                 Text("age") == (league.OpeningDate.Year - staff.BirthDate.Year).ToString(CultureInfo.InvariantCulture) &&
-                Text("birth") == staff.BirthDate.ToString("yyyy.M.d", CultureInfo.InvariantCulture) &&
+                Text("birth") == ExpectedProfileDate(staff.BirthDate) &&
                 Bound<Image>(detail, role + ".portrait").sprite == Bound<Image>(card, "portrait").sprite &&
                 Bound<Image>(detail, role + ".flag").sprite == Bound<Image>(card, "nationFlag").sprite &&
                 Text("nation").Length > 0,
@@ -2634,6 +2688,14 @@ namespace ESportsClub.Editor
                 "The characteristics foldout must show the exact selected member's localized traits in original order and spacing.");
         }
 
+        private static string ExpectedProfileDate(DateTime day) =>
+            day.ToString(PlayerPrefs.GetInt("timeformat", 0) switch
+            {
+                1 => "MM/dd/yyyy",
+                2 => "yyyy/MM/dd",
+                _ => "dd/MM/yyyy"
+            }, CultureInfo.InvariantCulture);
+
         private static void ValidatePlayerDetail(LegacyOpeningPlayerDetail detail, LegacyOpeningLeague.LeagueMember member,
             string position, TextGenerator generator)
         {
@@ -2644,10 +2706,11 @@ namespace ESportsClub.Editor
             Require(Bound<TMP_Text>(detail, "heading").text == person.Nickname &&
                 Text("fullName") == person.LastName + " " + person.FirstName &&
                 Text("age") == (2017 - person.BirthDate.Year).ToString(CultureInfo.InvariantCulture) &&
-                Text("birth") == FormattableString.Invariant($"{person.BirthDate.Year}.{person.BirthDate.Month}.{person.BirthDate.Day}") &&
+                Text("birth") == ExpectedProfileDate(person.BirthDate) &&
                 Text("fans") == FormattableString.Invariant($"{member.Draft.Fans:N0} \u7C89\u4E1D") &&
                 Text("lineup") == "\u9996\u53D1" &&
-                Text("nationRegion") == "\u4E2D\u56FD," + person.Region &&
+                Text("nationRegion") == "\u4E2D\u56FD · " + LegacyRegionLabels.Display(person.Nation, person.Region) &&
+                    !Text("nationRegion").Contains(person.Region.Trim()) &&
                 Bound<Image>(detail, "nationFlag").sprite.name == "chn" &&
                 ((Text)tags.GetArrayElementAtIndex(0).objectReferenceValue).text == position,
                 $"Original player identity and position fields must follow roster member {member.Id}.");
@@ -2701,7 +2764,8 @@ namespace ESportsClub.Editor
             view.Show(settings);
             Require(blocked.activeInHierarchy && !automatic.activeSelf && blockTab.isOn,
                 "The modal must first show the original blocked-mail tab.");
-            var blockRows = ValidateSettingsRows(blocked, new[] { 1, 800, 901, 902, 1002, 1003, 1001, 1000, 1500, 1501 });
+            // Keep the original grid order. Extra team and scouting receipts follow the authored entries.
+            var blockRows = ValidateSettingsRows(blocked, new[] { 1, 800, 901, 902, 1002, 1003, 1001, 1000, 1500, 1501, 903 });
             Require(blockRows.All(row => !row.isOn) && blockRows[0].GetComponentInChildren<Text>().text == "\u6B22\u8FCE\u90AE\u4EF6",
                 "The original list must initially show every mail enabled and the Welcome label in Chinese.");
             Click(blockRows[0]);
@@ -2711,13 +2775,14 @@ namespace ESportsClub.Editor
             Click(autoTab);
             Require(!blocked.activeSelf && automatic.activeInHierarchy && !blockTab.isOn,
                 "Only the selected settings tab may be visible.");
-            var autoRows = ValidateSettingsRows(automatic, new[] { 100, 101, 801, 1100, 1101, 1102, 201, 202, 204, 1004, 1200, 1201 });
-            Require(autoRows.Select(row => row.isOn).SequenceEqual(Enumerable.Range(0, 12).Select(i => i >= 3)),
+            var autoRows = ValidateSettingsRows(automatic, new[] { 100, 101, 801, 1100, 1101, 1102, 201, 202, 204, 1004, 1200, 1201, 903, 300 });
+            Require(autoRows.Select(row => row.isOn).SequenceEqual(Enumerable.Range(0, 14).Select(i => i >= 3 && i < 12)),
                 "The original nine automatic mail choices must start checked.");
             Click(reset);
             Require(autoRows.All(row => !row.isOn) && settings.IsEmailAutoConfirmed(EmailType.CupSecretaryEnd),
                 "Reset clears the current tab without committing or restoring the nine constructor defaults.");
             Click(autoRows[2]);
+            Click(autoRows[10]);
             Click(blockTab);
             Require(blockRows[0].isOn, "Switching tabs must preserve unconfirmed changes.");
             Click(confirm);
@@ -2726,7 +2791,9 @@ namespace ESportsClub.Editor
                 "Confirm must apply both visited tabs with their correct meaning and close the modal.");
 
             view.Show(settings);
-            Require(blockRows[0].isOn, "Reopening settings must load the committed blocked state.");
+            Require(blockRows[0].isOn && settings.IsEmailAutoConfirmed(EmailType.StaffPositionUnlock) &&
+                !settings.IsEmailAutoConfirmed(EmailType.StaffRecruitStyleUnlock),
+                "Reopening settings must keep both unlock choices independent.");
             settings.SetEmailAutoConfirmed(EmailType.CupSecretaryEnd, true);
             Click(reset);
             Click(confirm);

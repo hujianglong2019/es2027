@@ -57,11 +57,12 @@ namespace ESportsClub.Club
         public readonly struct ScoutingArea
         {
             public readonly int CompetitionId, Expertise;
-            public readonly string NameKey, Icon;
+            public readonly string NameKey, Icon, NameChinese;
+            internal string DisplayName => LegacyMobaEnglish.Resolve(NameKey, NameChinese);
 
-            internal ScoutingArea((int Id, string NameKey, string Icon) competition, int expertise)
+            internal ScoutingArea((int Id, string NameKey, string Icon, string NameChinese) competition, int expertise)
             {
-                (CompetitionId, NameKey, Icon) = competition;
+                (CompetitionId, NameKey, Icon, NameChinese) = competition;
                 Expertise = expertise;
             }
         }
@@ -88,7 +89,7 @@ namespace ESportsClub.Club
         }
 
         private LegacyOpeningStaff(Candidate candidate, (string Nation, string[] Regions)[] nations, Random random,
-            IReadOnlyDictionary<int, (int Id, string NameKey, string Icon)> scoutingCompetitions,
+            IReadOnlyDictionary<int, (int Id, string NameKey, string Icon, string NameChinese)> scoutingCompetitions,
             LegacyOpeningCoachOptions.Catalog coachOptions)
         {
             Id = candidate.Id;
@@ -111,7 +112,7 @@ namespace ESportsClub.Club
             Functions = DrawPool(random, candidate.Functions, candidate.FunctionCount);
             TrainingPlans = coachOptions == null ? Array.Empty<LegacyOpeningCoachOptions.TrainingPlan>() :
                 Array.AsReadOnly(Skills.Select(id => coachOptions.Training[id]).ToArray());
-            TeamActivities = coachOptions == null ? Array.Empty<LegacyOpeningCoachOptions.TeamActivity>() :
+            TeamActivities = coachOptions == null || coachOptions.Activities.Count == 0 ? Array.Empty<LegacyOpeningCoachOptions.TeamActivity>() :
                 Array.AsReadOnly(Functions.Select(id => coachOptions.Activities[id]).ToArray());
             if (scoutingCompetitions == null)
                 ScoutingAreas = Array.Empty<ScoutingArea>();
@@ -166,7 +167,7 @@ namespace ESportsClub.Club
             private readonly Candidate[] coaches, observers;
             private readonly Dictionary<int, (Candidate Candidate, bool Observer)> recruits;
             internal readonly IReadOnlyList<LegacyOpeningStaffRecruitment.Method> Recruitment;
-            private readonly Dictionary<int, (int Id, string NameKey, string Icon)> scoutingCompetitions;
+            private readonly Dictionary<int, (int Id, string NameKey, string Icon, string NameChinese)> scoutingCompetitions;
             private readonly LegacyOpeningCoachOptions.Catalog coachOptions;
 
             public Catalog(LegacyOpeningConfig config, LuaTable scope, LuaTable nationRows, LuaTable competitions, LuaTable training,
@@ -216,10 +217,10 @@ namespace ESportsClub.Club
                 recruits = coachRecruits.Select(candidate => (Candidate: candidate, Observer: false))
                     .Concat(observerRecruits.Select(candidate => (Candidate: candidate, Observer: true)))
                     .ToDictionary(entry => entry.Candidate.Id);
-                if (config.GameType == Game.MOBA)
-                    coachOptions = new LegacyOpeningCoachOptions.Catalog(training, scope,
-                        coaches.Concat(coachRecruits).SelectMany(coach => coach.Skills),
-                        coaches.Concat(coachRecruits).SelectMany(coach => coach.Functions));
+                var coachPool = coaches.Concat(coachRecruits);
+                coachOptions = new LegacyOpeningCoachOptions.Catalog(training, scope,
+                    coachPool.SelectMany(coach => coach.Skills), config.GameType == Game.MOBA
+                        ? coachPool.SelectMany(coach => coach.Functions) : Enumerable.Empty<int>());
                 scoutingCompetitions = ReadScoutingCompetitions(competitions, config.GameType,
                     observers.Concat(observerRecruits).SelectMany(observer => observer.Functions).ToHashSet());
 
@@ -297,10 +298,10 @@ namespace ESportsClub.Club
 
             internal DateTime RecruitBirthDate(int id) => recruits[id].Candidate.BirthDate;
 
-            private static Dictionary<int, (int Id, string NameKey, string Icon)> ReadScoutingCompetitions(
+            private static Dictionary<int, (int Id, string NameKey, string Icon, string NameChinese)> ReadScoutingCompetitions(
                 LuaTable competitions, Game game, HashSet<int> functions)
             {
-                var result = new Dictionary<int, (int Id, string NameKey, string Icon)>();
+                var result = new Dictionary<int, (int Id, string NameKey, string Icon, string NameChinese)>();
                 string gameCode = game.ToString();
                 competitions.ForEach<int, LuaTable>((id, row) =>
                 {
@@ -313,8 +314,9 @@ namespace ESportsClub.Club
                         if (division < 1 || level is < 1 or > 9 || !functions.Contains(10 * division + level))
                             return;
                         string nameKey = row.Get<string>("name"), icon = row.Get<string>("icon");
-                        if (string.IsNullOrEmpty(nameKey) || string.IsNullOrEmpty(icon) ||
-                            !result.TryAdd(10 * division + level, (id, nameKey, icon)))
+                        string nameChinese = row.Get<string>("nameCN");
+                        if (string.IsNullOrEmpty(nameKey) || string.IsNullOrEmpty(icon) || string.IsNullOrEmpty(nameChinese) ||
+                            !result.TryAdd(10 * division + level, (id, nameKey, icon, nameChinese)))
                             throw new InvalidDataException($"CfgCompetition[{id}] has invalid or duplicate scouting league data.");
                     }
                 });

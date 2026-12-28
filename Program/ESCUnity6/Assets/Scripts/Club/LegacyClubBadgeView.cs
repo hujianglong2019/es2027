@@ -17,16 +17,39 @@ namespace ESportsClub.Club
         [SerializeField] private TMP_Text _textMeshName;
         [SerializeField] private Text _name;
 
+        internal const int TeamBadgeCount = 13;
         private static readonly Dictionary<string, Sprite> Sprites = new();
+
+        // UITeamEdit stores the original ClubData PNG basename, not a generated shape code.
+        internal static bool IsTeamBadge(string value) =>
+            value != null && value.EndsWith(".png", StringComparison.Ordinal) &&
+            int.TryParse(value[..^4], NumberStyles.None, CultureInfo.InvariantCulture, out int id) &&
+            id is >= 1 and <= TeamBadgeCount && value == id.ToString(CultureInfo.InvariantCulture) + ".png";
+
+        internal static Sprite TeamBadge(string value)
+        {
+            if (!IsTeamBadge(value))
+                throw new InvalidDataException("Unknown club badge.");
+            if (!Sprites.TryGetValue(value, out var sprite))
+            {
+                sprite = Resources.Load<Sprite>("UI/Club/TeamBadges/" + value[..^4]);
+                if (sprite == null)
+                    throw new InvalidOperationException($"Missing original club badge {value}.");
+                Sprites.Add(value, sprite);
+            }
+            return sprite;
+        }
 
         internal static LegacyClubBadgeView BindOriginal(Transform root)
         {
-            var badge = root.GetComponent<LegacyClubBadgeView>() ?? root.gameObject.AddComponent<LegacyClubBadgeView>();
+            if (!root.TryGetComponent(out LegacyClubBadgeView badge))
+                badge = root.gameObject.AddComponent<LegacyClubBadgeView>();
             badge._di = root.GetComponent<Image>();
             badge._kuang = root.Find("kuang").GetComponent<Image>();
             badge._di2 = root.Find("di2").GetComponent<Image>();
             badge._logo = root.Find("logo").GetComponent<Image>();
-            badge._name = root.Find("name").GetComponent<Text>();
+            var label = root.Find("name") ?? root.Find("Name");
+            badge._name = label == null ? null : label.GetComponent<Text>();
             return badge;
         }
 
@@ -59,18 +82,31 @@ namespace ESportsClub.Club
 
         internal void ShowFlatBadge(string clubName, Sprite sprite)
         {
+            SetFlatBadge(sprite);
+            if (_textMeshName != null || _name != null)
+                ShowName(clubName);
+        }
+
+        private void SetFlatBadge(Sprite sprite)
+        {
             _kuang.gameObject.SetActive(false);
             _di2.gameObject.SetActive(false);
             _logo.gameObject.SetActive(false);
             _di.gameObject.SetActive(true);
             _di.color = Color.white;
             _di.sprite = sprite;
-            if (_textMeshName != null || _name != null)
-                ShowName(clubName);
         }
 
         internal void ShowFigure(string figure, Color[] palette)
         {
+            if (IsTeamBadge(figure))
+            {
+                SetFlatBadge(TeamBadge(figure));
+                return;
+            }
+            _kuang.gameObject.SetActive(true);
+            _di2.gameObject.SetActive(true);
+            _logo.gameObject.SetActive(true);
             string[] parts = figure.Split('_');
             var values = new int[6];
             if (parts.Length != values.Length)

@@ -29,26 +29,35 @@ namespace ESportsClub.Club
         {
             internal readonly LegacyOpeningConfig Config;
             internal readonly LeagueTeam[] Teams;
+            internal readonly IReadOnlyList<LeagueTeam> TeamList;
             internal readonly IReadOnlyList<LegacyRegularSchedule.Fixture> Fixtures;
             internal LegacyOpeningAiMatchResult[] Results;
             internal LeagueTeam[] Ranking;
 
             internal PromotionLeague(LegacyOpeningConfig config, LeagueTeam[] teams,
-                IReadOnlyList<LegacyRegularSchedule.Fixture> fixtures) => (Config, Teams, Fixtures) = (config, teams, fixtures);
+                IReadOnlyList<LegacyRegularSchedule.Fixture> fixtures)
+            {
+                (Config, Teams, Fixtures) = (config, teams, fixtures);
+                TeamList = Array.AsReadOnly(teams);
+            }
         }
 
         private PromotionLeague promotionLeague, topLeague;
         private PlayerFixture promotionPlayoffFixture;
         private LegacyOpeningAiMatchResult promotionAiPlayoffResult, topPromotionAiPlayoffResult;
+        private Dictionary<int, SeasonExchange> higherOpeningPlayoffs;
 
         // The opening is S1; this is the first original configured season start after the opening day.
         public DateTime NextSeasonStartDate => new DateTime(OpeningDate.Year, 1, 1)
             .AddDays(config.SeasonStartDays.First(day => day > OpeningDate.DayOfYear) - 1);
-        internal string GetDomesticLeagueName(int leagueId) => leagueId == config.LeagueId ? config.LeagueNameChinese :
-            leagueId == config.HigherLeagueId ? GetMiddleRoster().Config.LeagueNameChinese : GetTopRoster().Config.LeagueNameChinese;
+        internal string GetDomesticLeagueName(int leagueId) => leagueId == config.LeagueId ? config.LeagueDisplayName :
+            leagueId == config.HigherLeagueId ? GetMiddleRoster().Config.LeagueDisplayName : GetTopRoster().Config.LeagueDisplayName;
 
         public NextSeasonMembership? GetNextSeasonMembership(DateTime day)
         {
+            if (StartsInHigherLeague)
+                return GetHigherOpeningPlayoffs(day) is { } exchanges
+                    ? GetPostseasonMembership(exchanges, StartingLeagueId, NextSeasonStartDate, day) : null;
             if (day.Date < RegularSeasonEndDate || GetClosingResult() is not { } final)
                 return null;
 
@@ -102,11 +111,13 @@ namespace ESportsClub.Club
             if (day.Date >= WinterSeasonStartDate && GetWinterMembership(day) is { } winter)
                 return winter.LeagueId;
             return day.Date >= NextSeasonStartDate && GetNextSeasonMembership(day) is { } membership
-                ? membership.LeagueId : config.LeagueId;
+                ? membership.LeagueId : StartingLeagueId;
         }
 
         internal PlayerFixture GetPromotionPlayoff()
         {
+            if (StartsInHigherLeague)
+                return GetClosingResult().HasValue ? GetDomesticPlayerPlayoff(GetHigherOpeningPlayoffs(RegularSeasonEndDate)) : null;
             if (promotionPlayoffFixture != null || GetClosingResult()?.Qualification != PromotionQualification.Playoff)
                 return promotionPlayoffFixture;
 
@@ -122,6 +133,8 @@ namespace ESportsClub.Club
 
         public IReadOnlyList<PromotionExchange> GetPromotionExchanges(DateTime day)
         {
+            if (StartsInHigherLeague)
+                return GetCompletedPromotionExchanges(GetHigherOpeningPlayoffs(day), config.HigherLeagueId, day);
             if (day.Date < RegularSeasonEndDate || GetClosingResult() is not { } final)
                 return Array.Empty<PromotionExchange>();
             var upper = GetPromotionLeague();
@@ -158,6 +171,8 @@ namespace ESportsClub.Club
 
         public IReadOnlyList<PromotionExchange> GetUpperPromotionExchanges(DateTime day)
         {
+            if (StartsInHigherLeague)
+                return GetCompletedPromotionExchanges(GetHigherOpeningPlayoffs(day), GetTopRoster().Config.LeagueId, day);
             var result = GetUpperPromotionPlayoffResult(day);
             if (result == null)
                 return Array.Empty<PromotionExchange>();
@@ -177,9 +192,35 @@ namespace ESportsClub.Club
 
         internal void AdvancePromotionThrough(DateTime day)
         {
+            if (StartsInHigherLeague)
+            {
+                AdvanceDomesticPlayoffs(GetHigherOpeningPlayoffs(day), day);
+                return;
+            }
             AdvanceLowerPromotionThrough(day);
             GetUpperPromotionPlayoffResult(day);
         }
+
+        private Dictionary<int, SeasonExchange> GetHigherOpeningPlayoffs(DateTime day)
+        {
+            var close = RegularSeasonEndDate;
+            if (day.Date < close)
+                return null;
+            if (higherOpeningPlayoffs != null)
+                return higherOpeningPlayoffs;
+
+            if (GameType == LegacyOpeningConfig.Game.FPS)
+                AdvanceFpsOpeningAiMatchesThrough(close);
+            else
+                AdvanceMobaOpeningAiMatchesThrough(close);
+            return higherOpeningPlayoffs = BuildDomesticPlayoffs(GetDomesticFixturesOn, close);
+        }
+
+        internal LegacyOpeningAiMatchResult.Saved[] CaptureHigherOpeningPlayoffs(DateTime day) =>
+            CaptureDomesticPlayoffs(higherOpeningPlayoffs, day);
+
+        internal void RestoreHigherOpeningPlayoffs(LegacyOpeningAiMatchResult.Saved[] saved, DateTime day) =>
+            RestoreDomesticPlayoffs(StartsInHigherLeague ? GetHigherOpeningPlayoffs(day) : null, saved, day);
 
         internal LegacyOpeningAiMatchResult GetUpperPromotionPlayoffResult(DateTime day)
         {
@@ -270,7 +311,7 @@ namespace ESportsClub.Club
             upper.Fixtures[^1].Date.AddDays(upper.Config.RelegationRoundGaps.Single());
 
         internal LeagueTeam GetMatchTeam(int teamId) =>
-            Teams.FirstOrDefault(team => team.Id == teamId) ??
+            slots.FirstOrDefault(team => team.Id == teamId) ??
             promotionLeague?.Teams.FirstOrDefault(team => team.Id == teamId) ??
             topLeague?.Teams.FirstOrDefault(team => team.Id == teamId) ??
             FindWorldRoster(teamId)?.Teams.FirstOrDefault(team => team.Id == teamId) ??
@@ -344,7 +385,7 @@ namespace ESportsClub.Club
 
         private PromotionLeague LoadCompanionLeague(LegacyOpeningConfig lower, int memberId)
         {
-            var cfg = LegacyOpeningConfig.LoadPromotionLeague(lower.Level + 1, lower.GameType);
+            var cfg = LegacyOpeningConfig.LoadPromotionLeague(lower);
             if (cfg.LeagueId != lower.HigherLeagueId || cfg.RelegationMatchType != 1 ||
                 cfg.DirectRelegationRanks.Count != 1 || cfg.RelegationPlayoffRanks.Count != 1 ||
                 cfg.RelegationRoundGaps.Count != 1)
@@ -360,8 +401,7 @@ namespace ESportsClub.Club
                 int id = slot.ClubId;
                 var members = squads[i].Select(entry => new LeagueMember(memberId++, id, entry.Member, entry.Contract,
                     0, entry.Member.Growth.Personality, entry.Member.Growth.TeamClaims, NoRelations)).ToArray();
-                var tactics = cfg.GameType == LegacyOpeningConfig.Game.FPS ? null :
-                    new LegacyOpeningMobaTactics(cfg.MobaTactics[slot.TeamTemplateId], members.Length, cfg.StarterRules.Development);
+                var tactics = CreateMobaTactics(cfg, slot, members.Length);
                 teams[i] = new LeagueTeam(id, id, id, slot.Name, identities[i].Badge, slot.Nation, identities[i].Region,
                     members, tactics);
             }

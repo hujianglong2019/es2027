@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 using UnityEngine.UI;
 using Staff = ESportsClub.Club.LegacyOpeningStaff;
 using static ESportsClub.Club.LegacyOpeningCareerMenu;
@@ -71,7 +72,7 @@ namespace ESportsClub.Club
         {
             var model = league.StaffRecruitment;
             bool coach = model.RoleFor(person.Id) == Staff.Role.Coach;
-            staffProfile.transform.Find("Title/Text").GetComponent<Text>().text = coach ? "教练" : "分析师";
+            staffProfile.transform.Find("Title/Text").GetComponent<Text>().text = coach ? Localize("教练", "Coach") : Localize("分析师", "Analyst");
             profilePerson.Find("Head").GetComponent<Image>().sprite = LegacyRosterPortraits.ResolveStaff(person.Portrait);
             profilePerson.Find("Head/id").GetComponent<Text>().text = "ID " + person.Id;
             profilePerson.Find("name/name").GetComponent<Text>().text = person.Name;
@@ -79,17 +80,20 @@ namespace ESportsClub.Club
             profilePerson.Find("age/age").GetComponent<Text>().text = (day.Year - birth.Year).ToString();
             profilePerson.Find("age/birth").GetComponent<Text>().text = LegacyTitleGameSettings.FormatDate(birth);
             var flag = profilePerson.Find("nation/img_nation").GetComponent<Image>();
-            if (LegacyRosterPortraits.TryFindNationFlag(person.Nation, out var sprite))
-                flag.sprite = sprite;
-            profilePerson.Find("nation/img_nation/nationName").GetComponent<Text>().text = person.Nation;
+            LegacyRosterPortraits.ShowNationFlag(flag, person.Nation);
+            profilePerson.Find("nation/img_nation/nationName").GetComponent<Text>().text =
+                league.IdentityEditConfig.DisplayNation(person.Nation, person.Nation);
             profilePerson.Find("observer").gameObject.SetActive(false);
-            ShowCoachSpecialties(coach ? person : null);
+            ShowStaffSpecialties(person, coach);
             var current = model.TermsFor(person.Id, day);
             var pending = model.PendingTerms(person.Id, day);
-            summary.Find("clubicon").gameObject.SetActive(current.HasValue);
-            summary.Find("value").GetComponent<Text>().text = "身价 " + Money(person.Value);
+            var icon = summary.Find("clubicon");
+            icon.gameObject.SetActive(current.HasValue);
+            if (current.HasValue)
+                LegacyClubBadgeView.BindOriginal(icon).ShowFigure(league.PlayerTeam.BadgeFigure, league.IdentityEditConfig.Colors);
+            summary.Find("value").GetComponent<Text>().text = Localize("身价 ", "Value ") + Money(person.Value);
             summary.Find("salaryUnitl").GetComponent<Text>().text = current is { } term
-                ? SalaryLine(term) + (pending is { } next ? "（已续约至 " + LegacyTitleGameSettings.FormatDate(next.EndDate) + "）" : "")
+                ? SalaryLine(term) + (pending is { } next ? Localize("（已续约至 ", " (renewed until ") + LegacyTitleGameSettings.FormatDate(next.EndDate) + Localize("）", ")") : "")
                 : "";
             summary.Find("shineBg").gameObject.SetActive(current is { } contractTerm && pending == null &&
                 (contractTerm.EndDate.Date - day).Days <= 90);
@@ -98,7 +102,7 @@ namespace ESportsClub.Club
         }
 
         private static string SalaryLine(Staff.Appointment terms) =>
-            "薪水每月" + Money(terms.MonthlySalary) + "\n合同到" + LegacyTitleGameSettings.FormatDate(terms.EndDate) + "到期";
+            Localize("薪水每月", "Monthly salary ") + Money(terms.MonthlySalary) + Localize("\n合同到", "\nExpires ") + LegacyTitleGameSettings.FormatDate(terms.EndDate) + Localize("到期", "");
 
         private void CloseProfile()
         {
@@ -130,16 +134,9 @@ namespace ESportsClub.Club
                 Bind(dialog, "btnCancel", "Cancel Staff Dismissal", () => dismissal.SetActive(false));
                 confirmDismissal = Bind(dialog, "btnConfirm", "Confirm Staff Dismissal", ConfirmDismissal);
             }
-            var pane = dismissal.transform.Find("Panel");
-            var row = pane.Find("detailMultiple/Scroll View/Viewport/Content/detailDouble");
-            string fee = Money(-current.Penalty);
-            row.Find("name").GetComponent<Text>().text = current.Staff.Name + " 终止合同赔偿违约金";
-            row.Find("cost").GetComponent<Text>().text = fee;
-            pane.Find("total/cost").GetComponent<Text>().text = fee;
-            pane.Find("current/finance").GetComponent<Text>().text = Money(league.Balance);
-            confirmDismissal.interactable = league.StaffRecruitment.CanDismiss(profileStaffId, day);
-            dismissal.transform.SetAsLastSibling();
-            dismissal.SetActive(true);
+            ShowStaffExpense(dismissal, confirmDismissal, Localize("职员解约", "Dismiss staff"),
+                current.Staff.Name + Localize(" 终止合同赔偿违约金", " · Termination fee"),
+                current.Penalty, league.StaffRecruitment.CanDismiss(profileStaffId, day));
         }
 
         private void ConfirmDismissal()

@@ -37,6 +37,9 @@ namespace ESportsClub.Simulation
         private readonly IReadOnlyList<LegacyFpsTacticOption> offenseOptions;
         private readonly MapData data;
         private readonly List<Vector2Int>[] zones = new List<Vector2Int>[5];
+        private readonly List<Vector2Int> coverTiles = new();
+        private readonly List<Vector2Int> hotPoints = new();
+        private readonly Dictionary<Vector2Int, List<Vector2Int>> visibleHotPoints = new();
 
         public int MapId => definition.MapId;
         public string Name => definition.Name;
@@ -77,7 +80,12 @@ namespace ESportsClub.Simulation
                 if (tile.path == 0)
                     continue;
                 passable[tile.x, tile.y] = true;
-                zones[tile.zone].Add(new Vector2Int(tile.x, tile.y));
+                var position = new Vector2Int(tile.x, tile.y);
+                zones[tile.zone].Add(position);
+                if (tile.cover)
+                    coverTiles.Add(position);
+                if (tile.hotPoint)
+                    hotPoints.Add(position);
                 WalkableTileCount++;
             }
 
@@ -94,6 +102,17 @@ namespace ESportsClub.Simulation
 
         public IReadOnlyList<Vector2Int> GetBombSites(bool siteA) =>
             zones[siteA ? 1 : 2].AsReadOnly();
+
+        internal int PathDistance(Vector2Int origin, Vector2Int destination)
+        {
+            if (origin == destination)
+                return 0;
+            IList<AStarNode> nodes = navigation.FindPath(navigation.GetNode(origin.x, origin.y),
+                navigation.GetNode(destination.x, destination.y));
+            // GetTargetTilePathDis used Count - 2 for both teams. Counting edges
+            // instead keeps the ordering and represents a player on site as zero.
+            return nodes == null ? int.MaxValue : nodes.Count - 1;
+        }
 
         public Vector2Int[] FindPath(Vector2Int origin, Vector2Int destination)
         {
@@ -147,6 +166,47 @@ namespace ESportsClub.Simulation
             }
 
             return IsWalkable(end.x, end.y);
+        }
+
+        internal List<Vector2Int> GetVisibleCover(Vector2Int site) =>
+            coverTiles.FindAll(position => IsVisible(site, position));
+
+        internal IReadOnlyList<Vector2Int> GetVisibleHotPoints(Vector2Int position)
+        {
+            if (!visibleHotPoints.TryGetValue(position, out var visible))
+            {
+                visible = hotPoints.FindAll(point => IsVisible(position, point));
+                visibleHotPoints.Add(position, visible);
+            }
+            return visible;
+        }
+
+        internal Vector2Int FindBombEvacuationTile(Vector2Int position, Vector2Int bomb, int safeDistanceSquared)
+        {
+            Vector2Int farthest = position;
+            int farthestDistance = (position - bomb).sqrMagnitude;
+            Vector2Int? closestSafe = null;
+            int closestDistance = int.MaxValue;
+            // MoveAwaySite evaluates visible tiles in the order of the original map file.
+            foreach (var tile in data.tiles)
+            {
+                var candidate = new Vector2Int(tile.x, tile.y);
+                if (tile.path == 0 || !IsVisible(position, candidate))
+                    continue;
+                int distanceFromBomb = (candidate - bomb).sqrMagnitude;
+                if (distanceFromBomb > farthestDistance)
+                {
+                    farthestDistance = distanceFromBomb;
+                    farthest = candidate;
+                }
+                int travel = (candidate - position).sqrMagnitude;
+                if (distanceFromBomb > safeDistanceSquared && travel < closestDistance)
+                {
+                    closestDistance = travel;
+                    closestSafe = candidate;
+                }
+            }
+            return closestSafe ?? farthest;
         }
 
         internal Vector2Int NearestBombSite(Vector2Int position)
@@ -220,6 +280,8 @@ namespace ESportsClub.Simulation
             public int y = 0;
             public int path = 0;
             public int zone = 0;
+            public bool cover = false;
+            public bool hotPoint = false;
         }
 
         [Serializable]

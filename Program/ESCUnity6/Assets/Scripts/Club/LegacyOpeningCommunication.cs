@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 using ESportsClub.Configuration;
 using UnityEngine;
 using XLua;
@@ -57,7 +58,7 @@ namespace ESportsClub.Club
             internal bool IsCompletionRead { get; set; }
             internal bool IsCompletionAcknowledged { get; set; }
             internal IReadOnlyList<Resource> Requested { get; }
-            internal IReadOnlyList<Resource> Offered { get; }
+            internal IReadOnlyList<Resource> Offered { get; set; }
             internal IReadOnlyList<Resource> Rewards { get; set; } = Array.Empty<Resource>();
             internal IReadOnlyList<int> MemberIds { get; set; } = Array.Empty<int>();
             internal IReadOnlyList<TrainingSelection> Selections { get; set; } = Array.Empty<TrainingSelection>();
@@ -93,6 +94,7 @@ namespace ESportsClub.Club
             latestDay = league.OpeningDate.Date;
         }
 
+        internal static string TrainingRole(int index) => HeroRoles[index];
         internal static IReadOnlyList<(int Days, int EnduranceCost)> TrainingOptions => OriginalRules.Value.Options;
         internal IReadOnlyList<Offer> Offers => offers.AsReadOnly();
         internal int AvailableCredit => checked(league.InitialCredit + league.MatchMail.EarnedCredit - spentCredit - league.SpentEndorsementCredit);
@@ -215,13 +217,13 @@ namespace ESportsClub.Club
         {
             var option = TrainingOptions.FirstOrDefault(row => row.Days == durationDays);
             if (option.Days == 0)
-                return "请选择集训时长。";
+                return Localize("请选择集训时长。", "Select a training duration.");
             var member = FindMember(memberId);
             if (member == null)
-                return "仅本俱乐部选手可报名集训。";
+                return Localize("仅本俱乐部选手可报名集训。", "Only club members can join training.");
             if (IsTraining(memberId))
-                return "该选手已有进行中的联合训练。";
-            return member.Draft.Endurance < option.EnduranceCost ? "该选手耐力不足。" : string.Empty;
+                return Localize("该选手已有进行中的联合训练。", "Already in joint training.");
+            return member.Draft.Endurance < option.EnduranceCost ? Localize("该选手耐力不足。", "Low stamina.") : string.Empty;
         }
 
         internal bool TryAcceptTraining(int id, DateTime day, int durationDays, IReadOnlyList<int> memberIds, out string error) =>
@@ -232,9 +234,9 @@ namespace ESportsClub.Club
         {
             var offer = WaitingOffer(id, day);
             if (offer?.Kind != OfferKind.Training)
-                return Fail("联合训练邀请已处理或过期。", out error);
+                return Fail(Localize("联合训练邀请已处理或过期。", "This training invitation was answered or expired."), out error);
             if (members == null || members.Count == 0 || members.Select(member => member.MemberId).Distinct().Count() != members.Count)
-                return Fail("请为联合训练选择至少一位选手。", out error);
+                return Fail(Localize("请为联合训练选择至少一位选手。", "Select at least one player for joint training."), out error);
             foreach (var selection in members)
             {
                 error = TrainingMemberBlocker(selection.MemberId, durationDays);
@@ -243,7 +245,7 @@ namespace ESportsClub.Club
                 var targets = selection.HeroIds;
                 if (targets == null || targets.Count > MaxTrainingHeroTargets || targets.Any(target => !IsTarget(target)) ||
                     targets.Distinct().Count() != targets.Count)
-                    return Fail("每位选手最多可选择三个不同的英雄或定位。", out error);
+                    return Fail(Localize("每位选手最多可选择三个不同的英雄或定位。", "Choose up to three distinct heroes or roles per player."), out error);
             }
 
             int cost = TrainingOptions.Single(row => row.Days == durationDays).EnduranceCost;
@@ -263,15 +265,31 @@ namespace ESportsClub.Club
             return true;
         }
 
+        internal bool TryChooseTradeRecipient(int id, DateTime day, int index, int memberId)
+        {
+            var offer = WaitingOffer(id, day);
+            if (offer?.Kind != OfferKind.Trade || index < 0 || index >= offer.Offered.Count ||
+                FindMember(memberId) == null)
+                return false;
+            var incoming = offer.Offered[index];
+            if (incoming.Kind is not (ResourceKind.Experience or ResourceKind.HeroUnderstanding))
+                return false;
+            // A request fixes what our club gives away. Only incoming XP and knowledge can be redirected.
+            var updated = offer.Offered.ToArray();
+            updated[index] = new Resource(incoming.Kind, incoming.Amount, memberId, incoming.HeroId);
+            offer.Offered = Array.AsReadOnly(updated);
+            return true;
+        }
+
         internal string TradeBlocker(int id, DateTime day)
         {
             var offer = WaitingOffer(id, day);
             if (offer?.Kind != OfferKind.Trade)
-                return "交易请求已处理或过期。";
+                return Localize("交易请求已处理或过期。", "This trade was answered or expired.");
             if (offer.Requested.Any(entry => !Afford(entry)))
-                return "当前资源不足，或涉及的选手已离队。";
+                return Localize("当前资源不足，或涉及的选手已离队。", "Insufficient resources or a player has left.");
             if (offer.Offered.Any(entry => entry.MemberId != 0 && FindMember(entry.MemberId) == null))
-                return "接收资源的选手已离队。";
+                return Localize("接收资源的选手已离队。", "The receiving player has left.");
             return string.Empty;
         }
 
@@ -283,7 +301,7 @@ namespace ESportsClub.Club
             var offer = Find(id);
             var (debit, credit) = CashTerms(offer);
             if (!league.TryPostDiplomacyCash(day, TradeTitle(offer), debit, credit))
-                return Fail("当前资金无法完成这笔交易。", out error);
+                return Fail(Localize("当前资金无法完成这笔交易。", "Insufficient funds for this trade."), out error);
             foreach (var entry in offer.Requested)
                 ApplyTradeResource(entry, -1);
             foreach (var entry in offer.Offered)
@@ -298,7 +316,7 @@ namespace ESportsClub.Club
         {
             var offer = WaitingOffer(id, day);
             if (offer == null)
-                return Fail("此请求已处理或过期。", out error);
+                return Fail(Localize("此请求已处理或过期。", "This request was answered or expired."), out error);
             offer.Status = OfferStatus.Declined;
             offer.IsRead = true;
             error = string.Empty;
@@ -806,7 +824,7 @@ namespace ESportsClub.Club
             league.ReplaceTrainingMember(member, Math.Clamp(experience, 0, member.Draft.Growth.ExperienceMax),
                 member.Draft.Abilities, endurance);
 
-        private bool Afford(Resource entry) => entry.Kind switch
+        internal bool Afford(Resource entry) => entry.Kind switch
         {
             ResourceKind.Money => league.Balance >= (long)entry.Amount,
             ResourceKind.Credit => AvailableCredit >= entry.Amount,

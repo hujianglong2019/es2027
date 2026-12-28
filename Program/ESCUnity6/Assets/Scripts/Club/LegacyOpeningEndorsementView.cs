@@ -7,6 +7,10 @@ using UnityEngine.UI;
 using static ESportsClub.Club.LegacyOpeningCareerMenu;
 using Member = ESportsClub.Club.LegacyOpeningLeague.LeagueMember;
 using Product = ESportsClub.Club.LegacyOpeningEndorsements.Product;
+using Payment = ESportsClub.Club.LegacyOpeningEndorsements.Payment;
+using static ESportsClub.Club.LegacyOpeningScheduleView;
+using static ESportsClub.Club.LegacyOpeningBusinessView;
+using Email = ESportsClub.Club.LegacyOpeningSettings.EmailType;
 
 namespace ESportsClub.Club
 {
@@ -22,7 +26,10 @@ namespace ESportsClub.Club
         private readonly Rows slots;
         private readonly Transform players;
         private readonly List<Transform> playerCards = new();
-        private readonly Action changed;
+        private readonly Action changed, refreshCaptions;
+        internal Text SponsorCaption { get; }
+        private static string Copy(string chinese, string english) => LegacyTitleGameSettings.Localize(chinese, english);
+        private static string Days(int count) => Copy($"{count}天", count == 1 ? "1 day" : $"{count} days");
         private readonly Action<Member> openPlayer;
         private readonly Button start, spend;
         private readonly Font font;
@@ -30,8 +37,24 @@ namespace ESportsClub.Club
         private DateTime day;
         private Product selected, toUnlock;
         private int slot, member;
+        private readonly RectTransform payments;
+        private readonly Button openPayments, priorPage, nextPage, back;
+        private readonly Text heading, summary, page;
+        private readonly Text[] details = new Text[6];
+        private readonly Button[] reports = new Button[6];
+        private readonly Button[] repeat = new Button[6];
+        private bool fromPayments, reviewingPlayer;
+        private Action cancelReportPlan;
+        private Payment[] schedule = Array.Empty<Payment>();
+        private LegacyOpeningEndorsements.Receipt focusedReport;
+        private LegacyOpeningEndorsements.Plan focusedPlan;
+        private int offset;
+        internal event Action<LegacyOpeningEndorsements.Receipt> ReportRequested;
+        internal event Action<Member, bool> ContractRequested;
 
         internal bool IsOpen => root.gameObject.activeInHierarchy;
+        internal RectTransform TutorialPlans => (RectTransform)overview;
+        internal RectTransform TutorialUnlock => (RectTransform)overview.Find("Open Business Plan Unlock");
 
         internal LegacyOpeningEndorsementView(Transform parent, Font font, Action change, Action sponsors, Action publicity, Action close, Action<Member> openPlayer)
         {
@@ -46,6 +69,7 @@ namespace ESportsClub.Club
             Transform shell = overviewShell = Shell(root, "商业经营", true);
             Button sponsorTab = Bind(shell, "TabsBg/1 (0)", "Endorsement Sponsors Tab", () => sponsors());
             TextLabel(sponsorTab.transform, "Text", "赞助商");
+            SponsorCaption = sponsorTab.transform.Find("Text").GetComponent<Text>();
             TextLabel(shell, "TabsBg/1 (1)/Text", "投资代言");
             Button publicityTab = Bind(shell, "TabsBg/1 (2)", "Endorsement Publicity Tab", () => publicity());
             TextLabel(publicityTab.transform, "Text", "公关推广");
@@ -55,6 +79,11 @@ namespace ESportsClub.Club
             Button unlockButton = Bind(overview, "BtnUnLockPlan", "Open Business Plan Unlock", OpenUnlock);
             unlockButton.GetComponentInChildren<Text>(true).text = "解锁商业方案";
             slots = new Rows(overview, "Scroll View", "Item");
+            openPayments = CloneControl(unlockButton, overview, "Open Business Payments", () => ShowPayments(0));
+            var shortcut = (RectTransform)openPayments.transform;
+            var unlockRect = (RectTransform)unlockButton.transform;
+            shortcut.sizeDelta = unlockRect.sizeDelta;
+            shortcut.anchoredPosition = unlockRect.anchoredPosition - new Vector2(unlockRect.sizeDelta.x + 18, 0);
 
             unlock = Instantiate(Path + "business_endorsement_unlock", root, "UIFacilityPeripheralBuy", font).transform;
             Shell(unlock, "解锁商业方案", false);
@@ -69,7 +98,20 @@ namespace ESportsClub.Club
             players.GetChild(0).gameObject.SetActive(false);
             start = Bind(assign, "bg/Btn/btnConfirm", "Start Business Plan", StartPlan);
             start.GetComponentInChildren<Text>(true).text = "确认";
-            var cancel = Bind(assign, "bg/Btn/btnCancel", "Cancel Business Plan", () => Activate(overview));
+            var cancel = Bind(assign, "bg/Btn/btnCancel", "Cancel Business Plan", () =>
+            {
+                if (!assign.gameObject.activeInHierarchy)
+                    return;
+                if (cancelReportPlan is { } resume)
+                {
+                    cancelReportPlan = null;
+                    resume();
+                    return;
+                }
+                Activate(overview);
+                if (fromPayments)
+                    ShowPayments(offset);
+            });
             cancel.GetComponentInChildren<Text>(true).text = "取消";
 
             credit = Instantiate(Path + "business_endorsement_credit", root, "UIFinanceExpenseCredit", font).transform;
@@ -92,18 +134,58 @@ namespace ESportsClub.Club
             row.anchoredPosition = Vector2.zero;
             creditScroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, row.rect.height);
             creditBack.GetComponentInChildren<Text>(true).text = "取消";
+            payments = Rect("Business Payments", overviewShell, Vector2.zero, new Vector2(1, .93f));
+            var panel = Rect("Business Payment Panel", payments, Vector2.zero, Vector2.one);
+            Button PaymentButton(string name, Vector2 min, Vector2 max, UnityEngine.Events.UnityAction action)
+            {
+                var button = CloneControl(unlockButton, panel, name, action);
+                var bounds = (RectTransform)button.transform;
+                bounds.anchorMin = min;
+                bounds.anchorMax = max;
+                bounds.offsetMin = bounds.offsetMax = Vector2.zero;
+                return button;
+            }
+            heading = Label("Business Payment Heading", panel, font, "", 25, new Vector2(.04f, .88f),
+                new Vector2(.74f, .98f), TextAnchor.MiddleLeft);
+            back = PaymentButton("Back To Business Plans", new Vector2(.76f, .89f),
+                new Vector2(.96f, .97f), () => Activate(overview));
+            summary = Label("Business Payment Summary", panel, font, "", 18, new Vector2(.04f, .80f),
+                new Vector2(.96f, .88f), TextAnchor.MiddleLeft);
+            for (int i = 0; i < details.Length; i++)
+            {
+                float top = .79f - i * .108f;
+                int index = i;
+                details[i] = Label($"Business Payment {i}", panel, font, "", 18, new Vector2(.04f, top - .10f),
+                    new Vector2(.62f, top), TextAnchor.MiddleLeft);
+                repeat[i] = PaymentButton($"Repeat Business Plan {i}", new Vector2(.635f, top - .089f),
+                    new Vector2(.785f, top - .011f), () => PaymentAction(index, false));
+                reports[i] = PaymentButton($"Business Report {i}", new Vector2(.80f, top - .089f),
+                    new Vector2(.96f, top - .011f), () => PaymentAction(index, true));
+            }
+            priorPage = PaymentButton("Previous Business Payments", new Vector2(.04f, .04f),
+                new Vector2(.24f, .12f), () => ShowPayments(offset - details.Length));
+            nextPage = PaymentButton("Next Business Payments", new Vector2(.76f, .04f),
+                new Vector2(.96f, .12f), () => ShowPayments(offset + details.Length));
+            page = Label("Business Payment Page", panel, font, "", 18, new Vector2(.26f, .04f), new Vector2(.74f, .12f));
+            refreshCaptions = LegacyTitleGameSettings.BindCaptions(root.gameObject);
             Close();
         }
 
         internal void Show(LegacyOpeningLeague state, DateTime date)
         {
+            refreshCaptions();
             (league, day) = (state, date.Date);
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);
             Activate(overview);
         }
 
-        internal void Close() => root.gameObject.SetActive(false);
+        internal void Close()
+        {
+            reviewingPlayer = false;
+            cancelReportPlan = null;
+            root.gameObject.SetActive(false);
+        }
 
         private Transform Shell(Transform parent, string title, bool tabs)
         {
@@ -119,11 +201,7 @@ namespace ESportsClub.Club
                 var tabBar = (RectTransform)shell.Find("TabsBg");
                 tabBar.Find("1 (3)").gameObject.SetActive(false);
                 tabBar.Find("1 (4)").gameObject.SetActive(false);
-                LayoutRebuilder.ForceRebuildLayoutImmediate(tabBar);
-                var highlight = (RectTransform)tabBar.Find("Btn_Select");
-                var selectedTab = (RectTransform)tabBar.Find("1 (1)");
-                highlight.anchoredPosition = selectedTab.anchoredPosition;
-                highlight.sizeDelta = selectedTab.sizeDelta;
+                AlignBusinessTab(tabBar, "1 (1)");
             }
             else
                 ((RectTransform)shell).anchoredPosition = Vector2.zero;
@@ -132,6 +210,10 @@ namespace ESportsClub.Club
 
         private void Activate(Transform pane)
         {
+            focusedReport = null;
+            focusedPlan = null;
+            payments.gameObject.SetActive(false);
+            overview.gameObject.SetActive(pane == overview);
             overviewShell.gameObject.SetActive(pane == overview);
             unlock.gameObject.SetActive(pane == unlock);
             assign.gameObject.SetActive(pane == assign);
@@ -143,6 +225,11 @@ namespace ESportsClub.Club
         private void RefreshOverview()
         {
             var business = league.Endorsements;
+            schedule = business.Schedule(day);
+            openPayments.interactable = schedule.Length != 0;
+            int pending = business.Visible(day).Count(report => report.Pending);
+            openPayments.GetComponentInChildren<Text>(true).text = pending == 0 ? Copy("期款明细", "Payments") :
+                Copy($"期款明细 · 待领 {pending} 封", $"Payments · {pending} unclaimed");
             int unlockedCount = LegacyOpeningEndorsements.Products.Count(business.CanUnlock);
             overview.Find("Num").gameObject.SetActive(unlockedCount != 0);
             TextLabel(overview, "Num/Text", unlockedCount.ToString());
@@ -155,25 +242,197 @@ namespace ESportsClub.Club
                 add.gameObject.SetActive(open && plan == null);
                 add.interactable = ready;
                 add.gameObject.name = "Business Slot " + index;
-                TextLabel(add.transform, "Text", "无可用的商业方案");
+                TextLabel(add.transform, "Text", Copy("无可用的商业方案", "No plans available"));
                 add.transform.Find("Text").gameObject.SetActive(!ready);
                 SetClick(add, () => OpenAssign(index));
                 row.Find("BtnLock").gameObject.SetActive(!open);
-                TextLabel(row, "BtnLock/Text", $"周边室{LegacyOpeningEndorsements.SlotLevels[index]}级解锁");
+                TextLabel(row, "BtnLock/Text", Copy($"周边室{LegacyOpeningEndorsements.SlotLevels[index]}级解锁",
+                    $"Merchandise room Lv. {LegacyOpeningEndorsements.SlotLevels[index]}"));
                 row.Find("Active").gameObject.SetActive(plan != null);
                 if (plan == null)
                     return;
-                PaintProduct(row.Find("Active"), plan.Product);
+                var card = row.Find("Active");
+                PaintProduct(card, plan.Product, true);
+                var cycle = card.Find("returncycle");
+                var panel = cycle.Find("Panel");
+                if (!panel.TryGetComponent<Button>(out var inspect))
+                {
+                    inspect = panel.gameObject.AddComponent<Button>();
+                    inspect.targetGraphic = panel.GetComponent<Graphic>();
+                }
+                bool pending = schedule.Any(payment => payment.Plan == plan && payment.Report?.Pending == true);
+                var action = panel.Find("Text").GetComponent<Text>();
+                action.resizeTextForBestFit = true;
+                action.resizeTextMinSize = 13;
+                action.resizeTextMaxSize = 16;
+                action.text = pending ? Copy("查看待领", "View unclaimed") : Copy("查看期款", "View payments");
+                int count = plan.Product.Periods;
+                TextLabel(card, "returncycle", Copy($"共 {count} 期", count == 1 ? "1 payment" : $"{count} payments"));
+                SetClick(inspect, () => InspectPlan(plan));
                 var progress = row.Find("Active/days/Slider");
                 var fill = (RectTransform)progress.Find("sVlue");
                 float elapsed = Mathf.Clamp01((day - plan.Start).Days / (float)plan.Product.Days);
                 fill.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,
                     ((RectTransform)progress.Find("slider (1)")).rect.width * elapsed);
-                TextLabel(progress, "Text", $"{Math.Max(0, (plan.End - day).Days)}天");
+                TextLabel(progress, "Text", Days(Math.Max(0, (plan.End - day).Days)));
                 progress.gameObject.SetActive(true);
                 row.Find("Active/days/Panel").gameObject.SetActive(false);
                 FillPlayer(row.Find("Active/head"), league.AllPlayerMembers.FirstOrDefault(player => player.Id == plan.member), font);
             });
+        }
+
+        private void InspectPlan(LegacyOpeningEndorsements.Plan plan)
+        {
+            if (!overview.gameObject.activeInHierarchy || league.Endorsements.ActiveIn(plan.slot) != plan)
+                return;
+            // Schedule puts unclaimed reports before future installments. A repeated product has a new plan.
+            int index = Array.FindIndex(schedule, row => row.Plan == plan);
+            if (index < 0)
+                return;
+            focusedReport = null;
+            focusedPlan = plan;
+            ShowPayments(index / details.Length * details.Length);
+        }
+
+        internal void LocatePayments(LegacyOpeningEndorsements.Receipt report)
+        {
+            // Collection changes the schedule order. Locate the report again in the refreshed list.
+            int index = Array.FindIndex(schedule, row => row.Report == report);
+            if (index >= 0)
+            {
+                focusedPlan = null;
+                focusedReport = report;
+                ShowPayments(index / details.Length * details.Length);
+            }
+        }
+
+        private void ShowPayments(int first)
+        {
+            if (first < 0 || first >= schedule.Length)
+                return;
+            offset = first;
+            overview.gameObject.SetActive(false);
+            payments.gameObject.SetActive(true);
+            payments.SetAsLastSibling();
+            heading.text = Copy("投资与代言 · 期款明细", "Investments and endorsements · Payments");
+            back.GetComponentInChildren<Text>().text = Copy("返回方案", "Back to plans");
+            priorPage.GetComponentInChildren<Text>().text = Copy("上一页", "Previous");
+            nextPage.GetComponentInChildren<Text>().text = Copy("下一页", "Next");
+            priorPage.interactable = offset > 0;
+            nextPage.interactable = offset + details.Length < schedule.Length;
+            page.text = $"{offset / details.Length + 1}/{(schedule.Length - 1) / details.Length + 1}";
+            var business = league.Endorsements;
+            long pending = business.Visible(day).Where(report => report.Pending).Sum(business.Total);
+            bool available = business.FreeSlot(day) >= 0;
+            var ready = business.ReadyProducts.ToHashSet();
+            summary.text = Copy("待领合计 ", "Unclaimed ") + LegacyTitleGameSettings.FormatMoney(pending) +
+                (league.Settings.IsEmailEnabled(Email.ClubEndorsementResult)
+                    ? Copy(" · 同日到期的款项合并为一封报告，一次领取。", " · One report pays all installments due on the same day.")
+                    : Copy(" · 报告已屏蔽，屏蔽期间到期的款项无法领取。", " · Reports disabled. Payments due while disabled cannot be claimed."));
+            for (int i = 0; i < details.Length; i++)
+            {
+                bool visible = offset + i < schedule.Length;
+                details[i].gameObject.SetActive(visible);
+                reports[i].gameObject.SetActive(visible);
+                repeat[i].gameObject.SetActive(visible);
+                if (!visible)
+                    continue;
+                var row = schedule[offset + i];
+                var plan = row.Plan;
+                var report = row.Report;
+                details[i].color = plan == focusedPlan || (focusedReport != null && report == focusedReport)
+                    ? (Color)new Color32(166, 240, 101, 255) : Color.white;
+                string owner = plan.member == 0 ? Copy("投资", "Investment") : plan.nickname;
+                string status = PaymentStatus(row);
+                details[i].text = $"{plan.Product.DisplayName} · {owner} · " + Copy("开始 ", "Started ") +
+                    LegacyTitleGameSettings.FormatDate(plan.Start) + "\n" + Copy("到期 ", "Due ") +
+                    LegacyTitleGameSettings.FormatDate(row.Due) + $" · {row.Number}/{plan.Product.Periods} · " +
+                    LegacyTitleGameSettings.FormatMoney(plan.Product.Installment) + " · " + status;
+                var player = UpcomingEndorser(row);
+                bool renew = player != null && league.NeedsEndorserRenewal(player.Id, row.Due);
+                bool listed = player != null && league.ActiveListing(player.Id) != null;
+                reports[i].interactable = report != null || renew;
+                if (listed)
+                {
+                    repeat[i].interactable = league.OutgoingListingBlock(player, day).Length == 0;
+                    repeat[i].GetComponentInChildren<Text>().text = Copy("撤销挂牌", "Withdraw listing");
+                }
+                else
+                {
+                    repeat[i].interactable = available && ready.Contains(plan.Product);
+                    repeat[i].GetComponentInChildren<Text>().text = !ready.Contains(plan.Product) ? Copy("同款进行中", "Plan active") :
+                        available ? Copy("再次安排", "Plan again") : Copy("无空位", "No free slots");
+                }
+                reports[i].GetComponentInChildren<Text>().text = renew ? Copy("协商续约", "Negotiate") : report == null ? "—" :
+                    report.Pending && league.Settings.IsEmailAutoConfirmed(Email.ClubEndorsementResult)
+                        ? Copy("打开即领取", "Open & collect") : Copy("查看报告", "View report");
+            }
+        }
+
+        private string PaymentStatus(Payment row)
+        {
+            if (row.Report is { } report)
+                return report.Pending ? Copy("待领取", "Unclaimed") :
+                    Copy("已入账 ", "Paid ") + LegacyTitleGameSettings.FormatDate(new DateTime(report.paid));
+            if (row.Cancelled)
+                return Copy("离队终止", "Player left");
+            if (row.Due <= day)
+                return Copy("未出报告", "No report");
+            var listing = league.ActiveListing(row.Plan.member);
+            if (listing is { buyerId: not 0 })
+                return Copy("交割后无法领取", "Sale cancels payment");
+            return league.NeedsEndorserRenewal(row.Plan.member, row.Due)
+                ? Copy("需先续约", "Renewal needed") : listing != null ? Copy("已挂牌", "Listed") : Copy("未到期", "Upcoming");
+        }
+
+        private Member UpcomingEndorser(Payment row) =>
+            row.Report == null && row.Plan.Active && row.Due > day && row.Plan.member != 0
+                ? league.AllPlayerMembers.FirstOrDefault(player => player.Id == row.Plan.member) : null;
+
+        internal void RefreshPayments()
+        {
+            RefreshOverview();
+            ShowPayments(offset);
+        }
+
+        private void PaymentAction(int index, bool reportColumn)
+        {
+            if (!payments.gameObject.activeInHierarchy || offset + index >= schedule.Length)
+                return;
+            var row = schedule[offset + index];
+            if (reportColumn && row.Report is { } report)
+            {
+                ReportRequested?.Invoke(report);
+                return;
+            }
+            if (UpcomingEndorser(row) is { } player &&
+                (reportColumn ? league.NeedsEndorserRenewal(player.Id, row.Due) : league.ActiveListing(player.Id) != null))
+                ContractRequested?.Invoke(player, !reportColumn);
+            else if (!reportColumn)
+                RepeatPlan(index);
+        }
+
+        internal bool RepeatFromReport(LegacyOpeningEndorsements.Receipt report, int index, Action cancel)
+        {
+            int free = league.Endorsements.FreeSlot(day);
+            var product = league.Endorsements.RepeatProduct(report, index, day);
+            if (free < 0 || product == null)
+                return false;
+            OpenAssign(free, product);
+            cancelReportPlan = cancel;
+            return true;
+        }
+
+        private void RepeatPlan(int index)
+        {
+            if (!payments.gameObject.activeInHierarchy || offset + index >= schedule.Length)
+                return;
+            var product = schedule[offset + index].Plan.Product;
+            int free = league.Endorsements.FreeSlot(day);
+            if (free < 0 || !league.Endorsements.ReadyProducts.Contains(product))
+                return;
+            // The former endorser may have left. A new deal always needs an explicit player choice.
+            OpenAssign(free, product);
         }
 
         private void OpenUnlock()
@@ -193,7 +452,10 @@ namespace ESportsClub.Club
                 var button = buy.Find("BtnBuy").GetComponent<Button>();
                 bool unlocked = league.Endorsements.IsUnlocked(product);
                 button.interactable = league.Endorsements.CanUnlock(product);
-                TextLabel(button.transform, "Text", unlocked ? "已解锁" : "解锁");
+                TextLabel(button.transform, "Text", unlocked ? Copy("已解锁", "Unlocked") : Copy("解锁", "Unlock"));
+                var notice = buy.Find("NoEnough").GetComponentInChildren<Text>(true);
+                if (notice != null)
+                    notice.text = Copy("信用币不足", "Not enough credits");
                 buy.Find("NoEnough").gameObject.SetActive(!unlocked && !button.interactable);
                 row.name = $"Unlock Product {product.Id}";
                 SetClick(button, () => ReviewCredit(product));
@@ -206,11 +468,11 @@ namespace ESportsClub.Club
                 return;
             toUnlock = product;
             var pane = spend.transform.parent;
-            TextLabel(creditEntry, "name", "解锁商业方案");
+            TextLabel(creditEntry, "name", product.DisplayName);
             TextLabel(creditEntry, "cost", $"-{product.Credit}");
-            TextLabel(pane, "total/cost", LegacyTitleGameSettings.FormatMoney(-product.Credit));
-            TextLabel(pane, "title", "确认支出");
-            TextLabel(pane, "current/text", "当前信用币");
+            TextLabel(pane, "total/cost", $"-{product.Credit}");
+            TextLabel(pane, "title", Copy("确认支出信用币", "Confirm credit cost"));
+            TextLabel(pane, "current/text", Copy("当前信用币", "Available credits"));
             TextLabel(pane, "current/finance", league.Communication.AvailableCredit.ToString());
             credit.SetAsLastSibling();
             credit.gameObject.SetActive(true);
@@ -225,14 +487,40 @@ namespace ESportsClub.Club
             changed();
         }
 
-        private void OpenAssign(int index)
+        private void OpenAssign(int index, Product previous = null)
         {
+            reviewingPlayer = false;
+            cancelReportPlan = null;
             slot = index;
-            selected = null;
+            fromPayments = previous != null;
+            selected = previous;
             member = 0;
             assignedProducts.Reset();
             Activate(assign);
             RefreshAssign();
+        }
+
+        internal void SuspendAssignment()
+        {
+            if (!assign.gameObject.activeInHierarchy)
+                return;
+            reviewingPlayer = true;
+            assign.gameObject.SetActive(false);
+        }
+
+        internal void ResumeAssignment()
+        {
+            if (!reviewingPlayer || !IsOpen)
+                return;
+            reviewingPlayer = false;
+            assign.gameObject.SetActive(true);
+            // The contract screen can change the lineup, listing, salary and cash before this plan starts.
+            if (!league.AllPlayerMembers.Any(player => player.Id == member))
+                member = 0;
+            RefreshAssign();
+            var card = playerCards.FirstOrDefault(row => row.gameObject.activeInHierarchy && row.Find("Bg/select").gameObject.activeSelf);
+            if (card != null)
+                card.GetComponent<Button>().Select();
         }
 
         private void RefreshAssign()
@@ -240,6 +528,8 @@ namespace ESportsClub.Club
             var catalog = league.Endorsements.ReadyProducts;
             if (selected != null && (!catalog.Contains(selected) || !assignedProducts.Matches(selected)))
                 selected = null;
+            if (fromPayments && selected != null)
+                catalog = catalog.OrderByDescending(product => product == selected);
             assignedProducts.Show(catalog, (row, product) =>
             {
                 row.Find("Active/Buy").gameObject.SetActive(false);
@@ -251,9 +541,51 @@ namespace ESportsClub.Club
             if (selected?.RequiresPlayer == true)
                 RefreshPlayers();
             string warning = selected == null ? "" : league.Endorsements.StartBlock(slot, selected, member, day);
-            TextLabel(assign, "bg/warning", warning);
-            assign.Find("bg/warning").gameObject.SetActive(warning.Length > 0);
+            var notice = assign.Find("bg/warning").GetComponent<Text>();
+            notice.raycastTarget = false;
+            notice.resizeTextForBestFit = true;
+            notice.resizeTextMinSize = 13;
+            notice.resizeTextMaxSize = 19;
+            notice.supportRichText = false;
+            notice.text = selected == null || warning.Length > 0 ? warning : Quote(selected);
+            notice.gameObject.SetActive(notice.text.Length > 0);
+            start.GetComponentInChildren<Text>(true).text = selected == null ? Copy("确认", "Confirm") :
+                selected.RequiresPlayer ? Copy("确认代言", "Start endorsement") : Copy("确认投资", "Invest now");
             start.interactable = selected != null && warning.Length == 0;
+        }
+
+        private string Quote(Product product)
+        {
+            string cost = product.CostType switch
+            {
+                LegacyOpeningEndorsements.Input.CostMoney => Copy("扣后余额 ", "Balance after cost ") +
+                    LegacyTitleGameSettings.FormatMoney(league.Balance - product.Cost),
+                LegacyOpeningEndorsements.Input.CostFans => Copy("扣后粉丝 ", "Fans left ") +
+                    (league.Endorsements.Fans(league.AllPlayerMembers.First(player => player.Id == member), day) - product.Cost),
+                LegacyOpeningEndorsements.Input.CostEndurance => Copy("扣后耐力 ", "Stamina left ") +
+                    (league.AllPlayerMembers.First(player => player.Id == member).Draft.Endurance - product.Cost),
+                LegacyOpeningEndorsements.Input.CostLowEmotion => Copy("可能低落 ", "Possible low mood · ") + Days(product.Cost),
+                _ => Copy("士气 ", "Morale ") + $"-{product.Cost}"
+            };
+            string dates = string.Join(" / ", Enumerable.Range(1, product.Periods)
+                .Select(n => LegacyTitleGameSettings.FormatDate(product.Due(day, n))));
+            string terms = league.Settings.IsEmailEnabled(Email.ClubEndorsementResult)
+                ? Copy("每期 ", "Per payment ") + LegacyTitleGameSettings.FormatMoney(product.Installment) + " · " + dates
+                : Copy("报告已屏蔽，到期时若仍屏蔽将无法领取。", "Reports disabled. Enable by the due date to collect.");
+            if (product.RequiresPlayer)
+            {
+                var listing = league.ActiveListing(member);
+                if (listing is { buyerId: not 0 })
+                    terms += Copy(" · 明日交割将失去期款，续约不会撤牌", " · Sale tomorrow cancels payment even if renewed");
+                else
+                {
+                    if (listing != null)
+                        terms += Copy(" · 已挂牌，离队将终止代言", " · Listed. Departure ends the deal");
+                    if (league.NeedsEndorserRenewal(member, product.Due(day, product.Periods)))
+                        terms += Copy(" · 不续约将失去期款，点头像协商", " · Renew to keep payment. Click the portrait to negotiate.");
+                }
+            }
+            return $"{product.DisplayName} · {cost}\n{terms}";
         }
 
         private void RefreshPlayers()
@@ -273,6 +605,8 @@ namespace ESportsClub.Club
                 row.name = $"Endorser {player.Id}";
                 SetClick(row.GetComponent<Button>(), () =>
                 {
+                    if (!row.gameObject.activeInHierarchy)
+                        return;
                     member = player.Id;
                     RefreshAssign();
                     openPlayer(player);
@@ -282,43 +616,97 @@ namespace ESportsClub.Club
 
         private void StartPlan()
         {
-            if (!assign.gameObject.activeSelf || !league.Endorsements.TryStart(slot, selected, member, day))
+            if (!assign.gameObject.activeInHierarchy)
                 return;
+            if (!league.Endorsements.TryStart(slot, selected, member, day))
+            {
+                RefreshAssign();
+                return;
+            }
+            cancelReportPlan = null;
             Activate(overview);
             changed();
         }
 
-        internal static void PaintProduct(Transform card, Product product)
+        internal static Sprite ProductIcon(Product product) => Icons.Value[product.Icon];
+
+        internal static void PaintProduct(Transform card, Product product, bool showCostHint = false)
         {
-            TextLabel(card, "type", product.RequiresPlayer ? "产品代言" : "投资");
-            TextLabel(card, "product", product.Name);
-            card.Find("product/Icon").GetComponent<Image>().sprite = Icons.Value[product.Icon];
-            TextLabel(card, "level", $"等级{product.Level}");
-            TextLabel(card, "require", "要求");
-            TextLabel(card, "require/text", product.MinFans == 0 ? "-" : $"选手粉丝数大于{product.MinFans}");
-            TextLabel(card, "returncycle", "回报周期");
+            TextLabel(card, "type", product.RequiresPlayer ? Copy("产品代言", "Endorsement") : Copy("投资", "Investment"));
+            TextLabel(card, "product", product.DisplayName);
+            card.Find("product/Icon").GetComponent<Image>().sprite = ProductIcon(product);
+            TextLabel(card, "level", Copy($"等级{product.Level}", $"Level {product.Level}"));
+            TextLabel(card, "require", Copy("要求", "Requires"));
+            TextLabel(card, "require/text", product.MinFans == 0 ? "-" : Copy($"至少{product.MinFans}名粉丝", $"{product.MinFans}+ fans"));
+            TextLabel(card, "returncycle", Copy("回报期数", "Payments"));
             TextLabel(card, "returncycle/Panel/Text", product.Periods.ToString());
-            TextLabel(card, "days", product.RequiresPlayer ? "代言时间" : "投资时间");
-            TextLabel(card, "days/Panel/Text", $"{product.Days}天");
+            TextLabel(card, "days", product.RequiresPlayer ? Copy("代言时间", "Term") : Copy("投资时间", "Duration"));
+            TextLabel(card, "days/Panel/Text", Days(product.Days));
             card.Find("days/Panel").gameObject.SetActive(true);
-            TextLabel(card, "Income", "回报");
+            TextLabel(card, "Income", Copy("总回报", "Total return"));
             TextLabel(card, "Income/CostMoney/value", LegacyTitleGameSettings.FormatMoney(product.Revenue));
-            TextLabel(card, "cost", "花费");
+            TextLabel(card, "cost", Copy("花费", "Cost"));
             var costRoot = card.Find("cost");
+            string costName = product.CostType == LegacyOpeningEndorsements.Input.CostMoral
+                ? "CostMorale" : product.CostType.ToString();
             foreach (Transform cost in costRoot)
                 if (cost.name.StartsWith("Cost", StringComparison.Ordinal))
-                    cost.gameObject.SetActive(string.Equals(cost.name,
-                        product.CostType == LegacyOpeningEndorsements.Input.CostMoral ? "CostMorale" : product.CostType.ToString(),
-                        StringComparison.Ordinal));
-            var costText = costRoot.GetComponentsInChildren<Text>()
-                .FirstOrDefault(label => label.name == "value");
+                    cost.gameObject.SetActive(cost.name == costName);
+            var field = costRoot.Find(costName);
+            if (showCostHint)
+            {
+                // The original empty cost button must not swallow clicks intended for the plan row.
+                if (field.TryGetComponent<Button>(out var costButton))
+                    costButton.enabled = false;
+                if (!field.TryGetComponent<LegacySponsorSigningHint>(out var hint))
+                    hint = field.gameObject.AddComponent<LegacySponsorSigningHint>();
+                hint.BindCost(card, costRoot.GetComponent<Text>().font, CostHint(product));
+            }
+            var costText = field.Find("value")?.GetComponent<Text>();
+            if (product.CostType == LegacyOpeningEndorsements.Input.CostEndurance && costText == null)
+            {
+                field.Find("UISizeBar").gameObject.SetActive(false);
+                costText = Label("value", field, costRoot.GetComponent<Text>().font, "", 18,
+                    new Vector2(.34f, 0), Vector2.one, TextAnchor.MiddleLeft);
+            }
             if (costText != null)
+            {
+                if (product.CostType == LegacyOpeningEndorsements.Input.CostLowEmotion)
+                {
+                    costText.resizeTextForBestFit = true;
+                    costText.resizeTextMinSize = 13;
+                    costText.resizeTextMaxSize = 18;
+                }
                 costText.text = product.CostType switch
                 {
                     LegacyOpeningEndorsements.Input.CostMoney => LegacyTitleGameSettings.FormatMoney(product.Cost),
-                    LegacyOpeningEndorsements.Input.CostLowEmotion => $"低落{product.Cost}天",
+                    LegacyOpeningEndorsements.Input.CostEndurance => Copy($"{product.Cost} 点耐力", $"{product.Cost} stamina"),
+                    LegacyOpeningEndorsements.Input.CostLowEmotion => Copy($"可能低落{product.Cost}天", $"Possible low mood · {Days(product.Cost)}"),
                     _ => product.Cost.ToString()
                 };
+            }
+        }
+
+        private static string CostHint(Product product)
+        {
+            int amount = product.Cost;
+            if (product.CostType == LegacyOpeningEndorsements.Input.CostMoney)
+            {
+                string money = LegacyTitleGameSettings.FormatMoney(amount);
+                return Copy($"开始时扣除俱乐部资金 {money}，解锁只消耗信用币。",
+                    $"Starting costs the club {money}. Unlocking only uses credits.");
+            }
+            return product.CostType switch
+            {
+                LegacyOpeningEndorsements.Input.CostFans => Copy($"开始时选手失去 {amount} 名粉丝。",
+                    amount == 1 ? "The player loses 1 fan at the start." : $"The player loses {amount} fans at the start."),
+                LegacyOpeningEndorsements.Input.CostEndurance => Copy($"开始时消耗选手 {amount} 点耐力。",
+                    $"The player spends {amount} stamina at the start."),
+                LegacyOpeningEndorsements.Input.CostMoral => Copy($"开始时选手基础士气降低 {amount} 点。",
+                    $"The player's base morale drops by {amount} at the start."),
+                _ => Copy($"开始时选手可能陷入低落，持续 {Days(amount)}。",
+                    $"The player may experience low mood for {Days(amount)} when the plan starts.")
+            };
         }
 
         internal static void FillPlayer(Transform portrait, Member player, Font font)
@@ -411,7 +799,7 @@ namespace ESportsClub.Club
                 empty.gameObject.SetActive(visible.Length == 0);
                 rows.Show(visible.Length, (row, index) =>
                 {
-                    PaintProduct(row.Find("Active"), visible[index]);
+                    PaintProduct(row.Find("Active"), visible[index], true);
                     paint(row, visible[index]);
                 });
             }

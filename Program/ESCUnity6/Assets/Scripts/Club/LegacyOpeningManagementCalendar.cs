@@ -7,25 +7,26 @@ namespace ESportsClub.Club
         internal void AdvanceManagementDay(DateTime day)
         {
             bool isFps = GameType == LegacyOpeningConfig.Game.FPS;
-            if (!isFps)
-                CupRegistration.ProcessDay(day);
+            CupRegistration.ProcessDay(day);
             AdvanceAiMatchesThrough(day);
             if (!isFps)
             {
                 AdvancePromotionThrough(day);
                 AdvanceWinterPromotionThrough(day);
-                AdvanceOpeningCupThrough(day);
-                AdvanceWorldCupRewardsThrough(day);
             }
             else if (day >= RegularSeasonEndDate)
                 AdvancePromotionThrough(day);
+            AdvanceOpeningCupThrough(day);
+            if (isFps)
+                AdvanceWorldCupCareerThrough(day);
+            AdvanceWorldCupRewardsThrough(day);
             AdvanceLeagueResultMail(day);
             AdvanceRetirements(day);
             MatchMail.AdvanceThrough(day);
             Publicity.Advance(day);
             AdvanceLeagueSponsors(day);
             IssueLeagueSponsorOffer(day);
-            if (!isFps && (day.Day == 1 || day.Month == 1))
+            if (day.Day == 1 || day.Month == 1)
                 CupSponsors.ProcessCalendarDay(day);
             Construction.AdvanceThrough(day);
             FacilityMaintenance.ProcessDay(day);
@@ -43,7 +44,9 @@ namespace ESportsClub.Club
             if (!isFps)
                 ProcessWinterTransferWindow(day);
             TeamRelations.AdvanceThrough(day);
-            if (!isFps)
+            if (isFps)
+                FpsResearch.AdvanceThrough(day);
+            else
             {
                 MemberEvents.AdvanceThrough(day);
                 Communication.AdvanceThrough(day);

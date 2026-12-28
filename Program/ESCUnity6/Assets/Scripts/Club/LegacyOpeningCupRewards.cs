@@ -15,16 +15,18 @@ namespace ESportsClub.Club
             internal sealed class Cup
             {
                 internal readonly int Id, Entrants;
-                internal readonly string Name, Type;
+                internal readonly string Name, Type, Icon;
                 private readonly float[] cashRates;
                 private readonly long prizePool;
+                internal long TotalPrize => prizePool;
                 private readonly bool finalKnockout;
                 private readonly int[] tierPoints;
 
                 internal Cup(int id, string name, string type, int entrants, long prizePool, float[] cashRates,
-                    bool finalKnockout, int[] tierPoints)
+                    bool finalKnockout, int[] tierPoints, string icon)
                 {
                     Id = id;
+                    Icon = icon;
                     Name = name;
                     Type = type;
                     Entrants = entrants;
@@ -61,7 +63,7 @@ namespace ESportsClub.Club
 
             private readonly Dictionary<int, Cup> definitions = new();
 
-            internal Catalog(LuaTable scope)
+            internal Catalog(LuaTable scope, Game game)
             {
                 using var scores = Table(scope, "CfgCupScore", "CfgCompetition.lua");
                 using var phases = Table(scope, "CfgCupPhase", "CfgCompetition.lua");
@@ -71,7 +73,7 @@ namespace ESportsClub.Club
                 {
                     using (row)
                     {
-                        if (row.Get<string>("game") != "MOBA")
+                        if (row.Get<string>("game") != game.ToString())
                             return;
                         string context = $"CfgCup[{cupId}]";
                         string name = row.Get<string>("nameCN");
@@ -101,7 +103,8 @@ namespace ESportsClub.Club
                             rates[i] = (float)Number(bonusRates, i + 1, context + ".bonusRate");
                         if (rates.Any(rate => !(rate >= 0 && rate <= 1)))
                             throw new InvalidDataException($"{context} has an invalid cup prize rate.");
-                        definitions.Add(cupId, new Cup(cupId, name, tier, entrants, pool, rates, knockout, points));
+                        definitions.Add(cupId, new Cup(cupId, name, tier, entrants, pool, rates, knockout, points,
+                            row.Get<string>("icon")));
                     }
                 });
             }
@@ -114,27 +117,31 @@ namespace ESportsClub.Club
         internal struct Saved
         {
             public int cupId, rank;
-            public long dayTicks;
+            public long dayTicks, claimedTicks;
             public bool read, claimed;
         }
 
         internal sealed class Award
         {
             internal readonly int CupId, Rank, Points;
-            internal readonly string CupName;
+            internal readonly string CupName, Icon;
+            internal readonly long PrizePool;
             internal readonly long Cash, SponsorCash;
             internal readonly DateTime Day;
             internal bool IsRead { get; set; }
-            internal bool IsClaimed { get; set; }
+            internal DateTime? ClaimedOn { get; set; }
+            internal bool IsClaimed => ClaimedOn.HasValue;
 
-            internal Award(Catalog.Cup cup, int rank, DateTime day, long sponsorCash, bool read, bool claimed)
+            internal Award(Catalog.Cup cup, int rank, DateTime day, long sponsorCash, bool read, DateTime? claimedOn)
             {
-                (CupId, CupName, Rank, Day, IsRead, IsClaimed) = (cup.Id, cup.Name, rank, day, read, claimed);
+                (CupId, CupName, Rank, Day, IsRead, ClaimedOn) = (cup.Id, cup.Name, rank, day, read, claimedOn);
                 (Cash, SponsorCash, Points) = (checked(cup.Prize(rank) + sponsorCash), sponsorCash, cup.Points(rank));
+                (Icon, PrizePool) = (cup.Icon, cup.TotalPrize);
             }
 
             internal Saved Capture() =>
-                new() { cupId = CupId, rank = Rank, dayTicks = Day.Ticks, read = IsRead, claimed = IsClaimed };
+                new() { cupId = CupId, rank = Rank, dayTicks = Day.Ticks, read = IsRead, claimed = IsClaimed,
+                    claimedTicks = ClaimedOn?.Ticks ?? 0 };
         }
 
         private readonly LegacyOpeningLeague league;
@@ -150,28 +157,63 @@ namespace ESportsClub.Club
         internal bool HasPending => awards.Values.Any(award => !award.IsClaimed);
         internal int UnreadCount => awards.Values.Count(award => !award.IsRead);
 
+        internal Award ForEdition(int cupId, DateTime delivery) =>
+            awards.TryGetValue((cupId, delivery.Year), out var award) && award.Day == delivery.Date ? award : null;
+
         internal int? RecordedRank(int cupId, int year) =>
             awards.TryGetValue((cupId, year), out var award) ? award.Rank : null;
 
-        internal IEnumerable<Award> Visible(DateTime day) => awards.Values.Where(award =>
-            award.Day <= day.Date && (!award.IsClaimed || award.Day >= day.Date.AddDays(-30)))
+        internal Award PreviousResult(Award current) => awards.Values
+            .Where(other => other.CupId == current.CupId && other.Day < current.Day)
+            .OrderByDescending(other => other.Day).FirstOrDefault();
+
+        internal static bool InMailbox(Award award, DateTime day) =>
+            award.Day <= day.Date && (!award.IsClaimed || award.Day >= day.Date.AddDays(-30));
+
+        internal IEnumerable<Award> Visible(DateTime day) => awards.Values.Where(award => InMailbox(award, day))
             .OrderByDescending(award => award.Day).ThenBy(award => award.CupId);
+
+        // Retain the whole settlement even if no contract was selected or the letter has expired.
+        internal Award[] ResultsThrough(DateTime day) => awards.Values.Where(award => award.Day <= day.Date)
+            .OrderByDescending(award => award.Day).ThenBy(award => award.CupId).ToArray();
+
+        internal Award RecordedAward(LegacyOpeningFinanceLedger.Entry cash)
+        {
+            bool bonus = cash.kind == LegacyOpeningFinanceLedger.Kind.Sponsorship;
+            if (cash.amount <= 0 || (!bonus && cash.kind != LegacyOpeningFinanceLedger.Kind.TournamentPrize))
+                return null;
+            // Legacy rows have no edition key. Never guess between indistinguishable payments.
+            Award match = null;
+            foreach (var award in awards.Values)
+            {
+                if (award.ClaimedOn != cash.Day || cash.title != (bonus ? award.CupName + "赞助" : award.CupName) ||
+                    cash.amount != (bonus ? award.SponsorCash : award.Cash - award.SponsorCash))
+                    continue;
+                if (match != null)
+                    return null;
+                match = award;
+            }
+            return match;
+        }
 
         internal bool TryQueue(int cupId, int rank, DateTime day, long sponsorCash)
         {
             if (day.Date < league.OpeningDate || !league.Settings.IsEmailEnabled(Email.CupSecretaryEnd) ||
                 !catalog.TryFind(cupId, rank, out var definition))
                 return false;
-            return awards.TryAdd((cupId, day.Year), new Award(definition, rank, day.Date, sponsorCash, read: false, claimed: false));
+            return awards.TryAdd((cupId, day.Year), new Award(definition, rank, day.Date, sponsorCash, read: false, claimedOn: null));
         }
 
-        internal bool TryClaim(Award award)
+        internal bool TryClaim(Award award) => award != null && TryClaimOn(award, award.Day);
+
+        internal bool TryClaimOn(Award award, DateTime date)
         {
-            if (award == null || award.IsClaimed ||
+            if (award == null || award.IsClaimed || date.Date < award.Day ||
                 !awards.TryGetValue((award.CupId, award.Day.Year), out var current) || current != award)
                 return false;
-            league.CreditCupRewards(award);
-            award.IsRead = award.IsClaimed = true;
+            league.CreditCupRewards(award, date.Date);
+            award.IsRead = true;
+            award.ClaimedOn = date.Date;
             return true;
         }
 
@@ -187,10 +229,15 @@ namespace ESportsClub.Club
                     throw new InvalidDataException("Invalid cup rewards in opening checkpoint.");
 
                 long sponsorCash = league.CupSponsors.SavedPrize(saved.cupId, saved.rank, day);
-                var award = new Award(definition, saved.rank, day, sponsorCash, saved.read, saved.claimed);
+                // Before claim dates were saved, the journal always used the delivery date.
+                if (saved.claimedTicks != 0 && (!saved.claimed || saved.claimedTicks < day.Ticks ||
+                    saved.claimedTicks > checkpointDay.Date.Ticks || saved.claimedTicks % TimeSpan.TicksPerDay != 0))
+                    throw new InvalidDataException("Invalid cup reward payment date.");
+                DateTime? paid = saved.claimed ? new DateTime(saved.claimedTicks == 0 ? day.Ticks : saved.claimedTicks) : null;
+                var award = new Award(definition, saved.rank, day, sponsorCash, saved.read, paid);
                 awards.Add((award.CupId, day.Year), award);
-                if (award.IsClaimed)
-                    league.CreditCupRewards(award);
+                if (paid.HasValue)
+                    league.CreditCupRewards(award, paid.Value);
             }
         }
     }
@@ -217,12 +264,12 @@ namespace ESportsClub.Club
                 QueueCupRewards(cupId, rank, delivery);
         }
 
-        internal void CreditCupRewards(LegacyOpeningCupRewards.Award award)
+        internal void CreditCupRewards(LegacyOpeningCupRewards.Award award, DateTime paid)
         {
             _ = checked(Balance + award.Cash);
             int cupPoints = checked(CupPoints + award.Points);
-            PostCash(award.Day, LegacyOpeningFinanceLedger.Kind.TournamentPrize, award.Cash - award.SponsorCash, award.CupName);
-            PostCash(award.Day, LegacyOpeningFinanceLedger.Kind.Sponsorship, award.SponsorCash, award.CupName + "赞助");
+            PostCash(paid, LegacyOpeningFinanceLedger.Kind.TournamentPrize, award.Cash - award.SponsorCash, award.CupName);
+            PostCash(paid, LegacyOpeningFinanceLedger.Kind.Sponsorship, award.SponsorCash, award.CupName + "赞助");
             CupPoints = cupPoints;
         }
     }

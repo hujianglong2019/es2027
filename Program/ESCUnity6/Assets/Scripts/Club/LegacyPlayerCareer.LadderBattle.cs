@@ -150,6 +150,9 @@ namespace ESportsClub.Club
             }
         }
 
+        internal int PlayerHeroMastery(int hero) => HasResearchChanges ? ResearchHeroSkillLevel(hero)
+            : MatchingSkills(PlayerRole.skills, hero).Select(skill => skill.level).DefaultIfEmpty().Max();
+
         private static IEnumerable<Skill> MatchingSkills(IEnumerable<Skill> skills, int hero)
         {
             var champion = LegacyPlayerCareerDraftRules.Original.champions.Single(entry => entry.id == hero);

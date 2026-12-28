@@ -106,7 +106,8 @@ namespace ESportsClub.Editor
                         if (progress.Count > 0 && board != null && board.gameObject.activeInHierarchy)
                         {
                             var status = Bound<Text>(board, "turnTip");
-                            scoreWasVisible |= status != null && status.text.Contains("击杀") && RendersFullLabel(status);
+                            string kills = PlayerPrefs.GetInt("ESC2027.Language", 0) == 1 ? "Kills" : "击杀";
+                            scoreWasVisible |= status != null && status.text.Contains(kills) && RendersFullLabel(status);
                         }
                         yield return null;
                     }

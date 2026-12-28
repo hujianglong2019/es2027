@@ -1,10 +1,14 @@
 # FPS 正赛及五图选图
 
+## V18 的比赛行为与历史录像
+
+2026-12-28 起新比赛采用 V18。历史录像保留输入指定的版本。见[五图逐场结果、覆盖范围和复现步骤](../unity6-fps-v18.md)。下文各阶段的 V1 至 V17 数据是相应版本的历史对照。
+
 ## 俱乐部和界面
 
 - `149b72e` 修正 Win64 与编辑器旧版评分的中间精度。固定 Mirage V1 录像原有 35 个评分差一个浮点间隔，首处为第 97 步。修复后 1682 帧记录逐字节一致，比分、规则和基准摘要保持不变。见[B6 对照结果](../unity6-jun24-candidate.md#经理录像与财务)。
 - `bf11c3d` 修复教练界面将 IGL 当作 MOBA 位置查找导致 FPS 跨年档无法进入主页的问题。教练和建队页复用同一套中文位置名。已在隔离的 Win64 包从标题读回 2026 年 1 月 1 日，另存再重启核对 398 条赛果。[A2 记录](../unity6-standalone-validation.md)提到的已读变化已核对，只有重载时实际打开的第 126 场结果邮件变为已读，未代为确认。
-- 主菜单「新建」选择中国、FPS 和普通财政，进入原亚洲区乙级（31）。2017 春季内含两场友谊赛和原 22 轮 BO1 联赛，各场 08:00 开赛。
+- 主菜单选择 FPS 后按原版国家映射进入对应赛区，可从乙级、甲级或超级联赛开档。2017 春季内含两场友谊赛和原 22 轮 BO1 联赛，各场 08:00 开赛。[高级联赛开档与读档](career-entry.md#fps-甲级和超级联赛直接开档)
 - 赛前复用原 `UIPerGame` 和 `UIPerGameOverviewFps` 的日期、队徽、阵容、地图区域和开赛按钮。观战使用 `UIFpsSimMain` 的记分牌、两队人栏、日志和暂停／倍速控制，地图沿用原 `CSGame` 的正交视口尺寸。快进复用 `UIFinishMatch`，实时显示当前比分。
 - 原 `UIFpsBanPick` 处理 BO1 的三禁一选。双方交替，电脑回合沿用原 3 秒提示，玩家可手动点选或用「跳过选图」完成剩余步骤。签入版本用比赛种子生成选图顺序和自动选择。预览保留原媒体卡和历史交锋，媒体按双方首发枪法总和、10% 和 20% 原档位生成。
 - 原 `UIFPSBanPickMapSelectingItem` 在每张地图卡显示双方在该图所有战术的熟练度总和，条形宽度为总和除以 10，上限为满宽。点地图卡的 VS 图标打开原 `UIFpsTeamTacticVS`，默认我方 CT、对方 T，各自可切换。对比读取俱乐部的实际熟练度，打开时暂停当前选图回合，关闭后恢复。原 `UIFPSBanPick.AutoBanPick` 从尚未分配的地图随机抽取，熟练度仅用于展示。迁移版保留比赛种子驱动的抽取。
@@ -139,12 +143,121 @@ Steam Build 3483620 的 `InstallC4.OnUpdate`、`DefuseC4.OnUpdate` 在动作开�
 
 本机开发包及证据位于 `Program/ESCUnity6/Builds/Check-20261213-122922-717/`。`ES2027-FPS-Win64-278dc6f.zip` 的 SHA-256 为 `9d80714372a1ef8ce2fab827d7c4302488c2bb0b7ff6d364ec21f82eae250d68`。`ES2027-FPS-C3-278dc6f-verification.zip` 含发行版核对记录、逐帧结果、验收日志和包内音频清单，SHA-256 为 `de2b8015f80e8238ed0c45dbed4e1d16671141e95dffd2421f389de7527513a7`。
 
+## V5 自动购买与交战目标
+
+Steam Build 3483620 的 `CSPlayer.BuyWeapon` 在可用余额大于售价时才允许购买。自 V5 起，自动购买步枪、防弹衣、头盔和拆弹器沿用这一门槛。V1–V4 录像按各自的规则重放。
+
+原 `CanSeeEnemy.OnUpdate` 在尚无可交战目标时选择最近的对手，`CSPlayer.IsCombat` 在当前对手仍可攻击时继续交战。V5 保留当前目标，在目标阵亡、离开视线或超出原版十格交战距离时重新选敌。已对照原版生成可见列表所用的算法，五张图所有可走格点对的整数坐标视线结果一致。
+
+Unity 专项覆盖等价余额与余额多 1、近敌出现、十格边界、遮挡和目标阵亡。V5 Mirage 打出 16–14、2580 步，存档重载后逐帧摘要为 `6D443AC28F7B9C23`。历史 Mirage 仍为 16–13、1681 步，Train V4 仍复现六次投掷落点。日志和逐帧证据位于 `Program/ESCUnity6/Builds/FpsFollowup-20261214-123937/`。
+
+## V6 下包后走位
+
+V6 按 Steam Build 3483620 的 CT/T 行为树，从五张发行版地图提取掩体标记。队员走完当前战术后进入残局，T 和参与回防但未负责拆包的 CT 从包点可见的原版掩体中选位，拆包手继续前往包点。决定保枪的 CT 随机选一个 T 出生点。原版最后 20 步的撤离分支使用距离包点超过十格的最近可见格，无合适格时取最远可见格。V1–V5 按各自规则重放。
+
+原版资源核对、录像和 Unity 日志位于 `Program/ESCUnity6/Builds/FpsClutch-20261214-125157/`。五张图都打完了 V6 比赛，覆盖两处包点的有效掩体、保枪目标、撤离边界和拆包继续。Mirage 样本 16–14、1492 步，重载后的逐帧摘要为 `3B31CAD0FA73AB48`。V5 固定样本摘要仍为 `6D443AC28F7B9C23`，V1–V4 的四份历史逐帧与事件文件的 SHA-256 与上一轮相同。
+
+## V7 朝向、交战信号与捡枪
+
+新开比赛使用 V7。按原版 `ChooseHotPoint`，停在掩体或守位的选手从当前可见的热点中选方向。五张发行版地图分别有 17、6、6、8、9 个热点，按 Dust2、Cache、Mirage、Train、Inferno 排列。观战和新录像显示移动、交战或守位朝向。
+
+`CSTeam.StimulatePlayer` 向对方队发信号。常规交火只尝试通知 20 格内最近的对手，战术执行中的交火在同范围内广播，安拆包广播给对方。按原版处理距离衰减、视线拦截、战术完成门槛、局部信号冷却和保枪限制。可响应的对手沿地图路径靠近信号位置，抵达后清除目标。
+
+`SearchWeapon` 在选手周围九格找价格更高的主武器，包括击倒或换主武器时掉落的枪。第 3 步后必须已有击杀，持 AWP 的选手保留手中的枪。捡起新枪时，旧主武器留在拾取地点，钱包和购买记录沿用原值。V1–V6 录像按各自规则重放。
+
+Unity 隔离工程以同一份源码跑完五张图的 V7 对局。Mirage 样本 16–14、1555 步，记录 26 次捡枪，读档后逐帧摘要为 `C22C8E331AD6B6AC`。专项核对了无击杀门槛、原地换枪、局部信号的接收方与冷却、全局信号和朝向。观战 Play Mode 验证了实时朝向及录像。V5、V6 固定摘要和 V1–V4 的四份历史逐帧与事件文件保持一致。原版核对、验证项目文件清单及日志位于 `Program/ESCUnity6/Builds/FpsRoundBehavior-20261214-134323/`。
+
+同一隔离工程完成 Win64 开发构建，包内 149 个文件已核对 SHA-256。证据包 `ES2027-V7-Verification.zip` 含构建日志、文件清单和录像基准，SHA-256 为 `30829cf3fc490cba152dd52e2f485be06f69c53f4f697ba3c6d8c90ffdbebad3`。
+
+## V8 霰弹枪伤害
+
+FPS 从 V8 开始使用原版弹丸数。从 Steam Build 3483620 的 `resources.assets` 读取 `CfgWeapon.lua`，核对 MAG-7、Nova、Sawed-Off、XM1014 的弹丸数分别为 8、9、8、6。发行程序集的 `CSPlayer.GetWeaponDamage` 将射速抽取数量乘以配置的弹丸数，再进入命中部位、护甲和当前血量的结算。Unity 6 将该字段接入自定义购买及枪械掉落后的原有装备对象。V1–V7 录像根据存档中的规则版本重放。
+
+2026-12-14 使用 Unity 6000.3.30f1 核对四种霰弹枪的伤害倍率与普通单弹丸武器。五张图完成了包含自定义 Nova 购买的 V8 对局，记录到实际命中。Mirage 样本保存并重载后，逐帧摘要为 `DA91CC17C9AEF4CC`。V1、V5、V6、V7 的固定摘要及 FPS 赛前、暂停、结算、邮件与录像 Play Mode 回归通过。原版核对、日志和验证输入哈希位于 `Program/ESCUnity6/Builds/OfflineMigration-20261214-FpsShotgun/`。
+
+## V9 单局综合评分与必中
+
+Steam Build 3483620 的 `CSPlayer.IsHitTarget` 会在己方单局综合评分较高，且对手当局击杀数更多或已经达到四次时判定必定命中。触发后直接进入命中结算，跳过普通命中判定的随机数。综合评分取三项的平均值，三项依次为首发原始总评的平均值除以 100、开局购买完成后的人均装备价值除以 16000、当前战术熟练度加上一局消耗的熟练度。当两队评分相等时，交火走普通命中判定。
+
+Unity 6 新对局使用 V9。阵容快照同时保留五项局内能力和原始总评，错位的九折惩罚只用于局内能力。录像写入双方总评并从存档恢复，V1–V8 继续使用保存时的规则。
+
+2026-12-15 在 Unity 6000.3.30f1 隔离工程通过五图、击杀落后、4–4、评分相等、开局装备和前一局战术消耗的检查。Mirage 样本以 16–7 结束，1626 步的存档重放摘要为 `80714A157D629E6D`。历史 V1、V5–V8 固定样本继续通过。观战 Play Mode 覆盖赛前、暂停、结算、赛报和回看。另行复跑了 39 项 FPS 杯赛、MOBA 报名、中国 FPS 2018 两季和战术进度。战术进度专项在 V9 验证错位首发的总评、战术升级、对比和重放。
+
+验证入口为 `LegacyOpeningFpsReplayValidation.Run`、`LegacyLeaguePreviewValidation.RunFpsPresentation`、`LegacyLeaguePreviewValidation.RunCityCupRegistration`、`LegacyOpeningRegularSeasonValidation.ValidateFps2018` 和 `LegacyOpeningFpsTacticProgressValidation.Run`。摘要、发行程序集核对及验证输入 SHA-256 位于 `Program/ESCUnity6/Builds/OfflineMigration-20261215-FpsRoundOverall/`。Win64 重建及桌面复验列入整包验收。
+
+## V10 首枪与持续交火
+
+Steam Build 3483620 的 `CSPlayer.TickCombat` 会在锁定目标后记录每个交火步，武器尚在冷却时也继续累计。命中和爆头判定读取同一段目标记录。首次接触用首枪分支，持续交火的基础爆头率除以 5。失去目标、换目标或击杀结束都会重新开始计数。Unity 6 从 V10 起采用该规则。AWP 冷却中提前锁定新目标，等到真正开枪时会按已经持续的交火处理。V1–V9 保存各自的计数规则。
+
+发行程序集从位置指令读取首枪、持续射击和 AWP 的加成，位置指令构造时均为中性。发行资源里的 55 项 `CfgPlayerFpsSkill` 配置，运行条件均为 `WithGun_202`（发行程序集对应 AK47），效果均为 `CritChanceAdd`。技能名称与实际生效枪械可能不同，V11 沿用配置条件。
+
+2026-12-15 在 Unity 6000.3.30f1 隔离工程通过五图结算、首枪、AWP 冷却换目标和失去视野后重新锁定。Mirage V10 样本以 16–7 结束，1807 步存档重放摘要为 `7AE8685673091764`。历史 V1、V5–V9 固定样本、赛前到录像回看 Play Mode、39 项 FPS 杯赛及 MOBA 报名回归通过。验证入口为 `LegacyOpeningFpsReplayValidation.Run`、`LegacyLeaguePreviewValidation.RunFpsPresentation` 和 `LegacyLeaguePreviewValidation.RunCityCupRegistration`。原版核对、验证摘要和输入 SHA-256 位于 `Program/ESCUnity6/Builds/OfflineMigration-20261215-FpsCombatContinuity/`。
+
+## V11 已学技巧的爆头加成
+
+发行版的 55 条技巧均在使用 AK47 时触发。已学技巧的爆头加成会叠加。首枪在限制爆头率上下限前使用加成，持续交火先把这一项除以 5，再加上通用爆头增益。发行代码从选手全部已学技巧初始化效果，研发时登记的地图用于技巧档案及熟练度。V11 新比赛在阵容及录像中保存开赛时的加成，之后研发或遗忘技巧都不会改变历史录像。[FPS 技巧研发](player-development.md#fps-技巧研发)
+
+2026-12-15 使用 Unity 6000.3.30f1 通过五图结算、AK47 首枪和持续交火的爆头判定、其他武器及 V10 的对照用例。V11 Mirage 样本以 16–7 结束，1794 步的存档重放摘要为 `0E1A8A801C94902D`。V10 固定摘要继续通过，赛前、观战、结算及录像通过 Play Mode 回归。发行版核对、验证摘要与输入 SHA-256 位于 `Program/ESCUnity6/Builds/OfflineMigration-20261215-FpsSkillResearch/`。
+
+## V12 自动经济决策
+
+Steam Build 3483620 的正常开赛及回合结束流程调用 `UIFpsRoundTacticSetting.ShowTacticSetting`，该面板提供队伍战术和经济预设。个人心态、开火和推进指令的编辑器仍位于旧的 `CSUITacticSetting` 链路。发行程序集的正常赛前、回合结束和俱乐部阵容入口没有打开旧面板，首发位置指令由原构造函数初始化为均衡。
+
+V12 将 `CSTeam.ChooseRoundEcoType` 的回合选择接入双方的自动购买。判断使用队伍人均现金与存活选手的装备价值，并考虑手枪局后的胜负、赛点、分差、预计败局收入和本队强起倾向。双方按原版队序结算并分别作出决策，前一队判断时后一队的赛果尚未入账。新对局用生涯种子和队伍 ID 生成稳定的强起倾向，录像保存两个值。V1–V11 继续使用保存时的购买规则。
+
+回合设置的对手卡片会在开局和上一回合结算后显示已确定的经济预设。普通手动预设沿用原版在下一次自动结算前的保留规则。自定义购买仍只执行用户确认的当回合订单，随后从实际库存重新决定经济预设。本批沿用已有手枪局初始装备和各预设内的购买实现，逐项购买优先级继续核对。
+
+2026-12-15 使用 Unity 6000.3.30f1 在五张地图完成 V12 对局。验证了手枪局胜方的钢枪概率、长枪局经济门槛、赛点强起、队序结算、预设覆盖及购买生效。Mirage 样本以 16–7 结束，1555 步的存档重放摘要为 `392EEBDB16DADA14`。历史 V1、V5–V11 固定样本继续通过。观战 Play Mode 验证了开局及回合结算后的对手预设显示，39 项 FPS 杯赛及 MOBA 报名回归也通过。发行版核对、验证摘要与输入 SHA-256 位于 `Program/ESCUnity6/Builds/OfflineMigration-20261215-FpsAutoEconomy/`。
+
+## V13 经济预设采购
+
+V13 根据 Steam Build 3483620 的 `CSPlayer` 采购规则执行手枪局、经济局、半强起、钢枪局和长枪局的个人订单。手枪局按攻守方和辅助位分配防具、拆弹包及投掷物。经济局将下一回合的全起保留额应用到每笔消费。半强起单独判定投掷物。钢枪局在防具和守方拆弹包之后补道具。长枪局先补辅助位拆弹包和投掷物，再尝试升级主武器，最后补其他守方选手的拆弹包。采购保留发行版的严格余额比较，以及旧半甲在自动头甲升级前的处理。
+
+首次开赛前仍以初始钱包确认自定义订单。自动订单在第一步模拟执行，双方各自使用已确认的预设或本方自定义清单。换边后按攻守方重新生成手枪局的装备。已有历史录像按记录的规则版本恢复。
+
+2026-12-15 使用 Unity 6000.3.30f1 通过五图结算、五类采购、换边手枪局、自定义订单、装备与余额边界。Mirage 样本以 16–7 结束，1541 步的存档重放摘要为 `03984BA2BA6DBCC4`。V12 固定摘要 `392EEBDB16DADA14` 和既有历史录像回归通过。赛前采购、战术暂停、结算、邮件和录像通过观战 Play Mode。39 项 FPS 杯赛及 MOBA 报名回归通过。发行版核对、测试摘要与输入 SHA-256 位于 `Program/ESCUnity6/Builds/OfflineMigration-20261215-FpsPresetPurchases/`。
+
+## V14 自动派枪
+
+Steam Build 3483620 先生成同队选手的个人采购清单，再执行 `CSTeam.GiveGun`，最后按清单采购。V14 沿用该顺序，将队内代购和个人采购计入实际付款人的当局和累计支出。自定义订单使用原有清单，经济局保留库存等待下一回合。
+
+手枪局由辅助位按攻守方规则购枪交给有效枪法最高的非辅助选手，枪法相同时按首发席位取人。辅助位随后继续用默认手枪和剩余预算。钢枪局和长枪局会先检查缺主武器的队员能否自购，再从队友中找付款人。发行版的代购函数只交接手枪，买下的主武器留在付款人手里。候选付款人的余额恰好等于标价时会被选中，实际购买在严格余额检查时失败。半强起的空手枪检查发生在补发默认手枪之后。半强起、钢枪局和长枪局可将捡到的 AWP 交给狙击位，双方已有武器时互换。观战和录像会记录实际交接双方及装备。
+
+2026-12-15 使用 Unity 6000.3.30f1 验证了手枪局开场和换边、实际扣款、受赠顺序、长枪库存归属、AWP 双向交接、自定义与经济局和五张地图。Mirage 样本以 16–10 结束，1889 步重放中重建了 4 次装备交接，摘要为 `F1C90B6E5CE5D63E`。V13 固定摘要 `03984BA2BA6DBCC4` 和既有历史录像通过。观战流程、39 项 FPS 杯赛和 MOBA 报名也通过 Play Mode 回归。原程序集核对、测试摘要与输入 SHA-256 位于 `Program/ESCUnity6/Builds/OfflineMigration-20261215-FpsAutomaticGifting/`。
+
+## Unity 5 回合结算对照
+
+`Export-OriginalFpsRoundBoundaries.ps1` 在独立 Windows PowerShell 进程验证 Steam Build 3483620 程序集的 SHA-256，构造回合结算前的固定状态，直接调用发行版 `CSGame.TickRound` 和 `IsEnd`。Unity 6 的 `LegacyFpsRoundBoundaryValidation.Run` 将同一状态和种子送入 V14 `AdvanceTick`。12 个样本覆盖超时、歼灭、拆包、爆炸、首次手枪局后采购、换边手枪局、经济预设覆盖、常规赛结束及加时。每例对照结束原因、胜方、比赛结束判定、比分、连败计数、两队下局经济预设、十人余额和下一次随机数。两次原版导出的内容逐字节一致，12 例全部通过。样本把爆炸点设在选手视野之外，以固定伤害前置条件并单独比较结算。
+
+用 Windows PowerShell 运行以下命令，指向已安装的原版和隔离的 Unity 6 验证工程。
+
+```powershell
+& .\Program\ESCUnity6\Migration\Validation\Export-OriginalFpsRoundBoundaries.ps1 `
+    -SteamGameDirectory '<原版 ESports Club 目录>' -OutputPath '<输出目录>\original-boundaries.json'
+$env:ES2027_FPS_ROUND_BOUNDARIES = '<输出目录>\original-boundaries.json'
+& '<Unity 6000.3.30f1 Editor>\Unity.exe' -batchmode -quit `
+    -projectPath '<隔离验证工程>' -logFile '<输出目录>\RoundBoundaries.log' `
+    -executeMethod ESportsClub.Editor.LegacyFpsRoundBoundaryValidation.Run
+```
+
+原版固定输入及预期值、重复导出摘要、Unity 比对日志和输入清单位于 `Program/ESCUnity6/Builds/OfflineMigration-20261215-FpsRoundBoundaries/`。
+
+## V15 原版 Mirage 整场轨迹
+
+在隔离的 Unity 5.6.6f2 发行版中，以种子 1729 生成固定的 Mirage 阵容，执行正式比赛内核 `CSGame.GameInit`、`RoundInit`、`TickRound` 和终场判定。样本从攻守方确定后开始，第一队是 CT。原版以 16–4 结束，1245 步和 20 个回合。两次独立运行的十人输入、战术、逐步轨迹、结算和开局随机数记录逐字节一致。[复跑命令](../../Program/ESCUnity6/Migration/OriginalBo1/README.md#original-fps-bo1-trace)
+
+将原版实际生效的十人能力、双方战术熟练度、攻守方和强起倾向输入 Unity 6 后，V14 在第 1 步出现出生点及采购差异。原版使用 Unity 5 Mono 的随机数序列，手枪局先用 13 次浮点取样处理双方个人采购与派枪，第一个行为步再按反应顺序用 10 次整数取样选择出生点。V15 复用工程内已验证的 Unity 5 随机数实现，并复原出生点、移动路径首步及移动完成后重新锁定目标的时序。刀局与正式比赛使用同一规则版本的随机数序列。
+
+V15 与原版的两套开局战术以及前 22 步的 220 条选手记录一致，双方都在第 22 步首次开枪。最早的差异在第 23 步，原版首队 1 号位生命值 31，Unity 6 为 61。最早的位置差异在第 26 步。V15 最终比分 16–11、1910 步，后续从第 23 步对照命中判定、伤害、反应顺序及其随机数消耗。原版与 V14、V15 的整场记录归档于 `Program/ESCUnity6/Builds/OfflineMigration-20261215-FpsOriginalTrace/`。
+
+Unity 6 专项通过五图结算和生涯存档录像回放。另一个 V15 Mirage 回归样本以 16–13 结束，共 2158 步，存档重放摘要为 `6BE5EC1CAD27F0C6`。V14 的固定摘要 `F1C90B6E5CE5D63E` 及较早的固定录像复跑通过。全新隔离工程用 Windows 完整路径启动后通过刀局、观战、39 项 FPS 杯赛和 MOBA 报名 Play Mode 回归。共享原版启动工具也复现了既有 MOBA BO1 轨迹的 SHA-256。
+
 ## 待迁移
 
 - Steam 发布资源保留旧 `UITeamTacticFPSNew`、`UIFpsMapTacticEditorSetting` 和五张图的 `StreamingAssets/FpsMapEdit` 数据。实际俱乐部入口由原 `UITeamTactic`、`UIPerGame` 加载 `UIFPSTacticManagerHome`，仅绑定攻守战术研发，新增按钮为隐藏。独立 `FPSMapEdit` 场景未进入发布版 BuildSettings。原 `CSTeam.ChooseTactic` 以熟练度记录的战术 ID 从比赛地图取路线。因此未开放旧路线编辑，也未增加自定义路线存档字段。
-- 在 B6 常规包桌面验收中复核 FPS 画面和实际扬声器听感。
-- 原行为树的其余战斗与走位分支待核对。Unity 6 现有自动购买在余额等于售价时也会扣款，发行版的 `CSPlayer.BuyWeapon` 要求可用余额严格大于售价。修正该边界会改变存量录像的经济结果，归入后续经济规则版本。
-- 原 Unity 5 真实对局的同种子逐 tick 对照；专项当前验证 Unity 6 同输入重放一致性。
+- B6 的 Train、Mirage 桌面画面和系统输出录音见[候选包验收](../unity6-jun24-candidate.md)。
+- 发行版的赛后知识产出方法无调用方，已接通存档中现有材料的研发与领取。Unity 5 本地档中的知识、技巧、容量及位置指令待随原版存档导入核对。[FPS 地图理解研发](player-development.md#fps-地图理解研发)
+- 继续核对原 Unity 5 正式对局过程。当前已从固定种子和阵容取得一场 Mirage 的比赛内核轨迹，发现第 23 步起的交火差异。仍需采集 `StartGame_Normal` 的自然生涯阵容、刀局输入并扩展到其余四张地图。发行版另有 `CSGameManager.GetWinRate`，它重置赛制并走 `RoundInitTestMode`。
 
 ## V1 固定录像回归
 

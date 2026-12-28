@@ -13,10 +13,11 @@ namespace ESportsClub.Club
         {
             public readonly DateTime StartDate;
             public readonly int Seasons, DayCount;
-            public readonly long PlayerValue, MonthlySalary, Penalty, MatchBonus;
+            public readonly long PlayerValue, MonthlySalary, Penalty, MatchBonus, SeasonBonus;
             public readonly bool IsStarting;
 
-            internal Terms(DateTime startDate, int seasons, int days, long value, long salary, long penalty, bool starting = true, long matchBonus = 0)
+            internal Terms(DateTime startDate, int seasons, int days, long value, long salary, long penalty,
+                bool starting = true, long matchBonus = 0, long seasonBonus = 0)
             {
                 StartDate = startDate;
                 Seasons = seasons;
@@ -25,12 +26,16 @@ namespace ESportsClub.Club
                 MonthlySalary = salary;
                 Penalty = penalty;
                 MatchBonus = matchBonus;
+                SeasonBonus = seasonBonus;
                 IsStarting = starting;
             }
 
             public DateTime EndDate => StartDate.AddDays(DayCount);
             public DateTime RenewalWindowStart => EndDate.AddDays(-90);
-            internal Terms WithSalary(long salary) => new(StartDate, Seasons, DayCount, PlayerValue, salary, Penalty, IsStarting, MatchBonus);
+            // ContractAt keeps the existing salary through the final day, even for a same-day renewal.
+            internal DateTime PayrollStartAfter(Terms current) =>
+                StartDate > current.EndDate ? StartDate : current.EndDate.AddDays(1);
+            internal Terms WithSalary(long salary) => new(StartDate, Seasons, DayCount, PlayerValue, salary, Penalty, IsStarting, MatchBonus, SeasonBonus);
         }
 
         private readonly IReadOnlyList<int> starts, ends;
@@ -104,8 +109,9 @@ namespace ESportsClub.Club
             return (long)((Math.Min(gameWorth, 100f) + Math.Min(businessWorth, 20f)) * 10000);
         }
 
-        internal Terms CreateSignedFreeAgent(DateTime day, Terms baseTerms, int seasons, long salary, long penalty, bool starting, long matchBonus) =>
-            new(day, seasons, GetDayCount(day, seasons), baseTerms.PlayerValue, salary, penalty, starting, matchBonus);
+        internal Terms CreateSignedFreeAgent(DateTime day, Terms baseTerms, int seasons, long salary, long penalty,
+            bool starting, long matchBonus, long seasonBonus) =>
+            new(day, seasons, GetDayCount(day, seasons), baseTerms.PlayerValue, salary, penalty, starting, matchBonus, seasonBonus);
 
         internal DateTime RenewalStart(DateTime signed, Terms current)
         {

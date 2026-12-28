@@ -7625,6 +7625,9 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   timer: {fileID: 11402478}
   turnTip: {fileID: 11434284}
+  swapIcon: {fileID: 21300248, guid: 5d99c83fc9d14064d88177273bbeb0cd, type: 3}
+  lineupArrow: {fileID: 21300030, guid: 5d99c83fc9d14064d88177273bbeb0cd, type: 3}
+  lineupFrame: {fileID: 21300074, guid: 5d99c83fc9d14064d88177273bbeb0cd, type: 3}
   passLabel: {fileID: 11439432}
   manual: {fileID: 11472550}
   fullAuto: {fileID: 11439128}

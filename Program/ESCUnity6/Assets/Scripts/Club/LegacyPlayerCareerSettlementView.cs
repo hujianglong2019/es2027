@@ -31,11 +31,27 @@ namespace ESportsClub.Club
         internal LegacyPlayerCareerSettlementView(RectTransform root, Font font, Action<Func<bool>> progress) =>
             (this.root, this.font, this.progress) = (root, font, progress);
 
+        // Winning by destroying the nexus does not require a kill lead.
+        internal static string ResultHeading(bool won, int blueKills, int redKills, int gameSeconds)
+        {
+            string outcome = won ? LegacyTitleGameSettings.Localize("胜利", "Victory") :
+                LegacyTitleGameSettings.Localize("失败", "Defeat");
+            string kills = LegacyTitleGameSettings.Localize("击杀", "Kills");
+            return $"{outcome} · {kills} {blueKills}–{redKills} · {LegacyOpeningMobaSpectatorView.FormatTime(gameSeconds)}";
+        }
+
         internal void ShowResult(LegacyPlayerCareer state)
         {
             Hide();
             career = state;
             screen = Mount("match_result", "Original Player Career Match Result", root);
+            var title = TextAt(screen.transform, "Bg/Title");
+            title.text = state.CurrentPracticeResult is { } result
+                ? ResultHeading(result.Won, result.blueKills, result.redKills, result.GameSeconds)
+                : LegacyTitleGameSettings.Localize("比赛结算", "Match result");
+            title.resizeTextForBestFit = true;
+            title.resizeTextMinSize = Math.Min(14, title.fontSize);
+            title.resizeTextMaxSize = title.fontSize;
             var items = (RectTransform)screen.transform.Find("Content/Viewport/Content");
             var template = (RectTransform)items.Find("Player");
             template.gameObject.SetActive(false);
@@ -55,6 +71,7 @@ namespace ESportsClub.Club
             reward.gameObject.SetActive(firstWin.Count > 0);
             if (firstWin.Count > 0)
             {
+                TextAt(reward, "Content/Desc").text = LegacyTitleGameSettings.Localize("首胜奖励", "First win rewards");
                 var rewardText = TextAt(reward, "Content/Text");
                 rewardText.text = string.Join("\n", firstWin.Select(LegacyPlayerCareerEveningOpponentView.DescribeReward));
                 rewardText.verticalOverflow = VerticalWrapMode.Overflow;
@@ -76,8 +93,10 @@ namespace ESportsClub.Club
             items.anchoredPosition = Vector2.zero;
             var bar = Mount("receipt_bottom", "Original Player Career Result Controls", screen.transform);
             TextAt(bar.transform, "Content/Money").text = state.Money.ToString("N0", CultureInfo.InvariantCulture);
-            TextAt(bar.transform, "Content/Date").text = LegacyTitleGameSettings.FormatDate(state.Date) + (state.IsQualifierMatch ? "    上午" : "    晚上");
+            TextAt(bar.transform, "Content/Date").text = LegacyTitleGameSettings.FormatDate(state.Date) + "    " +
+                (state.IsQualifierMatch ? LegacyTitleGameSettings.Localize("上午", "Morning") : LegacyTitleGameSettings.Localize("晚上", "Evening"));
             finish = bar.GetComponentInChildren<Button>(true);
+            finish.GetComponentInChildren<Text>(true).text = LegacyTitleGameSettings.Localize("返回", "Back");
             finish.name = "Confirm Player Career Match Result";
             finish.gameObject.SetActive(true);
             finish.onClick.AddListener(Confirm);
@@ -114,11 +133,12 @@ namespace ESportsClub.Club
             if (newDay)
                 PlayCalendarCue("calendar_turn");
             var dateLabel = TextAt(timePanel.transform, "Content/Date");
-            dateLabel.text = $"{state.Date.Month}月{state.Date.Day}日";
+            dateLabel.text = LegacyTitleGameSettings.Localize($"{state.Date.Month}月{state.Date.Day}日", LegacyTitleGameSettings.FormatShortDate(state.Date));
             // Keep the original evening offset clear of the larger Chinese time label in the Unity 6 font.
             if (evening)
                 dateLabel.rectTransform.anchoredPosition += Vector2.up * 32f;
-            TextAt(timePanel.transform, "Content/Text").text = newDay ? "上午" : evening ? "晚上" : "中午";
+            TextAt(timePanel.transform, "Content/Text").text = newDay ? LegacyTitleGameSettings.Localize("上午", "Morning") :
+                evening ? LegacyTitleGameSettings.Localize("晚上", "Evening") : LegacyTitleGameSettings.Localize("中午", "Noon");
             timePanel.transform.Find("Bg/Moon").gameObject.SetActive(evening);
             timePanel.transform.Find("Bg/Sun").gameObject.SetActive(!evening);
             Tick(0f);
@@ -127,7 +147,7 @@ namespace ESportsClub.Club
         private void BindCalendar(DateTime day)
         {
             var calendar = dayPanel.transform.Find("Days");
-            TextAt(dayPanel.transform, "Month").text = $"{day.Month}月";
+            TextAt(dayPanel.transform, "Month").text = LegacyTitleGameSettings.Localize($"{day.Month}月", day.ToString("MMM", CultureInfo.InvariantCulture));
             const string weekdays = "日一二三四五六";
             for (int index = 0; index < calendar.childCount; index++)
             {
@@ -135,7 +155,7 @@ namespace ESportsClub.Club
                 DateTime date = day.AddDays(index - 4);
                 column.anchoredPosition = new Vector2(200 * (index - 3), 0);
                 TextAt(column, "Day").text = date.Day.ToString(CultureInfo.InvariantCulture);
-                TextAt(column, "Week").text = $"周{weekdays[(int)date.DayOfWeek]}";
+                TextAt(column, "Week").text = LegacyTitleGameSettings.Localize($"周{weekdays[(int)date.DayOfWeek]}", date.ToString("ddd", CultureInfo.InvariantCulture));
                 column.Find("Icon").gameObject.SetActive(false);
             }
         }
@@ -237,10 +257,10 @@ namespace ESportsClub.Club
             if (!heroes.gameObject.activeSelf)
                 return;
             specific.gameObject.SetActive(true);
-            TextAt(specific, "Text").text = "英雄理解";
+            TextAt(specific, "Text").text = LegacyTitleGameSettings.Localize("英雄理解", "Hero knowledge");
             TextAt(specific, "Understand").text = $"+{career.PracticeUnderstandingReward}";
             var hero = LegacyPlayerCareer.Training.heroes.Single(item => item.id == career.PracticeRewardHero);
-            TextAt(specific, "Hero/Name").text = hero.name;
+            TextAt(specific, "Hero/Name").text = hero.DisplayName;
             TextAt(specific, "Hero/UnderstandCount").text = career.HeroUnderstanding(hero.id).ToString(CultureInfo.InvariantCulture);
             specific.Find("Hero/Icon").GetComponent<Image>().sprite = Resources.Load<Sprite>(hero.portrait);
             specific.Find("Hero/Level").gameObject.SetActive(false);

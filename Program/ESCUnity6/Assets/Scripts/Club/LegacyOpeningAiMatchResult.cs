@@ -15,9 +15,9 @@ namespace ESportsClub.Club
         {
             public readonly int MemberId, Kills, Deaths, Assists;
 
-            internal MemberKda(int memberId, int kills, int deaths, int assists)
+            internal MemberKda(int memberId, int kills, int deaths, int assists, bool fps = false)
             {
-                if (memberId <= 0 || (uint)kills >= 30 || (uint)deaths >= 30 || (uint)assists >= 30)
+                if (memberId <= 0 || (uint)kills >= (fps ? 40 : 30) || (uint)deaths >= 30 || (uint)assists >= 30)
                     throw new InvalidDataException("Invalid AI match player statistics.");
                 (MemberId, Kills, Deaths, Assists) = (memberId, kills, deaths, assists);
             }
@@ -31,11 +31,11 @@ namespace ESportsClub.Club
         public IReadOnlyList<MemberKda> Team2Players { get; }
 
         internal LegacyOpeningAiMatchResult(LegacyRegularSchedule.Fixture fixture, int winnerSide, WinType type,
-            MemberKda[] team1, MemberKda[] team2, int losingWins = 0)
+            MemberKda[] team1, MemberKda[] team2, int losingWins = 0, bool fps = false)
         {
-            bool blueScored = winnerSide == 0 || losingWins > 0;
-            int minType = blueScored ? (int)WinType.WinBig : (int)WinType.LoseBig;
-            int maxType = blueScored ? (int)WinType.WinSmall : (int)WinType.LoseSmall;
+            bool winCategory = winnerSide == 0 || (!fps && losingWins > 0);
+            int minType = winCategory ? (int)WinType.WinBig : (int)WinType.LoseBig;
+            int maxType = winCategory ? (int)WinType.WinSmall : (int)WinType.LoseSmall;
             if (!LegacyOpeningLeague.SupportsMobaSeries(fixture.MatchType) || (uint)losingWins > fixture.MatchType / 2 ||
                 (uint)winnerSide > 1 || (int)type < minType || (int)type > maxType ||
                 team1.Length != LegacyOpeningMobaTactics.StarterCount || team2.Length != LegacyOpeningMobaTactics.StarterCount ||
@@ -66,18 +66,18 @@ namespace ESportsClub.Club
                 team2 = Pack(result.Team2Players);
             }
 
-            internal LegacyOpeningAiMatchResult Restore(LegacyRegularSchedule.Fixture fixture)
+            internal LegacyOpeningAiMatchResult Restore(LegacyRegularSchedule.Fixture fixture, bool fps = false)
             {
                 if (fixture.Date.Ticks != fixtureTicks || fixture.SeasonId != seasonId || fixture.MatchId != matchId ||
                     fixture.ScheduledClub1Id != club1Id || fixture.ScheduledClub2Id != club2Id)
                     throw new InvalidDataException("The saved AI result does not match the regular fixture.");
-                return new LegacyOpeningAiMatchResult(fixture, winnerSide, winType, Unpack(team1), Unpack(team2), losingWins);
+                return new LegacyOpeningAiMatchResult(fixture, winnerSide, winType, Unpack(team1, fps), Unpack(team2, fps), losingWins, fps);
             }
 
             private static int[] Pack(IEnumerable<MemberKda> players) =>
                 players.SelectMany(player => new[] { player.MemberId, player.Kills, player.Deaths, player.Assists }).ToArray();
 
-            private static MemberKda[] Unpack(int[] stats)
+            private static MemberKda[] Unpack(int[] stats, bool fps)
             {
                 if (stats?.Length != LegacyOpeningMobaTactics.StarterCount * 4)
                     throw new InvalidDataException("A saved AI match needs both five-player lineups.");
@@ -85,7 +85,7 @@ namespace ESportsClub.Club
                 for (int i = 0; i < players.Length; i++)
                 {
                     int index = i * 4;
-                    players[i] = new MemberKda(stats[index], stats[index + 1], stats[index + 2], stats[index + 3]);
+                    players[i] = new MemberKda(stats[index], stats[index + 1], stats[index + 2], stats[index + 3], fps);
                 }
                 return players;
             }
@@ -113,7 +113,7 @@ namespace ESportsClub.Club
             RequireStage(OpeningStage.Confirmed);
             if (GameType == LegacyOpeningConfig.Game.FPS)
                 return AdvanceFpsAiMatchesThrough(day);
-            int counted = AdvanceAiMatchesThrough(RegularFixtures, day);
+            int counted = AdvanceMobaOpeningAiMatchesThrough(day);
             var active = GetActiveRegularFixtures(day);
             foreach (var schedule in GetSummerWorldSchedules(day).Concat(GetSpring2018WorldSchedules(day))
                 .Concat(GetSummer2018WorldSchedules(day)).Concat(GetSpring2019WorldSchedules(day))
@@ -142,6 +142,24 @@ namespace ESportsClub.Club
             counted += AdvanceCareerAiMatchesThrough(day);
             AdvanceWorldCupCareerThrough(day);
             return counted;
+        }
+
+        private int AdvanceMobaOpeningAiMatchesThrough(DateTime day)
+        {
+            int counted = AdvanceAiMatchesThrough(RegularFixtures, day);
+            if (StartsInHigherLeague)
+                foreach (var schedule in GetDomesticRegularSchedules(GetDomesticFixturesOn, OpeningDate))
+                    if (!ReferenceEquals(schedule, RegularFixtures))
+                        AdvanceAiMatchesThrough(schedule, day);
+            return counted;
+        }
+
+        internal void RestoreMobaOpeningAiResults(IEnumerable<LegacyOpeningAiMatchResult.Saved> saved, DateTime day)
+        {
+            if (StartsInHigherLeague)
+                RestoreWorldAiResults(GetDomesticRegularSchedules(GetDomesticFixturesOn, OpeningDate), saved, day);
+            else
+                RestoreAiResults(RegularFixtures, saved, day);
         }
 
         private int AdvanceAiMatchesThrough(IReadOnlyList<LegacyRegularSchedule.Fixture> schedule, DateTime day)
@@ -244,7 +262,11 @@ namespace ESportsClub.Club
         private LegacyOpeningAiMatchResult SimulateAiMatch(LegacyRegularSchedule.Fixture fixture) =>
             SimulateAiMatch(fixture, ResolveFixtureClub(fixture.ScheduledClub1Id), ResolveFixtureClub(fixture.ScheduledClub2Id));
 
-        private LegacyOpeningAiMatchResult SimulateAiMatch(LegacyRegularSchedule.Fixture fixture, LeagueTeam first, LeagueTeam second)
+        private LegacyOpeningAiMatchResult SimulateAiMatch(LegacyRegularSchedule.Fixture fixture, LeagueTeam first, LeagueTeam second) =>
+            SimulateAiMatchWithRules(fixture, first, second, false);
+
+        private LegacyOpeningAiMatchResult SimulateAiMatchWithRules(LegacyRegularSchedule.Fixture fixture, LeagueTeam first,
+            LeagueTeam second, bool fpsCup)
         {
             first = GetAiRosterOn(first, fixture.Date.Date.AddDays(-1));
             second = GetAiRosterOn(second, fixture.Date.Date.AddDays(-1));
@@ -261,6 +283,17 @@ namespace ESportsClub.Club
 
                 // EMMatch.EndAIMatch consumes one Utility.Random(0, WinCount), even for BO1's only losing score of zero.
                 int losingWins = gameRandom.Next() % (fixture.MatchType / 2 + 1);
+                if (fpsCup)
+                {
+                    // FPS BO1 draws a win category. Series use the signed map margin.
+                    int margin = fixture.MatchType / 2 + 1 - losingWins;
+                    int category = fixture.MatchType == 1 ? gameRandom.Next() % 3 : Math.Min(margin, 3) % 3;
+                    int outcome = (winnerSide == 0 ? 0 : 4) + (category == 0 ? 0 : 3 - category);
+                    var stats = SimulateFpsAiKda(fixture, first.Members, second.Members).Select(row =>
+                        new LegacyOpeningAiMatchResult.MemberKda(row.MemberId, row.Kills, row.Deaths, row.Assists, fps: true)).ToArray();
+                    return new LegacyOpeningAiMatchResult(fixture, winnerSide, (LegacyOpeningAiMatchResult.WinType)outcome,
+                        stats[..5], stats[5..], losingWins, fps: true);
+                }
                 if (winnerSide == 0)
                     UnityRandom.Range(0, 3); // The original rolls a provisional win type before assigning the final one.
                 var winType = (LegacyOpeningAiMatchResult.WinType)(winnerSide == 0 || losingWins > 0

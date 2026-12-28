@@ -70,8 +70,7 @@ namespace ESportsClub.Club
             if (Stage != OpeningStage.Confirmed || day <= aiRetirementChecksThrough)
                 return;
             aiRetirementChecksThrough = day;
-            var listed = GameType == LegacyOpeningConfig.Game.FPS ? new HashSet<int>() :
-                ContractMarket.Listings(day).Select(item => item.Player.Id).ToHashSet();
+            var listed = ContractMarket.ListedAiReserves(day);
             foreach (var (division, world) in AiRetirementLeagues())
             {
                 var schedule = GetAiRetirementFixtures(division, world, day);

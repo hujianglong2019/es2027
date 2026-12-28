@@ -13,6 +13,7 @@ namespace ESportsClub.Club
     {
         private static readonly string[] Positions = { "\u4e0a\u5355", "\u6253\u91ce", "\u4e2d\u5355", "\u5c04\u624b", "\u8f85\u52a9" };
         private readonly GameObject root;
+        private readonly Action refreshCaptions;
         private readonly ScrollRect scroll;
         private readonly Transform template;
         private readonly Text detail, times;
@@ -64,6 +65,7 @@ namespace ESportsClub.Club
             });
             confirm.GetComponentInChildren<Text>(true).text = "确定";
             portrait = Resources.Load<Sprite>("PlayerCareer/Training/blackRoleHead");
+            refreshCaptions = LegacyTitleGameSettings.BindCaptions(root);
             Hide();
         }
 
@@ -71,6 +73,7 @@ namespace ESportsClub.Club
             bool attemptReserved = false)
         {
             teams = availableTeams;
+            refreshCaptions();
             root.transform.SetAsLastSibling();
             root.SetActive(true);
             for (int index = 0; index < teams.Count; index++)
@@ -83,7 +86,8 @@ namespace ESportsClub.Club
                 rows[index].gameObject.SetActive(false);
             selected = -1;
             detail.text = "";
-            times.text = $"今天友谊赛可用次数 {remaining + (attemptReserved ? 1 : 0)}/3";
+            times.text = LegacyTitleGameSettings.Localize("今天友谊赛可用次数 ", "Friendlies available today ") +
+                $"{remaining + (attemptReserved ? 1 : 0)}/3";
             confirm.interactable = teams.Count > 0 && (attemptReserved || remaining > 0);
             if (teams.Count > 0)
                 Select(0, 0);
@@ -139,6 +143,11 @@ namespace ESportsClub.Club
             TextAt(row, "Name").text = team.name;
             row.Find("Selected").gameObject.SetActive(false);
             row.Find("Reward").gameObject.SetActive(team.rewards.Length != 0);
+            var rewardCaption = TextAt(row, "Reward/Text");
+            rewardCaption.text = LegacyTitleGameSettings.Localize("首胜", "First win");
+            rewardCaption.resizeTextForBestFit = true;
+            rewardCaption.resizeTextMinSize = Math.Min(12, rewardCaption.fontSize);
+            rewardCaption.resizeTextMaxSize = rewardCaption.fontSize;
             row.Find("Reward/Text/Get").gameObject.SetActive(defeated);
             TextAt(row, "Reward/RewardText").text = string.Join("\n", team.rewards.Select(DescribeReward));
             var roster = row.Find("Members");
@@ -148,13 +157,13 @@ namespace ESportsClub.Club
                 var card = roster.GetChild(slot);
                 card.name = $"Inspect Player Career Evening Opponent Member {member.id}";
                 TextAt(card, "Level").text = $"Lv. {member.level}";
-                TextAt(card, "Position/Text").text = Positions[member.position];
+                TextAt(card, "Position/Text").text = LegacyMobaEnglish.LaneNames(Positions)[member.position];
             }
             row.gameObject.SetActive(true);
         }
 
         internal static string DescribeReward(LegacyPlayerCareer.ThirdEveningReward reward) =>
-            $"解锁 {reward.name}·普通职业 通用技巧";
+            reward.Description;
 
         private void Select(int index, int slot)
         {
@@ -163,7 +172,7 @@ namespace ESportsClub.Club
             selected = index;
             var team = teams[index];
             Member member = team.members[slot];
-            detail.text = $"{team.name}    {member.nickname}    {Positions[member.position]}    Lv. {member.level}";
+            detail.text = $"{team.name}    {member.nickname}    {LegacyMobaEnglish.LaneNames(Positions)[member.position]}    Lv. {member.level}";
             rows[selected].Find("Selected").gameObject.SetActive(true);
         }
 

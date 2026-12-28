@@ -24,9 +24,13 @@ namespace ESportsClub.Editor
                 "The first friendly must not create a league pre-match letter.");
 
             var host = Object.FindFirstObjectByType<LegacyOpeningPreview>();
+            const string language = "ESC2027.Language";
+            bool existed = PlayerPrefs.HasKey(language);
+            int previous = PlayerPrefs.GetInt(language);
             var home = Object.Instantiate(Resources.Load<LegacyOpeningHomeView>("UI/Club/game_main"), host.transform, false);
             try
             {
+                PlayerPrefs.SetInt(language, 0);
                 Button ButtonNamed(string name) => home.GetComponentsInChildren<Button>().Single(button => button.name == name);
                 var advance = (Button)typeof(LegacyOpeningHomeView).GetField("continueButton", Internal).GetValue(home);
                 void OpenLetter(string name)
@@ -137,6 +141,10 @@ namespace ESportsClub.Editor
             }
             finally
             {
+                if (existed)
+                    PlayerPrefs.SetInt(language, previous);
+                else
+                    PlayerPrefs.DeleteKey(language);
                 Object.DestroyImmediate(home.gameObject);
             }
         }

@@ -67,7 +67,7 @@ namespace ESportsClub.Club
             }
             var result = match.Result ?? throw new InvalidOperationException("City final did not finish.");
             Debug.Log($"Preview LG tick={match.TickCount} winner={result.WinnerSide} encounters={encounters}.");
-            if (encounters < 1 || result.WinnerSide != (champion ? 0 : 1) || champion && match.TickCount != 675)
+            if (encounters < 1 || result.WinnerSide != (champion ? 0 : 1) || champion && (match.TickCount != 594 || encounters != 11))
                 throw new InvalidOperationException("Unexpected final result.");
             practiceMatchStopped = true;
             FinishPracticeMatch();
@@ -127,10 +127,11 @@ namespace ESportsClub.Club
         {
             string root = Application.persistentDataPath;
             bool champion = phase is "Preview-win" or "Preview-rollback";
+            string finalFixture = Path.Combine(Application.dataPath, "..", "Samples", "LG.json");
             if (phase == "Preview-win")
             {
                 string file = Path.Combine(root, "legacy-player-career." + Guid.NewGuid().ToString("N") + ".json");
-                File.Copy(Path.Combine(Application.dataPath, "..", "Samples", "LG.json"), file);
+                File.Copy(finalFixture, file);
                 File.SetLastWriteTimeUtc(file, DateTime.UtcNow);
             }
             while (!GetComponentsInChildren<Button>().Any(b => b.name == "Enter Career Game")) yield return null;
@@ -218,7 +219,15 @@ namespace ESportsClub.Club
             require(saved.rosterVersion == (champion ? 3483620 : 0), "The route changed roster version.");
             if (phase is "Preview-retry" or "Preview-rollback")
             {
-                if (champion) require(career.QualifierTitle == "城市冠军" && money == 20100, "Lost champion title or prize.");
+                if (champion)
+                {
+                    // Prior training and interview choices affect the balance going into the final.
+                    var before = JsonUtility.FromJson<LegacyPlayerCareer.Checkpoint>(File.ReadAllText(finalFixture));
+                    int opening = LegacyPlayerCareer.MoneyFor(before);
+                    require(before.node == "may:lg:chess" && before.rosterVersion == saved.rosterVersion &&
+                        career.QualifierTitle == "城市冠军" && money == opening + 500,
+                        $"Lost champion title or prize. Opening {opening}, restored {money}.");
+                }
                 press("Player Career Qualifier Ending Choice 0");
                 while (loadingProfile) yield return null;
                 require(career.Node.id == "may:lg:morning:6" && career.Money == money - (champion ? 500 : 0) &&
@@ -276,6 +285,11 @@ namespace ESportsClub.Club
                     yield return null;
                     continue;
                 }
+                // The calendar can replace the entire dialogue from Update this frame.
+                // Let the new canvas render before testing the actual pointer target.
+                yield return null;
+                if (node.id != career.Node.id || node.action != career.Node.action)
+                    throw new InvalidOperationException($"The story advanced without input at {node.id}.");
                 Debug.Log($"Preview step {career.Date:MM-dd} {node.id} {node.action}");
                 bool choices = node.choices is { Length: > 0 };
                 if (choices && node.id.StartsWith("may:june:live:", StringComparison.Ordinal) &&

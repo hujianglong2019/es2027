@@ -23,8 +23,18 @@ namespace ESportsClub.Simulation
         private int activeIndex = -1;
         private int turns;
 
-        public LegacyCareerChessBoard(Random random, LegacyCareerChessEventInput input)
+        internal bool HeroLinksEnabled { get; }
+        internal bool GoldBonusesEnabled { get; }
+        internal bool SkillMatchupsEnabled { get; }
+
+        public LegacyCareerChessBoard(Random random, LegacyCareerChessEventInput input) : this(random, input, true, true) { }
+
+        internal LegacyCareerChessBoard(Random random, LegacyCareerChessEventInput input, bool heroLinks, bool goldBonuses,
+            bool skillMatchups = true)
         {
+            HeroLinksEnabled = heroLinks;
+            GoldBonusesEnabled = goldBonuses;
+            SkillMatchupsEnabled = skillMatchups;
             if (random == null)
                 throw new ArgumentNullException(nameof(random));
             this.input = input ?? throw new ArgumentNullException(nameof(input));
@@ -51,7 +61,7 @@ namespace ESportsClub.Simulation
                 Actor actor = actors[index];
                 pieces[index] = new LegacyCareerChessPiece(actor.Participant, actor.Side, actor.Location,
                     actor.Action, actor.MoveRemaining, actor.TurnsTaken, actor.Health, actor.MaximumHealth, actor.Level,
-                    actor.Spirit, actor.Stress);
+                    actor.Spirit, actor.Stress, actor.SafeRounds);
             }
             return new LegacyCareerChessFrame(terrain.Name, formation, terrain.Width, terrain.Height, input.Kind,
                 input.AttackingSide, turns, activeIndex, pieces, terrain.Tiles, Outcome?.WinnerSide);
@@ -180,7 +190,7 @@ namespace ESportsClub.Simulation
             {
                 LegacyCareerChessCatalog.Slot slot = slots[actors.Count];
                 actors.Add(new Actor(player, side, slot.Location,
-                    LegacyCareerChessTerrain.Roll(random, slot.minimum, slot.maximum + 10f), slot.bonuses));
+                    LegacyCareerChessTerrain.Roll(random, slot.minimum, slot.maximum + 10f), slot.bonuses, GoldBonusesEnabled));
             }
         }
 
@@ -313,13 +323,22 @@ namespace ESportsClub.Simulation
             internal bool IsAlive => Health > 0;
             internal int MoveRemaining;
             internal int TurnsTaken;
-            internal int SafeRounds = 2;
+            internal int SafeRounds = RetreatSafeRounds;
             internal int ResetTurns;
             internal float ResetValue;
 
-            internal Actor(LegacyCareerChessParticipant participant, int side, Vector2Int position,
-                float action, float[] resetBuff)
+            private readonly bool goldBonuses;
+
+            internal float BaseAbility(int ability, int level)
             {
+                var stats = Participant.Combat;
+                return stats.Ability(ability, level) + (goldBonuses ? stats.EarnedBonus(ability, Gold) : 0);
+            }
+
+            internal Actor(LegacyCareerChessParticipant participant, int side, Vector2Int position,
+                float action, float[] resetBuff, bool goldBonuses)
+            {
+                this.goldBonuses = goldBonuses;
                 Participant = participant;
                 Side = side;
                 Location = position;

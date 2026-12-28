@@ -123,8 +123,10 @@ namespace ESportsClub.Club
 
         internal IReadOnlyList<Candidate> SeekResults(Seek seek) => scoutReports.GetValueOrDefault(seek.id) ?? Array.Empty<Candidate>();
 
+        internal bool OwnsReport(Seek seek) => seek != null && seek.delivered && seeks.Contains(seek);
+
         internal IEnumerable<Candidate> SeekCandidates(DateTime day) => scoutReports.Values.SelectMany(items => items)
-            .Where(candidate => candidate.AvailableSince <= day.Date && candidate.Expires > day.Date);
+            .Where(candidate => candidate.AvailableOn(day));
 
         internal bool TryConfirmSeek(Seek seek)
         {
@@ -136,6 +138,9 @@ namespace ESportsClub.Club
 
         internal void AdvanceSeek(DateTime day)
         {
+            foreach (var pair in prospects.ToArray())
+                if (!pair.Value.AvailableOn(day))
+                    ForgetProspect(pair.Key);
             foreach (var mission in seeks.Where(item => item.status == SeekStatus.Running))
             {
                 DateTime due = mission.Start.AddDays(SeekDays);

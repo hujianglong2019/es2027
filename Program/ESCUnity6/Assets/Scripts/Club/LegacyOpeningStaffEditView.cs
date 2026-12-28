@@ -36,6 +36,8 @@ namespace ESportsClub.Club
         private LegacyOpeningPortraitGrid gallery;
         private IdentityEdit[] edits;
         private int selectedMember;
+        private Action refreshCaptions;
+        private string defaultSecretaryLabel;
         private static readonly string[][] Portraits =
         {
             PortraitNames("secretary", 5), PortraitNames("coach", 15), PortraitNames("observers", 15),
@@ -65,6 +67,8 @@ namespace ESportsClub.Club
 
         internal void Show(LegacyOpeningLeague state, Role role)
         {
+            refreshCaptions ??= LegacyTitleGameSettings.BindCaptions(gameObject);
+            refreshCaptions();
             league = state;
             edits = league.CaptureStaffEdits();
             if (edits.Length > roster.Length)
@@ -76,6 +80,8 @@ namespace ESportsClub.Club
             for (int i = 0; i < edits.Length; i++)
             {
                 var edit = edits[i];
+                if (edit.StaffRole == Role.Secretary)
+                    continue; // No nationality dropdown for this slot. Preserve the saved sentinel.
                 if (nations.Contains(edit.Nation))
                     lastNation = edit.Nation;
                 else
@@ -102,8 +108,9 @@ namespace ESportsClub.Club
             bool isSecretary = edit.StaffRole == Role.Secretary;
             for (int i = 0; i < edits.Length; i++)
                 roster[i].selected.SetActive(i == index);
-            staffName.SetTextWithoutNotify(isSecretary && edit.Name == LegacyOpeningLeague.DefaultSecretaryName ?
-                secretaryName : edit.Name);
+            defaultSecretaryLabel = isSecretary && edit.Name == LegacyOpeningLeague.DefaultSecretaryName
+                ? LegacyTitleGameSettings.Localize(secretaryName, "Club Secretary") : null;
+            staffName.SetTextWithoutNotify(defaultSecretaryLabel ?? edit.Name);
             continentLocation.SetActive(!isSecretary);
             nationLocation.SetActive(!isSecretary);
             if (!isSecretary)
@@ -114,7 +121,9 @@ namespace ESportsClub.Club
         private void StoreSelected()
         {
             var edit = edits[selectedMember];
-            edits[selectedMember] = new IdentityEdit(edit.StaffId, edit.StaffRole, staffName.text,
+            // A portrait change alone must not turn a localized default label into a custom name.
+            string name = defaultSecretaryLabel != null && staffName.text == defaultSecretaryLabel ? edit.Name : staffName.text;
+            edits[selectedMember] = new IdentityEdit(edit.StaffId, edit.StaffRole, name,
                 edit.StaffRole == Role.Secretary ? edit.Nation : nations.Code, edit.Portrait);
         }
 

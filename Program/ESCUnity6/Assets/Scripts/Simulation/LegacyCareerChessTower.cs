@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace ESportsClub.Simulation
@@ -10,29 +11,40 @@ namespace ESportsClub.Simulation
         private Actor towerTarget;
         private float towerAction = MaximumAction;
 
+        // Preview the next target check without committing a lock during a reversible move.
+        public int TowerTargetIndex => NextTowerTarget() is Actor target ? actors.IndexOf(target) : -1;
+        public float TowerActionValue => Mathf.Min(towerAction, MaximumAction);
+
+        private Actor NextTowerTarget()
+        {
+            if (!CanFight || IsComplete || !terrain.TowerOrigin.HasValue)
+                return null;
+            if (towerTarget != null && towerTarget.IsAlive && InTowerRange(towerTarget.Location))
+                return towerTarget;
+
+            Vector2Int tower = terrain.TowerOrigin.Value;
+            Vector2 center = (Vector2)tower + Vector2.one * 0.5f;
+            Actor candidate = null;
+            float limit = TowerRange * TowerRange;
+            foreach (Actor actor in actors)
+            {
+                if (!actor.IsAlive || actor.Side != input.AttackingSide)
+                    continue;
+                float distance = ((Vector2)actor.Location - center).sqrMagnitude;
+                if (distance > limit || (candidate != null && distance == limit))
+                    continue;
+                limit = distance;
+                candidate = actor;
+            }
+            return candidate;
+        }
+
         private void UpdateTower(float deltaSeconds)
         {
             if (!CanFight || !terrain.TowerOrigin.HasValue)
                 return;
-
             Vector2Int tower = terrain.TowerOrigin.Value;
-            Vector2 center = (Vector2)tower + Vector2.one * 0.5f;
-            if (towerTarget == null || !towerTarget.IsAlive
-                || ((Vector2)towerTarget.Location - center).sqrMagnitude > TowerRange * TowerRange)
-            {
-                towerTarget = null;
-                float limit = TowerRange * TowerRange;
-                foreach (Actor actor in actors)
-                {
-                    if (!actor.IsAlive || actor.Side != input.AttackingSide)
-                        continue;
-                    float distance = ((Vector2)actor.Location - center).sqrMagnitude;
-                    if (distance > limit || (towerTarget != null && distance == limit))
-                        continue;
-                    limit = distance;
-                    towerTarget = actor;
-                }
-            }
+            towerTarget = NextTowerTarget();
 
             if (towerAction < MaximumAction)
             {
@@ -45,7 +57,7 @@ namespace ESportsClub.Simulation
             // Original tower firing suspends the queue during its animation. Only the damage and ready gauge survive it.
             towerAction = 0;
             float defense = Mathf.Max(0,
-                TalentAdjustedAbility(towerTarget, 3, towerTarget.Participant.Combat.Ability(3, towerTarget.Level)));
+                TalentAdjustedAbility(towerTarget, 3, towerTarget.BaseAbility(3, towerTarget.Level)) + LinkBonus(towerTarget, 3));
             float damage = DamageAfterTalentShields(towerTarget, TowerPower * (100 / (100 + defense)), false);
             bool killed = ApplyDamage(null, towerTarget, damage);
             LastAttack = new LegacyCareerChessAttack(1 - input.AttackingSide, -1, tower, towerTarget.Side,
@@ -53,16 +65,108 @@ namespace ESportsClub.Simulation
             CheckForOutcome();
         }
 
-        private bool InDanger(Actor actor, Vector2Int cell)
+        public bool InTowerRange(Vector2Int cell)
         {
-            bool safeArea = actor.Side == 1 ? cell.x < 2 : cell.x >= terrain.Width - 2;
-            if (safeArea)
-                return true;
             if (!terrain.TowerOrigin.HasValue)
                 return false;
             Vector2 center = (Vector2)terrain.TowerOrigin.Value + Vector2.one * 0.5f;
-            return cell.y < Mathf.FloorToInt(center.y + TowerRange)
-                && ((Vector2)cell - center).sqrMagnitude <= TowerRange * TowerRange;
+            return ((Vector2)cell - center).sqrMagnitude <= TowerRange * TowerRange;
+        }
+
+        public bool InDefenderZone(Vector2Int cell) => input.Kind != LegacyCareerChessEventKind.Teamfight &&
+            (input.AttackingSide == 1 ? cell.x < 2 : cell.x >= terrain.Width - 2);
+
+        // Danger applies to attackers. Tower centres are half-integers, so the
+        // first row excluded by the old upper bound is already outside the circle.
+        public bool InDanger(Vector2Int cell) => InDefenderZone(cell) || InTowerRange(cell);
+
+        // During combat offer only a full exit from range. Clearing uses the multi-turn route below.
+        public Vector2Int? GetTowerExitMove()
+        {
+            if (activeIndex < 0 || ClearingDanger || TowerTargetIndex != activeIndex)
+                return null;
+            Actor actor = actors[activeIndex];
+            if (!actor.Participant.IsManual || actor.MoveRemaining <= 0)
+                return null;
+            Vector2Int? best = null;
+            int shortest = int.MaxValue;
+            foreach (var cell in GetLegalMoves())
+            {
+                if (InTowerRange(cell))
+                    continue;
+                int length = GetMovePathInternal(cell).Length;
+                // Prefer leaving both danger zones, then minimize steps within the same zone.
+                if (best.HasValue && InDefenderZone(cell) != InDefenderZone(best.Value))
+                {
+                    if (InDefenderZone(cell))
+                        continue;
+                }
+                else if (length >= shortest)
+                    continue;
+                best = cell;
+                shortest = length;
+            }
+            return best;
+        }
+
+        public bool ClearingDanger => CanFight && !IsComplete && input.Kind != LegacyCareerChessEventKind.Teamfight &&
+            !HasSurvivors(1 - input.AttackingSide) && HasSurvivors(input.AttackingSide);
+
+        // Suggest just one ordinary move. A survivor may need several turns and
+        // cannot stop on an ally even when the route passes through that ally.
+        public Vector2Int? GetExitMove()
+        {
+            if (!ClearingDanger || activeIndex < 0)
+                return null;
+            Actor actor = actors[activeIndex];
+            if (!actor.Participant.IsManual || actor.MoveRemaining <= 0 || !InDanger(actor.Location))
+                return null;
+            // Work backwards from every empty exit. The shortest route can cross
+            // an ally on the last step of this turn, so rank actual legal stops.
+            var distance = new Dictionary<Vector2Int, int>();
+            var queue = new Queue<Vector2Int>();
+            for (int x = 0; x < terrain.Width; x++)
+                for (int y = 0; y < terrain.Height; y++)
+                {
+                    var cell = new Vector2Int(x, y);
+                    if (!terrain.CanEnter(cell) || InDanger(cell) || Occupant(cell) != null)
+                        continue;
+                    distance[cell] = 0;
+                    queue.Enqueue(cell);
+                }
+            while (queue.Count > 0)
+            {
+                var cell = queue.Dequeue();
+                foreach (var step in Steps)
+                {
+                    var next = cell + step;
+                    if (!terrain.CanEnter(next) || distance.ContainsKey(next))
+                        continue;
+                    distance[next] = distance[cell] + 1;
+                    queue.Enqueue(next);
+                }
+            }
+
+            if (!distance.TryGetValue(actor.Location, out int start))
+                return null;
+            Vector2Int? best = null;
+            int bestRemaining = start, bestLength = int.MaxValue;
+            foreach (var cell in GetLegalMoves())
+            {
+                if (!distance.TryGetValue(cell, out int remaining) || remaining >= start || remaining > bestRemaining)
+                    continue;
+                int length = GetMovePathInternal(cell).Length;
+                if (best.HasValue && remaining == bestRemaining)
+                {
+                    bool exposed = InTowerRange(cell);
+                    if (exposed == InTowerRange(best.Value) ? length >= bestLength : exposed)
+                        continue;
+                }
+                best = cell;
+                bestRemaining = remaining;
+                bestLength = length;
+            }
+            return best;
         }
     }
 }

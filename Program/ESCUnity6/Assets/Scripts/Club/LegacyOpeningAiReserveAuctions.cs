@@ -23,6 +23,7 @@ namespace ESportsClub.Club
         private sealed class AiReserveAuction
         {
             internal readonly Dictionary<int, List<(LeagueTeam Club, int Quota)>> BuyersByLevel = new();
+            internal readonly Dictionary<int, List<(LeagueTeam Seller, LegacyOpeningConfig Division, LeagueMember Member)>> ListingsByLevel = new();
             internal readonly Dictionary<DateTime, List<(int Level, int Seller, int Member)>> DailyListings = new();
         }
 
@@ -62,8 +63,7 @@ namespace ESportsClub.Club
 
             if (ContractMarket.WindowStart(day) is not { } window)
                 return;
-            if (!aiReserveAuctions.TryGetValue(window, out var auction))
-                aiReserveAuctions.Add(window, auction = ScheduleAiReserveAuctions(window));
+            var auction = GetAiReserveAuction(window);
             if (!auction.DailyListings.TryGetValue(day, out var listings))
                 return;
 
@@ -98,11 +98,24 @@ namespace ESportsClub.Club
             }
         }
 
+        internal IEnumerable<(LeagueTeam Team, LegacyOpeningConfig Division, LeagueMember Player)> GetAiReserveListings(DateTime window)
+        {
+            foreach (var entries in GetAiReserveAuction(window).ListingsByLevel.Values)
+            foreach (var (seller, division, member) in entries)
+                yield return (seller, division, member);
+        }
+
+        private AiReserveAuction GetAiReserveAuction(DateTime window)
+        {
+            if (!aiReserveAuctions.TryGetValue(window, out var auction))
+                aiReserveAuctions.Add(window, auction = ScheduleAiReserveAuctions(window));
+            return auction;
+        }
+
         private AiReserveAuction ScheduleAiReserveAuctions(DateTime window)
         {
             var auction = new AiReserveAuction();
             var sellers = new HashSet<int>();
-            var groupedListings = new Dictionary<int, List<(int Level, int Seller, int Member)>>();
             DateTime before = window.AddDays(-1);
             DateTime first = window < OpeningDate ? OpeningDate : window;
             foreach (var (division, world) in AiRetirementLeagues())
@@ -119,17 +132,17 @@ namespace ESportsClub.Club
                     if (!auction.BuyersByLevel.TryGetValue(division.Level, out var buyers))
                         auction.BuyersByLevel.Add(division.Level, buyers = new List<(LeagueTeam, int)>());
                     buyers.Add((club, quota));
-                    if (!groupedListings.TryGetValue(division.Level, out var listed))
-                        groupedListings.Add(division.Level, listed = new List<(int, int, int)>());
+                    if (!auction.ListingsByLevel.TryGetValue(division.Level, out var listed))
+                        auction.ListingsByLevel.Add(division.Level, listed = new List<(LeagueTeam, LegacyOpeningConfig, LeagueMember)>());
                     var random = AuctionRandom(window, club.Id);
                     listed.AddRange(GetAiRosterOn(club, before).Members.Skip(LegacyOpeningMobaTactics.StarterCount)
                         .Where(player => !IsAiPendingRetirement(player.Id, first)).OrderBy(_ => random.Next()).Take(quota)
-                        .Select(player => (division.Level, club.Id, player.Id)));
+                        .Select(player => (club, division, player)));
                 }
             }
 
             int remaining = LegacyOpeningContractMarket.WindowDays - (first - window).Days;
-            foreach (var (level, listed) in groupedListings)
+            foreach (var (level, listed) in auction.ListingsByLevel)
             {
                 var random = AuctionRandom(window, level);
                 var shuffled = listed.OrderBy(_ => random.Next()).ToArray();
@@ -140,7 +153,8 @@ namespace ESportsClub.Club
                     DateTime bidDay = first.AddDays(offset);
                     if (!auction.DailyListings.TryGetValue(bidDay, out var items))
                         auction.DailyListings.Add(bidDay, items = new List<(int, int, int)>());
-                    items.Add(shuffled[index]);
+                    var (seller, _, member) = shuffled[index];
+                    items.Add((level, seller.Id, member.Id));
                 }
             }
             return auction;

@@ -16,11 +16,12 @@ namespace ESportsClub.Simulation
         public Vector2Int TargetPosition { get; }
         public uint SkillId { get; }
         public float Damage { get; }
+        public bool Hit { get; }
         public bool Killed { get; }
         public bool IsTower => AttackerSlot < 0;
 
         internal LegacyCareerChessAttack(int attackerSide, int attackerSlot, Vector2Int attackerPosition,
-            int targetSide, int targetSlot, Vector2Int targetPosition, uint skillId, float damage, bool killed)
+            int targetSide, int targetSlot, Vector2Int targetPosition, uint skillId, float damage, bool killed, bool hit = true)
         {
             AttackerSide = attackerSide;
             AttackerSlot = attackerSlot;
@@ -30,6 +31,7 @@ namespace ESportsClub.Simulation
             TargetPosition = targetPosition;
             SkillId = skillId;
             Damage = damage;
+            Hit = hit;
             Killed = killed;
         }
     }
@@ -143,12 +145,15 @@ namespace ESportsClub.Simulation
             bool killed = hit && (attack.kind == 0 || attacker.Side != defender.Side) && ApplyDamage(attacker, defender, damage);
 
             LastAttack = new LegacyCareerChessAttack(attacker.Side, attacker.Participant.Position, attacker.Location,
-                defender.Side, defender.Participant.Position, defender.Location, attack.id, damage, killed);
+                defender.Side, defender.Participant.Position, defender.Location, attack.id, damage, killed, hit);
             ActivateTechnique(attacker, defender, LegacyCareerChessTechnique.Phase.AfterAttack);
             FinishTurn(0);
             CheckForOutcome();
             return true;
         }
+
+        public const int RetreatSafeRounds = 2;
+        internal const int GankRetreatStress = 20, GankDefenseSpirit = 20;
 
         public LegacyCareerChessRetreatBlocker GetRetreatBlocker(int side)
         {
@@ -159,7 +164,7 @@ namespace ESportsClub.Simulation
             if (side != input.AttackingSide)
                 return LegacyCareerChessRetreatBlocker.DefendingSide;
             foreach (Actor actor in actors)
-                if (actor.Side == side && actor.IsAlive && actor.SafeRounds < 2)
+                if (actor.Side == side && actor.IsAlive && actor.SafeRounds < RetreatSafeRounds)
                     return LegacyCareerChessRetreatBlocker.RecentlyHurt;
             return LegacyCareerChessRetreatBlocker.None;
         }
@@ -185,6 +190,64 @@ namespace ESportsClub.Simulation
             return offset.sqrMagnitude <= stats.AttackRange * stats.AttackRange;
         }
 
+        internal (int Kills, int Assists, float Dealt, float Taken, float Gold, float Speed) InspectEncounter(int index)
+        {
+            var actor = actors[index];
+            return (actor.Kills, actor.Assists, actor.DamageDealt, actor.DamageTaken, actor.Gold, actor.ActionSpeed);
+        }
+
+        // RefreshCollocation checks the other living roles, not the entire draft.
+        // Derive this on demand so a death inside an area attack takes effect immediately.
+        internal int LinkedParticipant(int index, bool ally)
+        {
+            var actor = actors[index];
+            var combat = actor.Participant.Combat;
+            if (combat == null)
+                return -1;
+            int hero = (ally ? combat.Ally : combat.Enemy).Hero;
+            for (int i = 0; i < actors.Count; i++)
+                if (i != index && (actors[i].Side == actor.Side) == ally && actors[i].Participant.HeroId == hero)
+                    return i;
+            return -1;
+        }
+
+        private float LinkBonus(Actor actor, int ability)
+        {
+            if (!HeroLinksEnabled || !actor.IsAlive)
+                return 0;
+            var combat = actor.Participant.Combat;
+            float bonus = 0;
+            foreach (var other in actors)
+            {
+                if (other == actor || !other.IsAlive)
+                    continue;
+                var link = actor.Side == other.Side ? combat.Ally : combat.Enemy;
+                if (link.Ability == ability && link.Hero == other.Participant.HeroId)
+                    bonus += link.Value;
+            }
+            return bonus;
+        }
+
+        // TakeTalentSkillEffect reads base attack, while the battle panel reads
+        // GetChampionAbility. Do not feed the panel's collocation bonus into power.
+        private float ChessAttack(Actor actor, int ability) => Mathf.Max(0,
+            TalentAdjustedAbility(actor, ability, actor.BaseAbility(ability, actor.Level)));
+
+        private float ChessPenetration(Actor actor, int ability)
+        {
+            float value = TechniqueAdjustedAbility(actor, ability, actor.BaseAbility(ability, actor.Level));
+            return HeroLinksEnabled ? Mathf.Clamp01(value + LinkBonus(actor, ability)) : value;
+        }
+
+        internal (float Attack, float Power, float Armor, float Resist, float PhysicalPen, float MagicPen)
+            InspectCombat(LegacyCareerChessPiece piece)
+        {
+            var actor = actors.Find(item => item.Side == piece.Side && item.Participant == piece.Participant);
+            return (Mathf.Max(0, ChessAttack(actor, 1) + LinkBonus(actor, 1)),
+                Mathf.Max(0, ChessAttack(actor, 2) + LinkBonus(actor, 2)), ChessDefense(actor, 3), ChessDefense(actor, 4),
+                ChessPenetration(actor, 5), ChessPenetration(actor, 6));
+        }
+
         private float CalculateDamage(Actor attacker, Actor target)
         {
             LegacyCareerChessCombatStats from = attacker.Participant.Combat;
@@ -197,12 +260,10 @@ namespace ESportsClub.Simulation
             bool magic = common ? from.IsMagic : attack.kind % 2 == 0;
             int offense = magic ? 2 : 1;
             int stars = attacker.Participant.SkillStars;
-            float power = common ? (AttackAbility(1) * 5 + AttackAbility(2) * 5)
-                : AttackAbility(offense) * (attack.tag == 4 ? ProtectPower[stars] : AttackPower[stars]);
-            return ScaleChessDamage(attacker, target, power, magic, common ? 1 : Restraint(attack.tag, to.Attack.tag));
-
-            float AttackAbility(int ability) =>
-                Mathf.Max(0, TalentAdjustedAbility(attacker, ability, from.Ability(ability, attacker.Level)));
+            bool protect = SkillMatchupsEnabled ? from.AttackKind == 4 : attack.tag == 4;
+            float power = common ? (ChessAttack(attacker, 1) * 5 + ChessAttack(attacker, 2) * 5)
+                : ChessAttack(attacker, offense) * (protect ? ProtectPower[stars] : AttackPower[stars]);
+            return ScaleChessDamage(attacker, target, power, magic, MatchupMultiplier(from, to));
         }
 
         private float ScaleChessDamage(Actor attacker, Actor target, float power, bool magic, float restraint)
@@ -212,7 +273,7 @@ namespace ESportsClub.Simulation
             int resistance = magic ? 4 : 3;
             int penetration = magic ? 6 : 5;
             float defense = ChessDefense(target, resistance);
-            float pierce = TechniqueAdjustedAbility(attacker, penetration, from.Ability(penetration, attacker.Level));
+            float pierce = ChessPenetration(attacker, penetration);
             float mitigation = 100 / (100 + defense * (1 - pierce));
             float attribute = 1 + (input.Kind == LegacyCareerChessEventKind.Teamfight ? from.Teamfight : from.Solo) / 100 * 0.3f;
             float roleLevel = 1;
@@ -225,18 +286,31 @@ namespace ESportsClub.Simulation
             return power * mitigation * attribute * restraint * roleLevel * mastery;
         }
 
-        // MobaCorePlayerChampionNew.BeRestrainCoef. Tags are the original attack asset tags.
-        private static float Restraint(int attacker, int defender)
+        // BeRestrainCoef uses MemberSkill.type (EMMobaSkillType). Asset tags only distinguish AD/AP.
+        // The ordinary attack skips the check, but can itself be countered.
+        internal float MatchupMultiplier(LegacyCareerChessCombatStats from, LegacyCareerChessCombatStats to)
         {
-            switch (attacker)
+            if (!SkillMatchupsEnabled)
+                return from.Attack.kind == 0 ? 1 : LegacyLadderMultiplier(from.Attack.tag, to.Attack.tag);
+            int defender = to.AttackKind;
+            switch (from.AttackKind)
             {
-                case 0: return defender != 0 && defender != 4 ? 0.9f : 1;
-                case 1: return defender == 2 ? 0.9f : defender == 0 || defender == 3 ? 1.2f : 1;
-                case 2: return defender == 3 ? 0.9f : defender == 0 || defender == 1 ? 1.2f : 1;
-                case 3: return defender == 1 ? 0.9f : defender == 0 || defender == 2 ? 1.2f : 1;
+                case 1: return defender == 3 ? 0.9f : defender is 2 or 5 ? 1.2f : 1; // Melee
+                case 2: return defender == 1 ? 0.9f : defender is 3 or 5 ? 1.2f : 1; // Dart
+                case 3: return defender == 2 ? 0.9f : defender is 1 or 5 ? 1.2f : 1; // RemotePoke
                 default: return 1;
             }
         }
+
+        // Preserve the tag-based calculation only for ladder encounters started under rules 0–3.
+        private static float LegacyLadderMultiplier(int attacker, int defender) => attacker switch
+        {
+            0 => defender != 0 && defender != 4 ? .9f : 1,
+            1 => defender == 2 ? .9f : defender is 0 or 3 ? 1.2f : 1,
+            2 => defender == 3 ? .9f : defender is 0 or 1 ? 1.2f : 1,
+            3 => defender == 1 ? .9f : defender is 0 or 2 ? 1.2f : 1,
+            _ => 1
+        };
 
         private bool ApplyDamage(Actor attacker, Actor defender, float damage)
         {
@@ -294,7 +368,7 @@ namespace ESportsClub.Simulation
             if (level == actor.Level)
                 return;
 
-            float maximum = actor.Participant.Combat.Ability(0, level);
+            float maximum = actor.BaseAbility(0, level);
             actor.Health *= maximum / actor.MaximumHealth;
             actor.MaximumHealth = maximum;
             actor.Level = level;
@@ -311,9 +385,10 @@ namespace ESportsClub.Simulation
                 return;
 
             int winningSide = redAlive ? 1 : 0;
-            if (input.Kind != LegacyCareerChessEventKind.Teamfight && winningSide == input.AttackingSide)
+            // EMMobaWarChessManager skips the post-victory danger-zone check in QuickPass.
+            if (!input.QuickPass && input.Kind != LegacyCareerChessEventKind.Teamfight && winningSide == input.AttackingSide)
                 foreach (Actor actor in actors)
-                    if (actor.IsAlive && actor.Side == winningSide && InDanger(actor, actor.Location))
+                    if (actor.IsAlive && actor.Side == winningSide && InDanger(actor.Location))
                         return;
 
             EndEncounter(winningSide, false);
@@ -336,9 +411,9 @@ namespace ESportsClub.Simulation
                     if (attackerEscaped)
                     {
                         if (actor.Side == winningSide)
-                            spirit += 20;
+                            spirit += GankDefenseSpirit;
                         else
-                            stress += 20;
+                            stress += GankRetreatStress;
                     }
                 }
                 else if (winningSide == input.AttackingSide)

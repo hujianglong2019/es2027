@@ -25,6 +25,8 @@ namespace ESportsClub.Club
             internal float baseMorale, salaryDemand;
             internal readonly List<DateTime> moraleJoins = new();
             internal EmotionState emotion = EmotionState.Calm;
+            internal int matchMood;
+            internal long matchMoodUntilTicks;
             internal long moodUntilTicks, waitingUntilTicks, discontentUntilTicks;
             internal Concern concern;
             internal bool angry, appearancePending, appearancePromise;
@@ -53,6 +55,8 @@ namespace ESportsClub.Club
             public int memberId, successfulMediations;
             public float baseMorale, salaryDemand;
             public EmotionState emotion;
+            public int matchMood;
+            public long matchMoodUntilTicks;
             public Concern concern;
             public bool angry, appearancePending, appearancePromise;
             public long appearanceComplaintTicks;
@@ -73,7 +77,7 @@ namespace ESportsClub.Club
         {
             public int id, activity;
             public long startedTicks;
-            public int[] memberIds;
+            public int[] memberIds, departed;
         }
 
         [Serializable]
@@ -107,6 +111,7 @@ namespace ESportsClub.Club
                     AddMoodTransition(memberId, player.concern,
                         player.waitingUntilTicks != 0 ? MoodChange.BrokenPromise : MoodChange.Ignored);
                     player.waitingUntilTicks = 0;
+                    player.appearancePending = false;
                     player.appearancePromise = false;
                     if (player.concern == Concern.Teammate)
                         player.teammate.pending = false;
@@ -197,6 +202,7 @@ namespace ESportsClub.Club
                     {
                         memberId = item.Key, baseMorale = player.baseMorale, emotion = player.emotion,
                         moodUntilTicks = player.moodUntilTicks, concern = player.concern,
+                        matchMood = player.matchMood, matchMoodUntilTicks = player.matchMoodUntilTicks,
                         waitingUntilTicks = player.waitingUntilTicks, discontentUntilTicks = player.discontentUntilTicks,
                         angry = player.angry, salaryDemand = player.salaryDemand, successfulMediations = player.successfulMediations,
                         appearanceComplaintTicks = player.appearanceComplaintTicks, appearancePending = player.appearancePending,
@@ -210,7 +216,8 @@ namespace ESportsClub.Club
                     .Select(item => new PairEntry { first = item.Key.First, second = item.Key.Second, distance = item.Value }).ToArray(),
                 plans = plans.Select(plan => new PlanEntry
                 {
-                    id = plan.Id, activity = plan.Activity.Id, startedTicks = plan.Started.Ticks, memberIds = plan.MemberIds.ToArray()
+                    id = plan.Id, activity = plan.Activity.Id, startedTicks = plan.Started.Ticks,
+                    memberIds = plan.MemberIds.ToArray(), departed = plan.Departed.ToArray()
                 }).ToArray(),
                 results = results.Select(result => new ResultEntry
                 {
@@ -241,11 +248,18 @@ namespace ESportsClub.Club
                 if (!owned.Contains(entry.memberId) || players.ContainsKey(entry.memberId) || !float.IsFinite(entry.baseMorale) ||
                     !Enum.IsDefined(typeof(EmotionState), entry.emotion) || !Enum.IsDefined(typeof(Concern), entry.concern) ||
                     !float.IsFinite(entry.salaryDemand) || entry.salaryDemand < 0f || entry.successfulMediations < 0 ||
+                    entry.matchMood is not (-2 or -1 or 0 or 2) || !ValidExpiry(entry.matchMoodUntilTicks) ||
+                    (entry.matchMood == 0) != (entry.matchMoodUntilTicks == 0) ||
+                    entry.matchMoodUntilTicks - day.Date.Ticks > (entry.matchMood == -2 ? 20 : 3) * TimeSpan.TicksPerDay ||
+                    (entry.matchMood == -2 && !league.ContractDepartures.Any(departure =>
+                        departure.Day.Ticks == entry.matchMoodUntilTicks - 20 * TimeSpan.TicksPerDay)) ||
                     !ValidExpiry(entry.moodUntilTicks) || !ValidExpiry(entry.waitingUntilTicks) || !ValidExpiry(entry.discontentUntilTicks))
                     throw new InvalidDataException("Invalid team member conditions in checkpoint.");
                 var player = Player(entry.memberId);
                 player.baseMorale = entry.baseMorale;
                 player.emotion = entry.emotion;
+                player.matchMood = entry.matchMood;
+                player.matchMoodUntilTicks = entry.matchMoodUntilTicks;
                 player.moodUntilTicks = entry.moodUntilTicks;
                 player.concern = entry.concern;
                 player.waitingUntilTicks = entry.waitingUntilTicks;
@@ -277,10 +291,16 @@ namespace ESportsClub.Club
             {
                 var activity = SavedActivity(entry.id, entry.activity, entry.memberIds, ids);
                 var started = SavedDay(entry.startedTicks, through);
-                if (started.AddDays(activity.Days) <= through || entry.memberIds.Length < activity.MinMembers ||
+                // EMStaffManager removes ordinary guests without cancelling a running activity.
+                // Require a real departure during this plan before counting a missing guest.
+                var departed = entry.departed ?? Array.Empty<int>();
+                if (started.AddDays(activity.Days) <= through || entry.memberIds.Length + departed.Length < activity.MinMembers ||
+                    entry.memberIds.Length + departed.Length > activity.MaxMembers ||
+                    (departed.Length > 0 && (activity.Type == ActivityType.Emotion || departed.Distinct().Count() != departed.Length ||
+                        departed.Any(id => owned.Contains(id) || !league.LeftClubBetween(id, started, started.AddDays(activity.Days))))) ||
                     entry.memberIds.Any(id => !owned.Contains(id) || !busy.Add(id)))
                     throw new InvalidDataException("Invalid active team building plan in checkpoint.");
-                plans.Add(new Plan(entry.id, activity, entry.memberIds, started));
+                plans.Add(new Plan(entry.id, activity, entry.memberIds, started, departed));
             }
             foreach (var entry in saved.results ?? Array.Empty<ResultEntry>())
             {

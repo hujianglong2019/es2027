@@ -21,10 +21,28 @@ namespace ESportsClub.Club
         private readonly LegacyOpeningMobaDraftHero[] heroCards = new LegacyOpeningMobaDraftHero[CardCount];
         private readonly LegacyOpeningMobaPickSkill[] skillCards = new LegacyOpeningMobaPickSkill[CardCount];
         private readonly int[] skillIndices = new int[CardCount];
+        private Button browse, browseSkills;
         private bool closing;
 
-        internal void Bind(Action<int> chooseHero, Action<int> chooseSkill)
+        internal void Bind(Action<int> chooseHero, Action<int> chooseSkill, Action openDetails)
         {
+            // UIBanPickNew/Dialog/Select/PanelHero/Button calls OpenBPDetail.
+            browse = heroPanel.Find("Button").GetComponent<Button>();
+            // Keep the shortcut below all six recommendations in either panel.
+            browseSkills = Instantiate(browse, skillPanel, false);
+            browseSkills.name = "Browse Skills";
+            BindBrowse(browse);
+            BindBrowse(browseSkills);
+
+            void BindBrowse(Button button)
+            {
+                button.onClick.AddListener(() =>
+                {
+                    if (!closing && button.isActiveAndEnabled && button.IsInteractable())
+                        openDetails();
+                });
+            }
+
             var heroRect = (RectTransform)heroTemplate.transform;
             var skillRect = (RectTransform)skillTemplate.transform;
             var heroStep = heroRect.sizeDelta + heroGap;
@@ -51,6 +69,10 @@ namespace ESportsClub.Club
             Open(title, dialogue, expression);
             heroPanel.gameObject.SetActive(true);
             skillPanel.gameObject.SetActive(false);
+            browse.interactable = true;
+            browse.GetComponentInChildren<Text>(true).text = isBan
+                ? LegacyTitleGameSettings.Localize("查看英雄池并禁用", "Browse heroes to ban")
+                : LegacyTitleGameSettings.Localize("查看英雄池并选用", "Browse heroes to pick");
             for (int i = 0; i < CardCount; i++)
             {
                 var card = heroCards[i];
@@ -63,13 +85,16 @@ namespace ESportsClub.Club
             }
         }
 
-        internal void ShowSkills(string title, string dialogue, Sprite expression,
+        internal void ShowSkills(string title, string dialogue, Sprite expression, int equippedIndex,
             IReadOnlyList<(LegacyStarterRoster.HeroSkill Skill, int Index)> suggestions,
             Action<LegacyOpeningMobaPickSkill, LegacyStarterRoster.HeroSkill> showSkill)
         {
             Open(title, dialogue, expression);
             heroPanel.gameObject.SetActive(false);
             skillPanel.gameObject.SetActive(true);
+            browseSkills.interactable = true;
+            browseSkills.GetComponentInChildren<Text>(true).text =
+                LegacyTitleGameSettings.Localize("查看全部技巧", "View all skills");
             for (int i = 0; i < CardCount; i++)
             {
                 skillCards[i].gameObject.SetActive(i < suggestions.Count);
@@ -77,6 +102,15 @@ namespace ESportsClub.Club
                     continue;
                 skillIndices[i] = suggestions[i].Index;
                 showSkill(skillCards[i], suggestions[i].Skill);
+                var button = skillCards[i].GetComponentInChildren<Button>(true);
+                bool equipped = skillIndices[i] == equippedIndex;
+                button.interactable = !equipped;
+                var label = button.GetComponentInChildren<Text>(true);
+                label.resizeTextForBestFit = true;
+                label.resizeTextMinSize = 12;
+                label.resizeTextMaxSize = label.fontSize;
+                label.text = equipped ? LegacyTitleGameSettings.Localize("已选", "Equipped")
+                    : LegacyTitleGameSettings.Localize("装备", "Equip");
             }
         }
 
@@ -94,6 +128,7 @@ namespace ESportsClub.Club
 
         internal void Hide(bool immediate)
         {
+            browse.interactable = false;
             if (immediate)
                 HideImmediately();
             else if (gameObject.activeSelf && !closing)

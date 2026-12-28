@@ -23,6 +23,7 @@ namespace ESportsClub.Club
         private readonly List<LegacyOpeningObserverAreaRow> rows = new();
         private Dictionary<string, Sprite> logos;
         private Dictionary<string, string> names;
+        private static readonly string[] EnglishExpertise = { "Practical Type", "Balance Type", "Potential Type" };
 
         internal void Show(IReadOnlyList<LegacyOpeningStaff.ScoutingArea> areas)
         {
@@ -42,10 +43,14 @@ namespace ESportsClub.Club
                 if (i >= areas.Count)
                     continue;
                 var area = areas[i];
-                if (!logos.TryGetValue(area.Icon, out var logo) || !names.TryGetValue(area.NameKey, out string name))
-                    throw new InvalidOperationException($"Missing original scouting league icon or label for {area.CompetitionId}.");
+                if (!logos.TryGetValue(area.Icon, out var logo))
+                    throw new InvalidOperationException($"Missing original scouting league icon for {area.CompetitionId}.");
+                // The opening prefab only carries the five MOBA Challenger League names.
+                string league = names.TryGetValue(area.NameKey, out string name)
+                    ? LegacyMobaEnglish.Resolve(area.NameKey, name) : area.DisplayName;
                 int expertise = area.Expertise - 1;
-                rows[i].Show(logo, name, expertiseLabels[expertise], expertiseColors[expertise]);
+                rows[i].Show(logo, league,
+                    LegacyTitleGameSettings.Localize(expertiseLabels[expertise], EnglishExpertise[expertise]), expertiseColors[expertise]);
             }
 
             foldout.ResizeExpanded(baseHeight + rowHeight * areas.Count, reset: true);

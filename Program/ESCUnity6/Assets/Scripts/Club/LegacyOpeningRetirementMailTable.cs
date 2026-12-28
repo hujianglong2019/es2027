@@ -10,10 +10,10 @@ namespace ESportsClub.Club
 {
     internal sealed class LegacyOpeningRetirementMailTable
     {
-        private static readonly (string Key, string Label)[] Columns =
+        private static readonly (string Key, string Label, string English)[] Columns =
         {
-            ("potential", "潜力"), ("id", "ID"), ("age", "年龄"), ("position", "位置"),
-            ("style", "风格"), ("club", "俱乐部"), ("nation", "国籍"), ("value", "身价")
+            ("potential", "潜力", "Potential"), ("id", "ID", "ID"), ("age", "年龄", "Age"), ("position", "位置", "Position"),
+            ("style", "风格", "Style"), ("club", "俱乐部", "Club"), ("nation", "国籍", "Nation"), ("value", "身价", "Value")
         };
 
         private readonly LegacyOpeningLeague league;
@@ -37,12 +37,11 @@ namespace ESportsClub.Club
             content = (RectTransform)UnityEngine.Object.Instantiate(prefab, panel, false).transform;
             foreach (var text in content.GetComponentsInChildren<Text>(true))
                 text.font = font;
-            content.Find("description").GetComponent<Text>().text = description;
+            SetDescription(description);
             headings = content.Find("title");
-            foreach (var (key, label) in Columns)
+            foreach (var (key, _, _) in Columns)
             {
                 var field = headings.Find(key);
-                field.GetComponent<Text>().text = label;
                 field.GetChild(0).gameObject.SetActive(false);
                 field.GetComponent<Button>().onClick.AddListener(() => Sort(key));
             }
@@ -58,8 +57,12 @@ namespace ESportsClub.Club
             scroll.movementType = ScrollRect.MovementType.Clamped;
         }
 
+        internal void SetDescription(string description) => content.Find("description").GetComponent<Text>().text = description;
+
         internal void Show(IEnumerable<Notice> reportMembers)
         {
+            foreach (var (key, label, english) in Columns)
+                headings.Find(key).GetComponent<Text>().text = LegacyTitleGameSettings.Localize(label, english);
             members = reportMembers.ToArray();
             sortBy = null;
             panel.gameObject.SetActive(true);
@@ -116,13 +119,11 @@ namespace ESportsClub.Club
             var identity = player.PlayerIdentity;
             SetText("nickName", identity.Nickname);
             SetText("Age", item.Age.ToString(CultureInfo.InvariantCulture));
-            SetText("region", identity.Region);
+            SetText("region", LegacyRegionLabels.Display(identity.Nation, identity.Region));
             SetText("value", LegacyTitleGameSettings.FormatMoney(league.RetiredMarketValue(item.Member)));
-            SetText("state", "退役");
+            SetText("state", LegacyTitleGameSettings.Localize("退役", "Retired"));
             var flag = row.Find("Nation").GetComponent<Image>();
-            LegacyRosterPortraits.TryFindNationFlag(identity.Nation, out var sprite);
-            flag.sprite = sprite;
-            flag.enabled = sprite != null;
+            LegacyRosterPortraits.ShowNationFlag(flag, identity.Nation);
             var team = league.GetMatchTeam(item.Member.TeamId);
             row.Find("clubicon").GetComponent<LegacyClubBadgeView>().ShowNamedBadge(
                 team.Name, team.BadgeFigure, league.IdentityEditConfig.Colors);

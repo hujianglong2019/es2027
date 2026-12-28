@@ -12,6 +12,9 @@ namespace ESportsClub.Club
         private ScrollRect specialtyScroll;
         private Transform specialtyRows;
         private bool specialtiesExpanded;
+        private LegacyOpeningObserverArea scoutingArea;
+        private Text scoutingAbilities;
+        private System.Action refreshAreaCaptions;
 
         private void CreateCoachSpecialties(Transform profile)
         {
@@ -48,13 +51,49 @@ namespace ESportsClub.Club
             specialtyInfo.gameObject.SetActive(false);
         }
 
-        private void ShowCoachSpecialties(Staff coach)
+        private void ShowStaffSpecialties(Staff person, bool coach)
         {
             specialtyInfo.gameObject.SetActive(false);
-            specialties.parent.gameObject.SetActive(coach != null);
-            if (coach == null)
+            specialties.gameObject.SetActive(coach);
+            var viewport = specialtyScroll.viewport;
+            viewport.offsetMax = new Vector2(viewport.offsetMax.x, coach ? -410 : -458);
+            if (!coach && scoutingArea == null)
+            {
+                var source = Resources.Load<GameObject>("UI/Club/team_init").GetComponentInChildren<LegacyOpeningObserverArea>(true);
+                scoutingArea = Object.Instantiate(source, viewport, false);
+                scoutingArea.name = "Staff Scouting Areas";
+                foreach (var label in scoutingArea.GetComponentsInChildren<Text>(true))
+                    label.font = font;
+                refreshAreaCaptions = LegacyTitleGameSettings.BindCaptions(scoutingArea.gameObject);
+                scoutingAbilities = LegacyOpeningScheduleView.Label("Staff Scouting Abilities", viewport.parent, font,
+                    "", 18, new Vector2(.5f, 1), new Vector2(.5f, 1));
+                scoutingAbilities.rectTransform.sizeDelta = new Vector2(440, 42);
+                scoutingAbilities.rectTransform.anchoredPosition = new Vector2(0, -433);
+            }
+            if (scoutingArea != null)
+            {
+                scoutingArea.gameObject.SetActive(!coach);
+                scoutingAbilities.gameObject.SetActive(!coach);
+            }
+            if (coach)
+            {
+                specialtyScroll.content = specialties;
+                ShowCoachSpecialties(person);
                 return;
+            }
 
+            refreshAreaCaptions();
+            scoutingArea.Show(person.ScoutingAreas);
+            scoutingAbilities.text = LegacyTitleGameSettings.Localize(
+                $"考察当前状态 {person.Abilities[0]:0.#}    考察未来潜力 {person.Abilities[1]:0.#}",
+                $"Scout current ability {person.Abilities[0]:0.#}    Scout potential {person.Abilities[1]:0.#}");
+            specialtyScroll.content = (RectTransform)scoutingArea.transform;
+            specialtyScroll.StopMovement();
+            specialtyScroll.content.anchoredPosition = Vector2.zero;
+        }
+
+        private void ShowCoachSpecialties(Staff coach)
+        {
             var authored = specialtyRows.GetChild(1);
             for (int index = 0; index < coach.TeamActivities.Count; index++)
             {

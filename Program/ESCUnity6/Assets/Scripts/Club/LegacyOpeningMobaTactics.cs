@@ -39,6 +39,23 @@ namespace ESportsClub.Club
                 return -1;
             }
 
+            // UIMobaTacticSetting clears the other two checkboxes for the same player.
+            // Reject ambiguous drafts instead of displaying just the first matching lane.
+            internal static bool ValidEdit(int mask)
+            {
+                if ((uint)mask >= MaskLimit)
+                    return false;
+                int assigned = 0;
+                for (int lane = 0; lane < LaneCount; lane++)
+                {
+                    int row = (mask >> (lane * StarterCount)) & ((1 << StarterCount) - 1);
+                    if ((assigned & row) != 0)
+                        return false;
+                    assigned |= row;
+                }
+                return true;
+            }
+
             internal LanePlan WithAssignment(int position, int lane)
             {
                 int mask = Mask;
@@ -51,6 +68,35 @@ namespace ESportsClub.Club
 
             // EMTeamData.CustomLane stores three lane rows of five positions in one integer.
             private static int LaneBit(int lane, int position) => 1 << (lane * StarterCount + position);
+        }
+
+        // Keep only the changed values. The live editor reuses its array, and replay
+        // seeking must be able to render the same change in either language.
+        internal sealed class LiveChange
+        {
+            internal readonly IReadOnlyList<(Instruction Kind, int Value)> Orders;
+            internal readonly LanePlan? Routing;
+            internal readonly bool AssignmentsChanged;
+
+            private LiveChange(List<(Instruction, int)> orders, LanePlan? routing, bool assignmentsChanged)
+            {
+                Orders = orders.AsReadOnly();
+                Routing = routing;
+                AssignmentsChanged = assignmentsChanged;
+            }
+
+            internal static LiveChange Compare(IReadOnlyList<int> before, LanePlan prior, int[] after, LanePlan next)
+            {
+                if (!ValidOrders(after))
+                    return null;
+                var edits = new List<(Instruction, int)>();
+                for (int index = 0; index < InstructionCount; index++)
+                    if (before[index] != after[index])
+                        edits.Add(((Instruction)index, after[index]));
+                bool routingChanged = prior.Enabled != next.Enabled || prior.Mask != next.Mask;
+                return edits.Count == 0 && !routingChanged ? null :
+                    new LiveChange(edits, routingChanged ? next : null, prior.Mask != next.Mask);
+            }
         }
 
         internal sealed class Template
@@ -85,7 +131,7 @@ namespace ESportsClub.Club
 
         private readonly LegacyStarterDevelopmentRules.Catalog champions;
         private readonly int[] instructions, mentalities, bans;
-        private readonly int[][] picks;
+        private readonly List<int[]> picks;
         internal LanePlan CustomLanes { get; set; }
 
         internal LegacyOpeningMobaTactics(Template template, int rosterSize, LegacyStarterDevelopmentRules.Catalog champions)
@@ -97,7 +143,7 @@ namespace ESportsClub.Club
                 .Select(index => template.Mentalities[Math.Min(index, template.Mentalities.Length - 1)]).ToArray();
             bans = (int[])template.Bans.Clone();
             picks = Enumerable.Range(0, rosterSize)
-                .Select(index => index < StarterCount ? (int[])template.Picks[index].Clone() : new int[PickSlots]).ToArray();
+                .Select(index => index < StarterCount ? (int[])template.Picks[index].Clone() : new int[PickSlots]).ToList();
             BanPreferences = Array.AsReadOnly(bans);
         }
 
@@ -119,10 +165,22 @@ namespace ESportsClub.Club
             instructions[(int)instruction] = option + min;
         }
 
-        public int GetMentality(int position) => mentalities[CheckPosition(position)];
+        public int GetMentality(int position) => position >= 0 && position < mentalities.Length
+            ? mentalities[position] : throw new ArgumentOutOfRangeException(nameof(position));
         public IReadOnlyList<int> GetPickPreferences(int position) => Array.AsReadOnly(picks[CheckPosition(position)]);
 
-        internal void ClearRetiredPreference(int position) => Array.Clear(picks[CheckPosition(position)], 0, PickSlots);
+        internal void ClearPickPreferences(int position) => Array.Clear(picks[CheckPosition(position)], 0, PickSlots);
+
+        // TeamData.ExchangeMember swaps pick lists even when the other player is on the bench.
+        // Keep the five starting slots fixed during departure replay, including temporary vacancies.
+        internal void AddReservePreference() => picks.Add(new int[PickSlots]);
+        internal void RemoveReservePreference(int index) => picks.RemoveAt(StarterCount + index);
+
+        internal void ExchangeReservePreference(int slot, int index)
+        {
+            int other = StarterCount + index;
+            (picks[slot], picks[other]) = (picks[other], picks[slot]);
+        }
 
         internal void RestorePickPreferences(int position, int[] order)
         {
@@ -174,6 +232,21 @@ namespace ESportsClub.Club
                 order[free] = hero;
         }
 
+        // Custom Auto reads the first available hero. Never evict a choice from a full list.
+        internal bool TryPromotePick(int position, int hero)
+        {
+            var order = picks[CheckPosition(position)];
+            RequireChampion(hero);
+            int index = Array.IndexOf(order, hero);
+            if (index < 0)
+                index = Array.IndexOf(order, 0);
+            if (index < 0 || order[0] == hero)
+                return false;
+            Array.Copy(order, 0, order, 1, index);
+            order[0] = hero;
+            return true;
+        }
+
         public void RemovePick(int position, int slot)
         {
             var order = picks[CheckPosition(position)];
@@ -192,7 +265,7 @@ namespace ESportsClub.Club
             (mentalities[first], mentalities[second]) = (mentalities[second], mentalities[first]);
         }
 
-        private int CheckPosition(int position) => position >= 0 && position < picks.Length
+        private int CheckPosition(int position) => position >= 0 && position < picks.Count
             ? position : throw new ArgumentOutOfRangeException(nameof(position));
 
         private void RequireChampion(int hero)
@@ -206,6 +279,19 @@ namespace ESportsClub.Club
             "Top" => 0, "Jungle" => 1, "Mid" => 2, "Adc" => 3, "Support" => 4,
             _ => throw new ArgumentOutOfRangeException(nameof(position), position, "Unknown opening MOBA position.")
         };
+
+        internal static bool ValidOrders(int[] instructions)
+        {
+            if (instructions?.Length != InstructionCount)
+                return false;
+            for (int i = 0; i < instructions.Length; i++)
+            {
+                var (min, max) = InstructionRange((Instruction)i);
+                if (instructions[i] < min || instructions[i] > max)
+                    return false;
+            }
+            return true;
+        }
 
         internal static (int Min, int Max) InstructionRange(Instruction instruction) => instruction switch
         {

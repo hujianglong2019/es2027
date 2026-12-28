@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.UI;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 
 namespace ESportsClub.Club
 {
@@ -13,12 +14,19 @@ namespace ESportsClub.Club
         internal sealed class Step
         {
             internal readonly string Text;
-            internal readonly RectTransform Target;
+            private readonly RectTransform target;
+            private readonly Func<RectTransform> resolveTarget;
             internal readonly Action OnTarget;
             internal readonly Func<bool> Wait;
+            internal readonly Action Prepare;
+
+            internal RectTransform Target => resolveTarget == null ? target : resolveTarget();
 
             internal Step(string text, RectTransform target = null, Action onTarget = null, Func<bool> wait = null) =>
-                (Text, Target, OnTarget, Wait) = (text, target, onTarget, wait);
+                (Text, this.target, OnTarget, Wait) = (text, target, onTarget, wait);
+
+            internal Step(string text, Func<RectTransform> target, Action prepare = null) =>
+                (Text, resolveTarget, Prepare) = (text, target, prepare);
         }
 
         private Step[] steps;
@@ -44,7 +52,7 @@ namespace ESportsClub.Club
             overlay.group = overlay.gameObject.AddComponent<CanvasGroup>();
             overlay.font = font;
             overlay.badge = badge;
-            overlay.secretary = league.Secretary.Name == LegacyOpeningLeague.DefaultSecretaryName ? "幻月" : league.Secretary.Name;
+            overlay.secretary = league.Secretary.Name == LegacyOpeningLeague.DefaultSecretaryName ? Localize("幻月", "Huanyue") : league.Secretary.Name;
             string figure = System.IO.Path.GetFileNameWithoutExtension(league.Secretary.Portrait);
             overlay.portrait = Resources.Load<Sprite>(ResourcesPath + figure + "_halflength") ??
                 Resources.Load<Sprite>(ResourcesPath + "secretary_1_halflength");
@@ -77,6 +85,12 @@ namespace ESportsClub.Club
         private void Render()
         {
             var step = steps[index];
+            if (step.Prepare != null)
+            {
+                step.Prepare();
+                transform.SetAsLastSibling();
+            }
+            var target = step.Target;
             if (visual != null)
             {
                 visual.SetActive(false);
@@ -84,12 +98,12 @@ namespace ESportsClub.Club
             }
             var contentLayer = CreateRect("Tutorial Step", root);
             visual = contentLayer.gameObject;
-            if (step.Target == null)
+            if (target == null)
             {
                 var panel = Instantiate(Resources.Load<GameObject>(ResourcesPath + "Dialogue"), contentLayer).transform;
                 SetText(panel, "Text_content", step.Text);
                 SetText(panel, "name/Text", secretary);
-                SetText(panel, "next_tip", "按任意键继续");
+                SetText(panel, "next_tip", Localize("按任意键继续", "Press any key to continue"));
                 panel.Find("people").GetComponent<Image>().sprite = portrait;
                 if (badge != null)
                 {
@@ -109,7 +123,7 @@ namespace ESportsClub.Club
 
             Canvas.ForceUpdateCanvases();
             var corners = new Vector3[4];
-            step.Target.GetWorldCorners(corners);
+            target.GetWorldCorners(corners);
             var min = (Vector2)root.InverseTransformPoint(corners[0]);
             var max = (Vector2)root.InverseTransformPoint(corners[2]);
             var window = root.rect;
@@ -127,9 +141,10 @@ namespace ESportsClub.Club
             float x = Mathf.Clamp(focusCenter.x + (focusCenter.x < 0 ? 410 : -410), window.xMin + 280, window.xMax - 280);
             float y = Mathf.Clamp(focusCenter.y + (focusCenter.y < -100 ? 235 : -235), window.yMin + 130, window.yMax - 130);
             card.anchoredPosition = new Vector2(x, y);
-            SetText(card, "bg/Title/TextTitle", "新手引导");
+            SetText(card, "bg/Title/TextTitle", Localize("新手引导", "Tutorial"));
             SetText(card, "bg/TextContent", step.Text);
-            SetText(card, "bg/TextContent2", step.OnTarget == null ? "按任意键继续" : "请点击高亮部分");
+            SetText(card, "bg/TextContent2", step.OnTarget == null
+                ? Localize("按任意键继续", "Press any key to continue") : Localize("请点击高亮部分", "Click the highlighted area"));
             card.Find("bg/Head").GetComponent<Image>().sprite = portrait;
             foreach (var graphic in card.GetComponentsInChildren<Graphic>(true))
                 graphic.raycastTarget = false;
@@ -189,6 +204,12 @@ namespace ESportsClub.Club
         {
             var label = parent.Find(path).GetComponent<Text>();
             label.font = font;
+            if (English && !label.resizeTextForBestFit)
+            {
+                label.resizeTextMaxSize = label.fontSize;
+                label.resizeTextMinSize = Mathf.Min(12, label.fontSize);
+                label.resizeTextForBestFit = true;
+            }
             label.text = text;
         }
 

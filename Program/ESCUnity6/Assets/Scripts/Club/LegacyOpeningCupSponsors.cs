@@ -20,17 +20,19 @@ namespace ESportsClub.Club
         internal sealed class Offer
         {
             internal readonly int Id, SponsorId, Level, Uses;
-            internal readonly string Name, Icon;
+            internal readonly string Icon;
+            internal readonly int BrandId;
+            internal string DisplayName => LegacyOpeningLeagueSponsors.SponsorLabel(BrandId);
             internal readonly int[] Ranks, Prizes;
 
-            internal Offer(LuaTable row, LuaTable sponsor)
+            internal Offer(LuaTable row)
             {
                 Id = Integer(row, "id", "CfgCupSponser");
                 Level = Integer(row, "level", "CfgCupSponser");
                 Uses = Integer(row, "time", "CfgCupSponser");
                 SponsorId = Integer(row, "sponsorId", "CfgCupSponser");
-                Name = sponsor.Get<string>("nameCN");
                 Icon = row.Get<string>("icon");
+                BrandId = LegacyOpeningLeagueSponsors.ReadBrand(row, Icon);
                 Ranks = Values(row, "requirment");
                 Prizes = Values(row, "prize");
                 if (Uses < 1 || Ranks.Length != Tiers.Length || Prizes.Length != Tiers.Length ||
@@ -52,13 +54,11 @@ namespace ESportsClub.Club
                 var file = Resources.Load<TextAsset>("Configuration/LegacyOpening/CfgSponsor.lua") ??
                     throw new FileNotFoundException("Missing original cup sponsor configuration.");
                 using var lua = new LuaEnv();
-                using var names = LuaConfigLoader.LoadTable(lua, file, "CfgSponsor");
                 using var offers = LuaConfigLoader.LoadTable(lua, file, "CfgCupSponser");
                 foreach (int id in offers.GetKeys<int>())
                 {
                     using var row = Table(offers, id, "CfgCupSponser");
-                    using var name = Table(names, Integer(row, "sponsorId", "CfgCupSponser"), "CfgSponsor");
-                    Offers.Add(id, new Offer(row, name));
+                    Offers.Add(id, new Offer(row));
                 }
                 using var bands = LuaConfigLoader.LoadTable(lua, file, "CfgCupIntergral");
                 foreach (int id in bands.GetKeys<int>().OrderBy(id => id))
@@ -136,6 +136,29 @@ namespace ESportsClub.Club
         internal IReadOnlyList<Offer> MailOffers(Reminder reminder) =>
             reminder.sponsorIds.Select(id => Rules.Value.Offers[id]).ToArray();
 
+        // A January refill can reuse an ID. Only its latest letter can open that offer.
+        internal (int Slot, int Index, bool Signed)? MailTarget(Reminder reminder, int id, DateTime day)
+        {
+            var month = new DateTime(day.Year, day.Month, 1);
+            if (reminder == null || id == 0 || month != offerMonth ||
+                reminder.dayTicks < month.Ticks || reminder.dayTicks > day.Date.Ticks ||
+                !reminders.Contains(reminder) || !reminder.sponsorIds.Contains(id) ||
+                reminders.Any(next => next.dayTicks > reminder.dayTicks && next.dayTicks <= day.Date.Ticks &&
+                    next.sponsorIds.Contains(id)))
+                return null;
+            for (int slot = 0; slot < SlotCount; slot++)
+            {
+                if (contracts[slot].id == id)
+                    return (slot, 0, true);
+                if (contracts[slot].id != 0)
+                    continue;
+                int index = Array.IndexOf(offers[slot], id);
+                if (index >= 0)
+                    return (slot, index, false);
+            }
+            return null;
+        }
+
         internal bool MarkMailRead(Reminder reminder)
         {
             if (reminder.read || !reminders.Contains(reminder))
@@ -155,15 +178,27 @@ namespace ESportsClub.Club
         internal void ProcessCalendarDay(DateTime date)
         {
             var day = date.Date;
-            if (day.Day != 1 && (day.Month != 1 || offerMonth.Year == day.Year &&
-                (reminders.Any(letter => new DateTime(letter.dayTicks).Year == day.Year) || contracts.All(contract => contract.id != 0))))
+            if ((day.Day != 1 && day.Month != 1) || day < offerMonth)
                 return;
 
             ProcessDay(day);
-            if (!MailEnabled || reminders.Any(letter => new DateTime(letter.dayTicks).Year == day.Year &&
-                new DateTime(letter.dayTicks).Month == day.Month))
+            var previous = reminders.LastOrDefault(letter => letter.dayTicks >= offerMonth.Ticks);
+            if (previous != null && previous.dayTicks >= day.Ticks)
                 return;
-            var sponsorIds = offers.SelectMany(slot => slot).ToArray();
+
+            // EMSponsorManager.Continue also replenishes exhausted slots during January.
+            // Keep the other slot and its letter intact, even when mail is switched off.
+            int[] sponsorIds;
+            if (day.Month == 1 && day.Day > 1 && HasEmptySlot &&
+                HasSponsoredResult(previous?.dayTicks ?? offerMonth.Ticks, day.Ticks))
+                sponsorIds = DrawOffers(day, refill: true);
+            else if (previous == null)
+                sponsorIds = offers.SelectMany(slot => slot).ToArray();
+            else
+                return;
+
+            if (!MailEnabled)
+                return;
             if (sponsorIds.Length != 0)
                 reminders.Add(new Reminder { dayTicks = day.Ticks, sponsorIds = sponsorIds });
         }
@@ -180,9 +215,11 @@ namespace ESportsClub.Club
         private static int Tier(string type) => Array.IndexOf(Tiers, type);
         private static int Edition(int cup, DateTime date) => checked(date.Year * 1000000 + cup);
 
+        internal static DateTime ScoreStart(DateTime day) => new DateTime(day.Year, day.Month, 1).AddMonths(-3);
+
         internal int Score(DateTime day)
         {
-            var earliest = new DateTime(day.Year, day.Month, 1).AddMonths(-3);
+            var earliest = ScoreStart(day);
             return outcomes.Values.Where(item => item.dayTicks >= earliest.Ticks && item.dayTicks <= day.Date.Ticks)
                 .Sum(item =>
                 {
@@ -193,19 +230,50 @@ namespace ESportsClub.Club
                 });
         }
 
+        private static (int Level, int Minimum, int Maximum, int[] Counts) Band(int points)
+        {
+            var bands = Rules.Value.Bands;
+            int score = Math.Min(points, bands[^1].Maximum);
+            return bands.Single(item => score >= item.Minimum && score <= item.Maximum);
+        }
+
+        internal static int Attraction(int points) => Band(points).Level;
+
+        private bool HasEmptySlot => Enumerable.Range(0, SlotCount)
+            .Any(slot => contracts[slot].id == 0 && offers[slot].Length == 0);
+
+        private bool HasSponsoredResult(long after, long through) => outcomes.Values.Any(item =>
+            item.sponsor != 0 && item.dayTicks > after && item.dayTicks <= through);
+
         internal void ProcessDay(DateTime day)
         {
             var month = new DateTime(day.Year, day.Month, 1);
             if (month <= offerMonth)
                 return;
+            DrawOffers(day, refill: false);
+            offerMonth = month;
+        }
+
+        // The home badge must not advance the offer month before the calendar sends its reminder.
+        internal int AvailableOfferCount(DateTime day) =>
+            new DateTime(day.Year, day.Month, 1) > offerMonth
+                ? DrawOffers(day, refill: false, preview: true).Length
+                : offers.Sum(slot => slot.Length);
+
+        private int[] DrawOffers(DateTime day, bool refill, bool preview = false)
+        {
+            var month = new DateTime(day.Year, day.Month, 1);
+            var drawn = new List<int>();
             var rules = Rules.Value;
-            int score = Math.Min(Score(day), rules.Bands[^1].Maximum);
-            var band = rules.Bands.Single(item => score >= item.Minimum && score <= item.Maximum);
+            var band = Band(Score(day));
             var available = rules.Offers.Values.Where(offer => offer.Level <= band.Level &&
-                contracts.All(contract => contract.id != offer.Id)).OrderBy(offer => offer.Id).ToList();
-            var random = new System.Random(unchecked(seed ^ (month.Year * 397 + month.Month) ^ 0x2b3471));
+                contracts.All(contract => contract.id != offer.Id) &&
+                (!refill || offers.All(slot => !slot.Contains(offer.Id)))).OrderBy(offer => offer.Id).ToList();
+            var random = new System.Random(unchecked(seed ^ (month.Year * 397 + month.Month) ^ 0x2b3471 ^ (refill ? day.Day : 0)));
             for (int slot = 0; slot < SlotCount; slot++)
             {
+                if (refill && (contracts[slot].id != 0 || offers[slot].Length != 0))
+                    continue;
                 var selected = new List<int>();
                 if (contracts[slot].id == 0)
                     for (int i = 0; i < band.Counts[slot] && available.Count > 0; i++)
@@ -214,12 +282,15 @@ namespace ESportsClub.Club
                         selected.Add(available[index].Id);
                         available.RemoveAt(index);
                     }
-                offers[slot] = selected.ToArray();
+                if (!preview)
+                    offers[slot] = selected.ToArray();
+                drawn.AddRange(selected);
             }
-            offerMonth = month;
+            return drawn.ToArray();
         }
 
         internal IReadOnlyList<Offer> Offers(int slot) => offers[slot].Select(id => Rules.Value.Offers[id]).ToArray();
+        internal bool HasAvailableOffers => offers.Any(slot => slot.Length > 0);
 
         internal (Offer Offer, int Remaining) Active(int slot)
         {
@@ -232,13 +303,48 @@ namespace ESportsClub.Club
             ProcessDay(day);
             if (slot < 0 || slot >= SlotCount || contracts[slot].id != 0 || !offers[slot].Contains(id))
                 return false;
+            // Older checkpoints may still reference the previous contract in this empty slot.
+            ClearSelections(slot);
             contracts[slot] = new Contract { id = id, remaining = Rules.Value.Offers[id].Uses };
             offers[slot] = Array.Empty<int>();
             return true;
         }
 
-        internal int Selected(Fixture fixture) => assignments.TryGetValue(fixture.SeasonId, out var assignment)
-            ? assignment.slot : contracts[0].id == 0 ? -1 : 0;
+        private void ClearSelections(int slot)
+        {
+            // Keep explicit "none" and the draft lock. Removing the entry would default to slot zero.
+            foreach (var previous in assignments.Values.Where(value => value.slot == slot).ToArray())
+                assignments[previous.edition] = new Assignment
+                    { edition = previous.edition, slot = -1, locked = previous.locked };
+        }
+
+        internal int Selected(Fixture fixture)
+        {
+            if (assignments.TryGetValue(fixture.SeasonId, out var assignment))
+                return assignment.slot >= 0 && contracts[assignment.slot].id == assignment.id ? assignment.slot : -1;
+            return contracts[0].id != 0 && CanSelect(fixture) ? 0 : -1;
+        }
+
+        internal bool TrySignForCup(Fixture fixture, int slot, int id, DateTime day)
+        {
+            if (!CanSelect(fixture) || !TrySign(slot, id, day))
+                return false;
+            Assign(fixture, slot);
+            return true;
+        }
+
+        internal bool TrySignKeepingSelection(Fixture fixture, int slot, int id, DateTime day)
+        {
+            if (!CanSelect(fixture))
+                return false;
+            int previous = Selected(fixture);
+            if (!TrySign(slot, id, day))
+                return false;
+            // Signing slot zero otherwise changes an implicit "none" to the default sponsor.
+            if (Selected(fixture) != previous)
+                Assign(fixture, previous);
+            return true;
+        }
 
         internal bool CanSelect(Fixture fixture) => fixture is { IsCup: true } &&
             !outcomes.ContainsKey(fixture.SeasonId) &&
@@ -249,10 +355,13 @@ namespace ESportsClub.Club
         {
             if (!CanSelect(fixture) || slot < -1 || slot >= SlotCount || (slot >= 0 && contracts[slot].id == 0))
                 return false;
-            assignments[fixture.SeasonId] = new Assignment
-                { edition = fixture.SeasonId, slot = slot, id = slot < 0 ? 0 : contracts[slot].id };
+            Assign(fixture, slot);
             return true;
         }
+
+        private void Assign(Fixture fixture, int slot) =>
+            assignments[fixture.SeasonId] = new Assignment
+                { edition = fixture.SeasonId, slot = slot, id = slot < 0 ? 0 : contracts[slot].id };
 
         internal void Lock(Fixture fixture)
         {
@@ -267,11 +376,15 @@ namespace ESportsClub.Club
             assignments[fixture.SeasonId] = assignment;
         }
 
+        internal int CupTier(Fixture fixture) => fixture == null ? -1 : TierForCup(fixture.CompetitionId);
+
+        internal int TierForCup(int cupId) => cups.TryFind(cupId, 1, out var cup) ? Tier(cup.Type) : -1;
+
         internal (int Rank, int Cash) Terms(Offer offer, Fixture fixture)
         {
-            if (!cups.TryFind(fixture.CompetitionId, 1, out var cup))
+            int tier = CupTier(fixture);
+            if (tier < 0)
                 return (0, 0);
-            int tier = Tier(cup.Type);
             return (offer.Ranks[tier], offer.Prizes[tier]);
         }
 
@@ -287,7 +400,10 @@ namespace ESportsClub.Club
                 sponsor = assignment.id;
                 ref var contract = ref contracts[assignment.slot];
                 if (--contract.remaining == 0)
+                {
                     contract = default;
+                    ClearSelections(assignment.slot);
+                }
             }
             var outcome = new Outcome { edition = edition, rank = rank, dayTicks = day.Date.Ticks, sponsor = sponsor };
             outcomes.Add(edition, outcome);
@@ -297,6 +413,16 @@ namespace ESportsClub.Club
         private long Prize(Outcome outcome) =>
             outcome.sponsor != 0 && cups.TryFind(outcome.edition % 1000000, outcome.rank, out var cup)
                 ? Rules.Value.Offers[outcome.sponsor].Prize(Tier(cup.Type), outcome.rank) : 0;
+
+        internal (Offer Sponsor, int Target, int Bonus) Receipt(int cupId, int rank, DateTime day)
+        {
+            if (!outcomes.TryGetValue(Edition(cupId, day), out var outcome) || outcome.rank != rank ||
+                outcome.dayTicks != day.Ticks || outcome.sponsor == 0 || !cups.TryFind(cupId, rank, out var cup))
+                return (null, 0, 0);
+            var offer = Rules.Value.Offers[outcome.sponsor];
+            int tier = Tier(cup.Type);
+            return (offer, offer.Ranks[tier], offer.Prizes[tier]);
+        }
 
         internal long SavedPrize(int cupId, int rank, DateTime day) =>
             outcomes.TryGetValue(Edition(cupId, day), out var outcome) && outcome.rank == rank && outcome.dayTicks == day.Ticks
@@ -354,17 +480,21 @@ namespace ESportsClub.Club
                     outcomes.ContainsKey(assignment.edition) || !assignments.TryAdd(assignment.edition, assignment))
                     throw new InvalidDataException("Invalid saved cup sponsor assignment.");
             }
-            var months = new HashSet<(int Year, int Month)>();
+            var months = new Dictionary<(int Year, int Month), long>();
             foreach (var reminder in saved.reminderMails ?? Array.Empty<Reminder>())
             {
                 var delivery = new DateTime(reminder.dayTicks);
+                var key = (delivery.Year, delivery.Month);
+                bool repeat = months.TryGetValue(key, out long previous);
                 if (delivery != delivery.Date || delivery < league.OpeningDate || delivery > day.Date ||
                     (delivery.Month != 1 && delivery.Day != 1) || delivery > offerMonth.AddMonths(1).AddDays(-1) ||
                     reminder.sponsorIds is not { Length: > 0 } ||
                     reminder.sponsorIds.Distinct().Count() != reminder.sponsorIds.Length ||
                     reminder.sponsorIds.Any(id => !definitions.ContainsKey(id)) ||
-                    (reminder.acknowledged && !reminder.read) || !months.Add((delivery.Year, delivery.Month)))
+                    (reminder.acknowledged && !reminder.read) ||
+                    (repeat && (delivery.Month != 1 || !HasSponsoredResult(previous, delivery.Ticks))))
                     throw new InvalidDataException("Invalid saved cup sponsor letter.");
+                months[key] = delivery.Ticks;
                 reminders.Add(reminder);
             }
         }
@@ -375,8 +505,9 @@ namespace ESportsClub.Club
         private LegacyOpeningCupSponsors cupSponsors;
         internal LegacyOpeningCupSponsors CupSponsors => cupSponsors ??= new LegacyOpeningCupSponsors(this, config.CupRewards, gameSeed);
         internal LegacyOpeningCupSponsors.Saved CaptureCupSponsors() => cupSponsors?.Capture();
-        internal bool HasStartedCupEdition(int edition) =>
-            matchResults.Keys.Concat(seriesGames.Keys).Any(fixture => fixture.IsCup && fixture.SeasonId == edition);
+        internal bool HasStartedCupEdition(int edition) => GameType == Game.FPS
+            ? AllFpsGames().Any(game => game.Fixture.IsCup && game.Fixture.SeasonId == edition)
+            : matchResults.Keys.Concat(seriesGames.Keys).Any(fixture => fixture.IsCup && fixture.SeasonId == edition);
 
         internal void RestoreCupSponsors(LegacyOpeningCupSponsors.Saved saved, DateTime day)
         {

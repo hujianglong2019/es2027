@@ -58,23 +58,26 @@ namespace ESportsClub.Club
         internal static string TrainingPlanName(LegacyOpeningCoachOptions.TrainingPlan plan) =>
             TrainingLabelSource.TrainingName(plan);
 
-        internal static IReadOnlyList<string> TrainingAbilityNames => TrainingLabelSource.abilityNames;
+        internal static IReadOnlyList<string> TrainingAbilityNames => LegacyTitleGameSettings.English
+            ? LegacyOpeningPlayerAbility.EnglishMoba : TrainingLabelSource.abilityNames;
 
         internal static string TrainingPositionName(string position) => TrainingLabelSource.Position(position);
 
         internal static string TeamActivityLabel(string key) => LegacyOpeningTeamActivityCard.Localize(key);
 
-        internal void Show(LegacyOpeningStaff coach)
+        internal void Show(LegacyOpeningStaff coach, bool isFps)
         {
             HideInfo();
             trainingLogos ??= Resources.LoadAll<Sprite>("UI/UITrainingLogo/TrainingLogo");
             activityLogos ??= Resources.LoadAll<Sprite>("UI/common2");
 
-            training.Show(coach.TrainingPlans, ShowPlanRow);
+            var names = isFps ? LegacyOpeningPlayerAbility.FpsLabels : TrainingAbilityNames;
+            training.Show(coach.TrainingPlans, (row, plan) => ShowPlanRow(row, plan, names));
             activities.Show(coach.TeamActivities, ShowActivityRow);
         }
 
-        private void ShowPlanRow(LegacyOpeningCoachRow row, LegacyOpeningCoachOptions.TrainingPlan plan)
+        private void ShowPlanRow(LegacyOpeningCoachRow row, LegacyOpeningCoachOptions.TrainingPlan plan,
+            IReadOnlyList<string> names)
         {
             var logo = Logo(trainingLogos, plan.Icon);
             string name = TrainingName(plan);
@@ -82,7 +85,8 @@ namespace ESportsClub.Club
             row.ShowTraining(logo, name, positions);
             row.BindInfo(anchor =>
             {
-                trainingInfo.Show(plan, logo, name, FormattableString.Invariant($"{plan.Days} {dayLabel}"), positions, abilityNames);
+                string unit = LegacyTitleGameSettings.Localize(dayLabel, plan.Days == 1 ? "day" : "days");
+                trainingInfo.Show(plan, logo, name, FormattableString.Invariant($"{plan.Days} {unit}"), positions, names);
                 Present((RectTransform)trainingInfo.transform, anchor);
             }, HideFrom);
         }
@@ -90,14 +94,16 @@ namespace ESportsClub.Club
         private void ShowActivityRow(LegacyOpeningCoachRow row, LegacyOpeningCoachOptions.TeamActivity activity)
         {
             var logo = Logo(activityLogos, activity.Icon);
-            string name = Localize(activity.NameKey), summary = Localize(activity.DescriptionKey);
+            string name = TeamActivityLabel(activity.NameKey), summary = TeamActivityLabel(activity.DescriptionKey);
             row.ShowActivity(logo, name, summary);
             row.BindInfo(anchor =>
             {
-                string relationships = activity.Scope.Count == relationshipNames.Length ? allRelationships :
-                    string.Join(",", activity.Scope.Select(relation => relationshipNames[relation + 2]));
+                string relationships = activity.Scope.Count == relationshipNames.Length
+                    ? LegacyTitleGameSettings.Localize(allRelationships, "All")
+                    : string.Join(", ", activity.Scope.Select(LegacyOpeningTeamActivityCard.RelationName));
+                string unit = LegacyTitleGameSettings.Localize(dayLabel, activity.Days == 1 ? " day" : " days");
                 activityInfo.Show(activity, logo, name, summary, relationships,
-                    FormattableString.Invariant($"{activity.Days}{dayLabel}"));
+                    FormattableString.Invariant($"{activity.Days}{unit}"));
                 Present((RectTransform)activityInfo.transform, anchor);
             }, HideFrom);
         }
@@ -148,6 +154,20 @@ namespace ESportsClub.Club
 
         private string TrainingName(LegacyOpeningCoachOptions.TrainingPlan plan)
         {
+            if (LegacyTitleGameSettings.English)
+            {
+                string focus = plan.NameType switch
+                {
+                    "Attack" => "Attack", "Defence" => "Tower defense", "Kill" => "Kills",
+                    "Lane" => "Lane pressure", "Normal" => "Balanced", "Push" => "Pushing",
+                    "Team" => "Teamwork", _ => plan.NameType
+                };
+                string modifier = plan.NameBuffer switch
+                {
+                    "Age" => " (Veterans)", "Fast" => " (Fast)", "" => "", _ => $" ({plan.NameBuffer})"
+                };
+                return $"{Position(plan.NamePosition)} Lv. {plan.NameLevel} - {focus}{modifier}";
+            }
             const string prefix = "STRINGS.CONFIG.TRAINING.";
             string level = string.Format(CultureInfo.InvariantCulture, Localize(prefix + "LEVEL"),
                 plan.NameLevel.ToString(CultureInfo.InvariantCulture));
@@ -158,7 +178,7 @@ namespace ESportsClub.Club
 
         private string Position(string position) => Array.IndexOf(LegacyStarterRoster.FpsSlots, position) >= 0
             ? LegacyOpeningFpsPresentation.RoleLabel(position)
-            : Localize("STRINGS.CONFIG.POSITION_MOBA." + position.ToUpperInvariant());
+            : LegacyTitleGameSettings.Position(position, Localize("STRINGS.CONFIG.POSITION_MOBA." + position.ToUpperInvariant()));
 
         private string Localize(string key)
         {

@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using static ESportsClub.Club.LegacyOpeningBusinessView;
 using static ESportsClub.Club.LegacyOpeningScheduleView;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 using Member = ESportsClub.Club.LegacyOpeningLeague.LeagueMember;
 using Research = ESportsClub.Club.LegacyOpeningMobaResearch;
 using State = ESportsClub.Club.LegacyOpeningMobaResearch.State;
@@ -12,19 +13,21 @@ namespace ESportsClub.Club
 {
     internal sealed class LegacyOpeningMobaResearchView
     {
-        private static readonly Color Background = new(0.10f, 0.16f, 0.24f);
         private static readonly Color Section = new(0.075f, 0.115f, 0.18f);
         private static readonly Color Normal = new(0.18f, 0.27f, 0.37f);
         private static readonly Color Selected = new(0.22f, 0.45f, 0.51f);
         private static readonly string[] Roles = { "", "战士", "法师", "刺客", "坦克", "射手", "辅助" };
+        private static readonly string[] EnglishRoles = { "", "Fighter", "Mage", "Assassin", "Tank", "Marksman", "Support" };
         private static readonly string[] RoleKeys = { "", "Fighters", "Master", "Assassin", "Tank", "Shooter", "Support" };
         private readonly RectTransform root;
         private readonly Func<string, string> localize;
         private readonly Action changed;
         private readonly Action close;
-        private readonly RectTransform form, results;
-        private readonly Text memberLabel, formInfo, resultInfo, mastered, feedback;
-        private readonly Button start, switchCoach, learn, discard, forget, priorTarget, nextTarget, priorProject, nextProject;
+        private readonly Action refreshCaptions;
+        private readonly RectTransform panel, form, results;
+        private readonly Text memberLabel, formInfo, resultInfo, mastered, feedback, coachHeading;
+        private readonly Button start, learn, discard, forget, equip, priorTarget, nextTarget, priorProject, nextProject;
+        private readonly Image[] hiddenIcons = new Image[4];
         private readonly Button[] targetRows = new Button[8], levelRows = new Button[5], typeRows = new Button[4];
         private readonly Button[] skillRows = new Button[4], tabs = new Button[2];
         private LegacyOpeningLeague league;
@@ -33,12 +36,15 @@ namespace ESportsClub.Club
         private int[] targets;
         private string[] types;
         private Research.Project[] projects;
-        private LegacyOpeningStaff.Appointment[] coaches;
-        private int coachIndex;
+        private readonly Button[] coachCards = new Button[2];
+        private LegacyOpeningStaff[] coaches;
+        private int? coachId;
         private int memberIndex, page, target, level, typeIndex, projectIndex, skillPage, selectedSkill;
         private bool showingResults, confirmForget, confirmDiscard;
 
         internal bool IsOpen => root.gameObject.activeInHierarchy;
+        internal RectTransform TutorialMasteredSkills => (RectTransform)mastered.transform.parent;
+        internal RectTransform TutorialStart => (RectTransform)start.transform;
 
         internal LegacyOpeningMobaResearchView(Transform parent, Font font, Func<string, string> localize,
             Action changed, Action close)
@@ -48,15 +54,21 @@ namespace ESportsClub.Club
             this.close = close;
             root = Rect("Club MOBA Skill Research", parent, Vector2.zero, Vector2.one);
             root.gameObject.AddComponent<Image>().color = new Color(0.025f, 0.04f, 0.07f, 0.89f);
-            var panel = Pane("MOBA Research Panel", root, 0.08f, 0.10f, 0.92f, 0.90f, Background);
+            var frame = Resources.Load<GameObject>("UI/Club/staff_center").transform.Find("UICenter");
+            panel = (RectTransform)UnityEngine.Object.Instantiate(frame, root, false);
+            panel.name = "MOBA Research Panel";
 
             Text Line(string name, RectTransform container, string value, int size, float left, float bottom, float right, float top) =>
                 Label(name, container, font, value, size, new Vector2(left, bottom), new Vector2(right, top), TextAnchor.MiddleLeft);
             Button ButtonAt(string name, RectTransform container, string value, float left, float bottom, float right, float top, Action action) =>
                 AddButton(name, container, font, value, new Vector2(left, bottom), new Vector2(right, top), () => action());
 
-            Line("Research Title", panel, "MOBA 技巧研发", 28, 0.035f, 0.89f, 0.43f, 0.98f);
-            ButtonAt("Close MOBA Research", panel, "返回", 0.87f, 0.905f, 0.97f, 0.97f, this.close);
+            var title = panel.Find("Title/Text").GetComponent<Text>();
+            title.name = "Research Title";
+            title.font = font;
+            title.text = "MOBA 技巧研发";
+            title.horizontalOverflow = HorizontalWrapMode.Overflow;
+            LegacyOpeningCareerMenu.Bind(panel, "Btn_Close", "Close MOBA Research", () => this.close());
             tabs[0] = ButtonAt("Research New Project Tab", panel, "发起研发", 0.035f, 0.79f, 0.17f, 0.865f, () => Switch(false));
             tabs[1] = ButtonAt("Research Outcomes Tab", panel, "进度与成果", 0.18f, 0.79f, 0.34f, 0.865f, () => Switch(true));
 
@@ -93,8 +105,38 @@ namespace ESportsClub.Club
                 typeRows[i] = ButtonAt($"Research Type {i}", form, "", x, y, x + 0.255f, y + 0.10f,
                     () => { typeIndex = index; ResetConfirmation(); Refresh(); });
             }
-            switchCoach = ButtonAt("Select MOBA Research Coach", form, "换教练", 0.41f, 0.043f, 0.585f, 0.145f, ChangeCoach);
-            start = ButtonAt("Start MOBA Research", form, "开始研发", 0.60f, 0.043f, 0.955f, 0.145f, Start);
+            // UIHeroSkillResearch.Row1 uses 70 x 80 portraits, a 30 px gap and the common orange Select sprite.
+            coachHeading = Label("Research Coaches", panel, font, "", 17, new Vector2(.75f, .913f), new Vector2(.95f, .94f));
+            var marker = Resources.Load<GameObject>("UI/Club/business_endorsement_assign").transform
+                .Find("bg/SelectPlan/Player/Row/Member/Bg/select");
+            for (int i = 0; i < coachCards.Length; i++)
+            {
+                var anchor = new Vector2(.805f, .839f);
+                var card = Rect($"MOBA Research Coach {i}", panel, anchor, anchor);
+                card.sizeDelta = new Vector2(70, 80);
+                card.anchoredPosition = new Vector2(i * 100, 0);
+                var portrait = card.gameObject.AddComponent<Image>();
+                portrait.preserveAspect = true;
+                var button = coachCards[i] = card.gameObject.AddComponent<Button>();
+                button.targetGraphic = portrait;
+                int slot = i;
+                button.onClick.AddListener(() =>
+                {
+                    if (showingResults || slot >= coaches.Length)
+                        return;
+                    coachId = coaches[slot].Id;
+                    ResetConfirmation();
+                    Refresh();
+                });
+                var select = (RectTransform)UnityEngine.Object.Instantiate(marker, card, false);
+                select.name = "Select";
+                select.anchorMin = select.anchorMax = select.pivot = new Vector2(.5f, .5f);
+                select.sizeDelta = new Vector2(80, 21.7f);
+                select.anchoredPosition = new Vector2(-.7f, 50.9f);
+                select.GetComponent<Image>().raycastTarget = false;
+                Label("Coach Name", card, font, "", 16, new Vector2(-.2f, -.32f), new Vector2(1.2f, 0));
+            }
+            start = ButtonAt("Start MOBA Research", form, "开始研发", 0.41f, 0.043f, 0.955f, 0.145f, Start);
 
             resultInfo = Line("Research Project Details", results, "", 21, 0.06f, 0.36f, 0.94f, 0.97f);
             priorProject = ButtonAt("Previous Research Project", results, "上一项", 0.06f, 0.20f, 0.30f, 0.315f,
@@ -105,6 +147,7 @@ namespace ESportsClub.Club
             learn = ButtonAt("Learn MOBA Research", results, "学习技巧", 0.68f, 0.043f, 0.94f, 0.15f, Learn);
 
             mastered = Line("Research Mastery Capacity", skills, "", 19, 0.06f, 0.83f, 0.94f, 0.96f);
+            var hiddenIcon = Resources.LoadAll<Sprite>("UI/common2").First(sprite => sprite.name == "icon_Hidden-visible");
             for (int i = 0; i < skillRows.Length; i++)
             {
                 int row = i;
@@ -113,20 +156,39 @@ namespace ESportsClub.Club
                 {
                     selectedSkill = skillPage * skillRows.Length + row;
                     ResetConfirmation();
+                    feedback.text = SelectionInfo();
                     Refresh();
                 });
+                var icon = Rect("Hide", skillRows[i].transform, new Vector2(0, .5f), new Vector2(0, .5f));
+                icon.sizeDelta = new Vector2(30, 30);
+                icon.anchoredPosition = new Vector2(18, 0);
+                hiddenIcons[i] = icon.gameObject.AddComponent<Image>();
+                hiddenIcons[i].sprite = hiddenIcon;
+                hiddenIcons[i].raycastTarget = false;
             }
             ButtonAt("Previous Mastered Skills", skills, "上一页", 0.06f, 0.16f, 0.47f, 0.25f,
                 () => MoveSkillPage(-1));
             ButtonAt("Next Mastered Skills", skills, "下一页", 0.50f, 0.16f, 0.94f, 0.25f,
                 () => MoveSkillPage(1));
-            forget = ButtonAt("Forget MOBA Skill", skills, "遗忘所选技巧", 0.12f, 0.04f, 0.88f, 0.135f, Forget);
+            equip = ButtonAt("Equip Research Skill", skills, "", 0.06f, 0.04f, 0.47f, 0.135f, Equip);
+            forget = ButtonAt("Forget MOBA Skill", skills, "遗忘所选技巧", 0.50f, 0.04f, 0.94f, 0.135f, Forget);
+            foreach (var label in new[] { Caption(equip), Caption(forget) })
+            {
+                label.resizeTextForBestFit = true;
+                label.resizeTextMinSize = 13;
+                label.resizeTextMaxSize = label.fontSize;
+            }
             feedback = Line("MOBA Research Feedback", panel, "", 18, 0.037f, 0.024f, 0.966f, 0.12f);
+            feedback.resizeTextForBestFit = true;
+            feedback.resizeTextMinSize = 13;
+            feedback.resizeTextMaxSize = 18;
+            refreshCaptions = BindCaptions(root.gameObject);
             Close();
         }
 
         internal void Show(LegacyOpeningLeague state, DateTime currentDay, int? projectId = null)
         {
+            refreshCaptions();
             league = state;
             day = currentDay.Date;
             members = league.AllPlayerMembers.ToArray();
@@ -135,13 +197,16 @@ namespace ESportsClub.Club
             targets = Enumerable.Range(1, 6).Select(role => -role)
                 .Concat(league.DevelopmentRules.Champions.Select(hero => hero.Id)).ToArray();
             target = targets[0];
-            page = skillPage = projectIndex = coachIndex = 0;
+            page = skillPage = projectIndex = 0;
+            coachId = null;
             typeIndex = selectedSkill = -1;
             level = 1;
             showingResults = projectId.HasValue;
             ResetConfirmation();
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);
+            if (root.rect.width > 0 && root.rect.height > 0)
+                panel.localScale = Vector3.one * Mathf.Min(1, root.rect.width / 1110f, root.rect.height / 890f);
             Refresh();
             if (result != null && Array.IndexOf(projects, result) >= 0)
             {
@@ -172,11 +237,15 @@ namespace ESportsClub.Club
         private void RefreshForm(Member member)
         {
             int days = Research.Days(level), cost = Research.Cost(level);
-            coaches = league.CoachesOn(day).ToArray();
-            coachIndex = Math.Clamp(coachIndex, 0, Math.Max(0, coaches.Length - 1));
-            string coach = coaches.Length == 0 ? "尚无教练" : coaches[coachIndex].Staff.Name;
-            switchCoach.gameObject.SetActive(coaches.Length > 1);
-            formInfo.text = $"{TargetName(target)}\n{league.Communication.HeroUnderstanding(member.Id, target)} 理解可用 · 消耗 {cost}\n{days} 天 · {Research.RequiredStars(level):0.#} 星门槛\n指导教练 {coach}";
+            coaches = league.CoachesOn(day).Select(item => item.Staff).ToArray();
+            string coach = RefreshCoaches();
+            int available = league.Communication.HeroUnderstanding(member.Id, target);
+            float stars = Research.RequiredStars(level);
+            string duration = days == 1 ? "1 day" : $"{days} days";
+            string rating = stars == 1 ? "1 star" : $"{stars:0.#} stars";
+            formInfo.text = TargetName(target) + "\n" + Localize(
+                $"{available} 理解可用 · 消耗 {cost}\n{days} 天 · {stars:0.#} 星门槛\n指导教练 {coach}",
+                $"Knowledge {available} · Cost {cost}\n{duration} · Min. {rating}\nCoach: {coach}");
             for (int i = 0; i < targetRows.Length; i++)
             {
                 int position = page * targetRows.Length + i;
@@ -195,6 +264,7 @@ namespace ESportsClub.Club
             for (int i = 0; i < levelRows.Length; i++)
             {
                 levelRows[i].gameObject.SetActive(target > 0 || i < 3);
+                Caption(levelRows[i]).text = Localize($"{i + 1} 星", $"Tier {i + 1}");
                 Mark(levelRows[i], i + 1 == level);
             }
             types = league.MobaResearch.SkillTypes(target).ToArray();
@@ -207,7 +277,9 @@ namespace ESportsClub.Club
                     Mark(typeRows[i], i == typeIndex);
                 }
             }
-            string blocker = typeIndex < 0 ? "请选择技巧类型。" :
+            string blocker = typeIndex < 0 ? Localize("请选择技巧类型。", "Select a skill type.") :
+                coaches.Length == 0 ? Localize("需要在任教练指导。", "An active coach is required.") :
+                !coachId.HasValue ? Localize("请选择指导教练。", "Select a coach.") :
                 league.MobaResearch.StartBlocker(member.Id, target, types[typeIndex], level);
             start.interactable = blocker.Length == 0;
             if (!showingResults && !confirmForget && feedback.text.Length == 0)
@@ -225,14 +297,17 @@ namespace ESportsClub.Club
             learn.gameObject.SetActive(project?.Status == State.Ready);
             learn.interactable = blocker.Length == 0;
             discard.gameObject.SetActive(project?.Status == State.Ready);
-            Caption(discard).text = confirmDiscard ? "确认放弃" : "放弃成果";
+            Caption(discard).text = confirmDiscard ? Localize("确认放弃", "Discard?") : Localize("放弃成果", "Discard");
             if (project == null)
-                resultInfo.text = "该选手暂无研发项目。";
+                resultInfo.text = Localize("该选手暂无研发项目。", "No research for this player.");
             else
             {
                 string skill = project.Status == State.Running ? SkillTypeName(project.Skill.Type) :
                     localize(league.DevelopmentRules.GetSkillNameKey(project.Skill.EffectId));
-                resultInfo.text = $"{TargetName(project.Target)} · {project.Skill.Stars} 星 · {skill}\n{StatusName(project.Status)} · {project.DueOn:yyyy-MM-dd}\n{project.CoachName}\n{blocker}";
+                string tier = Localize($"{project.Skill.Stars} 星", $"Tier {project.Skill.Stars}");
+                resultInfo.text = $"{TargetName(project.Target)} · {tier} · {skill}\n{StatusName(project.Status)} · {FormatDate(project.DueOn)}\n{project.CoachName}\n{blocker}";
+                if (project.Status == State.Ready && project.Skill.HiddenUses > 0)
+                    resultInfo.text += "\n" + LegacyOpeningMobaSkillHint.Concealment(project.Skill);
             }
         }
 
@@ -240,7 +315,10 @@ namespace ESportsClub.Club
         {
             var development = member.Draft.Development;
             var entries = development.Skills;
-            mastered.text = $"已掌握 · 技巧容量 {development.SkillCost:0.#}/{development.Capacity}";
+            var pick = league.PreparedMobaDraft?.PickForMember(member.Id);
+            mastered.text = Localize("已掌握 · 技巧容量 ", "Skill capacity ") + $"{development.SkillCost:0.#}/{development.Capacity}";
+            if (pick is { } current)
+                mastered.text += "\n" + Localize("本局英雄 · ", "Current hero · ") + TargetName(current.HeroId);
             for (int i = 0; i < skillRows.Length; i++)
             {
                 var row = skillRows[i];
@@ -250,11 +328,66 @@ namespace ESportsClub.Club
                     continue;
                 var skill = entries[index];
                 int scope = skill.HeroId > 0 ? skill.HeroId : -Array.IndexOf(RoleKeys, skill.Character);
-                Caption(row).text = $"{skill.Stars}★ {TargetName(scope)} · {localize(league.DevelopmentRules.GetSkillNameKey(skill.EffectId))}";
+                var label = Caption(row);
+                hiddenIcons[i].gameObject.SetActive(skill.HiddenUses > 0);
+                label.rectTransform.offsetMin = new Vector2(skill.HiddenUses > 0 ? 36 : 0, 0);
+                label.resizeTextForBestFit = true;
+                label.resizeTextMinSize = 12;
+                label.resizeTextMaxSize = label.fontSize;
+                string tag = pick?.SkillIndex == index + 1 ? Localize("本局已选 · ", "Equipped · ") :
+                    CanEquip(index) ? Localize("本局可用 · ", "Eligible · ") : "";
+                label.text = tag +
+                    $"{skill.Stars}★ {TargetName(scope)} · {localize(league.DevelopmentRules.GetSkillNameKey(skill.EffectId))}";
                 Mark(row, index == selectedSkill);
             }
             forget.interactable = selectedSkill >= 0;
-            Caption(forget).text = confirmForget ? "确认遗忘" : "遗忘所选技巧";
+            Caption(forget).text = confirmForget ? Localize("确认遗忘", "Forget?") : Localize("遗忘所选技巧", "Forget skill");
+            equip.gameObject.SetActive(pick.HasValue);
+            ((RectTransform)forget.transform).anchorMin = new Vector2(pick.HasValue ? .50f : .06f, .04f);
+            equip.interactable = CanEquip(selectedSkill);
+            Caption(equip).text = selectedSkill >= 0 && pick?.SkillIndex == selectedSkill + 1
+                ? Localize("本局已选", "Equipped") : Localize("本局装备", "Equip for game");
+        }
+
+        private bool CanEquip(int index) => index >= 0 &&
+            league.PreparedMobaDraft?.CanEquipFromResearch(memberIndex, CurrentMember.Id, index + 1) == true;
+
+        private string SelectionInfo(bool autoEquipped = false)
+        {
+            var skills = CurrentMember.Draft.Development.Skills;
+            var skill = skills[selectedSkill];
+            string info = "";
+            if (league.PreparedMobaDraft?.PickForMember(CurrentMember.Id) is { } pick)
+            {
+                string hero = TargetName(pick.HeroId);
+                info = autoEquipped ? Localize($"{hero} · 本局已自动装备。", $"{hero} · Auto-equipped for this game.") :
+                    pick.SkillIndex == selectedSkill + 1 ? Localize($"{hero} · 本局已装备。", $"{hero} · Equipped for this game.") :
+                    CanEquip(selectedSkill) ? Localize($"{hero} · 可替换本局技巧。", $"{hero} · Can equip for this game.") :
+                    Localize($"{hero} · 本局无法装备此技巧。", $"{hero} · Cannot equip this skill for this game.");
+            }
+            if (skill.HiddenUses > 0)
+                info += (info.Length == 0 ? "" : "\n") + LegacyOpeningMobaSkillHint.Concealment(skill) +
+                    Localize("。对手自动选禁时可能低估熟练度，英雄仍可被禁用。",
+                        ". Auto BP may underestimate mastery. The hero can still be banned.");
+            // EMCompetitionMatch charges every concealed copy of the deployed effect.
+            bool shared = skills.Where((_, index) => index != selectedSkill)
+                .Any(other => other.EffectId == skill.EffectId && other.HiddenUses > 0);
+            if (shared)
+                info += (info.Length == 0 ? "" : "\n") +
+                    Localize("使用此效果结算时，该选手所有同效果隐藏技巧各扣 1 次。",
+                        "Playing with this effect costs one use from each of this player's hidden skills with the same effect.");
+            return info;
+        }
+
+        private void Equip()
+        {
+            if (!IsOpen || !CanEquip(selectedSkill))
+                return;
+            league.PreparedMobaDraft.SetPlayerSkill(memberIndex, selectedSkill + 1);
+            ResetConfirmation();
+            feedback.text = SelectionInfo();
+            Refresh();
+            changed();
         }
 
         private void ChangeMember(int step)
@@ -292,22 +425,35 @@ namespace ESportsClub.Club
             Refresh();
         }
 
-        private void ChangeCoach()
+        private string RefreshCoaches()
         {
-            if (coaches.Length <= 1)
-                return;
-            coachIndex = (coachIndex + 1) % coaches.Length;
-            Refresh();
+            coachHeading.gameObject.SetActive(!showingResults);
+            coachHeading.text = coaches.Length == 0 ? Localize("尚无教练", "No coaches") : Localize("指导教练", "Research coach");
+            var selected = coaches.FirstOrDefault(person => person.Id == coachId);
+            coachId = selected?.Id;
+            for (int i = 0; i < coachCards.Length; i++)
+            {
+                var card = coachCards[i];
+                card.gameObject.SetActive(!showingResults && i < coaches.Length);
+                if (!card.gameObject.activeSelf)
+                    continue;
+                var person = coaches[i];
+                card.image.sprite = LegacyRosterPortraits.ResolveStaff(person.Portrait);
+                Caption(card).text = person.Name;
+                card.transform.Find("Select").gameObject.SetActive(person.Id == coachId);
+            }
+            return selected?.Name ?? (coaches.Length == 0 ? Localize("尚无教练", "None") : Localize("未选择", "Not selected"));
         }
 
         private void Start()
         {
-            if (coaches.Length == 0 || typeIndex < 0 || typeIndex >= types.Length)
+            if (!coachId.HasValue || showingResults || typeIndex < 0 || typeIndex >= types.Length)
                 return;
             if (!league.MobaResearch.TryStartWithCoach(CurrentMember.Id, target, types[typeIndex], level, day,
-                coaches[coachIndex].Staff.Id, out string error))
+                coachId.Value, out string error))
             {
                 feedback.text = error;
+                Refresh();
                 return;
             }
             projectIndex = 0;
@@ -317,10 +463,16 @@ namespace ESportsClub.Club
 
         private void Learn()
         {
+            var prior = league.PreparedMobaDraft?.PickForMember(CurrentMember.Id);
             if (CurrentProject == null || !league.MobaResearch.TryLearn(CurrentProject.Id, out _))
                 return;
             ResetConfirmation();
-            feedback.text = "已学会，可在该技巧适用英雄的 BP 中使用。";
+            members = league.AllPlayerMembers.ToArray();
+            selectedSkill = CurrentMember.Draft.Development.Skills.Count - 1;
+            skillPage = selectedSkill / skillRows.Length;
+            bool equipped = prior is { SkillIndex: 0 } &&
+                league.PreparedMobaDraft?.PickForMember(CurrentMember.Id)?.SkillIndex == selectedSkill + 1;
+            feedback.text = Localize("已学会。", "Skill learned. ") + SelectionInfo(equipped);
             changed();
             Refresh();
         }
@@ -341,12 +493,34 @@ namespace ESportsClub.Club
 
         private void Forget()
         {
+            if (selectedSkill < 0)
+                return;
+            var draft = league.PreparedMobaDraft;
+            int id = CurrentMember.Id;
+            bool equipped = draft?.PickForMember(id)?.SkillIndex == selectedSkill + 1;
             if (!confirmForget)
-                confirmForget = true;
-            else if (league.MobaResearch.TryForget(CurrentMember.Id, selectedSkill))
             {
-                selectedSkill = -1;
+                confirmForget = true;
+                feedback.text = equipped
+                    ? Localize("本局已选此技巧。遗忘后将自动改选，若无适用技巧则留空。",
+                        "This skill is equipped. Forgetting it auto-selects another eligible skill, if available.")
+                    : Localize("再次点击确认遗忘。", "Click again to forget this skill.");
+            }
+            else if (league.MobaResearch.TryForget(id, selectedSkill))
+            {
+                members = league.AllPlayerMembers.ToArray();
                 MoveSkillPage(0);
+                feedback.text = Localize("已遗忘所选技巧。", "Skill forgotten.");
+                if (equipped && draft.PickForMember(id) is { } pick)
+                {
+                    if (pick.SkillIndex == 0)
+                        feedback.text = Localize("已遗忘，本局英雄暂无适用技巧。", "Skill forgotten. No eligible skill remains for this hero.");
+                    else
+                    {
+                        string name = localize(league.DevelopmentRules.GetSkillNameKey(pick.SkillEffectId));
+                        feedback.text = Localize($"已遗忘，本局改用{name}。", $"Skill forgotten. Now using {name} for this game.");
+                    }
+                }
                 changed();
             }
             Refresh();
@@ -358,17 +532,19 @@ namespace ESportsClub.Club
             feedback.text = "";
         }
 
-        private string TargetName(int id) => id < 0 && id >= -6 ? $"{Roles[-id]}类" :
-            league.DevelopmentRules.ContainsChampion(id) ? localize(league.DevelopmentRules.GetChampion(id).NameKey) : "通用";
+        private string TargetName(int id) => id < 0 && id >= -6 ? Localize($"{Roles[-id]}类", EnglishRoles[-id]) :
+            league.DevelopmentRules.ContainsChampion(id) ? localize(league.DevelopmentRules.GetChampion(id).NameKey) : Localize("通用", "General");
         private static string SkillTypeName(string type) => type switch
         {
-            "MeleeAttack" => "近战", "Dart" => "突袭", "RemotePoke" => "远程消耗", "Protect" => "保护",
-            _ => "通用"
+            "MeleeAttack" => Localize("近身", "Melee"), "Dart" => Localize("爆发", "Burst"),
+            "RemotePoke" => Localize("远程", "Ranged"), "Protect" => Localize("支援", "Support"),
+            "Common" => Localize("普通", "Normal"), _ => Localize("通用", "General")
         };
         private static string StatusName(State status) => status switch
         {
-            State.Running => "研发中", State.Ready => "待学习", State.Learned => "已学习",
-            State.Discarded => "已放弃", State.Interrupted => "已中断", _ => ""
+            State.Running => Localize("研发中", "Researching"), State.Ready => Localize("待学习", "Ready to learn"),
+            State.Learned => Localize("已学习", "Learned"), State.Discarded => Localize("已放弃", "Discarded"),
+            State.Interrupted => Localize("已中断", "Interrupted"), _ => ""
         };
         private static Text Caption(Button button) => button.GetComponentInChildren<Text>(true);
         private static void Mark(Button button, bool selected) => button.image.color = selected ? Selected : Normal;

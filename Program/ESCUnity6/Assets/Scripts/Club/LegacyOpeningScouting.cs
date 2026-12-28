@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using XLua;
+using Candidate = ESportsClub.Club.LegacyOpeningRecruitment.Candidate;
 
 namespace ESportsClub.Club
 {
@@ -43,9 +44,10 @@ namespace ESportsClub.Club
         internal struct Assignment
         {
             public int memberId, startedDay, observerId;
+            public bool freeAgent;
 
             internal Assignment(int memberId, int startedDay, int observerId) =>
-                (this.memberId, this.startedDay, this.observerId) = (memberId, startedDay, observerId);
+                (this.memberId, this.startedDay, this.observerId, freeAgent) = (memberId, startedDay, observerId, false);
         }
 
         internal readonly struct Report
@@ -57,6 +59,9 @@ namespace ESportsClub.Club
                 (Current, Potential, Remaining, Completed) = (current, potential, remaining, completed);
 
             internal bool FullKnowledge => Current >= 1f && Potential >= 1f;
+            // EMTeamMember.Knowledge and UITeamMemberInvestigate.BtnView use the unrounded mean.
+            internal float Knowledge => (Current + Potential) * .5f;
+            internal bool CanViewRelations => Knowledge >= .5f;
         }
 
         private readonly LegacyOpeningLeague league;
@@ -64,6 +69,88 @@ namespace ESportsClub.Club
         private readonly int seed;
         private readonly List<Assignment> assignments = new();
         private readonly HashSet<int> targets;
+        private readonly Dictionary<int, Candidate> prospects = new();
+
+        internal Candidate Prospect(int id) => prospects.GetValueOrDefault(id);
+
+        internal Report ProspectReport(Candidate candidate, DateTime date) =>
+            CalculateReport(league.RecruitedMemberId(candidate.Sequence), date, candidate);
+
+        internal int? Investigator(Candidate candidate, DateTime date) =>
+            ActiveInvestigator(league.RecruitedMemberId(candidate.Sequence), date, true);
+
+        internal int? ActiveInvestigator(int id, DateTime date, bool freeAgent = false)
+        {
+            int day = Day(date);
+            foreach (var item in assignments)
+                if (item.freeAgent == freeAgent && item.memberId == id && IsActive(item, day))
+                    return StaffId(item.observerId);
+            return null;
+        }
+
+        internal bool IsRival(int id) => targets.Contains(id) ||
+            assignments.Any(item => !item.freeAgent && item.memberId == id);
+
+        // Preserve opening order. From summer onward, derive the list from the active registration.
+        // Old reports remain attached to player IDs across division changes.
+        internal IEnumerable<LegacyOpeningLeague.LeagueTeam> OpponentsOn(DateTime date) =>
+            date.Date < league.NextSeasonStartDate
+                ? league.Teams.Where(team => team.Id != league.PlayerTeam.Id).Select(team => league.GetAiRosterOn(team, date))
+                : league.RegisteredRivals(league.GetEnrolledLeagueId(date), date);
+
+        private bool CanScoutRival(int id, DateTime date) => IsRival(id) ||
+            date.Date >= league.NextSeasonStartDate && OpponentsOn(date).Any(team => team.Members.Any(member => member.Id == id));
+
+        internal LegacyOpeningLeague.LeagueMember TaskRival(int id, DateTime date) =>
+            IsRival(id) ? league.FindScoutingRival(id, date) : null;
+
+        // Visiting sellers still need a live offer for the first assignment.
+        // Replaying a domestic task checks registration on its start date, even outside a window.
+        internal bool InvestigateRival(int id, DateTime date, int observerId)
+        {
+            if (CanScoutRival(id, date))
+                return TryAssignTo(id, date, observerId);
+            if (prospects.ContainsKey(id))
+                return false;
+            var market = league.ContractMarket;
+            bool listed = market.Listings(date).Any(row => row.Player.Id == id && row.Seller.Id != league.PlayerTeam.Id &&
+                league.GetAiRosterOn(row.Seller, date).Members.Any(player => player.Id == id));
+            if (!listed && !market.HasDirectOffer(id, date))
+                return false;
+            if (!HasInvestigationSlot(GetSpectatorReport(id, date), date, observerId))
+                return false;
+            assignments.Add(new Assignment(id, Day(date), observerId));
+            return true;
+        }
+
+        internal bool Investigate(Candidate candidate, DateTime date, int observerId)
+        {
+            if (candidate == null || !candidate.ScoutKnowledge.HasValue || !SeekCandidates(date).Contains(candidate) ||
+                league.Recruitment.WasSigned(candidate))
+                return false;
+            return AssignProspect(candidate, date, observerId);
+        }
+
+        private bool AssignProspect(Candidate candidate, DateTime date, int observerId)
+        {
+            int id = league.RecruitedMemberId(candidate.Sequence);
+            var report = ProspectReport(candidate, date);
+            if (!candidate.AvailableOn(date) || IsRival(id) || report.FullKnowledge || report.Remaining > 0 ||
+                league.ObserverOn(observerId, date) == null || ActiveCountFor(date, observerId) >= Capacity)
+                return false;
+            prospects[id] = candidate;
+            assignments.Add(new Assignment(id, Day(date), observerId) { freeAgent = true });
+            return true;
+        }
+
+        internal void ForgetProspect(int id)
+        {
+            if (prospects.Remove(id))
+                assignments.RemoveAll(item => item.freeAgent && item.memberId == id);
+        }
+
+        // The opening analyst is addressed both by the legacy zero alias and the staff card ID.
+        private int StaffId(int id) => id == 0 ? league.Observer?.Staff.Id ?? 0 : id;
 
         internal int Duration => rules.Days;
 
@@ -81,7 +168,7 @@ namespace ESportsClub.Club
         internal int ActiveCountFor(DateTime date, int observerId)
         {
             int day = Day(date);
-            return assignments.Count(item => item.observerId == observerId && IsActive(item, day));
+            return assignments.Count(item => StaffId(item.observerId) == StaffId(observerId) && IsActive(item, day));
         }
 
         private bool IsActive(Assignment item, int day) =>
@@ -101,16 +188,17 @@ namespace ESportsClub.Club
 
         internal Report GetReport(int memberId, DateTime date)
         {
-            if (!targets.Contains(memberId))
+            if (!CanScoutRival(memberId, date))
                 throw new ArgumentException("The member is not in a rival club.", nameof(memberId));
             return CalculateReport(memberId, date);
         }
 
-        private Report CalculateReport(int memberId, DateTime date)
+        private Report CalculateReport(int memberId, DateTime date, Candidate candidate = null)
         {
             int day = Day(date);
             int remaining = 0, completed = 0;
-            float currentGain = 0f, potentialGain = 0f;
+            float currentGain = candidate?.ScoutKnowledge?.Current ?? 0f;
+            float potentialGain = candidate?.ScoutKnowledge?.Potential ?? 0f;
             foreach (var item in assignments)
             {
                 if (item.memberId != memberId || item.startedDay > day)
@@ -129,6 +217,12 @@ namespace ESportsClub.Club
                 }
             }
 
+            // EMTransferManager fully reveals special offers. Only rival clubs roll initial knowledge.
+            if (candidate != null)
+                return candidate.ScoutKnowledge.HasValue
+                    ? new Report(Math.Min(1f, currentGain), Math.Min(1f, potentialGain), remaining, completed)
+                    : new Report(1f, 1f, 0, 0);
+
             // Keep the original base ranges without consuming the opening roster RNG when opening this view.
             var random = new Random(unchecked(seed * 397 ^ memberId));
             float Roll((float Min, float Max) range) =>
@@ -140,12 +234,12 @@ namespace ESportsClub.Club
 
         internal bool CanAssign(int memberId, DateTime date) => CanAssignTo(memberId, date, league.DefaultObserverId(date));
 
-        internal bool CanAssignTo(int memberId, DateTime date, int observerId)
-        {
-            var report = GetReport(memberId, date);
-            return league.ObserverOn(observerId, date) != null && report.Remaining == 0 && !report.FullKnowledge &&
+        internal bool CanAssignTo(int memberId, DateTime date, int observerId) =>
+            HasInvestigationSlot(GetReport(memberId, date), date, observerId);
+
+        private bool HasInvestigationSlot(Report report, DateTime date, int observerId) =>
+            league.ObserverOn(observerId, date) != null && report.Remaining == 0 && !report.FullKnowledge &&
                 ActiveCountFor(date, observerId) < Capacity;
-        }
 
         internal bool TryAssign(int memberId, DateTime date) => TryAssignTo(memberId, date, league.DefaultObserverId(date));
 
@@ -165,6 +259,8 @@ namespace ESportsClub.Club
             if (index < 0)
                 return false;
             assignments.RemoveAt(index);
+            if (!assignments.Any(item => item.memberId == memberId))
+                prospects.Remove(memberId);
             return true;
         }
 
@@ -186,6 +282,9 @@ namespace ESportsClub.Club
             bool primary = observerId == league.Observer?.Staff.Id;
             assignments.RemoveAll(item => (item.observerId == observerId || (primary && item.observerId == 0)) &&
                 item.startedDay <= day && day - item.startedDay < rules.Days);
+            foreach (int id in prospects.Keys.ToArray())
+                if (!assignments.Any(item => item.memberId == id))
+                    prospects.Remove(id);
         }
 
         internal Assignment[] Capture() => assignments.ToArray();
@@ -195,7 +294,7 @@ namespace ESportsClub.Club
         internal IEnumerable<(int MemberId, int Remaining)> TasksFor(DateTime date, int observerId)
         {
             int today = Day(date);
-            return assignments.Where(item => item.startedDay <= today && item.observerId == observerId &&
+            return assignments.Where(item => item.startedDay <= today && StaffId(item.observerId) == StaffId(observerId) &&
                 AssignedObserverOn(item, Math.Min(today, item.startedDay + rules.Days),
                     reportWasDue: today >= item.startedDay + rules.Days) != null)
                 .GroupBy(item => item.memberId)
@@ -211,10 +310,18 @@ namespace ESportsClub.Club
             if (saved == null)
                 return;
             int today = Day(date);
+            var market = saved.Any(item => item.freeAgent) ? SeekCandidates(date)
+                .Where(candidate => !league.Recruitment.WasSigned(candidate))
+                .ToDictionary(candidate => league.RecruitedMemberId(candidate.Sequence)) : null;
             foreach (var item in saved.OrderBy(item => item.startedDay))
             {
-                if (item.startedDay < 0 || item.startedDay > today || !targets.Contains(item.memberId) ||
-                    !TryAssignTo(item.memberId, league.OpeningDate.AddDays(item.startedDay), item.observerId))
+                if (item.startedDay < 0 || item.startedDay > today)
+                    throw new InvalidDataException("Invalid saved investigation date.");
+                var start = league.OpeningDate.AddDays(item.startedDay);
+                if (item.freeAgent
+                    ? !market.TryGetValue(item.memberId, out var candidate) ||
+                      !AssignProspect(candidate, start, item.observerId)
+                    : !InvestigateRival(item.memberId, start, item.observerId) || TaskRival(item.memberId, date) == null)
                     throw new InvalidDataException("Invalid saved investigation assignment.");
             }
         }

@@ -1,35 +1,35 @@
 using System;
 using System.Linq;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 using UnityEngine;
 using UnityEngine.UI;
+using static ESportsClub.Club.LegacyOpeningSocialPanel;
 using static ESportsClub.Club.LegacyOpeningBusinessView;
 using static ESportsClub.Club.LegacyOpeningScheduleView;
 using Activity = ESportsClub.Club.LegacyOpeningCoachOptions.TeamActivity;
-using Emotion = ESportsClub.Club.LegacyOpeningTeamRelations.EmotionState;
 using Member = ESportsClub.Club.LegacyOpeningLeague.LeagueMember;
 
 namespace ESportsClub.Club
 {
-    internal sealed class LegacyOpeningTeamRelationsView
+    internal sealed partial class LegacyOpeningTeamRelationsView
     {
         private enum Page { Relations, Arrange, Active }
 
-        private static readonly Color PanelColor = new(0.10f, 0.15f, 0.22f);
-        private static readonly Color ListColor = new(0.075f, 0.115f, 0.18f);
-        private static readonly Color Resting = new(0.18f, 0.27f, 0.37f);
-        private static readonly Color Selected = new(0.16f, 0.43f, 0.47f);
-        private static readonly Color Muted = new(0.72f, 0.81f, 0.88f);
-        private static readonly string[] RelationNames = { "恶劣", "冷漠", "普通", "友好", "亲密" };
+        private static readonly string[] EnglishMorale = { "Very low", "Low", "Normal", "Good", "High" };
         private static readonly string[] MoraleNames = { "低落", "较差", "普通", "良好", "高昂" };
 
-        private readonly RectTransform root, panel, relationsPage, activePage;
+        private readonly System.Action refreshCaptions;
+        private readonly RectTransform root, panel, relationsPage;
         private readonly LegacyOpeningTeamBuildingView planner;
-        private readonly Button relationsTab, arrangeTab, activeTab;
+        private readonly Button relationsTab, activeTab;
         private readonly Font font;
         private readonly Button[] rosterRows = new Button[LegacyOpeningRecruitment.RosterLimit];
-        private readonly Text[] relationRows = new Text[LegacyOpeningRecruitment.RosterLimit - 1];
+        private readonly RectTransform[] portraits = new RectTransform[LegacyOpeningRecruitment.RosterLimit];
+        private readonly Button findTeammate;
+        private readonly Action changed;
+        private LegacyOpeningFreeMarketView squadSearch;
         private readonly Text[] activeRows = new Text[LegacyOpeningRecruitment.RosterLimit];
-        private readonly Text date, relationTitle, relationStatus, activeSummary;
+        private readonly Text date, relationTitle, relationStatus, matchMood;
 
         private LegacyOpeningLeague league;
         private LegacyOpeningTeamRelations model;
@@ -40,81 +40,132 @@ namespace ESportsClub.Club
 
         internal bool IsOpen => root.gameObject.activeInHierarchy;
 
-        private readonly LegacyOpeningSalaryEmotionView salaryEmotion;
-        private readonly Action<int> openSalary;
+        private readonly LegacyOpeningSalaryEmotionView concerns;
 
         internal LegacyOpeningTeamRelationsView(Transform parent, Font font, Action changed, Action close)
-            : this(parent, font, changed, close, null) { }
+            : this(parent, font, changed, close, null, null) { }
 
-        internal LegacyOpeningTeamRelationsView(Transform parent, Font font, Action changed, Action close, Action<int> openSalary)
+        internal LegacyOpeningTeamRelationsView(Transform parent, Font font, Action changed, Action close,
+            Action<int> openSalary, Action<int> openLineup)
         {
-            this.openSalary = openSalary;
             this.font = font;
-            root = Panel("Team Relations", parent, new Color(0.025f, 0.04f, 0.07f, 0.89f), 0, 0, 1, 1);
-            panel = Panel("Team Relations Panel", root, PanelColor, 0.065f, 0.09f, 0.935f, 0.91f);
-            Line("Team Relations Heading", panel, "队内关系", 26, 0.03f, 0.91f, 0.33f, 0.99f);
-            date = Line("Team Relations Date", panel, "", 17, 0.34f, 0.91f, 0.67f, 0.98f);
-            date.color = Muted;
-            AddButton("Close Team Relations", panel, font, "返回", new Vector2(0.865f, 0.92f), new Vector2(0.97f, 0.975f), () => close());
-            relationsTab = Tab("Show Team Relations", panel, "选手关系", 0.03f, Page.Relations);
-            arrangeTab = Tab("Show Team Activities", panel, "安排团建", 0.21f, Page.Arrange);
-            activeTab = Tab("Show Active Team Activities", panel, "进行中的团建", 0.39f, Page.Active);
+            this.changed = changed;
+            root = Rect("Team Relations", parent, Vector2.zero, Vector2.one);
+            root.gameObject.AddComponent<Image>().color = new Color(0.025f, 0.04f, 0.07f, 0.89f);
+            panel = LoadPanel("team_relations", root, "UITeamRelation", font);
+            tabs = Shell(panel, font, "队内关系", "Team Relations Heading", "Close Team Relations", close);
+            relationsTab = Wire(tabs.Find("1 (0)"), "Show Team Relations", () => SwitchPage(Page.Relations));
+            Wire(tabs.Find("1 (1)"), "Show Team Activities", () => SwitchPage(Page.Arrange));
+            activeTab = Wire(tabs.Find("1 (2)"), "Show Active Team Activities", () => SwitchPage(Page.Active));
 
-            relationsPage = Rect("Team Relation Roster", panel, new Vector2(0.03f, 0.055f), new Vector2(0.97f, 0.82f));
-            var rosterPanel = Panel("Team Relation Members", relationsPage, ListColor, 0, 0, 0.30f, 1);
-            Head("Relationship Roster Heading", rosterPanel, "阵容");
-            for (int index = 0; index < rosterRows.Length; index++)
+            relationsPage = (RectTransform)panel.Find("Relation");
+            relationsPage.Find("Emotion").gameObject.SetActive(false);
+            var members = relationsPage.Find("Member");
+            var heading = Copy(members, "Text");
+            heading.name = "Relationship Roster Heading";
+            heading.text = "阵容";
+            date = Label("Team Relations Date", members, font, "", 17, new Vector2(.60f, .827f),
+                new Vector2(.94f, 1), TextAnchor.MiddleRight);
+            members.Find("i").gameObject.SetActive(false);
+            memberScroll = members.Find("ScrollView").GetComponent<ScrollRect>();
+            var list = memberScroll.content;
+            list.Find("Target").gameObject.SetActive(false);
+            list.GetComponent<HorizontalLayoutGroup>().enabled = false;
+            list.GetComponent<ContentSizeFitter>().enabled = false;
+            for (int i = 0; i < rosterRows.Length; i++)
             {
-                int row = index;
-                rosterRows[index] = RowButton($"Team Relation Member {index}", rosterPanel, index, 0.887f, 0.080f, () =>
-                {
-                    focusedMember = roster[row].Id;
-                    Refresh();
-                });
+                int row = i;
+                var entry = list.Find(i == 0 ? "M1" : $"M1 ({i})");
+                Place(entry, i * 119, 0, 119, 127);
+                var frame = Rect("Relation Portrait", entry, Vector2.zero, Vector2.one);
+                var highlight = entry.Find("Image");
+                highlight.name = "select";
+                highlight.SetParent(frame, false);
+                var head = portraits[i] = (RectTransform)entry.Find("Head");
+                head.SetParent(frame, false);
+                head.anchoredPosition = new Vector2(58, -46);
+                head.GetComponent<Button>().enabled = false;
+                foreach (var graphic in frame.GetComponentsInChildren<Graphic>(true))
+                    graphic.raycastTarget = false;
+                PrepareStars(head.Find("Overall"));
+                rosterRows[i] = Wire(entry, $"Team Relation Member {i}", () => Focus(roster[row].Id));
             }
 
-            var relationshipPanel = Panel("Team Relation Details", relationsPage, ListColor, 0.32f, 0, 1, 1);
-            relationTitle = Line("Selected Relation Member", relationshipPanel, "", 25, 0.05f, 0.88f, 0.95f, 0.98f);
-            relationStatus = Line("Selected Relation Status", relationshipPanel, "", 19, 0.05f, 0.79f, 0.95f, 0.88f);
-            relationStatus.color = Muted;
-            Line("Relationship List Heading", relationshipPanel, "队友对该选手的关系", 17, 0.05f, 0.707f, 0.95f, 0.78f);
-            for (int index = 0; index < relationRows.Length; index++)
-            {
-                float top = 0.705f - index * 0.071f;
-                relationRows[index] = Line($"Team Relation Pair {index}", relationshipPanel, "", 19, 0.05f, top - 0.068f, 0.95f, top);
-            }
-
+            var relationshipPanel = relationsPage.Find("Relation");
+            relationTitle = Copy(relationshipPanel, "Text");
+            relationTitle.name = "Selected Relation Member";
+            Place(relationTitle.transform, 12, 0, 178, 34);
+            relationTitle.alignment = TextAnchor.MiddleLeft;
+            matchMood = Label("Match Mood Effect", relationshipPanel, font, "", 17, Vector2.zero, Vector2.one,
+                TextAnchor.MiddleCenter);
+            relationStatus = Label("Selected Relation Status", relationshipPanel, font, "", 18, Vector2.zero, Vector2.one,
+                TextAnchor.MiddleLeft);
+            Place(relationStatus.transform, 14, 34, 710, 50);
+            findTeammate = AddButton("Find Relation Teammate", relationshipPanel, font, "", Vector2.zero, Vector2.one, OpenSquadSearch);
+            Place(findTeammate.transform, 469, 2, 249, 30);
+            graph = relationshipPanel.Find("Scroll View").GetComponent<ScrollRect>();
+            BuildGraph();
             if (openSalary != null)
-                salaryEmotion = new LegacyOpeningSalaryEmotionView(relationshipPanel, font, openSalary);
+                concerns = new LegacyOpeningSalaryEmotionView(relationshipPanel, font, openSalary, openLineup, RefreshRelations);
 
             planner = new LegacyOpeningTeamBuildingView(root, font, () =>
             {
                 changed();
                 SwitchPage(Page.Active);
             }, () => SwitchPage(Page.Relations));
-
-            activePage = Panel("Active Team Activities", panel, ListColor, 0.03f, 0.055f, 0.97f, 0.82f);
-            activeSummary = Line("Active Team Activity Summary", activePage, "", 22, 0.035f, 0.875f, 0.965f, 0.975f);
-            for (int index = 0; index < activeRows.Length; index++)
-            {
-                float top = 0.865f - index * 0.083f;
-                activeRows[index] = Line($"Active Team Activity {index}", activePage, "", 20, 0.035f, top - 0.074f, 0.965f, top);
-            }
+            BuildActivities();
+            refreshCaptions = BindCaptions(root.gameObject);
             Close();
         }
 
-        internal void Show(LegacyOpeningLeague state, DateTime currentDay)
+        private void Focus(int id)
+        {
+            focusedMember = id;
+            Refresh();
+        }
+
+        internal void Show(LegacyOpeningLeague state, DateTime currentDay) => ShowFocused(state, currentDay, 0);
+
+        internal void ShowFocused(LegacyOpeningLeague state, DateTime currentDay, int memberId)
         {
             league = state;
             model = state.TeamRelations;
             day = currentDay.Date;
-            focusedMember = 0;
+            focusedMember = memberId;
+            refreshCaptions();
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);
             SwitchPage(Page.Relations);
         }
 
-        internal void Close() => root.gameObject.SetActive(false);
+        internal void Close()
+        {
+            squadSearch?.Close();
+            root.gameObject.SetActive(false);
+        }
+
+        private void OpenSquadSearch()
+        {
+            var member = league.AllPlayerMembers.FirstOrDefault(item => item.Id == focusedMember);
+            if (!findTeammate.isActiveAndEnabled || member == null)
+                return;
+            int claim = model.SquadSearchClaim(member, day);
+            if (claim == 0)
+            {
+                Refresh();
+                return;
+            }
+            squadSearch ??= new LegacyOpeningFreeMarketView(root, font, changed, () =>
+            {
+                squadSearch.Close();
+                Refresh();
+                int index = Array.FindIndex(roster, player => player.Id == focusedMember);
+                if (index >= 0)
+                    rosterRows[index].Select();
+            }, null, null);
+            panel.gameObject.SetActive(false);
+            squadSearch.ShowTeammates(league, day, member, claim, null, returnToRelations: true);
+        }
 
         private void SwitchPage(Page next)
         {
@@ -125,96 +176,89 @@ namespace ESportsClub.Club
         private void Refresh()
         {
             roster = league.AllPlayerMembers.ToArray();
-            date.text = FormattableString.Invariant($"{LegacyTitleGameSettings.FormatDate(day)}");
-            SetRow(relationsTab, "选手关系", page == Page.Relations);
-            SetRow(arrangeTab, "安排团建", page == Page.Arrange);
-            int activeCount = model.ActivePlans.Count;
-            string current = activeCount == 0 ? "进行中的团建" : $"进行中的团建（{activeCount}）";
-            SetRow(activeTab, current, page == Page.Active);
-            relationsPage.gameObject.SetActive(page == Page.Relations);
             panel.gameObject.SetActive(page != Page.Arrange);
-            if (page != Page.Arrange)
-                planner.Hide();
-            activePage.gameObject.SetActive(page == Page.Active);
-            switch (page)
+            if (page == Page.Arrange)
             {
-                case Page.Relations: RefreshRelations(); break;
-                case Page.Arrange: planner.Show(model, roster, day); break;
-                case Page.Active: RefreshActive(); break;
+                planner.Show(model, roster, day);
+                return;
             }
+            planner.Hide();
+            date.text = FormatDate(day);
+            Copy(tabs, "Show Team Relations/Text").text = Localize("选手关系", "Relationships");
+            Copy(tabs, "Show Team Activities/Text").text = Localize("安排团建", "Plan activity");
+            int count = model.ActivePlans.Count;
+            Copy(tabs, "Show Active Team Activities/Text").text = count == 0 ? Localize("进行中的团建", "Active events") :
+                Localize($"进行中的团建（{count}）", $"Active events ({count})");
+            AlignBusinessTab(tabs, page == Page.Relations ? relationsTab.name : activeTab.name);
+            RefreshActivities();
+            RefreshRelations();
         }
 
         private void RefreshRelations()
         {
-            var focused = roster.FirstOrDefault(member => member.Id == focusedMember) ?? roster.First();
-            focusedMember = focused.Id;
-            for (int index = 0; index < rosterRows.Length; index++)
+            var focused = roster.FirstOrDefault(member => member.Id == focusedMember) ?? roster.FirstOrDefault();
+            Copy(relationsPage.Find("Member"), "Relationship Roster Heading").text = Localize("阵容", "Squad");
+            memberScroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 119 * roster.Length);
+            for (int i = 0; i < rosterRows.Length; i++)
             {
-                var row = rosterRows[index];
-                bool visible = index < roster.Length;
-                row.gameObject.SetActive(visible);
-                if (visible)
-                {
-                    Member member = roster[index];
-                    string role = index < LegacyOpeningMobaTactics.StarterCount ? "首发" : "替补";
-                    SetRow(row, $"{Name(member)} · {role}", member.Id == focusedMember);
-                }
+                var row = rosterRows[i];
+                row.gameObject.SetActive(i < roster.Length);
+                if (i >= roster.Length)
+                    continue;
+                var member = roster[i];
+                bool selected = member == focused;
+                row.transform.Find("Relation Portrait/select").gameObject.SetActive(selected);
+                var head = portraits[i];
+                LegacyOpeningTeamBuildingView.ShowPortrait(head, member);
+                Copy(head, "nickname").text = Name(member);
+                Copy(head, "nickname").color = selected ? new Color(1, .85f, .46f) : Color.white;
+                UpdateStars(head.Find("Overall"), member);
             }
+            if (focused == null)
+            {
+                graph.content.gameObject.SetActive(false);
+                findTeammate.gameObject.SetActive(false);
+                relationTitle.text = Localize("暂无队员", "No players");
+                matchMood.text = relationStatus.text = "";
+                concerns?.Show(model, 0);
+                return;
+            }
+            graph.content.gameObject.SetActive(true);
+            focusedMember = focused.Id;
+            float left = Array.IndexOf(roster, focused) * 119;
+            float width = memberScroll.viewport.rect.width;
+            float scroll = -memberScroll.content.anchoredPosition.x;
+            memberScroll.StopMovement();
+            float scrollTarget = Mathf.Clamp(scroll, left + 119 - width, left);
+            memberScroll.content.anchoredPosition = new Vector2(-Mathf.Clamp(scrollTarget, 0, Mathf.Max(0, 119 * roster.Length - width)), 0);
 
             relationTitle.text = Name(focused);
-            int morale = (int)model.GetMoraleState(focusedMember);
-            string emotion = model.GetEmotion(focusedMember) switch
+            int claim = day <= league.ContractAt(focused, day).EndDate ? model.SquadSearchClaim(focused, day) : 0;
+            findTeammate.gameObject.SetActive(claim > 0);
+            if (claim > 0)
             {
-                Emotion.Excited => "兴奋", Emotion.Calm => "平静", Emotion.Low => "低落", Emotion.Sad => "悲伤", _ => "—"
-            };
-            string concern = model.HasWaitingEmotion(focusedMember) ? "  ·  观望中" :
-                model.HasDiscontent(focusedMember) ? "  ·  存在不满" : "";
-            string busy = model.IsBusy(focusedMember) ? "  ·  团建中" : "";
-            relationStatus.text = FormattableString.Invariant(
-                $"士气 {MoraleNames[morale + 2]}（{model.GetMorale(focusedMember):0.##}）  ·  情绪 {emotion}{concern}{busy}");
-            salaryEmotion?.Show(model, focusedMember);
-            bool showSalary = openSalary != null && model.SalaryConcernOn(focusedMember).Active;
-            var teammates = roster.Where(member => member.Id != focusedMember).ToArray();
-            for (int index = 0; index < relationRows.Length; index++)
-            {
-                var row = relationRows[index];
-                row.gameObject.SetActive(index < teammates.Length);
-                if (index < teammates.Length)
-                {
-                    var rect = row.rectTransform;
-                    float step = showSalary ? 0.053f : 0.071f;
-                    float top = 0.705f - index * step;
-                    rect.anchorMin = new Vector2(rect.anchorMin.x, top - step + 0.003f);
-                    rect.anchorMax = new Vector2(rect.anchorMax.x, top);
-                    var teammate = teammates[index];
-                    row.text = $"{Name(teammate)}   ·   {RelationName((int)model.GetRelation(teammate.Id, focusedMember))}";
-                }
+                var target = league.ContractMarket.TeammateProgress(claim);
+                findTeammate.GetComponentInChildren<Text>().text = Localize(
+                    $"按要求补强 · 已有 {target.Have}/{target.Required} 人", $"Find teammates · {target.Have}/{target.Required}");
             }
+            matchMood.text = model.MatchMoodSummary(focusedMember);
+            Place(matchMood.transform, 190, 1, claim > 0 ? 270 : 524, 34);
+            int morale = (int)model.GetMoraleState(focusedMember);
+            string emotion = LegacyOpeningTeamRelations.MoodName(model.GetEmotion(focusedMember));
+            string concern = model.HasDiscontent(focusedMember) ? "\n" + model.RenewalConcernSummary(focusedMember) : "";
+            string busy = model.IsBusy(focusedMember) ? Localize("  ·  团建中", "  ·  At an event") : "";
+            relationStatus.text = English ? FormattableString.Invariant(
+                $"Morale {EnglishMorale[morale + 2]} ({model.GetMorale(focusedMember):0.##})  ·  Mood {emotion}{busy}{concern}") :
+                FormattableString.Invariant(
+                $"士气 {MoraleNames[morale + 2]}（{model.GetMorale(focusedMember):0.##}）  ·  情绪 {emotion}{busy}{concern}");
+            float reserved = concerns?.Show(model, focusedMember) ?? 0;
+            ShowGraph(reserved);
         }
 
-        internal void RefreshSalaryDialogue()
+        internal void RefreshConcerns()
         {
             if (IsOpen && page == Page.Relations)
                 RefreshRelations();
-        }
-
-        private void RefreshActive()
-        {
-            var plans = model.ActivePlans;
-            activeSummary.text = plans.Count == 0 ? "暂无进行中的团建" : $"进行中的团建 · {plans.Count} 项";
-            for (int index = 0; index < activeRows.Length; index++)
-            {
-                var row = activeRows[index];
-                row.gameObject.SetActive(index < plans.Count);
-                if (index >= plans.Count)
-                    continue;
-                var plan = plans[index];
-                string organizer = MemberName(plan.MemberIds.First());
-                string guests = string.Join("、", plan.MemberIds.Skip(1).Select(MemberName));
-                string group = guests.Length > 0 ? "  ·  参与者 " + guests : "";
-                row.text = FormattableString.Invariant(
-                    $"{ActivityName(plan.Activity)}  ·  {LegacyTitleGameSettings.FormatShortDate(plan.Started)}–{LegacyTitleGameSettings.FormatShortDate(plan.EndsOn)}  ·  剩余 {Math.Max(0, (plan.EndsOn - day).Days)} 天\n组织者 {organizer}{group}");
-            }
         }
 
         private string MemberName(int id) => Name(roster.FirstOrDefault(member => member.Id == id), id);
@@ -222,44 +266,15 @@ namespace ESportsClub.Club
         private static string Name(Member member, int fallback = 0)
         {
             if (member == null)
-                return $"选手 {fallback}";
+                return Localize($"选手 {fallback}", $"Player {fallback}");
             var identity = member.Draft.PlayerIdentity;
             if (!string.IsNullOrWhiteSpace(identity.Nickname))
                 return identity.Nickname;
-            return !string.IsNullOrWhiteSpace(identity.Name) ? identity.Name : $"选手 {member.Id}";
+            return !string.IsNullOrWhiteSpace(identity.Name) ? identity.Name : Localize($"选手 {member.Id}", $"Player {member.Id}");
         }
 
-        private static string RelationName(int relation) => RelationNames[relation + 2];
+        private static string RelationName(int relation) => LegacyOpeningTeamActivityCard.RelationName(relation);
 
         private static string ActivityName(Activity activity) => LegacyOpeningCoachView.TeamActivityLabel(activity.NameKey);
-
-        private Text Head(string name, Transform parent, string caption) =>
-            Line(name, parent, caption, 22, 0.05f, 0.89f, 0.95f, 0.99f);
-
-        private Text Line(string name, Transform parent, string caption, int size, float left, float bottom, float right, float top) =>
-            Label(name, parent, font, caption, size, new Vector2(left, bottom), new Vector2(right, top), TextAnchor.MiddleLeft);
-
-        private Button Tab(string name, Transform parent, string caption, float left, Page target) =>
-            AddButton(name, parent, font, caption, new Vector2(left, 0.837f), new Vector2(left + 0.165f, 0.902f),
-                () => SwitchPage(target));
-
-        private Button RowButton(string name, Transform parent, int index, float start, float step, UnityEngine.Events.UnityAction action)
-        {
-            float top = start - step * index;
-            return AddButton(name, parent, font, "", new Vector2(0.05f, top - step + 0.009f), new Vector2(0.95f, top), action);
-        }
-
-        private static void SetRow(Button button, string text, bool marked)
-        {
-            button.GetComponentInChildren<Text>().text = text;
-            button.image.color = marked ? Selected : Resting;
-        }
-
-        private static RectTransform Panel(string name, Transform parent, Color color, float left, float bottom, float right, float top)
-        {
-            var panel = Rect(name, parent, new Vector2(left, bottom), new Vector2(right, top));
-            panel.gameObject.AddComponent<Image>().color = color;
-            return panel;
-        }
     }
 }

@@ -15,6 +15,7 @@ namespace ESportsClub.Club
             public string Code;
             public string Name;
             public string Continent;
+            public string MobaDivision, FpsDivision;
             public string[] Regions;
         }
 
@@ -61,13 +62,15 @@ namespace ESportsClub.Club
                     if (code == "TPE" || code == "HKG")
                         return;
 
-                    string[] regions = nation.Get<string>("region").Split(',').Select(region => region.Trim()).ToArray();
+                    string[] regions = nation.Get<string>("region").Split(',').Select(region => region.Trim()).Distinct().ToArray();
                     Array.Sort(regions);
                     Nations.Add(new Nation
                     {
                         Code = code,
                         Name = nation.Get<string>("name"),
                         Continent = nation.Get<string>("continent"),
+                        MobaDivision = nation.Get<string>("divisionMoba"),
+                        FpsDivision = nation.Get<string>("divisionFps"),
                         Regions = regions
                     });
                 }
@@ -92,8 +95,20 @@ namespace ESportsClub.Club
             int index = Array.IndexOf(labels.continentKeys, key);
             if (index < 0)
                 throw new InvalidDataException($"Missing legacy continent label for {key}.");
-            return labels.continentLabels[index];
+            return LegacyTitleGameSettings.Localize(labels.continentLabels[index], key switch
+            {
+                "NorthAmerica" => "North America",
+                "SouthAmerica" => "South America",
+                _ => key
+            });
         }
+
+        internal string NationLabel(string code, string chinese) => LegacyTitleGameSettings.English
+            ? Nations.FirstOrDefault(nation => nation.Code == code)?.Name ?? code : chinese;
+
+        internal string DisplayNation(string code, string fallback) => LegacyTitleGameSettings.English
+            ? Nations.FirstOrDefault(nation => nation.Code == code)?.Name ?? fallback
+            : LegacyOpeningPlayerEditView.ChineseNation(code, fallback);
 
         public string SensitiveName => labels.sensitiveName;
 

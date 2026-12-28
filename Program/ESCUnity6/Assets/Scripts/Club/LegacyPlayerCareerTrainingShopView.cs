@@ -2,78 +2,114 @@ using System;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
-using static ESportsClub.Club.LegacyOpeningBusinessView;
+using UnityEngine.EventSystems;
+using Object = UnityEngine.Object;
 using static ESportsClub.Club.LegacyOpeningScheduleView;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 
 namespace ESportsClub.Club
 {
     internal sealed class LegacyPlayerCareerTrainingShopView
     {
-        private readonly RectTransform root, dialogue, stock;
-        private readonly Text title, copy, balance, detail;
-        private readonly Button forward, accept, decline, buy, cancel;
-        private readonly Button[] rows = new Button[6];
-        private readonly Action refreshProfile;
+        private readonly RectTransform root, options;
+        private readonly GameObject arrow;
+        private readonly Text title, copy;
+        private readonly Button close, forward, accept, decline;
+        private readonly Action<LegacyPlayerCareer, LegacyPlayerCareer.TrainingShop> openShop;
         private LegacyPlayerCareer career;
         private LegacyPlayerCareer.TrainingShop shop;
-        private LegacyPlayerCareer.TrainingOffer selected;
         private string[] lines;
         private Action afterDialogue;
         private int line;
-        private bool confirming;
 
-        internal LegacyPlayerCareerTrainingShopView(Transform parent, Font font, Action refreshProfile)
+        internal LegacyPlayerCareerTrainingShopView(Transform parent, Font font,
+            Action<LegacyPlayerCareer, LegacyPlayerCareer.TrainingShop> openShop)
         {
-            this.refreshProfile = refreshProfile;
+            this.openShop = openShop;
             root = Rect("Career Training Plan Merchant", parent, Vector2.zero, Vector2.one);
-            root.gameObject.AddComponent<Image>().color = new Color(.015f, .025f, .036f, .86f);
-            var window = Rect("Career Training Plan Shop Window", root, new Vector2(.22f, .12f), new Vector2(.91f, .85f));
-            window.gameObject.AddComponent<Image>().color = new Color(.045f, .067f, .086f);
-            title = Label("Career Training Plan Shop Title", window, font, "", 28, new Vector2(.05f, .85f),
-                new Vector2(.75f, .97f), TextAnchor.MiddleLeft);
-            AddButton("Close Career Training Shop", window, font, "关闭", new Vector2(.83f, .87f), new Vector2(.96f, .96f), Hide);
-            dialogue = Rect("Career Training Merchant Dialogue", window, Vector2.zero, Vector2.one);
-            copy = Label("Career Training Merchant Copy", dialogue, font, "", 24, new Vector2(.05f, .30f),
-                new Vector2(.95f, .77f), TextAnchor.MiddleLeft);
-            forward = AddButton("Advance Career Training Merchant", dialogue, font, "继续", new Vector2(.76f, .09f),
-                new Vector2(.96f, .20f), ShowDialogueLine);
-            accept = AddButton("Accept Career Training Merchant", dialogue, font, "", new Vector2(.52f, .09f),
-                new Vector2(.72f, .20f), VisitShop);
-            decline = AddButton("Decline Career Training Merchant", dialogue, font, "", new Vector2(.76f, .09f),
-                new Vector2(.96f, .20f), () => StartDialogue(new[] { shop.decline }, Hide));
+            root.gameObject.AddComponent<Image>().color = new Color(.015f, .025f, .036f, .68f);
+            var dialogue = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/Room/dialogue", root,
+                "Career Training Merchant Dialogue", font);
+            var subtitles = dialogue.transform.Find("SubtitlesGroup");
+            title = subtitles.Find("NameBG/Name").GetComponent<Text>();
+            copy = subtitles.Find("Speech").GetComponent<Text>();
+            copy.name = "Career Training Merchant Copy";
+            copy.supportRichText = false;
+            copy.verticalOverflow = VerticalWrapMode.Overflow;
+            arrow = subtitles.Find("WaitInput").gameObject;
+            options = (RectTransform)dialogue.transform.Find("DialogueOptionsGroup/Options");
+            var option = options.Find("Option");
+            var alternate = Object.Instantiate(option, options, false);
+            accept = Choice(option, "Accept Career Training Merchant", VisitShop);
+            decline = Choice(alternate, "Decline Career Training Merchant", () => StartDialogue(new[] { shop.decline }, Hide));
+            foreach (var graphic in dialogue.GetComponentsInChildren<Graphic>(true))
+                graphic.raycastTarget = graphic == accept.targetGraphic || graphic == decline.targetGraphic;
 
-            stock = Rect("Career Training Plan Stock", window, Vector2.zero, Vector2.one);
-            balance = Label("Career Training Shop Balance", stock, font, "", 22, new Vector2(.05f, .74f),
-                new Vector2(.95f, .83f), TextAnchor.MiddleLeft);
-            for (int index = 0; index < rows.Length; index++)
-            {
-                int row = index;
-                float y = .62f - row * .093f;
-                rows[row] = AddButton($"Select Career Training Offer {row}", stock, font, "", new Vector2(.05f, y),
-                    new Vector2(.50f, y + .078f), () => { selected = shop.goods[row]; confirming = false; RefreshStock(); });
-            }
-            var icon = Rect("Original Career Training Plan Icon", stock, new Vector2(.54f, .54f), new Vector2(.64f, .71f));
-            var image = icon.gameObject.AddComponent<Image>();
-            image.sprite = Resources.Load<Sprite>("PlayerCareer/FreeTime/training-shop-plan");
-            image.preserveAspect = true;
-            image.raycastTarget = false;
-            detail = Label("Career Training Offer Details", stock, font, "", 21, new Vector2(.66f, .24f),
-                new Vector2(.96f, .71f), TextAnchor.UpperLeft);
-            buy = AddButton("Buy Career Training Plan", stock, font, "", new Vector2(.76f, .09f),
-                new Vector2(.96f, .20f), Buy);
-            cancel = AddButton("Cancel Career Training Purchase", stock, font, "取消", new Vector2(.58f, .09f),
-                new Vector2(.73f, .20f), () => { confirming = false; RefreshStock(); });
+            var input = Rect("Advance Career Training Merchant", root, Vector2.zero, Vector2.one);
+            var hit = input.gameObject.AddComponent<Image>();
+            hit.color = Color.clear;
+            hit.canvasRenderer.cullTransparentMesh = false;
+            forward = input.gameObject.AddComponent<Button>();
+            forward.targetGraphic = hit;
+            forward.onClick.AddListener(ShowDialogueLine);
+
+            var original = Resources.Load<GameObject>("PlayerCareer/FreeTime/UICareerStore");
+            var back = (RectTransform)Object.Instantiate(original.transform.Find("Btn/BtnBack"), root, false);
+            back.anchorMin = back.anchorMax = back.pivot = Vector2.one;
+            back.anchoredPosition = new Vector2(-12, -12);
+            back.gameObject.SetActive(true);
+            close = back.GetComponent<Button>();
+            close.name = "Close Career Training Shop";
+            close.GetComponentInChildren<Text>(true).font = font;
+            close.onClick.AddListener(Hide);
             Hide();
+        }
+
+        internal static Button Choice(Transform item, string name, Action action)
+        {
+            var button = item.GetComponent<Button>();
+            button.name = name;
+            button.onClick.AddListener(() => action());
+            var trigger = item.gameObject.AddComponent<EventTrigger>();
+            Bind(EventTriggerType.PointerEnter, () =>
+            {
+                if (button.navigation.mode == Navigation.Mode.Explicit)
+                    button.Select();
+                Highlight(button, true);
+            });
+            Bind(EventTriggerType.PointerExit, () => Highlight(button,
+                EventSystem.current != null && EventSystem.current.currentSelectedGameObject == button.gameObject));
+            Bind(EventTriggerType.Select, () => Highlight(button, true));
+            Bind(EventTriggerType.Deselect, () => Highlight(button, false));
+            return button;
+
+            void Bind(EventTriggerType type, Action update)
+            {
+                var entry = new EventTrigger.Entry { eventID = type };
+                entry.callback.AddListener(_ => update());
+                trigger.triggers.Add(entry);
+            }
+        }
+
+        // Original UICareerDialogueOption uses the upper rule and text opacity for selection.
+        internal static void Highlight(Button button, bool selected)
+        {
+            button.transform.Find("select/Image").GetComponent<Image>().color = selected
+                ? new Color32(43, 184, 170, 255) : new Color32(178, 178, 178, 255);
+            button.GetComponentInChildren<Text>(true).color = new Color32(255, 255, 255, (byte)(selected ? 255 : 166));
         }
 
         internal void Show(LegacyPlayerCareer state, LegacyPlayerCareer.TrainingShop merchant)
         {
             career = state;
             shop = merchant;
+            close.GetComponentInChildren<Text>(true).text = Localize("关闭", "Close");
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);
             StartDialogue(shop.greeting, ShowChoices);
         }
+
+        internal bool IsOpen => root.gameObject.activeInHierarchy;
 
         internal void Hide() => root.gameObject.SetActive(false);
 
@@ -90,11 +126,9 @@ namespace ESportsClub.Club
             lines = text;
             afterDialogue = next;
             line = 0;
-            dialogue.gameObject.SetActive(true);
-            stock.gameObject.SetActive(false);
-            title.text = shop.merchant;
-            accept.gameObject.SetActive(false);
-            decline.gameObject.SetActive(false);
+            arrow.SetActive(true);
+            options.parent.gameObject.SetActive(false);
+            title.text = shop.MerchantName;
             forward.gameObject.SetActive(true);
             ShowDialogueLine();
         }
@@ -104,16 +138,19 @@ namespace ESportsClub.Club
             if (line == lines.Length)
                 afterDialogue();
             else
-                copy.text = career.Substitute(lines[line++]);
+                copy.text = career.Substitute(shop.DialogueLine(lines, line++));
         }
 
         private void ShowChoices()
         {
             forward.gameObject.SetActive(false);
-            accept.gameObject.SetActive(true);
-            decline.gameObject.SetActive(true);
-            accept.GetComponentInChildren<Text>().text = shop.choices[0];
-            decline.GetComponentInChildren<Text>().text = shop.choices[1];
+            arrow.SetActive(false);
+            options.parent.gameObject.SetActive(true);
+            Highlight(accept, false);
+            Highlight(decline, false);
+            accept.GetComponentInChildren<Text>().text = Localize(shop.choices[0], "Show me");
+            decline.GetComponentInChildren<Text>().text = Localize(shop.choices[1], "No thanks");
+            LayoutRebuilder.ForceRebuildLayoutImmediate(options);
         }
 
         private void VisitShop()
@@ -124,52 +161,16 @@ namespace ESportsClub.Club
                 StartDialogue(shop.approved, OpenStock);
         }
 
-        private string Price(int amount) => shop.CostsFans ? $"{amount} 粉丝" : $"{amount}G";
-
         private void OpenStock()
         {
-            title.text = shop.name;
-            dialogue.gameObject.SetActive(false);
-            stock.gameObject.SetActive(true);
-            selected = shop.goods[0];
-            confirming = false;
-            RefreshStock();
-        }
-
-        private void RefreshStock()
-        {
-            balance.text = shop.CostsFans ? $"当前粉丝 {career.CareerFans}" : $"当前资金 {career.Money}G";
-            foreach (var (row, index) in rows.Select((row, index) => (row, index)))
+            if (shop.goods.All(item => career.IsTrainingOfferSold(item.id)))
             {
-                row.gameObject.SetActive(index < shop.goods.Length);
-                if (index >= shop.goods.Length)
-                    continue;
-                var offer = shop.goods[index];
-                string cost = career.IsTrainingOfferSold(offer.id) ? "已购" : Price(offer.price);
-                row.GetComponentInChildren<Text>().text = $"{offer.plan.name}　{cost}";
+                copy.text = Localize("这个月的计划你都拿到了，呵呵……", "You've got all my plans for this month. Heh heh…");
+                afterDialogue = Hide;
+                return;
             }
-            var plan = selected.plan;
-            string trait = career.TrainingPlanTraitCost(plan);
-            string fans = plan.fans == 0 ? "" : $"\n每次消耗 {plan.fans} 粉丝";
-            detail.text = $"{plan.name}\nLv. {plan.level}　{career.TrainingPlanClass(plan)}\n经验 +{plan.exp}　理解 +{plan.understand}\n体力 -{plan.stamina}" +
-                (trait.Length == 0 ? "" : $"\n{trait}") + fans;
-            buy.interactable = career.CanBuyTraining(shop, selected);
-            buy.GetComponentInChildren<Text>().text = confirming ? $"确认支付 {Price(selected.price)}" :
-                career.IsTrainingOfferSold(selected.id) ? "已购" : buy.interactable ? "购买" : "余额不足";
-            cancel.gameObject.SetActive(confirming);
-        }
-
-        private void Buy()
-        {
-            if (!confirming)
-                confirming = true;
-            else
-            {
-                confirming = false;
-                if (career.TryBuyTraining(shop.scene, selected.id))
-                    refreshProfile();
-            }
-            RefreshStock();
+            Hide();
+            openShop(career, shop);
         }
     }
 }

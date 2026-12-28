@@ -115,6 +115,20 @@ namespace ESportsClub.Editor
             var (refusalReloaded, _) = Reload(refusalBranch, due);
             Require(!DialogueNotices(ReadRegionalCup(refusalReloaded, "TeamRelations")).Any(),
                 "A declined chat must stay removed after reloading.");
+            var deferred = ReadRegionalCup(refusalReloaded, "TeamRelations");
+            InvokeRegionalCup(deferred, "AdvanceThrough", due.AddDays(1));
+            var followUp = InvokeRegionalCup(deferred, "LineupDialogueFor", starter.Id);
+            var detailRow = ((string Caption, bool Angry, bool Waiting, int Days))InvokeRegionalCup(deferred,
+                "LineupConcernOn", starter.Id);
+            Require(followUp != null && (bool)DialogueField(followUp, "Reopened") && detailRow.Days == 59 &&
+                detailRow.Caption.Contains("0/") && detailRow.Caption.Contains("40%") &&
+                (bool)InvokeRegionalCup(deferred, "TryAnswerAppearance", followUp, true) &&
+                !(bool)InvokeRegionalCup(deferred, "TryAnswerAppearance", followUp, true) &&
+                InvokeRegionalCup(deferred, "LineupDialogueFor", starter.Id) == null,
+                "After a real month on the bench, a deferred conversation can become one promise with the original target.");
+            var (promised, _) = Reload(refusalReloaded, due.AddDays(1));
+            Require((bool)InvokeRegionalCup(ReadRegionalCup(promised, "TeamRelations"), "PromisedPlayingTime", starter.Id),
+                "Reopening must preserve the new promise without bringing back the HUD notification.");
 
             var canvas = new GameObject("Appearance Dialogue Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             canvas.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;

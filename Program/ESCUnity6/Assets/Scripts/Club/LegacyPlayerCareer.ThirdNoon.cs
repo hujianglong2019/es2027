@@ -18,7 +18,7 @@ namespace ESportsClub.Club
         internal static IReadOnlyList<StoryNode> ThirdNoonNodes => (thirdNoon ??=
             JsonUtility.FromJson<ThirdNoonDefinition>(Resources.Load<TextAsset>("PlayerCareer/Training/third_noon").text)).story;
 
-        private const float BedroomStressRelief = 20f;
+        internal const float BedroomStressRelief = 20f;
 
         [Serializable]
         internal struct NoonRest

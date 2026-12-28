@@ -104,8 +104,12 @@ namespace ESportsClub.Editor
         private static void VerifyRiskMail(LegacyOpeningLeague league, DateTime date, bool bankruptcy)
         {
             var canvas = new GameObject("Finance Risk QA", typeof(Canvas), typeof(GraphicRaycaster));
+            const string language = "ESC2027.Language";
+            bool hadLanguage = PlayerPrefs.HasKey(language);
+            int savedLanguage = PlayerPrefs.GetInt(language);
             try
             {
+                PlayerPrefs.SetInt(language, 0);
                 var mailbox = Object.Instantiate(Resources.Load<LegacyOpeningMailbox>("UI/Club/mailbox"), canvas.transform, false);
                 mailbox.gameObject.SetActive(true);
                 if (!Application.isPlaying)
@@ -122,10 +126,24 @@ namespace ESportsClub.Editor
                     paper.Find("Items").childCount == 3 &&
                     paper.Find("Items").GetChild(2).Find("value").GetComponent<Text>().text == amount,
                     "Original finance paper must show the notice and all three genuine ledger rows.");
+                PlayerPrefs.SetInt(language, 1);
+                mailbox.Show(league, date);
+                InvokeRetirement(mailbox.GetComponentsInChildren<LegacyOpeningMailGroup>(true).Single(group =>
+                    group.name == (bankruptcy ? "Bankruptcy Mail 102" : "Finance Warning Mail 102")), "Open");
+                var limit = RecruitmentField(RiskNotices(RetireProperty(league, "FinanceLedger"), date).Single(), "limit");
+                Require(paper.Find("title/Text").GetComponent<Text>().text == "Finance report" &&
+                    paper.Find("information").GetComponent<Text>().text.Contains(bankruptcy ? "game is over" :
+                        (string)format.Invoke(null, new object[] { limit, false })) &&
+                    paper.Find("Items").GetChild(2).Find("title").GetComponent<Text>().text == "Current balance" &&
+                    paper.Find("Items").GetChild(2).Find("value").GetComponent<Text>().text == amount,
+                    "English risk mail must show the same debt limit and balance as the statement.");
                 SaleButton(mailbox, "Confirm Finance Risk Mail").onClick.Invoke();
                 if (bankruptcy)
                 {
-                    Require(exits == 0 && SaleButton(canvas.transform, "Acknowledge Bankruptcy").isActiveAndEnabled,
+                    var acknowledge = SaleButton(canvas.transform, "Acknowledge Bankruptcy");
+                    Require(exits == 0 && acknowledge.isActiveAndEnabled &&
+                        acknowledge.GetComponentInChildren<Text>().text == "OK" &&
+                        acknowledge.transform.parent.parent.Find("title").GetComponent<Text>().text == "Game over",
                         "The original terminal notice must first show the game-over confirmation.");
                     SaleButton(canvas.transform, "Acknowledge Bankruptcy").onClick.Invoke();
                     Require(exits == 1 && (bool)RetireProperty(league, "MandatoryClubMailPending"),
@@ -137,6 +155,8 @@ namespace ESportsClub.Editor
             }
             finally
             {
+                if (hadLanguage) PlayerPrefs.SetInt(language, savedLanguage);
+                else PlayerPrefs.DeleteKey(language);
                 Object.DestroyImmediate(canvas);
             }
         }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 using UnityEngine;
 using UnityEngine.UI;
 using Activity = ESportsClub.Club.LegacyOpeningCoachOptions.TeamActivity;
@@ -113,7 +114,8 @@ namespace ESportsClub.Club
                 for (int index = 2; index < section.childCount; index++)
                 {
                     var graphic = section.GetChild(index);
-                    var group = graphic.GetComponent<CanvasGroup>() ?? graphic.gameObject.AddComponent<CanvasGroup>();
+                    if (!graphic.TryGetComponent<CanvasGroup>(out var group))
+                        group = graphic.gameObject.AddComponent<CanvasGroup>();
                     group.alpha = collapse ? 0 : 1;
                     group.blocksRaycasts = group.interactable = !collapse;
                 }
@@ -256,9 +258,9 @@ namespace ESportsClub.Club
             string names = string.Join(" , ", selected.Select(id => Name(roster.First(member => member.Id == id))));
             summary.text = activity.Type switch
             {
-                ActivityType.Emotion when selected.Count > 1 => $"改善{Name(roster.First(member => member.Id == selected[1]))}的情绪",
-                ActivityType.Morale => $"提升{names}的士气",
-                ActivityType.Normal when selected.Count > 1 => $"改善{names}之间的关系.",
+                ActivityType.Emotion when selected.Count > 1 => Localize($"改善{Name(roster.First(member => member.Id == selected[1]))}的情绪", $"Improve the mood of {Name(roster.First(member => member.Id == selected[1]))}"),
+                ActivityType.Morale => Localize($"提升{names}的士气", $"Boost morale for {names}"),
+                ActivityType.Normal when selected.Count > 1 => Localize($"改善{names}之间的关系.", $"Improve relationships among {names}."),
                 _ => string.Empty
             };
         }
@@ -294,9 +296,11 @@ namespace ESportsClub.Club
             }
         }
 
-        private static void ShowPortrait(Transform card, Member member)
+        internal static void ShowPortrait(Transform card, Member member) => ShowDraftPortrait(card, member.Draft);
+
+        internal static void ShowDraftPortrait(Transform card, LegacyStarterRoster.Starter draft)
         {
-            var identity = member.Draft.PlayerIdentity;
+            var identity = draft.PlayerIdentity;
             var face = string.IsNullOrEmpty(identity.CustomFigure)
                 ? LegacyRosterPortraits.ResolveFace(identity.Figure) : default;
             SetLayer(card.Find("head").GetComponent<Image>(), face.Head ?? LegacyRosterPortraits.ResolvePlayer(identity.CustomFigure));

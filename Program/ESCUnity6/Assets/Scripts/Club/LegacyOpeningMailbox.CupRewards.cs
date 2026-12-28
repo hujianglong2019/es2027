@@ -1,4 +1,5 @@
 using System;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -6,6 +7,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using Award = ESportsClub.Club.LegacyOpeningCupRewards.Award;
 using Email = ESportsClub.Club.LegacyOpeningSettings.EmailType;
+using Kind = ESportsClub.Club.LegacyOpeningFinanceLedger.Kind;
 
 namespace ESportsClub.Club
 {
@@ -13,12 +15,19 @@ namespace ESportsClub.Club
     {
         private const int CupCompetitionCategory = 1;
         private readonly Dictionary<Award, LegacyOpeningMailGroup> cupRewardGroups = new();
-        private Award showingCupReward;
+        private Award showingCupReward, historicalCupReward;
         private RectTransform cupRewardPanel;
-        private Text cupRewardHeading, cupRank, cupPrize, cupPointsAward, cupRewardStatus;
-        private Button confirmCupReward;
+        private Text cupRewardHeading, cupRank, cupPrize, cupSponsorResult, cupPointsAward, cupRewardStatus;
+        private Text cupSponsorCash, cupTotal, cupPrevious, cupCashHeading, cupPointsHeading;
+        private Button confirmCupReward, nextCupReward, previousCupReward, returnCupReward;
+        private Button prizeLedger, bonusLedger;
+        private bool allowCupLedger;
 
         internal event Action CupRewardsChanged;
+        internal event Func<Award, Kind, Action, bool> CupLedgerRequested;
+
+        private static string RewardSubject(Award award) =>
+            LegacyOpeningCupDefinition.DisplayName(award.CupName) + Localize("结算", " results");
 
         private Award RefreshCupRewardGroups()
         {
@@ -41,7 +50,8 @@ namespace ESportsClub.Club
                 group.gameObject.SetActive(true);
                 var date = award.Day == currentDate.Date ? todayLabel :
                     string.Format(CultureInfo.InvariantCulture, daysAgoFormat, (currentDate - award.Day).Days);
-                group.Show(true, date, award.CupName + "结算", LegacyOpeningLeague.WelcomeLetter.Sender);
+                group.SetCategoryLabel(Localize("比赛", "Match"));
+                group.Show(true, date, RewardSubject(award), SecretaryName, SecretaryPortrait);
                 group.SetReadState(award.IsRead, showingCupReward == award);
             }
             return visible.FirstOrDefault(award => !award.IsClaimed) ?? visible.FirstOrDefault();
@@ -64,6 +74,7 @@ namespace ESportsClub.Club
             if (showingCupReward != null)
                 cupRewardGroups[showingCupReward].SetReadState(showingCupReward.IsRead, selected: false);
             showingCupReward = null;
+            historicalCupReward = null;
             if (cupRewardPanel != null)
                 cupRewardPanel.gameObject.SetActive(false);
         }
@@ -92,7 +103,7 @@ namespace ESportsClub.Club
             bool changed = !award.IsRead;
             award.IsRead = true;
             if (league.Settings.IsEmailAutoConfirmed(Email.CupSecretaryEnd))
-                changed |= league.CupRewards.TryClaim(award);
+                changed |= league.CupRewards.TryClaimOn(award, currentDate);
             UpdateCupRewardPanel(award);
             if (changed)
                 CupRewardsChanged?.Invoke();
@@ -100,7 +111,8 @@ namespace ESportsClub.Club
 
         private void ConfirmCupReward()
         {
-            if (!league.CupRewards.TryClaim(showingCupReward))
+            if (historicalCupReward != null || !confirmCupReward.gameObject.activeInHierarchy ||
+                !league.CupRewards.TryClaimOn(showingCupReward, currentDate))
                 return;
             UpdateCupRewardPanel(showingCupReward);
             CupRewardsChanged?.Invoke();
@@ -108,56 +120,228 @@ namespace ESportsClub.Club
 
         private void UpdateCupRewardPanel(Award award)
         {
+            // Keep the inbox selection on the live letter, even for editions outside its 30-day window.
+            bool history = historicalCupReward != null;
             cupRewardPanel.gameObject.SetActive(true);
-            cupRewardHeading.text = award.CupName + "结算";
-            cupRank.text = string.Format(CultureInfo.InvariantCulture, "最终名次  第 {0} 名", award.Rank);
-            cupPrize.text = FormattableString.Invariant($"杯赛奖金  {LegacyTitleGameSettings.FormatMoney(award.Cash - award.SponsorCash)}");
-            if (award.SponsorCash > 0)
-                cupPrize.text += FormattableString.Invariant($"    赞助  {LegacyTitleGameSettings.FormatMoney(award.SponsorCash)}");
-            cupPointsAward.text = string.Format(CultureInfo.InvariantCulture, "杯赛积分  +{0}", award.Points);
-            cupRewardStatus.text = award.IsClaimed ? "奖励已入账" : "待确认";
-            confirmCupReward.gameObject.SetActive(!award.IsClaimed);
+            cupRewardHeading.text = RewardSubject(award) + (history ? " · " + FormatDate(award.Day) : "");
+            cupRank.text = string.Format(CultureInfo.InvariantCulture, Localize("最终名次  第 {0} 名", "Final rank  {0}"), award.Rank);
+            var previous = league.CupRewards.PreviousResult(award);
+            previousCupReward.gameObject.SetActive(previous != null);
+            previousCupReward.GetComponentInChildren<Text>(true).text = Localize("查看上次参赛明细", "Previous entry details");
+            returnCupReward.gameObject.SetActive(history);
+            returnCupReward.GetComponentInChildren<Text>(true).text = Localize("返回原信", "Back to message");
+            cupPrevious.gameObject.SetActive(previous != null);
+            if (previous != null)
+                cupPrevious.text = Localize(
+                    $"上次参赛（{previous.Day.Year}）  第 {previous.Rank} 名 · 奖金合计 {Money(previous.Cash)} · 杯赛积分 +{previous.Points}",
+                    $"Last entry ({previous.Day.Year})  Rank {previous.Rank} · Total prize {Money(previous.Cash)} · Cup points +{previous.Points}");
+            SetFinanceAmount(cupPrize, award.Cash - award.SponsorCash);
+            SetFinanceAmount(cupSponsorCash, award.SponsorCash);
+            SetFinanceAmount(cupTotal, award.Cash);
+            var receipt = league.CupSponsors.Receipt(award.CupId, award.Rank, award.Day);
+            cupSponsorResult.gameObject.SetActive(receipt.Sponsor != null);
+            bool sponsored = receipt.Sponsor != null || award.SponsorCash > 0;
+            cupSponsorCash.transform.parent.gameObject.SetActive(sponsored);
+            cupCashHeading.text = Localize("奖金明细", "Prize breakdown");
+            bool canCheck = !history && award.IsClaimed && allowCupLedger && CupLedgerRequested != null &&
+                LegacyOpeningCupRewards.InMailbox(award, currentDate);
+            SetCupLink(prizeLedger, Localize("杯赛奖金", "Cup prize"), canCheck && award.Cash > award.SponsorCash);
+            SetCupLink(bonusLedger, Localize("赞助奖金", "Sponsor bonus") +
+                (receipt.Sponsor == null ? "" : " · " + receipt.Sponsor.DisplayName), canCheck && award.SponsorCash > 0);
+            cupTotal.transform.parent.Find("title").GetComponent<Text>().text = Localize("现金合计", "Total cash");
+            if (receipt.Sponsor != null)
+            {
+                string result = LegacyOpeningBusinessView.SponsorOutcome(receipt.Target, receipt.Bonus, award.SponsorCash);
+                cupSponsorResult.text = receipt.Sponsor.DisplayName + " · " + result +
+                    Localize(" · 已用 1 次", " · 1 use consumed");
+            }
+            cupPointsHeading.text = Localize("杯赛积分", "Cup points");
+            cupPointsAward.text = "+" + award.Points.ToString(CultureInfo.InvariantCulture);
+            cupRewardStatus.text = award.IsClaimed ? Localize("奖励已入账", "Reward credited") : Localize("待确认", "Pending");
+            if (award.ClaimedOn is DateTime paid && paid != award.Day)
+                cupRewardStatus.text += " · " + FormatDate(paid);
+            if (history)
+                cupRewardStatus.text = Localize("往届记录（只读）", "Past entry (read-only)") + " · " + cupRewardStatus.text;
+            confirmCupReward.GetComponentInChildren<Text>(true).text = Localize("确认领取", "Claim reward");
+            confirmCupReward.gameObject.SetActive(!history && !award.IsClaimed);
+            nextCupReward.gameObject.SetActive(!history && award.IsClaimed && NextCupReward() != null);
+            nextCupReward.GetComponentInChildren<Text>(true).text =
+                league.Settings.IsEmailAutoConfirmed(Email.CupSecretaryEnd)
+                    ? Localize("打开并领取下一封", "Open & claim next")
+                    : Localize("查看下一封待领", "Next unclaimed");
+            if (history)
+                return;
             cupRewardGroups[award].SetReadState(award.IsRead, selected: true);
             RefreshUnreadCount();
         }
 
-        private void CreateCupRewardPanel()
+        internal static Button BindCupLink(Transform row, Action open)
         {
-            var source = (RectTransform)message.transform;
-            var panel = new GameObject("Cup Reward Report", typeof(RectTransform), typeof(Image));
-            cupRewardPanel = (RectTransform)panel.transform;
-            cupRewardPanel.SetParent(source.parent, false);
-            cupRewardPanel.anchorMin = source.anchorMin;
-            cupRewardPanel.anchorMax = source.anchorMax;
-            cupRewardPanel.pivot = source.pivot;
-            cupRewardPanel.sizeDelta = source.sizeDelta;
-            cupRewardPanel.anchoredPosition = source.anchoredPosition;
-            panel.GetComponent<Image>().color = new Color(0.10f, 0.16f, 0.24f, 0.98f);
-
-            cupRewardHeading = CupMailLine("Cup Reward Heading", 26, -65, -15);
-            cupRank = CupMailLine("Cup Reward Rank", 22, -127, -77);
-            cupPrize = CupMailLine("Cup Reward Prize", 22, -183, -133);
-            cupPointsAward = CupMailLine("Cup Reward Points", 22, -239, -189);
-            cupRewardStatus = PayrollLabel(cupRewardPanel, "Cup Reward Status", "", 20, TextAnchor.MiddleLeft,
-                Vector2.zero, Vector2.right, new Vector2(26, 10), new Vector2(-170, 52));
-
-            var button = new GameObject("Confirm Cup Reward", typeof(RectTransform), typeof(Image), typeof(Button));
-            var rect = (RectTransform)button.transform;
-            rect.SetParent(cupRewardPanel, false);
-            rect.anchorMin = rect.anchorMax = Vector2.right;
-            rect.offsetMin = new Vector2(-152, 10);
-            rect.offsetMax = new Vector2(-26, 52);
-            var background = button.GetComponent<Image>();
-            background.color = new Color(0.14f, 0.39f, 0.44f);
-            confirmCupReward = button.GetComponent<Button>();
-            confirmCupReward.targetGraphic = background;
-            confirmCupReward.onClick.AddListener(ConfirmCupReward);
-            PayrollLabel(rect, "Confirm Cup Reward Label", "确认领取", 20, TextAnchor.MiddleCenter,
-                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            var link = row.gameObject.AddComponent<Button>();
+            link.targetGraphic = row.Find("title").GetComponent<Text>();
+            link.onClick.AddListener(() =>
+            {
+                if (!link.isActiveAndEnabled)
+                    return;
+                LegacyTitleSettingsView.PlayClick();
+                open();
+            });
+            return link;
         }
 
-        private Text CupMailLine(string name, int fontSize, int bottom, int top) =>
-            PayrollLabel(cupRewardPanel, name, "", fontSize, TextAnchor.MiddleLeft, Vector2.up, Vector2.one,
-                new Vector2(26, bottom), new Vector2(-26, top));
+        internal static void SetCupLink(Button link, string label, bool enabled)
+        {
+            link.enabled = enabled;
+            ((Text)link.targetGraphic).text = enabled ? label + Localize(" · 查看流水  >", " · View transaction  >") : label;
+        }
+
+        internal static string CupLedgerUnavailable => Localize("无法唯一匹配这笔流水，请在赛季财务中核对。",
+            "No unique transaction found. Check season finances.");
+
+        private void OpenCupLedger(Kind kind)
+        {
+            var award = showingCupReward;
+            if (historicalCupReward != null || award is not { IsClaimed: true } || CupLedgerRequested == null ||
+                !allowCupLedger || !LegacyOpeningCupRewards.InMailbox(award, currentDate))
+                return;
+            var origin = returnToSponsor;
+            int filter = category.value;
+            void ReturnToReward()
+            {
+                gameObject.SetActive(true);
+                transform.SetAsLastSibling();
+                returnToSponsor = origin;
+                allowCupLedger = true;
+                category.SetValueWithoutNotify(filter);
+                RefreshInbox(false, reward: award);
+            }
+            if (!CupLedgerRequested(award, kind, ReturnToReward))
+            {
+                ReturnToReward();
+                cupRewardStatus.text = CupLedgerUnavailable;
+            }
+        }
+
+        private Award NextCupReward() => league.CupRewards.Visible(currentDate)
+            .Where(item => !item.IsClaimed && cupRewardGroups.ContainsKey(item))
+            .OrderBy(item => item.Day).ThenBy(item => item.CupId).FirstOrDefault();
+
+        private void CreateCupRewardPanel()
+        {
+            cupRewardPanel = CreateMailPaper("Cup Reward Report");
+            var body = LoadSponsorPart("Content_CupSecretaryEnd", cupRewardPanel);
+            // Keep the original layout groups so hiding an absent sponsor also closes the gap.
+            body.GetComponent<VerticalLayoutGroup>().spacing = 4;
+            cupRewardHeading = body.Find("information").GetComponent<Text>();
+            cupRewardHeading.name = "Cup Reward Heading";
+            cupRewardHeading.color = Color.white;
+            SetLine(cupRewardHeading, 26, 38);
+            cupRank = Detail("Cup Reward Rank", 22, 1);
+            cupPrevious = Detail("Cup Reward Previous", 20, 2);
+            cupSponsorResult = Detail("Cup Sponsor Result", 19, 3);
+            cupRewardStatus = Detail("Cup Reward Status", 20, body.childCount);
+            cupCashHeading = body.Find("title/Text").GetComponent<Text>();
+            cupCashHeading.name = "Cup Reward Breakdown";
+            cupPointsHeading = body.Find("title_points/Text").GetComponent<Text>();
+            cupPointsHeading.name = "Cup Reward Points Heading";
+            cupPointsAward = body.Find("CupPoints/Value").GetComponent<Text>();
+            cupPointsAward.name = "Cup Reward Points";
+            cupPointsAward.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 130);
+            var icon = body.Find("CupPoints/Image").GetComponent<Image>();
+            icon.name = "Cup Points Icon";
+            icon.raycastTarget = false;
+
+            var template = body.Find("Items/item");
+            cupPrize = AmountRow("Cup Reward Prize");
+            cupSponsorCash = AmountRow("Cup Reward Sponsor");
+            prizeLedger = BindCupLink(cupPrize.transform.parent, () => OpenCupLedger(Kind.TournamentPrize));
+            bonusLedger = BindCupLink(cupSponsorCash.transform.parent, () => OpenCupLedger(Kind.Sponsorship));
+            prizeLedger.name = "Cup Reward Prize Ledger";
+            bonusLedger.name = "Cup Reward Bonus Ledger";
+            cupTotal = AmountRow("Cup Reward Total");
+            var footer = LoadSponsorPart("SponsorMailControls", cupRewardPanel);
+            footer.anchorMin = Vector2.zero;
+            footer.anchorMax = Vector2.right;
+            footer.sizeDelta = new Vector2(0, 50);
+            footer.anchoredPosition = new Vector2(0, -50.5f);
+            confirmCupReward = footer.GetComponentInChildren<Button>();
+            confirmCupReward.name = "Confirm Cup Reward";
+            nextCupReward = Instantiate(confirmCupReward, footer, false);
+            nextCupReward.name = "Next Unclaimed Cup Reward";
+            // Keep a second click on Claim from opening another letter.
+            var nextRect = (RectTransform)nextCupReward.transform;
+            nextRect.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 210);
+            nextRect.anchoredPosition -= new Vector2(180, 0);
+            confirmCupReward.onClick.AddListener(ConfirmCupReward);
+            nextCupReward.onClick.AddListener(() =>
+            {
+                if (historicalCupReward == null && showingCupReward is { IsClaimed: true } && NextCupReward() is { } next)
+                    cupRewardGroups[next].Open();
+            });
+            previousCupReward = HistoryButton("Previous Cup Reward", 5);
+            returnCupReward = HistoryButton("Return To Cup Reward", 245);
+            previousCupReward.onClick.AddListener(() =>
+            {
+                if (showingCupReward != null &&
+                    league.CupRewards.PreviousResult(historicalCupReward ?? showingCupReward) is { } previous)
+                {
+                    historicalCupReward = previous;
+                    UpdateCupRewardPanel(previous);
+                }
+            });
+            returnCupReward.onClick.AddListener(() =>
+            {
+                if (historicalCupReward == null)
+                    return;
+                historicalCupReward = null;
+                UpdateCupRewardPanel(showingCupReward);
+            });
+            foreach (var label in cupRewardPanel.GetComponentsInChildren<Text>(true))
+            {
+                label.font = sender.font;
+                label.resizeTextMaxSize = label.fontSize;
+                label.resizeTextMinSize = 12;
+                label.resizeTextForBestFit = true;
+            }
+
+            Button HistoryButton(string name, float x)
+            {
+                var button = Instantiate(confirmCupReward, footer, false);
+                button.name = name;
+                var rect = (RectTransform)button.transform;
+                rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0, 0.5f);
+                rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 220);
+                rect.anchoredPosition = new Vector2(x, 0);
+                return button;
+            }
+
+            void SetLine(Text text, int size, int height)
+            {
+                text.alignment = TextAnchor.MiddleLeft;
+                text.fontSize = size;
+                text.raycastTarget = false;
+                var layout = text.GetComponent<LayoutElement>();
+                layout.minHeight = layout.preferredHeight = height;
+            }
+
+            Text Detail(string name, int size, int order)
+            {
+                var text = Instantiate(cupRewardHeading, body, false);
+                text.name = name;
+                text.transform.SetSiblingIndex(order);
+                SetLine(text, size, 30);
+                return text;
+            }
+
+            Text AmountRow(string name)
+            {
+                var row = Instantiate(template, template.parent, false);
+                row.gameObject.SetActive(true);
+                ((RectTransform)row.Find("title")).SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 650);
+                var value = row.Find("value").GetComponent<Text>();
+                value.name = name;
+                return value;
+            }
+        }
     }
 }

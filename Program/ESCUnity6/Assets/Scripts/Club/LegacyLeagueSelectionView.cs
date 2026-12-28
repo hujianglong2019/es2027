@@ -31,6 +31,7 @@ namespace ESportsClub.Club
         [SerializeField] private float maxWidth;
         [SerializeField] private Button back, next;
 
+        private Action refreshCaptions;
         private Dictionary<string, string> labels;
         private Dictionary<string, Sprite> logos;
         private LegacyLeagueCard[] cards;
@@ -56,7 +57,7 @@ namespace ESportsClub.Club
         {
             if (state == null)
                 throw new ArgumentNullException(nameof(state));
-            if (cards != null && league.GameType != state.GameType)
+            if (cards != null && league.SupportedLeagueId != state.SupportedLeagueId)
             {
                 foreach (var card in cards)
                 {
@@ -65,10 +66,26 @@ namespace ESportsClub.Club
                 }
                 cards = null;
             }
+            refreshCaptions ??= LegacyTitleGameSettings.BindCaptions(gameObject);
+            refreshCaptions();
             league = state;
             badgePalette = colors ?? throw new ArgumentNullException(nameof(colors));
             if (cards == null)
                 CreateCards();
+            for (int i = 0; i < cards.Length; i++)
+            {
+                var option = league.LeagueOptions[i];
+                string difficulty = option.Level switch
+                {
+                    2 => "SIMPLE",
+                    3 => "NORMAL",
+                    4 => "HARD",
+                    _ => throw new InvalidDataException($"Unsupported league level {option.Level}.")
+                };
+                const string key = "STRINGS.UI.LEAGUESELECT.";
+                cards[i].ShowLabels(option.DisplayName, SeasonLabel(option),
+                    Copy(key + "LEVEL_" + difficulty), Copy(key + "TIP_" + difficulty));
+            }
             int index = 0;
             for (int i = 0; i < league.LeagueOptions.Count; i++)
                 if (league.LeagueOptions[i].Id == SelectedLeagueId)
@@ -79,6 +96,8 @@ namespace ESportsClub.Club
             Select(index);
             cards[index].Focus();
         }
+
+        private string Copy(string key) => LegacyMobaEnglish.Resolve(key, labels[key]);
 
         private void CreateCards()
         {
@@ -97,16 +116,7 @@ namespace ESportsClub.Club
                 rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.up;
                 rect.anchoredPosition = new Vector2(0, -size.y * i);
                 int index = i;
-                string difficulty = option.Level switch
-                {
-                    2 => "SIMPLE",
-                    3 => "NORMAL",
-                    4 => "HARD",
-                    _ => throw new InvalidDataException($"Unsupported league level {option.Level}.")
-                };
-                const string key = "STRINGS.UI.LEAGUESELECT.";
-                card.Bind(labels[option.NameKey], logos[option.Icon], SeasonLabel(option),
-                    labels[key + "LEVEL_" + difficulty], labels[key + "TIP_" + difficulty], () => Select(index));
+                card.Bind(logos[option.Icon], () => Select(index));
                 card.name = option.Abbreviation;
                 card.gameObject.SetActive(true);
                 cards[i] = card;
@@ -121,21 +131,22 @@ namespace ESportsClub.Club
             SelectedLeagueId = option.Id;
             for (int i = 0; i < cards.Length; i++)
                 cards[i].SetSelected(i == index);
-            title.text = labels[option.NameKey];
-            description.text = labels[option.RuleKey];
+            title.text = option.DisplayName;
+            description.text = Copy(option.RuleKey);
             championPrize.text = LegacyTitleGameSettings.FormatMoney(option.ChampionPrize);
 
-            bool supported = option.Id == league.SupportedLeagueId;
+            bool supported = league.CanStartInLeague(option.Id);
             next.interactable = supported && Confirmed != null;
             bool showHeroes = supported && league.GameType == LegacyOpeningConfig.Game.MOBA;
             heroInfo.SetActive(showHeroes);
+            var teams = supported ? league.GetOpeningLeagueTeams(option.Id) : Array.Empty<LegacyOpeningLeague.LeagueTeam>();
             for (int i = 0; i < clubBadges.Length; i++)
             {
-                bool show = supported && i < 11 && i < league.Teams.Count;
+                bool show = i < 11 && i < teams.Count;
                 clubBadges[i].gameObject.SetActive(show);
                 if (show)
                 {
-                    var team = league.Teams[i];
+                    var team = teams[i];
                     clubBadges[i].ShowNamedBadge(team.Name, team.BadgeFigure, badgePalette);
                 }
             }

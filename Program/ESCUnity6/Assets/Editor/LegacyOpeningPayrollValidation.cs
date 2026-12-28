@@ -48,13 +48,15 @@ namespace ESportsClub.Editor
                 Check(!home.TryShowMatchDay(firstDue.AddDays(3), _ => false), "required payroll must be confirmed before kickoff");
                 Check(league.Balance == expectedBalance, "a pending statement does not debit funds");
                 var mailbox = home.GetComponentInChildren<LegacyOpeningMailbox>(true);
-                var total = mailbox.GetComponentsInChildren<Text>().Single(label => label.name == "Payroll Total");
-                Check(total.text == "$" + expectedPayroll.ToString("N0", System.Globalization.CultureInfo.InvariantCulture),
+                var items = mailbox.GetComponentsInChildren<RectTransform>().Single(item => item.name == "Original Content_Finance 100").Find("Items");
+                var total = items.Find("Payroll Total/value").GetComponent<Text>();
+                Check(total.text == "-$" + expectedPayroll.ToString("N0", System.Globalization.CultureInfo.InvariantCulture),
                     "mail presents the actual combined wage bill");
-                var salaries = mailbox.GetComponentsInChildren<Text>().Single(label => label.name == "Payroll Salaries");
-                Check(salaries.text.Split('\n').Length == 7, "mail lists five players and two staff");
+                var salaries = items.Cast<Transform>().Where(row => row.gameObject.activeSelf && row.name != "Payroll Total")
+                    .Select(row => row.Find("value").GetComponent<Text>()).ToArray();
+                Check(salaries.Length == 7, "mail lists five players and two staff");
                 Canvas.ForceUpdateCanvases();
-                Check(salaries.preferredHeight <= salaries.rectTransform.rect.height && total.preferredWidth <= total.rectTransform.rect.width,
+                Check(salaries.All(text => text.preferredHeight <= text.rectTransform.rect.height) && total.preferredWidth <= total.rectTransform.rect.width,
                     "the bill fits the mailbox layout");
 
                 var pending = Restore(league, firstDue);

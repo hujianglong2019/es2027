@@ -47,10 +47,18 @@ namespace ESportsClub.Club
                     throw new InvalidOperationException($"Missing original label or level for champion {hero.Id} (level {level}).");
 
                 card.portrait.sprite = LegacyRosterPortraits.ResolveHero(hero.Image);
-                card.displayName.text = names[label].label;
-                card.level.text = levels[level];
+                SetLabel(card.displayName, LegacyMobaEnglish.Resolve(hero.NameKey, names[label].label));
+                SetLabel(card.level, LegacyMobaEnglish.LevelNames(levels)[level]);
                 card.background.color = card.frame.color = LevelColors[level];
             }
+        }
+
+        private static void SetLabel(Text label, string text)
+        {
+            label.resizeTextForBestFit = true;
+            label.resizeTextMinSize = 12;
+            label.resizeTextMaxSize = label.fontSize;
+            label.text = text;
         }
     }
 }

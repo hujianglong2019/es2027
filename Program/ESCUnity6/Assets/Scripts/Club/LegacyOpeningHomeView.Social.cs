@@ -4,19 +4,48 @@ namespace ESportsClub.Club
     {
         private LegacyOpeningHomeNav teamRelationsNav, communicationNav;
         private LegacyOpeningTeamRelationsView teamRelations;
+        private LegacyOpeningLeague.LeagueTeam lineupBeforeRelations;
+        private int rosterProfileId;
         private LegacyOpeningCommunicationView communication;
 
         private bool SocialPanelOpen => teamRelations?.IsOpen == true || communication?.IsOpen == true;
 
-        private void OpenTeamRelations()
+        private void OpenTeamRelations() => OpenTeamRelationsForPlayer(0);
+
+        private void OpenTeamRelationsForPlayer(int memberId)
         {
             if (advancing != null || DraftOpen || teamRelations?.IsOpen == true)
                 return;
 
-            PrepareSocialPanel();
-            teamRelations ??= new LegacyOpeningTeamRelationsView(transform, funds.font, OnClubMailSettlement, CloseSocialPanels, OpenSalaryDialogue);
-            teamRelations.Show(league, currentDate);
+            if (memberId == 0)
+                PrepareSocialPanel();
+            lineupBeforeRelations = roster != null && roster.gameObject.activeInHierarchy ? league.PlayerTeam : null;
+            rosterProfileId = memberId;
+            teamRelations ??= new LegacyOpeningTeamRelationsView(transform, funds.font, OnClubMailSettlement,
+                CloseTeamRelations, OpenSalaryDialogue, OpenLineupDialogue);
+            teamRelations.ShowFocused(league, currentDate, memberId);
             teamRelationsNav.SetSelected(true);
+        }
+
+        private void CloseTeamRelations()
+        {
+            CloseSocialPanels();
+            contractMarketView?.RefreshAfterConcern();
+            if (roster == null || !roster.gameObject.activeInHierarchy)
+                return;
+            if (lineupBeforeRelations == league.PlayerTeam)
+            {
+                roster.RefreshPlayerEmotion();
+                return;
+            }
+            // A replacement can move the player whose emotion we opened to the bench.
+            roster.RefreshPlayerEdits();
+            foreach (var player in league.AllPlayerMembers)
+                if (player.Id == rosterProfileId)
+                {
+                    roster.ShowMailMemberDetail(player);
+                    break;
+                }
         }
 
         private void OpenCommunication() => OpenCommunication(null);

@@ -55,6 +55,7 @@ namespace ESportsClub.Editor
                     var actor = (LegacyMobaHeroActor)field.GetPlayers(side)[participant.Position];
                     Require(participant.MemberId == actor.MemberId && participant.HeroId == actor.Starter.HeroId &&
                         participant.Health == actor.CurrentHealth && participant.Combat?.HeroLevel == actor.ChampionLevel &&
+                        participant.Combat.EntryGold == actor.Gold && participant.Combat.MaximumHealth == actor.MaximumHealth &&
                         participant.Spirit == actor.Spirit && participant.SpiritLimit == actor.SpiritLimit &&
                         participant.Stress == actor.Stress && participant.StressLimit == actor.StressLimit &&
                         participant.SpiritReserve == 60 && !participant.IsManual,
@@ -67,6 +68,7 @@ namespace ESportsClub.Editor
             Require(outcome != null && (bool)Invoke(match, "TryApplyChessOutcome", outcome) &&
                 !(bool)Invoke(match, "TryApplyChessOutcome", outcome) && Read(match, "PendingEncounter") == null,
                 "A resolved board must commit its actual outcome once and resume outside the paused event.");
+            CheckMapRewards(field, request, outcome);
             foreach (var result in outcome.Participants)
             {
                 var actor = (LegacyMobaHeroActor)field.GetPlayers(result.Side)[result.Position];
@@ -96,6 +98,7 @@ namespace ESportsClub.Editor
             var newCareer = CreateCareer(734, playerBenched: false, starterTalentVersion: 1);
             var legacy = Members(oldCareer);
             var released = Members(newCareer);
+            CheckLockedDraft(newCareer);
             Require(legacy.Any(member => originalIds.ContainsKey(member.TalentId)), "The old fixture needs an eligible starter talent.");
             Require(legacy.Zip(released, (before, after) => before.HeroId == after.HeroId &&
                 after.TalentId == originalIds.GetValueOrDefault(before.TalentId, before.TalentId)).All(match => match),
@@ -110,6 +113,14 @@ namespace ESportsClub.Editor
             var request = (LegacyCareerChessEventInput)Read(encounter, "BoardInput");
             var boardTalents = request.Blue.Concat(request.Red).Select(member => member.TalentId).Where(id => id != 0).ToArray();
             Require(boardTalents.Length > 0 && boardTalents.All(expected.Contains), "The live board must receive the released talent IDs.");
+            var field = (LegacyMobaBattlefield)Read(match, "Battlefield");
+            var board = (LegacyCareerChessBoard)Invoke(match, "CreatePendingBoard");
+            CheckChessProfiles(newCareer, board);
+            var outcome = ResolveAiBoard(board);
+            CheckChessProfiles(newCareer, board);
+            Require(outcome != null && (bool)Invoke(match, "TryApplyChessOutcome", outcome) &&
+                !(bool)Invoke(match, "TryApplyChessOutcome", outcome), "Starter combat rewards must commit only once.");
+            CheckMapRewards(field, request, outcome);
             Debug.Log("Released starter talents reached live practice chess; old checkpoint talents remained deterministic.");
 
             static (int HeroId, int TalentId)[] Members(object career)
@@ -118,6 +129,42 @@ namespace ESportsClub.Editor
                 return ((IEnumerable<object>)Read(setup, "Blue")).Concat((IEnumerable<object>)Read(setup, "Red"))
                     .Select(member => ((int)Read(member, "HeroId"), (int)Read(member, "TalentId"))).ToArray();
             }
+        }
+
+        private static void CheckLockedDraft(object career)
+        {
+            var setup = Read(career, "PracticeChessSetup");
+            foreach (var player in (IEnumerable<object>)Read(setup, "Blue"))
+            {
+                int slot = (int)Read(player, "Position");
+                int hero = (int)Read(player, "HeroId");
+                var equipped = Invoke(career, "PracticeMatchSkill", 0, slot);
+                int index = equipped == null ? 0 : (int)equipped.GetType().GetField("index", Instance).GetValue(equipped);
+                Require((int)Read(player, "SkillIndex") == index &&
+                    !(bool)Invoke(career, "TryEquipDraftSkill", slot, hero, index + 1),
+                    "Chess must use the reviewed skill and cannot accept another BP selection after kickoff.");
+            }
+        }
+
+        private static void CheckChessProfiles(object career, LegacyCareerChessBoard board)
+        {
+            var setup = Read(career, "PracticeChessSetup");
+            var frame = board.Capture();
+            for (int i = 0; i < frame.Pieces.Count; i++)
+            {
+                var piece = frame.Pieces[i];
+                var result = board.Outcome?.Participants[i];
+                var team = (IEnumerable<object>)Read(setup, piece.Side == 0 ? "Blue" : "Red");
+                var member = team.Single(item => (int)Read(item, "MemberId") == piece.Participant.MemberId);
+                var profile = Invoke(career, "ChessProfile", frame, board.Outcome, i, false);
+                Require((int)Read(profile, "Level") == (int)Read(member, "Level") &&
+                    ((IEnumerable<float>)Read(profile, "Abilities")).SequenceEqual((IEnumerable<float>)Read(member, "Ability")) &&
+                    (float)Read(profile, "Spirit") == (result?.Spirit ?? piece.Spirit) &&
+                    (float)Read(profile, "Stress") == (result?.Stress ?? piece.Stress) &&
+                    (int)Read(profile, "RemainingExperience") >= 0 && (string)Read(profile, "Nickname") != "???",
+                    "Match profiles must use the actual role and all five abilities, with final condition only after settlement.");
+            }
+            Require(frame.Turn == board.Capture().Turn, "Reading profiles cannot start a turn.");
         }
 
         private static void RunToFinish(bool playerBenched)
@@ -156,6 +203,9 @@ namespace ESportsClub.Editor
                 if (encounter == null)
                     break;
                 var request = (LegacyCareerChessEventInput)Read(encounter, "BoardInput");
+                Require(request.QuickPass == !(bool)Read(encounter, "RequiresPlayerControl") &&
+                    (!request.QuickPass || !request.IsLateTeamfight && request.Blue.All(member => !member.IsManual)),
+                    "Quick resolution must respect tactical focus, manual control and deep-late battles.");
                 if (request.IsLateTeamfight)
                     Require(request.Blue.Concat(request.Red).All(member => member.SpiritReserve == 0),
                         "Deep-late combatants must retain no spirit reserve.");
@@ -163,10 +213,24 @@ namespace ESportsClub.Editor
                 var outcome = LegacyCareerBoardValidation.ResolveBoard(board, ref playerMoves, ref playerAttacks, focusFire);
                 Require(outcome != null && (bool)Invoke(match, "TryApplyChessOutcome", outcome),
                     $"Practice must resolve the board's actual outcome at tick {field.TickCount}.");
+                CheckMapRewards(field, request, outcome);
                 events.Add((outcome.Kind, field.TickCount, request.IsLateTeamfight));
                 observeBoard?.Invoke(board);
             }
             return (events, playerMoves, playerAttacks);
+        }
+
+        private static void CheckMapRewards(LegacyMobaBattlefield field, LegacyCareerChessEventInput request,
+            LegacyCareerChessOutcome outcome)
+        {
+            foreach (var result in outcome.Participants)
+            {
+                var actor = (LegacyMobaHeroActor)field.GetPlayers(result.Side)[result.Position];
+                var member = (result.Side == 0 ? request.Blue : request.Red).Single(item => item.Position == result.Position);
+                Require(Mathf.Approximately(actor.Gold, member.Combat.EntryGold + result.Gold) &&
+                    Mathf.Approximately(actor.MaximumHealth, result.MaximumHealth),
+                    "A board must credit only its gold delta and retain its active HP pool on the map.");
+            }
         }
 
         private static LegacyCareerChessOutcome ResolveAiBoard(LegacyCareerChessBoard board)

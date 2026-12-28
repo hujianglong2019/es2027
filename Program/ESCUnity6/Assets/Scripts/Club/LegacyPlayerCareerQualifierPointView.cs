@@ -9,6 +9,8 @@ namespace ESportsClub.Club
     {
         private static readonly string[] AbilityNames = { "单杀", "团战", "发育", "意识", "判断" };
         private readonly GameObject root;
+        private readonly Action refreshCaptions;
+        private readonly Text[] statNames = new Text[5];
         private readonly Func<int[], bool> complete;
         private readonly Text remaining;
         private readonly LegacyRosterAbilityPolygon originalAbility, increasedAbility;
@@ -39,7 +41,7 @@ namespace ESportsClub.Club
             {
                 int stat = index;
                 var row = panel.Find($"Ability{index + 1}");
-                Read(row, "AbilityName").text = AbilityNames[index];
+                statNames[index] = Read(row, "AbilityName");
                 statValues[index] = Read(row, "Text", $"Player Career Qualifier Ability Value {index}");
                 radarLabels[index] = Read(labels, $"txt_abilityName{index + 1}");
                 add[index] = Bind(row, "ButtonAdd", $"Add Player Career Qualifier Ability {index}", () => Adjust(stat, 1));
@@ -51,6 +53,7 @@ namespace ESportsClub.Club
                 .GetComponentInChildren<Text>(true).text = "确定";
             Bind(bottom, "BtnBack", "Return Player Career Qualifier Ability Points", () => TryBack())
                 .GetComponentInChildren<Text>(true).text = "返回";
+            refreshCaptions = LegacyTitleGameSettings.BindCaptions(root);
             Hide();
         }
 
@@ -94,13 +97,16 @@ namespace ESportsClub.Club
         private void Refresh()
         {
             int points = pointBudget - assigned.Sum();
-            remaining.text = $"剩余可分配点数：{points}";
+            refreshCaptions();
+            remaining.text = LegacyTitleGameSettings.Localize($"剩余可分配点数：{points}", $"Points remaining  {points}");
+            var names = LegacyTitleGameSettings.English ? LegacyOpeningPlayerAbility.EnglishMoba : AbilityNames;
             for (int index = 0; index < assigned.Length; index++)
             {
                 int value = (int)baseAbility[index];
                 int adjustment = assigned[index];
                 statValues[index].text = adjustment == 0 ? value.ToString() : $"{value}  <color=#497C14>+{adjustment}</color>";
-                radarLabels[index].text = $"{AbilityNames[index]}({value + adjustment})";
+                statNames[index].text = names[index];
+                radarLabels[index].text = $"{names[index]}({value + adjustment})";
                 add[index].interactable = points > 0 && value + adjustment < 100;
                 reduce[index].interactable = adjustment > 0;
             }

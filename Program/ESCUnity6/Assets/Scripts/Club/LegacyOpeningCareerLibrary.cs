@@ -26,6 +26,7 @@ namespace ESportsClub.Club
             internal DateTime ModifiedAtUtc { get; }
             internal bool Available => Day.HasValue;
             internal bool Automatic => IsAutomaticFile(FileName);
+            internal int PendingTacticsGame { get; set; }
 
             internal Entry(string fileName, string club, DateTime? day, DateTime modifiedAtUtc) =>
                 (FileName, Club, Day, ModifiedAtUtc) = (fileName, club, day, modifiedAtUtc);
@@ -34,6 +35,8 @@ namespace ESportsClub.Club
         private readonly string directory;
 
         internal LegacyOpeningCareerLibrary(string directory) => this.directory = directory;
+
+        internal string[] OriginalCopies() => LegacyOriginalSavePreview.Copies(directory);
 
         internal LegacyOpeningSave NewSlot() =>
             Open(Prefix + Guid.NewGuid().ToString("N") + Extension);
@@ -110,8 +113,17 @@ namespace ESportsClub.Club
                     !string.IsNullOrWhiteSpace(checkpoint.clubName))
                 {
                     club = checkpoint.clubName;
-                    return new Entry(name, club, LegacyOpeningConfig.StartDate.AddDays(checkpoint.days), modified)
-                        { DisplayName = checkpoint.saveName };
+                    var day = LegacyOpeningConfig.StartDate.AddDays(checkpoint.days);
+                    var preparation = checkpoint.mobaPreparation;
+                    // A slot label describes the stored proposal. Only the live calendar can authorize resuming it.
+                    bool editing = (string.IsNullOrEmpty(checkpoint.game) || checkpoint.game == nameof(LegacyOpeningConfig.Game.MOBA)) &&
+                        preparation.fixtureTicks / TimeSpan.TicksPerDay == day.Ticks / TimeSpan.TicksPerDay &&
+                        preparation.MatchesTacticsLineup(checkpoint.lineup);
+                    return new Entry(name, club, day, modified)
+                    {
+                        DisplayName = checkpoint.saveName,
+                        PendingTacticsGame = editing ? preparation.gameNumber : 0
+                    };
                 }
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)

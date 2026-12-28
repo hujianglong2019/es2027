@@ -69,6 +69,8 @@ namespace ESportsClub.Editor
                 ButtonNamed("GameStat").onClick.Invoke();
                 var page = host.transform.Find("FPS Match Result");
                 Require(page != null && page.Find("Score1").GetComponent<Text>().text == friendly.PlayerRounds.ToString() &&
+                    page.Find("Common/FriendlyDetail/Team/Value").GetComponent<Text>().text == "2" &&
+                    !page.Find("Common/FriendlyDetail/Pool").gameObject.activeSelf &&
                     page.Find("Score2").GetComponent<Text>().text == friendly.OpponentRounds.ToString(),
                     "Opening the FPS match from the restored 801 must show both archived scores.");
                 page.Find("Btn_Finish").GetComponent<Button>().onClick.Invoke();
@@ -154,9 +156,24 @@ namespace ESportsClub.Editor
                 page = host.transform.Find("FPS Match Result");
                 var player = statistics.Players[0];
                 var statisticsRow = page.Find("Common/Statistics/team1/player1");
+                var division = league.LeagueOptions.Single(option => option.Id == official.Fixture.CompetitionId);
+                var leaguePanel = page.Find("Common/LeagueDetail");
+                Require(leaguePanel.Find("dk2/leagueIcon").GetComponent<Image>().sprite.name == division.Icon &&
+                    leaguePanel.Find("Team/Value").GetComponent<Text>().text == division.ClubCount.ToString() &&
+                    leaguePanel.Find("Pool").gameObject.activeSelf && !leaguePanel.Find("Region").gameObject.activeSelf,
+                    "A restored league report uses the fixture division without a cup tier.");
                 Require(statisticsRow.gameObject.activeInHierarchy && statisticsRow.Find("k").GetComponent<Text>().text == player.Kills.ToString() &&
                     statisticsRow.Find("Rating").GetComponent<Text>().text == player.Rating.ToString("0.00", CultureInfo.InvariantCulture),
                     "The 801 data button must reopen actual round statistics from the checkpoint without playing the match again.");
+                statisticsRow.Find("name").GetComponent<Button>().onClick.Invoke();
+                var profile = page.Find("FPS Report Profile");
+                var fights = profile.Find("Map Player/Player Fights").GetComponent<Button>();
+                Require(profile.Find("Map Player/Nickname").GetComponent<Text>().text == player.Nickname &&
+                    !fights.IsInteractable() && !profile.Find("Map Player/Player Utility").GetComponent<Button>().IsInteractable() &&
+                    !page.Find("Btn_Finish").GetComponent<Button>().IsInteractable() &&
+                    profile.Find("Map Player/Starting Abilities").GetComponent<Text>().text == "",
+                    "A stats-only map offers player details without inventing opening abilities or a recording.");
+                profile.Find("Current Player/Btn_Close").GetComponent<Button>().onClick.Invoke();
                 page.Find("Btn_Finish").GetComponent<Button>().onClick.Invoke();
                 ValidateFpsAnalysisAi(league, days[2], 17729);
                 var formerOpponent = statistics.Players.First(item => item.Side == 1);
@@ -211,7 +228,8 @@ namespace ESportsClub.Editor
                 "The native final may settle the correct FPS fixture only once, on an original map.");
             if (statistics != null)
                 foreach (var pair in frame.Players.Zip(statistics.Players, (live, saved) => (live, saved)))
-                    Require((pair.live.Kills, pair.live.Deaths, pair.live.Assists, pair.live.Shots, pair.live.Hits,
+                    Require(pair.saved.HasAwpStats && pair.live.AwpShots == pair.saved.AwpShots && pair.live.AwpHits == pair.saved.AwpHits &&
+                        (pair.live.Kills, pair.live.Deaths, pair.live.Assists, pair.live.Shots, pair.live.Hits,
                         pair.live.Headshots, pair.live.HeadshotKills, pair.live.TotalSpend, pair.live.Damage, pair.live.Rating) ==
                         (pair.saved.Kills, pair.saved.Deaths, pair.saved.Assists, pair.saved.Shots, pair.saved.Hits,
                         pair.saved.Headshots, pair.saved.HeadshotKills, pair.saved.TotalSpend, pair.saved.Damage, pair.saved.Rating),
@@ -219,10 +237,11 @@ namespace ESportsClub.Editor
             return league.GetFpsMatchResult(fixture);
         }
 
-        private static (int, int, string, string, string, int, int, int, int, int, int, int, int, float, float)
+        private static (int, int, string, string, string, int, int, int, int, int, int, int, int, float, float, bool, int, int)
             FpsMailPlayerKey(LegacyOpeningFpsScorecard.Player player) =>
             (player.MemberId, player.Slot, player.Nickname, player.Figure, player.CustomFigure, player.Kills, player.Deaths, player.Assists,
-                player.Shots, player.Hits, player.Headshots, player.HeadshotKills, player.TotalSpend, player.Damage, player.Rating);
+                player.Shots, player.Hits, player.Headshots, player.HeadshotKills, player.TotalSpend, player.Damage, player.Rating,
+                player.HasAwpStats, player.AwpShots, player.AwpHits);
 
         private static void ValidateWinningMatchBonus(LegacyOpeningConfig config, LegacyOpeningLeague.ClubIdentity club)
         {

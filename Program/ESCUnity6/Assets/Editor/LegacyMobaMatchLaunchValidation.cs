@@ -123,6 +123,7 @@ namespace ESportsClub.Editor
                     !home.IsMobaMatchRunning && home.GetComponentInChildren<LegacyOpeningMobaDraftBoard>() == null &&
                     summary != null && summary.gameObject.activeInHierarchy && result.Statistics == null &&
                     summary.Find("Team Totals Only").gameObject.activeInHierarchy &&
+                    !summary.Find("Show Game MVP").gameObject.activeSelf &&
                     !summary.Find("Player Statistics").gameObject.activeInHierarchy,
                     "A totals-only match must settle once and show its summary without any player rows.");
                 summary.Find("Close MOBA Result").GetComponent<Button>().onClick.Invoke();
@@ -145,6 +146,7 @@ namespace ESportsClub.Editor
                 home.Show(oldLeague);
                 Require(savedResult != null && savedResult.Statistics == null && home.ShowMobaResult(savedResult) &&
                     summary.Find("Team Totals Only").gameObject.activeInHierarchy &&
+                    !summary.Find("Show Game MVP").gameObject.activeSelf &&
                     !summary.Find("Player Statistics").gameObject.activeInHierarchy &&
                     summary.Find("Match Score").GetComponent<Text>().text == "1 : 0",
                     "A restored old-format match must still show its saved final score and team totals.");

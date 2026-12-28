@@ -151,11 +151,14 @@ namespace ESportsClub.Simulation
         internal void ApplyCareerEncounter(LegacyCareerChessParticipantResult result)
         {
             RecordCareerEncounter(result);
-            AddGold(result.Gold);
+            // RoleDie awards XP before gold. Only LevelUp / ResetHp refresh the HP
+            // pool, so keep the board's maximum even if the last kill crossed a band.
             AddExperience(result.Experience);
+            AddGold(result.Gold);
             spirit = result.Spirit;
             stress = result.Stress;
-            MaximumHealth = stats.BaseHealth;
+            stats.RestoreCareerMaximum(result.MaximumHealth);
+            MaximumHealth = stats.MaximumHealth;
             CurrentHealth = Mathf.Clamp(result.Health, 0, MaximumHealth);
         }
 

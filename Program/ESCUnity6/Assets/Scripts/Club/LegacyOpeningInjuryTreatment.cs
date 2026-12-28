@@ -26,6 +26,8 @@ namespace ESportsClub.Club
 
         private readonly List<Treatment> treatments = new();
 
+        internal IReadOnlyList<Treatment> TreatmentHistory => treatments;
+
         internal bool HasTreatmentRoom => league.Construction.GetLevel("HealthCenter") > 0;
 
         internal Treatment? QuoteTreatment(int memberId, DateTime day)

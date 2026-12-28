@@ -96,8 +96,12 @@ namespace ESportsClub.Editor
         {
             var canvas = new GameObject("Transfer History QA", typeof(Canvas), typeof(GraphicRaycaster));
             canvas.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
+            const string language = "ESC2027.Language";
+            bool hadLanguage = PlayerPrefs.HasKey(language);
+            int previousLanguage = PlayerPrefs.GetInt(language);
             try
             {
+                PlayerPrefs.SetInt(language, 0);
                 var home = Object.Instantiate(Resources.Load<LegacyOpeningHomeView>("UI/Club/game_main"), canvas.transform, false);
                 home.gameObject.SetActive(true);
                 if (!Application.isPlaying)
@@ -107,6 +111,14 @@ namespace ESportsClub.Editor
                 InvokeRetirement(home, "OpenRecruitment");
                 SaleButton(home, "Open Transfer History").onClick.Invoke();
                 var history = home.GetComponentsInChildren<Dropdown>().Single(button => button.name == "Transfer History Season");
+                Text Heading() => home.GetComponentsInChildren<Text>().Single(label => label.name == "Transfer History Heading");
+                Require(Heading().text == "转会历史", "Transfer history must open with the Chinese heading.");
+                SaleButton(home, "Close Transfer History").onClick.Invoke();
+                PlayerPrefs.SetInt(language, 1);
+                SaleButton(home, "Open Transfer History").onClick.Invoke();
+                Require(Heading().text == "Transfer history" &&
+                    home.GetComponentsInChildren<Text>().Any(label => label.text == "Free agent"),
+                    "Reopening history in English must refresh the heading and the free signing.");
                 var incoming = home.GetComponentsInChildren<RectTransform>().Where(row => row.name == "Incoming Transfer History Row").ToArray();
                 var player = incoming.Single(row => row.Find("player").GetComponent<Text>().text == nickname);
                 Require(history.options.Count == 2 && incoming.Length == 2 &&
@@ -121,6 +133,8 @@ namespace ESportsClub.Editor
                     $"{history.transform.parent.parent.gameObject.activeSelf}/{history.transform.parent.parent.gameObject.activeInHierarchy}.");
                 if (!Application.isPlaying)
                     InvokeRetirement(profile, "Awake");
+                Require(profile.GetComponentsInChildren<Text>(true).Any(text => text.text.Contains("per month") &&
+                    text.text.Contains("Expires")), "An English history profile must show the contract in English.");
                 SaleButton(profile, "ButtonBack").onClick.Invoke();
                 Require(history.gameObject.activeInHierarchy && history.value == 0,
                     "The dossier back button must preserve the selected transfer season.");
@@ -132,9 +146,17 @@ namespace ESportsClub.Editor
                 SaleButton(home, "Close Transfer History").onClick.Invoke();
                 Require(!history.gameObject.activeInHierarchy && SaleButton(home, "Open Transfer History").gameObject.activeInHierarchy,
                     "Closing the history must return to the free market.");
+                PlayerPrefs.SetInt(language, 0);
+                SaleButton(home, "Open Transfer History").onClick.Invoke();
+                Require(Heading().text == "转会历史" && home.GetComponentsInChildren<Text>().Any(label => label.text == "自由选手"),
+                    "Returning to Chinese must rebuild the original signing labels.");
             }
             finally
             {
+                if (hadLanguage)
+                    PlayerPrefs.SetInt(language, previousLanguage);
+                else
+                    PlayerPrefs.DeleteKey(language);
                 Object.DestroyImmediate(canvas);
             }
         }

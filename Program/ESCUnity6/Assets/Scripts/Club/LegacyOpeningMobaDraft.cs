@@ -34,7 +34,8 @@ namespace ESportsClub.Club
         };
 
         private readonly LegacyOpeningLeague league;
-        private readonly Team player, opponent;
+        private readonly Team opponent;
+        private Team player;
         private readonly List<int> playerBans = new(), opponentBans = new();
         private readonly Pick?[] playerPicks = new Pick?[LegacyOpeningMobaTactics.StarterCount];
         private readonly Pick?[] opponentPicks = new Pick?[LegacyOpeningMobaTactics.StarterCount];
@@ -43,6 +44,19 @@ namespace ESportsClub.Club
         private int turnIndex;
         private int? simulationSeed;
         private Mode mode;
+        internal int LiveTick { get; set; }
+        internal (int Speed, int Player, bool HeroTab, LegacyOpeningSave.SpectatorCharts Charts) LiveView { get; set; }
+        internal LegacyOpeningMobaReplay.Order[] LiveOrders { get; set; } = Array.Empty<LegacyOpeningMobaReplay.Order>();
+        internal bool ManualBattles { get; set; }
+        internal bool ReviewingBattle { get; set; }
+        internal int PausedBattleHit { get; set; }
+        internal int PinnedBattlePlayer { get; set; }
+        internal LegacyOpeningSave.BattleEffect PinnedBattleEffect { get; set; }
+        internal LegacyOpeningMobaReplay.Decision PendingBattle { get; set; }
+        internal LegacyOpeningMobaReplay.Decision[] Battles { get; set; } = Array.Empty<LegacyOpeningMobaReplay.Decision>();
+        internal (LegacyOpeningMobaReplay.Order Edit, bool DiscardPrompt) PendingTactics { get; set; }
+
+        private int[] LiveStarters() => playerPicks.Concat(opponentPicks).Select(pick => pick.Value.MemberId).ToArray();
 
         internal LegacyOpeningMobaDraft(LegacyOpeningLeague league, LegacyOpeningLeague.PlayerFixture fixture)
         {
@@ -66,6 +80,7 @@ namespace ESportsClub.Club
         public IReadOnlyList<Pick?> PlayerPicks { get; }
         public IReadOnlyList<Pick?> OpponentPicks { get; }
         public bool IsComplete => turnIndex == Turns.Length;
+        internal bool ResumedTurn { get; private set; }
         public Turn? CurrentTurn => IsComplete ? null : Turns[turnIndex];
         public bool HasPassed { get; private set; }
         public bool RequiresPlayerChoice =>
@@ -95,6 +110,34 @@ namespace ESportsClub.Club
             league.DevelopmentRules.GetHeroSkills(team.Members[position].Draft.Development,
                 league.DevelopmentRules.GetChampion(heroId)).Select(skill => skill.Stars).DefaultIfEmpty().Max();
 
+        // Use the match's morale rules. Never infer a rival's undisclosed skill from the counter list.
+        internal (int Level, string Type) PreviewSkill(bool own, int position, int hero, int effect)
+        {
+            var member = (own ? player : opponent).Members[position];
+            return PreviewMemberSkill(league, member, own, hero, effect);
+        }
+
+        internal static (int Level, string Type) PreviewMemberSkill(LegacyOpeningLeague league,
+            LegacyOpeningLeague.LeagueMember member, bool own, int hero, int effect)
+        {
+            var rules = league.DevelopmentRules;
+            var skills = rules.GetHeroSkills(member.Draft.Development, rules.GetChampion(hero));
+            int mastery = skills.Where(skill => own || skill.HiddenUses <= 0)
+                .Select(skill => skill.Stars).DefaultIfEmpty().Max();
+            var morale = league.MobaMatchRules.GetMorale(member.Draft.Endurance,
+                own ? league.TeamMoraleAdjustment(member.Id) : 0f);
+            var state = LegacyOpeningMobaMatchInput.Rules.SkillState(morale, mastery, effect);
+            return (state.Level, state.Effect == 0 ? "NONE" : rules.LaneSkill(state.Effect).Type);
+        }
+
+        internal (int Level, string Type)? OpposingSkill(int position)
+        {
+            if (opponentPicks[position] is not { } pick || pick.SkillIndex > 0 &&
+                opponent.Members[position].Draft.Development.Skills[pick.SkillIndex - 1].HiddenUses > 0)
+                return null;
+            return PreviewSkill(false, position, pick.HeroId, pick.SkillEffectId);
+        }
+
         private void RequireEditablePicks()
         {
             if (!IsComplete)
@@ -105,35 +148,104 @@ namespace ESportsClub.Club
 
         internal LegacyOpeningSave.CompletedDraft CaptureCompleted()
         {
-            if (!IsComplete)
-                return null;
             return new LegacyOpeningSave.CompletedDraft
             {
+                awaitingFirstBan = turnIndex == 0,
+                pendingTurn = IsComplete ? 0 : turnIndex,
+                pendingStarters = !IsComplete ? player.Members.Select(member => member.Id).ToArray() :
+                    LiveTick != 0 ? LiveStarters() : null,
+                liveTick = LiveTick, liveOrderCount = LiveOrders.Length, liveOrders = LiveOrders,
+                manualBattles = ManualBattles, reviewingBattle = ReviewingBattle, pausedBattleHit = PausedBattleHit,
+                pinnedBattlePlayer = PinnedBattlePlayer, pinnedBattleEffect = PinnedBattleEffect,
+                battleCount = Battles.Length, battles = Battles, pendingBattle = PendingBattle,
+                pendingTactics = PendingTactics.Edit, pendingDiscardPrompt = PendingTactics.DiscardPrompt,
+                liveSpeed = LiveView.Speed, livePlayer = LiveView.Player, liveHeroTab = LiveView.HeroTab,
+                liveCharts = LiveView.Charts,
                 fixtureTicks = Fixture.Date.Ticks, opponent = Fixture.Team2Id, gameNumber = GameNumber,
                 seasonId = Fixture.SeasonId, matchId = Fixture.MatchId,
                 hasSimulationSeed = simulationSeed.HasValue, simulationSeed = simulationSeed.GetValueOrDefault(),
                 playerBans = playerBans.ToArray(), opponentBans = opponentBans.ToArray(),
-                playerHeroes = playerPicks.Select(pick => pick.Value.HeroId).ToArray(),
-                opponentHeroes = opponentPicks.Select(pick => pick.Value.HeroId).ToArray(),
-                playerSkills = playerPicks.Select(pick => pick.Value.SkillIndex).ToArray()
+                playerHeroes = playerPicks.Where(pick => pick.HasValue).Select(pick => pick.Value.HeroId).ToArray(),
+                opponentHeroes = opponentPicks.Where(pick => pick.HasValue).Select(pick => pick.Value.HeroId).ToArray(),
+                playerSkills = IsComplete ? playerPicks.Select(pick => pick.Value.SkillIndex).ToArray() : Array.Empty<int>()
             };
         }
 
         internal static LegacyOpeningMobaDraft RestoreCompleted(LegacyOpeningLeague league, DateTime day,
             LegacyOpeningSave.CompletedDraft saved)
         {
-            if (saved == null || saved.fixtureTicks == 0)
+            if (saved == null)
+                return null;
+            if (!LegacyOpeningMobaReplay.ValidDecisions(saved.battles, saved.battleCount, saved.liveTick) ||
+                (saved.manualBattles || saved.battleCount > 0) && (saved.liveTick == 0 || saved.liveSpeed == 0))
+                throw new InvalidOperationException("Invalid spectator battle history.");
+            var edit = saved.pendingTactics;
+            var battle = saved.pendingBattle;
+            if (saved.pausedBattleHit < 0 || saved.pausedBattleHit > Simulation.LegacyMobaNativeRuntime.MaxBattleHits ||
+                saved.pausedBattleHit != 0 && !saved.reviewingBattle)
+                throw new InvalidOperationException("Invalid paused battle position.");
+            if (saved.reviewingBattle && (!saved.manualBattles || saved.battleCount == 0 ||
+                saved.battles[^1].tick != saved.liveTick || battle.tick != 0 || edit.tick != 0 ||
+                saved.pausedBattleHit > 0 && saved.battles[^1].kind == Simulation.LegacyMobaBattleOptionKind.GiveUp ||
+                saved.liveCharts.open != LegacyOpeningSave.LiveChart.None))
+                throw new InvalidOperationException("The battle result is not the latest order at this tick.");
+            if (battle.tick == 0 ? !battle.Equals(default(LegacyOpeningMobaReplay.Decision)) :
+                !saved.manualBattles || battle.tick != saved.liveTick + 1 || !battle.Valid(true) ||
+                edit.tick != 0 || saved.liveCharts.open != LegacyOpeningSave.LiveChart.None)
+                throw new InvalidOperationException("The pending battle does not match the spectator checkpoint.");
+            int participants = saved.reviewingBattle ? saved.battles[^1].slots : battle.slots;
+            int pinned = saved.pinnedBattlePlayer;
+            if (pinned < 0 || pinned > 2 * LegacyOpeningMobaTactics.StarterCount ||
+                pinned != 0 && (participants & (1 << (pinned - 1))) == 0)
+                throw new InvalidOperationException("Pinned player is not in the pending or reviewed battle.");
+            if (saved.pinnedBattleEffect != LegacyOpeningSave.BattleEffect.None &&
+                (!saved.reviewingBattle || pinned == 0 ||
+                    saved.pausedBattleHit == 0 && saved.pinnedBattleEffect == LegacyOpeningSave.BattleEffect.Hit ||
+                    !Enum.IsDefined(typeof(LegacyOpeningSave.BattleEffect), saved.pinnedBattleEffect)))
+                throw new InvalidOperationException("Pinned effects must match the battle report or paused strike.");
+            if (edit.tick == 0
+                ? saved.pendingDiscardPrompt || edit.instructions is { Length: > 0 } || edit.customLanes || edit.laneMask != 0
+                : edit.tick != saved.liveTick || saved.liveSpeed == 0 || !LegacyOpeningMobaTactics.LanePlan.ValidEdit(edit.laneMask))
+                throw new InvalidOperationException("The pending tactical pause does not match the spectator checkpoint.");
+            // Old checkpoints have no spectator settings. A non-default view belongs to this live lineup only.
+            var charts = saved.liveCharts;
+            if (charts.HasSettings && (saved.liveTick == 0 || saved.liveSpeed == 0 ||
+                !Enum.IsDefined(typeof(LegacyOpeningSave.LiveChart), charts.open) ||
+                charts.goldFromRightPermille is < 0 or > 1000 ||
+                (edit.tick != 0 && charts.open != LegacyOpeningSave.LiveChart.None)))
+                throw new InvalidOperationException("Invalid live spectator chart settings.");
+            if ((saved.liveSpeed != 0 || saved.livePlayer != 0 || saved.liveHeroTab) &&
+                (saved.liveSpeed is < 1 or > 4 || saved.livePlayer < 0 ||
+                 saved.livePlayer >= 2 * LegacyOpeningMobaTactics.StarterCount ||
+                 (saved.liveTick == 0 && saved.liveOrderCount == 0)))
+                throw new InvalidOperationException("Invalid live spectator settings.");
+            if (saved.liveOrderCount != (saved.liveOrders?.Length ?? 0) ||
+                (saved.liveTick == 0 && saved.liveOrderCount == 0 && !saved.awaitingFirstBan &&
+                    saved.pendingTurn == 0 && saved.pendingStarters is { Length: > 0 }))
+                throw new InvalidOperationException("Incomplete live tactics history.");
+            if (!saved.awaitingFirstBan && saved.fixtureTicks == 0 && saved.pendingTurn == 0 && saved.liveOrderCount == 0 && saved.liveTick == 0)
                 return null;
             var draft = league.CreateDueMobaDraft(day, _ => false);
+            bool partialDraft = saved.awaitingFirstBan || saved.pendingTurn != 0;
+            if (partialDraft && (saved.pendingTurn < 0 || saved.pendingTurn >= Turns.Length ||
+                (saved.awaitingFirstBan && saved.pendingTurn != 0) ||
+                saved.hasSimulationSeed || saved.gameNumber != draft.GameNumber ||
+                draft.Fixture.SeasonId != saved.seasonId || draft.Fixture.MatchId != saved.matchId ||
+                saved.pendingStarters == null || !saved.pendingStarters.SequenceEqual(draft.player.Members.Select(member => member.Id))))
+                throw new InvalidOperationException("The unfinished draft does not match the pending game and lineup.");
+            var confirmed = partialDraft ? Turns.Take(saved.pendingTurn).ToArray() : Turns;
             int savedGame = saved.gameNumber == 0 ? 1 : saved.gameNumber;
             bool hasFixtureId = saved.seasonId != 0 || saved.matchId != 0;
             if (draft.Fixture.Date.Ticks != saved.fixtureTicks || draft.Fixture.Team2Id != saved.opponent ||
                 (hasFixtureId && (draft.Fixture.SeasonId != saved.seasonId || draft.Fixture.MatchId != saved.matchId)) ||
                 draft.GameNumber != savedGame ||
-                saved.playerBans?.Length != 3 || saved.opponentBans?.Length != 3 ||
-                saved.playerHeroes?.Length != 5 || saved.opponentHeroes?.Length != 5 || saved.playerSkills?.Length != 5)
+                saved.playerBans?.Length != confirmed.Count(turn => turn.IsPlayer && !turn.StarterPosition.HasValue) ||
+                saved.opponentBans?.Length != confirmed.Count(turn => !turn.IsPlayer && !turn.StarterPosition.HasValue) ||
+                saved.playerHeroes?.Length != confirmed.Count(turn => turn.IsPlayer && turn.StarterPosition.HasValue) ||
+                saved.opponentHeroes?.Length != confirmed.Count(turn => !turn.IsPlayer && turn.StarterPosition.HasValue) ||
+                saved.playerSkills?.Length != (partialDraft ? 0 : LegacyOpeningMobaTactics.StarterCount))
                 throw new InvalidOperationException("The saved draft does not match the pending opening fixture.");
-            foreach (var turn in Turns)
+            foreach (var turn in confirmed)
             {
                 int hero = turn.StarterPosition is int position
                     ? (turn.IsPlayer ? saved.playerHeroes : saved.opponentHeroes)[position]
@@ -142,6 +254,7 @@ namespace ESportsClub.Club
                     throw new InvalidOperationException("The saved draft contains an unavailable hero.");
                 draft.CommitHero(turn, hero);
             }
+            draft.ResumedTurn = partialDraft;
             for (int lane = 0; lane < saved.playerSkills.Length; lane++)
             {
                 if (saved.playerSkills[lane] == 0 && draft.playerPicks[lane].Value.SkillIndex == 0)
@@ -149,6 +262,33 @@ namespace ESportsClub.Club
                 draft.SetPlayerSkill(lane, saved.playerSkills[lane]);
             }
             draft.simulationSeed = saved.hasSimulationSeed ? saved.simulationSeed : null;
+            if (saved.liveOrderCount > 0 || saved.liveTick != 0)
+            {
+                const int limit = Simulation.LegacyMobaMatchClock.FastSimulationLimitSeconds /
+                    Simulation.LegacyMobaMatchClock.SecondsPerTick;
+                // Older checkpoints ended exactly at the last tactics dialog.
+                var orders = saved.liveOrders ?? Array.Empty<LegacyOpeningMobaReplay.Order>();
+                int tick = saved.liveTick == 0 ? orders[^1].tick : saved.liveTick;
+                // Check the opening tick, cooldown and values together, but rebuild from closed dialogs only.
+                var pauses = edit.tick == 0 ? orders : orders.Append(edit);
+                if (tick < Simulation.LegacyMobaMatchClock.StartingTick || tick >= limit ||
+                    partialDraft || !saved.hasSimulationSeed || saved.gameNumber != draft.GameNumber ||
+                    saved.seasonId != draft.Fixture.SeasonId || saved.matchId != draft.Fixture.MatchId ||
+                    saved.pendingStarters == null || !saved.pendingStarters.SequenceEqual(draft.LiveStarters()) ||
+                    !LegacyOpeningMobaReplay.ValidOrders(pauses, tick + 1))
+                    throw new InvalidOperationException("Live tactics do not match this game or lineup.");
+                draft.LiveTick = tick;
+                draft.LiveView = (saved.liveSpeed, saved.livePlayer, saved.liveHeroTab, charts);
+                draft.LiveOrders = orders;
+                draft.ManualBattles = saved.manualBattles;
+                draft.ReviewingBattle = saved.reviewingBattle;
+                draft.PausedBattleHit = saved.pausedBattleHit;
+                draft.PinnedBattlePlayer = saved.pinnedBattlePlayer;
+                draft.PinnedBattleEffect = saved.pinnedBattleEffect;
+                draft.PendingBattle = saved.pendingBattle;
+                draft.Battles = saved.battles ?? Array.Empty<LegacyOpeningMobaReplay.Decision>();
+                draft.PendingTactics = (edit, saved.pendingDiscardPrompt);
+            }
             return draft;
         }
 
@@ -201,6 +341,36 @@ namespace ESportsClub.Club
             CommitHero(turn, heroId);
         }
 
+        internal Pick? PickForMember(int memberId) =>
+            playerPicks.FirstOrDefault(pick => pick?.MemberId == memberId);
+
+        // The research page can change a parked pick, never a live or recovered match.
+        internal bool CanEquipFromResearch(int position, int memberId, int skillIndex)
+        {
+            if (league.PreparedMobaDraft != this || league.RunningMobaDraft != null || LiveTick != 0 ||
+                !IsComplete || position < 0 || position >= playerPicks.Length ||
+                playerPicks[position] is not { } pick || pick.MemberId != memberId || pick.SkillIndex == skillIndex ||
+                league.PlayerTeam.Members[position].Id != memberId)
+                return false;
+            var skills = player.Members[position].Draft.Development.Skills;
+            return skillIndex > 0 && skillIndex <= skills.Count &&
+                Catalog.AppliesTo(skills[skillIndex - 1], league.DevelopmentRules.GetChampion(pick.HeroId));
+        }
+
+        // Research replaces the immutable team. Picks use one-based indices, while removal is zero-based.
+        internal void RefreshPlayerSkills(int memberId, int? removedIndex = null)
+        {
+            int slot = Array.FindIndex(playerPicks, pick => pick?.MemberId == memberId);
+            if (slot < 0 || slot >= league.PlayerTeam.Members.Count || league.PlayerTeam.Members[slot].Id != memberId)
+                return;
+            player = league.PlayerTeam;
+            var pick = playerPicks[slot].Value;
+            if (pick.SkillIndex == 0 || (removedIndex.HasValue && pick.SkillIndex == removedIndex.Value + 1))
+                playerPicks[slot] = CreatePick(player, slot, pick.HeroId);
+            else if (removedIndex is int removed && removed + 1 < pick.SkillIndex)
+                playerPicks[slot] = new Pick(memberId, pick.HeroId, pick.SkillIndex - 1, pick.SkillEffectId);
+        }
+
         public void SetPlayerSkill(int position, int skillIndex)
         {
             RequireEditablePicks();
@@ -244,7 +414,7 @@ namespace ESportsClub.Club
             for (int position = 0; position < opponentPicks.Length; position++)
             {
                 var development = opponent.Members[position].Draft.Development;
-                var available = league.DevelopmentRules.GetHeroPool(development)
+                var available = ScoutedPool(opponent, position)
                     .Where(entry => IsAvailable(entry.Hero.Id)).ToList();
                 int level = available.Max(entry => entry.Level);
                 threats.Add((position, level, available.Count(entry => entry.Level == level), development.SkillCost));
@@ -306,6 +476,7 @@ namespace ESportsClub.Club
             }
 
             used.Add(heroId);
+            ResumedTurn = false;
             turnIndex++;
             if (CurrentTurn is { IsPlayer: true, StarterPosition: null })
                 UpdateBanWarnings();
@@ -317,11 +488,37 @@ namespace ESportsClub.Club
             return new Pick(team.Members[position].Id, heroId, index, skill.EffectId);
         }
 
+        // UIHeroBanPick uses Team2Id for both ban pools, but the opposing team ID for a single pick.
+        // Rebuild in catalog order before filtering taken heroes. The roll stream is local to the lane.
+        private Random ScoutingRandom(int teamId, int position) =>
+            new Random(unchecked(Fixture.MatchId * 100000 + teamId * 10 + position));
+
+        private IEnumerable<(Catalog.Champion Hero, int Level)> ScoutedPool(Team team, int position)
+        {
+            var random = ScoutingRandom(Fixture.Team2Id, position);
+            var development = team.Members[position].Draft.Development;
+            foreach (var hero in league.DevelopmentRules.Champions)
+                yield return (hero, ScoutedMastery(development, hero, random));
+        }
+
+        private static int ScoutedMastery(LegacyStarterRoster.Specialization development, Catalog.Champion hero, Random random)
+        {
+            int level = 0;
+            foreach (var skill in development.Skills)
+            {
+                if (skill.Stars <= level || !Catalog.AppliesTo(skill, hero))
+                    continue;
+                if (skill.HiddenUses > 0 && (float)random.NextDouble() <= skill.HidePercent / 100f)
+                    continue;
+                level = skill.Stars;
+            }
+            return level;
+        }
+
         private int AutoBan(Team actingTeam, Team otherTeam, Random random)
         {
-            // Opening skills have not been hidden by training and therefore need no visibility rolls.
-            var ranked = otherTeam.Members.Take(LegacyOpeningMobaTactics.StarterCount)
-                .SelectMany(member => league.DevelopmentRules.GetHeroPool(member.Draft.Development))
+            var ranked = Enumerable.Range(0, LegacyOpeningMobaTactics.StarterCount)
+                .SelectMany(position => ScoutedPool(otherTeam, position))
                 .Distinct().ToList();
             RankPool(ranked, actingTeam.Id);
             int start = 0;
@@ -339,8 +536,9 @@ namespace ESportsClub.Club
             if (otherPick is { } enemy && Array.IndexOf(best.Hero.Counters, enemy.HeroId) >= 0)
             {
                 var otherTeam = isPlayer ? opponent : player;
-                int opposingLevel = SkillOptions(otherTeam, position, enemy.HeroId)
-                    .Select(entry => entry.Skill.Stars).DefaultIfEmpty().Max();
+                int opposingLevel = ScoutedMastery(otherTeam.Members[position].Draft.Development,
+                    league.DevelopmentRules.GetChampion(enemy.HeroId),
+                    ScoutingRandom(isPlayer ? Fixture.Team2Id : Fixture.Team1Id, position));
                 if (best.Level <= opposingLevel)
                     return best.Hero.Id;
             }

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 using static ESportsClub.Club.LegacyOpeningBusinessView;
 using static ESportsClub.Club.LegacyOpeningScheduleView;
 using Object = UnityEngine.Object;
@@ -21,7 +22,47 @@ namespace ESportsClub.Club
             public string spirit, missingLane;
         }
 
-        private static readonly string[] Positions = { "上单", "打野", "中单", "射手", "辅助" };
+        private static readonly string[] ChinesePositions = { "上单", "打野", "中单", "射手", "辅助" };
+        internal static string[] Positions => LegacyMobaEnglish.LaneNames(ChinesePositions);
+
+        // Keep the authored option order, including the omitted first option for mid roam.
+        private static Wording ReadWording() => !English
+            ? JsonUtility.FromJson<Wording>(Resources.Load<TextAsset>("PlayerCareer/Practice/preparation_text").text)
+            : new Wording
+            {
+                duties = new[] { "Raid the back line", "Disrupt", "Front line", "Back line", "Support" },
+                keyOptions = new[] { "Laning", "Mid to late game" },
+                keyDetails = new[] { "Control fights you join during laning and the late game.",
+                    "Control fights you join in the mid and late game." },
+                controlOptions = new[] { "Focus on yourself", "Command the team" },
+                controlDetails = new[] { "Control only your own player in fights.", "Control all teammates in fights." },
+                laneMode = new[] { "Standard", "Custom" },
+                gankOptions = new[] { "Gank mid", "Gank top", "Gank bottom", "Roam freely", "Do not roam" },
+                gankDetails = new[] { "Prioritize mid lane.", "Prioritize top lane.", "Prioritize bottom lane.",
+                    "Roam as opportunities arise.", "Focus on your own progress." },
+                laneOptions = new[] { "Cautious", "Balanced", "Aggressive" },
+                laneDetails = new[] { "Keep health at a safe level.", "Balance farming and safety.",
+                    "Stay in lane to farm even at low health." },
+                defenseOptions = new[] { "Cautious", "Balanced", "Aggressive" },
+                defenseDetails = new[] { "Fall back and avoid initiating fights.", "Hold lanes and look for team fights.",
+                    "Defend lanes and actively seek opportunities to attack." },
+                spirit = "Spirit",
+                missingLane = "Unassigned players will be placed automatically: {0}."
+            };
+
+        private static readonly string[] EnglishTutorial =
+        {
+            "Use the draft to select heroes for both teams.",
+            "I'll handle this draft. Select Skip to continue.",
+            "Duties determine where each player starts a fight.",
+            "For this practice match, select Next to continue.",
+            "Choose a talent to use in this match. It can change the outcome of a fight.",
+            "Keep the default talent and select Next.",
+            "Set the team's tactical priorities and style here.",
+            "Focus on yourself to let teammates act independently, or command the team to control everyone.",
+            "You can lead this match. Select Start Game when ready."
+        };
+        internal static string[] Tutorial => English ? EnglishTutorial : LegacyPlayerCareerDraftRules.Original.tutorial;
         private readonly RectTransform frame, duty, talents, tactics;
         private readonly Text tutorial, backCaption;
         private readonly Button[] tabs;
@@ -34,6 +75,14 @@ namespace ESportsClub.Club
         private readonly Transform selectedTalent, emptyTalent, talentItem, talentRight, commonLanes, customLanes;
         private readonly List<Transform> talentItems = new();
         private readonly GameObject talentPoint;
+        private readonly RectTransform comparison;
+        private readonly LegacyCareerTalentWindow talentWindow;
+        private readonly Button cycleTalent, cycleHero, cycleLevel, equipPair;
+        private readonly Image previewPortrait;
+        private readonly Text pairSummary;
+        private IReadOnlyList<Talent> previewTalents;
+        private Func<bool> applyPair;
+        private int previewIndex, previewOwner;
         private readonly Wording text;
         private readonly Func<Func<bool>, bool> act;
         private LegacyPlayerCareer career;
@@ -44,7 +93,7 @@ namespace ESportsClub.Club
             Action close, Action reviewDraft)
         {
             this.act = act;
-            text = JsonUtility.FromJson<Wording>(Resources.Load<TextAsset>("PlayerCareer/Practice/preparation_text").text);
+            text = ReadWording();
             frame = Load("preparation_frame", parent);
             frame.name = "Original Player Career Match Preparation";
             duty = Load("duty", frame);
@@ -53,6 +102,38 @@ namespace ESportsClub.Club
             frame.Find("Top").SetAsLastSibling();
 
             var top = frame.Find("Top");
+            // These headings are baked into the prefabs. Bind before renaming the
+            // controls. RenderStory recreates this panel when the language changes.
+            if (English)
+            {
+                void Caption(Transform section, string path, string value)
+                {
+                    var label = TextAt(section, path);
+                    label.text = value;
+                    FitCaption(label);
+                }
+                Caption(top, "BtnDuty/Text", "Duties");
+                Caption(top, "BtnSkill/Text", "Talents");
+                Caption(top, "BtnTactic/Text", "Tactics");
+                Caption(talents, "Center/Bg/Title", "Equipped talent");
+                Caption(talents, "Center/Slots/Slot/Empty/Name", "Empty");
+                Caption(talents, "Right/Title", "Available talents");
+                var panel = tactics.Find("TacticSetting");
+                Caption(panel, "Key", "Match focus");
+                Caption(panel, "Control", "Control mode");
+                Caption(panel, "Early", "Laning phase");
+                Caption(panel, "Early/Gank/Title", "Roaming and ganks");
+                Caption(panel, "Early/Lane/Title", "Lane approach");
+                Caption(panel, "Early/Lane/AdcAndSupport", "ADC and support");
+                Caption(panel, "Late", "Mid to late game");
+                Caption(panel, "Late/Attack/Title", "Lane assignments");
+                Caption(panel, "Late/Attack/CommonPanel/Text", "Players switch lanes automatically as the match develops.");
+                Caption(panel, "Late/Attack/CustomPanel/Top", "Top");
+                Caption(panel, "Late/Attack/CustomPanel/Mid", "Mid");
+                Caption(panel, "Late/Attack/CustomPanel/Bot", "Bottom");
+                Caption(panel, "Late/Defense/Title", "Defense");
+                Caption(panel, "Late/Defense/Strategy", "Defensive approach");
+            }
             tabs = new[] { "BP", "Duty", "Skill", "Tactic" }.Select(name =>
             {
                 var tab = ButtonAt(top, "Btn" + name, "Player Career Preparation Tab " + name);
@@ -67,9 +148,9 @@ namespace ESportsClub.Club
             }
             var bottom = frame.Find("Bottom");
             bottom.SetAsLastSibling();
-            next = Footer("BtnNext", "Continue Player Career Preparation", "下一步");
-            start = Footer("BtnStart", "Start Player Career Practice Match", "开始比赛");
-            var back = AddButton("Return from Player Career Preparation", frame, font, "主菜单",
+            next = Footer("BtnNext", "Continue Player Career Preparation", Localize("下一步", "Next"));
+            start = Footer("BtnStart", "Start Player Career Practice Match", Localize("开始比赛", "Start Game"));
+            var back = AddButton("Return from Player Career Preparation", frame, font, Localize("主菜单", "Main Menu"),
                 new Vector2(.11f, .035f), new Vector2(.24f, .088f), close.Invoke);
             backCaption = back.GetComponentInChildren<Text>();
 
@@ -79,7 +160,9 @@ namespace ESportsClub.Club
             tutorial.resizeTextMinSize = 16;
             tutorial.resizeTextMaxSize = 22;
 
-            TextAt(duty, "Right/Title/Text").name = "Player Career Practice Duty Assignments";
+            var dutyTitle = TextAt(duty, "Right/Title/Text");
+            dutyTitle.name = "Player Career Practice Duty Assignments";
+            dutyTitle.text = Localize(dutyTitle.text, "Duty assignments");
             dutyRows = Expand(duty.Find("Left/Players/Item"));
             dutyOptions = new Dropdown[dutyRows.Length];
             dutyMarkers = duty.Find("Right/Content").Cast<Transform>().Select(row => row.Find("Positions")).ToArray();
@@ -118,6 +201,30 @@ namespace ESportsClub.Club
             talentRight = talents.Find("Right");
             talentItem = ButtonAt(talentRight, "Scroll View/Viewport/Content/Item", "Select Player Career Talent").transform;
             talentItems.Add(talentItem);
+            comparison = Rect("Compare Career Talents", talents.Find("Center"), new Vector2(.04f, .083f), new Vector2(.96f, .693f));
+            cycleTalent = AddButton("Cycle Career Match Talent", comparison, font, "",
+                new Vector2(0, .91f), new Vector2(.48f, 1), () => PreviewTalent((previewIndex + 1) % previewTalents.Count));
+            cycleLevel = AddButton("Cycle Career Match Talent Level", comparison, font, "",
+                new Vector2(.5f, .91f), Vector2.one, () => { talentWindow.CycleLevel(); RenderPair(); });
+            talentWindow = new LegacyCareerTalentWindow(comparison, font, "Career Match Talent Effects");
+            talentWindow.Root.anchorMin = new Vector2(0, .36f);
+            talentWindow.Root.anchorMax = new Vector2(1, .895f);
+            cycleHero = AddButton("Cycle Career Talent Hero", comparison, font, "",
+                new Vector2(0, .25f), new Vector2(1, .345f), () => RenderPair(true));
+            previewPortrait = Rect("Hero", cycleHero.transform, new Vector2(.02f, .06f), new Vector2(.11f, .94f))
+                .gameObject.AddComponent<Image>();
+            previewPortrait.preserveAspect = true;
+            previewPortrait.raycastTarget = false;
+            cycleHero.GetComponentInChildren<Text>(true).rectTransform.anchorMin = new Vector2(.12f, 0);
+            pairSummary = Label("Career Talent Pair Summary", comparison, font, "", 20,
+                new Vector2(0, .106f), new Vector2(1, .245f));
+            equipPair = AddButton("Equip Career Talent Pair", comparison, font, "",
+                new Vector2(.12f, 0), new Vector2(.88f, .095f), () =>
+                {
+                    if (applyPair != null && !act(applyPair))
+                        pairSummary.text = Localize("未保存，请重新核对阵容后重试。", "Not saved. Check your lineup and try again.");
+                });
+            LegacyCareerTalentWindow.FrameButtons(cycleTalent, cycleLevel, cycleHero, equipPair);
 
             var setting = tactics.Find("TacticSetting");
             pairs = new[]
@@ -205,6 +312,12 @@ namespace ESportsClub.Club
 
         internal void Hide() => frame.gameObject.SetActive(false);
 
+        internal void Release()
+        {
+            Hide();
+            Object.Destroy(frame.gameObject);
+        }
+
         internal void ConfirmFromKeyboard()
         {
             if (!frame.gameObject.activeInHierarchy || frame.GetComponentsInChildren<Dropdown>()
@@ -224,7 +337,10 @@ namespace ESportsClub.Club
         internal void Show(LegacyPlayerCareer current)
         {
             if (career != current)
+            {
                 talentPosition = Math.Max(0, current.TeamMembers().Take(5).ToList().IndexOf(0));
+                talentWindow.ResetLevel();
+            }
             career = current;
             string action = career.Node.action;
             int stage = action == "PracticeDuty" ? 1 : action == "PracticeTalents" ? 2 : 3;
@@ -237,10 +353,10 @@ namespace ESportsClub.Club
             next.gameObject.SetActive(stage < 3);
             start.gameObject.SetActive(stage == 3);
             tutorial.gameObject.SetActive(!career.IsFollowUpMatch);
-            backCaption.text = career.IsEveningPractice ? "返回" : "主菜单";
+            backCaption.text = career.IsEveningPractice ? Localize("返回", "Back") : Localize("主菜单", "Main Menu");
             backCaption.GetComponentInParent<Button>(true).gameObject.SetActive(!career.IsQualifierMatch);
 
-            var steps = LegacyPlayerCareerDraftRules.Original.tutorial;
+            var steps = Tutorial;
             switch (stage)
             {
                 case 1:
@@ -291,6 +407,10 @@ namespace ESportsClub.Club
             if (selected != null)
                 RenderTalent(selectedTalent, selected);
             talentRight.gameObject.SetActive(player);
+            previewTalents = player ? offered : selected == null ? Array.Empty<Talent>() : new[] { selected };
+            comparison.gameObject.SetActive(previewTalents.Count > 0);
+            if (previewTalents.Count > 0)
+                PreviewTalent(Math.Max(0, previewTalents.ToList().IndexOf(selected)));
             if (!player)
                 return;
             while (talentItems.Count < offered.Count)
@@ -314,11 +434,87 @@ namespace ESportsClub.Club
                 button.interactable = eligible;
                 button.onClick.RemoveAllListeners();
                 button.onClick.AddListener(() => act(() => career.SetPracticeTalent(talentPosition, target)));
+                var hint = item.GetComponent<LegacyCareerTalentHint>() ?? item.gameObject.AddComponent<LegacyCareerTalentHint>();
+                int slot = index;
+                hint.Preview = () => PreviewTalent(slot);
                 item.Find("Selected").gameObject.SetActive(eligible && selectedId == talent.id);
                 item.Find("Disabled").gameObject.SetActive(!eligible);
-                RenderTalent(item.Find("Skill"), talent);
+                RenderTalent(item.Find("Skill"), talent, eligible ? "" : LegacyPlayerCareer.TalentRequirement(talent));
             }
             LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)talentItem.parent);
+        }
+
+        private void PreviewTalent(int index)
+        {
+            previewIndex = index;
+            previewOwner = talentPosition;
+            RenderPair();
+        }
+
+        private void RenderPair(bool cycle = false)
+        {
+            int player = talentPosition;
+            bool editable = career.TeamMembers()[player] == 0;
+            var talent = previewTalents[previewIndex];
+            int Hero(int slot) => career.PracticePick(0, slot).HeroId;
+            string Name(int id) => LegacyPlayerCareer.Training.heroes.Single(hero => hero.id == id).DisplayName;
+            var candidates = Enumerable.Range(0, 5)
+                .Where(slot => (slot == player || editable && career.CanExchangePracticeHeroes) &&
+                    career.PracticeTalentEligible(talent, Hero(slot)))
+                .OrderBy(slot => slot == player ? -1 : slot).ToList();
+            int index = candidates.IndexOf(previewOwner);
+            if (index < 0)
+                index = 0;
+            else if (cycle)
+                index = (index + 1) % candidates.Count;
+            bool available = candidates.Count > 0;
+            int owner = previewOwner = available ? candidates[index] : player;
+            int incoming = available ? Hero(owner) : 0;
+            int outgoing = Hero(player);
+            bool swap = player != owner;
+            bool equipped = !swap && career.PracticeSelectedTalent(0, player) == talent.id;
+            cycleTalent.interactable = previewTalents.Count > 1;
+            cycleTalent.GetComponentInChildren<Text>().text = (cycleTalent.interactable
+                ? Localize("切换天赋", "Next talent") : Localize("天赋预览", "Talent preview")) +
+                $"  {previewIndex + 1}/{previewTalents.Count}";
+            cycleLevel.interactable = available;
+            cycleLevel.GetComponentInChildren<Text>().text = talentWindow.LevelCaption;
+            talentWindow.Show(talent, incoming);
+            previewPortrait.enabled = available;
+            previewPortrait.sprite = available ? ImageAt(talentRows[owner], "HeroIcon/Icon").sprite : null;
+            cycleHero.interactable = candidates.Count > 1;
+            cycleHero.GetComponentInChildren<Text>().text = !available ? Localize("没有匹配的英雄", "No compatible hero") :
+                $"{Positions[owner]} · {Name(incoming)}  {index + 1}/{candidates.Count}" +
+                (cycleHero.interactable ? Localize("  切换英雄 →", "  Next hero →") : "");
+            pairSummary.text = !editable ? Localize("只能调整自己的天赋。", "You can only change your own talent.") :
+                !available ? Localize("可切换天赋，或返回 BP 查看阵容。", "Try another talent or review your picks in BP.") :
+                swap ? SwapDetails() :
+                equipped ? Localize("已装备 · 点击上方天赋可卸下", "Equipped · Click the equipped talent above to remove it") :
+                    Localize("装备到当前英雄，保留双方技巧。", "Equip on your current hero. Skills stay unchanged.");
+            equipPair.gameObject.SetActive(editable && available);
+            applyPair = null;
+            if (!editable || !available)
+                return;
+            equipPair.interactable = !equipped;
+            equipPair.GetComponentInChildren<Text>().text = equipped ? Localize("已装备", "Equipped") :
+                swap ? Localize("确认交换英雄并装备", "Confirm swap and equip") : Localize("装备天赋", "Equip talent");
+            if (!equipped)
+                applyPair = () => career.TryEquipPracticePair(player, owner, outgoing, incoming, talent.id);
+
+            string SwapDetails()
+            {
+                string Assignment(int slot, int hero)
+                {
+                    var skill = career.AutomaticPracticeSkill(slot, hero);
+                    string label = skill == null ? Localize("无技巧", "No skill") : $"{skill.DisplayName} {skill.level} ★";
+                    return $"{Positions[slot]} → {Name(hero)} · {label}";
+                }
+                var partner = career.DefaultPracticeTalent(0, owner, outgoing);
+                string partnerTalent = partner?.DisplayName ?? Localize("无天赋", "No talent");
+                return Localize($"双方自动重选技巧 · 队友天赋：{partnerTalent}",
+                    $"Auto-select both skills · Teammate talent: {partnerTalent}") +
+                    $"\n{Assignment(player, incoming)}\n{Assignment(owner, outgoing)}";
+            }
         }
 
         private void RenderTactics()
@@ -345,7 +541,7 @@ namespace ESportsClub.Club
             var missing = Enumerable.Range(0, 5).Where(position => career.PracticeCustomLanes[position] < 0)
                 .Select(position => Positions[position]).ToArray();
             TextAt(customLanes, "Warning").text = missing.Length == 0 ? "" :
-                string.Format(text.missingLane, "<color=red>" + string.Join("、", missing) + "</color>");
+                string.Format(text.missingLane, "<color=red>" + string.Join(Localize("、", ", "), missing) + "</color>");
             for (int lane = 0; lane < 3; lane++)
                 for (int position = 0; position < 5; position++)
                     laneOptions[lane, position].SetIsOnWithoutNotify(career.PracticeCustomLanes[position] == lane);
@@ -372,10 +568,21 @@ namespace ESportsClub.Club
             row.Find("HeroIcon/CharacterIcon").gameObject.SetActive(false);
         }
 
-        private void RenderTalent(Transform root, Talent talent)
+        private static void FitCaption(Text label)
         {
-            TextAt(root, "Name").text = talent.name;
-            TextAt(root, "Cost").text = $"{text.spirit} {talent.cost}";
+            label.resizeTextForBestFit = true;
+            label.resizeTextMinSize = Math.Min(14, label.fontSize);
+            label.resizeTextMaxSize = label.fontSize;
+        }
+
+        private void RenderTalent(Transform root, Talent talent, string requirement = "")
+        {
+            var name = TextAt(root, "Name");
+            name.text = talent.DisplayName + (requirement.Length == 0 ? "" : "\n" + requirement);
+            FitCaption(name);
+            var cost = TextAt(root, "Cost");
+            cost.text = $"{text.spirit} {talent.cost}";
+            FitCaption(cost);
             ImageAt(root, "Icon").sprite = Resources.Load<Sprite>(talent.icon);
         }
 

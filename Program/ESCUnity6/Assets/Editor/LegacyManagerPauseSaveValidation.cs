@@ -218,6 +218,46 @@ namespace ESportsClub.Editor
                 Require(!File.Exists(branchPath) && File.ReadAllText(originalPath) == originalData &&
                     File.ReadAllText(strangerPath) == "unrelated" && File.ReadAllText(brokenPath) == brokenData,
                     "Deleting an inactive manager slot must not touch its neighbors or the live club.");
+                Click("Close Manager Save Panel");
+                var home = host.GetComponentInChildren<LegacyOpeningHomeView>();
+                home.transform.Find("Original Club Pause/Panel/Resume").GetComponent<Button>().onClick.Invoke();
+                Require(home.TryShowMatchDay(new DateTime(2017, 2, 3), _ => false), "Open the scheduled league match.");
+                var overview = home.GetComponentInChildren<LegacyOpeningMobaOverview>();
+                ((Button)ReadRegionalCup(overview, "startMatch")).onClick.Invoke();
+                var tactics = home.GetComponentInChildren<LegacyOpeningMobaTacticsPanel>();
+                tactics.transform.Find("Attitude/Button").GetComponent<Button>().onClick.Invoke();
+                yield return null;
+                Transform EditorShell() => Button("Save Preparation As").transform.parent;
+                Dropdown Roam() => EditorShell().Find("Tactics Panel/Early/Gank/Mid/Dropdown").GetComponent<Dropdown>();
+                int originalOrder = Roam().value;
+                int proposed = (originalOrder + 1) % 4;
+                Roam().value = proposed;
+                Click("Save Preparation As");
+                yield return null;
+                Require(!Roam().IsInteractable(), "The manager save dialog locks the preparation editor.");
+                host.GetComponentsInChildren<InputField>().Single(field => field.name == "Manager Save Name").text = "Pregame";
+                Click("Save Manager Career As");
+                yield return null;
+                string preparationSlot = (string)ReadRegionalCup(ReadRegionalCup(host, "save"), "FileName");
+                string hint = PlayerPrefs.GetInt("ESC2027.Language", 0) == 1
+                    ? "Game 1 · Tactics draft not applied" : "第1局 · 战术草稿尚未应用";
+                Require(preparationSlot != "legacy-opening.json" && File.ReadAllText(originalPath) == originalData &&
+                    host.GetComponentsInChildren<Text>().Single(label => label.name == "Career Save Preview").text.Contains(hint),
+                    "Save the proposed orders to a separate slot.");
+                Click("Close Manager Save Panel");
+                yield return null;
+                Require(Roam().IsInteractable() && Roam().value == proposed && Button("Save Preparation As").IsInteractable(),
+                    "Return to the same pending edit without applying it.");
+                Roam().value = originalOrder;
+                Require((bool)InvokeRegionalCup(host, "RestoreCareer", preparationSlot, null, false),
+                    "Open the named preparation slot independently of its newer recovery record.");
+                yield return null;
+                var restoredPanel = host.GetComponentInChildren<LegacyOpeningMobaTacticsPanel>();
+                var quick = ((Dropdown[])ReadRegionalCup(restoredPanel, "instructions"))[1];
+                Require(Roam().value == proposed && quick.value == originalOrder && !quick.IsInteractable(),
+                    "The named slot must restore its pending edit separately from the last applied tactics.");
+                EditorShell().Find("Button_OK").GetComponent<Button>().onClick.Invoke();
+                Require(quick.IsInteractable() && quick.value == proposed, "Apply after reopening the named manager save.");
                 Debug.Log("Original manager pause PlayMode verified named Save As, guarded overwrite and delete, cancel, failed load, live club replacement, and untouched neighboring files.");
             }
             finally

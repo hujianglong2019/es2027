@@ -32,12 +32,20 @@ namespace ESportsClub.Club
         [SerializeField] private TMP_Text heading;
         [SerializeField] private RoleView coach, observer;
         [SerializeField] private LegacyOpeningCoachView coachOptions;
+        [SerializeField] private Text[] coachAbilityLabels;
         [SerializeField] private LegacyOpeningObserverArea observerArea;
         [SerializeField] private Button observerAbilityTab, observerTaskTab;
         [SerializeField] private GameObject[] observerAbilitySections, observerTaskSections;
         [SerializeField] private float sectionGap;
         [SerializeField] private NationLabel[] nationLabels;
         [SerializeField] private string valueLabel, salaryFormat;
+        private string[] mobaCoachAbilityLabels;
+        private static readonly string[] EnglishMobaCoachLabels =
+            { "Top Training Ability", "Jungler Training Ability", "Mid Training Ability", "ADC Training Ability", "Support Training Ability" };
+        private static readonly string[] EnglishFpsCoachLabels =
+            { "Entryfragger Training Ability", "Support Training Ability", "Lurker Training Ability", "IGL Training Ability", "Sniper Training Ability" };
+        private static readonly string[] FpsCoachAbilityLabels =
+            { "突击手训练能力", "辅助训练能力", "自由人训练能力", "指挥训练能力", "狙击手训练能力" };
 
         private void Awake()
         {
@@ -74,7 +82,8 @@ namespace ESportsClub.Club
             observer.edit.gameObject.SetActive(visible);
         }
 
-        internal void Show(LegacyOpeningStaff.Appointment appointment, DateTime date, bool isCoach, DateTime? birthDate = null)
+        internal void Show(LegacyOpeningStaff.Appointment appointment, DateTime date, bool isCoach, bool isFps,
+            DateTime? birthDate = null, LegacyCreateClubConfig config = null)
         {
             var view = isCoach ? coach : observer;
             var staff = appointment.Staff;
@@ -91,15 +100,13 @@ namespace ESportsClub.Club
             heading.text = view.displayName.text = staff.Name;
             DateTime birth = birthDate ?? staff.BirthDate;
             view.age.text = (date.Year - birth.Year).ToString(CultureInfo.InvariantCulture);
-            view.birth.text = birth.ToString("yyyy.M.d", CultureInfo.InvariantCulture);
+            view.birth.text = LegacyTitleGameSettings.FormatDate(birth);
             view.portrait.sprite = LegacyRosterPortraits.ResolveStaff(staff.Portrait);
-            view.nation.text = nationLabels[nation].label;
-            bool foundFlag = LegacyRosterPortraits.TryFindNationFlag(staff.Nation, out var flag);
-            view.flag.sprite = flag;
-            view.flag.gameObject.SetActive(foundFlag);
+            view.nation.text = config?.NationLabel(staff.Nation, nationLabels[nation].label) ?? nationLabels[nation].label;
+            LegacyRosterPortraits.ShowNationFlag(view.flag, staff.Nation);
 
-            view.value.text = valueLabel + FormattableString.Invariant($" {LegacyTitleGameSettings.FormatMoney(staff.Value)}");
-            view.salary.text = string.Format(CultureInfo.InvariantCulture, salaryFormat,
+            view.value.text = LegacyTitleGameSettings.Localize(valueLabel, "Value") + " " + LegacyTitleGameSettings.FormatMoney(staff.Value);
+            view.salary.text = string.Format(CultureInfo.InvariantCulture, LegacyTitleGameSettings.Localize(salaryFormat, "{0} per month\nExpires {1}"),
                 LegacyTitleGameSettings.FormatMoney(appointment.MonthlySalary), LegacyTitleGameSettings.FormatDate(appointment.EndDate));
             view.expiringSoon.SetActive((appointment.EndDate - date).Days <= 90);
 
@@ -112,7 +119,14 @@ namespace ESportsClub.Club
                 view.abilitySliders[i].localScale = new Vector3(ability / 100f, 1, 1);
             }
             if (isCoach)
-                coachOptions.Show(staff);
+            {
+                mobaCoachAbilityLabels ??= coachAbilityLabels.Select(label => label.text).ToArray();
+                var names = LegacyTitleGameSettings.English ? (isFps ? EnglishFpsCoachLabels : EnglishMobaCoachLabels) :
+                    isFps ? FpsCoachAbilityLabels : mobaCoachAbilityLabels;
+                for (int i = 0; i < coachAbilityLabels.Length; i++)
+                    coachAbilityLabels[i].text = names[i];
+                coachOptions.Show(staff, isFps);
+            }
             else
                 observerArea.Show(staff.ScoutingAreas);
             LegacyRosterPanelLayout.Arrange(view.scroll.content, sectionGap);

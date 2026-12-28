@@ -32,8 +32,8 @@ namespace ESportsClub.Club
                 else if (label.name == "txt_team2")
                     label.text = opponent.name;
             }
-            string[] tips = Resources.Load<TextAsset>("PlayerCareer/Practice/match_loading_tips").text
-                .Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            var tips = LegacyPlayerCareerLoadPanel.LoadingTips(true);
+            board.Find("txt_loading").GetComponent<Text>().text = LegacyTitleGameSettings.Localize("载入比赛 ...", "Loading match ...");
             board.Find("txt_hintInfo").GetComponent<Text>().text = tips[UnityEngine.Random.Range(0, tips.Length)];
             spinner = (RectTransform)board.Find("txt_loading/Image");
         }

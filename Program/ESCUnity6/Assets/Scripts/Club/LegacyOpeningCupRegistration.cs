@@ -1,4 +1,5 @@
 using System;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -80,13 +81,25 @@ namespace ESportsClub.Club
 
         internal string BlockSelection(Mail mail, Option option, DateTime day)
         {
-            if (!IsPending(mail, day) || option.Cup.Entered || !option.Cup.CanRegister(day))
-                return "报名当前不可更改。";
-            if (league.RegistrationCupSources(mail.Day.Year).Any(other => other.Id != option.Id && other.Cup.Entered &&
-                    Overlaps(option, other)) ||
-                mail.Options.Any(other => other.Id != option.Id && mail.IsSelected(other.Id) && Overlaps(option, other)))
-                return "与另一项已选杯赛的日期重叠。";
+            if (!IsPending(mail, day) || option.Cup.Entered)
+                return Localize("报名当前不可更改。", "Registration cannot be changed right now.");
+            if (option.Cup.Conflict is { } entered)
+                return ConflictText(entered);
+            if (!option.Cup.CanRegister(day))
+                return Localize("报名已结束", "Registration closed");
+            foreach (var other in mail.Options)
+                if (other.Id != option.Id && mail.IsSelected(other.Id) && Overlaps(option, other))
+                {
+                    string name = LegacyOpeningCupDefinition.DisplayName(other.Cup.Name);
+                    return Localize($"日期重叠，请先取消选择「{name}」。", $"Dates overlap. Deselect {name} first.");
+                }
             return "";
+        }
+
+        internal static string ConflictText(Cup entered)
+        {
+            string name = LegacyOpeningCupDefinition.DisplayName(entered.Name);
+            return Localize($"与已报名的「{name}」日期重叠。", $"Dates overlap with {name} (registered).");
         }
 
         private static bool Overlaps(Option left, Option right) =>
@@ -107,18 +120,19 @@ namespace ESportsClub.Club
         internal string Confirm(Mail mail, DateTime day)
         {
             if (!IsPending(mail, day))
-                return "报名已经处理。";
+                return Localize("报名已经处理。", "Registration already processed.");
 
             foreach (var option in mail.Options.Where(option => mail.IsSelected(option.Id) && !option.Cup.Entered))
             {
                 string reason = BlockSelection(mail, option, day);
                 if (reason.Length != 0)
-                    return $"{option.Cup.Name} · {reason}";
+                    return $"{LegacyOpeningCupDefinition.DisplayName(option.Cup.Name)} · {reason}";
             }
             foreach (var option in mail.Options.Where(option => mail.IsSelected(option.Id) && !option.Cup.Entered))
             {
                 if (!option.Cup.Register(day))
-                    return $"无法将{option.Cup.Name}加入赛程，请调整报名选择。";
+                    return Localize($"无法将{option.Cup.Name}加入赛程，请调整报名选择。",
+                        $"Could not schedule {LegacyOpeningCupDefinition.DisplayName(option.Cup.Name)}. Adjust your selection.");
             }
 
             mail.IsRead = mail.IsConfirmed = true;

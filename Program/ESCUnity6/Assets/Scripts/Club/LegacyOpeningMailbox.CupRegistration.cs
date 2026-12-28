@@ -1,4 +1,5 @@
 using System;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -17,6 +18,7 @@ namespace ESportsClub.Club
         private Button confirmRegistration, skipRegistration, clearRegistration;
 
         internal event Action CupRegistrationChanged;
+        internal event Action<Mail, int, Action<int>> CupDetailsRequested;
 
         private Mail RefreshRegistrationGroups()
         {
@@ -40,7 +42,8 @@ namespace ESportsClub.Club
                 group.gameObject.SetActive(true);
                 string date = mail.Day == currentDate.Date ? todayLabel :
                     string.Format(CultureInfo.InvariantCulture, daysAgoFormat, (currentDate - mail.Day).Days);
-                group.Show(true, date, "本月杯赛报名", LegacyOpeningLeague.WelcomeLetter.Sender);
+                group.SetCategoryLabel(Localize("比赛", "Match"));
+                group.Show(true, date, Localize("本月杯赛报名", "Monthly cup registration"), LegacyOpeningLeague.WelcomeLetter.Sender);
                 group.SetReadState(mail.IsRead, showingRegistration == mail);
             }
             return visible.FirstOrDefault(mail => !mail.IsConfirmed) ?? visible.FirstOrDefault();
@@ -126,9 +129,20 @@ namespace ESportsClub.Club
         {
             var mail = showingRegistration;
             registrationPanel.gameObject.SetActive(true);
-            registrationHeading.text = FormattableString.Invariant($"{mail.Day:yyyy年M月}杯赛报名");
+            registrationHeading.text = English ? FormattableString.Invariant($"Cup registration · {mail.Day:MMMM yyyy}") :
+                FormattableString.Invariant($"{mail.Day:yyyy年M月}杯赛报名");
+            confirmRegistration.GetComponentInChildren<Text>(true).text = Localize("确认报名", "Register");
+            skipRegistration.GetComponentInChildren<Text>(true).text = Localize("跳过此信", "Skip letter");
+            clearRegistration.GetComponentInChildren<Text>(true).text = Localize("清空选择", "Clear selection");
+            int count = mail.Options.Count(item => mail.IsSelected(item.Id) && !item.Cup.Entered);
             registrationStatus.text = feedback.Length != 0 ? feedback :
-                mail.IsConfirmed ? "报名已处理" : "选择时间不重叠的杯赛，或跳过本月。";
+                mail.IsConfirmed ? Localize("报名信已处理，详情可查赛程。", "Letter processed. Open Details for fixtures.") :
+                count > 0 ? Localize($"已选 {count} 项。确认后生成赛程，跳过将清空选择。",
+                    count == 1 ? "1 cup selected. Register to draw fixtures. Skipping clears your selection." :
+                    $"{count} cups selected. Register to draw fixtures. Skipping clears your selection.") :
+                Localize("详情可查赛制和奖励。跳过后仍可在截止前从日历报名。",
+                    "See Details for prizes and formats. If you skip, you can still enter from the calendar before the deadline.");
+            confirmRegistration.interactable = clearRegistration.interactable = count > 0;
             confirmRegistration.gameObject.SetActive(!mail.IsConfirmed);
             skipRegistration.gameObject.SetActive(!mail.IsConfirmed);
             clearRegistration.gameObject.SetActive(!mail.IsConfirmed);
@@ -145,14 +159,26 @@ namespace ESportsClub.Club
                 var option = mail.Options[i];
                 bool selected = mail.IsSelected(option.Id);
                 string reason = !selected ? league.CupRegistration.BlockSelection(mail, option, currentDate) : "";
-                string state = option.Cup.Entered ? "已报名" : mail.IsConfirmed ? "未报名" :
-                    selected ? "已选择" : reason.Length != 0 ? reason : "选择";
-                string name = FormattableString.Invariant($"{option.Cup.Name}  {LegacyTitleGameSettings.FormatShortDate(option.Cup.FirstDay)}–{LegacyTitleGameSettings.FormatShortDate(option.Cup.LastDay)}  ·  {state}");
+                string state = option.Cup.Entered ? Localize("已报名", "Registered") : mail.IsConfirmed ? Localize("未报名", "Not entered") :
+                    selected ? Localize("已选择", "Selected") : reason.Length != 0 ?
+                        Localize("不可选，见详情", "Unavailable · See details") : Localize("选择", "Select");
+                string name = FormattableString.Invariant($"{LegacyOpeningCupDefinition.DisplayName(option.Cup.Name)}  {LegacyTitleGameSettings.FormatShortDate(option.Cup.FirstDay)}–{LegacyTitleGameSettings.FormatShortDate(option.Cup.LastDay)}  ·  {state}");
                 float rowHeight = 1f / Math.Max(mail.Options.Count, 5);
                 float top = 1f - i * rowHeight;
                 string objectName = "Toggle Cup Registration " + option.Id.ToString(CultureInfo.InvariantCulture);
                 var button = RegistrationButton(registrationRows, objectName, name, new Vector2(0f, top - rowHeight + 0.015f),
-                    new Vector2(1f, top), Vector2.zero, Vector2.zero, () => ToggleRegistration(option.Id));
+                    new Vector2(0.84f, top), Vector2.zero, Vector2.zero, () => ToggleRegistration(option.Id));
+                RegistrationButton(registrationRows, "Cup Details " + option.Id.ToString(CultureInfo.InvariantCulture),
+                    Localize("详情", "Details"), new Vector2(0.85f, top - rowHeight + 0.015f),
+                    new Vector2(1f, top), Vector2.zero, Vector2.zero, () =>
+                    {
+                        if (showingRegistration == mail)
+                            CupDetailsRequested?.Invoke(mail, option.Id, id =>
+                            {
+                                if (showingRegistration == mail)
+                                    ToggleRegistration(id);
+                            });
+                    });
                 button.interactable = !mail.IsConfirmed && !option.Cup.Entered && (selected || reason.Length == 0);
             }
         }
@@ -175,6 +201,9 @@ namespace ESportsClub.Club
             registrationStatus = PayrollLabel(registrationPanel, "Cup Registration Status", "", 18, TextAnchor.MiddleLeft,
                 Vector2.zero, Vector2.right, new Vector2(26, 64), new Vector2(-26, 102));
 
+            registrationStatus.resizeTextForBestFit = true;
+            registrationStatus.resizeTextMinSize = 12;
+            registrationStatus.resizeTextMaxSize = 18;
             registrationRows = (RectTransform)new GameObject("Cup Registration Choices", typeof(RectTransform)).transform;
             registrationRows.SetParent(registrationPanel, false);
             registrationRows.anchorMin = Vector2.zero;
@@ -184,7 +213,7 @@ namespace ESportsClub.Club
 
             confirmRegistration = RegistrationButton(registrationPanel, "Confirm Cup Registration", "确认报名", Vector2.right, Vector2.right,
                 new Vector2(-152, 10), new Vector2(-26, 52), () => ConfirmRegistration(false));
-            skipRegistration = RegistrationButton(registrationPanel, "Skip Cup Registration", "跳过本月", Vector2.right, Vector2.right,
+            skipRegistration = RegistrationButton(registrationPanel, "Skip Cup Registration", "跳过此信", Vector2.right, Vector2.right,
                 new Vector2(-287, 10), new Vector2(-161, 52), () => ConfirmRegistration(true));
             clearRegistration = RegistrationButton(registrationPanel, "Clear Cup Registration", "清空选择", Vector2.zero, Vector2.zero,
                 new Vector2(26, 10), new Vector2(141, 52), ClearRegistration);

@@ -17,6 +17,36 @@ namespace ESportsClub.Club
 
         private LegacyMobaPlayback playback;
 
+        // Preserve the row order in the two original tip resources. Tip selection
+        // uses a separate seeded stream and never consumes a match draw.
+        private static readonly string[] FpsTips =
+        {
+            "Tip: Even against a higher-rated team, good tactics and smart spending can win the match.",
+            "Tip: Equipment and individual strengths can turn a round around even when your team trails in the ratings.",
+            "Tip: Stronger players give you an advantage every round. Make time for training."
+        };
+        internal static readonly string[] MobaTips =
+        {
+            "Tip: You don't need to take every fight. Sometimes backing off makes it easier to win.",
+            "Tip: When several opponents roam to your lane, consider retreating.",
+            "Tip: Players who excel at teamfights may do better avoiding early skirmishes and joining larger fights later.",
+            "Tip: Build a gold lead. It can make a big difference in a MOBA match.",
+            "Tip: A safer lane stance makes players more likely to retreat when they are at a disadvantage.",
+            "Tip: Ask your jungler and mid laner to visit a struggling lane more often.",
+            "Tip: Hero mastery matters. Give players time to practice their heroes.",
+            "Tip: A player may struggle if the opposing team counters their hero skills.",
+            "Tip: Falling far behind in hero levels makes the match much harder.",
+            "Tip: Even a tough match can turn around. Keep playing to the end."
+        };
+
+        private void ShowTip(bool fps, int seed)
+        {
+            string[] tips = LegacyTitleGameSettings.English ? (fps ? FpsTips : MobaTips) :
+                Resources.Load<TextAsset>(fps ? "UI/Club/fps_finish_match_tips" : "UI/Club/moba_finish_match_tips").text.Split('\n');
+            tip.text = tips[new System.Random(seed).Next(tips.Length)].TrimEnd('\r');
+            heading.text = LegacyTitleGameSettings.Localize("模拟比赛 …", "Simulating match …");
+        }
+
         internal static LegacyOpeningMobaFinishView OpenFps(Transform parent, Font font, LegacyOpeningLeague league,
             LegacyOpeningLeague.PlayerFixture fixture,
             System.Collections.Generic.IReadOnlyList<LegacyOpeningLeague.LeagueMember> first,
@@ -38,9 +68,7 @@ namespace ESportsClub.Club
                 }
             }
 
-            string[] tips = Resources.Load<TextAsset>("UI/Club/fps_finish_match_tips").text.Split('\n');
-            view.tip.text = tips[new System.Random(seed).Next(tips.Length)].TrimEnd('\r');
-            view.heading.text = "模拟比赛 …";
+            view.ShowTip(true, seed);
             view.gameObject.SetActive(true);
             return view;
         }
@@ -77,10 +105,7 @@ namespace ESportsClub.Club
 
             // The original MOBA loading screen leaves its FPS score label blank.
             view.score.text = "";
-            view.heading.text = "模拟比赛 …";
-            string[] tips = Resources.Load<TextAsset>("UI/Club/moba_finish_match_tips").text.Split('\n');
-            var rotation = new System.Random(input.Seed);
-            view.tip.text = tips[rotation.Next(tips.Length)].TrimEnd('\r');
+            view.ShowTip(false, input.Seed);
             view.gameObject.SetActive(true);
         }
 

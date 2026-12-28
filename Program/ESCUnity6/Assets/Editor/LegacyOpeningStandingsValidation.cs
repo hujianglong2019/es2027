@@ -88,7 +88,9 @@ namespace ESportsClub.Editor
                 var row = table.Find("Standing " + entry.Rank);
                 var points = row.Find("Points").GetComponent<Text>();
                 var name = row.Find("Team").GetComponent<Text>();
-                Require(name.text == entry.TeamName && points.text == entry.Points.ToString(CultureInfo.InvariantCulture) &&
+                int decided = entry.Wins + entry.Losses;
+                Require(row.Find("Win Rate").GetComponent<Text>().text == $"{(decided == 0 ? 0 : 100 * entry.Wins / decided)}%" &&
+                    name.text == entry.TeamName && points.text == entry.Points.ToString(CultureInfo.InvariantCulture) &&
                     Renders(name) && Renders(points),
                     "Each of the twelve ordered standings rows must display its club and earned points.");
             }
@@ -115,9 +117,11 @@ namespace ESportsClub.Editor
                 var row = aiResults.Find("AI Game " + (i + 1));
                 var result = league.GetAiResult(fixture);
                 var score = row.Find("Score").GetComponent<Text>();
+                int wins = fixture.MatchType / 2 + 1;
+                string series = result.WinnerSide == 0 ? $"{wins}-{result.LosingWins}" : $"{result.LosingWins}-{wins}";
                 Require(row.Find("Team 1").GetComponent<Text>().text == league.ResolveFixtureClub(fixture.ScheduledClub1Id).Name &&
                     row.Find("Team 2").GetComponent<Text>().text == league.ResolveFixtureClub(fixture.ScheduledClub2Id).Name &&
-                    score.text == (result.WinnerSide == 0 ? "1-0" : "0-1") && Renders(score),
+                    score.text == series && Renders(score),
                     "Each AI score row must display the actual scheduled opponents and the stored result.");
             }
             Click(toggle);

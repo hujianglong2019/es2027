@@ -33,6 +33,8 @@ namespace ESportsClub.Club
                 private readonly LeagueTeam[][] teams;
                 private readonly Match[] matches;
                 internal int TeamCount => teams.Sum(group => group.Length);
+                internal IEnumerable<(LeagueTeam Team, int Group)> Draw =>
+                    teams.SelectMany((members, index) => members.Select(team => (team, index)));
                 internal IEnumerable<Match> Matches => matches;
 
                 internal GroupStage(OpeningCup cup, IReadOnlyList<LeagueTeam> participants)

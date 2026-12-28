@@ -1,4 +1,5 @@
 using System;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -145,18 +146,18 @@ namespace ESportsClub.Club
         {
             var current = TermsFor(id, day);
             if (current is not { } terms || day.Date >= terms.EndDate.Date)
-                return "本合同已到期。";
+                return Localize("本合同已到期。", "This contract has expired.");
             if (PendingTerms(id, day) != null)
-                return "新合同已签，等待生效。";
+                return Localize("新合同已签，等待生效。", "The next contract has already been signed.");
             if (day.Date < terms.EndDate.Date.AddDays(-RenewalDays))
-                return $"距到期 {RenewalDays} 天内才可协商。";
+                return Localize($"距到期 {RenewalDays} 天内才可协商。", $"Renewals open {RenewalDays} days before expiry.");
             if (!restoring && league.Balance < 0)
-                return "财务赤字，职员暂不续约。";
+                return Localize("财务赤字，职员暂不续约。", "Staff will not renew while the club is in deficit.");
             if (league.Publicity.Impression(LegacyOpeningPublicity.Audience.Player, day) < MinimumImpression)
-                return "选手舆论好感度过低，职员暂不续约。";
+                return Localize("选手舆论好感度过低，职员暂不续约。", "Player approval is too low for staff to renew.");
             if (!MeetsTeamClaims(terms.Staff, day))
-                return "俱乐部未达到职员的联赛要求。";
-            return Patience(terms.Staff, day) <= 0 ? "谈判耐心已用尽。" : "";
+                return Localize("俱乐部未达到职员的联赛要求。", "The club does not meet the league requirement.");
+            return Patience(terms.Staff, day) <= 0 ? Localize("谈判耐心已用尽。", "Negotiations have ended.") : "";
         }
 
         internal bool TryRenew(int id, int salary, int seasons, int penalty, Date day)

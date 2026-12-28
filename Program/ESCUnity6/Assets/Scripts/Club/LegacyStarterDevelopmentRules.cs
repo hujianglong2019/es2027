@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using ESportsClub.Simulation;
 using XLua;
 using static ESportsClub.Club.LegacyOpeningConfig;
 using static ESportsClub.Club.LegacyStarterRoster;
@@ -137,6 +138,8 @@ namespace ESportsClub.Club
             private readonly Dictionary<string, (string NameKey, string DetailKey)> heroCopy = new(StringComparer.Ordinal);
             private readonly Dictionary<int, List<int>> counteredBy = new();
             private readonly Dictionary<int, string> skillNames = new();
+            private readonly Dictionary<int, LegacyMobaLaneSkills.Skill> laneSkills = new();
+            private readonly Dictionary<(string Attack, string Target), float> skillCounters;
             private readonly int lastAge;
 
             internal IReadOnlyList<Champion> Champions { get; }
@@ -186,6 +189,7 @@ namespace ESportsClub.Club
                         counters.Add(hero.Id);
                     }
                 }
+                skillCounters = LegacyMobaLaneSkills.ReadCounters(champions);
                 using var effectRows = Table(champions, "CfgMobaSkill", "CfgMOBASimChampions.lua");
                 effectRows.ForEach<int, LuaTable>((id, row) =>
                 {
@@ -194,6 +198,7 @@ namespace ESportsClub.Club
                         string context = $"CfgMobaSkill[{id}]";
                         Add(effects, Text(row, "skillType", context), id);
                         skillNames.Add(id, Text(row, "name", context));
+                        laneSkills.Add(id, new LegacyMobaLaneSkills.Skill(row));
                     }
                 });
                 using var costRows = Table(champions, "CfgMobaSkillCost", "CfgMOBASimChampions.lua");
@@ -266,6 +271,8 @@ namespace ESportsClub.Club
                 Required(heroCopy, key, "CfgContentText");
 
             internal string GetSkillNameKey(int effectId) => Required(skillNames, effectId, "CfgMobaSkill");
+            internal LegacyMobaLaneSkills.Skill LaneSkill(int effectId) => Required(laneSkills, effectId, "CfgMobaSkill");
+            internal bool Counters(string source, string target) => skillCounters.ContainsKey((source, target));
 
             internal IReadOnlyList<int> GetCounteredBy(int id)
             {
@@ -282,14 +289,14 @@ namespace ESportsClub.Club
             internal IEnumerable<HeroSkill> GetHeroSkills(Specialization development, Champion hero) =>
                 development.Skills.Where(skill => AppliesTo(skill, hero));
 
-            internal List<(Champion Hero, int Level)> GetHeroPool(Specialization development)
+            internal List<(Champion Hero, int Level)> GetHeroPool(Specialization development, bool includeHidden = true)
             {
                 var result = new List<(Champion Hero, int Level)>(heroCatalog.Count);
                 foreach (var hero in heroCatalog)
                 {
                     int level = 0;
                     foreach (var skill in development.Skills)
-                        if (AppliesTo(skill, hero))
+                        if ((includeHidden || skill.HiddenUses <= 0) && AppliesTo(skill, hero))
                             level = Math.Max(level, skill.Stars);
                     result.Add((hero, level));
                 }

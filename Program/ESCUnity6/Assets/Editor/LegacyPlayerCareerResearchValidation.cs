@@ -85,9 +85,14 @@ namespace ESportsClub.Editor
             Directory.CreateDirectory(directory);
             object store = Store.GetMethod("New", Static).Invoke(null, new object[] { directory });
             string path = Path.Combine(directory, (string)Field(store, "FileName"));
+            const string language = "ESC2027.Language";
+            bool hadLanguage = PlayerPrefs.HasKey(language);
+            int previousLanguage = PlayerPrefs.GetInt(language);
             try
             {
+                PlayerPrefs.SetInt(language, 0);
                 var career = BeginEvening(store, path, out int hero);
+                int originalMastery = Call<int>(career, "PlayerHeroMastery", hero);
                 int points = Call<int>(career, "HeroUnderstanding", hero);
                 int starting = Count(Property(career, "ResearchDraftSkills"));
                 int closed = 0;
@@ -104,13 +109,40 @@ namespace ESportsClub.Editor
                 yield return null;
                 Pointer("Next Player Career Research Step");
                 yield return null;
-                Require(!Button("Select Player Career Research Level 1").IsInteractable(),
+                Require(!Button("Select Player Career Research Level 1").IsInteractable() &&
+                    canvas.GetComponentsInChildren<Text>().Any(label => label.text.Contains("Lttle M")),
                     "Unwon common mastery should render as locked in the original level selector.");
                 Pointer("Open Player Career Research Hero");
                 yield return null;
                 Pointer($"Filter Player Career Research Role {ChampionClass(hero)}");
                 yield return null;
                 Pointer($"Select Player Career Research Hero {hero}");
+                yield return null;
+                string beforeDetails = File.ReadAllText(path);
+                var order = ((IEnumerable)Field(view, "visibleHeroes")).Cast<int>().ToArray();
+                var first = Button($"Select Player Career Research Hero {order[0]}");
+                Require(((RectTransform)Field(view, "roleSelection")).anchoredPosition ==
+                    ((RectTransform[])Field(view, "roleFilters"))[ChampionClass(hero)].anchoredPosition,
+                    "The original role marker must follow the selected research filter.");
+                ExecuteEvents.Execute(first.gameObject, new PointerEventData(EventSystem.current)
+                    { button = PointerEventData.InputButton.Right }, ExecuteEvents.pointerClickHandler);
+                yield return null;
+                Require(Visible("Career Hero Catalog") && !Visible("Original Player Career Research") &&
+                    Call<bool>(view, "TryConfirm") && (int)Field(Field(view, "details"), "selected") == order[0],
+                    "Right-click must inspect a filtered hero without advancing research.");
+                if (order.Length > 1)
+                {
+                    Pointer("Next Career Catalog Hero");
+                    Require((int)Field(Field(view, "details"), "selected") == order[1],
+                        "Research paging must skip class cards and heroes outside the active filter.");
+                }
+                Require(Call<bool>(view, "TryBack") && (int)Field(view, "hero") == hero &&
+                    (int)Field(view, "category") == ChampionClass(hero) && File.ReadAllText(path) == beforeDetails,
+                    "Returning from the sheet must preserve the selected research target and knowledge.");
+                yield return null;
+                Pointer("Inspect Player Career Research Hero");
+                yield return null;
+                Pointer("Back from Career Hero Catalog");
                 yield return null;
                 Pointer("Next Player Career Research Step");
                 yield return null;
@@ -124,6 +156,16 @@ namespace ESportsClub.Editor
                 var options = ((IEnumerable)Call<object>(career, "ResearchAttacks", hero, 0)).Cast<object>().ToArray();
                 var candidate = options.First();
                 int attack = (int)Field(candidate, "id");
+                var typeDetail = ((Transform[])Field(view, "panels"))[2].Find("Deail");
+                var attackRow = Button($"Select Player Career Research Attack {attack}");
+                var pointer = new PointerEventData(EventSystem.current);
+                ExecuteEvents.Execute(attackRow.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+                Require(typeDetail.gameObject.activeInHierarchy && (int)Field(view, "attack") == 0 &&
+                    typeDetail.Find("Content/ContentDesc/Desc").GetComponent<Text>().text == (string)Property(candidate, "DisplayDescription") &&
+                    !Button("Next Player Career Research Step").IsInteractable(),
+                    "Inspecting an attack must show its description without selecting it.");
+                ExecuteEvents.Execute(attackRow.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+                Require(!typeDetail.gameObject.activeSelf, "An unselected type must close on pointer exit.");
                 Pointer($"Select Player Career Research Attack {attack}");
                 yield return null;
                 Pointer("Next Player Career Research Step");
@@ -132,20 +174,46 @@ namespace ESportsClub.Editor
                     item.name.StartsWith("Select Player Career Research Effect ", StringComparison.Ordinal) && item.IsInteractable());
                 Pointer(effect.name);
                 yield return null;
+                Require(effect.transform.Find("Selected").gameObject.activeSelf && File.ReadAllText(path) == beforeDetails,
+                    "Choosing an effect should keep the same row and defer payment until research starts.");
                 Pointer("Next Player Career Research Step");
                 yield return null;
                 Require(canvas.GetComponentsInChildren<Text>().Any(label => label.text.Contains("10") && label.text.Contains("\u7406\u89e3")),
                     "The actual preview should display the original first-level cost.");
+                using (File.Open(path + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
+                {
+                    Pointer("Start Player Career Research");
+                    Require(Visible("Original Player Career Research") && File.ReadAllText(path) == beforeDetails &&
+                        Call<int>(career, "HeroUnderstanding", hero) == points &&
+                        canvas.GetComponentsInChildren<Text>().Any(label => label.text.Contains("未扣除理解")),
+                        "A failed research write must keep the preview without consuming knowledge.");
+                }
                 Pointer("Start Player Career Research");
                 yield return null;
                 Require(Visible("Original Player Career Research Result"), "Research should open its original result prefab immediately.");
                 string unconfirmed = File.ReadAllText(path);
                 career = Reopen(store);
                 Require(Call<int>(career, "HeroUnderstanding", hero) == points - 10 &&
+                    Call<int>(career, "PlayerHeroMastery", hero) == Math.Max(1, originalMastery) &&
                     Count(Property(career, "ResearchDraftSkills")) == starting + 1,
                     "Opening an unconfirmed result must retain exactly one charge and one new skill.");
+                PlayerPrefs.SetInt(language, 1);
                 Call<object>(view, "ShowResearch", career);
-                Require(Visible("Original Player Career Research Result") && unconfirmed == File.ReadAllText(path),
+                Require(canvas.GetComponentsInChildren<Text>().Any(label => label.text == "Skill research complete") &&
+                    canvas.GetComponentsInChildren<Text>().Any(label => label.text == $"Hero knowledge spent: 10 · Remaining: {points - 10}") &&
+                    Button("Manage Player Career Research Result").GetComponentInChildren<Text>(true).text == "Manage skills" &&
+                    unconfirmed == File.ReadAllText(path), "English receipt must preserve the pending transaction.");
+                using (File.Open(path + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
+                {
+                    Pointer("Confirm Player Career Research Result");
+                    Require(Visible("Original Player Career Research Result") && closed == 0 &&
+                        Property(career, "PendingResearch") != null && File.ReadAllText(path) == unconfirmed,
+                        "Failed receipt confirmation must retain the learned skill and stay open for retry.");
+                }
+                PlayerPrefs.SetInt(language, 0);
+                Call<object>(view, "ShowResearch", career);
+                Require(Visible("Original Player Career Research Result") &&
+                    canvas.GetComponentsInChildren<Text>().Any(label => label.text == "技巧研发完成") && unconfirmed == File.ReadAllText(path),
                     "The research receipt should restore without replaying the transaction.");
                 int index = (int)Field(Property(career, "PendingResearch"), "index");
                 Pointer("Manage Player Career Research Result");
@@ -154,7 +222,7 @@ namespace ESportsClub.Editor
                 string settledCoachSlot = File.ReadAllText(path);
                 PrepareDraft(career);
                 Require((int)Property(career, "PracticeRewardHero") == hero, "The prepared draft must pick the trained champion.");
-                Call<object>(view, "ShowSelect", career, hero);
+                Call<object>(view, "ShowSelect", career, hero, 0);
                 yield return null;
                 Pointer($"Select Player Career Learned Skill {index}");
                 yield return null;
@@ -179,9 +247,17 @@ namespace ESportsClub.Editor
                     "Cancelling the confirmation must retain the new technique.");
                 Pointer("Forget Selected Player Career Skill");
                 yield return null;
+                using (File.Open(path + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
+                {
+                    Pointer("Confirm Forget Player Career Skill");
+                    Require(Visible("Original Player Career Forget Skill Confirmation") &&
+                        File.ReadAllText(path) == settledCoachSlot && Count(Property(career, "ResearchDraftSkills")) == starting + 1,
+                        "An unsuccessful forget must leave both skill and confirmation in place.");
+                }
                 Pointer("Confirm Forget Player Career Skill");
                 career = Reopen(store);
                 Require(Count(Property(career, "ResearchDraftSkills")) == starting &&
+                    Call<int>(career, "PlayerHeroMastery", hero) == originalMastery &&
                     Call<int>(career, "HeroUnderstanding", hero) == points - 10 &&
                     !Call<bool>(career, "TryForgetResearchSkill", index) && !Call<bool>(career, "TryConfirmResearch"),
                     "The original forget action must remove one entry without refund or duplicate settlement.");
@@ -196,6 +272,8 @@ namespace ESportsClub.Editor
             }
             finally
             {
+                if (hadLanguage) PlayerPrefs.SetInt(language, previousLanguage);
+                else PlayerPrefs.DeleteKey(language);
                 foreach (string file in Directory.GetFiles(directory))
                     File.Delete(file);
                 Directory.Delete(directory);
@@ -244,6 +322,9 @@ namespace ESportsClub.Editor
                 Call<int>(career, "ResearchUnderstanding", 0, mage) == 20 &&
                 Count(Property(career, "ResearchDraftSkills")) == starting + 1,
                 "Source ladder and first-win rewards must enable and charge one common skill synthesis.");
+            Require(Enumerable.Range(1, 30).All(id =>
+                Call<int>(career, "PlayerHeroMastery", id) == Call<int>(career, "ResearchHeroSkillLevel", id)),
+                "Training and ranked filters must include compatible common skills for every hero.");
         }
 
         private static object BeginEvening(object store, string path, out int hero)

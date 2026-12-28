@@ -29,7 +29,8 @@ namespace ESportsClub.Editor
                 var league = CreateLeague();
                 SettleControlledRegularSeason(league, runnerUp: false);
                 DateTime window = league.NextSeasonStartDate;
-                Member starter = RetirementLineup(league)[0];
+                var starters = RetirementLineup(league);
+                Member starter = starters[0];
                 league.AdvanceAiMatchesThrough(window);
                 ShowPlayerCardFixture(roster, league, window, starter.Id);
                 var listing = (Text)PlayerCardField(detail, "contractListingTip");
@@ -42,8 +43,16 @@ namespace ESportsClub.Editor
                 var archive = InvokeRetirement(relations, "Capture");
                 string data = "{\"throughTicks\":" + window.Ticks + ",\"nextId\":1,\"players\":[{\"memberId\":" + starter.Id +
                     ",\"emotion\":1,\"concern\":1,\"angry\":true,\"waitingUntilTicks\":" + window.AddDays(5).Ticks +
-                    ",\"salaryDemand\":10000}]}";
+                    ",\"salaryDemand\":10000}," +
+                    $"{{\"memberId\":{starters[1].Id},\"emotion\":0,\"moodUntilTicks\":{window.AddDays(3).Ticks}}}," +
+                    $"{{\"memberId\":{starters[2].Id},\"emotion\":2,\"moodUntilTicks\":{window.AddDays(3).Ticks}}}," +
+                    $"{{\"memberId\":{starters[3].Id},\"emotion\":1,\"concern\":1,\"salaryDemand\":10000}}]}}";
                 InvokeRetirement(relations, "Restore", JsonUtility.FromJson(data, archive.GetType()), window);
+                foreach (var (index, sprite) in new[] { (1, "face_6"), (2, "face_8"), (3, "face_9") })
+                {
+                    ShowPlayerCardFixture(roster, league, window, starters[index].Id);
+                    Require(emotion.sprite.name == sprite, "Switching profiles must refresh the original atlas icon for the selected player's state.");
+                }
                 ShowPlayerCardFixture(roster, league, window, starter.Id);
                 Require(emotion.sprite.name == "face_10",
                     "The original angry icon must override a saved observation period.");

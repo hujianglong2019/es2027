@@ -182,8 +182,8 @@ namespace ESportsClub.Club
             int seat = Array.IndexOf(state.lineup, 0);
             if (seat is < 0 or >= 5)
                 return 0;
-            return LegacyPlayerCareerDraftRules.PlayAgainst(state.draftSeed, state.lineup, PlayerRole.id,
-                state.draftTurn, PracticeOpponentFor(state.opponent, current.rosterVersion)).Single(pick => !pick.IsBan && pick.Side == 0 && pick.Slot == seat).HeroId;
+            return LegacyPlayerCareerDraftRules.PlayAutomatic(state, PlayerRole.id,
+                PracticeOpponentFor(state.opponent, current.rosterVersion)).Single(pick => !pick.IsBan && pick.Side == 0 && pick.Slot == seat).HeroId;
         }
 
         private static bool ValidEveningPractice(Checkpoint save)

@@ -41,7 +41,7 @@ namespace ESportsClub.Club
             .OrderByDescending(item => item.Day).ThenByDescending(item => item.Member.Id);
 
         private IEnumerable<AppearanceDialogue> SalaryDialogues => league.AllPlayerMembers
-            .Where(member => salaryConcerns.TryGetValue(member.Id, out var salary) && salary.Active && salary.pending)
+            .Where(member => salaryConcerns.TryGetValue(member.Id, out var salary) && salary.Active && salary.pending && !salary.angry)
             .Select(member => CreateSalaryDialogue(member, salaryConcerns[member.Id]));
 
         internal AppearanceDialogue? SalaryDialogueFor(int memberId)
@@ -66,10 +66,10 @@ namespace ESportsClub.Club
 
         internal bool TryAnswerSalary(AppearanceDialogue dialogue, int option)
         {
-            if (option < 0 || option > 2 || dialogue.Kind != Concern.Salary ||
+            if (option < 0 || option > 2 || dialogue.Kind != Concern.Salary || dialogue.Member == null ||
                 FindMember(dialogue.Member.Id) is not { } member ||
                 !salaryConcerns.TryGetValue(member.Id, out var salary) || !salary.Active ||
-                (!salary.pending && salary.angry) || salary.complainedTicks != dialogue.Day.Ticks)
+                salary.angry || salary.complainedTicks != dialogue.Day.Ticks || (long)salary.demand != dialogue.Salary)
                 return false;
 
             if (option == 0)
@@ -127,6 +127,7 @@ namespace ESportsClub.Club
                     AddMoodTransition(salary.memberId, Concern.Salary,
                         salary.waitingTicks != 0 ? MoodChange.BrokenPromise : MoodChange.Ignored);
                     salary.angry = true;
+                    salary.pending = false;
                     salary.waitingTicks = 0;
                 }
             }

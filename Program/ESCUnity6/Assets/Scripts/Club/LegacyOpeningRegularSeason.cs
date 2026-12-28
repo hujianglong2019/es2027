@@ -26,8 +26,8 @@ namespace ESportsClub.Club
                 return null;
 
             int playerRank = standings.Rows.Single(row => row.IsPlayer).Rank;
-            var qualification = config.DirectPromotionRanks.Contains(playerRank) ? PromotionQualification.Direct :
-                config.PromotionPlayoffRanks.Contains(playerRank) ? PromotionQualification.Playoff : PromotionQualification.None;
+            var qualification = openingConfig.DirectPromotionRanks.Contains(playerRank) ? PromotionQualification.Direct :
+                openingConfig.PromotionPlayoffRanks.Contains(playerRank) ? PromotionQualification.Playoff : PromotionQualification.None;
             return new RegularSeasonResult(playerRank, qualification);
         }
     }

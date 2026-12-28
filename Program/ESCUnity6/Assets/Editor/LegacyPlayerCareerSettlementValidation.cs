@@ -20,8 +20,12 @@ namespace ESportsClub.Editor
             var host = Object.FindFirstObjectByType<LegacyOpeningPreview>();
             string directory = Path.Combine(Path.GetTempPath(), "es2027-practice-receipt-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
+            const string language = "ESC2027.Language";
+            bool hadLanguage = PlayerPrefs.HasKey(language);
+            int originalLanguage = PlayerPrefs.GetInt(language);
             try
             {
+                PlayerPrefs.SetInt(language, 0);
                 Button Button(string name) => host.GetComponentsInChildren<Button>().Single(button => button.name == name);
                 bool Visible(string name) => host.GetComponentsInChildren<RectTransform>().Any(item => item.name == name);
                 string path = Path.Combine(directory, "legacy-player-career." + Guid.NewGuid().ToString("N") + ".json");
@@ -40,20 +44,38 @@ namespace ESportsClub.Editor
                 InvokeRegionalCup(view, "AdvancePracticeMatch", 2f);
                 Require(Visible("Original Player Career Match Result") && !Visible("Original Player Career Match Spectator"),
                     "The map must open the original MatchResult prefab after the real terminal frame.");
+                string ReceiptText(string field) => host.GetComponentsInChildren<RectTransform>()
+                    .Single(item => item.name == "Original Player Career Match Result").Find(field).GetComponent<Text>().text;
+                var recorded = ReadRegionalCup(ReadRegionalCup(view, "career"), "CurrentPracticeResult");
+                int seconds = (int)ReadRegionalCup(recorded, "GameSeconds");
+                string figures = $"{ReadRegionalCup(recorded, "blueKills")}–{ReadRegionalCup(recorded, "redKills")} · " +
+                    $"{seconds / 60:00}:{seconds % 60:00}";
+                Require(ReceiptText("Bg/Title") == (finish.WinnerSide == 0 ? "胜利" : "失败") + " · 击杀 " + figures,
+                    "The result heading must use the actual outcome, kills and elapsed time.");
                 string receipt = File.ReadAllText(path);
                 Require(receipt.Contains("practice:result") && receipt.Contains("\"blueKills\"") &&
                     host.GetComponentsInChildren<RectTransform>().Count(row =>
                         row.name.StartsWith("Player Career Match Reward ", StringComparison.Ordinal)) == 5,
                     "The recoverable terminal checkpoint must contain the result and show only actual starters.");
 
+                PlayerPrefs.SetInt(language, 1);
                 InvokeRegionalCup(view, "Show");
                 Button("Continue Player Career").onClick.Invoke();
                 string reopened = File.ReadAllText(path);
+                Require(ReceiptText("Bg/Title") == (finish.WinnerSide == 0 ? "Victory" : "Defeat") + " · Kills " + figures &&
+                    Button("Confirm Player Career Match Result").GetComponentInChildren<Text>(true).text == "Back" &&
+                    host.GetComponentsInChildren<Text>().Any(label => label.text.EndsWith("    Evening")),
+                    "The original practice receipt must reopen in English.");
                 Require(Visible("Original Player Career Match Result") && receipt == reopened,
                     "Reopening the receipt must avoid replay and any reward or checkpoint rewrite.");
                 Button("Confirm Player Career Match Result").onClick.Invoke();
                 Require(Visible("Original Player Career Next Day") && File.ReadAllText(path).Contains("morning3:transition"),
                     "Confirmation must save the following date and play the authored two-part animation.");
+                var transition = host.GetComponentsInChildren<RectTransform>().Single(item => item.name == "Original Player Career Next Day");
+                Require(transition.Find("Time/Content/Text").GetComponent<Text>().text == "Morning" &&
+                    transition.Find("Day/Month").GetComponent<Text>().text == "Apr",
+                    "The April fixture must show English time and month captions.");
+                PlayerPrefs.SetInt(language, 0);
 
                 double deadline = Time.realtimeSinceStartupAsDouble + 12;
                 while (Visible("Original Player Career Next Day") && Time.realtimeSinceStartupAsDouble < deadline)
@@ -132,15 +154,104 @@ namespace ESportsClub.Editor
                 yield return null;
                 Require(Visible("Original Player Career Bedroom") && Visible("Use Original Player Career Bed"),
                     "An old noon free-time save must open the authored room and its actual bed hotspot.");
-                string room = Regex.Replace(File.ReadAllText(path), "\"playerStress\":[0-9eE.+-]+", "\"playerStress\":35");
+                // Later fixtures have their own playerStress fields. Editing them
+                // would invalidate unopened qualifiers in this early save.
+                var stress = new Regex("(\"practiceResult\":\\{[^{}]*?\"playerStress\":)[0-9eE.+-]+");
+                string room = stress.Replace(File.ReadAllText(path), "${1}35", 1);
+                Require(stress.IsMatch(room), "The opening practice receipt must include player stress.");
                 File.WriteAllText(path, room);
                 Reopen();
                 yield return null;
                 Require(Mathf.Approximately((float)ReadRegionalCup(career, "Stress"), 35f),
                     "The bedroom must carry the match's saved mental state into the same time slot.");
 
+                string initialSlot = path;
+                string initialRoom = File.ReadAllText(initialSlot);
+                string[] RoomSlots() => Directory.GetFiles(directory, "legacy-player-career.*.json");
+                // Let newly enabled graphics join the canvas before the next pointer event.
+                PointerClick("Use Original Player Career Computer");
+                yield return null;
+                Require(!Visible("Use Original Player Career Bed") &&
+                    Button("Relax at Player Career Computer").GetComponentInChildren<Text>().text == "简单放松一下（到晚上）" &&
+                    Button("Player Career Computer Choice 0").GetComponentInChildren<Text>().text == "保存游戏",
+                    "The computer must block bed input and identify the save action.");
+                PointerClick("Player Career Computer Choice 0");
+                yield return null;
+                Require(!Button("Player Career Computer Slot 1").interactable &&
+                    Button("Player Career Computer Slot 0").transform.Find("select").gameObject.activeSelf,
+                    "New save must be selected and the active autosave protected.");
+                PointerClick("Confirm Player Career Computer Save");
+                yield return null;
+                PointerClick("Cancel Player Career Save Confirmation");
+                yield return null;
+                PointerClick("Close Player Career Computer Saves");
+                yield return null;
+                PointerClick("Player Career Computer Choice 1");
+                yield return null;
+                Require(Visible("Use Original Player Career Bed") && RoomSlots().Length == 1 &&
+                    File.ReadAllText(path) == initialRoom, "Cancelling must leave the original room untouched.");
+                PlayerPrefs.SetInt(language, 1);
+                PointerClick("Use Original Player Career Computer");
+                yield return null;
+                Require(Button("Relax at Player Career Computer").GetComponentInChildren<Text>().text == "Unwind until evening" &&
+                    Button("Player Career Computer Choice 0").GetComponentInChildren<Text>().text == "Save game",
+                    "The computer must refresh its English choices.");
+                PointerClick("Player Career Computer Choice 0");
+                yield return null;
+                PointerClick("Confirm Player Career Computer Save");
+                yield return null;
+                PointerClick("Write Player Career Computer Save");
+                yield return null;
+                Require(host.GetComponentsInChildren<Text>().Any(label => label.text.StartsWith("Saved.")) &&
+                    RoomSlots().Length == 2 && File.ReadAllText(path) == initialRoom,
+                    "Saving a copy must return to the computer without advancing the story.");
+                PointerClick("Player Career Computer Choice 1");
+                yield return null;
+                PlayerPrefs.SetInt(language, 0);
+                path = RoomSlots().Single(file => file != initialSlot);
+                File.SetLastWriteTimeUtc(initialSlot, File.GetLastWriteTimeUtc(path).AddMinutes(-1));
+                PointerClick("Use Original Player Career Computer");
+                yield return null;
+                PointerClick("Player Career Computer Choice 0");
+                yield return null;
+                PointerClick("Player Career Computer Slot 1");
+                yield return null;
+                PointerClick("Confirm Player Career Computer Save");
+                yield return null;
+                string changedCopy = File.ReadAllText(path) + "\n";
+                File.WriteAllText(path, changedCopy);
+                PointerClick("Write Player Career Computer Save");
+                yield return null;
+                Require(File.ReadAllText(path) == changedCopy &&
+                    host.GetComponentsInChildren<Text>().Any(label => label.text.StartsWith("保存失败")),
+                    "A concurrent edit must not be overwritten by a stale confirmation.");
+                PointerClick("Player Career Computer Choice 0");
+                yield return null;
+                PointerClick("Player Career Computer Slot 1");
+                yield return null;
+                PointerClick("Confirm Player Career Computer Save");
+                yield return null;
+                PointerClick("Write Player Career Computer Save");
+                yield return null;
+                Require(RoomSlots().Length == 2 && File.ReadAllText(path) != changedCopy &&
+                    File.ReadAllText(initialSlot) == initialRoom, "Retry must use the refreshed destination only.");
+                PointerClick("Player Career Computer Choice 1");
+                yield return null;
+                InvokeRegionalCup(view, "Show");
+                Click("Open Player Career Saves");
+                Require(Button("Player Career Save Slot 0").GetComponentInChildren<Text>().text.StartsWith("宿舍 · "),
+                    "Room snapshots must be distinguishable in the career list.");
+                Click("Player Career Save Slot 0");
+                career = ReadRegionalCup(view, "career");
+                yield return null;
+                Require((string)ReadRegionalCup(career, "SaveFileName") == Path.GetFileName(path) &&
+                    Visible("Use Original Player Career Computer") && !Visible("Player Career Computer Saves") &&
+                    Mathf.Approximately((float)ReadRegionalCup(career, "Stress"), 35f),
+                    "The new slot must reopen at the bedroom, outside the transient save dialog.");
+
                 PointerClick("Use Original Player Career Bed");
-                Require(host.GetComponentsInChildren<Text>().Any(label => label.text == "打算休息一段时间吗？"),
+                Require(!Visible("Relax at Player Career Computer") &&
+                    host.GetComponentsInChildren<Text>().Any(label => label.text == "打算休息一段时间吗？"),
                     "The real bed click must show the original question.");
                 yield return null;
                 PointerClick("Player Career Rest Choice 1");
@@ -157,6 +268,8 @@ namespace ESportsClub.Editor
                     Mathf.Approximately((float)ReadRegionalCup(career, "Stress"), 15f),
                     "The original rest reward must show -20 and deduct exactly 20 pressure.");
                 string effect = File.ReadAllText(path);
+                Require(File.ReadAllText(initialSlot) == initialRoom && effect != initialRoom,
+                    "Resting after loading the copy must only advance that copy.");
                 Reopen();
                 Require(effect == File.ReadAllText(path) && Mathf.Approximately((float)ReadRegionalCup(career, "Stress"), 15f),
                     "Reopening the rest receipt cannot deduct pressure again.");
@@ -179,7 +292,9 @@ namespace ESportsClub.Editor
                     (int)ReadRegionalCup(career, "Stamina") == 50 && Mathf.Approximately((float)ReadRegionalCup(career, "Stress"), 15f) &&
                     (int)ReadRegionalCup(career, "Money") == expectedMoney,
                     "Evening reopens with unchanged stamina, the once-applied rest and no unearned cash.");
-                OpenCoachActivity(1, 3);
+                Click("Open Player Career Evening Coach");
+                yield return null;
+                ChooseCoachActivity(1, 3);
                 Require(host.GetComponentsInChildren<Text>().Any(label =>
                     label.name == "Player Career Coach Scout Club" && label.text == "CrazyPink"),
                     "The original early scout must show Team B002 in the roster prefab.");
@@ -188,14 +303,31 @@ namespace ESportsClub.Editor
                     label.text.StartsWith("了解了吧", StringComparison.Ordinal)),
                     "Closing the roster must return to the remaining authored scout dialogue.");
                 Click("Advance Player Career Coach Dialogue");
-                OpenCoachActivity(2, 1);
+                Click("Open Player Career Evening Coach");
+                yield return null;
+                ChooseCoachActivity(2, 1);
                 Require(host.GetComponentsInChildren<Text>().Any(label => label.name == "LadderScore" && label.text == "2000") &&
                     host.GetComponentsInChildren<Text>().Any(label => label.text.Contains("2250")) &&
                     host.GetComponentsInChildren<Text>().Any(label => label.text.Contains("奥术覆体")),
                     "The original ladder page must show its first real target and its authored reward.");
+                yield return null;
+                Require(!Visible("Previous Player Career Ladder Goal") && Visible("Player Career Ladder Effect Hint") &&
+                    host.GetComponentsInChildren<Text>().Any(label => label.text.Contains("物防 +10%")),
+                    "The 2250 effect must be a preview only. An unranked slot has no claim history.");
+                yield return null;
+                PointerClick("Player Career Ladder Reward 2250 1");
+                Require(Visible("Player Career Ladder Item Hint") && !Visible("Player Career Ladder Effect Hint") &&
+                    host.GetComponentsInChildren<Text>().Any(label => label.text.Contains("40 行动力") &&
+                        label.text.Contains("基础经验 +10") && label.text.Contains("理解 +6")),
+                    "Ranked training 1 must show the original stamina, base XP and hero knowledge.");
+                yield return null;
+                PointerClick("Player Career Ladder Reward 2250 0");
+                Require(Visible("Player Career Ladder Effect Hint") && !Visible("Original Player Career Research") &&
+                    File.ReadAllText(path) == evening, "An unclaimed reward must not unlock research or save a match.");
                 InvokeRegionalCup(view, "ExitPracticeMatch");
                 Require(!Visible("Original Player Career Evening Ladder"), "Escape must return from the ladder goals.");
-                OpenCoachActivity(3, 2, alreadyWithCoach: true);
+                yield return null;
+                ChooseCoachActivity(3, 2);
                 Require((int)ReadRegionalCup(career, "DailyPracticeRemaining") == 0 && new[] { "Lttle M", "R.O.S.E", "Bank Gaming" }.All(team =>
                     host.GetComponentsInChildren<Text>().Any(label => label.text.Contains(team))),
                     "The original opponent selection prefab must list all three unlocked teams.");
@@ -210,8 +342,20 @@ namespace ESportsClub.Editor
                     host.GetComponentsInChildren<Text>().Any(label => label.name == "Player Career Daily Practice Remaining" &&
                         label.text.EndsWith("1/3", StringComparison.Ordinal)),
                     "The reserved original selection must retain its displayed attempt and zero unreserved uses through reload.");
+                string reserved = File.ReadAllText(path);
+                foreach (int locale in new[] { 1, 0 })
+                {
+                    PlayerPrefs.SetInt(language, locale);
+                    Reopen();
+                    var rewardLabel = Button("Select Player Career Evening Opponent 102").transform
+                        .Find("Reward/Text").GetComponent<Text>();
+                    Require(rewardLabel.text == (locale == 1 ? "First win" : "首胜") &&
+                        !rewardLabel.transform.Find("Get").gameObject.activeSelf && reserved == File.ReadAllText(path),
+                        "Reopening the reserved friendly must translate the reward without granting it.");
+                }
                 yield return null;
                 PointerClick("Select Player Career Evening Opponent 102", "Name");
+                yield return null;
                 PointerClick("Confirm Player Career Evening Opponent", "Image");
                 Require(host.GetComponentsInChildren<Text>().Any(item => item.text == "Red Rose") &&
                     File.ReadAllText(path).Contains("evening3:lineup"),
@@ -249,7 +393,8 @@ namespace ESportsClub.Editor
                 InvokeRegionalCup(view, "AdvancePracticeMatch", 2f);
                 string eveningReceipt = File.ReadAllText(path);
                 Require(Visible("Original Player Career Match Result") && eveningReceipt.Contains("evening3:result") &&
-                    Visible("Rewards") == eveningWon,
+                    Visible("Rewards") == eveningWon &&
+                    (!eveningWon || ReceiptText("Content/Viewport/Content/Rewards/Content/Desc") == "首胜奖励"),
                     "The original receipt must expose the authored team reward only on the first victory.");
                 Reopen();
                 Require(eveningReceipt == File.ReadAllText(path), "The evening terminal receipt must resume without replay or duplicate payment.");
@@ -276,20 +421,34 @@ namespace ESportsClub.Editor
                 File.WriteAllText(path, evening);
                 Reopen();
                 int ladderUnderstanding = (int)InvokeRegionalCup(career, "HeroUnderstanding", 28);
-                OpenCoachActivity(2, 1);
+                Click("Open Player Career Evening Coach");
+                yield return null;
+                ChooseCoachActivity(2, 1);
                 InvokeRegionalCup(view, "ConfirmPreparationFromKeyboard");
                 Click("Select Player Career Ladder Hero 28");
                 Click("Confirm Player Career Ladder Hero");
                 string offer = File.ReadAllText(path);
-                Reopen();
+                yield return null;
+                PointerClick("Return From Saved Ladder");
+                PlayerPrefs.SetInt(language, 1);
+                Click("Continue Player Career");
+                career = ReadRegionalCup(view, "career");
                 Require(Visible("Original Player Career Ladder Encounter Offer") && offer == File.ReadAllText(path) &&
+                    Button("Player Career Ladder Control Automatic").GetComponentInChildren<Text>(true).text == "Play automatically" &&
+                    host.GetComponentsInChildren<Text>().Any(label => label.text.EndsWith("\nChoose how to play.")) &&
                     (int)ReadRegionalCup(career, "Stamina") == 50,
                     "A saved match offer must restore the same control choice without charging early.");
+                PlayerPrefs.SetInt(language, 0);
                 yield return null;
                 PointerClick("Player Career Ladder Control Automatic");
                 deadline = Time.realtimeSinceStartupAsDouble + 20;
-                while (!Visible("Original Player Career Ladder Result") && Time.realtimeSinceStartupAsDouble < deadline)
+                while (!Visible("Player Career Chess Results") && Time.realtimeSinceStartupAsDouble < deadline)
                     yield return null;
+                Require(Visible("Player Career Chess Result 0") && !Visible("Original Player Career Ladder Result") &&
+                    Button("Finish Player Career Chess Encounter").GetComponentInChildren<Text>().text == "查看积分",
+                    "The automatic ladder must show participants before opening the points receipt.");
+                yield return null;
+                PointerClick("Finish Player Career Chess Encounter");
                 Require(Visible("Original Player Career Ladder Result") && (int)ReadRegionalCup(career, "Stamina") == 40 &&
                     Mathf.Approximately((float)ReadRegionalCup(career, "Stress"), 25f) &&
                     (int)ReadRegionalCup(career, "Money") == expectedMoney,
@@ -297,15 +456,32 @@ namespace ESportsClub.Editor
                 var pointsLabel = host.GetComponentsInChildren<Text>().Single(label => label.name == "Player Career Ladder Result Points");
                 int points = int.Parse(pointsLabel.text, System.Globalization.CultureInfo.InvariantCulture);
                 string ladderReceipt = File.ReadAllText(path);
-                Reopen();
+                yield return null;
+                PointerClick("Return From Saved Ladder");
+                Require(Button("Continue Player Career").GetComponentInChildren<Text>().text == "继续 · 天梯待结算",
+                    "Returning before confirmation must identify the pending ladder receipt.");
+                PlayerPrefs.SetInt(language, 1);
+                Click("Continue Player Career");
+                career = ReadRegionalCup(view, "career");
+                Require(host.GetComponentsInChildren<Text>().Any(label => label.text.StartsWith("Ladder · ")) &&
+                    Button("Confirm Player Career Ladder Result").GetComponentInChildren<Text>(true).text == "OK",
+                    "A restored ladder receipt must refresh its title and confirmation button.");
                 Require(Visible("Original Player Career Ladder Result") && ladderReceipt == File.ReadAllText(path),
                     "The result checkpoint must resume the receipt with no replay or second charge.");
                 InvokeRegionalCup(view, "ExitPracticeMatch");
                 Require((int)ReadRegionalCup(career, "LadderScore") == 2000 + points &&
                     (int)InvokeRegionalCup(career, "HeroUnderstanding", 28) == ladderUnderstanding + (points > 0 ? 1 : 0),
                     "Confirming the receipt must apply exactly the actual point change and hero understanding.");
-                Click("Close Player Career Ladder Goals");
-                OpenCoachActivity(3, 2, alreadyWithCoach: true);
+                Require(Button("Continue Player Career Ladder Training").GetComponentInChildren<Text>(true).text == "Play again" &&
+                    Button("Finish Player Career Ladder Training").GetComponentInChildren<Text>(true).text == "Back to free time" &&
+                    host.GetComponentsInChildren<Text>().Any(label => label.text.Contains("This match: -10 stamina, +10 stress.")),
+                    "The loaded receipt must offer another match or a return to free time in English.");
+                PlayerPrefs.SetInt(language, 0);
+                yield return null;
+                PointerClick("Finish Player Career Ladder Training");
+                Click("Open Player Career Evening Coach");
+                yield return null;
+                ChooseCoachActivity(3, 2);
                 Click("Confirm Player Career Evening Opponent");
                 Reopen();
                 Require(Visible("Confirm Player Career Practice Lineup") && (int)ReadRegionalCup(career, "LadderScore") == 2000 + points &&
@@ -314,10 +490,8 @@ namespace ESportsClub.Editor
                 Click("Return from Player Career Practice Overview");
                 Debug.Log($"Original career ladder via evening menu settled {points:+0;-0} and then restored a friendly lineup.");
 
-                void OpenCoachActivity(int choice, int lines, bool alreadyWithCoach = false)
+                void ChooseCoachActivity(int choice, int lines)
                 {
-                    if (!alreadyWithCoach)
-                        Click("Open Player Career Evening Coach");
                     PointerClick($"Player Career Coach Choice {choice}");
                     for (int i = 0; i < lines; i++)
                         Click("Advance Player Career Coach Dialogue");
@@ -336,8 +510,10 @@ namespace ESportsClub.Editor
                     };
                     var hits = new List<RaycastResult>();
                     EventSystem.current.RaycastAll(pointer, hits);
-                    Require(hits.Count > 0 && hits[0].gameObject.GetComponentInParent<Button>() == control,
-                        $"The original {name} must be reachable by the actual pointer.");
+                    string hit = hits.Count > 0 ? hits[0].gameObject.name : "none";
+                    Require(control.IsInteractable() && hits.Count > 0 && hits[0].gameObject.GetComponentInParent<Button>() == control,
+                        $"The original {name} must be reachable by the actual pointer at {pointer.position}, " +
+                        $"hit {hit}, size {rect.rect.size}, active {control.IsInteractable()}, screen {Screen.width}x{Screen.height}.");
                     ExecuteEvents.Execute(control.gameObject, pointer, ExecuteEvents.pointerClickHandler);
                 }
 
@@ -345,6 +521,7 @@ namespace ESportsClub.Editor
                 void Reopen()
                 {
                     InvokeRegionalCup(view, "Show");
+                    Require(Button("Continue Player Career").IsInteractable(), "The practice slot must be valid before resuming.");
                     Click("Continue Player Career");
                     career = ReadRegionalCup(view, "career");
                 }
@@ -353,6 +530,8 @@ namespace ESportsClub.Editor
             }
             finally
             {
+                if (hadLanguage) PlayerPrefs.SetInt(language, originalLanguage);
+                else PlayerPrefs.DeleteKey(language);
                 Object.DestroyImmediate(host.gameObject);
                 Directory.Delete(directory, recursive: true);
             }

@@ -33,7 +33,7 @@ namespace ESportsClub.Editor
             var match = (LegacyMobaMatchSimulation)Read(runtime, "Match");
             object timeline = Create("ESportsClub.Simulation.LegacyMobaSpectatorTimeline", runtime);
             object BuildFrame() => Create("ESportsClub.Simulation.LegacyMobaLiveFrame", runtime,
-                Invoke(runtime, "GetTotals", 0), Invoke(runtime, "GetTotals", 1), Invoke(timeline, "Capture"));
+                Invoke(runtime, "GetTotals", 0), Invoke(runtime, "GetTotals", 1), Invoke(timeline, "Capture"), null);
 
             var initial = BuildFrame();
             var canvas = new GameObject("Details Validation Canvas", typeof(RectTransform), typeof(Canvas));
@@ -70,6 +70,20 @@ namespace ESportsClub.Editor
                 object history = Read(final, "Economy");
                 var points = ((IEnumerable)Read(history, "Points")).Cast<object>().ToArray();
                 var events = ((IEnumerable)Read(history, "Events")).Cast<object>().ToArray();
+                foreach (var entry in events)
+                {
+                    var actor = (LegacyOpeningMobaMatchInput.Position)Read(entry, "Actor");
+                    var team = (int)Read(entry, "Side") == 0 ? input.Player : input.Opponent;
+                    var description = (string)Invoke(details, "EventDescription", entry);
+                    Require(description.Contains(team.Starters[(int)actor].Nickname),
+                        "A timeline tooltip must retain the player recorded at the event.");
+                    if (Read(entry, "Tower") is LegacyMobaTowerType tower)
+                    {
+                        string location = (string)assembly.GetType("ESportsClub.Club.LegacyOpeningMobaSpectatorView", true)
+                            .GetMethod("TowerName", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, new object[] { tower });
+                        Require(description.Contains(location), "Tower tooltips must identify the recorded structure.");
+                    }
+                }
                 Require(points.Length > 5 && events.Length > 0, "Real minute and event sampling have populated the economy graph.");
                 Require(!((IEnumerable)Read(Read(initial, "Economy"), "Events")).Cast<object>().Any(),
                     "Earlier frames are immutable as the match advances.");

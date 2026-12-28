@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using ESportsClub.Simulation;
 using UnityEngine;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 
 namespace ESportsClub.Club
 {
@@ -30,19 +32,34 @@ namespace ESportsClub.Club
 
         private static readonly string[] Positions = { "上单", "打野", "中单", "射手", "辅助" };
         private static readonly string[] AbilityNames = { "对线", "团战", "补刀", "意识", "判断" };
+        private static readonly string[] EnglishAbilities = { "Laning", "Teamfights", "Last hits", "Awareness", "Judgment" };
+        private readonly Action refreshCaptions;
         private readonly Team openingTeam;
         private Team team;
+        private LegacyPlayerCareer home;
+        private readonly Button food;
+        private Action<int> openFood;
         private readonly GameObject root;
         private readonly Transform rolePanel, abilityPanel, heroPanel, talentPanel;
         private readonly Text name, nickname, club, position, level, experience, spirit, spiritLimit, stress, stressLimit;
         private readonly Text[] abilities;
+        private readonly Text nextLevel;
+        private readonly Image portrait, portraitBackground;
+        private readonly Sprite silhouette;
         private readonly LegacyRosterAbilityPolygon radar;
-        private readonly Button heroesButton, talentsButton;
+        private readonly Button heroesButton, talentsButton, backButton, previousMember, nextMember;
         private readonly RectTransform heroTemplate, talentTemplate;
         private readonly List<RectTransform> heroRows = new(), talentRows = new();
         private readonly ScrollRect heroScroll, talentScroll;
         private readonly Action close;
         private int memberIndex;
+        private GameObject teamPanel;
+        private GameObject statusPanel;
+        private Button statusDetail, statusBack;
+        private bool fromStatus;
+        private ScrollRect teamScroll;
+        private Button detail, listBack;
+        private readonly List<Button> cards = new();
 
         internal LegacyPlayerCareerCoachRosterView(Transform parent, Font font, Action close)
         {
@@ -70,9 +87,13 @@ namespace ESportsClub.Club
             radar = abilityPanel.Find("Ability/abilityValue").gameObject.AddComponent<LegacyRosterAbilityPolygon>();
             radar.color = new Color32(95, 188, 183, 168);
             radar.raycastTarget = false;
-            var silhouette = Resources.Load<Sprite>(openingTeam.portrait);
-            rolePanel.Find("Role").GetComponent<Image>().sprite = silhouette;
-            panel.Find("Bg/RoleBg").GetComponent<Image>().sprite = silhouette;
+            silhouette = Resources.Load<Sprite>(openingTeam.portrait);
+            portrait = rolePanel.Find("Role").GetComponent<Image>();
+            portraitBackground = panel.Find("Bg/RoleBg").GetComponent<Image>();
+            nextLevel = Read(panel, "Bg/LevelText (1)");
+            nextLevel.resizeTextForBestFit = true;
+            nextLevel.resizeTextMinSize = 12;
+            nextLevel.resizeTextMaxSize = 22;
             Read(panel, "Bg/Title").text = "选手资料";
             Read(panel, "Bg/PlayerAbility").text = "比赛能力";
             Read(abilityPanel, "SpiritLimit").text = "当前精神 / 精神上限";
@@ -83,21 +104,30 @@ namespace ESportsClub.Club
             heroScroll = SetupPool(heroPanel, "HeroPool", "item", out heroTemplate);
             talentScroll = SetupPool(talentPanel, "TalentPool", "Item", out talentTemplate);
             var bar = panel.Find("BottomBar");
-            Bind(bar, "BtnChangeMember/BtnL", "Previous Player Career Coach Scout Member", null, () => Change(-1));
-            Bind(bar, "BtnChangeMember/BtnR", "Next Player Career Coach Scout Member", null, () => Change(1));
-            Bind(bar, "BtnBack", "Close Player Career Coach Scout", "返回", Close);
+            previousMember = Bind(bar, "BtnChangeMember/BtnL", "Previous Player Career Coach Scout Member", null, () => Change(-1));
+            nextMember = Bind(bar, "BtnChangeMember/BtnR", "Next Player Career Coach Scout Member", null, () => Change(1));
+            backButton = Bind(bar, "BtnBack", "Close Player Career Coach Scout", "返回", Close);
             heroesButton = Bind(bar, "BtnHero", "Open Player Career Coach Scout Heroes", "英雄池", () => ShowTab(false));
             talentsButton = Bind(bar, "BtnTalent", "Open Player Career Coach Scout Talents", "比赛天赋", () => ShowTab(true));
             bar.Find("BtnChangeTeam").gameObject.SetActive(false);
             bar.Find("BtnChangeToHero").gameObject.SetActive(false);
+            food = LegacyOpeningBusinessView.AddButton("Open Career Member Bag", panel, font, "",
+                new Vector2(.81f, .91f), new Vector2(.96f, .97f), () => openFood?.Invoke(CurrentMemberId));
+            refreshCaptions = LegacyTitleGameSettings.BindCaptions(root);
             Hide();
         }
 
-        internal bool IsOpen => root.activeInHierarchy;
+        private bool Listing => teamPanel != null && teamPanel.activeInHierarchy;
+        private bool ShowingStatus => statusPanel != null && statusPanel.activeInHierarchy;
+        internal bool IsOpen => root.activeInHierarchy || Listing || ShowingStatus;
         internal int CurrentMemberId => team.members[memberIndex].id;
 
         internal void Show(LegacyPlayerCareer.PracticeDefinition opponent = null)
         {
+            Hide();
+            home = null;
+            food.gameObject.SetActive(false);
+            refreshCaptions();
             team = opponent == null ? openingTeam : new Team
             {
                 id = opponent.id,
@@ -113,14 +143,281 @@ namespace ESportsClub.Club
                     };
                 }).ToArray()
             };
+            OpenRoster(0);
+        }
+
+        internal void ShowTeam(LegacyPlayerCareer state, Action<int> showBag, bool startOnStatus)
+        {
+            Hide();
+            fromStatus = startOnStatus;
+            openFood = showBag;
+            home = state;
+            refreshCaptions();
+            food.gameObject.SetActive(state.CanOpenFoodBag);
+            food.GetComponentInChildren<Text>(true).text = LegacyTitleGameSettings.Localize("使用食品", "Use food");
+            team = new Team
+            {
+                name = state.TeamName,
+                members = state.TeamMembers().Select(id =>
+                {
+                    var member = state.PracticeMember(id);
+                    return new Member
+                    {
+                        id = id, position = id == 0 ? state.PlayerRole.position : member.position,
+                        name = id == 0 ? state.PlayerName : state.ActorName(id),
+                        nickname = id == 0 ? state.PlayerNickname : member.nickname,
+                        level = state.SettledMemberLevel(id), ability = state.TeamMemberAttributes(id).Ability,
+                        skills = state.TeamMemberSkills(id), talents = state.ChessOwnedTalents(id, false)
+                    };
+                }).ToArray()
+            };
+            if (fromStatus) ShowStatus();
+            else ShowList();
+        }
+
+        private void ShowStatus()
+        {
+            memberIndex = Array.FindIndex(team.members, member => member.id == 0);
+            if (statusPanel == null)
+            {
+                statusPanel = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/FreeTime/status_panel",
+                    root.transform.parent, "Career Player Status", nickname.font);
+                statusPanel.AddComponent<Image>().color = new Color(0, 0, 0, .86f);
+                var bar = statusPanel.transform.Find("BottomBar");
+                statusDetail = Bind(bar, "BtnDetail", "Open Career Status Details", null, OpenSelf);
+                statusBack = CreateBack(bar, "Close Career Status");
+                foreach (var label in statusPanel.GetComponentsInChildren<Text>(true))
+                {
+                    if (label.GetComponent<ContentSizeFitter>() != null) continue;
+                    label.resizeTextMaxSize = Mathf.Max(16, label.fontSize);
+                    label.resizeTextMinSize = 12;
+                    label.resizeTextForBestFit = true;
+                }
+            }
+            statusPanel.SetActive(true);
+            statusPanel.transform.SetAsLastSibling();
+            statusDetail.GetComponentInChildren<Text>(true).text = Localize("查看详情", "View details");
+            statusBack.GetComponentInChildren<Text>(true).text = Localize("返回", "Back");
+            var panel = statusPanel.transform.Find("StatusPanel");
+            void Set(string path, string value) => Read(panel, path).text = value;
+            var growth = home.LadderMemberProgress(0);
+            int remaining = Mathf.CeilToInt(LegacyPlayerCareer.ExperienceForLevel(growth.Level) - growth.Experience);
+            Set("Level", $"Lv.{growth.Level}");
+            Set("Level/Exp", Localize("下一级 ", "Next level ") + Mathf.Max(0, remaining) + " EXP");
+            panel.Find("Role").GetComponent<Image>().sprite =
+                panel.Find("Bg/RoleBg").GetComponent<Image>().sprite = Portrait(team.members[memberIndex]);
+            var limits = home.TeamMemberAttributes(0);
+            var current = home.FoodRecipientStats(0);
+            void Meter(string key, string title, float value, float max)
+            {
+                string path = key + "Limit";
+                Set(path, title);
+                path += "/" + path;
+                Set(path, $"{value:0.#}/");
+                Set(path + "/" + key + "Current", $"{max:0.#}");
+            }
+            Meter("Spirit", Localize("精神 / 上限", "Spirit / Max"), current.Spirit, limits.SpiritLimit);
+            Meter("Stress", Localize("压力 / 上限", "Stress / Max"), current.Stress, limits.StressLimit);
+            Meter("Stamina", Localize("行动力 / 上限", "Stamina / Max"), home.Stamina, LegacyPlayerCareer.Original.startingStamina);
+            Set("Bg/SocietyAbility", Localize("社会属性 · 本级可用进度", "Traits · Available points this level"));
+            string[] keys = { "De", "Zhi", "Ti", "Mei", "Lao" };
+            for (int i = 0; i < keys.Length; i++)
+            {
+                var stat = home.StatusTrait(i);
+                Set("Bg/" + keys[i] + "/Text", stat.Name);
+                var row = panel.Find("Ability" + keys[i]);
+                Read(row, "ProgressText").text = $"{stat.Available}/{stat.Span}";
+                var fill = (RectTransform)row.Find("ProgressBar/Progress");
+                fill.sizeDelta = new Vector2(381.9f * stat.Available / stat.Span, fill.sizeDelta.y);
+                // UICareerNavStatusAbility uses one marker per unlocked level over a fixed track.
+                foreach (var layer in new[] { row.Find("Back"), row.Find("Front") })
+                {
+                    while (layer.childCount < 3)
+                        Object.Instantiate(layer.GetChild(0), layer, false);
+                    for (int j = 0; j < layer.childCount; j++)
+                        layer.GetChild(j).gameObject.SetActive(layer.name == "Back" || j < stat.Level);
+                }
+            }
+            Set("SNS/Level", home.CareerSocialLevel.ToString());
+            Set("SNS/Title", home.CareerSocialTitle);
+            Set("SNS/Bg/Text", Localize("粉丝", "Fans"));
+            Set("SNS/CurrentFans", home.CareerFans.ToString());
+            Set("SNS/Bg/Text (1)", Localize("工资加成", "Salary bonus"));
+            Set("SNS/CurrentEffect", $"+{(home.CareerSocialLevel - 1) * 100}G");
+            Set("SNS/Bg/TextNextLevel", Localize("下一级", "Next level"));
+            Set("SNS/NextLevel", home.CareerSocialNextLevel == 0 ? "—" :
+                home.CareerSocialNextLevel + Localize(" 粉丝", " fans"));
+            bool upcoming = home.TryNextFreeTimeMatch(out var date, out var opponent);
+            Set("Bg/NextMatch", upcoming ? Localize("下一场比赛", "Next match") : Localize("暂无比赛", "No upcoming match"));
+            var match = panel.Find("NextMatchDetail");
+            match.gameObject.SetActive(upcoming);
+            if (!upcoming) return;
+            Icon(match, "Club1", "PlayerCareer/" + home.Logo);
+            Icon(match, "Club2", opponent.logo);
+            Read(match, "Club1/name1").text = home.TeamName;
+            Read(match, "Club2/name2").text = opponent.name;
+            Read(match, "title").text = LegacyPlayerCareerView.CompetitionTitle(opponent.title);
+            Read(match, "NextMatchDate").text = date.ToString(Localize("M月d日", "MMM d"), System.Globalization.CultureInfo.InvariantCulture);
+            int days = (date - home.Date).Days;
+            Read(match, "NextMatchTime").text = Localize($"{days} 天后", days == 1 ? "1 day left" : $"{days} days left");
+        }
+
+        private void OpenSelf()
+        {
+            statusPanel.SetActive(false);
+            OpenRoster(memberIndex);
+        }
+
+        private Button CreateBack(Transform bar, string buttonName)
+        {
+            var button = Object.Instantiate(backButton, bar, false);
+            button.name = buttonName;
+            var rect = (RectTransform)button.transform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1, .5f);
+            rect.anchoredPosition = Vector2.zero;
+            button.onClick.RemoveAllListeners();
+            button.onClick.AddListener(() => { LegacyTitleSettingsView.PlayClick(); Close(); });
+            return button;
+        }
+
+        private void ShowList()
+        {
+            root.SetActive(false);
+            if (teamPanel == null)
+            {
+                teamPanel = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/CoachScout/team_panel",
+                    root.transform.parent, "Career Home Team List", nickname.font);
+                teamPanel.AddComponent<Image>().color = new Color(0, 0, 0, .86f);
+                teamScroll = teamPanel.GetComponentInChildren<ScrollRect>(true);
+                teamScroll.viewport.anchorMax = Vector2.one;
+                var bar = teamPanel.transform.Find("BottomBar");
+                detail = Bind(bar, "BtnDetail", "Open Career Team Details", null, OpenSelected);
+                listBack = CreateBack(bar, "Close Career Team List");
+            }
+            teamPanel.SetActive(true);
+            teamPanel.transform.SetAsLastSibling();
+            detail.GetComponentInChildren<Text>(true).text = LegacyTitleGameSettings.Localize("查看详情", "View details");
+            listBack.GetComponentInChildren<Text>(true).text = LegacyTitleGameSettings.Localize("返回", "Back");
+            var template = teamScroll.content.Find("Item");
+            for (int i = 0; i < team.members.Length; i++)
+            {
+                var player = team.members[i];
+                if (i == cards.Count)
+                {
+                    int index = i;
+                    var card = Object.Instantiate(template, teamScroll.content, false).GetComponent<Button>();
+                    card.targetGraphic = card.GetComponent<Image>();
+                    card.onClick.AddListener(() =>
+                    {
+                        LegacyTitleSettingsView.PlayClick();
+                        if (memberIndex == index)
+                            OpenSelected();
+                        else
+                            SelectCard(index);
+                    });
+                    card.gameObject.AddComponent<RectMask2D>();
+                    cards.Add(card);
+                }
+                var row = cards[i].transform;
+                row.name = "Career Team Card " + player.id;
+                row.gameObject.SetActive(true);
+                row.Find("Role").GetComponent<Image>().sprite = Portrait(player);
+                Read(row, "NickName").text = player.nickname;
+                Read(row, "Name").text = player.name;
+                var cardLevel = Read(row, "Level");
+                cardLevel.text = "Lv." + player.level;
+                cardLevel.color = new Color32(255, 207, 57, 255);
+                Read(row, "PositionBg/Position").text = LegacyMobaEnglish.LaneNames(Positions)[player.position];
+                foreach (var label in row.GetComponentsInChildren<Text>(true))
+                {
+                    label.resizeTextMaxSize = label.fontSize;
+                    label.resizeTextMinSize = 12;
+                    label.resizeTextForBestFit = true;
+                }
+            }
+            for (int i = team.members.Length; i < cards.Count; i++)
+                cards[i].gameObject.SetActive(false);
+            SelectCard(0);
+        }
+
+        private void SelectCard(int index)
+        {
+            memberIndex = index;
+            for (int i = 0; i < team.members.Length; i++)
+            {
+                var row = cards[i].transform;
+                row.Find("Select").gameObject.SetActive(i == index);
+                row.Find("Image (4)").GetComponent<Image>().color = i == index
+                    ? new Color(.146f, .662f, .647f, .302f) : Color.clear;
+            }
+            teamScroll.StopMovement();
+            LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)teamScroll.transform);
+            float overflow = teamScroll.content.rect.width - teamScroll.viewport.rect.width;
+            if (overflow > 0)
+            {
+                var card = (RectTransform)cards[index].transform;
+                float left = card.anchoredPosition.x + card.rect.xMin;
+                float offset = Mathf.Clamp(teamScroll.horizontalNormalizedPosition * overflow,
+                    left + card.rect.width - teamScroll.viewport.rect.width, left);
+                teamScroll.horizontalNormalizedPosition = Mathf.Clamp01(offset / overflow);
+            }
+        }
+
+        private void OpenSelected()
+        {
+            teamPanel.SetActive(false);
+            OpenRoster(memberIndex);
+        }
+
+        private void OpenRoster(int index)
+        {
             root.transform.SetAsLastSibling();
             root.SetActive(true);
-            memberIndex = 0;
+            memberIndex = Mathf.Max(0, index);
             ShowTab(false);
             FillMember();
         }
 
-        internal void Hide() => root.SetActive(false);
+        internal void Hide()
+        {
+            if (statusPanel != null)
+                statusPanel.SetActive(false);
+            root.SetActive(false);
+            if (teamPanel != null)
+                teamPanel.SetActive(false);
+        }
+
+        internal void UpdateShortcuts()
+        {
+            if (!IsOpen)
+                return;
+            if (Input.GetKeyDown(KeyCode.LeftArrow))
+                Shortcut(KeyCode.LeftArrow);
+            else if (Input.GetKeyDown(KeyCode.RightArrow))
+                Shortcut(KeyCode.RightArrow);
+            else if (Input.GetKeyDown(KeyCode.Space))
+                Shortcut(KeyCode.Space);
+        }
+
+        internal void Shortcut(KeyCode key)
+        {
+            if (!IsOpen)
+                return;
+            if (ShowingStatus)
+            {
+                if (key == KeyCode.Space) OpenSelf();
+                return;
+            }
+            switch (key)
+            {
+                case KeyCode.LeftArrow: Change(-1); break;
+                case KeyCode.RightArrow: Change(1); break;
+                case KeyCode.Space:
+                    if (Listing) OpenSelected();
+                    else ShowTab(heroPanel.gameObject.activeSelf);
+                    break;
+            }
+        }
 
         internal bool TryBack()
         {
@@ -132,6 +429,18 @@ namespace ESportsClub.Club
 
         private void Close()
         {
+            if (home != null && root.activeSelf)
+            {
+                root.SetActive(false);
+                if (fromStatus)
+                {
+                    ShowStatus();
+                    return;
+                }
+                teamPanel.SetActive(true);
+                SelectCard(memberIndex);
+                return;
+            }
             Hide();
             close?.Invoke();
         }
@@ -139,7 +448,8 @@ namespace ESportsClub.Club
         private void Change(int direction)
         {
             memberIndex = (memberIndex + direction + team.members.Length) % team.members.Length;
-            FillMember();
+            if (Listing) SelectCard(memberIndex);
+            else FillMember();
         }
 
         private void ShowTab(bool talents)
@@ -150,13 +460,22 @@ namespace ESportsClub.Club
             talentsButton.gameObject.SetActive(!talents);
         }
 
+        private Sprite Portrait(Member player)
+        {
+            var art = home == null ? silhouette : Resources.Load<Sprite>(player.id == 0
+                ? "PlayerCareer/Qualifier/Artwork/UI_0000_主角" : $"PlayerCareer/Qualifier/actor_{player.id}");
+            return art != null ? art : silhouette;
+        }
+
         private void FillMember()
         {
             var player = team.members[memberIndex];
+            portrait.sprite = portraitBackground.sprite = Portrait(player);
+            nextLevel.text = LegacyTitleGameSettings.Localize("下一级", "Next level");
             nickname.text = player.nickname;
             name.text = player.name;
             club.text = team.name;
-            position.text = Positions[player.position];
+            position.text = LegacyMobaEnglish.LaneNames(Positions)[player.position];
             level.text = player.level.ToString();
             experience.text = $"{LegacyPlayerCareer.ExperienceForLevel(player.level):0}EXP";
             var description = rolePanel.Find("DescBg");
@@ -166,33 +485,62 @@ namespace ESportsClub.Club
             spiritLimit.text = $"{player.spirit:0.#}";
             stress.text = "0/";
             stressLimit.text = $"{player.stressLimit:0.#}";
-            for (int stat = 0; stat < abilities.Length; stat++)
-                abilities[stat].text = $"{AbilityNames[stat]}({(int)player.ability[stat]})";
-            radar.Show(player.ability.Select(value => 10f * Mathf.Sqrt(value)).ToArray());
+            RefreshCondition();
+            FillAbilities(player.ability);
             FillHeroes(player);
-            FillTalents(player);
+            FillTalents(player.talents);
+        }
+
+        private void FillAbilities(IReadOnlyList<float> values)
+        {
+            var labels = English ? EnglishAbilities : AbilityNames;
+            for (int stat = 0; stat < abilities.Length; stat++)
+                abilities[stat].text = $"{labels[stat]}({(int)values[stat]})";
+            radar.Show(values.Select(value => 10f * Mathf.Sqrt(value)).ToArray());
+        }
+
+        internal void RefreshCondition()
+        {
+            if (home == null || !root.activeInHierarchy)
+                return;
+            int id = CurrentMemberId;
+            var limits = home.TeamMemberAttributes(id);
+            var current = home.FoodRecipientStats(id);
+            var growth = home.LadderMemberProgress(id);
+            float remaining = LegacyPlayerCareer.ExperienceForLevel(growth.Level) - growth.Experience;
+            experience.text = $"{Mathf.Max(0, Mathf.CeilToInt(remaining))}EXP";
+            spirit.text = $"{current.Spirit:0.#}/";
+            spiritLimit.text = $"{limits.SpiritLimit:0.#}";
+            stress.text = $"{current.Stress:0.#}/";
+            stressLimit.text = $"{limits.StressLimit:0.#}";
         }
 
         private void FillHeroes(Member player)
         {
-            Clear(heroRows);
             var eligible = LegacyPlayerCareerDraftRules.Original.champions.Select(champion =>
                     (Hero: champion.id, Skill: player.skills.Where(skill => skill.tag == champion.tag &&
                         (skill.hero == champion.id || skill.hero == 0 && champion.characters.Contains(skill.character)))
                         .OrderByDescending(skill => skill.level).FirstOrDefault()))
                 .Where(entry => entry.Skill != null).OrderByDescending(entry => entry.Skill.level);
 
+            FillHeroRows(eligible);
+        }
+
+        private void FillHeroRows(IEnumerable<(int Hero, LegacyPlayerCareerDraftRules.DraftSkill Skill)> eligible,
+            float spacing = 123)
+        {
+            Clear(heroRows);
             foreach (var (hero, skill) in eligible)
             {
-                var row = AddRow(heroTemplate, heroRows, 123);
+                var row = AddRow(heroTemplate, heroRows, spacing);
                 row.name = $"Player Career Coach Scout Hero {hero}";
                 row.GetComponent<Button>().interactable = false;
                 var champion = LegacyPlayerCareer.Training.heroes.Single(entry => entry.id == hero);
-                Read(row, "HeroIcon/Name").text = champion.name;
+                Read(row, "HeroIcon/Name").text = champion.DisplayName;
                 Read(row, "HeroIcon/TextLevel").text = skill.level.ToString();
                 Icon(row, "HeroIcon/Icon", champion.portrait);
                 Icon(row, "Skill/Icon", champion.portrait);
-                Read(row, "Skill/Name").text = string.IsNullOrEmpty(skill.effectName) ? skill.name : $"{skill.name}·{skill.effectName}";
+                Read(row, "Skill/Name").text = string.IsNullOrEmpty(skill.DisplayEffect) ? skill.DisplayName : $"{skill.DisplayName}·{skill.DisplayEffect}";
                 Read(row, "Skill/Level").text = $"{skill.level} ★";
                 row.Find("HeroIcon/CharacterIcon").gameObject.SetActive(false);
                 row.Find("HeroIcon/select").gameObject.SetActive(false);
@@ -201,22 +549,333 @@ namespace ESportsClub.Club
                 var attack = Array.Find(LegacyPlayerCareer.ResearchRules.attacks, item => item.id == skill.id);
                 Icon(row, "Skill/Type", attack?.icon);
             }
-            FinishPool(heroScroll, heroRows.Count, 123);
+            FinishPool(heroScroll, heroRows.Count, spacing);
         }
 
-        private void FillTalents(Member player)
+        private void FillTalents(IEnumerable<LegacyPlayerCareerDraftRules.Talent> talents, bool battle = false)
         {
             Clear(talentRows);
-            foreach (var talent in player.talents)
+            foreach (var talent in talents)
             {
                 var row = AddRow(talentTemplate, talentRows, 121);
                 row.name = $"Player Career Coach Scout Talent {talent.id}";
-                Read(row, "Name").text = talent.name;
-                Read(row, "Desc").text = "";
+                var title = Read(row, "Name");
+                title.text = talent.DisplayName;
+                title.resizeTextForBestFit = true;
+                title.resizeTextMinSize = 14;
+                title.resizeTextMaxSize = 24;
+                var description = Read(row, "Desc");
+                string requirement = talent.characters == null ? "" : LegacyPlayerCareer.TalentRequirement(talent);
+                int id = battle ? talent.id : LegacyPlayerCareerDraftRules.ReleasedTalentId(talent.id);
+                int? cost = ESportsClub.Simulation.LegacyCareerChessBoard.TalentCost((uint)id);
+                string spirit = cost.HasValue ? Localize($"消耗 {cost} 精神", $"Cost {cost} spirit") :
+                    battle ? Localize("本局无法使用", "Unavailable in this encounter") : "";
+                description.text = string.Join(" · ", new[] { spirit, requirement }.Where(value => value.Length > 0));
+                description.gameObject.SetActive(description.text.Length > 0);
+                description.resizeTextForBestFit = true;
+                description.resizeTextMinSize = 12;
+                description.resizeTextMaxSize = 20;
+                if (description.gameObject.activeSelf)
+                {
+                    title.rectTransform.anchoredPosition = new Vector2(30, 21);
+                    title.rectTransform.sizeDelta = new Vector2(450, 40);
+                    description.rectTransform.anchoredPosition = new Vector2(30, -21);
+                    description.rectTransform.sizeDelta = new Vector2(450, 42);
+                    description.alignment = title.alignment;
+                }
                 if (!string.IsNullOrEmpty(talent.icon))
                     Icon(row, "Icon", talent.icon);
             }
             FinishPool(talentScroll, talentRows.Count, 121);
+        }
+
+        // UICareerTeamMember uses the encounter order on each side, not the full coach roster.
+        internal sealed class Battle
+        {
+            private readonly LegacyPlayerCareerCoachRosterView sheet;
+            private readonly RectTransform root;
+            private readonly Transform arrows;
+            private readonly Button switchTeam, champion, aim;
+            private readonly LegacyCareerTalentWindow hint;
+            private readonly Action<int> back, showHero;
+            private readonly Action<int, uint> target;
+            private readonly Action<int[], int> inspectHero;
+            private Button selectedHero;
+            private Color heroNameColor;
+            private LegacyPlayerCareer career;
+            private LegacyCareerChessFrame frame;
+            private LegacyCareerChessBoard board;
+            private LegacyPlayerCareerDraftRules.Talent[] talents;
+            private bool ladder;
+            private int index;
+            private uint preview;
+            private LegacyCareerChessPiece Piece => frame.Pieces[index];
+            internal bool Open => sheet.IsOpen;
+
+            internal Battle(Transform parent, Font font, Action<int> back, Action<int> showHero, Action<int, uint> target,
+                Action<int[], int> inspectHero)
+            {
+                this.inspectHero = inspectHero;
+                this.back = back;
+                this.showHero = showHero;
+                this.target = target;
+                sheet = new LegacyPlayerCareerCoachRosterView(parent, font, null);
+                root = (RectTransform)sheet.root.transform;
+                root.name = "Chess Player Profile";
+                sheet.food.gameObject.SetActive(false);
+                sheet.rolePanel.Find("DescBg").gameObject.SetActive(false);
+                var bar = root.Find("BottomBar");
+                arrows = bar.Find("BtnChangeMember");
+                foreach (var text in root.GetComponentsInChildren<Text>(true))
+                {
+                    text.supportRichText = false;
+                    if (text.GetComponent<ContentSizeFitter>() == null)
+                        LegacyPlayerCareerHeroCatalogView.Fit(text);
+                }
+                Wire(sheet.previousMember.transform, "Previous Chess Player", KeyCode.LeftArrow);
+                Wire(sheet.nextMember.transform, "Next Chess Player", KeyCode.RightArrow);
+                // The imported arrows overlap. Keep both hit areas clear of the ordinal.
+                ((RectTransform)sheet.nextMember.transform).anchoredPosition = new Vector2(-46, 0);
+                arrows.GetComponentInChildren<Text>(true).rectTransform.offsetMin = new Vector2(113, -40);
+                switchTeam = Wire(bar.Find("BtnChangeTeam"), "Switch Chess Player Team", KeyCode.Q);
+                champion = Wire(bar.Find("BtnChangeToHero"), "Show Chess Player Hero", KeyCode.T);
+                Wire(sheet.talentsButton.transform, "Show Chess Player Talents", KeyCode.Space);
+                Wire(sheet.heroesButton.transform, "Show Chess Player Heroes", KeyCode.Space);
+                Wire(sheet.backButton.transform, "Close Chess Player Profile", KeyCode.Escape);
+                LegacyPlayerCareerHeroCatalogView.EnableScroll(sheet.heroScroll);
+                LegacyPlayerCareerHeroCatalogView.EnableScroll(sheet.talentScroll);
+                // The original single-line item needs room for both the cost and the class requirement.
+                sheet.talentTemplate.sizeDelta = new Vector2(sheet.talentTemplate.sizeDelta.x, 110);
+                sheet.talentTemplate.anchoredPosition = new Vector2(sheet.talentTemplate.anchoredPosition.x, -55);
+                hint = new LegacyCareerTalentWindow(root, font, "Chess Player Skill Hint");
+                hint.Root.anchorMin = new Vector2(.035f, .21f);
+                hint.Root.anchorMax = new Vector2(.31f, .63f);
+                aim = LegacyOpeningBusinessView.AddButton("Aim Chess Player Talent", root, font, "",
+                    new Vector2(.035f, .135f), new Vector2(.31f, .203f), Aim);
+                LegacyCareerTalentWindow.FrameButtons(aim);
+                foreach (var button in root.GetComponentsInChildren<Button>(true))
+                    button.navigation = new Navigation { mode = Navigation.Mode.None };
+
+                Button Wire(Transform node, string name, KeyCode key)
+                {
+                    var button = node.GetComponent<Button>();
+                    button.onClick = new Button.ButtonClickedEvent();
+                    node.name = name;
+                    node.gameObject.SetActive(true);
+                    button.interactable = true;
+                    node.GetComponent<Image>().raycastTarget = true;
+                    button.onClick.AddListener(() => { LegacyTitleSettingsView.PlayClick(); Shortcut(key); });
+                    return button;
+                }
+            }
+
+            internal void Show(LegacyPlayerCareer state, LegacyCareerChessFrame paused, LegacyCareerChessBoard battle,
+                int selected, bool isLadder)
+            {
+                career = state;
+                frame = paused;
+                board = battle;
+                ladder = isLadder;
+                sheet.refreshCaptions();
+                root.SetAsLastSibling();
+                root.gameObject.SetActive(true);
+                Resize();
+                switchTeam.GetComponentInChildren<Text>(true).text = Localize("切换队伍", "Switch team");
+                champion.GetComponentInChildren<Text>(true).text = Localize("当前英雄", "Current hero");
+                sheet.nextLevel.text = Localize("下一级", "Next level");
+                sheet.ShowTab(false);
+                Select(selected);
+            }
+
+            internal void Resize()
+            {
+                var size = ((RectTransform)root.parent).rect.size;
+                root.localScale = Vector3.one * Mathf.Min(size.x / 1920f, size.y / 1080f);
+            }
+
+            internal void Hide()
+            {
+                sheet.Hide();
+                career = null;
+                frame = null;
+                board = null;
+                talents = null;
+            }
+
+            internal bool Shortcut(KeyCode key)
+            {
+                if (!Open)
+                    return false;
+                switch (key)
+                {
+                    case KeyCode.Escape:
+                        Hide();
+                        back(index);
+                        break;
+                    case KeyCode.T:
+                        Hide();
+                        showHero(index);
+                        break;
+                    case KeyCode.Space:
+                        sheet.ShowTab(!sheet.talentPanel.gameObject.activeSelf);
+                        ResetPreview();
+                        break;
+                    case KeyCode.Q:
+                        for (int i = 0; i < frame.Pieces.Count; i++)
+                            if (frame.Pieces[i].Side != Piece.Side)
+                            {
+                                Select(i);
+                                break;
+                            }
+                        break;
+                    case KeyCode.LeftArrow:
+                    case KeyCode.RightArrow:
+                        int step = key == KeyCode.LeftArrow ? -1 : 1;
+                        int next = index;
+                        do
+                            next = (next + frame.Pieces.Count + step) % frame.Pieces.Count;
+                        while (frame.Pieces[next].Side != Piece.Side);
+                        if (next != index)
+                            Select(next);
+                        break;
+                }
+                return true;
+            }
+
+            private void Select(int selected)
+            {
+                index = selected;
+                var player = Piece.Participant;
+                var profile = career.ChessProfile(frame, board.Outcome, index, ladder);
+                int count = frame.Pieces.Count(other => other.Side == Piece.Side);
+                int number = frame.Pieces.Take(index).Count(other => other.Side == Piece.Side) + 1;
+                arrows.gameObject.SetActive(count > 1);
+                arrows.GetComponentInChildren<Text>(true).text = Localize($"选手 {number}/{count}", $"Player {number}/{count}");
+                switchTeam.gameObject.SetActive(count < frame.Pieces.Count);
+                sheet.name.text = profile.Name;
+                sheet.nickname.text = profile.Nickname;
+                sheet.club.text = profile.Club;
+                sheet.position.text = LegacyMobaEnglish.LaneNames(Positions)[player.Position];
+                sheet.level.text = profile.Level.ToString();
+                sheet.experience.text = profile.RemainingExperience is int xp ? $"{xp} EXP" : "?";
+                sheet.spirit.text = $"{profile.Spirit:0.#}/";
+                sheet.spiritLimit.text = $"{Piece.SpiritLimit:0.#}";
+                sheet.stress.text = $"{profile.Stress:0.#}/";
+                sheet.stressLimit.text = $"{Piece.StressLimit:0.#}";
+                sheet.FillAbilities(profile.Abilities);
+                sheet.portrait.sprite = sheet.portraitBackground.sprite = player.MemberId < 0 ? sheet.silhouette :
+                    Resources.Load<Sprite>(player.MemberId == 0 ? "PlayerCareer/Qualifier/Artwork/UI_0000_主角" :
+                        $"PlayerCareer/Qualifier/actor_{player.MemberId}") ?? sheet.silhouette;
+
+                var pool = career.ChessHeroPool(player.MemberId, ladder);
+                selectedHero = null;
+                Read(sheet.heroPanel, "HeroPoolText").text = pool.Length == 0 ? Localize("暂无英雄", "No heroes") :
+                    ladder ? Localize("英雄池 · 选择英雄查看技巧", "Hero pool · Select a hero to view skills") :
+                    Localize("英雄池 · 最高星级技巧", "Hero pool · Top skills by star rating");
+                sheet.FillHeroRows(pool.Select(entry => (entry.Hero, entry.Skills[0])), sheet.heroTemplate.rect.height);
+                for (int i = 0; i < pool.Length; i++)
+                {
+                    var entry = pool[i];
+                    var row = sheet.heroRows[i];
+                    row.Find("HeroIcon/select").gameObject.SetActive(entry.Hero == player.HeroId);
+                    var button = row.GetComponent<Button>();
+                    button.onClick = new Button.ButtonClickedEvent();
+                    button.interactable = ladder;
+                    if (!ladder)
+                        continue;
+                    button.onClick.AddListener(() =>
+                    {
+                        if (!Open || !sheet.heroPanel.gameObject.activeSelf)
+                            return;
+                        LegacyTitleSettingsView.PlayClick();
+                        if (selectedHero == button)
+                        {
+                            sheet.heroScroll.StopMovement();
+                            inspectHero(pool.Select(item => item.Hero).ToArray(), entry.Hero);
+                            return;
+                        }
+                        ClearHeroSelection();
+                        selectedHero = button;
+                        var label = Read(row, "HeroIcon/Name");
+                        heroNameColor = label.color;
+                        label.color = new Color32(255, 219, 135, 255);
+                        Read(sheet.heroPanel, "HeroPoolText").text =
+                            Localize("再点所选英雄查看资料", "Click the same hero for details");
+                        hint.Root.gameObject.SetActive(true);
+                        hint.ShowSkillEffect(Read(row, "HeroIcon/Name").text, string.Join("\n", entry.Skills.Select(skill =>
+                            $"{skill.level} ★ {skill.DisplayName}" + (string.IsNullOrEmpty(skill.DisplayEffect) ? "" : " · " + skill.DisplayEffect))));
+                    });
+                }
+                talents = career.ChessOwnedTalents(player.MemberId, ladder);
+                Read(sheet.talentPanel, "TalentText").text = talents.Length == 0 ? Localize("暂无比赛天赋", "No match talents") :
+                    Localize("比赛天赋 · 选择查看效果", "Match talents · Select to view effects");
+                sheet.FillTalents(talents, battle: true);
+                for (int i = 0; i < talents.Length; i++)
+                {
+                    var talent = talents[i];
+                    var row = sheet.talentRows[i];
+                    row.name = $"Chess Player Talent {talent.id}";
+                    if (talent.id == player.TalentId)
+                    {
+                        var title = Read(row, "Name");
+                        title.text += Localize(" · 已装备", " · Equipped");
+                        title.color = new Color32(255, 219, 135, 255);
+                    }
+                    row.Find("Bg").GetComponent<Image>().raycastTarget = true;
+                    row.gameObject.AddComponent<LegacyCareerTalentHint>().Preview = () => Preview(talent);
+                    var button = row.GetComponent<Button>() ?? row.gameObject.AddComponent<Button>();
+                    button.targetGraphic = row.Find("Bg").GetComponent<Image>();
+                    button.navigation = new Navigation { mode = Navigation.Mode.None };
+                    button.onClick = new Button.ButtonClickedEvent();
+                    button.onClick.AddListener(() => Preview(talent));
+                }
+                ResetPreview();
+            }
+
+            private void ClearHeroSelection()
+            {
+                if (selectedHero == null)
+                    return;
+                Read(selectedHero.transform, "HeroIcon/Name").color = heroNameColor;
+                Read(sheet.heroPanel, "HeroPoolText").text = Localize("英雄池 · 选择英雄查看技巧", "Hero pool · Select a hero to view skills");
+                selectedHero = null;
+            }
+
+            private void ResetPreview()
+            {
+                ClearHeroSelection();
+                preview = 0;
+                aim.gameObject.SetActive(false);
+                hint.Root.gameObject.SetActive(false);
+                if (!sheet.talentPanel.gameObject.activeSelf)
+                    return;
+                var first = talents.FirstOrDefault(talent => talent.id == Piece.Participant.TalentId) ?? talents.FirstOrDefault();
+                if (first != null)
+                    Preview(first);
+            }
+
+            private void Preview(LegacyPlayerCareerDraftRules.Talent talent)
+            {
+                if (!Open || !sheet.talentPanel.gameObject.activeSelf)
+                    return;
+                preview = (uint)talent.id;
+                hint.Root.gameObject.SetActive(true);
+                hint.ShowSkillEffect(talent.DisplayName, LegacyCareerChessView.PlayerTalentText(board, index, Piece.Participant, talent));
+                aim.gameObject.SetActive(index == frame.ActiveIndex && Piece.Participant.IsManual &&
+                    !board.IsComplete && preview == board.ActiveTalentId);
+                if (!aim.gameObject.activeSelf)
+                    return;
+                bool enough = Piece.Spirit >= board.ActiveTalentCost;
+                aim.interactable = enough && board.GetLegalTalentTargets().Count > 0;
+                aim.GetComponentInChildren<Text>().text = !enough ? Localize("精神不足", "Not enough spirit") :
+                    aim.interactable ? Localize("返回战棋选择目标", "Resume and select target") : Localize("暂无可选目标", "No valid targets");
+            }
+
+            private void Aim()
+            {
+                if (Open && aim.isActiveAndEnabled && aim.IsInteractable())
+                    target(index, preview);
+            }
         }
 
         private static ScrollRect SetupPool(Transform panel, string name, string rowName, out RectTransform template)
@@ -246,6 +905,7 @@ namespace ESportsClub.Club
 
         private static void FinishPool(ScrollRect scroll, int count, float spacing)
         {
+            scroll.StopMovement();
             scroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, Mathf.Max(scroll.viewport.rect.height, count * spacing));
             LayoutRebuilder.ForceRebuildLayoutImmediate(scroll.content);
             scroll.verticalNormalizedPosition = 1;

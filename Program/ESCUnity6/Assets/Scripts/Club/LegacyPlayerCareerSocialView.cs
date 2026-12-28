@@ -1,54 +1,144 @@
 using System.Linq;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 using UnityEngine;
 using UnityEngine.UI;
-using static ESportsClub.Club.LegacyOpeningBusinessView;
 using static ESportsClub.Club.LegacyOpeningScheduleView;
 
 namespace ESportsClub.Club
 {
     internal sealed class LegacyPlayerCareerSocialView
     {
-        private readonly RectTransform root;
-        private readonly Text rank, fans, empty;
-        private readonly Text[] rows = new Text[10];
+        private readonly RectTransform root, info;
+        private readonly Image shade;
+        private readonly Button back;
+        private readonly Text pay, empty;
+        private readonly ScrollRect scroll;
+        private readonly RectTransform[] rows = new RectTransform[LegacyPlayerCareer.CareerSocialHistoryLimit];
+        private RectTransform story;
 
         internal LegacyPlayerCareerSocialView(Transform parent, Font font)
         {
             root = Rect("Player Career Social", parent, Vector2.zero, Vector2.one);
-            root.gameObject.AddComponent<Image>().color = new Color(.025f, .04f, .057f, .92f);
-            var window = Rect("Player Career Social Window", root, new Vector2(.21f, .10f), new Vector2(.82f, .90f));
-            window.gameObject.AddComponent<Image>().color = new Color(.048f, .073f, .10f);
-            rank = Label("Player Career Social Rank", window, font, "", 28, new Vector2(.06f, .86f),
-                new Vector2(.73f, .97f), TextAnchor.MiddleLeft);
-            fans = Label("Player Career Social Fans", window, font, "", 22, new Vector2(.06f, .76f),
-                new Vector2(.94f, .86f), TextAnchor.MiddleLeft);
-            AddButton("Close Player Career Social", window, font, "关闭", new Vector2(.78f, .87f), new Vector2(.94f, .95f), Hide);
-            empty = Label("Player Career Social Empty", window, font, "暂无动态", 21, new Vector2(.06f, .56f),
-                new Vector2(.94f, .72f), TextAnchor.MiddleLeft);
-            for (int index = 0; index < rows.Length; index++)
-            {
-                float bottom = .666f - index * .067f;
-                rows[index] = Label($"Player Career Social Notice {index}", window, font, "", 20,
-                    new Vector2(.06f, bottom), new Vector2(.94f, bottom + .062f), TextAnchor.MiddleLeft);
-            }
+            shade = root.gameObject.AddComponent<Image>();
+            shade.color = new Color(.025f, .04f, .057f, .92f);
             Hide();
+            var window = Object.Instantiate(Resources.Load<GameObject>("PlayerCareer/FreeTime/UICareerSNSPhone"),
+                root, false).transform;
+            foreach (var label in window.GetComponentsInChildren<Text>(true))
+            {
+                label.font = font;
+                label.supportRichText = false;
+                label.resizeTextMaxSize = label.fontSize;
+                label.resizeTextMinSize = 15;
+                label.resizeTextForBestFit = true;
+            }
+            back = window.Find("BtnClose").GetComponent<Button>();
+            back.name = "Close Player Career Social";
+            var rect = (RectTransform)back.transform;
+            rect.anchoredPosition = new Vector2(0, rect.anchoredPosition.y);
+            back.onClick.AddListener(() => TryClose());
+            info = (RectTransform)window.Find("SNS/Info");
+            pay = Label("Player Career Social Pay", info, font, "", 20,
+                new Vector2(.64f, .875f), new Vector2(.97f, .96f));
+            scroll = window.Find("SNS/Scroll View").GetComponent<ScrollRect>();
+            empty = Label("Player Career Social Empty", scroll.viewport, font, "", 22,
+                new Vector2(.04f, .80f), new Vector2(.96f, .98f));
+            empty.color = Color.black;
+            rows[0] = (RectTransform)scroll.content.Find("Item");
+            for (int i = 1; i < rows.Length; i++)
+                rows[i] = Object.Instantiate(rows[0], scroll.content, false);
+            for (int i = 0; i < rows.Length; i++)
+                rows[i].name = $"Player Career Social Notice {i}";
         }
 
-        internal void Show(LegacyPlayerCareer career)
+        internal void BindStory(RectTransform panel) => story = panel;
+        internal bool IsOpen => root.gameObject.activeInHierarchy;
+        internal void Show(LegacyPlayerCareer career) => Display(career, true);
+        internal void ShowInDialogue(LegacyPlayerCareer career) => Display(career, false);
+
+        private static Text At(Transform parent, string path) => parent.Find(path).GetComponent<Text>();
+
+        private void Display(LegacyPlayerCareer career, bool standalone)
         {
+            if (standalone && story != null)
+                story.gameObject.SetActive(false);
+            shade.enabled = standalone;
+            back.gameObject.SetActive(standalone);
+            At(back.transform, "Text").text = Localize("返回", "Back");
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);
-            rank.text = $"{career.CareerSocialTitle}　Lv. {career.CareerSocialLevel}";
-            string threshold = career.CareerSocialNextLevel == 0 ? "" : $"　下一级 {career.CareerSocialNextLevel} 粉丝";
-            fans.text = $"{career.CareerFans} 粉丝　社交工资 +{(career.CareerSocialLevel - 1) * 100}G{threshold}";
+            At(info, "Title").text = career.CareerSocialTitle;
+            At(info, "LevelBg/Level").text = career.CareerSocialLevel.ToString();
+            At(info, "FansText").text = Localize("粉丝", "Fans");
+            At(info, "Fans").text = career.CareerFans.ToString();
+            At(info, "NextLevelText").text = Localize("下一级", "Next level");
+            At(info, "NextLevel").text = career.CareerSocialNextLevel == 0 ? "—" : career.CareerSocialNextLevel.ToString();
+            int bonus = (career.CareerSocialLevel - 1) * 100;
+            pay.text = Localize($"工资加成\n+{bonus}G", $"Salary bonus\n+{bonus}G");
+
             var posts = career.CareerSocialHistory.ToArray();
             empty.gameObject.SetActive(posts.Length == 0);
-            for (int index = 0; index < rows.Length; index++)
+            empty.text = Localize("暂无动态", "No posts yet.");
+            for (int i = 0; i < rows.Length; i++)
             {
-                rows[index].gameObject.SetActive(index < posts.Length);
-                if (index < posts.Length)
-                    rows[index].text = career.CareerSocialCopy(posts[index]);
+                var row = rows[i];
+                row.gameObject.SetActive(i < posts.Length);
+                if (i < posts.Length)
+                    BindNotice(row, career, posts[i]);
             }
+            scroll.StopMovement();
+            LayoutRebuilder.ForceRebuildLayoutImmediate(scroll.content);
+            scroll.verticalNormalizedPosition = 1;
+        }
+
+        private static void BindNotice(RectTransform row, LegacyPlayerCareer career, LegacyPlayerCareer.CareerSocialNotice notice)
+        {
+            var time = At(row, "Time");
+            time.text = LegacyPlayerCareer.SocialTime(notice);
+            var post = row.Find("Notice");
+            var rank = row.Find("LevelChange");
+            post.gameObject.SetActive(notice.level == 0);
+            rank.gameObject.SetActive(notice.level != 0);
+            float extra = 0;
+            if (notice.level == 0)
+            {
+                var text = At(post, "Text");
+                text.resizeTextForBestFit = false;
+                text.horizontalOverflow = HorizontalWrapMode.Wrap;
+                text.text = career.OutingCopy(LegacyPlayerCareer.SocialPost(notice.post));
+                float height = Mathf.Max(84, Mathf.Ceil(text.preferredHeight));
+                extra = height - 84;
+                text.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
+                var fans = At(post, "Fans");
+                fans.rectTransform.anchoredPosition = new Vector2(-7.2f, -57.4f - extra / 2);
+                string change = notice.change.ToString("+0;-0;0");
+                fans.text = notice.change == 0 ? "" : Localize($"{change} 粉丝",
+                    notice.change is 1 or -1 ? $"{change} fan" : $"{change} fans");
+            }
+            else
+            {
+                At(rank, "Text").text = notice.change > 0 ? Localize("升级到", "Promoted to") : Localize("降级到", "Demoted to");
+                At(rank, "LevelBg/Level").text = notice.level.ToString();
+                At(rank, "Title").text = LegacyPlayerCareer.SocialTitle(notice.level);
+                // The original horizontal layout script sized these around the level badge.
+                At(rank, "Text").rectTransform.sizeDelta = new Vector2(140, 38);
+                ((RectTransform)rank.Find("LevelBg")).anchoredPosition = new Vector2(152, 0);
+                var title = At(rank, "Title").rectTransform;
+                title.anchoredPosition = new Vector2(206, 0);
+                title.sizeDelta = new Vector2(220, 48);
+            }
+            time.rectTransform.anchoredPosition = new Vector2(-2, 57.1f + extra / 2);
+            row.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 163 + extra);
+        }
+
+        internal bool TryClose()
+        {
+            if (!IsOpen || !back.gameObject.activeSelf)
+                return false;
+            Hide();
+            if (story != null)
+                story.gameObject.SetActive(true);
+            return true;
         }
 
         internal void Hide() => root.gameObject.SetActive(false);

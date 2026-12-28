@@ -4,13 +4,16 @@ using System.Globalization;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 using Campaign = ESportsClub.Club.LegacyOpeningStaffRecruitment.Campaign;
 
 namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningMailbox
     {
-        private const string StaffRecruitmentSubject = "职员招聘结果";
+        private static string StaffRecruitmentSubject => Localize("职员招聘结果", "Staff Recruit Result");
+        private Text recruitmentIntro, recruitmentPrompt;
+        private Action refreshRecruitmentDialog;
         private readonly Dictionary<Campaign, LegacyOpeningMailGroup> staffRecruitmentGroups = new();
         private RectTransform staffRecruitmentPaper, staffRecruitmentRows;
         private ScrollRect staffRecruitmentScroll;
@@ -36,12 +39,13 @@ namespace ESportsClub.Club
                         ? "Coach Recruitment Mail" : "Staff Recruitment Mail";
                     var row = (RectTransform)group.transform;
                     row.anchorMin = row.anchorMax = row.pivot = Vector2.up;
-                    group.Initialize("转会", () => OpenStaffRecruitmentMail(campaign));
+                    group.Initialize(Localize("转会", "Transfer"), () => OpenStaffRecruitmentMail(campaign));
                     staffRecruitmentGroups.Add(campaign, group);
                 }
                 DateTime day = league.StaffRecruitment.EndsOn(campaign);
                 string date = day == currentDate.Date ? todayLabel :
                     string.Format(CultureInfo.InvariantCulture, daysAgoFormat, (currentDate.Date - day).Days);
+                group.SetCategoryLabel(Localize("转会", "Transfer"));
                 group.gameObject.SetActive(true);
                 group.Show(true, date, StaffRecruitmentSubject, SecretaryName, SecretaryPortrait);
                 group.SetReadState(campaign.read, selected: false);
@@ -81,8 +85,7 @@ namespace ESportsClub.Club
             var panel = (RectTransform)LegacyOpeningCareerMenu.Instantiate(
                 "UI/Club/staff_recruitment_result", viewport, "Original Staff Recruitment Result", sender.font).transform;
             staffRecruitmentScroll.content = panel;
-            panel.Find("msg").GetComponentInChildren<Text>(true).text =
-                "经过许久的招聘，我们获得了以下一些职员的信息，请挑选适合的职员进行进一步谈判";
+            recruitmentIntro = panel.Find("msg").GetComponentInChildren<Text>(true);
             staffRecruitmentRows = (RectTransform)panel.Find("Items");
             staffRecruitmentTemplate = staffRecruitmentRows.Find("Item (1)");
             staffRecruitmentTemplate.gameObject.SetActive(false);
@@ -93,7 +96,8 @@ namespace ESportsClub.Club
             var confirm = finishStaffRecruitmentDialog.transform.Find("Animation");
             confirm.localScale = Vector3.one;
             confirm.Find("title").GetComponent<Text>().text = "";
-            confirm.Find("content").GetComponent<Text>().text = "确定结束这次招聘吗？";
+            recruitmentPrompt = confirm.Find("content").GetComponent<Text>();
+            refreshRecruitmentDialog = BindCaptions(finishStaffRecruitmentDialog);
             LegacyOpeningCareerMenu.Bind(confirm, "btn/btnCancel", "Cancel Finish Staff Recruitment", () => finishStaffRecruitmentDialog.SetActive(false));
             LegacyOpeningCareerMenu.Bind(confirm, "btn/btnConfirm", "Confirm Finish Staff Recruitment", FinishStaffRecruitment);
 
@@ -113,6 +117,10 @@ namespace ESportsClub.Club
 
         private void BindStaffCandidates(Campaign campaign)
         {
+            refreshRecruitmentDialog();
+            recruitmentIntro.text = Localize("经过许久的招聘，我们获得了以下一些职员的信息，请挑选适合的职员进行进一步谈判",
+                "After recruiting, we've found the following potential staff. Please select those you find fit to negotiate a Contract.");
+            recruitmentPrompt.text = Localize("确定结束这次招聘吗？", "End this recruitment campaign?");
             for (int index = staffRecruitmentRows.childCount - 1; index >= 0; index--)
             {
                 var row = staffRecruitmentRows.GetChild(index);
@@ -136,7 +144,7 @@ namespace ESportsClub.Club
                 bool hired = model.IsHired(id, currentDate);
                 var sign = LegacyOpeningCareerMenu.Bind(row, "Signup", "Open Staff Candidate Contract",
                     () => StaffCandidateRequested?.Invoke(campaign, id));
-                sign.GetComponentInChildren<Text>(true).text = hired ? "已招聘" : "招聘";
+                sign.GetComponentInChildren<Text>(true).text = hired ? Localize("已招聘", "Recruited") : Localize("招聘", "Recruit");
                 sign.interactable = !hired && !campaign.finished;
                 LegacyOpeningCareerMenu.Bind(row, "Details", "Inspect Staff Candidate",
                     () => StaffCandidateRequested?.Invoke(campaign, id));
@@ -146,7 +154,7 @@ namespace ESportsClub.Club
             LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)staffRecruitmentRows.parent);
             staffRecruitmentScroll.verticalNormalizedPosition = 1;
             finishStaffRecruitment.interactable = !campaign.finished;
-            finishStaffRecruitment.GetComponentInChildren<Text>(true).text = campaign.finished ? "确定" : "结束招聘";
+            finishStaffRecruitment.GetComponentInChildren<Text>(true).text = campaign.finished ? Localize("确定", "OK") : Localize("结束招聘", "End Recruiting");
             finishStaffRecruitment.transform.GetChild(1).gameObject.SetActive(!campaign.finished);
         }
 

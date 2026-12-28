@@ -2743,6 +2743,16 @@ MonoBehaviour:
   list: {fileID: 11435680}
   messageScroll: {fileID: 11436186}
   groupTemplate: {fileID: 11448194}
+  seasonTrophies:
+  - {fileID: 21300218, guid: 5d99c83fc9d14064d88177273bbeb0cd, type: 3}
+  - {fileID: 21300216, guid: 5d99c83fc9d14064d88177273bbeb0cd, type: 3}
+  - {fileID: 21300214, guid: 5d99c83fc9d14064d88177273bbeb0cd, type: 3}
+  - {fileID: 21300224, guid: 5d99c83fc9d14064d88177273bbeb0cd, type: 3}
+  - {fileID: 21300222, guid: 5d99c83fc9d14064d88177273bbeb0cd, type: 3}
+  - {fileID: 21300220, guid: 5d99c83fc9d14064d88177273bbeb0cd, type: 3}
+  - {fileID: 21300230, guid: 5d99c83fc9d14064d88177273bbeb0cd, type: 3}
+  - {fileID: 21300228, guid: 5d99c83fc9d14064d88177273bbeb0cd, type: 3}
+  - {fileID: 21300226, guid: 5d99c83fc9d14064d88177273bbeb0cd, type: 3}
   message: {fileID: 151060}
   sharedSubject: {fileID: 11477516}
   welcomeLayout: {fileID: 224640285822691454}

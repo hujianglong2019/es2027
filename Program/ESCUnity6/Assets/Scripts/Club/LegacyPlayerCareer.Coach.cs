@@ -32,6 +32,58 @@ namespace ESportsClub.Club
         private static CoachDialogue coachDialogue;
         internal static CoachDialogue OriginalCoach => coachDialogue ??= JsonUtility.FromJson<CoachDialogue>(
             Resources.Load<TextAsset>("PlayerCareer/Training/career_coach").text);
+        // Local English for career_coach.json. Resolve the template before actor substitution.
+        internal static string CoachCopy(string original)
+        {
+            // The coach scouts the fixture roster. Before the qualifier the calendar card shows a different team.
+            if (original == "下一场比赛的对手是IGG")
+                return LegacyTitleGameSettings.Localize("今天咱们研究一下{nextmatch:team}。", "Let's study {nextmatch:team} today.");
+            if (original == "只有赢得这场比赛我们才有资格参加地区赛预选赛")
+                return LegacyTitleGameSettings.Localize("这队不好对付，咱们得提前做准备。", "They're tough. We need to be ready.");
+            if (original == "大伙过来一下，我们准安排训练赛了。")
+                return LegacyTitleGameSettings.Localize("大伙过来一下，咱们准备打训练赛了。", "Gather round, everyone. We're getting ready for a scrim.");
+            return LegacyTitleGameSettings.English ? EnglishCoachCopy(original) : original;
+        }
+
+        private static string EnglishCoachCopy(string original) => original switch
+        {
+            "哦?有什么事吗？" => "What's on your mind?",
+            "交谈" => "Chat",
+            "赛前准备" => "Match preparation",
+            "今晚进行天梯练习" => "Play ranked tonight",
+            "今晚进行战队训练赛" => "Scrim tonight",
+            "开发新的英雄技巧" => "Develop hero skills",
+            "没什么" => "Nothing",
+            "退役前我也是有过很多亮眼表现的，可惜......" => "I had my share of highlights before I retired. If only…",
+            "现在全看你们的表现了。" => "Now it's up to you.",
+            "我们一起看看他们战队的情况吧" => "Let's take a look at their roster.",
+            "了解了吧，他们挺强的，比赛还有一段时间，我们好好准备吧！" =>
+                "See what we're up against? They're strong, but we still have time to prepare.",
+            "没问题。你先登录MOBA。" => "Sure. Log in to MOBA first.",
+            "好的，我马上过来！" => "I'll be right there!",
+            "我现在有事，下次来找你！" => "I'm busy now. Maybe next time!",
+            "似乎被{npc:16:name}邀请吃饭了，有时间的话，去{base}找他吧。" =>
+                "{npc:16:name} invited you to dinner. Meet him at {base} when you're free.",
+            "{player:nickname}要吃饭了，一起吗？" => "{player:nickname}, want to grab dinner?",
+            "{npc:16:name}好像找你有什么事情要谈，有时间的话去{base}找他吧。" =>
+                "{npc:16:name} wants to talk. Stop by {base} when you can.",
+            "有时间要不要出来放松一下？" => "Want to go out and unwind?",
+            "毕竟训练还是挺累的，不是吗？" => "Training takes it out of you, doesn't it?",
+            "{npc:16:name}似乎心事重重，有时间的话去{base}找他吧。" =>
+                "Something's weighing on {npc:16:name}. Visit him at {base} when you can.",
+            "喝酒吗，{npc:16:name}？" => "Want a drink, {npc:16:name}?",
+            "或许……还能聊一聊，稍微放松一下。" => "Maybe we could talk and relax for a bit.",
+            "被{npc:16:name}请吃饭了，有时间的话就去{base}找他吧。" =>
+                "{npc:16:name} offered to buy you dinner. Meet him at {base} when you're free.",
+            "有时间吗？" => "Got a minute?",
+            "请你吃烧烤，有时间就来找我吧。" => "Barbecue's on me. Come by when you're free.",
+            "{npc:16:name}心情不是很好，有时间的话就去{base}找他吧。" =>
+                "{npc:16:name} is feeling down. Visit him at {base} when you can.",
+            "心情不好。" => "It's been a rough day.",
+            "来喝酒吧，尽快。" => "Come have a drink with me as soon as you can.",
+            _ => original
+        };
+
         internal int CoachRelationLevel => current.calendar.coach.relationLevel;
         internal bool CoachAppointmentAvailable => PendingCoachAppointment != null;
         internal CoachInvitation PendingCoachAppointment

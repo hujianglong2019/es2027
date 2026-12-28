@@ -14,6 +14,9 @@ namespace ESportsClub.Club
         private static readonly Vector3 StageOrigin = new Vector3(-3000, -1500, 3000);
         private static readonly Color MoveColor = new Color(0, .904f, .985f, .373f);
         private static readonly Color AttackColor = new Color(1f, .2f, .26f, .48f);
+        private static readonly Color RangeColor = new Color(1f, .27f, .24f, .16f);
+        private static readonly Color AreaColor = new Color(1f, .85f, .18f, .34f);
+        private static readonly Color FocusColor = new Color(1f, .95f, .48f, .96f);
         private static readonly Color PathColor = new Color(.94f, .78f, .33f, .72f);
 
         private readonly GameObject stage;
@@ -24,8 +27,13 @@ namespace ESportsClub.Club
         private readonly Sprite tileOutline, shadow, targetZone, redTower, blueTower;
         private readonly Dictionary<int, Sprite> heroSprites = new Dictionary<int, Sprite>();
         private readonly Dictionary<Vector2Int, SpriteRenderer> marks = new Dictionary<Vector2Int, SpriteRenderer>();
+        private GameObject dangerZones;
         private SpriteRenderer[] heroes;
         private SpriteRenderer[] rings;
+        private SpriteRenderer towerPortrait;
+        private const float DefaultYaw = -182.1f, NearDistance = 15f, FarDistance = 20f;
+        private float yaw, distance, overviewDistance;
+        private Vector3 center, focus;
         private Vector3 gridOrigin;
         private int width, height;
         private GameObject content;
@@ -73,7 +81,7 @@ namespace ESportsClub.Club
 
         internal int TerrainCellCount { get; private set; }
 
-        internal void Build(LegacyCareerChessFrame frame)
+        internal void Build(LegacyCareerChessFrame frame, LegacyCareerChessBoard battle)
         {
             if (content != null)
             {
@@ -86,12 +94,13 @@ namespace ESportsClub.Club
             float originX = -(width / 2) + .5f, originZ = -(height / 2) + .5f;
             gridOrigin = StageOrigin + new Vector3(originX, 0, originZ);
 
-            camera.transform.rotation = Quaternion.Euler(33.725f, -182.1f, 0);
-            float distance = Mathf.Max(15.3f, width * 1.52f, height * 1.95f);
-            var center = Point(new Vector2((width - 1) * .5f, (height - 1) * .5f), .36f);
-            camera.transform.position = center - camera.transform.forward * distance;
+            overviewDistance = Mathf.Clamp(Mathf.Max(width * 1.52f, height * 1.95f), 15.3f, FarDistance);
+            focus = center = Point(new Vector2((width - 1) * .5f, (height - 1) * .5f), .36f);
+            towerPortrait = null;
 
             var board = NewObject("Original Grass, Dirt and Obstacle Meshes", content.transform, StageOrigin).transform;
+            dangerZones = NewObject("Career Chess Danger Zones", board, StageOrigin);
+            dangerZones.SetActive(false);
             TerrainCellCount = 0;
             Vector2Int? tower = null;
             for (int y = -3; y < height + 3; y++)
@@ -113,6 +122,13 @@ namespace ESportsClub.Club
                     if (!border)
                         Surface("Original Board Cell Outline", board, tileOutline, Point(cell, .012f), .84f,
                             new Color(.319f, .904f, .173f, .55f));
+                    if (tile == LegacyCareerChessTile.Ground && battle.InDanger(cell))
+                    {
+                        bool towerRange = battle.InTowerRange(cell);
+                        Surface(towerRange ? "Tower Range" : "Defender Zone", dangerZones.transform,
+                            tileOutline, Point(cell, .052f), .98f, towerRange
+                                ? new Color(1f, .1f, .12f, .98f) : new Color(1f, .53f, .05f, .98f));
+                    }
                     if (isTower && !tower.HasValue)
                         tower = cell;
                     if (obstacle || border && variant % 13 == 0)
@@ -127,7 +143,7 @@ namespace ESportsClub.Club
             {
                 var coordinate = new Vector2(tower.Value.x + .5f, tower.Value.y + .5f);
                 Surface("Original Tower Shadow", board, shadow, Point(coordinate, .016f), 1.5f, Color.white);
-                Billboard("Original Defense Tower", board, frame.AttackingSide == 0 ? redTower : blueTower,
+                towerPortrait = Billboard("Original Defense Tower", board, frame.AttackingSide == 0 ? redTower : blueTower,
                     Point(coordinate, .81f), 1.46f, Color.white);
             }
 
@@ -142,10 +158,58 @@ namespace ESportsClub.Club
                 rings[index] = Surface($"Career Chess Side Marker {piece.Side} {piece.Participant.Position}", pieces, targetZone,
                     Point(piece.Location, .029f), .78f, SideColor(piece.Side, .75f));
             }
+            ResetView();
+        }
+
+        internal void ResetView()
+        {
+            yaw = DefaultYaw;
+            distance = overviewDistance;
+            PositionCamera();
+        }
+
+        internal void AdjustView(float degrees, float scroll)
+        {
+            yaw = (yaw + degrees) % 360f;
+            distance = Mathf.Clamp(distance - scroll * .5f, NearDistance, FarDistance);
+            PositionCamera();
+        }
+
+        private void PositionCamera()
+        {
+            var rotation = Quaternion.Euler(33.725f, yaw, 0);
+            float follow = Mathf.InverseLerp(overviewDistance, NearDistance, distance);
+            var target = Vector3.Lerp(center, focus, follow);
+            camera.transform.SetPositionAndRotation(target - rotation * Vector3.forward * distance, rotation);
+
+            // A quarter turn puts the long side along the sight line. Fit the near
+            // edge and far HP bars between the action row and the danger banner.
+            float tangent = Mathf.Tan(15f * Mathf.Deg2Rad);
+            var inverse = Quaternion.Inverse(rotation);
+            for (int x = -1; x <= 1; x += 2)
+                for (int z = -1; z <= 1; z += 2)
+                {
+                    var corner = new Vector3(x * width * .5f, 0, z * height * .5f);
+                    var floor = inverse * (corner - Vector3.up * .36f);
+                    var bar = inverse * (corner + Vector3.up * .83f);
+                    tangent = Mathf.Max(tangent, -floor.y / (.56f * (overviewDistance + floor.z)));
+                    tangent = Mathf.Max(tangent, bar.y / (.52f * (overviewDistance + bar.z)));
+                }
+            camera.fieldOfView = Mathf.Lerp(2f * Mathf.Atan(tangent) * Mathf.Rad2Deg, 30f, follow);
+            foreach (var hero in heroes)
+                hero.transform.rotation = rotation;
+            if (towerPortrait != null)
+                towerPortrait.transform.rotation = rotation;
         }
 
         internal void RenderPieces(LegacyCareerChessFrame frame, Func<LegacyCareerChessPiece, bool> alive)
         {
+            if (frame.ActivePiece != null)
+            {
+                focus = Point(frame.ActivePiece.Location, .36f);
+                if (distance < overviewDistance)
+                    PositionCamera();
+            }
             for (int index = 0; index < frame.Pieces.Count; index++)
             {
                 var piece = frame.Pieces[index];
@@ -161,15 +225,56 @@ namespace ESportsClub.Club
             }
         }
 
-        internal void Highlight(IReadOnlyList<Vector2Int> cells, bool attacking, IReadOnlyList<Vector2Int> path = null)
+        internal void HighlightMoves(IReadOnlyList<Vector2Int> cells, IReadOnlyList<Vector2Int> path, bool showDanger)
         {
+            dangerZones.SetActive(showDanger);
+            foreach (var hero in heroes)
+                hero.color = Color.white;
             foreach (var mark in marks.Values)
                 mark.gameObject.SetActive(false);
             foreach (var cell in cells)
-                ShowMark(cell, attacking ? AttackColor : MoveColor);
+                ShowMark(cell, MoveColor);
             if (path != null)
                 foreach (var step in path)
                     ShowMark(step, PathColor);
+        }
+
+        internal void HighlightSkill(LegacyCareerChessFrame frame, float? range, IReadOnlyList<Vector2Int> targets,
+            Vector2Int? focus, float area, IReadOnlyList<Vector2Int> recipients)
+        {
+            dangerZones.SetActive(false);
+            foreach (var mark in marks.Values)
+                mark.gameObject.SetActive(false);
+            if (range.HasValue)
+                Shade(frame.ActivePiece.Location, range.Value, RangeColor);
+            if (focus.HasValue && area > 0)
+                Shade(focus.Value, area, AreaColor);
+            for (int i = 0; i < heroes.Length; i++)
+            {
+                var piece = frame.Pieces[i];
+                if (!piece.IsAlive)
+                    continue;
+                bool selectable = targets.Contains(piece.Location);
+                heroes[i].color = selectable || recipients.Contains(piece.Location) ? Color.white :
+                    new Color(.45f, .45f, .45f);
+                if (selectable)
+                    ShowMark(piece.Location, piece.Side == frame.ActivePiece.Side ? MoveColor : AttackColor);
+            }
+            foreach (var cell in recipients)
+                ShowMark(cell, PathColor);
+            if (focus.HasValue)
+                ShowMark(focus.Value, FocusColor);
+        }
+
+        private void Shade(Vector2Int center, float radius, Color color)
+        {
+            for (int x = 0; x < width; x++)
+                for (int y = 0; y < height; y++)
+                {
+                    var cell = new Vector2Int(x, y);
+                    if ((cell - center).sqrMagnitude <= radius * radius)
+                        ShowMark(cell, color);
+                }
         }
 
         internal bool TryPick(Vector2 viewport, out Vector2Int cell)
@@ -187,6 +292,19 @@ namespace ESportsClub.Club
         }
 
         internal Vector2 Viewport(Vector2Int cell, float elevation) => camera.WorldToViewportPoint(Point(cell, elevation));
+
+        internal bool ContainsPortrait(int index, Vector2 point)
+        {
+            // The portrait faces the camera, so its projected bounds stay axis aligned.
+            // A fixed viewport tolerance would pick empty space at the far end of the board.
+            var hero = heroes[index];
+            if (hero.sprite == null)
+                return false;
+            var bounds = hero.sprite.bounds;
+            Vector2 min = camera.WorldToViewportPoint(hero.transform.TransformPoint(bounds.min));
+            Vector2 max = camera.WorldToViewportPoint(hero.transform.TransformPoint(bounds.max));
+            return point.x >= min.x && point.x <= max.x && point.y >= min.y && point.y <= max.y;
+        }
 
         internal Sprite Hero(int id)
         {

@@ -11,6 +11,19 @@ namespace ESportsClub.Club
         [SerializeField] private RectTransform currentMask, potentialMask;
         private bool expanded;
 
+        // Extracted match panels keep the original images and masks without UIOverallStar.
+        internal static LegacyRosterStars Bind(Transform strip)
+        {
+            if (strip.TryGetComponent<LegacyRosterStars>(out var existing))
+                return existing;
+            var stars = strip.gameObject.AddComponent<LegacyRosterStars>();
+            stars.currentMask = (RectTransform)strip.Find("starMask");
+            stars.potentialMask = (RectTransform)strip.Find("bg");
+            stars.currentStar = stars.currentMask.Find("star").GetComponent<Image>();
+            stars.potentialStar = stars.potentialMask.Find("bgStar").GetComponent<Image>();
+            return stars;
+        }
+
         internal void Show(float potential, float current)
         {
             if (!expanded)

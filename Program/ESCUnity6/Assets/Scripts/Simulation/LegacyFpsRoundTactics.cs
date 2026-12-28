@@ -60,6 +60,7 @@ namespace ESportsClub.Simulation
 
         // A command's tick counts completed simulation steps. Pausing the UI does not move this clock.
         public int ElapsedTicks { get; private set; }
+        internal int CurrentFirstTeamTacticId { get; private set; }
         public IReadOnlyList<LegacyFpsTacticCommand> TacticCommands { get; }
         public bool CanSetNextRoundPlan => !winner.HasValue;
         public bool CanSetOpeningRoundPlan => ElapsedTicks == 0;
@@ -82,6 +83,10 @@ namespace ESportsClub.Simulation
 
         public IReadOnlyList<LegacyFpsTacticOption> GetNextRoundTactics(int side) => GetRoundTactics(side, false);
 
+        internal bool CanReuseFirstTeamTactic(LegacyFpsRoundResult round, int tacticId) =>
+            roundEnded && CanSetNextRoundPlan && round.FirstOnDefense == IsNextRoundDefense(0) &&
+            GetNextRoundTactics(0).Any(option => option.Id == tacticId);
+
         internal IReadOnlyList<LegacyFpsTacticOption> GetRoundTactics(int side, bool openingRound)
         {
             ValidateSide(side);
@@ -99,18 +104,30 @@ namespace ESportsClub.Simulation
 
         public LegacyFpsTacticOption GetNextRoundTactic(int side) => GetRoundTactic(side, false);
 
-        internal LegacyFpsTacticOption GetRoundTactic(int side, bool openingRound)
+        internal LegacyFpsTacticOption GetRoundTactic(int side, bool openingRound) =>
+            PreviewRoundTactic(side, openingRound, automatic: false);
+
+        internal LegacyFpsTacticOption PreviewRoundTactic(int side, bool openingRound, bool automatic)
         {
             ValidateSide(side);
             if (!(openingRound ? CanSetOpeningRoundPlan : CanSetNextRoundPlan))
                 return null;
             bool defense = IsRoundDefense(side, openingRound);
-            int tacticId = openingRound ? openingPlans[side]?.TacticId ?? openingTactics[side] :
-                ResolveTactic(side, defense, nextPlans[side]?.TacticId).id;
+            int? selected = automatic ? null : GetPendingRoundPlan(side, openingRound)?.TacticId;
+            int tacticId = openingRound ? selected ?? openingTactics[side] : ResolveTactic(side, defense, selected).id;
             foreach (LegacyFpsTacticOption option in Battlefield.GetTacticOptions(defense))
                 if (option.Id == tacticId)
                     return option;
             throw new InvalidOperationException("The selected FPS tactic is not in the map catalog.");
+        }
+
+        internal float? PlanningPower(int side, int tacticId, bool openingRound)
+        {
+            var current = GetCurrentTacticPower(side, tacticId);
+            // RoundInit has already spent the default opening route. Show its pre-use power
+            // until the opening choice is applied, just as ApplyOpeningRoundPlans does.
+            return openingRound && CanSetOpeningRoundPlan && current.HasValue && openingTactics[side] == tacticId
+                ? roundTacticPower[side] : current;
         }
 
         public LegacyFpsTacticCommand GetPendingNextRoundPlan(int side) => GetPendingRoundPlan(side, false);
@@ -158,41 +175,49 @@ namespace ESportsClub.Simulation
             for (int side = 0; side < teams.Length; side++)
             {
                 var plan = openingPlans[side];
-                if (plan == null)
+                if (plan == null && rules < LegacyFpsRulesVersion.V13)
                     continue;
                 openingPlans[side] = null;
                 int originalTactic = openingTactics[side];
-                if (plan.TacticId is int chosen && chosen != originalTactic)
+                bool defense = side == defenseSide;
+                if (plan?.TacticId is int chosen && chosen != originalTactic)
                 {
                     // Constructor initialization has already debited the default opening tactic.
                     // Replace that use so only the selected route spends proficiency.
                     if (currentTacticPowers[side].ContainsKey(originalTactic) && roundTacticPower[side] is float before)
                         currentTacticPowers[side][originalTactic] = before;
-                    var tactic = Battlefield.GetTactic(plan.IsDefense, chosen);
+                    var tactic = Battlefield.GetTactic(defense, chosen);
                     UseTacticPower(side, tactic.id);
                     tacticNames[side] = tactic.name;
+                    if (side == 0)
+                        CurrentFirstTeamTacticId = tactic.id;
                     foreach (var player in teams[side])
                         player.Orders = tactic.players[player.Slot].orders;
                 }
-                if (plan.Equipment != null)
+                if (plan?.Equipment != null)
                 {
-                    var custom = CaptureEquipmentDraft(side, plan.IsDefense, reset: false);
+                    var custom = CaptureEquipmentDraft(side, defense, reset: false);
                     if (!custom.TryReplace(plan.Equipment))
                         throw new InvalidOperationException("The opening FPS loadout no longer matches the frozen pistol round.");
-                    ApplyCustomEquipment(side, plan.IsDefense, custom);
+                    ApplyCustomEquipment(side, defense, custom);
                 }
-                else
+                else if (rules != LegacyFpsRulesVersion.V12 || plan.BuyMode != LegacyFpsBuyMode.Auto)
                 {
-                    foreach (var player in teams[side])
-                    {
-                        int cash = player.Money;
-                        BuyRoundEquipment(player, plan.IsDefense, true, plan.BuyMode);
-                        player.RoundSpend = cash - player.Money;
-                        player.TotalSpend += player.RoundSpend;
-                    }
+                    LegacyFpsBuyMode purchase = ResolvePurchaseMode(side, plan?.BuyMode ?? LegacyFpsBuyMode.Auto);
+                    if (rules >= LegacyFpsRulesVersion.V14)
+                        BuyTeamRoundEquipment(side, defense, purchase);
+                    else
+                        foreach (var player in teams[side])
+                        {
+                            int cash = player.Money;
+                            BuyRoundEquipment(player, defense, true, purchase);
+                            player.RoundSpend = cash - player.Money;
+                            player.TotalSpend += player.RoundSpend;
+                        }
                 }
                 startingEquipment[side] = teams[side].Sum(EquipmentValue);
-                events.Add(new LegacyFpsMatchEvent(LegacyFpsMatchEventKind.TacticApplied, side, -1, -1, -1, plan: plan));
+                if (plan != null)
+                    events.Add(new LegacyFpsMatchEvent(LegacyFpsMatchEventKind.TacticApplied, side, -1, -1, -1, plan: plan));
             }
         }
 

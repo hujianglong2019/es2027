@@ -41,7 +41,7 @@ namespace ESportsClub.Club
                 string date = statement.Day == currentDate.Date ? todayLabel :
                     string.Format(CultureInfo.InvariantCulture, daysAgoFormat, (currentDate - statement.Day).Days);
                 group.gameObject.SetActive(true);
-                group.Show(true, date, LegacyOpeningFacilityMaintenance.Subject, SecretaryName, SecretaryPortrait);
+                group.Show(true, date, LegacyTitleGameSettings.Localize(LegacyOpeningFacilityMaintenance.Subject, "Monthly facility upkeep"), SecretaryName, SecretaryPortrait);
                 group.SetReadState(statement.IsRead, selected: false);
             }
         }
@@ -64,10 +64,10 @@ namespace ESportsClub.Club
                 if (i < statement.Lines.Count)
                 {
                     var line = statement.Lines[i];
-                    SetFinanceAmount(SetFinanceLine(row, LegacyOpeningFacilityCatalog.Name(line.RoomId)), -line.Cost);
+                    SetFinanceAmount(SetFinanceLine(row, LegacyOpeningFacilityCatalog.DisplayName(line.RoomId)), -line.Cost);
                 }
                 else if (i < count)
-                    SetFinanceAmount(SetFinanceLine(row, "总计"), -statement.Amount);
+                    SetFinanceAmount(SetFinanceLine(row, LegacyTitleGameSettings.Localize("总计", "Total")), -statement.Amount);
             }
 
             bool changed = !statement.IsRead;
@@ -76,7 +76,7 @@ namespace ESportsClub.Club
                 changed |= league.FacilityMaintenance.TryPay(statement, currentDate);
 
             maintenancePaper.gameObject.SetActive(true);
-            ResetFinanceMailScroll(maintenanceScroll);
+            RefreshFinanceMailTitle(maintenanceScroll);
             RefreshMaintenanceConfirmation();
             if (changed)
                 FacilityMaintenanceChanged?.Invoke();
@@ -86,8 +86,6 @@ namespace ESportsClub.Club
         {
             maintenancePaper = CreateMailPaper("Original Facility Maintenance Content");
             maintenanceScroll = CreateFinanceMailScroll(maintenancePaper, "Original Content_Finance 101");
-            maintenanceScroll.content.Find("information").GetComponent<Text>().text =
-                "你可以通过建造和升级设施发展你的俱乐部。每一级的基地包含了不同的设施房间，每个设施都有它自己的功能，当你设施升级后就可以使用。你可以通过提升等级使得它们更加有效。一些特殊的选项将在高等级中可用。";
             maintenanceRows.Add(maintenanceScroll.content.Find("Items/item"));
             confirmMaintenance = CreateFinanceMailConfirmation(maintenancePaper, "Confirm Facility Maintenance", PayFacilityMaintenance);
         }
@@ -103,6 +101,17 @@ namespace ESportsClub.Club
         private void RefreshMaintenanceConfirmation()
         {
             SetFinanceMailConfirmation(confirmMaintenance, !showingMaintenance.IsPaid);
+            var bill = showingMaintenance;
+            string issued = LegacyTitleGameSettings.FormatDate(bill.Day);
+            string status = bill.PaidOn is { } paid
+                ? LegacyTitleGameSettings.Localize("已支付 ", "Paid ") + LegacyTitleGameSettings.FormatDate(paid)
+                : LegacyTitleGameSettings.Localize("待支付，确认后扣款", "Unpaid · Confirm to pay");
+            maintenanceScroll.content.Find("information").GetComponent<Text>().text =
+                LegacyTitleGameSettings.Localize($"出票 {issued} · {status}\n按出票日已完工的房间等级计费，基地免收维护费。",
+                    $"Issued {issued} · {status}\nBased on room levels completed by the issue date. The base is exempt.");
+            confirmMaintenance.transform.GetChild(0).GetComponent<Text>().text = bill.IsPaid
+                ? LegacyTitleGameSettings.Localize("已支付", "Paid") : LegacyTitleGameSettings.Localize("确认支付", "Pay now");
+            ResetFinanceMailScroll(maintenanceScroll);
             maintenanceGroups[showingMaintenance].SetReadState(read: true, selected: true);
             RefreshUnreadCount();
         }

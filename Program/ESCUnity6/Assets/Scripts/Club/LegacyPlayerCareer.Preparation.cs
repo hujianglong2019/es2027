@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using ESportsClub.Simulation;
 
 namespace ESportsClub.Club
 {
@@ -92,6 +93,58 @@ namespace ESportsClub.Club
             return (MemberIdFor(side, position) == 0 ? PlayerTalents(current, talents) : talents).ToArray();
         }
 
+        internal readonly struct ChessMemberProfile
+        {
+            internal string Name { get; }
+            internal string Nickname { get; }
+            internal string Club { get; }
+            internal int Level { get; }
+            internal int? RemainingExperience { get; }
+            internal IReadOnlyList<float> Abilities { get; }
+            internal float Spirit { get; }
+            internal float Stress { get; }
+
+            internal ChessMemberProfile(LegacyPlayerCareer career, LegacyCareerChessPiece piece,
+                LegacyCareerChessParticipantResult result, bool ladder)
+            {
+                var player = piece.Participant;
+                int id = player.MemberId;
+                Level = player.Combat.RoleLevel.Value;
+                Spirit = result?.Spirit ?? piece.Spirit;
+                Stress = result?.Stress ?? piece.Stress;
+                // UICareerTeamMember masks ladder NPCs, but shows their matched role level.
+                // The radar reads the configured role, not a hero's stats or stress-adjusted combat values.
+                if (ladder && id != 0)
+                {
+                    var npc = career.EveningOpponents.SelectMany(team => team.members).First(role => role.id == -id);
+                    Nickname = "???";
+                    Name = Club = "?";
+                    RemainingExperience = null;
+                    Abilities = npc.baseAbility.Select((value, i) => value + npc.addAbilityPerLevel[i] * (npc.level - 1)).ToArray();
+                    return;
+                }
+                var member = career.PracticeMember(id);
+                Name = id == 0 ? career.PlayerName : id > 0 ? career.ActorName(id) : member.name;
+                Nickname = id == 0 ? career.PlayerNickname : member.nickname;
+                Club = id >= 0 ? career.TeamName : career.ActivePracticeOpponent.name;
+                Abilities = career.CareerMatchAttributes(member, Level).Ability;
+                float experience = id < 0 ? 0 : career.LadderMemberProgress(id).Experience;
+                RemainingExperience = Math.Max(0, (int)Math.Ceiling(ExperienceForLevel(Level) - experience));
+            }
+        }
+
+        internal ChessMemberProfile ChessProfile(LegacyCareerChessFrame frame, LegacyCareerChessOutcome outcome,
+            int index, bool ladder) => new(this, frame.Pieces[index], outcome?.Participants[index], ladder);
+
+        internal LegacyPlayerCareerDraftRules.Talent[] ChessOwnedTalents(int member, bool ladder)
+        {
+            int role = member == 0 ? PlayerRole.id : ladder ? -member : PracticeMember(member).role;
+            var starter = StarterTalents(current, LegacyPlayerCareerDraftRules.GetRole(role));
+            // Early ladder journals predate relationship rewards. Keep their original pool on reload.
+            bool includeRewards = member == 0 && (!ladder || ActiveLadderAttempt.relationRules > 0);
+            return (includeRewards ? PlayerTalents(current, starter) : starter).ToArray();
+        }
+
         private static IEnumerable<LegacyPlayerCareerDraftRules.Talent> StarterTalents(Checkpoint save,
             LegacyPlayerCareerDraftRules.SourceRole role) => LegacyPlayerCareerDraftRules.StarterTalents(role, save.starterTalentVersion);
 
@@ -101,6 +154,15 @@ namespace ESportsClub.Club
                 .Distinct().Select(LegacyPlayerCareerDraftRules.AuthoredRelationTalent).Where(talent => talent != null))
                 .GroupBy(talent => talent.id).Select(group => group.First());
 
+        internal static string TalentRequirement(LegacyPlayerCareerDraftRules.Talent talent)
+        {
+            bool english = LegacyTitleGameSettings.English;
+            var classes = english ? EnglishTrainingClasses : TrainingHeroClasses;
+            string required = string.Join(english ? " + " : "和", talent.characters.Where(id => id != 0).Distinct()
+                .Select(id => (uint)id < classes.Length ? classes[id] : $"#{id}"));
+            return required.Length == 0 ? "" : english ? $"Requires {required}" : $"需要{required}英雄";
+        }
+
         internal bool PracticeTalentEligible(LegacyPlayerCareerDraftRules.Talent talent, int heroId) =>
             MeetsHeroRequirement(talent, heroId);
 
@@ -108,9 +170,13 @@ namespace ESportsClub.Club
         {
             if (MemberIdFor(side, position) == 0 && current.practice.talentChanged)
                 return current.practice.talent;
-            int hero = PracticePick(side, position).HeroId;
+            return DefaultPracticeTalent(side, position, PracticePick(side, position).HeroId)?.id ?? 0;
+        }
+
+        internal LegacyPlayerCareerDraftRules.Talent DefaultPracticeTalent(int side, int position, int hero)
+        {
             // All authored starting roles in this first practice own one talent.
-            return StarterTalents(current, RoleFor(side, position)).FirstOrDefault(t => MeetsHeroRequirement(t, hero))?.id ?? 0;
+            return StarterTalents(current, RoleFor(side, position)).FirstOrDefault(t => MeetsHeroRequirement(t, hero));
         }
 
         internal bool SetPracticeTalent(int position, int talent)
@@ -228,6 +294,13 @@ namespace ESportsClub.Club
                 }).ToArray();
             }
         }
+
+        internal (float[] Ability, float SpiritLimit, float StressLimit) TeamMemberAttributes(int member) =>
+            CareerMatchAttributes(PracticeMember(member), SettledMemberLevel(member));
+
+        internal LegacyPlayerCareerDraftRules.DraftSkill[] TeamMemberSkills(int member) => member == 0
+            ? ActiveResearchSkills(current, PlayerRole.id).ToArray()
+            : LegacyPlayerCareerDraftRules.GetRole(PracticeMember(member).role).skills;
 
         private (float[] Ability, float SpiritLimit, float StressLimit) CareerMatchAttributes(PracticePlayer member, int level)
         {

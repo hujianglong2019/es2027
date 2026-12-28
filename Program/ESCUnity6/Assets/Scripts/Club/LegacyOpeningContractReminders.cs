@@ -16,6 +16,14 @@ namespace ESportsClub.Club
             public bool confirmed;
 
             internal DateTime Day => new(dayTicks);
+
+            internal bool TryConfirm()
+            {
+                if (confirmed)
+                    return false;
+                confirmed = true;
+                return true;
+            }
         }
 
         private readonly List<ContractReminder> contractReminders = new();

@@ -45,6 +45,9 @@ namespace ESportsClub.Editor
                 "The optional summary must use resolved promotion and actual match statistics without affecting funds.");
 
             (league, _) = Reload(league, delivery);
+            const string languageKey = "ESC2027.Language";
+            bool hadLanguage = PlayerPrefs.HasKey(languageKey);
+            int previousLanguage = PlayerPrefs.GetInt(languageKey);
             var canvas = new GameObject("Season Mail Canvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
             canvas.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
             var scaler = canvas.GetComponent<CanvasScaler>();
@@ -52,6 +55,7 @@ namespace ESportsClub.Editor
             scaler.referenceResolution = new Vector2(1920, 1080);
             try
             {
+                PlayerPrefs.SetInt(languageKey, 0);
                 var mailbox = Object.Instantiate(Resources.Load<LegacyOpeningMailbox>("UI/Club/mailbox"), canvas.transform, false);
                 mailbox.Show(league, delivery);
                 yield return null;
@@ -68,6 +72,16 @@ namespace ESportsClub.Editor
                 Require(table.gameObject.activeInHierarchy && table.Cast<Transform>().Count(item =>
                     item.name == "RankItem" && item.gameObject.activeInHierarchy) == 12,
                     "The original competition detail control must open the saved final standings.");
+                PlayerPrefs.SetInt(languageKey, 1);
+                mailbox.Show(league, delivery);
+                InvokeRegionalCup(mailbox, "OpenLeagueSeasonMail", ReadSeasonMail(league, delivery).Single());
+                yield return null;
+                body = mailbox.GetComponentsInChildren<RectTransform>().Single(item => item.name == "Content_ThisSeasonResult");
+                string englishReport = body.Find("DetailMember/seasonReport").GetComponent<Text>().text;
+                Require(englishReport.StartsWith("We won ") && englishReport.Contains("season MVP") &&
+                    body.Find("Promoted/title").GetComponent<Text>().text == "Promoted teams" && league.Balance == funds,
+                    "The English season report must use the recorded honors without paying a team prize.");
+                PlayerPrefs.SetInt(languageKey, 0);
                 (league, _) = Reload(league, delivery);
                 InvokeRegionalCup(league, "AdvanceLeagueResultMail", delivery);
                 Require((bool)SeasonField(ReadRegionalCup(ReadSeasonMail(league, delivery).Single(), "Data"), "read") &&
@@ -94,22 +108,33 @@ namespace ESportsClub.Editor
                     $"The separate team report must use the final placing {rank} and wait for prize {expectedPrize}, actual {prize}.");
                 var (automatic, _) = Reload(league, teamDelivery);
                 automatic.Settings.SetEmailAutoConfirmed(Email.LeagueSeasonResultTeam, true);
+                PlayerPrefs.SetInt(languageKey, 1);
                 mailbox.Show(automatic, teamDelivery);
                 yield return null;
                 Require(automatic.Balance == funds + prize && !(bool)ReadRegionalCup(automatic, "MandatoryClubMailPending"),
                     "Opening the 903 with automatic confirmation must book the prize once.");
 
+                string TeamLabel(string name) => mailbox.GetComponentsInChildren<Text>().Single(text => text.name == name).text;
+                Require(TeamLabel("Team Season Rank").Contains($"Rank {rank}") &&
+                    TeamLabel("Team Season Matches").Contains("Win rate") && TeamLabel("Team Season Claim Status") ==
+                        (prize > 0 ? "League prize paid · " + TeamPrizeDate(teamDelivery) : "Confirmed"),
+                    "The English automatic receipt must show the actual rank and payment state.");
+                PlayerPrefs.SetInt(languageKey, 0);
                 DateTime claimedOn = teamDelivery.AddDays(1);
                 InvokeRegionalCup(league, "AdvanceLeagueResultMail", claimedOn);
                 (league, _) = Reload(league, claimedOn);
                 mailbox.Show(league, claimedOn);
                 yield return null;
                 var teamPaper = mailbox.GetComponentsInChildren<RectTransform>().Single(item => item.name == "Content_ThisSeasonResultTeam");
-                var confirm = teamPaper.Find("Confirm Season Team Prize").GetComponent<Button>();
+                var confirm = teamPaper.Find("Items/item/Confirm Season Team Prize").GetComponent<Button>();
+                Require(TeamLabel("Team Season Rank").Contains($"第 {rank} 名") &&
+                    TeamLabel("Team Season Claim Status") == (prize > 0 ? "待领取" : "待确认"),
+                    "Reopening the manual report in Chinese must keep the same rank without acknowledging it.");
                 Require(confirm.interactable && league.Balance == funds, "Opening a manually confirmed team report must leave the balance unchanged.");
                 confirm.onClick.Invoke();
                 confirm.onClick.Invoke();
                 Require(!confirm.interactable && league.Balance == funds + prize &&
+                    TeamLabel("Team Season Claim Status") == (prize > 0 ? "联赛奖金已到账 · " + TeamPrizeDate(claimedOn) : "已确认") &&
                     !(bool)ReadRegionalCup(league, "MandatoryClubMailPending"), "The 903 must release the calendar and pay once.");
                 (league, _) = Reload(league, claimedOn);
                 teamData = ReadRegionalCup(ReadTeamSeasonMail(league, claimedOn).Single(), "Data");
@@ -125,18 +150,23 @@ namespace ESportsClub.Editor
                 SettleControlledRegularSeason(legacy, runnerUp: false);
                 InvokeRegionalCup(legacy, "AdvancePromotionThrough", end);
                 InvokeRegionalCup(legacy, "AdvanceLeagueResultMail", delivery);
+                PlayerPrefs.SetInt(languageKey, 1);
                 mailbox.Show(legacy, delivery);
                 yield return null;
                 body = mailbox.GetComponentsInChildren<RectTransform>().Single(item => item.name == "Content_ThisSeasonResult");
-                Require(!body.Find("bestof5/bg/0").gameObject.activeInHierarchy &&
+                Require(body.Find("DetailMember/seasonReport").GetComponent<Text>().text.Contains("Individual statistics are unavailable") &&
+                    !body.Find("bestof5/bg/0").gameObject.activeInHierarchy &&
                     !body.Find("DetailMember/seasonReport").GetComponent<Text>().text.Contains("MVP") &&
                     body.Find("Promoted/bg/Team1").gameObject.activeInHierarchy,
                     "Archives without player KDA must still show valid promotion without inventing individual winners.");
+                PlayerPrefs.SetInt(languageKey, 0);
                 ValidateFpsTeamSeasonMail();
                 Debug.Log("Original league season mail Play Mode passed: 902 template and statistics, MOBA and FPS 903 delivery, manual, automatic and blocked prizes, duplicate prevention, and expiry replay.");
             }
             finally
             {
+                if (hadLanguage) PlayerPrefs.SetInt(languageKey, previousLanguage);
+                else PlayerPrefs.DeleteKey(languageKey);
                 Object.Destroy(canvas);
             }
         }

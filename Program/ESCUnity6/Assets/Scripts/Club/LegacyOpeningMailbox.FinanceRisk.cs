@@ -3,15 +3,17 @@ using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
 using UnityEngine.UI;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 using RiskNotice = ESportsClub.Club.LegacyOpeningFinanceLedger.RiskNotice;
 
 namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningMailbox
     {
-        private const string FinanceWarning = "财政危机！";
-        private const string BankruptcyTitle = "游戏结束！";
-        private const string BankruptcyBody = "由于你欠债过多，本次游戏已结束。";
+        private static string FinanceWarning => Localize("财政危机！", "Financial warning");
+        private static string BankruptcyTitle => Localize("游戏结束！", "Game over");
+        private static string BankruptcyBody => Localize("由于你欠债过多，本次游戏已结束。",
+            "Your club has reached the debt limit. This game is over.");
 
         private readonly Dictionary<RiskNotice, LegacyOpeningMailGroup> financeRiskGroups = new();
         private RiskNotice shownFinanceRisk;
@@ -58,9 +60,15 @@ namespace ESportsClub.Club
             if (financeRiskPaper == null)
                 CreateFinanceRiskPaper();
             shownFinanceRisk = notice;
-            financeRiskDescription.text = notice.ended ? BankruptcyBody :
+            RefreshFinanceMailTitle(financeRiskScroll);
+            financeRiskProfit.transform.parent.Find("title").GetComponent<Text>().text = Localize("盈/亏", "Profit/loss");
+            financeRiskOpening.transform.parent.Find("title").GetComponent<Text>().text = Localize("赛季开始时的资金", "Opening balance");
+            financeRiskCapital.transform.parent.Find("title").GetComponent<Text>().text = Localize("目前的资金", "Current balance");
+            financeRiskDescription.text = notice.ended ? BankruptcyBody : Localize(
                 $"抱歉，你已陷入财政危机。若欠账到达{Money(notice.limit)}，本次游戏将结束。请尽快填补空缺。\n" +
-                "Tip1:建设设施，解锁周边室可以给您带来收入\nTip2:合理转会，控制战队选手工资结构";
+                "Tip1:建设设施，解锁周边室可以给您带来收入\nTip2:合理转会，控制战队选手工资结构",
+                $"Your club is in debt. The game ends if your balance reaches {Money(notice.limit)}.\n" +
+                "Unlock the merchandise room for more income. Use transfers to keep payroll under control.");
             SetFinanceAmount(financeRiskProfit, notice.profit);
             SetFinanceAmount(financeRiskOpening, notice.opening);
             SetFinanceAmount(financeRiskCapital, notice.capital);
@@ -114,8 +122,6 @@ namespace ESportsClub.Club
                 bankruptcyDialog.GetComponent<Image>().enabled = true;
                 bankruptcyDialog.GetComponent<CanvasRenderer>().cullTransparentMesh = false;
                 var panel = bankruptcyDialog.transform.Find("Animation");
-                panel.Find("title").GetComponent<Text>().text = BankruptcyTitle;
-                panel.Find("content").GetComponent<Text>().text = BankruptcyBody;
                 panel.Find("btn/btnCancel").gameObject.SetActive(false);
                 var confirm = LegacyOpeningCareerMenu.Bind(panel, "btn/btnConfirm", "Acknowledge Bankruptcy", () =>
                 {
@@ -124,6 +130,10 @@ namespace ESportsClub.Club
                 });
                 ((RectTransform)confirm.transform).anchoredPosition = Vector2.zero;
             }
+            var dialog = bankruptcyDialog.transform.Find("Animation");
+            dialog.Find("title").GetComponent<Text>().text = BankruptcyTitle;
+            dialog.Find("content").GetComponent<Text>().text = BankruptcyBody;
+            dialog.Find("btn/Acknowledge Bankruptcy").GetComponentInChildren<Text>(true).text = Localize("确定", "OK");
             bankruptcyDialog.transform.SetAsLastSibling();
             bankruptcyDialog.SetActive(true);
         }

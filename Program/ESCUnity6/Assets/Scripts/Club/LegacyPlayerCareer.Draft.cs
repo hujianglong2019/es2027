@@ -23,7 +23,7 @@ namespace ESportsClub.Club
         [Serializable]
         internal sealed class Champion
         {
-            public int id, tag;
+            public int id, tag, strongPeriod;
             public int[] characters, counters;
         }
 
@@ -41,6 +41,29 @@ namespace ESportsClub.Club
             public int id, cost;
             public string name, icon;
             public int[] characters;
+
+            // Local English captions for the career catalog. Keep serialized names and version-zero IDs intact.
+            internal string DisplayName => !LegacyTitleGameSettings.English ? name : ReleasedTalentId(id) switch
+            {
+                10001 => "Brutal Thrust", 10002 => "Quick Strike", 10003 => "Shock Thrust",
+                10004 => "Triangle Thrust", 10005 => "Follow-up Thrust", 10010 => "Frenzied Strike",
+                15001 => "Lightning Strike", 15301 => "Gale Thrust", 15302 => "Gale Strike", 19001 => "Furious Charge",
+                20001 => "Slowing Clash", 20002 => "Harassment", 20003 => "Icy Block",
+                20005 => "Last Stand", 20006 => "Forceful Restraint", 20007 => "Cold Restraint",
+                20008 => "Denial", 20009 => "Ruthless Rend",
+                25201 => "Wailing Clash", 25202 => "Rainstorm Clash", 25401 => "Roaring Clash",
+                29001 => "Rapid Sobs", 29002 => "Frantic Sobs", 29003 => "Searing Harassment",
+                30001 => "Loud Cheer", 30002 => "Winter Support", 30003 => "Rallying Cry",
+                30004 => "Focused Cheer", 30005 => "Dawn Support", 30006 => "Emergency Cutoff",
+                30009 => "Focused Cutoff", 35301 => "Steadfast Cheer",
+                40001 => "Ugly Duckling's Sting", 40002 => "Venomous Sting", 40003 => "Mud Mark",
+                40004 => "Mud Sting", 40006 => "Flame Mark", 40009 => "P Mark", 40010 => "G Mark",
+                45301 => "Panic Sting", 45401 => "Mark of Hatred", 49001 => "Slanting Sting",
+                50001 => "Thread Pull", 50004 => "Quiet Song", 50005 => "Silent Mockery",
+                50007 => "Immediate Care",
+                55301 => "Silent Song", 55401 => "Swift Blow", 59001 => "Relentless Mockery",
+                _ => name
+            };
         }
 
         [Serializable]
@@ -48,6 +71,8 @@ namespace ESportsClub.Club
         {
             public int index, id, level, character, hero, effect, tag, type;
             public string name, effectName;
+            internal string DisplayName => LegacyPlayerCareer.AttackName(id, name);
+            internal string DisplayEffect => LegacyPlayerCareer.EffectName(effect, effectName);
         }
 
         internal readonly struct Decision
@@ -127,6 +152,11 @@ namespace ESportsClub.Club
         internal static IReadOnlyList<Decision> PlayAgainst(int seed, IReadOnlyList<int> lineup, int playerRoleId,
             int turns, PracticeDefinition source) => PlayCore(seed, lineup, playerRoleId, turns, source, default, null);
 
+        // Tutorial preferences are for later matches. Only the final assignment applies to its automatic draft.
+        internal static IReadOnlyList<Decision> PlayAutomatic(PracticeProgress draft, int playerRoleId, PracticeDefinition source) =>
+            PlayCore(draft.draftSeed, draft.lineup, playerRoleId, draft.draftTurn, source,
+                new PracticeProgress { bluePickOrder = draft.bluePickOrder }, null);
+
         internal static IReadOnlyList<Decision> PlayConfigured(int playerRoleId, PracticeDefinition source,
             PracticeProgress draft, IReadOnlyList<DraftSkill> researched) =>
             PlayCore(draft.draftSeed, draft.lineup, playerRoleId, draft.draftTurn, source, draft, researched);
@@ -172,7 +202,8 @@ namespace ESportsClub.Club
             {
                 var (isBan, side, slot) = Turn(source, turn);
                 int chosenHero = 0;
-                if (side == 0 && draft.mode == DraftMode.Hand)
+                var mode = draft.ModeAt(turn);
+                if (side == 0 && mode == DraftMode.Hand)
                 {
                     if (manualIndex >= manual.Length || manual[manualIndex].turn != turn)
                         throw new InvalidOperationException("A manual draft turn is missing its locked choice.");
@@ -180,7 +211,7 @@ namespace ESportsClub.Club
                     if (!IsChampion(chosenHero) || used.Contains(chosenHero))
                         throw new InvalidOperationException("A manual draft turn locked an unavailable hero.");
                 }
-                else if (side == 0 && draft.mode == DraftMode.CustomAuto)
+                else if (side == 0 && mode == DraftMode.CustomAuto)
                 {
                     var priority = isBan ? draft.bans : preferences.FirstOrDefault(entry => entry.member == lineup[slot]).heroes;
                     chosenHero = priority?.FirstOrDefault(hero => !used.Contains(hero)) ?? 0;
@@ -231,17 +262,33 @@ namespace ESportsClub.Club
                 picks[side, slot] = chosen;
                 used.Add(chosen.Hero.id);
 
-                int skillIndex = side == 0 ? skillChoices.FirstOrDefault(skill => skill.slot == slot).skill : 0;
-                var skill = skillIndex == 0 ? chosen.Skill : SkillsFor(roles[side][slot], chosen.Hero,
-                    lineup[slot] == 0 ? researched : null).SingleOrDefault(candidate => candidate.index == skillIndex)
+                decisions.Add(new Decision(false, side, slot, chosen.Hero.id, chosen.Skill));
+            }
+            // Finish the original draft before assigning heroes. Swaps must never affect AI picks or draws.
+            for (int i = 0; i < decisions.Count; i++)
+            {
+                var move = decisions[i];
+                if (move.IsBan || move.Side != 0)
+                    continue;
+                int slot = move.Slot;
+                int sourceSlot = draft.bluePickOrder is { Length: 5 } ? draft.bluePickOrder[slot] : slot;
+                var chosen = picks[0, sourceSlot];
+                int skillIndex = skillChoices.FirstOrDefault(skill => skill.slot == slot).skill;
+                if (sourceSlot == slot && skillIndex == 0)
+                    continue;
+                var options = SkillsFor(roles[0][slot], chosen.Hero, lineup[slot] == 0 ? researched : null);
+                var skill = skillIndex == 0 ? options.FirstOrDefault() : options.SingleOrDefault(candidate => candidate.index == skillIndex)
                     ?? throw new InvalidOperationException("A locked skill does not belong to this role and hero.");
-                decisions.Add(new Decision(false, side, slot, chosen.Hero.id, skill));
+                decisions[i] = new Decision(false, 0, slot, chosen.Hero.id, skill);
             }
             return decisions;
         }
 
         private static Candidate[] HeroPool(SourceRole role, IReadOnlyList<DraftSkill> researched) =>
             Original.champions.Select(hero => new Candidate(hero, SkillsFor(role, hero, researched).FirstOrDefault())).ToArray();
+
+        internal static IReadOnlyDictionary<int, DraftSkill> PreviewPool(SourceRole role, IReadOnlyList<DraftSkill> researched) =>
+            HeroPool(role, researched).ToDictionary(candidate => candidate.Hero.id, candidate => candidate.Skill);
 
         private static DraftSkill[] SkillsFor(SourceRole role, Champion hero, IReadOnlyList<DraftSkill> researched)
         {
@@ -293,6 +340,7 @@ namespace ESportsClub.Club
             Array.Empty<LegacyPlayerCareerDraftRules.Decision>();
         private int cachedDraftSeed, cachedDraftOpponent;
         private PracticeSkillLock[] cachedSkillLocks;
+        private int[] cachedBluePickOrder;
         static partial void CollectResearchDraftSkills(Checkpoint save, List<LegacyPlayerCareerDraftRules.DraftSkill> skills);
 
         private static IReadOnlyList<LegacyPlayerCareerDraftRules.DraftSkill> DraftResearch(Checkpoint save)
@@ -305,6 +353,17 @@ namespace ESportsClub.Club
             CollectResearchDraftSkills(save, skills);
             return skills;
         }
+        // Ladder NPCs use negative role IDs. Match squad members use the active roster's IDs.
+        internal (int Hero, LegacyPlayerCareerDraftRules.DraftSkill[] Skills)[] ChessHeroPool(int member, bool ladder)
+        {
+            int role = member == 0 ? PlayerRole.id : ladder ? -member : PracticeMember(member).role;
+            var learned = member != 0 ? null : ladder ? ActiveResearchSkills(current, role).ToArray() : DraftResearch(current);
+            return LegacyPlayerCareerDraftRules.Original.champions
+                .Select(hero => (Hero: hero.id, Skills: LegacyPlayerCareerDraftRules.SkillsFor(role, hero.id, learned).ToArray()))
+                .Where(entry => entry.Skills.Length > 0)
+                .OrderByDescending(entry => entry.Skills[0].level).ToArray();
+        }
+
         internal bool PracticeDraftStarted => current.practice.draftSeed > 0;
         internal int PracticeDraftTurn => current.practice.draftTurn;
         internal IReadOnlyList<LegacyPlayerCareerDraftRules.Decision> PracticeDraftDecisions
@@ -312,15 +371,16 @@ namespace ESportsClub.Club
             get
             {
                 if (draftDecisions.Count != PracticeDraftTurn || cachedDraftSeed != current.practice.draftSeed ||
-                    cachedDraftOpponent != current.practice.opponent || cachedSkillLocks != current.practice.skillLocks)
+                    cachedDraftOpponent != current.practice.opponent || cachedSkillLocks != current.practice.skillLocks ||
+                    cachedBluePickOrder != current.practice.bluePickOrder)
                 {
+                    cachedBluePickOrder = current.practice.bluePickOrder;
                     cachedDraftSeed = current.practice.draftSeed;
                     cachedDraftOpponent = current.practice.opponent;
                     cachedSkillLocks = current.practice.skillLocks;
                     draftDecisions = IsFollowUpMatch && current.practice.draftRules != 0
                         ? LegacyPlayerCareerDraftRules.PlayConfigured(PlayerRole.id, ActivePracticeOpponent, current.practice, DraftResearch(current))
-                        : LegacyPlayerCareerDraftRules.PlayAgainst(cachedDraftSeed, current.practice.lineup,
-                            PlayerRole.id, PracticeDraftTurn, ActivePracticeOpponent);
+                        : LegacyPlayerCareerDraftRules.PlayAutomatic(current.practice, PlayerRole.id, ActivePracticeOpponent);
                 }
                 return draftDecisions;
             }
@@ -350,11 +410,82 @@ namespace ESportsClub.Club
         private bool HasPracticeDraftTurn => Node.action == "PracticeTutorial" && PracticeDraftStarted &&
             PracticeDraftTurn < LegacyPlayerCareerDraftRules.TurnCount;
 
-        internal bool PracticeDraftNeedsInput => HasPracticeDraftTurn && IsFollowUpMatch && current.practice.draftRules != 0 &&
-            PreferredDraftMode == DraftMode.Hand && LegacyPlayerCareerDraftRules.Turn(ActivePracticeOpponent, PracticeDraftTurn).Side == 0;
+        internal bool CanSwitchDraftMode => HasPracticeDraftTurn && IsFollowUpMatch && current.practice.draftRules != 0;
+
+        internal bool PracticeDraftNeedsInput => CanSwitchDraftMode &&
+            EffectivePracticeDraftMode == DraftMode.Hand && LegacyPlayerCareerDraftRules.Turn(ActivePracticeOpponent, PracticeDraftTurn).Side == 0;
+
+        internal bool SwitchPracticeDraftMode(DraftMode mode)
+        {
+            if (!CanSwitchDraftMode || mode == EffectivePracticeDraftMode || !Enum.IsDefined(typeof(DraftMode), mode))
+                return false;
+            var next = current;
+            next.practice.SwitchMode(mode);
+            Commit(next, Node.id);
+            return true;
+        }
+
+        // UICareerStartMatchBP.OnStepButtonClick keeps custom priorities active, but hands
+        // manual turns to the regular AI. Replay the entire draft before writing one checkpoint.
+        internal bool FinishPracticeDraft()
+        {
+            if (!CanSwitchDraftMode)
+                return false;
+            var next = current;
+            if (EffectivePracticeDraftMode == DraftMode.Hand)
+                next.practice.SwitchMode(DraftMode.FullAuto);
+            next.practice.draftTurn = LegacyPlayerCareerDraftRules.TurnCount;
+            LegacyPlayerCareerDraftRules.PlayConfigured(PlayerRole.id, ActivePracticeOpponent, next.practice, DraftResearch(next));
+            Commit(next, Node.next[0]);
+            return true;
+        }
 
         internal bool CanLockPracticeHero(int heroId) => PracticeDraftNeedsInput &&
             LegacyPlayerCareerDraftRules.IsChampion(heroId) && PracticeDraftDecisions.All(turn => turn.HeroId != heroId);
+
+        internal IReadOnlyDictionary<int, LegacyPlayerCareerDraftRules.DraftSkill> PracticeDraftPool(int side, int slot) =>
+            LegacyPlayerCareerDraftRules.PreviewPool(RoleFor(side, slot),
+                MemberIdFor(side, slot) == 0 ? DraftResearch(current) : null);
+
+        // UICareerStartMatchBPSuggestion.Show. Reuse the saved seed for tied recommendations
+        // so inspecting or reopening the board never consumes an AI draw or rerolls the cards.
+        internal (int Hero, int Level, int Partner)[] PracticeDraftSuggestions()
+        {
+            if (!PracticeDraftNeedsInput)
+                return Array.Empty<(int, int, int)>();
+            var turn = LegacyPlayerCareerDraftRules.Turn(ActivePracticeOpponent, PracticeDraftTurn);
+            var used = PracticeDraftDecisions.Select(move => move.HeroId).ToHashSet();
+            if (turn.IsBan)
+                return Enumerable.Range(0, 5).SelectMany(slot => PracticeDraftPool(1, slot))
+                    .Where(entry => !used.Contains(entry.Key)).GroupBy(entry => entry.Key)
+                    .Select(group => (Hero: group.Key, Level: group.Max(entry => entry.Value?.level ?? 0), Partner: 0))
+                    .OrderByDescending(entry => entry.Level).Take(3).ToArray();
+
+            var pool = PracticeDraftPool(0, turn.Slot);
+            var talents = PracticeOwnedTalents(0, turn.Slot);
+            int Level(int hero) => pool[hero]?.level ?? 0;
+            int Tail(int hero) => (hero % 10 + current.practice.draftSeed % 10) % 10;
+            var ranked = pool.Keys.Where(hero => !used.Contains(hero)).OrderByDescending(Level)
+                .ThenByDescending(hero => talents.Any(t => PracticeTalentEligible(t, hero)))
+                .ThenByDescending(Tail).ToArray();
+            var choices = new List<(int Hero, int Level, int Partner)> { (ranked[0], Level(ranked[0]), 0) };
+            // The original loop starts at index 1 even for the separate synergy list.
+            var links = PracticeDraftDecisions.Where(move => !move.IsBan && move.Side == 0 && move.Slot < turn.Slot)
+                .OrderByDescending(move => move.Slot)
+                .Select(move => (Hero: LegacyCareerChessCombatStats.AllyLink(move.HeroId).Hero, Partner: move.HeroId))
+                .Where(link => !used.Contains(link.Hero)).OrderByDescending(link => Level(link.Hero))
+                .ThenByDescending(link => Tail(link.Hero)).Skip(1);
+            foreach (var link in links)
+            {
+                if (choices.All(choice => choice.Hero != link.Hero))
+                    choices.Add((link.Hero, Level(link.Hero), link.Partner));
+                if (choices.Count == 3)
+                    break;
+            }
+            if (choices.Count == 1)
+                choices.AddRange(ranked.Skip(1).Take(2).Select(hero => (hero, Level(hero), 0)));
+            return choices.ToArray();
+        }
 
         internal bool TryLockPracticeHero(int heroId)
         {
@@ -383,6 +514,16 @@ namespace ESportsClub.Club
             return SkillsForDraftedRole(0, slot, PracticePick(0, slot).HeroId);
         }
 
+        // BP detail always edits the locked blue pick, even while browsing a different red player or hero.
+        internal bool TryEquipDraftSkill(int slot, int hero, int index)
+        {
+            if (!CanChoosePracticeDraftSkills || (uint)slot >= 5 || PracticePick(0, slot).HeroId != hero ||
+                index <= 0 || PracticeMatchSkill(0, slot)?.index == index)
+                return false;
+            return MemberIdFor(0, slot) == 0 ? TrySelectResearchMatchSkill(hero, index)
+                : TryChoosePracticeDraftSkill(slot, index);
+        }
+
         internal int PracticeHeroMastery(int side, int slot)
         {
             var pick = PracticePick(side, slot);
@@ -395,6 +536,67 @@ namespace ESportsClub.Club
         {
             int memberId = MemberIdFor(side, slot);
             return LegacyPlayerCareerDraftRules.SkillsFor(RoleFor(side, slot).id, heroId, memberId == 0 ? DraftResearch(current) : null);
+        }
+
+        internal bool CanExchangePracticeHeroes => CanChoosePracticeDraftSkills ||
+            !IsFollowUpMatch && PracticeDraftTurn == LegacyPlayerCareerDraftRules.TurnCount &&
+            Node.action is "PracticeDuty" or "PracticeTalents" or "PracticeTactics";
+
+        internal bool ExchangeResetsTalent(int slot, int hero) =>
+            MemberIdFor(0, slot) == 0 && current.practice.talentChanged && current.practice.talent != 0 &&
+            !PracticeOwnedTalents(0, slot).Any(t => t.id == current.practice.talent && MeetsHeroRequirement(t, hero));
+
+        internal LegacyPlayerCareerDraftRules.DraftSkill AutomaticPracticeSkill(int slot, int hero) =>
+            SkillsForDraftedRole(0, slot, hero).FirstOrDefault();
+
+        internal bool TryExchangePracticeHeroes(int first, int second)
+        {
+            if (!CanExchangePracticeHeroes || (uint)first >= 5 || (uint)second >= 5 || first == second)
+                return false;
+            Commit(ExchangedPracticeHeroes(first, second), Node.id);
+            return true;
+        }
+
+        // Recheck both picks before applying a preview. The exchange and the new talent share one checkpoint.
+        internal bool TryEquipPracticePair(int player, int owner, int outgoingHero, int incomingHero, int talent)
+        {
+            if (Node.action != "PracticeTalents" || (uint)player >= 5 || (uint)owner >= 5 ||
+                MemberIdFor(0, player) != 0 || talent <= 0 || player != owner && !CanExchangePracticeHeroes ||
+                PracticePick(0, player).HeroId != outgoingHero || PracticePick(0, owner).HeroId != incomingHero)
+                return false;
+            if (player == owner)
+                return SetPracticeTalent(player, talent);
+            if (!PracticeOwnedTalents(0, player).Any(option => option.id == talent && MeetsHeroRequirement(option, incomingHero)))
+                return false;
+
+            var next = ExchangedPracticeHeroes(player, owner);
+            next.practice.talentChanged = true;
+            next.practice.talent = talent;
+            Commit(next, Node.id);
+            return true;
+        }
+
+        private Checkpoint ExchangedPracticeHeroes(int first, int second)
+        {
+            var next = current;
+            var order = current.practice.bluePickOrder is { Length: 5 } saved
+                ? (int[])saved.Clone() : Enumerable.Range(0, 5).ToArray();
+            (order[first], order[second]) = (order[second], order[first]);
+            next.practice.bluePickOrder = order;
+            next.practice.skillLocks = current.practice.skillLocks?
+                .Where(choice => choice.slot != first && choice.slot != second).ToArray();
+            int player = Array.IndexOf(current.practice.lineup, 0);
+            if (player == first || player == second)
+            {
+                next.research.matchSkill = default;
+                int hero = PracticePick(0, player == first ? second : first).HeroId;
+                if (ExchangeResetsTalent(player, hero))
+                {
+                    next.practice.talentChanged = false;
+                    next.practice.talent = 0;
+                }
+            }
+            return next;
         }
 
         internal bool TryChoosePracticeDraftSkill(int slot, int skillIndex)

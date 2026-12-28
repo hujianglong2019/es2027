@@ -3063,8 +3063,6 @@ MonoBehaviour:
       label: "本轮比赛结果"
     - type: 902
       label: "本赛季结果"
-    - type: 903
-      label: "战队赛季结果"
     - type: 1002
       label: "杯赛赞助提示邮件"
     - type: 1003
@@ -3077,6 +3075,8 @@ MonoBehaviour:
       label: "外交商谈邮件"
     - type: 1501
       label: "外交集训邮件"
+    - type: 903
+      label: "战队赛季结果"
   automatic:
     tab: {fileID: 11404370}
     content: {fileID: 154764}
@@ -3088,14 +3088,6 @@ MonoBehaviour:
       label: "每月设施维护费"
     - type: 801
       label: "比赛结果"
-    - type: 903
-      label: "战队赛季结果"
-    - type: 300
-      label: "球探搜寻结果"
-    - type: 1200
-      label: "职员席位解锁"
-    - type: 1201
-      label: "职员招募方式解锁"
     - type: 1100
       label: "团建结果 改善选手间关系"
     - type: 1101
@@ -3103,7 +3095,7 @@ MonoBehaviour:
     - type: 1102
       label: "团建结果 改善选手士气"
     - type: 201
-      label: "俱乐部施建房间升级完成"
+      label: "俱乐部房间升级完成"
     - type: 202
       label: "媒体宣传结果"
     - type: 204
@@ -3111,9 +3103,13 @@ MonoBehaviour:
     - type: 1004
       label: "杯赛结束 秘书提醒"
     - type: 1200
-      label: "职员栏位解锁"
+      label: "职员席位解锁"
     - type: 1201
       label: "职员招募方式解锁"
+    - type: 903
+      label: "战队赛季结果"
+    - type: 300
+      label: "球探搜寻结果"
   confirm: {fileID: 11440290}
   reset: {fileID: 11451244}
 --- !u!114 &11460190

@@ -30,8 +30,20 @@ namespace ESportsClub.Club
         {
             public int credit;
             public long revenue, bonus;
+            public bool hasMobaBonuses;
+            public PlayerBonus[] mobaBonuses;
+            public bool hasFpsBonuses;
+            public PlayerBonus[] fpsBonuses;
 
             internal long Net => revenue - bonus;
+        }
+
+        [Serializable]
+        internal struct PlayerBonus
+        {
+            public int memberId;
+            public string name;
+            public long amount;
         }
 
         [Serializable]
@@ -87,8 +99,8 @@ namespace ESportsClub.Club
 
         private static bool HasAnalysis(Fixture fixture) => fixture.RegularFixture.HasValue || fixture.IsPromotionPlayoff;
 
-        internal (int Blue, int Red) SeriesScore(Fixture fixture) => league.GetFpsMatchResult(fixture) is { } fps
-            ? fps.WinnerTeamId == fixture.Team1Id ? (1, 0) : (0, 1)
+        internal (int Blue, int Red) SeriesScore(Fixture fixture) => league.GameType == LegacyOpeningConfig.Game.FPS
+            ? league.GetFpsSeriesScore(fixture)
             : league.GetMobaSeriesScore(fixture);
 
         private void Add(Email type, Fixture fixture, FinanceSettlement finance = null, FollowerChange[] followers = null)
@@ -169,10 +181,17 @@ namespace ESportsClub.Club
         {
             var fixture = FindFixture(notice);
             if (notice.type == Email.MatchPreAnalyze)
+            {
+                if (LegacyTitleGameSettings.English)
+                    return fixture.IsRelegationPlayoff ? "Relegation Playoff Preview" :
+                        fixture.IsPromotionPlayoff ? "Promotion Playoff Preview" : "Pre-match Analysis";
                 return fixture.IsRelegationPlayoff ? "保级赛赛前分析" : fixture.IsPromotionPlayoff ? "晋级赛赛前分析" : "赛前分析";
+            }
             var fps = league.GetFpsMatchResult(fixture);
             var score = SeriesScore(fixture);
             string opponent = fps?.Statistics?.SecondTeam.Name ?? fps?.Replay?.SecondTeam.Name ?? league.GetMatchTeam(fixture.Team2Id).Name;
+            if (LegacyTitleGameSettings.English)
+                return FormattableString.Invariant($"{score.Blue}-{score.Red} {(score.Blue > score.Red ? "win over" : "loss to")} {opponent}");
             return FormattableString.Invariant(
                 $"{score.Blue}-{score.Red} {(score.Blue > score.Red ? "战胜了" : "输给了")} {opponent} 战队");
         }
@@ -229,13 +248,35 @@ namespace ESportsClub.Club
         private bool ValidSettlement(Notice notice, Fixture fixture)
         {
             // JsonUtility can restore an absent object from an older checkpoint as an empty object.
-            if (notice.finance is { credit: 0, revenue: 0, bonus: 0 })
+            if (notice.finance is { credit: 0, revenue: 0, bonus: 0, hasMobaBonuses: false, hasFpsBonuses: false } &&
+                notice.finance.mobaBonuses is not { Length: > 0 } && notice.finance.fpsBonuses is not { Length: > 0 })
                 notice.finance = null;
             if (notice.finance == null)
                 return true;
             if (notice.type != Email.MatchResult)
                 return false;
             var (blue, red) = SeriesScore(fixture);
+            var bill = notice.finance;
+            bool fps = bill.hasFpsBonuses || bill.fpsBonuses is { Length: > 0 };
+            bool moba = bill.hasMobaBonuses || bill.mobaBonuses is { Length: > 0 };
+            if (fps || moba)
+            {
+                var rows = fps ? bill.fpsBonuses : bill.mobaBonuses;
+                if (fps == moba || fps != (league.GameType == LegacyOpeningConfig.Game.FPS) || blue <= red ||
+                    (fps && !bill.hasFpsBonuses) || rows is not { Length: > 0 } || rows.Length > LegacyOpeningRecruitment.RosterLimit)
+                    return false;
+                // Validate the historical receipt against scorecards, not today's contracts or lineup.
+                var participants = fps ? league.FpsFirstAppearances(fixture).Keys.ToHashSet() : league.MobaParticipants(fixture);
+                long remaining = bill.bonus;
+                foreach (var row in rows)
+                {
+                    if (!participants.Remove(row.memberId) || row.name == null || row.amount < 0 || row.amount > remaining)
+                        return false;
+                    remaining -= row.amount;
+                }
+                if (remaining != 0 || participants.Count != 0)
+                    return false;
+            }
             return notice.finance.credit == blue + red && notice.finance.revenue >= 0 &&
                 notice.finance.bonus >= 0 && (blue > red || notice.finance.bonus == 0);
         }
@@ -246,7 +287,7 @@ namespace ESportsClub.Club
         private LegacyOpeningMatchMail matchMail;
         internal LegacyOpeningMatchMail MatchMail => matchMail ??= new LegacyOpeningMatchMail(this);
 
-        private long MatchRevenue(Fixture fixture, bool won)
+        internal long MatchRevenue(Fixture fixture, bool won)
         {
             // The released cup match constructors leave the season ID at its friendly default.
             int level = 0;
@@ -257,33 +298,102 @@ namespace ESportsClub.Club
             return won ? revenue.Win : revenue.Loss;
         }
 
+        internal HashSet<int> MobaParticipants(Fixture fixture) =>
+            GetMobaGames(fixture).Where(game => game.Statistics != null)
+                .SelectMany(game => game.Statistics.Player).Select(player => player.MemberId).ToHashSet();
+
+        internal (long Before, long After) ProjectMobaSwap(Fixture fixture, LeagueMember outgoing, LeagueMember incoming)
+        {
+            // A lost game still counts. Swapping two starters only changes their lanes.
+            var played = MobaParticipants(fixture);
+            bool fromBench = !PlayerTeam.Members.Contains(incoming);
+            long before = 0, after = 0;
+            foreach (var member in AllPlayerMembers)
+            {
+                bool started = PlayerTeam.Members.Contains(member);
+                bool alreadyPlayed = played.Contains(member.Id);
+                long bonus = ContractAt(member, fixture.Date).MatchBonus;
+                if (alreadyPlayed || started)
+                    before += bonus;
+                if (alreadyPlayed || member == incoming || (started && (!fromBench || member != outgoing)))
+                    after += bonus;
+            }
+            return (before, after);
+        }
+
+        internal Dictionary<int, LegacyOpeningFpsMatchResult> FpsFirstAppearances(Fixture fixture)
+        {
+            var first = new Dictionary<int, LegacyOpeningFpsMatchResult>();
+            foreach (var map in GetFpsGames(fixture))
+            {
+                // A score alone cannot establish who played. Do not substitute today's starters.
+                var ids = map.Statistics?.Players.Where(player => player.Side == 0).Select(player => player.MemberId)
+                    ?? map.Replay?.Input.First.Select(player => player.MemberId)
+                    ?? map.UnsupportedRecording?.first.players.Select(player => player.id);
+                if (ids != null)
+                    foreach (int id in ids)
+                        first.TryAdd(id, map);
+            }
+            return first;
+        }
+
+        internal IEnumerable<(LeagueMember Member, int FirstMap, bool Starts, long Bonus)> ProjectFpsBonuses(
+            Fixture fixture, LeagueMember outgoing = null, LeagueMember substitute = null)
+        {
+            var played = FpsFirstAppearances(fixture);
+            foreach (var member in AllPlayerMembers)
+            {
+                int firstMap = played.TryGetValue(member.Id, out var map) ? map.GameNumber : 0;
+                bool starts = member == substitute || (PlayerTeam.Members.Contains(member) &&
+                    (substitute == null || member != outgoing));
+                yield return (member, firstMap, starts, ContractAt(member, fixture.Date).MatchBonus);
+            }
+        }
+
         internal LegacyOpeningMatchMail.FinanceSettlement MatchSettlement(Fixture fixture)
         {
             var fps = GetFpsMatchResult(fixture);
             var moba = fps == null ? GetMobaGames(fixture) : null;
             bool won = fps != null ? fps.WinnerTeamId == fixture.Team1Id : moba[^1].WinnerSide == 0;
-            IEnumerable<int> firstLineup = fps != null
-                ? fps.Statistics?.Players.Where(player => player.Side == 0).Select(player => player.MemberId) ??
-                    fps.Replay?.Input.First.Select(player => player.MemberId)
-                : moba[0].Statistics?.Player.Select(player => player.MemberId);
-            var starters = firstLineup?.ToHashSet();
-            long bonus = won && starters != null ? PlayerTeam.Members.Where(member => starters.Contains(member.Id))
-                .Sum(member => ContractAt(member, fixture.Date).MatchBonus) : 0;
+            // CSGame and MobaCoreGame append five entries per game. SendMatchResult
+            // charges each registered participant once, even if they finished on the bench.
+            LegacyOpeningMatchMail.PlayerBonus[] rows = null;
+            if (won)
+            {
+                var played = fps == null ? MobaParticipants(fixture) : FpsFirstAppearances(fixture).Keys.ToHashSet();
+                rows = AllPlayerMembers.Where(member => played.Contains(member.Id))
+                    .Select(member => new LegacyOpeningMatchMail.PlayerBonus
+                    {
+                        memberId = member.Id,
+                        name = member.Draft.PlayerIdentity.Nickname ?? member.Draft.PlayerIdentity.Name ?? "",
+                        amount = ContractAt(member, fixture.Date).MatchBonus
+                    }).ToArray();
+            }
             return new LegacyOpeningMatchMail.FinanceSettlement
             {
-                credit = moba?.Count ?? 1,
+                credit = moba?.Count ?? GetFpsGames(fixture).Count,
                 revenue = MatchRevenue(fixture, won),
-                bonus = bonus
+                bonus = rows?.Sum(row => row.amount) ?? 0,
+                hasMobaBonuses = fps == null && rows is { Length: > 0 },
+                mobaBonuses = fps == null ? rows : null,
+                hasFpsBonuses = fps != null && rows is { Length: > 0 },
+                fpsBonuses = fps != null ? rows : null
             };
         }
 
         internal LeagueMember MatchMailKeyPlayer(PlayerFixture fixture, DateTime delivery)
         {
             var opponent = GetAiAgedTeam(GetMatchTeam(fixture.Team2Id), delivery);
-            // CfgKeyPlayer types in ID order. EMTeam.GetKeyPlayer selects via team ID and day of year.
-            int rule = new Random(opponent.Id + delivery.DayOfYear).Next(7);
-            return rule is 3 or 4 ? opponent.Members.OrderByDescending(member => member.Contract.PlayerValue).First() :
-                opponent.Members.OrderByDescending(member => member.Draft.GetOverallAbility()).First();
+            return SelectKeyPlayer(opponent.Id, delivery, opponent.Members).Player;
+        }
+
+        internal static (LeagueMember Player, bool ByValue) SelectKeyPlayer(int teamId, DateTime day,
+            IEnumerable<LeagueMember> roster)
+        {
+            // CfgKeyPlayer types in ID order, seeded as in EMTeam.GetKeyPlayer.
+            bool byValue = new Random(teamId + day.DayOfYear).Next(7) is 3 or 4;
+            return (byValue ? roster.OrderByDescending(member => member.Contract.PlayerValue).First() :
+                roster.OrderByDescending(member => member.Draft.GetOverallAbility()).First(), byValue);
         }
 
         internal (int Kills, int Deaths, int Assists) MatchMailSeasonKda(PlayerFixture fixture, int memberId, DateTime delivery)

@@ -19,6 +19,10 @@ namespace ESportsClub.Club
         private readonly Score[] scores = new Score[2];
         private readonly PlayerRow[] rows = new PlayerRow[10];
         private readonly BattlefieldMap map;
+        private readonly string[] names = new string[10];
+        private LegacyMobaLiveFrame displayed;
+        private int selected;
+        private bool hasNotice;
         private readonly Button pause, back;
         private readonly Sprite playIcon, pauseIcon, encounterIcon;
 
@@ -76,8 +80,9 @@ namespace ESportsClub.Club
                     var playerIcon = row.Find("Icon").GetComponent<Image>();
                     playerIcon.sprite = Resources.Load<Sprite>(data.portrait);
                     playerIcon.gameObject.SetActive(playerIcon.sprite != null);
-                    rows[player] = new PlayerRow(row, "champion", member.MemberId == 0 ? career.PlayerNickname : data.nickname,
-                        Positions[slot], portraits[player], () => SelectPlayer(player));
+                    names[player] = member.MemberId == 0 ? career.PlayerNickname : data.nickname;
+                    rows[player] = new PlayerRow(row, "champion", names[player],
+                        LegacyMobaEnglish.LaneNames(Positions)[slot], portraits[player], () => SelectPlayer(player));
                 }
             }
             var mapArea = Rect("Map Area", panel, new Vector2(.28f, .10f), new Vector2(.72f, .83f));
@@ -87,6 +92,10 @@ namespace ESportsClub.Club
             map = new BattlefieldMap(mapArea, initial, portraits, selection);
             notice = Label("Career Match Activity", panel, font, "", 23, new Vector2(.24f, .08f), new Vector2(.76f, .12f));
             notice.raycastTarget = false;
+            notice.supportRichText = false;
+            notice.resizeTextForBestFit = true;
+            notice.resizeTextMinSize = 14;
+            notice.resizeTextMaxSize = 23;
 
             var controls = UnityEngine.Object.Instantiate(Resources.Load<GameObject>("PlayerCareer/Practice/match_controls"), panel, false);
             var bar = controls.transform.Find("bg");
@@ -103,7 +112,7 @@ namespace ESportsClub.Club
                 toolbar.Find(button).gameObject.SetActive(false);
             back = bar.Find("Btn_Back").GetComponent<Button>();
             back.gameObject.SetActive(true);
-            back.transform.Find("Text").GetComponent<Text>().text = "返回生涯";
+            back.transform.Find("Text").GetComponent<Text>().text = LegacyTitleGameSettings.Localize("返回生涯", "Back to career");
             back.onClick.AddListener(close.Invoke);
             var playRect = (RectTransform)pause.transform;
             var speedRect = (RectTransform)speedButton.transform;
@@ -125,6 +134,8 @@ namespace ESportsClub.Club
             for (int i = 0; i < rows.Length; i++)
                 rows[i].Selected(i == index);
             map.Select(index);
+            selected = index;
+            RefreshPlayerStats();
         }
 
         internal void Show(LegacyMobaLiveFrame frame)
@@ -137,13 +148,35 @@ namespace ESportsClub.Club
             for (int i = 0; i < rows.Length; i++)
                 rows[i].Show(frame.Players[i]);
             map.Show(frame);
+            displayed = frame;
+            RefreshPlayerStats();
         }
 
-        internal void ShowActivity(string text) => notice.text = text;
+        private void RefreshPlayerStats()
+        {
+            if (hasNotice || displayed == null)
+                return;
+            var player = displayed.Players[selected];
+            string cs = LegacyTitleGameSettings.Localize("补刀", "CS");
+            string gold = LegacyTitleGameSettings.Localize("经济", "Gold");
+            string wait = player.RespawnSeconds > 0 ? LegacyTitleGameSettings.Localize(
+                $"    复活 {player.RespawnSeconds} 秒", $"    Respawn {player.RespawnSeconds}s") : "";
+            notice.text = $"{names[selected]}    K/D/A {player.Kills}/{player.Deaths}/{player.Assists}" +
+                $"    {cs} {player.LastHits}    {gold} {((int)player.Gold).ToString("N0", CultureInfo.InvariantCulture)}{wait}";
+        }
+
+        // Save and encounter errors must remain visible even when a different hero is selected.
+        internal void ShowActivity(string text)
+        {
+            hasNotice = !string.IsNullOrEmpty(text);
+            notice.text = text;
+            if (!hasNotice)
+                RefreshPlayerStats();
+        }
 
         internal void SetResultRetry(Action retry)
         {
-            back.transform.Find("Text").GetComponent<Text>().text = "重试保存";
+            back.transform.Find("Text").GetComponent<Text>().text = LegacyTitleGameSettings.Localize("重试保存", "Retry save");
             back.onClick.RemoveAllListeners();
             back.onClick.AddListener(retry.Invoke);
         }

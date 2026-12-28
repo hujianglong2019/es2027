@@ -169,10 +169,9 @@ namespace ESportsClub.Club
             {
                 var saved = contractDepartureReplay.FirstOrDefault(item => item.memberId == memberId && item.Day == since);
                 var owned = AllPlayerMembers.FirstOrDefault(item => item.Id == memberId);
-                if (saved.memberId == 0 || owned == null || !IsContractEnding(owned, since))
+                if (saved.memberId == 0 || owned == null)
                     throw new InvalidDataException("The AI signing does not match a released player.");
-                AddContractDeparture(owned, saved);
-                DiscardReplayedPlayerRegistration(memberId);
+                RestoreContractDeparture(owned, saved);
                 departure = contractDepartures[^1];
             }
             if (departure.RecyclesOn < day || !IsFreeAgentPoolForClub(ReleasedLeague(departure), competition, day))

@@ -37,6 +37,7 @@ namespace ESportsClub.Club
         private LegacyOpeningSave save;
         private LegacyOpeningCareerLibrary careerLibrary;
         private LegacyOpeningTitleSaves managerSaveDialog;
+        private Action returnFromManagerSave;
         private LegacyOpeningCareerMenu careerMenu;
         private LegacyPlayerCareerView playerCareer;
         private LegacyOpeningMobaMatchRunner matchRunner;
@@ -172,6 +173,9 @@ namespace ESportsClub.Club
                 () => OpenFromStoryTitle(playerCareer.ContinueFromTitle),
                 () => playerCareer.LoadFromTitle(careerMenu.Root, OpenFromStoryTitle));
             careerMenu.BindFileManagement(ReadCareerEntries, DeleteCareerSlot, BrowseCareerDirectory);
+            careerMenu.BindOriginalCopies(careerLibrary.OriginalCopies);
+            careerMenu.BindStoryImport((path, identity) =>
+                OpenFromStoryTitle(() => playerCareer.ImportStoryCopy(path, identity)));
             if (useOriginalEntry)
                 careerMenu.BindLatestRecovery(ReadLatestRecovery);
             playerCareer = new LegacyPlayerCareerView(transform, status.font, directory, PlayerCareerUnlocked, () => ShowCareerMenu());
@@ -183,7 +187,11 @@ namespace ESportsClub.Club
         private void OpenTitleSettings()
         {
             if (titleSettings == null)
-                titleSettings = LegacyTitleSettingsView.Show(transform, status.font, () => titleSettings = null);
+                titleSettings = LegacyTitleSettingsView.Show(transform, status.font, () =>
+                {
+                    titleSettings = null;
+                    careerMenu?.RefreshLanguage();
+                });
         }
 
         private void OpenFromStoryTitle(Action open)
@@ -241,6 +249,8 @@ namespace ESportsClub.Club
                     if (checkpoint.draftAtHome)
                         home.ParkDraft();
                 }
+                else
+                    home.ResumeMobaPreparation(checkpoint.mobaPreparation);
                 ActivateSaveSlot(source, checkpoint.saveName, source == store ? null : store);
                 return true;
             }
@@ -266,7 +276,7 @@ namespace ESportsClub.Club
             loadingProfile = true;
             var overlay = LegacyOpeningScheduleView.Rect("Manager Profile Loading Layer", transform, Vector2.zero, Vector2.one);
             var finished = false;
-            var loading = LegacyLoginLoading.Show(overlay, status.font, () => finished = true);
+            var loading = LegacyLoginLoading.Show(overlay, status.font, () => finished = true, LegacyTitleGameSettings.English);
             try
             {
                 yield return null;
@@ -345,17 +355,25 @@ namespace ESportsClub.Club
         private LegacyOpeningSave.Checkpoint CaptureCurrentCareer(DateTime day)
         {
             var checkpoint = league.CaptureCheckpoint(day);
-            checkpoint.draft = home.CaptureCompletedDraft();
-            checkpoint.draftAtHome = home.DraftAtHome;
+            home.CaptureMobaProgress(checkpoint);
             return checkpoint;
         }
 
-        private void ShowManagerSaveDialog(bool saving)
+        private void ShowManagerSaveDialog(bool saving, Action onReturn = null)
         {
             if (home == null || !home.CanLeaveCareer || loadingProfile)
+            {
+                onReturn?.Invoke();
                 return;
+            }
             managerSaveDialog ??= new LegacyOpeningTitleSaves(transform, status.font, "Manager Local Save Panel",
-                "Manager Save Slot", "Load Manager Career", "Close Manager Save Panel");
+                "Manager Save Slot", "Load Manager Career", "Close Manager Save Panel", () =>
+                {
+                    var resume = returnFromManagerSave;
+                    returnFromManagerSave = null;
+                    resume?.Invoke();
+                });
+            returnFromManagerSave = onReturn;
             managerSaveDialog.Show(ReadManagerSlots(), ReadManagerSlots, BrowseCareerDirectory, confirmLoad: true,
                 newSlot: saving ? name => SaveManagerSlot(null, name) : null, suggestedName: DefaultSaveName());
         }
@@ -366,7 +384,8 @@ namespace ESportsClub.Club
             ReadCareerEntries().Select(entry => new LegacyOpeningTitleSaves.Slot(entry.DisplayName,
                 entry.Day, entry.ModifiedAtUtc, entry.Available ? () => LoadManagerSlot(entry) : null,
                 save?.FileName != entry.FileName ? () => DeleteCareerSlot(entry) : null,
-                entry.Automatic ? null : () => SaveManagerSlot(entry, entry.DisplayName), entry.Automatic)).ToArray();
+                entry.Automatic ? null : () => SaveManagerSlot(entry, entry.DisplayName), entry.Automatic,
+                pendingTacticsGame: entry.PendingTacticsGame)).ToArray();
 
         private IReadOnlyList<LegacyOpeningCareerLibrary.Entry> ReadCareerEntries()
         {
@@ -445,9 +464,14 @@ namespace ESportsClub.Club
 
         private void OpenLeagueSelection(LegacyCreateClubForm.Request request)
         {
-            if (request.Nation != "CHN" || (request.GameType != (int)Game.MOBA && request.GameType != (int)Game.FPS) || request.FinanceLevel != (int)Finance.Normal)
+            if (!LegacyOpeningConfig.SupportsManagerOpening((Game)request.GameType, request.Nation, request.Division))
             {
-                ShowStatus("当前可创建中国 FPS 或 MOBA 俱乐部，财务请选择普通。");
+                ShowStatus("所选国家或地区没有此项目的联赛。");
+                return;
+            }
+            if (!Enum.IsDefined(typeof(Finance), request.FinanceLevel))
+            {
+                ShowStatus("请选择初始财政。");
                 return;
             }
 
@@ -460,7 +484,7 @@ namespace ESportsClub.Club
         private bool InitializeLeague(LegacyCreateClubForm.Request request, Action<float> progress)
         {
             SetTitleAudio(false);
-            var config = LegacyOpeningConfig.Load(request.Nation, (Game)request.GameType, 2, Finance.Normal);
+            var config = LegacyOpeningConfig.Load(request.Nation, (Game)request.GameType, 2, (Finance)request.FinanceLevel);
             progress?.Invoke(.45f);
             var club = new LegacyOpeningLeague.ClubIdentity(request.Name, request.Nickname,
                 request.BadgeFigure, request.Nation, request.Region);
@@ -476,7 +500,7 @@ namespace ESportsClub.Club
         {
             leagueSelection.gameObject.SetActive(true);
             leagueSelection.Show(league, form.BadgePalette);
-            ShowStatus("可加入二级联赛，也可查看甲级和超级联赛资料。");
+            ShowStatus("请选择要加入的联赛。");
         }
 
         private void OpenTeamInit(int leagueId)
@@ -532,6 +556,7 @@ namespace ESportsClub.Club
             {
                 autoSaveSchedule = new LegacyAutoSaveSchedule();
                 home.CalendarDayAdvanced += SaveOnCalendarAdvance;
+                home.SavePreparationAs = resume => ShowManagerSaveDialog(true, resume);
                 home.BindOriginalPause(() => TrySaveCheckpoint(home.CurrentDate),
                     () => ShowManagerSaveDialog(true), () => ShowManagerSaveDialog(false),
                     ReturnToCareerMenu, OpenTitleSettings, () => settings.Show(league.Settings));
@@ -552,6 +577,7 @@ namespace ESportsClub.Club
 
         private void ReleaseHome()
         {
+            returnFromManagerSave = null;
             managerSaveDialog?.Hide();
             if (facility != null && league != null)
             {
@@ -590,7 +616,7 @@ namespace ESportsClub.Club
                     Destroy(facility.gameObject);
                 }
                 facility = Instantiate(template);
-                facility.Show(facilityCamera, () => home.HasOpenPanel);
+                facility.Show(facilityCamera, () => this == null || home == null || !home.isActiveAndEnabled || home.HasOpenPanel);
                 visibleBaseLevel = level;
             }
             facility.RefreshRooms(construction, level);

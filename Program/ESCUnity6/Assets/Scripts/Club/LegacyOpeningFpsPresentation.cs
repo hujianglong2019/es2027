@@ -6,6 +6,9 @@ using ESportsClub.Simulation;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using Member = ESportsClub.Club.LegacyOpeningLeague.LeagueMember;
+using MapPlayer = ESportsClub.Club.LegacyOpeningFpsScorecard.Player;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 
 namespace ESportsClub.Club
 {
@@ -24,12 +27,57 @@ namespace ESportsClub.Club
         }
 
         private static Dictionary<string, string> mediaCopy;
-        internal static GameObject Load(string resource, Transform parent) =>
-            UnityEngine.Object.Instantiate(Resources.Load<GameObject>($"UI/Club/{resource}"), parent, false);
+        internal static string SideName(bool defense) =>
+            defense ? Localize("反恐精英", "CT") : Localize("恐怖分子", "T");
+        internal static GameObject Load(string resource, Transform parent)
+        {
+            var page = UnityEngine.Object.Instantiate(Resources.Load<GameObject>($"UI/Club/{resource}"), parent, false);
+            // Only translate authored captions before binding any team or player names.
+            if (English && resource.StartsWith("fps_", StringComparison.Ordinal))
+                foreach (var label in page.GetComponentsInChildren<Text>(true))
+                    label.text = label.text switch
+                    {
+                        "比赛地图" => "Match map",
+                        "查看地图战术详细对比" => "Compare map tactics",
+                        "对方实力" => "Opponent strength",
+                        "开始比赛" => "Start match",
+                        "我方实力" => "Team strength",
+                        "战术实力对比" => "Tactics comparison",
+                        "线上赛" => "Online match",
+                        "最近没有比赛" => "No recent matches",
+                        "爆头率" => "Headshots %",
+                        "击杀" => "Kills",
+                        "结束" => "Finish",
+                        "狙击枪命中率" => "Sniper accuracy",
+                        "命中率" => "Accuracy",
+                        "评分" => "Rating",
+                        "伤害总计" => "Total damage",
+                        "首发" => "Starters",
+                        "数据统计" => "Statistics",
+                        "死亡" => "Deaths",
+                        "助攻" => "Assists",
+                        "最佳选手" => "MVP",
+                        "本局采用战术" => "Round tactics",
+                        "本局经济" => "Round economy",
+                        "本局总评" => "Round review",
+                        "点击任意位置可以暂定自动倒计时" or "点击任意位置可以暂停自动倒计时" => "Click anywhere to pause the countdown",
+                        "历史比分" => "Score history",
+                        "选手实力" => "Player strength",
+                        "战术设置" => "Tactics",
+                        "战术威力" => "Tactic strength",
+                        "下一局经济" => "Next round funds",
+                        "选择下一局起枪倾向" => "Next round buy plan",
+                        "选择下一局战术" => "Next round tactics",
+                        "跳过比赛" => "Skip match",
+                        "反恐精英 VS 恐怖分子" => "CT vs T",
+                        _ => label.text
+                    };
+            return page;
+        }
 
         internal static Text Label(Transform parent, string path) => parent.Find(path).GetComponent<Text>();
 
-        internal static string RoleLabel(string role) => role switch
+        internal static string RoleLabel(string role) => LegacyTitleGameSettings.Position(role, role switch
         {
             "EntryFragger" => "突破手",
             "Support" => "辅助",
@@ -37,7 +85,13 @@ namespace ESportsClub.Club
             "IGL" => "指挥",
             "Sniper" => "狙击手",
             _ => role
-        };
+        });
+
+        internal static string ViewSlotCaption(int slot)
+        {
+            string role = RoleLabel(LegacyStarterRoster.FpsSlots[slot]);
+            return Localize($"改看{role}", $"View {role}");
+        }
 
         internal static void Badge(Transform parent, string path, LegacyOpeningLeague.LeagueTeam team,
             LegacyOpeningLeague league, bool named = true)
@@ -56,17 +110,75 @@ namespace ESportsClub.Club
         }
 
         internal static GameObject ShowPregame(Transform parent, LegacyOpeningLeague league,
-            LegacyOpeningLeague.PlayerFixture fixture, Action start, Action changed, DateTime viewDay)
+            LegacyOpeningLeague.PlayerFixture fixture, Action start, Action changed, DateTime viewDay, LegacyOpeningFpsCupView cup,
+            Action<LegacyOpeningFpsMatchResult> reviewMap)
         {
             var page = Load("fps_pregame", parent);
             page.name = "FPS Match Preparation";
             var overview = Load("fps_overview", page.transform.Find("content")).transform;
             overview.name = "FPS Overview";
             overview.localPosition = Vector3.zero;
-            BindTacticTabs(page.transform, overview, league, changed, viewDay, fixture == null ? null : () =>
-                BindLineup(overview.Find("TeamMembers"), league.GetFpsLineups(fixture).Player));
+            int? nextMap = fixture == null ? null : league.NextFpsSeriesMap(fixture);
+            cup?.Bind(overview.parent, changed, reviewMap);
+            GameObject profile = null;
+            LegacyOpeningPlayerDetail detail = null;
+            Button swap = null;
+            Text swapCaption = null;
+            Action<int> editStarter = null;
+            Action<Member> startReserve = null;
+            Action<int> refreshMap = null;
+            var selectMap = BindTacticTabs(page.transform, overview, league, changed, viewDay, fixture, nextMap,
+                fixture == null ? null : RefreshStarters, cup, map => refreshMap?.Invoke(map), out editStarter, out startReserve);
+
+            void Inspect(Member member, bool own, int index)
+            {
+                if (profile == null)
+                {
+                    detail = LegacyOpeningFpsTacticManagerView.CreateProfile(overview, out profile);
+                    profile.name = "FPS Overview Profile";
+                    var frame = (RectTransform)profile.transform;
+                    frame.anchoredPosition = Vector2.zero;
+                    swap = LegacyOpeningFpsTacticManagerView.CreateLineupButton(frame, out swapCaption);
+                }
+                profile.SetActive(true);
+                FitCaption(Label(profile.transform, "Title/Text"), member.Draft.PlayerIdentity.Nickname, 20);
+                detail.SetVisible(true);
+                detail.Show(member, league, RoleLabel, viewDay);
+                bool starter = index < LegacyStarterRoster.FpsSlots.Length && (!own || index < league.PlayerTeam.Members.Count);
+                detail.SetMatchTeam(own ? league.PlayerTeam : league.GetMatchTeam(fixture.Team2Id),
+                    league.IdentityEditConfig.Colors, CompetitionName(league, fixture), starter);
+                swap.onClick.RemoveAllListeners();
+                swap.gameObject.SetActive(own);
+                swap.interactable = starter || !own || league.HasFpsReserveContract(member, viewDay);
+                FitCaption(swapCaption, !swap.interactable ? Localize("合同已到期", "Contract expired") : starter
+                    ? Localize("调整首发", "Edit lineup") : Localize("选择首发位", "Choose slot"), 19);
+                if (own && starter)
+                    swap.onClick.AddListener(() => editStarter(index));
+                else if (own && swap.interactable)
+                    swap.onClick.AddListener(() => startReserve(member));
+            }
+
+            void BindOwn() => BindLineup(overview.Find("TeamMembers"), league.PlayerTeam.Id, viewDay,
+                league.AllPlayerMembers.ToArray(), (member, slot) => Inspect(member, true, slot));
+
+            void RefreshStarters()
+            {
+                BindOwn();
+                BindMedia(overview.Find("MediaPrediction/MediaPrediction"), league.GetFpsMediaPrediction(fixture),
+                    league.GetMatchTeam(fixture.Team1Id).Name, league.GetMatchTeam(fixture.Team2Id).Name);
+            }
+
             var button = page.transform.Find("Btn_StartMatch").GetComponent<Button>();
             button.gameObject.SetActive(start != null);
+            if (cup != null)
+            {
+                var sponsor = UnityEngine.Object.Instantiate(button, button.transform.parent, false);
+                sponsor.name = "Open Match Cup Sponsors";
+                var bounds = (RectTransform)sponsor.transform;
+                bounds.anchoredPosition -= Vector2.right * (bounds.rect.width + 12);
+                sponsor.GetComponentInChildren<Text>(true).text = Localize("杯赛赞助", "Cup sponsors");
+                sponsor.onClick.AddListener(() => cup.OpenSponsors());
+            }
             if (start != null)
                 button.onClick.AddListener(() => start());
             foreach (Transform section in overview)
@@ -77,71 +189,357 @@ namespace ESportsClub.Club
             var title = overview.Find("overview");
             var first = league.GetMatchTeam(fixture.Team1Id);
             var second = league.GetMatchTeam(fixture.Team2Id);
-            var (player, opponent) = league.GetFpsLineups(fixture);
             Badge(title, "clubicon1", first, league);
             Badge(title, "clubicon2", second, league);
-            Label(title, "competitionName").text = fixture.IsFriendly
-                ? "友谊赛" : league.GetDomesticLeagueName(fixture.CompetitionId);
-            Label(title, "competitionPhase").text = fixture.IsPromotionPlayoff ? "升降级附加赛" :
-                fixture.RegularFixture.HasValue ? "常规赛" : "";
+            Label(title, "competitionName").text = CompetitionName(league, fixture);
+            var phase = Label(title, "competitionPhase");
+            if (fixture.IsPromotionPlayoff)
+                FitCaption(phase, fixture.PlayoffName, phase.fontSize);
+            else
+                phase.text = fixture.IsCup ? league.GetCupMatchLabels(fixture).Round :
+                    fixture.RegularFixture.HasValue ? Localize("常规赛", "Regular Season") : "";
             Label(title, "competitionRound").text = fixture.RegularFixture is { } regular
-                ? $"第 {regular.RoundIndex + 1} 轮" : "";
-            Label(title, "timeDay").text = fixture.Date.ToString("yyyy.M.d", CultureInfo.InvariantCulture);
+                ? Localize($"第 {regular.RoundIndex + 1} 轮", $"Round {regular.RoundIndex + 1}") :
+                fixture.IsPromotionPlayoff ? Localize("第 1 轮", "Round 1") : "";
+            var matchDate = Label(title, "timeDay");
+            FitCaption(matchDate, FormatDate(fixture.Date), matchDate.fontSize);
             Label(title, "timeHour").text = fixture.Date.ToString("HH:mm", CultureInfo.InvariantCulture);
             Label(title, "MatchCount").text = $"BO{fixture.BestOf}";
-            Label(title, "score").text = "";
+            var (blue, red) = league.GetFpsSeriesScore(fixture);
+            Label(title, "score").text = blue + red > 0 ? $"{blue} : {red}" : "";
             title.Find("cupScore1").gameObject.SetActive(false);
             title.Find("cupScore2").gameObject.SetActive(false);
-            var standings = fixture.RegularFixture.HasValue ? league.GetStandings(fixture.Date).Rows : null;
-            Label(title, "team1Rank").text = Rank(standings, first.Id);
-            Label(title, "team2Rank").text = Rank(standings, second.Id);
-            BindLineup(overview.Find("TeamMembers"), player);
-            BindLineup(overview.Find("TeamMembers2"), opponent);
-            Label(overview, "Map/title").text = "地图";
-            Label(overview, "MediaPrediction/title").text = "媒体预测";
-            Label(overview, "PastRecords/pastRecords").text = "历史战绩";
+            if (fixture.IsPromotionPlayoff)
+            {
+                var ranks = league.GetFpsPlayoffRanks(fixture);
+                FitCaption(Label(title, "team1Rank"), PlayoffRank(ranks.Player), 20);
+                FitCaption(Label(title, "team2Rank"), PlayoffRank(ranks.Opponent), 20);
+            }
+            else
+            {
+                var standings = fixture.RegularFixture.HasValue ? league.GetStandings(fixture.Date).Rows : null;
+                Label(title, "team1Rank").text = Rank(standings, first.Id);
+                Label(title, "team2Rank").text = Rank(standings, second.Id);
+            }
+            BindOwn();
+            BindLineup(overview.Find("TeamMembers2"), second.Id, viewDay,
+                league.GetAiRosterOn(second, fixture.Date).Members, (member, slot) => Inspect(member, false, slot));
+            Label(overview, "Map/title").text = Localize("地图", "Maps");
+            Label(overview, "MediaPrediction/title").text = Localize("媒体预测", "Media prediction");
+            Label(overview, "PastRecords/pastRecords").text = Localize("历史战绩", "Head-to-head");
             BindMedia(overview.Find("MediaPrediction/MediaPrediction"), league.GetFpsMediaPrediction(fixture), first.Name, second.Name);
-            BindHistory(overview.Find("PastRecords/PastRecord"), league, fixture);
-            BindMaps(overview.Find("Map/maps/Scroll View/Viewport/Content"));
+            BindHistory(overview.Find("PastRecords/PastRecord"), league, fixture, reviewMap);
+            var content = overview.Find("Map/maps/Scroll View/Viewport/Content");
+            if (nextMap is int mapId)
+            {
+                var maps = league.GetFpsSeriesMaps(fixture);
+                var games = league.GetFpsGames(fixture);
+                Label(overview, "Map/title").text = maps.Count == 1
+                    ? Localize("已锁定地图", "Locked map") : Localize("系列赛地图", "Series maps");
+                overview.Find("Map/description").gameObject.SetActive(false);
+                BindSeriesMaps(content, maps, games, Label(overview, "Map/title"), selectMap, reviewMap);
+                string name = LegacyOpeningFpsResearch.MapName(mapId);
+                FitCaption(button.GetComponentInChildren<Text>(true),
+                    maps.Count == 1 ? Localize($"进入刀局 · {name}", $"Knife round · {name}") :
+                    Localize($"第 {games.Count + 1} 图 · {name} 刀局", $"Map {games.Count + 1} · {name} knife round"), 21);
+            }
+            else if (league.PendingFpsVeto(fixture) is { } veto)
+            {
+                var titleLabel = Label(overview, "Map/title");
+                titleLabel.text = Localize("选图进度", "Map veto");
+                overview.Find("Map/description").gameObject.SetActive(false);
+                var pool = LegacyFpsBattlefield.AvailableMaps.Select(map => map.MapId)
+                    .OrderBy(map => veto.AssignedTurn(map) < 0 ? veto.Turns : veto.AssignedTurn(map)).ToArray();
+                BindSeriesMaps(content, pool, Array.Empty<LegacyOpeningFpsMatchResult>(), titleLabel, selectMap, null, veto);
+                FitCaption(button.GetComponentInChildren<Text>(true), veto.Finished
+                    ? Localize("返回确认选图", "Review veto")
+                    : Localize($"继续选图 · {veto.Turn}/{veto.Turns}", $"Resume veto · {veto.Turn}/{veto.Turns}"), 21);
+            }
+            else
+                refreshMap = BindMaps(content, Label(overview, "Map/title"), league, selectMap);
             return page;
         }
 
-        private static void BindTacticTabs(Transform page, Transform overview, LegacyOpeningLeague league, Action changed,
-            DateTime viewDay, Action lineupChanged)
+        internal static Action BindPlayoffSponsors(Transform page, LegacyOpeningLeague league,
+            LegacyOpeningLeague.PlayerFixture fixture, DateTime day, Action open)
+        {
+            var start = page.Find("Btn_StartMatch").GetComponent<Button>();
+            var sponsor = UnityEngine.Object.Instantiate(start, page, false);
+            sponsor.name = "FPS Playoff Sponsors";
+            var bounds = (RectTransform)sponsor.transform;
+            bounds.anchoredPosition -= Vector2.right * (bounds.rect.width + 12);
+            sponsor.onClick.RemoveAllListeners();
+            sponsor.onClick.AddListener(() =>
+            {
+                if (sponsor.isActiveAndEnabled && sponsor.IsInteractable())
+                    open();
+            });
+            sponsor.gameObject.SetActive(true);
+            var caption = Label(bounds, "Text");
+            Refresh();
+            return Refresh;
+
+            void Refresh()
+            {
+                var contract = league.LeagueSponsors.ContractOn(day);
+                string text = contract.Offer == null || contract.Ends < day.Date
+                    ? Localize("查看联赛赞助报价", "View league offers")
+                    : contract.Ends < fixture.Date.Date
+                        ? Localize("赞助合同赛前到期", "Sponsor expires before match")
+                        : contract.Offer.PromotionBonus == 0
+                            ? Localize("联赛赞助 · 无晋级奖金", "Sponsor · No promotion bonus")
+                            : Localize("赞助晋级奖 ", "Promotion bonus ") + FormatMoney(contract.Offer.PromotionBonus);
+                FitCaption(caption, text + " >", 21);
+            }
+        }
+
+        internal static string BlockedResultMessage => Localize("比赛结果邮件已屏蔽，不结算比赛收入和胜场奖金。",
+            "Result emails are off. No match revenue or win bonuses will be paid.");
+
+        private static RectTransform ShowBonusPreview(Transform parent, Font font, Image selection, LegacyOpeningLeague league,
+            LegacyOpeningLeague.PlayerFixture fixture, DateTime viewDay, Action<int> edit, Member reserve, Action<string> refresh,
+            Action saved, string feedback)
+        {
+            var root = LegacyOpeningScheduleView.Rect("FPS Bonus Preview", parent, new Vector2(.025f, .025f), new Vector2(.975f, .975f));
+            root.gameObject.AddComponent<Image>().color = new Color32(10, 19, 32, 248);
+            var gold = new Color32(255, 210, 104, 255);
+            Text Line(string key, string text, float bottom, float top, int size) =>
+                LegacyOpeningScheduleView.Label(key, root, font, text, size, new Vector2(.025f, bottom), new Vector2(.975f, top));
+
+            bool enabled = league.Settings.IsEmailEnabled(LegacyOpeningSettings.EmailType.MatchResult);
+            var players = league.ProjectFpsBonuses(fixture).ToArray();
+            long total = players.Where(row => row.Starts || row.FirstMap > 0).Sum(row => row.Bonus);
+            long win = league.MatchRevenue(fixture, true);
+            long loss = league.MatchRevenue(fixture, false);
+            Line("Estimated Net", enabled
+                ? Localize($"预计整场净额    胜 {FormatMoney(win - total, true)}    负 {FormatMoney(loss, true)}",
+                    $"Estimated match net    Win {FormatMoney(win - total, true)}    Loss {FormatMoney(loss, true)}")
+                : BlockedResultMessage, .913f, .985f, 29).color = gold;
+            Line("Estimated Bonuses", enabled
+                ? Localize($"获胜收入 {FormatMoney(win)}    预计奖金支出 {FormatMoney(total)}    确认比赛结果邮件后入账",
+                    $"Win revenue {FormatMoney(win)}    Estimated bonuses {FormatMoney(total)}    Posted on result email confirmation")
+                : Localize("下表金额为合同约定的胜场奖金。", "Amounts shown are contractual win bonuses."), .856f, .914f, 21);
+
+            var rows = new RectTransform[players.Length];
+            int target = -1;
+            void Cells(Transform row, string name, string role, string first, string amount, string action)
+            {
+                void Cell(string key, string value, float left, float right) =>
+                    LegacyOpeningScheduleView.Label(key, row, font, value, 20, new Vector2(left, .04f), new Vector2(right, .96f));
+                Cell("Player", name, .01f, .25f);
+                Cell("Role", role, .26f, .43f);
+                Cell("First Map", first, .44f, .6f);
+                Cell("Bonus", amount, .61f, .8f);
+                Cell("Action", action, .81f, .99f);
+            }
+            var header = LegacyOpeningScheduleView.Rect("Columns", root, new Vector2(.025f, .79f), new Vector2(.975f, .85f));
+            Cells(header, Localize("选手", "Player"), Localize("下一图", "Next map"), Localize("首次出场", "First map"),
+                Localize("合同胜场奖金", "Win bonus"), Localize("阵容", "Lineup"));
+            string hint = league.Reserves.Any(member => league.HasFpsReserveContract(member, viewDay))
+                ? Localize("选择替补可预览换人。", "Select a reserve to preview a change.")
+                : Localize("选择首发可调整位置。", "Select a starter to change positions.");
+            if (enabled)
+                hint = Localize("已出场和下一图首发每人只计一次。", "Past participants and next-map starters count once each. ") + hint;
+            var rule = Line("Estimate Rule", feedback ?? hint, .024f, .128f, 20);
+            var summary = LegacyOpeningScheduleView.Label("Change Summary", root, font, "", 19,
+                new Vector2(.025f, .01f), new Vector2(.68f, .128f));
+            summary.color = gold;
+            var cancel = Control("Cancel Reserve", Localize("取消", "Cancel"), .69f, () => refresh(null));
+            var confirm = Control("Start Reserve", Localize("确认换人", "Confirm change"), .84f, Confirm);
+            for (int i = 0; i < players.Length; i++)
+            {
+                var player = players[i];
+                int slot = i; // AllPlayerMembers lists the five starting slots before the bench.
+                float y = .784f - i * .065f;
+                var row = rows[i] = LegacyOpeningScheduleView.Rect($"Bonus Player {player.Member.Id}", root,
+                    new Vector2(.025f, y - .059f), new Vector2(.975f, y));
+                var image = row.gameObject.AddComponent<Image>();
+                image.color = player.Starts ? new Color32(35, 85, 118, 255) : new Color32(32, 45, 60, 255);
+                var highlight = LegacyOpeningScheduleView.Rect("Selected", row, Vector2.zero, Vector2.one).gameObject.AddComponent<Image>();
+                highlight.sprite = selection.sprite;
+                highlight.type = selection.type;
+                highlight.color = selection.color;
+                highlight.raycastTarget = false;
+                highlight.enabled = false;
+                var button = row.gameObject.AddComponent<Button>();
+                button.targetGraphic = image;
+                button.interactable = player.Starts || league.HasFpsReserveContract(player.Member, viewDay);
+                button.onClick.AddListener(() =>
+                {
+                    if (!button.interactable || !root.gameObject.activeInHierarchy)
+                        return;
+                    if (!player.Starts)
+                    {
+                        reserve = player.Member;
+                        target = -1;
+                    }
+                    else if (reserve == null)
+                    {
+                        edit(slot);
+                        return;
+                    }
+                    else
+                        target = slot;
+                    Preview();
+                });
+                Cells(row, player.Member.Draft.PlayerIdentity.Nickname,
+                    player.Starts ? RoleLabel(LegacyStarterRoster.FpsSlots[slot]) : Localize("替补", "Bench"),
+                    player.FirstMap > 0 ? Localize($"第 {player.FirstMap} 图", $"Map {player.FirstMap}") : "—",
+                    FormatMoney(player.Bonus), !button.interactable ? Localize("合同已到期", "Contract expired") : player.Starts ? Localize("调整首发", "Edit starter") :
+                    player.FirstMap > 0 && enabled ? Localize("已计入 · 选位", "Included · Choose slot") : Localize("选择首发位", "Choose slot"));
+            }
+            cancel.gameObject.SetActive(reserve != null);
+            confirm.gameObject.SetActive(reserve != null);
+            if (reserve != null)
+                Preview();
+            return root;
+
+            Button Control(string key, string caption, float left, UnityEngine.Events.UnityAction click)
+            {
+                var box = LegacyOpeningScheduleView.Rect(key, root, new Vector2(left, .025f), new Vector2(left + .135f, .117f));
+                var image = box.gameObject.AddComponent<Image>();
+                image.color = new Color32(35, 85, 118, 255);
+                var button = box.gameObject.AddComponent<Button>();
+                button.targetGraphic = image;
+                button.onClick.AddListener(click);
+                LegacyOpeningScheduleView.Label("Label", box, font, caption, 19, Vector2.zero, Vector2.one);
+                return button;
+            }
+
+            void Preview()
+            {
+                rule.gameObject.SetActive(false);
+                cancel.gameObject.SetActive(true);
+                confirm.gameObject.SetActive(true);
+                confirm.interactable = target >= 0;
+                for (int i = 0; i < players.Length; i++)
+                {
+                    var player = players[i];
+                    bool selected = player.Member == reserve || i == target;
+                    rows[i].Find("Selected").GetComponent<Image>().enabled = selected;
+                    if (!rows[i].GetComponent<Button>().interactable)
+                        continue;
+                    Label(rows[i], "Action").text = player.Starts
+                        ? (i == target ? Localize("将被换下", "Coming off") : Localize("换下此人", "Replace"))
+                        : (selected ? Localize("将上场", "Coming on") : Localize("改选", "Select"));
+                }
+                string name = reserve.Draft.PlayerIdentity.Nickname;
+                if (target < 0)
+                {
+                    summary.text = Localize($"为 {name} 选择要换下的首发", $"Choose a starter for {name} to replace");
+                    return;
+                }
+                var outgoing = players[target].Member;
+                string role = RoleLabel(LegacyStarterRoster.FpsSlots[target]);
+                summary.text = $"{role}   {outgoing.Draft.PlayerIdentity.Nickname} → {name}";
+                if (!LegacyOpeningLeague.MatchesFpsRole(reserve, target))
+                    summary.text += Localize("（五项能力 −10%）", " (all five abilities −10%)");
+                if (enabled)
+                {
+                    long after = league.ProjectFpsBonuses(fixture, outgoing, reserve)
+                        .Where(p => p.Starts || p.FirstMap > 0).Sum(p => p.Bonus);
+                    summary.text += "\n" + Localize("预计胜场奖金支出", "Estimated win bonuses") +
+                        $"  {FormatMoney(total)} → {FormatMoney(after)}";
+                }
+            }
+
+            void Confirm()
+            {
+                if (target < 0 || !root.gameObject.activeInHierarchy)
+                    return;
+                if (!league.Reserves.Contains(reserve) || !league.TryChangeFpsLineupOn(viewDay, target, players[target].Member, reserve))
+                {
+                    refresh(Localize("阵容未变，请重新选择。", "Lineup unchanged. Select again."));
+                    return;
+                }
+                refresh(Localize("首发已更新", "Lineup updated") + "   ·   " + reserve.Draft.PlayerIdentity.Nickname);
+                saved();
+            }
+        }
+
+        private static Action<int> BindTacticTabs(Transform page, Transform overview, LegacyOpeningLeague league, Action changed,
+            DateTime viewDay, LegacyOpeningLeague.PlayerFixture fixture, int? nextMap, Action lineupChanged,
+            LegacyOpeningFpsCupView cup, Action<int> refreshMap, out Action<int> editStarter, out Action<Member> startReserve)
         {
             var tabs = (RectTransform)Load("fps_pregame_tabs", page).transform;
             var selected = (RectTransform)tabs.Find("Btn_Select");
-            for (int index = 2; index < 5; index++)
-                tabs.Find($"1 ({index})").gameObject.SetActive(false);
+            tabs.Find("1 (4)").gameObject.SetActive(false);
+            var cupTab = tabs.Find("1 (3)").GetComponent<Button>();
+            cupTab.gameObject.SetActive(cup != null);
             var overviewButton = tabs.Find("1 (0)").GetComponent<Button>();
             var tacticsButton = tabs.Find("1 (1)").GetComponent<Button>();
+            var bonuses = tabs.Find("1 (2)").GetComponent<Button>();
+            if (cup != null)
+            {
+                cupTab.name = "FPS Cup Tab";
+                cupTab.transform.SetSiblingIndex(overviewButton.transform.GetSiblingIndex());
+                FitCaption(Label(cupTab.transform, "Text"), Localize("杯赛", "Cup"), 21);
+            }
+            bonuses.gameObject.SetActive(fixture != null);
+            bonuses.name = "FPS Bonus Tab";
+            FitCaption(Label(bonuses.transform, "Text"), Localize("胜场奖金", "Win bonuses"), 21);
             overviewButton.name = "FPS Overview Tab";
             tacticsButton.name = "FPS Tactic Tab";
-            Label(overviewButton.transform, "Text").text = "总览";
-            Label(tacticsButton.transform, "Text").text = "战术";
+            Label(overviewButton.transform, "Text").text = Localize("总览", "Overview");
+            Label(tacticsButton.transform, "Text").text = Localize("战术", "Tactics");
             if (selected.GetComponent<LayoutElement>() is not { } layout)
                 layout = selected.gameObject.AddComponent<LayoutElement>();
             layout.ignoreLayout = true;
             LayoutRebuilder.ForceRebuildLayoutImmediate(tabs);
             LegacyOpeningFpsTacticManagerView manager = null;
-            overviewButton.onClick.AddListener(() => ShowTactics(false));
-            tacticsButton.onClick.AddListener(() => ShowTactics(true));
-            ShowTactics(false);
-
-            void ShowTactics(bool show)
+            RectTransform budget = null;
+            if (cup != null)
+                cupTab.onClick.AddListener(() => ShowTab(cupTab));
+            overviewButton.onClick.AddListener(() => ShowTab(overviewButton));
+            tacticsButton.onClick.AddListener(() => ShowTab(tacticsButton, nextMap));
+            bonuses.onClick.AddListener(() => ShowTab(bonuses));
+            // Resume a veto or a series on the map list, even if the sponsor is still editable.
+            ShowTab(cup != null && !nextMap.HasValue && league.PendingFpsVeto(fixture) == null
+                ? cupTab : overviewButton);
+            editStarter = EditStarter;
+            startReserve = member => ShowTab(bonuses, reserve: member);
+            void EditStarter(int slot)
             {
+                ShowTab(tacticsButton, nextMap);
+                manager.EditStarter(slot);
+            }
+            return map => ShowTab(tacticsButton, map);
+
+            void ShowTab(Button tab, int? map = null, Member reserve = null, string feedback = null)
+            {
+                bool show = tab == tacticsButton;
                 if (show)
-                    manager ??= new LegacyOpeningFpsTacticManagerView(overview.parent, league, changed, lineupChanged, viewDay);
-                overview.gameObject.SetActive(!show);
+                    manager ??= new LegacyOpeningFpsTacticManagerView(overview.parent, league, changed, lineupChanged, viewDay, fixture);
+                overview.Find("FPS Overview Profile")?.gameObject.SetActive(false);
+                overview.gameObject.SetActive(tab == overviewButton);
+                cup?.Root.SetActive(tab == cupTab);
+                if (budget != null)
+                {
+                    budget.gameObject.SetActive(false);
+                    UnityEngine.Object.Destroy(budget.gameObject);
+                    budget = null;
+                }
                 if (manager != null)
                 {
+                    if (tab == overviewButton)
+                        refreshMap(manager.SelectedMap);
                     manager.Root.SetActive(show);
-                    if (show)
+                    if (show && map is int selectedMap)
+                        manager.SelectMap(selectedMap);
+                    else if (show)
                         manager.Refresh();
                     else
                         manager.HideOverlays();
                 }
-                var active = (RectTransform)(show ? tacticsButton.transform : overviewButton.transform);
+                if (tab == bonuses && fixture != null)
+                    budget = ShowBonusPreview(overview.parent, Label(bonuses.transform, "Text").font, selected.GetComponent<Image>(),
+                        league, fixture, viewDay, EditStarter,
+                        reserve, message => ShowTab(bonuses, feedback: message), () =>
+                        {
+                            lineupChanged?.Invoke();
+                            changed?.Invoke();
+                        }, feedback);
+                var active = (RectTransform)tab.transform;
                 selected.anchoredPosition = active.anchoredPosition;
                 selected.sizeDelta = active.sizeDelta;
             }
@@ -153,18 +551,20 @@ namespace ESportsClub.Club
             mediaCopy ??= JsonUtility.FromJson<MediaCopy>(Resources.Load<TextAsset>("UI/Club/fps_media_copy").text)
                 .lines.ToDictionary(line => line.key, line => line.text);
             var scroll = root.GetComponent<ScrollRect>();
-            var item = (RectTransform)root.Find("Item");
-            item.SetParent(scroll.content, false);
+            var item = (RectTransform)(scroll.content.Find("Item") ?? root.Find("Item"));
+            if (item.parent != scroll.content)
+                item.SetParent(scroll.content, false);
             PlaceScrollRow(item, 0);
-            Label(item, "media").text = mediaCopy[prediction.MediaKey];
+            Label(item, "media").text = LegacyMobaEnglish.Resolve(prediction.MediaKey, mediaCopy[prediction.MediaKey]);
             string favorite = prediction.PrefersPlayer ? player : opponent;
             string other = prediction.PrefersPlayer ? opponent : player;
-            Label(item, "mediaContent").text = string.Format(CultureInfo.InvariantCulture, mediaCopy[prediction.DescriptionKey], favorite, other);
+            Label(item, "mediaContent").text = string.Format(CultureInfo.InvariantCulture, LegacyMobaEnglish.Resolve(prediction.DescriptionKey, mediaCopy[prediction.DescriptionKey]), favorite, other);
             item.gameObject.SetActive(true);
             scroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, item.rect.height);
         }
 
-        private static void BindHistory(Transform root, LegacyOpeningLeague league, LegacyOpeningLeague.PlayerFixture fixture)
+        private static void BindHistory(Transform root, LegacyOpeningLeague league, LegacyOpeningLeague.PlayerFixture fixture,
+            Action<LegacyOpeningFpsMatchResult> reviewMap)
         {
             var scroll = root.GetComponent<ScrollRect>();
             var template = (RectTransform)root.Find("Item");
@@ -177,12 +577,37 @@ namespace ESportsClub.Club
                 var meeting = result.Fixture;
                 var item = UnityEngine.Object.Instantiate(template, scroll.content, false);
                 PlaceScrollRow(item, index * rowHeight);
-                Label(item, "date").text = LegacyTitleGameSettings.FormatShortDate(meeting.Date);
-                Label(item, "cp").text = meeting.IsFriendly ? "友谊赛" : league.GetDomesticLeagueName(meeting.CompetitionId);
-                Label(item, "t1").text = league.GetMatchTeam(meeting.Team1Id).Name;
-                Label(item, "t2").text = league.GetMatchTeam(meeting.Team2Id).Name;
-                Label(item, "vs").text = result.WinnerTeamId == meeting.Team1Id ? "1 : 0" : "0 : 1";
+                // The stored result is the deciding map. Do not simulate archived replays to populate this list.
+                var date = Label(item, "date");
+                var competition = Label(item, "cp");
+                Header(date, 2, 100, FormatDate(meeting.Date));
+                Header(competition, 104, reviewMap == null ? 244 : 164, CompetitionName(league, meeting));
+                FitCaption(Label(item, "t1"), result.Statistics?.FirstTeam?.Name ?? result.Replay?.FirstTeam?.Name ??
+                    league.GetMatchTeam(meeting.Team1Id).Name, 18);
+                FitCaption(Label(item, "t2"), result.Statistics?.SecondTeam?.Name ?? result.Replay?.SecondTeam?.Name ??
+                    league.GetMatchTeam(meeting.Team2Id).Name, 18);
+                var (blue, red) = league.GetFpsSeriesScore(meeting);
+                Label(item, "vs").text = $"{blue} : {red}";
+                if (reviewMap != null)
+                {
+                    var link = UnityEngine.Object.Instantiate(competition, item, false);
+                    link.name = "View Report";
+                    Header(link, 270, 78, Localize("查看战报", "Report"));
+                    link.color = new Color32(255, 210, 104, 255);
+                    var hit = item.gameObject.AddComponent<Image>();
+                    hit.color = Color.clear;
+                    var button = item.gameObject.AddComponent<Button>();
+                    button.targetGraphic = link;
+                    button.onClick.AddListener(() => reviewMap(result));
+                }
                 item.gameObject.SetActive(true);
+            }
+
+            static void Header(Text label, float left, float width, string caption)
+            {
+                var rect = label.rectTransform;
+                rect.SetInsetAndSizeFromParentEdge(RectTransform.Edge.Left, left, width);
+                FitCaption(label, caption, 18);
             }
         }
 
@@ -192,19 +617,112 @@ namespace ESportsClub.Club
             row.anchoredPosition = new Vector2(0, -offset);
         }
 
-        private static void BindMaps(Transform mapContent)
+        internal static void FitCaption(Text label, string caption, int maximum)
         {
+            label.resizeTextForBestFit = true;
+            label.resizeTextMinSize = 14;
+            label.resizeTextMaxSize = maximum;
+            label.alignment = TextAnchor.MiddleCenter;
+            label.text = caption;
+        }
+
+        private static void BindSeriesMaps(Transform content, IReadOnlyList<int> maps,
+            IReadOnlyList<LegacyOpeningFpsMatchResult> games, Text template, Action<int> selectMap,
+            Action<LegacyOpeningFpsMatchResult> reviewMap, LegacyOpeningLeague.FpsVeto veto = null)
+        {
+            var grid = content.GetComponent<GridLayoutGroup>();
+            grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+            grid.constraintCount = 1;
+            grid.cellSize = new Vector2(278, 94);
+            grid.spacing = new Vector2(0, 8);
+            grid.padding = new RectOffset(0, 0, 8, 8);
+            ((RectTransform)content).SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, maps.Count * 102 + 8);
+            var card = content.Find("MapItem");
+            card.gameObject.SetActive(false);
+            for (int index = 0; index < maps.Count; index++)
+            {
+                int map = maps[index];
+                var game = index < games.Count ? games[index] : null;
+                var row = UnityEngine.Object.Instantiate(card, content, false);
+                row.name = $"Series Map {index + 1}";
+                row.Find("Text").gameObject.SetActive(false);
+                var icon = row.Find("Map").GetComponent<Image>();
+                icon.sprite = Resources.Load<Sprite>(LegacyFpsBattlefield.GetMapDefinition(map).TextureResourcePath);
+                icon.rectTransform.anchoredPosition = new Vector2(-96, 0);
+                var background = row.GetComponent<Image>();
+                background.raycastTarget = true;
+                background.color = veto == null && index == games.Count ? new Color32(24, 111, 126, 255) : new Color32(38, 52, 69, 255);
+                var caption = UnityEngine.Object.Instantiate(template, row, false);
+                caption.name = "Map Summary";
+                caption.rectTransform.anchorMin = caption.rectTransform.anchorMax = caption.rectTransform.pivot = Vector2.one * 0.5f;
+                caption.rectTransform.sizeDelta = new Vector2(192, 88);
+                caption.rectTransform.anchoredPosition = new Vector2(39, 0);
+                caption.color = Color.white;
+                caption.raycastTarget = false;
+                string name = LegacyOpeningFpsResearch.MapName(map);
+                if (veto != null)
+                {
+                    int step = veto.AssignedTurn(map);
+                    bool banned = step >= 0 && step < veto.Bans;
+                    int number = step - veto.Bans + 1;
+                    string status = banned
+                        ? veto.Side(step) == 0 ? Localize("我方禁用", "Banned by us") : Localize("对方禁用", "Banned by opponent")
+                        : step >= 0 ? Localize($"第 {number} 图 · 战术", $"Map {number} · Tactics")
+                        : veto.Finished ? Localize("未选用", "Unused") : Localize("待定 · 战术", "Undecided · Tactics");
+                    FitCaption(caption, name + "\n" + status, 20);
+                    var plan = row.gameObject.AddComponent<Button>();
+                    plan.targetGraphic = background;
+                    plan.interactable = !banned && (step >= 0 || !veto.Finished);
+                    if (plan.interactable)
+                        plan.onClick.AddListener(() => selectMap(map));
+                    row.gameObject.SetActive(true);
+                    continue;
+                }
+                string title = maps.Count == 1 ? name : Localize($"第 {index + 1} 图 · {name}", $"Map {index + 1} · {name}");
+                string action = game != null
+                    ? Localize($"战报 {game.PlayerRounds}–{game.OpponentRounds}", $"Report {game.PlayerRounds}–{game.OpponentRounds}")
+                    : maps.Count == 1 ? Localize("调整本图战术", "Edit map tactics")
+                    : index == games.Count ? Localize("下一图战术", "Next up · Tactics")
+                    : index == maps.Count - 1 ? Localize("决胜图战术（如需）", "Decider · Tactics")
+                    : Localize("预先调整战术", "Plan tactics");
+                FitCaption(caption, title + "\n" + action, 20);
+                var button = row.gameObject.AddComponent<Button>();
+                button.targetGraphic = background;
+                if (game == null)
+                    button.onClick.AddListener(() => selectMap(map));
+                else
+                {
+                    button.interactable = reviewMap != null;
+                    button.onClick.AddListener(() => reviewMap?.Invoke(game));
+                }
+                row.gameObject.SetActive(true);
+            }
+        }
+
+        private static Action<int> BindMaps(Transform mapContent, Text title, LegacyOpeningLeague league, Action<int> selectMap)
+        {
+            FitCaption(title, Localize("点击地图调整战术", "Select a map to edit tactics"), 21);
             var mapCard = (RectTransform)mapContent.Find("MapItem");
+            mapCard.gameObject.SetActive(false);
+            var backgrounds = new Dictionary<int, Image>();
             foreach (var map in LegacyFpsBattlefield.AvailableMaps)
             {
                 var card = UnityEngine.Object.Instantiate(mapCard, mapContent, false);
                 card.name = $"Map {map.MapId}";
                 card.Find("Map").GetComponent<Image>().sprite = Resources.Load<Sprite>(map.TextureResourcePath);
-                var mapLabel = card.Find("Text");
+                string name = LegacyOpeningFpsResearch.MapName(map.MapId);
+                var mapLabel = (RectTransform)card.Find("Text");
+                mapLabel.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 87);
                 if (mapLabel.TryGetComponent<Text>(out var mapText))
-                    mapText.text = map.Name;
+                    FitCaption(mapText, name, 19);
                 else
-                    mapLabel.GetComponent<TMP_Text>().text = map.Name;
+                    mapLabel.GetComponent<TMP_Text>().text = name;
+                var background = card.GetComponent<Image>();
+                background.raycastTarget = true;
+                backgrounds.Add(map.MapId, background);
+                var button = card.gameObject.AddComponent<Button>();
+                button.targetGraphic = background;
+                button.onClick.AddListener(() => selectMap(map.MapId));
                 card.gameObject.SetActive(true);
             }
 
@@ -214,15 +732,33 @@ namespace ESportsClub.Club
             int rows = Mathf.CeilToInt(LegacyFpsBattlefield.AvailableMaps.Count / (float)columns);
             ((RectTransform)mapContent).SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,
                 grid.padding.vertical + rows * grid.cellSize.y + (rows - 1) * grid.spacing.y);
+
+            // UIPerGameOverviewFps MapItem colours. The last map edited is independent of the veto.
+            return selected =>
+            {
+                foreach (var entry in backgrounds)
+                    entry.Value.color = entry.Key == selected ? new Color32(36, 45, 92, 212) : new Color32(31, 33, 46, 139);
+                string name = LegacyOpeningFpsResearch.MapName(selected);
+                int xp = league.FpsTactics.Experience(selected);
+                FitCaption(title, Localize($"{name} · 战术经验 {xp}", $"{name} · {xp} tactic XP"), 21);
+            };
         }
+
+        private static string PlayoffRank(int rank) => Localize($"第{rank}名", $"#{rank}");
+
+        internal static string CompetitionName(LegacyOpeningLeague league, LegacyOpeningLeague.PlayerFixture fixture) =>
+            fixture.IsCup ? league.GetCupMatchLabels(fixture).Name :
+            fixture.IsFriendly ? Localize("友谊赛", "Friendly Match") : league.GetDomesticLeagueName(fixture.CompetitionId);
 
         private static string Rank(IReadOnlyList<LegacyOpeningStandings.Entry> rows, int team) =>
             rows?.Where(row => row.TeamId == team).Select(row => row.Rank.ToString()).FirstOrDefault() ?? "";
 
-        private static void BindLineup(Transform side, IReadOnlyList<LegacyOpeningLeague.LeagueMember> members)
+        private static void BindLineup(Transform side, int teamId, DateTime day, IReadOnlyList<Member> members,
+            Action<Member, int> inspect)
         {
             var list = side.Find("Scroll View").GetComponent<ScrollRect>();
             var template = (RectTransform)list.transform.Find("Item");
+            list.scrollSensitivity = 40;
             float step = template.rect.height + 4;
             list.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, step * members.Count);
             for (int slot = 0; slot < members.Count; slot++)
@@ -241,25 +777,112 @@ namespace ESportsClub.Club
                 var nickname = Label(row, "person/Name");
                 nickname.text = person.Nickname;
                 nickname.gameObject.SetActive(true);
+                nickname.resizeTextForBestFit = true;
+                nickname.resizeTextMinSize = 13;
+                nickname.resizeTextMaxSize = 18;
+                BindProfileLink(nickname, slot);
                 row.Find("person/Head").GetComponent<LegacyRosterFaceView>().Show(person.Figure, person.CustomFigure);
             }
 
             for (int slot = members.Count; slot < list.content.childCount; slot++)
                 list.content.GetChild(slot).gameObject.SetActive(false);
+            list.StopMovement();
+            list.verticalNormalizedPosition = 1;
             var keyPlayer = side.Find("KeyPlayer");
             keyPlayer.gameObject.SetActive(members.Count > 0);
             if (members.Count == 0)
                 return;
-            var keyMember = members.OrderByDescending(member => member.Draft.Abilities.Average()).First();
+            var (keyMember, byValue) = LegacyOpeningLeague.SelectKeyPlayer(teamId, day, members);
             var identity = keyMember.Draft.PlayerIdentity;
-            Label(keyPlayer, "Title").text = "关键选手";
-            keyPlayer.Find("Name").GetComponent<TMP_Text>().text = identity.Nickname;
+            Label(keyPlayer, "Title").text = Localize("关键选手", "Key player");
+            var name = keyPlayer.Find("Name").GetComponent<TMP_Text>();
+            name.text = identity.Nickname;
+            name.enableAutoSizing = true;
+            name.fontSizeMin = 14;
+            name.fontSizeMax = 22;
+            name.fontStyle |= FontStyles.Underline;
+            BindProfileLink(name, Enumerable.Range(0, members.Count).First(index => members[index] == keyMember));
             keyPlayer.Find("Head").GetComponent<LegacyRosterFaceView>().Show(identity.Figure, identity.CustomFigure);
-            Label(keyPlayer, "KeyPlayerDescription").text = "";
+            FitCaption(Label(keyPlayer, "KeyPlayerDescription"), byValue
+                ? Localize("队内身价最高", "Highest value on the team")
+                : Localize("队内综合能力最强", "Best overall ability on the team"), 18);
+
+            void BindProfileLink(Graphic label, int slot)
+            {
+                label.raycastTarget = true;
+                var link = label.GetComponent<Button>() ?? label.gameObject.AddComponent<Button>();
+                link.targetGraphic = label;
+                link.onClick.RemoveAllListeners();
+                link.onClick.AddListener(() => inspect(members[slot], slot));
+            }
+        }
+
+        private static void ShowCompetition(Transform common, LegacyOpeningLeague league,
+            LegacyOpeningLeague.PlayerFixture fixture)
+        {
+            // The three GameEndResult panels share their frame, heading and team-count row.
+            var panel = common.Find("CupDetail");
+            var icon = panel.Find("dk2/leagueIcon").GetComponent<Image>();
+            var title = Label(icon.transform, "Text");
+            // The playoff fixture belongs to the upper division. The original report shows our own league.
+            int leagueId = fixture.IsPromotionPlayoff ? league.GetEnrolledLeagueId(fixture.Date) : fixture.CompetitionId;
+            var division = league.LeagueOptions.FirstOrDefault(option => option.Id == leagueId);
+            int? entrants = null;
+            long? pool = null;
+            if (fixture.IsCup)
+            {
+                var (_, _, cup) = league.GetCupPreview(fixture);
+                entrants = cup?.Entrants;
+                pool = cup?.TotalPrize;
+                icon.sprite = cup?.Icon is { Length: > 0 } key ? Resources.Load<Sprite>("UI/cuplogo/" + key) : null;
+                Row("Region", Localize("杯赛级别", "Cup tier"),
+                    LegacyOpeningBusinessView.CupTierName(league.CupSponsors.CupTier(fixture)));
+            }
+            else
+            {
+                panel.Find("Region").gameObject.SetActive(false);
+                if (fixture.IsFriendly)
+                {
+                    panel.name = "FriendlyDetail";
+                    entrants = 2;
+                    title.rectTransform.SetParent(panel.Find("dk2"), false);
+                    title.rectTransform.anchoredPosition = new Vector2(-16.6f, -.85f);
+                    title.alignment = TextAnchor.MiddleCenter;
+                }
+                else
+                {
+                    panel.name = "LeagueDetail";
+                    entrants = division?.ClubCount;
+                    pool = division?.TotalPrize;
+                    icon.sprite = Resources.LoadAll<Sprite>("UI/league_logos").FirstOrDefault(item => item.name == division?.Icon);
+                    ((RectTransform)panel.Find("Pool")).anchoredPosition = new Vector2(-108, -3.9f);
+                }
+            }
+            icon.enabled = icon.sprite != null;
+            icon.preserveAspect = true;
+            title.text = fixture.IsFriendly || fixture.IsCup ? CompetitionName(league, fixture) :
+                division?.DisplayName ?? Localize("联赛", "League");
+            Row("Team", Localize("参赛队伍", "Teams"), entrants?.ToString(CultureInfo.InvariantCulture) ?? "—");
+            panel.Find("Pool").gameObject.SetActive(pool.HasValue);
+            if (pool.HasValue)
+                Row("Pool", Localize("总奖池", "Prize pool"), FormatMoney(pool.Value));
+            foreach (var label in panel.GetComponentsInChildren<Text>(true))
+            {
+                label.resizeTextForBestFit = true;
+                label.resizeTextMinSize = 13;
+                label.resizeTextMaxSize = label.fontSize;
+            }
+            panel.gameObject.SetActive(true);
+
+            void Row(string name, string caption, string value)
+            {
+                Label(panel, name).text = caption;
+                Label(panel, name + "/Value").text = value;
+            }
         }
 
         internal static GameObject ShowResult(Transform parent, LegacyOpeningLeague league,
-            LegacyOpeningFpsMatchResult result, Action finish, Action replay = null)
+            LegacyOpeningFpsMatchResult result, DateTime viewDay, Action finish, Action<MapPlayer, LegacyFpsHistoryPage> replay)
         {
             var fixture = result.Fixture;
             var page = Load("fps_result", parent);
@@ -269,6 +892,7 @@ namespace ESportsClub.Club
             var teams = root.Find("Team");
             var statistics = root.Find("Common/Statistics");
             var scorecard = result.DisplayStatistics();
+            ShowCompetition(statistics.parent, league, fixture);
             Label(root, "Score1").text = result.PlayerRounds.ToString();
             Label(root, "Score2").text = result.OpponentRounds.ToString();
             teams.Find("ResultWin").gameObject.SetActive(result.WinnerTeamId == fixture.Team1Id);
@@ -286,45 +910,556 @@ namespace ESportsClub.Club
                 Badge(statistics, $"clubicon{number}", name, figure, league, named: true);
                 var column = statistics.Find($"team{number}");
                 column.gameObject.SetActive(scorecard != null);
-                foreach (var item in column.GetComponentsInChildren<Text>(true))
-                    if (item.name.StartsWith("Accuracy (", StringComparison.Ordinal))
-                        item.gameObject.SetActive(false);
+                FitCaption(Label(column, "title/AvgDamage"), Localize("累计花费 ($)", "Spent ($)"), 18);
             }
             var players = scorecard?.Players ?? Array.Empty<LegacyOpeningFpsScorecard.Player>();
-            ShowMvp(statistics.parent, scorecard);
+            Action<MapPlayer, Button> inspect = null;
+            void Link(TMP_Text name, MapPlayer player)
+            {
+                name.richText = false;
+                name.text = player.Nickname;
+                name.enableAutoSizing = true;
+                name.fontSizeMin = 13;
+                name.fontSizeMax = Mathf.Max(14, name.fontSize);
+                name.fontStyle |= FontStyles.Underline;
+                name.raycastTarget = true;
+                var button = name.GetComponent<Button>() ?? name.gameObject.AddComponent<Button>();
+                button.targetGraphic = name;
+                button.onClick.AddListener(() =>
+                {
+                    if (!button.IsInteractable() || !button.isActiveAndEnabled)
+                        return;
+                    inspect ??= CreateReportProfile(root, league, result, scorecard, viewDay, replay);
+                    inspect(player, button);
+                });
+            }
+            ShowMvp(statistics.parent, scorecard, Link);
             var damageLeader = StatLeader(players, player => player.Damage);
             var spendingLeader = StatLeader(players, player => player.TotalSpend);
             var headshotLeader = StatLeader(players, player => Fraction(player.HeadshotKills, player.Kills));
-            var accuracyLeader = StatLeader(players, player => Fraction(player.Hits, player.Shots));
+            if (scorecard != null)
+                BindAccuracy(statistics, players);
             var ratingLeader = StatLeader(players, player => player.Rating);
+            int mostKills = players.Count == 0 ? 0 : players.Max(player => player.Kills);
+            int fewestDeaths = players.Count == 0 ? 0 : players.Min(player => player.Deaths);
+            int mostAssists = players.Count == 0 ? 0 : players.Max(player => player.Assists);
             foreach (var player in players)
             {
                 var row = statistics.Find($"team{player.Side + 1}/player{player.Slot + 1}");
-                row.Find("name").GetComponent<TMP_Text>().text = player.Nickname;
-                Label(row, "k").text = player.Kills.ToString();
-                Label(row, "d").text = player.Deaths.ToString();
-                Label(row, "a").text = player.Assists.ToString();
+                Link(row.Find("name").GetComponent<TMP_Text>(), player);
+                ResultStat(row, "k", player.Kills.ToString(), player.Kills == mostKills);
+                ResultStat(row, "d", player.Deaths.ToString(), player.Deaths == fewestDeaths);
+                ResultStat(row, "a", player.Assists.ToString(), player.Assists == mostAssists);
                 ResultStat(row, "AllDamage", ((int)player.Damage).ToString("N0", CultureInfo.InvariantCulture), player == damageLeader);
                 ResultStat(row, "AvgDamage", player.TotalSpend.ToString("N0", CultureInfo.InvariantCulture), player == spendingLeader);
-                ResultStat(row, "Accuracy", Percent(player.Hits, player.Shots), player == accuracyLeader);
+                if (replay != null && result.Replay != null &&
+                    (player.Side == 0 ? result.Replay.Input.First : result.Replay.Input.Second)[player.Slot].MemberId == player.MemberId)
+                {
+                    var amount = Label(row, "AvgDamage");
+                    FitCaption(amount, $"[{amount.text}]", 18);
+                    amount.raycastTarget = true;
+                    var button = amount.gameObject.AddComponent<Button>();
+                    button.targetGraphic = amount;
+                    button.transition = Selectable.Transition.None;
+                    button.onClick.AddListener(() =>
+                    {
+                        if (button.isActiveAndEnabled && button.IsInteractable())
+                            replay(player, LegacyFpsHistoryPage.Purchases);
+                    });
+                }
                 ResultStat(row, "HeadShot", Percent(player.HeadshotKills, player.Kills), player == headshotLeader);
                 ResultStat(row, "Rating", player.Rating.ToString("0.00", CultureInfo.InvariantCulture), player == ratingLeader);
             }
             var finishButton = root.Find("Btn_Finish").GetComponent<Button>();
+            if (scorecard == null)
+            {
+                var notice = UnityEngine.Object.Instantiate(Label(root, "Btn_Finish/txt_timer"), statistics, false);
+                notice.name = "FPS Statistics Unavailable";
+                notice.rectTransform.anchoredPosition = Vector2.zero;
+                notice.rectTransform.sizeDelta = new Vector2(700, 60);
+                notice.raycastTarget = false;
+                FitCaption(notice, Localize("本图无选手统计", "No player stats available for this map"), 24);
+            }
             if (replay != null)
             {
                 var video = UnityEngine.Object.Instantiate(finishButton, root, false);
                 video.name = "Watch FPS Replay";
-                var rect = (RectTransform)video.transform;
-                rect.anchoredPosition -= new Vector2(rect.rect.width + 12, 0);
-                Label(video.transform, "txt_timer").text = "观看回放";
-                video.onClick.AddListener(() => replay());
+                FitCaption(Label(video.transform, "txt_timer"), Localize("观看回放", "Watch replay"), 24);
+                video.onClick.AddListener(() => replay(null, LegacyFpsHistoryPage.Rounds));
             }
             finishButton.onClick.AddListener(() => finish());
             return page;
         }
 
-        private static void ShowMvp(Transform common, LegacyOpeningFpsScorecard scorecard)
+        internal static void BindSeriesResult(Transform root, LegacyOpeningLeague league,
+            LegacyOpeningFpsMatchResult selected, Action<LegacyOpeningFpsMatchResult> select, Action prepare)
+        {
+            var finish = root.Find("Btn_Finish").GetComponent<Button>();
+            var fixture = selected.Fixture;
+            // Use the footer beside the existing replay and finish controls, leaving the scorecard untouched.
+            foreach (var game in league.GetFpsGames(fixture))
+            {
+                var tab = UnityEngine.Object.Instantiate(finish, root, false);
+                tab.name = $"FPS Report Map {game.GameNumber}";
+                tab.onClick.RemoveAllListeners();
+                string map = LegacyOpeningFpsResearch.MapName(game.MapId);
+                var (ours, theirs) = new LegacyOpeningLeague.ArchivedGame(game).ScoreAfterGame(league);
+                string title = Localize($"第 {game.GameNumber} 图 · {map}", $"Map {game.GameNumber} · {map}");
+                string score = Localize($"大比分 {ours}–{theirs}", $"Series {ours}–{theirs}");
+                var text = Label(tab.transform, "txt_timer");
+                FitCaption(text, $"{title}\n{game.PlayerRounds}–{game.OpponentRounds} · {score}", 19);
+                tab.interactable = game != selected;
+                if (game == selected)
+                    text.color = new Color32(255, 210, 104, 255);
+                else
+                    tab.onClick.AddListener(() => select(game));
+            }
+            if (prepare == null || league.NextFpsSeriesMap(fixture) is not int next)
+                return;
+            var plan = UnityEngine.Object.Instantiate(finish, root, false);
+            plan.name = "Prepare Next FPS Map";
+            plan.onClick.RemoveAllListeners();
+            FitCaption(Label(plan.transform, "txt_timer"), Localize("下一图备战", "Prepare next map"), 22);
+            plan.onClick.AddListener(() => prepare());
+            string name = LegacyOpeningFpsResearch.MapName(next);
+            FitCaption(Label(finish.transform, "txt_timer"), Localize($"进入刀局 · {name}", $"Knife round · {name}"), 22);
+        }
+
+        internal static void BindPlayoffBonus(Transform root, LegacyOpeningLeague league, LegacyOpeningFpsMatchResult game,
+            DateTime day, Action<LegacyOpeningLeagueSponsors.Entry> claim)
+        {
+            if (league.GetFpsPlayoffBonus(game, day) is not { } payment)
+                return;
+            var sponsors = league.LeagueSponsors;
+            var button = UnityEngine.Object.Instantiate(root.Find("Btn_Finish").GetComponent<Button>(), root, false);
+            button.name = "FPS Playoff Bonus";
+            button.onClick.RemoveAllListeners();
+            Refresh(payment);
+            button.onClick.AddListener(() =>
+            {
+                if (!button.isActiveAndEnabled || !button.IsInteractable() || claim == null)
+                    return;
+                claim(payment);
+                if (sponsors.SeasonBonus(payment.seasonId, day) is { } current)
+                    Refresh(current);
+            });
+
+            void Refresh(LegacyOpeningLeagueSponsors.Entry entry)
+            {
+                button.interactable = !entry.paid && claim != null;
+                string action = entry.paid ? Localize("赞助奖金已到账", "Sponsor bonus paid") :
+                    claim == null ? Localize("赞助奖金待领", "Bonus unclaimed") : Localize("领取赞助奖金", "Claim sponsor bonus");
+                FitCaption(Label(button.transform, "txt_timer"), action + "\n" + FormatMoney(sponsors.Amount(entry)), 20);
+            }
+        }
+
+        internal static void BindDevelopment(Transform root, LegacyOpeningLeague league,
+            LegacyOpeningFpsMatchResult game, int? nextMap, Func<int, Member, Member, bool> apply)
+        {
+            var finish = root.Find("Btn_Finish").GetComponent<Button>();
+            var open = UnityEngine.Object.Instantiate(finish, root, false);
+            open.name = "FPS Map Development";
+            open.onClick.RemoveAllListeners();
+            FitCaption(Label(open.transform, "txt_timer"), nextMap.HasValue
+                ? Localize("成长与换人", "Growth & lineup") : Localize("本图成长", "Player growth"), 22);
+
+            // Keep the map tabs on the left and the match actions on the right at any canvas width.
+            var tabs = league.GetFpsGames(game.Fixture).Select(item => root.Find($"FPS Report Map {item.GameNumber}"))
+                .Where(item => item != null).ToArray();
+            var actions = new[] { root.Find("FPS Playoff Bonus"), open.transform, root.Find("Prepare Next FPS Map"),
+                root.Find("Watch FPS Replay"), finish.transform }
+                .Where(item => item != null).ToArray();
+            int count = Math.Max(6, tabs.Length + actions.Length);
+            var footer = tabs.Concat(actions).ToArray();
+            for (int i = 0; i < footer.Length; i++)
+            {
+                int index = i < tabs.Length ? i : count - footer.Length + i;
+                var rect = (RectTransform)footer[i];
+                rect.anchorMin = new Vector2(index / (float)count, 0);
+                rect.anchorMax = new Vector2((index + 1f) / count, 0);
+                rect.offsetMin = new Vector2(8, 16);
+                rect.offsetMax = new Vector2(-8, 73);
+                var caption = Label(rect, "txt_timer");
+                caption.rectTransform.anchorMin = Vector2.zero;
+                caption.rectTransform.anchorMax = Vector2.one;
+                caption.rectTransform.offsetMin = new Vector2(6, 1);
+                caption.rectTransform.offsetMax = new Vector2(-6, -1);
+                FitCaption(caption, caption.text, i < tabs.Length ? 19 : 22);
+            }
+
+            RectTransform panel = null;
+            void Toggle(bool visible)
+            {
+                root.GetComponent<CanvasGroup>().interactable = !visible;
+                foreach (var control in footer)
+                    control.gameObject.SetActive(!visible);
+                panel.gameObject.SetActive(visible);
+            }
+            open.onClick.AddListener(() =>
+            {
+                if (panel == null)
+                    panel = BuildDevelopment(root, Label(finish.transform, "txt_timer").font, league, game, nextMap,
+                        apply, () => Toggle(false));
+                Toggle(true);
+            });
+        }
+
+        private static RectTransform BuildDevelopment(Transform root, Font font, LegacyOpeningLeague league,
+            LegacyOpeningFpsMatchResult game, int? nextMap, Func<int, Member, Member, bool> apply, Action back)
+        {
+            var panel = LegacyOpeningScheduleView.Rect("FPS Growth Panel", root, Vector2.zero, Vector2.one);
+            panel.gameObject.AddComponent<CanvasGroup>().ignoreParentGroups = true;
+            panel.gameObject.AddComponent<Image>().color = new Color32(10, 19, 32, 250);
+            var template = root.Find("Btn_Finish").GetComponent<Button>();
+            var gold = new Color32(255, 210, 104, 255);
+            Text Line(string name, string text, float left, float bottom, float right, float top, int size = 23) =>
+                LegacyOpeningScheduleView.Label(name, panel, font, text, size, new Vector2(left, bottom), new Vector2(right, top));
+            Button Control(string name, string caption, float left, float bottom, float right, float top, Action click = null)
+            {
+                var button = UnityEngine.Object.Instantiate(template, panel, false);
+                button.name = name;
+                button.onClick.RemoveAllListeners();
+                button.interactable = true;
+                var area = (RectTransform)button.transform;
+                area.anchorMin = new Vector2(left, bottom);
+                area.anchorMax = new Vector2(right, top);
+                area.offsetMin = area.offsetMax = Vector2.zero;
+                if (click != null)
+                    button.onClick.AddListener(() => click());
+                var label = Label(area, "txt_timer");
+                label.name = "Label";
+                label.supportRichText = false;
+                label.rectTransform.anchorMin = new Vector2(.02f, .04f);
+                label.rectTransform.anchorMax = new Vector2(.98f, .96f);
+                label.rectTransform.offsetMin = label.rectTransform.offsetMax = Vector2.zero;
+                FitCaption(label, caption, 22);
+                button.gameObject.SetActive(true);
+                return button;
+            }
+
+            string map = LegacyOpeningFpsResearch.MapName(game.MapId);
+            float left = nextMap.HasValue ? .035f : .21f;
+            float right = nextMap.HasValue ? .49f : .79f;
+            Line("Map", Localize($"第 {game.GameNumber} 图 · {map} · 我方成长", $"Map {game.GameNumber} · {map} · Player growth"),
+                left, .87f, right, .96f, 30).color = gold;
+            Line("Growth Columns", Localize("出场选手    /    体力    /    经验（赛前 → 赛后）",
+                "Player    /    Stamina    /    XP (before → after)"), left, .795f, right, .86f);
+            Action dismiss = back;
+            Control("Close FPS Growth", Localize("返回战报", "Back to report"), .81f, .045f, .97f, .12f, () => dismiss());
+            if (game.Development.Count == 0)
+                Line("Missing Growth", Localize("本图未记录成长数据", "No growth data recorded for this map"),
+                    left, .48f, right, .61f);
+            else
+            {
+                // Names and slots belong to the played map, even after a substitution or transfer.
+                foreach (var player in game.Statistics.Players.Where(line => line.Side == 0))
+                {
+                    float y = .77f - player.Slot * .087f;
+                    string changes = "—";
+                    foreach (var entry in game.Development)
+                        if (entry.MemberId == player.MemberId)
+                        {
+                            changes = FormattableString.Invariant($"{entry.EnduranceBefore} → {entry.EnduranceAfter}      /      {entry.ExperienceBefore:0.00} → {entry.ExperienceAfter:0.00}");
+                            break;
+                        }
+                    float split = left + (right - left) * .4f;
+                    Line($"Player {player.MemberId}", player.Nickname, left, y - .08f, split, y);
+                    Line($"Growth {player.MemberId}", changes, split, y - .08f, right, y);
+                }
+            }
+            if (nextMap is not int next)
+                return panel;
+
+            string nextName = LegacyOpeningFpsResearch.MapName(next);
+            Line("Next Map", Localize($"下一图 · {nextName} · 当前首发", $"Next map · {nextName} · Starting lineup"),
+                .51f, .87f, .965f, .96f, 30).color = gold;
+            Line("Lineup Columns", Localize("选择要调整的位置   /   当前体力", "Select a slot to change   /   Current stamina"),
+                .51f, .795f, .965f, .86f);
+            var slots = new Button[LegacyStarterRoster.FpsSlots.Length];
+            int selected = -1, candidate = 0;
+            Member outgoing = null;
+            Member[] choices = Array.Empty<Member>();
+            var cost = Line("Series Win Bonus", "", .035f, .286f, .965f, .34f, 21);
+            cost.color = gold;
+            var status = Line("Lineup Status", "", .035f, .222f, .965f, .285f);
+            status.color = gold;
+            var abilities = Line("Slot Abilities", "", .035f, .15f, .965f, .22f, 21);
+            var otherSlot = Control("Switch FPS Slot", "", .81f, .15f, .965f, .22f);
+            var preview = Line("Lineup Preview", "", .145f, .025f, .475f, .14f);
+            var previous = Control("Previous Candidate", Localize("上一位", "Previous"), .035f, .045f, .135f, .12f);
+            var forward = Control("Next Candidate", Localize("下一位", "Next"), .485f, .045f, .585f, .12f);
+            var confirm = Control("Apply FPS Lineup", Localize("确认换人", "Confirm change"), .61f, .045f, .79f, .12f);
+            otherSlot.onClick.AddListener(() =>
+            {
+                if (selected < 0 || !otherSlot.gameObject.activeInHierarchy)
+                    return;
+                int destination = Array.IndexOf(league.PlayerTeam.Members.ToArray(), choices[candidate]);
+                if (destination >= 0)
+                    Select(destination, outgoing);
+            });
+            previous.onClick.AddListener(() => Browse(-1));
+            forward.onClick.AddListener(() => Browse(1));
+            confirm.onClick.AddListener(Confirm);
+            for (int i = 0; i < slots.Length; i++)
+            {
+                int slot = i;
+                float y = .77f - slot * .087f;
+                slots[i] = Control($"Change FPS Slot {i}", "", .51f, y - .08f, .965f, y, () => Select(slot));
+            }
+            string hint = Localize("确认后沿用新首发，已赛地图不变。", "Confirmed changes carry over to future maps. Completed maps stay unchanged.");
+            dismiss = () => { Refresh(hint); back(); };
+            Refresh(hint);
+            return panel;
+
+            string Role(int slot) => RoleLabel(LegacyStarterRoster.FpsSlots[slot]);
+            string Name(Member member) => member.Draft.PlayerIdentity.Nickname;
+            string Stamina(Member member) => $"{member.Draft.Endurance}/{member.Draft.Growth.Endurance}";
+            string Assignment(Member member, int slot) => $"{Name(member)} → {Role(slot)}" +
+                (LegacyOpeningLeague.MatchesFpsRole(member, slot) ? "" : Localize("（五项能力 −10%）", " (all five abilities −10%)"));
+
+            void PreviewBonus(Member substitute = null)
+            {
+                if (!league.Settings.IsEmailEnabled(LegacyOpeningSettings.EmailType.MatchResult))
+                {
+                    cost.text = BlockedResultMessage;
+                    return;
+                }
+                // Swapping two starters never changes participation. A benched player still
+                // qualifies if they played an earlier map, even if that map was lost.
+                long Estimate(Member replacement) => league.ProjectFpsBonuses(game.Fixture, outgoing, replacement)
+                    .Where(row => row.FirstMap > 0 || row.Starts).Sum(row => row.Bonus);
+                string amount = FormatMoney(Estimate(null));
+                if (selected >= 0)
+                    amount += " → " + FormatMoney(Estimate(substitute));
+                cost.text = Localize($"若系列赛获胜，预计奖金支出 {amount}（每位出场选手只计一次）",
+                    $"Estimated cost if you win the series  {amount}  ·  One bonus per participant");
+            }
+
+            void Refresh(string message)
+            {
+                selected = -1;
+                PreviewBonus();
+                status.text = message;
+                abilities.text = "";
+                otherSlot.gameObject.SetActive(false);
+                preview.text = "";
+                previous.interactable = forward.interactable = confirm.interactable = false;
+                for (int i = 0; i < slots.Length; i++)
+                {
+                    var member = league.PlayerTeam.Members[i];
+                    var label = Label(slots[i].transform, "Label");
+                    label.text = $"{Role(i)}   ·   {Name(member)}   ·   {Stamina(member)}" +
+                        (LegacyOpeningLeague.MatchesFpsRole(member, i) ? "" : Localize("   非擅长 −10%", "   Off-role −10%"));
+                    label.color = Color.white;
+                }
+            }
+
+            void Select(int slot, Member partner = null)
+            {
+                var starter = league.PlayerTeam.Members[slot];
+                var alternatives = league.AllPlayerMembers.Where(member => member != starter).ToArray();
+                int choice = partner == null ? 0 : Array.IndexOf(alternatives, partner);
+                if (choice < 0)
+                    return;
+                if (selected >= 0)
+                    Label(slots[selected].transform, "Label").color = Color.white;
+                selected = slot;
+                Label(slots[selected].transform, "Label").color = gold;
+                outgoing = starter;
+                choices = alternatives;
+                candidate = choice;
+                previous.interactable = forward.interactable = choices.Length > 1;
+                confirm.interactable = choices.Length > 0;
+                Browse(0);
+            }
+
+            void Browse(int delta)
+            {
+                if (selected < 0 || choices.Length == 0)
+                    return;
+                candidate = (candidate + delta + choices.Length) % choices.Length;
+                var incoming = choices[candidate];
+                int other = Array.IndexOf(league.PlayerTeam.Members.ToArray(), incoming);
+                otherSlot.gameObject.SetActive(other >= 0);
+                abilities.rectTransform.anchorMax = new Vector2(other >= 0 ? .795f : .965f, .22f);
+                if (other >= 0)
+                    Label(otherSlot.transform, "Label").text = ViewSlotCaption(other);
+                confirm.interactable = other >= 0 || league.HasFpsReserveContract(incoming, game.Fixture.Date);
+                if (!confirm.interactable)
+                {
+                    preview.text = Name(incoming);
+                    status.text = Localize("合同已到期，请选择其他选手。", "Contract expired. Choose another player.");
+                    abilities.text = cost.text = "";
+                    return;
+                }
+                PreviewBonus(other < 0 ? incoming : null);
+                string bench = Localize("替补", "Bench");
+                string source = other < 0 ? bench : Role(other);
+                preview.text = $"{candidate + 1}/{choices.Length}   ·   {source}   ·   {Name(incoming)}\n" +
+                    Localize($"体力 {Stamina(incoming)}", $"Stamina {Stamina(incoming)}");
+                status.text = Assignment(incoming, selected) + "     /     " +
+                    (other < 0 ? $"{Name(outgoing)} → {bench}" : Assignment(outgoing, other));
+                var before = league.CreateFpsStarter(outgoing, selected).Abilities;
+                var after = league.CreateFpsStarter(incoming, selected).Abilities;
+                abilities.text = Role(selected) + Localize("（原首发 → 候选）   ", " (starter → candidate)   ") +
+                    string.Join("    ", LegacyOpeningPlayerAbility.FpsLabels.Select((label, i) =>
+                        FormattableString.Invariant($"{label} {before[i]:0.##} → {after[i]:0.##}")));
+            }
+
+            void Confirm()
+            {
+                if (selected < 0 || !confirm.interactable || !panel.gameObject.activeInHierarchy)
+                    return;
+                var incoming = choices[candidate];
+                string change = status.text;
+                if (apply(selected, outgoing, incoming))
+                    Refresh(Localize("首发已更新", "Lineup updated") + "   ·   " + change);
+                else
+                    Refresh(Localize("阵容未变，请重新选择。", "Lineup unchanged. Select a slot again."));
+            }
+        }
+
+        private static Action<MapPlayer, Button> CreateReportProfile(Transform root, LegacyOpeningLeague league,
+            LegacyOpeningFpsMatchResult game, LegacyOpeningFpsScorecard card, DateTime day, Action<MapPlayer, LegacyFpsHistoryPage> replay)
+        {
+            var overlay = LegacyOpeningScheduleView.Rect("FPS Report Profile", root, Vector2.zero, Vector2.one);
+            overlay.gameObject.AddComponent<Image>().color = new Color(0, 0, 0, .8f);
+            overlay.gameObject.AddComponent<CanvasGroup>().ignoreParentGroups = true;
+            var reportInput = root.GetComponent<CanvasGroup>();
+            var snapshot = (RectTransform)Load("fps_lineup_profile_frame", overlay).transform;
+            snapshot.name = "Map Player";
+            snapshot.Find("Btn_Close").gameObject.SetActive(false);
+            var detail = LegacyOpeningFpsTacticManagerView.CreateProfile(overlay, out var window);
+            window.name = "Current Player";
+            var current = (RectTransform)window.transform;
+            BindCaptions(window)();
+            var close = current.Find("Btn_Close").GetComponent<Button>();
+            close.transform.SetAsLastSibling();
+            Button source = null;
+            MapPlayer selected = null;
+            close.onClick.AddListener(() =>
+            {
+                overlay.gameObject.SetActive(false);
+                reportInput.interactable = true;
+                source.Select();
+            });
+            var template = root.Find("Btn_Finish").GetComponent<Button>();
+            var font = Label(template.transform, "txt_timer").font;
+            var missing = LegacyOpeningScheduleView.Label("Unavailable", current, font,
+                Localize("当前名单中没有这名选手", "Player unavailable on the current roster"), 22,
+                new Vector2(.05f, .42f), new Vector2(.95f, .58f));
+            var head = Resources.Load<GameObject>("UI/Club/fps_overview").transform.Find("TeamMembers/KeyPlayer/Head");
+            var portrait = (RectTransform)UnityEngine.Object.Instantiate(head, snapshot, false);
+            portrait.anchorMin = portrait.anchorMax = new Vector2(.5f, 1);
+            portrait.pivot = new Vector2(.5f, .5f);
+            portrait.anchoredPosition = new Vector2(0, -142);
+            portrait.localScale = Vector3.one * (130 / Mathf.Max(1, portrait.rect.height));
+            Text Line(string name, float y, float height = .052f, int size = 23) =>
+                LegacyOpeningScheduleView.Label(name, snapshot, font, "", size,
+                    new Vector2(.055f, y), new Vector2(.945f, y + height));
+            var nickname = Line("Nickname", .704f, .054f, 29);
+            nickname.color = new Color32(255, 210, 104, 255);
+            var team = Line("Club", .656f);
+            var map = Line("Map", .599f);
+            var kda = Line("KDA", .534f);
+            var rating = Line("Performance", .478f);
+            var accuracy = Line("Accuracy", .421f);
+            var awp = Line("AWP", .365f);
+            var abilities = Line("Starting Abilities", .204f, .15f, 21);
+            Button Control(string name, string caption, float x, float y, float width, Action action)
+            {
+                var button = UnityEngine.Object.Instantiate(template, snapshot, false);
+                button.name = name;
+                button.onClick.RemoveAllListeners();
+                button.onClick.AddListener(() => action());
+                var rect = (RectTransform)button.transform;
+                rect.anchorMin = new Vector2(x, y);
+                rect.anchorMax = new Vector2(x + width, y + .068f);
+                rect.offsetMin = rect.offsetMax = Vector2.zero;
+                var label = Label(rect, "txt_timer");
+                label.rectTransform.anchorMin = Vector2.zero;
+                label.rectTransform.anchorMax = Vector2.one;
+                label.rectTransform.offsetMin = new Vector2(7, 1);
+                label.rectTransform.offsetMax = new Vector2(-7, -1);
+                FitCaption(label, caption, 21);
+                return button;
+            }
+            var fights = Control("Player Fights", "", .055f, .033f, .435f,
+                () => replay?.Invoke(selected, LegacyFpsHistoryPage.Fights));
+            var utility = Control("Player Utility", "", .51f, .033f, .435f,
+                () => replay?.Invoke(selected, LegacyFpsHistoryPage.Utility));
+            Control("Previous Player", Localize("上一位", "Previous player"), .055f, .12f, .435f, () => Browse(-1));
+            Control("Next Player", Localize("下一位", "Next player"), .51f, .12f, .435f, () => Browse(1));
+            return (player, button) =>
+            {
+                source = button;
+                overlay.gameObject.SetActive(true);
+                window.SetActive(true);
+                overlay.SetAsLastSibling();
+                reportInput.interactable = false;
+                float scale = Mathf.Min(1, overlay.rect.width / 1000, overlay.rect.height / 920);
+                snapshot.localScale = current.localScale = Vector3.one * scale;
+                snapshot.anchoredPosition = Vector2.left * (244 * scale);
+                current.anchoredPosition = Vector2.right * (244 * scale);
+                Show(player);
+                close.Select();
+            };
+
+            void Browse(int delta)
+            {
+                int index = selected.Side * 5 + selected.Slot;
+                Show(card.Players[(index + delta + card.Players.Count) % card.Players.Count]);
+            }
+
+            void Show(MapPlayer player)
+            {
+                selected = player;
+                FitCaption(Label(snapshot, "Title/Text"), Localize("本图表现", "Map performance"), 20);
+                FitCaption(Label(current, "Title/Text"), Localize("当前资料", "Current profile"), 20);
+                portrait.GetComponent<LegacyRosterFaceView>().Show(player.Figure, player.CustomFigure ?? "");
+                nickname.text = player.Nickname;
+                team.text = (player.Side == 0 ? card.FirstTeam : card.SecondTeam).Name + "  ·  " +
+                    RoleLabel(LegacyStarterRoster.FpsSlots[player.Slot]);
+                string name = LegacyOpeningFpsResearch.MapName(game.MapId);
+                map.text = FormatDate(game.Fixture.Date) + "  ·  " +
+                    Localize($"第 {game.GameNumber} 图 · {name}", $"Map {game.GameNumber} · {name}");
+                kda.text = Localize($"击杀 {player.Kills}   阵亡 {player.Deaths}   助攻 {player.Assists}",
+                    $"Kills {player.Kills}   Deaths {player.Deaths}   Assists {player.Assists}");
+                string score = player.Rating.ToString("0.00", CultureInfo.InvariantCulture);
+                string damage = ((int)player.Damage).ToString("N0", CultureInfo.InvariantCulture);
+                rating.text = Localize($"评分 {score}   总伤害 {damage}", $"Rating {score}   Total damage {damage}");
+                accuracy.text = Localize("命中率", "Accuracy") + $"   {player.Hits}/{player.Shots}   {Percent(player.Hits, player.Shots)}";
+                awp.text = Localize("AWP 命中率", "AWP accuracy") + "   " + (player.HasAwpStats
+                    ? $"{player.AwpHits}/{player.AwpShots}   {Percent(player.AwpHits, player.AwpShots)}"
+                    : Localize("未记录", "No data"));
+                var input = game.Replay?.Input;
+                var starter = input == null ? null : (player.Side == 0 ? input.First : input.Second)[player.Slot];
+                bool recorded = starter?.MemberId == player.MemberId;
+                abilities.text = recorded ? Localize("本图开局能力", "Starting abilities on this map") + "\n" +
+                    string.Join("    ", LegacyOpeningPlayerAbility.FpsLabels.Select((label, index) =>
+                        FormattableString.Invariant($"{label} {starter.Abilities[index]:0.##}"))) : "";
+                fights.interactable = recorded && replay != null;
+                utility.interactable = fights.interactable && input.Rules >= LegacyFpsRulesVersion.V3;
+                FitCaption(Label(utility.transform, "txt_timer"), utility.interactable
+                    ? Localize("查看本图投掷", "View utility on this map")
+                    : Localize("无投掷数据", "No utility data"), 21);
+                FitCaption(Label(fights.transform, "txt_timer"), fights.interactable
+                    ? Localize("查看本图交火", "View fights on this map")
+                    : Localize("本图无可用录像", "No replay available for this map"), 21);
+
+                // A later substitute at the same slot must never stand in for an archived player.
+                var (club, member) = league.CurrentFpsParticipant(game.Fixture, player.MemberId, day);
+                missing.gameObject.SetActive(member == null);
+                detail.SetVisible(member != null);
+                if (member == null)
+                    return;
+                detail.Show(member, league, RoleLabel, day);
+                detail.SetMatchTeam(club, league.IdentityEditConfig.Colors, FormatDate(day),
+                    club.Members.Take(5).Any(item => item.Id == member.Id));
+            }
+        }
+
+        private static void ShowMvp(Transform common, LegacyOpeningFpsScorecard scorecard, Action<TMP_Text, MapPlayer> link)
         {
             var person = common.Find("MVP");
             var kda = common.Find("MvpKDA");
@@ -333,17 +1468,75 @@ namespace ESportsClub.Club
             if (scorecard == null)
                 return;
 
-            var winner = scorecard.Players.Where(player => player.Side == scorecard.WinnerSide)
-                .OrderByDescending(player => player.Rating).ThenByDescending(player => player.Kills)
-                .ThenByDescending(player => player.Damage).First();
-            person.GetComponentInChildren<LegacyRosterFaceView>(true)?.Show(winner.Figure, winner.CustomFigure);
-            person.Find("Head/name").GetComponent<TMP_Text>().text = winner.Nickname;
+            // UICompetitionKDA keeps the first tied starter. CSGame leaves eco at zero,
+            // so the reverse economy fallback for a win with no ratings or kills takes the last slot.
+            var team = scorecard.Players.Where(player => player.Side == scorecard.WinnerSide);
+            var winner = team.OrderByDescending(player => player.Rating).ThenByDescending(player => player.Kills).First();
+            if (winner.Rating == 0 && winner.Kills == 0)
+                winner = team.Last();
+            person.GetComponentInChildren<LegacyRosterFaceView>(true)?.Show(winner.Figure, winner.CustomFigure ?? "");
+            link(person.Find("Head/name").GetComponent<TMP_Text>(), winner);
             foreach (string field in new[] { "id", "nation", "Position", "start" })
                 person.Find(field).gameObject.SetActive(false);
             Label(kda, "Kill/Value").text = winner.Kills.ToString();
             Label(kda, "Death/Value").text = winner.Deaths.ToString();
             Label(kda, "Assist/Value").text = winner.Assists.ToString();
             Label(kda, "Rating/Value").text = winner.Rating.ToString("0.00", CultureInfo.InvariantCulture);
+        }
+
+        private static void BindAccuracy(Transform statistics, IReadOnlyList<LegacyOpeningFpsScorecard.Player> players)
+        {
+            // GameEndResult numbers the second Accuracy child differently on every row.
+            Text AwpCell(Transform row) => row.GetComponentsInChildren<Text>(true).Single(item =>
+                item.transform.parent == row && item.name.StartsWith("Accuracy (", StringComparison.Ordinal));
+
+            var leader = StatLeader(players, player => Fraction(player.Hits, player.Shots));
+            var sniper = players.Where(player => player.HasAwpStats && player.AwpHits > 0)
+                .OrderByDescending(player => Fraction(player.AwpHits, player.AwpShots)).FirstOrDefault();
+            var headers = new List<(Text all, Text awp)>();
+            bool counts = false;
+            for (int team = 1; team <= 2; team++)
+            {
+                var title = statistics.Find($"team{team}/title");
+                var all = Label(title, "Accuracy");
+                var awp = AwpCell(title);
+                headers.Add((all, awp));
+                foreach (var label in new[] { all, awp })
+                {
+                    label.raycastTarget = true;
+                    var button = label.gameObject.AddComponent<Button>();
+                    button.targetGraphic = label;
+                    button.onClick.AddListener(() =>
+                    {
+                        counts = !counts;
+                        Refresh();
+                    });
+                }
+            }
+            Refresh();
+
+            void Refresh()
+            {
+                foreach (var header in headers)
+                {
+                    FitCaption(header.all, counts ? Localize("[命中/开火]", "[Hits/shots]") : Localize("[命中率]", "[Accuracy]"), 18);
+                    FitCaption(header.awp, counts ? Localize("[AWP 命中/开火]", "[AWP hits/shots]") : Localize("[AWP 命中率]", "[AWP accuracy]"), 18);
+                }
+                foreach (var player in players)
+                {
+                    var row = statistics.Find($"team{player.Side + 1}/player{player.Slot + 1}");
+                    Show(Label(row, "Accuracy"), player.Hits, player.Shots, player == leader, true);
+                    Show(AwpCell(row), player.AwpHits, player.AwpShots, player == sniper, player.HasAwpStats);
+                }
+            }
+
+            void Show(Text cell, int hits, int shots, bool highlight, bool available)
+            {
+                string value = !available ? Localize("未记录", "No data") :
+                    counts ? $"{hits}/{shots}" : Percent(hits, shots);
+                FitCaption(cell, value, 18);
+                cell.color = highlight ? Color.yellow : Color.white;
+            }
         }
 
         private static LegacyOpeningFpsScorecard.Player StatLeader(IReadOnlyList<LegacyOpeningFpsScorecard.Player> players,

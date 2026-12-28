@@ -42,7 +42,7 @@ namespace ESportsClub.Club
             ? IsEveningPractice && MealOn(current, CareerDayOffset) == MealKind.FastFood ? 2 : 1 : 0;
         internal int Money => MoneyFor(current);
 
-        private static int MoneyFor(Checkpoint save)
+        internal static int MoneyFor(Checkpoint save)
         {
             if (!IsThirdDay(save.node))
                 return Original.startingMoney;
@@ -225,28 +225,36 @@ namespace ESportsClub.Club
         {
             if (member == 0)
                 return Stress;
-            if (current.teamPressureVersion == 0 && !UsedFood)
+            return TeammateStressWithFood(current, member);
+        }
+
+        private float TeammateStressWithFood(Checkpoint save, int member)
+        {
+            if (save.teamPressureVersion == 0 && !HasFoodGifts(save))
                 return 0;
 
             foreach (var (day, result) in MatchesByDate())
                 foreach (var pressure in result.teamPressure ?? Array.Empty<PracticeMemberPressure>())
                     if (pressure.member == member)
                         return Mathf.Max(0f, pressure.stress +
-                            TeamStressChanges(current).Where(receipt => receipt.day >= day).Sum(receipt => receipt.amount) +
-                            FoodGiftsAfter(current, member, day).Sum(receipt => FoodFor(receipt.id).stress));
+                            TeamStressChanges(save).Where(receipt => receipt.day >= day).Sum(receipt => receipt.amount) +
+                            FoodGiftsAfter(save, member, day).Sum(receipt => FoodFor(receipt.id).stress));
             return 0;
         }
 
-        internal float MatchOpeningSpirit(int member, float limit)
+        internal float MatchOpeningSpirit(int member, float limit) => SpiritWithFood(current, member, limit);
+
+        private float SpiritWithFood(Checkpoint save, int member, float limit)
         {
             foreach (var (day, result) in MatchesByDate())
                 foreach (var spirit in result.teamSpirit ?? Array.Empty<PracticeMemberSpirit>())
                     if (spirit.member == member)
-                        return Mathf.Clamp(spirit.spirit + FoodGiftsAfter(current, member, day).Sum(receipt => receipt.spiritDelta), 0f, limit);
-            return Mathf.Clamp(limit + FoodGiftsAfter(current, member, -1).Sum(receipt => receipt.spiritDelta), 0f, limit);
+                        return Mathf.Clamp(spirit.spirit + FoodGiftsAfter(save, member, day).Sum(receipt => receipt.spiritDelta), 0f, limit);
+            return Mathf.Clamp(limit + FoodGiftsAfter(save, member, -1).Sum(receipt => receipt.spiritDelta), 0f, limit);
         }
 
-        private bool UsedFood => FoodReceipts(current).Any(receipt => receipt.trade == FoodTrade.Gift);
+        private bool UsedFood => HasFoodGifts(current);
+        private static bool HasFoodGifts(Checkpoint save) => FoodReceipts(save).Any(receipt => receipt.trade == FoodTrade.Gift);
 
         private IEnumerable<(int Day, PracticeResultProgress Result)> MatchesByDate() =>
             EveningPracticeReceipts.Select(receipt => (Day: receipt.dayOffset, Result: receipt.result))

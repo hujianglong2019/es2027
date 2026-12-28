@@ -1032,7 +1032,7 @@ namespace ESportsClub.Editor
                 $"The {day.Year} winner must get exactly one original reward for cup {cupId}.");
         }
 
-        private static void PlayRegionalGame(LegacyOpeningLeague league, DateTime day, bool native, bool win)
+        private static LegacyOpeningMobaMatchInput PlayRegionalGame(LegacyOpeningLeague league, DateTime day, bool native, bool win)
         {
             var draft = league.CreateDueMobaDraft(day, _ => false);
             draft.PassRemainingTurns();
@@ -1056,6 +1056,7 @@ namespace ESportsClub.Editor
                 Require(league.TryRecordMobaResult(input, clock, default, default),
                     "The controlled result must travel through the live fixture and series settlement path.");
             }
+            return input;
         }
 
         private static int[] RegionalCupEntrants(LegacyOpeningLeague league, int year, int id)

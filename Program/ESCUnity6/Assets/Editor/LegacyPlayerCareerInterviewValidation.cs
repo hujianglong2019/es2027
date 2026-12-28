@@ -77,6 +77,9 @@ namespace ESportsClub.Editor
 
         private static IEnumerator Validate()
         {
+            const string languageKey = "ESC2027.Language";
+            bool hadLanguage = PlayerPrefs.HasKey(languageKey);
+            int previousLanguage = PlayerPrefs.GetInt(languageKey);
             string directory = Path.Combine(Path.GetTempPath(), "es2027-interview-qa-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             var random = UnityEngine.Random.state;
@@ -104,6 +107,8 @@ namespace ESportsClub.Editor
 
                 foreach (var fixture in fixtures)
                 {
+                    bool englishInterview = fixture.Fans == 100;
+                    PlayerPrefs.SetInt(languageKey, englishInterview ? 1 : 0);
                     File.WriteAllText(path, weekend);
                     yield return null;
                     OpenSlot();
@@ -161,13 +166,15 @@ namespace ESportsClub.Editor
                             {
                                 var cue = host.GetComponentsInChildren<Text>().Single(label =>
                                     label.name == "Player Career Qualifier Line");
-                                Require(cue.text == raw && cue.supportRichText,
+                                Require(cue.supportRichText && (englishInterview
+                                    ? cue.text.Contains("<color=#ff7026>teamwork</color>") : cue.text == raw),
                                     "The media preference must display its color without literal tags.");
                                 coloredInterviewCue = true;
                             }
                             if (raw.Contains("{nextmatch:", StringComparison.Ordinal))
                             {
-                                string visible = (string)Call(Career(), "Substitute", raw);
+                                string visible = host.GetComponentsInChildren<Text>().Single(label =>
+                                    label.name == "Player Career Qualifier Line").text;
                                 Require(!visible.Contains("{nextmatch:", StringComparison.Ordinal) &&
                                     (visible.Contains("12") || visible.Contains("CrazyPink") || visible.Contains("MaHao")),
                                     "The original interview must resolve the actual future roster and fixture details.");
@@ -177,6 +184,10 @@ namespace ESportsClub.Editor
                             yield return null;
                         }
                         Require(Read<bool>(Read<object>(Career(), "Node"), "blackout"), "The interview questions must use the recorded original blackout phase.");
+                        if (englishInterview && answer == 0)
+                            Require(host.GetComponentsInChildren<Button>().Single(button => button.name == "Player Career Interview Answer 0")
+                                .GetComponentInChildren<Text>().text == "They're weak. It'll be an easy win.",
+                                "The first translated answer must keep its original interview index.");
                         PointerClick("Player Career Interview Answer " + fixture.Answers[answer]);
                         var answers = fixture.Answers.Take(answer + 1).ToArray();
                         string node = Node("id"), saved = File.ReadAllText(path);
@@ -226,8 +237,20 @@ namespace ESportsClub.Editor
                     PointerClick(InterviewAdvance);
                     yield return null;
                     Require(Node("id") == "salary:notice" && host.GetComponentsInChildren<Text>()
-                        .Any(label => label.name == "Player Career Qualifier Line" && label.text.Contains(fixture.Pay + "G")),
-                        "The original salary notice must show the correct amount and original G unit.");
+                        .Any(label => label.name == "Player Career Qualifier Line" && label.supportRichText &&
+                            label.text.Contains(fixture.Pay + "G") && !label.text.Contains("{salary:") &&
+                            label.text.Contains(englishInterview ? "social level bonus" : "社交等级奖励")),
+                        "The salary notice must show the amount, G unit and translated breakdown.");
+                    string pendingPay = File.ReadAllText(path);
+                    PlayerPrefs.SetInt(languageKey, englishInterview ? 0 : 1);
+                    OpenSlot();
+                    yield return null;
+                    Require(Node("id") == "salary:notice" && Read<int>(Career(), "Money") == startingMoney &&
+                        File.ReadAllText(path) == pendingPay && host.GetComponentsInChildren<Text>().Any(label =>
+                            label.name == "Player Career Qualifier Line" && label.text.Contains(fixture.Pay + "G") &&
+                            label.text.Contains(englishInterview ? "社交等级奖励" : "social level bonus")),
+                        "Switching languages on the pending receipt must not pay a salary or alter the interview.");
+                    PlayerPrefs.SetInt(languageKey, 0);
                     PointerClick(InterviewAdvance);
                     yield return null;
                     Require(Node("id") == "salary:thanks" && Read<int>(Career(), "Money") == startingMoney + fixture.Pay,
@@ -286,7 +309,12 @@ namespace ESportsClub.Editor
                 Require(Node("action") == "QualifierAllocatePoints", "The real allocation prefab must reactivate from the current save.");
                 int pointsBefore = Read<int>(Career(), "AvailableAbilityPoints");
                 float abilityBefore = (float)Call(Career(), "CareerBattleAbility", 1);
+                PlayerPrefs.SetInt(languageKey, 1);
                 PointerClick("Add Player Career Qualifier Ability 1");
+                Require(host.GetComponentsInChildren<Text>().Any(label => label.text == $"Points remaining  {pointsBefore - 1}") &&
+                    host.GetComponentsInChildren<Text>().Any(label => label.text == $"Teamfights({(int)abilityBefore + 1})"),
+                    "The allocation panel and radar must refresh in English without losing a pending point.");
+                PlayerPrefs.SetInt(languageKey, 0);
                 PointerClick("Confirm Player Career Qualifier Ability Points");
                 yield return null;
                 OpenSlot();
@@ -359,7 +387,7 @@ namespace ESportsClub.Editor
                     "Confirming the visible official lineup must persist the correct pre-draft route.");
                 Debug.Log("Original May 23 stream and May 27 ACGame Play Mode passed, including real pointer clicks, reward and lineup reload.");
 
-                LegacyPlayerCareerJuneValidation.WriteAdvancedPlanSlot(directory);
+                string advanced = LegacyPlayerCareerJuneValidation.WriteAdvancedPlanSlot(directory);
                 OpenSlot();
                 yield return null;
                 Require(Read<DateTime>(Career(), "Date") == new DateTime(2017, 6, 2) &&
@@ -381,6 +409,8 @@ namespace ESportsClub.Editor
                     Read<int>(Read<object>(Career(), "ActiveCareerTrainingPlan"), "id") == 10301,
                     "A genuine pointer must select and confirm the original 4250 plan and load the same plan in hero selection.");
                 Debug.Log("June training plans Play Mode passed with original cards and pointer-confirmed plan on reload.");
+                foreach (var frame in VerifyEarnedLadderResearch())
+                    yield return frame;
 
                 var finalSlots = LegacyPlayerCareerJuneValidation.WriteCityFinalSlots(directory);
                 File.WriteAllText(finalSlots.Path, finalSlots.Noon);
@@ -404,6 +434,41 @@ namespace ESportsClub.Editor
                 Require(Node("id") == "calendar:noon:rest-stress" && Read<float>(Career(), "Stress") == Mathf.Max(0, pressure - 20),
                     "Midday bedroom result must reload exactly once.");
                 Debug.Log("June 12 bedroom cancel, sleep and reload passed.");
+                File.WriteAllText(finalSlots.Path, finalSlots.Noon);
+                PlayerPrefs.SetInt(languageKey, 1);
+                OpenSlot();
+                yield return null;
+                int beforeRelax = Read<int>(Career(), "Stamina");
+                var noonDate = Read<DateTime>(Career(), "Date");
+                PointerClick("Open Player Career Noon Bedroom");
+                yield return null;
+                PointerClick("Use Original Player Career Computer");
+                yield return null;
+                PointerClick("Relax at Player Career Computer");
+                foreach (string step in new[] { "game", "news", "movies", "relaxed" })
+                {
+                    OpenSlot();
+                    yield return null;
+                    Require(Node("id") == "calendar:noon:rest-computer-" + step &&
+                        Read<float>(Career(), "Stress") == pressure && Read<DateTime>(Career(), "Date") == noonDate,
+                        "Computer dialogue must resume before the stress reward at " + step);
+                    PointerClick("Advance Player Career Rest");
+                }
+                OpenSlot();
+                yield return null;
+                float afterRelax = Mathf.Max(0f, pressure - 20f);
+                Require(Node("id") == "calendar:noon:rest-stress" && Read<float>(Career(), "Stress") == afterRelax &&
+                    Mathf.Approximately(Read<float>(Career(), "RestStressRelief"), pressure - afterRelax),
+                    "The computer receipt must retain the actual stress change on reload.");
+                TickDay();
+                yield return null;
+                Require(Node("id") == "calendar:noon:rest-time", "The receipt must lead to the time passage line.");
+                PointerClick("Advance Player Career Rest");
+                OpenSlot();
+                Require(Node("id") == "calendar:evening:transition" && Read<DateTime>(Career(), "Date") == noonDate &&
+                    Read<float>(Career(), "Stress") == afterRelax && Read<int>(Career(), "Stamina") == beforeRelax,
+                    "Computer use must spend noon once without adding stamina or repeating the reward.");
+                PlayerPrefs.SetInt(languageKey, 0);
                 File.WriteAllText(finalSlots.Path, finalSlots.Live);
                 OpenSlot();
                 yield return null;
@@ -446,6 +511,90 @@ namespace ESportsClub.Editor
                 Debug.Log("June 20 stream and June 24 LG lineup passed pointer and reload validation.");
 
                 object Career() => Read<object>(view, "career");
+
+                IEnumerable VerifyEarnedLadderResearch()
+                {
+                    // Reuse the validated 153-receipt calendar fixture. No rewards are written by the view.
+                    object state = Career();
+                    LegacyPlayerCareerJuneValidation.Reach(advanced, ref state, new DateTime(2017, 6, 3), "evening3:free");
+                    int prior = PlayerPrefs.GetInt(languageKey);
+                    PlayerPrefs.SetInt(languageKey, 1);
+                    OpenSlot();
+                    yield return null;
+                    string before = File.ReadAllText(advanced);
+                    Call(view, "OpenEveningLadder");
+                    yield return null;
+                    bool Has(string value) => host.GetComponentsInChildren<Text>().Any(label => label.text.Contains(value));
+                    const string previous = "Previous Player Career Ladder Goal";
+                    Require(Has("Reach 5000 points") && Has("after claiming"),
+                        "A saved score of 4754 must expose only the next unclaimed class goal.");
+                    PointerClick(previous);
+                    yield return null;
+                    Require(Has("Claimed") && Has("Ranked training 6") && Has("+105 base XP"),
+                        "Claimed goal 4750 must show the shipped reusable plan, not the legacy payout.");
+                    PointerClick(previous);
+                    yield return null;
+                    int balance = (int)Call(Career(), "ResearchUnderstanding", 0, 2);
+                    PointerClick("Player Career Ladder Reward 4500 1");
+                    yield return null;
+                    Require(Has("Class knowledge") && Read<int>(Read<object>(view, "research"), "character") == 2,
+                        "A claimed mage reward must open its own level picker without granting a skill level.");
+                    PointerClick("Close Player Career Research");
+                    yield return null;
+                    Require(Has("4500 ladder points") && Has($"Available knowledge: {balance}") &&
+                        File.ReadAllText(advanced) == before, "Returning to a claimed class must not pay it again.");
+                    PointerClick(previous);
+                    yield return null;
+                    PointerClick("Player Career Ladder Reward 4250 0");
+                    yield return null;
+                    int knowledge = (int)Call(Career(), "HeroUnderstanding", 28);
+                    var research = Read<object>(view, "research");
+                    Call(research, "ChooseTarget", 28, 0);
+                    yield return null;
+                    PointerClick("Next Player Career Research Step");
+                    yield return null;
+                    PointerClick("Select Player Career Research Level 1");
+                    yield return null;
+                    PointerClick("Next Player Career Research Step");
+                    yield return null;
+                    var attack = ((IEnumerable)Call(Career(), "ResearchAttacks", 28, 0)).Cast<object>().First();
+                    PointerClick($"Select Player Career Research Attack {Read<int>(attack, "id")}");
+                    yield return null;
+                    PointerClick("Next Player Career Research Step");
+                    yield return null;
+                    Require(Read<int>(research, "effect") == 40409012 && Has("Fighting Spirit") &&
+                        File.ReadAllText(advanced) == before, "The earned effect must be selected before charging research.");
+                    var other = host.GetComponentsInChildren<Button>().Single(item =>
+                        item.name == "Select Player Career Research Effect 40409011");
+                    var detail = Read<Transform[]>(research, "panels")[3].Find("Deail");
+                    var heading = detail.Find("Content/ContentName/Name").GetComponent<Text>();
+                    var hover = new PointerEventData(EventSystem.current);
+                    ExecuteEvents.Execute(other.gameObject, hover, ExecuteEvents.pointerEnterHandler);
+                    Require(heading.text == "Battle Surge" && Read<int>(research, "effect") == 40409012 &&
+                        detail.GetComponentsInChildren<Graphic>().All(image => !image.raycastTarget),
+                        "Comparing an effect must leave the earned choice intact and the list clickable.");
+                    ExecuteEvents.Execute(other.gameObject, hover, ExecuteEvents.pointerExitHandler);
+                    Require(heading.text == "Fighting Spirit" && File.ReadAllText(advanced) == before,
+                        "Leaving the row must restore the earned effect without spending knowledge.");
+                    PointerClick("Next Player Career Research Step");
+                    yield return null;
+                    PointerClick("Start Player Career Research");
+                    yield return null;
+                    Require(Read<int>(Read<object>(Career(), "PendingResearch"), "effect") == 40409012,
+                        "The receipt must retain the exact ladder effect.");
+                    PointerClick("Confirm Player Career Research Result");
+                    yield return null;
+                    Require(Has("4250 ladder points"), "Confirming research must restore the original reward page.");
+                    OpenSlot();
+                    yield return null;
+                    Require(Read<object>(Career(), "PendingResearch") == null &&
+                        (int)Call(Career(), "HeroUnderstanding", 28) == knowledge - 10 &&
+                        (int)Call(Career(), "ResearchUnderstanding", 0, 2) == balance &&
+                        ((IEnumerable)Read<object>(Career(), "ResearchDraftSkills")).Cast<object>()
+                            .Any(skill => Read<int>(skill, "hero") == 28 && Read<int>(skill, "effect") == 40409012),
+                        "Reload must retain the learned skill and spend hero knowledge exactly once.");
+                    PlayerPrefs.SetInt(languageKey, prior);
+                }
                 string Node(string field) => Read<string>(Read<object>(Career(), "Node"), field);
                 int Roll() => Read<int>(Read<object>(Read<object>(Career(), "current"), "interview"), "roll");
 
@@ -481,6 +630,8 @@ namespace ESportsClub.Editor
             }
             finally
             {
+                if (hadLanguage) PlayerPrefs.SetInt(languageKey, previousLanguage);
+                else PlayerPrefs.DeleteKey(languageKey);
                 UnityEngine.Random.state = random;
                 foreach (string file in Directory.GetFiles(directory))
                     File.Delete(file);

@@ -36,6 +36,7 @@ namespace ESportsClub.Club
         {
             public LadderAttempt attempt;
             public LadderReceipt result;
+            public bool pendingRetreat;
             public LadderReceipt[] history;
             public int replayVersion;
             public LegacyCareerChessBoard.Command[] commands;
@@ -51,6 +52,7 @@ namespace ESportsClub.Club
         internal LadderAttempt ActiveLadderAttempt => current.ladder.attempt;
         internal bool HasPendingLadder => ActiveLadderAttempt.hero != 0;
         internal LadderReceipt? PendingLadderResult => current.ladder.result.hero == 0 ? null : current.ladder.result;
+        internal bool PendingLadderRetreat => current.ladder.pendingRetreat;
         internal int LadderScore => Score(current.ladder.history);
         internal IReadOnlyList<LadderReceipt> LadderHistory => current.ladder.history ?? Array.Empty<LadderReceipt>();
         internal int LadderSpentStamina => (LadderHistory.Count - CalendarLadderBaseline +
@@ -65,6 +67,41 @@ namespace ESportsClub.Club
         private static int LadderUnderstandingValue(Checkpoint save, LadderReceipt receipt) =>
             MealOn(save, receipt.mealBonusDay) == MealKind.FastFood ? receipt.understanding * 2 : receipt.understanding;
         internal IEnumerable<ThirdEveningReward> LadderRewards => RewardsFromFlags(current.thirdEvening.claimedGoals);
+
+        // Dropping below a threshold does not revoke its rewards. Do not show future months' goals.
+        internal ThirdEveningGoal[] EarnedLadderGoals => LadderGoals(current.thirdEvening)
+            .Where((_, index) => HasFlag(current.thirdEvening.claimedGoals, index)).ToArray();
+
+        internal bool CanResearchLadderReward(ThirdEveningReward reward) =>
+            CanOpenResearch && !PendingResearch.HasValue && reward != null && LadderRewards.Contains(reward) &&
+            (reward.kind == ThirdEveningRewardKind.SkillEffect && ResearchEffectUnlocked(reward.itemId) ||
+             reward.kind == ThirdEveningRewardKind.HeroUnderstanding && reward.common &&
+             ResearchRules.roles.Any(role => role.character == reward.character));
+
+        internal string LadderRewardDetail(ThirdEveningReward reward, bool earned)
+        {
+            switch (reward.kind)
+            {
+                case ThirdEveningRewardKind.TrainingPlan when TrainingPlanFor(reward.itemId) is { } plan:
+                    return LegacyTitleGameSettings.Localize(
+                        $"晨练 · Lv.{plan.level} · 每次消耗 {plan.stamina} 行动力\n基础经验 +{plan.exp}，所选英雄理解 +{plan.understand}\n领取后从下次晨练起可反复使用。",
+                        $"Morning training · Lv. {plan.level} · {plan.stamina} stamina per session\n+{plan.exp} base XP, +{plan.understand} knowledge for the chosen hero\nReusable from the next morning session after claiming.");
+                case ThirdEveningRewardKind.HeroUnderstanding when reward.common:
+                    int balance = ResearchUnderstanding(0, reward.character);
+                    return LegacyTitleGameSettings.Localize(
+                        $"用于研发该职业的通用技巧。\n当前可用理解 {balance}" + (earned ? "" : $" → 领取后 {balance + reward.amount}"),
+                        $"For researching common skills for this class.\nAvailable knowledge: {balance}" +
+                        (earned ? "" : $" → {balance + reward.amount} after claiming"));
+                case ThirdEveningRewardKind.SkillEffect:
+                    var effect = ResearchRules.effects.Single(item => item.id == reward.itemId);
+                    return effect.DisplayDescription + LegacyTitleGameSettings.Localize(
+                        "\n可用于技巧研发。只有本局使用对应技巧时才生效。",
+                        "\nChoose this effect in research. It applies only when the skill is used in battle.");
+                default:
+                    return reward.Description;
+            }
+        }
+
         internal (int Level, float Experience) LadderMemberProgress(int member)
         {
             int level = SettledMemberLevel(member);
@@ -77,15 +114,16 @@ namespace ESportsClub.Club
         private static bool HasLadderStressCapacity(Checkpoint save, float stress) => stress + LadderStressCost <= StressLimitFor(save);
 
         internal string LadderStartBlock => Node.action != "ThirdEveningFree" || !current.thirdEvening.unlocked
-            ? "天梯尚未开放" : !HasLadderStressCapacity(current, Stress) ? "压力将超过上限"
-            : Stamina < LadderStaminaCost ? "行动力不足" : null;
+            ? LegacyTitleGameSettings.Localize("天梯尚未开放", "Ladder unavailable")
+            : !HasLadderStressCapacity(current, Stress) ? LegacyTitleGameSettings.Localize("压力将超过上限", "Stress would exceed the limit")
+            : Stamina < LadderStaminaCost ? LegacyTitleGameSettings.Localize("行动力不足", "Not enough stamina") : null;
 
         internal bool TrySelectLadderHero(int heroId, int seed)
         {
             if (HasPendingLadder || LadderStartBlock != null || seed <= 0 || !Training.heroes.Any(hero => hero.id == heroId))
                 return false;
             var next = current;
-            next.ladder.attempt = new LadderAttempt { hero = heroId, seed = seed, kind = BattleKind(seed), relationRules = 1 };
+            next.ladder.attempt = new LadderAttempt { hero = heroId, seed = seed, kind = BattleKind(seed), relationRules = 4 };
             Commit(next, Node.id);
             return true;
         }
@@ -119,7 +157,9 @@ namespace ESportsClub.Club
             matchmaking.Next(); // The offer has already drawn the encounter type.
             random = new LegacyMobaRandom(matchmaking.Next());
             var input = CreateLadderInput(attempt, matchmaking, random);
-            var board = new LegacyCareerChessBoard(random, input);
+            // A different damage rule can invalidate the next recorded target or finish the encounter early.
+            var board = new LegacyCareerChessBoard(random, input, heroLinks: attempt.relationRules >= 2,
+                goldBonuses: attempt.relationRules >= 3, skillMatchups: attempt.relationRules >= 4);
             return board.BeginRecording(commands) && !board.IsComplete ? board : null;
         }
 
@@ -161,6 +201,7 @@ namespace ESportsClub.Club
                 };
             }
             next.ladder.result = ladderReceipt.Value;
+            next.ladder.pendingRetreat = outcome.AttackerEscaped;
             next.ladder.replayVersion = 0;
             next.ladder.commands = null;
             Commit(next, Node.id);
@@ -205,6 +246,10 @@ namespace ESportsClub.Club
         private static bool ValidLadder(Checkpoint save)
         {
             var ladder = save.ladder;
+            if (ladder.pendingRetreat && (ladder.attempt.kind != LadderBattleKind.StartGank ||
+                ladder.attempt.control is not (LadderControl.Team or LadderControl.Player) ||
+                ladder.result.hero == 0 || ladder.result.winnerSide != 1))
+                return false;
             var history = ladder.history ?? Array.Empty<LadderReceipt>();
             var commands = ladder.commands ?? Array.Empty<LegacyCareerChessBoard.Command>();
             if (commands.Length == 0 ? ladder.replayVersion != 0 :
@@ -258,7 +303,7 @@ namespace ESportsClub.Club
             if (attempt.hero == 0)
                 return attempt.Equals(default(LadderAttempt)) && ladder.result.Equals(default(LadderReceipt));
             if (save.node != "evening3:free" || !Training.heroes.Any(hero => hero.id == attempt.hero) || attempt.seed <= 0 ||
-                attempt.kind != BattleKind(attempt.seed) || attempt.relationRules is not (0 or 1) ||
+                attempt.kind != BattleKind(attempt.seed) || attempt.relationRules is not (0 or 1 or 2 or 3 or 4) ||
                 attempt.control is < LadderControl.None or > LadderControl.Automatic)
                 return false;
             float beforeStress = ThirdEveningBaseStress(save) + history.Length * LadderStressCost;

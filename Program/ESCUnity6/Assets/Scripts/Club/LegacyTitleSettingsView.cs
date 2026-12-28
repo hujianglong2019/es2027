@@ -27,6 +27,7 @@ namespace ESportsClub.Club
         private Action onClose;
         private Settings initial;
         private Settings draft;
+        private bool english;
         private LegacyCurrency currency;
         private LegacyDateOrder dateOrder;
         private LegacyAutoSaveFrequency autoSaveFrequency;
@@ -98,18 +99,21 @@ namespace ESportsClub.Club
             _btnVideo.onClick.AddListener(() => SelectPage(_video, _btnVideo));
             _btnAudio.onClick.AddListener(() => SelectPage(_audio, _btnAudio));
 
-            DisableDropdown(_languageConfig, "简体中文");
+            LegacyTitleGameSettings.BindCaptions(gameObject);
+            english = LegacyTitleGameSettings.English;
+            _languageConfig.interactable = true;
+            ConfigureDropdown(_languageConfig, english ? 1 : 0, index => english = index == 1, "简体中文", "English");
             currency = LegacyTitleGameSettings.Currency;
             dateOrder = LegacyTitleGameSettings.DateOrder;
             autoSaveFrequency = LegacyTitleGameSettings.AutoSaveFrequency;
             tutorialEnabled = LegacyTitleGameSettings.TutorialEnabled;
             ConfigureDropdown(_currencyConfig, (int)currency, index => currency = (LegacyCurrency)index,
-                "美元", "人民币", "欧元", "英镑");
+                english ? new[] { "USD", "CNY", "EUR", "GBP" } : new[] { "美元", "人民币", "欧元", "英镑" });
             ConfigureDropdown(_autoSavesConfig, (int)autoSaveFrequency, index => autoSaveFrequency = (LegacyAutoSaveFrequency)index,
-                "每一天", "每一周", "每两周", "每一个月",
-                "每一年", "不自动保存");
+                english ? new[] { "Daily", "Weekly", "Every two weeks", "Monthly", "Yearly", "Never" } :
+                    new[] { "每一天", "每一周", "每两周", "每一个月", "每一年", "不自动保存" });
             ConfigureDropdown(_timeFormatConfig, (int)dateOrder, index => dateOrder = (LegacyDateOrder)index,
-                "日/月/年", "月/日/年", "年/月/日");
+                english ? new[] { "DD/MM/YYYY", "MM/DD/YYYY", "YYYY/MM/DD" } : new[] { "日/月/年", "月/日/年", "年/月/日" });
 
             SetTutorialToggles(tutorialEnabled);
             _tutorial.onValueChanged.AddListener(ChangeTutorial);
@@ -121,8 +125,8 @@ namespace ESportsClub.Club
             _runInBackgrounds[1].onValueChanged.AddListener(on => { if (on) ChangeBackground(true); });
 
             LoadResolutions();
-            Fill(_graphicConfig, new List<string> { "低", "中", "高" });
-            Fill(_fullScreen, new List<string> { "窗口", "全屏" });
+            Fill(_graphicConfig, english ? new List<string> { "Low", "Medium", "High" } : new List<string> { "低", "中", "高" });
+            Fill(_fullScreen, english ? new List<string> { "Windowed", "Fullscreen" } : new List<string> { "窗口", "全屏" });
             _graphicConfig.SetValueWithoutNotify(draft.Quality);
             _fullScreen.SetValueWithoutNotify(draft.FullScreen ? 1 : 0);
             _resolutionConfig.onValueChanged.AddListener(index =>
@@ -225,13 +229,6 @@ namespace ESportsClub.Club
             });
         }
 
-        private static void DisableDropdown(Dropdown control, string label)
-        {
-            Fill(control, new List<string> { label });
-            control.SetValueWithoutNotify(0);
-            control.interactable = false;
-        }
-
         private static void Fill(Dropdown control, List<string> labels)
         {
             control.ClearOptions();
@@ -258,7 +255,7 @@ namespace ESportsClub.Club
         {
             useLaunchDisplay = false;
             draft.Apply();
-            LegacyTitleGameSettings.Store(currency, dateOrder, autoSaveFrequency, tutorialEnabled);
+            LegacyTitleGameSettings.Store(currency, dateOrder, autoSaveFrequency, tutorialEnabled, english);
             PlayerPrefs.SetString(SettingsKey, JsonUtility.ToJson(draft));
             PlayerPrefs.Save();
             Close();

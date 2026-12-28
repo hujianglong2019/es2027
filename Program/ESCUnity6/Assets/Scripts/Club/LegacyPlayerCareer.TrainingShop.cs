@@ -15,6 +15,35 @@ namespace ESportsClub.Club
             public string[] greeting, choices, approved, refused;
             public TrainingOffer[] goods;
             public bool CostsFans => requiredTrait < 0;
+            internal string MerchantName => LegacyTitleGameSettings.Localize(merchant, "Stranger");
+            internal string DisplayName => !LegacyTitleGameSettings.English ? name : name switch
+            {
+                "角落的卡座" => "Corner booth",
+                "结账吧台" => "Checkout counter",
+                "奇怪的自动售货机" => "Strange vending machine",
+                "书架后方" => "Behind the shelves",
+                "休息区的借阅架" => "Lounge book rack",
+                "一个网吧座位上" => "Internet café seat",
+                _ => name
+            };
+
+            internal string DialogueLine(string[] lines, int index)
+            {
+                if (!LegacyTitleGameSettings.English)
+                    return lines[index].Replace("再来找我把", "再来找我吧")
+                        .Replace("方案你想要吗", "方案，你想要吗").Replace("好处哦,呵", "好处哦，呵")
+                        .Replace("恩，你的", "嗯，你的");
+                if (lines == greeting)
+                    return CostsFans
+                        ? index == 0 ? "How many fans do you have?" : "Even a huge following won't do you much good. Trade me some fans for something useful. Heh heh…"
+                        : index == 0 ? "You know how much a good training plan matters to a pro, right?" : "I've got a special plan. Interested?";
+                if (lines == approved)
+                    return $"Your {EnglishTraits[requiredTrait]} is high enough. Take a look.";
+                if (lines == refused)
+                    return index == 0 ? $"Your {EnglishTraits[requiredTrait]} is too low." :
+                        $"Come back when your {EnglishTraits[requiredTrait]} reaches level {requiredLevel}. Ha ha!";
+                return CostsFans ? "Heh heh… I'll be waiting for you…" : "Heh…";
+            }
         }
 
         [Serializable]
@@ -51,6 +80,7 @@ namespace ESportsClub.Club
         private static readonly Lazy<IReadOnlyDictionary<int, TrainingOffer>> TrainingPlansById =
             new(() => TrainingOffers.Value.Values.ToDictionary(entry => entry.Offer.plan.id, entry => entry.Offer));
 
+        internal static int TrainingCatalogSize => TrainingShops.Value.Max(shop => shop.goods.Length);
         internal TrainingShop TrainingShopAt(int scene) => (scene == 1 ? CanVisitEveningOutings : IsNoonFreeTime)
             ? TrainingShops.Value.FirstOrDefault(shop => shop.scene == scene && shop.month == Date.Month) : null;
         internal bool CanTradeForTraining(TrainingShop shop) => shop.CostsFans ||
@@ -75,12 +105,34 @@ namespace ESportsClub.Club
         }
 
         internal string TrainingPlanClass(TrainingPlan plan) => plan.isAll ? "" :
-            TrainingHeroClasses[plan.character];
+            (LegacyTitleGameSettings.English ? EnglishTrainingClasses : TrainingHeroClasses)[plan.character];
+        private static readonly string[] EnglishTrainingClasses =
+            { "", "Fighter", "Mage", "Assassin", "Tank", "Marksman", "Support" };
+        private static readonly string[] EnglishTraits = { "Integrity", "Intelligence", "Fitness", "Taste", "Diligence" };
         private static readonly string[] TrainingHeroClasses =
             { "", "战士", "法师", "刺客", "坦克", "射手", "辅助" };
 
         internal string TrainingPlanTraitCost(TrainingPlan plan) => plan.roleCharacterAbility == 0 ? "" :
-            $"- {plan.roleCharacterAbility} {TraitNames[plan.roleCharacter]}";
+            $"- {plan.roleCharacterAbility} {TrainingTraitName(plan)}";
+
+        private static string TrainingTraitName(TrainingPlan plan) =>
+            (LegacyTitleGameSettings.English ? EnglishTraits : TraitNames)[plan.roleCharacter];
+
+        internal string TrainingUseCost(TrainingOffer offer)
+        {
+            var plan = offer.plan;
+            if (plan.fans > 0)
+            {
+                int remaining = CareerFans - offer.price;
+                string balance = remaining <= 0 ? "" : LegacyTitleGameSettings.Localize(
+                    $"（解锁后剩余 {remaining}）", remaining == 1 ? " (1 fan left after unlock)" : $" ({remaining} fans left after unlock)");
+                return LegacyTitleGameSettings.Localize($"{plan.fans} 粉丝", $"{plan.fans} fans") + balance;
+            }
+            int progress = TraitProgress(current, plan.roleCharacter);
+            string trait = TrainingTraitName(plan);
+            return LegacyTitleGameSettings.Localize($"{plan.roleCharacterAbility} 点{trait}进度（当前 {progress}）",
+                $"{plan.roleCharacterAbility} {trait} points ({progress} available at this level)");
+        }
         internal bool CanPayTrainingTrait(TrainingPlan plan) => plan.roleCharacterAbility == 0 ||
             TraitProgress(current, plan.roleCharacter) >= plan.roleCharacterAbility;
         internal bool CanPayTrainingFans(TrainingPlan plan) => plan.fans == 0 || CareerFans >= plan.fans;

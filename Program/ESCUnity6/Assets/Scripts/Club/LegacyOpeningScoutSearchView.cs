@@ -1,0 +1,375 @@
+using System;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UI;
+using static ESportsClub.Club.LegacyTitleGameSettings;
+using Object = UnityEngine.Object;
+
+namespace ESportsClub.Club
+{
+    // UITransfers and the scouting desk share UIObserverTaskPanel's Seek and Investigate pages.
+    internal sealed class LegacyOpeningScoutSearchView
+    {
+        private readonly RectTransform overlay, panel;
+        private readonly CanvasGroup sourceControls, pickerControls;
+        private readonly LegacyOpeningLeague league;
+        private readonly DateTime date;
+        private readonly Font font;
+        private readonly Action<int> changed;
+        private readonly LegacyOpeningStaff.Appointment[] analysts;
+        private readonly Transform[] cards;
+        private readonly Button confirm;
+        private readonly Text details, feedback;
+        private int selected;
+        private readonly LegacyOpeningRecruitment.Candidate prospect;
+        private readonly LegacyOpeningLeague.LeagueMember rival;
+        private bool Searching => prospect == null && rival == null;
+        private string TargetName => rival != null ? rival.Draft.PlayerIdentity.Nickname : prospect.Player.PlayerIdentity.Nickname;
+        private readonly int? investigating;
+        private LegacyOpeningScouting.Seek running;
+
+        internal LegacyOpeningScoutSearchView(RectTransform parent, CanvasGroup sourceControls, Font font, LegacyOpeningLeague league,
+            DateTime date, int preferred, Action<int> changed, LegacyOpeningRecruitment.Candidate prospect = null,
+            LegacyOpeningLeague.LeagueMember rival = null)
+        {
+            this.league = league;
+            this.date = date;
+            this.font = font;
+            this.changed = changed;
+            this.prospect = prospect;
+            this.rival = rival;
+            if (!Searching)
+            {
+                investigating = rival != null ? league.Scouting.ActiveInvestigator(rival.Id, date) :
+                    league.Scouting.Investigator(prospect, date);
+                preferred = investigating ?? preferred;
+            }
+            this.sourceControls = sourceControls;
+            overlay = (RectTransform)new GameObject("Scout Search", typeof(RectTransform), typeof(Image)).transform;
+            overlay.SetParent(parent, false);
+            overlay.anchorMin = Vector2.zero;
+            overlay.anchorMax = Vector2.one;
+            overlay.offsetMin = overlay.offsetMax = Vector2.zero;
+            overlay.GetComponent<Image>().color = new Color(0, 0, 0, .76f);
+            panel = (RectTransform)LegacyOpeningCareerMenu.Instantiate("UI/Club/observer_search",
+                overlay, "UIObserverTaskPanel", font).transform;
+            pickerControls = panel.gameObject.AddComponent<CanvasGroup>();
+            var size = parent.rect.size;
+            if (size.x > 0 && size.y > 0)
+                panel.localScale = Vector3.one * Mathf.Min(1, size.x / 1110, size.y / 890);
+            foreach (var label in panel.GetComponentsInChildren<Text>(true))
+                Fit(label);
+            panel.Find("UICenter/Title/Text").GetComponent<Text>().text = rival != null ?
+                Localize("考察其他俱乐部选手", "Investigate rival player") : Searching
+                ? Localize("搜寻自由选手", "Scout free agents") : Localize("考察自由选手", "Investigate free agent");
+            LegacyOpeningCareerMenu.Bind(panel.Find("UICenter"), "Btn_Close", "Close Scout Search", Close);
+            panel.Find("Seek").gameObject.SetActive(Searching);
+            panel.Find("Investigate").gameObject.SetActive(!Searching);
+            var page = panel.Find(Searching ? "Seek" : "Investigate");
+            page.Find(Searching ? "Text (3)" : "Text (2)").GetComponent<Text>().text = Localize("选择分析师", "Choose an analyst");
+            if (!Searching)
+                BindTarget(page);
+            LegacyOpeningCareerMenu.Bind(page, "CancelBtn", "Back From Scout Search", Close)
+                .GetComponentInChildren<Text>().text = Localize("返回", "Back");
+            confirm = LegacyOpeningCareerMenu.Bind(page, "OKButton", "Confirm Scout Search", Submit);
+            feedback = Caption(page, "Search Feedback", -155, -394, 700, 64);
+            details = Searching ? Caption(page, "Search Details", 0, -278, 960, 134)
+                : Caption(page, "Search Details", 162, 242, 650, 140);
+
+            analysts = league.ObserversOn(date).ToArray();
+            cards = new Transform[analysts.Length];
+            var template = page.Find("Item/Observer");
+            for (int i = 0; i < analysts.Length; i++)
+            {
+                int index = i;
+                var staff = analysts[i].Staff;
+                var card = (RectTransform)Object.Instantiate(template, page, false);
+                cards[i] = card;
+                card.name = "Search Analyst " + i;
+                card.anchoredPosition = Searching ? new Vector2((i % 3 - 1) * 336, 215 - 248 * (i / 3))
+                    : new Vector2(-7 + (i % 3 - 1) * 325, 24 - 220 * (i / 3));
+                var icon = card.Find("Icon");
+                icon.GetComponent<Image>().sprite = LegacyRosterPortraits.ResolveStaff(staff.Portrait);
+                LegacyRosterPortraits.ShowNationFlag(icon.Find("Nation").GetComponent<Image>(), staff.Nation);
+                icon.Find("Name").GetComponent<Text>().text = staff.Name;
+                int age = date.Year - staff.BirthDate.Year;
+                icon.Find("Age").GetComponent<Text>().text = Localize($"{age} 岁", $"Age {age}");
+                icon.Find("observer/observer").GetComponent<Text>().text = Localize("分析师", "Analyst");
+                Stars(icon.Find("Overall"), staff.Abilities.Average());
+                // The original busy and selected overlays sit over the card's Select button.
+                foreach (var graphic in card.GetComponentsInChildren<Graphic>(true))
+                    graphic.raycastTarget = false;
+                LegacyOpeningCareerMenu.Bind(card, "Select", "Select Search Analyst " + i, () => Select(index));
+                if (!Searching)
+                {
+                    int active = league.Scouting.ActiveCountFor(date, staff.Id);
+                    bool full = active >= LegacyOpeningScouting.Capacity;
+                    card.Find("Busy").gameObject.SetActive(investigating == staff.Id || full);
+                    card.Find("Busy/Text").GetComponent<Text>().text = investigating == staff.Id
+                        ? Localize("考察中", "Investigating") : Localize("名额已满", "Full");
+                    Caption(card, "Investigation Capacity", 0, -96, 318, 38).text =
+                        Localize("进行中 ", "Active ") + active + "/" + LegacyOpeningScouting.Capacity;
+                    continue;
+                }
+                var task = league.Scouting.CurrentSeek(staff.Id);
+                card.Find("Busy").gameObject.SetActive(task != null);
+                card.Find("Busy/Text").GetComponent<Text>().text = Localize("搜寻中", "Searching");
+                var note = Caption(card, "Search Availability", 0, -119, 318, 70);
+                note.text = task != null ? Due(task.Start) : league.Scouting.CanSeek(staff.Id, date)
+                    ? Localize("可安排搜寻", "Available") : Localize("暂不可用", "Unavailable");
+            }
+            int initial = Array.FindIndex(analysts, a => a.Staff.Id == preferred);
+            if (initial < 0)
+                initial = Array.FindIndex(analysts, a => Searching ? league.Scouting.CanSeek(a.Staff.Id, date)
+                    : league.Scouting.ActiveCountFor(date, a.Staff.Id) < LegacyOpeningScouting.Capacity);
+            Select(Math.Max(0, initial));
+            sourceControls.interactable = false;
+        }
+
+        private void BindTarget(Transform page)
+        {
+            page.Find("Text (3)").GetComponent<Text>().text = Localize("考察对象 · 点击选手查看资料", "Investigation target · Click the player to view profile");
+            var target = page.Find("TargetPlayer");
+            var draft = rival != null ? league.ContractMarket.PlayerAfterAgingOn(rival, date).Draft : prospect.Player;
+            var identity = draft.PlayerIdentity;
+            var report = rival != null ? league.Scouting.GetSpectatorReport(rival.Id, date) : league.Scouting.ProspectReport(prospect, date);
+            target.Find("Head").GetComponent<LegacyRosterFaceView>().Show(identity.Figure, identity.CustomFigure ?? "");
+            target.Find("Name").GetComponent<Text>().text = identity.Nickname;
+            int age = date.Year - identity.BirthDate.Year;
+            target.Find("Age").GetComponent<Text>().text = Localize($"{age} 岁", $"Age {age}");
+            LegacyRosterPortraits.ShowNationFlag(target.Find("Nation").GetComponent<Image>(), identity.Nation);
+            var role = target.Find("Position/Position/Position1");
+            role.GetComponent<Button>().enabled = false;
+            role.Find("Text").GetComponent<Text>().text = LegacyOpeningFreeMarketView.InvestigationRole(league, draft.Positions[0]);
+            var stars = target.Find("Overall");
+            stars.gameObject.SetActive(report.FullKnowledge);
+            if (report.FullKnowledge)
+                Stars(stars, draft.GetOverallRating(league.RatingMagnification));
+            foreach (var graphic in target.GetComponentsInChildren<Graphic>(true))
+                graphic.raycastTarget = false;
+            LegacyOpeningCareerMenu.Bind(target, "Button", "View Investigation Target", () =>
+            {
+                if (!panel.gameObject.activeInHierarchy || !pickerControls.interactable)
+                    return;
+                panel.gameObject.SetActive(false);
+                var profile = LegacyOpeningFreeMarketView.ComparisonShell("Scout Target Profile", overlay, overlay, font);
+                profile.Find("TabsBg").gameObject.SetActive(false);
+                profile.Find("Title/Text").GetComponent<Text>().text = Localize("考察资料", "Scouting profile");
+                int id = rival != null ? rival.Id : league.RecruitedMemberId(prospect.Sequence);
+                LegacyOpeningFreeMarketView.FillInvestigationProfile(profile, font, league, date, draft, id, report, rival);
+                LegacyOpeningCareerMenu.Bind(profile, "Btn_Close", "Return To Analyst Selection", () =>
+                {
+                    profile.gameObject.SetActive(false);
+                    Object.Destroy(profile.gameObject);
+                    panel.gameObject.SetActive(true);
+                });
+                LegacyOpeningFreeMarketView.FitLabels(profile);
+            });
+        }
+
+        internal static void Stars(Transform strip, float rating)
+        {
+            foreach (string path in new[] { "bg/bgStar", "starMask/star" })
+            {
+                var star = (RectTransform)strip.Find(path);
+                for (int i = 1; i < 5; i++)
+                    Object.Instantiate(star, star.parent, false).anchoredPosition += Vector2.right * (i * star.sizeDelta.x);
+            }
+            var mask = (RectTransform)strip.Find("starMask");
+            mask.sizeDelta = new Vector2(mask.sizeDelta.x * Mathf.Clamp01(rating / 100), mask.sizeDelta.y);
+        }
+
+        private static void Fit(Text label)
+        {
+            label.supportRichText = false;
+            label.resizeTextForBestFit = true;
+            label.resizeTextMinSize = 14;
+            label.resizeTextMaxSize = label.fontSize;
+        }
+
+        private Text Caption(Transform parent, string name, int x, int y, int width, int height)
+        {
+            var label = Object.Instantiate(panel.Find("Seek/Text (3)").GetComponent<Text>(), parent, false);
+            label.name = name;
+            label.alignment = TextAnchor.MiddleCenter;
+            label.rectTransform.anchoredPosition = new Vector2(x, y);
+            label.rectTransform.sizeDelta = new Vector2(width, height);
+            return label;
+        }
+
+        private string Due(DateTime start)
+        {
+            string day = FormatDate(start.AddDays(league.Scouting.SeekDays));
+            return Localize($"预计完成 {day}", $"Due {day}");
+        }
+
+        private void Select(int index)
+        {
+            selected = index;
+            var action = confirm.GetComponentInChildren<Text>();
+            if (analysts.Length == 0)
+            {
+                confirm.interactable = false;
+                action.text = Searching ? Localize("开始搜寻", "Start search") : Localize("安排考察", "Investigate");
+                details.text = Localize("请先聘用分析师。", "Hire an analyst first.");
+                feedback.text = "";
+                return;
+            }
+            for (int i = 0; i < cards.Length; i++)
+                cards[i].Find("SelectBtn").gameObject.SetActive(i == index);
+            var staff = analysts[index].Staff;
+            var scouting = league.Scouting;
+            if (!Searching)
+            {
+                var report = rival != null ? scouting.GetSpectatorReport(rival.Id, date) : scouting.ProspectReport(prospect, date);
+                var due = date.AddDays(report.Remaining > 0 ? report.Remaining : scouting.Duration);
+                bool full = scouting.ActiveCountFor(date, staff.Id) >= LegacyOpeningScouting.Capacity;
+                action.text = investigating.HasValue ? Localize("取消考察", "Cancel investigation") : Localize("安排考察", "Investigate");
+                confirm.interactable = investigating.HasValue ? investigating == staff.Id : !full && !report.FullKnowledge;
+                details.text = TargetName + " · " + staff.Name +
+                    Localize(" · 无考察费", " · No investigation fee") + "\n" +
+                    Localize($"了解加成上限 · 能力 {staff.Abilities[0] / 100f:P0} · 潜力 {staff.Abilities[1] / 100f:P0}",
+                        $"Maximum gain · Ability {staff.Abilities[0] / 100f:P0} · Potential {staff.Abilities[1] / 100f:P0}") +
+                    "\n" + Localize("预计完成 ", "Due ") + FormatDate(due) +
+                    (prospect == null ? "" : Localize(" · 签约截止 ", " · Sign by ") + FormatDate(prospect.Expires.AddDays(-1)));
+                feedback.text = investigating.HasValue && investigating != staff.Id ? Localize("请选中正在考察的分析师。", "Select the assigned analyst.") :
+                    report.FullKnowledge ? Localize("已完全了解。", "Fully scouted.") :
+                    !investigating.HasValue && full ? Localize("考察名额已满，请切换分析师。", "No slots left. Choose another analyst.") :
+                    prospect != null && due >= prospect.Expires ? Localize("考察完成时选手已离市，无法获得报告。", "The player will leave the market before the report is available.") :
+                    !league.StaffRecruitment.StaysEmployed(staff.Id, date, due, beforeDismissal: true, beforeRetirement: true)
+                        ? Localize("分析师预计提前离职，考察将中止。", "The analyst is due to leave before reporting.") :
+                    rival != null ? RivalNotice(due) :
+                    Localize("签约或离市后考察结束。", "Signing or leaving the market ends the investigation.");
+                return;
+            }
+            running = scouting.CurrentSeek(staff.Id);
+            action.text = running == null ? Localize("开始搜寻", "Start search") : Localize("停止搜寻", "Stop search");
+            confirm.interactable = running != null || scouting.CanSeek(staff.Id, date);
+            float current = staff.Abilities[0] / 200f, potential = staff.Abilities[1] / 200f;
+            string areas = string.Join(" · ", staff.ScoutingAreas.Select(a => a.DisplayName).Distinct());
+            details.text = staff.Name + "\n" + Localize($"了解加成 · 当前能力 {current:P0} · 潜力 {potential:P0}",
+                $"Scouting bonus · Current {current:P0} · Potential {potential:P0}") + "\n" + areas;
+            int days = scouting.SeekDays;
+            var start = running?.Start ?? date;
+            if (confirm.interactable && !league.StaffRecruitment.StaysEmployed(staff.Id, start, start.AddDays(days),
+                beforeDismissal: true, beforeRetirement: true))
+                details.text += "\n" + Localize("按现有安排，分析师无法任职到完成日，搜寻将中止。",
+                    "The analyst is due to leave before reporting. The search will end without results.");
+            feedback.text = !confirm.interactable ? Localize("该分析师目前无法搜寻。", "This analyst cannot search now.") :
+                running != null ? Localize("已有搜寻任务", "Search in progress") + " · " + Due(running.Start) :
+                Localize($"搜寻用时 {days} 天 · 无搜寻费", (days == 1 ? "1 day" : $"{days} days") + " · No search fee") +
+                    " · " + Due(date);
+        }
+
+        private string RivalNotice(DateTime due)
+        {
+            var market = league.ContractMarket;
+            if (market.WindowCloses(date) is { } closing && market.FindOffer(rival.TeamId, rival.Id, date) is { } offer)
+                return due > closing
+                    ? Localize($"窗口于 {FormatDate(closing)} 截止，报告将在关窗后完成。",
+                        $"The window closes on {FormatDate(closing)}, before the report is due.")
+                    : offer.Direct ? Localize("未挂牌也可直接洽谈。报价可能变化，转入本队后考察结束。",
+                        "You can approach this unlisted player. The fee may change. Signing ends scouting.")
+                    : Localize("其他俱乐部仍可买入，报价也可能变化。转入本队后考察结束。",
+                        "Other clubs can still buy the player and the price may change. Signing ends scouting.");
+            return Localize("转入本队后考察结束。", "The investigation ends when the player joins your team.");
+        }
+
+        private void Submit()
+        {
+            if (!confirm.IsInteractable() || !overlay.gameObject.activeInHierarchy)
+                return;
+            var staff = analysts[selected].Staff;
+            var task = running;
+            void Apply()
+            {
+                if (overlay == null || !overlay.gameObject.activeInHierarchy)
+                    return;
+                var model = league.Scouting;
+                bool ApplyTask()
+                {
+                    if (rival != null)
+                    {
+                        if (model.ActiveInvestigator(rival.Id, date) != investigating)
+                            return false;
+                        return investigating.HasValue
+                            ? investigating == staff.Id && model.Cancel(rival.Id, date)
+                            : model.InvestigateRival(rival.Id, date, staff.Id);
+                    }
+                    if (Searching)
+                        return model.CurrentSeek(staff.Id) == task &&
+                            (task == null ? model.TrySeek(staff.Id, date) : model.StopSeek(staff.Id, date));
+                    if (model.Investigator(prospect, date) != investigating)
+                        return false;
+                    return investigating.HasValue
+                        ? investigating == staff.Id && model.Cancel(league.RecruitedMemberId(prospect.Sequence), date)
+                        : model.Investigate(prospect, date, staff.Id);
+                }
+                if (league.ObserverOn(staff.Id, date) == null || !ApplyTask())
+                {
+                    Select(selected);
+                    feedback.text = Localize("任务已变化，请返回并重新选择分析师。", "Assignment changed. Go back and choose an analyst again.");
+                    confirm.interactable = false;
+                    return;
+                }
+                Close();
+                changed(staff.Id);
+            }
+            if (task == null && !investigating.HasValue)
+            {
+                Apply();
+                return;
+            }
+            ConfirmStop(overlay, pickerControls, panel.localScale, font, Searching, Searching ? staff.Name : TargetName, Apply);
+        }
+
+        internal static GameObject ConfirmStop(RectTransform parent, CanvasGroup controls, Vector3 scale, Font font,
+            bool searching, string target, Action apply, string analyst = null)
+        {
+            var dialog = LegacyOpeningCareerMenu.Instantiate("Title/dialog", parent, "Stop Search Confirmation", font);
+            controls.interactable = false;
+            var shade = dialog.GetComponent<Image>();
+            shade.enabled = shade.raycastTarget = true;
+            shade.color = new Color(0, 0, 0, .6f);
+            var box = (RectTransform)dialog.transform.Find("Animation");
+            box.localScale = scale;
+            foreach (var label in box.GetComponentsInChildren<Text>(true))
+                Fit(label);
+            string stop = searching ? Localize("停止搜寻", "Stop search") : Localize("取消考察", "Cancel investigation");
+            box.Find("title").GetComponent<Text>().text = string.IsNullOrEmpty(analyst) ? stop : stop + " · " + analyst;
+            box.Find("content").GetComponent<Text>().text = !searching
+                ? Localize($"取消对 {target} 的考察？本次进度将丢失。",
+                    $"Cancel the investigation of {target}? Progress on this assignment will be lost.")
+                : Localize($"停止 {target} 的搜寻？本次进度将丢失。",
+                $"Stop the search by {target}? All progress on this search will be lost.");
+            void Dismiss()
+            {
+                if (dialog == null || !dialog.activeInHierarchy)
+                    return;
+                controls.interactable = true;
+                dialog.SetActive(false);
+                Object.Destroy(dialog);
+            }
+            LegacyOpeningCareerMenu.Bind(box, "btn/btnCancel", "Keep Scout Search", Dismiss)
+                .GetComponentInChildren<Text>().text = searching ? Localize("继续搜寻", "Keep searching") : Localize("继续考察", "Keep investigating");
+            LegacyOpeningCareerMenu.Bind(box, "btn/btnConfirm", "Stop Scout Search", () =>
+            {
+                if (dialog == null || !dialog.activeInHierarchy)
+                    return;
+                Dismiss();
+                apply();
+            })
+                .GetComponentInChildren<Text>().text = stop;
+            return dialog;
+        }
+
+        internal void Close()
+        {
+            if (overlay == null || !overlay.gameObject.activeSelf)
+                return;
+            sourceControls.interactable = true;
+            overlay.gameObject.SetActive(false);
+            Object.Destroy(overlay.gameObject);
+        }
+    }
+}

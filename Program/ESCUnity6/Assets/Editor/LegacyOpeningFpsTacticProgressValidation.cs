@@ -37,9 +37,10 @@ namespace ESportsClub.Editor
                 var presentation = typeof(LegacyOpeningLeague).Assembly.GetType("ESportsClub.Club.LegacyOpeningFpsPresentation");
                 int changes = 0;
                 var page = (GameObject)presentation.GetMethod("ShowPregame", BindingFlags.Static | BindingFlags.NonPublic)
-                    .Invoke(null, new object[] { canvas.transform, league, fixture, null, (Action)(() => changes++), day });
-                SaleButton(page.transform, "FPS Tactic Tab").onClick.Invoke();
-                SaleButton(page.transform, "Tactic Map 4").onClick.Invoke();
+                    .Invoke(null, new object[] { canvas.transform, league, fixture, null, (Action)(() => changes++), day, null, null });
+                SaleButton(page.transform, "Map 4").onClick.Invoke();
+                Require(!SaleButton(page.transform, "Tactic Map 4").interactable && changes == 0,
+                    "Opening Train must not spend XP or checkpoint a veto.");
 
                 const int mapId = 4;
                 var model = RetireProperty(league, "FpsTactics");
@@ -55,6 +56,22 @@ namespace ESportsClub.Editor
                     (int)InvokeRetirement(model, "Experience", mapId) == exp - cost &&
                     (int)InvokeRetirement(model, "Experience", 1) == 1000,
                     "The original tactic tab must improve only its own map and persist exactly one price.");
+                SaleButton(page.transform, "FPS Overview Tab").onClick.Invoke();
+                string mapTitle = page.transform.Find("content/FPS Overview/Map/title").GetComponent<Text>().text;
+                Require(mapTitle == $"Train · 战术经验 {exp - cost}" || mapTitle == $"Train · {exp - cost} tactic XP",
+                    "Returning to the map grid must show the remaining Train XP.");
+                var (beforeVeto, _) = Reload(league, day);
+                var dueBeforeVeto = beforeVeto.GetDuePlayerFixture(day, _ => false);
+                Require(dueBeforeVeto != null && InvokeRetirement(beforeVeto, "PendingFpsVeto", dueBeforeVeto) == null &&
+                    InvokeRetirement(beforeVeto, "NextFpsSeriesMap", dueBeforeVeto) == null &&
+                    (int)InvokeRetirement(RetireProperty(beforeVeto, "FpsTactics"), "Experience", mapId) == exp - cost &&
+                    Math.Abs((float)InvokeRetirement(beforeVeto, "FpsTacticPower",
+                        InvokeRetirement(beforeVeto, "GetMatchTeam", fixture.Team1Id), mapId, id) - improvedPower) < 0.00001f,
+                    "Reloading before the veto must preserve only the upgrade.");
+                SaleButton(page.transform, "Map 1").onClick.Invoke();
+                Require(!SaleButton(page.transform, "Tactic Map 1").interactable && changes == 1,
+                    "Another card must retarget the existing tactic tab without charging again.");
+                SaleButton(page.transform, "Tactic Map 4").onClick.Invoke();
                 var market = RetireProperty(league, "Recruitment");
                 var choice = Activator.CreateInstance(market.GetType().GetNestedType("Choice", BindingFlags.NonPublic),
                     Internal, null, new object[] { 3, 0, 0, 0 }, null);
@@ -80,28 +97,44 @@ namespace ESportsClub.Editor
                     .Cast<LegacyOpeningLeague.LeagueMember>().Single().Id == own[swapSlot].Id &&
                     slot.transform.parent.Find("positionDebuffer").gameObject.activeSelf && changes == 2,
                     "Selecting the reserve must trade positions in the match roster and show the off-role warning.");
-                var prepared = (LegacyFpsStarter)typeof(LegacyOpeningLeague)
-                    .GetMethod("CreateFpsStarter", BindingFlags.NonPublic | BindingFlags.Static)
-                    .Invoke(null, new object[] { reserve, swapSlot });
+                var prepared = (LegacyFpsStarter)InvokeRetirement(league, "CreateFpsStarter", reserve, swapSlot);
                 Require(prepared.Abilities.SequenceEqual(reserve.Draft.Abilities.Select(ability => ability * 0.9f)),
                     "The original 0.9 penalty must apply to all five off-role match abilities.");
+                float rating = (float)InvokeRetirement(reserve.Draft, "GetOverallRating", RetireProperty(league, "RatingMagnification"));
+                Require(prepared.OverallRating == rating, "The off-role penalty must leave the roster's overall rating intact.");
                 SaleButton(page.transform, "FPS Overview Tab").onClick.Invoke();
                 var lineup = page.transform.Find($"content/FPS Overview/TeamMembers/Scroll View/Viewport/Content/FPS Overview Starter {swapSlot}");
                 Require(!profile.gameObject.activeSelf &&
                     lineup.Find("person/Name").GetComponent<Text>().text == reserve.Draft.PlayerIdentity.Nickname,
                     "Reopening the original overview must show the substituted starter.");
 
+                var overview = page.transform.Find("content/FPS Overview");
+                var benchName = overview.Find("TeamMembers/Scroll View/Viewport/Content/FPS Overview Starter 5/person/Name");
+                benchName.GetComponent<Button>().onClick.Invoke();
+                var benchCard = overview.Find("FPS Overview Profile");
+                Require(benchName.GetComponent<Text>().text == own[swapSlot].Draft.PlayerIdentity.Nickname &&
+                    benchCard.Find("Title/Text").GetComponent<Text>().text == own[swapSlot].Draft.PlayerIdentity.Nickname &&
+                    benchCard.Find("Edit Starting Slot").gameObject.activeSelf, "The displaced starter can now choose a slot as a reserve.");
+                benchCard.Find("Edit Starting Slot").GetComponent<Button>().onClick.Invoke();
+                Require(!SaleButton(page.transform, "Start Reserve").interactable, "A reserve still needs a starting slot.");
+                SaleButton(page.transform, "Cancel Reserve").onClick.Invoke();
+                Require(changes == 2 && league.GetFpsLineups(fixture).Player[swapSlot] == reserve,
+                    "Cancel must keep the chosen starter without writing another checkpoint.");
+                SaleButton(page.transform, "FPS Overview Tab").onClick.Invoke();
+                lineup.Find("person/Name").GetComponent<Button>().onClick.Invoke();
+                Require(benchCard.Find("Title/Text").GetComponent<Text>().text == reserve.Draft.PlayerIdentity.Nickname &&
+                    benchCard.Find("Edit Starting Slot").gameObject.activeSelf, "Rebinding must inspect the new starter.");
+                benchCard.Find("Btn_Close").GetComponent<Button>().onClick.Invoke();
+
                 var ratings = (LegacyFpsTacticRating[])InvokeRetirement(league, "FpsMatchTacticRatings", fixture, mapId);
                 Require(ratings.Length == 20 && Math.Abs(ratings.Single(rating => rating.side == 0 && rating.tacticId == id).power -
                     improvedPower) < 0.00001f, "The live FPS lineup must receive the improved tactical rating.");
                 const int seed = 6289;
-                LegacyFpsStarter[] ToStarters(System.Collections.Generic.IReadOnlyList<LegacyOpeningLeague.LeagueMember> leagueLineup)
-                {
-                    var create = typeof(LegacyOpeningLeague).GetMethod("CreateFpsStarter", BindingFlags.NonPublic | BindingFlags.Static);
-                    return leagueLineup.Select((member, index) => (LegacyFpsStarter)create.Invoke(null, new object[] { member, index })).ToArray();
-                }
+                LegacyFpsStarter[] ToStarters(System.Collections.Generic.IReadOnlyList<LegacyOpeningLeague.LeagueMember> leagueLineup) =>
+                    leagueLineup.Select((member, index) => (LegacyFpsStarter)InvokeRetirement(league, "CreateFpsStarter", member, index)).ToArray();
                 first = InvokeRetirement(league, "GetMatchTeam", fixture.Team1Id) as LegacyOpeningLeague.LeagueTeam;
-                var input = new LegacyFpsMatchInput(seed, ToStarters(starters), ToStarters(opponent), mapId: mapId, tacticRatings: ratings);
+                var input = new LegacyFpsMatchInput(seed, ToStarters(starters), ToStarters(opponent), mapId: mapId,
+                    tacticRatings: ratings, rules: LegacyFpsRulesVersion.V9);
                 var simulation = new LegacyFpsMatchSimulation(input);
                 var lead = ratings.Where(rating => rating.side == 0 && rating.tacticId >= 10000).OrderByDescending(rating => rating.power).First();
                 Require(Math.Abs(simulation.GetCurrentTacticPower(0, lead.tacticId).Value - lead.power * 0.8f) < 0.00001f,
@@ -124,6 +157,61 @@ namespace ESportsClub.Editor
                 compare.Find("Btn_Finish").GetComponent<Button>().onClick.Invoke();
                 Require(setting.gameObject.activeSelf, "Closing comparison must return to the paused settings.");
 
+                Object.DestroyImmediate(setting.gameObject);
+                for (int tick = 0; tick < 10000 && simulation.Rounds.Count < 15; tick++)
+                    simulation.AdvanceTick();
+                Require(simulation.Rounds.Count == 15 && simulation.NextRound == 16 && simulation.NextRoundResetsEconomy &&
+                    simulation.IsNextRoundDefense(0) != simulation.Capture().FirstOnDefense,
+                    "The regulation half must end with a side switch and a fresh budget.");
+                Require(!(bool)InvokeRegionalCup(simulation, "CanReuseFirstTeamTactic", simulation.Rounds[0],
+                    simulation.GetNextRoundTactics(0).First().Id),
+                    "Even a valid incoming ID must not allow reusing a round from the opposite side.");
+                Activator.CreateInstance(panelType, BindingFlags.Instance | BindingFlags.NonPublic, null,
+                    new object[] { canvas.transform, league, first, second, simulation, true, (Action<bool>)(_ => {}), false }, null);
+                var halftime = canvas.transform.Find("FPS Round Tactics");
+                string halftimePlan = halftime.Find("Plan Preview").GetComponent<Text>().text;
+                Require((halftimePlan.Contains("换边 · 每人 $800") || halftimePlan.Contains("Side switch · $800 each")) &&
+                    halftimePlan.Contains(simulation.GetNextRoundTactic(0).Name) &&
+                    halftime.Find("Eco/team1_value").GetComponent<Text>().text == "800" &&
+                    halftime.Find("Eco/team2_value").GetComponent<Text>().text == "800" &&
+                    halftime.Find("BuyTendency_Setting/Custom").GetComponent<Button>().IsInteractable(),
+                    "The frozen halftime preview must use the incoming side and per-player budget for both teams.");
+
+                halftime.Find("BuyTendency_Setting/ECO").GetComponent<Button>().onClick.Invoke();
+                halftime.Find("Button_Yellow").GetComponent<Button>().onClick.Invoke();
+                var comparison = canvas.transform.Cast<Transform>().Single(child =>
+                    child.name == "FPS Tactic Comparison" && child.gameObject.activeSelf);
+                var incoming = simulation.GetNextRoundTactics(0).First(option => option.Id != simulation.GetNextRoundTactic(0).Id);
+                var ownRows = comparison.Find("TacticScroll View 1/Viewport/Content");
+                var enemyRows = comparison.Find("TacticScroll View 2/Viewport/Content");
+                Require(enemyRows.GetComponentsInChildren<Button>().All(button => !button.interactable),
+                    "Opponent tactics must stay read-only.");
+                comparison.Find(incoming.IsDefense ? "Button_T" : "Button_CT").GetComponent<Button>().onClick.Invoke();
+                Require(ownRows.GetComponentsInChildren<Button>().All(button => !button.interactable),
+                    "The outgoing side cannot set a halftime tactic.");
+                comparison.Find(incoming.IsDefense ? "Button_CT" : "Button_T").GetComponent<Button>().onClick.Invoke();
+                ownRows.Find($"Tactic {incoming.Id}").GetComponent<Button>().onClick.Invoke();
+                Require(halftime.gameObject.activeSelf && simulation.GetPendingNextRoundPlan(0) == null &&
+                    halftime.Find("Plan Preview").GetComponent<Text>().text.Contains(incoming.Name) &&
+                    halftime.Find($"My_Tactic/Scroll View/Viewport/Content/Tactic {incoming.Id}/select").gameObject.activeSelf,
+                    "Switching tabs must rebind the correct draft tactic without submitting it.");
+                var defaultRoute = simulation.GetNextRoundTactic(0);
+                halftime.Find("Auto Tactic").GetComponent<Button>().onClick.Invoke();
+                Require(halftime.Find($"My_Tactic/Scroll View/Viewport/Content/Tactic {defaultRoute.Id}/select").gameObject.activeSelf &&
+                    !halftime.Find("BuyTendency_Setting/ECO").GetComponent<Button>().interactable &&
+                    !halftime.Find("Auto Tactic").GetComponent<Button>().interactable &&
+                    defaultRoute.IsDefense == incoming.IsDefense && simulation.GetPendingNextRoundPlan(0) == null,
+                    "Returning to auto at halftime must keep the eco preset and use the new faction.");
+                halftime.Find($"My_Tactic/Scroll View/Viewport/Content/Tactic {incoming.Id}").GetComponent<Button>().onClick.Invoke();
+                halftime.Find("Btn_Back").GetComponent<Button>().onClick.Invoke();
+                var savedPlan = simulation.GetPendingNextRoundPlan(0);
+                Require(savedPlan?.Round == 16 && savedPlan.TacticId == incoming.Id && savedPlan.IsDefense == incoming.IsDefense &&
+                    savedPlan.BuyMode == LegacyFpsBuyMode.Eco, "Save and return must preserve both the new route and the purchase.");
+                for (int tick = 0; tick < 2000 && simulation.Capture().Round < 16; tick++)
+                    simulation.AdvanceTick();
+                Require(simulation.Capture().Round == 16 && simulation.Capture().FirstTactic == incoming.Name,
+                    "The actual first round after halftime must run the route picked in comparison.");
+
                 for (int tick = 0; tick < 100000 && !simulation.Capture().WinnerSide.HasValue; tick++)
                     simulation.AdvanceTick();
                 var frame = simulation.Capture();
@@ -143,6 +231,7 @@ namespace ESportsClub.Editor
                 var savedFixture = dayFixtures.Single(match => match.Team2Id == fixture.Team2Id);
                 var history = loaded.GetFpsMatchResult(savedFixture);
                 Require((int)InvokeRetirement(reloaded, "Experience", mapId) == after && history?.Replay != null &&
+                    history.Replay.Commands.Single(command => command.Round == 16 && command.Side == 0).TacticId == incoming.Id &&
                     loaded.GetFpsLineups(savedFixture).Player[swapSlot].Id == reserve.Id,
                     "Reading a checkpoint must restore proficiency, the swapped starter and a single kickoff record.");
                 var playback = history.Replay.CreatePlayback(frame.FirstScore, frame.SecondScore);

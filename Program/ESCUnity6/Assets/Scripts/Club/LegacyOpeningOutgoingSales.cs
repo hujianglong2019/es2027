@@ -38,14 +38,14 @@ namespace ESportsClub.Club
         internal string OutgoingListingBlock(LeagueMember member, DateTime day)
         {
             if (!AllPlayerMembers.Contains(member) || RunningMobaDraft != null)
-                return "当前无法操作该选手的挂牌。";
+                return LegacyTitleGameSettings.Localize("当前无法操作该选手的挂牌。", "Listing unavailable.");
             var contract = ContractAt(member, day);
             if (contract.EndDate.Date < day.Date)
-                return "选手合同已到期。";
+                return LegacyTitleGameSettings.Localize("选手合同已到期。", "Contract expired.");
             if ((ContractMarket.PreviousSignedContract(member) is not { } previous || previous.StartDate == contract.StartDate) &&
                 (day.Date - contract.StartDate).Days < config.ContractMarketRules.SaleUnlockDays)
-                return $"签约满 {config.ContractMarketRules.SaleUnlockDays} 天后才可挂牌。";
-            return ContractMarket.WindowOpen(day) ? "" : "转会窗口已关闭。";
+                return LegacyTitleGameSettings.Localize($"签约满 {config.ContractMarketRules.SaleUnlockDays} 天后才可挂牌。", $"List after {config.ContractMarketRules.SaleUnlockDays} days.");
+            return ContractMarket.WindowOpen(day) ? "" : LegacyTitleGameSettings.Localize("转会窗口已关闭。", "Window closed.");
         }
 
         internal long OutgoingListingPrice(LeagueMember member, int tier) =>

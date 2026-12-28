@@ -35,9 +35,219 @@ namespace ESportsClub.Club
             host.StartCoroutine(host.CheckStandalone(args[index + 1]));
         }
 
+        // Drive the same navigation and hit testing as an ordinary manager. These checks are
+        // available only in RunIsolated's test player and never edit a manager or a contract.
+        private IEnumerator InspectManagement(Action<string> press, Func<string, Button> button,
+            Func<string, string> snapshot)
+        {
+            void Navigate(string id)
+            {
+                var nav = home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n => n.name == id);
+                ClickStandalone(nav.GetComponentInChildren<Button>());
+            }
+            void Expect(bool condition, string action)
+            {
+                if (!condition)
+                    throw new InvalidOperationException("Standalone management check failed at " + action);
+            }
+            IEnumerator Capture(string page)
+            {
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                string file = snapshot(page);
+                for (int frame = 0; frame < 80 && (!File.Exists(file) || new FileInfo(file).Length == 0); frame++)
+                    yield return null;
+                Expect(File.Exists(file) && new FileInfo(file).Length > 0, page + " capture");
+            }
+
+            Navigate("staff");
+            var staff = Capture("StaffCenter");
+            while (staff.MoveNext()) yield return staff.Current;
+            Expect(home.GetComponentInChildren<LegacyTeamInitView>() == null, "staff must open recruitment");
+            press("Close Staff Center");
+            yield return null;
+            var badge = home.transform.Find("Team/Button").GetComponent<Button>();
+            Expect(badge.IsInteractable(), "club badge outside tutorial");
+            ClickStandalone(badge);
+            var overview = Capture("TeamHome");
+            while (overview.MoveNext()) yield return overview.Current;
+            Expect(home.GetComponentInChildren<LegacyTeamInitView>() == null &&
+                button("Team Open Calendar") != null, "team home from badge");
+            var beforeEdit = league.PlayerClub;
+            press("Edit Club Teams");
+            yield return null;
+            var input = home.GetComponentsInChildren<InputField>().Single(field => field.name == "Team Name Input");
+            Expect(input.text == beforeEdit.Name, "team editor opens on this club");
+            input.text = LegacyTitleGameSettings.Localize("测试战队", "Test team");
+            press("Choose Team Badge 13");
+            var editor = Capture("TeamEdit");
+            while (editor.MoveNext()) yield return editor.Current;
+            Expect(button("Choose Team Badge 13").transform.Find("select").gameObject.activeInHierarchy,
+                "selected team badge");
+            press("Cancel Team Edits");
+            yield return null;
+            Expect(league.PlayerClub == beforeEdit && button("Apply Team Edits") == null,
+                "cancel must discard staged edits");
+            press("Team Coach 0");
+            var coach = Capture("RosterCoach");
+            while (coach.MoveNext()) yield return coach.Current;
+            press("Close Staff Contract Profile");
+            yield return null;
+            press("Team Member 0");
+            var player = Capture("RosterPlayer");
+            while (player.MoveNext()) yield return player.Current;
+            var roster = home.GetComponentInChildren<LegacyTeamInitView>();
+            Expect(roster != null && roster.ProfileOnly && button("Team Open Calendar") != null &&
+                roster.transform.Find("Team Member Profile/Detail/Member").gameObject.activeInHierarchy &&
+                !roster.transform.Find("Title").gameObject.activeInHierarchy, "profile over the original team page");
+            if (league.GameType == LegacyOpeningConfig.Game.MOBA)
+            {
+                var detail = roster.GetComponentInChildren<LegacyOpeningPlayerDetail>();
+                ClickStandalone(detail.TutorialAbilityTab);
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                detail.GetComponentInParent<ScrollRect>().verticalNormalizedPosition = 0f;
+                var abilities = Capture("RosterAbilities");
+                while (abilities.MoveNext()) yield return abilities.Current;
+                var more = detail.GetComponentInChildren<LegacyOpeningHeroPool>().transform.Find("DetailBtn");
+                ClickStandalone(more.GetComponent<Button>());
+                var heroes = Capture("RosterHeroes");
+                while (heroes.MoveNext()) yield return heroes.Current;
+                var pool = roster.GetComponentInChildren<LegacyOpeningMobaPickSelector>();
+                Expect(pool != null && !pool.transform.Find("Select").gameObject.activeSelf, "read-only hero pool");
+                ClickStandalone(pool.transform.Find("btnOK").GetComponent<Button>());
+                yield return null;
+                Expect(!pool.gameObject.activeSelf && !detail.TutorialAbilityTab.interactable, "return to abilities");
+            }
+            press("Close Team Member");
+            yield return null;
+            Expect(button("Team Open Calendar") != null, "return to roster");
+            string direction = button("Next Club Team").IsInteractable() ? "Next Club Team" : "Previous Club Team";
+            press(direction);
+            var other = Capture("RivalTeam");
+            while (other.MoveNext()) yield return other.Current;
+            Expect(button("Team Open Calendar") == null && button("Team Open Transfers") == null, "rival team restrictions");
+            press(direction == "Next Club Team" ? "Previous Club Team" : "Next Club Team");
+            yield return null;
+            Expect(button("Team Open Transfers") != null, "return to managed club");
+            press("Team Open Transfers");
+            var agents = Capture("TeamRecruitment");
+            while (agents.MoveNext()) yield return agents.Current;
+            Expect(button("Open Listed Transfers") != null && button("Close Contract Market") == null,
+                "team recruitment starts on free agents");
+            press("Open Listed Transfers");
+            var listings = Capture("TeamListings");
+            while (listings.MoveNext()) yield return listings.Current;
+            press("Listed To Tasks");
+            yield return null;
+            Expect(button("Return to Market Offer") != null, "listed players to analyst tasks");
+            press("Return to Market Offer");
+            yield return null;
+            press("Dismiss Free Market");
+            yield return null;
+            Expect(button("Team Open Calendar") != null, "return from transfers to managed club");
+            press("Team Open Calendar");
+            var calendar = Capture("TeamCalendar");
+            while (calendar.MoveNext()) yield return calendar.Current;
+            var grid = home.transform.Find("Club Schedule/Schedule Panel/Days");
+            var first = new DateTime(home.CurrentDate.Year, home.CurrentDate.Month, 1);
+            first = first.AddDays(-(int)first.DayOfWeek);
+            Expect(grid.childCount == 42, "six-week calendar grid");
+            for (int i = 0; i < grid.childCount; i++)
+            {
+                var day = first.AddDays(i);
+                var cell = grid.GetChild(i);
+                Expect(cell.Find("Day").GetComponent<Image>().enabled == (day == home.CurrentDate.Date) &&
+                    cell.Find("Day/TransferTextBG").gameObject.activeInHierarchy == league.ContractMarket.WindowOpen(day),
+                    "transfer window and today marker");
+            }
+            press("Next Month");
+            var nextMonth = Capture("TeamCalendarLeague");
+            while (nextMonth.MoveNext()) yield return nextMonth.Current;
+            press("Previous Month");
+            yield return null;
+            press("Toggle Standings");
+            var standings = Capture("TeamStandings");
+            while (standings.MoveNext()) yield return standings.Current;
+            press("Toggle Standings");
+            yield return null;
+            press("Close Schedule");
+            yield return null;
+            Expect(button("Team Open Transfers") != null, "return from calendar to managed club");
+            press("Close Team Home");
+            yield return null;
+            Expect(button("Close Team Home") == null && badge.IsInteractable(), "return from roster");
+
+            Navigate("teamrelationmanager");
+            yield return null;
+            press("Team Relation Member 1");
+            yield return null;
+            Expect(button("Team Relation Member 1").transform.Find("Relation Portrait/select").gameObject.activeInHierarchy &&
+                !button("Team Relation Member 0").transform.Find("Relation Portrait/select").gameObject.activeInHierarchy,
+                "selecting a teammate");
+            var capture = Capture("Relations");
+            while (capture.MoveNext()) yield return capture.Current;
+            press("Show Active Team Activities");
+            capture = Capture("TeamActivities");
+            while (capture.MoveNext()) yield return capture.Current;
+            press("Show Team Activities");
+            capture = Capture("PlanTeamActivity");
+            while (capture.MoveNext()) yield return capture.Current;
+            press("Cancel Team Building");
+            yield return null;
+            press("Close Team Relations");
+            yield return null;
+            Expect(button("Close Team Relations") == null, "return from team relations");
+
+            Navigate("communication");
+            capture = Capture("Communication");
+            while (capture.MoveNext()) yield return capture.Current;
+            press("Communication Training");
+            capture = Capture("TrainingInvites");
+            while (capture.MoveNext()) yield return capture.Current;
+            press("Communication Trades");
+            yield return null;
+            press("Close Club Communication");
+            yield return null;
+            Expect(button("Close Club Communication") == null, "return from communication");
+
+            Navigate("scouting");
+            capture = Capture("Scouting");
+            while (capture.MoveNext()) yield return capture.Current;
+            press("Open Free Market");
+            yield return null;
+            press("Market Analyst Tasks");
+            capture = Capture("AnalystTasks");
+            while (capture.MoveNext()) yield return capture.Current;
+            press("Return to Market Offer");
+            yield return null;
+            Expect(button("Return to Market Offer") == null, "back to free agents");
+            press("Dismiss Free Market");
+            yield return null;
+            press("Close Scouting");
+            yield return null;
+            Expect(button("Close Scouting") == null, "return from scouting");
+            Debug.Log("Standalone management screens passed: staff, badge roster, relations, activities, communication and analyst tasks.");
+        }
+
         private IEnumerator CheckStandalone(string phase)
         {
             string root = Application.persistentDataPath;
+            bool inspectSponsors = phase == "MOBA-reload" && Environment.GetCommandLineArgs().Contains("-checkCupSponsors");
+            bool inspectManagement = phase == "MOBA-reload" && Environment.GetCommandLineArgs().Contains("-checkManagement");
+            if (inspectSponsors || inspectManagement)
+                PlayerPrefs.SetInt(LegacyTitleGameSettings.LanguageKey, Environment.GetCommandLineArgs().Contains("-checkEnglish") ? 1 : 0);
+
+            string Snapshot(string page)
+            {
+                string language = LegacyTitleGameSettings.English ? "en" : "zh";
+                string file = $"{page}-{language}-{Screen.width}x{Screen.height}.png";
+                string path = Path.Combine(root, file);
+                ScreenCapture.CaptureScreenshot(path);
+                Debug.Log("Standalone sponsor screen: " + file);
+                return path;
+            }
+
             float deadline = Time.realtimeSinceStartup + 100f;
             Button ButtonFor(string id) => GetComponentsInChildren<Button>().SingleOrDefault(b => b.name == id);
             void Press(string id)
@@ -170,6 +380,36 @@ namespace ESportsClub.Club
                         Press("Save Manager Career As");
                         yield return null;
                         Require(save.FileName != old, "Save As did not activate a separate slot.");
+                    }
+                    if (inspectSponsors)
+                    {
+                        if (ButtonFor("Close Mailbox") != null) Press("Close Mailbox");
+                        yield return null;
+                        var nav = home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n => n.name == "business");
+                        ClickStandalone(nav.GetComponentInChildren<Button>());
+                        yield return null;
+                        string sponsorsShot = Snapshot("Sponsors");
+                        for (int frame = 0; frame < 12 && !File.Exists(sponsorsShot); frame++) yield return null;
+                        Require(home.transform.Find("Business Sponsors/UIBusiness/UITeamSponser/Cup").gameObject.activeInHierarchy,
+                            "The original cup sponsor panel must open from the club.");
+                        Press("Sign Cup Sponsor 0 0");
+                        yield return null;
+                        string offersShot = Snapshot("Offers");
+                        for (int frame = 0; frame < 12 && !File.Exists(offersShot); frame++) yield return null;
+                        Require(ButtonFor("Confirm Cup Sponsor Contract") != null, "Missing offer confirmation.");
+                        Press("Back To Cup Sponsors");
+                        yield return null;
+                        Require(ButtonFor("Sign Cup Sponsor 0 0") != null, "Back must not sign a contract.");
+                        Press("Close Business");
+                        yield return null;
+                        Require(ButtonFor("Close Business") == null, "Business did not close.");
+                    }
+                    if (inspectManagement)
+                    {
+                        if (ButtonFor("Close Mailbox") != null) Press("Close Mailbox");
+                        yield return null;
+                        var steps = InspectManagement(Press, ButtonFor, Snapshot);
+                        while (steps.MoveNext()) yield return steps.Current;
                     }
                     var saved = save.Load();
                     Require(saved.saveName == label && saved.days == current.days && MatchesGame(saved.game) &&

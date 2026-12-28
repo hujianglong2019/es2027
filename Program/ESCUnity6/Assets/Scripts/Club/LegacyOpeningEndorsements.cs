@@ -19,6 +19,62 @@ namespace ESportsClub.Club
         {
             internal readonly int Id, Level, Type, Icon, Credit, MinFans, Cost, Days, Periods, Revenue;
             internal readonly string Name;
+            // Build 3483620 english.po, keyed by CfgPeripheralProduct.name.
+            internal string DisplayName => !LegacyTitleGameSettings.English ? Name : Id switch
+            {
+                1101 => "ZERE",
+                1102 => "Spetwolves",
+                1103 => "UNLQIO",
+                1104 => "H$M",
+                1105 => "Iee Jeans",
+                1201 => "CXC Shirts",
+                1202 => "Playman Pants",
+                1203 => "Jeck Jones",
+                1204 => "GAIP",
+                1205 => "Lavi's",
+                2101 => "StealSeries Keyboard",
+                2102 => "Charry Keyboard",
+                2103 => "Rezar Mouse",
+                2104 => "Pirate Raft",
+                2105 => "Logi",
+                2201 => "Raboo",
+                2202 => "AND CPU",
+                2203 => "Intal CPU",
+                2204 => "ASOS",
+                2205 => "Mstar",
+                3101 => "Danona",
+                3102 => "Orio",
+                3103 => "MasterKang Instant Noodles",
+                3104 => "Kreft",
+                3105 => "RLTZ",
+                3201 => "Hainz",
+                3202 => "ConAgre",
+                3203 => "Nestie",
+                3204 => "Sera Lee",
+                3205 => "WL",
+                11001 => "Invest in Zere",
+                11002 => "Invest in StealSeries",
+                11003 => "Invest in Danona",
+                11004 => "Invest in UNLQIO",
+                11005 => "Invest in Charry Keyboard",
+                11006 => "Invest in Orio",
+                11007 => "Invest in H$M",
+                12001 => "Invest in Rezar",
+                12002 => "Invest in MasterKang",
+                12003 => "Invest in Iee Jeans",
+                12004 => "Invest in Pirate Raft",
+                12005 => "Invest in Kreft",
+                12006 => "Invest in CXC",
+                12007 => "Invest in Logi",
+                13001 => "Invest in RLTZ",
+                13002 => "Invest in Playman",
+                13003 => "Invest in Raboo",
+                13004 => "Invest in Hainz",
+                13005 => "Invest in Jeck Jones",
+                13006 => "Invest in Intal",
+                13007 => "Invest in ConAgre",
+                _ => Name
+            };
             internal readonly Input CostType;
             internal bool RequiresPlayer => Type == 1;
 
@@ -93,6 +149,8 @@ namespace ESportsClub.Club
             public int slot, product, member;
             public string nickname;
             public long ticks, ended;
+            // A departure on the last day precedes the report. Old saves only recorded the end date.
+            public bool endedByDeparture;
             internal Product Product => Original.Value.Products[product];
             internal DateTime Start => new(ticks);
             internal DateTime End => Start.AddDays(Product.Days);
@@ -132,7 +190,7 @@ namespace ESportsClub.Club
         internal LegacyOpeningEndorsements(LegacyOpeningLeague league) => this.league = league;
         internal static IEnumerable<Product> Products => Original.Value.Products.Values;
         internal static IReadOnlyList<int> SlotLevels => Original.Value.SlotLevels;
-        internal const string Subject = "产品投资和代言报告";
+        internal static string Subject => LegacyTitleGameSettings.Localize("产品投资和代言报告", "Investment and endorsement report");
         internal int SpentCredit => unlocked.Keys.Sum(id => Original.Value.Products[id].Credit);
         internal bool HasPending => receipts.Any(receipt => receipt.Pending);
         internal int UnreadCount => receipts.Count(receipt => !receipt.read);
@@ -142,6 +200,70 @@ namespace ESportsClub.Club
         internal IEnumerable<Receipt> Visible(DateTime day) => receipts.Where(receipt => receipt.Day <= day.Date);
         internal Plan PlanFor(ReceiptLine line) => plans[line.plan];
         internal Plan ActiveIn(int slot) => plans.FirstOrDefault(plan => plan.Active && plan.slot == slot);
+
+        internal int FreeSlot(DateTime day)
+        {
+            for (int i = 0; i < SlotLevels.Count; i++)
+                if (UnlockedSlot(i, day) && ActiveIn(i) == null)
+                    return i;
+            return -1;
+        }
+
+        internal Product RepeatProduct(Receipt report, int index, DateTime day)
+        {
+            if (report == null || report.Pending || report.paid > day.Date.Ticks || !receipts.Contains(report) ||
+                index < 0 || index >= report.lines.Length)
+                return null;
+            var product = PlanFor(report.lines[index]).Product;
+            return ReadyProducts.Contains(product) ? product : null;
+        }
+
+        internal long Total(Receipt receipt) => receipt.lines.Sum(line => PlanFor(line).Product.Installment);
+
+        internal Receipt RecordedReceipt(LegacyOpeningFinanceLedger.Entry cash)
+        {
+            if (cash.kind != LegacyOpeningFinanceLedger.Kind.ProductRevenue || cash.title != "代言产品")
+                return null;
+            var matches = receipts.Where(item => !item.Pending && item.paid == cash.dateTicks &&
+                (cash.endorsementTicks == 0 || item.ticks == cash.endorsementTicks) &&
+                Total(item) == cash.amount).Take(2).ToArray();
+            return matches.Length == 1 ? matches[0] : null;
+        }
+
+        internal readonly struct Payment
+        {
+            internal readonly Plan Plan;
+            internal readonly int Number;
+            internal readonly Receipt Report;
+            internal DateTime Due => Plan.Product.Due(Plan.Start, Number);
+            internal bool Cancelled => Report == null && !Plan.Active &&
+                (Plan.ended < Due.Ticks || Plan.endedByDeparture && Plan.ended == Due.Ticks);
+
+            internal Payment(Plan plan, int number, Receipt report) =>
+                (Plan, Number, Report) = (plan, number, report);
+        }
+
+        // A delivered installment survives departure. Never infer a payable report from a due date.
+        internal Payment[] Schedule(DateTime day)
+        {
+            var reports = Visible(day).SelectMany(report => report.lines.Select(line => (line, report)))
+                .ToDictionary(item => (item.line.plan, item.line.installment), item => item.report);
+            var rows = new List<Payment>();
+            for (int i = 0; i < plans.Count; i++)
+            {
+                var plan = plans[i];
+                if (plan.Start > day.Date)
+                    continue;
+                for (int n = 1; n <= plan.Product.Periods; n++)
+                {
+                    reports.TryGetValue((i, n), out var report);
+                    rows.Add(new Payment(plan, n, report));
+                }
+            }
+            return rows.OrderBy(row => row.Report?.Pending == true ? 0 : row.Plan.Active && row.Due > day.Date ? 1 : 2)
+                .ThenBy(row => row.Plan.Active && row.Due > day.Date ? row.Due.Ticks : -row.Due.Ticks)
+                .ThenBy(row => row.Plan.slot).ToArray();
+        }
 
         internal int Fans(Member member, DateTime day) => (int)Math.Clamp(
             member.Draft.Fans + league.MatchMail.FanDelta(member.Id, day) - plans
@@ -162,20 +284,20 @@ namespace ESportsClub.Club
         {
             if (product == null || day.Date < league.OpeningDate || !ReadyProducts.Contains(product) ||
                 league.Stage != LegacyOpeningLeague.OpeningStage.Confirmed || !UnlockedSlot(slot, day) || ActiveIn(slot) != null)
-                return "无可用的商业方案";
+                return LegacyTitleGameSettings.Localize("无可用的商业方案", "No plans available");
             var member = league.AllPlayerMembers.FirstOrDefault(item => item.Id == memberId);
             if (product.RequiresPlayer)
             {
                 if (member == null)
-                    return "选择代言人";
+                    return LegacyTitleGameSettings.Localize("选择代言人", "Choose a player");
                 if (Fans(member, day) < product.MinFans)
-                    return $"选手粉丝数大于{product.MinFans}";
+                    return LegacyTitleGameSettings.Localize($"至少需要{product.MinFans}名粉丝", $"Requires at least {product.MinFans} fans");
             }
             return product.CostType switch
             {
-                Input.CostMoney when !league.CanAffordCash(product.Cost) => "俱乐部资金不足",
-                Input.CostFans when Fans(member, day) < product.Cost => "选手粉丝数量不足",
-                Input.CostEndurance when member.Draft.Endurance < product.Cost => "选手耐力不足",
+                Input.CostMoney when !league.CanAffordCash(product.Cost) => LegacyTitleGameSettings.Localize("俱乐部资金不足", "Insufficient club funds"),
+                Input.CostFans when Fans(member, day) < product.Cost => LegacyTitleGameSettings.Localize("选手粉丝数量不足", "Not enough fans"),
+                Input.CostEndurance when member.Draft.Endurance < product.Cost => LegacyTitleGameSettings.Localize("选手耐力不足", "Not enough stamina"),
                 _ => ""
             };
         }
@@ -207,10 +329,27 @@ namespace ESportsClub.Club
             return true;
         }
 
+        internal long UnissuedFrom(int member, DateTime firstDue)
+        {
+            if (member == 0)
+                return 0;
+            return plans.Where(plan => plan.Active && plan.member == member).Sum(plan =>
+                Enumerable.Range(1, plan.Product.Periods).Count(n => plan.Product.Due(plan.Start, n) >= firstDue.Date)
+                * plan.Product.Installment);
+        }
+
         internal void EndForPlayer(int member, DateTime day)
         {
+            if (member == 0)
+                return;
             foreach (var plan in plans.Where(item => item.Active && item.member == member))
-                plan.ended = Math.Min(plan.End.Ticks, day.Date.Ticks);
+                EndOnDeparture(plan, day);
+        }
+
+        private static void EndOnDeparture(Plan plan, DateTime day)
+        {
+            plan.ended = Math.Min(plan.End.Ticks, day.Date.Ticks);
+            plan.endedByDeparture = day.Date <= plan.End;
         }
 
         internal void Advance(DateTime day)
@@ -223,7 +362,7 @@ namespace ESportsClub.Club
                     continue;
                 if (plan.member != 0 && !league.AllPlayerMembers.Any(member => member.Id == plan.member))
                 {
-                    plan.ended = Math.Min(plan.End.Ticks, day.Date.Ticks);
+                    EndOnDeparture(plan, day);
                     continue;
                 }
                 var product = plan.Product;
@@ -235,7 +374,7 @@ namespace ESportsClub.Club
             }
             if (ready.Count == 0 || !league.Settings.IsEmailEnabled(Email.ClubEndorsementResult))
                 return;
-            if (receipts.LastOrDefault() is { } existing && existing.Day == day.Date)
+            if (receipts.LastOrDefault() is { } existing && existing.Day >= day.Date)
                 return;
             receipts.Add(new Receipt { ticks = day.Date.Ticks, lines = ready.ToArray() });
         }
@@ -272,6 +411,7 @@ namespace ESportsClub.Club
                 if (plan == null || !ValidDay(plan.ticks) || plan.slot < 0 || plan.slot >= SlotLevels.Count ||
                     !unlocked.TryGetValue(plan.product, out long unlock) || unlock > plan.ticks ||
                     (plan.Product.RequiresPlayer ? plan.member <= 0 || string.IsNullOrWhiteSpace(plan.nickname) : plan.member != 0) ||
+                    (plan.endedByDeparture && (plan.member == 0 || plan.Active)) ||
                     (plan.ended != 0 && (!ValidDay(plan.ended) || plan.ended < plan.ticks || plan.ended > plan.End.Ticks ||
                         (plan.member == 0 && plan.ended != plan.End.Ticks))) ||
                     (plans.Count != 0 && plan.ticks < plans[^1].ticks) ||
@@ -296,7 +436,8 @@ namespace ESportsClub.Club
                     var plan = plans[line.plan];
                     if (line.installment < 1 || line.installment > plan.Product.Periods ||
                         receipt.Day != plan.Product.Due(plan.Start, line.installment) ||
-                        (plan.ended != 0 && plan.ended < receipt.ticks))
+                        (plan.ended != 0 && plan.ended < receipt.ticks) ||
+                        (plan.endedByDeparture && plan.ended == receipt.ticks))
                         throw new InvalidDataException("Invalid business installment date.");
                 }
                 if (!receipt.Pending)
@@ -318,8 +459,8 @@ namespace ESportsClub.Club
             league.PostCash(plan.Start, LegacyOpeningFinanceLedger.Kind.MediaExpense, -plan.Product.Cost, "花费资金");
 
         private void Pay(Receipt receipt, DateTime day) =>
-            league.PostCash(day, LegacyOpeningFinanceLedger.Kind.ProductRevenue,
-                receipt.lines.Sum(line => PlanFor(line).Product.Installment), "代言产品");
+            league.PostCashEntry(new LegacyOpeningFinanceLedger.Entry(day, LegacyOpeningFinanceLedger.Kind.ProductRevenue,
+                Total(receipt), "代言产品") { endorsementTicks = receipt.ticks });
     }
 
     public sealed partial class LegacyOpeningLeague
@@ -327,6 +468,11 @@ namespace ESportsClub.Club
         private LegacyOpeningEndorsements endorsements;
         internal LegacyOpeningEndorsements Endorsements => endorsements ??= new LegacyOpeningEndorsements(this);
         internal int SpentEndorsementCredit => endorsements?.SpentCredit ?? 0;
+
+        // Contract departures run before the day's endorsement reports, including on the due date.
+        internal bool NeedsEndorserRenewal(int memberId, DateTime due) =>
+            memberId != 0 && AllPlayerMembers.FirstOrDefault(item => item.Id == memberId) is { } player &&
+            IsContractEnding(player, due);
 
         partial void ApplyCurrentSalaryValuationFans(LeagueMember member, DateTime day, ref int fans) =>
             fans = Endorsements.Fans(member, day);

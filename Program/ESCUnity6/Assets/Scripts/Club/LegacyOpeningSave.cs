@@ -39,6 +39,7 @@ namespace ESportsClub.Club
         internal struct SetupStep
         {
             public Operation operation;
+            public int selectedLeagueId;
             public PlayerEdit[] players;
             public StaffEdit[] staff;
         }
@@ -50,6 +51,55 @@ namespace ESportsClub.Club
         }
 
         [Serializable]
+        internal struct ReservePickOrder
+        {
+            public int memberId;
+            public int[] heroes;
+        }
+
+        [Serializable]
+        internal struct MobaPreparation
+        {
+            public long fixtureTicks;
+            public int opponent, gameNumber, seasonId, matchId, step;
+            public enum Page { Overview, Tactics, Preferences, Cup }
+            public Page page;
+            // A preparation edit belongs to these five slots, before the draft or any replay tick.
+            public int[] editingStarters;
+            public LegacyOpeningMobaReplay.Order pendingTactics;
+            public bool pendingDiscardPrompt;
+
+            internal bool HasTacticsEdit => editingStarters is { Length: > 0 } || pendingDiscardPrompt ||
+                pendingTactics.instructions is { Length: > 0 } || pendingTactics.customLanes ||
+                pendingTactics.laneMask != 0 || pendingTactics.tick != 0;
+
+            internal bool MatchesTacticsLineup(IEnumerable<int> starters) =>
+                page == Page.Tactics && gameNumber is >= 1 and <= 5 && step is >= 0 and <= 2 &&
+                editingStarters?.Length == LegacyOpeningMobaTactics.StarterCount &&
+                pendingTactics.tick == 0 && LegacyOpeningMobaTactics.ValidOrders(pendingTactics.instructions) &&
+                LegacyOpeningMobaTactics.LanePlan.ValidEdit(pendingTactics.laneMask) &&
+                editingStarters.SequenceEqual(starters);
+        }
+
+        internal enum LiveChart { None, Statistics, Economy }
+        internal enum BattleEffect
+        {
+            None = 0, Hit = 1, Economy = 2, Matchups = 3, Team = 4, Equipment = 5,
+            StrongPeriod = 6, FirstTrait = 7, SecondTrait = 8
+        }
+
+        [Serializable]
+        internal struct SpectatorCharts
+        {
+            // Zero matches the original toggles and the newest end of the gold curve.
+            public LiveChart open;
+            public bool hideDealt, hideTaken;
+            public int goldFromRightPermille;
+
+            internal bool HasSettings => open != LiveChart.None || hideDealt || hideTaken || goldFromRightPermille != 0;
+        }
+
+        [Serializable]
         internal sealed class CompletedDraft
         {
             public long fixtureTicks;
@@ -57,6 +107,26 @@ namespace ESportsClub.Club
             public bool hasSimulationSeed;
             public int simulationSeed;
             public int[] playerBans, opponentBans, playerHeroes, opponentHeroes, playerSkills;
+            // Zero retains the original completed-draft layout.
+            public int pendingTurn;
+            public bool awaitingFirstBan;
+            public int[] pendingStarters;
+            public int liveTick;
+            public int liveSpeed, livePlayer;
+            public bool liveHeroTab;
+            public SpectatorCharts liveCharts;
+            public int liveOrderCount;
+            public LegacyOpeningMobaReplay.Order[] liveOrders;
+            public bool manualBattles, reviewingBattle;
+            public int pausedBattleHit; // One-based, zero resumes at the report as in older saves.
+            public int pinnedBattlePlayer; // One-based lineup slot, zero means no pinned participant.
+            public BattleEffect pinnedBattleEffect; // None keeps the portrait on older checkpoints.
+            public int battleCount;
+            public LegacyOpeningMobaReplay.Decision[] battles;
+            public LegacyOpeningMobaReplay.Decision pendingBattle;
+            // An open tactical pause is not part of the replay until the manager closes it.
+            public LegacyOpeningMobaReplay.Order pendingTactics;
+            public bool pendingDiscardPrompt;
         }
 
         [Serializable]
@@ -64,15 +134,17 @@ namespace ESportsClub.Club
         {
             public int memberId, heroId, kills, deaths, assists, lastHits;
             public float gold;
+            public bool hasDamage;
+            public float damageDealt, damageTaken;
             public string nickname;
 
             internal MatchPlayer(LegacyOpeningMobaResult.PlayerStatistics player) =>
-                (memberId, nickname, heroId, kills, deaths, assists, lastHits, gold) =
+                (memberId, nickname, heroId, kills, deaths, assists, lastHits, gold, hasDamage, damageDealt, damageTaken) =
                 (player.MemberId, player.Nickname, player.HeroId, player.Kills, player.Deaths, player.Assists,
-                    player.LastHits, player.Gold);
+                    player.LastHits, player.Gold, player.HasDamage, player.DamageDealt, player.DamageTaken);
 
             internal LegacyOpeningMobaResult.PlayerStatistics Restore() =>
-                new(memberId, nickname, heroId, kills, deaths, assists, lastHits, gold);
+                new(memberId, nickname, heroId, kills, deaths, assists, lastHits, gold, hasDamage, damageDealt, damageTaken);
         }
 
         [Serializable]
@@ -85,6 +157,8 @@ namespace ESportsClub.Club
             public LegacyMobaMatchClock.EndReason reason;
             public MatchPlayer[] playerStats, opponentStats;
             public LegacyOpeningMatchDevelopment[] development;
+            public bool hasMatchMorale;
+            public LegacyOpeningMobaResult.MoraleEntry[] matchMorale;
             public LegacyOpeningMobaReplay replay;
 
             internal MatchResult(LegacyOpeningMobaResult result)
@@ -109,6 +183,8 @@ namespace ESportsClub.Club
                 playerStats = result.Statistics?.Player.Select(player => new MatchPlayer(player)).ToArray();
                 opponentStats = result.Statistics?.Opponent.Select(player => new MatchPlayer(player)).ToArray();
                 development = result.Development.ToArray();
+                hasMatchMorale = result.MatchMorale.Length > 0;
+                matchMorale = result.MatchMorale.ToArray();
             }
 
             internal void Restore(LegacyOpeningLeague league, DateTime day)
@@ -144,10 +220,35 @@ namespace ESportsClub.Club
                     gameNumber == 0 ? 1 : gameNumber);
                 result.Development = LegacyOpeningMatchDevelopment.Restore(development,
                     statistics?.Player.Select(player => player.MemberId));
-                if (replay?.CanPlay(finishedTick) == true)
+                if (replay?.MatchesResult(result) == true)
                     result.Replay = replay;
                 if (!league.RestoreMobaResult(result))
                     throw new InvalidDataException("The opening fixture has an out-of-order or duplicate game result.");
+                if (hasMatchMorale || matchMorale is { Length: > 0 })
+                {
+                    if (!hasMatchMorale || league.GetMobaResult(fixture) != result ||
+                        league.GetMobaGames(fixture).Any(game => game.Statistics == null) ||
+                        matchMorale is not { Length: > 0 })
+                        throw new InvalidDataException("Missing or misplaced MOBA match morale receipt.");
+                    var ranks = league.MatchFollowerRanks(fixture);
+                    if (matchMorale.Length != ranks.Count)
+                        throw new InvalidDataException("Incomplete MOBA match morale receipt.");
+                    foreach (var row in matchMorale)
+                    {
+                        // The dining room can add one point. Allow for subtraction of rounded base morale.
+                        if (row.hasMood != matchMorale[0].hasMood ||
+                            !Enum.IsDefined(typeof(LegacyOpeningTeamRelations.EmotionState), row.beforeMood) ||
+                            !Enum.IsDefined(typeof(LegacyOpeningTeamRelations.EmotionState), row.afterMood) ||
+                            (!row.hasMood && (row.beforeMood != default || row.afterMood != default)))
+                            throw new InvalidDataException("Invalid MOBA match mood receipt.");
+                        if (!ranks.Remove(row.memberId, out int rank) || !float.IsFinite(row.amount) ||
+                            (row.amount != 0f && (winnerSide == 0
+                                ? row.amount < 0.99999f || row.amount > 2.50001f
+                                : rank < 3 || Math.Abs(row.amount + 1f) > 0.00001f)))
+                            throw new InvalidDataException("Invalid MOBA match morale participant or amount.");
+                    }
+                    result.MatchMorale = matchMorale.ToArray();
+                }
             }
         }
 
@@ -157,11 +258,14 @@ namespace ESportsClub.Club
             public int version = 1;
             public bool releaseSave;
             public string clubName, manager, badge, nation, region, saveName;
+            public LegacyOpeningLeague.ClubEdit[] rivalClubs;
             public int leagueId, gameSeed, unitySeed, days;
             public string game;
             public int financeLevel;
             public bool hasMobaFinanceLevel;
             public LegacyOpeningLeague.SavedFpsMatch[] fpsResults;
+            public LegacyOpeningLeague.SavedFpsMapDraft[] fpsPendingMapDrafts;
+            public long fpsWorldCupStartTicks;
             public LegacyOpeningFpsTactics.Saved fpsTactics;
             public LegacyOpeningLeague.OpeningCup.Saved openingCup;
             public LegacyOpeningLeague.OpeningCup.Saved[] openingCups;
@@ -171,16 +275,23 @@ namespace ESportsClub.Club
             public LegacyManagerTutorial.Saved managerTutorial;
             public LegacyOpeningMobaTactics.BanPickMode draftMode;
             public int[] lineup, instructions, bans;
+            public bool hasReserveOrder;
+            public int[] reserveOrder;
             public int mobaDefenceAttitude;
             public bool mobaCustomLanes;
             public int mobaCustomLaneMask;
             public PickOrder[] picks;
+            public bool hasReservePicks;
+            public ReservePickOrder[] reservePicks;
+            public MobaPreparation mobaPreparation;
             public CompletedDraft draft;
             public bool draftAtHome;
             public MatchResult[] matchResults;
             public LegacyOpeningAiMatchResult.Saved[] aiMatchResults;
             public LegacyOpeningAiMatchResult.Saved[] promotionLeagueResults, promotionAiPlayoff;
             public LegacyOpeningAiMatchResult.Saved[] topLeagueResults, topPromotionAiPlayoff, winterPlayoffs, spring2018Playoffs, summer2018Playoffs;
+            public LegacyOpeningAiMatchResult.Saved[] fpsOpeningPlayoffs;
+            public LegacyOpeningAiMatchResult.Saved[] openingPlayoffs;
             public LegacyOpeningAiMatchResult.Saved[] spring2019Playoffs, summer2019Playoffs, spring2020Playoffs, summer2020Playoffs, spring2021Playoffs, summer2021Playoffs;
             public LegacyOpeningAiMatchResult.Saved[] spring2022Playoffs, summer2022Playoffs, spring2023Playoffs, summer2023Playoffs;
             public LegacyOpeningAiMatchResult.Saved[] careerPlayoffs;
@@ -202,8 +313,11 @@ namespace ESportsClub.Club
             public long publicFreeMarketPhaseTicks, aiDismissalPoolTicks;
             public LegacyOpeningLeague.SavedAiFreeAgentSigning[] aiFreeAgentSignings;
             public LegacyOpeningLeague.SavedAiReserveDeal[] aiReserveDeals;
+            public long sharedListingWindowTicks;
             public LegacyOpeningLeague.SavedRetirementReport[] retirementReports;
             public LegacyOpeningContractMarket.Record[] contractMarket;
+            public LegacyOpeningContractMarket.MarketCondition[] listedTransferFilters;
+            public int[] followedPlayerIds;
             public int earnedCupPoints;
             public LegacyOpeningCupRewards.Saved[] cupRewards;
             public LegacyOpeningCupSponsors.Saved cupSponsors;
@@ -219,14 +333,26 @@ namespace ESportsClub.Club
             public LegacyOpeningCommunication.Saved communication;
             public LegacyOpeningFinanceLedger.Saved financeLedger;
             public LegacyOpeningMobaResearch.Saved mobaResearch;
+            public LegacyOpeningFpsResearch.Saved fpsResearch;
             public long aiAgingStartsOnTicks;
+
+            private void RestoreRoster(LegacyOpeningLeague league, DateTime day)
+            {
+                league.RestoreStartingLineup(lineup);
+                league.FinishContractDepartureReplay(lineup);
+                league.FinishRetirementReplay(retirementReports, day, lineup);
+                // Earlier v1 checkpoints only recorded the starters.
+                if (reserveOrder is { Length: > 0 } || (hasReserveOrder && league.Reserves.Count > 0))
+                    league.Recruitment.RestoreReserveOrder(reserveOrder);
+            }
 
             internal (LegacyOpeningLeague League, DateTime Day) Restore()
             {
                 if (game == nameof(Game.FPS))
                     return RestoreFps();
                 if ((!string.IsNullOrEmpty(game) && game != nameof(Game.MOBA)) ||
-                    version != 1 || nation != "CHN" || leagueId != 231 ||
+                    version != 1 || (draftAtHome && draft != null &&
+                        (draft.awaitingFirstBan || draft.pendingTurn != 0 || draft.liveOrderCount != 0 || draft.liveTick != 0)) ||
                     (hasMobaFinanceLevel && !Enum.IsDefined(typeof(Finance), financeLevel)) ||
                     setup == null || setup.Length > 100000 || days < 0 ||
                     blocked == null || automatic == null ||
@@ -237,12 +363,18 @@ namespace ESportsClub.Club
 
                 var finance = hasMobaFinanceLevel ? (Finance)financeLevel : Finance.Normal;
                 var config = LegacyOpeningConfig.Load(nation, Game.MOBA, 2, finance);
+                if (!LegacyOpeningConfig.SupportsManagerOpening(Game.MOBA, nation, config.Division) ||
+                    !config.LeagueOptions.Any(option => option.Id == leagueId))
+                    throw new InvalidDataException("Unsupported MOBA opening checkpoint league.");
                 var league = RestoreClubSetup(config);
                 league.SetMobaBanPickMode(draftMode);
                 var calendarEnd = league.LastCareerCalendarDate;
                 if (days > (calendarEnd - league.OpeningDate).Days)
                     throw new InvalidDataException("The saved opening date is outside the current schedule.");
                 var day = league.OpeningDate.AddDays(days);
+                league.ContractMarket.RestoreSharedListingWindow(sharedListingWindowTicks, day);
+                league.ContractMarket.RestoreFilters(listedTransferFilters);
+                league.ContractMarket.RestoreFollows(followedPlayerIds);
                 league.RestoreAiAging(aiAgingStartsOnTicks, day);
                 league.LoadWorldCupCareer(worldCupCareer, day);
 
@@ -251,7 +383,7 @@ namespace ESportsClub.Club
                     league.RestoreOpeningCupRegistrations(openingCup, openingCups, day, start, end);
 
                 RestoreRegionalCups(league.OpeningDate, league.NextSeasonStartDate);
-                int firstSeasonId = league.RegularFixtures[0].SeasonId;
+                int secondSeasonId = league.OpeningDate.Year * 1000000 + 1000;
                 long secondSeasonStart = league.NextSeasonStartDate.Ticks;
                 long spring2018Start = league.WinterSeasonStartDate.Ticks;
                 long summer2018Start = league.Summer2018StartDate.Ticks;
@@ -282,17 +414,25 @@ namespace ESportsClub.Club
                 var playerResults = (matchResults ?? Array.Empty<MatchResult>()).OrderBy(result => result.fixtureTicks)
                     .ThenBy(result => result.isCup).ThenBy(result => result.seasonId).ThenBy(result => result.matchId)
                     .ThenBy(result => result.gameNumber).ToArray();
-                league.RestoreAiResults(league.RegularFixtures, aiMatchResults?.Where(result => result.seasonId == firstSeasonId), day);
-                league.RestorePromotionLeague(promotionLeagueResults, day);
-                league.RestoreTopLeague(topLeagueResults, day);
+                league.RestoreMobaOpeningAiResults(aiMatchResults?.Where(result => result.seasonId < secondSeasonId), day);
+                if (!league.StartsInHigherLeague)
+                {
+                    league.RestorePromotionLeague(promotionLeagueResults, day);
+                    league.RestoreTopLeague(topLeagueResults, day);
+                }
                 foreach (var result in playerResults.Where(result => result.fixtureTicks < secondSeasonStart))
                     result.Restore(league, day);
-                league.RestorePromotionAiPlayoff(promotionAiPlayoff, day);
-                league.RestoreTopPromotionAiPlayoff(topPromotionAiPlayoff, day);
+                if (league.StartsInHigherLeague)
+                    league.RestoreHigherOpeningPlayoffs(openingPlayoffs, day);
+                else
+                {
+                    league.RestorePromotionAiPlayoff(promotionAiPlayoff, day);
+                    league.RestoreTopPromotionAiPlayoff(topPromotionAiPlayoff, day);
+                }
                 RestoreRegionalCups(league.NextSeasonStartDate, league.WinterSeasonStartDate);
 
                 // The first season's settled exchanges define the identities of all summer fixtures.
-                league.RestoreSummerWorldAiResults(aiMatchResults?.Where(result => result.seasonId != firstSeasonId &&
+                league.RestoreSummerWorldAiResults(aiMatchResults?.Where(result => result.seasonId >= secondSeasonId &&
                     result.seasonId < spring2018SeasonId), day);
                 foreach (var result in playerResults.Where(result => result.fixtureTicks >= secondSeasonStart &&
                     result.fixtureTicks < spring2018Start))
@@ -473,9 +613,7 @@ namespace ESportsClub.Club
                 league.Scouting.Restore(scouting, day);
                 league.Scouting.ValidateSeekObservers();
                 league.FinishOutgoingSalesReplay();
-                league.RestoreStartingLineup(lineup);
-                league.FinishContractDepartureReplay(lineup);
-                league.FinishRetirementReplay(retirementReports, day, lineup);
+                RestoreRoster(league, day);
                 league.RestoreContractReminders(contractReminders, day);
                 league.Training.Restore(training, day);
                 league.Aging.Restore(aging, day);
@@ -492,6 +630,20 @@ namespace ESportsClub.Club
                 tactics.ApplyBanDraft(bans);
                 for (int i = 0; i < picks.Length; i++)
                     tactics.RestorePickPreferences(i, picks[i].heroes);
+                // Restoring the lineup can temporarily move template picks onto the bench.
+                // Older v1 files have no personal orders for reserves.
+                bool savedBench = hasReservePicks || reservePicks is { Length: > 0 };
+                if (savedBench && (reservePicks?.Length != league.Reserves.Count ||
+                    !reservePicks.Select(row => row.memberId).SequenceEqual(league.Reserves.Select(member => member.Id))))
+                    throw new InvalidDataException("The saved MOBA pick orders do not match the bench.");
+                for (int i = 0; i < league.Reserves.Count; i++)
+                {
+                    int slot = LegacyOpeningMobaTactics.StarterCount + i;
+                    if (savedBench)
+                        tactics.RestorePickPreferences(slot, reservePicks[i].heroes);
+                    else
+                        tactics.ClearPickPreferences(slot);
+                }
                 league.Payroll.Restore(payroll, day);
                 league.RestoreWinterTransfer(winterTransfer, day);
                 league.FinishRestoringOpeningCups(day);
@@ -503,6 +655,7 @@ namespace ESportsClub.Club
                 league.MatchMail.Restore(matchMail, day);
                 league.LeagueResultMail.Restore(leagueResultMail, day);
                 league.RestoreFinanceLedger(financeLedger, day);
+                league.RestoreClubEdits(rivalClubs);
                 return (league, day);
             }
 
@@ -514,7 +667,13 @@ namespace ESportsClub.Club
                 {
                     switch (step.operation)
                     {
-                        case Operation.Select: league.SelectLeague(leagueId); break;
+                        case Operation.Select:
+                            int selected = step.selectedLeagueId == 0 ? leagueId : step.selectedLeagueId;
+                            if (!league.CanStartInLeague(selected))
+                                throw new InvalidDataException("Saved roster setup selects an unsupported league.");
+                            league.SelectOpeningLeague(selected,
+                                step.players is { Length: > 0 } ? step.players.Select(edit => edit.Restore()).ToArray() : null);
+                            break;
                         case Operation.Back: league.BackToLeagueSelection(); break;
                         case Operation.Reroll: league.Reroll(); break;
                         case Operation.Coach: league.RerollCoach(); break;
@@ -533,6 +692,8 @@ namespace ESportsClub.Club
                     league.Settings.SetEmailEnabled(type, !blocked.Contains(type));
                     league.Settings.SetEmailAutoConfirmed(type, automatic.Contains(type));
                 }
+                if (league.StartingLeagueId != leagueId)
+                    throw new InvalidDataException("The final roster selection does not match the saved starting league.");
                 league.ConfirmTeam();
                 league.ManagerTutorial.Restore(managerTutorial);
                 if (welcomeRead)
@@ -543,15 +704,22 @@ namespace ESportsClub.Club
 
             private (LegacyOpeningLeague League, DateTime Day) RestoreFps()
             {
-                if (version != 1 || nation != "CHN" || leagueId != 31 || setup == null || setup.Length > 100000 ||
+                if (version != 1 || setup == null || setup.Length > 100000 ||
                     blocked == null || automatic == null || lineup == null ||
                     lineup.Length > LegacyOpeningMobaTactics.StarterCount || days < 0 || earnedCupPoints < 0 ||
                     !Enum.IsDefined(typeof(Finance), financeLevel))
                     throw new InvalidDataException("Unsupported or incomplete FPS checkpoint.");
-                var league = RestoreClubSetup(LegacyOpeningConfig.Load(nation, Game.FPS, 2, (Finance)financeLevel));
+                var config = LegacyOpeningConfig.Load(nation, Game.FPS, 2, (Finance)financeLevel);
+                if (!LegacyOpeningConfig.SupportsManagerOpening(Game.FPS, nation, config.Division) ||
+                    !config.LeagueOptions.Any(option => option.Id == leagueId))
+                    throw new InvalidDataException("The saved country does not match the supported FPS division.");
+                var league = RestoreClubSetup(config);
                 if (days > (league.LastCareerCalendarDate - league.OpeningDate).Days)
                     throw new InvalidDataException("The saved FPS date is outside the supported calendar.");
                 var day = league.OpeningDate.AddDays(days);
+                league.ContractMarket.RestoreSharedListingWindow(sharedListingWindowTicks, day);
+                league.ContractMarket.RestoreFilters(listedTransferFilters);
+                league.ContractMarket.RestoreFollows(followedPlayerIds);
                 if (fpsResults?.Any(result => result.fixtureTicks < league.OpeningDate.Ticks ||
                     result.fixtureTicks >= day.AddDays(1).Ticks) == true)
                     throw new InvalidDataException("The saved FPS matches are outside the supported calendar.");
@@ -562,6 +730,9 @@ namespace ESportsClub.Club
                 if (financeLedger?.endorsements != null)
                     league.Endorsements.Restore(financeLedger.endorsements, day);
                 league.EarnCupPoints(earnedCupPoints);
+                league.RestoreCupSponsors(cupSponsors, day);
+                if (cupRewards is { Length: > 0 })
+                    league.CupRewards.Restore(cupRewards, day);
                 league.BeginRetirementReplay(retiredPlayers, day);
                 league.BeginContractDepartureReplay(contractDepartures, day);
                 league.BeginOutgoingSalesReplay(outgoingSales, day);
@@ -571,21 +742,29 @@ namespace ESportsClub.Club
                 league.BeginAiFreeAgentSigningReplay(aiFreeAgentSignings, day);
                 league.BeginAiReserveDealsReplay(aiReserveDeals, day);
                 league.BeginAiRetirementReplay(aiRetirements, day);
+                league.RestoreFpsWorldCupStart(fpsWorldCupStartTicks, day);
+                league.LoadWorldCupCareer(worldCupCareer, day);
                 RestoreFpsSeasonJournals(league, day);
+                league.FinishRestoringOpeningCups(day);
+                league.FinishRestoringWorldCupCareer(day);
+                league.AdvanceWorldCupRewardsThrough(day);
+                league.RestorePendingFpsMapDrafts(fpsPendingMapDrafts, day);
+                if (cupRegistrations is { Length: > 0 })
+                    league.CupRegistration.Restore(cupRegistrations, day);
                 league.RestoreFpsTactics(fpsTactics);
                 league.FinishAiRetirementReplay(day);
                 league.FinishOutgoingSalesReplay();
                 if (day > league.GetCalendarEndDate(day) ||
                     (day >= league.NextSeasonStartDate && ReferenceEquals(league.GetActiveRegularFixtures(day), league.RegularFixtures)))
                     throw new InvalidDataException("The saved FPS date does not match a registered season.");
-                league.RestoreStartingLineup(lineup);
-                league.FinishContractDepartureReplay(lineup);
-                league.FinishRetirementReplay(retirementReports, day, lineup);
+                RestoreRoster(league, day);
                 league.RestoreContractReminders(contractReminders, day);
                 league.StaffRecruitment.Restore(staffRecruitment, day);
                 league.Scouting.Restore(scouting, day);
                 league.Scouting.ValidateSeekObservers();
                 league.Training.Restore(training, day);
+                if (fpsResearch != null)
+                    league.FpsResearch.Restore(fpsResearch, day);
                 league.Aging.Restore(aging, day);
                 league.Injuries.Restore(injuries, day);
                 league.TeamRelations.Restore(teamRelations, day);
@@ -601,6 +780,7 @@ namespace ESportsClub.Club
                 league.MatchMail.Restore(matchMail, day);
                 league.LeagueResultMail.Restore(leagueResultMail, day);
                 league.RestoreFinanceLedger(financeLedger, day);
+                league.RestoreClubEdits(rivalClubs);
                 return (league, day);
             }
 
@@ -632,6 +812,7 @@ namespace ESportsClub.Club
                     Action<LegacyOpeningAiMatchResult.Saved[], DateTime> restorePlayoffs)
                 {
                     var end = ReplayRosterThrough(next.AddDays(-1));
+                    league.RestoreOpeningCupRegistrations(null, openingCups, day, start, next);
                     league.RestoreFpsSeasonMatches(fpsResults, end, start, next);
                     restorePlayoffs(playoffs, end);
                 }
@@ -639,8 +820,9 @@ namespace ESportsClub.Club
                 // Rebuild dated lineups before their matches and settle each season before
                 // replaying transfers in the following competition registration.
                 var openingEnd = ReplayRosterThrough(league.NextSeasonStartDate.AddDays(-1));
+                league.RestoreOpeningCupRegistrations(null, openingCups, day, league.OpeningDate, league.NextSeasonStartDate);
                 league.RestoreFpsOpeningMatches(fpsResults, openingEnd);
-                league.AdvancePromotionThrough(openingEnd);
+                league.RestoreFpsOpeningPlayoffs(openingPlayoffs is { Length: > 0 } ? openingPlayoffs : fpsOpeningPlayoffs, openingEnd);
                 RestoreSeason(league.NextSeasonStartDate, league.WinterSeasonStartDate, winterPlayoffs, league.RestoreWinterPlayoffs);
                 RestoreSeason(league.WinterSeasonStartDate, league.Summer2018StartDate, spring2018Playoffs, league.RestoreSpring2018Playoffs);
                 RestoreSeason(league.Summer2018StartDate, league.Spring2019StartDate, summer2018Playoffs, league.RestoreSummer2018Playoffs);
@@ -664,6 +846,7 @@ namespace ESportsClub.Club
                 foreach (var (start, nextStart, seasonKey) in boundaries)
                 {
                     var end = ReplayRosterThrough(nextStart.AddDays(-1));
+                    league.RestoreOpeningCupRegistrations(null, openingCups, day, start, nextStart);
                     league.RestoreFpsSeasonMatches(fpsResults, end, start, nextStart);
                     league.RestoreCareerPlayoffs(start, postseason[seasonKey].ToArray(), end);
                 }
@@ -684,7 +867,8 @@ namespace ESportsClub.Club
                 {
                     game = nameof(Game.FPS), financeLevel = (int)league.FinanceLevel,
                     clubName = identity.Name, manager = identity.ManagerNickname, badge = identity.BadgeFigure,
-                    nation = identity.Nation, region = identity.Region, leagueId = league.SupportedLeagueId,
+                    rivalClubs = league.CaptureClubEdits(),
+                    nation = identity.Nation, region = identity.Region, leagueId = league.StartingLeagueId,
                     gameSeed = gameSeed, unitySeed = unitySeed, days = (day.Date - league.OpeningDate).Days,
                     setup = setup.ToArray(),
                     blocked = emailTypes.Where(type => !league.Settings.IsEmailEnabled(type)).ToArray(),
@@ -692,9 +876,19 @@ namespace ESportsClub.Club
                     welcomeRead = league.WelcomeMail?.IsRead == true,
                     managerTutorial = league.ManagerTutorial.Capture(),
                     lineup = team.Members.Select(member => member.Id).ToArray(),
+                    hasReserveOrder = true,
+                    reserveOrder = league.Reserves.Select(member => member.Id).ToArray(),
                     fpsResults = league.CaptureFpsMatches(day),
+                    fpsPendingMapDrafts = league.CapturePendingFpsMapDrafts(day),
+                    fpsWorldCupStartTicks = league.FpsWorldCupStart.Ticks,
+                    worldCupCareer = league.CaptureWorldCupCareer(day),
+                    cupSponsors = league.CaptureCupSponsors(),
+                    openingPlayoffs = league.CaptureHigherOpeningPlayoffs(day),
                     fpsTactics = league.CaptureFpsTactics(),
                     earnedCupPoints = league.EarnedCupPoints,
+                    openingCups = league.CaptureOpeningCups(day),
+                    cupRegistrations = league.CaptureCupRegistration(),
+                    cupRewards = league.CaptureCupRewards(),
                     winterPlayoffs = league.CaptureWinterPlayoffs(day),
                     spring2018Playoffs = league.CaptureSpring2018Playoffs(day),
                     summer2018Playoffs = league.CaptureSummer2018Playoffs(day),
@@ -711,6 +905,9 @@ namespace ESportsClub.Club
                     careerPlayoffs = league.CaptureCareerPlayoffs(day),
                     contractReminders = league.CaptureContractReminders(),
                     contractMarket = league.CaptureContractMarket(),
+                    listedTransferFilters = league.ContractMarket.CaptureFilters(),
+                    followedPlayerIds = league.ContractMarket.CaptureFollows(),
+                    sharedListingWindowTicks = league.ContractMarket.SharedListingWindowTicks,
                     outgoingSales = league.CaptureOutgoingSales(),
                     recruitment = league.CaptureRecruitment(),
                     retiredPlayers = league.CaptureRetiredPlayers(),
@@ -727,6 +924,7 @@ namespace ESportsClub.Club
                     scouting = league.Scouting.Capture(),
                     scoutSearches = league.Scouting.CaptureSeeks(),
                     training = league.Training.Capture(day),
+                    fpsResearch = league.FpsResearch.Capture(),
                     aging = league.Aging.Capture(),
                     injuries = league.Injuries.Capture(),
                     teamRelations = league.TeamRelations.Capture(),
@@ -744,7 +942,8 @@ namespace ESportsClub.Club
             {
                 financeLevel = (int)league.FinanceLevel, hasMobaFinanceLevel = true,
                 clubName = identity.Name, manager = identity.ManagerNickname, badge = identity.BadgeFigure,
-                nation = identity.Nation, region = identity.Region, leagueId = league.SupportedLeagueId,
+                rivalClubs = league.CaptureClubEdits(),
+                nation = identity.Nation, region = identity.Region, leagueId = league.StartingLeagueId,
                 gameSeed = gameSeed, unitySeed = unitySeed, days = (day.Date - league.OpeningDate).Days,
                 openingCups = league.CaptureOpeningCups(day),
                 setup = setup.ToArray(),
@@ -765,6 +964,9 @@ namespace ESportsClub.Club
                 aiReserveDeals = league.CaptureAiReserveDeals(),
                 retirementReports = league.CaptureRetirementReports(),
                 contractMarket = league.CaptureContractMarket(),
+                listedTransferFilters = league.ContractMarket.CaptureFilters(),
+                followedPlayerIds = league.ContractMarket.CaptureFollows(),
+                sharedListingWindowTicks = league.ContractMarket.SharedListingWindowTicks,
                 contractReminders = league.CaptureContractReminders(),
                 outgoingSales = league.CaptureOutgoingSales(),
                 earnedCupPoints = league.EarnedCupPoints,
@@ -788,6 +990,7 @@ namespace ESportsClub.Club
                 draftMode = league.MobaBanPickMode,
                 matchResults = league.CaptureMobaResults().Select(result => new MatchResult(result)).ToArray(),
                 aiMatchResults = league.CaptureAiResults(day),
+                openingPlayoffs = league.CaptureHigherOpeningPlayoffs(day),
                 nextCompetitionId = day.Date >= league.NextSeasonStartDate ? league.GetNextSeasonMembership(day)?.LeagueId ?? 0 : 0,
                 promotionLeagueResults = league.CapturePromotionLeague(day),
                 promotionAiPlayoff = league.CapturePromotionAiPlayoff(day),
@@ -809,6 +1012,8 @@ namespace ESportsClub.Club
                 careerPlayoffs = league.CaptureCareerPlayoffs(day),
                 worldCupCareer = league.CaptureWorldCupCareer(day),
                 lineup = team.Members.Select(member => member.Id).ToArray(),
+                hasReserveOrder = true,
+                reserveOrder = league.Reserves.Select(member => member.Id).ToArray(),
                 instructions = Enumerable.Range(0, LegacyOpeningMobaTactics.OpeningInstructionCount)
                     .Select(slot => team.MobaTactics.GetInstructionOption((LegacyOpeningMobaTactics.Instruction)slot)).ToArray(),
                 mobaDefenceAttitude = team.MobaTactics.GetInstructionOption(LegacyOpeningMobaTactics.Instruction.DefenceAttitude),
@@ -818,6 +1023,12 @@ namespace ESportsClub.Club
                 staffRecruitment = league.CaptureStaffRecruitment(),
                 scouting = league.Scouting.Capture(),
                 scoutSearches = league.Scouting.CaptureSeeks(),
+                hasReservePicks = league.Reserves.Count > 0,
+                reservePicks = league.Reserves.Select((member, i) => new ReservePickOrder
+                {
+                    memberId = member.Id,
+                    heroes = team.MobaTactics.GetPickPreferences(LegacyOpeningMobaTactics.StarterCount + i).ToArray()
+                }).ToArray(),
                 picks = Enumerable.Range(0, LegacyOpeningMobaTactics.StarterCount)
                     .Select(slot => new PickOrder { heroes = team.MobaTactics.GetPickPreferences(slot).ToArray() }).ToArray()
             };
@@ -887,10 +1098,7 @@ namespace ESportsClub.Club
                 if (previous == null)
                     File.Move(temporary, path);
                 else
-                {
-                    string backup = path + ".pre-release.bak";
-                    File.Replace(temporary, path, !previousReleaseSave && !File.Exists(backup) ? backup : null);
-                }
+                    LegacyCheckpointFile.Replace(temporary, path, previous, previousReleaseSave);
                 previous = next;
                 previousReleaseSave = true;
                 displayName = data.saveName;

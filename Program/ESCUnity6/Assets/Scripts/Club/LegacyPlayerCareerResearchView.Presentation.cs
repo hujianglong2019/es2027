@@ -21,13 +21,13 @@ namespace ESportsClub.Club
             if (heroId > 0)
             {
                 var item = Array.Find(Training.heroes, candidate => candidate.id == heroId);
-                displayName = item.name;
+                displayName = item.DisplayName;
                 art = Resources.Load<Sprite>(item.portrait);
                 mastered = career.ResearchHeroSkillLevel(heroId);
             }
             else
             {
-                displayName = Array.Find(ResearchRules.roles, role => role.character == roleId).name;
+                displayName = Array.Find(ResearchRules.roles, role => role.character == roleId).DisplayName;
                 art = roleIcons[roleId];
                 mastered = career.ResearchDraftSkills.FirstOrDefault(skill => skill.hero == 0 && skill.character == roleId)?.level ?? 0;
             }
@@ -46,8 +46,8 @@ namespace ESportsClub.Club
         {
             var type = Array.Find(ResearchRules.attacks, item => item.id == attack);
             var bonus = Array.Find(ResearchRules.effects, item => item.id == effect);
-            string name = type?.name ?? fallback;
-            Label(card, "Name", FullName(name, bonus?.name));
+            string name = type?.DisplayName ?? fallback;
+            Label(card, "Name", FullName(name, bonus?.DisplayName));
             Label(card, "Level", $"{stars} ★");
             Set(card, "Effect", false);
             Set(card, "Hint", false);
@@ -68,6 +68,45 @@ namespace ESportsClub.Club
 
         private static int EffectOrder(ResearchEffect item, int type) =>
             item.types is not { Length: > 0 } ? 1 : Array.IndexOf(item.types, type) >= 0 ? 0 : 2;
+
+        private static string EffectDescription(ResearchEffect option, int type)
+        {
+            if (option.types is not { Length: > 0 })
+                return option.DisplayDescription;
+            string Requirement(int required)
+            {
+                string name = required switch
+                {
+                    1 => LegacyTitleGameSettings.Localize("近身", "Melee"),
+                    2 => LegacyTitleGameSettings.Localize("爆发", "Burst"),
+                    3 => LegacyTitleGameSettings.Localize("远程", "Ranged"),
+                    4 => LegacyTitleGameSettings.Localize("支援", "Support"),
+                    _ => LegacyTitleGameSettings.Localize("普通", "Basic")
+                };
+                return required == type ? $"<color=#73D617>[{name}]</color>" : $"<color=#FF3333>[{name}]</color>";
+            }
+            string choices = string.Join(" ", option.types.Select(Requirement));
+            string prefix = EffectOrder(option, type) == 0
+                ? LegacyTitleGameSettings.Localize("适用类型 ", "Compatible with ")
+                : LegacyTitleGameSettings.Localize("类型不符，需 ", "Incompatible. Requires ");
+            return option.DisplayDescription + "\n" + prefix + choices;
+        }
+
+        private static void ShowDetail(Transform panel, string name, string description)
+        {
+            var detail = Child(panel, "Deail");
+            detail.gameObject.SetActive(name != null);
+            if (name == null)
+                return;
+            detail.SetAsLastSibling();
+            Label(detail, "Content/ContentName/Name", name);
+            Label(detail, "Content/ContentDesc/Desc", description);
+            LegacyPlayerCareerHeroCatalogView.Fit(Child(detail, "Content/ContentDesc/Desc").GetComponent<Text>());
+            LegacyPlayerCareerHeroCatalogView.Fit(Child(detail, "Content/ContentName/Name").GetComponent<Text>());
+            foreach (var graphic in detail.GetComponentsInChildren<Graphic>(true))
+                graphic.raycastTarget = false;
+            LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)detail.Find("Content"));
+        }
 
         private static string FullName(string name, string effect) =>
             string.IsNullOrWhiteSpace(effect) ? name : $"{name}·{effect}";
@@ -220,6 +259,12 @@ namespace ESportsClub.Club
             }
 
             internal RectTransform Parent { get; }
+
+            internal void MarkSelection(RectTransform selected, string path)
+            {
+                foreach (var row in rows)
+                    Set(row, path, row == selected);
+            }
 
             internal void Clear()
             {

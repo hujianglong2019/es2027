@@ -4,7 +4,7 @@ namespace ESportsClub.Simulation
     {
         public const int StartingTick = 20;
         public const int SecondsPerTick = 3;
-        private const int FastSimulationLimitSeconds = 3600;
+        internal const int FastSimulationLimitSeconds = 3600;
         private const int PacedSimulationLimitSeconds = 7200;
 
         public enum EndReason { NexusDestroyed, TimeLimit }

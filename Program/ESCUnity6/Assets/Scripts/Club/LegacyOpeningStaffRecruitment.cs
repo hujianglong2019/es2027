@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using XLua;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 using static ESportsClub.Club.LegacyOpeningConfig;
 using Staff = ESportsClub.Club.LegacyOpeningStaff;
 using Role = ESportsClub.Club.LegacyOpeningStaff.Role;
@@ -22,6 +23,35 @@ namespace ESportsClub.Club
             internal readonly Role Role;
             internal string Tier => Icon switch { "icon_city" => "城市", "icon_region" => "地区", _ => "全球" };
             internal string RoleName => Role == Staff.Role.Coach ? "教练" : "分析师";
+            // Tier and RoleName also appear in historical ledger entries. Localize only presentation.
+            internal string DisplayTier => !English ? Tier : Icon switch
+            {
+                "icon_city" => "City", "icon_region" => "Regional", _ => "Global"
+            };
+            internal string DisplayRole => Localize(RoleName, Role == Staff.Role.Coach ? "Coach" : "Analyst");
+            internal string Description
+            {
+                get
+                {
+                    string role = DisplayRole;
+                    if (English)
+                    {
+                        string applicants = Role == Staff.Role.Coach ? "coaches" : "analysts";
+                        return Icon switch
+                        {
+                            "icon_city" => $"Look for available {applicants} in your city.",
+                            "icon_region" => $"Search the region for experienced {applicants}.",
+                            _ => $"Recruit top {applicants} from around the world."
+                        };
+                    }
+                    return Icon switch
+                    {
+                        "icon_city" => $"在当地城市范围内展开针对{role}岗位的招聘，能找到一些可用的人才",
+                        "icon_region" => $"在整个地区范围内展开针对{role}岗位的招聘，能找到一些有经验的人才",
+                        _ => $"在全球范围内展开针对{role}岗位的招聘，能找到最优秀的人才"
+                    };
+                }
+            }
             private readonly Dictionary<int, int[][]> attitudes = new();
 
             internal Method(int id, LuaTable row, LuaTable responses)
@@ -117,11 +147,11 @@ namespace ESportsClub.Club
             return kind == "LeagueIn" && league.ReachedStaffLeagueLevel(day, int.Parse(values[0], CultureInfo.InvariantCulture));
         }
 
-        internal string MethodRequirement(Method method) => method.Tier switch
+        internal string MethodRequirement(Method method) => method.Icon switch
         {
-            "城市" => "战队进入乙级联赛",
-            "地区" => "战队进入甲级联赛",
-            _ => "战队进入超级联赛"
+            "icon_city" => Localize("战队进入乙级联赛", "Reach Division 2"),
+            "icon_region" => Localize("战队进入甲级联赛", "Reach Division 1"),
+            _ => Localize("战队进入超级联赛", "Reach the Super League")
         };
 
         internal bool CanStartMethod(Method method, Date day) => league.Stage == LegacyOpeningLeague.OpeningStage.Confirmed &&
@@ -216,18 +246,18 @@ namespace ESportsClub.Club
         {
             if (report == null || !campaigns.Contains(report) || !report.delivered || report.finished ||
                 EndsOn(report) > day.Date || report.candidates == null || !report.candidates.Contains(id) || IsHired(id, day))
-                return "当前无法签约。";
+                return Localize("当前无法签约。", "Signing is unavailable.");
             var method = MethodFor(report);
             if (league.StaffOn(method.Role, day).Count() >= league.StaffCapacity(method.Role, day))
-                return method.RoleName + "席位已满。";
+                return method.DisplayRole + Localize("席位已满。", " slots are full.");
             if (IsRetired(id, day))
-                return "该职员目前已退休。";
+                return Localize("该职员目前已退休。", "This applicant has retired.");
             if (RecentlyDeparted(id, day))
-                return "该职员刚刚离职，暂不接受报价。";
+                return Localize("该职员刚刚离职，暂不接受报价。", "This applicant recently left and is not accepting offers yet.");
             var staff = Candidate(id);
             if (!MeetsTeamClaims(staff, day))
-                return "俱乐部未达到职员的联赛要求。";
-            return Patience(staff, day) <= 0 ? "谈判耐心已用尽。" : "";
+                return Localize("俱乐部未达到职员的联赛要求。", "The club does not meet the league requirement.");
+            return Patience(staff, day) <= 0 ? Localize("谈判耐心已用尽。", "Negotiations have ended.") : "";
         }
 
         private bool MeetsTeamClaims(Staff staff, Date day)

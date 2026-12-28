@@ -27,7 +27,7 @@ namespace ESportsClub.Club
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
                 Show();
-                notice.text = "无法保存训练赛开赛存档。";
+                notice.text = LegacyTitleGameSettings.Localize("无法保存赛前进度。", "Could not save pre-match progress.");
             }
         }
 
@@ -36,6 +36,10 @@ namespace ESportsClub.Club
             research?.UpdateShortcuts();
             if (!root.gameObject.activeInHierarchy)
                 return;
+            freeTime?.UpdateShortcuts();
+            training?.UpdateShortcuts();
+            eveningLadder?.UpdateShortcuts();
+            coachRoster?.UpdateShortcuts();
             settlement?.Tick(delta);
             qualifierStory?.Tick(delta);
             bedroom?.Tick(delta);
@@ -64,7 +68,7 @@ namespace ESportsClub.Club
                 practiceEncounterTime += delta;
                 if (practiceEncounterTime >= 1f)
                 {
-                    practiceEncounter = new LegacyCareerPracticeEncounterView(root, career, pending.BoardInput,
+                    practiceEncounter = new LegacyCareerPracticeEncounterView(root, font, career, pending,
                         practiceMatch.Capture(), OpenPracticeEncounter, RetreatFromPracticeEncounter);
                     practiceSpectator.MarkEncounter(null);
                 }
@@ -106,7 +110,8 @@ namespace ESportsClub.Club
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
-                practiceSpectator.ShowActivity("训练赛结果保存失败，请检查存档目录后重试。");
+                practiceSpectator.ShowActivity(LegacyTitleGameSettings.Localize("比赛结果保存失败，请检查存档目录后重试。",
+                    "Could not save the match result. Check the save folder and try again."));
                 practiceSpectator.SetResultRetry(FinishPracticeMatch);
             }
         }
@@ -119,6 +124,8 @@ namespace ESportsClub.Club
             {
                 practiceBoard = practiceMatch.CreatePendingBoard();
                 practiceChess ??= new LegacyCareerChessView(root, font, ReturnFromPracticeEncounter);
+                practiceChess.SetCareer(career);
+                practiceChess.SetMatchLogos("PlayerCareer/" + career.Logo, career.ActivePracticeOpponent.logo);
                 practiceChess.Show(practiceBoard, career.TeamName, career.ActivePracticeOpponent.name,
                     (_, member) => member == 0 ? career.PlayerNickname : career.PracticeMember(member).nickname);
                 practiceSpectator.SetInputEnabled(false);
@@ -127,7 +134,8 @@ namespace ESportsClub.Club
             {
                 practiceMatchStopped = true;
                 practiceSpectator.SetInputEnabled(true);
-                practiceSpectator.ShowActivity("此战斗事件需要尚未迁移的棋盘规则。");
+                practiceSpectator.ShowActivity(LegacyTitleGameSettings.Localize("此战斗事件需要尚未迁移的棋盘规则。",
+                    "The board rules for this encounter are not available yet."));
                 Debug.LogWarning(error.Message);
             }
         }
@@ -159,6 +167,14 @@ namespace ESportsClub.Club
 
         internal void ExitPracticeMatch()
         {
+            if (social?.TryClose() == true || draft?.TryBack() == true ||
+                practiceEncounter?.TryCloseDetails() == true || practiceChess?.TryCloseRoster() == true)
+                return;
+            if (practiceBoard?.Outcome != null)
+            {
+                ReturnFromPracticeEncounter();
+                return;
+            }
             if (freeTime?.TryBack() != true && eveningLadder?.TryClose() != true && eveningOpponents?.TryBack() != true &&
                 qualifierPoints?.TryBack() != true && research?.TryBack() != true &&
                 coachRoster?.TryBack() != true && eveningCoach?.TryClose() != true &&

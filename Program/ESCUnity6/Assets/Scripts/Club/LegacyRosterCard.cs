@@ -23,7 +23,7 @@ namespace ESportsClub.Club
         {
             var person = member.PlayerIdentity;
             face.Show(person.Figure, person.CustomFigure);
-            SetIdentity(person.Nickname, date.Year - person.BirthDate.Year, person.Nation, hideAbsentFlag: false);
+            SetIdentity(person.Nickname, date.Year - person.BirthDate.Year, person.Nation);
             stars.Show(member.GetPotentialRating(magnification), member.GetOverallRating(magnification));
             for (int i = 0; i < positions.Length; i++)
             {
@@ -37,19 +37,16 @@ namespace ESportsClub.Club
         internal void Show(LegacyOpeningStaff staff, DateTime date, DateTime? birthDate = null)
         {
             portrait.sprite = LegacyRosterPortraits.ResolveStaff(staff.Portrait);
-            SetIdentity(staff.Name, date.Year - (birthDate ?? staff.BirthDate).Year, staff.Nation, hideAbsentFlag: true);
+            SetIdentity(staff.Name, date.Year - (birthDate ?? staff.BirthDate).Year, staff.Nation);
             float rating = staff.Abilities.Average();
             stars.Show(rating, rating);
         }
 
-        private void SetIdentity(string label, int years, string nation, bool hideAbsentFlag)
+        private void SetIdentity(string label, int years, string nation)
         {
             displayName.text = label;
             age.text = years.ToString(CultureInfo.InvariantCulture);
-            bool found = LegacyRosterPortraits.TryFindNationFlag(nation, out var flag);
-            nationFlag.sprite = flag;
-            if (hideAbsentFlag)
-                nationFlag.gameObject.SetActive(found);
+            LegacyRosterPortraits.ShowNationFlag(nationFlag, nation);
         }
     }
 }

@@ -1,11 +1,15 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 using UnityEngine.UI;
 using Campaign = ESportsClub.Club.LegacyOpeningStaffRecruitment.Campaign;
 using Method = ESportsClub.Club.LegacyOpeningStaffRecruitment.Method;
 using Role = ESportsClub.Club.LegacyOpeningStaff.Role;
 using Staff = ESportsClub.Club.LegacyOpeningStaff;
+using Step = ESportsClub.Club.LegacyManagerTutorialOverlay.Step;
+using Sequence = ESportsClub.Club.LegacyManagerTutorial.Sequence;
 using static ESportsClub.Club.LegacyOpeningCareerMenu;
 
 namespace ESportsClub.Club
@@ -16,6 +20,18 @@ namespace ESportsClub.Club
         private readonly Font font;
         private readonly Action changed, scout;
         private GameObject center, recruitment, expense, contract;
+        private readonly Dictionary<GameObject, Action> captionRefresh = new();
+
+        private void RefreshPanelCaptions(GameObject panel)
+        {
+            // Bind before any person, salary or campaign data is displayed.
+            if (captionRefresh.TryGetValue(panel, out var refresh))
+            {
+                refresh();
+                return;
+            }
+            captionRefresh.Add(panel, BindCaptions(panel));
+        }
         private LegacyOpeningLeague league;
         private DateTime day;
         private Campaign report;
@@ -25,6 +41,7 @@ namespace ESportsClub.Club
         private Method selectedMethod;
         private Role recruitmentRole;
         private Dropdown[] terms;
+        private LegacyManagerTutorialOverlay tutorial;
 
         internal bool IsOpen => root.gameObject.activeInHierarchy;
 
@@ -35,6 +52,7 @@ namespace ESportsClub.Club
             this.scout = scout;
             root = new GameObject("Staff Center Layer", typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
             root.SetParent(parent, false);
+            root.anchorMin = Vector2.zero;
             root.anchorMax = Vector2.one;
             root.offsetMin = root.offsetMax = Vector2.zero;
             root.GetComponent<Image>().color = new Color(0.02f, 0.035f, 0.06f, 0.92f);
@@ -48,6 +66,7 @@ namespace ESportsClub.Club
             center ??= CreateCenter();
             Activate(center);
             ShowCenter();
+            ShowTutorial();
         }
 
         internal void OpenOffer(LegacyOpeningLeague state, DateTime date, Campaign from, int id)
@@ -64,9 +83,10 @@ namespace ESportsClub.Club
             candidate = renew ? league.StaffRecruitment.ContractStaff(id) : league.StaffRecruitment.Candidate(id);
             contract ??= CreateOffer();
             Activate(contract);
+            offer.GetComponentInChildren<Text>(true).text = Localize("提交报价", "Submit offer");
             var tr = contract.transform;
             ShowStaffHead(tr.Find("Player/head"), candidate);
-            tr.Find("Player/contract/value").GetComponent<Text>().text = "身价 " + Money(candidate.Value);
+            tr.Find("Player/contract/value").GetComponent<Text>().text = Localize("身价 ", "Value ") + Money(candidate.Value);
             tr.Find("Player/contract").GetComponentsInChildren<Text>(true)
                 .Where(label => label.name is "salary" or "salaryUnitl").ToList().ForEach(label => label.text = "");
             if (renew && league.StaffRecruitment.TermsFor(id, day) is { } current)
@@ -79,7 +99,7 @@ namespace ESportsClub.Club
                 terms[clause].AddOptions(Enumerable.Range(0, league.StaffRecruitment.Options(clause).Length).Select(option =>
                 {
                     long value = league.StaffRecruitment.Amount(candidate, index, option);
-                    return index == 1 ? value + " 赛季" : Money(value);
+                    return index == 1 ? value + Localize(" 赛季", value == 1 ? " season" : " seasons") : Money(value);
                 }).ToList());
                 terms[clause].SetValueWithoutNotify(0);
             }
@@ -88,6 +108,7 @@ namespace ESportsClub.Club
 
         internal void Close()
         {
+            CancelTutorial();
             root.gameObject.SetActive(false);
             if (expense != null)
                 expense.SetActive(false);
@@ -97,6 +118,9 @@ namespace ESportsClub.Club
 
         private void Activate(GameObject panel)
         {
+            RefreshPanelCaptions(panel);
+            if (panel != center)
+                CancelTutorial();
             if (center != null)
                 center.SetActive(center == panel);
             if (recruitment != null)
@@ -147,18 +171,59 @@ namespace ESportsClub.Club
             var list = center.transform.Find("List");
             var secretary = list.Find("Secretary/Bg/Head");
             secretary.Find("name").GetComponent<Text>().text = league.Secretary.Name == LegacyOpeningLeague.DefaultSecretaryName
-                ? "幻月" : league.Secretary.Name;
+                ? Localize("幻月", "Huanyue") : league.Secretary.Name;
             secretary.Find("Head").GetComponent<Image>().sprite = LegacyRosterPortraits.ResolveStaff(league.Secretary.Portrait);
             var coachPanel = list.Find("Coach");
             var observerPanel = list.Find("Observer");
             RefreshSlots(coachPanel, Role.Coach, "Coach", "Coach", "Lock", 2);
             RefreshSlots(observerPanel, Role.Observer, "O", "ObserverHead", "Locked", 5);
-            string[] observerRequirements = { "战队进行3场比赛", "战队获得5场比赛的胜利",
-                "战队进入甲级联赛", "战队进入超级联赛" };
+            string[] observerRequirements = { Localize("战队进行3场比赛", "Play 3 matches"), Localize("战队获得5场比赛的胜利", "Win 5 matches"),
+                Localize("战队进入甲级联赛", "Reach Division 1"), Localize("战队进入超级联赛", "Reach the Super League") };
             for (int index = 0; index < observerRequirements.Length; index++)
                 observerPanel.Find("O" + (index + 2) + "/Locked/Text").GetComponent<Text>().text = observerRequirements[index];
             RefreshRecruiting(coachPanel, recruitCoach, Role.Coach);
             RefreshRecruiting(observerPanel, recruit, Role.Observer);
+        }
+
+        private void ShowTutorial()
+        {
+            var guide = league.ManagerTutorial;
+            if (tutorial != null || !guide.ShouldShow(Sequence.StaffRecruitment))
+                return;
+
+            // The old staff flag covers the three introductions shown in the roster.
+            bool showBriefing = guide.ShouldShow(Sequence.Staff);
+            var coach = (RectTransform)center.transform.Find("List/Coach");
+            var observer = (RectTransform)center.transform.Find("List/Observer");
+            string recruitmentTip = Localize("通过发布招聘信息即可在一段时间后获得求职申请。", "Post a job opening and wait for applications.");
+            var steps = new List<Step>();
+            if (showBriefing)
+                steps.Add(new Step(Localize("为了让俱乐部健康成长，专业的职员队伍是必不可少的。", "Your club needs a professional staff to grow.")));
+            steps.Add(new Step(Localize("让我来简单说明一下如何招聘教练和分析师吧。", "Let me show you how to recruit coaches and analysts.")));
+            if (showBriefing)
+                steps.Add(new Step(Localize("教练能够给选手提供各种不同的特训计划和团建活动。随着俱乐部的成长，我们能够招聘的教练也会增多。", "Coaches offer training plans and team activities. As your club grows, you can hire more coaches."), coach));
+            steps.Add(new Step(recruitmentTip, RecruitmentTutorialTarget(recruitCoach)));
+            if (showBriefing)
+                steps.Add(new Step(Localize("分析师能够在世界范围内搜寻潜在的选手，是我们俱乐部未来主力选手的重要来源。", "Analysts scout players around the world to find your future starters."), observer));
+            steps.Add(new Step(recruitmentTip, RecruitmentTutorialTarget(recruit)));
+
+            tutorial = LegacyManagerTutorialOverlay.Show(root, font, league, "Manager Staff Tutorial", null, () =>
+            {
+                tutorial = null;
+                guide.Finish(Sequence.Staff);
+                guide.Finish(Sequence.StaffRecruitment);
+                changed();
+            }, steps.ToArray());
+        }
+
+        private static RectTransform RecruitmentTutorialTarget(Button button) =>
+            (RectTransform)(button.gameObject.activeInHierarchy ? button.transform : button.transform.parent.Find("Recruiting"));
+
+        internal void CancelTutorial()
+        {
+            if (tutorial != null)
+                tutorial.Cancel();
+            tutorial = null;
         }
 
         private void RefreshSlots(Transform panel, Role role, string prefix, string headPath, string lockPath, int count)
@@ -194,8 +259,8 @@ namespace ESportsClub.Club
             if (active == null)
                 return;
             int remaining = (model.EndsOn(active) - day).Days;
-            recruiting.Find("Text").GetComponent<Text>().text = "招聘中";
-            recruiting.Find("Time").GetComponent<Text>().text = $"剩余 {remaining} 天";
+            recruiting.Find("Text").GetComponent<Text>().text = Localize("招聘中", "Recruiting");
+            recruiting.Find("Time").GetComponent<Text>().text = Localize($"剩余 {remaining} 天", remaining == 1 ? "1 day left" : $"{remaining} days left");
             recruiting.Find("Bg/Progress").localScale = new Vector3(1f - remaining / (float)model.MethodFor(active).Days, 1, 1);
         }
 
@@ -208,7 +273,7 @@ namespace ESportsClub.Club
             recruitmentRole = role;
             selectedMethod = null;
             Activate(recruitment);
-            string roleName = role == Role.Coach ? "教练" : "分析师";
+            string roleName = role == Role.Coach ? Localize("教练", "Coach") : Localize("分析师", "Analyst");
             var view = recruitment.transform.Find("Recruit");
             view.Find("Target").GetComponent<Text>().text = roleName;
             view.Find("TargetTitle").GetComponent<Text>().text = roleName;
@@ -228,25 +293,22 @@ namespace ESportsClub.Club
             int rowIndex = 0;
             foreach (var method in model.Methods.Where(entry => entry.Role == role))
             {
-                string tier = method.Tier;
+                string tier = method.DisplayTier;
                 bool unlocked = model.IsAvailable(method, day);
                 var row = UnityEngine.Object.Instantiate(recruitTemplate, recruitRows, false);
-                row.name = "Select " + (method.Icon == "icon_city" ? "City" : method.Icon == "icon_region" ? "Regional" : "Global") +
-                    (role == Role.Coach ? " Coach Recruitment" : " Observer Recruitment");
                 row.anchorMin = row.anchorMax = row.pivot = new Vector2(0.5f, 1);
                 row.anchoredPosition = new Vector2(0, -rowIndex++ * (recruitTemplate.sizeDelta.y + 10));
                 var icon = row.Find("Bg/Icon").GetComponent<Image>();
                 icon.sprite = icons.First(sprite => sprite.name == method.Icon);
-                icon.transform.Find("Name").GetComponent<Text>().text = league.GameType + roleName + tier + "招聘";
-                icon.transform.Find("Desc").GetComponent<Text>().text =
-                    method.Icon == "icon_city" ? $"在当地城市范围内展开针对{roleName}岗位的招聘，能找到一些可用的人才" :
-                    method.Icon == "icon_region" ? $"在整个地区范围内展开针对{roleName}岗位的招聘，能找到一些有经验的人才" :
-                    $"在全球范围内展开针对{roleName}岗位的招聘，能找到最优秀的人才";
+                icon.transform.Find("Name").GetComponent<Text>().text = Localize(league.GameType + roleName + tier + "招聘", $"{league.GameType} · {tier} · {roleName}");
+                icon.transform.Find("Desc").GetComponent<Text>().text = method.Description;
                 icon.transform.Find("Cost").GetComponent<Text>().text = Money(method.Cost);
-                icon.transform.Find("Time").GetComponent<Text>().text = method.Days + " 天";
+                icon.transform.Find("Time").GetComponent<Text>().text = method.Days + Localize(" 天", method.Days == 1 ? " day" : " days");
                 row.Find("Locked").gameObject.SetActive(!unlocked);
                 row.Find("Text").GetComponent<Text>().text = unlocked ? "" : model.MethodRequirement(method);
-                var pick = row.GetComponent<Button>() ?? row.gameObject.AddComponent<Button>();
+                var pick = row.Find("Bg/SelectBtn").GetComponent<Button>();
+                pick.name = "Select " + (method.Icon == "icon_city" ? "City" : method.Icon == "icon_region" ? "Regional" : "Global") +
+                    (role == Role.Coach ? " Coach Recruitment" : " Observer Recruitment");
                 pick.targetGraphic = row.Find("Bg").GetComponent<Image>();
                 pick.targetGraphic.GetComponent<CanvasGroup>().alpha = unlocked ? 1f : 0.5f;
                 pick.interactable = unlocked;
@@ -294,16 +356,34 @@ namespace ESportsClub.Club
                 Bind(dialog, "btnCancel", "Cancel Staff Recruitment Expense", () => expense.SetActive(false));
                 confirmCost = Bind(dialog, "btnConfirm", "Confirm Staff Recruitment Expense", ConfirmRecruitment);
             }
-            var pane = expense.transform.Find("Panel");
+            string title = Localize("招聘" + selectedMethod.RoleName, "Recruit " + selectedMethod.DisplayRole);
+            string detail = selectedMethod.DisplayTier + Localize($"招聘 · {selectedMethod.Days} 天",
+                selectedMethod.Days == 1 ? " · 1 day" : $" · {selectedMethod.Days} days");
+            ShowStaffExpense(expense, confirmCost, title, detail, selectedMethod.Cost,
+                league.StaffRecruitment.CanStartMethod(selectedMethod, day));
+        }
+
+        private void ShowStaffExpense(GameObject panel, Button confirm, string title, string detail, long cost, bool allowed)
+        {
+            RefreshPanelCaptions(panel);
+            var pane = panel.transform.Find("Panel");
             var row = pane.Find("detailMultiple/Scroll View/Viewport/Content/detailDouble");
-            string fee = Money(-selectedMethod.Cost);
-            row.Find("name").GetComponent<Text>().text = "招聘分析师";
+            string fee = Money(-cost);
+            var heading = pane.Find("title").GetComponent<Text>();
+            heading.text = allowed ? title : !league.CanAffordCash(cost) ? Localize("资金不足", "Insufficient funds") :
+                Localize("暂不可用", "Unavailable");
+            heading.resizeTextForBestFit = true;
+            heading.resizeTextMinSize = 14;
+            heading.resizeTextMaxSize = Math.Max(14, heading.fontSize);
+            var label = row.Find("name").GetComponent<Text>();
+            label.supportRichText = false;
+            label.text = detail;
             row.Find("cost").GetComponent<Text>().text = fee;
             pane.Find("total/cost").GetComponent<Text>().text = fee;
             pane.Find("current/finance").GetComponent<Text>().text = Money(league.Balance);
-            confirmCost.interactable = league.StaffRecruitment.CanStartMethod(selectedMethod, day);
-            expense.transform.SetAsLastSibling();
-            expense.SetActive(true);
+            confirm.interactable = allowed;
+            panel.transform.SetAsLastSibling();
+            panel.SetActive(true);
         }
 
         private void ConfirmRecruitment()
@@ -330,8 +410,7 @@ namespace ESportsClub.Club
             terms[1].name = "Staff Contract Duration";
             terms[2].name = "Staff Contract Penalty";
             offer = Bind(panel.transform, "BtnOffer", "Submit Staff Contract", SubmitOffer);
-            offer.GetComponentInChildren<Text>(true).text = "提交报价";
-            Bind(panel.transform, "BtnCancel", "Close Staff Contract", CloseOffer).GetComponentInChildren<Text>(true).text = "取消";
+            Bind(panel.transform, "BtnCancel", "Close Staff Contract", CloseOffer);
             Bind(panel.transform, "ResultPanel/AgreePanel/Button", "Acknowledge Staff Signing", CloseOffer);
             Bind(panel.transform, "ResultPanel/RefusePanel/Button", "Acknowledge Staff Offer Refusal", () =>
             {
@@ -369,7 +448,7 @@ namespace ESportsClub.Club
             result.parent.gameObject.SetActive(true);
             result.gameObject.SetActive(true);
             result.Find(signed ? "AgreeText" : "RefuseText").GetComponent<Text>().text = signed
-                ? candidate.Name + "接受了合同报价。" : candidate.Name + "拒绝了合同报价。";
+                ? candidate.Name + Localize("接受了合同报价。", " accepted the offer.") : candidate.Name + Localize("拒绝了合同报价。", " declined the offer.");
             offer.interactable = false;
             changed();
         }
@@ -385,8 +464,8 @@ namespace ESportsClub.Club
             if (portrait != null)
                 portrait.sprite = LegacyRosterPortraits.ResolveStaff(staff.Portrait);
             var flag = head.Find("nation")?.GetComponent<Image>();
-            if (flag != null && LegacyRosterPortraits.TryFindNationFlag(staff.Nation, out var sprite))
-                flag.sprite = sprite;
+            if (flag != null)
+                LegacyRosterPortraits.ShowNationFlag(flag, staff.Nation);
             var mask = (RectTransform)(head.Find("overall/starMask") ?? head.Find("Overall/starMask"));
             if (mask != null && mask.parent is RectTransform track)
                 mask.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,

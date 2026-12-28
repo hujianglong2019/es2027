@@ -6,6 +6,7 @@ using ESportsClub.Configuration;
 using UnityEngine;
 using XLua;
 using static ESportsClub.Club.LegacyOpeningConfig;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 using Email = ESportsClub.Club.LegacyOpeningSettings.EmailType;
 using HeroSkill = ESportsClub.Club.LegacyStarterRoster.HeroSkill;
 using Member = ESportsClub.Club.LegacyOpeningLeague.LeagueMember;
@@ -81,19 +82,22 @@ namespace ESportsClub.Club
         internal string StartBlocker(int memberId, int target, string type, int level)
         {
             if (league.RunningMobaDraft != null)
-                return "完成当前比赛准备后再研发。";
+                return Localize("本局结束后才能开始研发。", "Finish this game before starting research.");
             var member = FindMember(memberId);
             if (member == null)
-                return "该选手已离队。";
+                return Localize("该选手已离队。", "This player has left the club.");
             if (!league.CoachesOn(league.StaffDate).Any())
-                return "需要在任教练指导。";
+                return Localize("需要在任教练指导。", "An active coach is required.");
             if (projects.Any(project => project.MemberId == memberId && project.Status == State.Running))
-                return "该选手有研发正在进行。";
+                return Localize("该选手有研发正在进行。", "This player is already researching.");
             if (level < 1 || level > (target > 0 ? 5 : 3) || !SkillTypes(target).Contains(type))
-                return "该英雄或定位不支持所选技巧。";
-            if (Stars(member) < RequiredStars(level))
-                return $"选手总评须达到 {RequiredStars(level):0.#} 星。";
-            return league.Communication.HeroUnderstanding(memberId, target) < Cost(level) ? "英雄理解不足。" : "";
+                return Localize("该英雄或定位不支持所选技巧。", "This skill is unavailable for the selected hero or role.");
+            float requiredStars = RequiredStars(level);
+            if (Stars(member) < requiredStars)
+                return Localize($"选手总评须达到 {requiredStars:0.#} 星。", requiredStars == 1
+                    ? "Requires a player rating of 1 star." : $"Requires a player rating of {requiredStars:0.#} stars.");
+            return league.Communication.HeroUnderstanding(memberId, target) < Cost(level) ?
+                Localize("英雄理解不足。", "Insufficient hero knowledge.") : "";
         }
 
         internal bool TryStart(int memberId, int target, string type, int level, DateTime day, out string error) =>
@@ -112,14 +116,14 @@ namespace ESportsClub.Club
             var coach = league.CoachesOn(day).FirstOrDefault(item => !coachId.HasValue || item.Staff.Id == coachId).Staff;
             if (coach == null)
             {
-                error = "需要在任教练指导。";
+                error = Localize("需要在任教练指导。", "An active coach is required.");
                 return false;
             }
             var skill = new HeroSkill(type, level, effects[Next(random, 0, effects.Length)],
                 Math.Max(target, 0), target < 0 ? Roles[-target] : "", 5);
             if (!league.Communication.TrySpendUnderstanding(memberId, target, Cost(level)))
             {
-                error = "英雄理解不足。";
+                error = Localize("英雄理解不足。", "Insufficient hero knowledge.");
                 return false;
             }
             projects.Add(new Project(id, memberId, DisplayName(member), coach.Id, coach.Name,
@@ -151,6 +155,13 @@ namespace ESportsClub.Club
             }
         }
 
+        internal void InterruptForPlayer(int memberId)
+        {
+            foreach (var project in projects)
+                if (project.MemberId == memberId && project.Status is State.Running or State.Ready)
+                    project.Status = State.Interrupted;
+        }
+
         internal static bool IsResult(Project project) => project.Status is State.Ready or State.Learned or State.Discarded;
 
         internal void MarkRead(int id)
@@ -163,15 +174,15 @@ namespace ESportsClub.Club
         {
             var project = Find(id);
             if (project?.Status != State.Ready)
-                return "该研发成果尚不能领取。";
+                return Localize("该研发成果尚不能领取。", "This result is unavailable.");
             if (league.RunningMobaDraft != null)
-                return "完成当前比赛准备后再学习。";
+                return Localize("本局结束后才能学习技巧。", "Finish this game before learning a skill.");
             var member = FindMember(project.MemberId);
             if (member == null)
-                return "该选手已离队。";
+                return Localize("该选手已离队。", "This player has left the club.");
             var development = member.Draft.Development;
             return development.SkillCost + SkillPoints(project.Skill) > development.Capacity
-                ? "技巧容量不足。可遗忘已有技巧，再领取研发成果。" : "";
+                ? Localize("技巧容量不足。可遗忘已有技巧，再领取研发成果。", "Skill capacity reached. Forget another skill first.") : "";
         }
 
         internal bool TryLearn(int id, out string error)
@@ -182,6 +193,7 @@ namespace ESportsClub.Club
             var project = Find(id);
             var member = FindMember(project.MemberId);
             SetSkills(member, member.Draft.Development.Skills.Append(project.Skill));
+            league.PreparedMobaDraft?.RefreshPlayerSkills(member.Id);
             project.Status = State.Learned;
             project.IsRead = true;
             return true;
@@ -207,6 +219,7 @@ namespace ESportsClub.Club
             int target = skill.HeroId > 0 ? skill.HeroId : -Array.IndexOf(Roles, skill.Character);
             league.Communication.FixUnderstanding(memberId, target);
             SetSkills(member, skills.Where((_, position) => position != index));
+            league.PreparedMobaDraft?.RefreshPlayerSkills(member.Id, index);
             return true;
         }
 

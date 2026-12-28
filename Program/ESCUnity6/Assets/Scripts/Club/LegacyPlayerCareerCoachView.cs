@@ -88,7 +88,7 @@ namespace ESportsClub.Club
             Present(state);
             appointment = false;
             phone.SetActive(false);
-            ShowChoices(state.Substitute(LegacyPlayerCareer.OriginalCoach.greeting), LegacyPlayerCareer.OriginalCoach.choices);
+            ShowChoices(Format(LegacyPlayerCareer.OriginalCoach.greeting), LegacyPlayerCareer.OriginalCoach.choices);
         }
 
         internal void ShowAppointment(LegacyPlayerCareer state)
@@ -169,7 +169,7 @@ namespace ESportsClub.Club
                 bool available = i < labels.Length;
                 button.gameObject.SetActive(available);
                 if (available)
-                    button.GetComponentInChildren<Text>(true).text = labels[i];
+                    button.GetComponentInChildren<Text>(true).text = Format(labels[i]);
                 button.interactable = appointment || (i switch
                 {
                     1 => openRoster != null,
@@ -242,7 +242,7 @@ namespace ESportsClub.Club
             close();
         }
 
-        private string Format(string text) => career.Substitute(text).Replace("{base}", "战队基地");
+        private string Format(string text) => career.Substitute(LegacyPlayerCareer.CoachCopy(text));
         private static Text At(Transform origin, string path) => origin.Find(path).GetComponent<Text>();
     }
 }

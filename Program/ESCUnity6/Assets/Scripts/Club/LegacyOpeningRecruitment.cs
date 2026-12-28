@@ -20,8 +20,13 @@ namespace ESportsClub.Club
         [Serializable]
         internal struct Entry
         {
-            public int candidate, wage, length, penalty, fee, matchBonus;
+            public int candidate, wage, length, penalty, fee, matchBonus, seasonBonus;
             public long signedTicks;
+            // Older journals only offered bench contracts, even when the player started immediately.
+            public bool starter;
+            // Existing entries are signings. A refusal uses the same date and seven terms, without a debit.
+            public bool refused;
+            internal Choice Terms => new(wage, length, penalty, fee, matchBonus, starter, seasonBonus);
         }
 
         internal sealed class Candidate
@@ -31,6 +36,8 @@ namespace ESportsClub.Club
             internal readonly DateTime AvailableSince;
             internal readonly DateTime Expires;
             internal readonly (float Current, float Potential)? ScoutKnowledge;
+
+            internal bool AvailableOn(DateTime day) => AvailableSince <= day.Date && Expires > day.Date;
 
             internal Candidate(int sequence, LegacyStarterRoster.Starter player, DateTime availableSince, DateTime expires,
                 (float Current, float Potential)? scoutKnowledge = null)
@@ -45,24 +52,41 @@ namespace ESportsClub.Club
 
         internal readonly struct Choice
         {
-            internal readonly int Wage, Length, Penalty, Fee, MatchBonus;
+            internal readonly int Wage, Length, Penalty, Fee, MatchBonus, SeasonBonus;
+            internal readonly bool Starter;
 
             internal Choice(int wage, int length, int penalty, int fee) : this(wage, length, penalty, fee, 0) { }
 
-            internal Choice(int wage, int length, int penalty, int fee, int matchBonus) =>
-                (Wage, Length, Penalty, Fee, MatchBonus) = (wage, length, penalty, fee, matchBonus);
+            internal Choice(int wage, int length, int penalty, int fee, int matchBonus)
+                : this(wage, length, penalty, fee, matchBonus, false) { }
+
+            internal Choice(int wage, int length, int penalty, int fee, int matchBonus, bool starter)
+                : this(wage, length, penalty, fee, matchBonus, starter, 0) { }
+
+            internal Choice(int wage, int length, int penalty, int fee, int matchBonus, bool starter, int seasonBonus) =>
+                (Wage, Length, Penalty, Fee, MatchBonus, Starter, SeasonBonus) =
+                    (wage, length, penalty, fee, matchBonus, starter, seasonBonus);
+
+            // UIContractPlayerNew and CfgTeamMemberContractAttitude put the promised role first.
+            internal int Option(int clause) => clause switch
+            {
+                0 => Starter ? 0 : 1, 1 => Wage, 2 => Length, 3 => Penalty,
+                4 => Fee, 5 => MatchBonus, 6 => SeasonBonus,
+                _ => throw new ArgumentOutOfRangeException(nameof(clause))
+            };
         }
 
         internal readonly struct Offer
         {
             internal readonly LegacyOpeningContracts.Terms Terms;
-            internal readonly long SigningFee;
+            internal readonly long SigningFee, BaseSalary;
             internal readonly bool Accepted;
 
-            internal Offer(LegacyOpeningContracts.Terms terms, long signingFee, bool accepted)
+            internal Offer(LegacyOpeningContracts.Terms terms, long signingFee, bool accepted, long baseSalary)
             {
                 Terms = terms;
                 SigningFee = signingFee;
+                BaseSalary = baseSalary;
                 Accepted = accepted;
             }
         }
@@ -96,22 +120,36 @@ namespace ESportsClub.Club
             }
 
             internal bool Contains(Choice choice) =>
-                InRange(choice.Wage, 0) && InRange(choice.Length, 1) && InRange(choice.Penalty, 2) && InRange(choice.Fee, 3) && InRange(choice.MatchBonus, 4);
+                InRange(choice.Wage, 0) && InRange(choice.Length, 1) && InRange(choice.Penalty, 2) &&
+                InRange(choice.Fee, 3) && InRange(choice.MatchBonus, 4) && InRange(choice.SeasonBonus, 5);
 
             private bool InRange(int index, int clause) => index >= 0 && index < Choices[clause].Length;
+
+            internal int?[] KnownReactions(LegacyStarterRoster.Starter player, Choice choice, IEnumerable<Choice> refused)
+            {
+                var reactions = new int?[7];
+                foreach (var tried in refused)
+                    for (int clause = 0; clause < reactions.Length; clause++)
+                    {
+                        int option = choice.Option(clause);
+                        if (tried.Option(clause) == option)
+                            reactions[clause] = Math.Sign(satisfaction[player.Growth.ContractAttitudeId][clause][option]);
+                    }
+                return reactions;
+            }
 
             internal int OpeningImpression(Random random) =>
                 LegacyStarterRoster.Next(random, impressionRange[0], impressionRange[1]);
 
             internal Offer Quote(LegacyOpeningContracts contracts, Candidate candidate, DateTime day, Choice choice,
-                float salaryMultiplier) => Quote(contracts, candidate.Player, day, choice, salaryMultiplier, false);
+                float salaryMultiplier) => Quote(contracts, candidate.Player, day, choice, salaryMultiplier, choice.Starter);
 
             internal Offer Quote(LegacyOpeningContracts contracts, LegacyStarterRoster.Starter player, DateTime day,
                 Choice choice, float salaryMultiplier, bool starting)
             {
                 int[][] scores = satisfaction[player.Growth.ContractAttitudeId];
                 int points = scores[0][starting ? 0 : 1] + scores[1][choice.Wage] + scores[2][choice.Length] +
-                    scores[3][choice.Penalty] + scores[4][choice.Fee] + scores[5][choice.MatchBonus] + scores[6][0];
+                    scores[3][choice.Penalty] + scores[4][choice.Fee] + scores[5][choice.MatchBonus] + scores[6][choice.SeasonBonus];
 
                 var initial = contracts.CreatePlayer(player, day);
                 long baseSalary = initial.MonthlySalary;
@@ -122,8 +160,11 @@ namespace ESportsClub.Club
                 bool special = player.TemplateId is 1999999 or 2999999;
                 long fee = choice.Fee == 0 && special ? 0 : Convert.ToInt64(Choices[3][choice.Fee] * baseSalary);
                 long matchBonus = Convert.ToInt64(Choices[4][choice.MatchBonus] * baseSalary);
-                return new Offer(contracts.CreateSignedFreeAgent(day, initial, seasons, salary, penalty, starting, matchBonus), fee, points > 0);
+                return new Offer(contracts.CreateSignedFreeAgent(day, initial, seasons, salary, penalty, starting, matchBonus,
+                    SeasonBonus(baseSalary, choice.SeasonBonus)), fee, points > 0, baseSalary);
             }
+
+            internal long SeasonBonus(long baseSalary, int index) => Convert.ToInt64(Choices[5][index] * baseSalary);
         }
 
         private readonly LegacyOpeningLeague league;
@@ -137,7 +178,7 @@ namespace ESportsClub.Club
         private readonly List<Candidate> undiscoveredYouth = new();
         private readonly HashSet<int> generatedRetirementYouth = new();
         private readonly List<LegacyOpeningLeague.LeagueMember> reserves = new();
-        private readonly List<Entry> signed = new();
+        private readonly List<Entry> journal = new();
         private DateTime marketDay;
         private DateTime openAiDay;
 
@@ -171,11 +212,18 @@ namespace ESportsClub.Club
             Refill(primary, marketDay);
         }
 
+        internal bool WasSigned(Candidate candidate) => HasSigning(candidate.Sequence);
+
+        private bool HasSigning(int sequence) => journal.Any(entry => !entry.refused && entry.candidate == sequence);
+
+        internal bool CanListScoutCandidate(Candidate candidate, DateTime day) =>
+            candidate.AvailableOn(day) && !WasSigned(candidate);
+
         internal IReadOnlyList<Candidate> Market(DateTime day)
         {
             AdvanceThrough(day.Date);
             var offers = PoolForDay(day.Date, league.PublicMarketGrade(day)).Available;
-            var found = league.Scouting.SeekCandidates(day).Where(candidate => !signed.Any(entry => entry.candidate == candidate.Sequence)).ToArray();
+            var found = league.Scouting.SeekCandidates(day).Where(candidate => !WasSigned(candidate)).ToArray();
             return found.Length == 0 ? offers : offers.Concat(found).ToArray();
         }
 
@@ -219,7 +267,7 @@ namespace ESportsClub.Club
             if (openAiDay != day && day >= marketDay)
                 AdvanceThrough(day);
             if (!issuedMarket.TryGetValue(sequence, out var issued) || issued.Candidate.AvailableSince != since ||
-                signed.Any(entry => entry.candidate == sequence))
+                HasSigning(sequence))
                 return null;
             return phased
                 ? since < day && issued.Pool.Grade == grade && issued.Candidate.Expires >= day ? issued.Candidate : null
@@ -332,11 +380,43 @@ namespace ESportsClub.Club
 
         internal bool CanAfford(Offer offer) => league.CanAffordCash(offer.SigningFee);
 
+        private IEnumerable<Entry> Refusals(Candidate candidate, DateTime day)
+        {
+            // EMTeamMember.ContinueContract resets both patience and known terms on TransferDay() == 0.
+            long start = league.GetCareerSeasonStart(day).Ticks;
+            return journal.Where(entry => entry.refused && entry.candidate == candidate.Sequence &&
+                entry.signedTicks >= start && entry.signedTicks <= day.Date.Ticks);
+        }
+
+        internal int OffersLeft(Candidate candidate, DateTime day) =>
+            Math.Max(0, candidate.Player.Growth.Patience - Refusals(candidate, day).Count());
+
+        internal Choice? LastRefusal(Candidate candidate, DateTime day) =>
+            Refusals(candidate, day).Select(entry => (Choice?)entry.Terms).LastOrDefault();
+
+        internal int?[] KnownReactions(Candidate candidate, DateTime day, Choice choice) =>
+            Rules.KnownReactions(candidate.Player, choice, Refusals(candidate, day).Select(entry => entry.Terms));
+
+        private bool CanNegotiate(Candidate candidate, DateTime day, Choice choice) =>
+            league.Stage == LegacyOpeningLeague.OpeningStage.Confirmed && league.RunningMobaDraft == null &&
+            !IsFullOn(day) && candidate != null && Rules.Contains(choice) && day.Date >= marketDay &&
+            OffersLeft(candidate, day) > 0 && Market(day).Contains(candidate);
+
+        internal bool TrySubmitOffer(Candidate candidate, DateTime day, Choice choice)
+        {
+            if (!CanNegotiate(candidate, day, choice))
+                return false;
+            var offer = Quote(candidate, day, choice);
+            if (!CanAfford(offer))
+                return false;
+            if (!offer.Accepted)
+                Record(candidate, day.Date, choice, refused: true);
+            return true;
+        }
+
         internal bool TrySign(Candidate candidate, DateTime day, Choice choice)
         {
-            if (league.Stage != LegacyOpeningLeague.OpeningStage.Confirmed || league.RunningMobaDraft != null ||
-                IsFullOn(day) || candidate == null || !Rules.Contains(choice) || day.Date < marketDay ||
-                !Market(day).Contains(candidate))
+            if (!CanNegotiate(candidate, day, choice))
                 return false;
             var offer = Quote(candidate, day, choice);
             if (!offer.Accepted || !CanAfford(offer) ||
@@ -359,37 +439,81 @@ namespace ESportsClub.Club
                 league.PlayerTeam.Id, player, offer.Terms, 0, player.Growth.Personality, player.Growth.TeamClaims,
                 new Dictionary<int, float>());
             league.RegisterPlayerRecruit(member);
+            if (candidate.ScoutKnowledge.HasValue)
+                league.Scouting.ForgetProspect(member.Id);
             if (issuedMarket.ContainsKey(candidate.Sequence))
                 RemoveAiMarketCandidate(candidate);
             completedSignings.Add(new LegacyOpeningTransferHistory.Entry(member, day, null, offer.SigningFee));
-            signed.Add(new Entry
+            Record(candidate, day, choice, refused: false);
+        }
+
+        private void Record(Candidate candidate, DateTime day, Choice choice, bool refused)
+        {
+            journal.Add(new Entry
             {
-                candidate = candidate.Sequence, signedTicks = day.Ticks,
-                wage = choice.Wage, length = choice.Length, penalty = choice.Penalty, fee = choice.Fee, matchBonus = choice.MatchBonus
+                candidate = candidate.Sequence, signedTicks = day.Ticks, starter = choice.Starter, refused = refused,
+                wage = choice.Wage, length = choice.Length, penalty = choice.Penalty, fee = choice.Fee,
+                matchBonus = choice.MatchBonus, seasonBonus = choice.SeasonBonus
             });
         }
 
         internal void ExchangeReserve(LegacyOpeningLeague.LeagueMember incoming, LegacyOpeningLeague.LeagueMember outgoing) =>
             reserves[reserves.IndexOf(incoming)] = outgoing;
 
-        internal void AddTransferredReserve(LegacyOpeningLeague.LeagueMember member) => reserves.Add(member);
-        internal void RemoveReserve(int memberId) => reserves.RemoveAll(member => member.Id == memberId);
-        internal Entry[] Capture() => signed.ToArray();
+        internal void StartReserve(LegacyOpeningLeague.LeagueMember incoming, int slot)
+        {
+            int index = reserves.IndexOf(incoming);
+            league.PlayerTeam.MobaTactics?.ExchangeReservePreference(slot, index);
+            reserves[index] = league.PlayerTeam.Members[slot];
+        }
+
+        internal void AddTransferredReserve(LegacyOpeningLeague.LeagueMember member)
+        {
+            league.PlayerTeam.MobaTactics?.AddReservePreference();
+            reserves.Add(member);
+        }
+
+        internal void RemoveReserve(int memberId)
+        {
+            int index = reserves.FindIndex(member => member.Id == memberId);
+            if (index < 0)
+                return;
+            league.PlayerTeam.MobaTactics?.RemoveReservePreference(index);
+            reserves.RemoveAt(index);
+        }
+
+        internal void RestoreReserveOrder(int[] ids)
+        {
+            // A departure promotes the first reserve. The final starters alone cannot reconstruct successive swaps.
+            if (ids == null || ids.Length != reserves.Count || ids.Distinct().Count() != ids.Length ||
+                !ids.OrderBy(id => id).SequenceEqual(reserves.Select(member => member.Id).OrderBy(id => id)))
+                throw new InvalidDataException("The saved bench order does not match the registered reserves.");
+            reserves.Sort((left, right) => Array.IndexOf(ids, left.Id).CompareTo(Array.IndexOf(ids, right.Id)));
+        }
+
+        internal Entry[] Capture() => journal.ToArray();
 
         internal void Restore(Entry[] entries, DateTime day)
         {
             if (entries == null || entries.Length == 0)
                 return;
-            if (signed.Count + entries.Length > RosterLimit - LegacyOpeningMobaTactics.StarterCount + league.ReplayedDepartureCapacity(day))
+            if (completedSignings.Count + entries.Count(entry => !entry.refused) >
+                RosterLimit - LegacyOpeningMobaTactics.StarterCount + league.ReplayedDepartureCapacity(day))
                 throw new InvalidDataException("The saved opening roster exceeds the original team limit.");
             foreach (Entry entry in entries)
             {
                 var signedDay = new DateTime(entry.signedTicks);
-                var choice = new Choice(entry.wage, entry.length, entry.penalty, entry.fee, entry.matchBonus);
+                var choice = entry.Terms;
                 if (signedDay < marketDay || signedDay > day || signedDay != signedDay.Date || !Rules.Contains(choice))
                     throw new InvalidDataException("The free-agent signing journal has an invalid date or contract.");
                 var candidate = Market(signedDay).FirstOrDefault(player => player.Sequence == entry.candidate);
-                if (!TrySign(candidate, signedDay, choice))
+                if (entry.refused)
+                {
+                    if (candidate == null || Quote(candidate, signedDay, choice).Accepted ||
+                        !TrySubmitOffer(candidate, signedDay, choice))
+                        throw new InvalidDataException("The saved free-agent refusal could not be restored.");
+                }
+                else if (!TrySign(candidate, signedDay, choice))
                     throw new InvalidDataException("The saved free-agent signing could not be restored.");
             }
         }
@@ -408,7 +532,7 @@ namespace ESportsClub.Club
         internal void RegisterPlayerRecruit(LeagueMember member)
         {
             if (NeedsStartingPlayers)
-                slots[config.PlayerSlotIndex] = PlayerTeam.WithMembers(PlayerTeam.Members.Append(member).ToArray());
+                PlayerSlot = PlayerTeam.WithMembers(PlayerTeam.Members.Append(member).ToArray());
             else
                 Recruitment.AddTransferredReserve(member);
         }
@@ -418,15 +542,15 @@ namespace ESportsClub.Club
 
         internal bool TryStartReserve(LeagueMember incoming, int slot)
         {
-            if (Stage != OpeningStage.Confirmed || RunningMobaDraft != null || !Reserves.Contains(incoming) ||
+            if (Stage != OpeningStage.Confirmed || MobaLineupLocked || !Reserves.Contains(incoming) ||
                 slot < 0 || slot >= PlayerTeam.Members.Count)
                 return false;
 
             var team = PlayerTeam;
             var lineup = team.Members.ToArray();
-            Recruitment.ExchangeReserve(incoming, lineup[slot]);
+            Recruitment.StartReserve(incoming, slot);
             lineup[slot] = incoming;
-            slots[config.PlayerSlotIndex] = team.WithMembers(lineup);
+            PlayerSlot = team.WithMembers(lineup);
             return true;
         }
 

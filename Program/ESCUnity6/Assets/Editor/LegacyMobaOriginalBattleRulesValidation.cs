@@ -32,6 +32,7 @@ public static class LegacyMobaOriginalBattleRulesValidation
         Near(attack.StrongPeriod, 0.3f, "starting strong period");
         Near(attack.Coordination, 0.1f, "original partner");
         Near(attack.SkillCounter, 0, "Dart is favored against Remote Poke");
+        ValidateEntryEffects(rules, master, partner, support, tank, attack);
 
         RaiseAttackChain(master);
         Near(rules.AttackModifiers(master, tank, allies, enemies, null).ChampionRole,
@@ -90,6 +91,34 @@ public static class LegacyMobaOriginalBattleRulesValidation
             -0.045f * 3 - 0.5f, "defender fight-and-retreat damage");
         Check(rules.GetOptions(2, LegacyMobaEventType.Combat, true).Count == 3, "late attacking options omit escape");
         Debug.Log("Original MOBA battle rules validated.");
+    }
+
+    private static void ValidateEntryEffects(LegacyMobaOriginalBattleRules rules, LegacyMobaHeroActor master,
+        LegacyMobaHeroActor partner, LegacyMobaHeroActor support, LegacyMobaHeroActor tank, LegacyMobaAttackModifiers attack)
+    {
+        const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
+        object Read(object owner, string field) => owner.GetType().GetField(field, fields).GetValue(owner);
+        var type = typeof(LegacyMobaOriginalBattleRules).GetNestedType("EntryEffects", BindingFlags.NonPublic);
+        var blue = new[] { master, partner, support };
+        var red = new[] { tank };
+        object Entry(LegacyMobaHeroActor player, LegacyMobaHeroActor[] allies, LegacyMobaHeroActor[] enemies) =>
+            Activator.CreateInstance(type, fields, null, new object[] { rules, player, allies, enemies }, null);
+        var entry = Entry(master, blue, red);
+        Near((float)Read(entry, "Equipment"), attack.Gold, "equipment penalty before any kills");
+        Near((float)Read(entry, "StrongPeriod"), attack.StrongPeriod, "opening power spike");
+        Near((float)Read(entry, "Partners") - (float)Read(entry, "Counters"), attack.Coordination, "opening lineup");
+        Check(((int)Read(entry, "PartnerSlots") & (1 << (int)Role.Top)) != 0, "partner follows the actual top slot");
+        Near((float)Read(attack, "TeammateContribution"), 65 * 80f / 100 / 4 / 0.4f / 100, "support share of carry bonus");
+        var traits = (Array)Read(entry, "Traits");
+        Check(traits.Length == 2 && (string)Read(traits.GetValue(0), "Name") == "Fighters" &&
+            (string)Read(traits.GetValue(1), "Name") == "Master", "keep both original role icons in order");
+        var outgoing = ((int Slot, float Mastery, float Skill, bool Bypass)[])Read(entry, "Matchups");
+        Check(outgoing.Length == 1 && outgoing[0].Slot == 5 + (int)Role.Mid && outgoing[0].Bypass,
+            "use the opposing mid's full lineup index and ignore protection in the correct direction");
+        var incoming = ((int Slot, float Mastery, float Skill, bool Bypass)[])Read(Entry(tank, red, blue), "Matchups");
+        Near(incoming[0].Skill, -0.35f, "equal mastery skill disadvantage");
+        Near(incoming[1].Mastery, -0.35f, "lower mastery disadvantage");
+        Check(!incoming[0].Bypass, "the defender cannot bypass in reverse");
     }
 
     private static LegacyMobaHeroActor MakeHero(LegacyMobaHeroCatalog catalog, int side, Role role, int id,

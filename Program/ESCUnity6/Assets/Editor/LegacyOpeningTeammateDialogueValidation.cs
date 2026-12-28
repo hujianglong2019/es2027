@@ -51,6 +51,25 @@ namespace ESportsClub.Editor
                 return model;
             }
 
+            var later = Restore(state, delivery);
+            Require((bool)InvokeRegionalCup(later, "TryAnswerTeammate", TeammateRequests(later, requester.Id).Single(), 2),
+                "A delayed reply must leave the unmet clause intact.");
+            InvokeRegionalCup(later, "AdvanceThrough", delivery.AddDays(1));
+            later = Restore(later, delivery.AddDays(1));
+            var followUp = InvokeRegionalCup(later, "LineupDialogueFor", requester.Id);
+            Require(!TeammateRequests(later, requester.Id).Any() && followUp != null &&
+                (bool)InvokeRegionalCup(later, "TryAnswerTeammate", followUp, 1) &&
+                !(bool)InvokeRegionalCup(later, "TryAnswerTeammate", followUp, 0),
+                "Reopen the original concern from the member, then lock in a cup promise.");
+            later = Restore(later, delivery.AddDays(1));
+            InvokeRegionalCup(later, "AdvanceThrough", delivery.AddDays(60));
+            Require((bool)InvokeRegionalCup(later, "HasWaitingEmotion", requester.Id) &&
+                InvokeRegionalCup(later, "LineupDialogueFor", requester.Id) == null,
+                "The sixty-day cup window starts on the reply date, not the day the teammate left.");
+            InvokeRegionalCup(later, "AdvanceThrough", delivery.AddDays(61));
+            Require(DialogueField(MoodNotices(later, requester.Id).Single(), "change").ToString() == "BrokenPromise",
+                "A missed cup promise expires once after reload.");
+
             var observing = Restore(state, delivery);
             var restored = TeammateRequests(observing, requester.Id).Single();
             Require((bool)InvokeRegionalCup(observing, "TryAnswerTeammate", restored, 0) &&
@@ -66,7 +85,19 @@ namespace ESportsClub.Editor
                 "The unresolved replacement promise must expire into a distinct anger notice.");
 
             DateTime recruitment = delivery.AddDays(1);
+            int promised = (int)DialogueField(restored, "ClaimId");
+            int other = promised == 140003 ? 140004 : 140003;
+            claimList.SetValue(requester, new[] { other, promised });
+            Require((int)InvokeRegionalCup(observing, "SquadSearchClaim", requester, delivery) == promised,
+                "The current promise takes priority over a different unfulfilled clause.");
             InvokeRegionalCup(league, "RegisterPlayerRecruit", departing);
+            var pending = ((string Caption, bool Angry, bool Waiting, int Days))InvokeRegionalCup(
+                observing, "LineupConcernOn", requester.Id);
+            Require(pending.Waiting && !pending.Angry &&
+                pending.Caption == (string)InvokeRegionalCup(observing, "RenewalPromise", requester, delivery) &&
+                (int)InvokeRegionalCup(observing, "SquadSearchClaim", requester, delivery) == other,
+                "A filled position awaits the next daily check. Further searches target the remaining requirement.");
+            claimList.SetValue(requester, new[] { promised });
             InvokeRegionalCup(observing, "AdvanceThrough", recruitment);
             observing = Restore(observing, recruitment);
             Require(!(bool)InvokeRegionalCup(observing, "HasDiscontent", requester.Id) &&

@@ -93,10 +93,20 @@ namespace ESportsClub.Editor
             var events = new GameObject("Team Relations Test Events", typeof(EventSystem));
             var canvasComponent = canvas.GetComponent<Canvas>();
             canvasComponent.renderMode = RenderMode.ScreenSpaceOverlay;
+            // Match LegacyOpeningLeaguePreview's 1920-wide canvas. Fixed-size authored
+            // panels otherwise land off screen in the 640 x 480 batch Game view.
+            var scaler = canvas.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920, 1080);
+            scaler.matchWidthOrHeight = 0;
             var eventSystem = events.GetComponent<EventSystem>();
+            const string language = "ESC2027.Language";
+            bool hadLanguage = PlayerPrefs.HasKey(language);
+            int previousLanguage = PlayerPrefs.GetInt(language);
             try
             {
                 yield return null;
+                PlayerPrefs.SetInt(language, 0);
                 var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
                 int changed = 0;
                 object view = null;
@@ -151,12 +161,34 @@ namespace ESportsClub.Editor
                 Require((bool)ReadRegionalCup(view, "IsOpen") &&
                     canvas.GetComponentsInChildren<Text>().Count(text => text.name.StartsWith("Team Relation Pair ", StringComparison.Ordinal)) == roster.Length - 1,
                     "The relationship screen must present the current roster's real teammate pairs.");
+                var firstArrow = canvas.GetComponentsInChildren<RectTransform>()
+                    .Single(item => item.name == "Team Relation Arrow 0");
+                float distance = (float)InvokeRegionalCup(model, "RelationValue", roster[1].Id, roster[0].Id);
+                Require(firstArrow.Find("Rects").GetComponentsInChildren<Image>().Length == 1 + (int)(distance / 5) &&
+                    ButtonNamed("Team Graph Member 1").transform.Find("Head/Image/head") != null &&
+                    ButtonNamed("Team Relation Member 0").transform.Find("Relation Portrait/select").gameObject.activeInHierarchy,
+                    "The original graph must use the teammate-to-center distance and the actual selected portrait.");
                 Click("Team Relation Member 1");
                 yield return null;
                 Require(LabelNamed("Selected Relation Member").text == roster[1].Draft.PlayerIdentity.Nickname &&
                     LabelNamed("Selected Relation Status").text.Contains("士气") &&
                     LabelNamed("Selected Relation Status").text.Contains("情绪"),
                     "Changing focus must refresh actual relationship values and morale.");
+                Require(!ButtonNamed("Team Graph Member 1").IsInteractable() &&
+                    ButtonNamed("Team Graph Member 0").IsInteractable(),
+                    "Selecting the roster strip must move the graph focus.");
+                var graphNode = (RectTransform)ButtonNamed("Team Graph Member 1").transform;
+                var viewport = graphNode.GetComponentInParent<ScrollRect>().viewport;
+                Vector2 local = viewport.InverseTransformPoint(graphNode.TransformPoint(graphNode.rect.center));
+                Require(Mathf.Abs(local.x - viewport.rect.center.x) < viewport.rect.width * .22f &&
+                    Mathf.Abs(local.y - viewport.rect.center.y) < viewport.rect.height * .22f &&
+                    graphNode.parent.parent.localScale == Vector3.one,
+                    "The selected portrait must stay near the center without double-scaling the graph.");
+                Click("Team Graph Member 0");
+                yield return null;
+                Require(LabelNamed("Selected Relation Member").text == roster[0].Draft.PlayerIdentity.Nickname &&
+                    ButtonNamed("Team Relation Member 0").transform.Find("Relation Portrait/select").gameObject.activeInHierarchy,
+                    "Selecting a graph portrait must update the roster strip and the player status.");
                 Click("Show Team Activities");
                 yield return null;
                 var planner = canvas.GetComponentsInChildren<RectTransform>().Single(item => item.name == "Original Team Building Planner");
@@ -270,10 +302,32 @@ namespace ESportsClub.Editor
                 Click("Close Team Relations");
                 yield return null;
                 Require(!(bool)ReadRegionalCup(view, "IsOpen"), "Return must close the relationship overlay.");
+
+                // Reuse the existing planner so cached labels cannot mask a stale locale.
+                foreach (int locale in new[] { 1, 0 })
+                {
+                    PlayerPrefs.SetInt(language, locale);
+                    InvokeRegionalCup(view, "Show", archived, finish);
+                    yield return null;
+                    Require(LabelNamed("Selected Relation Status").text.Contains(locale == 1 ? "Morale" : "士气"),
+                        "The same selected player must show morale in the active language.");
+                    Click("Show Team Activities");
+                    yield return null;
+                    var first = scroll.content.Find("Activities/Activity");
+                    Require(first.GetComponentsInChildren<Text>(true).Any(label => label.text == (locale == 1 ? "Relationship" : "关系要求")) &&
+                        first.Find("Name").GetComponent<Text>().text == (locale == 1 ? "Battle royale" : "一起吃鸡"),
+                        "Activity names and original prefab labels must change together.");
+                    Click("Close Team Building Planner");
+                    yield return null;
+                    Click("Close Team Relations");
+                    yield return null;
+                }
                 Debug.Log($"Original coach team building validated: {title}, staff card/hover, original participant rows, file, reload, completion and acknowledged mail. Real Canvas pointer raycasts: {pointer}.");
             }
             finally
             {
+                if (hadLanguage) PlayerPrefs.SetInt(language, previousLanguage);
+                else PlayerPrefs.DeleteKey(language);
                 Object.DestroyImmediate(events);
                 Object.DestroyImmediate(canvas);
             }

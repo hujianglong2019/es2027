@@ -45,7 +45,7 @@ namespace ESportsClub.Club
                     Positions.Count == 0 || Positions.Any(string.IsNullOrEmpty) ||
                     MainFocus.Count == 0 || MainFocus.Count > Effects.Count ||
                     MainFocus.Any(ability => ability < 1 || ability > 5) || MainFocus.Distinct().Count() != MainFocus.Count)
-                    throw new InvalidDataException($"{context} has invalid opening MOBA training data.");
+                    throw new InvalidDataException($"{context} has invalid training data.");
             }
         }
 

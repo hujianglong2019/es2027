@@ -141,14 +141,14 @@ namespace ESportsClub.Club
             GetLeagueMailPostseason(DateTime day, int leagueId)
         {
             int lowest = config.LeagueId, middle = GetMiddleRoster().Config.LeagueId, top = GetTopRoster().Config.LeagueId;
-            if (day < NextSeasonStartDate)
+            if (day < NextSeasonStartDate && !StartsInHigherLeague)
             {
                 var lowerEnd = PromotionPlayoffDate(GetPromotionLeague()).Date;
                 return (lowerEnd, day == lowerEnd ? GetPromotionExchanges(day.AddDays(1)) : Array.Empty<PromotionExchange>(),
                     Array.Empty<PromotionExchange>(), GetPromotionPlayoff());
             }
 
-            var exchanges = GetLeagueMailExchanges(day);
+            var exchanges = day < NextSeasonStartDate ? GetHigherOpeningPlayoffs(day) : GetLeagueMailExchanges(day);
             if (exchanges == null)
                 return (default, Array.Empty<PromotionExchange>(), Array.Empty<PromotionExchange>(), null);
             DateTime close = exchanges.Where(pair => pair.Key == leagueId || pair.Value.LowerLeagueId == leagueId)

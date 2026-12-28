@@ -19,7 +19,7 @@ namespace ESportsClub.Editor
         private const string ProductKey = RunKey + ".Product";
         private const string TestProduct = "ES2027 Title Settings Validation";
         private const string PrefKey = "ESC2027.TitleSettings";
-        private static readonly string[] GamePrefKeys = { "currency", "timeformat", "autosave", "tutorial" };
+        private static readonly string[] GamePrefKeys = { "currency", "timeformat", "autosave", "tutorial", "ESC2027.Language" };
         private const BindingFlags HiddenStatic = BindingFlags.Static | BindingFlags.NonPublic;
         private static IEnumerator test;
 
@@ -129,8 +129,11 @@ namespace ESportsClub.Editor
                         $"The original setting node {node.name} has an unresolved script.");
                 Require(panel.GetComponentsInChildren<Image>(true).Count(image => image.sprite != null) >= 10,
                     "The original shared settings art did not resolve.");
-                Require(!Field<Dropdown>(panel, "_languageConfig").interactable,
-                    "The language selector should reflect the available localization.");
+                var language = Field<Dropdown>(panel, "_languageConfig");
+                Require(language.interactable && language.value == 0 &&
+                    language.options.Select(item => item.text).SequenceEqual(new[] { "简体中文", "English" }),
+                    "Only the two released languages should be selectable.");
+                language.value = 1;
                 CheckGameControls(panel, 0, 1, 0, true);
                 Field<Dropdown>(panel, "_currencyConfig").value = 3;
                 Field<Dropdown>(panel, "_autoSavesConfig").value = 5;
@@ -177,6 +180,8 @@ namespace ESportsClub.Editor
                     "Opening must show the authentic default date and ledger balance.");
                 panel = (GameObject)show.Invoke(null, new object[] { canvas.transform, null, (Action)(() => closed++) });
                 CheckGameControls(panel, 0, 1, 0, true);
+                Require(Field<Dropdown>(panel, "_languageConfig").value == 0, "Cancel must discard the language draft.");
+                Field<Dropdown>(panel, "_languageConfig").value = 1;
                 Field<Dropdown>(panel, "_currencyConfig").value = 1;
                 Field<Dropdown>(panel, "_autoSavesConfig").value = 2;
                 Field<Dropdown>(panel, "_timeFormatConfig").value = 2;
@@ -193,6 +198,10 @@ namespace ESportsClub.Editor
                     "Confirming date and currency must refresh the live home and preserve its ledger.");
                 panel = (GameObject)show.Invoke(null, new object[] { canvas.transform, null, null });
                 CheckGameControls(panel, 1, 2, 2, false);
+                Require(PlayerPrefs.GetInt("ESC2027.Language") == 1 && Field<Dropdown>(panel, "_languageConfig").value == 1 &&
+                    Field<Dropdown>(panel, "_autoSavesConfig").options[2].text == "Every two weeks" &&
+                    panel.GetComponentsInChildren<Text>(true).Any(label => label.text == "Language"),
+                    "Confirmed English must restore both captions and selected options.");
                 ButtonNamed(panel, "Button_Cancel").onClick.Invoke();
                 VerifyOriginalPresentation();
                 VerifyCalendarSchedule();

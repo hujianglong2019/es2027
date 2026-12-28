@@ -17,6 +17,25 @@ namespace ESportsClub.Club
             public int[] weekdays;
             public string name, description;
             public float stress, spirit;
+
+            internal string DisplayName => LegacyTitleGameSettings.English ? EnglishName : name;
+            internal string EnglishServing => (id == 2 ? "a " : "") + EnglishName.ToLowerInvariant();
+
+            private string EnglishName => id switch
+            {
+                1 => "Calming beef noodles",
+                2 => "Deluxe lunch box",
+                3 => "Spicy chicken wings",
+                _ => name
+            };
+
+            internal string DisplayDescription => !LegacyTitleGameSettings.English ? description : id switch
+            {
+                1 => "Takeout noodles with herbs. Greatly reduces stress and slightly lowers spirit.",
+                2 => "A meal for busy days in the city. Moderately reduces stress.",
+                3 => "Glossy red wings with a kick. Slightly boosts spirit.",
+                _ => description
+            };
         }
 
         [Serializable]
@@ -38,6 +57,7 @@ namespace ESportsClub.Club
             JsonUtility.FromJson<RestaurantCatalog>(Resources.Load<TextAsset>("PlayerCareer/FreeTime/restaurant-shops").text).foods);
 
         internal IReadOnlyList<RestaurantFood> Foods => RestaurantFoods.Value;
+        internal static int RestaurantCatalogSize => RestaurantFoods.Value.Length;
         internal bool CanOpenFoodBag => CanVisitFreeTime;
 
         internal bool CanOpenRestaurant(int scene) => RestaurantFor(scene) is { } food && CanTradeAt(food) && FoodStock(food.id) > 0;
@@ -59,7 +79,9 @@ namespace ESportsClub.Club
 
         internal bool TrySellFood(int scene, int id, int quantity)
         {
-            if (quantity <= 0 || RestaurantFor(scene) is not { } restaurant || !CanTradeAt(restaurant) ||
+            bool open = RestaurantFor(scene) is { } restaurant ? CanTradeAt(restaurant) :
+                TrainingShopAt(scene) is { } merchant && CanTradeForTraining(merchant);
+            if (quantity <= 0 || !open ||
                 FoodFor(id) is not { } food || quantity > FoodCount(id))
                 return false;
             return SaveFoodTrade(FoodTrade.Sell, scene, food, quantity);
@@ -67,19 +89,44 @@ namespace ESportsClub.Club
 
         internal bool TryGiftFood(int id, int member)
         {
-            if (!CanOpenFoodBag || FoodFor(id) is not { } food || FoodCount(id) <= 0 ||
-                member != 0 && !Original.roster.Contains(member))
+            if (!CanUseFood(id, member))
                 return false;
-            return SaveFoodTrade(FoodTrade.Gift, 0, food, 1, member);
+            return SaveFoodTrade(FoodTrade.Gift, 0, FoodFor(id), 1, member);
         }
 
+        private bool CanUseFood(int id, int member) => CanOpenFoodBag && FoodFor(id) != null &&
+            FoodCount(id) > 0 && (member == 0 || Original.roster.Contains(member));
+
+        // Preview the same receipt as confirmation, including day order and the recipient's spirit cap.
+        internal (float Stress, float Spirit)? PreviewFoodUse(int id, int member)
+        {
+            if (!CanUseFood(id, member))
+                return null;
+            var next = FoodTradeCheckpoint(FoodTrade.Gift, 0, FoodFor(id), 1, member);
+            float stress = member == 0 ? ThirdEveningBaseStress(next) + LadderAccumulatedStress :
+                TeammateStressWithFood(next, member);
+            return (stress, SpiritWithFood(next, member, FoodSpiritLimit(member)));
+        }
+
+        private float FoodSpiritLimit(int member) =>
+            CareerMatchAttributes(PracticeMember(member), SettledMemberLevel(member)).SpiritLimit;
+
+        internal (float Stress, float Spirit) FoodRecipientStats(int member) =>
+            (MatchOpeningStress(member), MatchOpeningSpirit(member, FoodSpiritLimit(member)));
+
         private bool SaveFoodTrade(FoodTrade trade, int scene, RestaurantFood food, int count, int member = 0)
+        {
+            Commit(FoodTradeCheckpoint(trade, scene, food, count, member), current.node);
+            return true;
+        }
+
+        private Checkpoint FoodTradeCheckpoint(FoodTrade trade, int scene, RestaurantFood food, int count, int member)
         {
             var next = current;
             float delta = 0;
             if (trade == FoodTrade.Gift && food.spirit != 0)
             {
-                float limit = CareerMatchAttributes(PracticeMember(member), SettledMemberLevel(member)).SpiritLimit;
+                float limit = FoodSpiritLimit(member);
                 float before = MatchOpeningSpirit(member, limit);
                 delta = Mathf.Clamp(before + food.spirit, 0f, limit) - before;
             }
@@ -89,8 +136,7 @@ namespace ESportsClub.Club
                 moment = IsNoonFreeTime ? FoodMoment.Noon : current.node == FriendlyCloseNode ? FoodMoment.EveningAfterMatch : FoodMoment.EveningBeforeMatch,
                 spiritDelta = delta, ladderBefore = current.ladder.history?.Length ?? 0
             }).ToArray();
-            Commit(next, current.node);
-            return true;
+            return next;
         }
 
         private bool CanTradeAt(RestaurantFood food) => IsNoonFreeTime && RestaurantOpenOn(food, CareerDayOffset);
@@ -120,6 +166,38 @@ namespace ESportsClub.Club
             FoodReceipts(save).Where(receipt => receipt.trade == FoodTrade.Gift && receipt.member == member &&
                 (receipt.day > matchDay || receipt.day == matchDay && receipt.moment == FoodMoment.EveningAfterMatch));
 
+        private static bool ValidFoodCounter(FoodReceipt receipt)
+        {
+            if (RestaurantFor(receipt.scene) is { } restaurant)
+                return receipt.moment == FoodMoment.Noon && RestaurantOpenOn(restaurant, receipt.day);
+            return receipt.trade == FoodTrade.Sell && (receipt.scene == 1) == (receipt.moment != FoodMoment.Noon) &&
+                TrainingMerchantOn(receipt.scene, receipt.day) != null;
+        }
+
+        private static TrainingShop TrainingMerchantOn(int scene, int day) =>
+            TrainingShops.Value.FirstOrDefault(shop => shop.scene == scene && shop.month == Original.Starts.AddDays(day + 2).Month);
+
+        // Read trait history only after both outings and paid training have been validated.
+        private static bool ValidMerchantSales(Checkpoint save)
+        {
+            foreach (var receipt in FoodReceipts(save))
+            {
+                if (receipt.trade != FoodTrade.Sell || RestaurantFor(receipt.scene) != null)
+                    continue;
+                var shop = TrainingMerchantOn(receipt.scene, receipt.day);
+                if (shop == null)
+                    return false;
+                if (shop.CostsFans)
+                    continue;
+                int trait = shop.requiredTrait;
+                int value = (int)OutingTotal(save, OutingEffect.Trait, trait, receipt.day) -
+                    TrainingShopTraits(save, trait, receipt.day);
+                if (value < TraitLevels[shop.requiredLevel - 1])
+                    return false;
+            }
+            return true;
+        }
+
         private static bool ValidFoodReceipts(Checkpoint save)
         {
             var receipts = FoodReceipts(save);
@@ -148,8 +226,7 @@ namespace ESportsClub.Club
                         return false;
                 }
                 else if (receipt.trade is not (FoodTrade.Buy or FoodTrade.Sell) || receipt.member != 0 || receipt.spiritDelta != 0 ||
-                    receipt.moment != FoodMoment.Noon || RestaurantFor(receipt.scene) is not { } restaurant ||
-                    !RestaurantOpenOn(restaurant, receipt.day))
+                    !ValidFoodCounter(receipt))
                     return false;
                 if (receipt.trade == FoodTrade.Buy)
                 {

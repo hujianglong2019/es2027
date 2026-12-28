@@ -39,6 +39,7 @@ namespace ESportsClub.Simulation
         private const string ResourcePath = "Configuration/LegacyOpening/CfgMOBASimChampions.lua";
         private static readonly Role[] Carries = { Role.Mid, Role.Adc };
         private readonly Dictionary<int, Buff[]> championBuffs = new();
+        private readonly Dictionary<int, Trait[]> championTraits = new();
         private readonly Dictionary<int, string> skillTypes = new();
         private readonly Dictionary<(string Source, string Target), Restraint> restraints = new();
         private readonly Dictionary<(int Period, LegacyMobaEventType Type, bool IsAttacking), IReadOnlyList<LegacyMobaBattleOption>> options = new();
@@ -46,13 +47,13 @@ namespace ESportsClub.Simulation
         private readonly Func<int> gameMinute;
         private readonly bool enableSkillEffects;
 
-        private enum BuffKind
+        internal enum BuffKind
         {
             AttractDamage, IgnoreAttractToPosition, OddEvenDamage, Protect, ProtectPosition, AddDamage, AddDamageByTick,
             AddDamageToPosition
         }
 
-        private readonly struct Buff
+        internal readonly struct Buff
         {
             internal readonly BuffKind Kind;
             internal readonly float Value, AlternateValue;
@@ -67,6 +68,16 @@ namespace ESportsClub.Simulation
             }
 
             internal bool AppliesTo(Role target) => Positions.Length == 0 || Array.IndexOf(Positions, target) >= 0;
+        }
+
+        internal readonly struct Trait
+        {
+            internal readonly string Name;
+            internal readonly int Rank;
+            internal readonly ArraySegment<Buff> Buffs;
+
+            internal Trait(string name, int rank, ArraySegment<Buff> buffs) =>
+                (Name, Rank, Buffs) = (name, rank, buffs);
         }
 
         private readonly struct Restraint
@@ -193,9 +204,13 @@ namespace ESportsClub.Simulation
                 LegacyMobaEventType.Combat => Ability.Teamfight,
                 _ => null
             };
-            float playerAttributes = 0;
+            float playerAttributes = 0, teammate = 0;
             if (ability.HasValue)
-                playerAttributes = (hero.GetAbility(ability.Value) + hero.GetTeammateBoost(ability.Value, allies)) / 0.4f / 100;
+            {
+                float personal = hero.GetAbility(ability.Value);
+                teammate = hero.GetTeammateBoost(ability.Value, allies);
+                playerAttributes = (personal + teammate) / 0.4f / 100;
+            }
 
             float roleBonus = 0;
             int consecutiveAttacks = attacker.ConsecutiveAttacks;
@@ -213,13 +228,58 @@ namespace ESportsClub.Simulation
             foreach (var enemy in enemies)
                 counterBonus += hero.Profile.CounterDamageBonus(enemy.Starter.HeroId);
 
-            var restraint = FindRestraint(attacker, target);
-            int attackerMastery = attacker.Starter.HeroSkillLevel;
-            int targetMastery = target.Starter.HeroSkillLevel;
+            var penalty = AttackPenalties(attacker, target);
             return new LegacyMobaAttackModifiers(playerAttributes, roleBonus, hero.Profile.EconomicDamageBonus(hero.Gold),
                 hero.Profile.StrongPeriodDamageBonus(gameMinute()), partnerBonus - counterBonus,
-                attackerMastery < targetMastery ? restraint.HeroPenalty : 0,
-                attackerMastery == targetMastery ? restraint.HeroPenalty : 0);
+                penalty.Mastery, penalty.Skill, teammate / 0.4f / 100);
+        }
+
+        private (float Mastery, float Skill) AttackPenalties(LegacyMobaFighter attacker, LegacyMobaFighter target)
+        {
+            var restraint = FindRestraint(attacker, target);
+            int mastery = attacker.Starter.HeroSkillLevel, opposing = target.Starter.HeroSkillLevel;
+            return (mastery < opposing ? restraint.HeroPenalty : 0, mastery == opposing ? restraint.HeroPenalty : 0);
+        }
+
+        // UIMobaSimBattleItem.ShowBuff lists the opening lineup. Never use post-kill gold
+        // or a later live party to explain the decision the manager was offered.
+        internal sealed class EntryEffects
+        {
+            internal readonly int Gold, GoldAttack, GoldHealth;
+            internal readonly Trait[] Traits;
+            internal readonly float Equipment, StrongPeriod, Partners, Counters;
+            internal readonly int PartnerSlots, CounterSlots;
+            internal readonly (int Slot, float Mastery, float Skill, bool IgnoresProtection)[] Matchups;
+
+            internal EntryEffects(LegacyMobaOriginalBattleRules rules, LegacyMobaHeroActor hero,
+                LegacyMobaHeroActor[] allies, LegacyMobaHeroActor[] enemies)
+            {
+                Gold = (int)hero.Gold;
+                Traits = rules.championTraits[hero.Starter.HeroId];
+                GoldAttack = hero.SpectatorStats.GoldAttack;
+                GoldHealth = hero.SpectatorStats.GoldHealth;
+                Equipment = hero.Profile.EconomicDamageBonus(hero.Gold);
+                StrongPeriod = hero.Profile.StrongPeriodDamageBonus(rules.gameMinute());
+                foreach (var ally in allies)
+                {
+                    float bonus = hero.Profile.PartnerDamageBonus(ally.Starter.HeroId);
+                    Partners += bonus;
+                    if (bonus != 0)
+                        PartnerSlots |= 1 << (ally.Side * 5 + (int)ally.Role);
+                }
+                Matchups = new (int, float, float, bool)[enemies.Length];
+                for (int i = 0; i < enemies.Length; i++)
+                {
+                    var enemy = enemies[i];
+                    float counter = hero.Profile.CounterDamageBonus(enemy.Starter.HeroId);
+                    Counters += counter;
+                    if (counter != 0)
+                        CounterSlots |= 1 << (enemy.Side * 5 + (int)enemy.Role);
+                    var penalty = rules.AttackPenalties(hero, enemy);
+                    Matchups[i] = (enemy.Side * 5 + (int)enemy.Role, penalty.Mastery, penalty.Skill,
+                        rules.IgnoresProtection(enemy, hero));
+                }
+            }
         }
 
         public LegacyMobaDefenseModifiers DefenseModifiers(LegacyMobaFighter target, LegacyMobaFighter attacker,
@@ -242,10 +302,11 @@ namespace ESportsClub.Simulation
                     if (buff.Kind == BuffKind.Protect)
                         protection += buff.Value;
 
-            bool fullyRestrained = enableSkillEffects &&
-                (target.Starter.HeroSkillLevel < attacker.Starter.HeroSkillLevel || IsSkillRestrained(target, attacker));
-            return new LegacyMobaDefenseModifiers(Math.Min(0.6f, protection), fullyRestrained);
+            return new LegacyMobaDefenseModifiers(Math.Min(0.6f, protection), IgnoresProtection(target, attacker));
         }
+
+        private bool IgnoresProtection(LegacyMobaFighter target, LegacyMobaFighter attacker) =>
+            enableSkillEffects && (target.Starter.HeroSkillLevel < attacker.Starter.HeroSkillLevel || IsSkillRestrained(target, attacker));
 
         public bool IsSkillRestrained(LegacyMobaFighter target, LegacyMobaFighter attacker) =>
             FindRestraint(target, attacker).Applies;
@@ -324,7 +385,18 @@ namespace ESportsClub.Simulation
                         foreach (string text in growth)
                             buffs.Add(ParseBuff(text, strengths[i]));
                     }
-                    championBuffs.Add(hero, buffs.ToArray());
+                    var all = buffs.ToArray();
+                    championBuffs.Add(hero, all);
+                    // Retain the original role boundaries without parsing a second set of effects.
+                    var traits = new Trait[roleNames.Length];
+                    int offset = 0;
+                    for (int i = 0; i < roleNames.Length; i++)
+                    {
+                        int count = roles[roleNames[i]].Length;
+                        traits[i] = new Trait(roleNames[i], strengths[i], new ArraySegment<Buff>(all, offset, count));
+                        offset += count;
+                    }
+                    championTraits.Add(hero, traits);
                 }
             });
         }

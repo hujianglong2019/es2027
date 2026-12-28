@@ -292,7 +292,7 @@ namespace ESportsClub.Club
                 }
             }
 
-            public void Add(LegacyFpsMatchFrame frame, bool includePresentation = true)
+            public void Add(LegacyFpsMatchFrame frame, bool includePresentation = true, bool includeRoundBehavior = false)
             {
                 Add(frame.Round);
                 Add(frame.RoundTick);
@@ -322,6 +322,14 @@ namespace ESportsClub.Club
                     Add(player.Hits);
                     Add(BitConverter.SingleToInt32Bits(player.Damage));
                     Add(BitConverter.SingleToInt32Bits(player.Rating));
+                    if (includeRoundBehavior)
+                    {
+                        Add(player.FacingX);
+                        Add(player.FacingY);
+                        Add(player.PrimaryWeapon.Length);
+                        foreach (char character in player.PrimaryWeapon)
+                            Add(character);
+                    }
                 }
                 foreach (var item in frame.Events)
                 {
@@ -331,6 +339,19 @@ namespace ESportsClub.Club
                     Add((int)item.Kind);
                     Add(item.Side);
                     Add(item.Slot);
+                    if (includeRoundBehavior && item.Kind is LegacyFpsMatchEventKind.WeaponPickedUp or LegacyFpsMatchEventKind.WeaponTransferred)
+                    {
+                        Add(item.X);
+                        Add(item.Y);
+                        if (item.Kind == LegacyFpsMatchEventKind.WeaponTransferred)
+                        {
+                            Add(item.TargetSide);
+                            Add(item.TargetSlot);
+                        }
+                        Add(item.WeaponName.Length);
+                        foreach (char character in item.WeaponName)
+                            Add(character);
+                    }
                 }
             }
         }

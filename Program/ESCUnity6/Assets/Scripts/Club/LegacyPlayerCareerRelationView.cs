@@ -1,0 +1,323 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using ESportsClub.Simulation;
+using UnityEngine;
+using UnityEngine.UI;
+using static ESportsClub.Club.LegacyOpeningScheduleView;
+using static ESportsClub.Club.LegacyTitleGameSettings;
+using Object = UnityEngine.Object;
+using Talent = ESportsClub.Club.LegacyPlayerCareerDraftRules.Talent;
+
+namespace ESportsClub.Club
+{
+    // UICareerNavRelation, UICareerNavRelationItem and UICareerNavRelationTalentItem.
+    internal sealed class LegacyPlayerCareerRelationView
+    {
+        private readonly Transform panel;
+        private readonly ScrollRect contacts, rewards;
+        private readonly Button travel;
+        private readonly Text name, destination, empty;
+        private readonly Action<Talent> inspect;
+        private readonly List<Transform> people = new(), awards = new();
+        private LegacyPlayerCareer career;
+        private int selected;
+
+        internal LegacyPlayerCareerRelationView(Transform navigation, Font font, Action<int> goTo, Action<Talent> inspect)
+        {
+            this.inspect = inspect;
+            panel = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/FreeTime/relation_panel", navigation,
+                "Original Career Relationships", font).transform;
+            foreach (var graphic in panel.GetComponentsInChildren<Graphic>(true))
+                graphic.raycastTarget = false;
+            foreach (var text in panel.GetComponentsInChildren<Text>(true))
+                LegacyPlayerCareerHeroCatalogView.Fit(text);
+            contacts = panel.Find("NPCList").GetComponent<ScrollRect>();
+            rewards = panel.Find("SensibilityList").GetComponent<ScrollRect>();
+            LegacyPlayerCareerHeroCatalogView.EnableScroll(contacts);
+            LegacyPlayerCareerHeroCatalogView.EnableScroll(rewards);
+            name = Label("Career Contact Name", panel, font, "", 32, new Vector2(.018f, .90f), new Vector2(.25f, .99f));
+            empty = Label("Career Relationships Empty", panel, font, "", 30, new Vector2(.18f, .34f), new Vector2(.82f, .66f));
+            travel = LegacyOpeningBusinessView.AddButton("Travel to Career Contact", panel, font, "",
+                new Vector2(.025f, .025f), new Vector2(.245f, .11f), () => goTo(selected));
+            destination = travel.GetComponentInChildren<Text>(true);
+            destination.fontSize = 26;
+            LegacyPlayerCareerHeroCatalogView.Fit(destination);
+        }
+
+        internal void Hide() => panel.gameObject.SetActive(false);
+
+        internal void Show(LegacyPlayerCareer state)
+        {
+            if (career != state)
+                selected = 0;
+            career = state;
+            panel.gameObject.SetActive(true);
+            var known = career.KnownRelationships().ToArray();
+            bool any = known.Length != 0;
+            empty.gameObject.SetActive(!any);
+            empty.text = Localize("外出时与人物交谈，建立关系后可在这里查看奖励。",
+                "Talk to people while out. Once you form a relationship, its rewards will appear here.");
+            foreach (string key in new[] { "Bg", "NPCImage", "NPCImage (1)", "NPCList", "SensibilityList" })
+                panel.Find(key).gameObject.SetActive(any);
+            name.gameObject.SetActive(any);
+            travel.gameObject.SetActive(any);
+            if (!any)
+                return;
+
+            TextAt(panel, "Bg/Title").text = Localize("关系奖励", "Relationship rewards");
+            if (!known.Any(entry => entry.actor.id == selected))
+                selected = known[0].actor.id;
+            ResizeRows(contacts, people, known.Length);
+            for (int i = 0; i < known.Length; i++)
+            {
+                var (actor, relation) = known[i];
+                var row = people[i];
+                row.name = "Career Contact " + actor.id;
+                var button = row.GetComponent<Button>();
+                button.image.raycastTarget = true;
+                button.onClick.RemoveAllListeners();
+                button.onClick.AddListener(() => Select(actor, relation));
+                TextAt(row, "Konwn/Name").text = career.NpcName(actor.id);
+                TextAt(row, "Konwn/Level").text = relation.level.ToString();
+                bool max = relation.level >= actor.maxLevel;
+                TextAt(row, "Konwn/Text").text = max ? Localize("最高级", "Max") :
+                    Localize($"好感 {relation.points}", $"Affinity {relation.points}");
+                SetProgress(row.Find("Konwn/Progress"), relation.points);
+            }
+            ScrollToTop(contacts);
+            int index = Array.FindIndex(known, entry => entry.actor.id == selected);
+            Select(known[index].actor, known[index].relation);
+            if (index > 0)
+                contacts.verticalNormalizedPosition = 1f - (float)index / (known.Length - 1);
+        }
+
+        private static Text TextAt(Transform parent, string path) => parent.Find(path).GetComponent<Text>();
+
+        private static void ScrollToTop(ScrollRect scroll)
+        {
+            scroll.StopMovement();
+            LayoutRebuilder.ForceRebuildLayoutImmediate(scroll.content);
+            scroll.verticalNormalizedPosition = 1;
+        }
+
+        private static void ResizeRows(ScrollRect scroll, List<Transform> rows, int count)
+        {
+            var template = scroll.content.Find("Item");
+            while (rows.Count < count)
+                rows.Add(Object.Instantiate(template, scroll.content, false));
+            for (int i = 0; i < rows.Count; i++)
+                rows[i].gameObject.SetActive(i < count);
+        }
+
+        // Keep both original ten-segment grids. Clip the foreground to the actual saved affinity.
+        private static void SetProgress(Transform progress, int points)
+        {
+            var front = (RectTransform)progress.Find("UIbarFront");
+            var back = (RectTransform)progress.Find("UIbarBG");
+            if (back.childCount == 0)
+            {
+                foreach (var grid in new[] { front, back })
+                {
+                    var layout = grid.GetComponent<GridLayoutGroup>();
+                    layout.constraint = GridLayoutGroup.Constraint.FixedRowCount;
+                    layout.constraintCount = 1;
+                    var segment = progress.Find(grid == front ? "frontItem" : "bgItem");
+                    for (int i = 0; i < 10; i++)
+                        Object.Instantiate(segment, grid, false).gameObject.SetActive(true);
+                }
+            }
+            var bar = front.GetComponent<GridLayoutGroup>();
+            front.sizeDelta = new Vector2((bar.cellSize.x + bar.spacing.x) * points / 10f, back.sizeDelta.y);
+        }
+
+        private void Select(LegacyPlayerCareer.NpcActor actor, LegacyPlayerCareer.NpcRelation relation)
+        {
+            selected = actor.id;
+            foreach (var row in people)
+                row.Find("Select").gameObject.SetActive(row.gameObject.activeSelf && row.name == "Career Contact " + selected);
+            name.text = career.RelationshipName(actor);
+            foreach (string key in new[] { "NPCImage", "NPCImage (1)" })
+                SetPortrait(panel.Find(key), selected);
+            var site = career.RelationshipLocation(selected);
+            travel.interactable = site != null;
+            destination.text = site == null ? Localize("当前时段无法拜访", "Unavailable at this time") :
+                Localize($"前往{site.DisplayName}", $"Go to {site.DisplayName}");
+            var earned = actor.rewards.Where(item => item.level <= relation.level).ToArray();
+            ResizeRows(rewards, awards, earned.Length);
+            for (int i = 0; i < earned.Length; i++)
+                ShowReward(awards[i], earned[i]);
+            ScrollToTop(rewards);
+        }
+
+        internal static void SetPortrait(Transform portrait, int id)
+        {
+            string path = id switch
+            {
+                16 => "PlayerCareer/Coach/portrait",
+                15 => "PlayerCareer/CoachScout/scout_silhouette",
+                13 or 22 or 26 => $"PlayerCareer/FreeTime/actor_{id}",
+                _ => $"PlayerCareer/Qualifier/actor_{id}"
+            };
+            var texture = Resources.Load<Texture2D>(path);
+            var original = portrait.GetComponent<Image>();
+            original.enabled = false;
+            var art = portrait.GetComponentInChildren<RawImage>(true);
+            if (art == null)
+            {
+                var image = Rect("Portrait", portrait, Vector2.zero, Vector2.one);
+                art = image.gameObject.AddComponent<RawImage>();
+                art.color = original.color;
+                art.raycastTarget = false;
+                image.gameObject.AddComponent<AspectRatioFitter>().aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+            }
+            art.enabled = texture != null;
+            art.texture = texture;
+            if (texture != null)
+                art.GetComponent<AspectRatioFitter>().aspectRatio = (float)texture.width / texture.height;
+        }
+
+        internal static string TalentDetails(Talent talent)
+        {
+            string requirement = LegacyPlayerCareer.TalentRequirement(talent);
+            string result = (requirement.Length > 0 ? requirement + " · " : "") +
+                Localize($"消耗 {talent.cost} 精神", $"Spirit cost {talent.cost}");
+            if (LegacyCareerChessBoard.ManualTalentReach((uint)talent.id) is { } reach)
+                result += "\n" + Localize("手操 · ", "Manual · ") + LegacyCareerChessView.TalentScope(reach.Target) + " · " +
+                    LegacyCareerChessView.ReachText(reach.Range, reach.Area);
+            return result;
+        }
+
+        private void ShowReward(Transform row, LegacyPlayerCareer.NpcReward reward)
+        {
+            row.name = "Career Relationship Reward " + reward.level;
+            TextAt(row, "Level").text = reward.level.ToString();
+            var title = TextAt(row, "Name");
+            var description = TextAt(row, "Desc");
+            var button = row.GetComponent<Button>();
+            if (button == null)
+            {
+                var hit = row.gameObject.AddComponent<Image>();
+                hit.color = Color.clear;
+                button = row.gameObject.AddComponent<Button>();
+                button.targetGraphic = hit;
+            }
+            button.onClick.RemoveAllListeners();
+            button.interactable = false;
+            string award = LegacyPlayerCareer.NpcAwardName(reward);
+            if (reward.talent == 0)
+            {
+                title.text = Localize("属性强化", "Attribute bonus");
+                description.text = award;
+            }
+            else if (LegacyPlayerCareerDraftRules.AuthoredRelationTalent((uint)reward.talent) is { } talent)
+            {
+                title.text = Localize($"天赋 · {award}", $"Talent · {award}");
+                description.text = TalentDetails(talent) + Localize("\n查看适用英雄与效果 →", "\nView compatible heroes and effects →");
+                button.interactable = true;
+                button.onClick.AddListener(() => inspect(talent));
+            }
+            else
+            {
+                title.text = Localize($"技巧效果 · {award}", $"Skill effect · {award}");
+                description.text = LegacyPlayerCareer.ResearchRules.effects.First(effect => effect.id == reward.talent).DisplayDescription;
+            }
+        }
+    }
+
+    // The rank is already committed when RaiseLevel pauses the dialogue, including after a reload.
+    internal sealed class LegacyPlayerCareerRelationResult
+    {
+        private readonly RectTransform root, frame;
+        private readonly Transform panel;
+        private readonly Button next;
+        private readonly Action advance;
+        private LegacyPlayerCareer career;
+        private int level, npc;
+
+        internal LegacyPlayerCareerRelationResult(Transform parent, Font font, Action advance)
+        {
+            this.advance = advance;
+            root = Rect("Career Relationship Result", parent, Vector2.zero, Vector2.one);
+            root.gameObject.AddComponent<Image>().color = Color.clear;
+            frame = Rect("Career Relationship Frame", root, Vector2.one * .5f, Vector2.one * .5f);
+            frame.sizeDelta = new Vector2(1920, 1080);
+            panel = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/FreeTime/relation_result", frame,
+                "Original Career Relationship Result", font).transform;
+            panel.gameObject.SetActive(true);
+            foreach (var graphic in panel.GetComponentsInChildren<Graphic>(true))
+                graphic.raycastTarget = false;
+            foreach (var text in panel.GetComponentsInChildren<Text>(true))
+                LegacyPlayerCareerHeroCatalogView.Fit(text);
+            next = panel.Find("Bottom/BtnContinue").GetComponent<Button>();
+            next.gameObject.SetActive(true);
+            next.name = "Advance Free Time Dialogue";
+            next.image.raycastTarget = true;
+            next.onClick.AddListener(Continue);
+            var rect = (RectTransform)next.transform;
+            rect.anchorMin = rect.anchorMax = Vector2.one * .5f;
+            rect.anchoredPosition = new Vector2(0, -482);
+            rect.sizeDelta = new Vector2(310, 70);
+            ((RectTransform)rect.Find("Image")).sizeDelta = new Vector2(86, 40);
+            ((RectTransform)rect.Find("Text")).sizeDelta = new Vector2(82, 34);
+        }
+
+        internal bool Visible => root.gameObject.activeInHierarchy;
+        internal void Hide() => root.gameObject.SetActive(false);
+        internal void Resize()
+        {
+            var size = root.rect.size;
+            if (size.x > 0 && size.y > 0)
+                frame.localScale = Vector3.one * Mathf.Min(size.x / 1920f, size.y / 1080f);
+        }
+
+        internal void Continue()
+        {
+            if (Visible && career.PendingRelationshipLevel == level && career.PendingRelationshipActor?.id == npc)
+                advance();
+        }
+
+        internal void Show(LegacyPlayerCareer state, LegacyPlayerCareer.NpcActor actor)
+        {
+            career = state;
+            npc = actor.id;
+            level = career.PendingRelationshipLevel;
+            root.SetAsLastSibling();
+            root.gameObject.SetActive(true);
+            Resize();
+            LegacyPlayerCareerRelationView.SetPortrait(panel.Find("Content/Image"), npc);
+            Text At(string path) => panel.Find(path).GetComponent<Text>();
+            At("Top/Title").text = Localize("关系", "Relationships");
+            At("Content/LevelUp/Text").text = level == 1 ? Localize("建立了新的关系", "New relationship") :
+                Localize("关系等级提升", "Relationship leveled up");
+            At("Content/LevelUp/Tag/Text (5)").text = career.RelationshipName(actor);
+            At("Content/LevelUp/Heart/Text (4)").text = Localize($"等级 {level}", $"Lv. {level}");
+            next.transform.Find("Text").GetComponent<Text>().text = Localize("空格", "Space");
+            next.transform.Find("Text (1)").GetComponent<Text>().text = Localize("继续", "Continue");
+            var reward = actor.rewards.FirstOrDefault(item => item.level == level);
+            panel.Find("Content/GetTalent").gameObject.SetActive(reward != null);
+            if (reward == null)
+                return;
+            var title = At("Content/GetTalent/Text (2)");
+            var name = At("Content/GetTalent/Text (1)");
+            var description = At("Content/GetTalent/Text (3)");
+            string award = LegacyPlayerCareer.NpcAwardName(reward);
+            name.gameObject.SetActive(reward.talent != 0);
+            description.gameObject.SetActive(reward.talent != 0);
+            name.text = award;
+            if (reward.talent == 0)
+                title.text = award;
+            else if (LegacyPlayerCareerDraftRules.AuthoredRelationTalent((uint)reward.talent) is { } talent)
+            {
+                title.text = Localize("获得新天赋", "New talent");
+                description.text = LegacyPlayerCareerRelationView.TalentDetails(talent) +
+                    Localize("\n外出时点关系奖励，查看适用英雄与效果。", "\nWhile out, select the reward in Relationships to preview heroes and effects.");
+            }
+            else
+            {
+                title.text = Localize("解锁新技巧效果", "Skill effect unlocked");
+                description.text = LegacyPlayerCareer.ResearchRules.effects.First(effect => effect.id == reward.talent).DisplayDescription;
+            }
+        }
+    }
+}

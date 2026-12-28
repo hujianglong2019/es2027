@@ -22,11 +22,12 @@ namespace ESportsClub.Club
             public Kind kind;
             public long amount;
             public string title;
+            public long endorsementTicks;
 
             internal DateTime Day => new(dateTicks);
 
             internal Entry(DateTime day, Kind kind, long amount, string title) =>
-                (dateTicks, this.kind, this.amount, this.title) = (day.Date.Ticks, kind, amount, title);
+                (dateTicks, this.kind, this.amount, this.title, endorsementTicks) = (day.Date.Ticks, kind, amount, title, 0);
         }
 
         [Serializable]
@@ -81,19 +82,21 @@ namespace ESportsClub.Club
             Kind.Transfer => "转会与签约",
             Kind.DiplomacyExpense => "外交支出",
             Kind.MediaExpense => "媒体宣传",
-            Kind.ProductRevenue => "周边收入",
+            Kind.ProductRevenue => "投资与代言",
             Kind.TransferIncome => "转会收入",
             Kind.Treatment => "选手治疗",
             Kind.MatchRevenue => "比赛收入",
             _ => throw new ArgumentOutOfRangeException(nameof(kind))
         };
 
-        internal void Record(DateTime day, Kind kind, long amount, string title)
+        internal void Record(DateTime day, Kind kind, long amount, string title) =>
+            RecordEntry(new Entry(day, kind, amount, title));
+
+        internal void RecordEntry(Entry entry)
         {
-            if (amount == 0)
+            if (entry.amount == 0)
                 return;
-            var entry = new Entry(day, kind, amount, title);
-            if (!Valid(entry, day))
+            if (!Valid(entry, entry.Day))
                 throw new ArgumentException("Invalid cash movement.");
             entries.Add(entry);
         }
@@ -154,6 +157,13 @@ namespace ESportsClub.Club
                         saved.legacyDayTicks % TimeSpan.TicksPerDay != 0) ||
                     !Comparable(archived).SequenceEqual(Comparable(entries)))
                     throw new InvalidDataException("The finance journal does not match settled club operations.");
+                // A 204 report is unique per due date. Old journals lack this link and retain their original order.
+                var reports = entries.Where(entry => entry.endorsementTicks != 0).ToDictionary(entry => entry.endorsementTicks);
+                foreach (var entry in archived)
+                    if (entry.endorsementTicks != 0 && (!reports.Remove(entry.endorsementTicks, out var posted) ||
+                        posted.dateTicks != entry.dateTicks || posted.kind != entry.kind ||
+                        posted.amount != entry.amount || posted.title != entry.title))
+                        throw new InvalidDataException("Invalid endorsement report in the finance journal.");
                 entries.Clear();
                 entries.AddRange(archived);
                 legacyBalance = saved.legacyBalance;
@@ -192,13 +202,16 @@ namespace ESportsClub.Club
             return true;
         }
 
-        internal void PostCash(DateTime day, Kind kind, long amount, string title)
+        internal void PostCash(DateTime day, Kind kind, long amount, string title) =>
+            PostCashEntry(new LegacyOpeningFinanceLedger.Entry(day, kind, amount, title));
+
+        internal void PostCashEntry(LegacyOpeningFinanceLedger.Entry entry)
         {
-            long total = checked(Balance + amount);
-            FinanceLedger.Record(day, kind, amount, title);
+            long total = checked(Balance + entry.amount);
+            FinanceLedger.RecordEntry(entry);
             Balance = total;
-            if (amount != 0 && !IsReplayingFinance && Stage == OpeningStage.Confirmed)
-                FinanceLedger.CheckForFinanceWarning(day);
+            if (entry.amount != 0 && !IsReplayingFinance && Stage == OpeningStage.Confirmed)
+                FinanceLedger.CheckForFinanceWarning(entry.Day);
         }
 
         internal bool TryPostDiplomacyCash(DateTime day, string title, long debit, long credit)

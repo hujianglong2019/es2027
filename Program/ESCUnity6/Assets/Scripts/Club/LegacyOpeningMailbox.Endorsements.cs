@@ -1,4 +1,5 @@
 using System;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -17,10 +18,17 @@ namespace ESportsClub.Club
         private readonly List<Transform> endorsementRows = new();
         private RectTransform endorsementPaper;
         private ScrollRect endorsementScroll;
-        private Button confirmEndorsement;
+        private Text endorsementSummary;
+        private Button confirmEndorsement, nextEndorsement, locateEndorsement, endorsementLedger, backToCupSponsors;
+        private bool allowEndorsementActions;
         private Receipt selectedEndorsement;
 
         internal event Action EndorsementMailChanged;
+        internal event Action<Receipt> EndorsementPaymentsRequested;
+        internal Action RestoreEndorsementSource { get; set; }
+        internal Action ReturnToCupSponsors { get; private set; }
+        internal event Func<Receipt, Action, bool> EndorsementLedgerRequested;
+        internal event Func<Receipt, int, Action, bool> RepeatEndorsementRequested;
 
         private void RefreshEndorsementGroups()
         {
@@ -37,12 +45,13 @@ namespace ESportsClub.Club
                     group.name = $"Endorsement Result Mail 204 {receipt.Day:yyyyMMdd}";
                     var row = (RectTransform)group.transform;
                     row.anchorMin = row.anchorMax = row.pivot = Vector2.up;
-                    group.Initialize("投资代言", () => OpenEndorsementResult(receipt));
+                    group.Initialize(Localize("投资代言", "Endorsements"), () => OpenEndorsementResult(receipt));
                     endorsementGroups.Add(receipt, group);
                 }
 
                 string date = receipt.Day == currentDate.Date ? todayLabel :
                     string.Format(CultureInfo.InvariantCulture, daysAgoFormat, (currentDate - receipt.Day).Days);
+                group.SetCategoryLabel(Localize("投资代言", "Endorsements"));
                 group.gameObject.SetActive(true);
                 group.Show(true, date, LegacyOpeningEndorsements.Subject, SecretaryName, SecretaryPortrait);
                 group.SetReadState(receipt.read, selected: false);
@@ -67,10 +76,13 @@ namespace ESportsClub.Club
                     continue;
                 var line = receipt.lines[i];
                 var plan = league.Endorsements.PlanFor(line);
-                TextLabel(row, "description", plan.member == 0 ? "投资已完成" :
-                    $"{plan.nickname}为以下商品进行了代言第{(receipt.Day - plan.Start).Days / 7}期");
-                TextLabel(row, "result/title", "投资代言结果");
-                TextLabel(row, "result/payback", "收入回报");
+                string source = plan.member == 0 ? Localize("投资", "Investment") :
+                    Localize($"{plan.nickname} · 代言", $"{plan.nickname} · Endorsement");
+                TextLabel(row, "description", source + Localize($" · 第 {line.installment}/{plan.Product.Periods} 期",
+                    $" · Payment {line.installment}/{plan.Product.Periods}") +
+                    Localize(" · 开始 ", " · Started ") + FormatDate(plan.Start));
+                TextLabel(row, "result/title", Localize("投资代言结果", "Business results"));
+                TextLabel(row, "result/payback", Localize("本期金额", "This payment"));
                 TextLabel(row, "result/payback/value", Money(plan.Product.Installment));
                 var body = row.Find("ProductItem");
                 PaintProduct(body.Find("Active"), plan.Product);
@@ -87,8 +99,8 @@ namespace ESportsClub.Club
             if (league.Settings.IsEmailAutoConfirmed(Email.ClubEndorsementResult))
                 changed |= league.Endorsements.TryClaim(receipt, currentDate);
             endorsementPaper.gameObject.SetActive(true);
-            ResetFinanceMailScroll(endorsementScroll);
             RefreshEndorsementConfirmation();
+            ResetFinanceMailScroll(endorsementScroll);
             if (changed)
                 EndorsementMailChanged?.Invoke();
         }
@@ -113,14 +125,82 @@ namespace ESportsClub.Club
             float width = endorsementPaper.rect.width;
             if (width > 0f && width < body.rect.width)
                 body.localScale = Vector3.one * (width / body.rect.width);
-            body.Find("msg").GetComponent<Text>().text = "";
-            endorsementRows.Add(body.Find("Items/item"));
+            endorsementSummary = body.Find("msg").GetComponent<Text>();
+            endorsementSummary.text = "";
+            endorsementSummary.resizeTextForBestFit = true;
+            endorsementSummary.resizeTextMinSize = 14;
+            endorsementSummary.resizeTextMaxSize = 20;
+            var template = body.Find("Items/item");
+            endorsementRows.Add(template);
+            foreach (var text in template.GetComponentsInChildren<Text>(true))
+            {
+                text.supportRichText = false;
+                text.resizeTextForBestFit = true;
+                text.resizeTextMinSize = 13;
+                text.resizeTextMaxSize = Mathf.Clamp(text.fontSize, 16, 22);
+            }
+            // Reuse the product action below the payment, leaving the original cost and portrait intact.
+            var repeat = (RectTransform)template.Find("ProductItem/Active/Buy/BtnBuy");
+            repeat.SetParent(template.Find("result"), false);
+            repeat.name = "Repeat Report Plan";
+            repeat.anchoredPosition = new Vector2(399, -38);
+            repeat.sizeDelta = new Vector2(202, 36);
+            var label = repeat.Find("Text").GetComponent<Text>();
+            label.resizeTextForBestFit = true;
+            label.resizeTextMinSize = 14;
+            label.resizeTextMaxSize = 20;
             confirmEndorsement = CreateFinanceMailConfirmation(endorsementPaper, "Confirm Endorsement Result", ClaimEndorsement);
+            endorsementLedger = ReportButton("Open Endorsement Ledger", 0);
+            endorsementLedger.onClick.AddListener(OpenEndorsementLedger);
+            locateEndorsement = ReportButton("Locate Endorsement Payments", 1);
+            locateEndorsement.onClick.AddListener(() =>
+            {
+                if (selectedEndorsement != null)
+                    EndorsementPaymentsRequested?.Invoke(selectedEndorsement);
+            });
+            nextEndorsement = ReportButton("Next Unclaimed Endorsement", 2);
+            nextEndorsement.onClick.AddListener(() =>
+            {
+                if (NextEndorsement() is { } next && endorsementGroups.TryGetValue(next, out var group))
+                    group.Open();
+            });
+            backToCupSponsors = ReportButton("Return To Match Sponsors", 3);
+            backToCupSponsors.onClick.AddListener(() =>
+            {
+                var resume = ReturnToCupSponsors;
+                if (resume == null || !backToCupSponsors.isActiveAndEnabled)
+                    return;
+                LegacyTitleSettingsView.PlayClick();
+                gameObject.SetActive(false);
+                resume();
+            });
+        }
+
+        private Button ReportButton(string name, int column)
+        {
+            var button = Instantiate(confirmEndorsement, confirmEndorsement.transform.parent, false);
+            button.name = name;
+            button.onClick.RemoveAllListeners();
+            ((RectTransform)button.transform).anchoredPosition -= new Vector2(column * 180, 0);
+            button.transform.GetChild(1).gameObject.SetActive(false);
+            var caption = button.transform.GetChild(0).GetComponent<Text>();
+            caption.resizeTextMinSize = 14;
+            caption.resizeTextMaxSize = 19;
+            caption.resizeTextForBestFit = true;
+            return button;
+        }
+
+        private Receipt NextEndorsement()
+        {
+            if (selectedEndorsement == null || selectedEndorsement.Pending)
+                return null;
+            return league.Endorsements.Visible(currentDate).Where(item => item.Pending)
+                .OrderBy(item => item.Day).FirstOrDefault();
         }
 
         private void ClaimEndorsement()
         {
-            if (!league.Endorsements.TryClaim(selectedEndorsement, currentDate))
+            if (!confirmEndorsement.isActiveAndEnabled || !league.Endorsements.TryClaim(selectedEndorsement, currentDate))
                 return;
             RefreshEndorsementConfirmation();
             EndorsementMailChanged?.Invoke();
@@ -128,9 +208,93 @@ namespace ESportsClub.Club
 
         private void RefreshEndorsementConfirmation()
         {
+            string status = selectedEndorsement.Pending ? Localize("待领取", "Unclaimed") :
+                Localize("已入账 ", "Paid ") + FormatDate(new DateTime(selectedEndorsement.paid));
+            endorsementSummary.text = Localize("到期 ", "Due ") + FormatDate(selectedEndorsement.Day) +
+                Localize(" · 本封合计 ", " · Report total ") + Money(league.Endorsements.Total(selectedEndorsement)) +
+                " · " + status;
             SetFinanceMailConfirmation(confirmEndorsement, selectedEndorsement.Pending);
+            bool paid = !selectedEndorsement.Pending && allowEndorsementActions;
+            bool ledger = paid && EndorsementLedgerRequested != null;
+            confirmEndorsement.gameObject.SetActive(!ledger);
+            endorsementLedger.gameObject.SetActive(ledger);
+            endorsementLedger.transform.GetChild(0).GetComponent<Text>().text = Localize("查看流水", "View transaction");
+            bool available = league.Endorsements.FreeSlot(currentDate) >= 0;
+            for (int i = 0; i < selectedEndorsement.lines.Length; i++)
+            {
+                var button = endorsementRows[i].Find("result/Repeat Report Plan").GetComponent<Button>();
+                button.gameObject.SetActive(paid && RepeatEndorsementRequested != null);
+                if (!button.gameObject.activeSelf)
+                    continue;
+                bool ready = league.Endorsements.RepeatProduct(selectedEndorsement, i, currentDate) != null;
+                button.interactable = available && ready;
+                button.GetComponentInChildren<Text>(true).text = !ready ? Localize("同款进行中", "Plan active") :
+                    available ? Localize("再次安排", "Plan again") : Localize("无空位", "No free slots");
+                int index = i;
+                button.onClick.RemoveAllListeners();
+                button.onClick.AddListener(() =>
+                {
+                    if (!button.isActiveAndEnabled || !button.IsInteractable() || selectedEndorsement is not { Pending: false } report)
+                        return;
+                    LegacyTitleSettingsView.PlayClick();
+                    if (RepeatEndorsementRequested?.Invoke(report, index, EndorsementReturn(report)) != true)
+                        RefreshEndorsementConfirmation();
+                });
+            }
+            locateEndorsement.gameObject.SetActive(EndorsementPaymentsRequested != null);
+            locateEndorsement.transform.GetChild(0).GetComponent<Text>().text = Localize("定位期款", "Find payments");
+            backToCupSponsors.gameObject.SetActive(ReturnToCupSponsors != null);
+            backToCupSponsors.transform.GetChild(0).GetComponent<Text>().text =
+                Localize("返回杯赛赞助", "Back to cup sponsors");
+            nextEndorsement.gameObject.SetActive(NextEndorsement() != null);
+            nextEndorsement.transform.GetChild(0).GetComponent<Text>().text =
+                league.Settings.IsEmailAutoConfirmed(Email.ClubEndorsementResult)
+                    ? Localize("打开并领取下一封", "Collect next report")
+                    : Localize("下一封待领", "Next unclaimed");
+            confirmEndorsement.transform.GetChild(0).GetComponent<Text>().text = selectedEndorsement.Pending
+                ? Localize("领取款项", "Collect") : Localize("已入账", "Paid");
             endorsementGroups[selectedEndorsement].SetReadState(read: true, selected: true);
             RefreshUnreadCount();
+        }
+
+        private Action EndorsementReturn(Receipt report)
+        {
+            int filter = category.value;
+            var origin = returnToSponsor;
+            var source = RestoreEndorsementSource;
+            var cup = ReturnToCupSponsors;
+            bool cupLedger = allowCupLedger;
+            float scroll = endorsementScroll.verticalNormalizedPosition;
+            float inbox = list.verticalNormalizedPosition;
+            return () =>
+            {
+                gameObject.SetActive(true);
+                transform.SetAsLastSibling();
+                SetPreparationOverlay(cup != null);
+                returnToSponsor = origin;
+                RestoreEndorsementSource = source;
+                ReturnToCupSponsors = cup;
+                allowCupLedger = cupLedger;
+                allowEndorsementActions = true;
+                category.SetValueWithoutNotify(filter);
+                RefreshInbox(false, endorsement: report);
+                list.verticalNormalizedPosition = inbox;
+                endorsementScroll.verticalNormalizedPosition = scroll;
+            };
+        }
+
+        private void OpenEndorsementLedger()
+        {
+            if (!endorsementLedger.isActiveAndEnabled || !allowEndorsementActions ||
+                selectedEndorsement is not { Pending: false } report || EndorsementLedgerRequested == null)
+                return;
+            var resume = EndorsementReturn(report);
+            if (!EndorsementLedgerRequested(report, resume))
+            {
+                resume();
+                endorsementSummary.text += "\n" + CupLedgerUnavailable;
+                ResetFinanceMailScroll(endorsementScroll);
+            }
         }
 
         private void HideEndorsementMail()

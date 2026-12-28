@@ -47,10 +47,33 @@ namespace ESportsClub.Editor
                 Require((bool)Read(cup, "Entered"), "The May mailbox must enter the actual Shanghai group bracket.");
                 Invoke(home, "OpenSchedule");
                 Click(home, "Open Club Cup");
+                Click(home, "Cup Overview Tab");
+                var entrants = home.GetComponentsInChildren<Button>().Where(button => button.name.StartsWith("Cup Entrant ")).ToArray();
+                Require(entrants.Length == 16, "The two groups must share a complete draw.");
+                var other = entrants.First(button => button.transform.Find("RankItem/Fixtures").GetComponent<Text>().text.Contains("A 组"));
+                string club = other.transform.Find("RankItem/ClubIcon/name").GetComponent<Text>().text;
+                Click(home, other.name);
+                var records = home.GetComponentsInChildren<Transform>().Where(item => item.name.StartsWith("Cup Record ")).ToArray();
+                Require(records.Length == 7 && records.All(item =>
+                    item.Find("System").GetComponent<Text>().text.Contains("A 组") &&
+                    (item.Find("Club1Icon/name").GetComponent<Text>().text == club ||
+                     item.Find("Club2Icon/name").GetComponent<Text>().text == club)),
+                    "A non-player group must expose all seven fixtures for the selected club.");
+                Click(home, "Cup Player Matches");
+                Click(home, "Cup Next Page");
+                Require(home.GetComponentsInChildren<Transform>().Count(item => item.name.StartsWith("Cup Record ")) == 8,
+                    "All fixtures must page through the actual group games.");
                 Click(home, "Cup Group B");
                 Require(home.GetComponentsInChildren<Text>().Count(text => text.name == "Match Details") == 8 &&
                     home.GetComponentsInChildren<Text>().Any(text => text.name == "Match Details" && text.text.Contains("本队")),
                     "The club cup view must show all eight members of Shanghai group B.");
+                Click(home, "Cup Group Fixtures");
+                Require(home.GetComponentsInChildren<Transform>().Where(item => item.name.StartsWith("Cup Record "))
+                    .Count(item => item.Find("System").GetComponent<Text>().text.Contains("B 组")) == 8,
+                    "The group B table opens only group B fixtures.");
+                Click(home, "Cup Group Fixtures");
+                Require(home.GetComponentsInChildren<Text>().Count(text => text.name == "Match Details") == 8,
+                    "Returning to the table restores the standings.");
                 Click(home, "Close Club Cup");
 
                 var groupSchedule = Enumerate(cup, "Matches");

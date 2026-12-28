@@ -18,7 +18,7 @@ namespace ESportsClub.Club
             var identity = member.PlayerIdentity;
             position.text = lane;
             nickname.richText = false;
-            nickname.text = injured ? identity.Nickname + " · 伤病" : identity.Nickname;
+            nickname.text = injured ? identity.Nickname + LegacyTitleGameSettings.Localize(" · 伤病", " · Injured") : identity.Nickname;
             face.Show(identity.Figure, identity.CustomFigure);
             stars.Show(member.GetPotentialRating(magnification), member.GetOverallRating(magnification));
             if (showEndurance)

@@ -18,11 +18,25 @@ namespace ESportsClub.Club
             portrait.sprite = image;
             if (heroName != null)
                 heroName.text = displayName;
+            levelLabel.resizeTextForBestFit = true;
+            levelLabel.resizeTextMinSize = 11;
+            levelLabel.resizeTextMaxSize = levelLabel.fontSize;
             levelLabel.text = mastery;
             levelFrame.color = color;
             foreach (var graphic in levelBackground.GetComponentsInChildren<Image>(true))
                 graphic.color = color;
             gameObject.SetActive(true);
+        }
+
+        internal static LegacyOpeningMobaDraftHero BindSwapChoice(Transform item)
+        {
+            var icon = item.Find("HeroIcon");
+            var view = icon.gameObject.AddComponent<LegacyOpeningMobaDraftHero>();
+            view.portrait = icon.Find("Icon").GetComponent<Image>();
+            view.levelBackground = icon.Find("Bg").GetComponent<Image>();
+            view.levelFrame = icon.Find("Bg/BgKuang").GetComponent<Image>();
+            view.levelLabel = icon.Find("TextLevel").GetComponent<Text>();
+            return view;
         }
 
         internal void BindChoice(Action<int> choose)

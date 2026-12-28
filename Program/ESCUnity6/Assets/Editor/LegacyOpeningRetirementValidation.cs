@@ -52,7 +52,12 @@ namespace ESportsClub.Editor
             var reserves = (System.Collections.Generic.IReadOnlyList<LegacyOpeningLeague.LeagueMember>)RetireProperty(league, "Reserves");
             var member = reserves.Single(item => item.Id == id);
             int slot = Array.FindIndex(RetirementLineup(league), player => player.Draft.Positions[0] == position);
-            Require(slot >= 0 && (bool)InvokeRetirement(league, "TryStartReserve", member, slot),
+            Require(slot >= 0, "The retiring veteran needs a matching starter.");
+            LegacyOpeningMobaTactics Tactics(LegacyOpeningLeague state) =>
+                ((LegacyOpeningLeague.LeagueTeam)RetireProperty(state, "PlayerTeam")).MobaTactics;
+            var promoted = RetirementLineup(league)[slot];
+            var returningPicks = Tactics(league).GetPickPreferences(slot).ToArray();
+            Require((bool)InvokeRetirement(league, "TryStartReserve", member, slot),
                 "The fixture must start a veteran alongside a same-position replacement.");
             InvokeRetirement(league, "ReplaceTrainingMember", member, 0f, new float[member.Draft.Abilities.Count], member.Draft.Endurance);
             var payroll = RetireProperty(league, "Payroll");
@@ -71,6 +76,10 @@ namespace ESportsClub.Editor
 
             var livePayroll = ((IEnumerable)InvokeRetirement(payroll, "Capture")).Cast<object>().Single();
             var (restored, day) = Reload(league, window);
+            Require(RetirementLineup(restored)[4].Id == promoted.Id &&
+                Tactics(league).GetPickPreferences(4).SequenceEqual(returningPicks) &&
+                Tactics(restored).GetPickPreferences(4).SequenceEqual(returningPicks),
+                "The first reserve keeps their personal picks when promoted after retirement.");
             var savedPayroll = ((IEnumerable)InvokeRetirement(RetireProperty(restored, "Payroll"), "Capture")).Cast<object>().Single();
             Require(JsonUtility.ToJson(livePayroll) == JsonUtility.ToJson(savedPayroll),
                 "Retirement must preserve a payroll statement issued while the player was active.");
@@ -142,6 +151,9 @@ namespace ESportsClub.Editor
 
         private static void ValidateRetirementTable(LegacyOpeningLeague league, object members, int memberId)
         {
+            const string language = "ESC2027.Language";
+            bool existed = PlayerPrefs.HasKey(language);
+            int previous = PlayerPrefs.GetInt(language);
             var panel = new GameObject("Retirement Table Test", typeof(RectTransform));
             try
             {
@@ -157,8 +169,16 @@ namespace ESportsClub.Editor
                 {
                     (RectTransform)panel.transform, league, Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"), "退役名单", open
                 }, null);
-                InvokeRetirement(table, "Show", members);
                 var content = panel.transform.GetChild(0);
+                foreach (int value in new[] { 1, 0 })
+                {
+                    PlayerPrefs.SetInt(language, value);
+                    InvokeRetirement(table, "Show", members);
+                    Require(content.Find("title/age").GetComponent<UnityEngine.UI.Text>().text == (value == 1 ? "Age" : "年龄") &&
+                        content.Find("TeamMember").GetChild(1).Find("state").GetComponent<UnityEngine.UI.Text>().text ==
+                            (value == 1 ? "Retired" : "退役"),
+                        "Retirement headings and reused rows must follow language changes.");
+                }
                 var sorted = content.Find("title/age");
                 sorted.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
                 var row = (RectTransform)content.Find("TeamMember").GetChild(1);
@@ -170,6 +190,10 @@ namespace ESportsClub.Editor
             }
             finally
             {
+                if (existed)
+                    PlayerPrefs.SetInt(language, previous);
+                else
+                    PlayerPrefs.DeleteKey(language);
                 UnityEngine.Object.DestroyImmediate(panel);
             }
         }

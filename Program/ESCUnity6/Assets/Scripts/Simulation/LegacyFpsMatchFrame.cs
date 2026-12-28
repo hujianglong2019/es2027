@@ -8,8 +8,13 @@ namespace ESportsClub.Simulation
         public int MemberId { get; }
         public string Nickname { get; }
         public IReadOnlyList<float> Abilities { get; }
+        public float OverallRating { get; }
+        public float Ak47CriticalBonus { get; }
+        // Presentation only. Older recordings contain just the aggregate bonus.
+        public IReadOnlyList<int> SkillIds { get; }
 
-        public LegacyFpsStarter(int memberId, string nickname, IReadOnlyList<float> abilities)
+        public LegacyFpsStarter(int memberId, string nickname, IReadOnlyList<float> abilities, float? overallRating = null,
+            float ak47CriticalBonus = 0f, int[] skillIds = null)
         {
             if (abilities == null || abilities.Count != 5)
                 throw new ArgumentException("FPS starters require the five original game abilities.", nameof(abilities));
@@ -17,18 +22,28 @@ namespace ESportsClub.Simulation
             MemberId = memberId;
             Nickname = nickname ?? "";
             var values = new float[abilities.Count];
+            double sum = 0;
             for (int index = 0; index < values.Length; index++)
             {
                 float ability = abilities[index];
                 if (float.IsNaN(ability) || float.IsInfinity(ability))
                     throw new ArgumentException("FPS abilities must be finite.", nameof(abilities));
                 values[index] = ability;
+                sum += ability;
             }
             Abilities = Array.AsReadOnly(values);
+            OverallRating = overallRating ?? (float)(sum / values.Length);
+            if (!float.IsFinite(OverallRating))
+                throw new ArgumentException("The FPS overall rating must be finite.", nameof(overallRating));
+            if (!float.IsFinite(ak47CriticalBonus) || ak47CriticalBonus < 0f)
+                throw new ArgumentOutOfRangeException(nameof(ak47CriticalBonus));
+            Ak47CriticalBonus = ak47CriticalBonus;
+            SkillIds = skillIds == null || skillIds.Length == 0
+                ? Array.Empty<int>() : Array.AsReadOnly((int[])skillIds.Clone());
         }
     }
 
-    public enum LegacyFpsRulesVersion { V1 = 1, V2 = 2, V3 = 3, V4 = 4 }
+    public enum LegacyFpsRulesVersion { V1 = 1, V2 = 2, V3 = 3, V4 = 4, V5 = 5, V6 = 6, V7 = 7, V8 = 8, V9 = 9, V10 = 10, V11 = 11, V12 = 12, V13 = 13, V14 = 14, V15 = 15, V16 = 16, V17 = 17, V18 = 18 }
 
     public sealed class LegacyFpsMatchInput
     {
@@ -37,6 +52,8 @@ namespace ESportsClub.Simulation
         public int MapId { get; }
         public bool FirstOnDefense { get; }
         public bool IncludesKnifeRound { get; }
+        public int FirstForceBuyTendency { get; }
+        public int SecondForceBuyTendency { get; }
         public IReadOnlyList<LegacyFpsStarter> First { get; }
         public IReadOnlyList<LegacyFpsStarter> Second { get; }
         public int? FirstDefenseTacticId { get; }
@@ -49,7 +66,8 @@ namespace ESportsClub.Simulation
             int? firstDefenseTacticId = null, int? firstOffenseTacticId = null,
             int? secondDefenseTacticId = null, int? secondOffenseTacticId = null,
             int mapId = LegacyFpsBattlefield.DefaultMapId, IReadOnlyList<LegacyFpsTacticRating> tacticRatings = null,
-            bool firstOnDefense = true, bool includesKnifeRound = false, LegacyFpsRulesVersion rules = LegacyFpsRulesVersion.V1)
+            bool firstOnDefense = true, bool includesKnifeRound = false, LegacyFpsRulesVersion rules = LegacyFpsRulesVersion.V1,
+            int firstForceBuyTendency = 2, int secondForceBuyTendency = 2)
         {
             if (!Supports(rules))
                 throw new ArgumentOutOfRangeException(nameof(rules));
@@ -58,6 +76,10 @@ namespace ESportsClub.Simulation
             MapId = LegacyFpsBattlefield.GetMapDefinition(mapId).MapId;
             FirstOnDefense = firstOnDefense;
             IncludesKnifeRound = includesKnifeRound;
+            if (firstForceBuyTendency is < 0 or > 5 || secondForceBuyTendency is < 0 or > 5)
+                throw new ArgumentException("Invalid FPS force-buy tendency.");
+            FirstForceBuyTendency = firstForceBuyTendency;
+            SecondForceBuyTendency = secondForceBuyTendency;
             First = Copy(first);
             Second = Copy(second);
             FirstDefenseTacticId = firstDefenseTacticId;
@@ -68,7 +90,7 @@ namespace ESportsClub.Simulation
         }
 
         internal static bool Supports(LegacyFpsRulesVersion rules) =>
-            rules is LegacyFpsRulesVersion.V1 or LegacyFpsRulesVersion.V2 or LegacyFpsRulesVersion.V3 or LegacyFpsRulesVersion.V4;
+            rules is >= LegacyFpsRulesVersion.V1 and <= LegacyFpsRulesVersion.V18;
 
         private static IReadOnlyList<LegacyFpsStarter> Copy(IReadOnlyList<LegacyFpsStarter> team)
         {
@@ -88,7 +110,7 @@ namespace ESportsClub.Simulation
     }
 
     public enum LegacyFpsRoundReason { Elimination, TimeExpired, BombExploded, BombDefused }
-    public enum LegacyFpsMatchEventKind { Shot, Kill, BombPlanted, BombDefused, BombExploded, TacticApplied, UtilityLanded, WeaponPurchased, BombPlantStarted, BombDefuseStarted }
+    public enum LegacyFpsMatchEventKind { Shot, Kill, BombPlanted, BombDefused, BombExploded, TacticApplied, UtilityLanded, WeaponPurchased, BombPlantStarted, BombDefuseStarted, WeaponPickedUp, WeaponTransferred }
     // These values are the authored map action IDs.
     public enum LegacyFpsUtility { Flashbang = 2, Grenade = 3, Smoke = 4 }
 
@@ -100,6 +122,8 @@ namespace ESportsClub.Simulation
         public string Nickname { get; }
         public int X { get; }
         public int Y { get; }
+        public int FacingX { get; }
+        public int FacingY { get; }
         public int Health { get; }
         public int Money { get; }
         public int Kills { get; }
@@ -108,6 +132,9 @@ namespace ESportsClub.Simulation
         public string PrimaryWeapon { get; }
         public string SecondaryWeapon { get; }
         public int Armor { get; }
+        // The original game-stat counter can outlive the item at the side switch.
+        // Use Armor for protection and inventory, ArmorStat for raw match reports.
+        public int ArmorStat { get; }
         public bool HasHelmet { get; }
         public bool HasDefuseKit { get; }
         public int RoundSpend { get; }
@@ -117,6 +144,8 @@ namespace ESportsClub.Simulation
         public bool HasGrenade { get; }
         public bool HasSmoke { get; }
         public int Shots { get; }
+        public int AwpShots { get; }
+        public int AwpHits { get; }
         public int Hits { get; }
         public int Headshots { get; }
         public int HeadshotKills { get; }
@@ -127,7 +156,8 @@ namespace ESportsClub.Simulation
         internal LegacyFpsPlayerFrame(int side, int slot, LegacyFpsStarter starter, int x, int y, int health,
             int money, int kills, int deaths, int assists, string primaryWeapon, string secondaryWeapon,
             int armor, bool hasHelmet, bool hasDefuseKit, int roundSpend, int totalSpend, int equipmentValue, int shots, int hits,
-            int headshots, int headshotKills, float damage, float rating, int flashbangs, bool hasGrenade, bool hasSmoke)
+            int awpShots, int awpHits, int headshots, int headshotKills, float damage, float rating, int flashbangs, bool hasGrenade, bool hasSmoke,
+            int facingX, int facingY, int? armorStat = null)
         {
             Side = side;
             Slot = slot;
@@ -135,6 +165,8 @@ namespace ESportsClub.Simulation
             Nickname = starter.Nickname;
             X = x;
             Y = y;
+            FacingX = facingX;
+            FacingY = facingY;
             Health = health;
             Money = money;
             Kills = kills;
@@ -143,6 +175,7 @@ namespace ESportsClub.Simulation
             PrimaryWeapon = primaryWeapon;
             SecondaryWeapon = secondaryWeapon;
             Armor = armor;
+            ArmorStat = armorStat ?? armor;
             HasHelmet = hasHelmet;
             HasDefuseKit = hasDefuseKit;
             RoundSpend = roundSpend;
@@ -152,6 +185,8 @@ namespace ESportsClub.Simulation
             HasGrenade = hasGrenade;
             HasSmoke = hasSmoke;
             Shots = shots;
+            AwpShots = awpShots;
+            AwpHits = awpHits;
             Hits = hits;
             Headshots = headshots;
             HeadshotKills = headshotKills;
@@ -163,6 +198,9 @@ namespace ESportsClub.Simulation
     public sealed class LegacyFpsMatchEvent
     {
         public LegacyFpsMatchEventKind Kind { get; }
+        internal bool IsBombEvent => Kind is LegacyFpsMatchEventKind.BombPlantStarted or
+            LegacyFpsMatchEventKind.BombPlanted or LegacyFpsMatchEventKind.BombDefuseStarted or
+            LegacyFpsMatchEventKind.BombDefused or LegacyFpsMatchEventKind.BombExploded;
         public int Side { get; }
         public int Slot { get; }
         public int X { get; }
@@ -174,11 +212,12 @@ namespace ESportsClub.Simulation
         public int TargetX { get; }
         public int TargetY { get; }
         public bool HitTarget { get; }
+        public bool HeadshotKill { get; }
         public LegacyFpsUtility? Utility { get; }
 
         internal LegacyFpsMatchEvent(LegacyFpsMatchEventKind kind, int side, int slot, int x, int y,
             int targetSide = -1, int targetSlot = -1, LegacyFpsTacticCommand plan = null, string weaponName = null,
-            int targetX = -1, int targetY = -1, bool hitTarget = false, LegacyFpsUtility? utility = null)
+            int targetX = -1, int targetY = -1, bool hitTarget = false, LegacyFpsUtility? utility = null, bool headshotKill = false)
         {
             Kind = kind;
             Side = side;
@@ -192,12 +231,24 @@ namespace ESportsClub.Simulation
             TargetX = targetX;
             TargetY = targetY;
             HitTarget = hitTarget;
+            HeadshotKill = headshotKill;
             Utility = utility;
         }
     }
 
+    internal readonly struct LegacyFpsStartingUtility
+    {
+        internal readonly int Flashbangs, Grenades, Smokes;
+        internal int Total => Flashbangs + Grenades + Smokes;
+
+        internal LegacyFpsStartingUtility(int flashes, bool grenade, bool smoke) =>
+            (Flashbangs, Grenades, Smokes) = (flashes, grenade ? 1 : 0, smoke ? 1 : 0);
+    }
+
     public sealed class LegacyFpsRoundResult
     {
+        private readonly LegacyFpsStartingUtility[,] startingUtility;
+        internal LegacyFpsStartingUtility StartingUtility(int side, int slot) => startingUtility[side, slot];
         public int Round { get; }
         public int WinnerSide { get; }
         public int FirstScore { get; }
@@ -216,8 +267,9 @@ namespace ESportsClub.Simulation
         internal LegacyFpsRoundResult(int round, int winnerSide, int firstScore, int secondScore,
             int overtime, bool firstOnDefense, LegacyFpsRoundReason reason, float firstStartingEquipment,
             float secondStartingEquipment, int mvpSlot, int mvpKills, LegacyFpsMatchEventKind? mvpObjective,
-            float? firstTacticPower, float? secondTacticPower)
+            float? firstTacticPower, float? secondTacticPower, LegacyFpsStartingUtility[,] startingUtility)
         {
+            this.startingUtility = startingUtility;
             Round = round;
             WinnerSide = winnerSide;
             FirstScore = firstScore;
@@ -268,11 +320,17 @@ namespace ESportsClub.Simulation
         public string FirstTactic { get; }
         public string SecondTactic { get; }
 
+        private readonly LegacyFpsPurchaseReceipt firstReceipt, secondReceipt;
+        internal LegacyFpsPurchaseReceipt RoundReceipt(int side) => side == 0 ? firstReceipt : secondReceipt;
+
         internal LegacyFpsMatchFrame(int round, int roundTick, int ticksRemaining, int firstScore, int secondScore,
             int overtime, bool firstOnDefense, bool bombPlanted, int bombX, int bombY, int? winnerSide,
             LegacyFpsRoundResult lastRound, LegacyFpsPlayerFrame[] players, LegacyFpsMatchEvent[] events,
-            string firstTactic, string secondTactic, LegacyFpsBombAction? bombAction)
+            string firstTactic, string secondTactic, LegacyFpsBombAction? bombAction,
+            LegacyFpsPurchaseReceipt firstReceipt, LegacyFpsPurchaseReceipt secondReceipt)
         {
+            this.firstReceipt = firstReceipt;
+            this.secondReceipt = secondReceipt;
             BombAction = bombAction;
             Round = round;
             RoundTick = roundTick;

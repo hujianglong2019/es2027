@@ -1,0 +1,426 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+using ESportsClub.Simulation;
+using UnityEngine;
+using UnityEngine.UI;
+using static ESportsClub.Club.LegacyTitleGameSettings;
+using Option = ESportsClub.Simulation.LegacyMobaBattleOptionKind;
+using Battle = ESportsClub.Simulation.LegacyMobaNativeRuntime.Battle;
+using BattleCard = ESportsClub.Club.LegacyOpeningMobaSpectatorDetails.BattleCard;
+
+namespace ESportsClub.Club
+{
+    internal sealed partial class LegacyOpeningMobaSpectatorView
+    {
+        internal static string BattleName(Option kind) => kind switch
+        {
+            Option.Fight => Localize("正面交战", "Fight"),
+            Option.GiveUp => Localize("放弃进攻", "Call off attack"),
+            Option.Escape => Localize("撤退", "Retreat"),
+            Option.FightAndEscape => Localize("边打边撤", "Fighting retreat"),
+            Option.FullOutput => Localize("全力输出", "All-out attack"),
+            Option.CounterAttack => Localize("防守反击", "Counterattack"),
+            _ => throw new ArgumentOutOfRangeException(nameof(kind))
+        };
+
+        internal static string BattleEffect(LegacyMobaBattleOption choice, int retreat, float? escapeChance = null)
+        {
+            string Rounds(int n) => n == 1 ? "1 round" : $"{n} rounds";
+            int first = choice.FirstRounds, second = choice.SecondRounds;
+            string a = choice.FirstValue.ToString("0%"), b = choice.SecondValue.ToString("0%");
+            return choice.Kind switch
+            {
+                Option.Fight => Localize("正常交战，不追加指令加成。", "Fight with no extra modifiers from this order."),
+                Option.GiveUp => Localize("取消本次进攻，比赛继续。", "Skip this attack and continue the game."),
+                Option.Escape when escapeChance.HasValue => Localize($"撤退成功率 {escapeChance.Value:0%}。失败则正常交战。",
+                    $"{escapeChance.Value:0%} chance to escape. If it fails, fight normally."),
+                Option.Escape => Localize("撤退失败，正常交战。", "Escape failed. Fighting normally."),
+                Option.FightAndEscape when retreat == 0 => Localize("立即撤退，无需交战。", "Withdraw immediately without fighting."),
+                Option.FightAndEscape => Localize($"全队伤害加成 −{a}，坚持 {retreat} 回合后撤退。",
+                    $"Team damage bonus drops by {a}. Survive {Rounds(retreat)} to withdraw."),
+                Option.FullOutput => Localize($"前 {first} 回合，中单与 ADC 优先攻击敌方双核的概率 +{a}。本次交锋全队保护 −{b}。",
+                    $"Mid and ADC gain +{a} chance to target enemy carries for {Rounds(first)}. Team protection −{b} this battle."),
+                Option.CounterAttack => Localize($"前 {first} 回合，上单和中单吸引攻击的概率 +{a}。前 {second} 回合全队伤害加成 −{b}。",
+                    $"Top and Mid gain +{a} chance to draw attacks for {Rounds(first)}. Team damage bonus −{b} for {Rounds(second)}."),
+                _ => throw new ArgumentOutOfRangeException(nameof(choice))
+            };
+        }
+
+        private RectTransform BattlePanel(RectTransform overlay, string name, string resource, string panelName)
+        {
+            setPlaybackControls(false);
+            tacticsButton.interactable = false;
+            var cover = Rect(name, overlay, 0, 1, 0, 1);
+            cover.gameObject.AddComponent<Image>().color = new Color(0, 0, 0, .67f);
+            var panel = UnityEngine.Object.Instantiate(Resources.Load<RectTransform>("UI/Club/" + resource), cover, false);
+            panel.name = panelName;
+            panel.anchorMin = panel.anchorMax = Vector2.one * .5f;
+            panel.sizeDelta = new Vector2(1920, 1080);
+            if (overlay.rect.width > 0 && overlay.rect.height > 0)
+                panel.localScale = Vector3.one * Mathf.Min(overlay.rect.width / 1920, overlay.rect.height / 1080);
+            foreach (var label in panel.GetComponentsInChildren<Text>(true))
+            {
+                label.font = battleFont;
+                label.supportRichText = false;
+                label.resizeTextMaxSize = label.fontSize;
+                label.resizeTextMinSize = 13;
+                label.resizeTextForBestFit = true;
+                label.alignment = TextAnchor.MiddleCenter;
+                label.horizontalOverflow = HorizontalWrapMode.Wrap;
+                label.verticalOverflow = VerticalWrapMode.Truncate;
+            }
+            return panel;
+        }
+
+        private void ShowBattleHero(Transform icon, int slot, string label)
+        {
+            var color = LegacyOpeningMobaPickSelector.MasteryColor(Mathf.Clamp(mastery[slot], 0, 5));
+            icon.Find("Bg").GetComponent<Image>().color = color;
+            icon.Find("Bg/BgKuang").GetComponent<Image>().color = color;
+            icon.Find("TextLevel").GetComponent<Text>().text = label;
+            var image = icon.Find("Icon").GetComponent<Image>();
+            image.sprite = portraits[slot];
+            image.preserveAspect = true;
+        }
+
+        private void OpenBattle(RectTransform overlay, LegacyOpeningLeague league, Battle battle)
+        {
+            var panel = BattlePanel(overlay, "Battle Orders", "moba_battle_choice", "BeginPanel");
+            var cover = panel.parent;
+            var id = battle.Identity;
+            var title = panel.Find("Text").GetComponent<Text>();
+            title.text = FormatTime(id.tick * LegacyMobaMatchClock.SecondsPerTick) + " · " + LaneName(id.lane) +
+                EventName(id.type) + (id.side == 0 ? Localize(" · 我方进攻", " · Attacking") : Localize(" · 我方防守", " · Defending"));
+            Text Caption(string name, Vector2 position, Vector2 size)
+            {
+                var text = UnityEngine.Object.Instantiate(title, panel, false);
+                text.name = name;
+                text.color = TextColor;
+                text.rectTransform.anchorMin = text.rectTransform.anchorMax = Vector2.one * .5f;
+                text.rectTransform.anchoredPosition = position;
+                text.rectTransform.sizeDelta = size;
+                text.fontSize = text.resizeTextMaxSize = 20;
+                text.resizeTextMinSize = 16;
+                return text;
+            }
+
+            var info = Caption("Combatant", new Vector2(0, 0), new Vector2(153, 376));
+            var copy = Resources.Load<LegacyOpeningMobaDraftBoard>("UI/Club/moba_active_draft");
+            var participant = new BattleCard(details, panel, 552);
+            var template = Resources.Load<RectTransform>("UI/Club/moba_battle_result").Find("BuffDetail");
+            var effects = UnityEngine.Object.Instantiate((RectTransform)template, panel, false);
+            effects.name = "BuffDetail";
+            effects.gameObject.SetActive(false);
+            foreach (var graphic in effects.GetComponentsInChildren<Graphic>(true))
+                graphic.raycastTarget = false;
+            var heading = effects.Find("Title").GetComponent<Text>();
+            var content = effects.Find("Content").GetComponent<Text>();
+            foreach (var label in new[] { heading, content })
+            {
+                label.font = battleFont;
+                label.supportRichText = false;
+                label.resizeTextMaxSize = label.fontSize;
+                label.resizeTextMinSize = 13;
+                label.resizeTextForBestFit = true;
+                label.horizontalOverflow = HorizontalWrapMode.Wrap;
+                label.verticalOverflow = VerticalWrapMode.Truncate;
+            }
+            heading.alignment = TextAnchor.MiddleCenter;
+            content.alignment = TextAnchor.MiddleLeft;
+            Action pinned = null;
+            GameObject highlight = null;
+            for (int side = 0; side < 2; side++)
+            {
+                var team = panel.Find(side == 0 ? "Champions/Self" : "Champions/Op");
+                team.GetComponent<Text>().text = teamNames[side];
+                var heroes = battle.Teams[side];
+                for (int i = 0; i < 5; i++)
+                {
+                    var card = team.Find(i == 0 ? "Champion" : $"Champion ({i})");
+                    card.gameObject.SetActive(i < heroes.Length);
+                    if (i >= heroes.Length)
+                        continue;
+                    var hero = heroes[i];
+                    var starter = hero.Starter;
+                    int slot = side * LegacyOpeningMobaTactics.StarterCount + (int)hero.Role;
+                    var icon = card.Find("HeroIcon");
+                    ShowBattleHero(icon, slot, playerNames[slot]);
+                    card.Find("Level").GetComponent<Text>().text = $"Lv.{hero.ChampionLevel}";
+                    card.Find("HP/sVlue").localScale = new Vector3(Mathf.Clamp01(hero.CurrentHealth / hero.MaximumHealth), 1, 1);
+                    var selected = icon.Find("select").gameObject;
+                    selected.SetActive(false);
+                    void Inspect()
+                    {
+                        if (highlight != null)
+                            highlight.SetActive(false);
+                        highlight = selected;
+                        selected.SetActive(true);
+                        string skill = starter.SelectedSkillEffectId == 0 ? Localize("未装备技巧", "No skill equipped") :
+                            copy.Localize(league.DevelopmentRules.GetSkillNameKey(starter.SelectedSkillEffectId));
+                        if (starter.SelectedSkillEffectId != 0 && starter.ActiveSkillEffectId == 0)
+                            skill += Localize("\n士气较差，未生效", "\nInactive due to low morale");
+                        string name = copy.Localize(league.DevelopmentRules.GetChampion(starter.HeroId).NameKey);
+                        string health = $"{Mathf.Max(0, Mathf.CeilToInt(hero.CurrentHealth))}/{Mathf.CeilToInt(hero.MaximumHealth)}";
+                        info.text = $"{playerNames[slot]}\n{name}\n\n" +
+                            Localize($"生命值\n{health}\n攻击力 {(int)hero.GetAttack()}\n熟练度 {starter.HeroSkillLevel}",
+                                $"HP\n{health}\nAttack {(int)hero.GetAttack()}\nMastery {starter.HeroSkillLevel}") +
+                            "\n\n" + skill;
+                    }
+                    void PreviewPlayer()
+                    {
+                        participant.Show(slot, hero.ChampionLevel, hero.CurrentHealth, hero.MaximumHealth);
+                        effects.anchoredPosition = new Vector2(slot < 5 ? 552 : -552, 60);
+                        heading.text = playerNames[slot] + Localize(" · 交锋前", " · Before battle");
+                        content.text = LegacyOpeningMobaBattlePlayback.Preview(battle.Effects[slot], playerNames);
+                        effects.gameObject.SetActive(true);
+                    }
+                    void Pin()
+                    {
+                        Inspect();
+                        bool clear = playback.PinnedBattlePlayer == slot + 1;
+                        pinned = clear ? null : PreviewPlayer;
+                        playback.PinPendingPlayer(clear ? 0 : slot + 1);
+                        RestoreCard();
+                    }
+                    BattleCard.Bind(icon, PreviewPlayer, RestoreCard, Pin);
+                    if (highlight == null || playback.PinnedBattlePlayer == slot + 1)
+                        Inspect();
+                    if (playback.PinnedBattlePlayer == slot + 1)
+                        pinned = PreviewPlayer;
+                }
+            }
+            void RestoreCard()
+            {
+                if (pinned == null)
+                {
+                    participant.Hide();
+                    effects.gameObject.SetActive(false);
+                }
+                else
+                    pinned();
+            }
+            RestoreCard();
+
+            var description = Caption("Effect", new Vector2(0, -232), new Vector2(632, 64));
+            description.text = Localize("悬停头像查看选手与交锋前的对位效果，点击固定或取消固定。选择指令查看效果。",
+                "Hover over a portrait for stats and matchups. Click to pin or unpin. Select an order to preview its effect.");
+            var confirm = UnityEngine.Object.Instantiate(gameResult, panel, false);
+            confirm.name = "Confirm";
+            var submit = (RectTransform)confirm.transform;
+            submit.anchorMin = submit.anchorMax = Vector2.one * .5f;
+            submit.anchoredPosition = new Vector2(0, -375);
+            confirm.gameObject.SetActive(true);
+            confirm.interactable = false;
+            SetCaption(confirm, Localize("执行指令", "Issue order"));
+            int selection = -1;
+            confirm.onClick.AddListener(() =>
+            {
+                if (selection < 0 || playback.BattleIndex >= 0)
+                    return;
+                playback.ChooseBattle(selection);
+                cover.gameObject.SetActive(false);
+                UnityEngine.Object.Destroy(cover.gameObject);
+            });
+
+            var row = (RectTransform)panel.Find("Options/OptionItem");
+            row.anchorMin = Vector2.zero;
+            row.anchorMax = Vector2.one;
+            row.offsetMin = row.offsetMax = Vector2.zero;
+            foreach (Transform child in row)
+                child.gameObject.SetActive(false);
+            float width = 629f / battle.Options.Count;
+            Text chosen = null;
+            for (int i = 0; i < battle.Options.Count; i++)
+            {
+                int index = i;
+                var option = battle.Options[i];
+                var rect = (RectTransform)row.Find(option.Kind.ToString());
+                rect.gameObject.SetActive(true);
+                rect.anchorMin = rect.anchorMax = Vector2.one * .5f;
+                rect.sizeDelta = new Vector2(width - 8, 54);
+                rect.anchoredPosition = new Vector2(width * (i + .5f) - 314.5f, 0);
+                var label = rect.Find("Text").GetComponent<Text>();
+                label.text = BattleName(option.Kind);
+                var button = rect.GetComponent<Button>();
+                void Preview()
+                {
+                    if (chosen != null)
+                        chosen.color = Color.white;
+                    chosen = label;
+                    chosen.color = title.color;
+                    selection = index;
+                    description.text = BattleEffect(option, battle.RetreatRounds, battle.EscapeChance);
+                    confirm.interactable = true;
+                    SetCaption(confirm, Localize("执行 · ", "Issue · ") + label.text);
+                    playback.PreviewBattle(index, option.Kind);
+                }
+                button.onClick.AddListener(Preview);
+                if (playback.PendingBattle.index == index)
+                    Preview();
+                if (i == 0 || playback.PendingBattle.index == index)
+                    button.Select();
+            }
+        }
+
+        private static string BattleOutcome(LegacyMobaLiveFrame frame)
+        {
+            var report = frame.Battle;
+            if (report.Withdrawal == 0)
+                return Localize("我方撤退成功", "Our team withdrew");
+            if (report.Withdrawal == 1)
+                return Localize("对方撤退", "Opponent withdrew");
+            if (report.Winner < 0)
+                return Localize("已取消进攻", "Attack called off");
+            string failed = frame.BattleOrder.Value.kind == Option.Escape ? Localize("撤退失败 · ", "Escape failed · ") : "";
+            return failed + (report.Winner == 0 ? Localize("交锋获胜", "Battle won") : Localize("交锋失利", "Battle lost"));
+        }
+
+        private bool hasReplayBattles;
+
+        // Only confirmed orders have a reconstructed strike history. Index actual frames,
+        // never infer a battle from a kill, a forming encounter or an automatic tick.
+        internal void BindReplayBattles(IReadOnlyList<LegacyMobaLiveFrame> frames, LegacyOpeningMobaReplayProgress cursor)
+        {
+            var indices = new List<int>();
+            for (int i = 0; i < frames.Count; i++)
+                if (frames[i].BattleOrder.HasValue && frames[i].Battle != null)
+                    indices.Add(i);
+            if (indices.Count == 0)
+            {
+                SetCaption(tacticsButton, Localize("无手动交锋", "No manual battles"));
+                return;
+            }
+
+            hasReplayBattles = true;
+            var hud = root.GetComponent<CanvasGroup>();
+            tacticsButton.onClick.AddListener(() =>
+            {
+                if (cursor.Dragging || !hud.interactable)
+                    return;
+                bool resume = !playback.Paused;
+                if (resume)
+                    playback.TogglePause();
+                refreshPlayback();
+                hud.interactable = false;
+                int last = indices.FindLastIndex(tick => tick <= cursor.Current);
+                Open(Math.Max(0, last));
+
+                void Open(int index)
+                {
+                    int tick = indices[index];
+                    var battle = ShowBattleResult(frames[tick], () => Return(false));
+                    battle.BindReview(index, indices.Count, Open, () => Return(true));
+
+                    void Return(bool seek)
+                    {
+                        hud.interactable = true;
+                        if (seek)
+                        {
+                            details.CloseOverlay();
+                            cursor.GoTo(tick);
+                        }
+                        else if (resume)
+                            playback.TogglePause();
+                        setPlaybackControls(true);
+                        tacticsButton.interactable = true;
+                        refreshPlayback();
+                        tacticsButton.Select();
+                    }
+                }
+            });
+        }
+
+        private LegacyOpeningMobaBattlePlayback ShowBattleResult(LegacyMobaLiveFrame frame, Action returnToReplay = null)
+        {
+            var panel = BattlePanel((RectTransform)root.transform, "Battle Result", "moba_battle_result", "BattlePanel");
+            if (returnToReplay != null)
+                panel.parent.gameObject.AddComponent<CanvasGroup>().ignoreParentGroups = true;
+            var report = frame.Battle;
+            var order = frame.BattleOrder.Value;
+            var title = panel.Find("Bg/Title").GetComponent<Text>();
+            for (int side = 0; side < 2; side++)
+            {
+                string team = side == 0 ? "Self" : "Op";
+                panel.Find("Bg/" + team).GetComponent<Text>().text = teamNames[side];
+                var template = (RectTransform)panel.Find("Champions/" + team + "/Item");
+                template.gameObject.SetActive(false);
+                int row = 0;
+                for (int lane = 0; lane < LegacyOpeningMobaTactics.StarterCount; lane++)
+                {
+                    int slot = side * LegacyOpeningMobaTactics.StarterCount + lane;
+                    if ((order.slots & (1 << slot)) == 0)
+                        continue;
+                    var item = UnityEngine.Object.Instantiate(template, template.parent, false);
+                    item.name = "Combatant " + lane;
+                    item.anchoredPosition += Vector2.down * ((template.sizeDelta.y + 20) * row++);
+                    var icon = item.Find("Champion/HeroIcon");
+                    ShowBattleHero(icon, slot, "");
+                    var label = UnityEngine.Object.Instantiate(title, item, false);
+                    label.name = "Player";
+                    label.rectTransform.anchoredPosition = new Vector2(side == 0 ? -36 : 36, 4);
+                    label.rectTransform.sizeDelta = new Vector2(240, 30);
+                    label.raycastTarget = false;
+                    if (side == 0)
+                    {
+                        var result = item.Find("Result");
+                        result.Find("ExpText").GetComponent<Text>().text = Localize("经验", "XP");
+                        result.Find("ExpValue").GetComponent<Text>().text = ((int)report.Experience[lane]).ToString();
+                        result.Find("GoldText").GetComponent<Text>().text = Localize("金币", "Gold");
+                        result.Find("GoldValue").GetComponent<Text>().text = report.Gold[lane].ToString();
+                    }
+                    item.gameObject.SetActive(true);
+                }
+            }
+
+            var log = new StringBuilder(FormatTime(frame.GameSeconds) + " · " + LaneName(order.lane) + EventName(order.type) +
+                (order.side == 0 ? Localize(" · 我方进攻", " · Attacking") : Localize(" · 我方防守", " · Defending")) +
+                " · " + BattleName(order.kind) + " · " + BattleOutcome(frame));
+            log.Append(Localize(" · 点击头像或图标可固定详情，再点取消。效果以交锋开始时为准。",
+                " · Click a portrait or icon to pin or unpin details. Effects reflect the start of battle."));
+            foreach (var hit in report.Hits)
+                log.AppendLine().Append(LegacyOpeningMobaBattlePlayback.Describe(hit, playerNames));
+            var scroll = panel.Find("Log/Scroll View").gameObject.AddComponent<ScrollRect>();
+            var viewport = (RectTransform)scroll.transform.Find("Viewport");
+            viewport.anchorMin = Vector2.zero;
+            viewport.anchorMax = Vector2.one;
+            viewport.offsetMin = viewport.offsetMax = Vector2.zero;
+            viewport.gameObject.AddComponent<RectMask2D>();
+            var image = viewport.GetComponent<Image>();
+            image.enabled = image.raycastTarget = true;
+            image.color = Color.clear;
+            scroll.horizontal = false;
+            scroll.scrollSensitivity = 32;
+            scroll.viewport = viewport;
+            scroll.content = (RectTransform)viewport.Find("Content");
+            var lines = scroll.content.Find("Text").GetComponent<Text>();
+            lines.gameObject.SetActive(true);
+            lines.resizeTextForBestFit = false;
+            lines.fontSize = 20;
+            lines.alignment = TextAnchor.UpperLeft;
+            lines.text = log.ToString();
+            float height = lines.preferredHeight + 10;
+            lines.rectTransform.sizeDelta = new Vector2(-10, height);
+            scroll.content.sizeDelta = new Vector2(0, height + 4);
+            scroll.verticalNormalizedPosition = 1;
+            var back = panel.Find("Btn_Back").GetComponent<Button>();
+            SetCaption(back, returnToReplay != null ? Localize("返回录像", "Back to replay") : Localize("继续比赛", "Resume game"));
+            var battle = panel.gameObject.AddComponent<LegacyOpeningMobaBattlePlayback>();
+            back.onClick.AddListener(() =>
+            {
+                battle.Dismiss();
+                if (returnToReplay != null)
+                {
+                    returnToReplay();
+                    return;
+                }
+                playback.ContinueAfterBattle();
+                setPlaybackControls(true);
+                refreshPlayback();
+                RefreshTacticsButton(frame.GameSeconds);
+            });
+            battle.Bind(frame, playback, playerNames, new BattleCard(details, panel, 740));
+            return battle;
+        }
+    }
+}

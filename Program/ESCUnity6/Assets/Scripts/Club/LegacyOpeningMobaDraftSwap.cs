@@ -13,18 +13,24 @@ namespace ESportsClub.Club
             private readonly LegacyOpeningMobaHeroDrag drag;
             private readonly RectTransform[] targets;
             private readonly Action<int, int> swap;
+            private readonly Action close;
             private int source = -1;
             private int pointerId;
 
-            internal Session(RectTransform board, Image[] portraits, Action<int, int> swap)
+            internal Session(RectTransform board, Image[] portraits, Action<int, int> swap, Action<int> open, Action close)
             {
                 this.swap = swap;
+                this.close = close;
                 drag = new LegacyOpeningMobaHeroDrag(board);
                 targets = portraits.Select(portrait => portrait.rectTransform).ToArray();
                 for (int i = 0; i < portraits.Length; i++)
                 {
                     var portrait = portraits[i];
                     portrait.raycastTarget = true;
+                    int slot = i;
+                    var button = portrait.gameObject.AddComponent<Button>();
+                    button.targetGraphic = portrait;
+                    button.onClick.AddListener(() => open(slot));
                     var handler = portrait.gameObject.AddComponent<LegacyOpeningMobaDraftSwap>();
                     handler.session = this;
                     handler.portrait = portrait;
@@ -36,6 +42,9 @@ namespace ESportsClub.Club
             {
                 if (source >= 0 || pointer.button != PointerEventData.InputButton.Left)
                     return;
+                // Click and drag share the portrait. Dropping must never reopen the selector.
+                close();
+                pointer.eligibleForClick = false;
                 source = position;
                 pointerId = pointer.pointerId;
                 drag.Start(portrait, pointer);

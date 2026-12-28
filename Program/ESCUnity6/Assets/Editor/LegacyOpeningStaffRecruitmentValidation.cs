@@ -29,8 +29,46 @@ namespace ESportsClub.Editor
 
     internal static partial class LegacyOpeningRegularSeasonValidation
     {
+        private static void ValidateStaffMailLanguage()
+        {
+            const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Static;
+            var copy = typeof(LegacyOpeningMailbox).GetMethod("StaffContractCopy", flags);
+            var kinds = copy.GetParameters()[1].ParameterType;
+            var subject = typeof(LegacyOpeningMailbox).GetProperty("StaffRecruitmentSubject", flags);
+            const string key = "ESC2027.Language";
+            bool existed = PlayerPrefs.HasKey(key);
+            int previous = PlayerPrefs.GetInt(key);
+            try
+            {
+                foreach (int language in new[] { 0, 1, 0 })
+                {
+                    PlayerPrefs.SetInt(key, language);
+                    bool english = language == 1;
+                    Require((string)subject.GetValue(null) == (english ? "Staff Recruit Result" : "职员招聘结果"),
+                        "Recruitment mail must follow the current language.");
+                    foreach (var role in new[] { Staff.Role.Coach, Staff.Role.Observer })
+                    foreach (var entry in new[] { ("Expiring", "合同即将到期", " Contract About to End"),
+                        ("Left", "离职", " Left"), ("Renewed", "已续约", " Contract Renewed") })
+                    {
+                        string title = role == Staff.Role.Coach ? (english ? "Coach" : "教练") : (english ? "Analyst" : "分析师");
+                        var message = ((string Subject, string Body))copy.Invoke(null,
+                            new object[] { role, Enum.Parse(kinds, entry.Item1), "Test 42" });
+                        Require(message.Subject == title + (english ? entry.Item3 : entry.Item2) &&
+                            message.Body.Contains(title + (english ? " " : "") + "Test 42"),
+                            "All staff contract states must retain the role, name and event in either language.");
+                    }
+                }
+            }
+            finally
+            {
+                if (existed) PlayerPrefs.SetInt(key, previous);
+                else PlayerPrefs.DeleteKey(key);
+            }
+        }
+
         internal static void ValidateStaffUnlockMail()
         {
+            ValidateStaffMailLanguage();
             var league = CreateLeague();
             var model = RetireProperty(league, "StaffRecruitment");
             var dates = league.RegularFixtures.Select(fixture => fixture.Date.Date).Distinct().ToArray();
@@ -65,6 +103,43 @@ namespace ESportsClub.Editor
             (league, _) = Reload(league, delivered);
             model = RetireProperty(league, "StaffRecruitment");
             var pending = Notices(delivered).Single();
+            void CheckLanguage(object[] items)
+            {
+                const string key = "ESC2027.Language";
+                int previousLanguage = PlayerPrefs.GetInt(key);
+                bool hadLanguage = PlayerPrefs.HasKey(key);
+                string Subject(object notice) => (string)RetireProperty(notice, "Subject");
+                string Body(object notice) => (string)InvokeRetirement(model, "UnlockBody", notice);
+                var before = items.Select(notice => (bool)RetireProperty(notice, "Pending")).ToArray();
+                try
+                {
+                    PlayerPrefs.SetInt(key, 0);
+                    var originals = items.Select(notice => (Subject(notice), Body(notice))).ToArray();
+                    Require(items.All(notice => Subject(notice).EndsWith("解锁") && Body(notice).Length > 0),
+                        "Slot and method unlocks must retain their Chinese subjects.");
+                    PlayerPrefs.SetInt(key, 1);
+                    foreach (object item in items)
+                    {
+                        bool coach = (Staff.Role)RecruitmentField(item, "role") == Staff.Role.Coach;
+                        bool slot = (int)RecruitmentField(item, "methodId") == 0;
+                        Require(Subject(item) == (coach ? "Coach" : "Analyst") +
+                            (slot ? " slot unlocked" : " recruitment method unlocked") &&
+                            (slot ? ((int[])RecruitmentField(item, "slots")).All(index => Body(item).Contains((index + 1).ToString()))
+                                : Body(item).Contains(coach ? "coaches" : "analysts")),
+                            "English recruitment notices must preserve role, method and one-based seat numbers.");
+                    }
+                    PlayerPrefs.SetInt(key, 0);
+                    Require(items.Select(notice => (Subject(notice), Body(notice))).SequenceEqual(originals) &&
+                        items.Select(notice => (bool)RetireProperty(notice, "Pending")).SequenceEqual(before),
+                        "Reading translated subjects must not confirm the notices.");
+                }
+                finally
+                {
+                    if (hadLanguage) PlayerPrefs.SetInt(key, previousLanguage);
+                    else PlayerPrefs.DeleteKey(key);
+                }
+            }
+            CheckLanguage(new[] { pending });
             Require((bool)InvokeRetirement(pending, "Confirm") && !(bool)InvokeRetirement(pending, "Confirm"),
                 "The restored unlock must accept one response.");
 
@@ -86,6 +161,7 @@ namespace ESportsClub.Editor
             InvokeRetirement(league, "AdvancePromotionThrough", next);
             Advance(next);
             var promotion = Notices(next).Where(notice => (DateTime)RetireProperty(notice, "Day") == next).ToArray();
+            CheckLanguage(promotion);
             Require(promotion.Length == 3 && promotion.Count(notice => (int)RecruitmentField(notice, "methodId") != 0) == 2,
                 "Promotion must announce the regional methods for both roles and the fourth observer slot.");
             (league, _) = Reload(league, next);
@@ -209,7 +285,7 @@ namespace ESportsClub.Editor
                     InvokeRetirement(home, "Awake");
                 SetStaffHome(home, league, posted);
                 InvokeRetirement(home, "CreateNavigation");
-                InvokeRetirement(home, "OpenManagerStaff");
+                InvokeRetirement(home, "OpenStaffCenter");
                 SaleButton(home, "Open Coach Recruitment").onClick.Invoke();
                 Require(!SaleButton(home, "Select Regional Coach Recruitment").interactable &&
                     !SaleButton(home, "Select Global Coach Recruitment").interactable,
@@ -260,6 +336,20 @@ namespace ESportsClub.Editor
                 Require(coaches.Length == 2 && coaches[1].Staff.Id == candidates[0] &&
                     (bool)RetireProperty(model, "HasPending"),
                     "Only the replied coach mail should close, leaving the independent analyst result pending.");
+                typeof(LegacyOpeningHomeView).GetMethod("OpenMobaResearch", Internal, null, Type.EmptyTypes, null)
+                    .Invoke(home, null);
+                var firstCoach = SaleButton(home, "MOBA Research Coach 0");
+                var secondCoach = SaleButton(home, "MOBA Research Coach 1");
+                firstCoach.onClick.Invoke();
+                secondCoach.onClick.Invoke();
+                SaleButton(home, "Research Outcomes Tab").onClick.Invoke();
+                Require(!secondCoach.gameObject.activeInHierarchy, "The project history hides coach selection.");
+                SaleButton(home, "Research New Project Tab").onClick.Invoke();
+                Require(!firstCoach.transform.Find("Select").gameObject.activeSelf &&
+                    secondCoach.transform.Find("Select").gameObject.activeInHierarchy &&
+                    home.GetComponentsInChildren<Text>().Single(label => label.name == "Research Cost And Duration")
+                        .text.EndsWith(coaches[1].Staff.Name), "Only the new coach stays selected on returning to research.");
+                SaleButton(home, "Close MOBA Research").onClick.Invoke();
                 var training = RetireProperty(league, "Training");
                 var plans = ((IEnumerable)InvokeRetirement(training, "PlansOn", delivery)).Cast<object>().ToArray();
                 var plansById = plans.Select(plan => (int)RecruitmentField(plan, "Id")).ToHashSet();
@@ -324,7 +414,7 @@ namespace ESportsClub.Editor
                     InvokeRetirement(home, "Awake");
                 SetStaffHome(home, league, start);
                 InvokeRetirement(home, "CreateNavigation");
-                InvokeRetirement(home, "OpenManagerStaff");
+                InvokeRetirement(home, "OpenStaffCenter");
                 SaleButton(home, "Open City Observer Recruitment").onClick.Invoke();
                 SaleButton(home, "Select City Observer Recruitment").onClick.Invoke();
                 SaleButton(home, "Post City Observer Recruitment").onClick.Invoke();
@@ -355,6 +445,25 @@ namespace ESportsClub.Editor
                 mailbox.Show(league, signing);
                 var signup = mailbox.GetComponentsInChildren<Button>().Where(button => button.name == "Open Staff Candidate Contract").ToArray();
                 Require(signup.Length == 2, "The original 302 body must expose both eligible recruitment records.");
+                const string language = "ESC2027.Language";
+                bool hadLanguage = PlayerPrefs.HasKey(language);
+                int priorLanguage = PlayerPrefs.GetInt(language);
+                try
+                {
+                    PlayerPrefs.SetInt(language, 1);
+                    InvokeRetirement(mailbox, "RefreshStaffCandidates");
+                    Require(mailbox.GetComponentsInChildren<Button>().Count(button => button.name == "Open Staff Candidate Contract" &&
+                        button.GetComponentInChildren<Text>().text == "Recruit") == 2 &&
+                        SaleButton(mailbox, "Finish Staff Recruitment").GetComponentInChildren<Text>().text == "End Recruiting" &&
+                        (bool)RetireProperty(model, "HasPending"), "Changing language cannot end the pending recruitment.");
+                }
+                finally
+                {
+                    if (hadLanguage) PlayerPrefs.SetInt(language, priorLanguage);
+                    else PlayerPrefs.DeleteKey(language);
+                    InvokeRetirement(mailbox, "RefreshStaffCandidates");
+                }
+                signup = mailbox.GetComponentsInChildren<Button>().Where(button => button.name == "Open Staff Candidate Contract").ToArray();
                 signup[0].onClick.Invoke();
                 var salary = StaffDropdown(home, "Staff Contract Salary");
                 var seasons = StaffDropdown(home, "Staff Contract Duration");
@@ -373,7 +482,7 @@ namespace ESportsClub.Editor
                 var finished = mailbox.GetComponentsInChildren<Button>()
                     .Where(button => button.name == "Open Staff Candidate Contract").ToArray();
                 Require(finished.Length == 2 && finished.All(button => !button.interactable) &&
-                    finished[0].GetComponentInChildren<Text>().text == "已招聘",
+                    finished[0].GetComponentInChildren<Text>().text == (priorLanguage == 1 ? "Recruited" : "已招聘"),
                     "The closed original mail must retain the hired candidate status and disable new offers.");
 
                 var scouting = RetireProperty(league, "Scouting");
@@ -436,6 +545,10 @@ namespace ESportsClub.Editor
         {
             typeof(LegacyOpeningHomeView).GetField("league", Internal).SetValue(home, league);
             typeof(LegacyOpeningHomeView).GetField("currentDate", Internal).SetValue(home, day);
+            // This isolated fixture injects state without Show(). It must provide the same
+            // initial match predicate before the mandatory mail calendar runs.
+            typeof(LegacyOpeningHomeView).GetField("isFixtureFinished", Internal)
+                .SetValue(home, new System.Predicate<LegacyOpeningLeague.PlayerFixture>(_ => false));
         }
 
         private static LegacyOpeningMailbox TestStaffMailbox(LegacyOpeningHomeView home)

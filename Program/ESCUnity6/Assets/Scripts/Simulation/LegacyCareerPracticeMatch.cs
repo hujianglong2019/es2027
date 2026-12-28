@@ -124,10 +124,10 @@ namespace ESportsClub.Simulation
             pendingBoard = null;
         }
 
-        internal LegacyMobaHeroStats HeroStats(int hero, LegacyMobaHeroCatalog catalog) => new(catalog.Get(hero), level =>
+        internal LegacyMobaHeroStats HeroStats(int hero, LegacyMobaHeroCatalog catalog) => new(catalog.Get(hero), (level, gold) =>
         {
             learnedTechniques.TryGetValue(hero, out uint effect);
-            var values = LegacyCareerChessCombatStats.BaseStats(hero, level, effect);
+            var values = LegacyCareerChessCombatStats.BaseStats(hero, level, effect, gold);
             return (values.Hp, values.Attack);
         });
 
@@ -193,7 +193,8 @@ namespace ESportsClub.Simulation
                     requiresPlayerControl && (fullTeam || actor.MemberId == 0))).ToArray(),
                 red.Select(actor => ChessPlayer(actor, setup.Red[(int)actor.Role], false)).ToArray(),
                 (LegacyCareerChessLane)active.Lane, defenderHasTower: tower, isLateTeamfight: lateFight,
-                blueDefenseAttitude: runtime.GetSide(0).DefenseAttitude, redDefenseAttitude: runtime.GetSide(1).DefenseAttitude);
+                blueDefenseAttitude: runtime.GetSide(0).DefenseAttitude, redDefenseAttitude: runtime.GetSide(1).DefenseAttitude,
+                quickPass: !requiresPlayerControl);
             PendingEncounter = new Encounter(board, active.ScheduledSeconds, TickCount,
                 Battlefield.GetLaneFront(active.AttackingSide, active.Lane), requiresPlayerControl);
         }
@@ -208,7 +209,7 @@ namespace ESportsClub.Simulation
             float judgement = actor.GetAbility(LegacyMobaHeroActor.Ability.Judgement);
             var combat = LegacyCareerChessCombatStats.LoadOriginal(member.HeroId, actor.ChampionLevel, attackSkills[actor.Side, member.Position],
                 actor.GetAbility(LegacyMobaHeroActor.Ability.Solo), actor.GetAbility(LegacyMobaHeroActor.Ability.Teamfight),
-                member.Level, actor.SpectatorStats.Experience, member.LearnedEffectId);
+                member.Level, actor.SpectatorStats.Experience, member.LearnedEffectId, actor.Gold, actor.MaximumHealth);
             return new LegacyCareerChessParticipant(member.MemberId, member.HeroId, member.Position, duties, actor.Starter.HeroSkillLevel,
                 actor.Kills, consciousness, judgement, 30f + judgement / 5f, stats.MoveRange, actor.CurrentHealth, isManual, combat,
                 (uint)member.TalentId, actor.Spirit, actor.SpiritLimit, actor.Stress, actor.StressLimit, SpiritReserve);

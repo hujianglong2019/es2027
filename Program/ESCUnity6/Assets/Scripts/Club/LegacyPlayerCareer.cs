@@ -58,7 +58,7 @@ namespace ESportsClub.Club
         {
             public int version, chapter, position, rosterVersion, starterTalentVersion, teamPressureVersion;
             public bool releaseSave;
-            public string node, name, nickname, team, logo;
+            public string node, name, nickname, team, logo, originalCopyId;
             public TrainingProgress training, morningTraining;
             public int researchStep;
             public PracticeProgress practice;
@@ -90,6 +90,18 @@ namespace ESportsClub.Club
         internal IReadOnlyList<ThirdEveningPracticeTeam> EveningOpponents => Rosters(current.rosterVersion).Available(current.thirdEvening);
         internal string PlayerName => current.name;
         internal string PlayerNickname => current.nickname;
+        internal string SaveFileName => store.FileName;
+
+        internal void SaveBedroomCopy(string directory, LegacyPlayerCareerStore.Entry target)
+        {
+            if (Node.action != "Bedroom" || !CanResume(current) || !CanRestoreSavedLadder(current) ||
+                (target != null && (!target.Checkpoint.HasValue || target.Store.FileName == SaveFileName)))
+                throw new InvalidDataException("Invalid bedroom save or destination.");
+
+            // Keep autosaving to the active slot. The selected store retains its discovery-time write guard.
+            (target?.Store ?? LegacyPlayerCareerStore.New(directory)).Write(current);
+        }
+
         internal string TeamName => current.team;
         internal string Logo => current.logo;
         internal Role PlayerRole => HasPlayer ? Original.roles[current.position] : null;
@@ -114,9 +126,21 @@ namespace ESportsClub.Club
             node.StartsWith("base:", StringComparison.Ordinal) || node == "openingComplete" || IsAfternoon(node) || IsEvening(node) ?
                 Original.Starts.AddDays(1) : Original.Starts;
 
-        internal static string TimeLabel(DateTime day, string node) =>
-            day == Original.Starts || IsEvening(node) || IsCalendarEvening(node) ? "晚上" :
-            IsAfternoon(node) ? "中午" : "上午";
+        internal static string TimeLabel(DateTime day, string node)
+        {
+            // These labels also appear in the load menu. Resolve from this checkpoint,
+            // independently of the active career and the rules that advance the clock.
+            string noon = LegacyTitleGameSettings.Localize("中午", "Noon");
+            string evening = LegacyTitleGameSettings.Localize("晚上", "Evening");
+            if (IsOuting(node) && OutingNodesById.Value.TryGetValue(node, out var outing))
+                return outing.Evening ? evening : noon;
+            if (day == Original.Starts || IsEvening(node) || IsCalendarEvening(node))
+                return evening;
+            if (IsAfternoon(node) || IsCalendarBedroom(node) || IsMealReceipt(node) ||
+                node == "qualifier:win:noon" || node.StartsWith("qualifier:win:noon:", StringComparison.Ordinal))
+                return noon;
+            return LegacyTitleGameSettings.Localize("上午", "Morning");
+        }
 
         internal static bool CanResume(Checkpoint save)
         {
@@ -125,6 +149,7 @@ namespace ESportsClub.Club
                 save.chapter != Original.id || !ValidName(save.name) || !ValidName(save.nickname) ||
                 (uint)save.position >= Original.roles.Length || !ValidFoodReceipts(save) || !ValidTrainingPurchases(save) ||
                 !ValidSocialNotices(save) || !ValidNpcStories(save) || !ValidateOutingProgress(ref save) ||
+                !ValidMerchantSales(save) ||
                 !AllStoryNodes.Any(node => node.id == save.node && node.Visible) ||
                 save.node.StartsWith("phone:", StringComparison.Ordinal) ||
                 save.node.StartsWith("invite:", StringComparison.Ordinal) && save.node is not ("invite:40" or "invite:42" or "invite:44" or "invite:46") ||
@@ -140,26 +165,29 @@ namespace ESportsClub.Club
 
         internal static bool ValidName(string value) => !string.IsNullOrWhiteSpace(value) && !value.Any(char.IsControl);
 
-        internal string ActorName(int id) => actors[id].name;
+        internal string ActorName(int id) => DisplayActor(actors[id].name);
 
         internal string Substitute(string copy)
         {
             if (string.IsNullOrEmpty(copy))
                 return "";
-            copy = copy.Replace("{player:name}", current.name).Replace("{player:nickname}", current.nickname)
+            // The May support drill uses a full-width separator in this token.
+            copy = copy.Replace("{player；nickname}", "{player:nickname}")
+                .Replace("{player:name}", current.name).Replace("{player:nickname}", current.nickname)
                 .Replace("{playerteam:name}", current.team)
                 .Replace("{salary:all}", FormatSalary(CareerSalary))
                 .Replace("{salary:base}", FormatSalary(Original.salary))
                 .Replace("{salary:sns}", FormatSalary(CareerSalary - Original.salary))
                 .Replace("{nextmatch:dayleft}", (CareerUpcomingFixture.Date - Date).Days.ToString(System.Globalization.CultureInfo.InvariantCulture))
                 .Replace("{nextmatch:team}", CareerUpcomingFixture.Team).Replace("{nextmatch:top}", CareerUpcomingFixture.Top)
-                .Replace("{base}", "战队基地")
-                .Replace("{training:hero}", TrainedHero?.name)
+                .Replace("{base}", LegacyTitleGameSettings.Localize("战队基地", "Team base"))
+                .Replace("{training:hero}", TrainedHero?.DisplayName)
                 .Replace("{training:stamina}", ActiveCareerTrainingPlan.stamina.ToString(System.Globalization.CultureInfo.InvariantCulture));
             foreach (var actor in actors.Values)
-                copy = copy.Replace($"{{npc:{actor.id}:name}}", actor.name).Replace($"{{npc:{actor.id}:nickname}}", actor.nickname);
+                copy = copy.Replace($"{{npc:{actor.id}:name}}", DisplayActor(actor.name))
+                    .Replace($"{{npc:{actor.id}:nickname}}", DisplayActor(actor.nickname));
             for (int index = 0; index < TraitNames.Length; index++)
-                copy = copy.Replace($"{{ability:{index}}}", TraitNames[index]);
+                copy = copy.Replace($"{{ability:{index}}}", (LegacyTitleGameSettings.English ? EnglishTraits : TraitNames)[index]);
             return copy;
         }
 
@@ -289,6 +317,26 @@ namespace ESportsClub.Club
         internal static LegacyPlayerCareerStore New(string directory) =>
             new(directory, Prefix + Guid.NewGuid().ToString("N") + Extension);
 
+        internal static Entry ImportOriginal(string directory, string source, string expected)
+        {
+            string folder = Path.GetFullPath(Path.Combine(directory, "OriginalCopies"));
+            string fullPath = Path.GetFullPath(source);
+            if (!string.Equals(Path.GetDirectoryName(fullPath), folder, StringComparison.OrdinalIgnoreCase) ||
+                (File.GetAttributes(folder) & FileAttributes.ReparsePoint) != 0 ||
+                !LegacyPlayerCareer.TryConvertOriginal(fullPath, out var checkpoint, out _) ||
+                checkpoint.originalCopyId != expected)
+                throw new InvalidDataException("The selected original copy is no longer available.");
+            // Repeating an import reopens the progressed slot. Write() uses a lock and a
+            // non-replacing move for first creation, even across concurrent game instances.
+            var store = new LegacyPlayerCareerStore(directory, Prefix + expected.Substring(0, 32) + Extension);
+            if (!File.Exists(store.path))
+                store.Write(checkpoint);
+            var saved = store.Load();
+            if (saved.originalCopyId != expected)
+                throw new InvalidDataException("An unrelated story already occupies the target slot.");
+            return new Entry(store, saved, File.GetLastWriteTimeUtc(store.path));
+        }
+
         internal static IReadOnlyList<Entry> Discover(string directory)
         {
             if (!Directory.Exists(directory))
@@ -344,10 +392,7 @@ namespace ESportsClub.Club
                 if (previous == null)
                     File.Move(temporary, path);
                 else
-                {
-                    string backup = path + ".pre-release.bak";
-                    File.Replace(temporary, path, !previousReleaseSave && !File.Exists(backup) ? backup : null);
-                }
+                    LegacyCheckpointFile.Replace(temporary, path, previous, previousReleaseSave);
                 previous = json;
                 previousReleaseSave = true;
             }

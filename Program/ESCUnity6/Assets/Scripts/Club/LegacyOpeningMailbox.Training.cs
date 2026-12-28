@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using static ESportsClub.Club.LegacyOpeningBusinessView;
 using static ESportsClub.Club.LegacyOpeningScheduleView;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 using Email = ESportsClub.Club.LegacyOpeningSettings.EmailType;
 using Report = ESportsClub.Club.LegacyOpeningTraining.Report;
 
@@ -18,10 +19,12 @@ namespace ESportsClub.Club
         private Report showingTraining;
         private RectTransform trainingPanel;
         private Text trainingReportMember, trainingReportDetails, trainingReportPage;
-        private Button acknowledgeTraining, previousTrainee, nextTrainee;
+        private Button acknowledgeTraining, previousTrainee, nextTrainee, viewTrainingResult;
         private int traineeIndex;
+        private Action refreshTrainingCaptions;
 
         internal event Action TrainingReportChanged;
+        internal event Action<int, DateTime> TrainingResultRequested;
 
         private Report RefreshTrainingGroups()
         {
@@ -39,7 +42,7 @@ namespace ESportsClub.Club
                     group.name = "Training Completion Mail";
                     var rect = (RectTransform)group.transform;
                     rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.up;
-                    group.Initialize("队伍", () =>
+                    group.Initialize(Localize("队伍", "Team"), () =>
                     {
                         var current = league.Training.Visible(currentDate).FirstOrDefault(item => item.Day == day);
                         if (current != null)
@@ -50,7 +53,8 @@ namespace ESportsClub.Club
                 group.gameObject.SetActive(true);
                 string date = day == currentDate.Date ? todayLabel :
                     string.Format(CultureInfo.InvariantCulture, daysAgoFormat, (currentDate.Date - day).Days);
-                group.Show(true, date, "选手训练报告", LegacyOpeningLeague.WelcomeLetter.Sender);
+                group.SetCategoryLabel(Localize("队伍", "Team"));
+                group.Show(true, date, Localize("选手训练报告", "Player training report"), LegacyOpeningLeague.WelcomeLetter.Sender);
                 group.SetReadState(report.IsRead, showingTraining == report);
             }
             return visible.FirstOrDefault(report => !report.IsAcknowledged) ?? visible.FirstOrDefault();
@@ -109,23 +113,14 @@ namespace ESportsClub.Club
 
         private void ShowTrainingPage()
         {
+            refreshTrainingCaptions();
             var report = showingTraining;
             var completion = report.Completions[traineeIndex];
-            var names = LegacyOpeningCoachView.TrainingAbilityNames;
-            var plan = league.Training.FindPlanOn(completion.PlanId, completion.Started, beforeDismissal: true);
-            var planName = plan == null ? FormattableString.Invariant($"训练计划 {completion.PlanId}") :
-                LegacyOpeningCoachView.TrainingPlanName(plan);
-            trainingReportMember.text = $"{completion.MemberName}  ·  {planName}";
-            trainingReportDetails.text = string.Join("\n", names.Select((name, index) =>
-            {
-                string net = FormattableString.Invariant($"{name}    {completion.Before[index]:0.00} → {completion.After[index]:0.00}");
-                float facility = completion.FacilityBonus[index];
-                if (facility != 0f)
-                    net += FormattableString.Invariant($"  ·  训练房 {facility:+0.00;-0.00}");
-                if (index < completion.AgingReduction.Count && completion.AgingReduction[index] > 0f)
-                    net += FormattableString.Invariant($"  ·  年龄衰退 −{completion.AgingReduction[index]:0.00}");
-                return net;
-            }));
+            trainingReportMember.text = LegacyOpeningTrainingView.ResultTitle(league, completion);
+            trainingReportDetails.text = LegacyOpeningTrainingView.FormatGrowth(league, completion, showNet: false);
+            viewTrainingResult.GetComponentInChildren<Text>(true).text = Localize("查看训练", "View training");
+            viewTrainingResult.gameObject.SetActive(report.IsRecent(currentDate) &&
+                league.AllPlayerMembers.Any(item => item.Id == completion.MemberId));
             trainingReportPage.text = FormattableString.Invariant($"{traineeIndex + 1} / {report.Completions.Count}");
             bool paged = report.Completions.Count > 1;
             previousTrainee.gameObject.SetActive(paged);
@@ -159,6 +154,12 @@ namespace ESportsClub.Club
                 new Vector2(0.06f, 0.06f), new Vector2(0.15f, 0.18f), () => { traineeIndex--; ShowTrainingPage(); });
             nextTrainee = AddButton("Next Training Report Member", trainingPanel, sender.font, "›",
                 new Vector2(0.29f, 0.06f), new Vector2(0.38f, 0.18f), () => { traineeIndex++; ShowTrainingPage(); });
+            viewTrainingResult = AddButton("View Training From Report", trainingPanel, sender.font, "",
+                new Vector2(0.40f, 0.06f), new Vector2(0.67f, 0.18f), () =>
+                {
+                    if (showingTraining != null)
+                        TrainingResultRequested?.Invoke(showingTraining.Completions[traineeIndex].MemberId, showingTraining.Day);
+                });
             acknowledgeTraining = AddButton("Acknowledge Training Report", trainingPanel, sender.font, "确认",
                 new Vector2(0.69f, 0.06f), new Vector2(0.94f, 0.18f), () =>
                 {
@@ -167,6 +168,7 @@ namespace ESportsClub.Club
                     ShowTrainingPage();
                     TrainingReportChanged?.Invoke();
                 });
+            refreshTrainingCaptions = BindCaptions(trainingPanel.gameObject);
         }
     }
 }

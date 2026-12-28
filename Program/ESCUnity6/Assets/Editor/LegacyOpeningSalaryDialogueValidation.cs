@@ -137,6 +137,14 @@ namespace ESportsClub.Editor
             Require((bool)InvokeRegionalCup(waitingModel, "TryAnswerSalary", SalaryNotices(waitingModel).Single(), 1),
                 "The second branch must enter the 60-day observation.");
             DateTime expiresOn = due.AddDays(60);
+            var (ignored, _) = Reload(league, due);
+            var ignoredModel = ReadRegionalCup(ignored, "TeamRelations");
+            var expiredOffer = SalaryNotices(ignoredModel).Single();
+            InvokeRegionalCup(ignoredModel, "AdvanceThrough", expiresOn);
+            Require(!SalaryNotices(ignoredModel).Any(item => ((Member)DialogueField(item, "Member")).Id == member.Id) &&
+                InvokeRegionalCup(ignoredModel, "SalaryDialogueFor", member.Id) == null &&
+                !(bool)InvokeRegionalCup(ignoredModel, "TryAnswerSalary", expiredOffer, 0),
+                "A missed salary notice must not allow a stale raise after anger sets in.");
             foreach (var branch in new[] { (League: later, Model: laterModel, Expected: "Ignored"),
                 (League: waiting, Model: waitingModel, Expected: "BrokenPromise") })
             {
@@ -171,7 +179,7 @@ namespace ESportsClub.Editor
                         saves++;
                         InvokeRegionalCup(view, "Refresh", league);
                         if (relations != null)
-                            InvokeRegionalCup(relations, "RefreshSalaryDialogue");
+                            InvokeRegionalCup(relations, "RefreshConcerns");
                     }) }, null);
                 foreach (Transform child in input.transform.Cast<Transform>().ToArray())
                     child.SetParent(canvas.transform, false);
@@ -234,7 +242,8 @@ namespace ESportsClub.Editor
                 var relationsType = typeof(LegacyOpeningLeague).Assembly.GetType("ESportsClub.Club.LegacyOpeningTeamRelationsView", true);
                 relations = Activator.CreateInstance(relationsType, BindingFlags.Instance | BindingFlags.NonPublic, null,
                     new object[] { canvas.transform, font, (Action)(() => { }), (Action)(() => { }),
-                        (Action<int>)(id => InvokeRegionalCup(view, "OpenSalary", league, id)) }, null);
+                        (Action<int>)(id => InvokeRegionalCup(view, "OpenSalary", league, id)),
+                        (Action<int>)(id => InvokeRegionalCup(view, "OpenLineup", league, id)) }, null);
                 InvokeRegionalCup(relations, "Show", league, finish);
                 yield return null;
                 Click("Team Relation Member 5");

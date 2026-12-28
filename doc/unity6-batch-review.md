@@ -1,5 +1,7 @@
 # Unity 6 迁移集中复查
 
+2026-12-28 更新　[Win64 阶段预览与证据](unity6-dec28-preview.md) · [本轮离线迁移清单](unity6-offline-checklist.md)。下文历次候选包、验收结果与标签仅适用于各自版本。
+
 2026-12-14 · 分支 `development/unity6-jun24` · 已验收 Win64 代码 `3a6a522` · Unity 6000.3.30f1
 
 ## 上一轮 694f7a4 复查包与证据

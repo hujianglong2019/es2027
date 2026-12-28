@@ -10,6 +10,27 @@ namespace ESportsClub.Editor
 {
     internal static partial class LegacyOpeningRegularSeasonValidation
     {
+        private static void SignFpsPlayoffSponsor(LegacyOpeningLeague league, DateTime day, bool firstSeason)
+        {
+            var sponsors = ReadRegionalCup(league, "LeagueSponsors");
+            // Find a suitable issue date using the same seed and rules, without replacing an issued offer.
+            for (int days = 0; days < 30; days++)
+            {
+                var issued = day.AddDays(-days);
+                var probe = Activator.CreateInstance(sponsors.GetType(), BindingFlags.Instance | BindingFlags.NonPublic,
+                    null, new[] { league, ReadRegionalCup(league, "config"), ReadRegionalCup(league, "gameSeed") }, null);
+                var quote = RegionalCupItems(InvokeRegionalCup(probe, "OffersOn", issued)).FirstOrDefault(item =>
+                    (int)ReadRegionalCup(item, "PromotionBonus") > 0 && (!firstSeason || (int)ReadRegionalCup(item, "Months") == 6));
+                if (quote == null)
+                    continue;
+                InvokeRegionalCup(sponsors, "OffersOn", issued);
+                Require((bool)InvokeRegionalCup(sponsors, "TrySign", ReadRegionalCup(quote, "Key"), day),
+                    "The actual offered contract must be signable on the intended date.");
+                return;
+            }
+            throw new InvalidOperationException("No suitable FPS sponsor offer found for this split.");
+        }
+
         private static void ValidateFpsSummerPlayoff(LegacyOpeningLeague league,
             IReadOnlyList<LegacyRegularSchedule.Fixture> schedule, DateTime regularClose, bool defending)
         {
@@ -41,7 +62,19 @@ namespace ESportsClub.Editor
             string playoffName = defending ? "保级附加赛" : "晋级附加赛";
             Require(FpsStandingSummary(restored, regularClose).Contains(playoffName),
                 "The summer standings must show the pending playoff.");
+            SignFpsPlayoffSponsor(restored, playoff.Date.Date, firstSeason: false);
+            (restored, _) = Reload(restored, playoff.Date.Date);
             var due = restored.GetDuePlayerFixture(playoff.Date, _ => false);
+            Require(due != null, "The match-day replacement contract must preserve the pending playoff.");
+            var ranks = ((int Player, int Opponent))InvokeRegionalCup(restored, "GetFpsPlayoffRanks", due);
+            Require(ranks == (defending ? (11, 2) : (2, 11)), "The playoff must show both divisions' qualifying ranks.");
+            if (defending)
+            {
+                var (safe, _) = Reload(restored, playoff.Date.Date);
+                Require(safe.TryRecordFpsMatch(safe.GetDuePlayerFixture(playoff.Date, _ => false), 423, 16, 13) &&
+                    InvokeRegionalCup(ReadRegionalCup(safe, "LeagueSponsors"), "SeasonBonus", schedule[0].SeasonId, playoff.Date.Date) == null,
+                    "Winning a relegation playoff must not pay a promotion bonus.");
+            }
             Require(due?.Team2Id == playoff.Team2Id && due.IsRelegationPlayoff == defending &&
                 restored.GetFpsLineups(due).Opponent.Count == 5 &&
                 restored.TryRecordFpsMatch(due, 422, defending ? 13 : 16, defending ? 16 : 13),
@@ -53,6 +86,16 @@ namespace ESportsClub.Editor
                 (DateTime)InvokeRetirement(restored, "GetCalendarEndDate", reportDay) == restored.WinterSeasonStartDate,
                 "The playoff result must determine winter registration and unlock the original retirement window.");
             var (again, _) = Reload(restored, reportDay);
+            var sponsors = ReadRegionalCup(again, "LeagueSponsors");
+            var spring = RegionalCupItems(InvokeRegionalCup(sponsors, "ContractPayments", again.OpeningDate.AddMonths(2), reportDay));
+            var summer = RegionalCupItems(InvokeRegionalCup(sponsors, "ContractPayments", due.Date.Date, reportDay));
+            Require(spring.Length == 2 && (bool)ReadRegionalCup(spring[1], "paid") &&
+                (int)ReadRegionalCup(spring[1], "seasonId") == again.RegularFixtures[0].SeasonId &&
+                summer.Length == (defending ? 1 : 2) && (defending ||
+                ((int)ReadRegionalCup(summer[1], "seasonId") == schedule[0].SeasonId &&
+                 (int)ReadRegionalCup(summer[1], "contract") == (int)ReadRegionalCup(summer[0], "contract") &&
+                 !(bool)ReadRegionalCup(summer[1], "paid"))),
+                "Keep the spring receipt on the expired contract and any new bonus on the match-day replacement.");
             var saved = (LegacyOpeningLeague.PlayerFixture)InvokeRetirement(again, "GetScheduledPlayerFixture", due.Date);
             Require(again.GetFpsMatchResult(saved)?.PlayerRounds == (defending ? 13 : 16) &&
                 again.GetWinterMembership(reportDay)?.LeagueId == following,

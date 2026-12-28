@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 using Member = ESportsClub.Club.LegacyOpeningLeague.LeagueMember;
 
 namespace ESportsClub.Club
@@ -15,10 +16,12 @@ namespace ESportsClub.Club
             internal readonly long Salary;
             internal readonly MoodTransition Transition;
             internal readonly int ClaimId, CupLevel;
+            internal readonly bool Reopened;
 
             internal AppearanceDialogue(Member member, DateTime day, Concern kind = Concern.Appearance, long salary = 0,
-                MoodTransition transition = null, int claimId = 0, int cupLevel = 0) =>
-                (Member, Day, Kind, Salary, Transition, ClaimId, CupLevel) = (member, day, kind, salary, transition, claimId, cupLevel);
+                MoodTransition transition = null, int claimId = 0, int cupLevel = 0, bool reopened = false) =>
+                (Member, Day, Kind, Salary, Transition, ClaimId, CupLevel, Reopened) =
+                    (member, day, kind, salary, transition, claimId, cupLevel, reopened);
         }
 
         private const int AppearanceMinimumContractDays = 30;
@@ -28,24 +31,41 @@ namespace ESportsClub.Club
         internal IEnumerable<AppearanceDialogue> AppearanceDialogues => league.GameType != LegacyOpeningConfig.Game.MOBA
             ? Enumerable.Empty<AppearanceDialogue>()
             : league.AllPlayerMembers.Where(member => players.TryGetValue(member.Id, out var state) &&
-                    state.appearancePending && state.concern == Concern.Appearance)
+                    state.appearancePending && !state.angry && state.concern == Concern.Appearance)
                 .Select(member => new AppearanceDialogue(member, new DateTime(players[member.Id].appearanceComplaintTicks)))
                 .OrderByDescending(item => item.Day).ThenByDescending(item => item.Member.Id);
 
         internal bool TryAnswerAppearance(AppearanceDialogue dialogue, bool promise)
         {
-            int id = dialogue.Member.Id;
-            if (FindMember(id) == null || !players.TryGetValue(id, out var player) ||
-                player.concern != Concern.Appearance || !player.appearancePending ||
-                player.appearanceComplaintTicks != dialogue.Day.Ticks)
+            if (!CurrentLineupReply(dialogue, Concern.Appearance))
                 return false;
+            var player = players[dialogue.Member.Id];
             player.appearancePending = false;
-            if (promise && player.waitingUntilTicks == 0)
+            if (promise)
             {
                 player.appearancePromise = true;
                 player.waitingUntilTicks = through.AddDays(ConcernDuration).Ticks;
             }
             return true;
+        }
+
+        private static float ExpectedAppearance(LegacyOpeningContracts.Terms terms) =>
+            terms.IsStarting ? ActivityRules.Value.StarterAppearance : ActivityRules.Value.ReserveAppearance;
+
+        private static string AppearanceTarget(LegacyOpeningContracts.Terms terms) =>
+            FormattableString.Invariant($"{ExpectedAppearance(terms) * 100:0.##}%");
+
+        private static int StartsInFinalGames(LegacyOpeningMobaResult.Scorecard[] lineups, int id) =>
+            lineups.Count(card => card.Player.Any(player => player.MemberId == id));
+
+        private string AppearanceProgress(Member member)
+        {
+            string target = AppearanceTarget(league.ContractAt(member, through));
+            var cards = league.GetLastMonthMobaLineups(through);
+            string count = cards == null ? Localize("记录不全", "Incomplete records") :
+                cards.Length == 0 ? Localize("无比赛", "No matches") : $"{StartsInFinalGames(cards, member.Id)}/{cards.Length}";
+            return Localize($"上月系列赛末局首发 {count} · 至少 {target}",
+                $"Last month · Final-game starts {count} · Minimum {target}");
         }
 
         private void UpdateAppearanceConcerns(IReadOnlyDictionary<int, Member> owned)
@@ -61,8 +81,8 @@ namespace ESportsClub.Club
             foreach (var member in owned.Values)
             {
                 var terms = league.ContractAt(member, through);
-                float expected = terms.IsStarting ? ActivityRules.Value.StarterAppearance : ActivityRules.Value.ReserveAppearance;
-                float actual = (float)lineups.Count(card => card.Player.Any(player => player.MemberId == member.Id)) / lineups.Length;
+                float expected = ExpectedAppearance(terms);
+                float actual = (float)StartsInFinalGames(lineups, member.Id) / lineups.Length;
                 players.TryGetValue(member.Id, out var state);
                 if (state is { concern: Concern.Appearance, appearancePromise: true, angry: false } && actual >= expected)
                 {

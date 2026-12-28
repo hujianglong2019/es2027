@@ -91,9 +91,8 @@ namespace ESportsClub.Simulation
             }
         }
 
-        private void InstallRelationTalentBuff(Actor actor, Relation.Effect effect, float value, int duration)
-        {
-            var kind = effect.kind switch
+        private static TalentBuffKind RelationBuffKind(int effectKind) =>
+            effectKind switch
             {
                 21 => TalentBuffKind.ActionReset,
                 31 or 32 => TalentBuffKind.AttributeScale,
@@ -103,6 +102,10 @@ namespace ESportsClub.Simulation
                 70 => TalentBuffKind.MoveLock,
                 _ => TalentBuffKind.Attribute
             };
+
+        private void InstallRelationTalentBuff(Actor actor, Relation.Effect effect, float value, int duration)
+        {
+            var kind = RelationBuffKind(effect.kind);
             // The original uses entryTime as both the lifetime and capacity of a shield.
             var buff = new TalentBuff(effect.kind is 11 or 12 or 31 or 32 ? effect.ability : -1,
                 value, effect.kind == 19 ? value : 0, kind) { Turns = duration, Shield = duration };
@@ -158,7 +161,10 @@ namespace ESportsClub.Simulation
             return damage;
         }
 
-        private static float RelationValue(Actor source, Relation.Term[] formula)
+        private static float RelationValue(Actor source, Relation.Term[] formula) =>
+            RelationFormula(source.Participant.HeroId, TalentAttack(source), formula);
+
+        private static float RelationFormula(int heroId, float attack, Relation.Term[] formula)
         {
             if (formula.Length == 0)
                 return 0;
@@ -190,8 +196,8 @@ namespace ESportsClub.Simulation
             float Operand(Relation.Term term) => term.kind switch
             {
                 0 or 1 => term.number,
-                21 => TalentRoles.Value[source.Participant.HeroId].scores[term.argument],
-                28 => source.Participant.Combat.Ability(1, source.Level) + source.Participant.Combat.Ability(2, source.Level),
+                21 => TalentRoles.Value[heroId].scores[term.argument],
+                28 => attack,
                 _ => throw new InvalidOperationException("Unsupported operand in original relationship talent.")
             };
         }

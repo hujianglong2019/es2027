@@ -22,6 +22,8 @@ namespace ESportsClub.Club
             public int HeroId { get; }
             public int SkillIndex { get; }
             public int SelectedSkillEffectId { get; }
+            // Live detail only. Older match recordings have the effect but no skill card or star count.
+            internal LegacyStarterRoster.HeroSkill? EquippedSkill { get; }
             public int ActiveSkillEffectId { get; }
             public int HeroSkillLevel { get; }
             public IReadOnlyList<float> Abilities { get; }
@@ -56,11 +58,12 @@ namespace ESportsClub.Club
                 HeroId = pick.HeroId;
                 SkillIndex = pick.SkillIndex;
                 SelectedSkillEffectId = pick.SkillEffectId;
+                if (SkillIndex > 0)
+                    EquippedSkill = member.Draft.Development.Skills[SkillIndex - 1];
                 RecallHealthFraction = recallHealthFraction;
 
                 var morale = rules.GetMorale(member.Draft.Endurance, moraleAdjustment);
-                ActiveSkillEffectId = morale == Rules.Morale.Bad ? 0 : SelectedSkillEffectId;
-                HeroSkillLevel = Math.Max(0, mastery - (morale == Rules.Morale.Poor ? 1 : 0));
+                (HeroSkillLevel, ActiveSkillEffectId) = Rules.SkillState(morale, mastery, SelectedSkillEffectId);
                 float positionMultiplier = string.Equals(member.Draft.Positions[0], lane.ToString(),
                     StringComparison.OrdinalIgnoreCase) ? 1f : rules.PositionDebuff;
                 MainPosition = member.Draft.Positions[0];
@@ -155,6 +158,9 @@ namespace ESportsClub.Club
         internal sealed class Rules
         {
             internal enum Morale { High, Good, Normal, Bad, Poor }
+
+            internal static (int Level, int Effect) SkillState(Morale morale, int mastery, int effect) =>
+                (Math.Max(0, mastery - (morale == Morale.Poor ? 1 : 0)), morale == Morale.Bad ? 0 : effect);
 
             private readonly (int Endurance, int Value)[] enduranceMorale;
             internal readonly float PositionDebuff;

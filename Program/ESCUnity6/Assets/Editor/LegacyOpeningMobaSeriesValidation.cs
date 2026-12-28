@@ -25,8 +25,12 @@ namespace ESportsClub.Editor
             var host = Object.FindFirstObjectByType<LegacyOpeningPreview>();
             var prefab = Field<LegacyOpeningHomeView>(host, "homePrefab");
             var home = Object.Instantiate(prefab, host.transform, false);
+            const string languageKey = "ESC2027.Language";
+            bool hadLanguage = PlayerPrefs.HasKey(languageKey);
+            int originalLanguage = PlayerPrefs.GetInt(languageKey);
             try
             {
+                PlayerPrefs.SetInt(languageKey, 0);
                 home.Show(league);
                 var wins = new[] { 0, 1, 0 };
                 LegacyOpeningMobaMatchInput previous = null;
@@ -73,8 +77,14 @@ namespace ESportsClub.Editor
                     if (game == 2)
                     {
                         panel.Find("Previous Game").GetComponent<Button>().onClick.Invoke();
-                        Require(panel.Find("Match Details").GetComponent<Text>().text.Contains("第 1 局"),
+                        Require(panel.Find("Match Details").GetComponent<Text>().text.Contains("第 1 局") && score.text == "1 : 0",
                             "The report must switch back to the first game's details.");
+                        PlayerPrefs.SetInt(languageKey, 1);
+                        panel.Find("Next Game").GetComponent<Button>().onClick.Invoke();
+                        Require(panel.Find("Match Details").GetComponent<Text>().text.Contains("Game 2") &&
+                            panel.Find("Outcome").GetComponent<Text>().text == "Game · Defeat" && score.text == "1 : 1",
+                            "Reading the second game in English must preserve the tied series score.");
+                        PlayerPrefs.SetInt(languageKey, 0);
                         CheckRestoredGames(config, club, league, fixture, 2);
                     }
                     close.onClick.Invoke();
@@ -95,10 +105,15 @@ namespace ESportsClub.Editor
                 Require(sweepLeague.GetMobaGames(sweep).Count == 3 && sweepLeague.GetMobaResult(sweep)?.WinnerSide == 1 &&
                     sweepLeague.GetDuePlayerFixture(sweep.Date, _ => false) == null,
                     "A BO5 sweep must finish at 0:3.");
+                ValidateRoundEntry(sweepLeague, sweep);
                 Debug.Log("MOBA series flow passed: BO3 2:1 with per-game reports and reload, BO5 0:3 with an early finish.");
             }
             finally
             {
+                if (hadLanguage)
+                    PlayerPrefs.SetInt(languageKey, originalLanguage);
+                else
+                    PlayerPrefs.DeleteKey(languageKey);
                 Object.DestroyImmediate(home.gameObject);
             }
         }
@@ -179,13 +194,13 @@ namespace ESportsClub.Editor
                 "Settling the series must charge both rotated players and charge the retained starter only once.");
         }
 
-        private static LegacyOpeningMobaMatchInput CompleteDraft(LegacyOpeningMobaDraft draft)
+        private static LegacyOpeningMobaMatchInput CompleteDraft(LegacyOpeningMobaDraft draft, int seed = 1729)
         {
-            var random = new System.Random(1729);
+            var random = new System.Random(seed);
             draft.PassRemainingTurns();
             while (!draft.IsComplete)
                 draft.AdvanceAutomatic(random);
-            return draft.CreateMatchInput(1729);
+            return draft.CreateMatchInput(seed);
         }
 
         private static LegacyMobaMatchClock Finish(int winner)
@@ -195,7 +210,126 @@ namespace ESportsClub.Editor
             return clock;
         }
 
-        private static void CheckRestoredGames(LegacyOpeningConfig config, LegacyOpeningLeague.ClubIdentity club,
+        // Use real drafts with controlled end states. Only the results are restored because this
+        // editor-only schedule is deliberately different from the opening league's BO1 calendar.
+        internal static void ValidateDeciders()
+        {
+            var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.MOBA, 2, LegacyOpeningConfig.Finance.Normal);
+            var club = new LegacyOpeningLeague.ClubIdentity("Series Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+            foreach (int length in new[] { 3, 5 })
+            {
+                var league = CreateLeague(config, club);
+                var fixture = InstallSeriesFixture(league, length);
+                var winners = new List<int>();
+                var replay = typeof(LegacyOpeningMobaResult).GetProperty("Replay", PrivateInstance);
+                var canReplay = typeof(LegacyOpeningMobaResult).GetProperty("CanReplay", PrivateInstance);
+                var capture = replay.PropertyType.GetConstructor(PrivateInstance, null, new[] { typeof(LegacyOpeningMobaMatchInput) }, null);
+                const int firstSeed = 1729;
+                for (int number = 1; number <= length; number++)
+                {
+                    bool decider = number == length;
+                    if (decider)
+                    {
+                        (league, fixture) = CheckRestoredGames(config, club, league, fixture, winners.Count);
+                        ValidateRoundEntry(league, fixture);
+                    }
+                    // Distinct game seeds expose reordered or repeated records on reload.
+                    int seed = firstSeed + number - 1;
+                    var input = CompleteDraft(league.CreateDueMobaDraft(fixture.Date, _ => false), seed);
+                    Require(input.GameNumber == number && input.Fixture == fixture,
+                        $"BO{length} must resume at game {number}.");
+                    if (decider)
+                    {
+                        // Discard the preview, then verify the revised lineup and instructions reach a new draft.
+                        var side = input.Player;
+                        var ids = side.Starters.Select(member => member.MemberId).ToArray();
+                        league.ExchangeMobaStarters(0, 2);
+                        var team = league.Teams.Single(item => item.Id == fixture.Team1Id);
+                        const LegacyOpeningMobaTactics.Instruction top = LegacyOpeningMobaTactics.Instruction.TopAttitude;
+                        var tactics = team.MobaTactics;
+                        tactics.SetInstructionOption(top, (tactics.GetInstructionOption(top) + 1) % 3);
+                        input = CompleteDraft(league.CreateDueMobaDraft(fixture.Date, _ => false), seed);
+                        Require(input.GameNumber == number && input.Player.Starters[0].MemberId == ids[2] &&
+                            input.Player.Starters[2].MemberId == ids[0] && side.Starters[0].MemberId == ids[0] &&
+                            input.Player.TeamInstructions[(int)top] == tactics.GetInstruction(top) &&
+                            input.Player.TeamInstructions[(int)top] != side.TeamInstructions[(int)top] &&
+                            input.Player.Starters[0].RecallHealthFraction != side.Starters[0].RecallHealthFraction,
+                            "A revised decider must apply the swap and top lane instruction without mutating the first input.");
+                    }
+                    int winner = decider && length == 5 ? 1 : (number - 1) % 2;
+                    winners.Add(winner);
+                    Require(league.TryRecordMobaResult(input, Finish(winner), default, default) &&
+                        !league.TryRecordMobaResult(input, Finish(1 - winner), default, default) &&
+                        league.GetMobaGames(fixture).Select(item => item.WinnerSide).SequenceEqual(winners) &&
+                        league.GetMobaGames(fixture).Select(item => item.Seed).SequenceEqual(Enumerable.Range(firstSeed, number)) &&
+                        (league.GetMobaResult(fixture) != null) == decider,
+                        $"BO{length} must record game {number} once and settle only on the deciding win.");
+                    var games = league.GetMobaGames(fixture);
+                    var current = games[^1];
+                    if (number > 1)
+                    {
+                        replay.SetValue(current, replay.GetValue(games[0]));
+                        Require(replay.GetValue(current) != null && !(bool)canReplay.GetValue(current),
+                            "A later game cannot reuse game one's recording even without a scorecard.");
+                    }
+                    replay.SetValue(current, capture.Invoke(new object[] { input }));
+                    Require((bool)canReplay.GetValue(current), "Each game must accept its own draft and seed.");
+                }
+                var (restored, final) = CheckRestoredGames(config, club, league, fixture, length);
+                ValidateRoundEntry(restored, final);
+                Require(restored.GetMobaGames(final).All(game => (bool)canReplay.GetValue(game)),
+                    "Game identity must survive both the mid-series and completed checkpoint reloads.");
+                Require(restored.GetMobaResult(final)?.WinnerSide == winners[^1] &&
+                    restored.GetDuePlayerFixture(final.Date, _ => false) == null,
+                    "A restored decider must not offer another game.");
+            }
+        }
+
+        private static void ValidateRoundEntry(LegacyOpeningLeague league, PlayerFixture fixture)
+        {
+            var host = new GameObject("Series standings QA", typeof(RectTransform));
+            try
+            {
+                var type = typeof(LegacyOpeningLeague).Assembly.GetType("ESportsClub.Club.LegacyOpeningScheduleView", true);
+                LegacyOpeningMobaResult opened = null;
+                PlayerFixture entered = null;
+                var schedule = Activator.CreateInstance(type, PrivateInstance, null, new object[]
+                {
+                    host.transform, Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"),
+                    (Func<LegacyOpeningMobaResult, bool>)(result => { opened = result; return true; }), null, null, null
+                }, null);
+                void Call(string method, params object[] args) => type.GetMethod(method, PrivateInstance).Invoke(schedule, args);
+                var due = league.GetDuePlayerFixture(fixture.Date, _ => false);
+                Call("SetFixtureEntry", due, "Pregame", (Action<PlayerFixture>)(match => entered = match));
+                Call("Show", league, fixture.Date.Date);
+                Call("ToggleStandings");
+                var table = host.transform.Find("Club Schedule/Schedule Panel/League Standings");
+                var games = league.GetMobaGames(fixture);
+                int wins = games.Count(game => game.WinnerSide == 0);
+                var own = table.GetComponentsInChildren<Text>().Single(label => label.name == "First Club" &&
+                    label.text == league.Teams.Single(team => team.Id == fixture.Team1Id).Name).transform.parent;
+                var entry = table.Find("Round Pregame").GetComponent<Button>();
+                var report = table.Find("Round Report").GetComponent<Button>();
+                Require(own.Find("Round Score").GetComponent<Text>().text.Contains($"{wins}-{games.Count - wins}") &&
+                    report.gameObject.activeInHierarchy && entry.gameObject.activeSelf == (due == fixture),
+                    "The round must show the player's series score, last report and only a pending pregame.");
+                if (due == fixture)
+                {
+                    entry.onClick.Invoke();
+                    Require(entered == fixture, "A tied series must resume the same scheduled fixture.");
+                }
+                report.onClick.Invoke();
+                Require(opened == games[^1] && !table.gameObject.activeInHierarchy &&
+                    league.GetStandings(fixture.Date).Rows.Single(row => row.IsPlayer).Played == (due == fixture ? 0 : 1),
+                    "A report must close the calendar and only a finished series counts in the table.");
+            }
+            finally
+            {
+                Object.DestroyImmediate(host);
+            }
+        }
+
+        private static (LegacyOpeningLeague, PlayerFixture) CheckRestoredGames(LegacyOpeningConfig config, LegacyOpeningLeague.ClubIdentity club,
             LegacyOpeningLeague source, PlayerFixture fixture, int played)
         {
             var restored = CreateLeague(config, club);
@@ -206,15 +340,35 @@ namespace ESportsClub.Editor
             var records = Field<Array>(reloaded, "matchResults");
             foreach (var record in records)
                 record.GetType().GetMethod("Restore", PrivateInstance).Invoke(record, new object[] { restored, fixture.Date.Date });
-            Require(restored.GetMobaGames(restoredFixture).Count == played &&
-                (restored.GetMobaResult(restoredFixture) != null) == (played == 3),
+            var expected = source.GetMobaGames(fixture);
+            var actual = restored.GetMobaGames(restoredFixture);
+            var history = ((IEnumerable)typeof(LegacyOpeningLeague).GetMethod("GetMatchArchive", PrivateInstance)
+                .Invoke(restored, new object[] { fixture.Date })).Cast<object>()
+                .Where(row => ReferenceEquals(Field<LegacyOpeningMobaResult>(row, "Moba").Fixture, restoredFixture)).ToArray();
+            Require(history.Length == played, "Partial and completed series must have one history row per game.");
+            int blue = 0;
+            for (int i = 0; i < history.Length; i++)
+            {
+                if (expected[i].WinnerSide == 0)
+                    blue++;
+                var row = history[i];
+                var score = row.GetType().GetMethod("ScoreAfterGame", PrivateInstance).Invoke(row, new object[] { restored });
+                Require(ReferenceEquals(Field<LegacyOpeningMobaResult>(row, "Moba"), actual[i]) &&
+                    Equals(score, (blue, i + 1 - blue)), "Earlier games must not display the final series score.");
+            }
+            bool decided = expected.GroupBy(game => game.WinnerSide).Any(group => group.Count() > fixture.BestOf / 2);
+            Require(actual.Count == played && actual.Select(game => (game.GameNumber, game.Seed, game.WinnerSide))
+                .SequenceEqual(expected.Select(game => (game.GameNumber, game.Seed, game.WinnerSide))) &&
+                (restored.GetMobaResult(restoredFixture) != null) == decided,
                 "The checkpoint must serialize every played game and reload partial or decided results.");
+            return (restored, restoredFixture);
         }
 
         private static LegacyOpeningLeague CreateLeague(LegacyOpeningConfig config, LegacyOpeningLeague.ClubIdentity club)
         {
             var league = new LegacyOpeningLeague(config, club, 17729, 38467);
             league.SelectLeague(config.LeagueId);
+            league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
             league.ConfirmTeam();
             league.SetMobaBanPickMode(LegacyOpeningMobaTactics.BanPickMode.FullAuto);
             return league;

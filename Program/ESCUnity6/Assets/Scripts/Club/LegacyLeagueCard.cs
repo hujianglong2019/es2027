@@ -11,14 +11,18 @@ namespace ESportsClub.Club
         [SerializeField] private Text title, date, level, tip;
         [SerializeField] private Color normalColor, selectedColor;
 
-        internal void Bind(string leagueName, Sprite icon, string season, string difficulty, string description, Action select)
+        internal void Bind(Sprite icon, Action select)
+        {
+            logo.sprite = icon;
+            button.onClick.AddListener(() => select());
+        }
+
+        internal void ShowLabels(string leagueName, string season, string difficulty, string description)
         {
             title.text = leagueName;
-            logo.sprite = icon;
             date.text = season;
             level.text = difficulty;
             tip.text = description;
-            button.onClick.AddListener(() => select());
         }
 
         internal void SetSelected(bool selected) => background.color = selected ? selectedColor : normalColor;

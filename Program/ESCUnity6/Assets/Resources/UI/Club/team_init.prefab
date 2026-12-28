@@ -25535,6 +25535,12 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   heading: {fileID: 11432658}
   coachOptions: {fileID: 11453532}
+  coachAbilityLabels:
+  - {fileID: 11417350}
+  - {fileID: 11413544}
+  - {fileID: 11424566}
+  - {fileID: 11439588}
+  - {fileID: 11438606}
   observerArea: {fileID: 11443424}
   observerAbilityTab: {fileID: 11495556}
   observerTaskTab: {fileID: 11422824}

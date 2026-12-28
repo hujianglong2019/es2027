@@ -34,6 +34,56 @@ namespace ESportsClub.Editor
             var end = league.RegularSeasonEndDate;
             Require((DateTime)InvokeRetirement(league, "GetCalendarEndDate", end) == end,
                 "An unsettled FPS regular season must retain its closing date.");
+            SignFpsPlayoffSponsor(league, league.OpeningDate.AddMonths(2), firstSeason: true);
+            SettleFpsRunnerUp(league);
+            var promotion = league.GetNextPlayerFixture(end, _ => false);
+            Require(promotion is { IsPromotionPlayoff: true, BestOf: 1, CompetitionId: 21 } &&
+                promotion.Date.Date == league.RegularFixtures[^1].Date.Date.AddDays(3),
+                "FPS runner-up must reach the original upper division BO1 on the configured day.");
+            Require((DateTime)InvokeRetirement(league, "GetCalendarEndDate", end) == promotion.Date.Date.AddDays(5),
+                "A settled FPS season must continue through the retirement report window.");
+            var (pregame, _) = Reload(league, end);
+            var restored = pregame.GetNextPlayerFixture(end, _ => false);
+            Require(restored != null && restored.Team2Id == promotion.Team2Id && restored.Date == promotion.Date,
+                "Reload must keep the original FPS playoff fixture.");
+            var host = new GameObject("FPS Playoff Preview Test");
+            try
+            {
+                var presentation = typeof(LegacyOpeningLeague).Assembly.GetType("ESportsClub.Club.LegacyOpeningFpsPresentation", true);
+                var preview = (GameObject)presentation.GetMethod("ShowPregame", BindingFlags.Static | BindingFlags.NonPublic)
+                    .Invoke(null, new object[] { host.transform, pregame, restored, (Action)(() => { }), null, end, null, null });
+                var phase = preview.transform.Find("content/FPS Overview/overview/competitionPhase");
+                Require(phase.GetComponent<UnityEngine.UI.Text>().text == "晋级附加赛",
+                    "The FPS match preparation prefab must show the promotion playoff label.");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(host);
+            }
+            Require(pregame.TryRecordFpsMatch(restored, 14, 16, 13), "The original FPS playoff must accept a finished BO1.");
+            var sponsors = ReadRegionalCup(pregame, "LeagueSponsors");
+            var spring = InvokeRegionalCup(sponsors, "SeasonBonus", pregame.GetStandings(end).SeasonId, restored.Date.Date);
+            Require(spring != null && (bool)InvokeRegionalCup(sponsors, "TryClaim", spring, restored.Date.Date),
+                "Collect the first contract's promotion bonus before the summer term.");
+            DateTime retiredOn = restored.Date.Date.AddDays(3);
+            InvokeRetirement(pregame, "AdvancePromotionThrough", retiredOn);
+            InvokeRetirement(pregame, "AdvanceRetirements", retiredOn);
+            Require((bool)InvokeRetirement(pregame, "IsRetirementWindow", retiredOn, 3) &&
+                pregame.GetPromotionExchanges(retiredOn).Count == 2,
+                "The original FPS retirement window follows the played promotion playoff.");
+            DateTime report = restored.Date.Date.AddDays(5);
+            InvokeRetirement(pregame, "AdvanceRetirements", report);
+            var (postseason, date) = Reload(pregame, report);
+            var scheduled = postseason.GetNextPlayerFixture(end, _ => false);
+            Require(date == report && scheduled == null && postseason.GetPromotionExchanges(report).Count == 2 &&
+                postseason.GetNextSeasonMembership(report)?.LeagueId == 21,
+                "The FPS playoff result and retirement calendar must survive a save after season close.");
+            ValidateFpsSummerSales(postseason, report);
+        }
+
+        private static void SettleFpsRunnerUp(LegacyOpeningLeague league)
+        {
+            var end = league.RegularSeasonEndDate;
             league.AdvanceAiMatchesThrough(end);
             var rounds = league.RegularFixtures.Select(fixture => fixture.Date.Date).Distinct().ToArray();
             var leaders = league.GetStandings(end).Rows.Where(row => !row.IsPlayer).OrderByDescending(row => row.Wins).ToArray();
@@ -50,45 +100,6 @@ namespace ESportsClub.Editor
             }
             Require(league.GetStandings(end).Rows.Single(row => row.IsPlayer).Rank == 2,
                 "The FPS validation must reach the promotion playoff as runner-up.");
-            var promotion = league.GetNextPlayerFixture(end, _ => false);
-            Require(promotion is { IsPromotionPlayoff: true, BestOf: 1, CompetitionId: 21 } &&
-                promotion.Date.Date == league.RegularFixtures[^1].Date.Date.AddDays(3),
-                "FPS runner-up must reach the original upper division BO1 on the configured day.");
-            Require((DateTime)InvokeRetirement(league, "GetCalendarEndDate", end) == promotion.Date.Date.AddDays(5),
-                "A settled FPS season must continue through the retirement report window.");
-            var (pregame, _) = Reload(league, end);
-            var restored = pregame.GetNextPlayerFixture(end, _ => false);
-            Require(restored != null && restored.Team2Id == promotion.Team2Id && restored.Date == promotion.Date,
-                "Reload must keep the original FPS playoff fixture.");
-            var host = new GameObject("FPS Playoff Preview Test");
-            try
-            {
-                var presentation = typeof(LegacyOpeningLeague).Assembly.GetType("ESportsClub.Club.LegacyOpeningFpsPresentation", true);
-                var preview = (GameObject)presentation.GetMethod("ShowPregame", BindingFlags.Static | BindingFlags.NonPublic)
-                    .Invoke(null, new object[] { host.transform, pregame, restored, (Action)(() => { }), null, end });
-                var phase = preview.transform.Find("content/FPS Overview/overview/competitionPhase");
-                Require(phase.GetComponent<UnityEngine.UI.Text>().text == "升降级附加赛",
-                    "The FPS match preparation prefab must show the promotion playoff label.");
-            }
-            finally
-            {
-                UnityEngine.Object.DestroyImmediate(host);
-            }
-            Require(pregame.TryRecordFpsMatch(restored, 14, 16, 13), "The original FPS playoff must accept a finished BO1.");
-            DateTime retiredOn = restored.Date.Date.AddDays(3);
-            InvokeRetirement(pregame, "AdvancePromotionThrough", retiredOn);
-            InvokeRetirement(pregame, "AdvanceRetirements", retiredOn);
-            Require((bool)InvokeRetirement(pregame, "IsRetirementWindow", retiredOn, 3) &&
-                pregame.GetPromotionExchanges(retiredOn).Count == 2,
-                "The original FPS retirement window follows the played promotion playoff.");
-            DateTime report = restored.Date.Date.AddDays(5);
-            InvokeRetirement(pregame, "AdvanceRetirements", report);
-            var (postseason, date) = Reload(pregame, report);
-            var scheduled = postseason.GetNextPlayerFixture(end, _ => false);
-            Require(date == report && scheduled == null && postseason.GetPromotionExchanges(report).Count == 2 &&
-                postseason.GetNextSeasonMembership(report)?.LeagueId == 21,
-                "The FPS playoff result and retirement calendar must survive a save after season close.");
-            ValidateFpsSummerSales(postseason, report);
         }
 
         private static void ValidateRosterVacancy()

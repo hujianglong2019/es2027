@@ -40,6 +40,8 @@ namespace ESportsClub.Club
 
             private static bool IsBadgeFigure(string value)
             {
+                if (LegacyClubBadgeView.IsTeamBadge(value))
+                    return true;
                 var parts = value?.Split('_');
                 return parts?.Length == 6 && parts.All(part =>
                     int.TryParse(part, NumberStyles.None, CultureInfo.InvariantCulture, out _));
@@ -113,6 +115,8 @@ namespace ESportsClub.Club
             finishedTick = FinishedTick,
             firstOnOffense = !Input.FirstOnDefense,
             knifeRound = Input.IncludesKnifeRound,
+            firstForceBuyTendency = Input.FirstForceBuyTendency,
+            secondForceBuyTendency = Input.SecondForceBuyTendency,
             first = new SavedTeam(FirstTeam, Input.First),
             second = new SavedTeam(SecondTeam, Input.Second),
             tactics = new[] { Encode(Input.FirstDefenseTacticId), Encode(Input.FirstOffenseTacticId),
@@ -128,11 +132,28 @@ namespace ESportsClub.Club
         internal sealed class Saved
         {
             public int version, rules, finishedTick;
+            public int firstForceBuyTendency, secondForceBuyTendency;
             public bool firstOnOffense, knifeRound;
             public SavedTeam first, second;
             public int[] tactics;
             public LegacyFpsTacticRating[] tacticRatings;
             public SavedCommand[] commands;
+
+            // The envelope still identifies participants when this build cannot simulate the rules.
+            internal bool HasUnsupportedRules => version == FormatVersion &&
+                !LegacyFpsMatchInput.Supports((LegacyFpsRulesVersion)rules);
+
+            internal void ValidateRoster(LegacyOpeningLeague.PlayerFixture fixture, LegacyOpeningFpsScorecard statistics)
+            {
+                if (finishedTick <= 0 || tactics?.Length != 4 ||
+                    first?.teamId != fixture.Team1Id || second?.teamId != fixture.Team2Id ||
+                    first.players?.Length != 5 || second.players?.Length != 5)
+                    throw new InvalidDataException("Invalid FPS recording teams or participants.");
+                var ids = first.players.Concat(second.players).Select(player => player.id).ToArray();
+                if (ids.Distinct().Count() != 10 || (statistics != null &&
+                    !ids.SequenceEqual(statistics.Players.Select(player => player.MemberId))))
+                    throw new InvalidDataException("Invalid FPS recording teams or participants.");
+            }
 
             internal LegacyOpeningFpsReplay Restore(int seed, int mapId)
             {
@@ -144,9 +165,11 @@ namespace ESportsClub.Club
                     throw new InvalidDataException("The FPS replay is missing its original tactics or starters.");
                 try
                 {
-                    var input = new LegacyFpsMatchInput(seed, first.RestoreStarters(), second.RestoreStarters(),
+                    var input = new LegacyFpsMatchInput(seed, first.RestoreStarters(matchRules), second.RestoreStarters(matchRules),
                         Decode(tactics[0]), Decode(tactics[1]), Decode(tactics[2]), Decode(tactics[3]), mapId, tacticRatings,
-                        firstOnDefense: !firstOnOffense, includesKnifeRound: knifeRound, rules: matchRules);
+                        firstOnDefense: !firstOnOffense, includesKnifeRound: knifeRound, rules: matchRules,
+                        firstForceBuyTendency: matchRules >= LegacyFpsRulesVersion.V12 ? firstForceBuyTendency : 2,
+                        secondForceBuyTendency: matchRules >= LegacyFpsRulesVersion.V12 ? secondForceBuyTendency : 2);
                     return new LegacyOpeningFpsReplay(input, first.RestoreAppearance(), second.RestoreAppearance(),
                         (commands ?? Array.Empty<SavedCommand>()).Select(command => command.Restore()).ToArray(), finishedTick);
                 }
@@ -170,8 +193,12 @@ namespace ESportsClub.Club
                 players = starters.Select((starter, index) => new SavedPlayer(starter, team.Portraits[index])).ToArray();
             }
 
-            internal LegacyFpsStarter[] RestoreStarters() => players.Select(player =>
-                new LegacyFpsStarter(player.id, player.nickname, player.abilities)).ToArray();
+            internal LegacyFpsStarter[] RestoreStarters(LegacyFpsRulesVersion rules) => players.Select(player =>
+                new LegacyFpsStarter(player.id, player.nickname, player.abilities,
+                    rules >= LegacyFpsRulesVersion.V9 ? player.overallRating : null,
+                    rules >= LegacyFpsRulesVersion.V11 ? player.ak47CriticalBonus : 0f,
+                    rules >= LegacyFpsRulesVersion.V11
+                        ? LegacyOpeningFpsResearch.ReplaySkills(player.skillIds, player.ak47CriticalBonus) : null)).ToArray();
 
             internal TeamAppearance RestoreAppearance() => new(teamId, name, badgeFigure,
                 players.Select(player => new Portrait(player.id, player.figure, player.customFigure)).ToArray());
@@ -183,10 +210,14 @@ namespace ESportsClub.Club
             public int id;
             public string nickname, figure, customFigure;
             public float[] abilities;
+            public float overallRating;
+            public float ak47CriticalBonus;
+            public int[] skillIds;
 
             internal SavedPlayer(LegacyFpsStarter starter, Portrait portrait) =>
-                (id, nickname, figure, customFigure, abilities) =
-                    (starter.MemberId, starter.Nickname, portrait.Figure, portrait.CustomFigure, starter.Abilities.ToArray());
+                (id, nickname, figure, customFigure, abilities, overallRating, ak47CriticalBonus, skillIds) =
+                    (starter.MemberId, starter.Nickname, portrait.Figure, portrait.CustomFigure, starter.Abilities.ToArray(),
+                        starter.OverallRating, starter.Ak47CriticalBonus, starter.SkillIds.ToArray());
         }
 
         [Serializable]
@@ -220,6 +251,8 @@ namespace ESportsClub.Club
 
         public LegacyFpsBattlefield Battlefield => simulation.Battlefield;
         public int ElapsedTicks => simulation.ElapsedTicks;
+        internal int CompletedRounds => simulation.Rounds.Count;
+        internal bool HasHistoryEvent => simulation.HasHistoryEvent;
 
         internal LegacyOpeningFpsReplayPlayback(LegacyOpeningFpsReplay replay, int playerRounds, int opponentRounds)
         {
@@ -231,14 +264,12 @@ namespace ESportsClub.Club
 
         public LegacyFpsMatchFrame Capture() => simulation.Capture();
 
-        public void AdvanceTick()
+        internal static void ApplyCommands(LegacyFpsMatchSimulation simulation,
+            IReadOnlyList<LegacyFpsTacticCommand> commands, ref int nextCommand)
         {
-            if (ElapsedTicks >= replay.FinishedTick)
-                return;
-
-            while (nextCommand < replay.Commands.Count && replay.Commands[nextCommand].Tick == ElapsedTicks)
+            while (nextCommand < commands.Count && commands[nextCommand].Tick == simulation.ElapsedTicks)
             {
-                var command = replay.Commands[nextCommand++];
+                var command = commands[nextCommand++];
                 bool opening = command.Round == 1;
                 bool applied = opening
                     ? simulation.IsRoundDefense(command.Side, true) == command.IsDefense &&
@@ -248,7 +279,14 @@ namespace ESportsClub.Club
                 if (!applied)
                     throw new InvalidDataException("The saved FPS instruction cannot be applied in this round.");
             }
+        }
 
+        public void AdvanceTick()
+        {
+            if (ElapsedTicks >= replay.FinishedTick)
+                return;
+
+            ApplyCommands(simulation, replay.Commands, ref nextCommand);
             int rounds = simulation.Rounds.Count;
             simulation.AdvanceTick();
             if (simulation.Rounds.Count != rounds || ElapsedTicks == replay.FinishedTick)

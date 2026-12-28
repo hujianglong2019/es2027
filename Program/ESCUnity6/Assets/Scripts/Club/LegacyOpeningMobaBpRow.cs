@@ -35,8 +35,7 @@ namespace ESportsClub.Club
             var identity = member.PlayerIdentity;
             face.Show(identity.Figure, identity.CustomFigure);
             nickname.text = identity.Nickname;
-            LegacyRosterPortraits.TryFindNationFlag(identity.Nation, out var flag);
-            nationFlag.sprite = flag;
+            LegacyRosterPortraits.ShowNationFlag(nationFlag, identity.Nation);
             stars.Show(member.GetPotentialRating(magnification), member.GetOverallRating(magnification));
             lineupPosition.text = slot;
             for (int i = 0; i < positions.Length; i++)

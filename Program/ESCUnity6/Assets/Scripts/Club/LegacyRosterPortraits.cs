@@ -104,6 +104,14 @@ namespace ESportsClub.Club
             return portrait != null ? portrait : throw new InvalidOperationException($"Missing original hero portrait '{key}'.");
         }
 
+        internal static void ShowNationFlag(UnityEngine.UI.Image image, string nation)
+        {
+            // A country name may be a child of this image. Keep the label active
+            // and clear both the old sprite and the default white quad on reuse.
+            image.enabled = TryFindNationFlag(nation, out var flag);
+            image.sprite = flag;
+        }
+
         public static bool TryFindNationFlag(string nation, out Sprite flag)
         {
             if (string.IsNullOrWhiteSpace(nation))

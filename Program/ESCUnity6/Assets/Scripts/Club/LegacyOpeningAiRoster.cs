@@ -16,6 +16,21 @@ namespace ESportsClub.Club
 
         private readonly Dictionary<int, AiRosterTimeline> aiRosterTimelines = new();
 
+        // Listings load their divisions before assignment or replay. Follow the player, not
+        // the original seller, when an AI club wins the auction while a report is pending.
+        internal LeagueMember FindScoutingRival(int memberId, DateTime day)
+        {
+            var clubs = slots.AsEnumerable();
+            if (promotionLeague != null)
+                clubs = clubs.Concat(promotionLeague.Teams);
+            if (topLeague != null)
+                clubs = clubs.Concat(topLeague.Teams);
+            return clubs.Concat(worldAiDivisions.Values.SelectMany(division => division.Teams))
+                .Where(team => team.Id != PlayerTeam.Id)
+                .SelectMany(team => GetAiRosterOn(team, day).Members)
+                .FirstOrDefault(player => player.Id == memberId);
+        }
+
         internal LeagueTeam GetAiRosterOn(LeagueTeam team, DateTime day)
         {
             if (!aiRosterTimelines.TryGetValue(team.Id, out var timeline))
@@ -27,12 +42,15 @@ namespace ESportsClub.Club
         }
 
         private void RecordAiRosterChange(int teamId, DateTime day, int? departure, LeagueMember arrival,
-            bool notifyScouting = true, bool selectStarters = false)
+            bool notifyScouting = true, bool selectStarters = false, bool replaceStarter = false)
         {
             var clubs = GetTransferRoster(teamId).Teams;
             int clubIndex = Array.FindIndex(clubs, team => team.Id == teamId);
             var before = clubs[clubIndex];
-            if ((departure.HasValue && !before.Members.Skip(LegacyOpeningMobaTactics.StarterCount).Any(member => member.Id == departure)) ||
+            if (replaceStarter && (arrival == null || selectStarters ||
+                !before.Members.Take(LegacyOpeningMobaTactics.StarterCount).Any(member => member.Id == departure)))
+                throw new InvalidOperationException("A direct starter transfer requires an immediate replacement.");
+            if ((!replaceStarter && departure.HasValue && !before.Members.Skip(LegacyOpeningMobaTactics.StarterCount).Any(member => member.Id == departure)) ||
                 (arrival != null && before.Members.Any(member => member.Id == arrival.Id)) ||
                 (arrival == null && (!departure.HasValue || before.Members.Count <= LegacyOpeningMobaTactics.StarterCount)))
                 throw new InvalidOperationException("An AI roster change must replace a registered reserve.");
@@ -42,8 +60,10 @@ namespace ESportsClub.Club
             if (timeline.Changes.Count > 0 && day.Date < timeline.Changes[^1].Day)
                 throw new InvalidOperationException("AI roster events must be applied in date order.");
 
-            var members = before.Members.Where(member => member.Id != departure).ToList();
-            if (arrival != null)
+            var members = replaceStarter
+                ? before.Members.Select(member => member.Id == departure ? arrival : member).ToList()
+                : before.Members.Where(member => member.Id != departure).ToList();
+            if (!replaceStarter && arrival != null)
                 members.Add(arrival);
             var dismissed = new List<LeagueMember>();
             if (selectStarters)

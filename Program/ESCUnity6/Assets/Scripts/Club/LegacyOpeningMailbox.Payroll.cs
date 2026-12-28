@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 using Email = ESportsClub.Club.LegacyOpeningSettings.EmailType;
 using Statement = ESportsClub.Club.LegacyOpeningPayroll.Statement;
 
@@ -15,8 +16,15 @@ namespace ESportsClub.Club
 
         private readonly Dictionary<Statement, LegacyOpeningMailGroup> payrollGroups = new();
         private RectTransform payrollLetter;
-        private Text payrollHeading, payrollNames, payrollAmounts, payrollTotal, payrollStatus;
+        private readonly List<Transform> payrollRows = new();
+        private Transform payrollTotalRow;
+        private ScrollRect payrollScroll;
+        private Text payrollHeading, payrollStatus;
         private Button confirmPayroll;
+        private const int PayrollPageSize = 7;
+        private int payrollPage;
+        private Button previousPayroll, nextPayroll;
+        private Text payrollPageNumber, payrollConfirmCaption;
         private Statement showingPayroll;
 
         internal event Action PayrollChanged;
@@ -42,7 +50,8 @@ namespace ESportsClub.Club
                 group.gameObject.SetActive(true);
                 string date = statement.Day == currentDate.Date ? todayLabel :
                     string.Format(CultureInfo.InvariantCulture, daysAgoFormat, (currentDate - statement.Day).Days);
-                group.Show(true, date, "月度工资账单", LegacyOpeningLeague.WelcomeLetter.Sender);
+                group.SetCategoryLabel(Localize("财政", "Finance"));
+                group.Show(true, date, Localize("月度工资账单", "Monthly payroll"), SecretaryName, SecretaryPortrait);
                 group.SetReadState(statement.IsRead, statement == showingPayroll);
             }
 
@@ -90,6 +99,7 @@ namespace ESportsClub.Club
                 groups[welcomeGroup].SetReadState(league.WelcomeMail.IsRead, selected: false);
 
             showingPayroll = statement;
+            payrollPage = 0;
             bool changed = !statement.IsRead;
             statement.IsRead = true;
             if (league.Settings.IsEmailAutoConfirmed(Email.FinanceMonthReport))
@@ -111,59 +121,99 @@ namespace ESportsClub.Club
         private void UpdatePayrollLetter(Statement statement)
         {
             payrollLetter.gameObject.SetActive(true);
-            payrollHeading.text = FormattableString.Invariant($"{statement.Day:yyyy年M月}工资账单");
-            payrollNames.text = string.Join("\n", statement.Salaries.Select(line => line.name));
-            payrollAmounts.text = string.Join("\n", statement.Salaries.Select(line => Money(line.salary)));
-            payrollNames.fontSize = payrollAmounts.fontSize = statement.Salaries.Count <= 7 ? 21 : 15;
-            payrollTotal.text = Money(statement.Amount);
-            payrollStatus.text = statement.IsPaid ? "已支付" : "待确认";
+            payrollHeading.text = statement.Day.ToString(English ? "MMMM yyyy" : "yyyy年M月", CultureInfo.InvariantCulture) +
+                Localize("工资账单", " payroll");
+            payrollScroll.content.Find("information").GetComponent<Text>().text = statement.Salaries.Any(line => line.seasonBonus > 0)
+                ? Localize("工资与联赛冠军奖分行列出，合计包含所有页。", "Salaries and league title bonuses are listed separately. The total covers all pages.")
+                : Localize("选手与职员月薪，合计包含所有页。", "Player and staff salaries. The total covers all pages.");
+            SetFinanceAmount(SetFinanceLine(payrollTotalRow, Localize("本月合计", "Monthly total")), -statement.Amount);
+            payrollConfirmCaption.text = Localize("确认支付", "Pay now");
+            ShowPayrollPage(payrollPage);
+            payrollStatus.text = statement.IsPaid ? Localize("已支付", "Paid") : Localize("待确认", "Pending");
             confirmPayroll.gameObject.SetActive(!statement.IsPaid);
             payrollGroups[statement].SetReadState(read: true, selected: true);
             RefreshUnreadCount();
         }
 
+        internal static List<(string name, long salary)> PayrollLines(Statement statement)
+        {
+            var salaries = new List<(string name, long salary)>();
+            foreach (var line in statement.Salaries)
+            {
+                salaries.Add((line.name, line.salary));
+                if (line.seasonBonus > 0)
+                    salaries.Add((line.name + Localize(" · 冠军奖", " · Title bonus"), line.seasonBonus));
+            }
+            return salaries;
+        }
+
+        private void ShowPayrollPage(int page)
+        {
+            if (showingPayroll == null)
+                return;
+            var salaries = PayrollLines(showingPayroll);
+            int pages = (salaries.Count + PayrollPageSize - 1) / PayrollPageSize;
+            if (page < 0 || page >= pages)
+                return;
+            payrollPage = page;
+            var lines = salaries.Skip(page * PayrollPageSize).Take(PayrollPageSize).ToArray();
+            for (int i = 0; i < payrollRows.Count; i++)
+            {
+                var row = payrollRows[i];
+                row.gameObject.SetActive(i < lines.Length);
+                if (i < lines.Length)
+                    SetFinanceAmount(SetFinanceLine(row, lines[i].name), -lines[i].salary);
+            }
+            ResetFinanceMailScroll(payrollScroll);
+            payrollPageNumber.text = $"{page + 1}/{pages}";
+            payrollPageNumber.gameObject.SetActive(pages > 1);
+            previousPayroll.gameObject.SetActive(pages > 1);
+            nextPayroll.gameObject.SetActive(pages > 1);
+            previousPayroll.interactable = page > 0;
+            nextPayroll.interactable = page + 1 < pages;
+        }
+
         private void CreatePayrollLetter()
         {
-            var original = (RectTransform)message.transform;
-            var panel = new GameObject("Monthly Payroll Report", typeof(RectTransform), typeof(Image));
-            payrollLetter = (RectTransform)panel.transform;
-            payrollLetter.SetParent(original.parent, false);
-            payrollLetter.anchorMin = original.anchorMin;
-            payrollLetter.anchorMax = original.anchorMax;
-            payrollLetter.pivot = original.pivot;
-            payrollLetter.sizeDelta = original.sizeDelta;
-            payrollLetter.anchoredPosition = original.anchoredPosition;
-            panel.GetComponent<Image>().color = new Color(0.10f, 0.16f, 0.24f, 0.98f);
+            payrollLetter = CreateMailPaper("Monthly Payroll Report");
+            payrollScroll = CreateFinanceMailScroll(payrollLetter, "Original Content_Finance 100");
+            payrollHeading = payrollScroll.content.Find("title/Text").GetComponent<Text>();
+            var items = payrollScroll.content.Find("Items");
+            var template = items.Find("item");
+            foreach (var label in template.GetComponentsInChildren<Text>(true))
+            {
+                label.supportRichText = false;
+                label.resizeTextMaxSize = label.fontSize;
+                label.resizeTextMinSize = 14;
+                label.resizeTextForBestFit = true;
+            }
+            payrollRows.Add(template);
+            for (int i = 1; i < PayrollPageSize; i++)
+                payrollRows.Add(Instantiate(template, items, false));
+            payrollTotalRow = Instantiate(template, items, false);
+            payrollTotalRow.name = "Payroll Total";
+            payrollTotalRow.gameObject.SetActive(true);
 
-            payrollHeading = PayrollLabel(payrollLetter, "Payroll Title", "", 26, TextAnchor.MiddleLeft,
-                new Vector2(0, 1), new Vector2(1, 1), new Vector2(26, -59), new Vector2(-155, -10));
-            PayrollLabel(payrollLetter, "Payroll Sender", "秘书", 18, TextAnchor.MiddleRight,
-                Vector2.one, Vector2.one, new Vector2(-145, -59), new Vector2(-26, -10));
-            payrollNames = PayrollLabel(payrollLetter, "Payroll Staff", "", 21, TextAnchor.UpperLeft,
-                new Vector2(0, 0), new Vector2(0.7f, 1), new Vector2(26, 108), new Vector2(-12, -68));
-            payrollAmounts = PayrollLabel(payrollLetter, "Payroll Salaries", "", 21, TextAnchor.UpperRight,
-                new Vector2(0.7f, 0), Vector2.one, new Vector2(0, 108), new Vector2(-26, -68));
-            payrollNames.lineSpacing = payrollAmounts.lineSpacing = 1.35f;
-            PayrollLabel(payrollLetter, "Payroll Total Label", "应付合计", 22, TextAnchor.MiddleLeft,
-                Vector2.zero, Vector2.right, new Vector2(26, 56), new Vector2(-155, 101));
-            payrollTotal = PayrollLabel(payrollLetter, "Payroll Total", "", 22, TextAnchor.MiddleRight,
-                Vector2.right, Vector2.right, new Vector2(-155, 56), new Vector2(-26, 101));
-            payrollStatus = PayrollLabel(payrollLetter, "Payroll Status", "", 20, TextAnchor.MiddleLeft,
-                Vector2.zero, Vector2.right, new Vector2(26, 10), new Vector2(-170, 52));
+            confirmPayroll = CreateFinanceMailConfirmation(payrollLetter, "Confirm Payroll", PayPayroll);
+            payrollConfirmCaption = confirmPayroll.transform.GetChild(0).GetComponent<Text>();
+            var footer = confirmPayroll.transform.parent;
+            payrollStatus = PayrollLabel(footer, "Payroll Status", "", 20, TextAnchor.MiddleLeft,
+                Vector2.zero, new Vector2(.32f, 0), new Vector2(12, 4), new Vector2(-5, 46));
+            var center = new Vector2(.46f, 0);
+            payrollPageNumber = PayrollLabel(footer, "Payroll Page", "", 18, TextAnchor.MiddleCenter,
+                center, center, new Vector2(-29, 4), new Vector2(29, 46));
+            previousPayroll = PageButton("Previous Payroll Page", "<", -54, -1);
+            nextPayroll = PageButton("Next Payroll Page", ">", 54, 1);
 
-            var button = new GameObject("Confirm Payroll", typeof(RectTransform), typeof(Image), typeof(Button));
-            var rect = (RectTransform)button.transform;
-            rect.SetParent(payrollLetter, false);
-            rect.anchorMin = rect.anchorMax = Vector2.right;
-            rect.offsetMin = new Vector2(-152, 10);
-            rect.offsetMax = new Vector2(-26, 52);
-            var background = button.GetComponent<Image>();
-            background.color = new Color(0.14f, 0.39f, 0.44f);
-            confirmPayroll = button.GetComponent<Button>();
-            confirmPayroll.targetGraphic = background;
-            confirmPayroll.onClick.AddListener(PayPayroll);
-            PayrollLabel(rect, "Confirm Payroll Label", "确认支付", 20, TextAnchor.MiddleCenter,
-                Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            Button PageButton(string name, string caption, float x, int direction)
+            {
+                var control = LegacyOpeningBusinessView.AddButton(name, footer, sender.font, caption, center, center,
+                    () => ShowPayrollPage(payrollPage + direction));
+                var bounds = (RectTransform)control.transform;
+                bounds.offsetMin = new Vector2(x - 21, 4);
+                bounds.offsetMax = new Vector2(x + 21, 46);
+                return control;
+            }
         }
 
         private Text PayrollLabel(Transform parent, string name, string value, int size, TextAnchor alignment,

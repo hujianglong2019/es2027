@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 using UnityEngine;
 using UnityEngine.UI;
 using static ESportsClub.Club.LegacyOpeningBusinessView;
 using static ESportsClub.Club.LegacyOpeningScheduleView;
+using static ESportsClub.Club.LegacyOpeningSocialPanel;
 using Member = ESportsClub.Club.LegacyOpeningLeague.LeagueMember;
 using Offer = ESportsClub.Club.LegacyOpeningCommunication.Offer;
 using Kind = ESportsClub.Club.LegacyOpeningCommunication.OfferKind;
@@ -15,106 +17,53 @@ using TrainingSelection = ESportsClub.Club.LegacyOpeningCommunication.TrainingSe
 
 namespace ESportsClub.Club
 {
-    internal sealed class LegacyOpeningCommunicationView
+    internal sealed partial class LegacyOpeningCommunicationView
     {
         private static readonly string[] Positions = { "上单", "打野", "中单", "射手", "辅助" };
         private static readonly string[] Roles = { "", "战士", "法师", "刺客", "坦克", "射手", "辅助" };
-        private readonly RectTransform root;
+        private static readonly string[] EnglishRoles = { "", "Fighter", "Mage", "Assassin", "Tank", "Marksman", "Support" };
+        private static string Role(int index) => English ? EnglishRoles[index] : Roles[index];
+        private const int PageSize = 16;
+        private readonly RectTransform root, panel, tradePanel, trainingPanel;
+        private readonly Font font;
         private readonly Func<string, string> localize;
-        private readonly Action changed;
-        private readonly Button[] rows = new Button[7];
-        private readonly Button[] members = new Button[10];
-        private readonly Button[] memberHeroes = new Button[10];
-        private readonly Button[] duration = new Button[3];
-        private readonly Button[] heroChoices = new Button[36];
-        private readonly Button trade, training, accept, decline, previous, next;
-        private readonly Text header, descriptions, feedback, acceptLabel, heroHeading;
-        private readonly RectTransform heroPanel;
+        private readonly Action changed, refreshCaptions;
+        private readonly Transform tabs, tradePage, trainingPage;
+        private readonly List<RectTransform> entries = new();
         private readonly HashSet<int> participants = new();
-        private readonly Dictionary<int, HashSet<int>> chosenHeroes = new();
+        private readonly Dictionary<int, List<int>> chosenHeroes = new();
         private LegacyOpeningLeague league;
         private DateTime day;
         private Kind tab;
         private int? selection;
         private int page, durationIndex, editingHeroMember;
+        private Text feedback;
 
         internal bool IsOpen => root.gameObject.activeInHierarchy;
 
         internal LegacyOpeningCommunicationView(Transform parent, Font font, Func<string, string> localize,
             Action changed, Action close)
         {
+            this.font = font;
             this.localize = localize;
             this.changed = changed;
             root = Rect("Club Communication", parent, Vector2.zero, Vector2.one);
             root.gameObject.AddComponent<Image>().color = new Color(0.025f, 0.04f, 0.07f, 0.89f);
-            var panel = Rect("Club Communication Panel", root, new Vector2(0.08f, 0.11f), new Vector2(0.92f, 0.89f));
-            panel.gameObject.AddComponent<Image>().color = new Color(0.10f, 0.16f, 0.24f);
-            Label("Communication Heading", panel, font, "外交", 29, new Vector2(0.03f, 0.89f),
-                new Vector2(0.32f, 0.98f), TextAnchor.MiddleLeft);
-            trade = AddButton("Communication Trades", panel, font, "商谈", new Vector2(0.04f, 0.79f),
-                new Vector2(0.19f, 0.87f), () => ChangeTab(Kind.Trade));
-            training = AddButton("Communication Training", panel, font, "集训", new Vector2(0.20f, 0.79f),
-                new Vector2(0.35f, 0.87f), () => ChangeTab(Kind.Training));
-            AddButton("Close Club Communication", panel, font, "返回", new Vector2(0.86f, 0.89f),
-                new Vector2(0.97f, 0.97f), () => close());
-            for (int i = 0; i < rows.Length; i++)
-            {
-                int slot = i;
-                float top = 0.75f - 0.087f * i;
-                rows[i] = AddButton($"Communication Offer {i}", panel, font, "", new Vector2(0.04f, top - 0.073f),
-                    new Vector2(0.35f, top), () => SelectOffer(Visible()[page * rows.Length + slot].Id));
-            }
-            previous = AddButton("Previous Communication Offers", panel, font, "上一页", new Vector2(0.04f, 0.045f),
-                new Vector2(0.19f, 0.121f), () => { page--; Refresh(); });
-            next = AddButton("Next Communication Offers", panel, font, "下一页", new Vector2(0.20f, 0.045f),
-                new Vector2(0.35f, 0.121f), () => { page++; Refresh(); });
-            header = Label("Communication Details", panel, font, "", 25, new Vector2(0.40f, 0.78f),
-                new Vector2(0.96f, 0.88f), TextAnchor.MiddleLeft);
-            descriptions = Label("Communication Terms", panel, font, "", 19, new Vector2(0.40f, 0.24f),
-                new Vector2(0.96f, 0.77f), TextAnchor.UpperLeft);
-            descriptions.resizeTextForBestFit = true;
-            descriptions.resizeTextMinSize = 15;
-            descriptions.resizeTextMaxSize = 19;
-            for (int i = 0; i < duration.Length; i++)
-            {
-                int slot = i;
-                float x = 0.40f + i * 0.188f;
-                duration[i] = AddButton($"Communication Duration {i}", panel, font, "", new Vector2(x, 0.51f),
-                    new Vector2(x + 0.175f, 0.577f), () => ChangeDuration(slot));
-            }
-            for (int i = 0; i < members.Length; i++)
-            {
-                int slot = i;
-                float x = i < 5 ? 0.40f : 0.68f;
-                float top = 0.485f - (i % 5) * 0.065f;
-                members[i] = AddButton($"Communication Member {i}", panel, font, "", new Vector2(x, top - 0.054f),
-                    new Vector2(x + 0.187f, top), () => ToggleParticipant(Roster()[slot].Id));
-                memberHeroes[i] = AddButton($"Communication Member Heroes {i}", panel, font, "",
-                    new Vector2(x + 0.194f, top - 0.054f), new Vector2(x + 0.270f, top),
-                    () => OpenHeroSelection(Roster()[slot].Id));
-            }
-            feedback = Label("Communication Feedback", panel, font, "", 17, new Vector2(0.40f, 0.085f),
-                new Vector2(0.96f, 0.158f), TextAnchor.MiddleLeft);
-            accept = AddButton("Accept Communication Offer", panel, font, "", new Vector2(0.69f, 0.021f),
-                new Vector2(0.82f, 0.085f), AcceptOffer);
-            acceptLabel = Caption(accept);
-            decline = AddButton("Decline Communication Offer", panel, font, "拒绝", new Vector2(0.83f, 0.021f),
-                new Vector2(0.96f, 0.085f), DeclineOffer);
-            heroPanel = Rect("Communication Hero Selection", panel, new Vector2(0.365f, 0.015f), new Vector2(0.997f, 0.887f));
-            heroPanel.gameObject.AddComponent<Image>().color = new Color(0.105f, 0.18f, 0.27f);
-            heroHeading = Label("Communication Hero Selection Heading", heroPanel, font, "", 21,
-                new Vector2(0.05f, 0.84f), new Vector2(0.93f, 0.97f), TextAnchor.MiddleLeft);
-            for (int i = 0; i < heroChoices.Length; i++)
-            {
-                int slot = i;
-                float x = 0.035f + (i % 6) * 0.158f;
-                float y = 0.78f - (i / 6) * 0.113f;
-                heroChoices[i] = AddButton($"Communication Hero {i}", heroPanel, font, "",
-                    new Vector2(x, y - 0.08f), new Vector2(x + 0.149f, y), () => ToggleHero(slot));
-            }
-            AddButton("Close Communication Heroes", heroPanel, font, "确定", new Vector2(0.79f, 0.035f),
-                new Vector2(0.96f, 0.126f), () => { heroPanel.gameObject.SetActive(false); Refresh(); });
-            heroPanel.gameObject.SetActive(false);
+            panel = LoadPanel("communication", root, "UICommunicationNew", font);
+            tabs = Shell(panel, font, "外交", "Communication Heading", "Close Club Communication", close);
+            Wire(tabs.Find("1 (0)"), "Communication Trades", () => ChangeTab(Kind.Trade));
+            Wire(tabs.Find("1 (1)"), "Communication Training", () => ChangeTab(Kind.Training));
+            tradePage = panel.Find("Trade");
+            trainingPage = panel.Find("Train");
+            tradePage.Find("AllRequests/Item").gameObject.SetActive(false);
+            trainingPage.Find("ScrollView/Viewport/Train/Item").gameObject.SetActive(false);
+            tradePanel = LoadPanel("communication_trade", panel, "UICommunicationNewTrade", font);
+            trainingPanel = LoadPanel("communication_training", panel, "UITeamQuickTraining", font);
+            tradePanel.anchoredPosition = trainingPanel.anchoredPosition = Vector2.zero;
+            SetupTrade();
+            SetupTraining();
+            SetupHeroes();
+            refreshCaptions = BindCaptions(root.gameObject);
             Close();
         }
 
@@ -122,32 +71,25 @@ namespace ESportsClub.Club
         {
             league = state;
             day = currentDay.Date;
-            var offer = state.Communication.Offers.FirstOrDefault(item => item.Id == offerId);
+            var offer = state.Communication.Offers.FirstOrDefault(item => item.Id == offerId && item.OfferedOn <= day);
             tab = offer?.Kind ?? Kind.Trade;
-            page = 0;
-            selection = null;
-            participants.Clear();
-            chosenHeroes.Clear();
-            feedback.text = "";
-            heroPanel.gameObject.SetActive(false);
+            page = offer == null ? 0 : Math.Max(0, Array.IndexOf(Visible(), offer) / PageSize);
+            refreshCaptions();
+            Copy(tabs, "Communication Trades/Text").text = Localize("商谈", "Trade");
+            Copy(tabs, "Communication Training/Text").text = Localize("集训", "Training");
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);
-            if (offer == null)
-                Refresh();
-            else
-            {
-                page = Math.Max(0, Array.IndexOf(Visible(), offer) / rows.Length);
-                SelectOffer(offer.Id);
-            }
+            SelectOffer(offer?.Id);
         }
 
         internal void Close() => root.gameObject.SetActive(false);
 
-        private static Text Caption(Button button) => button.GetComponentInChildren<Text>(true);
+        private static Text Caption(Selectable button) => button.GetComponentInChildren<Text>(true);
         private Member[] Roster() => league.AllPlayerMembers.ToArray();
         private Offer Selected => league.Communication.Offers.FirstOrDefault(offer => offer.Id == selection);
         private Offer[] Visible() => league.Communication.Offers.Where(offer => offer.Kind == tab && offer.OfferedOn <= day)
-            .OrderByDescending(offer => offer.Status is Status.Waiting or Status.Active)
+            .OrderByDescending(offer => offer.Status == Status.Active)
+            .ThenByDescending(offer => offer.Status == Status.Waiting)
             .ThenByDescending(offer => offer.OfferedOn).ThenByDescending(offer => offer.Id).ToArray();
 
         private void ChangeTab(Kind kind)
@@ -164,20 +106,200 @@ namespace ESportsClub.Club
             heroPanel.gameObject.SetActive(false);
             durationIndex = 0;
             selection = id;
-            feedback.text = "";
             if (Selected is { IsRead: false } offer)
             {
                 league.Communication.MarkRead(offer.Id);
                 changed();
             }
             Refresh();
+            if (id != null)
+                ResetScroll(tab == Kind.Training ? trainingPanel.Find("Scroll View") : tradePanel.Find("ScrollView"));
+            else
+                ResetScroll(ListScroll);
+        }
+
+        private Transform ListScroll => tab == Kind.Training ? trainingPage.Find("ScrollView") :
+            tradePage.Find("AllRequests/ScrollView");
+
+        private void Refresh()
+        {
+            var current = Selected;
+            bool training = tab == Kind.Training;
+            tabs.gameObject.SetActive(current == null);
+            trainingPage.gameObject.SetActive(current == null && training);
+            tradePage.gameObject.SetActive(current == null && !training);
+            trainingPanel.gameObject.SetActive(current != null && training);
+            tradePanel.gameObject.SetActive(current != null && !training);
+            if (current == null)
+            {
+                AlignBusinessTab(tabs, training ? "Communication Training" : "Communication Trades");
+                RefreshList();
+                return;
+            }
+            feedback = training ? trainingFeedback : tradeFeedback;
+            feedback.text = "";
+            if (training)
+                ShowTraining(current);
+            else
+                ShowTrade(current);
+        }
+
+        private void RefreshList()
+        {
+            foreach (var old in entries)
+            {
+                old.gameObject.SetActive(false);
+                UnityEngine.Object.Destroy(old.gameObject);
+            }
+            entries.Clear();
+            var content = ListScroll.GetComponent<ScrollRect>().content;
+            var all = Visible();
+            page = Mathf.Clamp(page, 0, Math.Max(0, (all.Length - 1) / PageSize));
+            var offers = all.Skip(page * PageSize).Take(PageSize).ToArray();
+            float top = 0;
+            int slot = 0;
+
+            void Append(Offer offer)
+            {
+                bool training = tab == Kind.Training;
+                var template = training ? content.Find("Item") : tradePage.Find("AllRequests/Item");
+                var row = Clone(template, content, $"Communication Card {slot}");
+                entries.Add(row);
+                Place(row, 0, top, 1039.6f, 178);
+                top += 178;
+                var team = OfferTeam(offer);
+                var badge = row.Find("BlueTeam");
+                ShowClub(badge, team, offer.ClubName);
+                badge.Find("name").gameObject.SetActive(training);
+                bool active = offer.Status == Status.Active;
+                string summary = StatusText(offer);
+                if (training)
+                {
+                    Copy(row, "Bg/Image (3)/Text").text = Localize("集训重点", "Training focus");
+                    Copy(row, "TextContent").text = TrainingFocus(offer).Replace(" · ", "\n");
+                    row.Find("Doing").gameObject.SetActive(active);
+                    row.Find("Waiting").gameObject.SetActive(!active);
+                    if (active)
+                        ShowProgress(row.Find("Doing"), offer);
+                    else
+                        Copy(row, "Waiting/TextTime").text = summary;
+                }
+                else
+                {
+                    Copy(row, "TextTitle").text = Localize($"{offer.ClubName} 发起了商谈", $"Trade request from {offer.ClubName}");
+                    Copy(row, "TextTime").text = summary;
+                }
+                var action = active ? row.Find("Doing") : row.Find(training ? "Waiting/Button" : "Button");
+                var button = Wire(action, $"Communication Offer {slot++}", () => SelectOffer(offer.Id));
+                if (!active)
+                {
+                    Caption(button).text = Localize("查看详情", "View details");
+                    row.Find(training ? "Waiting/Red" : "Red").gameObject.SetActive(!offer.IsRead);
+                }
+            }
+
+            if (tab == Kind.Training)
+            {
+                void Section(string key, string title, string empty, Offer[] rows)
+                {
+                    var header = Copy(content, key + "Title");
+                    header.text = title;
+                    Place(header.transform, 0, top, 1038, 36);
+                    top += 36;
+                    var blank = Copy(content, key + "Empty");
+                    blank.gameObject.SetActive(rows.Length == 0);
+                    if (rows.Length == 0)
+                    {
+                        blank.text = empty;
+                        Place(blank.transform, 0, top, 1038, 60);
+                        top += 60;
+                    }
+                    foreach (var offer in rows)
+                        Append(offer);
+                }
+                Section("Doing", Localize("进行中的集训", "Training in progress"), Localize("暂无进行中的集训", "No training in progress"),
+                    offers.Where(o => o.Status == Status.Active).ToArray());
+                Section("Request", Localize("集训邀请及记录", "Invitations and training history"),
+                    Localize("暂无集训邀请", "No training invitations"), offers.Where(o => o.Status != Status.Active).ToArray());
+            }
+            else
+            {
+                var empty = Copy(tradePage, "EmptyText");
+                empty.text = Localize("暂无商谈请求", "No trade requests");
+                empty.gameObject.SetActive(offers.Length == 0);
+                foreach (var offer in offers)
+                    Append(offer);
+            }
+            if (all.Length > PageSize)
+            {
+                for (int delta = -1; delta <= 1; delta += 2)
+                {
+                    int target = page + delta;
+                    var footer = Clone(tradePage.Find("AllRequests/Item/Button"), content, "Navigation");
+                    entries.Add(footer);
+                    Place(footer, delta < 0 ? 290 : 560, top + 10, 195, 36);
+                    var button = Wire(footer, delta < 0 ? "Previous Communication Offers" : "Next Communication Offers",
+                        () => { page = target; SelectOffer(null); });
+                    Caption(button).text = delta < 0 ? Localize("上一页", "Previous") : Localize("下一页", "Next");
+                    button.interactable = target >= 0 && target * PageSize < all.Length;
+                }
+                top += 60;
+            }
+            SetHeight(content, top + 8);
+        }
+
+        private LegacyOpeningLeague.LeagueTeam OfferTeam(Offer offer) =>
+            league.GetCupDomesticTeams(league.CommunicationDivisionLevel(offer.OfferedOn), offer.OfferedOn)
+                .FirstOrDefault(team => team.ClubId == offer.ClubId);
+
+        private void ShowClub(Transform badge, LegacyOpeningLeague.LeagueTeam team, string name)
+        {
+            if (team != null)
+                LegacyClubBadgeView.BindOriginal(badge).ShowNamedBadge(name, team.BadgeFigure, league.IdentityEditConfig.Colors);
+            else
+            {
+                // Archived offers can outlive a division roster. Never display a template club as the counterparty.
+                badge.GetComponent<Image>().enabled = false;
+                foreach (string part in new[] { "kuang", "di2", "logo" })
+                    badge.Find(part).gameObject.SetActive(false);
+                Copy(badge, "name").text = name;
+            }
+        }
+
+        private void ShowProgress(Transform doing, Offer offer)
+        {
+            var progress = doing.Find("Progress/Progress").GetComponent<Image>();
+            progress.type = Image.Type.Filled;
+            progress.fillMethod = Image.FillMethod.Horizontal;
+            progress.fillAmount = Mathf.Clamp01((float)(day - offer.CompletesOn.AddDays(-offer.TrainingDays)).TotalDays / Mathf.Max(1, offer.TrainingDays));
+            var caption = Copy(doing, "Progress/Text");
+            caption.text = Localize($"至 {offer.CompletesOn:yyyy-MM-dd}", $"Until {offer.CompletesOn:yyyy-MM-dd}");
+            Place(caption.transform, 0, 0, 351, 24);
+            var template = doing.Find("Member");
+            template.gameObject.SetActive(false);
+            var roster = Roster();
+            for (int i = 0; i < offer.MemberIds.Count; i++)
+            {
+                int id = offer.MemberIds[i];
+                var member = roster.FirstOrDefault(m => m.Id == id);
+                if (member == null)
+                    continue;
+                var card = Clone(template, doing, $"Attendee {id}");
+                float step = Mathf.Min(90f, 475f / offer.MemberIds.Count);
+                card.localScale = Vector3.one * Mathf.Min(0.82f, step / 88);
+                Place(card, 15 + i * step, 35, 72, 87);
+                LegacyOpeningTeamBuildingView.ShowPortrait(card, member);
+                var names = card.GetComponentsInChildren<Text>(true);
+                foreach (var label in names)
+                    label.gameObject.SetActive(label == names[0]);
+                names[0].text = MemberName(member);
+            }
         }
 
         private void ChangeDuration(int index)
         {
             durationIndex = index;
             participants.RemoveWhere(id => Blocked(id).Length > 0);
-            feedback.text = "";
             Refresh();
         }
 
@@ -188,162 +310,71 @@ namespace ESportsClub.Club
         {
             if (!participants.Add(memberId))
                 participants.Remove(memberId);
-            feedback.text = "";
             Refresh();
-        }
-
-        private int HeroTarget(int slot) => slot < 6 ? -slot - 1 :
-            league.DevelopmentRules.Champions.ElementAtOrDefault(slot - 6)?.Id ?? 0;
-
-        private void OpenHeroSelection(int id)
-        {
-            editingHeroMember = id;
-            if (!chosenHeroes.ContainsKey(id))
-                chosenHeroes.Add(id, new HashSet<int>());
-            heroPanel.gameObject.SetActive(true);
-            RefreshHeroes();
-        }
-
-        private void ToggleHero(int slot)
-        {
-            int target = HeroTarget(slot);
-            var chosen = chosenHeroes[editingHeroMember];
-            if (!chosen.Remove(target) && chosen.Count < 3 && target != 0)
-                chosen.Add(target);
-            RefreshHeroes();
-        }
-
-        private void RefreshHeroes()
-        {
-            var chosen = chosenHeroes[editingHeroMember];
-            heroHeading.text = $"{MemberName(editingHeroMember)} · 集训目标 {chosen.Count}/3";
-            for (int i = 0; i < heroChoices.Length; i++)
-            {
-                int target = HeroTarget(i);
-                heroChoices[i].gameObject.SetActive(target != 0);
-                if (target == 0)
-                    continue;
-                bool selected = chosen.Contains(target);
-                string title = target < 0 ? $"{Roles[-target]}类" : HeroName(target);
-                int understanding = league.Communication.HeroUnderstanding(editingHeroMember, target);
-                Caption(heroChoices[i]).text = (selected ? "✓ " : "") + title + $"\n{understanding}/1000";
-                heroChoices[i].interactable = selected || chosen.Count < 3;
-            }
-        }
-
-        private void Refresh()
-        {
-            trade.interactable = tab != Kind.Trade;
-            training.interactable = tab != Kind.Training;
-            var visible = Visible();
-            for (int i = 0; i < rows.Length; i++)
-            {
-                var offer = visible.ElementAtOrDefault(page * rows.Length + i);
-                rows[i].gameObject.SetActive(offer != null);
-                if (offer == null)
-                    continue;
-                Caption(rows[i]).text = (offer.IsRead ? "" : "● ") + offer.ClubName + " · " + StatusLabel(offer.Status);
-                rows[i].interactable = offer.Id != selection;
-            }
-            previous.interactable = page > 0;
-            next.interactable = (page + 1) * rows.Length < visible.Length;
-            var current = Selected;
-            bool waiting = current?.Status == Status.Waiting;
-            bool pickTraining = waiting && tab == Kind.Training;
-            descriptions.rectTransform.anchorMin = new Vector2(0.40f, pickTraining ? 0.585f : 0.24f);
-            header.text = current?.ClubName ?? (visible.Length == 0 ? (tab == Kind.Training ? "暂无集训邀请" : "暂无商谈请求") : "选择邀请");
-            descriptions.text = current == null ? "" : OfferTerms(current);
-            var roster = Roster();
-            for (int i = 0; i < members.Length; i++)
-            {
-                bool available = pickTraining && i < roster.Length;
-                members[i].gameObject.SetActive(available);
-                memberHeroes[i].gameObject.SetActive(available);
-                if (!available)
-                    continue;
-                var member = roster[i];
-                string block = Blocked(member.Id);
-                Caption(members[i]).text = (participants.Contains(member.Id) ? "✓ " : "") + MemberName(member) +
-                    (block.Length == 0 ? "" : $" · {block}");
-                members[i].interactable = block.Length == 0;
-                memberHeroes[i].interactable = block.Length == 0 && participants.Contains(member.Id);
-                int selectedCount = chosenHeroes.GetValueOrDefault(member.Id)?.Count ?? 0;
-                Caption(memberHeroes[i]).text = $"英雄 {selectedCount}";
-            }
-            for (int i = 0; i < duration.Length; i++)
-            {
-                duration[i].gameObject.SetActive(pickTraining);
-                var option = LegacyOpeningCommunication.TrainingOptions[i];
-                Caption(duration[i]).text = $"{option.Days} 天 · 耐力 {option.EnduranceCost}";
-                duration[i].interactable = i != durationIndex;
-            }
-            accept.gameObject.SetActive(waiting);
-            decline.gameObject.SetActive(waiting);
-            accept.interactable = !pickTraining || participants.Count > 0;
-            acceptLabel.text = tab == Kind.Training ? "安排集训" : "接受";
         }
 
         internal static string StatusLabel(Status value) => value switch
         {
-            Status.Waiting => "待回复",
-            Status.Active => "进行中",
-            Status.Accepted => "已成交",
-            Status.Declined => "已拒绝",
-            Status.Expired => "已失效",
-            Status.Completed => "已完成",
+            Status.Waiting => Localize("待回复", "Pending"),
+            Status.Active => Localize("进行中", "In progress"),
+            Status.Accepted => Localize("已成交", "Accepted"),
+            Status.Declined => Localize("已拒绝", "Declined"),
+            Status.Expired => Localize("已失效", "Expired"),
+            Status.Completed => Localize("已完成", "Completed"),
             _ => ""
         };
 
         internal static string TrainingFocus(Offer offer) =>
-            $"经验重点 {Positions[offer.TargetPosition]} · 英雄理解重点 {Roles[offer.TargetHeroRole]}";
+            Localize($"经验重点 {Positions[offer.TargetPosition]} · 英雄理解重点 {Role(offer.TargetHeroRole)}",
+                $"XP focus: {LegacyMobaEnglish.LaneNames(Positions)[offer.TargetPosition]} · Knowledge: {Role(offer.TargetHeroRole)}");
 
-        private string OfferTerms(Offer offer)
+        private static string StatusText(Offer offer) => offer.Status switch
         {
-            string state = offer.Status switch
-            {
-                Status.Waiting => $"有效至 {offer.ExpiresOn:yyyy-MM-dd}",
-                Status.Active or Status.Completed => $"{StatusLabel(offer.Status)} · {offer.CompletesOn:yyyy-MM-dd}",
-                _ => StatusLabel(offer.Status)
-            };
-            if (offer.Kind == Kind.Trade)
-                return $"{state}\n\n我方给出\n{DescribeResources(offer.Requested)}\n\n我方获得\n{DescribeResources(offer.Offered)}";
-            string attendees = offer.MemberIds.Count == 0 ? "" :
-                "\n\n参加选手\n" + string.Join("、", offer.MemberIds.Select(MemberName));
-            string rewards = offer.Status == Status.Completed && offer.Rewards.Count != 0
-                ? "\n\n集训收益\n" + string.Join("\n", offer.Rewards.GroupBy(item => item.MemberId).Select(group =>
-                    MemberName(group.Key) + " · " + string.Join("、", group.Select(item => DescribeResource(item, false)))))
-                : "";
-            return $"{state}\n{TrainingFocus(offer)}{attendees}{rewards}";
-        }
+            Status.Waiting => Localize($"有效至 {offer.ExpiresOn:yyyy-MM-dd}", $"Expires {offer.ExpiresOn:yyyy-MM-dd}"),
+            Status.Active or Status.Completed => $"{StatusLabel(offer.Status)} · {offer.CompletesOn:yyyy-MM-dd}",
+            _ => StatusLabel(offer.Status)
+        };
 
-        private string DescribeResources(IEnumerable<Resource> resources) =>
-            string.Join("\n", resources.Select(item => DescribeResource(item, true)));
+        private string TrainingResults(Offer offer)
+        {
+            string attendees = string.Join("\n", offer.Selections.Select(item =>
+                MemberName(item.MemberId) + "   " + string.Join(Localize("、", ", "), item.HeroIds.Select(TargetName))));
+            string rewards = offer.Status == Status.Completed && offer.Rewards.Count != 0
+                ? Localize("\n\n集训收益\n", "\n\nTraining rewards\n") + string.Join("\n", offer.Rewards.GroupBy(item => item.MemberId).Select(group =>
+                    MemberName(group.Key) + " · " + string.Join(Localize("、", ", "), group.Select(item => DescribeResource(item, false)))))
+                : "";
+            return attendees + rewards;
+        }
 
         private string DescribeResource(Resource item, bool showMember)
         {
             string member = showMember && item.MemberId > 0 ? $"{MemberName(item.MemberId)} · " : "";
             return item.Kind switch
             {
-                ResourceKind.Money => FormattableString.Invariant($"资金 {LegacyTitleGameSettings.FormatMoney(Convert.ToInt64(item.Amount))}"),
-                ResourceKind.Experience => $"{member}{item.Amount:0.##} 经验",
-                ResourceKind.HeroUnderstanding => $"{member}{TargetName(item.HeroId)} · {item.Amount:0.##} 理解",
-                ResourceKind.Credit => $"{item.Amount:0} 信用币",
-                ResourceKind.CupPoints => $"{item.Amount:0} 杯赛积分",
+                ResourceKind.Money => Localize("资金 ", "Funds ") + FormatMoney(Convert.ToInt64(item.Amount)),
+                ResourceKind.Experience => Localize($"{member}{item.Amount:0.##} 经验", $"{member}{item.Amount:0.##} XP"),
+                ResourceKind.HeroUnderstanding => $"{member}{TargetName(item.HeroId)} · {item.Amount:0.##} {Localize("理解", "knowledge")}",
+                ResourceKind.Credit => Localize($"{item.Amount:0} 信用币", $"{item.Amount:0} credits"),
+                ResourceKind.CupPoints => Localize($"{item.Amount:0} 杯赛积分", $"{item.Amount:0} cup points"),
                 _ => ""
             };
         }
 
-        private string HeroName(int id) => localize(league.DevelopmentRules.GetChampion(id).NameKey);
-        private string TargetName(int id) => id < 0 ? $"{Roles[-id]}类" : HeroName(id);
+        private string HeroName(int id)
+        {
+            string key = league.DevelopmentRules.GetChampion(id).NameKey;
+            return LegacyMobaEnglish.Resolve(key, localize(key));
+        }
+        private string TargetName(int id) => id < 0 ? Localize($"{Role(-id)}类", Role(-id)) : HeroName(id);
         private string MemberName(int id) => MemberName(league.AllPlayerMembers.FirstOrDefault(member => member.Id == id), id);
 
         private static string MemberName(Member member, int fallbackId = 0)
         {
             if (member == null)
-                return $"选手 {fallbackId}";
+                return Localize($"选手 {fallbackId}", $"Player {fallbackId}");
             var identity = member.Draft.PlayerIdentity;
             return !string.IsNullOrWhiteSpace(identity.Nickname) ? identity.Nickname :
-                !string.IsNullOrWhiteSpace(identity.Name) ? identity.Name : $"选手 {member.Id}";
+                !string.IsNullOrWhiteSpace(identity.Name) ? identity.Name : Localize($"选手 {member.Id}", $"Player {member.Id}");
         }
 
         private void AcceptOffer()
@@ -366,14 +397,15 @@ namespace ESportsClub.Club
 
         private void Finish(bool applied, string error)
         {
-            feedback.text = applied ? "" : error;
             if (applied)
             {
                 participants.Clear();
                 chosenHeroes.Clear();
                 changed();
+                Refresh();
             }
-            Refresh();
+            else
+                feedback.text = error;
         }
     }
 }

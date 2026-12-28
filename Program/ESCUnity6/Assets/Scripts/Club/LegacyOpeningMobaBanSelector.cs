@@ -44,6 +44,9 @@ namespace ESportsClub.Club
         private RectTransform[] dropTargets;
 
         internal event Action Closed;
+        internal event Action Changed;
+
+        private System.Action refreshCaptions;
 
         private void Awake()
         {
@@ -56,7 +59,7 @@ namespace ESportsClub.Club
             foreach (var filter in filters)
                 filter.toggle.onValueChanged.AddListener(selected =>
                 {
-                    if (selected)
+                    if (selected && league != null)
                         RebuildGrid();
                 });
             drag = new LegacyOpeningMobaHeroDrag((RectTransform)transform);
@@ -70,6 +73,8 @@ namespace ESportsClub.Club
             if (state.Stage != LegacyOpeningLeague.OpeningStage.Confirmed || !state.CanEditMobaPreferences)
                 throw new InvalidOperationException("Ban preferences can only be edited in Custom Auto after confirming the lineup.");
 
+            refreshCaptions ??= LegacyTitleGameSettings.BindCaptions(gameObject);
+            refreshCaptions();
             league = state;
             draft = new int[slots.Length];
             league.PlayerTeam.MobaTactics.CreateBanDraft().CopyTo(draft);
@@ -79,10 +84,13 @@ namespace ESportsClub.Club
             CreateRows((league.DevelopmentRules.Champions.Count + columns - 1) / columns);
             focusedHero = 0;
             gameObject.SetActive(true);
-            var visible = RebuildGrid();
-            detail.gameObject.SetActive(visible.Count != 0);
-            if (visible.Count != 0)
-                SelectHero(visible[0].Id);
+            var tip = transform.Find("TipText").GetComponent<Text>();
+            tip.resizeTextForBestFit = true;
+            tip.resizeTextMinSize = 14;
+            tip.resizeTextMaxSize = tip.fontSize;
+            tip.text = LegacyTitleGameSettings.Localize("拖动头像设置禁用优先级，点击已选头像移除。确定后生效，按 Esc 取消。",
+                "Drag portraits to set ban priorities. Click a selected portrait to remove it. Confirm to apply or press Esc to cancel.");
+            RebuildGrid();
             RefreshDraft();
             transform.SetAsLastSibling();
         }
@@ -104,7 +112,7 @@ namespace ESportsClub.Club
             }
         }
 
-        private List<Catalog.Champion> RebuildGrid()
+        private void RebuildGrid()
         {
             string role = filters.First(filter => filter.toggle.isOn).role;
             var heroes = league.DevelopmentRules.Champions.Where(hero => string.IsNullOrEmpty(role) ||
@@ -127,8 +135,11 @@ namespace ESportsClub.Club
                 visibleRows == 0 ? 0f : visibleRows * (rowTemplate.rect.height + rowGap) - rowGap);
             grid.StopMovement();
             grid.verticalNormalizedPosition = 1f;
-            RefreshMarks();
-            return heroes;
+            detail.gameObject.SetActive(heroes.Count != 0);
+            if (heroes.Count != 0 && !heroes.Any(hero => hero.Id == focusedHero))
+                SelectHero(heroes[0].Id);
+            else
+                RefreshMarks();
         }
 
         internal void SelectHero(int heroId)
@@ -195,8 +206,11 @@ namespace ESportsClub.Club
 
         private void Confirm()
         {
+            bool changed = !league.PlayerTeam.MobaTactics.BanPreferences.SequenceEqual(draft);
             league.PlayerTeam.MobaTactics.ApplyBanDraft(draft);
             Cancel();
+            if (changed)
+                Changed?.Invoke();
         }
 
         public void Cancel()

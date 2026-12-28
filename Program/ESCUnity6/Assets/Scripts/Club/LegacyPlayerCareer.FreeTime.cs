@@ -19,7 +19,11 @@ namespace ESportsClub.Club
         {
             public int id, parent;
             public string label, image;
+            // ModSceneManager._scenePositions and the matching UIMap sprites in CareerUI2.
+            public int mapX, mapY;
+            public string mapIcon, mapBackground;
             public int[] slots;
+            internal string DisplayName => FreeTimeCopy(label);
         }
 
         [Serializable]
@@ -36,6 +40,62 @@ namespace ESportsClub.Club
             public MealKind kind;
             public string[] greeting, story;
             public string label;
+            internal string DisplayName => FreeTimeCopy(label);
+            internal string ReceiptId => MealReceipt(kind);
+        }
+
+        internal static string FreeTimeCopy(string text) => !LegacyTitleGameSettings.English ? text : text switch
+        {
+            "烧烤摊" => "Barbecue stand", "网吧" => "Internet café", "训练室" => "Training room",
+            "选手宿舍" => "Player dorm", "深夜酒吧" => "Late-night bar", "城市赛场" => "City arena",
+            "辣出火火锅店" => "Blazing Hot Pot", "菜多多快餐店" => "Plenty Diner",
+            "康帅傅牛肉面馆" => "Master Kang Noodles", "闲适书馆" => "Leisure Books",
+            "花花健身馆" => "Bloom Gym", "星光电影院" => "Starlight Cinema",
+            "购物广场" => "Shopping plaza", "美食街" => "Food street", "战队基地" => "Team base",
+            "单人自助火锅" => "Solo buffet", "工作餐" => "Lunch special", "吃面" => "Beef noodles",
+            "辣出火火锅店。" => "Welcome to Blazing Hot Pot.",
+            "“最地道的辣，最难忘的味！”" => "Real heat, unforgettable flavor!",
+            "单人自助火锅，售价是50G。" => $"Our solo hot pot buffet costs {MealPrice}G.",
+            "每周末还有特殊的菜品出售。" => "We also sell special dishes on weekends.",
+            "要怎么做呢？" => "What would you like to do?",
+            "菜多多快餐店。" => "Welcome to Plenty Diner.",
+            "“新鲜多样的菜品，舒适宜人的环境！”" => "Fresh choices in a cozy setting!",
+            "如意工作餐，售价是50G。" => $"Our lunch special costs {MealPrice}G.",
+            "每周一、三、五还有特殊的盒饭出售。" => "Special lunch boxes are available on Mondays, Wednesdays and Fridays.",
+            "康帅傅牛肉面馆。" => "Welcome to Master Kang Noodles.",
+            "“爽滑劲道的面条，大块多汁的牛肉！”" => "Springy noodles and juicy chunks of beef!",
+            "黄金牛肉面，售价是50G。" => $"Our signature beef noodles cost {MealPrice}G.",
+            "每周二、四、五还可以打包特殊的秘制面条。" => "Our special noodles are available to go on Tuesdays, Thursdays and Fridays.",
+            "要花一段时间吃面吗？" => "Take some time for a bowl of noodles?",
+            "店员很快就将火锅端了上来。" => "The server brings your hot pot right away.",
+            "第一口就让你感受到了他们自豪的辣！" => "One bite and you know why they brag about the heat!",
+            "这辣刺激的你食欲大开，好像吃的有平常的三倍多……" => "The spice gets your appetite going. You eat three times as much as usual...",
+            "你找到了一个座位慢慢吃了起来……" => "You find a seat and take your time over lunch...",
+            "今天的菜色非常的和你的口味，不知不觉就吃完了一大碗饭……" => "The food hits the spot. Before you know it, you've finished a big bowl of rice...",
+            "面很快端了上来。" => "Your noodles arrive in no time.",
+            "面条确实很有弹性，汤也散发着浓郁的香味……" => "The noodles have just the right bite, and the rich broth smells amazing...",
+            "天色已经很晚了……" => "It's getting late...",
+            "决定返回俱乐部了。" => "You decide to head back to the club.",
+            _ => text
+        };
+
+        internal static string MealCopy(string node, string original)
+        {
+            if (!LegacyTitleGameSettings.English || !IsMealReceipt(node))
+                return original;
+            foreach (var menu in FreeTime.meals)
+            {
+                if (node != menu.ReceiptId)
+                    continue;
+                string effect = menu.kind switch
+                {
+                    MealKind.HotPot => $"Stress reduced by up to {HotPotStressRelief}.",
+                    MealKind.FastFood => "Double hero knowledge from today's matches.",
+                    _ => "Double personal XP from today's matches."
+                };
+                return $"Meal finished. Spent {MealPrice}G and recovered up to {MealRecovery} stamina. {effect}";
+            }
+            return FreeTimeCopy(original);
         }
 
         private static readonly Lazy<FreeTimeConfig> FreeTimeSceneSource = new(() => JsonUtility.FromJson<FreeTimeConfig>(
@@ -48,7 +108,7 @@ namespace ESportsClub.Club
             {
                 foreach (var menu in FreeTime.meals)
                 {
-                    string receipt = MealReceipt(menu.kind);
+                    string receipt = menu.ReceiptId;
                     for (int i = 0; i < menu.story.Length; i++)
                         yield return new StoryNode
                         {

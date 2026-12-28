@@ -31,6 +31,9 @@ namespace ESportsClub.Club
                 using var factors = Table(row, "userFactor", "CfgMediaPublicity");
                 Factors = Enumerable.Range(1, 4).Select(i => (float)Number(factors, i, "userFactor")).ToArray();
             }
+
+            internal int Gain(int index, int roll, float strength, float factor, int weeks) =>
+                (int)(roll * Factors[index] * strength * factor * weeks);
         }
 
         private sealed class Rules
@@ -86,25 +89,31 @@ namespace ESportsClub.Club
             internal Entry Data;
             internal readonly Platform Platform;
             internal DateTime Start => new(Data.startTicks);
-            internal DateTime End => Start.AddDays(Data.weeks * 7 - 1);
+            internal DateTime End => SettlementDay(Start, Data.weeks);
+            internal int Change(int index) => After[index] - Before[index];
             internal DateTime MailDay => new(Data.settledTicks);
             internal long Expense => Quote(Platform, Data.weeks, Data.strength);
-            internal int[] Before { get; private set; }
+            internal int[] Before { get; }
+            internal int Repeats { get; }
+            internal float Multiplier => Factor(Repeats);
             internal int[] Gains { get; private set; }
             internal int[] After { get; private set; }
 
-            internal Campaign(Entry entry, Platform platform) => (Data, Platform) = (entry, platform);
+            internal Campaign(Entry entry, Platform platform, int[] before, int repeats) =>
+                (Data, Platform, Before, Repeats) = (entry, platform, before, repeats);
 
-            internal void Calculate(int[] before, System.Random random, float repeatFactor)
+            internal (int Min, int Max) Forecast(int index) =>
+                Project(Platform, Data.weeks, Data.strength, index, Before[index], Multiplier);
+
+            internal void Calculate(System.Random random)
             {
-                Before = before;
-                Gains = new int[before.Length];
-                After = new int[before.Length];
-                for (int i = 0; i < before.Length; i++)
+                Gains = new int[Before.Length];
+                After = new int[Before.Length];
+                for (int i = 0; i < Before.Length; i++)
                 {
                     int roll = LegacyStarterRoster.Next(random, Platform.Profit[0], Platform.Profit[1]);
-                    Gains[i] = (int)(roll * Platform.Factors[i] * Data.strength * repeatFactor * Data.weeks);
-                    After[i] = Mathf.Clamp(before[i] + Gains[i], Original.Value.Levels[0].Min, Original.Value.Levels[^1].Max);
+                    Gains[i] = Platform.Gain(i, roll, Data.strength, Multiplier, Data.weeks);
+                    After[i] = ClampImpression(Before[i] + Gains[i]);
                 }
             }
         }
@@ -114,7 +123,6 @@ namespace ESportsClub.Club
         private readonly int seed;
         private readonly int[] opening;
         private readonly List<Campaign> campaigns = new();
-        private int repetitions;
 
         internal LegacyOpeningPublicity(LegacyOpeningLeague league, LegacyOpeningConfig config, int seed)
         {
@@ -137,6 +145,42 @@ namespace ESportsClub.Club
             range => range.Min <= value && value <= range.Max);
         internal static long Quote(Platform platform, int weeks, float strength) =>
             Convert.ToInt64(platform.Cost * weeks * strength);
+        internal static DateTime SettlementDay(DateTime start, int weeks) => start.Date.AddDays(weeks * 7 - 1);
+
+        internal IReadOnlyList<Campaign> History => campaigns;
+
+        // Each campaign occupies at least seven calendar dates. Restore rejects overlapping bookings.
+        internal Campaign RecordedCampaign(LegacyOpeningFinanceLedger.Entry entry) =>
+            entry.kind == LegacyOpeningFinanceLedger.Kind.MediaExpense && entry.title == "宣传"
+                ? campaigns.FirstOrDefault(item => item.Start == entry.Day && -item.Expense == entry.amount)
+                : null;
+
+        // Derive the streak from the preceding booking, including on reload. Inspecting a
+        // live campaign must use its own factor, not the factor for a future repeat.
+        private int NextRepeats(Platform platform) =>
+            campaigns.LastOrDefault() is { } last && last.Platform == platform ? last.Repeats + 1 : 0;
+
+        internal float NextFactor(Platform platform) => Factor(NextRepeats(platform));
+
+        private Campaign Book(Entry entry, Platform platform) =>
+            new(entry, platform, campaigns.LastOrDefault()?.After ?? opening, NextRepeats(platform));
+
+        private static float Factor(int repeats) => repeats == 0 ? 1f :
+            Original.Value.RepeatFactors[Math.Min(repeats, Original.Value.RepeatFactors.Length) - 1];
+
+        private static int ClampImpression(int value) =>
+            Mathf.Clamp(value, Original.Value.Levels[0].Min, Original.Value.Levels[^1].Max);
+
+        internal (int Min, int Max) GainRange(Platform platform, int weeks, float strength, DateTime day, int index) =>
+            Project(platform, weeks, strength, index, Impression((Audience)index, day), NextFactor(platform));
+
+        private static (int Min, int Max) Project(Platform platform, int weeks, float strength, int index, int current, float factor)
+        {
+            int Change(int roll) => ClampImpression(current + platform.Gain(index, roll, strength, factor, weeks)) - current;
+            // LegacyStarterRoster.Next excludes the upper bound unless both bounds are equal.
+            int low = platform.Profit[0];
+            return (Change(low), Change(Math.Max(low, platform.Profit[1] - 1)));
+        }
 
         internal Campaign Active => campaigns.LastOrDefault() is { } active && active.Data.settledTicks == 0 ? active : null;
         internal bool HasPending => campaigns.Any(item => item.Data.delivered && !item.Data.confirmed);
@@ -161,7 +205,7 @@ namespace ESportsClub.Club
         {
             if (!CanStart(platform, weeks, strength, day))
                 return false;
-            var campaign = new Campaign(new Entry
+            var campaign = Book(new Entry
             {
                 platform = platform.Id, weeks = weeks, strength = strength, startTicks = day.Date.Ticks
             }, platform);
@@ -177,7 +221,7 @@ namespace ESportsClub.Club
                 return;
             active.Data.settledTicks = day.Date.Ticks;
             active.Data.delivered = league.Settings.IsEmailEnabled(Email.ClubPublicityResult);
-            Calculate(active, campaigns.Count - 1);
+            Calculate(active);
         }
 
         internal Entry[] Capture() => campaigns.Select(item => item.Data).ToArray();
@@ -194,11 +238,11 @@ namespace ESportsClub.Club
                     (entry.confirmed && !entry.read))
                     throw new InvalidDataException("Invalid publicity campaign state.");
 
-                var campaign = new Campaign(entry, Platforms[entry.platform - 1]);
+                var campaign = Book(entry, Platforms[entry.platform - 1]);
                 if (entry.settledTicks != 0 && (entry.settledTicks < campaign.End.Ticks || entry.settledTicks > day.Date.Ticks))
                     throw new InvalidDataException("Invalid publicity settlement date.");
                 if (entry.settledTicks != 0)
-                    Calculate(campaign, campaigns.Count);
+                    Calculate(campaign);
                 Charge(campaign);
                 campaigns.Add(campaign);
             }
@@ -215,14 +259,10 @@ namespace ESportsClub.Club
         private void Charge(Campaign campaign) =>
             league.PostCash(campaign.Start, LegacyOpeningFinanceLedger.Kind.MediaExpense, -campaign.Expense, "宣传");
 
-        private void Calculate(Campaign campaign, int index)
+        private void Calculate(Campaign campaign)
         {
-            var previous = index == 0 ? null : campaigns[index - 1];
-            repetitions = previous?.Platform == campaign.Platform ? repetitions + 1 : 0;
-            float repeatFactor = repetitions == 0 ? 1f :
-                Original.Value.RepeatFactors[Math.Min(repetitions, Original.Value.RepeatFactors.Length) - 1];
             var random = new System.Random(unchecked(seed ^ (int)(campaign.Start.Ticks / TimeSpan.TicksPerDay) ^ 0x29a017));
-            campaign.Calculate(previous?.After ?? opening, random, repeatFactor);
+            campaign.Calculate(random);
         }
     }
 

@@ -45,6 +45,9 @@ namespace ESportsClub.Editor
                 (bool)InvokeRegionalCup(work, "TryOrder", "TrainingRoom", day) &&
                 upgraded.Balance == balance - 8192,
                 "The opening training room is tier one and a real seven-day tier-two upgrade costs 8,192.");
+            Require((int)InvokeRegionalCup(work, "ExpectedTrainingRoomLevel", end.AddDays(-1)) == 1 &&
+                (int)InvokeRegionalCup(work, "ExpectedTrainingRoomLevel", end) == 2,
+                "Only a room due by graduation can affect the forecast.");
             foreach (var league in new[] { upgraded, unchanged })
             {
                 SetTrainingRoomAbilities(league, id, 10f);
@@ -88,8 +91,59 @@ namespace ESportsClub.Editor
                 bonus.SequenceEqual(TrainingRoomValues(TrainingRoomCompletion(completed, end), "FacilityBonus")),
                 "Reload after completion must retain the separate bonus and give it only once.");
             VerifyLegacyTrainingRoomReport(completed, end, after, id);
+            VerifyTrainingHistory(upgradeSeed, id, plan, day, end, bonus, after);
             VerifyTrainingRoomPotential(probe, member.Id, plan, day, end);
             Debug.Log("Training room validated: all original tiers, actual upgrade, bonus rolls, potential cap and before/after career checkpoints.");
+        }
+
+        private static void VerifyTrainingHistory(int seed, int id, int plan, DateTime day, DateTime end,
+            float[] bonus, float[] after)
+        {
+            var league = CreateTrainingRoomLeague(seed);
+            const LegacyOpeningSettings.EmailType mail = LegacyOpeningSettings.EmailType.PlayerTrainingResult;
+            league.Settings.SetEmailEnabled(mail, false);
+            Require((bool)InvokeRegionalCup(ReadRegionalCup(league, "Construction"), "TryOrder", "TrainingRoom", day),
+                "Order the same room with training mail disabled.");
+            SetTrainingRoomAbilities(league, id, 10f);
+            StartTrainingCourse(league, id, plan, day);
+            AdvanceTrainingRoomDay(league, end.AddDays(-1));
+            (league, _) = Reload(league, end.AddDays(-1));
+            AdvanceTrainingRoomDay(league, end);
+            (league, _) = Reload(league, end);
+            AdvanceTrainingRoomDay(league, end);
+            object training = ReadRegionalCup(league, "Training");
+            object[] History(DateTime date) => RegionalCupItems(InvokeRegionalCup(training, "RecentResults", id, date));
+            var report = History(end).Single();
+            var result = RegionalCupItems(ReadRegionalCup(report, "Completions")).Single();
+            Require(!league.Settings.IsEmailEnabled(mail) && !(bool)ReadRegionalCup(training, "HasPending") &&
+                (int)ReadRegionalCup(training, "UnreadCount") == 0 &&
+                RegionalCupItems(InvokeRegionalCup(training, "Visible", end)).Length == 0 &&
+                !(bool)InvokeRegionalCup(training, "TryAcknowledge", report) &&
+                TrainingRoomValues(result, "FacilityBonus").SequenceEqual(bonus) &&
+                TrainingRoomValues(result, "After").SequenceEqual(after) &&
+                TrainingMember(league, id).Draft.Abilities.SequenceEqual(after) &&
+                History(end.AddDays(-1)).Length == 0 && History(end.AddDays(30)).Length == 1 &&
+                History(end.AddDays(31)).Length == 0,
+                "A muted result survives reload without a mail, second award or future/expired entry.");
+            league.Settings.SetEmailEnabled(mail, true);
+            var paid = TrainingMember(league, id);
+            StartTrainingCourse(league, id, plan, end);
+            Require(!(bool)InvokeRegionalCup(training, "TryStart", id, plan, false, end),
+                "Double submission cannot charge the repeat course twice.");
+            (league, _) = Reload(league, end);
+            training = ReadRegionalCup(league, "Training");
+            var current = TrainingMember(league, id);
+            Require(current.Experience == paid.Experience - 2 && current.Draft.Endurance == paid.Draft.Endurance - 4 &&
+                current.Draft.Abilities.SequenceEqual(after) && History(end).Length == 1 &&
+                RegionalCupItems(InvokeRegionalCup(training, "Visible", end)).Length == 0,
+                "Re-enabling mail must not deliver old results or debit the reopened course again.");
+            DateTime second = end.AddDays(7);
+            AdvanceTrainingRoomDay(league, second);
+            AdvanceTrainingRoomDay(league, second);
+            Require(History(second).Select(item => (DateTime)ReadRegionalCup(item, "Day")).SequenceEqual(new[] { second, end }) &&
+                RegionalCupItems(InvokeRegionalCup(training, "Visible", second)).Single() == History(second)[0] &&
+                (int)ReadRegionalCup(training, "UnreadCount") == 1 && (bool)ReadRegionalCup(training, "HasPending"),
+                "Both results must be browsable newest first with only the second course requiring acknowledgement.");
         }
 
         private static void VerifyTrainingRoomPotential(LegacyOpeningLeague probe, int id, int plan, DateTime day, DateTime end)

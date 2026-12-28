@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 using static ESportsClub.Club.LegacyPlayerCareer;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 using Object = UnityEngine.Object;
 
 namespace ESportsClub.Club
@@ -17,14 +19,24 @@ namespace ESportsClub.Club
         private readonly Button[] tabs;
         private readonly Sprite[] roleIcons;
         private readonly Button next, start, forget, select;
+        private readonly Button inspect;
+        private readonly ScrollRect heroScroll;
+        private readonly RectTransform roleSelection;
+        private readonly RectTransform[] roleFilters;
+        private readonly List<int> visibleHeroes = new();
+        private LegacyPlayerCareerHeroCatalogView details;
+        private int previewHero, returnedFrame = -1;
         private readonly ScrollRect resultScroll;
         private readonly RowList heroes, levels, attacks, effects, learned, improvements;
         private readonly Text notice;
-        private readonly Action closed;
+        private readonly Action closed, refreshCaptions;
         private bool manageFromResearch;
         private LegacyPlayerCareer career;
         private Stage stage;
         private int hero, character, level, attack, effect, selected, selectHero, category;
+        private int draftSlot = -1;
+        private ThirdEveningReward ladderReward;
+        private Action resumeGoals;
 
         internal LegacyPlayerCareerResearchView(Transform parent, Font font, Action closed)
         {
@@ -47,15 +59,20 @@ namespace ESportsClub.Club
             CopyControl(next, "Close Player Career Research", "返回", -270f, Close);
             CopyControl(next, "Manage Player Career Research Skills", "技巧管理", -530f, () => OpenManageFromResearch());
             notice = MakeNotice(font, research.Find("Bottom"));
+            LegacyPlayerCareerHeroCatalogView.Fit(notice);
 
             heroes = new RowList(panels[0].Find("Pool/Heros/Viewport/Content/Item"));
             levels = new RowList(panels[1].Find("Levels/Item"), new Vector2(214, 0));
             attacks = new RowList(panels[2].Find("Levels/Item"), new Vector2(185, 0));
             effects = new RowList(panels[3].Find("Scroll View/Viewport/Content/Item"), new Vector2(0, -86));
-            ConfigureScroll(panels[0].Find("Pool/Heros"), heroes.Parent);
+            heroScroll = ConfigureScroll(panels[0].Find("Pool/Heros"), heroes.Parent);
             ConfigureScroll(panels[3].Find("Scroll View"), effects.Parent);
             ConfigureHeroGrid(panels[0].Find("Pool/Heros"), heroes.Parent);
             var filters = panels[0].Find("Pool/Buttons");
+            roleSelection = (RectTransform)filters.Find("Selected");
+            foreach (var image in roleSelection.GetComponentsInChildren<Graphic>(true))
+                image.raycastTarget = false;
+            roleFilters = OriginalRoleNames.Select(role => (RectTransform)filters.Find(role)).ToArray();
             roleIcons = OriginalRoleNames.Select(role => filters.Find($"{role}/{role} (1)").GetComponent<Image>().sprite).ToArray();
             for (int index = 0; index < OriginalRoleNames.Length; index++)
             {
@@ -64,11 +81,17 @@ namespace ESportsClub.Club
                 {
                     category = filter;
                     RefreshHeroes();
+                    heroScroll.StopMovement();
+                    heroScroll.verticalNormalizedPosition = 1;
                 });
             }
-            foreach (var node in new[] { "Filter", "Sort", "Buttons/BtnFilter", "Buttons/BtnSort", "Buttons/Selected" })
+            foreach (var node in new[] { "Filter", "Sort", "Buttons/BtnFilter", "Buttons/BtnSort" })
                 Set(panels[0].Find("Pool"), node, false);
-            Set(panels[0], "BtnDetail", false);
+            inspect = Bind(panels[0], "BtnDetail", "Inspect Player Career Research Hero", "查看详情",
+                () => InspectHero(previewHero));
+            // The original shortcut would overlap the migrated Back and Manage buttons.
+            ((RectTransform)inspect.transform).anchoredPosition = new Vector2(-1050, 51);
+            LegacyPlayerCareerHeroCatalogView.Fit(inspect.GetComponentInChildren<Text>(true));
             chosenTargetSlot = Child(panels[0], "Selected/Slot");
             Bind(chosenTargetSlot, "", "Clear Player Career Research Target", null, () => ChooseTarget(0, 0));
             Set(panels[1], "TextUnderstand", true);
@@ -101,13 +124,31 @@ namespace ESportsClub.Club
             Set(confirmation, "SubtitlesGroup/NameBG", false);
             Set(confirmation, "SubtitlesGroup/WaitInput", false);
             Label(confirmation, "SubtitlesGroup/Speech", "确定要遗忘这项技巧吗？");
+            foreach (var panel in new[] { research, result, manage, confirmation })
+                refreshCaptions += LegacyTitleGameSettings.BindCaptions(panel.gameObject);
             Hide();
         }
 
-        internal bool IsOpen => research.gameObject.activeInHierarchy || result.gameObject.activeInHierarchy ||
+        internal bool IsOpen => details?.IsOpen == true || research.gameObject.activeInHierarchy || result.gameObject.activeInHierarchy ||
             manage.gameObject.activeInHierarchy || confirmation.gameObject.activeInHierarchy;
 
         internal void ShowResearch(LegacyPlayerCareer state)
+        {
+            ladderReward = null;
+            resumeGoals = null;
+            BeginResearch(state);
+        }
+
+        internal void ShowReward(LegacyPlayerCareer state, ThirdEveningReward reward, Action returnToGoals)
+        {
+            if (!state.CanResearchLadderReward(reward))
+                return;
+            ladderReward = reward;
+            resumeGoals = returnToGoals;
+            BeginResearch(state);
+        }
+
+        private void BeginResearch(LegacyPlayerCareer state)
         {
             career = state;
             manageFromResearch = false;
@@ -125,11 +166,22 @@ namespace ESportsClub.Club
                 return;
             }
             Activate(research);
-            ShowStage(Stage.Hero);
+            Label(panels[0], "Selected/Title", Localize("研究对象", "Research target"));
+            Label(panels[1], "Text", Localize("选择要研发的技巧等级", "Choose a skill level"));
+            Label(panels[2], "Text", Localize("选择要研发的技巧类型", "Choose a skill type"));
+            Label(panels[3], "Text", Localize("选择要研发的技巧效果", "Choose a skill effect"));
+            Label(panels[4], "Text", Localize("确认研发这项技巧吗？", "Research this skill?"));
+            heroScroll.StopMovement();
+            heroes.Parent.anchoredPosition = Vector2.zero;
+            if (ladderReward is { kind: ThirdEveningRewardKind.HeroUnderstanding })
+                character = category = ladderReward.character;
+            ShowStage(character == 0 ? Stage.Hero : Stage.Level);
         }
 
         internal void ShowManage(LegacyPlayerCareer state)
         {
+            ladderReward = null;
+            resumeGoals = null;
             career = state;
             manageFromResearch = false;
             if (career.PendingResearch.HasValue)
@@ -140,17 +192,24 @@ namespace ESportsClub.Club
             ShowManagement(0);
         }
 
-        internal void ShowSelect(LegacyPlayerCareer state, int heroId)
+        internal void ShowSelect(LegacyPlayerCareer state, int heroId, int equippedIndex, int slot = -1)
         {
+            ladderReward = null;
+            resumeGoals = null;
             career = state;
             manageFromResearch = false;
-            ShowManagement(heroId);
+            ShowManagement(heroId, equippedIndex, slot);
         }
 
         internal bool TryConfirm()
         {
+            if (details?.IsOpen == true)
+                return true;
             if (!research.gameObject.activeInHierarchy)
                 return false;
+            if (Input.GetKeyDown(KeyCode.Return) && (Time.frameCount == returnedFrame ||
+                LegacyPlayerCareerTrainingHeroes.HasButtonFocus(research)))
+                return true;
             var control = stage == Stage.Preview ? start : next;
             if (control.gameObject.activeInHierarchy && control.IsInteractable())
                 control.onClick.Invoke();
@@ -159,6 +218,11 @@ namespace ESportsClub.Club
 
         internal void UpdateShortcuts()
         {
+            if (details?.IsOpen == true)
+            {
+                details.UpdateShortcuts();
+                return;
+            }
             if (!result.gameObject.activeInHierarchy)
                 return;
             if (Input.GetKeyDown(KeyCode.Space))
@@ -169,6 +233,8 @@ namespace ESportsClub.Club
 
         internal bool TryBack()
         {
+            if (details?.TryBack() == true)
+                return true;
             if (confirmation.gameObject.activeSelf)
                 CancelConfirmation();
             else if (manage.gameObject.activeSelf)
@@ -182,6 +248,7 @@ namespace ESportsClub.Club
 
         internal void Hide()
         {
+            details?.Hide();
             foreach (var panel in new[] { research, result, manage, confirmation })
                 panel.gameObject.SetActive(false);
         }
@@ -237,12 +304,20 @@ namespace ESportsClub.Club
             start.gameObject.SetActive(stage == Stage.Preview);
             string block = stage == Stage.Preview ? career.ResearchBlock(hero, character, level, attack, effect) : null;
             start.interactable = stage == Stage.Preview && block == null;
-            notice.text = block ?? (stage == Stage.Preview ? $"消耗 {ResearchSkillCost(level)} 理解" : "");
+            notice.text = block ?? (stage == Stage.Preview ? LegacyTitleGameSettings.Localize(
+                $"消耗 {ResearchSkillCost(level)} 理解", $"Costs {ResearchSkillCost(level)} knowledge") : "");
+            if (stage != Stage.Preview && ladderReward is { kind: ThirdEveningRewardKind.SkillEffect } &&
+                (effect == 0 || effect == ladderReward.itemId))
+                notice.text = LegacyTitleGameSettings.Localize($"天梯奖励 · {ladderReward.Description}",
+                    $"Ladder reward · {ladderReward.Description}");
         }
 
         private void RefreshHeroes()
         {
+            roleSelection.gameObject.SetActive(true);
+            roleSelection.anchoredPosition = roleFilters[category].anchoredPosition;
             heroes.Clear();
+            visibleHeroes.Clear();
             foreach (var role in ResearchRules.roles.Where(row => category == 0 || row.character == category))
                 AddTarget(0, role.character);
             foreach (var option in Training.heroes.Where(option => category == 0 ||
@@ -256,15 +331,40 @@ namespace ESportsClub.Club
             if (hasTarget)
                 BindTarget(card.Find("Bg"), hero, character, null, null);
             heroes.Layout();
+            inspect.GetComponentInChildren<Text>(true).text = LegacyTitleGameSettings.Localize("查看详情", "View details");
+            FocusHero(visibleHeroes.Contains(hero) ? hero : 0);
 
             void AddTarget(int heroId, int role)
             {
                 string id = heroId > 0 ? $"Hero {heroId}" : $"Class {role}";
                 var row = heroes.Add();
                 Bind(row, "", "Select Player Career Research " + id, null, () => ChooseTarget(heroId, role));
+                if (heroId > 0)
+                    visibleHeroes.Add(heroId);
+                row.gameObject.AddComponent<LegacyCareerHeroPointer>().Bind(() => FocusHero(heroId), () => InspectHero(heroId));
                 BindTarget(row, heroId, role, null, career.ResearchUnderstanding(heroId, role));
                 Set(row, "Select", hero == heroId && character == role);
             }
+        }
+
+        private void FocusHero(int id)
+        {
+            previewHero = id;
+            inspect.gameObject.SetActive(id > 0);
+        }
+
+        private void InspectHero(int id)
+        {
+            if (!panels[0].gameObject.activeInHierarchy || !visibleHeroes.Contains(id))
+                return;
+            details ??= new LegacyPlayerCareerHeroCatalogView(research.parent, notice.font, () =>
+            {
+                returnedFrame = Time.frameCount;
+                research.gameObject.SetActive(true);
+            });
+            heroScroll.StopMovement();
+            research.gameObject.SetActive(false);
+            details.ShowPickerDetails(visibleHeroes, id);
         }
 
         private void ChooseTarget(int heroId, int selectedClass)
@@ -280,14 +380,17 @@ namespace ESportsClub.Club
         {
             levels.Clear();
             int available = career.ResearchUnderstanding(hero, character);
+            Label(panels[1], "TextUnderstand", hero == 0 ? Localize("职业理解", "Class knowledge") :
+                Localize("英雄理解", "Hero knowledge"));
             Label(panels[1], "UnderstandAmount", available.ToString());
             for (int value = 1; value <= (hero > 0 ? 5 : 3); value++)
             {
                 int stars = value;
                 int cost = ResearchSkillCost(stars);
                 int required = ResearchRoleLevelRequired(stars);
-                string warning = !career.ResearchLevelUnlocked(hero, character, stars) ? "尚未解锁" :
-                    career.SettledMemberLevel(0) < required ? $"需要 Lv.{required}" : available < cost ? "理解不足" : "";
+                string warning = !career.ResearchLevelUnlocked(hero, character, stars) ? LockedLevelHint(stars) :
+                    career.SettledMemberLevel(0) < required ? LegacyTitleGameSettings.Localize($"需要 Lv.{required}", $"Requires Lv.{required}") :
+                    available < cost ? LegacyTitleGameSettings.Localize("理解不足", "Not enough knowledge") : "";
                 var row = levels.Add();
                 var button = Bind(row, "Content", $"Select Player Career Research Level {stars}", null, () =>
                 {
@@ -302,73 +405,124 @@ namespace ESportsClub.Club
                 Set(row, "Lock", warning.Length > 0);
                 Set(row, "Warning", warning.Length > 0);
                 Label(row, "Warning", warning);
+                LegacyPlayerCareerHeroCatalogView.Fit(row.Find("Warning").GetComponent<Text>());
             }
+        }
+
+        private string LockedLevelHint(int stars)
+        {
+            // Ladder knowledge is currency. The level itself comes from a friendly first win.
+            var source = career.EveningOpponents.FirstOrDefault(team => team.rewards.Any(reward =>
+                reward.kind == ThirdEveningRewardKind.UnlockSkillLevel && reward.level == stars &&
+                reward.common == (hero == 0) && (hero == 0 ? reward.character == character :
+                    Champion(hero).characters.Contains(reward.character))));
+            return source == null ? Localize("尚未解锁", "Locked") :
+                Localize($"友谊赛首次战胜\n{source.name} 解锁", $"First friendly win vs.\n{source.name}");
         }
 
         private void RefreshAttacks()
         {
             attacks.Clear();
-            foreach (var available in career.ResearchAttacks(hero, character))
+            var options = career.ResearchAttacks(hero, character).ToArray();
+            var panel = panels[2];
+            var detail = (RectTransform)Child(panel, "Deail");
+            // Keep the original tooltip clear of the cards even for multi-role champions.
+            float edge = options.Length * 185f / 2 + 12f;
+            detail.anchoredPosition = edge <= 600f ? new Vector2(edge, 152f) : new Vector2(-detail.rect.width / 2, -145f);
+            RectTransform owner = null;
+            void Restore()
+            {
+                owner = null;
+                var chosen = options.FirstOrDefault(item => item.id == attack);
+                ShowDetail(panel, chosen?.DisplayName, chosen?.DisplayDescription);
+            }
+            foreach (var available in options)
             {
                 var row = attacks.Add();
                 Bind(row, "", $"Select Player Career Research Attack {available.id}", null, () =>
                 {
                     if (attack != available.id)
+                    {
                         effect = 0;
+                        panels[3].Find("Scroll View").GetComponent<ScrollRect>().StopMovement();
+                        effects.Parent.anchoredPosition = Vector2.zero;
+                    }
                     attack = available.id;
-                    RefreshAttacks();
-                    attacks.Layout();
+                    attacks.MarkSelection(row, "Content/Select");
+                    Restore();
                     RefreshNavigation();
                 });
-                Label(row, "Content/Name", available.name);
+                row.gameObject.AddComponent<LegacyCareerHeroPointer>().BindPreview(() =>
+                {
+                    owner = row;
+                    ShowDetail(panel, available.DisplayName, available.DisplayDescription);
+                }, () => { if (owner == row) Restore(); });
+                Label(row, "Content/Name", available.DisplayName);
+                LegacyPlayerCareerHeroCatalogView.Fit(Child(row, "Content/Name").GetComponent<Text>());
                 Set(row, "Content/Level", false);
                 Set(row, "Content/UnderstandCount", false);
                 Set(row, "Content/Select", attack == available.id);
                 Icon(row, "Content/Icon", available.icon);
             }
-            if (ResearchRules.attacks.FirstOrDefault(option => option.id == attack) is { } chosen)
-            {
-                Set(panels[2], "Deail", true);
-                Label(panels[2], "Deail/Content/ContentName/Name", chosen.name);
-                Label(panels[2], "Deail/Content/ContentDesc/Desc", chosen.description);
-                foreach (var graphic in panels[2].Find("Deail").GetComponentsInChildren<Graphic>(true))
-                    graphic.raycastTarget = false;
-            }
-            else
-                Set(panels[2], "Deail", false);
+            Restore();
         }
 
         private void RefreshEffects()
         {
             effects.Clear();
             int type = ResearchRules.attacks.Single(item => item.id == attack).type;
+            var panel = panels[3];
+            ((RectTransform)Child(panel, "Deail")).anchoredPosition = new Vector2(266, 206);
+            RectTransform owner = null;
+            void Restore()
+            {
+                owner = null;
+                var chosen = ResearchRules.effects.FirstOrDefault(item => item.id == effect);
+                ShowDetail(panel, chosen?.DisplayName, chosen == null ? null : EffectDescription(chosen, type));
+            }
+            int preferred = ladderReward is { kind: ThirdEveningRewardKind.SkillEffect } ? ladderReward.itemId : 0;
+            RectTransform selectedRow = null;
             foreach (var available in ResearchRules.effects.Where(option => career.ResearchEffectUnlocked(option.id))
-                .OrderBy(option => EffectOrder(option, type)).ThenBy(option => option.id))
+                .OrderBy(option => option.id == preferred && EffectOrder(option, type) < 2 ? -1 : EffectOrder(option, type))
+                .ThenBy(option => option.id))
             {
                 var row = effects.Add();
-                var button = Bind(row, "", $"Select Player Career Research Effect {available.id}", available.name, () =>
+                bool allowed = EffectOrder(available, type) < 2;
+                var button = Bind(row, "", $"Select Player Career Research Effect {available.id}", available.DisplayName, () =>
                 {
+                    if (!allowed)
+                        return;
                     effect = available.id;
-                    RefreshEffects();
+                    effects.MarkSelection(row, "Selected");
+                    Restore();
                     RefreshNavigation();
                 });
-                bool allowed = EffectOrder(available, type) < 2;
+                // UICareerResearchEffectPanel.ShowDetail also inspects disabled rows.
+                row.gameObject.AddComponent<LegacyCareerHeroPointer>().BindPreview(() =>
+                {
+                    owner = row;
+                    ShowDetail(panel, available.DisplayName, EffectDescription(available, type));
+                }, () => { if (owner == row) Restore(); });
+                if (allowed && effect == 0 && available.id == preferred)
+                    effect = available.id;
+                if (effect == available.id)
+                    selectedRow = row;
                 button.interactable = allowed;
                 Set(row, "Disable", !allowed);
                 Set(row, "Selected", effect == available.id);
             }
             effects.Layout();
-            var detail = panels[3].Find("Deail");
-            if (ResearchRules.effects.FirstOrDefault(option => option.id == effect) is { } chosen)
+            var scroll = panel.Find("Scroll View").GetComponent<ScrollRect>();
+            scroll.StopMovement();
+            if (selectedRow != null)
             {
-                detail.gameObject.SetActive(true);
-                Label(detail, "Content/ContentName/Name", chosen.name);
-                Label(detail, "Content/ContentDesc/Desc", chosen.description);
-                foreach (var graphic in detail.GetComponentsInChildren<Graphic>(true))
-                    graphic.raycastTarget = false;
+                float span = Mathf.Max(0, effects.Parent.rect.height - scroll.viewport.rect.height);
+                float top = -selectedRow.anchoredPosition.y;
+                float bottom = top + selectedRow.rect.height;
+                float offset = Mathf.Clamp(effects.Parent.anchoredPosition.y, bottom - scroll.viewport.rect.height, top);
+                effects.Parent.anchoredPosition = new Vector2(0, Mathf.Clamp(offset, 0, span));
             }
-            else
-                detail.gameObject.SetActive(false);
+            Restore();
         }
 
         private void RefreshPreview()
@@ -376,16 +530,27 @@ namespace ESportsClub.Club
             var action = ResearchRules.attacks.Single(option => option.id == attack);
             var bonus = ResearchRules.effects.Single(option => option.id == effect);
             var panel = panels[4];
-            Label(panel, "Content/Name/Bg/Name", FullName(action.name, bonus.name));
-            Label(panel, "Content/Desc", action.description);
-            Label(panel, "Content/Effect/Bg/Name", bonus.name);
-            Label(panel, "Content/EffectDesc", bonus.description);
-            BindSkill(panel.Find("Skill"), attack, effect, level, hero, character, action.name);
+            Label(panel, "Content/Name/Bg/Name", FullName(action.DisplayName, bonus.DisplayName));
+            Label(panel, "Content/Desc", action.DisplayDescription);
+            Label(panel, "Content/Effect/Bg/Name", bonus.DisplayName);
+            Label(panel, "Content/EffectDesc", EffectDescription(bonus, action.type));
+            LegacyPlayerCareerHeroCatalogView.Fit(Child(panel, "Content/EffectDesc").GetComponent<Text>());
+            BindSkill(panel.Find("Skill"), attack, effect, level, hero, character, action.DisplayName);
         }
 
         private void StartResearch()
         {
-            if (career.TryStartResearch(hero, character, level, attack, effect))
+            bool saved;
+            try
+            {
+                saved = career.TryStartResearch(hero, character, level, attack, effect);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                notice.text = Localize("保存失败，未扣除理解。请重试。", "Save failed. No knowledge spent. Try again.");
+                return;
+            }
+            if (saved)
                 ShowReceipt();
             else
                 RefreshNavigation();
@@ -396,7 +561,14 @@ namespace ESportsClub.Club
             if (career.PendingResearch is not { } receipt)
                 return;
             Activate(result);
-            Label(result, "Top/Title", "技巧研发完成");
+            Label(result, "Top/Title", LegacyTitleGameSettings.Localize("技巧研发完成", "Skill research complete"));
+            LegacyPlayerCareerHeroCatalogView.Fit(result.Find("Top/Title").GetComponent<Text>());
+            int cost = ResearchSkillCost(receipt.level);
+            int left = career.ResearchUnderstanding(receipt.hero, receipt.character);
+            Label(resultScroll.content, "Top/Text", receipt.hero == 0 ?
+                Localize($"职业理解 -{cost}，剩余 {left}", $"Class knowledge spent: {cost} · Remaining: {left}") :
+                Localize($"英雄理解 -{cost}，剩余 {left}", $"Hero knowledge spent: {cost} · Remaining: {left}"));
+            Label(resultScroll.content, "Top/Text (1)", Localize("英雄熟练度变化", "Hero mastery changes"));
             BindTarget(resultScroll.content.Find("Top/Hero"), receipt.hero, receipt.character, receipt.level, null);
             BindSkill(resultScroll.content.Find("Top/Skill"), receipt.attack, receipt.effect, receipt.level, receipt.hero, receipt.character, null);
             improvements.Clear();
@@ -415,20 +587,40 @@ namespace ESportsClub.Club
             if (changes.Count > 1)
                 improvements.Layout();
             Set(resultScroll.content, "Empty", changes.Count == 0);
-            Label(resultScroll.content, "Empty", "英雄熟练度未变动");
+            Label(resultScroll.content, "Empty", LegacyTitleGameSettings.Localize("英雄熟练度未变动", "No change in hero mastery"));
             resultScroll.verticalNormalizedPosition = 1f;
+        }
+
+        private bool ConfirmReceipt()
+        {
+            try
+            {
+                return career.TryConfirmResearch();
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                Label(result, "Top/Title", Localize("技巧已习得，确认保存失败，请重试。",
+                    "Skill learned. Could not save confirmation. Try again."));
+                return false;
+            }
         }
 
         private void ManageReceipt()
         {
-            if (career.TryConfirmResearch())
+            if (ConfirmReceipt())
+            {
+                ladderReward = null;
                 OpenManageFromResearch();
+            }
         }
 
         private void ContinueReceipt()
         {
-            if (career.TryConfirmResearch())
-                ShowResearch(career);
+            if (ConfirmReceipt())
+            {
+                ladderReward = null;
+                BeginResearch(career);
+            }
         }
 
         private void OpenManageFromResearch()
@@ -437,10 +629,11 @@ namespace ESportsClub.Club
             ShowManagement(0);
         }
 
-        private void ShowManagement(int forHero)
+        private void ShowManagement(int forHero, int equippedIndex = 0, int slot = -1)
         {
+            draftSlot = slot;
             selectHero = forHero;
-            selected = 0;
+            selected = equippedIndex;
             Activate(manage);
             RefreshManagement();
         }
@@ -448,16 +641,41 @@ namespace ESportsClub.Club
         private void RefreshManagement()
         {
             learned.Clear();
-            var skills = career.ResearchDraftSkills;
+            int member = draftSlot < 0 ? 0 : career.TeamMembers()[draftSlot];
+            var skills = member == 0 ? career.ResearchDraftSkills : career.TeamMemberSkills(member);
+            var compatible = selectHero > 0 ? (draftSlot >= 0 ? career.PracticeDraftSkills(draftSlot)
+                : career.CompatibleResearchSkills(selectHero)).Select(skill => skill.index).ToHashSet() : null;
+            bool equipped = draftSlot >= 0 && selected > 0 && selected == career.PracticeMatchSkill(0, draftSlot)?.index;
+            if (selectHero > 0)
+            {
+                string title = Localize("选择技巧", "Select skill");
+                if (draftSlot >= 0)
+                {
+                    var position = LegacyPlayerCareerPreparationView.Positions[draftSlot];
+                    var name = member == 0 ? career.PlayerNickname : career.PracticeMember(member).nickname;
+                    title = Localize($"蓝方{position} · {name}", $"Blue {position} · {name}");
+                }
+                Label(manage, "Top/SelectTitle/Title", title);
+                var heading = manage.Find("Top/SelectTitle/Title").GetComponent<Text>();
+                heading.supportRichText = false;
+                LegacyPlayerCareerHeroCatalogView.Fit(heading);
+                string champion = Training.heroes.Single(item => item.id == selectHero).DisplayName;
+                Label(manage, "Top/SelectTitle/Title (1)", compatible.Count == 0
+                    ? Localize($"没有适用于{champion}的技巧。", $"No skills are compatible with {champion}.")
+                    : Localize($"只能装备适用于{champion}的技巧。", $"Only skills compatible with {champion} can be equipped."));
+                select.GetComponentInChildren<Text>(true).text = equipped ? Localize("已装备", "Equipped") : Localize("装备", "Equip");
+            }
+            else
+                Label(manage, "Top/ForgetTitle/Title (1)", LegacyTitleGameSettings.Localize(
+                    "选中技巧后可选择遗忘。", "Select a skill, then choose Forget."));
             Label(manage, "Top/ForgetTitle/Count", $"{skills.Count}/{career.ResearchCapacity}");
             Set(manage, "Top/ForgetTitle", selectHero == 0);
             Set(manage, "Top/SelectTitle", selectHero > 0);
-            var compatible = selectHero > 0 ? career.CompatibleResearchSkills(selectHero).Select(skill => skill.index).ToHashSet() : null;
             foreach (var skill in skills)
             {
                 var row = learned.Add();
                 var card = row.Find("Skill");
-                BindSkill(card.Find("Bg"), skill.id, skill.effect, skill.level, skill.hero, skill.character, skill.name);
+                BindSkill(card.Find("Bg"), skill.id, skill.effect, skill.level, skill.hero, skill.character, skill.DisplayName);
                 var button = Bind(row, "", $"Select Player Career Learned Skill {skill.index}", null, () =>
                 {
                     selected = skill.index;
@@ -471,26 +689,39 @@ namespace ESportsClub.Club
             forget.gameObject.SetActive(selectHero == 0);
             forget.interactable = selected > 0 && career.CanOpenResearch;
             select.gameObject.SetActive(selectHero > 0);
-            select.interactable = selected > 0;
+            select.interactable = selected > 0 && !equipped && compatible?.Contains(selected) == true;
         }
 
         private void BackFromManagement()
         {
             bool backToResearch = manageFromResearch && career.ResearchDraftSkills.Count < career.ResearchCapacity;
             if (backToResearch)
-                ShowResearch(career);
+                BeginResearch(career);
             else
                 Close();
         }
 
         private void EquipSkill()
         {
-            if (career.TrySelectResearchMatchSkill(selectHero, selected))
+            bool saved;
+            try
+            {
+                saved = draftSlot >= 0 ? career.TryEquipDraftSkill(draftSlot, selectHero, selected)
+                    : career.TrySelectResearchMatchSkill(selectHero, selected);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                saved = false;
+            }
+            if (saved)
                 Close();
+            else
+                Label(manage, "Top/SelectTitle/Title", LegacyTitleGameSettings.Localize("技巧未保存，请重试", "Skill not saved. Try again."));
         }
 
         private void OpenConfirmation()
         {
+            Label(confirmation, "SubtitlesGroup/Speech", Localize("确定要遗忘这项技巧吗？", "Forget this skill?"));
             confirmation.SetAsLastSibling();
             confirmation.gameObject.SetActive(true);
 
@@ -505,23 +736,36 @@ namespace ESportsClub.Club
 
         private void ForgetSkill()
         {
-            if (career.TryForgetResearchSkill(selected))
-                selected = 0;
+            try
+            {
+                if (career.TryForgetResearchSkill(selected))
+                    selected = 0;
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                Label(confirmation, "SubtitlesGroup/Speech", Localize("保存失败，技巧已保留。重试遗忘吗？",
+                    "Save failed. You still know this skill. Try forgetting it again?"));
+                return;
+            }
             CancelConfirmation();
             RefreshManagement();
         }
 
         private void Close()
         {
-            if (result.gameObject.activeSelf && career.PendingResearch.HasValue && !career.TryConfirmResearch())
+            if (result.gameObject.activeSelf && career.PendingResearch.HasValue && !ConfirmReceipt())
                 return;
             Hide();
-            closed?.Invoke();
+            var resume = resumeGoals ?? closed;
+            resumeGoals = null;
+            ladderReward = null;
+            resume?.Invoke();
         }
 
         private void Activate(Transform panel)
         {
             Hide();
+            refreshCaptions();
             panel.SetAsLastSibling();
             panel.gameObject.SetActive(true);
         }

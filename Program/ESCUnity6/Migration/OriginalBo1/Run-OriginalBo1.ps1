@@ -4,7 +4,9 @@ param(
     [Parameter(Mandatory)][string]$UnityEditorDirectory,
     [Parameter(Mandatory)][string]$OutputDirectory,
     [int]$Seed = 1729,
-    [string]$MatchInputPath
+    [string]$MatchInputPath,
+    [switch]$Fps,
+    [ValidateRange(1, 5)][int]$FpsMapId = 3
 )
 
 $ErrorActionPreference = 'Stop'
@@ -14,6 +16,7 @@ $output = [IO.Path]::GetFullPath($OutputDirectory).TrimEnd('\')
 if (Test-Path -LiteralPath $output) { throw 'Choose a new output directory for the isolated game copy.' }
 if ($output.StartsWith($source + '\', [StringComparison]::OrdinalIgnoreCase)) { throw 'Choose an output directory outside the Steam installation.' }
 
+if ($Fps -and $MatchInputPath) { throw 'The FPS probe uses the original fixed team templates.' }
 $inputFile = if ($MatchInputPath) { (Resolve-Path -LiteralPath $MatchInputPath).Path }
 $originalAssembly = Join-Path $source 'ESports Club_Data/Managed/Assembly-CSharp.dll'
 $binaryHash = (Get-FileHash -LiteralPath $originalAssembly -Algorithm SHA256).Hash
@@ -40,10 +43,13 @@ $unexpected = Get-ChildItem -LiteralPath $copy -Recurse -File | Where-Object { $
 if ($unexpected) { throw 'The offline copy contains a platform or telemetry runtime.' }
 
 $managed = Join-Path $copy 'ESports Club_Data/Managed'
-$probe = Join-Path $managed 'OriginalBo1Probe.dll'
+$probeName = if ($Fps) { 'OriginalFpsProbe' } else { 'OriginalBo1Probe' }
+$probe = Join-Path $managed ($probeName + '.dll')
 $references = @("/r:$managed/mscorlib.dll", "/r:$managed/System.dll", "/r:$managed/UnityEngine.dll",
     "/r:$managed/Assembly-CSharp.dll", "/r:$managed/Assembly-CSharp-firstpass.dll", "/r:$managed/BehaviorDesignerRuntime.dll")
-& $csc /nologo /noconfig /nostdlib+ /target:library "/out:$probe" @references (Join-Path $PSScriptRoot 'OriginalBo1Probe.cs') (Join-Path $PSScriptRoot 'LeagueMatchInput.cs')
+$probeSources = @(Join-Path $PSScriptRoot ($probeName + '.cs'))
+if (!$Fps) { $probeSources += Join-Path $PSScriptRoot 'LeagueMatchInput.cs' }
+& $csc /nologo /noconfig /nostdlib+ /target:library "/out:$probe" @references @probeSources
 if ($LASTEXITCODE -ne 0) { throw 'Probe compilation failed.' }
 
 Copy-Item -LiteralPath $cecil -Destination (Join-Path $output 'Mono.Cecil.dll')
@@ -51,7 +57,9 @@ $prepare = Join-Path $output 'PrepareOriginalPlayer.exe'
 & $csc /nologo "/out:$prepare" "/r:$output/Mono.Cecil.dll" (Join-Path $PSScriptRoot 'PrepareOriginalPlayer.cs')
 if ($LASTEXITCODE -ne 0) { throw 'Player preparation tool compilation failed.' }
 
-& $mono $prepare $copy
+$prepArgs = @($copy)
+if ($Fps) { $prepArgs += 'fps' }
+& $mono $prepare @prepArgs
 if ($LASTEXITCODE -ne 0) { throw 'Could not isolate and prepare the copied player.' }
 
 $log = Join-Path $output 'player.log'
@@ -62,8 +70,12 @@ $boot.WorkingDirectory = $copy
 $boot.UseShellExecute = $false
 $boot.CreateNoWindow = $true
 $boot.WindowStyle = [Diagnostics.ProcessWindowStyle]::Hidden
-$boot.EnvironmentVariables['ES2027_ORIGINAL_BO1_SEED'] = $Seed.ToString([Globalization.CultureInfo]::InvariantCulture)
-$boot.EnvironmentVariables['ES2027_ORIGINAL_BO1_OUTPUT'] = $output
+$prefix = if ($Fps) { 'ES2027_ORIGINAL_FPS' } else { 'ES2027_ORIGINAL_BO1' }
+$boot.EnvironmentVariables[$prefix + '_SEED'] = $Seed.ToString([Globalization.CultureInfo]::InvariantCulture)
+$boot.EnvironmentVariables[$prefix + '_OUTPUT'] = $output
+if ($Fps) {
+    $boot.EnvironmentVariables['ES2027_ORIGINAL_FPS_MAP_ID'] = $FpsMapId.ToString([Globalization.CultureInfo]::InvariantCulture)
+}
 if ($inputFile) { $boot.EnvironmentVariables['ES2027_ORIGINAL_BO1_INPUT'] = $inputFile }
 $player = [Diagnostics.Process]::Start($boot)
 try {
@@ -77,7 +89,8 @@ finally {
     $player.Dispose()
 }
 
-if (-not (Select-String -LiteralPath $log -Quiet -SimpleMatch 'BO1_PROBE_COMPLETE')) {
+$marker = if ($Fps) { 'FPS_PROBE_COMPLETE' } else { 'BO1_PROBE_COMPLETE' }
+if (-not (Select-String -LiteralPath $log -Quiet -SimpleMatch $marker)) {
     throw "The copied player did not complete the match. See $log"
 }
 

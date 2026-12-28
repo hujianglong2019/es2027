@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using Technique = ESportsClub.Simulation.LegacyCareerChessTechnique;
 
 namespace ESportsClub.Simulation
 {
@@ -20,7 +21,7 @@ namespace ESportsClub.Simulation
     public sealed partial class LegacyCareerChessBoard
     {
         // Equipment in the opening qualifier and elimination rounds comes from the original career_data assets.
-        private enum TalentTarget { Self, Enemy, AllAllies, AllEnemies, EnemyArea, Ally, Any }
+        internal enum TalentTarget { Self, Enemy, AllAllies, AllEnemies, EnemyArea, Ally, Any }
         private enum TalentRole { Fighter = 1, Caster = 2, Assassin = 3, Tank = 4, Shooter = 5, Support = 6 }
         private readonly struct Talent
         {
@@ -72,6 +73,8 @@ namespace ESportsClub.Simulation
             return JsonUtility.FromJson<TalentRolesAsset>(asset.text).roles.ToDictionary(role => role.hero);
         });
 
+        internal static int HeroRoleScore(int hero, int role) => TalentRoles.Value[hero].scores[role];
+
         [Serializable]
         private sealed class TalentRolesAsset { public RoleScores[] roles = Array.Empty<RoleScores>(); }
 
@@ -83,7 +86,7 @@ namespace ESportsClub.Simulation
         }
 
         private readonly Dictionary<Actor, List<TalentBuff>> talentBuffs = new();
-        private enum TalentBuffKind { Attribute, AttributeScale, ActionReset, MoveLock, Shield, PhysicalShield, MagicShield }
+        internal enum TalentBuffKind { Attribute, AttributeScale, ActionReset, MoveLock, Shield, PhysicalShield, MagicShield, Speed }
         private sealed class TalentBuff
         {
             internal readonly int Ability;
@@ -100,8 +103,47 @@ namespace ESportsClub.Simulation
 
         public uint ActiveTalentId => CanFight && activeIndex >= 0 && !IsComplete &&
             TryTalent(actors[activeIndex].Participant.TalentId, out _) ? actors[activeIndex].Participant.TalentId : 0;
-        public int ActiveTalentCost => TryTalent(ActiveTalentId, out var talent) ? talent.Cost : 0;
+        internal static int? TalentCost(uint id) => TryTalent(id, out var talent) ? talent.Cost : null;
+        public int ActiveTalentCost => TalentCost(ActiveTalentId) ?? 0;
         public LegacyCareerChessTalentUse LastTalent { get; private set; }
+
+        // A global effect may still need a nearby unit to start the cast (e.g. 50005).
+        private static float? CastRange(LegacyCareerChessParticipant caster, Talent talent) =>
+            CastRangeForControl(caster.IsManual, talent);
+
+        private static float? CastRangeForControl(bool manual, Talent talent) => talent.Target switch
+        {
+            TalentTarget.Self => 0f,
+            TalentTarget.AllAllies => null,
+            TalentTarget.AllEnemies when talent.Relation == null || !manual => null,
+            _ => talent.Range
+        };
+
+        internal static (TalentTarget Target, float? Range, float Area)? ManualTalentReach(uint id)
+        {
+            if (!TryTalent(id, out var talent))
+                return null;
+            return (talent.Target, CastRangeForControl(true, talent), talent.Target == TalentTarget.EnemyArea ? talent.Area : 0f);
+        }
+
+        internal float? ActiveTalentRange => TryTalent(ActiveTalentId, out var talent)
+            ? CastRange(actors[activeIndex].Participant, talent) : null;
+        internal TalentTarget? ActiveTalentTarget => TryTalent(ActiveTalentId, out var talent) ? talent.Target : null;
+        internal float ActiveTalentArea => TryTalent(ActiveTalentId, out var talent) &&
+            talent.Target == TalentTarget.EnemyArea ? talent.Area : 0f;
+
+        // Positions before effects (including shifts), in the same order as LastTalent.Targets.
+        public IReadOnlyList<Vector2Int> PreviewTalentTargets(Vector2Int cell)
+        {
+            if (!TryTalent(ActiveTalentId, out var talent))
+                return Array.Empty<Vector2Int>();
+            Actor caster = actors[activeIndex];
+            Actor target = Occupant(cell);
+            if (target == null || !HasTalentBudget(caster, talent) ||
+                !CanTalentTarget(caster, target, caster.Location, talent))
+                return Array.Empty<Vector2Int>();
+            return Array.AsReadOnly(TalentRecipients(caster, target, talent).Select(actor => actor.Location).ToArray());
+        }
 
         public IReadOnlyList<Vector2Int> GetLegalTalentTargets()
         {
@@ -127,20 +169,139 @@ namespace ESportsClub.Simulation
             return used;
         }
 
+        private static float Reserve(LegacyCareerChessParticipant caster) => caster.IsManual ? 0 : caster.SpiritReserve;
+
         private static bool HasTalentBudget(Actor caster, Talent talent) =>
-            caster.Spirit - (caster.Participant.IsManual ? 0 : caster.Participant.SpiritReserve) >= talent.Cost;
+            caster.Spirit - Reserve(caster.Participant) >= talent.Cost;
+
+        // Inspect the pending encounter without creating a board or drawing from the map RNG.
+        internal static (TalentTarget Target, float? Range, float Area, int Cost, float Reserve)? InspectTalent(
+            LegacyCareerChessParticipant caster)
+        {
+            if (!TryTalent(caster.TalentId, out var talent))
+                return null;
+            return (talent.Target, CastRange(caster, talent), talent.Target == TalentTarget.EnemyArea ? talent.Area : 0f,
+                talent.Cost, Reserve(caster));
+        }
+
+        internal enum PreviewKind { Damage, Action, Shift, Push, Modifier }
+
+        internal readonly struct TalentPreview
+        {
+            internal readonly PreviewKind Kind;
+            internal readonly float Value, Chance;
+            internal readonly bool Self, OnDeath, Magic;
+            internal readonly TalentBuffKind Modifier;
+            internal readonly int Ability, Turns;
+
+            internal TalentPreview(PreviewKind kind, float value = 0, bool self = false, bool onDeath = false,
+                bool magic = false, TalentBuffKind modifier = default, int ability = -1, int turns = 0, float chance = 1) =>
+                (Kind, Value, Self, OnDeath, Magic, Modifier, Ability, Turns, Chance) =
+                (kind, value, self, onDeath, magic, modifier, ability, turns, chance);
+        }
+
+        // Read only the current hero's inputs. Never roll a hit, choose a destination or consume shields.
+        internal List<TalentPreview> PreviewTalentEffects(int index, uint id)
+        {
+            var caster = actors[index];
+            var stats = caster.Participant.Combat;
+            return stats == null ? new List<TalentPreview>() : DescribeTalent(stats, TalentAttack(caster), id);
+        }
+
+        // Catalog and preparation compare the same unmodified champion at a chosen level, before gold and techniques.
+        internal static List<TalentPreview> PreviewHeroTalent(int heroId, int level, uint id)
+        {
+            var stats = LegacyCareerChessCombatStats.LoadOriginal(heroId, level, 901, 0, 0);
+            return DescribeTalent(stats, stats.Ability(1, level) + stats.Ability(2, level), id);
+        }
+
+        private static List<TalentPreview> DescribeTalent(LegacyCareerChessCombatStats stats, float attack, uint id)
+        {
+            var result = new List<TalentPreview>();
+            if (!TryTalent(id, out var talent) || !TalentRoles.Value.TryGetValue(stats.HeroId, out var roles))
+                return result;
+
+            if (talent.Relation is { } relation)
+            {
+                float chance = Mathf.Clamp01(RelationFormula(stats.HeroId, attack, relation.chance));
+                foreach (var effect in relation.effects)
+                    ReadEffect(effect, false);
+                foreach (var effect in relation.onDeath)
+                    ReadEffect(effect, true);
+                return result;
+
+                void ReadEffect(LegacyCareerRelationTalents.Effect effect, bool death)
+                {
+                    float value = RelationFormula(stats.HeroId, attack, effect.value);
+                    float probability = death ? 1 : chance;
+                    bool self = RelationEffectTargetsCaster(effect.kind);
+                    if (effect.kind == 0)
+                        result.Add(new TalentPreview(PreviewKind.Damage, value, self, death,
+                            effect.damageType == 2 || effect.damageType == 0 && stats.IsMagic, chance: probability));
+                    else if (effect.kind == 14)
+                        result.Add(new TalentPreview(PreviewKind.Action, value, self, death, chance: probability));
+                    else if (effect.kind == 40)
+                        result.Add(new TalentPreview(PreviewKind.Shift, self: true, onDeath: death, chance: probability));
+                    else if (effect.timed)
+                    {
+                        int turns = (int)RelationFormula(stats.HeroId, attack, effect.duration);
+                        var kind = effect.kind == 19 ? TalentBuffKind.Speed : RelationBuffKind(effect.kind);
+                        result.Add(new TalentPreview(PreviewKind.Modifier, effect.kind is 50 or 51 or 52 ? turns : value,
+                            self, death, modifier: kind, ability: effect.ability, turns: turns, chance: probability));
+                    }
+                }
+            }
+
+            int score = roles.scores[(int)talent.Role];
+            if (talent.DamageFactor != 0)
+                result.Add(new TalentPreview(PreviewKind.Damage, TalentPower(attack, talent, score), magic: stats.IsMagic));
+            void ActionChange(int amount) => result.Add(new TalentPreview(PreviewKind.Action, amount));
+            void Attribute(int ability, int amount) => result.Add(new TalentPreview(PreviewKind.Modifier, amount,
+                talent.Target == TalentTarget.Self, ability: ability, turns: 2));
+            void Reset(int amount, bool death = false) => result.Add(new TalentPreview(PreviewKind.Modifier, amount,
+                true, death, modifier: TalentBuffKind.ActionReset));
+            switch (id)
+            {
+                case 25401: ActionChange(-score * 5); Attribute(1, -score * 5); Attribute(4, -score * 5); break;
+                case 55401: result.Add(new TalentPreview(PreviewKind.Push)); break;
+                case 25201: ActionChange(-score * 8); Attribute(1, -score * 3); Attribute(2, score * 3); break;
+                case 25202: ActionChange(-score * 8); Attribute(3, -score * 3); Attribute(4, -score * 3); break;
+                case 10001: case 15001: case 19001: case 15301: case 15302:
+                    result.Add(new TalentPreview(PreviewKind.Shift, self: true));
+                    if (id is 15301 or 15302) Reset(80, true);
+                    break;
+                case 45401: case 49001: Reset(20); break;
+                case 35301: Attribute(3, 30 + score * 10); break;
+                case 30001: Attribute(3, 20 + score * 10); break;
+                case 30003: Attribute(4, 20 + score * 10); break;
+                case 20001: ActionChange(-60); break;
+                case 40003: result.Add(new TalentPreview(PreviewKind.Modifier, -.3f, true,
+                    modifier: TalentBuffKind.Speed, turns: 2)); break;
+                case 50004: ActionChange(score * 4); break;
+                case 55301: ActionChange(score * 8); break;
+                case 45301: ActionChange(-10); break;
+                case 29001: ActionChange(-35); break;
+                case 29002: ActionChange(-15); Attribute(1, -20); break;
+                case 29003: case 40001: ActionChange(-20); break;
+                case 59001: ActionChange(-score * 15); break;
+            }
+            return result;
+        }
+
+        private static float TalentAttack(Actor caster) =>
+            caster.BaseAbility(1, caster.Level) + caster.BaseAbility(2, caster.Level);
+
+        private static float TalentPower(float attack, Talent talent, int score) =>
+            talent.BaseDamage + attack * score * talent.DamageFactor;
 
         private static bool CanTalentTarget(Actor caster, Actor target, Vector2Int origin, Talent talent) =>
-            target.IsAlive && (talent.Target switch
+            target.IsAlive && (CastRange(caster.Participant, talent) is not float range ||
+                (target.Location - origin).sqrMagnitude <= range * range) && (talent.Target switch
             {
                 TalentTarget.Self => caster == target,
-                // TalentTargetCount.All bypasses the authored range and includes the caster.
-                TalentTarget.AllAllies => target.Side == caster.Side,
-                TalentTarget.AllEnemies => target.Side != caster.Side &&
-                    (talent.Relation == null || !caster.Participant.IsManual || (target.Location - origin).sqrMagnitude <= talent.Range * talent.Range),
-                TalentTarget.Enemy or TalentTarget.EnemyArea => target.Side != caster.Side && (target.Location - origin).sqrMagnitude <= talent.Range * talent.Range,
-                TalentTarget.Ally => target.Side == caster.Side && (target.Location - origin).sqrMagnitude <= talent.Range * talent.Range,
-                TalentTarget.Any => (target.Location - origin).sqrMagnitude <= talent.Range * talent.Range,
+                TalentTarget.AllAllies or TalentTarget.Ally => target.Side == caster.Side,
+                TalentTarget.Enemy or TalentTarget.EnemyArea or TalentTarget.AllEnemies => target.Side != caster.Side,
+                TalentTarget.Any => true,
                 _ => false
             });
 
@@ -159,9 +320,8 @@ namespace ESportsClub.Simulation
             return result;
         }
 
-        private bool LaunchTalent(Actor caster, Actor target, Talent talent)
-        {
-            Actor[] targets = talent.Target switch
+        private Actor[] TalentRecipients(Actor caster, Actor target, Talent talent) =>
+            talent.Target switch
             {
                 TalentTarget.AllAllies => actors.Where(actor => actor.IsAlive && actor.Side == caster.Side).ToArray(),
                 TalentTarget.AllEnemies => actors.Where(actor => actor.IsAlive && actor.Side != caster.Side).ToArray(),
@@ -169,6 +329,10 @@ namespace ESportsClub.Simulation
                     (actor.Location - target.Location).sqrMagnitude <= talent.Area * talent.Area).ToArray(),
                 _ => new[] { target }
             };
+
+        private bool LaunchTalent(Actor caster, Actor target, Talent talent)
+        {
+            Actor[] targets = TalentRecipients(caster, target, talent);
             LastTalent = new LegacyCareerChessTalentUse(talent.Id, caster.Side, caster.Participant.Position,
                 talent.Cost, targets.Select(actor => actor.Location).ToArray());
             if (talent.Relation != null)
@@ -176,7 +340,7 @@ namespace ESportsClub.Simulation
                 LaunchRelationTalent(caster, targets, talent.Relation);
                 return CompleteTalent(caster, talent.Cost);
             }
-            int score = TalentRoles.Value[caster.Participant.HeroId].scores[(int)talent.Role];
+            int score = HeroRoleScore(caster.Participant.HeroId, (int)talent.Role);
 
             if (talent.DamageFactor != 0)
                 foreach (Actor recipient in targets)
@@ -184,7 +348,7 @@ namespace ESportsClub.Simulation
                     if (!TalentSucceeded())
                         continue;
                     var stats = caster.Participant.Combat;
-                    float power = talent.BaseDamage + (stats.Ability(1, caster.Level) + stats.Ability(2, caster.Level)) * score * talent.DamageFactor;
+                    float power = TalentPower(TalentAttack(caster), talent, score);
                     float damage = ScaleChessDamage(caster, recipient, power, stats.IsMagic, 1f);
                     damage = DamageAfterTalentShields(recipient, damage, stats.IsMagic);
                     bool killed = ApplyDamage(caster, recipient, damage);
@@ -289,6 +453,61 @@ namespace ESportsClub.Simulation
         // LaunchSkill samples each effect and each recipient even when the authored chance is 100%.
         private bool TalentSucceeded() => LegacyCareerChessTerrain.Roll(random, 0f, 1f) <= 1f;
 
+        internal enum EffectSource { Temporary, Level, Gold, Passive }
+
+        // Copy values only. Inspecting a paused encounter must never advance or consume a buff.
+        internal List<(TalentBuffKind Kind, int Ability, float Value, int Turns, EffectSource Source, int Threshold)> InspectEffects(int index)
+        {
+            var actor = actors[index];
+            var effects = new List<(TalentBuffKind, int, float, int, EffectSource, int)>();
+            void Temporary(TalentBuffKind kind, int ability, float value, int turns) =>
+                effects.Add((kind, ability, value, turns, EffectSource.Temporary, 0));
+            if (actor.ResetTurns > 0)
+                Temporary(TalentBuffKind.ActionReset, -1, actor.ResetValue, actor.ResetTurns);
+            if (techniqueBuffs.TryGetValue(actor, out var techniques))
+                foreach (var buff in techniques)
+                {
+                    var kind = buff.Kind switch
+                    {
+                        Technique.ChangeKind.ResetAction => TalentBuffKind.ActionReset,
+                        Technique.ChangeKind.FlatAttribute => TalentBuffKind.Attribute,
+                        _ => TalentBuffKind.AttributeScale
+                    };
+                    Temporary(kind, buff.Ability, buff.Value, buff.Turns);
+                }
+            if (talentBuffs.TryGetValue(actor, out var talents))
+                foreach (var buff in talents)
+                {
+                    if (buff.SpeedMultiplier != 0)
+                        Temporary(TalentBuffKind.Speed, -1, buff.SpeedMultiplier, buff.Turns);
+                    else
+                    {
+                        bool shield = buff.Kind is TalentBuffKind.Shield or TalentBuffKind.PhysicalShield or TalentBuffKind.MagicShield;
+                        Temporary(buff.Kind, buff.Ability, shield ? buff.Shield : buff.Value, buff.Turns);
+                    }
+                }
+            var combat = actor.Participant.Combat;
+            if (combat == null)
+                return effects;
+            foreach (var bonus in combat.LevelBonuses)
+                if (bonus.Level <= actor.Level)
+                    effects.Add((TalentBuffKind.Attribute, bonus.Ability, bonus.Value, 0, EffectSource.Level, bonus.Level));
+            if (GoldBonusesEnabled)
+                foreach (var step in combat.GoldSteps)
+                    if (step.Gold <= combat.EntryGold + actor.Gold)
+                        effects.Add((TalentBuffKind.Attribute, step.Ability, step.Value, 0, EffectSource.Gold, step.Gold));
+            if (LegacyCareerChessCombatStats.PassiveActive(combat.Technique, actor.Level))
+                foreach (var change in combat.Technique.changes)
+                {
+                    if (change.type is not (Technique.ChangeKind.PassiveAttribute or Technique.ChangeKind.PassiveScale))
+                        continue;
+                    var kind = change.type == Technique.ChangeKind.PassiveAttribute ?
+                        TalentBuffKind.Attribute : TalentBuffKind.AttributeScale;
+                    effects.Add((kind, change.championAbility, Technique.Amount(change.values), 0, EffectSource.Passive, 0));
+                }
+            return effects;
+        }
+
         private void AddTalentBuff(Actor actor, TalentBuff buff)
         {
             if (!talentBuffs.TryGetValue(actor, out var buffs))
@@ -320,7 +539,8 @@ namespace ESportsClub.Simulation
         }
 
         private float ChessDefense(Actor actor, int ability) => Mathf.Max(0,
-            TalentAdjustedAbility(actor, ability, TechniqueAdjustedAbility(actor, ability, actor.Participant.Combat.Ability(ability, actor.Level))));
+            TalentAdjustedAbility(actor, ability, TechniqueAdjustedAbility(actor, ability, actor.BaseAbility(ability, actor.Level)))
+            + LinkBonus(actor, ability));
 
         private float TalentAdjustedAbility(Actor actor, int ability, float baseline)
         {

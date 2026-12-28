@@ -1,4 +1,5 @@
 using System;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
@@ -38,14 +39,15 @@ namespace ESportsClub.Club
                     group.name = "Publicity Result Mail 202";
                     var row = (RectTransform)group.transform;
                     row.anchorMin = row.anchorMax = row.pivot = Vector2.up;
-                    group.Initialize("宣传", () => OpenPublicityResult(result));
+                    group.Initialize(Localize("宣传", "Publicity"), () => OpenPublicityResult(result));
                     publicityGroups.Add(result, group);
                 }
 
                 string date = result.MailDay == currentDate.Date ? todayLabel :
                     string.Format(CultureInfo.InvariantCulture, daysAgoFormat, (currentDate - result.MailDay).Days);
+                group.SetCategoryLabel(Localize("宣传", "Publicity"));
                 group.gameObject.SetActive(true);
-                group.Show(true, date, "本次宣传结果", SecretaryName, SecretaryPortrait);
+                group.Show(true, date, Localize("本次宣传结果", "Campaign results"), SecretaryName, SecretaryPortrait);
                 group.SetReadState(result.Data.read, selected: false);
             }
         }
@@ -57,7 +59,10 @@ namespace ESportsClub.Club
                 CreatePublicityPaper();
 
             shownCampaign = result;
-            publicityBody.text = $"于{LegacyTitleGameSettings.FormatDate(result.Start)}在{LegacyOpeningPublicityView.PlatformName(result.Platform)}媒体发布宣传，结果：";
+            string outlet = LegacyOpeningPublicityView.PlatformName(result.Platform);
+            string startDate = LegacyTitleGameSettings.FormatDate(result.Start);
+            publicityBody.text = Localize($"于{startDate}在{outlet}媒体发布宣传，结果：",
+                $"Results of the campaign launched on {startDate} with {outlet}");
             bool wasRead = result.Data.read;
             bool animate = !result.Data.confirmed && league.Settings.IsEmailAutoConfirmed(Email.ClubPublicityResult);
             result.Data.read = true;

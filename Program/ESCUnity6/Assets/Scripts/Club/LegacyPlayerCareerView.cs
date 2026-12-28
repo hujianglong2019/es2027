@@ -13,8 +13,12 @@ namespace ESportsClub.Club
 {
     internal sealed partial class LegacyPlayerCareerView
     {
-        private static readonly string[] Positions = { "上单", "打野", "中单", "射手", "辅助" };
-        private static readonly string[] Abilities = { "单杀", "团战", "发育", "意识", "判断" };
+        private readonly Action refreshCaptions;
+        private static string[] Positions => LegacyMobaEnglish.LaneNames(ChinesePositions);
+        private static readonly string[] ChinesePositions = { "上单", "打野", "中单", "射手", "辅助" };
+        private static readonly string[] EnglishAbilities = { "Solo kills", "Teamfights", "Farming", "Awareness", "Judgment" };
+        private static string[] Abilities => LegacyTitleGameSettings.English ? EnglishAbilities : ChineseAbilities;
+        private static readonly string[] ChineseAbilities = { "单杀", "团战", "发育", "意识", "判断" };
         private readonly string directory;
         private readonly Font font;
         private readonly Func<bool> unlocked;
@@ -22,7 +26,7 @@ namespace ESportsClub.Club
         private readonly RectTransform root, chapter, story, playerForm, teamForm, saves;
         private readonly Button selectChapter, resume, openSaves, advance, createPlayer, createTeam;
         private readonly Button eveningCoachButton;
-        private readonly Button noonRoomButton, freeTimeButton, socialButton;
+        private readonly Button noonRoomButton, freeTimeButton, socialButton, chaptersButton;
         private readonly Button[] choices, slotButtons = new Button[6];
         private readonly Text notice, date, speaker, dialogue, profile, advanceCaption;
         private readonly Text[] abilityLabels;
@@ -36,6 +40,7 @@ namespace ESportsClub.Club
         private readonly Dictionary<string, Sprite> logos;
         private readonly Button previous, next;
         private IReadOnlyList<LegacyPlayerCareerStore.Entry> entries;
+        private LegacyPlayerCareerStore.Entry resumeEntry;
         private LegacyPlayerCareer career;
         private LegacyPlayerCareerTrainingView training;
         private LegacyPlayerCareerPracticeView practice;
@@ -48,6 +53,7 @@ namespace ESportsClub.Club
         private LegacyPlayerCareerEveningLadderView eveningLadder;
         private LegacyPlayerCareerEveningOpponentView eveningOpponents;
         private LegacyPlayerCareerCoachView eveningCoach;
+        private bool coachFromFreeTime;
         private LegacyPlayerCareerCoachRosterView coachRoster;
         private LegacyPlayerCareerResearchView research;
         private LegacyPlayerCareerQualifierView qualifierStory;
@@ -91,7 +97,7 @@ namespace ESportsClub.Club
             chapterBack.gameObject.name = "Return from Player Career";
             chapterBack.onClick.AddListener(() => { Hide(); returnToMenu(); });
             resume = AddButton("Continue Player Career", chapter, font, "继续选手生涯", new Vector2(0.28f, .06f), new Vector2(.48f, .12f),
-                () => OpenSlot(entries.First(entry => entry.Checkpoint.HasValue)));
+                () => OpenSlot(resumeEntry));
             openSaves = AddButton("Open Player Career Saves", chapter, font, "读取选手存档", new Vector2(.52f, .06f),
                 new Vector2(.72f, .12f), () => { page = 0; ShowSlots(); });
 
@@ -105,10 +111,10 @@ namespace ESportsClub.Club
             dialogue = Label("Player Career Line", paper, font, "", 28, new Vector2(.13f, .32f), new Vector2(.941f, .75f), TextAnchor.MiddleLeft);
             speaker.color = dialogue.color = new Color(.11f, .10f, .08f);
             speaker.supportRichText = dialogue.supportRichText = profile.supportRichText = false;
-            advance = AddButton("Advance Player Career Story", paper, font, "继续", new Vector2(.74f, .064f), new Vector2(.92f, .28f),
+            advance = AddButton("Advance Player Career Story", paper, font, LegacyTitleGameSettings.Localize("继续", "Continue"), new Vector2(.74f, .064f), new Vector2(.92f, .28f),
                 () => Progress(() => career.Advance()));
             advanceCaption = advance.GetComponentInChildren<Text>();
-            eveningCoachButton = AddButton("Open Player Career Evening Coach", paper, font, "前往战队基地",
+            eveningCoachButton = AddButton("Open Player Career Evening Coach", paper, font, LegacyTitleGameSettings.Localize("前往战队基地", "Go to team base"),
                 new Vector2(.15f, .064f), new Vector2(.42f, .28f), OpenEveningCoach);
             noonRoomButton = AddButton("Open Player Career Noon Bedroom", paper, font, "选手宿舍",
                 new Vector2(.15f, .064f), new Vector2(.42f, .28f), () => Progress(() => career.Advance(1)));
@@ -119,9 +125,10 @@ namespace ESportsClub.Club
                 new Vector2(.79f, .92f), () =>
                 {
                     social ??= new LegacyPlayerCareerSocialView(root, font);
+                    social.BindStory(story);
                     social.Show(career);
                 });
-            AddButton("Return to Player Career Chapters", story, font, "主菜单", new Vector2(.82f, .86f), new Vector2(.92f, .92f), Show);
+            chaptersButton = AddButton("Return to Player Career Chapters", story, font, "主菜单", new Vector2(.82f, .86f), new Vector2(.92f, .92f), Show);
 
             playerForm = Load("register_player", root);
             var playerInputs = playerForm.GetComponentsInChildren<InputField>(true);
@@ -132,8 +139,6 @@ namespace ESportsClub.Club
             playerForm.Find("Image/NameError").gameObject.SetActive(false);
             playerPosition = playerForm.Find("Image/Dropdown").GetComponent<Dropdown>();
             playerPosition.gameObject.name = "Player Career Position";
-            playerPosition.ClearOptions();
-            playerPosition.AddOptions(Positions.ToList());
             abilityLabels = Enumerable.Range(1, 5).Select(index =>
                 playerForm.Find($"Image/AbilityBg/Ability/txt_abilityName{index}").GetComponent<Text>()).ToArray();
             radar = playerForm.Find("Image/AbilityBg/Ability/abilityValue").GetComponent<LegacyPlayerCareerRadar>();
@@ -189,16 +194,24 @@ namespace ESportsClub.Club
                 () => { page--; ShowSlots(); });
             next = AddButton("Next Player Career Saves", saves, font, "下一页", new Vector2(.32f, .04f), new Vector2(.55f, .14f),
                 () => { page++; ShowSlots(); });
-            AddButton("Close Player Career Saves", saves, font, "返回", new Vector2(.71f, .04f), new Vector2(.94f, .14f), Show);
+            AddButton("Close Player Career Saves", saves, font, "返回", new Vector2(.71f, .04f), new Vector2(.94f, .14f),
+                () => ShowCareerMenu(resumeEntry?.Checkpoint is { } selected && selected.ladder.attempt.hero != 0
+                    ? resumeEntry.Store.FileName : null));
             notice = Label("Player Career Notice", root, font, "", 20, new Vector2(.08f, .021f), new Vector2(.94f, .068f), TextAnchor.MiddleLeft);
+            refreshCaptions = LegacyTitleGameSettings.BindCaptions(root.gameObject);
             Hide();
 
             Button AddChoice(int index, float min, float max) => AddButton("Player Career Dialogue Choice " + index,
                 paper, font, "", new Vector2(min, .065f), new Vector2(max, .28f), () => Progress(() => career.Advance(index)));
         }
 
-        internal void Show()
+        internal void Show() => ShowCareerMenu(null);
+
+        private void ShowCareerMenu(string ladderSlot)
         {
+            refreshCaptions();
+            playerPosition.ClearOptions();
+            playerPosition.AddOptions(Positions.ToList());
             career = null;
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);
@@ -211,15 +224,29 @@ namespace ESportsClub.Club
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
                 entries = Array.Empty<LegacyPlayerCareerStore.Entry>();
-                notice.text = "无法读取选手生涯存档。";
+                notice.text = LegacyTitleGameSettings.Localize("无法读取选手生涯存档。", "Could not read the career saves.");
             }
             bool allowed = unlocked();
             selectChapter.gameObject.SetActive(true);
             selectChapter.interactable = allowed;
             chapterWarning.gameObject.SetActive(!allowed);
-            resume.interactable = entries.Any(entry => entry.Checkpoint.HasValue);
+            // A saved offer or receipt can be older than another slot. Do not rewrite it to change the sort order.
+            resumeEntry = entries.FirstOrDefault(entry => entry.Checkpoint.HasValue &&
+                (ladderSlot == null || entry.Store.FileName == ladderSlot));
+            resume.interactable = resumeEntry != null;
+            if (resumeEntry?.Checkpoint is { } checkpoint && checkpoint.ladder.attempt.hero != 0)
+                resume.GetComponentInChildren<Text>(true).text = LegacyTitleGameSettings.Localize("继续 · ", "Continue · ") +
+                    LadderStage(checkpoint);
+            else if (ladderSlot != null && resumeEntry == null && notice.text.Length == 0)
+                notice.text = LegacyTitleGameSettings.Localize("无法读取刚才的天梯存档。", "Could not read the previous ladder save.");
             openSaves.interactable = entries.Count != 0;
         }
+
+        private static string LadderStage(LegacyPlayerCareer.Checkpoint save) =>
+            save.ladder.result.hero != 0 ? LegacyTitleGameSettings.Localize("天梯待结算", "Ladder results") :
+            save.ladder.attempt.control == LegacyPlayerCareer.LadderControl.None
+                ? LegacyTitleGameSettings.Localize("天梯待选指挥", "Ladder controls")
+                : LegacyTitleGameSettings.Localize("天梯对战中", "Ladder battle");
 
         internal void Hide()
         {
@@ -240,7 +267,7 @@ namespace ESportsClub.Club
                     confirm.onClick.Invoke();
                 return;
             }
-            if (qualifierPoints?.TryConfirm() != true && qualifierStory?.TryConfirm() != true &&
+            if (draft?.TryConfirm() != true && qualifierPoints?.TryConfirm() != true && qualifierStory?.TryConfirm() != true &&
                 research?.TryConfirm() != true && eveningLadder?.TryConfirm() != true &&
                 eveningOpponents?.TryConfirm() != true && eveningCoach?.TryConfirm() != true &&
                 settlement?.TryConfirm() != true &&
@@ -274,13 +301,24 @@ namespace ESportsClub.Club
                 if (entry == null)
                     continue;
                 button.interactable = entry.Checkpoint.HasValue;
+                string nodeId = entry.Checkpoint?.node ?? "";
+                string roomLabel = (nodeId is "noon3:room" or "calendar:noon:room" ||
+                    nodeId.StartsWith("noon3:rest-", StringComparison.Ordinal) ||
+                    nodeId.StartsWith("calendar:noon:rest-", StringComparison.Ordinal))
+                    ? LegacyTitleGameSettings.Localize("宿舍", "Dorm") + " · " +
+                      entry.Modified.ToLocalTime().ToString("MM/dd HH:mm:ss", CultureInfo.InvariantCulture) + "    "
+                    : "";
                 button.GetComponentInChildren<Text>(true).text = entry.Checkpoint is { } checkpoint ?
-                    $"{checkpoint.nickname}   {LegacyPlayerCareer.CareerDateFor(checkpoint):yyyy/MM/dd}" : "选手生涯存档无法读取";
+                    roomLabel + SaveCaption(checkpoint, "yyyy/MM/dd") +
+                    (checkpoint.ladder.attempt.hero == 0 ? "" : " · " + LadderStage(checkpoint)) :
+                    LegacyTitleGameSettings.Localize("选手生涯存档无法读取", "Unreadable career");
             }
         }
 
         private void OpenSlot(LegacyPlayerCareerStore.Entry entry)
         {
+            if (entry?.Checkpoint == null)
+                return;
             WithProfileLoading(() => RestoreSlot(entry));
         }
 
@@ -302,7 +340,7 @@ namespace ESportsClub.Club
             catch (Exception error) when (error is ArgumentException or IOException or InvalidDataException or UnauthorizedAccessException)
             {
                 Show();
-                notice.text = "无法读取该选手生涯。";
+                notice.text = LegacyTitleGameSettings.Localize("无法读取该选手生涯。", "Could not load this career.");
             }
         }
 
@@ -317,13 +355,29 @@ namespace ESportsClub.Club
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
-                notice.text = "选手生涯保存失败，请检查存档目录或其他正在运行的游戏。";
+                if (training?.TryShowClaimError() != true)
+                    notice.text = LegacyTitleGameSettings.Localize("选手生涯保存失败，请检查存档目录或其他正在运行的游戏。", "Save failed. Check the save folder and close other running copies of the game.");
                 return false;
             }
         }
 
+        private bool practiceEnglish;
+
         private void RenderStory()
         {
+            coachFromFreeTime = false;
+            // A title-language change can reopen a checkpoint in any preparation stage.
+            // Recreate only the cached panels, keeping the draft decisions in the career.
+            if (practiceEnglish != LegacyTitleGameSettings.English)
+            {
+                practiceEnglish = LegacyTitleGameSettings.English;
+                practice?.Release();
+                draft?.Release();
+                preparation?.Release();
+                practice = null;
+                draft = null;
+                preparation = null;
+            }
             notice.text = "";
             var node = career.Node;
             if (career.InNpcDialogue)
@@ -365,8 +419,8 @@ namespace ESportsClub.Club
             {
                 SetPanel(null);
                 training ??= new LegacyPlayerCareerTrainingView(root, font, move => Progress(move), Show);
-                notice.transform.SetAsLastSibling();
                 training.Show(career);
+                notice.transform.SetAsLastSibling();
                 return;
             }
             if (node.action == "CalendarFriendlyOpponents")
@@ -386,7 +440,7 @@ namespace ESportsClub.Club
             if (node.action == "PracticeTutorial")
             {
                 SetPanel(null);
-                draft ??= new LegacyPlayerCareerDraftView(root, font, Progress, LeavePracticePreparation, RenderStory);
+                draft ??= new LegacyPlayerCareerDraftView(root, font, Progress, LeavePracticePreparation, RenderStory, ReviewPracticeDraft);
                 notice.transform.SetAsLastSibling();
                 draft.Show(career);
                 return;
@@ -410,7 +464,7 @@ namespace ESportsClub.Club
             if (node.action is "Bedroom" or "BedroomDialogue" or "BedroomRestEffect")
             {
                 SetPanel(null, keepBedroom: true);
-                bedroom ??= new LegacyPlayerCareerRoomView(root, font, move => Progress(move));
+                bedroom ??= new LegacyPlayerCareerRoomView(root, font, directory, move => Progress(move));
                 bedroom.Show(career);
                 notice.transform.SetAsLastSibling();
                 return;
@@ -457,24 +511,27 @@ namespace ESportsClub.Club
             }
 
             SetPanel(story);
+            chaptersButton.GetComponentInChildren<Text>(true).text = LegacyTitleGameSettings.Localize("主菜单", "Menu");
             date.text = career.Date.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture) + "  " +
                 LegacyPlayerCareer.TimeLabel(career.Date, node.id);
             var role = career.PlayerRole;
             var rules = LegacyPlayerCareer.Original;
-            profile.text = role == null ? "" :
+            bool english = LegacyTitleGameSettings.English;
+            profile.text = role == null ? "" : english ?
+                $"{career.PlayerNickname}   {career.PlayerName}   {Positions[role.position]}   Lv.{career.SettledMemberLevel(0)}\nFunds {career.Money}   Stamina {career.Stamina}/{rules.startingStamina}   Ladder {career.LadderScore}" :
                 $"{career.PlayerNickname}   {career.PlayerName}   {Positions[role.position]}   Lv.{career.SettledMemberLevel(0)}\n资金 {career.Money}   体力 {career.Stamina}/{rules.startingStamina}   天梯 {career.LadderScore}";
             if (career.Date >= new DateTime(2017, 4, 17) || career.CareerFans != 0)
-                profile.text += $"   粉丝 {career.CareerFans}";
+                profile.text += english ? $"   Fans {career.CareerFans}" : $"   粉丝 {career.CareerFans}";
             if (career.GameExperience(0) > 0)
             {
-                profile.text += $"\n选手经验 {career.GameExperience(0)}";
+                profile.text += english ? $"\nPlayer XP {career.GameExperience(0)}" : $"\n选手经验 {career.GameExperience(0)}";
                 if (career.LastTrainedHero is { } trained)
-                    profile.text += $"   {trained.name}理解 {career.HeroUnderstanding(trained.id)}";
+                    profile.text += english ? $"   {trained.DisplayName} · Hero knowledge {career.HeroUnderstanding(trained.id)}" : $"   {trained.name}理解 {career.HeroUnderstanding(trained.id)}";
             }
             if (!string.IsNullOrEmpty(career.TeamName))
-                profile.text += "\n\n" + career.TeamName + (career.QualifiedForPreliminaries ? $" · {career.QualifierTitle}" : "") +
+                profile.text += "\n\n" + career.TeamName + (career.QualifiedForPreliminaries ? $" · {CompetitionTitle(career.QualifierTitle)}" : "") +
                     "\n" + string.Join("\n", career.TeamMembers()
-                    .Select((id, index) => $"{(index < Positions.Length ? Positions[index] : "替补")}    {(id == 0 ? career.PlayerNickname : career.ActorName(id))}"));
+                    .Select((id, index) => $"{(index < Positions.Length ? Positions[index] : english ? "Bench" : "替补")}    {(id == 0 ? career.PlayerNickname : career.ActorName(id))}"));
             speaker.text = node.actor == 0 ? "" : career.ActorName(node.actor);
             foreach (var button in choices)
                 button.gameObject.SetActive(false);
@@ -484,31 +541,339 @@ namespace ESportsClub.Club
             noonRoomButton.gameObject.SetActive(node.action == "CalendarNoonFree");
             freeTimeButton.gameObject.SetActive(career.CanVisitFreeTime);
             socialButton.gameObject.SetActive(career.HasCalendarDay);
-            eveningCoachButton.GetComponentInChildren<Text>().text = career.CoachAppointmentAvailable ? "查看教练预约" : "前往战队基地";
+            noonRoomButton.GetComponentInChildren<Text>(true).text = LegacyTitleGameSettings.Localize("选手宿舍", "Dorm");
+            freeTimeButton.GetComponentInChildren<Text>(true).text = LegacyTitleGameSettings.Localize("外出", "Go out");
+            socialButton.GetComponentInChildren<Text>(true).text = LegacyTitleGameSettings.Localize("社交", "Social");
+            eveningCoachButton.GetComponentInChildren<Text>().text = career.CoachAppointmentAvailable ? LegacyTitleGameSettings.Localize("查看教练预约", "Coach appointment") : LegacyTitleGameSettings.Localize("前往战队基地", "Go to team base");
             dialogue.text = node.action switch
             {
-                "OpenMap" => "战队基地",
-                "Rest" => "在家休息",
-                "OpeningComplete" => "战队已经成立。",
-                "ThirdNoonFree" or "ThirdEveningFree" => "自由时间",
-                "CalendarNoonFree" => $"自由时间　压力 {career.Stress:0.#}/{career.StressLimit:0.#}　午休可减轻 20 点压力",
-                "AfternoonComplete" => "中午训练和技巧开发教学已经结束。下一项是晚上的训练赛。",
-                "PracticeChess" => "训练赛赛前设置已确认。",
-                _ => career.Substitute(node.text)
+                "OpenMap" => LegacyTitleGameSettings.Localize("战队基地", "Team base"),
+                "Rest" => LegacyTitleGameSettings.Localize("在家休息", "Rest at home"),
+                "OpeningComplete" => LegacyTitleGameSettings.Localize("战队已经成立。", "Your team is ready."),
+                "ThirdNoonFree" or "ThirdEveningFree" => LegacyTitleGameSettings.Localize("自由时间", "Free time"),
+                "CalendarNoonFree" => NoonSummary(career.Stress, career.StressLimit),
+                "AfternoonComplete" => LegacyTitleGameSettings.Localize("中午训练和技巧开发教学已经结束。下一项是晚上的训练赛。", "Training and skill development are complete. Next up is the evening scrim."),
+                "PracticeChess" => LegacyTitleGameSettings.Localize("训练赛赛前设置已确认。", "Scrim setup confirmed."),
+                _ => career.Substitute(StoryLine(node.id, node.text))
             };
             advanceCaption.text = node.action switch
             {
-                "OpenMap" => "前往战队基地", "Rest" => "休息", "OpeningComplete" => "开始午间日程",
-                "AfternoonComplete" => "前往晚间训练赛", "ThirdNoonFree" => "选手宿舍",
-                "ThirdEveningFree" or "CalendarFriendlyClose" => "休息", "CalendarNoonFree" => "结束自由时间", _ => "继续"
+                "OpenMap" => LegacyTitleGameSettings.Localize("前往战队基地", "Go to team base"), "Rest" => LegacyTitleGameSettings.Localize("休息", "Rest"), "OpeningComplete" => LegacyTitleGameSettings.Localize("开始午间日程", "Start noon session"),
+                "AfternoonComplete" => LegacyTitleGameSettings.Localize("前往晚间训练赛", "Go to scrim"), "ThirdNoonFree" => LegacyTitleGameSettings.Localize("选手宿舍", "Dorm"),
+                "ThirdEveningFree" or "CalendarFriendlyClose" => LegacyTitleGameSettings.Localize("休息", "Rest"), "CalendarNoonFree" => LegacyTitleGameSettings.Localize("结束自由时间", "End free time"), _ => LegacyTitleGameSettings.Localize("继续", "Continue")
             };
             if (hasChoices)
                 for (int index = 0; index < node.choices.Length; index++)
                 {
                     choices[index].gameObject.SetActive(true);
-                    choices[index].GetComponentInChildren<Text>().text = career.Substitute(node.choices[index]);
+                    choices[index].GetComponentInChildren<Text>().text = career.Substitute(StoryChoice(node.id, index, node.choices[index]));
                 }
         }
+
+        internal static string CompetitionTitle(string original) => !LegacyTitleGameSettings.English ? original : original switch
+        {
+            "预选资格" => "Preliminary berth",
+            "城市16强" => "City Top 16",
+            "城市8强" => "City Top 8",
+            "城市4强" => "City Top 4",
+            "城市决赛" => "City finalist",
+            "城市冠军" => "City champion",
+            _ => original
+        };
+
+        internal static string NoonSummary(float stress, float limit) => LegacyTitleGameSettings.English
+            ? FormattableString.Invariant($"Free time · Stress {stress:0.#}/{limit:0.#} · Nap or unwind at the dorm PC to relieve up to {LegacyPlayerCareer.BedroomStressRelief:0.#} stress.")
+            : FormattableString.Invariant($"自由时间　压力 {stress:0.#}/{limit:0.#}　在宿舍午睡或用电脑放松，最多可减轻 {LegacyPlayerCareer.BedroomStressRelief:0.#} 点压力");
+
+        // Resolve only at display time. Calendar and tutorial rooms share the bed prompt.
+        internal static string StoryChoice(string id, int index, string original) =>
+            !LegacyTitleGameSettings.English ? original : (id, index) switch
+        {
+            ("noon3:rest-question" or "calendar:noon:rest-question", 0) => "Take a nap",
+            ("noon3:rest-question" or "calendar:noon:rest-question", 1) => "Never mind",
+            _ when id.StartsWith("interview:", StringComparison.Ordinal) => LegacyPlayerCareer.InterviewCopy(original),
+            _ when id == "calendar:digB:12" || id == "qualifier:loss:options" ||
+                id.StartsWith("april:", StringComparison.Ordinal) || id.StartsWith("may:", StringComparison.Ordinal)
+                => ScheduleChoice(original),
+            ("invite:10", 0) => "Answer",
+            ("invite:28", 0) => "Of course! I can't wait.",
+            ("invite:28", 1) => "I don't want to go pro.",
+            _ => original
+        };
+
+        private static string ScheduleChoice(string original) => original switch
+        {
+            "帮助IceSword" => "Help IceSword",
+            "专注自身" => "Focus on my own lane",
+            "专注自身发育，带崩对面兵线。" => "Farm and overwhelm their lane.",
+            "支援中路，开启小规模团战。" => "Rotate mid and start a skirmish.",
+            "提前进入中路草丛，埋伏对面打野。" => "Hide in the mid brush and ambush their jungler.",
+            "支援FFFire" => "Help FFFire",
+            "回应Watch的支援" => "Follow up on Watch's support",
+            "治疗Anword，并继续在线上辅助" => "Heal Anword and keep supporting in lane",
+            "视野侦查，并发出gank请求" => "Scout for vision and request a gank",
+            "没空，要进行训练" => "I'm busy training",
+            "有空，今天刚好放松一下" => "I'm free. I could use a break",
+            "聊一聊一些战队趣事" => "Share funny team stories",
+            "聊聊近期热点新闻(社会属性[德]达到1级)" => "Discuss the news (Integrity Lv. 1)",
+            "挑战快速问答(社会属性[智]达到1级)" => "Try a quick quiz (Intelligence Lv. 1)",
+            "直播运动锻炼(社会属性[体]达到1级)" => "Stream a workout (Fitness Lv. 1)",
+            "翻唱几首歌曲(社会属性[美]达到1级)" => "Sing covers (Taste Lv. 1)",
+            "展示泡面新吃法(社会属性[劳]达到1级)" => "Make instant noodles a new way (Diligence Lv. 1)",
+            "起头敬酒。" => "Propose a toast.",
+            "还是算了吧……" => "Better not…",
+            "黄色" => "Yellow",
+            "红色" => "Red",
+            "白色" => "White",
+            "载入最近存档" => "Load latest save",
+            "重新开始游戏" => "Restart game",
+            "退出游戏" => "Quit game",
+            "和Anword一起解决对面打野" => "Take out their jungler with Anword",
+            "和Anword一起上去帮助FFFire" => "Head top with Anword to help FFFire",
+            "和Anword夺取下线优势，推掉下路" => "Push bot with Anword and take the tower",
+            "专注自身，放弃协同。" => "Play solo and forget coordination.",
+            "尝试协同，向对方施压。" => "Coordinate to put them under pressure.",
+            "前往中路帮助IceSword" => "Help IceSword in mid",
+            "前往野区和Anword收掉buff" => "Secure the buff with Anword",
+            "没有等待赛方通知，直接在台上拿起奖杯。" => "Lifting the trophy before the organizers gave the signal.",
+            "没有与对手进行握手，直接在台上拿起奖杯。" => "Lifting the trophy without shaking hands with the opponents.",
+            "申请暂停游戏，并联系裁判进行调试。" => "Request a pause and ask the referee to fix the issue.",
+            "直接和身后的裁判申请进行调试。" => "Ask the referee behind me to fix it directly.",
+            "和对手交流后，待停止比赛联系裁判进行调试。" => "Talk to the opponents and call the referee once play stops.",
+            "人际交往" => "Interpersonal skills",
+            "团结互助" => "Teamwork and mutual support",
+            "可以。" => "Yes.",
+            "不可以。" => "No.",
+            "通过提示、提醒引导队友。" => "Guide teammates with calls and reminders.",
+            "语言激励队友。" => "Encourage teammates verbally.",
+            "提示两人注意走位" => "Remind both players to watch their positioning",
+            "帮助IceSword集火目标" => "Focus fire with IceSword",
+            "是啊，{npc:20:nickname}也想拿个冠军不是吗？" => "Yeah, {npc:20:nickname} wants a title too, right?",
+            "对啊，而且最近{npc:19:nickname}还挺努力的。" => "Right, and {npc:19:nickname} has been working hard lately.",
+            "嗯，比赛前{npc:18:nickname}都不怎么去网吧了。" => "Yeah, {npc:18:nickname} barely visits the internet cafe before matches.",
+            "直接去上路支援FFFire" => "Go straight to top to help FFFire",
+            "让Get配合推掉下路一塔" => "Have Get help take the first bot tower",
+            "野区拿Buff，强化自身。" => "Take the jungle buff for myself.",
+            "听Get的，包夹对面。" => "Follow Get's call and flank them.",
+            "听Anword的，赶走对方打野。" => "Follow Anword's call and push their jungler out.",
+            "先打野区Buff，专注自身。" => "Take the jungle buff first and focus on myself.",
+            "继续对线，专注自身" => "Stay in lane and farm",
+            "参加团战，支援IceSword" => "Join the fight to help IceSword",
+            "收缩战线，准备防守反击。" => "Fall back and prepare a counterattack.",
+            "聊聊近期热点新闻(建议{ability:0}达到2级)" => "Discuss the news ({ability:0} Lv. 2 recommended)",
+            "挑战快速问答(建议{ability:1}达到2级)" => "Try a quick quiz ({ability:1} Lv. 2 recommended)",
+            "直播运动锻炼(建议{ability:2}达到2级)" => "Stream a workout ({ability:2} Lv. 2 recommended)",
+            "翻唱几首歌曲(建议{ability:3}达到2级)" => "Sing covers ({ability:3} Lv. 2 recommended)",
+            "展示泡面新吃法(建议{ability:4}达到2级)" => "Make instant noodles a new way ({ability:4} Lv. 2 recommended)",
+            "感觉{npc:19:nickname}最能喝。" => "I bet {npc:19:nickname} can drink the most.",
+            "应该是{npc:17:nickname}最能喝吧？" => "Wouldn't {npc:17:nickname} drink the most?",
+            "{npc:18:nickname}应该酒量不错？" => "I think {npc:18:nickname} can hold their liquor.",
+            "帮Watch打野。" => "Help Watch in the jungle.",
+            "继续对线。" => "Stay in lane.",
+            "蹲守在草丛，偷袭对方打野。" => "Hide in the brush and ambush their jungler.",
+            "谨慎行事，专注对线" => "Play safe and focus on laning",
+            "相信Anword，继续听从他的建议。" => "Trust Anword and keep following his calls.",
+            "去上路帮助FFFire" => "Go top to help FFFire",
+            "不了吧，别被对面骗进陷阱。" => "No, they could be baiting us into a trap.",
+            "和Get一起给对面压力。" => "Pressure them with Get.",
+            "论述职业选手和沉迷游戏的不同。" => "Explain how professional play differs from gaming addiction.",
+            "论述电子竞技和电子游戏的关系。" => "Explain the relationship between esports and video games.",
+            "道德上，电竞与传统体育……" => "In terms of ethics, esports and traditional sports…",
+            "竞技性上，电竞与传统体育……" => "In terms of competition, esports and traditional sports…",
+            "拒绝比赛并将此情况上报电子竞技协会。" => "Refuse to play and report it to the esports association.",
+            "正常比赛，赛后将情况上报电子竞技协会。" => "Play as usual and report it to the association afterwards.",
+            "没有问题。" => "There's no problem.",
+            "有问题。" => "There's a problem.",
+            "找队友倾诉，逐渐疏导。" => "Talk it through with teammates over time.",
+            "通过微博曝光，分享给粉丝。" => "Post it on social media for fans to see.",
+            "哈哈，先让他们缓一会，我们几个先喝着吧。" => "Ha! Let's give them a break and have a drink ourselves.",
+            "……（沉默）" => "… (Stay silent)",
+            "还是专注gank下路，以“偷”为主。" => "Keep ganking bot and look for sneaky picks.",
+            "支援IceSword中路的团战。" => "Join IceSword's team fight in mid.",
+            "专注输出，干掉对面的核心人员。" => "Focus on damage and take out their carries.",
+            "保护IceSword安全。" => "Keep IceSword safe.",
+            "暂时不需要，专注中路自身。" => "No need yet. Focus on mid.",
+            "来吧，一鼓作气推掉对面。" => "Come on, let's push all the way!",
+            "专注打野，强化队伍buff" => "Focus on jungling and securing team buffs",
+            "帮助FFFire，在上路gank" => "Help FFFire with a top gank",
+            "聊聊近期热点新闻(建议{ability:0}达到3级)" => "Discuss the news ({ability:0} Lv. 3 recommended)",
+            "挑战快速问答(建议{ability:1}达到3级)" => "Try a quick quiz ({ability:1} Lv. 3 recommended)",
+            "直播运动锻炼(建议{ability:2}达到3级)" => "Stream a workout ({ability:2} Lv. 3 recommended)",
+            "翻唱几首歌曲(建议{ability:3}达到3级)" => "Sing covers ({ability:3} Lv. 3 recommended)",
+            "展示泡面新吃法(建议{ability:4}达到3级)" => "Make instant noodles a new way ({ability:4} Lv. 3 recommended)",
+            _ => original
+        };
+
+        internal static string StoryLine(string id, string original)
+        {
+            // The release stores a missing localization key at the shared end of this exercise.
+            if (id == "may:training:10:exercise:29" &&
+                original == "STRINGS.CAREER.DAILY_STORY.DAILY_TARIN_100.DIG_08.DAY_TRAIN_WORD_1030")
+                original = "训练结束了。";
+            return LegacyTitleGameSettings.English ? LegacyPlayerCareer.MealCopy(id, OpeningLine(id, original)) : original;
+        }
+
+        private static string OpeningLine(string id, string original) => id switch
+        {
+            "midday:2" => "Hi everyone, I'm your coach, {npc:16:nickname}. I take it you've all met?",
+            "midday:4" => "Today is our first day as {playerteam:name}. Let's learn to play as a team!",
+            "midday:6" => "We'll start with a short practice. Tonight's scrim will give us a chance to work together.",
+            "midday:12" => "{player:nickname}, you've got a real feel for these heroes.",
+            "midday:14" => "Let me show you how to put that knowledge to use.",
+            "midday:20" => "That's it! Hero skills show how well you've mastered a hero.",
+            "midday:22" => "Those skills can make a big difference in a match.",
+            "midday:24" => "That's enough for now. Rest up for tonight's scrim.",
+            "training:start00" or "morning3:start00" or "calendar:train:start00" => "Time for daily team training.",
+            "training:start01" or "morning3:start01" or "calendar:train:start01" => "Choose a training plan and a hero.",
+            "training:start02" or "morning3:start02" or "calendar:train:start02" or "calendar:train:common02" =>
+                "You start training with {training:hero}.",
+            "training:start03" or "morning3:start03" or "calendar:train:start03" or "calendar:train:common03" or "calendar:digB:2" =>
+                "Training in progress…",
+            "training:end01" or "morning3:end01" or "calendar:train:end01" => "A while later…",
+            "training:end02" or "morning3:end02" or "calendar:train:end02" => "Training paid off!",
+            "training:stamina" or "morning3:stamina" or "calendar:train:stamina" => "Stamina -{training:stamina}",
+            "training:end03" or "morning3:end03" or "calendar:train:end03" => "Daily training is over.",
+            "evening:2" => "Our scrim starts soon.",
+            "evening:4" => "Relax. It's our first time playing together.",
+            "evening:6" => "Let's get to know each other's play styles. Good luck!",
+            "evening:8" => "Choose a team to scrim against.",
+            "noon3:start" => "You've got some free time. Spend it however you like.",
+            "noon3:4" => "Oh, {npc:13:name} misses you. Drop by and see him. I think he has something for you!",
+            "noon3:6" => "It was {npc:13:name} who helped me spot your potential.",
+            "noon3:8" => "You've made quite a name for yourself at his internet café!",
+            "noon3:rest-question" or "calendar:noon:rest-question" => "Take a break?",
+            "noon3:rest-asleep" or "calendar:noon:rest-asleep" => "You had a good rest.",
+            "noon3:rest-computer-game" or "calendar:noon:rest-computer-game" => "You played games for a while…",
+            "noon3:rest-computer-news" or "calendar:noon:rest-computer-news" => "You caught up on the news…",
+            "noon3:rest-computer-movies" or "calendar:noon:rest-computer-movies" => "You watched a few movies…",
+            "noon3:rest-computer-relaxed" or "calendar:noon:rest-computer-relaxed" => "You feel a little more relaxed.",
+            "noon3:rest-time" or "calendar:noon:rest-time" => "Time flew by.",
+            "evening3:start" => "Listen up. I've set new ladder goals for everyone this month.",
+            "evening3:4" => "Train hard and see how soon you can reach them.",
+            "calendar:digA:2" => "IceSword, Anword… and you too, {player:nickname}. Come over here.",
+            "calendar:digA:4" => "Today you'll back up IceSword in mid. Use each skirmish to take the lead or keep us from falling further behind.",
+            "calendar:digA:6" => "Hey, IceSword. Why are you so tired?",
+            "calendar:digA:8" => "Coach, I was up all night…",
+            "calendar:digA:10" => "How many times have I told you? Train when it's time to train, rest when…",
+            "calendar:digA:12" => "I was gaming all night…",
+            "calendar:digA:14" => "What am I going to do with you? You're still training today.",
+            _ when id.StartsWith("interview:", StringComparison.Ordinal) => LegacyPlayerCareer.InterviewCopy(original),
+            _ when id.StartsWith("april:", StringComparison.Ordinal) || id.StartsWith("may:", StringComparison.Ordinal)
+                => LegacyPlayerCareer.ScheduleLine(original),
+            "qualifier:morning" => "The match is about to start. Are you ready?",
+            "qualifier:morning:8" => "I think so… I should be able to play just fine.",
+            "qualifier:morning:10" => "Uh…",
+            "qualifier:morning:12" => "Nervous, FFFFire? You looked so confident yesterday.",
+            "qualifier:morning:14" => "First official match? That's normal. You'll get used to it.",
+            "qualifier:morning:16" => "Who's nervous? I just ate too much at breakfast!",
+            "qualifier:morning:18" => "Don't worry, FFFFire. Just hold top. I'll take care of the rest!",
+            "qualifier:morning:20" => "Are you kidding? I'm going to wipe the floor with them!",
+            "qualifier:morning:22" => "Good. You're all in the right frame of mind. A few pregame jitters can help.",
+            "qualifier:morning:24" => "Let's win this one, team. We don't want to go down in history as the shortest-lived team ever!",
+            "qualifier:win" => "We won! We actually won! Woohoo!",
+            "qualifier:win:4" => "Hey, take it easy!",
+            "qualifier:win:6" => "Ha! Of course I'm excited. That's my first win as a pro!",
+            "qualifier:win:8" => "Let's celebrate with a proper meal. The boss is paying!",
+            "qualifier:win:10" => "Come on, let's go! Just talking about food makes me hungry!",
+            "qualifier:win:12" => "Everyone leaves the venue.",
+            "qualifier:win:noon:story" => "Wow, this barbecue is the real deal.",
+            "qualifier:win:noon:8" => "Another skewer of chicken wings, please!",
+            "qualifier:win:noon:10" => "This is the most famous barbecue place in town. I used to come here all the time when I played professionally.",
+            "qualifier:win:noon:12" => "You all played really well today.",
+            "qualifier:win:noon:14" => "When I saw that beautiful team fight from the sidelines, I knew you'd win!",
+            "qualifier:win:noon:16" => "Everyone played their part.",
+            "qualifier:win:noon:18" => "Yeah, I thought we had it at that point too.",
+            "qualifier:win:noon:20" => "Have a little faith, Anword! I knew we'd win before the match even started.",
+            "qualifier:win:noon:22" => "Ha! Now's the perfect time for a bite of grilled tofu!",
+            "qualifier:win:noon:24" => "Ow! Hot, hot!",
+            "qualifier:win:noon:26" => "Hoo! Hoo! Hoo!",
+            "qualifier:win:noon:28" => "That's what you get for bragging.",
+            "qualifier:win:noon:30" => "You were so tense before the match you could barely speak!",
+            "qualifier:win:noon:32" => "Yeah, you were stiff as a board.",
+            "qualifier:win:noon:34" => "I told you, I ate too much at breakfast! Me, nervous? Never!",
+            "qualifier:win:noon:36" => "Uh… FFFFire, your tofu's slipping off the skewer.",
+            "qualifier:win:noon:38" => "Aah! Hot! Hot! Hot! HOT!",
+            "qualifier:win:noon:40" => "Everyone celebrates the win over dinner.",
+            "qualifier:win:noon:42" => "It grows dark outside…",
+            "qualifier:win:noon:44" => "After dinner, the team heads back to the training room.",
+            "qualifier:win:base:story" => "There you are. Meet {npc:12:name}, the official MOBA tournament manager for our city.",
+            "qualifier:win:base:8" => "He helped us a lot when we were putting the team together.",
+            "qualifier:win:base:10" => "Hello! I watched you play today. You were outstanding.",
+            "qualifier:win:base:12" => "Just what I'd expect from a team coached by {npc:16:name}.",
+            "qualifier:win:base:14" => "They deserve all the credit. Everyone played well today.",
+            "qualifier:win:base:16" => "We're still a new team. We'd appreciate your support.",
+            "qualifier:win:base:18" => "If there's anything I can help with on the tournament side, just ask.",
+            "qualifier:win:base:20" => "I still have some work to do today, so I'll get going.",
+            "qualifier:win:base:22" => "Contact me directly if you need anything.",
+            "qualifier:win:base:24" => "The MOBA tournament manager leaves.",
+            "qualifier:win:base:26" => "Looks like we're already getting noticed.",
+            "qualifier:win:base:28" => "See? I told you we were great today!",
+            "qualifier:win:base:30" => "You were. It's no small feat for a new team to beat an established pro squad.",
+            "qualifier:win:base:32" => "This team has a bright future!",
+            "qualifier:win:base:34" => "You've had a long day. Get some rest.",
+            "qualifier:win:base:36" => "Call me if you need anything.",
+            "qualifier:win:base:38" => "{npc:25:name} leaves.",
+            "qualifier:win:base:40" => "We're all tired. Let's wash up and get to bed.",
+            "qualifier:win:base:42" => "Your rooms are upstairs. Get a good night's sleep. Training starts in earnest tomorrow.",
+            "qualifier:win:base:44" => "Exhausted, you wash up and go straight to bed.",
+            "qualifier:loss" => "You lost to a team that weak in the qualifier?",
+            "qualifier:loss:4" => "How am I supposed to explain this to our investors?",
+            "qualifier:loss:6" => "We might as well disband.",
+            "qualifier:loss:game-over" => "Game over",
+            "qualifier:next-morning" => "It's the weekend. There's no training today.",
+            "qualifier:next-morning:4" => "Go out and relax a little.",
+            "salary:morning" => "It's payday. Your salaries have been deposited. Check your accounts.",
+            "salary:notice" => "You received {salary:all}, including {salary:base} in base pay and a {salary:sns} social level bonus.",
+            "salary:thanks" => "Keep up the good work, everyone!",
+            "qualifier:win:level-up" => "Level up!",
+            "calendar:digA:16" => "No more all-nighters. What if we'd had a match today?",
+            "calendar:digA:18" => "Fine, fine. We don't have a match today, do we?",
+            "calendar:digA:20" => "You still need to… Oh, just get to practice!",
+            "calendar:digB:4" => "Anword! {player:nickname}! Come in!",
+            "calendar:digB:6" => "I can't hold mid! I need help!",
+            "calendar:digB:8" => "On our way…",
+            "calendar:digB:10" => "{player:nickname}, should we help our jungler secure this buff first?",
+            "calendar:digB:20" => "Clearing waves in bot gave you steady gold. You've learned how to farm more efficiently.",
+            "calendar:digB:26" => "Training is over.",
+            "calendar:digB:28" => "You drove them off before the first mid tower fell and started a fight that got IceSword a pentakill.",
+            "calendar:digB:37" => "Leaving IceSword on his own cost you mid, but gave you time to clear both jungles.",
+            "calendar:friendly:close" => "You trained late. Exhausted, you washed up and went straight to bed.",
+            "invite:2" => "Beep, beep! You have a new message.",
+            "invite:8" => "{npc:16:name} is calling.",
+            "invite:18" => "Good news! Regional qualifiers for this year's MOBA World Championship are about to start.",
+            "invite:20" => "We've just put a team together…",
+            "invite:22" => "And I'd like you to join us.",
+            "invite:24" => "I know how long you've waited for this chance.",
+            "invite:26" => "Are you in?",
+            "invite:34" => "I've emailed you a form. Fill it out and I'll get you on the roster!",
+            "invite:40" => "Remember to report to the training room on time tomorrow!",
+            "invite:42" => "Get some rest!",
+            "invite:44" => "I'm halfway through a game… I'd better save it on the computer first.",
+            "invite:46" => "Then it's straight to bed!",
+            "invite:48" => "A team manager I used to work with wanted to start her own team.",
+            "invite:50" => "She and I have been friends for years.",
+            "invite:52" => "So I brought a few players from my old team along. That's how we got started.",
+            "invite:54" => "Come and see for yourself!",
+            "phone:2" => "It's been a while.",
+            "phone:4" => "Got a minute to talk?",
+            "base:2" => "I was too excited to sleep last night. Might as well get up early and head to the team base!",
+            "base:12" => "You must be {player:nickname}. I'm {npc:25:name}, the owner.",
+            "base:14" => "Come on, everyone's here. Let me introduce you!",
+            "base:16" => "{npc:25:nickname} leads you to the training room to meet the team.",
+            "base:18" => "Let's introduce ourselves. This is our new teammate, {player:name}, also known as {player:nickname}.",
+            "base:20" => "Hi, I'm {npc:17:name}. I go by {npc:17:nickname}.",
+            "base:22" => "Hi, I'm {npc:18:name}. I go by {npc:18:nickname}.",
+            "base:24" => "Hi, I'm {npc:19:name}. I go by {npc:19:nickname}.",
+            "base:26" => "Hi, I'm {npc:20:name}. I go by {npc:20:nickname}.",
+            "base:28" => "Hi, I'm {npc:21:name}. I go by {npc:21:nickname}.",
+            "base:30" => "Have you thought about what to call our team?",
+            "base:36" => "{playerteam:name}? I like it. Team {playerteam:name} is officially up and running!",
+            "base:38" => "It's our first official day as a team!",
+            "base:40" => "You'll meet your coach this afternoon.",
+            "base:42" => "You'll learn a few new things, too!",
+            "base:44" => "{npc:25:name} leaves.",
+            _ => original
+        };
 
         private void ShowAbility(int position)
         {
@@ -546,7 +911,7 @@ namespace ESportsClub.Club
         private void ReviewPracticeDraft()
         {
             SetPanel(null);
-            draft ??= new LegacyPlayerCareerDraftView(root, font, Progress, LeavePracticePreparation, RenderStory);
+            draft ??= new LegacyPlayerCareerDraftView(root, font, Progress, LeavePracticePreparation, RenderStory, ReviewPracticeDraft);
             draft.Show(career, review: true);
         }
 
@@ -569,12 +934,20 @@ namespace ESportsClub.Club
         {
             SetPanel(null);
             eveningCoach ??= new LegacyPlayerCareerCoachView(root, font,
-                OpenEveningLadder, () => Progress(career.TryOpenEveningPracticeOpponents), OpenEveningResearch, OpenCoachRoster, RenderStory);
+                OpenEveningLadder, () => Progress(career.TryOpenEveningPracticeOpponents), OpenEveningResearch, OpenCoachRoster, CloseEveningCoach);
             if (career.CoachAppointmentAvailable)
                 eveningCoach.ShowAppointment(career);
             else
                 eveningCoach.Show(career);
             notice.transform.SetAsLastSibling();
+        }
+
+        private void CloseEveningCoach()
+        {
+            bool returnToBase = coachFromFreeTime && career.CanVisitFreeTime && career.CanVisitEveningCoach;
+            RenderStory();
+            if (returnToBase)
+                freeTime.ReturnToLocation(career);
         }
 
         private void OpenCoachRoster()
@@ -600,14 +973,28 @@ namespace ESportsClub.Club
             notice.transform.SetAsLastSibling();
         }
 
-        private void OpenEveningLadder()
+        private void OpenLadderResearch(LegacyPlayerCareer.ThirdEveningReward reward, Action resumeGoals)
+        {
+            if (!career.CanResearchLadderReward(reward))
+                return;
+            SetPanel(null);
+            research ??= new LegacyPlayerCareerResearchView(root, font, OpenEveningCoach);
+            research.ShowReward(career, reward, resumeGoals);
+            notice.transform.SetAsLastSibling();
+        }
+
+        private void OpenEveningLadder() => ShowEveningLadder(false);
+
+        private void ShowEveningLadder(bool afterAllocation)
         {
             SetPanel(null);
-            eveningLadder ??= new LegacyPlayerCareerEveningLadderView(root, font, OpenEveningCoach)
+            eveningLadder ??= new LegacyPlayerCareerEveningLadderView(root, font, OpenEveningCoach,
+                () => ShowCareerMenu(career.SaveFileName), RenderStory)
             {
-                SettlementLevelUp = RenderStory
+                SettlementLevelUp = RenderStory,
+                ResearchReward = OpenLadderResearch
             };
-            eveningLadder.Show(career);
+            eveningLadder.Show(career, afterAllocation);
             notice.transform.SetAsLastSibling();
         }
 
@@ -616,8 +1003,8 @@ namespace ESportsClub.Club
             bool reopenLadder = career.ResumeLadderAfterAllocation;
             if (!Progress(() => career.TryFinishQualifierAllocation(increases)))
                 return false;
-            if (reopenLadder && career.LadderStartBlock == null)
-                OpenEveningLadder();
+            if (reopenLadder)
+                ShowEveningLadder(true);
             return true;
         }
 
@@ -645,7 +1032,11 @@ namespace ESportsClub.Club
                 if (freeTime != null)
                     return freeTime;
                 freeTime = new LegacyPlayerCareerFreeTimeView(root, font,
-                    () => Progress(() => career.Advance(1)), OpenEveningCoach,
+                    () => Progress(() => career.Advance(1)), () =>
+                    {
+                        coachFromFreeTime = true;
+                        OpenEveningCoach();
+                    },
                     kind => Progress(() => career.TryDine((LegacyPlayerCareer.MealKind)kind)),
                     (site, random) => Progress(() => career.TryStartOuting(site, random)), choice =>
                     {

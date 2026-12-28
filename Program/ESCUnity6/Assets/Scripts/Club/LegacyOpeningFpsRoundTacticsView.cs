@@ -1,9 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using ESportsClub.Simulation;
 using UnityEngine;
 using UnityEngine.UI;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 
 namespace ESportsClub.Club
 {
@@ -11,18 +13,33 @@ namespace ESportsClub.Club
     {
         private static readonly Color DefenseTint = new Color32(82, 125, 202, 255);
         private static readonly Color AttackTint = new Color32(214, 83, 71, 255);
-        private static readonly Color RowNormal = new Color32(79, 85, 113, 46);
-        private static readonly Color RowSelected = new Color32(63, 159, 171, 255);
+        internal static readonly Color RowNormal = new Color32(79, 85, 113, 46);
+        internal static readonly Color RowSelected = new Color32(63, 159, 171, 255);
         private static readonly string[] BuyButtons = { "Auto", "ECO", "HalfForceBuy", "ForceBuy", "FullBuy" };
 
         private readonly GameObject root;
         private readonly LegacyFpsMatchSimulation simulation;
         private readonly Button[] economy;
         private readonly Button[] tactics;
+        private readonly IReadOnlyList<LegacyFpsTacticOption> options;
+        private readonly Text preview;
+        private readonly string phase;
         private readonly Action<bool> closed;
         private readonly bool openingRound;
         private LegacyFpsBuyMode buyMode;
+        private readonly Button autoTactic;
+        private bool automatic;
+        private int presetSourceRound;
         private int selected;
+        private bool canQueueShop, queueEdited;
+        internal bool ShopQueued { get; private set; }
+
+        internal void EnableShopQueue(bool queued)
+        {
+            canQueueShop = true;
+            ShopQueued = queued;
+            SelectEconomy(buyMode);
+        }
 
         internal LegacyOpeningFpsRoundTacticsView(Transform parent, LegacyOpeningLeague league,
             LegacyOpeningLeague.LeagueTeam first, LegacyOpeningLeague.LeagueTeam second,
@@ -45,6 +62,7 @@ namespace ESportsClub.Club
             var panel = root.transform;
             var scoreboard = panel.Find("GameScoreBoard");
             var frame = simulation.Capture();
+            phase = openingRound ? "" : EconomyResetLabel(simulation, frame.FirstOnDefense);
             var teams = new[] { first, second };
             for (int side = 0; side < teams.Length; side++)
             {
@@ -56,7 +74,7 @@ namespace ESportsClub.Club
                 var sideLabel = LegacyOpeningFpsPresentation.Label(header, "txt_team1Side");
                 var score = LegacyOpeningFpsPresentation.Label(header, "txt_team1Score");
                 bool defense = simulation.IsRoundDefense(side, openingRound);
-                sideLabel.text = defense ? "反恐精英" : "恐怖分子";
+                sideLabel.text = LegacyOpeningFpsPresentation.SideName(defense);
                 sideLabel.color = score.color = defense ? DefenseTint : AttackTint;
                 score.text = (side == 0 ? frame.FirstScore : frame.SecondScore).ToString(CultureInfo.InvariantCulture);
                 float available = openingRound || simulation.NextRoundResetsEconomy ? 800 :
@@ -66,10 +84,33 @@ namespace ESportsClub.Club
                 ShowValue(panel.Find("Player"), number, strength, 100);
             }
             LegacyOpeningFpsPresentation.Label(scoreboard, "txt_roundTip").text =
-                $"设置第 {(openingRound ? 1 : simulation.NextRound)} 回合的战术和经济";
+                Localize($"设置第 {(openingRound ? 1 : simulation.NextRound)} 回合的战术和经济",
+                    $"Round {(openingRound ? 1 : simulation.NextRound)} tactics and economy");
+            LegacyOpeningFpsPresentation.Label(panel, "Eco").text = openingRound || simulation.NextRoundResetsEconomy
+                ? Localize("每人起始资金", "Cash per player") : Localize("人均资金与装备", "Avg. cash + gear");
+            if (openingRound)
+            {
+                LegacyOpeningFpsPresentation.Label(panel, "My_Tactic/Title").text = Localize("选择首局战术", "Opening tactics");
+                LegacyOpeningFpsPresentation.Label(panel, "BuyTendency_Title").text = Localize("选择首局经济方案", "Opening buy plan");
+            }
 
-            var options = simulation.GetRoundTactics(0, openingRound);
-            var current = simulation.GetRoundTactic(0, openingRound);
+            options = simulation.GetRoundTactics(0, openingRound);
+            var pending = simulation.GetPendingRoundPlan(0, openingRound);
+            var automaticRoute = simulation.PreviewRoundTactic(0, openingRound, automatic: true);
+            int automaticIndex = 0;
+            int? initialTactic = pending?.TacticId;
+            preview = UnityEngine.Object.Instantiate(LegacyOpeningFpsPresentation.Label(panel, "BuyTendency_Title"), panel, false);
+            preview.name = "Plan Preview";
+            preview.raycastTarget = false;
+            preview.supportRichText = false;
+            preview.alignment = TextAnchor.MiddleCenter;
+            preview.resizeTextForBestFit = true;
+            preview.resizeTextMinSize = 16;
+            preview.resizeTextMaxSize = 24;
+            preview.rectTransform.anchorMin = preview.rectTransform.anchorMax = new Vector2(.5f, 0);
+            preview.rectTransform.pivot = new Vector2(.5f, .5f);
+            preview.rectTransform.anchoredPosition = new Vector2(0, 155);
+            preview.rectTransform.sizeDelta = new Vector2(1500, 90);
             var copy = panel.Find("My_Tactic/Scroll View/Viewport/Content/Item_Tactic");
             var list = copy.parent;
             copy.gameObject.SetActive(false);
@@ -80,28 +121,86 @@ namespace ESportsClub.Club
                 var row = UnityEngine.Object.Instantiate(copy, list, false);
                 row.gameObject.SetActive(true);
                 row.name = $"Tactic {options[i].Id}";
-                LegacyOpeningFpsPresentation.Label(row, "Text").text = options[i].Name;
+                var name = LegacyOpeningFpsPresentation.Label(row, "Text");
+                name.text = options[i].Name;
+                name.resizeTextForBestFit = true;
+                name.resizeTextMinSize = 14;
+                name.resizeTextMaxSize = 22;
                 ShowTacticRating(row, first, 0, options[i]);
                 tactics[i] = row.GetComponent<Button>();
                 tactics[i].onClick.AddListener(() => SelectTactic(index));
-                if (options[i].Id == current.Id)
+                if (options[i].Id == automaticRoute.Id)
+                    automaticIndex = i;
+                if (options[i].Id == initialTactic)
                     selected = i;
             }
-            SelectTactic(selected);
-            int initialTactic = selected;
 
-            var opposing = panel.Find("AI_Tactic/Scroll View/Viewport/Content/Item_ChooseTactic");
-            var predicted = simulation.GetRoundTactic(1, openingRound);
-            opposing.gameObject.SetActive(true);
-            ShowTacticRating(opposing.Find("Item_Tactic"), second, 1, predicted);
-            opposing.Find("EcoChoose").gameObject.SetActive(false);
-            LegacyOpeningFpsPresentation.Label(opposing, "Item_Tactic/Text").text = predicted.Name;
-            LegacyOpeningFpsPresentation.Label(panel, "AI_Tactic/Title").text = openingRound ? "对手首局战术" : "对手下一局战术";
+            // Use the gap below the original comparison button, outside both scroll views.
+            autoTactic = UnityEngine.Object.Instantiate(panel.Find("Btn_Back").GetComponent<Button>(), panel, false);
+            autoTactic.name = "Auto Tactic";
+            var rect = (RectTransform)autoTactic.transform;
+            rect.anchorMin = rect.anchorMax = new Vector2(.5f, .5f);
+            rect.anchoredPosition = new Vector2(0, 118);
+            rect.sizeDelta = new Vector2(184, 54);
+            autoTactic.gameObject.SetActive(true);
+            if (openingRound || simulation.CanEditNextRoundEquipment)
+            {
+                var utility = UnityEngine.Object.Instantiate(autoTactic, panel, false);
+                utility.name = "Plan utility";
+                ((RectTransform)utility.transform).anchoredPosition = new Vector2(0, 41);
+                LegacyOpeningFpsPresentation.FitCaption(LegacyOpeningFpsPresentation.Label(utility.transform, "Text"),
+                    Localize("按战术备货", "Plan utility"), 21);
+                utility.onClick.AddListener(() => OpenShop(first, planUtility: true));
+            }
+            autoTactic.onClick.AddListener(() => SelectTactic(automaticIndex, useAuto: true));
+            SelectTactic(initialTactic.HasValue ? selected : automaticIndex, useAuto: !initialTactic.HasValue);
+
+            var opponentTemplate = panel.Find("AI_Tactic/Scroll View/Viewport/Content/Item_ChooseTactic");
+            var opponentTitle = LegacyOpeningFpsPresentation.Label(panel, "AI_Tactic/Title");
+            opponentTitle.text = Localize("对手候选战术 · 点击对比", "Opponent tactics · Click to compare");
+            opponentTitle.resizeTextForBestFit = true;
+            opponentTitle.resizeTextMinSize = 16;
+            opponentTitle.resizeTextMaxSize = 28;
+            var predictedPurchase = simulation.GetPredictedPurchase(1, openingRound);
+            // OrderTactic ranks the incoming side by remaining power. Preserve map order for ties.
+            var ranked = simulation.GetRoundTactics(1, openingRound)
+                .OrderByDescending(option => simulation.PlanningPower(1, option.Id, openingRound))
+                .Take(3).ToArray();
+            if (ranked.Length == 0 || !simulation.PlanningPower(1, ranked[0].Id, openingRound).HasValue)
+                ranked = new[] { simulation.GetRoundTactic(1, openingRound) };
+            // Clone before binding so each card has exactly one runtime button.
+            var cards = new Transform[ranked.Length];
+            cards[0] = opponentTemplate;
+            for (int i = 1; i < cards.Length; i++)
+            {
+                cards[i] = UnityEngine.Object.Instantiate(opponentTemplate, opponentTemplate.parent, false);
+                cards[i].name = $"Opponent {ranked[i].Id}";
+            }
+            for (int i = 0; i < cards.Length; i++)
+            {
+                var option = ranked[i];
+                var card = cards[i];
+                card.gameObject.SetActive(true);
+                var item = card.Find("Item_Tactic");
+                ShowTacticRating(item, second, 1, option);
+                var label = LegacyOpeningFpsPresentation.Label(item, "Text");
+                label.text = option.Name;
+                label.resizeTextForBestFit = true;
+                label.resizeTextMinSize = 13;
+                label.resizeTextMaxSize = 20;
+                var economyPreview = card.Find("EcoChoose");
+                economyPreview.gameObject.SetActive(predictedPurchase.HasValue);
+                if (predictedPurchase.HasValue)
+                    LegacyOpeningFpsPresentation.Label(economyPreview, "Label").text = PurchaseLabel(predictedPurchase.Value);
+                var inspect = card.gameObject.AddComponent<Button>();
+                inspect.targetGraphic = item.GetComponent<Image>();
+                inspect.onClick.AddListener(() => Compare(option.Id));
+            }
 
             void ShowTacticRating(Transform row, LegacyOpeningLeague.LeagueTeam team, int side, LegacyFpsTacticOption option)
             {
                 var effect = row.Find("Effect");
-                float? available = simulation.GetCurrentTacticPower(side, option.Id);
+                float? available = simulation.PlanningPower(side, option.Id, openingRound);
                 effect.gameObject.SetActive(available.HasValue);
                 if (available.HasValue)
                     LegacyOpeningFpsTacticControls.ShowEffect(effect, option.IsDefense,
@@ -114,36 +213,108 @@ namespace ESportsClub.Club
             {
                 var option = (LegacyFpsBuyMode)i;
                 economy[i] = buys.Find(BuyButtons[i]).GetComponent<Button>();
+                LegacyOpeningFpsPresentation.FitCaption(economy[i].GetComponentInChildren<Text>(true),
+                    BuyPlanLabel(option), 22);
                 economy[i].onClick.AddListener(() => SelectEconomy(option));
             }
             BindCustomPurchase(buys.Find("Custom").GetComponent<Button>(), first);
             var comparison = panel.Find("Button_Yellow").GetComponent<Button>();
             comparison.gameObject.SetActive(true);
-            LegacyOpeningFpsPresentation.Label(comparison.transform, "Text").text = "战术对比";
-            comparison.onClick.AddListener(() =>
+            LegacyOpeningFpsPresentation.FitCaption(LegacyOpeningFpsPresentation.Label(comparison.transform, "Text"),
+                Localize("战术对比", "Compare tactics"), 20);
+            comparison.onClick.AddListener(() => Compare(null));
+            void Compare(int? opponentId)
             {
+                if (!root.activeSelf)
+                    return;
+                if (opponentId.HasValue)
+                    for (int i = 0; i < cards.Length; i++)
+                        cards[i].Find("Item_Tactic").GetComponent<Image>().color =
+                            ranked[i].Id == opponentId ? RowSelected : RowNormal;
                 root.SetActive(false);
-                LegacyOpeningFpsTacticComparison.Show(parent, league, first, second, simulation, () => root.SetActive(true));
-            });
-            var initialBuyMode = simulation.GetPendingRoundPlan(0, openingRound)?.BuyMode ?? LegacyFpsBuyMode.Auto;
+                LegacyOpeningFpsTacticComparison.Show(parent, league, first, second, simulation, openingRound,
+                    options, selected, automatic, index =>
+                    {
+                        if (index.HasValue)
+                            SelectTactic(index.Value);
+                        root.SetActive(true);
+                    }, opponentId);
+            }
+            int? DraftTactic() => automatic ? null : options[selected].Id;
+            var initialBuyMode = pending?.BuyMode ?? LegacyFpsBuyMode.Auto;
             SelectEconomy(initialBuyMode);
 
+            bool Unchanged() => DraftTactic() == initialTactic && buyMode == initialBuyMode &&
+                (buyMode != LegacyFpsBuyMode.Custom || pending?.Equipment != null && customDraft.Orders.SequenceEqual(pending.Equipment));
+
+            bool SavePlan()
+            {
+                if (SubmitRoundPlan(DraftTactic()))
+                    return true;
+                preview.text = Localize("未能保存，请检查战术和清单。", "Plan not saved. Check your tactic and orders.");
+                return false;
+            }
+
             var confirm = panel.Find("Btn_Finish").GetComponent<Button>();
+            confirm.GetComponentInChildren<Text>(true).text = openingRound ? Localize("开始首局", "Start round 1") :
+                fromReview ? Localize("开始下一局", "Start next round") : Localize("安排下一局", "Set next round");
             confirm.onClick.AddListener(() =>
             {
-                if (SubmitRoundPlan(options[selected].Id))
+                bool keepPlan = pending != null || queueEdited || ShopQueued;
+                if ((keepPlan && Unchanged()) || SavePlan())
                     Close(true);
             });
             var cancel = panel.Find("Btn_Back").GetComponent<Button>();
             cancel.gameObject.SetActive(!openingRound);
-            LegacyOpeningFpsPresentation.Label(cancel.transform, "Text").text = fromReview ? "返回" : "取消";
+            if (fromReview)
+            {
+                var discard = UnityEngine.Object.Instantiate(cancel, panel, false);
+                discard.name = "Discard Changes";
+                ((RectTransform)discard.transform).anchoredPosition += Vector2.left * 282f;
+                LegacyOpeningFpsPresentation.Label(discard.transform, "Text").text = Localize("放弃修改", "Discard changes");
+                discard.onClick.AddListener(() => Close(false));
+            }
+            LegacyOpeningFpsPresentation.Label(cancel.transform, "Text").text = fromReview
+                ? Localize("保存并返回", "Save and return") : Localize("取消", "Cancel");
             cancel.onClick.AddListener(() =>
             {
-                if (!fromReview || selected == initialTactic && buyMode == initialBuyMode && !customChanged ||
-                    SubmitRoundPlan(options[selected].Id))
+                if (!fromReview || Unchanged() || SavePlan())
                     Close(false);
             });
         }
+
+        internal static string TacticLabel(string name, bool automatic) =>
+            (automatic ? Localize("自动战术 · ", "Auto tactic · ") : Localize("指定战术 · ", "Manual tactic · ")) + name;
+
+        internal static string BuyPlanLabel(LegacyFpsBuyMode mode) =>
+            mode == LegacyFpsBuyMode.Auto ? Localize("自动采购", "Auto buy") : PurchaseLabel(mode);
+
+        internal static string CustomPlanCost(LegacyFpsEquipmentDraft draft)
+        {
+            int spend = draft.Wallets.Select((wallet, slot) => draft.StartingMoney(slot) - wallet.Money).Sum();
+            string total = Localize($"全队预计花费 ${spend}", $"Planned team spend ${spend}");
+            int unused = draft.UnassignedSpend;
+            return unused > 0 ? total + Localize($"（含未分配 ${unused}）", $" (includes ${unused} unassigned)") : total;
+        }
+
+        internal static string EconomyResetLabel(LegacyFpsMatchSimulation match, bool wasOnDefense)
+        {
+            if (!match.NextRoundResetsEconomy)
+                return "";
+            return wasOnDefense != match.IsNextRoundDefense(0)
+                ? Localize("换边 · 每人 $800", "Side switch · $800 each")
+                : Localize("加时 · 每人 $800", "Overtime · $800 each");
+        }
+
+        internal static string PurchaseLabel(LegacyFpsBuyMode mode) => mode switch
+        {
+            LegacyFpsBuyMode.Eco => Localize("经济局", "Eco"),
+            LegacyFpsBuyMode.HalfForceBuy => Localize("半强起", "Half buy"),
+            LegacyFpsBuyMode.ForceBuy => Localize("钢枪局", "Force buy"),
+            LegacyFpsBuyMode.FullBuy => Localize("长枪局", "Full buy"),
+            LegacyFpsBuyMode.Custom => Localize("自定义", "Custom"),
+            _ => Localize("手枪局", "Pistol round")
+        };
 
         private static void ShowValue(Transform group, int number, float amount, float limit)
         {
@@ -151,23 +322,95 @@ namespace ESportsClub.Club
             LegacyOpeningFpsPresentation.Label(group, $"team{number}_value").text = amount.ToString("F0", CultureInfo.InvariantCulture);
         }
 
-        private void SelectTactic(int index)
+        private void SelectTactic(int index, bool useAuto = false)
         {
             selected = index;
+            automatic = useAuto;
+            autoTactic.interactable = !automatic;
+            LegacyOpeningFpsPresentation.FitCaption(LegacyOpeningFpsPresentation.Label(autoTactic.transform, "Text"),
+                automatic ? Localize("已自动选战术", "Auto tactic on") : Localize("自动选战术", "Use auto tactic"), 21);
             for (int i = 0; i < tactics.Length; i++)
             {
                 tactics[i].image.color = i == selected ? RowSelected : RowNormal;
                 tactics[i].transform.Find("select").gameObject.SetActive(i == selected);
             }
+            RefreshPreview();
         }
 
-        private void SelectEconomy(LegacyFpsBuyMode option)
+        internal void PreviewOpeningTactic(int tacticId)
         {
+            if (!openingRound || !simulation.CanSetOpeningRoundPlan)
+                return;
+            for (int i = 0; i < options.Count; i++)
+                if (options[i].Id == tacticId)
+                {
+                    SelectTactic(i);
+                    return;
+                }
+        }
+
+        internal void PreviewPreset(int round, LegacyFpsBuyMode mode)
+        {
+            if (mode != LegacyFpsBuyMode.Custom)
+                SelectEconomy(mode, round);
+        }
+
+        private void SelectEconomy(LegacyFpsBuyMode option, int sourceRound = 0)
+        {
+            presetSourceRound = sourceRound;
             buyMode = option;
             for (int i = 0; i < economy.Length; i++)
                 economy[i].interactable = i != (int)option;
-            customPurchase.interactable = (openingRound ? simulation.CanSetOpeningRoundPlan : simulation.CanEditNextRoundEquipment) &&
-                option != LegacyFpsBuyMode.Custom;
+            customPurchase.interactable = canQueueShop || (openingRound ? simulation.CanSetOpeningRoundPlan : simulation.CanEditNextRoundEquipment);
+            var caption = LegacyOpeningFpsPresentation.Label(customPurchase.transform, "Label");
+            if (canQueueShop)
+            {
+                caption.resizeTextForBestFit = true;
+                caption.resizeTextMinSize = 13;
+                caption.resizeTextMaxSize = Math.Max(16, caption.fontSize);
+                caption.text = ShopQueued ? Localize("取消预约", "Unqueue") : Localize("预约采购", "Queue buy");
+                RefreshPreview();
+                return;
+            }
+            LegacyOpeningFpsPresentation.FitCaption(caption, option == LegacyFpsBuyMode.Custom
+                ? Localize("编辑清单", "Edit plan") : customDraft != null
+                    ? Localize("取回清单", "Reopen orders") : Localize("自定义", "Custom"), 22);
+            RefreshPreview();
+        }
+
+        private void RefreshPreview()
+        {
+            string name = LegacyOpeningFpsPresentation.Label(tactics[selected].transform, "Text").text;
+            string buy = BuyPlanLabel(buyMode);
+            if (buyMode == LegacyFpsBuyMode.Custom)
+            {
+                buy += $" · {CustomPlanCost(customDraft)}";
+                var plan = new LegacyFpsUtilityPlan(SelectedRoute, customDraft);
+                if (plan.Required > 0)
+                {
+                    string count = $"{plan.Required - plan.Missing}/{plan.Required}";
+                    buy += Localize($" · 战术投掷物 {count}", $" · Utility {count}");
+                    if (plan.Limited)
+                        buy += Localize("（受携带上限限制）", " (carry limit)");
+                }
+            }
+            else if (buyMode == LegacyFpsBuyMode.Auto && simulation.PreviewAutomaticPurchase(0, openingRound) is { } preset)
+                buy += $" ({PurchaseLabel(preset)})";
+            string side = LegacyOpeningFpsPresentation.SideName(simulation.IsRoundDefense(0, openingRound));
+            preview.text = $"{side} · {TacticLabel(name, automatic)} · {buy}";
+            if (presetSourceRound > 0)
+                preview.text += Localize($" · 沿用第 {presetSourceRound} 回合采购预设", $" · Buy preset from round {presetSourceRound}");
+            if (phase.Length > 0)
+                preview.text += $"\n{phase}";
+            if (buyMode != LegacyFpsBuyMode.Custom &&
+                simulation.GetPendingRoundPlan(0, openingRound)?.BuyMode == LegacyFpsBuyMode.Custom)
+                preview.text += Localize("\n保存后将替换自定义清单。", "\nSaving will replace the custom orders.");
+            if (canQueueShop)
+                preview.text += ShopQueued
+                    ? Localize("\n确认后，若有下一回合，结算时自动打开采购。", "\nConfirm to open the shop after this round if play continues.")
+                    : Localize("\n可预约在本回合结算后采购。", "\nQueue a buy to open the shop after this round.");
+            else if (!openingRound && !simulation.CanEditNextRoundEquipment)
+                preview.text += Localize("\n本回合结束后可自定义清单", "\nCustom orders open at the end of this round");
         }
 
         private void Close(bool confirmed)

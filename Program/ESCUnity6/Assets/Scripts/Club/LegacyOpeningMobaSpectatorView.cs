@@ -6,12 +6,14 @@ using ESportsClub.Simulation;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 using Marker = ESportsClub.Simulation.LegacyMobaLiveFrame.Marker;
+using LiveChart = ESportsClub.Club.LegacyOpeningSave.LiveChart;
 using Totals = ESportsClub.Club.LegacyOpeningMobaResult.TeamTotals;
 
 namespace ESportsClub.Club
 {
-    internal sealed class LegacyOpeningMobaSpectatorView
+    internal sealed partial class LegacyOpeningMobaSpectatorView
     {
         private static readonly Color Surface = new Color32(35, 35, 35, 255);
         private static readonly Color TextColor = new(0.93f, 0.96f, 1f);
@@ -23,15 +25,27 @@ namespace ESportsClub.Club
         private readonly TextMeshProUGUI feed;
         private readonly ScrollRect feedScroll;
         private readonly string[] teamNames, playerNames;
+        private readonly Sprite[] portraits;
+        private readonly int[] mastery;
+        private readonly Font battleFont;
         private readonly Score[] scores;
         private readonly PlayerRow[] rows;
         private readonly BattlefieldMap map;
         private readonly StringBuilder activity = new();
+        private readonly string opening;
+        private bool feedChanged;
         private readonly LegacyMobaPlayback playback;
         private readonly LegacyOpeningMobaSpectatorDetails details;
+        private readonly LegacyOpeningMobaLiveTacticsView tactics;
+        private readonly Action<bool> setPlaybackControls;
         private readonly Button tacticsButton;
+        private readonly Button gameResult;
+        private readonly Action refreshPlayback;
+        private Action restartReplay;
         private LegacyMobaLiveFrame previous;
         private readonly bool replayMode;
+        internal event Action PausedViewChanged;
+        private int selectedPlayer;
         internal Transform ReplayParent => root.transform;
 
         internal LegacyOpeningMobaSpectatorView(Transform parent, Font font, LegacyOpeningLeague league,
@@ -66,7 +80,9 @@ namespace ESportsClub.Club
             int slots = LegacyOpeningMobaTactics.StarterCount;
             var starters = input.Player.Starters.Concat(input.Opponent.Starters).ToArray();
             playerNames = new string[starters.Length];
-            var portraits = new Sprite[starters.Length];
+            portraits = new Sprite[starters.Length];
+            mastery = starters.Select(starter => starter.HeroSkillLevel).ToArray();
+            battleFont = font;
             rows = new PlayerRow[starters.Length];
             for (int i = 0; i < starters.Length; i++)
             {
@@ -76,11 +92,11 @@ namespace ESportsClub.Club
                 if (slot != 0)
                     rowName += $" ({slot})";
                 var starter = starters[i];
-                playerNames[i] = string.IsNullOrWhiteSpace(starter.Nickname) ? PositionNames[slot] : starter.Nickname;
+                playerNames[i] = string.IsNullOrWhiteSpace(starter.Nickname) ? LegacyMobaEnglish.LaneNames(PositionNames)[slot] : starter.Nickname;
                 portraits[i] = LegacyRosterPortraits.ResolveHero(league.DevelopmentRules.GetChampion(starter.HeroId).Image);
                 var row = overlay.Find(rowName);
                 row.Find("Head").GetComponent<LegacyRosterFaceView>().Show(starter.Figure, starter.CustomFigure);
-                rows[i] = new PlayerRow(row, side == 0 ? "champion" : "champion (1)", playerNames[i], PositionNames[slot], portraits[i],
+                rows[i] = new PlayerRow(row, side == 0 ? "champion" : "champion (1)", playerNames[i], LegacyMobaEnglish.LaneNames(PositionNames)[slot], portraits[i],
                     () => SelectPlayer(side, slot));
             }
 
@@ -90,7 +106,18 @@ namespace ESportsClub.Club
             feedScroll = overlay.Find("GameLogger/Scroll View").GetComponent<ScrollRect>();
             feed = feedScroll.content.Find("TextMeshPro Text").GetComponent<TextMeshProUGUI>();
             feed.richText = false;
-            Record(initial, "战斗开始");
+            opening = Localize("战斗开始", "Match started");
+            if (input.Fixture.BestOf > 1)
+            {
+                // A replay must not expose later wins or attribute a carried lane plan to today's roster.
+                var (blue, red) = league.GetMobaScoreThrough(input.Fixture, input.GameNumber - 1);
+                opening += Localize($" · 第{input.GameNumber}局 · 赛前 {blue}:{red}",
+                    $" · Game {input.GameNumber} · Pre-game score {blue}:{red}");
+            }
+            if (input.Player.CustomLanes.Enabled)
+                opening += Localize(" · 开局自定义分路 · ", " · Starting lanes (custom) · ") +
+                    LegacyOpeningMobaLiveTacticsView.DescribeAssignments(input.Player.CustomLanes, playerNames);
+            Record(initial, opening);
 
             var controls = UnityEngine.Object.Instantiate(Resources.Load<GameObject>("UI/Club/moba_spectator_controls"), overlay, false);
             controls.name = "UIMobaGameController";
@@ -101,40 +128,103 @@ namespace ESportsClub.Club
             var economy = bar.Find("BTN/Btn_Economic").GetComponent<Button>();
             var statistics = bar.Find("BTN/Btn_Statistic").GetComponent<Button>();
             tacticsButton = bar.Find("BTN/Btn_Tactic").GetComponent<Button>();
+            gameResult = bar.Find("BTN/Btn_GameResult").GetComponent<Button>();
+            SetCaption(gameResult, Localize("比赛结果", "Game result"));
+            SetCaption(economy, Localize("经济", "Gold"));
+            SetCaption(statistics, Localize("统计", "Stats"));
+            SetCaption(tacticsButton, replayMode ? Localize("交锋回看", "Review battles") : Localize("战术暂停", "Tactical pause"));
+            SetCaption(finish, replayMode ? Localize("返回", "Back") : Localize("结束比赛", "Finish game"));
             cooldown = bar.Find("PauseText").GetComponent<Text>();
             var speedValue = speed.transform.Find("Text").GetComponent<Text>();
 
+            refreshPlayback = RefreshPlayback;
             void RefreshPlayback()
             {
                 controlsSprites ??= Resources.LoadAll<Sprite>("UI/fps").ToDictionary(sprite => sprite.name);
                 pause.image.sprite = controlsSprites[playback.Paused ? "btn_play" : "btn_pause"];
                 speedValue.text = $"X{playback.Speed}";
+                if (playback.TacticsOpen || playback.FinishTransitionOpen)
+                    return;
+                economy.interactable = details.OpenChart != LiveChart.Economy;
+                statistics.interactable = details.OpenChart != LiveChart.Statistics;
+                if (details.OverlayOpen)
+                    controls.transform.SetAsLastSibling();
             }
 
             details = new LegacyOpeningMobaSpectatorDetails(overlay, font, league, input);
+            // Closed checkpoints the selected player and the closed chart together.
+            details.InspectStarter += (side, slot) => SelectPlayer(side, slot, false);
+            details.TabChanged += ViewChanged;
+            if (!replayMode)
+                details.ChartEdited += ViewChanged;
+            details.Closed += () =>
+            {
+                var source = economy.interactable ? statistics : economy;
+                RefreshPlayback();
+                source.Select();
+                ViewChanged();
+            };
             SelectPlayer(0, 0);
-            var tactics = new LegacyOpeningMobaLiveTacticsView(overlay, (selection, lanes) =>
+            Button battleMode = null;
+            if (!replayMode)
+            {
+                // The replay result slot is unused in a live game.
+                battleMode = UnityEngine.Object.Instantiate(gameResult, gameResult.transform.parent, false);
+                battleMode.name = "Btn_Battle";
+                battleMode.gameObject.SetActive(true);
+                void ModeCaption() => SetCaption(battleMode, playback.ManualBattles
+                    ? Localize("交锋：手动", "Battles · Manual") : Localize("交锋：自动", "Battles · Auto"));
+                ModeCaption();
+                battleMode.onClick.AddListener(() =>
+                {
+                    playback.ManualBattles = !playback.ManualBattles;
+                    ModeCaption();
+                    Record(previous, playback.ManualBattles
+                        ? Localize("下一次交锋时暂停，等待你的指令。", "The next battle will wait for your orders.")
+                        : Localize("后续交锋自动指挥。", "Upcoming battles will use automatic orders."));
+                    RefreshFeed();
+                    PausedViewChanged?.Invoke();
+                });
+                playback.BattleRequested += battle => OpenBattle(overlay, league, battle);
+            }
+            setPlaybackControls = enabled =>
+            {
+                pause.interactable = speed.interactable = finish.interactable = economy.interactable = statistics.interactable = enabled;
+                if (battleMode != null)
+                    battleMode.interactable = enabled;
+            };
+            tactics = new LegacyOpeningMobaLiveTacticsView(overlay, (selection, lanes) =>
             {
                 bool revised = playback.CloseTactics(selection, lanes);
-                pause.interactable = speed.interactable = finish.interactable = economy.interactable = statistics.interactable = true;
+                setPlaybackControls(true);
                 RefreshPlayback();
                 RefreshTacticsButton(previous.GameSeconds);
                 if (revised)
-                    Record(previous, "已调整赛中战术");
+                {
+                    Record(previous, LegacyOpeningMobaLiveTacticsView.DescribeTeamChange(playback.LastChange, playerNames));
+                    RefreshFeed();
+                }
             });
-            tacticsButton.onClick.AddListener(() =>
+            tactics.Edited += () =>
             {
-                if (!playback.TryOpenTactics(previous.GameSeconds))
-                    return;
-                details.CloseOverlay();
-                pause.interactable = speed.interactable = finish.interactable = economy.interactable = statistics.interactable = false;
-                RefreshPlayback();
-                RefreshTacticsButton(previous.GameSeconds);
-                tactics.Open(playback.Instructions, playback.CustomLanes);
-            });
+                if (playback.TacticsOpen)
+                    PausedViewChanged?.Invoke();
+            };
+            if (!replayMode)
+                tacticsButton.onClick.AddListener(() =>
+                {
+                    if (OpenTactics(default, false))
+                        PausedViewChanged?.Invoke();
+                });
             pause.onClick.AddListener(() =>
             {
-                details.CloseOverlay();
+                if (details.OverlayOpen)
+                {
+                    details.CloseOverlay();
+                    ViewChanged();
+                }
+                if (replayMode && gameResult.gameObject.activeSelf)
+                    restartReplay.Invoke();
                 playback.TogglePause();
                 RefreshPlayback();
             });
@@ -143,23 +233,20 @@ namespace ESportsClub.Club
                 details.CloseOverlay();
                 playback.CycleSpeed();
                 RefreshPlayback();
+                ViewChanged();
             });
-            economy.onClick.AddListener(() =>
+            void ShowChart(Action show)
             {
-                if (!playback.Paused)
+                // TogglePause checkpoints synchronously. Include the requested chart in that same write.
+                show();
+                if (playback.Paused)
+                    ViewChanged();
+                else
                     playback.TogglePause();
                 RefreshPlayback();
-                details.ShowEconomy();
-            });
-            statistics.onClick.AddListener(() =>
-            {
-                if (!playback.Paused)
-                    playback.TogglePause();
-                RefreshPlayback();
-                details.ShowStatistics();
-            });
-            if (replayMode)
-                finish.transform.Find("Text").GetComponent<Text>().text = "返回";
+            }
+            economy.onClick.AddListener(() => ShowChart(details.ShowEconomy));
+            statistics.onClick.AddListener(() => ShowChart(details.ShowStatistics));
             finish.onClick.AddListener(() =>
             {
                 if (closeReplay != null)
@@ -169,13 +256,34 @@ namespace ESportsClub.Club
                 }
                 if (!playback.TryOpenFinishTransition())
                     return;
-                details.CloseOverlay();
-                pause.interactable = speed.interactable = finish.interactable = economy.interactable = statistics.interactable = false;
+                if (details.OverlayOpen)
+                {
+                    details.CloseOverlay();
+                    PausedViewChanged?.Invoke();
+                }
+                setPlaybackControls(false);
                 tacticsButton.interactable = false;
                 LegacyOpeningMobaFinishView.Open(overlay, font, league, input, playback);
             });
             RefreshPlayback();
             RefreshTacticsButton(initial.GameSeconds);
+            if (replayMode)
+                pause.Select();
+        }
+
+        private static void SetCaption(Button button, string caption)
+        {
+            var label = button.transform.Find("Text").GetComponent<Text>();
+            label.resizeTextMaxSize = label.fontSize;
+            label.resizeTextMinSize = 16;
+            label.resizeTextForBestFit = true;
+            label.text = caption;
+        }
+
+        internal void BindReplayEnd(Action restart, Action showResult)
+        {
+            restartReplay = restart;
+            gameResult.onClick.AddListener(() => showResult());
         }
 
         internal void Show(LegacyMobaLiveFrame frame)
@@ -183,20 +291,85 @@ namespace ESportsClub.Club
             AppendChanges(frame);
             Render(frame);
             RefreshFeed();
+            if (playback.BattleOpen && frame.BattleOrder.HasValue)
+                ShowBattleResult(frame);
+        }
+
+        internal (LegacyOpeningMobaReplay.Order Edit, bool DiscardPrompt) CapturePendingTactics() =>
+            playback.TacticsOpen ? tactics.Capture(previous.ResumeTick) : default;
+
+        private bool OpenTactics(LegacyOpeningMobaReplay.Order edit, bool discardPrompt)
+        {
+            if (replayMode || previous.ResumeTick == 0 || !playback.TryOpenTactics(previous.GameSeconds))
+                return false;
+            details.CloseOverlay();
+            setPlaybackControls(false);
+            refreshPlayback();
+            RefreshTacticsButton(previous.GameSeconds);
+            bool restored = edit.tick != 0;
+            tactics.OpenLive(restored ? edit.instructions : playback.Instructions,
+                restored ? new LegacyOpeningMobaTactics.LanePlan(edit.customLanes, edit.laneMask) : playback.CustomLanes,
+                playerNames, FormatTime(previous.GameSeconds), restored, discardPrompt);
+            return true;
+        }
+
+        internal void ShowRecovery(IReadOnlyList<LegacyMobaLiveFrame> history, bool endedOnOrder,
+            (LegacyOpeningMobaReplay.Order Edit, bool DiscardPrompt) pending,
+            (int Speed, int Player, bool HeroTab, LegacyOpeningSave.SpectatorCharts Charts) view)
+        {
+            RestoreView(view);
+            for (int i = 1; i < history.Count; i++)
+                AppendChanges(history[i]);
+            if (endedOnOrder && playback.LastChange != null)
+                Record(previous, LegacyOpeningMobaLiveTacticsView.DescribeTeamChange(playback.LastChange, playerNames));
+            Render(previous);
+            // The graph must use the recovered minute samples, never the initial frame.
+            details.RestoreCharts(view.Charts);
+            refreshPlayback();
+            if (pending.Edit.tick != 0)
+            {
+                if (pending.Edit.tick != previous.ResumeTick || !OpenTactics(pending.Edit, pending.DiscardPrompt))
+                    throw new InvalidOperationException("Cannot resume the pending tactical pause at this tick.");
+                Record(previous, Localize("已恢复战术暂停。", "Tactical pause restored."));
+            }
+            else if (playback.PendingBattle.tick != 0)
+                Record(previous, Localize("已恢复交锋，等待执行指令。", "Battle restored. Issue an order to continue."));
+            else if (playback.ReviewingBattle)
+                ShowBattleResult(previous);
+            else if (details.OverlayOpen)
+                Record(previous, Localize("已恢复图表，关闭后比赛仍暂停。", "Chart restored. Closing it keeps the game paused."));
+            else
+                Record(previous, Localize("已恢复比赛进度，点击播放继续。", "Game restored. Press Play to resume."));
+            RefreshFeed();
         }
 
         internal void SeekReplay(IReadOnlyList<LegacyMobaLiveFrame> frames, int from, int to)
         {
+            // The economy graph is a snapshot of the selected tick.
+            if (details.OverlayOpen)
+            {
+                details.CloseOverlay();
+                refreshPlayback();
+            }
+            bool atEnd = to == frames.Count - 1;
+            gameResult.gameObject.SetActive(atEnd);
+            if (atEnd && !playback.Paused)
+            {
+                playback.TogglePause();
+                refreshPlayback();
+            }
             if (to < from)
             {
                 activity.Clear();
                 previous = frames[0];
-                Record(previous, "战斗开始");
+                Record(previous, opening);
                 from = 0;
             }
             for (int tick = from + 1; tick <= to; tick++)
                 AppendChanges(frames[tick]);
             Render(frames[to]);
+            if (atEnd)
+                cooldown.text = Localize("点击播放从头重看", "Press Play to restart");
             RefreshFeed();
         }
 
@@ -214,35 +387,120 @@ namespace ESportsClub.Club
 
         private void AppendChanges(LegacyMobaLiveFrame frame)
         {
+            // Orders take effect between frames at the clock shown when play was paused.
+            if (frame.ReplayChange != null)
+                Record(previous, LegacyOpeningMobaLiveTacticsView.DescribeTeamChange(frame.ReplayChange, playerNames));
+            if (frame.BattleOrder is { } order)
+            {
+                Record(frame, Localize("交锋指令 · ", "Battle order · ") + LaneName(order.lane) +
+                    EventName(order.type) + " · " + BattleName(order.kind) + " · " + BattleOutcome(frame));
+            }
             if (frame.ActiveEncounter is { Finished: false } active &&
                 (previous.ActiveEncounter is not { } prior || prior.Type != active.Type || prior.Lane != active.Lane ||
                     prior.Side != active.Side || prior.ScheduledSeconds != active.ScheduledSeconds))
-                Record(frame, $"{teamNames[active.Side]} · {LaneName(active.Lane)}{EventName(active.Type)}集结");
+                Record(frame, $"{teamNames[active.Side]} · {LaneName(active.Lane)}{EventName(active.Type)}{Localize("集结", " forming")}");
             for (int i = 0; i < rows.Length; i++)
             {
-                int kills = frame.Players[i].Kills - previous.Players[i].Kills;
-                if (kills > 0)
-                    Record(frame, $"{playerNames[i]} 获得 {kills} 次击杀");
+                var current = frame.Players[i];
+                var priorStats = previous.Players[i];
+                string delta = CombatSummary(current.Kills - priorStats.Kills, current.Deaths - priorStats.Deaths,
+                    current.Assists - priorStats.Assists);
+                if (delta.Length > 0)
+                    Record(frame, $"{playerNames[i]} {delta}" + KillTargets(previous, frame, i, playerNames));
             }
             RecordObjectives(frame, 0, frame.Blue, previous.Blue);
             RecordObjectives(frame, 1, frame.Red, previous.Red);
             previous = frame;
         }
 
-        private void SelectPlayer(int side, int slot)
+        // Snapshots share a cumulative, immutable event list. Read only its new suffix.
+        // A counter alone cannot identify the victim. Older or incomplete snapshots
+        // still get the ordinary K/D/A update without speculating about opponents.
+        internal static string KillTargets(LegacyMobaLiveFrame before, LegacyMobaLiveFrame frame, int player, string[] names)
+        {
+            int gained = frame.Players[player].Kills - before.Players[player].Kills;
+            if (gained <= 0 || before.Economy == null || frame.Economy == null)
+                return "";
+            const int slots = LegacyOpeningMobaTactics.StarterCount;
+            var events = frame.Economy.Events;
+            var victims = new List<string>();
+            for (int index = before.Economy.Events.Count; index < events.Count; index++)
+            {
+                var entry = events[index];
+                if (entry.Victim is { } victim && entry.Side * slots + (int)entry.Actor == player)
+                    victims.Add(names[(1 - entry.Side) * slots + (int)victim]);
+            }
+            return victims.Count == gained ? Localize(" · 击杀对象 ", " · Defeated ") + string.Join(" / ", victims) : "";
+        }
+
+        internal static string CombatSummary(int kills, int deaths, int assists)
+        {
+            if (kills <= 0 && deaths <= 0 && assists <= 0)
+                return "";
+            var parts = new List<string>(3);
+            bool english = English;
+            if (kills > 0)
+                parts.Add(english ? (kills == 1 ? "+1 kill" : $"+{kills} kills") : $"获得 {kills} 次击杀");
+            if (deaths > 0)
+                parts.Add(english ? (deaths == 1 ? "1 death" : $"{deaths} deaths") : $"阵亡 {deaths} 次");
+            if (assists > 0)
+                parts.Add(english ? (assists == 1 ? "+1 assist" : $"+{assists} assists") : $"获得 {assists} 次助攻");
+            return string.Join(" · ", parts);
+        }
+
+        internal (int Speed, int Player, bool HeroTab, LegacyOpeningSave.SpectatorCharts Charts) CaptureView() =>
+            (playback.Speed, selectedPlayer, details.HeroTab, details.CaptureCharts());
+
+        private void RestoreView((int Speed, int Player, bool HeroTab, LegacyOpeningSave.SpectatorCharts Charts) view)
+        {
+            if (view.Speed == 0)
+                return;
+            int steps = (view.Speed - playback.Speed + 4) % 4;
+            for (int i = 0; i < steps; i++)
+                playback.CycleSpeed();
+            const int count = LegacyOpeningMobaTactics.StarterCount;
+            SelectPlayer(view.Player / count, view.Player % count);
+            details.HeroTab = view.HeroTab;
+        }
+
+        private void ViewChanged()
+        {
+            if (playback.Paused && !playback.TacticsOpen && !playback.FinishTransitionOpen)
+                PausedViewChanged?.Invoke();
+        }
+
+        internal void FocusReplayPlayer(int index)
+        {
+            if (replayMode && (uint)index < rows.Length)
+                SelectPlayer(index / LegacyOpeningMobaTactics.StarterCount, index % LegacyOpeningMobaTactics.StarterCount);
+        }
+
+        private void SelectPlayer(int side, int slot, bool save = true)
         {
             int selected = side * LegacyOpeningMobaTactics.StarterCount + slot;
             for (int i = 0; i < rows.Length; i++)
                 rows[i].Selected(i == selected);
             map.Select(selected);
             details.SelectPlayer(side, slot);
+            if (selectedPlayer != selected)
+            {
+                selectedPlayer = selected;
+                if (save)
+                    ViewChanged();
+            }
         }
 
         private void RefreshTacticsButton(int gameSeconds)
         {
+            if (replayMode)
+            {
+                tacticsButton.interactable = hasReplayBattles;
+                cooldown.text = "";
+                return;
+            }
             int remaining = playback.TacticsCooldownAt(gameSeconds);
-            tacticsButton.interactable = !replayMode && !playback.TacticsOpen && !playback.FastForward && !playback.FinishTransitionOpen && remaining == 0;
-            cooldown.text = remaining > 0 ? $"{FormatTime(remaining)}后可以再次调整" : "";
+            tacticsButton.interactable = !playback.TacticsOpen && !playback.FastForward && !playback.FinishTransitionOpen && remaining == 0;
+            cooldown.text = remaining > 0 ? Localize($"{FormatTime(remaining)}后可以再次调整", $"Available in {FormatTime(remaining)}") : "";
         }
 
         internal void Close()
@@ -253,17 +511,65 @@ namespace ESportsClub.Club
 
         private void RecordObjectives(LegacyMobaLiveFrame frame, int side, Totals current, Totals before)
         {
-            if (current.Towers > before.Towers)
-                Record(frame, $"{teamNames[side]} 摧毁防御塔");
-            if (current.Dragons > before.Dragons)
-                Record(frame, $"{teamNames[side]} 击杀巨龙");
+            string update = ObjectiveSummary(current.Towers - before.Towers, current.Dragons - before.Dragons);
+            if (update.Length > 0)
+                Record(frame, $"{teamNames[side]} {update}" + TowerLocations(previous, frame, side));
         }
 
-        private void Record(LegacyMobaLiveFrame frame, string update) =>
+        internal static string TowerLocations(LegacyMobaLiveFrame before, LegacyMobaLiveFrame frame, int side)
+        {
+            int destroyed = side == 0 ? frame.Blue.Towers - before.Blue.Towers : frame.Red.Towers - before.Red.Towers;
+            if (destroyed <= 0 || before.Economy == null || frame.Economy == null)
+                return "";
+            var events = frame.Economy.Events;
+            var locations = new List<string>();
+            for (int index = before.Economy.Events.Count; index < events.Count; index++)
+            {
+                var entry = events[index];
+                if (entry.Side == side && entry.Tower is { } tower)
+                    locations.Add(TowerName(tower));
+            }
+            // LastAttackingPlayer is optional. A wave can finish a tower on its own.
+            return locations.Count == destroyed ? " · " + string.Join(" / ", locations) : "";
+        }
+
+        internal static string TowerName(LegacyMobaTowerType tower) => tower switch
+        {
+            LegacyMobaTowerType.OuterTowerTop => Localize("上路外塔", "Top outer tower"),
+            LegacyMobaTowerType.OuterTowerMid => Localize("中路外塔", "Mid outer tower"),
+            LegacyMobaTowerType.OuterTowerBot => Localize("下路外塔", "Bottom outer tower"),
+            LegacyMobaTowerType.InnerTowerTop => Localize("上路内塔", "Top inner tower"),
+            LegacyMobaTowerType.InnerTowerMid => Localize("中路内塔", "Mid inner tower"),
+            LegacyMobaTowerType.InnerTowerBot => Localize("下路内塔", "Bottom inner tower"),
+            LegacyMobaTowerType.InhibTowerTop => Localize("上路高地塔", "Top inhibitor tower"),
+            LegacyMobaTowerType.InhibTowerMid => Localize("中路高地塔", "Mid inhibitor tower"),
+            LegacyMobaTowerType.InhibTowerBot => Localize("下路高地塔", "Bottom inhibitor tower"),
+            LegacyMobaTowerType.Nexus => Localize("基地", "Nexus"),
+            _ => Localize("防御塔", "Tower")
+        };
+
+        internal static string ObjectiveSummary(int towers, int dragons)
+        {
+            if (towers <= 0 && dragons <= 0)
+                return "";
+            string tower = towers <= 0 ? "" : Localize($"摧毁 {towers} 座防御塔",
+                towers == 1 ? "destroyed 1 tower" : $"destroyed {towers} towers");
+            string dragon = dragons <= 0 ? "" : Localize($"击杀 {dragons} 条巨龙",
+                dragons == 1 ? "defeated 1 dragon" : $"defeated {dragons} dragons");
+            return tower.Length == 0 ? dragon : dragon.Length == 0 ? tower : $"{tower} · {dragon}";
+        }
+
+        private void Record(LegacyMobaLiveFrame frame, string update)
+        {
             activity.Append(FormatTime(frame.GameSeconds)).Append("  ").AppendLine(update);
+            feedChanged = true;
+        }
 
         private void RefreshFeed()
         {
+            if (!feedChanged)
+                return;
+            feedChanged = false;
             string log = activity.ToString();
             if (feed.text == log)
                 return;
@@ -282,17 +588,17 @@ namespace ESportsClub.Club
         internal static string FormatTime(int seconds) => FormattableString.Invariant($"{seconds / 60:00}:{seconds % 60:00}");
         private static string LaneName(LegacyMobaLane lane) => lane switch
         {
-            LegacyMobaLane.TopLane => "上路",
-            LegacyMobaLane.MidLane => "中路",
-            LegacyMobaLane.BotLane => "下路",
+            LegacyMobaLane.TopLane => Localize("上路", "Top "),
+            LegacyMobaLane.MidLane => Localize("中路", "Mid "),
+            LegacyMobaLane.BotLane => Localize("下路", "Bottom "),
             _ => ""
         };
 
         private static string EventName(LegacyMobaEventType kind) => kind switch
         {
-            LegacyMobaEventType.Kill => "对线交锋",
-            LegacyMobaEventType.Gank => "支援",
-            _ => "团战"
+            LegacyMobaEventType.Kill => Localize("对线交锋", "lane fight"),
+            LegacyMobaEventType.Gank => Localize("支援", "gank"),
+            _ => Localize("团战", "team fight")
         };
 
         internal sealed class Score

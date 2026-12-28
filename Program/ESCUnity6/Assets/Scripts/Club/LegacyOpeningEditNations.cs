@@ -13,6 +13,7 @@ namespace ESportsClub.Club
     internal sealed class LegacyOpeningEditNations
     {
         private readonly Dropdown continent, nation;
+        private readonly LegacyCreateClubConfig config;
         private readonly (string Code, string Label)[][] groups;
 
         internal LegacyOpeningEditNations(LegacyCreateClubConfig config, LegacyOpeningNationLabel[] labels,
@@ -20,6 +21,7 @@ namespace ESportsClub.Club
         {
             this.continent = continent;
             this.nation = nation;
+            this.config = config;
             var lookup = labels.ToDictionary(entry => entry.code, entry => entry.label, StringComparer.Ordinal);
             groups = config.Continents.Select(key => config.Nations.Where(entry => entry.Continent == key)
                 .Select(entry => (entry.Code, Label: lookup[entry.Code])).OrderBy(entry => entry.Label).ToArray()).ToArray();
@@ -34,12 +36,15 @@ namespace ESportsClub.Club
 
         internal void Show(string code)
         {
+            for (int i = 0; i < config.Continents.Length; i++)
+                continent.options[i].text = config.ContinentLabel(config.Continents[i]);
             for (int i = 0; i < groups.Length; i++)
             {
                 int index = Array.FindIndex(groups[i], entry => entry.Code == code);
                 if (index < 0)
                     continue;
                 continent.SetValueWithoutNotify(i);
+                continent.RefreshShownValue();
                 Populate(i, index);
                 return;
             }
@@ -49,8 +54,9 @@ namespace ESportsClub.Club
         private void Populate(int group, int selection)
         {
             nation.ClearOptions();
-            nation.AddOptions(groups[group].Select(entry => entry.Label).ToList());
+            nation.AddOptions(groups[group].Select(entry => config.NationLabel(entry.Code, entry.Label)).ToList());
             nation.SetValueWithoutNotify(selection);
+            nation.RefreshShownValue();
         }
     }
 }

@@ -93,7 +93,7 @@ namespace ESportsClub.Simulation
             SynchronizeEvents();
         }
 
-        private void SynchronizeEvents()
+        internal void SynchronizeEvents()
         {
             Battlefield.ApplyPeriod(Events.Phase == LegacyMobaEventPhase.Early, Events.InLate,
                 Events.DeepLate, Events.InferiorSide);

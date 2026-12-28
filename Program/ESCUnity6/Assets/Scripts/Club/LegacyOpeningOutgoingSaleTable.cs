@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 using Sale = ESportsClub.Club.LegacyOpeningLeague.SavedOutgoingSale;
 using Member = ESportsClub.Club.LegacyOpeningLeague.LeagueMember;
 
@@ -10,12 +11,13 @@ namespace ESportsClub.Club
 {
     internal sealed class LegacyOpeningOutgoingSaleTable
     {
-        private static readonly (string Key, string Label)[] Columns =
+        private static readonly (string Key, string Chinese, string English)[] Columns =
         {
-            ("date", "日期"), ("name", "选手"), ("clubin", "转入俱乐部"), ("clubout", "转出俱乐部"), ("fee", "费用")
+            ("date", "日期", "Date"), ("name", "选手", "Player"), ("clubin", "转入俱乐部", "To"),
+            ("clubout", "转出俱乐部", "From"), ("fee", "费用", "Fee")
         };
 
-        private readonly LegacyOpeningLeague league;
+        private LegacyOpeningLeague league;
         private readonly Action<Member> openProfile;
         private readonly RectTransform viewport, content, list, source;
         private readonly Transform headings;
@@ -25,21 +27,19 @@ namespace ESportsClub.Club
         private string sortedColumn;
         private bool ascending;
 
-        internal LegacyOpeningOutgoingSaleTable(RectTransform viewport, LegacyOpeningLeague league, Font font,
+        internal LegacyOpeningOutgoingSaleTable(RectTransform viewport, Font font,
             Action<Member> openProfile)
         {
             this.viewport = viewport;
-            this.league = league;
             this.openProfile = openProfile;
             var prefab = Resources.Load<GameObject>("UI/Club/mail_content_player_sale_history");
             content = (RectTransform)UnityEngine.Object.Instantiate(prefab, viewport, false).transform;
             foreach (var text in content.GetComponentsInChildren<Text>(true))
                 text.font = font;
             headings = content.Find("title");
-            foreach (var (key, label) in Columns)
+            foreach (var (key, _, _) in Columns)
             {
                 var field = headings.Find(key);
-                field.GetComponent<Text>().text = label;
                 field.GetComponent<Button>().onClick.AddListener(() => Sort(key));
             }
             list = (RectTransform)content.Find("TeamMember");
@@ -53,11 +53,19 @@ namespace ESportsClub.Club
             scroll.movementType = ScrollRect.MovementType.Clamped;
         }
 
-        internal void Show(IEnumerable<Sale> batch)
+        internal void Show(LegacyOpeningLeague state, IEnumerable<Sale> batch)
         {
+            // The inbox reuses this table across career slots, even for receipts on the same date.
+            league = state;
             sales = batch.ToArray();
-            string names = string.Join("，", sales.Select(sale => league.SoldPlayerProfile(sale).Draft.PlayerIdentity.Name));
-            content.Find("description").GetComponent<Text>().text = $"选手{names}已成功交易，希望他们在新的战队中能有更好的发展。";
+            foreach (var (key, chinese, english) in Columns)
+                headings.Find(key).GetComponent<Text>().text = Localize(chinese, english);
+            string names = string.Join(Localize("，", ", "), sales.Select(sale => league.SoldPlayerProfile(sale).Draft.PlayerIdentity.Name));
+            content.Find("description").GetComponent<Text>().text = Localize(
+                sales.Length == 1 ? $"选手{names}已成功交易，祝这名选手在新战队一切顺利。" :
+                    $"选手{names}已成功交易，希望他们在新的战队中能有更好的发展。",
+                sales.Length == 1 ? $"{names} has transferred. We wish them well at their new club." :
+                    $"{names} have transferred. We wish them all the best.");
             sortedColumn = null;
             Sort("date");
         }

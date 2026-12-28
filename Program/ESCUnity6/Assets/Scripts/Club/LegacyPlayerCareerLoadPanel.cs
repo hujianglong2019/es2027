@@ -9,6 +9,23 @@ namespace ESportsClub.Club
     {
         private const float Seconds = 5f;
 
+        private static readonly string[] ProfileTips =
+        {
+            "Tip: Players spend Spirit to use talents in matches.",
+            "Tip: Ladder games and daily training cost action points and add stress.",
+            "Tip: Improve your relationships to boost attributes and unlock player talents.",
+            "Tip: Talk to your coach and play ladder games for a chance at bonus rewards.",
+            "Tip: Relationships and ladder games unlock effects you can combine to develop unique hero skills."
+        };
+
+        internal static string[] LoadingTips(bool practice)
+        {
+            if (LegacyTitleGameSettings.English)
+                return practice ? LegacyOpeningMobaFinishView.MobaTips : ProfileTips;
+            return Resources.Load<TextAsset>(practice ? "PlayerCareer/Practice/match_loading_tips" :
+                "PlayerCareer/career_loading_tips").text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+        }
+
         internal static IEnumerator Show(Transform parent, Action open)
         {
             var panel = UnityEngine.Object.Instantiate(Resources.Load<GameObject>("PlayerCareer/career_loading"), parent, false);
@@ -19,8 +36,7 @@ namespace ESportsClub.Club
             var spinner = panel.transform.Find("bg");
             var progress = (RectTransform)panel.transform.Find("process");
             var value = panel.transform.Find("title").GetComponent<Text>();
-            string[] tips = Resources.Load<TextAsset>("PlayerCareer/career_loading_tips").text
-                .Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            string[] tips = LoadingTips(false);
             panel.transform.Find("tip").GetComponent<Text>().text = tips[UnityEngine.Random.Range(0, tips.Length)];
             try
             {

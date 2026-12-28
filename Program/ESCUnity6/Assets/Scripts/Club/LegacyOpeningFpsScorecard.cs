@@ -52,6 +52,12 @@ namespace ESportsClub.Club
             public int Deaths => deaths;
             public int Assists => assists;
             public int Shots => shots;
+            // Earlier scorecards only stored totals. A missing breakdown is distinct from zero shots.
+            [SerializeField] private bool hasAwpStats;
+            [SerializeField] private int awpShots, awpHits;
+            public bool HasAwpStats => hasAwpStats;
+            public int AwpShots => awpShots;
+            public int AwpHits => awpHits;
             public int Hits => hits;
             public int Headshots => headshots;
             public int HeadshotKills => headshotKills;
@@ -72,12 +78,15 @@ namespace ESportsClub.Club
                 (this.figure, this.customFigure, this.overallAbility) = (figure, customFigure, overallAbility);
                 (kills, deaths, assists) = (frame.Kills, frame.Deaths, frame.Assists);
                 (shots, hits, headshots, headshotKills) = (frame.Shots, frame.Hits, frame.Headshots, frame.HeadshotKills);
+                (hasAwpStats, awpShots, awpHits) = (true, frame.AwpShots, frame.AwpHits);
                 (totalSpend, damage, rating) = (frame.TotalSpend, frame.Damage, frame.Rating);
             }
 
             internal bool IsValid => side is 0 or 1 && slot is >= 0 and < 5 && memberId > 0 && nickname != null &&
                 (!string.IsNullOrEmpty(figure) || !string.IsNullOrEmpty(customFigure)) &&
                 kills >= 0 && deaths >= 0 && assists >= 0 && shots >= 0 && hits >= 0 && hits <= shots &&
+                (hasAwpStats || awpShots == 0) && awpShots >= 0 && awpHits >= 0 && awpHits <= awpShots &&
+                awpShots <= shots && awpHits <= hits && awpShots - awpHits <= shots - hits &&
                 headshots >= 0 && headshots <= hits && headshotKills >= 0 && headshotKills <= headshots && headshotKills <= kills &&
                 totalSpend >= 0 && float.IsFinite(damage) && damage >= 0 && float.IsFinite(rating) && rating >= 0 &&
                 float.IsFinite(overallAbility) && overallAbility >= 0;

@@ -85,9 +85,10 @@ namespace ESportsClub.Club
             var ranks = new Dictionary<int, int>();
             if (GameType == LegacyOpeningConfig.Game.FPS)
             {
-                if (GetFpsMatchResult(fixture)?.Statistics is { } fps)
-                    AddRanks(fps.Players.Where(player => player.Side == 0)
-                        .Select(player => (player.MemberId, LegacyOpeningTraining.MatchRating(player.Kills, player.Deaths, player.Assists))));
+                foreach (var game in GetFpsGames(fixture))
+                    if (game.Statistics is { } fps)
+                        AddRanks(fps.Players.Where(player => player.Side == 0)
+                            .Select(player => (player.MemberId, LegacyOpeningTraining.MatchRating(player.Kills, player.Deaths, player.Assists))));
             }
             else
             {

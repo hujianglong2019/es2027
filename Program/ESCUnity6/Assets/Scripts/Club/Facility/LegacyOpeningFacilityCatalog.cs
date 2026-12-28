@@ -59,6 +59,16 @@ namespace ESportsClub.Club
             level > 0 && bonuses.TryGetValue(room, out var values) && level <= values.Length ? values[level - 1] : default;
         internal static string Name(string id) => Array.Find(Rooms, room => room.Id == id).Title;
 
+        internal static string DisplayName(string id) => LocalizedRoom(Name(id));
+
+        internal static string LocalizedRoom(string title) => !LegacyTitleGameSettings.English ? title : title switch
+        {
+            "基地" => "Base", "训练房" => "Training room", "休息室" => "Rest room",
+            "娱乐室" => "Games room", "健身房" => "Gym", "餐厅" => "Cafeteria",
+            "康复中心" => "Rehab center", "媒体室" => "Media room", "周边室" => "Merchandise room",
+            _ => title
+        };
+
         internal LegacyOpeningFacilityCatalog()
         {
             const string resource = "Configuration/LegacyOpening/CfgFacility.lua";

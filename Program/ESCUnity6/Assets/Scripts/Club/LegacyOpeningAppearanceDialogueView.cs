@@ -1,4 +1,5 @@
 using System;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -32,44 +33,127 @@ namespace ESportsClub.Club
             public int[] next;
         }
 
-        private static readonly Lazy<Script> AppearanceScript = new(() => LoadScript("AppearanceDialogue"));
-        private static readonly Lazy<Script> SalaryScript = new(() => LoadScript("SalaryDialogue"));
+        private static readonly Lazy<Script> AppearanceScript = new(() => ChineseScript("AppearanceDialogue"));
+        private static readonly Lazy<Script> SalaryScript = new(() => ChineseScript("SalaryDialogue"));
         private static Script LoadScript(string name) => JsonUtility.FromJson<Script>(
             Resources.Load<TextAsset>("Configuration/LegacyOpening/" + name).text);
+        // Keep each language's nodes separate. A language change must never overwrite
+        // the resource copy or alter an in-progress conversation's reply indices.
+        private static readonly Lazy<Script> EnglishAppearance = new(() => EnglishScript("AppearanceDialogue"));
+        private static readonly Lazy<Script> EnglishSalary = new(() => EnglishScript("SalaryDialogue"));
+
+        private static Script ChineseScript(string resource)
+        {
+            var script = LoadScript(resource);
+            foreach (var node in script.nodes)
+                node.text = node.text switch
+                {
+                    "我觉得现在的工资{0:s}和我的身价不太符合，希望可以加薪{1:s}" =>
+                        "我觉得现在的月薪{0:s}配不上我的身价，希望能涨到{1:s}。",
+                    "选手解除不满情绪，获得兴奋状态." => "薪资问题已解决，现合同月薪已调整。",
+                    "可以尝试通过团建活动有机会消除不满，减低涨薪幅度." => "团建调解有机会降低薪资要求或消除不满。",
+                    "选手维持不满情绪，不满的情绪会慢慢感染和影响全队，影响队伍的士气." =>
+                        "选手仍对薪资不满。可以再谈，问题解决前无法续约。",
+                    "选手从不满变成观望，下月安排足够的比赛，将消除不满情绪，如果不满足，很可能转化为愤怒的情绪." =>
+                        "选手进入观望期。上月出场率达标即可解除不满，逾期未兑现承诺会转为愤怒。",
+                    "选手维持不满情绪，不满的情绪会慢慢影响全队." => "选手仍对出场机会不满。可在队内关系中再谈，问题解决前无法续约。",
+                    _ => node.text
+                };
+            return script;
+        }
+
+        private static Script EnglishScript(string resource)
+        {
+            var script = LoadScript(resource);
+            script.title = Translate(script.title);
+            script.description = Translate(script.description);
+            foreach (var node in script.nodes)
+            {
+                node.text = Translate(node.text);
+                for (int i = 0; i < node.options.Length; i++)
+                    node.options[i] = Translate(node.options[i]);
+            }
+            return script;
+
+            // Build 3483620 english.po with the current salary and playing-time rules.
+            static string Translate(string original) => original switch
+            {
+                "产生不满情绪" => "Player concern",
+                "我的工资有点太少了" => "My salary is too low",
+                "我的出场机会太少了" => "I need more playing time",
+                "我觉得现在的工资{0:s}和我的身价不太符合，希望可以加薪{1:s}" => "I think I'm worth more than {0:s} a month. Could you raise my pay to {1:s}?",
+                "同意加薪" => "Approve the raise",
+                "让我们再观望一段时间" => "Let's give each other some time to think about this.",
+                "我需要考虑一下，我们下次再谈" => "I'll need to think about this. Let's continue our conversation next time.",
+                "谢谢，这太让人兴奋了。" => "Thank you. This is truly exciting.",
+                "好吧，让我们彼此观望一段时间吧" => "Okay. Let's give each other some time.",
+                "我的不满依然在这里" => "I'm still unhappy about this.",
+                "选手解除不满情绪，获得兴奋状态." => "Salary concern resolved. Monthly pay on the current contract has changed.",
+                "可以尝试通过团建活动有机会消除不满，减低涨薪幅度." => "Team mediation may lower the requested salary or resolve the concern.",
+                "选手维持不满情绪，不满的情绪会慢慢感染和影响全队，影响队伍的士气." => "The player is still unhappy with their pay. You can talk again. Renewal remains on hold.",
+                "最近这段时间我的出场机会太少，希望可以增加我的出场率." => "I didn't get to play in that many games recently. I hope that I can play more often.",
+                "下个月会尽力安排你出场，希望你能有好的发挥." => "We'll let you play more often next month.",
+                "我需要考虑一下，我们下次再谈." => "I'll need to think about this. Let's talk about this later.",
+                "好的，谢谢您的信任，我非常期待后面的比赛." => "Thank you. I look forward to the games that are coming.",
+                "好吧，希望不要让我等太久." => "Okay. I hope that I will not have to wait for too long.",
+                "选手从不满变成观望，下月安排足够的比赛，将消除不满情绪，如果不满足，很可能转化为愤怒的情绪." => "The player is reconsidering. Meet the playing time target for the previous month before the deadline to avoid anger.",
+                "选手维持不满情绪，不满的情绪会慢慢影响全队." => "The player still wants more playing time. Talk again in Team relationships. Renewal remains on hold.",
+                _ => original
+            };
+        }
+
+        private static Script ConcernScript(bool salary) => salary
+            ? (English ? EnglishSalary : SalaryScript).Value
+            : (English ? EnglishAppearance : AppearanceScript).Value;
+
         private Script ScriptFor(Dialogue dialogue) => dialogue.Transition is { } mood
             ? MoodScript(mood, Nickname(dialogue.Member.Draft.PlayerIdentity))
             : dialogue.Kind switch
             {
-                Concern.Salary => SalaryScript.Value,
+                Concern.Salary => ConcernScript(true),
                 Concern.Teammate => TeammateScript(dialogue),
-                _ => AppearanceScript.Value
+                _ => ConcernScript(false)
             };
 
         private Script TeammateScript(Dialogue dialogue)
         {
             string sold = league.ContractMarket.LastSoldTeammate(dialogue.ClaimId, dialogue.Day);
             string requirement = league.ContractMarket.DescribeTeammateClaim(dialogue.ClaimId);
-            string opening = sold.Length == 0 ? $"我对队内阵容不满，我的要求是{requirement}" :
-                $"我非常不满选手{sold}离队，我的要求是{requirement}";
-            string cup = dialogue.CupLevel switch { 1 => "城市杯", 2 => "地区杯", 3 => "洲际杯", _ => "全球杯" };
+            return RosterScript(sold, requirement, dialogue.CupLevel);
+        }
+
+        private static Script RosterScript(string sold, string requirement, int level)
+        {
+            string opening = sold.Length == 0
+                ? Localize($"我对队内阵容不满，我的要求是{requirement}", $"I'm unhappy with the lineup. {requirement}.")
+                : Localize($"我非常不满选手{sold}离队，我的要求是{requirement}", $"I'm upset that {sold} left. {requirement}.");
+            string cup = LegacyOpeningTeamRelations.CupTarget(level);
             return new Script
             {
-                start = 1, title = "选手不满", description = "出售队友",
+                start = 1, title = Localize("选手不满", "Player concern"), description = sold.Length == 0 ?
+                    Localize("阵容要求", "Squad requirement") : Localize("出售队友", "Teammate sold"),
                 nodes = new[]
                 {
                     Line(1, "player", opening, 2),
                     new Node
                     {
                         id = 2, speaker = "club", text = "",
-                        options = new[] { "我们正在寻找更好的选手加入我们", "他对战队不重要", "下次再谈" },
+                        options = English ? new[] { "We'll strengthen the squad.", "We'll prove ourselves by winning a cup.", "Let's talk later." } :
+                            new[] { "我们会补强阵容", "我们会拿个杯赛冠军证明实力", "下次再谈" },
                         next = new[] { 3, 4, 5 }
                     },
-                    Line(3, "player", "好的，希望能尽快补强这个位置的能力", 6),
-                    Line(4, "player", "好吧，希望能证明我们能取得好的成绩，我就不会再有这样的不满了", 7),
-                    Line(5, "player", "好吧，但我真的不希望这样", 8),
-                    Line(6, "hint", $"60 天内补强阵容以满足要求，可解除不满。选手的要求为{requirement}。"),
-                    Line(7, "hint", $"60 天内取得{cup}或更高级别的杯赛冠军，可解除不满。"),
-                    Line(8, "hint", "选手维持不满情绪，继续搁置可能使不满转为愤怒。")
+                    Line(3, "player", Localize("好的，希望能尽快补强这个位置的能力",
+                        "Good. I hope we can strengthen that position soon."), 6),
+                    Line(4, "player", Localize("好吧，希望能证明我们能取得好的成绩，我就不会再有这样的不满了",
+                        "Prove we can get results and I'll drop the issue."), 7),
+                    Line(5, "player", Localize("好吧，但我真的不希望这样",
+                        "Okay, but I'm really not happy about it."), 8),
+                    Line(6, "hint", Localize($"60 天内补强阵容以满足要求，可解除不满。选手的要求为{requirement}。",
+                        $"Meet the roster requirement within 60 days to resolve this concern. {requirement}.")),
+                    Line(7, "hint", Localize($"60 天内取得{cup}或更高级别的杯赛冠军，可解除不满。",
+                        $"Win {cup} or a higher-tier cup within 60 days to resolve this concern.")),
+                    Line(8, "hint", Localize("选手仍对阵容不满。可在队内关系中再谈，逾期会转为愤怒。",
+                        "The player is still unhappy with the squad. Talk again in Team relationships before the deadline to avoid anger."))
                 }
             };
 
@@ -84,9 +168,9 @@ namespace ESportsClub.Club
         {
             string cause = transition.cause switch
             {
-                Concern.Salary => "工资",
-                Concern.Appearance => "出场次数",
-                _ => "出售队友"
+                Concern.Salary => Localize("工资", "pay"),
+                Concern.Appearance => Localize("出场次数", "playing time"),
+                _ => Localize("阵容要求", "the squad requirement")
             };
             var (title, speech, result) = transition.change switch
             {
@@ -94,11 +178,23 @@ namespace ESportsClub.Club
                     "太棒了，你能做到这些，让我非常满意", $"选手对{cause}不满消除"),
                 LegacyOpeningTeamRelations.MoodChange.BrokenPromise => ("观望变为愤怒",
                     $"对于{cause}我观望了这么长时间，你没有兑现你的承诺，这让我很愤怒",
-                    $"{name}选手情绪：观望情绪转化成愤怒，选手的情绪无法再调解"),
+                    $"{name}因承诺未兑现而愤怒，无法再就此事谈话。"),
                 _ => ("不满变为愤怒",
                     $"对于{cause}我表达了不满情绪这么长时间，你依然毫无作为，让我真的很失望",
-                    $"{name}选手情绪：不满情绪转化成愤怒，选手的情绪无法再调解")
+                    $"{name}因诉求迟迟未处理而愤怒，无法再就此事谈话。")
             };
+            if (English)
+                (title, speech, result) = transition.change switch
+                {
+                    LegacyOpeningTeamRelations.MoodChange.Relieved => ("Concern resolved",
+                        "Thanks for following through. I'm really happy with this.", $"{name} is satisfied with the outcome on {cause}."),
+                    LegacyOpeningTeamRelations.MoodChange.BrokenPromise => ("Broken promise",
+                        $"I've waited so long for you to keep your promise about {cause}. I'm furious.",
+                        $"{name} is angry about the broken promise and won't discuss this issue again."),
+                    _ => ("Concern ignored",
+                        $"I told you about {cause} a long time ago and you've done nothing. You've really let me down.",
+                        $"{name} is angry about being ignored and won't discuss this issue again.")
+                };
             return new Script
             {
                 start = 1, title = title, description = cause,
@@ -116,6 +212,7 @@ namespace ESportsClub.Club
         private readonly Button done;
         private readonly Text captionCount;
         private readonly Action changed;
+        private Action returnToRenewal;
         private readonly List<Button> listRows = new();
         private readonly List<RectTransform> lines = new();
         private LegacyOpeningLeague league;
@@ -134,6 +231,7 @@ namespace ESportsClub.Club
             this.changed = changed;
             var parent = owner.transform;
             button = Load("player_concerns_button", parent, "Original Player Dialogue Notifications", font);
+            button.gameObject.SetActive(false);
             captionCount = button.Find("unread/Text").GetComponent<Text>();
             SetPointer(button, EventTriggerType.PointerEnter, () =>
             {
@@ -163,13 +261,28 @@ namespace ESportsClub.Club
             backdrop.color = new Color(0, 0, 0, 0.45f);
             animation = (RectTransform)modal.Find("Animation");
             lineTemplate = (RectTransform)animation.Find("Item");
+            foreach (var message in lineTemplate.GetComponentsInChildren<TMP_Text>(true))
+            {
+                message.fontSizeMax = message.fontSize;
+                message.fontSizeMin = 14;
+                message.enableAutoSizing = true;
+            }
             done = Bind(animation, "Button_Cancel", "Confirm Player Dialogue", () =>
             {
+                if (!IsOpen || !done.gameObject.activeSelf)
+                    return;
                 modal.gameObject.SetActive(false);
                 if (current.Transition != null && league.TeamRelations.TryDismissMoodTransition(current.Transition))
                     changed();
+                var resume = returnToRenewal;
+                returnToRenewal = null;
+                resume?.Invoke();
             });
             lineTemplate.gameObject.SetActive(false);
+            var caption = done.GetComponentInChildren<Text>(true);
+            caption.resizeTextForBestFit = true;
+            caption.resizeTextMinSize = 12;
+            caption.resizeTextMaxSize = caption.fontSize;
             listing.gameObject.SetActive(false);
             modal.gameObject.SetActive(false);
         }
@@ -260,6 +373,26 @@ namespace ESportsClub.Club
             Open(dialogue);
         }
 
+        internal void OpenLineup(LegacyOpeningLeague state, int memberId)
+        {
+            if (IsOpen || state.TeamRelations.LineupDialogueFor(memberId) is not { } dialogue)
+                return;
+            league = state;
+            Open(dialogue);
+        }
+
+        internal void OpenRenewalConcern(LegacyOpeningLeague state, int memberId, Action resume)
+        {
+            if (IsOpen || state.TeamRelations.RenewalDialogueFor(memberId) is not { } dialogue)
+            {
+                resume();
+                return;
+            }
+            league = state;
+            returnToRenewal = resume;
+            Open(dialogue);
+        }
+
         private void Open(Dialogue dialogue)
         {
             current = dialogue;
@@ -274,6 +407,7 @@ namespace ESportsClub.Club
                 row.gameObject.SetActive(false);
             lineCount = 0;
             done.gameObject.SetActive(false);
+            done.GetComponentInChildren<Text>(true).text = Localize("确定", "OK");
             currentScript = ScriptFor(dialogue);
             owner.StartCoroutine(Speak(currentScript.At(currentScript.start)));
         }
@@ -302,6 +436,11 @@ namespace ESportsClub.Club
                     });
                     choice.GetComponentInChildren<TMP_Text>().text = node.options[option];
                 }
+                if (returnToRenewal != null)
+                {
+                    done.GetComponentInChildren<Text>(true).text = Localize("返回合同", "Back to contract");
+                    done.gameObject.SetActive(true);
+                }
                 yield break;
             }
 
@@ -314,25 +453,33 @@ namespace ESportsClub.Club
                 var contract = league.ContractAt(current.Member, league.TeamRelations.CurrentConcernDate);
                 text = string.Format(text, Money(contract.MonthlySalary), Money(current.Salary));
             }
-            yield return TypeLine(label, text);
-            if (node.next.Length != 0)
-                yield return Speak(currentScript.At(node.next[0]), answer);
-            else
+            if (answer >= 0 && node.next.Length == 0)
             {
-                if (answer >= 0 && (current.Kind switch
+                bool applied = current.Kind switch
                 {
                     Concern.Salary => league.TeamRelations.TryAnswerSalary(current, answer),
                     Concern.Teammate => league.TeamRelations.TryAnswerTeammate(current, answer),
                     _ => league.TeamRelations.TryAnswerAppearance(current, answer == 0)
-                }))
+                };
+                if (applied)
                     changed();
-                done.gameObject.SetActive(true);
+                else
+                    text = Localize("选手情况已变，本次答复未生效。", "The player's situation changed. Your reply was not applied.");
             }
+            yield return TypeLine(label, text);
+            if (node.next.Length != 0)
+                yield return Speak(currentScript.At(node.next[0]), answer);
+            else
+                done.gameObject.SetActive(true);
         }
 
         private void Reply(Transform row, Node node, int option)
         {
             var club = row.Find("Player2");
+            if (!IsOpen || !club.gameObject.activeInHierarchy || club.Find("communicate").gameObject.activeSelf)
+                return;
+            done.gameObject.SetActive(false);
+            done.GetComponentInChildren<Text>(true).text = Localize("确定", "OK");
             foreach (var choice in club.GetComponentsInChildren<Button>(true))
                 choice.gameObject.SetActive(false);
             var bubble = club.Find("communicate");

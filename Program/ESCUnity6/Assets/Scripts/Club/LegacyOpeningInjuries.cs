@@ -9,6 +9,7 @@ using static ESportsClub.Club.LegacyOpeningConfig;
 using Email = ESportsClub.Club.LegacyOpeningSettings.EmailType;
 using Member = ESportsClub.Club.LegacyOpeningLeague.LeagueMember;
 using Random = UnityEngine.Random;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 
 namespace ESportsClub.Club
 {
@@ -50,16 +51,18 @@ namespace ESportsClub.Club
 
             internal string Title => Type switch
             {
-                NoticeType.Deteriorated => "选手状态恶化",
-                NoticeType.Injured => "选手受伤",
-                _ => "选手伤病康复"
+                NoticeType.Deteriorated => Localize("选手状态恶化", "Player condition declined"),
+                NoticeType.Injured => Localize("选手受伤", "Player injured"),
+                _ => Localize("选手伤病康复", "Player recovered")
             };
 
             internal string Body => Type switch
             {
-                NoticeType.Deteriorated => $"{MemberName}的{(Channel == InjuryChannel.Mental ? "心理" : "生理")}状态恶化，请查看训练安排。",
-                NoticeType.Injured => $"{MemberName}出现{InjuryName}，训练和比赛能力受到影响。",
-                _ => $"{MemberName}已从{InjuryName}中康复。"
+                NoticeType.Deteriorated => Localize($"{MemberName}的{(Channel == InjuryChannel.Mental ? "心理" : "生理")}状态恶化，请查看训练安排。",
+                    $"{MemberName}'s {(Channel == InjuryChannel.Mental ? "mental" : "physical")} condition has declined. Review their training schedule."),
+                NoticeType.Injured => Localize($"{MemberName}出现{InjuryName}，训练和比赛能力受到影响。",
+                    $"{MemberName} is affected by {InjuryName.ToLowerInvariant()}. Training and match performance will suffer."),
+                _ => Localize($"{MemberName}已从{InjuryName}中康复。", $"{MemberName} has recovered from {InjuryName.ToLowerInvariant()}.")
             };
 
             internal Notice(DateTime day, int memberId, string name, NoticeType type, InjuryChannel channel, int injuryId) =>
@@ -122,6 +125,10 @@ namespace ESportsClub.Club
                 { "抑郁症", "焦虑症", "神经衰弱", "恐惧症", "心情压抑", "失去自信", "郁闷", "压力过大" };
             private static readonly string[] PhysicalNames =
                 { "手腕受伤", "手指受伤", "颈椎受伤", "腰椎受伤", "小感冒", "食物中毒", "肠胃炎", "疲劳过度" };
+            private static readonly string[] EnglishMental =
+                { "Depression", "Anxiety", "Neurasthenia", "Phobia", "Low mood", "Loss of confidence", "Frustration", "Excessive stress" };
+            private static readonly string[] EnglishPhysical =
+                { "Wrist injury", "Finger injury", "Neck injury", "Lower back injury", "Mild cold", "Food poisoning", "Gastroenteritis", "Exhaustion" };
 
             private readonly Band[] mental, physical;
             private readonly Injury[] mentalInjuries, physicalInjuries;
@@ -165,7 +172,8 @@ namespace ESportsClub.Club
             }
 
             internal float RecoveryMultiplier(Finance finance) => financeRecovery[(int)finance] * 0.5f;
-            internal string Name(InjuryChannel channel, int id) => (channel == InjuryChannel.Mental ? MentalNames : PhysicalNames)[id - 1];
+            internal string Name(InjuryChannel channel, int id) => (channel == InjuryChannel.Mental
+                ? (English ? EnglishMental : MentalNames) : (English ? EnglishPhysical : PhysicalNames))[id - 1];
             internal int Count(InjuryChannel channel) => InjuryTable(channel).Length;
             internal Injury Definition(InjuryChannel channel, int injuryId) => InjuryTable(channel)[injuryId - 1];
             internal float InjuryChance(InjuryChannel channel, float condition) => GetBands(channel)[BandIndex(channel, condition)].Chance;

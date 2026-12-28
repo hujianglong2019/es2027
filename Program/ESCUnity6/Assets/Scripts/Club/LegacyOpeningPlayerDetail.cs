@@ -1,8 +1,10 @@
 using System;
 using System.Globalization;
+using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 
 namespace ESportsClub.Club
 {
@@ -32,10 +34,13 @@ namespace ESportsClub.Club
         [SerializeField] private NationLabel[] nationLabels;
         [SerializeField] private string followersLabel, startingLabel, salaryFormat, valueLabel;
         private bool hasHeroes = true;
-        private Button contractListingButton;
-        private Text contractListingLabel, contractListingTip;
-        private LegacyOpeningLeague.LeagueMember listingMember;
-        private Action<LegacyOpeningLeague.LeagueMember> openListing;
+        private Button contractListingButton, contractRenewalButton, contractTerminationButton;
+        private Text contractListingLabel, contractRenewalLabel, contractListingTip, terminationLabel;
+        private GameObject contractCover;
+        private LegacyOpeningLeague.LeagueMember contractMember;
+        private Action<LegacyOpeningLeague.LeagueMember> openListing, openRenewal, openTermination;
+        private Action<int> openEmotion;
+        private int displayedMemberId;
 
         internal Button TutorialOverviewTab => overviewTab;
         internal Button TutorialAbilityTab => abilityTab;
@@ -56,6 +61,10 @@ namespace ESportsClub.Club
         internal void BindEdit(UnityEngine.Events.UnityAction open) => edit.onClick.AddListener(open);
         internal void SetEditVisible(bool visible) => edit.gameObject.SetActive(visible);
         internal void BindListing(Action<LegacyOpeningLeague.LeagueMember> handler) => openListing = handler;
+        internal void BindRenewal(Action<LegacyOpeningLeague.LeagueMember> handler) => openRenewal = handler;
+        internal void BindTermination(Action<LegacyOpeningLeague.LeagueMember> handler) => openTermination = handler;
+        internal void BindEmotion(Action<int> handler) => openEmotion = handler;
+        internal void ShowOverview() => ShowAbility(false);
 
         private void ShowAbility(bool show)
         {
@@ -75,22 +84,28 @@ namespace ESportsClub.Club
         internal void Show(LegacyOpeningLeague.LeagueMember member, LegacyOpeningLeague league,
             Func<string, string> positionLabel, DateTime date, bool retired = false)
         {
+            displayedMemberId = member.Id;
             var person = member.Draft.PlayerIdentity;
             heading.text = person.Nickname;
             fullName.text = person.Name;
             age.text = (date.Year - person.BirthDate.Year).ToString(CultureInfo.InvariantCulture);
-            birth.text = person.BirthDate.ToString("yyyy.M.d", CultureInfo.InvariantCulture);
+            birth.text = FormatDate(person.BirthDate);
+            birth.resizeTextForBestFit = true;
+            birth.resizeTextMinSize = 12;
+            birth.resizeTextMaxSize = birth.fontSize;
             int nation = Array.FindIndex(nationLabels, entry => entry.code == person.Nation);
             if (nation < 0)
                 throw new InvalidOperationException($"Missing original opening player nation '{person.Nation}'.");
-            LegacyRosterPortraits.TryFindNationFlag(person.Nation, out var flag);
-            nationFlag.sprite = flag;
-            nationRegion.text = nationLabels[nation].label + "," + person.Region;
-            fans.text = league.Endorsements.Fans(member, date).ToString("N0", CultureInfo.InvariantCulture) + " " + followersLabel;
+            LegacyRosterPortraits.ShowNationFlag(nationFlag, person.Nation);
+            nationRegion.text = LegacyRegionLabels.Origin(league.IdentityEditConfig.NationLabel(person.Nation,
+                nationLabels[nation].label), person.Nation, person.Region);
+            int fanCount = league.Endorsements.Fans(member, date);
+            fans.text = fanCount.ToString("N0", CultureInfo.InvariantCulture) + " " + Localize(followersLabel, fanCount == 1 ? "fan" : "fans");
             var state = new LegacyOpeningPlayerCardState(league, member, date, retired);
             retired = state.Retired;
-            lineup.text = retired ? "已退役" : state.Owned ? (state.Starter ? startingLabel : "替补") :
-                member.TeamId == 0 || member.TeamId == league.PlayerTeam.Id ? "自由选手" : "已转会";
+            lineup.text = retired ? Localize("已退役", "Retired") : state.Owned ?
+                (state.Starter ? Localize(startingLabel, "Starter") : Localize("替补", "Reserve")) :
+                member.TeamId == 0 || member.TeamId == league.PlayerTeam.Id ? Localize("自由选手", "Free agent") : Localize("已转会", "Transferred");
             face.Show(person.Figure, person.CustomFigure);
             for (int i = 0; i < positions.Length; i++)
             {
@@ -101,64 +116,126 @@ namespace ESportsClub.Club
             }
 
             var contract = state.Contract;
-            salaryAndExpiration.text = retired ? LegacyTitleGameSettings.FormatDate(date) + " 退役" :
-                string.Format(CultureInfo.InvariantCulture, salaryFormat,
+            salaryAndExpiration.text = retired ? FormatDate(date) + Localize(" 退役", " Retired") :
+                state.Confirmed && !state.Owned && member.TeamId == 0 ? Localize("无生效合同", "No active contract") :
+                string.Format(CultureInfo.InvariantCulture, Localize(salaryFormat, "{0} per month\nExpires {1}"),
                     Dollars(contract.MonthlySalary), LegacyTitleGameSettings.FormatDate(contract.EndDate));
             long valuation = retired ? league.RetiredMarketValue(member) : league.PlayerValuation(member, date, contract.PlayerValue);
-            playerValue.text = valueLabel + " " + Dollars(valuation);
+            playerValue.text = Localize(valueLabel, "Value") + " " + Dollars(valuation);
             if (state.Confirmed && state.Owned)
             {
                 if (state.PendingContract is { } pending)
-                    salaryAndExpiration.text += FormattableString.Invariant($"\n新合同 {LegacyTitleGameSettings.FormatDate(pending.StartDate)} 生效 · {Dollars(pending.MonthlySalary)}/月");
+                {
+                    string from = FormatDate(pending.PayrollStartAfter(contract));
+                    salaryAndExpiration.text += Localize($"\n{from} 起月薪 {Dollars(pending.MonthlySalary)}",
+                        $"\n{Dollars(pending.MonthlySalary)}/month from {from}");
+                }
                 else
-                    salaryAndExpiration.text += FormattableString.Invariant($"\n{LegacyTitleGameSettings.FormatDate(contract.RenewalWindowStart)} 起可协商续约");
+                    salaryAndExpiration.text += Localize($"\n{FormatDate(contract.RenewalWindowStart)} 起可协商续约",
+                        $"\nRenewals open {FormatDate(contract.RenewalWindowStart)}");
             }
             expiringSoon.SetActive(state.Expiring);
-            RefreshContractListing(member, league, date, state);
+            RefreshContractActions(member, league, date, state);
             status.Show(member.Draft, state.MoraleAdjustment);
-            status.ShowEmotion(state);
+            ShowEmotion(member.Id, state);
             overview.Show(member.Draft, league.RatingMagnification, league.GrowthRules);
             hasHeroes = league.GameType == LegacyOpeningConfig.Game.MOBA;
             ability.Show(member, league);
             ShowAbility(!abilityTab.interactable);
         }
 
-        private void RefreshContractListing(LegacyOpeningLeague.LeagueMember member, LegacyOpeningLeague league, DateTime day,
+        internal void RefreshEmotion(LegacyOpeningLeague league, DateTime date)
+        {
+            var member = league.AllPlayerMembers.FirstOrDefault(player => player.Id == displayedMemberId);
+            if (member == null)
+                return;
+            var state = new LegacyOpeningPlayerCardState(league, member, date);
+            status.ShowMorale(member.Draft, state.MoraleAdjustment);
+            ShowEmotion(member.Id, state);
+        }
+
+        private void ShowEmotion(int memberId, LegacyOpeningPlayerCardState state) =>
+            status.ShowEmotion(state, state.Confirmed && state.Owned && openEmotion != null
+                ? () => openEmotion(memberId)
+                : null);
+
+        private void RefreshContractActions(LegacyOpeningLeague.LeagueMember member, LegacyOpeningLeague league, DateTime day,
             LegacyOpeningPlayerCardState state)
         {
-            var contract = salaryAndExpiration.transform.parent;
-            bool canOpen = state.Confirmed && state.Owned && openListing != null;
-            if ((state.Listed || canOpen) && contractListingTip == null)
+            // team_init retains the original contractSelf controls, including the expiry glow.
+            if (contractRenewalButton == null)
             {
-                contractListingTip = Instantiate(Resources.Load<GameObject>("UI/Club/player_contract_listing_tip"), contract, false)
-                    .GetComponent<Text>();
+                var contract = salaryAndExpiration.transform.parent;
+                contractCover = contract.parent.Find("Cover").gameObject;
+                expiringSoon.GetComponent<Image>().raycastTarget = false;
+                contractListingTip = contract.Find("listingTip").GetComponent<Text>();
                 contractListingTip.font = salaryAndExpiration.font;
-                contractListingTip.text = "挂牌中";
+                contractListingButton = contract.Find("btnSell").GetComponent<Button>();
+                contractRenewalButton = contract.Find("btnRenewal").GetComponent<Button>();
+                contractListingLabel = FitLabel(contractListingButton);
+                contractRenewalLabel = FitLabel(contractRenewalButton);
+                contractTerminationButton = contract.Find("btnTerminate").GetComponent<Button>();
+                terminationLabel = FitLabel(contractTerminationButton);
+                contractTerminationButton.onClick.AddListener(() =>
+                {
+                    if (contractTerminationButton.isActiveAndEnabled && contractTerminationButton.IsInteractable())
+                        openTermination?.Invoke(contractMember);
+                });
+                contractListingButton.onClick.AddListener(() =>
+                {
+                    if (contractListingButton.isActiveAndEnabled && contractListingButton.IsInteractable())
+                        openListing?.Invoke(contractMember);
+                });
+                contractRenewalButton.onClick.AddListener(() =>
+                {
+                    if (contractRenewalButton.isActiveAndEnabled && contractRenewalButton.IsInteractable())
+                        openRenewal?.Invoke(contractMember);
+                });
+                salaryAndExpiration.resizeTextMaxSize = salaryAndExpiration.fontSize;
+                salaryAndExpiration.resizeTextMinSize = 12;
+                salaryAndExpiration.resizeTextForBestFit = true;
             }
-            if (contractListingTip != null)
-                contractListingTip.gameObject.SetActive(state.Listed);
+            contractMember = state.Confirmed && state.Owned ? member : null;
+            contractListingTip.text = Localize("挂牌中", "Listed");
+            contractListingTip.gameObject.SetActive(state.Listed);
+            bool listing = contractMember != null && openListing != null;
+            bool renewal = contractMember != null && openRenewal != null;
+            bool termination = contractMember != null && openTermination != null;
+            // The team setup overlay intercepts clicks across the entire row.
+            contractCover.SetActive(!listing && !renewal && !termination);
+            contractListingButton.gameObject.SetActive(listing);
+            contractListingButton.interactable = listing && league.OutgoingListingBlock(member, day).Length == 0;
+            contractListingLabel.text = state.Listed ? Localize("撤销挂牌", "Withdraw listing") : Localize("挂牌出售", "List for transfer");
+            contractRenewalButton.gameObject.SetActive(renewal);
+            contractRenewalButton.interactable = renewal;
+            contractRenewalLabel.text = state.PendingContract != null ? Localize("查看新合同", "New contract") :
+                state.Expiring ? Localize("协商续约", "Renew contract") : Localize("查看现合同", "Current contract");
+            contractTerminationButton.gameObject.SetActive(termination);
+            contractTerminationButton.interactable = termination;
+            terminationLabel.text = Localize("解约", "Terminate");
 
-            if (canOpen && contractListingButton == null)
+            Text FitLabel(Button button)
             {
-                contractListingButton = Instantiate(Resources.Load<GameObject>("UI/Club/player_contract_listing_button"), contract, false)
-                    .GetComponent<Button>();
-                contractListingLabel = contractListingButton.GetComponentInChildren<Text>(true);
-                contractListingLabel.font = salaryAndExpiration.font;
-                contractListingButton.onClick.AddListener(() => openListing?.Invoke(listingMember));
+                var label = button.GetComponentInChildren<Text>(true);
+                label.font = salaryAndExpiration.font;
+                label.resizeTextMaxSize = label.fontSize;
+                label.resizeTextMinSize = 12;
+                label.resizeTextForBestFit = true;
+                return label;
             }
-            if (contractListingButton == null)
-                return;
-            contractListingButton.gameObject.SetActive(canOpen);
-            if (!canOpen)
-                return;
-
-            listingMember = member;
-            contractListingButton.interactable = league.OutgoingListingBlock(member, day).Length == 0;
-            contractListingLabel.text = state.Listed ? "撤销挂牌" : "挂牌出售";
         }
 
         internal void SetPlayerClub(LegacyOpeningLeague.LeagueTeam club, Color[] badgePalette) =>
             badge.ShowNamedBadge(club.Name, club.BadgeFigure, badgePalette);
+
+        internal void SetMatchTeam(LegacyOpeningLeague.LeagueTeam team, Color[] palette, string competition, bool starter)
+        {
+            SetPlayerClub(team, palette);
+            leagueName.text = competition;
+            lineup.text = starter ? Localize(startingLabel, "Starter") : Localize("替补", "Reserve");
+            scroll.StopMovement();
+            scroll.verticalNormalizedPosition = 1;
+        }
 
         internal void SetClubAndLeague(LegacyOpeningLeague.ClubIdentity club, string competition, Color[] badgePalette)
         {

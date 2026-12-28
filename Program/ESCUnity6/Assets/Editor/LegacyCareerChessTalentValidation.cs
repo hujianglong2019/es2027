@@ -13,6 +13,15 @@ namespace ESportsClub.Editor
 
         public static void Run()
         {
+            LegacyCareerPracticeMatchValidation.RunStarterTalents();
+            CheckTalentCaptions();
+            CheckSkillMatchups();
+            CheckHeroLinks();
+            CheckGoldBonuses();
+            CheckAreaPreview();
+            CheckRetreatAfterTalent();
+            CheckDangerExit();
+            CheckTowerExit();
             CheckDefense();
             CheckCoachDefense();
             CheckActionLossAndReserve();
@@ -30,6 +39,199 @@ namespace ESportsClub.Editor
             Debug.Log("Original FFG, CrazyPink, ACGame, IBOX and LG chess talents passed, including defence, action effects, kill reset and the coach relation talent.");
         }
 
+        private static void CheckSkillMatchups()
+        {
+            // Same AD/AP tag, different skill types and vice versa. Neither attacker has a link with hero 14.
+            foreach (var (attack, defense, factor) in new[]
+            {
+                (301u, 101u, 1.2f), (101u, 201u, 1.2f), (201u, 301u, 1.2f),
+                (102u, 301u, .9f), (202u, 102u, .9f), (302u, 201u, .9f),
+                (101u, 102u, 1f), (201u, 402u, 1f), (401u, 301u, 1f), (402u, 901u, 1f),
+                (102u, 901u, 1.2f), (201u, 901u, 1.2f), (301u, 901u, 1.2f), (901u, 301u, 1f)
+            })
+            {
+                bool magic = attack % 2 == 0;
+                var fight = new Fixture(Player(magic ? 1 : 4, 0, attack: attack), Player(14, 0, attack: defense));
+                fight.ArrangeAdjacent(Vector2Int.right);
+                fight.Activate(0);
+                var caster = fight.Piece(0);
+                var target = fight.Piece(1);
+                float power = attack == 901 ? 5 * (Stat(caster, 1) + Stat(caster, 2)) :
+                    Stat(caster, magic ? 2 : 1) * (attack is 401 or 402 ? 2.5f : 5.5f);
+                float expected = power * factor * 100 / (100 + Stat(target, magic ? 4 : 3));
+                Require(expected > 0 && fight.Board.TryAttack(target.Location) && fight.Board.LastAttack.SkillId == attack &&
+                    Mathf.Abs(fight.Board.LastAttack.Damage - expected) < .001f,
+                    $"Skill {attack} against {defense} must use its own power and matchup multiplier {factor}.");
+            }
+        }
+
+        private static void CheckHeroLinks()
+        {
+            // Hero 16 gains penetration from 5. Hero 14 gains armor from 29.
+            var fight = new Fixture(Player(16, 0), Player(14, 0), Player(5, 0, 1), Player(29, 0, 1));
+            var (target, origin) = fight.AdjacentPair(Vector2Int.right);
+            var spare = fight.GroundCells.Where(cell => cell != target && cell != origin).Take(2).ToArray();
+            fight.Place(0, origin);
+            fight.Place(1, spare[0]);
+            fight.Place(2, target);
+            fight.Place(3, spare[1]);
+            fight.Activate(0);
+            float armor = Stat(fight.Piece(2), 3);
+            float pierce = Stat(fight.Piece(0), 5) + .08f;
+            float power = Stat(fight.Piece(0), 1) * 2.5f; // Skill 401 uses B6 at zero stars.
+            Require(Mathf.Approximately(Read(fight, 2, 3), armor + 40) &&
+                Mathf.Approximately(Read(fight, 0, 5), pierce) && fight.Random.Floats == 0,
+                "Inspecting the two active hero links must not draw random numbers.");
+            Require(fight.Board.TryAttack(target) && Mathf.Abs(fight.Board.LastAttack.Damage -
+                power * 100 / (100 + (armor + 40) * (1 - pierce))) < .001f,
+                "The live attack must apply both armor and penetration once.");
+            fight.Place(2, spare[1]);
+            fight.Place(3, target);
+            fight.Health(3, 1);
+            fight.Activate(0);
+            Require(fight.Board.TryAttack(target) && fight.Board.LastAttack.Killed &&
+                Mathf.Approximately(Read(fight, 2, 3), armor),
+                "Killing hero 29 must immediately remove hero 14's armor bonus.");
+
+            var linked = new Fixture(Player(4, 0), Player(15, 0), Player(26, 0, 1));
+            var pair = linked.AdjacentPair(Vector2Int.right);
+            linked.Place(0, pair.Origin);
+            linked.Place(1, linked.GroundCells.First(cell => cell != pair.Origin && cell != pair.Target));
+            linked.Place(2, pair.Target);
+            linked.Activate(0);
+            float ad = Stat(linked.Piece(0), 1);
+            float defense = Stat(linked.Piece(2), 3);
+            Require(Mathf.Approximately(Read(linked, 0, 1), ad + 16 - 10) &&
+                linked.Board.TryAttack(pair.Target) &&
+                Mathf.Abs(linked.Board.LastAttack.Damage - ad * 2.5f * 100 / (100 + defense)) < .001f,
+                "The panel combines ally and enemy links. The original basic skill reads base AD.");
+        }
+
+        private static void CheckGoldBonuses()
+        {
+            // The killer gets 250 plus 100 participation gold. XP is applied first.
+            var fight = new Fixture(Player(4, 0, gold: 650), Player(14, 0), otherEnemy: Player(15, 0, 1));
+            var pair = fight.AdjacentPair(Vector2Int.right);
+            var spare = fight.GroundCells.First(cell => cell != pair.Origin && cell != pair.Target);
+            fight.Place(0, pair.Origin);
+            fight.Place(1, pair.Target);
+            fight.Place(2, spare);
+            fight.Health(1, 1);
+            fight.Activate(0);
+            Require(Mathf.Approximately(Read(fight, 0, 1), Stat(fight.Piece(0), 1) + 12 - 10) &&
+                fight.Board.TryAttack(pair.Target) && fight.Board.LastAttack.Killed,
+                "Entry gold must apply before the first hit.");
+            fight.Place(1, spare);
+            fight.Place(2, pair.Target);
+            fight.Activate(0);
+            float ad = Stat(fight.Piece(0), 1) + 12 + 9;
+            float defense = Stat(fight.Piece(2), 3);
+            Require(Mathf.Approximately(Read(fight, 0, 1), ad - 10) &&
+                fight.Board.TryAttack(pair.Target) &&
+                Mathf.Abs(fight.Board.LastAttack.Damage - ad * 2.5f * 100 / (100 + defense)) < .001f,
+                "At exactly 1000 gold the next hit must use both steps once, without the panel-only enemy penalty.");
+
+            var hp = new Fixture(Player(4, 0, gold: 1650), Player(14, 0), otherEnemy: Player(15, 0, 1));
+            hp.Place(0, pair.Origin);
+            hp.Place(1, pair.Target);
+            hp.Place(2, spare);
+            hp.Health(1, 1);
+            hp.Activate(0);
+            Require(hp.Board.TryAttack(pair.Target) && hp.Board.LastAttack.Killed &&
+                Mathf.Approximately(hp.Piece(0).MaximumHealth, Stat(hp.Piece(0), 0)),
+                "Crossing the HP step after a level-up must not heal or change the active HP pool.");
+            hp.Place(1, spare);
+            hp.Place(2, pair.Target);
+            hp.Health(2, 1);
+            hp.Activate(0);
+            Require(hp.Board.TryAttack(pair.Target) && hp.Board.LastAttack.Killed &&
+                Mathf.Approximately(hp.Piece(0).MaximumHealth, Stat(hp.Piece(0), 0) + 288),
+                "The next level must incorporate the prior HP step once.");
+
+            var pen = new Fixture(Player(1, 0, gold: 8000), Player(14, 0));
+            Require(Read(pen, 0, 6) == 1 && Mathf.Approximately(Read(pen, 0, 2), Stat(pen.Piece(0), 2) + 58),
+                "Hero 1's raw penetration must cap at 100% while both AP steps stack.");
+            foreach (int id in new[] { 23, 29 })
+            {
+                var flat = new Fixture(Player(id, 0, gold: 2000), Player(14, 0));
+                Require(Mathf.Approximately(Read(flat, 0, 1), Stat(flat.Piece(0), 1) + .07f) &&
+                    Mathf.Approximately(Read(flat, 0, 5), Stat(flat.Piece(0), 5)),
+                    "The first gold step targets AD, despite the original penetration caption.");
+            }
+        }
+
+        private static float Read(Fixture fixture, int index, int ability)
+        {
+            object stats = typeof(LegacyCareerChessBoard).GetMethod("InspectCombat", Instance)
+                .Invoke(fixture.Board, new object[] { fixture.Piece(index) });
+            return (float)stats.GetType().GetField("Item" + ability).GetValue(stats);
+        }
+
+        private static void CheckTalentCaptions()
+        {
+            const string key = "ESC2027.Language";
+            bool had = PlayerPrefs.HasKey(key);
+            int previous = PlayerPrefs.GetInt(key);
+            try
+            {
+                var type = typeof(LegacyCareerChessBoard).Assembly.GetType("ESportsClub.Club.LegacyPlayerCareerDraftRules+Talent", true);
+                var talent = Activator.CreateInstance(type, true);
+                var id = type.GetField("id", Instance);
+                var name = type.GetField("name", Instance);
+                var caption = type.GetProperty("DisplayName", Instance);
+                var characters = type.GetField("characters", Instance);
+                var requirement = type.Assembly.GetType("ESportsClub.Club.LegacyPlayerCareer", true)
+                    .GetMethod("TalentRequirement", BindingFlags.Static | BindingFlags.NonPublic);
+                string Describe(params int[] classes)
+                {
+                    characters.SetValue(talent, classes);
+                    return (string)requirement.Invoke(null, new[] { talent });
+                }
+                var inspect = type.Assembly.GetType("ESportsClub.Club.LegacyCareerPracticeEncounterView", true)
+                    .GetMethod("TalentText", BindingFlags.Static | BindingFlags.NonPublic);
+                string Preview(LegacyCareerChessParticipant actor) => (string)inspect.Invoke(null, new object[] { actor });
+                PlayerPrefs.SetInt(key, 1);
+                string manual = Preview(Player(3, 40001, reserve: 10));
+                string automatic = Preview(Player(3, 40001, isManual: false, reserve: 10));
+                Require(manual.Contains("Enemies around the target") && manual.Contains("Range 2.5 tiles · Radius 1.5 tiles") &&
+                    manual.Contains("Spirit cost 50") && !manual.Contains("reserve") && !manual.Contains("Not enough") &&
+                    automatic.Contains("Auto reserve 10 spirit") && automatic.Contains("Not enough spirit available") &&
+                    Preview(Player(3, 0)) == "No talent equipped",
+                    "The pre-battle comparison must distinguish manual range, AI spirit reserve and empty talent slots.");
+                Require(Describe(0) == "" && Describe(6) == "Requires Support" &&
+                    Describe(4, 0, 6, 4) == "Requires Tank + Support",
+                    "All required hero classes must be visible once. Zero is unrestricted.");
+                PlayerPrefs.SetInt(key, 0);
+                Require(Preview(Player(3, 40001)).Contains("射程 2.5 格 · 半径 1.5 格") &&
+                    Preview(Player(3, 50004)).Contains("全体友方 · 全场") &&
+                    Preview(Player(3, 0)) == "未装备天赋", "Chinese inspection must use the same area and global target rules.");
+                Require(Describe() == "" && Describe(6) == "需要辅助英雄" && Describe(4, 0, 6, 4) == "需要坦克和辅助英雄",
+                    "Changing the class labels must keep the original conjunctive requirements.");
+                foreach (int value in new[] { 5004, 50004, 30003, 10010, 40009, 20006, 15001, 15301, 15302, 19001,
+                    25201, 25202, 25401, 29001, 29002, 29003, 35301, 45301, 45401, 49001, 55301, 55401, 59001 })
+                {
+                    id.SetValue(talent, value);
+                    name.SetValue(talent, "原文");
+                    PlayerPrefs.SetInt(key, 1);
+                    string translated = (string)caption.GetValue(talent);
+                    Require(!string.IsNullOrEmpty(translated) && translated.All(letter => letter < 128) &&
+                        (value is not (5004 or 50004) || translated == "Quiet Song"), "Missing English talent name.");
+                    PlayerPrefs.SetInt(key, 0);
+                    Require((string)caption.GetValue(talent) == "原文" && (int)id.GetValue(talent) == value,
+                        "Switching languages must preserve the original talent name and ID.");
+                }
+            }
+            finally
+            {
+                if (had) PlayerPrefs.SetInt(key, previous);
+                else PlayerPrefs.DeleteKey(key);
+            }
+        }
+
+        private static IList PreviewEffects(Fixture fixture, uint id) =>
+            (IList)typeof(LegacyCareerChessBoard).GetMethod("PreviewTalentEffects", Instance)
+                .Invoke(fixture.Board, new object[] { 0, id });
+
         private static void CheckRelationshipTalents()
         {
             uint[] restored = { 10002, 10003, 10004, 10005, 10010, 20002, 20003, 20005, 20006, 20007,
@@ -41,6 +243,16 @@ namespace ESportsClub.Editor
                 var test = new Fixture(Player(hero, id), Player(14, 0));
                 test.ArrangeAdjacent(Vector2Int.right);
                 test.Activate(0);
+                int rolls = test.Random.Floats;
+                var preview = PreviewEffects(test, id);
+                var catalog = (IList)typeof(LegacyCareerChessBoard)
+                    .GetMethod("PreviewHeroTalent", BindingFlags.Static | BindingFlags.NonPublic)
+                    .Invoke(null, new object[] { hero, 1, id });
+                Require(catalog.Cast<object>().SequenceEqual(preview.Cast<object>()),
+                    $"Talent {id} must show the same values in preparation and on a level-one board without gold or techniques.");
+                Require(preview.Count > 0 && (id != 10010 || preview.Count == 5) &&
+                    test.Random.Floats == rolls && test.Board.LastTalent == null && test.Piece(0).Spirit == 50,
+                    $"Relationship talent {id} must preview all effects without committing a cast.");
                 int cost = id == 40009 ? 15 : 50;
                 Vector2Int target = id is 30002 or 30004 or 30005 or 50007 ? test.Piece(0).Location : test.Piece(1).Location;
                 Require(test.Board.GetLegalTalentTargets().Contains(target) && test.Board.TryUseTalent(target) &&
@@ -72,9 +284,19 @@ namespace ESportsClub.Editor
             var shield = new Fixture(Player(14, 30002), Player(4, 0));
             shield.ArrangeAdjacent(Vector2Int.right);
             shield.Activate(0);
-            Require(shield.Board.TryUseTalent(shield.Piece(0).Location) &&
-                    shield.Absorb(0, 4, false) == 4 && shield.Absorb(0, 1, true) == 0 &&
-                    shield.Absorb(0, 1, true) == 1 && shield.Absorb(0, 5, true) == 5,
+            float? RemainingShield()
+            {
+                var effects = (IEnumerable)typeof(LegacyCareerChessBoard).GetMethod("InspectEffects", Instance)
+                    .Invoke(shield.Board, new object[] { 0 });
+                foreach (object effect in effects)
+                    if (effect.GetType().GetField("Item1").GetValue(effect).ToString() == "MagicShield")
+                        return (float)effect.GetType().GetField("Item3").GetValue(effect);
+                return null;
+            }
+            Require(shield.Board.TryUseTalent(shield.Piece(0).Location) && RemainingShield() == 2 &&
+                    shield.Absorb(0, 4, false) == 4 && RemainingShield() == 2 &&
+                    shield.Absorb(0, 1, true) == 0 && RemainingShield() == 1 &&
+                    shield.Absorb(0, 1, true) == 1 && RemainingShield() == null && shield.Absorb(0, 5, true) == 5,
                 "30002 must preserve the release's magic-only capacity of two and its equality branch.");
 
             var support = new Fixture(Player(9, 50005), Player(14, 0), otherEnemy: Player(4, 0, slot: 1));
@@ -83,6 +305,10 @@ namespace ESportsClub.Editor
             support.Activate(0);
             support.Action(1, 66);
             support.Action(2, 72);
+            Require(support.Board.PreviewTalentTargets(support.Piece(2).Location).Count == 0 &&
+                support.Board.PreviewTalentTargets(support.Piece(1).Location)
+                    .SequenceEqual(new[] { support.Piece(1).Location, support.Piece(2).Location }) &&
+                support.Random.Floats == 0, "50005 must distinguish the nearby cast target from the global effect.");
             Require(!support.Board.GetLegalTalentTargets().Contains(support.Piece(2).Location) &&
                 !support.Board.TryUseTalent(support.Piece(2).Location), "50005 requires an in-range manual target to start the cast.");
             Require(support.Board.TryUseTalent(support.Piece(1).Location) &&
@@ -92,12 +318,211 @@ namespace ESportsClub.Editor
             Debug.Log("Original relationship chess talents passed: 25 new casts, targeted movement lock, death reset, typed shields, and all-enemy action loss.");
         }
 
+        private static void CheckAreaPreview()
+        {
+            var test = new Fixture(Player(3, 40001), Player(14, 0), Player(9, 0, slot: 1), Player(4, 0, slot: 1));
+            // The second enemy is outside the cast range but inside the area. An adjacent ally is excluded.
+            var center = test.GroundCells.First(cell => test.Ground(cell - 2 * Vector2Int.right) &&
+                test.Ground(cell + Vector2Int.right) && test.Ground(cell + Vector2Int.up));
+            var outer = center + Vector2Int.right;
+            test.Place(0, center - 2 * Vector2Int.right);
+            test.Place(1, center + Vector2Int.up);
+            test.Place(2, center);
+            test.Place(3, outer);
+            test.Activate(0);
+            test.Health(2, 5000);
+            test.Health(3, 5000);
+            test.Action(2, 66);
+            test.Action(3, 72);
+            var board = test.Board;
+            var preview = board.PreviewTalentTargets(center);
+            Require(board.GetLegalTalentTargets().SequenceEqual(new[] { center }) &&
+                preview.SequenceEqual(new[] { center, outer }) && board.PreviewTalentTargets(outer).Count == 0 &&
+                board.PreviewTalentTargets(test.Piece(1).Location).Count == 0 &&
+                board.PreviewTalentTargets(center).SequenceEqual(preview) && !board.TryUseTalent(outer) &&
+                board.LastTalent == null && test.Random.Floats == 0 && test.Random.Integers == 0 &&
+                test.Piece(0).Spirit == 50 && test.Piece(2).ActionValue == 66 && test.Piece(3).Health == 5000,
+                "Hover and rejected clicks must leave spirit, rolls, health and action untouched.");
+            Require(board.TryUseTalent(center) && board.LastTalent.Targets.SequenceEqual(preview) &&
+                test.Piece(0).Spirit == 0 && test.Piece(2).ActionValue == 46 && test.Piece(3).ActionValue == 52 &&
+                test.Random.Floats == 4 && board.PreviewTalentTargets(center).Count == 0,
+                "40001 must apply once to exactly the previewed recipients and clear the selection.");
+        }
+
+        // Two manual survivors must leave independently after an actual finishing hit.
+        internal static LegacyCareerChessBoard ClearedGank(bool quickPass = false)
+        {
+            var test = new Fixture(Player(4, 0, isManual: !quickPass), Player(14, 0, isManual: !quickPass),
+                Player(23, 0, 1, isManual: !quickPass), kind: LegacyCareerChessEventKind.Gank, quickPass: quickPass);
+            var board = test.Board;
+            int x = board.Capture().Width - 2;
+            var edge = test.GroundCells.Where(cell => cell.x == x && test.Ground(cell + Vector2Int.left) &&
+                test.Ground(cell + Vector2Int.right)).Take(2).ToArray();
+            Require(edge.Length == 2, "Two unblocked exits are required for the gank.");
+            test.Place(0, edge[0]);
+            test.Place(1, edge[1]);
+            test.Place(2, edge[0] + Vector2Int.right);
+            test.Health(2, 1);
+            test.Activate(0);
+            if (quickPass)
+            {
+                Require(board.InDanger(edge[0]) && board.TryAutoTurn() &&
+                    board.Outcome is { WinnerSide: 0, AttackerEscaped: false } &&
+                    board.LastAttack.Killed && !board.ClearingDanger && !board.TryAutoTurn(),
+                    "Quick resolution must end at the actual kill without another tower or exit turn.");
+                return board;
+            }
+            Require(!board.ClearingDanger && !board.GetExitMove().HasValue &&
+                board.TryAttack(test.Piece(2).Location) && board.LastAttack.Killed &&
+                board.ClearingDanger && board.Outcome == null, "Clearing defenders in their zone must not settle yet.");
+            test.Activate(1);
+            return board;
+        }
+
+        internal static LegacyCareerChessBoard TowerTurn()
+        {
+            var test = new Fixture(Player(4, 0), Player(14, 0), kind: LegacyCareerChessEventKind.Duel, tower: true);
+            var board = test.Board;
+            var edge = test.GroundCells.First(cell => board.InTowerRange(cell) &&
+                test.Ground(cell + Vector2Int.left) && !board.InDanger(cell + Vector2Int.left));
+            test.Place(0, edge);
+            test.Place(1, test.GroundCells.First(cell => cell != edge && board.InTowerRange(cell)));
+            test.Activate(0);
+            return board;
+        }
+
+        private static void CheckTowerExit()
+        {
+            var board = TowerTurn();
+            var start = board.Capture().ActivePiece;
+            var begin = typeof(LegacyCareerChessBoard).GetMethod("BeginRecording", Instance);
+            var capture = typeof(LegacyCareerChessBoard).GetMethod("CaptureCommands", Instance);
+            Require((bool)begin.Invoke(board, new object[] { null }) && board.LastAttack is { IsTower: true } &&
+                board.TowerTargetIndex == 0 && board.TowerActionValue == 0 && !board.ClearingDanger,
+                "The tower must reload after firing at the manual attacker.");
+            var exit = board.GetTowerExitMove();
+            Require(exit.HasValue && !board.InDanger(exit.Value) && board.TryMove(exit.Value) &&
+                board.TowerTargetIndex == -1 && !board.GetTowerExitMove().HasValue && board.CanUndoMove,
+                "Leaving range during combat must clear the preview without ending the turn.");
+            var moves = (Array)capture.Invoke(board, null);
+            var restored = TowerTurn();
+            Require(moves.Length == 1 && (bool)begin.Invoke(restored, new object[] { moves }) &&
+                restored.TowerTargetIndex == -1 && restored.Capture().ActivePiece.Location == exit.Value &&
+                restored.TryUndoMove() && restored.TowerTargetIndex == 0 && restored.GetTowerExitMove() == exit &&
+                restored.Capture().ActivePiece.Health == start.Health && restored.TowerActionValue == 0,
+                "Replaying the move and undoing it must restore the target without firing a second shot.");
+
+            var pair = new Fixture(Player(4, 0), Player(14, 0), Player(5, 0, 1),
+                kind: LegacyCareerChessEventKind.Gank, tower: true);
+            var gank = pair.Board;
+            var edge = pair.GroundCells.First(cell => gank.InTowerRange(cell) &&
+                pair.Ground(cell + Vector2Int.left) && !gank.InDanger(cell + Vector2Int.left));
+            pair.Place(0, edge);
+            var outside = pair.GroundCells.Where(cell => !gank.InDanger(cell) && cell != edge + Vector2Int.left).Take(2).ToArray();
+            pair.Place(1, outside[0]);
+            pair.Place(2, outside[1]);
+            pair.Activate(0);
+            pair.Place(1, pair.GroundCells.First(cell => cell != edge && gank.InTowerRange(cell)));
+            Require(gank.TowerTargetIndex == 0 && gank.GetTowerExitMove() is Vector2Int escape &&
+                gank.TryMove(escape) && gank.TowerTargetIndex == 1 && gank.TryUndoMove() && gank.TowerTargetIndex == 0,
+                "Previewing a handoff to another attacker must not replace the original lock on undo.");
+        }
+
+        private static void CheckDangerExit()
+        {
+            ClearedGank(quickPass: true);
+            var board = ClearedGank();
+            var origin = board.Capture().ActivePiece.Location;
+            var exit = board.GetExitMove();
+            Require(exit == origin + Vector2Int.left && board.GetLegalMoves().Contains(exit.Value) &&
+                board.TryMove(exit.Value) && board.ClearingDanger && board.CanUndoMove && !board.GetExitMove().HasValue &&
+                board.TryUndoMove() && board.GetExitMove() == exit && board.TryMove(exit.Value) && board.EndTurn(),
+                "The first survivor needs a legal, undoable move without ending the encounter.");
+            for (int i = 0; i < 10 && board.Capture().ActivePiece == null; i++)
+                board.Advance(1f);
+            var last = board.GetExitMove();
+            Require(board.Capture().ActiveIndex == 0 && last.HasValue && board.TryMove(last.Value) &&
+                board.Outcome is { WinnerSide: 0, AttackerEscaped: false } result &&
+                result.Participants[0].Kills == 1 && result.Participants[0].Gold == 350 &&
+                result.Participants[0].SpiritChange == 20 && result.Participants[1].StressChange == 0 &&
+                !board.ClearingDanger && !board.TryUndoMove() && !board.TryRetreat(0),
+                "Only the last exit wins, preserving kill rewards without a retreat penalty.");
+            var underTower = new Fixture(Player(4, 0), Player(14, 0),
+                kind: LegacyCareerChessEventKind.Duel, tower: true);
+            var duel = underTower.Board;
+            var back = underTower.GroundCells.First(cell => cell.x == 11 && duel.InTowerRange(cell) &&
+                underTower.Ground(cell + Vector2Int.up) && cell.y is 3 or 4);
+            underTower.Place(0, back);
+            underTower.Place(1, back + Vector2Int.up);
+            underTower.Health(1, 1);
+            underTower.Activate(0);
+            Require(duel.LastAttack is { IsTower: true } && duel.TryAttack(underTower.Piece(1).Location) &&
+                duel.ClearingDanger, "Taking tower damage and killing the defender must not bypass the exit.");
+            underTower.Activate(0);
+            Require(duel.GetExitMove() is Vector2Int first && duel.InDanger(first) && duel.TryMove(first) &&
+                duel.ClearingDanger && duel.CanUndoMove && duel.EndTurn(),
+                "The tower blocks a direct exit. The first move must not settle the duel.");
+            for (int turn = 0; turn < 8 && !duel.IsComplete; turn++)
+            {
+                underTower.Activate(0);
+                Require(duel.GetExitMove() is Vector2Int next && duel.TryMove(next) && (duel.IsComplete || duel.EndTurn()),
+                    "The next move must continue around the tower.");
+            }
+            Require(duel.Outcome is { WinnerSide: 0, AttackerEscaped: false } win &&
+                win.Participants[0].SpiritChange == 30 && win.Participants[1].StressChange == 20,
+                "The duel must use the normal win rewards after leaving both zones.");
+            foreach (int side in new[] { 0, 1 })
+            {
+                var tower = new LegacyCareerChessBoard(new System.Random(1729), new LegacyCareerChessEventInput(
+                    LegacyCareerChessEventKind.Duel, side, 0, new[] { Player(14, 0) }, new[] { Player(4, 0) },
+                    defenderHasTower: true));
+                int column = side == 0 ? 8 : 4;
+                Require(tower.InTowerRange(new Vector2Int(column, 2)) &&
+                    !tower.InTowerRange(new Vector2Int(column, 1)) &&
+                    tower.InDefenderZone(new Vector2Int(side == 0 ? 10 : 1, 0)) &&
+                    !tower.InDefenderZone(new Vector2Int(column, 2)), "Tower and safe zone must follow the attacking side.");
+            }
+        }
+
+        private static void CheckRetreatAfterTalent()
+        {
+            var duel = new Fixture(Player(14, 0), Player(4, 0), kind: LegacyCareerChessEventKind.Duel);
+            duel.Activate(0);
+            Require(duel.Board.TryRetreat(0) && duel.Board.Outcome.AttackerEscaped &&
+                duel.Board.Outcome.Participants.All(result => result.StressChange == 0 && result.SpiritChange == 0),
+                "Conceding a duel must not award gank morale or kill bonuses.");
+
+            var team = new Fixture(Player(14, 0), Player(4, 0));
+            team.Activate(0);
+            Require(team.Board.GetRetreatBlocker(0) == LegacyCareerChessRetreatBlocker.Teamfight &&
+                !team.Board.TryRetreat(0) && team.Board.Capture().ActiveIndex == 0, "A teamfight cannot be conceded.");
+
+            var test = new Fixture(Player(14, 30001), Player(4, 0), kind: LegacyCareerChessEventKind.Gank);
+            test.ArrangeAdjacent(Vector2Int.right);
+            test.Activate(0);
+            Require(test.Board.TryUseTalent(test.Piece(0).Location), "Cast the original defensive talent before retreating.");
+            test.Activate(1);
+            Require(!test.Board.TryRetreat(1) && test.Board.TryAttack(test.Piece(0).Location) &&
+                test.Board.LastAttack.Hit && test.Piece(0).SafeRounds == 0, "An enemy hit must reset the no-damage counter.");
+            test.Activate(0);
+            Require(test.Piece(0).SafeRounds == 1 && test.Board.GetRetreatBlocker(0) == LegacyCareerChessRetreatBlocker.RecentlyHurt &&
+                !test.Board.TryRetreat(0) && test.Board.EndTurn(), "The first action after taking damage cannot be used to escape.");
+            test.Activate(0);
+            float health = test.Piece(0).Health;
+            Require(test.Piece(0).SafeRounds == 2 && test.Board.TryRetreat(0) && !test.Board.TryRetreat(0) &&
+                test.Board.Outcome is { AttackerEscaped: true, WinnerSide: 1 } outcome &&
+                outcome.Participants[0].Health == health && outcome.Participants[0].StressChange == 20 &&
+                outcome.Participants[0].SpiritChange == -50 && outcome.Participants[1].SpiritChange == 20,
+                "A single gank retreat must preserve damage and talent spending and settle both sides once.");
+        }
+
         private static void CheckDefense()
         {
             var test = new Fixture(Player(14, 30001), Player(4, 0, slot: 3));
             test.ArrangeAdjacent(Vector2Int.right);
             test.Activate(0);
             var caster = test.Piece(0);
+            float originalArmor = InspectArmor();
             Require(test.Board.ActiveTalentId == 30001 && test.Board.ActiveTalentCost == 50 &&
                 test.Board.GetLegalTalentTargets().SequenceEqual(new[] { caster.Location }) &&
                 !test.Board.TryUseTalent(test.Piece(1).Location) && test.Random.Floats == 0,
@@ -106,6 +531,7 @@ namespace ESportsClub.Editor
                 test.Board.Capture().ActivePiece == null,
                 "30001 must consume 50 spirit, one success draw and the current action.");
 
+            Require(Mathf.Approximately(InspectArmor(), originalArmor + 90), "The inspector must show the active armor bonus.");
             float first = Attack();
             test.Activate(0);
             Require(test.Board.EndTurn(), "The defended caster must be able to pass its next turn.");
@@ -113,10 +539,18 @@ namespace ESportsClub.Editor
             test.Activate(0);
             Require(test.Board.EndTurn(), "The armor buff's second turn must finish.");
             float after = Attack();
+            Require(Mathf.Approximately(InspectArmor(), originalArmor), "Expired armor must leave the inspector.");
             float defense = Stat(test.Piece(0), 3);
             float expected = after * (100 + defense) / (100 + defense + 20 + 7 * 10);
             Require(first > 0 && Mathf.Abs(second - first) < 0.001f && Mathf.Abs(expected - first) < 0.001f,
                 "The original hero-14 tank rating 7 must add 90 physical defense, then expire before its second turn.");
+
+            float InspectArmor()
+            {
+                object stats = typeof(LegacyCareerChessBoard).GetMethod("InspectCombat", Instance)
+                    .Invoke(test.Board, new object[] { test.Piece(0) });
+                return (float)stats.GetType().GetField("Item3").GetValue(stats);
+            }
 
             float Attack()
             {
@@ -149,6 +583,12 @@ namespace ESportsClub.Editor
             manual.ArrangeAdjacent(Vector2Int.one);
             manual.Activate(0);
             manual.Action(1, 10f);
+            var preview = PreviewEffects(manual, 20001);
+            object Field(int row, string field) => preview[row].GetType().GetField(field, Instance).GetValue(preview[row]);
+            Require(preview.Count == 2 && Field(0, "Kind").ToString() == "Damage" &&
+                Field(1, "Kind").ToString() == "Action" && (float)Field(1, "Value") == -60 &&
+                PreviewEffects(manual, 5004).Count == 0 && manual.Piece(1).ActionValue == 10 && manual.Random.Floats == 0,
+                "Preview must show the unclamped action change, exclude legacy IDs and preserve the next cast.");
             Require(manual.Board.TryUseTalent(manual.Piece(1).Location) && manual.Piece(1).ActionValue == -25 &&
                 manual.Piece(0).Spirit == 0 && manual.Random.Floats == 2,
                 "Manual 20001 must deal damage and reduce action by 60, clamped at -25. The AI reserve must not block manual use.");
@@ -217,12 +657,14 @@ namespace ESportsClub.Editor
             test.Activate(0);
             test.Action(1, 22);
             test.Action(2, 73);
-            Require(test.Board.GetLegalTalentTargets().Contains(ally) && test.Board.TryUseTalent(ally) &&
+            Require(test.Board.PreviewTalentTargets(ally).SequenceEqual(new[] { caster, ally }) &&
+                test.Board.GetLegalTalentTargets().Contains(ally) && test.Board.TryUseTalent(ally) &&
                 test.Board.LastTalent.Targets.Count == 2 && test.Piece(0).Spirit == 0 && test.Piece(0).ActionValue == 0
                 && test.Piece(1).ActionValue == 54 && test.Piece(2).ActionValue == 73 && test.Random.Floats == 2,
                 "50004 must affect every living ally, even beyond 3.5 tiles. Support rating 8 adds 32, and the caster ends its action.");
             test.Activate(0);
-            Require(!test.Board.TryUseTalent(ally) && test.Board.GetLegalTalentTargets().Count == 0 && test.Random.Floats == 2,
+            Require(!test.Board.TryUseTalent(ally) && test.Board.GetLegalTalentTargets().Count == 0 &&
+                test.Board.PreviewTalentTargets(ally).Count == 0 && test.Random.Floats == 2,
                 "50004 must not cast again with no available spirit.");
         }
 
@@ -366,9 +808,9 @@ namespace ESportsClub.Editor
                 .Invoke(piece.Participant.Combat, new object[] { index, piece.HeroLevel });
 
         private static LegacyCareerChessParticipant Player(int hero, uint talent, int slot = 0, bool isManual = true,
-            float spirit = 50, float reserve = 0)
+            float spirit = 50, float reserve = 0, float gold = 0, uint attack = 401)
         {
-            var combat = LegacyCareerChessCombatStats.LoadOriginal(hero, 1, 401, 0, 0);
+            var combat = LegacyCareerChessCombatStats.LoadOriginal(hero, 1, attack, 0, 0, entryGold: gold);
             return new LegacyCareerChessParticipant(hero, hero, slot, new[] { 0, 0, 0, 100, 0, 0 }, 0, 0,
                 0, 0, 30, combat.MoveRange, combat.MaximumHealth, isManual, combat,
                 talent, spirit, spiritReserve: reserve);
@@ -382,11 +824,12 @@ namespace ESportsClub.Editor
             internal readonly Vector2Int[] GroundCells;
 
             internal Fixture(LegacyCareerChessParticipant caster, LegacyCareerChessParticipant enemy,
-                LegacyCareerChessParticipant otherAlly = null, LegacyCareerChessParticipant otherEnemy = null)
+                LegacyCareerChessParticipant otherAlly = null, LegacyCareerChessParticipant otherEnemy = null,
+                LegacyCareerChessEventKind kind = LegacyCareerChessEventKind.Teamfight, bool tower = false, bool quickPass = false)
             {
-                Board = new LegacyCareerChessBoard(Random, new LegacyCareerChessEventInput(LegacyCareerChessEventKind.Teamfight,
+                Board = new LegacyCareerChessBoard(Random, new LegacyCareerChessEventInput(kind,
                     0, 0, otherAlly == null ? new[] { caster } : new[] { caster, otherAlly },
-                    otherEnemy == null ? new[] { enemy } : new[] { enemy, otherEnemy }));
+                    otherEnemy == null ? new[] { enemy } : new[] { enemy, otherEnemy }, defenderHasTower: tower, quickPass: quickPass));
                 var frame = Board.Capture();
                 actors = (IList)typeof(LegacyCareerChessBoard).GetField("actors", Instance).GetValue(Board);
                 GroundCells = Enumerable.Range(0, frame.Width * frame.Height)

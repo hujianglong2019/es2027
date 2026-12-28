@@ -8,6 +8,7 @@ using Instruction = ESportsClub.Club.LegacyOpeningMobaTactics.Instruction;
 using Lane = ESportsClub.Simulation.LegacyMobaLane;
 using LanePlan = ESportsClub.Club.LegacyOpeningMobaTactics.LanePlan;
 using Option = ESportsClub.Simulation.LegacyMobaBattleOptionKind;
+using Decision = ESportsClub.Club.LegacyOpeningMobaReplay.Decision;
 using Position = ESportsClub.Club.LegacyOpeningMobaMatchInput.Position;
 using Totals = ESportsClub.Club.LegacyOpeningMobaResult.TeamTotals;
 
@@ -16,6 +17,8 @@ namespace ESportsClub.Simulation
     internal sealed class LegacyMobaNativeRuntime : ILegacyMobaMatchRuntime, ILegacyMobaHeroActions
     {
         private const int MaxBattleRounds = 512;
+        // At most ten actions per iteration of the bounded round loop.
+        internal const int MaxBattleHits = (MaxBattleRounds + 1) * 10;
         private const int FollowUpPushTicks = 20;
         private static readonly Lane[] StandardLanes = { Lane.TopLane, Lane.MidLane, Lane.MidLane, Lane.BotLane, Lane.BotLane };
         private readonly int[][] teamInstructions;
@@ -59,6 +62,58 @@ namespace ESportsClub.Simulation
 
         internal LegacyMobaMatchSimulation Match { get; }
 
+        // Only the club spectator can stop at the last operation of a tick. Do not
+        // advance the clock, sample the timeline or expose a half-resolved frame.
+        internal sealed class Battle
+        {
+            internal Decision Identity;
+            internal IReadOnlyList<LegacyMobaBattleOption> Options;
+            internal LegacyMobaHeroActor[][] Teams;
+            internal readonly LegacyMobaOriginalBattleRules.EntryEffects[] Effects = new LegacyMobaOriginalBattleRules.EntryEffects[10];
+            internal int RetreatRounds;
+            internal float EscapeChance;
+        }
+
+        internal bool AskForBattle { get; set; }
+        internal Battle PendingBattle { get; private set; }
+        internal Decision LastDecision { get; private set; }
+        internal LegacyMobaLiveFrame.BattleResult LastBattle { get; private set; }
+
+        internal bool AdvanceRecorded(IReadOnlyList<Decision> history, ref int next)
+        {
+            AskForBattle = next < history.Count && history[next].tick == Match.Clock.TickCount + 1;
+            bool advanced = Match.AdvanceTick();
+            if (AskForBattle)
+            {
+                AskForBattle = false;
+                var saved = history[next++];
+                if (PendingBattle == null || !saved.Matches(PendingBattle))
+                    throw new InvalidOperationException("The battle order does not match the reconstructed encounter.");
+                SelectBattle(saved.index);
+            }
+            return advanced;
+        }
+
+        internal void SelectBattle(int index)
+        {
+            var battle = PendingBattle;
+            if (battle == null || index < 0 || index >= battle.Options.Count)
+                throw new InvalidOperationException("There is no such pending battle option.");
+            PendingBattle = null;
+            var decision = battle.Identity;
+            decision.index = index;
+            decision.kind = battle.Options[index].Kind;
+            LastDecision = decision;
+            LastBattle = new LegacyMobaLiveFrame.BattleResult
+            {
+                Choice = battle.Options[index], RetreatRounds = battle.RetreatRounds, Effects = battle.Effects
+            };
+            ResolveEncounter(participants[decision.side], participants[1 - decision.side],
+                battle.Options[index], battle.RetreatRounds, true);
+            Match.Events.FinishActiveEvent();
+            Match.SynchronizeEvents();
+        }
+
         internal LegacyCareerChessBoard CreateCareerBoard(LegacyCareerChessEventInput input) => new(random, input);
 
         internal Totals GetTotals(int side) => new(KillCount(side), battlefield.TowerKills(side), battlefield.DragonKills(side));
@@ -68,7 +123,7 @@ namespace ESportsClub.Simulation
 
         private static LegacyOpeningMobaResult.PlayerStatistics FinalStatistics(LegacyMobaHeroActor hero) =>
             new(hero.MemberId, hero.Starter.Nickname, hero.Starter.HeroId, hero.Kills, hero.Deaths, hero.Assists,
-                hero.LastHits, hero.Gold);
+                hero.LastHits, hero.Gold, true, hero.DamageDealt, hero.DamageTaken);
 
         public LegacyMobaEventSide GetSide(int side) => new(KillCount(side), heroes[side].Sum(hero => hero.Gold),
             heroes[side].Count(hero => hero.IsDead), GetInstruction(side, Instruction.JungleGank),
@@ -268,12 +323,13 @@ namespace ESportsClub.Simulation
                     career.OpenEncounter(active, participants[0], participants[1]);
                     return;
                 }
-                ResolveEncounter(attackers, defenders);
+                if (PrepareEncounter(attackers, defenders))
+                    return;
             }
             Match.Events.FinishActiveEvent();
         }
 
-        private void ResolveEncounter(LegacyMobaHeroActor[] attackers, LegacyMobaHeroActor[] defenders)
+        private bool PrepareEncounter(LegacyMobaHeroActor[] attackers, LegacyMobaHeroActor[] defenders)
         {
             bool blueAttacks = encounter.AttackingSide == 0;
             var blue = participants[0];
@@ -285,7 +341,37 @@ namespace ESportsClub.Simulation
             var options = battleRules.GetOptions(period, encounter.Type, blueAttacks);
             if (options.Count == 0)
                 throw new InvalidOperationException($"Missing battle options for period {period} and event {encounter.Type}.");
-            var choice = options[optionRandom.Next() % options.Count];
+            if (AskForBattle)
+            {
+                PendingBattle = new Battle
+                {
+                    Identity = new Decision
+                    {
+                        tick = Match.Clock.TickCount, period = period, type = encounter.Type,
+                        side = encounter.AttackingSide, lane = encounter.Lane,
+                        slots = participants.SelectMany(team => team).Aggregate(0,
+                            (mask, hero) => mask | (1 << (hero.Side * 5 + (int)hero.Role)))
+                    },
+                    Options = options, Teams = participants, RetreatRounds = escapeRounds,
+                    EscapeChance = Mathf.Clamp01(GetEscapeChance(attackers, defenders))
+                };
+                foreach (var team in participants)
+                    foreach (var hero in team)
+                        PendingBattle.Effects[hero.Side * 5 + (int)hero.Role] =
+                            new LegacyMobaOriginalBattleRules.EntryEffects(battleRules, hero, team, participants[1 - hero.Side]);
+                return true;
+            }
+            ResolveEncounter(attackers, defenders, options[optionRandom.Next() % options.Count], escapeRounds, false);
+            return false;
+        }
+
+        private void ResolveEncounter(LegacyMobaHeroActor[] attackers, LegacyMobaHeroActor[] defenders,
+            LegacyMobaBattleOption choice, int escapeRounds, bool manual)
+        {
+            bool blueAttacks = encounter.AttackingSide == 0;
+            var blue = participants[0];
+            var red = participants[1];
+            int period = Match.Events.PeriodIndex;
             bool directAttack = choice.Kind != Option.Escape;
 
             switch (choice.Kind)
@@ -295,7 +381,14 @@ namespace ESportsClub.Simulation
                 case Option.Escape:
                     if ((float)random.NextDouble() <= GetEscapeChance(attackers, defenders))
                     {
-                        Retreat(attackers, defenders);
+                        // UIMobaSimBattle.PlayerEscape recalls the manager's side on a manual
+                        // attacking escape. Preserve the old fast-play defender path for automatic games.
+                        if (manual)
+                            LastBattle.Withdrawal = 0;
+                        if (manual && blueAttacks)
+                            Retreat(red, blue, true);
+                        else
+                            Retreat(attackers, defenders);
                         return;
                     }
                     break;
@@ -312,20 +405,41 @@ namespace ESportsClub.Simulation
             {
                 int redChoice = random.Next() % 3;
                 if (redChoice != 1)
-                    ApplyRedOption(period, !blueAttacks, redChoice == 0 ? Option.FullOutput : Option.CounterAttack, red);
+                    Respond(redChoice == 0 ? Option.FullOutput : Option.CounterAttack);
             }
             else if (checkRedResponse && blueAttacks &&
                 red.Sum(hero => hero.BattlePower) < blue.Sum(hero => hero.BattlePower) *
                 (encounter.Type == LegacyMobaEventType.Gank ? 1.5f : 0.7f))
             {
                 retreats = true;
-                ApplyRedOption(period, false, Option.FightAndEscape, red);
+                Respond(Option.FightAndEscape);
+            }
+
+            void Respond(Option kind)
+            {
+                var option = battleRules.GetOptions(period, encounter.Type, !blueAttacks).FirstOrDefault(item => item.Kind == kind);
+                if (option == null)
+                    return;
+                battleRules.ApplyOption(option, red);
+                if (manual)
+                    LastBattle.Response = option;
             }
 
             var battle = new LegacyMobaQuickBattle(encounter, blue, red, random, battleRules, retreats ? escapeRounds : -1);
+            if (manual)
+            {
+                battle.Reward += LastBattle.RecordReward;
+                battle.Hit += hit => LastBattle.Hits.Add(new LegacyMobaLiveFrame.BattleResult.Strike(hit, battle.CompletedRounds, participants));
+            }
             for (int i = 0; i <= MaxBattleRounds && !battle.Outcome.HasValue; i++)
                 battle.AdvanceRound();
             var outcome = battle.Outcome ?? throw new InvalidOperationException("The MOBA encounter exceeded the round limit.");
+            if (manual)
+            {
+                LastBattle.Winner = outcome.WinningSide;
+                if (outcome.DefenderRetreated)
+                    LastBattle.Withdrawal = 1 - encounter.AttackingSide;
+            }
             if (!outcome.DefenderRetreated || escapeRounds != 0)
                 AssignBattleFollowUpPush();
 
@@ -342,17 +456,18 @@ namespace ESportsClub.Simulation
             }
         }
 
-        private void Retreat(LegacyMobaHeroActor[] attackers, LegacyMobaHeroActor[] defenders)
+        private void Retreat(LegacyMobaHeroActor[] pursuers, LegacyMobaHeroActor[] withdrawing, bool blueWithdrewFromAttack = false)
         {
-            foreach (var hero in defenders)
+            foreach (var hero in withdrawing)
                 if (!hero.IsDead)
                     RequestSafeRecall(hero);
-            if (GetLanePlayers(defenders[0].Side, encounter.Lane).Count == 0)
-                AssignPush(attackers);
+            if (GetLanePlayers(withdrawing[0].Side, encounter.Lane).Count == 0)
+                AssignPush(pursuers);
             if (encounter.Type == LegacyMobaEventType.Combat)
             {
                 Match.Events.RecordEscape(participants[0].Length);
-                ClearAfterDefence(defenders[0].Side, defenders);
+                var defence = blueWithdrewFromAttack ? pursuers : withdrawing;
+                ClearAfterDefence(defence[0].Side, defence);
                 Match.Events.RefreshStrategy();
             }
         }
@@ -440,13 +555,6 @@ namespace ESportsClub.Simulation
             }
 
             return baseChance - Mathf.Clamp(awareness / 100f, -0.25f, 0.25f) + attitude;
-        }
-
-        private void ApplyRedOption(int period, bool attacking, Option kind, LegacyMobaHeroActor[] red)
-        {
-            var option = battleRules.GetOptions(period, encounter.Type, attacking).FirstOrDefault(item => item.Kind == kind);
-            if (option != null)
-                battleRules.ApplyOption(option, red);
         }
 
         private LegacyMobaHeroActor[] SelectParticipants(int side, IReadOnlyList<Position> roles) =>

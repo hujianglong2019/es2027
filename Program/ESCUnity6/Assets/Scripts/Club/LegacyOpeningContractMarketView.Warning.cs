@@ -9,6 +9,7 @@ namespace ESportsClub.Club
 {
     internal sealed partial class LegacyOpeningContractMarketView
     {
+        private System.Action refreshWarningCaptions;
         private GameObject listingWarning;
         private RectTransform warningContent, warningTemplate;
         private readonly List<RectTransform> warningRows = new();
@@ -20,6 +21,16 @@ namespace ESportsClub.Club
                 return false;
             if (listingWarning == null)
                 CreateListingWarning();
+            refreshWarningCaptions();
+            if (terminating != null)
+            {
+                var title = listingWarning.transform.Find("Panel/title").GetComponent<Text>();
+                title.text = LegacyTitleGameSettings.Localize("解约可能引发以下队友不满",
+                    "These teammates may object to termination");
+                title.resizeTextMaxSize = title.fontSize;
+                title.resizeTextMinSize = 13;
+                title.resizeTextForBestFit = true;
+            }
 
             float height = warningTemplate.rect.height;
             for (int i = 0; i < warnings.Length; i++)
@@ -38,8 +49,7 @@ namespace ESportsClub.Club
                 person.Find("nickname").GetComponent<Text>().text = teammate.Draft.PlayerIdentity.Nickname;
                 person.Find("Age").GetComponent<Text>().text = (date.Year - teammate.Draft.PlayerIdentity.BirthDate.Year)
                     .ToString(CultureInfo.InvariantCulture);
-                LegacyRosterPortraits.TryFindNationFlag(teammate.Draft.PlayerIdentity.Nation, out var flag);
-                person.Find("Nation").GetComponent<Image>().sprite = flag;
+                LegacyRosterPortraits.ShowNationFlag(person.Find("Nation").GetComponent<Image>(), teammate.Draft.PlayerIdentity.Nation);
                 for (int position = 0; position < 3; position++)
                 {
                     var tag = person.Find("Position/Position" + (position + 1));
@@ -47,7 +57,7 @@ namespace ESportsClub.Club
                     if (tag.gameObject.activeSelf)
                         tag.GetComponentInChildren<Text>(true).text = LegacyOpeningCoachView.TrainingPositionName(teammate.Draft.Positions[position]);
                 }
-                person.Find("Overall/title").GetComponent<Text>().text = "评分";
+                person.Find("Overall/title").GetComponent<Text>().text = LegacyTitleGameSettings.Localize("评分", "Rating");
                 LegacyOpeningContractWarningRating.Show(person.Find("Overall/Overall"),
                     teammate.Draft.GetOverallRating(league.RatingMagnification));
                 person.Find("Style").gameObject.SetActive(false);
@@ -56,7 +66,8 @@ namespace ESportsClub.Club
                 person.Find("Endurance").gameObject.SetActive(false);
                 person.Find("Morale").gameObject.SetActive(false);
                 item.Find("Item/item1").GetComponent<Text>().text =
-                    FormattableString.Invariant($"队内拥有{count}名{stars:0.##}星{LegacyOpeningCoachView.TrainingPositionName(role)}选手");
+                    LegacyTitleGameSettings.TeammateRequirement(count.ToString(CultureInfo.InvariantCulture),
+                        stars.ToString("0.##", CultureInfo.InvariantCulture), role);
                 item.anchoredPosition = warningTemplate.anchoredPosition + Vector2.down * i * height;
                 item.gameObject.SetActive(true);
             }
@@ -81,13 +92,27 @@ namespace ESportsClub.Club
             warningTemplate.gameObject.SetActive(false);
             var cancel = panel.Find("btn/BtnCancel").GetComponent<Button>();
             cancel.GetComponentInChildren<Text>(true).text = "取消";
-            cancel.onClick.AddListener(CloseListingDialog);
+            cancel.onClick.AddListener(() =>
+            {
+                if (!listingWarning.activeInHierarchy)
+                    return;
+                if (terminating != null)
+                    CloseTermination();
+                else
+                    CloseListingDialog();
+            });
             var confirm = panel.Find("btn/BtnOK").GetComponent<Button>();
             confirm.GetComponentInChildren<Text>(true).text = "确认";
+            refreshWarningCaptions = LegacyTitleGameSettings.BindCaptions(listingWarning);
             confirm.onClick.AddListener(() =>
             {
+                if (!listingWarning.activeInHierarchy)
+                    return;
                 listingWarning.SetActive(false);
-                ShowListingDialog();
+                if (terminating != null)
+                    ShowTerminationExpense();
+                else
+                    ShowListingDialog();
             });
         }
     }

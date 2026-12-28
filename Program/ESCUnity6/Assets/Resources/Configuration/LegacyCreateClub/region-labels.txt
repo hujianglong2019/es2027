@@ -1,0 +1,1502 @@
+AFG	Badakhshan	巴达赫尚
+AFG	Badghis	巴德吉斯
+AFG	Balkh	巴尔赫
+AFG	Bamyan	巴米扬
+AFG	Daykundi	代孔迪
+AFG	Farah	法拉
+AFG	Faryab	法里亚布
+AFG	Ghazni	加兹尼
+AFG	Ghor	古尔
+AFG	Helmand	赫尔曼德
+AFG	Herat	赫拉特
+AFG	Jowzjan	朱兹詹
+AFG	Kabul	喀布尔
+AFG	Kandahar	坎大哈
+AFG	Kapisa	卡皮萨
+AFG	Khost	霍斯特
+AFG	Kunar	库纳尔
+AFG	Kunduz	昆都士
+AFG	Laghman	拉格曼
+AFG	Logar	洛加尔
+AFG	Maidan Wardak	瓦尔达克
+AFG	Nangarhar	楠格哈尔
+AFG	Nimruz	尼姆鲁兹
+AFG	Nuristan	努里斯坦
+AFG	Paktia	帕克蒂亚
+AFG	Paktika	帕克蒂卡
+AFG	Panjshir	潘杰希尔
+AFG	Parwan	帕尔旺
+AFG	Samangan	萨曼甘
+AFG	Sar-e Pol	萨尔普勒
+AFG	Takhar	塔哈尔
+AFG	Urozgan	乌鲁兹甘
+AFG	Zabul	扎布尔
+ARG	Ciudad de Buenos Aires	布宜诺斯艾利斯市
+ARG	Buenos Aires	布宜诺斯艾利斯省
+ARG	Catamarca	卡塔马卡
+ARG	Chaco	查科
+ARG	Chubut	丘布特
+ARG	Córdoba	科尔多瓦
+ARG	Corrientes	科连特斯
+ARG	Entre Ríos	恩特雷里奥斯
+ARG	Formosa	福尔摩沙
+ARG	Jujuy	胡胡伊
+ARG	La Pampa	拉潘帕
+ARG	La Rioja	拉里奥哈
+ARG	Mendoza	门多萨
+ARG	Misiones	米西奥内斯
+ARG	Neuquén	内乌肯
+ARG	Río Negro	里奥内格罗
+ARG	Salta	萨尔塔
+ARG	San Juan	圣胡安
+ARG	San Luis	圣路易斯
+ARG	Santa Cruz	圣克鲁斯
+ARG	Santa Fe	圣菲
+ARG	Santiago del Estero	圣地亚哥-德尔埃斯特罗
+ARG	Tierra del Fuego	火地岛
+ARG	Tucumán	图库曼
+AUS	Australian Antarctic Territory	澳大利亚南极领地
+AUS	Australian Capital Territory	澳大利亚首都领地
+AUS	New South Wales	新南威尔士
+AUS	Northern Territory	北领地
+AUS	Queensland	昆士兰
+AUS	South Australia	南澳大利亚
+AUS	Tasmania	塔斯马尼亚
+AUS	Victoria	维多利亚
+AUS	Western Australia	西澳大利亚
+AUT	Vienna(Wien)	维也纳
+AUT	Lower Austria(Niederösterreich)	下奥地利
+AUT	Upper Austria(Oberösterreich)	上奥地利
+AUT	Styria(Steiermark)	施蒂利亚
+AUT	Tyrol(Tirol)	蒂罗尔
+AUT	Carinthia(Kärnten)	克恩顿
+AUT	Salzburg	萨尔茨堡
+AUT	Vorarlberg	福拉尔贝格
+AUT	Burgenland	布尔根兰
+BEL	Antwerp	安特卫普
+BEL	East Flanders	东佛兰德
+BEL	Flemish Brabant	弗拉芒布拉班特
+BEL	Limburg	林堡
+BEL	West Flanders	西佛兰德
+BEL	Hainaut	埃诺
+BEL	Liège	列日
+BEL	Luxembourg	卢森堡
+BEL	Namur	那慕尔
+BEL	Walloon Brabant	瓦隆布拉班特
+BIH	Bosanska Krajina	波斯尼亚克拉伊纳
+BIH	Bosanska Posavina	波斯尼亚波萨维纳
+BIH	Semberija	森贝里亚
+BIH	Podrinje	波德里涅
+BIH	Tropolje	特罗波列
+BIH	West Herzegovina	西黑塞哥维那
+BIH	East Herzegovina	东黑塞哥维那
+BIH	High Herzegovina	上黑塞哥维那
+BIH	Zagorje	扎戈列
+BLR	Brest	布列斯特
+BLR	Gomel	戈梅利
+BLR	Grodno	格罗德诺
+BLR	Mogilev	莫吉廖夫
+BLR	Minsk	明斯克
+BLR	Vitebsk	维捷布斯克
+BRA	Acre	阿克里
+BRA	Alagoas	阿拉戈斯
+BRA	Amapá	阿马帕
+BRA	Amazonas	亚马孙
+BRA	Bahia	巴伊亚
+BRA	Ceará	塞阿拉
+BRA	Distrito Federal	联邦区
+BRA	Espírito Santo	圣埃斯皮里图
+BRA	Goiás	戈亚斯
+BRA	Maranhão	马拉尼昂
+BRA	Mato Grosso	马托格罗索
+BRA	Mato Grosso do Sul	南马托格罗索
+BRA	Minas Gerais	米纳斯吉拉斯
+BRA	Pará	帕拉
+BRA	Paraíba	帕拉伊巴
+BRA	Paraná	巴拉那
+BRA	Pernambuco	伯南布哥
+BRA	Piauí	皮奥伊
+BRA	Rio de Janeiro	里约热内卢
+BRA	Rio Grande do Norte	北里奥格兰德
+BRA	Rio Grande do Sul	南里奥格兰德
+BRA	Rondônia	朗多尼亚
+BRA	Roraima	罗赖马
+BRA	Santa Catarina	圣卡塔琳娜
+BRA	São Paulo	圣保罗
+BRA	Sergipe	塞尔希培
+BRA	Tocantins	托坎廷斯
+CAN	Ontario	安大略
+CAN	Quebec	魁北克
+CAN	Nova Scotia	新斯科舍
+CAN	New Brunswick	新不伦瑞克
+CAN	Manitoba	曼尼托巴
+CAN	British Columbia	不列颠哥伦比亚
+CAN	Prince Edward Island	爱德华王子岛
+CAN	Saskatchewan	萨斯喀彻温
+CAN	Alberta	艾伯塔
+CAN	Newfoundland and Labrador	纽芬兰与拉布拉多
+CHI	Arica	阿里卡
+CHI	Parinacota	帕里纳科塔
+CHI	Iquique	伊基克
+CHI	Tamarugal	塔马鲁加尔
+CHI	Antofagasta	安托法加斯塔
+CHI	El Loa	洛阿
+CHI	Tocopilla	托科皮亚
+CHI	Copiapó	科皮亚波
+CHI	Huasco	瓦斯科
+CHI	Chañaral	查尼亚拉尔
+CHI	Elqui	埃尔基
+CHI	Limarí	利马里
+CHI	Choapa	乔阿帕
+CHI	Isla de Pascua	复活节岛
+CHI	Los Andes	洛斯安第斯
+CHI	Marga Marga	马尔加马尔加
+CHI	Petorca	佩托尔卡
+CHI	Quillota	基约塔
+CHI	San Antonio	圣安东尼奥
+CHI	San Felipe de Aconcagua	圣费利佩-德阿空加瓜
+CHI	Valparaíso	瓦尔帕莱索
+CHI	Cachapoal	卡查波阿尔
+CHI	Colchagua	科尔查瓜
+CHI	Cardenal Caro	卡德纳尔卡罗
+CHI	Talca	塔尔卡
+CHI	Linares	利纳雷斯
+CHI	Curicó	库里科
+CHI	Cauquenes	考克内斯
+CHI	Concepción	康塞普西翁
+CHI	Ñuble	纽布莱
+CHI	Biobío	比奥比奥
+CHI	Arauco	阿劳科
+CHI	Cautin	考廷
+CHI	Malleco	马列科
+CHI	Valdivia	瓦尔迪维亚
+CHI	Ranco	兰科
+CHI	Llanquihue	兰奇胡亚
+CHI	Osorno	奥索尔诺
+CHI	Chiloe	奇洛埃
+CHI	Palena	帕莱纳
+CHI	Coihaique	科伊艾克
+CHI	Aisén	艾森
+CHI	General Carrera	卡雷拉将军
+CHI	Capitan Prat	普拉特上尉
+CHI	Magallanes	麦哲伦
+CHI	Ultima Esperanza	乌尔蒂马埃斯佩兰萨
+CHI	Tierra del Fuego	火地岛
+CHI	Antártica Chilena	智利南极区
+CHI	Santiago	圣地亚哥
+CHI	Cordillera	科迪勒拉
+CHI	Maipo	迈波
+CHI	Talagante	塔拉甘特
+CHI	Melipilla	梅利皮亚
+CHI	Chacabuco	查卡布科
+CHN	Beijing	北京
+CHN	Tianjin	天津
+CHN	Hebei	河北
+CHN	Shanxi	山西
+CHN	Inner Mongolia	内蒙古
+CHN	Liaoning	辽宁
+CHN	Jilin	吉林
+CHN	Heilongjiang	黑龙江
+CHN	Shanghai	上海
+CHN	Jiangsu	江苏
+CHN	Zhejiang	浙江
+CHN	Anhui	安徽
+CHN	Fujian	福建
+CHN	Jiangxi	江西
+CHN	Shandong	山东
+CHN	Henan	河南
+CHN	Hubei	湖北
+CHN	Hunan	湖南
+CHN	Guangdong	广东
+CHN	Guangxi	广西
+CHN	Hainan	海南
+CHN	Chongqing	重庆
+CHN	Sichuan	四川
+CHN	Guizhou	贵州
+CHN	Yunnan	云南
+CHN	Tibet	西藏
+CHN	Shaanxi	陕西
+CHN	Gansu	甘肃
+CHN	Qinghai	青海
+CHN	Ningxia	宁夏
+CHN	Xinjiang	新疆
+CHN	Hongkong	香港	Hong Kong
+CHN	Taiwan	台湾
+COL	Antioquia	安蒂奥基亚
+COL	Bolívar	玻利瓦尔
+COL	Boyacá	博亚卡
+COL	Caldas	卡尔达斯
+COL	Cauca	考卡
+COL	Cundinamarca	昆迪纳马卡
+COL	Huila	乌伊拉
+COL	La Guajira	瓜希拉
+COL	Meta	梅塔
+COL	Nariño	纳里尼奥
+COL	Norte de Santander	北桑坦德
+COL	Santander	桑坦德
+COL	Sucre	苏克雷
+COL	Tolima	托利马
+COL	Valle del Cauca	考卡山谷
+CRO	Bonovina(Banija)	巴尼亚	Banovina (Banija)
+CRO	Baranja	巴拉尼亚
+CRO	Croatian Littoral	克罗地亚滨海区
+CRO	Gorski Kotar	戈尔斯基科塔尔
+CRO	Konavle	科纳夫莱
+CRO	Kordun	科尔敦
+CRO	Lika	利卡
+CRO	Međimurje	梅吉穆列
+CRO	Moslavina	莫斯拉维纳
+CRO	Podravina	波德拉维纳
+CRO	Podunavlje	波杜纳夫列
+CRO	Posavina	波萨维纳
+CRO	Prigorje	普里戈列
+CRO	Syrmia(Srijem)	斯里耶姆
+CRO	Turopolje	图罗波列
+CRO	Hrvatsko Zagorje	克罗地亚扎戈列
+CRO	Dalmatinska Zagora	达尔马提亚内陆
+CZE	Prague	布拉格
+CZE	Central Bohemia	中波希米亚
+CZE	South Bohemia	南波希米亚
+CZE	Plzeň	比尔森
+CZE	Karlovy Vary	卡罗维发利
+CZE	Ústí nad Labem	拉贝河畔乌斯季
+CZE	Liberec	利贝雷茨
+CZE	Hradec Králové	赫拉德茨-克拉洛韦
+CZE	Pardubice	帕尔杜比采
+CZE	Olomouc	奥洛穆茨
+CZE	Moravia-Silesia	摩拉维亚-西里西亚
+CZE	South Moravia	南摩拉维亚
+CZE	Zlín	兹林
+CZE	Vysočina	维索基纳
+DEN	Copenhagen City	哥本哈根市
+DEN	Copenhagen Surroundings	哥本哈根周边
+DEN	North Zealand	北西兰
+DEN	Bornholm	博恩霍尔姆
+DEN	East Zealand	东西兰
+DEN	West&South Zealand	西南西兰
+DEN	Fyn	菲英
+DEN	South Jutland	南日德兰
+DEN	West Jutland	西日德兰
+DEN	East Jutland	东日德兰
+DEN	North Jutland	北日德兰
+EGY	Alexandria	亚历山大
+EGY	Aswan	阿斯旺
+EGY	Asyut	艾斯尤特
+EGY	Beheira	布海拉
+EGY	Beni Suef	贝尼苏韦夫
+EGY	Cairo	开罗
+EGY	Dakahlia	代盖赫利耶
+EGY	Damietta	杜姆亚特
+EGY	Faiyum	法尤姆
+EGY	Gharbia	西部省
+EGY	Giza	吉萨
+EGY	Ismailia	伊斯梅利亚
+EGY	Kafr el-Sheikh	谢赫村
+EGY	Luxor	卢克索
+EGY	Matruh	马特鲁
+EGY	Minya	米尼亚
+EGY	Monufia	米努夫
+EGY	New Valley	新河谷
+EGY	North Sinai	北西奈
+EGY	Port Said	塞得港
+EGY	Qalyubia	盖勒尤卜
+EGY	Qena	基纳
+EGY	Red Sea	红海
+EGY	Sharqia	东部省
+EGY	Sohag	索哈杰
+EGY	South Sinai	南西奈
+EGY	Suez	苏伊士
+ESP	Álava	阿拉瓦
+ESP	Albacete	阿尔瓦塞特
+ESP	Alicante	阿利坎特
+ESP	Almería	阿尔梅里亚
+ESP	Asturias	阿斯图里亚斯
+ESP	Ávila	阿维拉
+ESP	Badajoz	巴达霍斯
+ESP	Balearic Islands	巴利阿里群岛
+ESP	Bacelona	巴塞罗那	Barcelona
+ESP	Biscay	比斯开
+ESP	Burgos	布尔戈斯
+ESP	Cáceres	卡塞雷斯
+ESP	Cádiz	加的斯
+ESP	Cantabria	坎塔布里亚
+ESP	Castelló	卡斯特利翁
+ESP	Ciudad Real	雷阿尔城
+ESP	Córdoba	科尔多瓦
+ESP	Cuenca	昆卡
+ESP	Gipuzkoa	吉普斯夸
+ESP	Girona	赫罗纳
+ESP	Granada	格拉纳达
+ESP	Guadalajara	瓜达拉哈拉
+ESP	Huelva	韦尔瓦
+ESP	Huesca	韦斯卡
+ESP	Jaén	哈恩
+ESP	La Rioja	拉里奥哈
+ESP	Las Palmas	拉斯帕尔马斯
+ESP	León	莱昂
+ESP	Lleida	莱里达
+ESP	Lugo	卢戈
+ESP	Madrid	马德里
+ESP	Málaga	马拉加
+ESP	Murica	穆尔西亚	Murcia
+ESP	Navarra	纳瓦拉
+ESP	Ourense	奥伦塞
+ESP	Palencia	帕伦西亚
+ESP	Pontevedra	蓬特韦德拉
+ESP	Salamanca	萨拉曼卡
+ESP	Santa Curz de Tenerife	圣克鲁斯-德特内里费	Santa Cruz de Tenerife
+ESP	Segovia	塞哥维亚
+ESP	Seville	塞维利亚
+ESP	Soria	索里亚
+ESP	Tarragona	塔拉戈纳
+ESP	Teruel	特鲁埃尔
+ESP	Toledo	托莱多
+ESP	València	瓦伦西亚
+ESP	Valladolid	巴利亚多利德
+ESP	Zamora	萨莫拉
+ESP	Zaragoza	萨拉戈萨
+FIN	Western Finland	西芬兰
+FIN	Southern Finland	南芬兰
+FIN	Oulu	奥卢
+FIN	Eastern Finland	东芬兰
+FIN	Åland	奥兰群岛
+FIN	Lapland	拉普兰
+FRA	Bourgogne-Franche-Comté	勃艮第-弗朗什-孔泰
+FRA	Nouvelle-Aquitaine	新阿基坦
+FRA	Normandie	诺曼底
+FRA	Grand Est	大东
+FRA	Occitanie	奥克西塔尼
+FRA	Hauts-de-France	上法兰西
+FRA	Auvergne-Rhône-Alpes	奥弗涅-罗讷-阿尔卑斯
+FRA	Bretagne	布列塔尼
+FRA	Centre-Val de Loire	中央-卢瓦尔河谷
+FRA	Île-de-France	法兰西岛
+FRA	Pays de la Loire	卢瓦尔河地区
+FRA	Provence-Alpes-Côte d'Azur	普罗旺斯-阿尔卑斯-蓝色海岸
+FRA	Corse	科西嘉
+GER	Baden-Württemberg	巴登-符腾堡
+GER	Bavaria	巴伐利亚
+GER	Berlin	柏林
+GER	Brandenburg	勃兰登堡
+GER	Bremen	不来梅
+GER	Hamburg	汉堡
+GER	Hesse	黑森
+GER	Lower Saxony	下萨克森
+GER	Mecklenburg-Vorpommern	梅克伦堡-前波美拉尼亚
+GER	North Rhine-Westphalia	北莱茵-威斯特法伦
+GER	Rhineland-Palatinate	莱茵兰-普法尔茨
+GER	Saarland	萨尔
+GER	Saxony	萨克森
+GER	Saxony-Anhalt	萨克森-安哈尔特
+GER	Schelswig-Holstein	石勒苏益格-荷尔斯泰因	Schleswig-Holstein
+GER	Thuringia	图林根
+GRE	Achaea	亚该亚
+GRE	Aetolia-Acarnania	埃托利亚-阿卡纳尼亚
+GRE	Arcadia	阿卡迪亚
+GRE	Argolis	阿尔戈利斯
+GRE	Arta	阿尔塔
+GRE	Athens	雅典
+GRE	Boeotia	维奥蒂亚
+GRE	Chalkidiki	哈尔基季基
+GRE	Chania	干尼亚
+GRE	Chios	希俄斯
+GRE	Corfu	科孚
+GRE	Corinthia	科林西亚
+GRE	Cyclades	基克拉泽斯群岛
+GRE	Dodecanese	多德卡尼斯群岛
+GRE	Drama Prefecture	德拉马
+GRE	East Attica	东阿提卡
+GRE	Elis	伊利亚
+GRE	Euboea	埃维亚
+GRE	Evros	埃夫罗斯
+GRE	Evrytania	埃夫里塔尼亚
+GRE	Florina	弗洛里纳
+GRE	Heraklion	伊拉克利翁
+GRE	Grevena	格雷韦纳
+GRE	Imathia	伊马夏
+GRE	Ioannina	约阿尼纳
+GRE	Kastoria	卡斯托里亚
+GRE	Kavala	卡瓦拉
+GRE	Kefallinia	凯法利尼亚
+GRE	Karditsa	卡尔季察
+GRE	Kilkis	基尔基斯
+GRE	Kozani	科扎尼
+GRE	Laconia	拉科尼亚
+GRE	Larissa	拉里萨
+GRE	Lasithi	拉西锡
+GRE	Lefkada	莱夫卡斯
+GRE	Lesbos	莱斯沃斯
+GRE	Magnesia	马格尼西亚
+GRE	Messenia	麦西尼亚
+GRE	Pella	佩拉
+GRE	Phocis	福基斯
+GRE	Phthiotis	弗西奥蒂斯
+GRE	Pieria	皮埃里亚
+GRE	Piraeus	比雷埃夫斯
+GRE	Preveza	普雷韦扎
+GRE	Rethymno	雷西姆农
+GRE	Rhodope	罗多彼
+GRE	Samos	萨摩斯
+GRE	Serres	塞雷斯
+GRE	Thesprotia	塞斯普罗蒂亚
+GRE	Thessaloniki	塞萨洛尼基
+GRE	Trikala	特里卡拉
+GRE	West Attica	西阿提卡
+GRE	Xanthi	克桑西
+GRE	Zakynthos	扎金索斯
+HKG	Hongkong Island	香港岛	Hong Kong Island
+HKG	New Territory	新界	New Territories
+HKG	Kowloon	九龙
+HUN	Northern Hungary	匈牙利北部
+HUN	Northern Great Plain	北部大平原
+HUN	Southern Great Plain	南部大平原
+HUN	Central Hungary	匈牙利中部
+HUN	Central Transdunubia	外多瑙中部
+HUN	Western Transdunubia	外多瑙西部
+HUN	Southern Transdunubia	外多瑙南部
+IDN	Aceh	亚齐
+IDN	Bali	巴厘
+IDN	Bangka-Belitung Island	邦加-勿里洞群岛
+IDN	Banten	万丹
+IDN	Bengkulu	明古鲁
+IDN	Central Java	中爪哇
+IDN	Central Kalimantan	中加里曼丹
+IDN	Central Sulawesi	中苏拉威西
+IDN	East Java	东爪哇
+IDN	East Kalimantan	东加里曼丹
+IDN	East Nusa Tenggara	东努沙登加拉
+IDN	Gorontalo	哥伦打洛
+IDN	Jakarta	雅加达
+IDN	Jambi	占碑
+IDN	Lampung	楠榜
+IDN	Maluku	马鲁古
+IDN	North Kalimantan	北加里曼丹
+IDN	North Maluku	北马鲁古
+IDN	North Sulawesi	北苏拉威西
+IDN	North Sumatra	北苏门答腊
+IDN	Papua	巴布亚
+IDN	Riau	廖内
+IDN	Riau Islands	廖内群岛
+IDN	Southeast Sulawesi	东南苏拉威西
+IDN	South Kalimantan	南加里曼丹
+IDN	South Sulawesi	南苏拉威西
+IDN	South Sumatra	南苏门答腊
+IDN	West Java	西爪哇
+IDN	West Kalimantan	西加里曼丹
+IDN	West Nusa Tenggara	西努沙登加拉
+IDN	West Papua	西巴布亚
+IDN	West Sulawesi	西苏拉威西
+IDN	West Sumatra	西苏门答腊
+IDN	Yogyakarta	日惹
+IND	Andhra Pradesh	安得拉
+IND	Arunachal Pradesh	阿鲁纳恰尔
+IND	Assam	阿萨姆
+IND	Bihar	比哈尔
+IND	Chhattisgarh	恰蒂斯加尔
+IND	Goa	果阿
+IND	Gujarat	古吉拉特
+IND	Haryana	哈里亚纳
+IND	Himachal Pradesh	喜马偕尔
+IND	Jammu and Kashmir	查谟和克什米尔
+IND	Jharkhand	贾坎德
+IND	Karnataka	卡纳塔克
+IND	Kerala	喀拉拉
+IND	Madhya Pradesh	中央邦
+IND	Maharashtra	马哈拉施特拉
+IND	Manipur	曼尼普尔
+IND	Meghalaya	梅加拉亚
+IND	Mizoram	米佐拉姆
+IND	Nagaland	那加兰
+IND	Odisha	奥迪沙
+IND	Punjab	旁遮普
+IND	Rajasthan	拉贾斯坦
+IND	Sikkim	锡金
+IND	Tamil Nadu	泰米尔纳德
+IND	Telangana	特伦甘纳
+IND	Tripura	特里普拉
+IND	Uttar Pradesh	北方邦
+IND	Uttarakhand	北阿坎德
+IND	West Bengal	西孟加拉
+IRE	Leinster	伦斯特
+IRE	Ulster	阿尔斯特
+IRE	Munster	芒斯特
+IRE	Connacht	康诺特
+ISR	Jerusalem	耶路撒冷
+ISR	Northern District	北部区
+ISR	Haifa	海法
+ISR	Central District	中部区
+ISR	Tel Aviv	特拉维夫
+ISR	Southern District	南部区
+ISR	Judea and Samaria Area	犹地亚和撒马利亚地区
+ITA	Abruzzo	阿布鲁佐
+ITA	Valle d'Aosta	瓦莱达奥斯塔
+ITA	Puglia	普利亚
+ITA	Basilicata	巴西利卡塔
+ITA	Calabria	卡拉布里亚
+ITA	Campania	坎帕尼亚
+ITA	Emilia-Romagna	艾米利亚-罗马涅
+ITA	Friuli-Venezia Giulia	弗留利-威尼斯朱利亚
+ITA	Lazio	拉齐奥
+ITA	Liguria	利古里亚
+ITA	Lombardia	伦巴第
+ITA	Marche	马尔凯
+ITA	Molise	莫利塞
+ITA	Piemonte	皮埃蒙特
+ITA	Sardegna	撒丁
+ITA	Sicilia	西西里
+ITA	Trentino-Alto Adige	特伦蒂诺-上阿迪杰
+ITA	Toscana	托斯卡纳
+ITA	Umbria	翁布里亚
+ITA	Veneto	威尼托
+JOR	Irbid	伊尔比德
+JOR	Ajloun	阿杰隆
+JOR	Jerash	杰拉什
+JOR	Mafraq	马弗拉克
+JOR	Balqa	拜勒加
+JOR	Amman	安曼
+JOR	Zarqa	扎尔卡
+JOR	Madaba	马德巴
+JOR	Karak	卡拉克
+JOR	Tafilah	塔菲拉
+JOR	Ma'an	马安
+JOR	Aqaba	亚喀巴
+JPN	Aichi	爱知
+JPN	Akita	秋田
+JPN	Aomori	青森
+JPN	Chiba	千叶
+JPN	Ehime	爱媛
+JPN	Fukui	福井
+JPN	Fukuoka	福冈
+JPN	Fukushima	福岛
+JPN	Gifu	岐阜
+JPN	Gunma	群马
+JPN	Hiroshima	广岛
+JPN	Hokkaido	北海道
+JPN	Hyōgo	兵库
+JPN	Ibaraki	茨城
+JPN	Ishikawa	石川
+JPN	Iwate	岩手
+JPN	Kagawa	香川
+JPN	Kagoshima	鹿儿岛
+JPN	Kanagawa	神奈川
+JPN	Kōchi	高知
+JPN	Kumamoto	熊本
+JPN	Kyoto	京都
+JPN	Mie	三重
+JPN	Miyagi	宫城
+JPN	Miyazaki	宫崎
+JPN	Nagano	长野
+JPN	Nagasaki	长崎
+JPN	Nara	奈良
+JPN	Niigata	新潟
+JPN	Ōita	大分
+JPN	Okayama	冈山
+JPN	Okinawa	冲绳
+JPN	Osaka	大阪
+JPN	Saga	佐贺
+JPN	Saitama	埼玉
+JPN	Shiga	滋贺
+JPN	Shimane	岛根
+JPN	Shizuoka	静冈
+JPN	Tochigi	栃木
+JPN	Tokushima	德岛
+JPN	Tokyo	东京
+JPN	Tottori	鸟取
+JPN	Toyama	富山
+JPN	Wakayama	和歌山
+JPN	Yamagata	山形
+JPN	Yamaguchi	山口
+JPN	Yamanashi	山梨
+KAZ	Akmola	阿克莫拉
+KAZ	Aktobe	阿克托别
+KAZ	Almaty	阿拉木图
+KAZ	Astana	阿斯塔纳
+KAZ	Atyrau	阿特劳
+KAZ	Baikonur	拜科努尔
+KAZ	East Kazakhstan	东哈萨克斯坦
+KAZ	Jambyl	江布尔
+KAZ	Karagandy	卡拉干达
+KAZ	Kostanay	科斯塔奈
+KAZ	Kyzylorda	克孜勒奥尔达
+KAZ	Mangystau	曼格斯套
+KAZ	North Kazakhstan	北哈萨克斯坦
+KAZ	Pavlodar	巴甫洛达尔
+KAZ	South Kazakhstan	南哈萨克斯坦
+KAZ	West Kazakhstan	西哈萨克斯坦
+KOR	North Chungcheong	忠清北道
+KOR	South Chungcheong	忠清南道
+KOR	Gangwon	江原道
+KOR	Gyeonggi	京畿道
+KOR	North Gyeongsang	庆尚北道
+KOR	South Gyeongsang	庆尚南道
+KOR	Jeju	济州
+KOR	North Jeolla	全罗北道
+KOR	South Jeolla	全罗南道
+KSA	Qassim	卡西姆
+KSA	Riyadh	利雅得
+KSA	Tabuk	塔布克
+KSA	Madinah	麦地那
+KSA	Makkah	麦加
+KSA	Northern Borders	北部边疆
+KSA	Jawf	焦夫
+KSA	Ha'il	哈伊勒
+KSA	Bahah	巴哈
+KSA	Jizan	吉赞
+KSA	'Asir	阿西尔
+KSA	Najran	奈季兰
+KSA	Eastern Province	东部省
+MEX	Aguascalientes	阿瓜斯卡连特斯
+MEX	Baja California	下加利福尼亚
+MEX	Baja California Sur	南下加利福尼亚
+MEX	Campeche	坎佩切
+MEX	Chiapas	恰帕斯
+MEX	Coahuila	科阿韦拉
+MEX	Colima	科利马
+MEX	Durango	杜兰戈
+MEX	Guanajuato	瓜纳华托
+MEX	Guerrero	格雷罗
+MEX	Hidalgo	伊达尔戈
+MEX	Jalisco	哈利斯科
+MEX	México	墨西哥州
+MEX	Michoacán de Ocampo	米却肯
+MEX	Morelos	莫雷洛斯
+MEX	Nayarit	纳亚里特
+MEX	Nuevo León	新莱昂
+MEX	Oaxaca	瓦哈卡
+MEX	Puebla	普埃布拉
+MEX	Querétaro de Arteaga	克雷塔罗
+MEX	Quintana Roo	金塔纳罗奥
+MEX	San Luis Potosí	圣路易斯波托西
+MEX	Sinaloa	锡那罗亚
+MEX	Tabasco	塔巴斯科
+MEX	Tamaulipas	塔毛利帕斯
+MEX	Tlaxcala	特拉斯卡拉
+MEX	Veracruz de Ignacio de la Llave	韦拉克鲁斯
+MEX	Yucatán	尤卡坦
+MEX	Zacatecas	萨卡特卡斯
+MGL	Arkhangai	后杭爱
+MGL	Bayankhongor	巴彦洪戈尔
+MGL	Bayan-Ölgii	巴彦乌列盖
+MGL	Bulgan	布尔干
+MGL	Darkhan-Uul	达尔汗乌勒
+MGL	Dornod	东方
+MGL	Dornogovi	东戈壁
+MGL	Govi-Altai	戈壁阿尔泰
+MGL	Govisümber	戈壁苏木贝尔
+MGL	Khentii	肯特
+MGL	khovd	科布多	Khovd
+MGL	Khövsgöl	库苏古尔
+MGL	Orkhon	鄂尔浑
+MGL	Selenge	色楞格
+MGL	Sükhbaatar	苏赫巴托尔
+MGL	Töv	中央省
+MGL	Ömnögovi	南戈壁
+MGL	Uvs	乌布苏
+MGL	Övörkhangai	前杭爱
+MGL	Zavkhan	扎布汗
+MGL	Ulaanbaatar	乌兰巴托
+NED	Drenthe	德伦特
+NED	Flevoland	弗莱福兰
+NED	Fryslân	弗里斯兰
+NED	Gelderland	海尔德兰
+NED	Groningen	格罗宁根
+NED	Limburg	林堡
+NED	North Brabant	北布拉班特
+NED	North Holland	北荷兰
+NED	Overijssel	上艾瑟尔
+NED	South Holland	南荷兰
+NED	Utrecht	乌得勒支
+NED	Zeeland	泽兰
+NOR	Østfold	东福尔
+NOR	Akershus	阿克什胡斯
+NOR	Oslo	奥斯陆
+NOR	Hedmark	海德马克
+NOR	Oppland	奥普兰
+NOR	Buskerud	布斯克吕
+NOR	Vestfold	韦斯特福尔
+NOR	Telemark	泰勒马克
+NOR	Aust-Adger	东阿格德尔	Aust-Agder
+NOR	Vest-Adger	西阿格德尔	Vest-Agder
+NOR	Rogaland	罗加兰
+NOR	Hordaland	霍达兰
+NOR	Sogn og Fjordane	松恩-菲尤拉讷
+NOR	Møre og Romsdal	默勒-鲁姆斯达尔
+NOR	Sør-Trøndelag	南特伦德拉格
+NOR	Nord-Trøndelag	北特伦德拉格
+NOR	Nordland	诺尔兰
+NOR	Troms	特罗姆斯
+NOR	Finnmark	芬马克
+NZL	Northland	北地
+NZL	Auckland	奥克兰
+NZL	Waikato	怀卡托
+NZL	Bay of Plenty	丰盛湾
+NZL	Gisborne	吉斯伯恩
+NZL	Hawke's Bay	霍克斯湾
+NZL	Taranaki	塔拉纳基
+NZL	Manawatu-Wanganui	马纳瓦图-旺加努伊
+NZL	Wellington	惠灵顿
+NZL	Tasman	塔斯曼
+NZL	Nelson	尼尔森
+NZL	Marlborough	马尔堡
+NZL	West Coast	西海岸
+NZL	Canterbury	坎特伯雷
+NZL	Otago	奥塔哥
+NZL	Southland	南地
+PER	Amazonas	亚马孙
+PER	Ancash	安卡什
+PER	Apurímac	阿普里马克
+PER	Arequipa	阿雷基帕
+PER	Ayacucho	阿亚库乔
+PER	Cajamarca	卡哈马卡
+PER	Callao	卡亚俄
+PER	Cusco	库斯科
+PER	Huancavelica	万卡韦利卡
+PER	Huánuco	瓦努科
+PER	Ica	伊卡
+PER	Junín	胡宁
+PER	La Libertad	拉利伯塔德
+PER	Lambayeque	兰巴耶克
+PER	Lima	利马
+PER	Loreto	洛雷托
+PER	Madre de Dios	马德雷德迪奥斯
+PER	Moquegua	莫克瓜
+PER	Pasco	帕斯科
+PER	Piura	皮乌拉
+PER	Puno	普诺
+PER	San Martín	圣马丁
+PER	Tacna	塔克纳
+PER	Tumbes	通贝斯
+PER	Ucayali	乌卡亚利
+PHI	National Capital Region	国家首都区
+PHI	Iloscos	伊罗戈	Ilocos
+PHI	Cordillera Administrative Region	科迪勒拉行政区
+PHI	Cagayan Valley	卡加延河谷
+PHI	Central Luzon	中吕宋
+PHI	Calabarzon	卡拉巴松
+PHI	Mimaropa	民马罗巴
+PHI	Bicol	比科尔
+PHI	Western Visayas	西米沙鄢
+PHI	Negros Island	内格罗斯岛
+PHI	Central Visayas	中米沙鄢
+PHI	Eastern Visayas	东米沙鄢
+PHI	Zamboanga Peninsula	三宝颜半岛
+PHI	Northern Mindanao	北棉兰老
+PHI	Davao	达沃
+PHI	Soccsksargen	中南棉兰老
+PHI	Caraga	卡拉加
+PHI	Autonomous Region in Muslim Mindanao	棉兰老穆斯林自治区
+POL	Wielkopolskie	大波兰
+POL	Kujawsko-Pomorskie	库亚维-滨海
+POL	Małopolskie	小波兰
+POL	Łódzkie	罗兹
+POL	Dolnośląskie	下西里西亚
+POL	lubelskie	卢布林	Lubelskie
+POL	Mazowieckie	马佐夫舍
+POL	Opolskie	奥波莱
+POL	Podlaskie	波德拉谢
+POL	Pomorskie	滨海
+POL	Śląskie	西里西亚
+POL	Podkarpackie	喀尔巴阡山
+POL	Świętokrzyskie	圣十字
+POL	Warmińsko-mazurskie	瓦尔米亚-马祖里
+POL	Zachodniopomorskie	西滨海
+POR	Aveiro	阿威罗
+POR	Beja	贝雅
+POR	Braga	布拉加
+POR	Bragança	布拉干萨
+POR	Castelo Branco	布朗库堡
+POR	Coimbra	科英布拉
+POR	Évora	埃武拉
+POR	Faro	法鲁
+POR	Guarda	瓜尔达
+POR	Leiria	莱里亚
+POR	Lisbon	里斯本
+POR	Portalegra	波塔莱格雷	Portalegre
+POR	Porto	波尔图
+POR	Santarém	圣塔伦
+POR	Setúbal	塞图巴尔
+POR	Viana do Castelo	维亚纳堡
+POR	Vila Real	雷阿尔城
+POR	Viseu	维塞乌
+PRK	Chagang	慈江道
+PRK	North Hamgyong	咸镜北道
+PRK	South Hamgyong	咸镜南道
+PRK	North Hwanghae	黄海北道
+PRK	South Hwanghae	黄海南道
+PRK	Kangwon	江原道
+PRK	North Pyongan	平安北道
+PRK	South Pyongan	平安南道
+PRK	Ryanggang	两江道
+ROU	Alba	阿尔巴
+ROU	Arad	阿拉德
+ROU	Argeș	阿尔杰什
+ROU	Bacău	巴克乌
+ROU	Bihor	比霍尔
+ROU	Bistrița-Năsăud	比斯特里察-讷瑟乌德
+ROU	Botoșani	博托沙尼
+ROU	Brașov	布拉索夫
+ROU	Brăila	布勒伊拉
+ROU	Buzău	布泽乌
+ROU	Caraș-Severin	卡拉什-塞维林
+ROU	Călărași	克勒拉希
+ROU	Cluj	克卢日
+ROU	Constanța	康斯坦察
+ROU	Covasna	科瓦斯纳
+ROU	Dâmbovița	登博维察
+ROU	Dolj	多尔日
+ROU	Galați	加拉茨
+ROU	Giurgiu	久尔久
+ROU	Gorj	戈尔日
+ROU	Harghita	哈尔吉塔
+ROU	Hunedoara	胡内多阿拉
+ROU	Ialomița	雅洛米察
+ROU	Iași	雅西
+ROU	Ilfov	伊尔福夫
+ROU	Maramureș	马拉穆列什
+ROU	Mehedinți	梅赫丁茨
+ROU	Mureș	穆列什
+ROU	Neamț	尼亚姆茨
+ROU	Olt	奥尔特
+ROU	Prahova	普拉霍瓦
+ROU	Satu Mare	萨图马雷
+ROU	Sălaj	瑟拉日
+ROU	Sibiu	锡比乌
+ROU	Suceava	苏恰瓦
+ROU	Teleorman	特列奥尔曼
+ROU	Timiș	蒂米什
+ROU	Tulcea	图尔恰
+ROU	Vaslui	瓦斯卢伊
+ROU	Vâlcea	沃尔恰
+ROU	Vrancea	弗朗恰
+RSA	Eastern Cape	东开普
+RSA	Free State	自由邦
+RSA	Gauteng	豪登
+RSA	KwaZulu-Natal	夸祖鲁-纳塔尔
+RSA	Limpopo	林波波
+RSA	Mpumalanga	普马兰加
+RSA	North West	西北省
+RSA	Northern Cape	北开普
+RSA	Western Cape	西开普
+RUS	Adygea	阿迪格
+RUS	Bashkortostan	巴什科尔托斯坦
+RUS	Buryatia	布里亚特
+RUS	Altai Republic	阿尔泰共和国
+RUS	Dagestan	达吉斯坦
+RUS	Ingushetia	印古什
+RUS	Kabardino-Balkar Republic	卡巴尔达-巴尔卡尔
+RUS	Kalmykia	卡尔梅克
+RUS	Karachay-Cherkess	卡拉恰伊-切尔克斯
+RUS	Karelia	卡累利阿
+RUS	Komi	科米
+RUS	Mari El	马里埃尔
+RUS	Mordovia	莫尔多瓦
+RUS	Sakha(Yakutia)	萨哈（雅库特）
+RUS	North Ossetia-Alania	北奥塞梯-阿兰
+RUS	Tatarstan	鞑靼斯坦
+RUS	Tuva	图瓦
+RUS	Udmurt	乌德穆尔特
+RUS	Khakassia	哈卡斯
+RUS	Chechen	车臣
+RUS	Chuvash	楚瓦什
+RUS	Altai Krai	阿尔泰边疆区
+RUS	Zabaykalsky Krai	外贝加尔边疆区
+RUS	Kamchatka Krai	堪察加边疆区
+RUS	Krasnodar Krai	克拉斯诺达尔边疆区
+RUS	Krasnoyarsk Krai	克拉斯诺亚尔斯克边疆区
+RUS	Perm Krai	彼尔姆边疆区
+RUS	Primorsky Krai	滨海边疆区
+RUS	Stavropol Krai	斯塔夫罗波尔边疆区
+RUS	Khabarovsk Krai	哈巴罗夫斯克边疆区
+RUS	Amur Oblast	阿穆尔州
+RUS	Arkhangelsk Oblast	阿尔汉格尔斯克州
+RUS	Astrakhan Oblast	阿斯特拉罕州
+RUS	Belgorod Oblast	别尔哥罗德州
+RUS	Bryansk Oblast	布良斯克州
+RUS	Vladimir Oblast	弗拉基米尔州
+RUS	Volgograd Oblast	伏尔加格勒州
+RUS	Voronez Oblast	沃罗涅日州	Voronezh Oblast
+RUS	Ivanovo Oblast	伊万诺沃州
+RUS	Irkutsk Oblast	伊尔库茨克州
+RUS	Kaliningrad Oblast	加里宁格勒州
+RUS	Kaluga Oblast	卡卢加州
+RUS	Kirov	基洛夫州
+RUS	Kostroma Oblast	科斯特罗马州
+RUS	Kurgan Oblast	库尔干州
+RUS	Kursk Oblast	库尔斯克州
+RUS	Leningrad Oblast	列宁格勒州
+RUS	Lipetsk Oblast	利佩茨克州
+RUS	Mangadan Oblast	马加丹州	Magadan Oblast
+RUS	Moscow Oblast	莫斯科州
+RUS	Murmansk Oblast	摩尔曼斯克州
+RUS	Nizhny Novgorod Oblast	下诺夫哥罗德州
+RUS	Novgorod Oblast	诺夫哥罗德州
+RUS	Novosibirsk Oblast	新西伯利亚州
+RUS	Omsk Oblast	鄂木斯克州
+RUS	Orenburg Oblast	奥伦堡州
+RUS	Oryol Oblast	奥廖尔州
+RUS	Penza Oblast	奔萨州
+RUS	Pskov Oblast	普斯科夫州
+RUS	Rostov Oblast	罗斯托夫州
+RUS	Ryazan Oblast	梁赞州
+RUS	Samara Oblast	萨马拉州
+RUS	Saratov Oblast	萨拉托夫州
+RUS	Sakhalin Oblast	萨哈林州
+RUS	Sverdlovsk Oblast	斯维尔德洛夫斯克州
+RUS	Smolensk Oblast	斯摩棱斯克州
+RUS	Tambov Oblast	坦波夫州
+RUS	Tver Oblast	特维尔州
+RUS	Tomsk Oblast	托木斯克州
+RUS	Tula Oblast	图拉州
+RUS	Tyumen Oblast	秋明州
+RUS	Ulyanovsk Oblast	乌里扬诺夫斯克州
+RUS	Chelyabinsk Oblast	车里雅宾斯克州
+RUS	Yaroslavl Oblast	雅罗斯拉夫尔州
+RUS	Moscow	莫斯科市
+RUS	Saint Petersburg	圣彼得堡
+RUS	Jewish Autonomous Oblast	犹太自治州
+RUS	Nenets Autonomous Okrug	涅涅茨自治区
+RUS	Khanty-Mansi Autonomous Okrug-Yugra	汉特-曼西自治区
+RUS	Chakotka Autonomous Okrug	楚科奇自治区	Chukotka Autonomous Okrug
+RUS	Yamalo-Nenets Autonomous Okrug	亚马尔-涅涅茨自治区
+RUS	Republic of Crimea	克里米亚
+RUS	Sevastopol	塞瓦斯托波尔
+SIN	Bedok	勿洛
+SIN	Jurong West	裕廊西
+SIN	Tampines	淡滨尼
+SIN	Woodlands	兀兰
+SIN	Hougang	后港
+SIN	Sengkang	盛港
+SIN	Yishun	义顺
+SIN	Ang Mo Kio	宏茂桥
+SIN	Choa Chu Kang	蔡厝港
+SIN	Bukit Merah	红山
+SUI	Zürich	苏黎世
+SUI	Bern	伯尔尼
+SUI	Luzern	卢塞恩
+SUI	Uri	乌里
+SUI	Schwyz	施维茨
+SUI	Obwalden	上瓦尔登
+SUI	Nidwalden	下瓦尔登
+SUI	Glarus	格拉鲁斯
+SUI	Zug	楚格
+SUI	Fribourg	弗里堡
+SUI	Solothurn	索洛图恩
+SUI	Basel-Stadt	巴塞尔城市州
+SUI	Basel-Landschaft	巴塞尔乡村州
+SUI	Schaffhausen	沙夫豪森
+SUI	Appenzell Ausserrhoden	外阿彭策尔
+SUI	Appenzell Innerrhoden	内阿彭策尔
+SUI	St.Gallen	圣加仑	St. Gallen
+SUI	Graubünden	格劳宾登
+SUI	Aargau	阿尔高
+SUI	Thurgau	图尔高
+SUI	Ticino	提契诺
+SUI	Vaud	沃州
+SUI	Valais	瓦莱
+SUI	Neuchâtel	纳沙泰尔
+SUI	Geneva	日内瓦
+SUI	Jura	汝拉
+SVK	Bratislava	布拉迪斯拉发
+SVK	Trnava	特尔纳瓦
+SVK	Trenčín	特伦钦
+SVK	Nitra	尼特拉
+SVK	Žilina	日利纳
+SVK	Banská Bystrica	班斯卡-比斯特里察
+SVK	Prešov	普雷绍夫
+SVK	Košice	科希策
+SWE	Ångermanland	翁厄曼兰
+SWE	Blekinge	布莱金
+SWE	Bohuslän	布胡斯兰
+SWE	Dalarna	达拉纳
+SWE	Dalsland	达尔斯兰
+SWE	Gotland	哥特兰
+SWE	Gästrikland	耶斯特里克兰
+SWE	Halland	哈兰
+SWE	Hälsingland	海尔辛兰
+SWE	Härjedalen	海里耶达伦
+SWE	Jämtland	耶姆特兰
+SWE	Lappland	拉普兰
+SWE	Medelpad	梅代尔帕德
+SWE	Norrbotten	北博滕
+SWE	Närke	内尔克
+SWE	Öland	厄兰
+SWE	Östergötland	东约特兰
+SWE	Skåne	斯科讷
+SWE	Småland	斯莫兰
+SWE	Södermanland	南曼兰
+SWE	Uppland	乌普兰
+SWE	Värmland	韦姆兰
+SWE	Västmanland	西曼兰
+SWE	Västerbotten	西博滕
+SWE	Västergötland	西约特兰
+THA	Bangkok	曼谷
+THA	Amnat Charoen	安纳乍能
+THA	Ang Thong	红统
+THA	Bueng Kan	汶干
+THA	Buriram	武里南
+THA	Chachoengsao	北柳
+THA	Chai Nat	猜纳
+THA	Chaiyaphum	猜也蓬
+THA	Chanthaburi	尖竹汶
+THA	Chiang Mai	清迈
+THA	Chiang Rai	清莱
+THA	Chonburi	春武里
+THA	Chumphon	春蓬
+THA	Kalasin	加拉信
+THA	Kamphaeng Phet	甘烹碧
+THA	Kanchanaburi	北碧
+THA	Khon Kaen	孔敬
+THA	Krabi	甲米
+THA	Lampang	南邦
+THA	Lamphun	南奔
+THA	Loei Province	黎府
+THA	Lopburi Province	华富里
+THA	Mae Hong Son	夜丰颂
+THA	Maha Sarakhan	玛哈沙拉堪	Maha Sarakham
+THA	Mukdahan	莫拉限
+THA	Nakhon Nayok	那空那育
+THA	Nakhon Pathom	佛统
+THA	Nakhon Phanom	那空帕农
+THA	Nakhon Ratchasima	呵叻
+THA	Nakhon Sawan	北榄坡
+THA	Nakhon Si Thammarat	洛坤
+THA	Nan	难府
+THA	Narathiwat	陶公
+THA	Nong Bua Lam Phu	廊磨
+THA	Nong Khai	廊开
+THA	Nonthaburi	暖武里
+THA	Pathum Thani	巴吞他尼
+THA	Pattani	北大年
+THA	Phang Nga	攀牙
+THA	Patthalung	博他仑
+THA	Phayao	帕尧
+THA	Phetchabun	碧差汶
+THA	Phetchaburi	碧武里
+THA	Phichit	披集
+THA	Phitsanulok	彭世洛
+THA	Phra Nakhon Si Ayutthaya	大城
+THA	Phrae	帕府
+THA	Phuket	普吉
+THA	Prachinburi	巴真
+THA	Prachuap Khiri Khan	巴蜀
+THA	Ranong	拉廊
+THA	Ratchaburi	叻武里
+THA	Rayong	罗勇
+THA	Roi Et	黎逸
+THA	Sa Kaeo	沙缴
+THA	Sakon Nakhon	色军
+THA	Samut Prakan	北榄
+THA	Samut Sakhon	龙仔厝
+THA	Samut Songkhram	夜功
+THA	Saraburi	北标
+THA	Satun	沙敦
+THA	Sing Buri	信武里
+THA	Sisaket	四色菊
+THA	Songkhia	宋卡	Songkhla
+THA	Sukhothai	素可泰
+THA	Suphan Buri	素攀武里
+THA	Surat Thani	素叻他尼
+THA	Surin	素林
+THA	Tak	达府
+THA	Trang	董里
+THA	Trat	达叻
+THA	Ubon Ratchathani	乌汶
+THA	Udon Thani	乌隆
+THA	Uttaradit	程逸
+THA	Yala	也拉
+THA	Yasonthon	益梭通	Yasothon
+TPE	Taipei	台北
+TPE	New Taipei	新北
+TPE	Keelung	基隆
+TPE	Taoyuan	桃园
+TPE	Hsinchu	新竹
+TPE	Yilan	宜兰
+TPE	Miaoli	苗栗
+TPE	Taichung	台中
+TPE	Changhua	彰化
+TPE	Nantou	南投
+TPE	Yunlin	云林
+TPE	Chiayi	嘉义
+TPE	Tainan	台南
+TPE	Kaohsiung	高雄
+TPE	Pingtung	屏东
+TPE	Penghu	澎湖
+TPE	Hualien	花莲
+TPE	Taitung	台东
+TPE	Kinmen	金门
+TPE	Matsu	马祖
+TUN	Ariana	艾尔亚奈
+TUN	Béja	贝雅
+TUN	Ben Arous	本阿鲁斯
+TUN	Bizerte	比塞大
+TUN	Gabès	加贝斯
+TUN	Gafsa	加夫萨
+TUN	Jendouba	坚杜拜
+TUN	Kairouan	凯鲁万
+TUN	Kasserine	卡塞林
+TUN	Kebili	吉比利
+TUN	Kef	卡夫
+TUN	Mahdia	马赫迪耶
+TUN	Manouba	马努巴
+TUN	Medenine	梅德宁
+TUN	Monastir	莫纳斯提尔
+TUN	Nabeul	纳布勒
+TUN	Sfax	斯法克斯
+TUN	Sidi Bouzid	西迪布济德
+TUN	Siliana	锡勒亚奈
+TUN	Sousse	苏塞
+TUN	Tataouine	泰塔温
+TUN	Tozeur	托泽尔
+TUN	Tunis	突尼斯
+TUN	Zaghouan	宰格万
+TUR	Adana	阿达纳
+TUR	Adıyaman	阿德亚曼
+TUR	Afyonkarahisar	阿菲永卡拉希萨尔
+TUR	Ağrı	阿勒
+TUR	Amasya	阿马西亚
+TUR	Ankara	安卡拉
+TUR	Antalya	安塔利亚
+TUR	Artvin	阿尔特温
+TUR	Aydın	艾登
+TUR	Balıkesir	巴勒克埃西尔
+TUR	Bilecik	比莱吉克
+TUR	Bingöl	宾格尔
+TUR	Bitlis	比特利斯
+TUR	Bolu	博卢
+TUR	Burdur	布尔杜尔
+TUR	Bursa	布尔萨
+TUR	Çanakkale	恰纳卡莱
+TUR	Çankırı	昌克勒
+TUR	Çorum	乔鲁姆
+TUR	Denizli	代尼兹利
+TUR	Diyarbakır	迪亚巴克尔
+TUR	Edirne	埃迪尔内
+TUR	Elazığ	埃拉泽
+TUR	Erzincan	埃尔津詹
+TUR	Erzurum	埃尔祖鲁姆
+TUR	Eskişehir	埃斯基谢希尔
+TUR	Gaziantep	加济安泰普
+TUR	Giresun	吉雷松
+TUR	Gümüşhane	居米什哈内
+TUR	Hakkâri	哈卡里
+TUR	Hatay	哈塔伊
+TUR	Isparta	伊斯帕尔塔
+TUR	Mersin	梅尔辛
+TUR	Istanbul	伊斯坦布尔
+TUR	İzmir	伊兹密尔
+TUR	Kars	卡尔斯
+TUR	Kastamonu	卡斯塔莫努
+TUR	Kayseri	开塞利
+TUR	Kırklareli	克尔克拉雷利
+TUR	Kırşehir	克尔谢希尔
+TUR	Kocaeli	科贾埃利
+TUR	Konya	科尼亚
+TUR	Kütahya	屈塔希亚
+TUR	Malatya	马拉蒂亚
+TUR	Manisa	马尼萨
+TUR	Kahramanmaraş	卡赫拉曼马拉什
+TUR	Mardin	马尔丁
+TUR	Muğla	穆拉
+TUR	Muş	穆什
+TUR	Nevşehir	内夫谢希尔
+TUR	Niğde	尼代
+TUR	Ordu	奥尔杜
+TUR	Rize	里泽
+TUR	Sakarya	萨卡里亚
+TUR	Samsun	萨姆松
+TUR	Siirt	锡尔特
+TUR	Sinop	锡诺普
+TUR	Sivas	锡瓦斯
+TUR	Tekirdağ	泰基尔达
+TUR	Tokat	托卡特
+TUR	Trabzon	特拉布宗
+TUR	Tunceli	通杰利
+TUR	Şanlıurfa	尚勒乌尔法
+TUR	Uşak	乌沙克
+TUR	Van	凡省
+TUR	Yozgat	约兹加特
+TUR	Zonguldak	宗古尔达克
+TUR	Aksaray	阿克萨赖
+TUR	Bayburt	巴伊布尔特
+TUR	Karaman	卡拉曼
+TUR	Kırıkkale	克勒克卡莱
+TUR	Batman	巴特曼
+TUR	Şırnak	舍尔纳克
+TUR	Ardahan	阿尔达汉
+TUR	Iğdır	厄德尔
+TUR	Yalova	亚洛瓦
+TUR	Karabük	卡拉比克
+TUR	Kilis	基利斯
+TUR	Osmaniye	奥斯曼尼耶
+TUR	Düzce	迪兹杰
+UAE	Abu Dhabi	阿布扎比
+UAE	Ajman	阿治曼
+UAE	Dubai	迪拜
+UAE	Fujairah	富查伊拉
+UAE	Ras al-Khaimah	哈伊马角
+UAE	Sharjah	沙迦
+UAE	Umm al-Quwain	乌姆盖万
+UK	Essex	埃塞克斯
+UK	Hertfordshire	赫特福德
+UK	Bedfordshire	贝德福德
+UK	Cambridgeshire	剑桥郡
+UK	Norfolk	诺福克
+UK	Suffolk	萨福克
+UK	Derbyshire	德比郡
+UK	Nottinghamshire	诺丁汉郡
+UK	Lincolnshire	林肯郡
+UK	Leicestershire	莱斯特郡
+UK	Rutland	拉特兰
+UK	Northamptonshire	北安普敦郡
+UK	Greater London	大伦敦
+UK	City of London	伦敦金融城
+UK	Northumberland	诺森伯兰
+UK	Tyne and Wear	泰恩-威尔
+UK	Durham	达勒姆
+UK	North Yorkshire	北约克郡
+UK	Cheshire	柴郡
+UK	Cumbria	坎布里亚
+UK	Greater Manchester	大曼彻斯特
+UK	Lancashire	兰开夏
+UK	Merseyside	默西塞德
+UK	Berkshire	伯克郡
+UK	Buckinghamshire	白金汉郡
+UK	East Sussex	东萨塞克斯
+UK	Hampshire	汉普郡
+UK	Isle of Wight	怀特岛
+UK	Kent	肯特
+UK	Oxfordshire	牛津郡
+UK	Surrey	萨里
+UK	West Sussex	西萨塞克斯
+UK	Somerset	萨默塞特
+UK	Bristol	布里斯托尔
+UK	Gloucestershire	格洛斯特郡
+UK	Wiltshire	威尔特郡
+UK	Dorset	多塞特
+UK	Devon	德文
+UK	Cornwall	康沃尔
+UK	Herefordshire	赫里福德郡
+UK	Shropshire	什罗普郡
+UK	Staffordshire	斯塔福德郡
+UK	Warwickshire	沃里克郡
+UK	West Midlands	西米德兰兹
+UK	Worcestershire	伍斯特郡
+UK	South Yorkshire	南约克郡
+UK	West Yorkshire	西约克郡
+UK	East Riding of Yorkshire	东约克郡
+UK	Aberdeen City	阿伯丁市
+UK	Aberdeenshire	阿伯丁郡
+UK	Angus	安格斯
+UK	Argyll and Bute	阿盖尔-比特
+UK	Clackmannanshire	克拉克曼南
+UK	Dumfries and Galloway	邓弗里斯-加洛韦
+UK	Dundee City	邓迪市
+UK	East Ayrshire	东艾尔郡
+UK	East Dunbartonshire	东邓巴顿郡
+UK	East Lothian	东洛锡安
+UK	East Renfrewshire	东伦弗鲁郡
+UK	City of Edinburgh	爱丁堡市
+UK	Falkirk	福尔柯克
+UK	Fife	法夫
+UK	Glasgow City	格拉斯哥市
+UK	Highland	高地
+UK	Inverclyde	因弗克莱德
+UK	Midlothian	中洛锡安
+UK	Moray	马里
+UK	North Ayrshire	北艾尔郡
+UK	North Lanarkshire	北拉纳克郡
+UK	Perth and Kinross	珀斯-金罗斯
+UK	Renfrewshire	伦弗鲁郡
+UK	Scottish Borders	苏格兰边区
+UK	South Ayrshire	南艾尔郡
+UK	South Lanarkshire	南拉纳克郡
+UK	Stirling	斯特灵
+UK	West Dunbartonshire	西邓巴顿郡
+UK	West Lothian	西洛锡安
+UK	Na h-Eileanan Siar	外赫布里底群岛
+UK	Orkney Islands	奥克尼群岛
+UK	Shetland Islands	设得兰群岛
+UK	Blaenau Gwent	布莱奈格温特
+UK	Bridgend	布里真德
+UK	Caerphilly	卡菲利
+UK	Cardiff	卡迪夫
+UK	Carmarthenshire	卡马森郡
+UK	Ceredigion	锡尔迪金
+UK	Conwy	康威
+UK	Denbighshire	登比郡
+UK	Flintshire	弗林特郡
+UK	Gwynedd	圭内斯
+UK	Isle of Anglesey	安格尔西岛
+UK	Merthyr Tydfil	梅瑟蒂德菲尔
+UK	Monmouthshire	蒙茅斯郡
+UK	Neath Port Talbot	尼思塔尔伯特港
+UK	Newport	纽波特
+UK	Pembrokeshire	彭布罗克郡
+UK	Powys	波伊斯
+UK	Rhondda Cynon Taf	朗达卡嫩塔夫
+UK	Swansea	斯旺西
+UK	Torfaen	托法恩
+UK	Vale of Glamorgan	格拉摩根谷
+UK	Wrexham	雷克瑟姆
+UK	Antrim	安特里姆
+UK	Armagh	阿马
+UK	Down	唐郡
+UK	Fermanagh	弗马纳
+UK	Londonderry	伦敦德里
+UK	Tyrone	蒂龙
+UKR	Cherkasy	切尔卡瑟
+UKR	Chernihiv	切尔尼戈夫
+UKR	Chernivtsi	切尔诺夫策
+UKR	Dnipropetrovsk	第聂伯罗彼得罗夫斯克
+UKR	Donetsk	顿涅茨克
+UKR	Ivano-Frakivsk	伊万诺-弗兰科夫斯克	Ivano-Frankivsk
+UKR	Kharkiv	哈尔科夫
+UKR	Kherson	赫尔松
+UKR	Khmelnytskyi	赫梅利尼茨基
+UKR	Kiev	基辅
+UKR	Kirovohrad	基洛沃格勒
+UKR	Luhansk	卢甘斯克
+UKR	Lviv	利沃夫
+UKR	Mykolaiv	尼古拉耶夫
+UKR	Odessa	敖德萨
+UKR	Poltava	波尔塔瓦
+UKR	Rivne	罗夫诺
+UKR	Sumy	苏梅
+UKR	Ternopil	捷尔诺波尔
+UKR	Vinnytsia	文尼察
+UKR	Volyn	沃伦
+UKR	Zakarpattia	外喀尔巴阡
+UKR	Zaporizhia	扎波罗热
+UKR	Zhytomyr	日托米尔
+URU	Artigas	阿蒂加斯
+URU	Canelones	卡内洛内斯
+URU	Cerro Largo	塞罗拉尔戈
+URU	Colonia	科洛尼亚
+URU	Durazno	杜拉斯诺
+URU	Flores	弗洛雷斯
+URU	Florida	佛罗里达
+URU	Lavalleja	拉瓦耶哈
+URU	Maldonado	马尔多纳多
+URU	Montevideo	蒙得维的亚
+URU	Paysandú	派桑杜
+URU	Río Negro	内格罗河
+URU	Rivera	里韦拉
+URU	Rocha	罗恰
+URU	Salto	萨尔托
+URU	San José	圣何塞
+URU	Soriano	索里亚诺
+URU	Tacuarembó	塔夸伦博
+URU	Treinta y Tres	三十三人
+USA	Alabama	阿拉巴马
+USA	Alaska	阿拉斯加
+USA	Arizona	亚利桑那
+USA	Arkansas	阿肯色
+USA	California	加利福尼亚
+USA	Colorado	科罗拉多
+USA	Connecticut	康涅狄格
+USA	Delaware	特拉华
+USA	Florida	佛罗里达
+USA	Georgia	佐治亚
+USA	Hawaii	夏威夷
+USA	Idaho	爱达荷
+USA	Illinois	伊利诺伊
+USA	Indiana	印第安纳
+USA	Iowa	艾奥瓦
+USA	Kansas	堪萨斯
+USA	Kentucky	肯塔基
+USA	Louisiana	路易斯安那
+USA	Maine	缅因
+USA	Maryland	马里兰
+USA	Massachusetts	马萨诸塞
+USA	Michigan	密歇根
+USA	Minnesota	明尼苏达
+USA	Mississippi	密西西比
+USA	Missouri	密苏里
+USA	Montana	蒙大拿
+USA	Nebraska	内布拉斯加
+USA	Nevada	内华达
+USA	New Hampshire	新罕布什尔
+USA	New Jersey	新泽西
+USA	New York	纽约
+USA	New Mexico	新墨西哥
+USA	North Carolina	北卡罗来纳
+USA	North Dakota	北达科他
+USA	Ohio	俄亥俄
+USA	Oklahoma	俄克拉何马
+USA	Oregon	俄勒冈
+USA	Pennsylvania	宾夕法尼亚
+USA	Rhode Island	罗得岛
+USA	South Carolina	南卡罗来纳
+USA	South Dakota	南达科他
+USA	Tennessee	田纳西
+USA	Texas	得克萨斯
+USA	Utah	犹他
+USA	Vermont	佛蒙特
+USA	Virginia	弗吉尼亚
+USA	Washington	华盛顿
+USA	West Virginia	西弗吉尼亚
+USA	Wisconsin	威斯康星
+USA	Wyoming	怀俄明
+VIE	Bắc Giang Province	北江省
+VIE	Bắc Kạn Province	北件省
+VIE	Cao Bằng Province	高平省
+VIE	Hà Giang Province	河江省
+VIE	Lạng Sơn Province	谅山省
+VIE	Phú Thọ Province	富寿省
+VIE	Quảng Ninh Province	广宁省
+VIE	Thái Nguyên Province	太原省
+VIE	Tuyên Quang Province	宣光省
+VIE	Lào Cai Province	老街省
+VIE	Yên Bái Province	安沛省
+VIE	Điện Biên Province	奠边省
+VIE	Hòa Bình Province	和平省
+VIE	Lai Châu Province	莱州省
+VIE	Sơn La Province	山罗省
+VIE	Bắc Ninh Province	北宁省
+VIE	Hà Nam Province	河南省
+VIE	Hải Dương Province	海阳省
+VIE	Hưng Yên Province	兴安省
+VIE	Nam Định Province	南定省
+VIE	Ninh Bình Province	宁平省
+VIE	Thái Bình Province	太平省
+VIE	Vĩnh Phúc Province	永福省
+VIE	Hà Nội City	河内市
+VIE	Hải Phòng City	海防市
+VIE	Hà Tĩnh Province	河静省
+VIE	Nghệ An Province	乂安省
+VIE	Quảng Bình Province	广平省
+VIE	Quảng Trị Province	广治省
+VIE	Thanh Hóa Province	清化省
+VIE	Thừa Thiên–Huế Province	承天顺化省
+VIE	Đắk Lắk Province	多乐省
+VIE	Đắk Nông Province	得农省
+VIE	Gia Lai Province	嘉莱省
+VIE	Kon Tum Province	昆嵩省
+VIE	Lâm Đồng Province	林同省
+VIE	Bình Định Province	平定省
+VIE	Bình Thuận Province	平顺省
+VIE	Khánh Hòa Province	庆和省
+VIE	Ninh Thuận Province	宁顺省
+VIE	Phú Yên Province	富安省
+VIE	Quảng Nam Province	广南省
+VIE	Quảng Ngãi Province	广义省
+VIE	Đà Nẵng City	岘港市
+VIE	Bà Rịa–Vũng Tàu Province	巴地-头顿省
+VIE	Bình Dương Province	平阳省
+VIE	Bình Phước Province	平福省
+VIE	Đồng Nai Province	同奈省
+VIE	Tây Ninh Province	西宁省
+VIE	Hồ Chí Minh City	胡志明市
+VIE	An Giang Province	安江省
+VIE	Bạc Liêu Province	薄寮省
+VIE	Bến Tre Province	槟椥省
+VIE	Cà Mau Province	金瓯省
+VIE	Đồng Tháp Province	同塔省
+VIE	Hậu Giang Province	后江省
+VIE	Kiên Giang Province	坚江省
+VIE	Long An Province	隆安省
+VIE	Sóc Trăng Province	朔庄省
+VIE	Tiền Giang Province	前江省
+VIE	Trà Vinh Province	茶荣省
+VIE	Vĩnh Long Province	永隆省
+VIE	Cần Thơ City	芹苴市

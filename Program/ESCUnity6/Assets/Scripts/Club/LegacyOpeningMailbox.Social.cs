@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using static ESportsClub.Club.LegacyOpeningBusinessView;
 using static ESportsClub.Club.LegacyOpeningScheduleView;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 using ActivityResult = ESportsClub.Club.LegacyOpeningTeamRelations.Result;
 using OfferKind = ESportsClub.Club.LegacyOpeningCommunication.OfferKind;
 using OfferStatus = ESportsClub.Club.LegacyOpeningCommunication.OfferStatus;
@@ -25,13 +26,19 @@ namespace ESportsClub.Club
             internal readonly Action MarkRead;
             internal readonly Func<bool> Acknowledge;
             internal readonly int? OfferId, ResearchId;
-            internal int Category => Key.Type switch { Email.PlayerResearch => PlayerCategory, Email.PlayerMarket => TransferCategory, _ => TeamCategory };
+            internal readonly LegacyOpeningScouting.Seek ScoutReport;
+            internal int Category => Key.Type switch
+            {
+                Email.PlayerResearch or Email.PlayerFpsMapResearch => PlayerCategory,
+                Email.PlayerMarket => TransferCategory,
+                _ => TeamCategory
+            };
 
             internal SocialMail(Email type, int id, DateTime day, string title, string sender, string body,
                 Func<bool> isRead, Func<bool> pending, Action markRead, Func<bool> acknowledge, int? offerId = null,
-                string acknowledgeLabel = "确认", int? researchId = null) =>
-                (Key, Day, Title, Sender, Body, IsRead, Pending, MarkRead, Acknowledge, OfferId, AcknowledgeLabel, ResearchId) =
-                ((type, id), day, title, sender, body, isRead, pending, markRead, acknowledge, offerId, acknowledgeLabel, researchId);
+                string acknowledgeLabel = null, int? researchId = null, LegacyOpeningScouting.Seek scoutReport = null) =>
+                (Key, Day, Title, Sender, Body, IsRead, Pending, MarkRead, Acknowledge, OfferId, AcknowledgeLabel, ResearchId, ScoutReport) =
+                ((type, id), day, title, sender, body, isRead, pending, markRead, acknowledge, offerId, acknowledgeLabel ?? Localize("确认", "Confirm"), researchId, scoutReport);
         }
 
         private readonly Dictionary<(Email, int), LegacyOpeningMailGroup> socialGroups = new();
@@ -42,27 +49,26 @@ namespace ESportsClub.Club
         private Button socialViewOffer, socialAcknowledge;
         internal event Action SocialNoticeChanged;
         internal event Action<int> SocialOfferRequested, SocialResearchRequested;
+        internal event Action<LegacyOpeningScouting.Seek> ScoutReportRequested;
 
         private IEnumerable<SocialMail> SocialMailOnDate()
         {
             foreach (var report in league.Scouting.VisibleSeeks(currentDate))
             {
-                var names = league.Scouting.SeekResults(report).Select(candidate => candidate.Player.PlayerIdentity.Nickname);
                 yield return new SocialMail(Email.PlayerMarket, report.id, report.End,
-                    "球探搜寻完成", league.Scouting.ScoutName(report), "自由市场已加入以下候选人\n" + string.Join("、", names),
+                    Localize("球探搜寻完成", "Scout search complete"), league.Scouting.ScoutName(report),
+                    "",
                     () => report.read, () => report.Pending, () =>
                     {
                         report.read = true;
                         if (league.Settings.IsEmailAutoConfirmed(Email.PlayerMarket))
                             league.Scouting.TryConfirmSeek(report);
-                    }, () => league.Scouting.TryConfirmSeek(report));
+                    }, () => league.Scouting.TryConfirmSeek(report), scoutReport: report);
             }
 
             foreach (var unlock in league.StaffRecruitment.VisibleUnlocks(currentDate))
             {
-                string role = unlock.role == LegacyOpeningStaff.Role.Coach ? "教练" : "分析师";
-                string subject = unlock.methodId == 0 ? $"{role}席位解锁" : $"{role}招募方式解锁";
-                yield return new SocialMail(unlock.Type, unlock.MailId, unlock.Day, subject, SecretaryName,
+                yield return new SocialMail(unlock.Type, unlock.MailId, unlock.Day, unlock.Subject, SecretaryName,
                     league.StaffRecruitment.UnlockBody(unlock), () => unlock.read, () => unlock.Pending,
                     () =>
                     {
@@ -76,22 +82,42 @@ namespace ESportsClub.Club
             {
                 string status = project.Status switch
                 {
-                    LegacyOpeningMobaResearch.State.Ready => "待学习",
-                    LegacyOpeningMobaResearch.State.Learned => "已学习",
-                    _ => "已放弃"
+                    LegacyOpeningMobaResearch.State.Ready => Localize("待学习", "Ready to learn"),
+                    LegacyOpeningMobaResearch.State.Learned => Localize("已学习", "Learned"),
+                    _ => Localize("已放弃", "Discarded")
                 };
-                yield return new SocialMail(Email.PlayerResearch, project.Id, project.DueOn, "选手技巧研发完成",
-                    project.CoachName, $"{project.MemberName}完成了 {project.Skill.Stars} 星技巧研发。\n{status}",
+                yield return new SocialMail(Email.PlayerResearch, project.Id, project.DueOn, Localize("选手技巧研发完成", "Skill research complete"),
+                    project.CoachName, Localize($"{project.MemberName}完成了 {project.Skill.Stars} 星技巧研发。",
+                        $"{project.MemberName} completed tier {project.Skill.Stars} skill research.") + "\n" + status,
                     () => project.IsRead, () => project.Status == LegacyOpeningMobaResearch.State.Ready &&
                         league.MobaResearch.HasPending, () => league.MobaResearch.MarkRead(project.Id),
                     acknowledge: null, researchId: project.Id);
             }
 
+            if (league.GameType == LegacyOpeningConfig.Game.FPS)
+                foreach (var project in league.FpsResearch.Visible(currentDate))
+                {
+                    string subject = project.IsSkill ? Localize("FPS 技巧研发完成", "FPS skill research complete") :
+                        Localize("地图理解研发完成", "Map research complete");
+                    string item = project.IsSkill ? LegacyOpeningFpsResearch.SkillName(project.skillId) : Localize("地图理解", "map knowledge");
+                    string map = LegacyOpeningFpsResearch.MapName(project.mapId);
+                    string result = Localize($"{project.memberName}完成了 {map} 的 {project.level} 星{item}研发。",
+                        $"{project.memberName} completed research on {map} · Tier {project.level} {item}.");
+                    string blocker = league.FpsResearch.ClaimBlocker(project);
+                    if (project.state == LegacyOpeningFpsResearch.State.Ready && blocker.Length != 0)
+                        result += "\n" + blocker;
+                    yield return new SocialMail(Email.PlayerFpsMapResearch, project.id, project.DueOn, subject,
+                        project.memberName, result, () => project.read,
+                        () => project.state == LegacyOpeningFpsResearch.State.Ready,
+                        () => project.read = true, blocker.Length == 0 ? () => league.FpsResearch.TryClaim(project.id) : null,
+                        acknowledgeLabel: Localize("领取", "Claim"), researchId: project.id);
+                }
+
             foreach (var result in league.TeamRelations.Visible(currentDate))
             {
                 string activity = LegacyOpeningCoachView.TeamActivityLabel(result.Activity.NameKey);
                 yield return new SocialMail(result.EmailType, result.Id, result.Day,
-                    $"{activity} · {(result.Success ? "活动成功" : "活动未达预期")}", "秘书", DescribeActivity(result),
+                    $"{activity} · {(result.Success ? Localize("活动成功", "Successful") : Localize("活动未达预期", "Below expectations"))}", SecretaryName, DescribeActivity(result),
                     () => result.IsRead, () => !result.IsAcknowledged, () => league.TeamRelations.MarkRead(result),
                     () => league.TeamRelations.TryAcknowledge(result));
             }
@@ -105,22 +131,22 @@ namespace ESportsClub.Club
                 {
                     bool training = offer.Kind == OfferKind.Training;
                     Email type = training ? Email.Communication_Train : Email.Communication_Trade;
-                    string title = training ? "俱乐部集训邀请" : "俱乐部商谈请求";
+                    string title = training ? Localize("俱乐部集训邀请", "Joint training invitation") : Localize("俱乐部商谈请求", "Club trade request");
                     string details = training ? $"\n{LegacyOpeningCommunicationView.TrainingFocus(offer)}" : "";
                     yield return new SocialMail(type, offer.Id, offer.OfferedOn, title, offer.ClubName,
-                        $"{LegacyOpeningCommunicationView.StatusLabel(offer.Status)} · 有效至 {offer.ExpiresOn:yyyy-MM-dd}{details}",
+                        Localize($"{LegacyOpeningCommunicationView.StatusLabel(offer.Status)} · 有效至 {offer.ExpiresOn:yyyy-MM-dd}{details}", $"{LegacyOpeningCommunicationView.StatusLabel(offer.Status)} · Expires {offer.ExpiresOn:yyyy-MM-dd}{details}"),
                         () => offer.IsRead, () => offer.Status == OfferStatus.Waiting && !offer.IsDeferred &&
                             !league.Settings.IsEmailAutoConfirmed(type), () => league.Communication.MarkRead(offer.Id),
-                        () => league.Communication.TryDefer(offer.Id), offer.Id, "稍后处理");
+                        () => league.Communication.TryDefer(offer.Id), offer.Id, Localize("稍后处理", "Decide later"));
                 }
                 if (league.Communication.IsCompletionMailVisible(offer) &&
                     (!offer.IsCompletionAcknowledged || offer.CompletesOn >= currentDate.Date.AddDays(-30)))
                 {
                     float experience = offer.Rewards.Where(item => item.Kind == ResourceKind.Experience).Sum(item => item.Amount);
                     float understanding = offer.Rewards.Where(item => item.Kind == ResourceKind.HeroUnderstanding).Sum(item => item.Amount);
-                    yield return new SocialMail(Email.QuickTrainingEnd, offer.Id, offer.CompletesOn, "俱乐部集训完成", offer.ClubName,
+                    yield return new SocialMail(Email.QuickTrainingEnd, offer.Id, offer.CompletesOn, Localize("俱乐部集训完成", "Joint training completed"), offer.ClubName,
                         LegacyOpeningCommunicationView.TrainingFocus(offer) +
-                        $"\n参加选手 {offer.MemberIds.Count} 人\n合计 {experience:0.##} 经验 · {understanding:0.##} 英雄理解",
+                        Localize($"\n参加选手 {offer.MemberIds.Count} 人\n合计 {experience:0.##} 经验 · {understanding:0.##} 英雄理解", $"\nPlayers: {offer.MemberIds.Count}\nTotal: {experience:0.##} XP · {understanding:0.##} hero knowledge"),
                         () => offer.IsCompletionRead, () => !offer.IsCompletionAcknowledged &&
                             !league.Settings.IsEmailAutoConfirmed(Email.QuickTrainingEnd),
                         () => league.Communication.MarkCompletionRead(offer.Id),
@@ -133,11 +159,12 @@ namespace ESportsClub.Club
         {
             var names = result.MemberIds.Zip(result.MemberNames, (id, name) => (id, name))
                 .ToDictionary(item => item.id, item => item.name);
-            string summary = string.Join("、", result.MemberNames);
+            string summary = string.Join(Localize("、", ", "), result.MemberNames);
             if (result.RelationChanges.Count != 0)
-                summary += FormattableString.Invariant($"\n\n关系变化\n共 {result.RelationChanges.Count} 组 · 关系距离变化 {result.RelationDelta:+0.##;-0.##;0}");
+                summary += Localize($"\n\n关系变化\n共 {result.RelationChanges.Count} 组 · 关系距离变化 {result.RelationDelta:+0.##;-0.##;0}",
+                    $"\n\nRelationships\nPairs: {result.RelationChanges.Count} · Distance change {result.RelationDelta:+0.##;-0.##;0}");
             if (result.MoraleChanges.Count != 0)
-                summary += "\n\n士气变化\n" + string.Join("\n", result.MoraleChanges.Select(change =>
+                summary += Localize("\n\n士气变化\n", "\n\nMorale changes\n") + string.Join("\n", result.MoraleChanges.Select(change =>
                     FormattableString.Invariant($"{names[change.MemberId]}  {change.Amount:+0.##;-0.##;0}")));
             return summary;
         }
@@ -221,13 +248,39 @@ namespace ESportsClub.Club
                 SocialNoticeChanged?.Invoke();
         }
 
+        internal void RefreshScoutReport()
+        {
+            if (showingSocial?.ScoutReport != null)
+                UpdateSocialPanel();
+        }
+
+        private string ScoutReportBody(LegacyOpeningScouting.Seek report)
+        {
+            // Reading a message must not advance the public market or consume an AI market day.
+            var found = league.Scouting.SeekResults(report);
+            int signed = found.Count(league.Recruitment.WasSigned);
+            var active = found.Where(candidate => league.Recruitment.CanListScoutCandidate(candidate, currentDate)).ToArray();
+            int expired = found.Count - signed - active.Length;
+            int exhausted = active.Count(candidate => league.Recruitment.OffersLeft(candidate, currentDate) == 0);
+            int open = active.Length - exhausted;
+            string summary = Localize($"搜寻完成于 {FormatDate(report.End)}\n可报价 {open} · 已签约 {signed} · 已过期 {expired}",
+                $"Search completed on {FormatDate(report.End)}\nOpen to offers: {open} · Signed: {signed} · Expired: {expired}");
+            if (exhausted > 0)
+                summary += Localize($" · 机会用完 {exhausted}", $" · No offers left: {exhausted}");
+            return summary + "\n\n" + string.Join(Localize("、", ", "), found.Select(candidate => candidate.Player.PlayerIdentity.Nickname));
+        }
+
         private void UpdateSocialPanel()
         {
+            var report = showingSocial.ScoutReport;
             socialTitle.text = showingSocial.Title;
-            socialBody.text = showingSocial.Body;
-            socialViewOffer.name = showingSocial.ResearchId.HasValue ? "View MOBA Research From Mail" : "View Communication Offer From Mail";
-            socialViewOffer.gameObject.SetActive(showingSocial.OfferId.HasValue || showingSocial.ResearchId.HasValue);
-            socialViewOffer.GetComponentInChildren<Text>(true).text = showingSocial.ResearchId.HasValue ? "查看研发" : "查看外交";
+            socialBody.text = report != null ? ScoutReportBody(report) : showingSocial.Body;
+            socialViewOffer.name = report != null ? "View Scout Report From Mail" : showingSocial.ResearchId.HasValue
+                ? league.GameType == LegacyOpeningConfig.Game.FPS ? "View FPS Research From Mail" : "View MOBA Research From Mail"
+                : "View Communication Offer From Mail";
+            socialViewOffer.gameObject.SetActive(report != null || showingSocial.OfferId.HasValue || showingSocial.ResearchId.HasValue);
+            socialViewOffer.GetComponentInChildren<Text>(true).text = report != null ? Localize("查看候选", "View candidates") : showingSocial.ResearchId.HasValue
+                ? Localize("查看研发", "Research") : Localize("查看外交", "Relations");
             socialAcknowledgeLabel.text = showingSocial.AcknowledgeLabel;
             socialAcknowledge.gameObject.SetActive(showingSocial.Acknowledge != null && showingSocial.Pending());
             socialGroups[showingSocial.Key].SetReadState(showingSocial.IsRead(), selected: true);
@@ -253,7 +306,9 @@ namespace ESportsClub.Club
             socialViewOffer = AddButton("View Communication Offer From Mail", socialPanel, sender.font, "查看外交",
                 new Vector2(0.40f, 0.055f), new Vector2(0.67f, 0.17f), () =>
                 {
-                    if (showingSocial?.ResearchId is int researchId)
+                    if (showingSocial?.ScoutReport is { } report)
+                        ScoutReportRequested?.Invoke(report);
+                    else if (showingSocial?.ResearchId is int researchId)
                         SocialResearchRequested?.Invoke(researchId);
                     else if (showingSocial?.OfferId is int id)
                         SocialOfferRequested?.Invoke(id);

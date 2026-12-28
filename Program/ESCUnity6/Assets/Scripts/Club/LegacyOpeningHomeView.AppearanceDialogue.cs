@@ -15,13 +15,19 @@ namespace ESportsClub.Club
             new(this, funds.font, () =>
             {
                 OnClubMailSettlement();
-                teamRelations?.RefreshSalaryDialogue();
+                teamRelations?.RefreshConcerns();
             });
 
         private void OpenSalaryDialogue(int memberId)
         {
             appearanceDialogue ??= CreatePlayerDialogueView();
             appearanceDialogue.OpenSalary(league, memberId);
+        }
+
+        private void OpenLineupDialogue(int memberId)
+        {
+            appearanceDialogue ??= CreatePlayerDialogueView();
+            appearanceDialogue.OpenLineup(league, memberId);
         }
     }
 }

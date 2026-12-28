@@ -10,7 +10,7 @@ namespace ESportsClub.Club
 
     internal sealed class LegacyManagerTutorial
     {
-        internal enum Sequence { Home, Calendar, Roster, Player, Sponsor, Staff, Scouting }
+        internal enum Sequence { Home, Calendar, Roster, Player, Sponsor, Staff, Scouting, StaffRecruitment, Facility, Business, Training }
 
         [Serializable]
         internal sealed class Saved
@@ -23,6 +23,10 @@ namespace ESportsClub.Club
             public bool sponsor;
             public bool staff;
             public bool scouting;
+            public bool staffRecruitment;
+            public bool facility;
+            public bool business;
+            public bool training;
         }
 
         private Saved state = new();
@@ -40,6 +44,10 @@ namespace ESportsClub.Club
             Sequence.Sponsor => !state.sponsor,
             Sequence.Staff => !state.staff,
             Sequence.Scouting => !state.scouting,
+            Sequence.StaffRecruitment => !state.staffRecruitment,
+            Sequence.Facility => !state.facility,
+            Sequence.Business => !state.business,
+            Sequence.Training => !state.training,
             _ => false
         });
 
@@ -54,6 +62,10 @@ namespace ESportsClub.Club
                 case Sequence.Sponsor: state.sponsor = true; break;
                 case Sequence.Staff: state.staff = true; break;
                 case Sequence.Scouting: state.scouting = true; break;
+                case Sequence.StaffRecruitment: state.staffRecruitment = true; break;
+                case Sequence.Facility: state.facility = true; break;
+                case Sequence.Business: state.business = true; break;
+                case Sequence.Training: state.training = true; break;
             }
         }
 
@@ -66,7 +78,8 @@ namespace ESportsClub.Club
         {
             enabled = value.enabled, home = value.home, calendar = value.calendar,
             roster = value.roster, player = value.player, sponsor = value.sponsor,
-            staff = value.staff, scouting = value.scouting
+            staff = value.staff, scouting = value.scouting, staffRecruitment = value.staffRecruitment,
+            facility = value.facility, business = value.business, training = value.training
         };
     }
 }

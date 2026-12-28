@@ -6,6 +6,7 @@ using System.Text;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 using Round = ESportsClub.Club.LegacyOpeningLeagueResultMail.Round;
 using Season = ESportsClub.Club.LegacyOpeningLeagueResultMail.Season;
 using Rank = ESportsClub.Club.LegacyOpeningLeagueResultMail.Rank;
@@ -15,7 +16,7 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningMailbox
     {
-        private const string RoundResultSubject = "\u672c\u8f6e\u6bd4\u8d5b\u7ed3\u679c";
+        private static string RoundResultSubject => Localize("\u672c\u8f6e\u6bd4\u8d5b\u7ed3\u679c", "Round results");
         // Original CfgCompetition WinType -> STRINGS.UI.EMAIL.ROUNDRESULT.MOBAMATCHRESULT.
         private static readonly string[] RoundResultDescriptions =
         {
@@ -24,21 +25,17 @@ namespace ESportsClub.Club
             "{0}\u9762\u5bf9\u5de8\u5927\u7684\u5931\u8d25\uff0c\u7c89\u4e1d\u4eec\u5b8c\u5168\u4e27\u5931\u4e86\u4fe1\u5fc3\u3002",
             "{0}\u4e0d\u5e78\u5931\u8d25\u4e86\u3002", "{0}\u88ab\u8f7b\u677e\u51fb\u8d25\u3002"
         };
+        private static readonly string[] EnglishRoundDescriptions =
+        {
+            null, "{0} dominated {1}.", "{0} won.", "{0} comfortably beat {1}.", null,
+            "Fans lost faith in {0} after a heavy defeat.", "{0} lost the match.", "{0} were easily beaten."
+        };
         private readonly Dictionary<(int Season, int Round), LegacyOpeningMailGroup> leagueResultGroups = new();
         private Round[] visibleLeagueResults = Array.Empty<Round>();
         private Round shownLeagueResult;
         private RectTransform leagueResultPaper;
         private ScrollRect leagueResultScroll;
         private Dictionary<string, Sprite> leagueResultLogos, leagueResultFlags;
-        private Dictionary<string, string> leagueResultNames;
-
-        [Serializable]
-        private sealed class LeagueResultNames
-        {
-            [Serializable]
-            public struct Item { public string key, text; }
-            public Item[] entries;
-        }
 
         internal event Action LeagueResultMailChanged;
 
@@ -87,6 +84,7 @@ namespace ESportsClub.Club
                     leagueResultGroups.Add(id, group);
                 }
                 leagueResultOpeners[id] = open;
+                group.SetCategoryLabel(category.options[mailCategory].text);
                 group.gameObject.SetActive(true);
                 string date = day == currentDate.Date ? todayLabel :
                     string.Format(CultureInfo.InvariantCulture, daysAgoFormat, (currentDate.Date - day).Days);
@@ -99,11 +97,8 @@ namespace ESportsClub.Club
         private (string Name, Sprite Logo) LeagueResultCompetition(int competitionId)
         {
             leagueResultLogos ??= Resources.LoadAll<Sprite>("UI/league_logos").ToDictionary(sprite => sprite.name);
-            leagueResultNames ??= JsonUtility.FromJson<LeagueResultNames>(
-                Resources.Load<TextAsset>("Configuration/LegacyOpening/league_selection_labels").text).entries
-                .ToDictionary(entry => entry.key, entry => entry.text);
             var option = league.LeagueOptions.Single(item => item.Id == competitionId);
-            return (leagueResultNames[option.NameKey], leagueResultLogos[option.Icon]);
+            return (option.DisplayName, leagueResultLogos[option.Icon]);
         }
 
         private void HideLeagueResultMail()
@@ -154,8 +149,13 @@ namespace ESportsClub.Club
                 CreateLeagueResultPaper();
             if (leagueResultScroll.content != null)
             {
-                leagueResultScroll.content.gameObject.SetActive(false);
-                Destroy(leagueResultScroll.content.gameObject);
+                var previous = leagueResultScroll.content.gameObject;
+                leagueResultScroll.content = null;
+                previous.SetActive(false);
+                if (Application.isPlaying)
+                    Destroy(previous);
+                else
+                    DestroyImmediate(previous);
             }
 
             leagueResultPaper.gameObject.SetActive(true);
@@ -196,9 +196,9 @@ namespace ESportsClub.Club
             leagueIcon.Find("name").GetComponent<TMP_Text>().text = name;
             FillLeagueResultRanks(content.Find("TeamRank/RankItem"), round.Standings);
 
-            string roundName = $"\u7b2c{round.RoundIndex + 1}\u8f6e";
+            string roundName = English ? $"Round {round.RoundIndex + 1}" : $"\u7b2c{round.RoundIndex + 1}\u8f6e";
             MailResultLabel(content, "Matchs/Time_Round/Time_Round (1)").text = roundName;
-            var summary = new StringBuilder(roundName + "\u6bd4\u8d5b\u4e2d\uff0c\u6218\u51b5\u5341\u5206\u6fc0\u70c8\u3002");
+            var summary = new StringBuilder(roundName + Localize("\u6bd4\u8d5b\u4e2d\uff0c\u6218\u51b5\u5341\u5206\u6fc0\u70c8\u3002", " was fiercely contested."));
             Transform prototype = content.Find("Matchs/MatchItem");
             foreach (var score in round.Scores)
             {
@@ -212,7 +212,7 @@ namespace ESportsClub.Club
                 MailResultLabel(row, "Text (2)").text = second.Name;
                 row.GetComponent<Image>().color = first.Id == league.PlayerTeam.Id || second.Id == league.PlayerTeam.Id ?
                     new Color32(52, 122, 144, 97) : Color.clear;
-                string description = RoundResultDescriptions[score.commentary];
+                string description = (English ? EnglishRoundDescriptions : RoundResultDescriptions)[score.commentary];
                 string recap = description == null ? $"{first.Name} {score.blue} : {score.red} {second.Name}" :
                     string.Format(CultureInfo.InvariantCulture, description, first.Name, second.Name);
                 summary.AppendLine().Append(FormattableString.Invariant($"{LegacyTitleGameSettings.FormatDate(score.Date, true)}  {recap}"));

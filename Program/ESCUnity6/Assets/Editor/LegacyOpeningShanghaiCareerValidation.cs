@@ -24,6 +24,8 @@ namespace ESportsClub.Editor
             var league = new LegacyOpeningLeague(config, club, gameSeed: 1729, unitySeed: 1729);
             league.SelectLeague(config.LeagueId);
             league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
+            league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.MatchResult, true);
+            league.Settings.SetEmailAutoConfirmed(LegacyOpeningSettings.EmailType.MatchResult, false);
             league.ConfirmTeam();
 
             var registration = typeof(LegacyOpeningLeague).GetProperty("CupRegistration", Internal).GetValue(league);
@@ -52,7 +54,21 @@ namespace ESportsClub.Editor
             Require(!league.TryRecordMobaResult(premature.CreateMatchInput(19181), clock, default, default),
                 "The second same-day fixture cannot settle ahead of the first.");
 
-            Require(home.TryShowMatchDay(FirstGroupDay, _ => false), "The first Shanghai qualifier opens through normal pregame.");
+            Button[] OpenToday()
+            {
+                Field<Button>(home, "dateButton").onClick.Invoke();
+                var calendar = home.transform.Find("Club Schedule/Schedule Panel");
+                int index = FirstGroupDay.Day - 1 + (int)Registration.DayOfWeek;
+                var cell = calendar.Find($"Days/Day {index}").GetComponent<Button>();
+                Require(cell.gameObject.activeInHierarchy && cell.IsInteractable(), "Open the four Shanghai fixtures.");
+                cell.onClick.Invoke();
+                return calendar.Find("Match Day Fixtures").GetComponentsInChildren<Button>();
+            }
+            var opening = OpenToday();
+            Require(opening.Length == 4 && opening[0].IsInteractable() &&
+                opening[0].transform.Find("Score").GetComponent<Text>().text == "赛前准备" &&
+                opening.Skip(1).All(row => !row.IsInteractable()), "Only the first scheduled opponent can start.");
+            opening[0].onClick.Invoke();
             BeginPregame(home);
             FinishDraftOnBoard(home, 31181);
             double deadline = Time.realtimeSinceStartupAsDouble + 20;
@@ -66,64 +82,100 @@ namespace ESportsClub.Editor
             next.onClick.Invoke();
             Require(home.GetComponentInChildren<LegacyOpeningMailbox>() != null &&
                 home.GetComponentInChildren<LegacyOpeningMobaOverview>() == null &&
+                !Find(home, "Next Match From Receipt").gameObject.activeSelf &&
                 !home.TryShowMatchDay(FirstGroupDay, _ => false),
                 "Next fixture must direct the player to the mandatory result letter before opening another pregame.");
             Click(home, "Confirm Match Result Mail");
             Require(typeof(LegacyOpeningHomeView).GetProperty("CurrentDate", Internal).GetValue(home) is DateTime current &&
                 current == FirstGroupDay, "Responding to the result letter must keep the original match date.");
-            Click(home, "Btn_Next");
+            Require(Find(home, "Next Match From Receipt").GetComponentInChildren<Text>().text == "下一场" &&
+                !Find(home, "Confirm Match Result Mail").IsInteractable(),
+                "The new action must not replace confirmation or acknowledge the bill again.");
+            Click(home, "Next Match From Receipt");
             BeginPregame(home);
 
             var board = home.GetComponentInChildren<LegacyOpeningMobaDraftBoard>();
             var secondDraft = Field<LegacyOpeningMobaDraft>(board, "draft");
             Require(secondDraft.Fixture == first[1], "The next-fixture action must retain the correct opponent and kickoff.");
-            FinishDraft(secondDraft, 31182);
-            object checkpoint = typeof(LegacyOpeningLeague).GetMethod("CaptureCheckpoint", Internal).Invoke(league,
-                new object[] { FirstGroupDay });
-            object draftSnapshot = typeof(LegacyOpeningMobaDraft).GetMethod("CaptureCompleted", Internal).Invoke(secondDraft, null);
-            var draftField = checkpoint.GetType().GetField("draft");
-            draftField.SetValue(checkpoint, draftSnapshot);
-            var parsed = JsonUtility.FromJson(JsonUtility.ToJson(checkpoint), checkpoint.GetType());
-            var (restored, day) = ((LegacyOpeningLeague, DateTime))parsed.GetType().GetMethod("Restore", Internal).Invoke(parsed, null);
-            var resumedDraft = (LegacyOpeningMobaDraft)typeof(LegacyOpeningMobaDraft)
-                .GetMethod("RestoreCompleted", BindingFlags.Static | BindingFlags.NonPublic)
-                .Invoke(null, new[] { (object)restored, day, draftField.GetValue(parsed) });
+            typeof(LegacyOpeningMobaDraftBoard).GetField("random", Internal).SetValue(board, new Random(31182));
+            typeof(LegacyOpeningMobaDraft).GetField("simulationSeed", Internal).SetValue(secondDraft, 31182);
+            Field<Button>(board, "pass").onClick.Invoke();
+            Click(board, "Return To Club");
+            var day = FirstGroupDay;
+            var parked = LegacyOpeningCupValidation.CaptureParked(home, league, day);
+            var (restored, resumedDraft) = LegacyOpeningCupValidation.RestoreParked(home, parked, day, 31182);
             var reopened = Fixtures(restored, day);
             var archivedFirst = restored.GetMobaResult(reopened[0]);
-            Require(day == FirstGroupDay && Id(resumedDraft.Fixture) == Id(first[1]) && resumedDraft.Fixture == reopened[1] &&
+            Require(Id(resumedDraft.Fixture) == Id(first[1]) && resumedDraft.Fixture == reopened[1] &&
                 archivedFirst?.WinnerTeamId == firstResult.WinnerTeamId && archivedFirst.Statistics != null &&
                 archivedFirst.Statistics.Player.SequenceEqual(firstResult.Statistics.Player),
                 "A same-day save must restore the first scorecard and the completed draft for the second match.");
 
-            LegacyOpeningMobaMatchRunResult? completion = null;
-            var resumedInput = resumedDraft.CreateMatchInput(31182);
-            var run = LegacyMobaNativeRunner.Run(resumedInput, result => completion = result);
-            while (run.MoveNext()) { }
-            Require(completion is { } settled && restored.TryRecordMobaResult(resumedInput, settled.Clock,
-                settled.Player, settled.Opponent, settled.Statistics), "The restored second match must settle by its own identity.");
-            Require(restored.GetDuePlayerFixture(day, _ => false) == reopened[2] && restored.GetMobaResult(reopened[1]) != null,
+            var parkedRows = OpenToday();
+            Require(parkedRows[1].transform.Find("Score").GetComponent<Text>().text == "返回选禁" &&
+                parkedRows[1].IsInteractable(), "The second row must resume the completed draft.");
+            parkedRows[1].onClick.Invoke();
+            var resumedBoard = home.GetComponentInChildren<LegacyOpeningMobaDraftBoard>();
+            Require(Field<LegacyOpeningMobaDraft>(resumedBoard, "draft") == resumedDraft &&
+                resumedDraft.PlayerPicks.SequenceEqual(secondDraft.PlayerPicks), "Reuse the restored picks without a new draft.");
+            Field<Button>(resumedBoard, "pass").onClick.Invoke();
+            deadline = Time.realtimeSinceStartupAsDouble + 20;
+            while (home.IsMobaMatchRunning && Time.realtimeSinceStartupAsDouble < deadline)
+                yield return null;
+            Require(restored.GetDuePlayerFixture(day, _ => false) == reopened[2] &&
+                restored.GetMobaResult(reopened[1]) is { Seed: 31182, Statistics: not null },
                 "The next distinct game must be the third match at the same time and date.");
-
+            Click(home, "Leave MOBA Result");
+            restored = LegacyOpeningCupValidation.Restore(restored, day);
+            reopened = Fixtures(restored, day);
             Show(home, restored, day);
-            Field<Button>(home, "dateButton").onClick.Invoke();
-            var calendar = home.transform.Find("Club Schedule/Schedule Panel");
-            var cell = calendar.Find("Days").GetComponentsInChildren<Text>().Single(label => label.name == "Day Number" &&
-                label.text == "11").transform.parent.GetComponent<Button>();
-            Require(cell.IsInteractable(), "The schedule day must expose all four Shanghai fixtures.");
-            cell.onClick.Invoke();
-            var rows = calendar.Find("Match Day Fixtures").GetComponentsInChildren<Button>();
+            var rows = OpenToday();
             Require(rows.Length == 4 && rows[0].IsInteractable() && rows[1].IsInteractable() &&
-                !rows[2].IsInteractable() && !rows[3].IsInteractable() &&
+                rows[2].IsInteractable() && !rows[3].IsInteractable() &&
+                rows[2].transform.Find("Score").GetComponent<Text>().text == "先处理邮件" &&
                 rows.All(row => row.transform.Find("Kickoff").GetComponent<Text>().text == "11:00"),
-                "The dated list must show two archived results and two remaining matches at 11:00.");
+                "The third row must lead to mail, and the fourth must stay locked.");
+            rows[0].onClick.Invoke();
+            Require(Find(home, "Close MOBA Result").GetComponentInChildren<Text>().text == "返回",
+                "An earlier report cannot jump over a later completed match.");
+            Click(home, "Close MOBA Result");
+            rows = OpenToday();
             rows[1].onClick.Invoke();
             var scorecard = home.transform.Find("MOBA Result/Result Panel");
             var opponent = (LegacyOpeningLeague.LeagueTeam)typeof(LegacyOpeningLeague)
                 .GetMethod("GetMatchTeam", Internal).Invoke(restored, new object[] { reopened[1].Team2Id });
             Require(scorecard.gameObject.activeInHierarchy &&
-                scorecard.Find("Red Team").GetComponent<Text>().text == opponent.Name,
+                scorecard.Find("Red Team").GetComponent<Text>().text == opponent.Name &&
+                scorecard.Find("Upcoming MOBA Game").GetComponent<Text>().text.EndsWith("11:00\n先处理邮件") &&
+                Find(home, "Close MOBA Result").GetComponentInChildren<Text>().text == "下一场",
                 "Selecting the second row must open that opponent's archived scorecard.");
             Click(home, "Close MOBA Result");
+            Require(home.GetComponentInChildren<LegacyOpeningMobaOverview>() == null &&
+                restored.GetDuePlayerFixture(day, _ => false) == reopened[2], "Do not bypass the second result letter.");
+            const string language = "ESC2027.Language";
+            bool hadLanguage = PlayerPrefs.HasKey(language);
+            int previousLanguage = PlayerPrefs.GetInt(language);
+            try
+            {
+                PlayerPrefs.SetInt(language, 1);
+                var gated = OpenToday()[2];
+                Require(gated.transform.Find("Score").GetComponent<Text>().text == "Check mail first",
+                    "A read but unconfirmed letter must still block kickoff.");
+                gated.onClick.Invoke();
+                Click(home, "Confirm Match Result Mail");
+                Require(Find(home, "Next Match From Receipt").GetComponentInChildren<Text>().text == "Next match",
+                    "Confirm the actual pending receipt in English.");
+            }
+            finally
+            {
+                if (hadLanguage) PlayerPrefs.SetInt(language, previousLanguage);
+                else PlayerPrefs.DeleteKey(language);
+            }
+            OpenToday()[2].onClick.Invoke();
+            var third = home.GetComponentInChildren<LegacyOpeningMobaOverview>();
+            Require(third != null && Field<Fixture>(third, "currentFixture") == reopened[2] &&
+                restored.GetMobaGames(reopened[1]).Count == 1, "Reach the third opponent exactly once after confirmation.");
+            Field<Button>(third, "close").onClick.Invoke();
             Debug.Log("Shanghai career passed: original 4/3 matchdays, native same-day queue, completed draft reload and distinct calendar scorecards.");
         }
 

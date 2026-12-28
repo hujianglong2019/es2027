@@ -85,6 +85,23 @@ namespace ESportsClub.Club
             Fixtures.Value.First(f => f.Day >= CareerDayOffset);
         internal PracticeDefinition UpcomingScoutOpponent => CareerDayOffset <= AprilPrelimDay && current.rosterVersion == 0
             ? null : PracticeOpponentFor(UpcomingFixture.Team.id, current.rosterVersion);
+        // UICareerMain searches strictly after today. The qualifier precedes the coach's fixture list.
+        internal bool TryNextFreeTimeMatch(out DateTime date, out PracticeDefinition opponent)
+        {
+            if (!CanVisitFreeTime || CareerDayOffset >= FinalDay)
+            {
+                date = default;
+                opponent = null;
+                return false;
+            }
+            var (day, _, team) = CareerDayOffset < QualifierDayOffset
+                ? (QualifierDayOffset, QualifierPrefix, QualifierOpponent)
+                : Fixtures.Value.First(f => f.Day > CareerDayOffset);
+            date = Original.Starts.AddDays(2 + day);
+            opponent = PracticeOpponentFor(team.id, current.rosterVersion);
+            return true;
+        }
+
         private (DateTime Date, string Team, string Top) CareerUpcomingFixture
         {
             get

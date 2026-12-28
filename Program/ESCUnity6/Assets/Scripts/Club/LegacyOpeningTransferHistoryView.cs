@@ -16,6 +16,7 @@ namespace ESportsClub.Club
         private readonly RectTransform overlay, panel;
         private readonly Dropdown dropdown;
         private readonly Column incoming, outgoing;
+        private readonly List<(Text Label, string Chinese, string English)> captions = new();
         private LegacyOpeningLeague league;
         private DateTime viewDate;
         private LegacyTeamInitView profile;
@@ -24,6 +25,7 @@ namespace ESportsClub.Club
         internal LegacyOpeningTransferHistoryView(Transform parent, Font font)
         {
             overlay = CreateRect("Opening Transfer History", parent);
+            overlay.anchorMin = Vector2.zero;
             overlay.anchorMax = Vector2.one;
             overlay.offsetMin = overlay.offsetMax = Vector2.zero;
             overlay.gameObject.AddComponent<Image>().color = new Color(0.022f, 0.035f, 0.05f, 0.91f);
@@ -57,6 +59,25 @@ namespace ESportsClub.Club
             button.onClick.AddListener(Close);
             var label = HeaderLabel("Label", close, font, "返回转会中心", Vector2.zero, close.sizeDelta, 17);
             label.rectTransform.anchorMin = label.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            // Capture prefab captions before adding any player names or other save data.
+            foreach (var caption in panel.GetComponentsInChildren<Text>(true))
+            {
+                string english = caption.text switch
+                {
+                    "转会历史" => "Transfer history", "返回转会中心" => "Back to market",
+                    "转入历史" => "Incoming", "转出历史" => "Outgoing",
+                    "日期" => "Date", "选手" => "Player", "来自" => "From", "到" => "To",
+                    "转会费" => "Fee", "自由选手" => "Free agent", "无历史记录" => "No transfers",
+                    "总开支" => "Total spent", "总收入" => "Total earned",
+                    _ => null
+                };
+                if (english == null)
+                    continue;
+                captions.Add((caption, caption.text, english));
+                caption.resizeTextForBestFit = true;
+                caption.resizeTextMinSize = 12;
+                caption.resizeTextMaxSize = Math.Max(12, caption.fontSize);
+            }
             Close();
         }
 
@@ -64,10 +85,12 @@ namespace ESportsClub.Club
         {
             league = state;
             viewDate = day;
+            foreach (var caption in captions)
+                caption.Label.text = LegacyTitleGameSettings.Localize(caption.Chinese, caption.English);
             seasons = league.GetTransferHistorySeasons(day);
             dropdown.ClearOptions();
             dropdown.AddOptions(seasons.Count == 0
-                ? new() { "无历史记录" }
+                ? new() { LegacyTitleGameSettings.Localize("无历史记录", "No transfers") }
                 : seasons.Select(season =>
                     LegacyTitleGameSettings.FormatDate(season.FirstRound) + " - " +
                     LegacyTitleGameSettings.FormatDate(season.FinalRound)).ToList());

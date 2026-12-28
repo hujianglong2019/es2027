@@ -39,6 +39,8 @@ namespace ESportsClub.Club
             row.onClick.AddListener(Open);
         }
 
+        internal void SetCategoryLabel(string label) => groupTitle.text = label;
+
         internal void Open() => open?.Invoke();
 
         internal void Show(bool visible, string dateLabel, string subject = null, string from = null, Sprite portrait = null)
