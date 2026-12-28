@@ -5,13 +5,14 @@ using UnityEngine.UI;
 using static ESportsClub.Club.LegacyOpeningBusinessView;
 using static ESportsClub.Club.LegacyOpeningScheduleView;
 using static ESportsClub.Club.LegacyTitleGameSettings;
+using static ESportsClub.Club.LegacyOpeningTrainingView;
 using Member = ESportsClub.Club.LegacyOpeningLeague.LeagueMember;
 using Research = ESportsClub.Club.LegacyOpeningMobaResearch;
 using State = ESportsClub.Club.LegacyOpeningMobaResearch.State;
 
 namespace ESportsClub.Club
 {
-    internal sealed class LegacyOpeningMobaResearchView
+    internal sealed partial class LegacyOpeningMobaResearchView
     {
         private static readonly Color Section = new(0.075f, 0.115f, 0.18f);
         private static readonly Color Normal = new(0.18f, 0.27f, 0.37f);
@@ -43,13 +44,13 @@ namespace ESportsClub.Club
         private bool showingResults, confirmForget, confirmDiscard;
 
         internal bool IsOpen => root.gameObject.activeInHierarchy;
-        internal RectTransform TutorialMasteredSkills => (RectTransform)mastered.transform.parent;
-        internal RectTransform TutorialStart => (RectTransform)start.transform;
+        internal RectTransform TutorialMasteredSkills => learnedSkills;
+        internal RectTransform TutorialStart => (RectTransform)planButton.transform;
 
-        internal LegacyOpeningMobaResearchView(Transform parent, Font font, Func<string, string> localize,
-            Action changed, Action close)
+        internal LegacyOpeningMobaResearchView(Transform parent, Font font, LegacyOpeningMobaDraftBoard board,
+            Action changed, Action close, Action<Member, bool, bool> contract, Action<int> emotion, Action training)
         {
-            this.localize = localize;
+            localize = board.Localize;
             this.changed = changed;
             this.close = close;
             root = Rect("Club MOBA Skill Research", parent, Vector2.zero, Vector2.one);
@@ -183,6 +184,7 @@ namespace ESportsClub.Club
             feedback.resizeTextMinSize = 13;
             feedback.resizeTextMaxSize = 18;
             refreshCaptions = BindCaptions(root.gameObject);
+            BuildOverview(font, board, contract, emotion, training);
             Close();
         }
 
@@ -207,12 +209,13 @@ namespace ESportsClub.Club
             root.gameObject.SetActive(true);
             if (root.rect.width > 0 && root.rect.height > 0)
                 panel.localScale = Vector3.one * Mathf.Min(1, root.rect.width / 1110f, root.rect.height / 890f);
-            Refresh();
-            if (result != null && Array.IndexOf(projects, result) >= 0)
+            if (projectId.HasValue && members.Length > 0)
             {
-                projectIndex = Array.IndexOf(projects, result);
-                Refresh();
+                SetValue(Caption(viewsButton), Localize("技巧总览", "Skill overview"));
+                Review(true, project: result);
             }
+            else
+                ShowOverview();
         }
 
         internal void FocusPlayer(int memberId, int heroId, int stars)
@@ -222,12 +225,18 @@ namespace ESportsClub.Club
             if (!IsOpen || index < 0 || hero < 0)
                 return;
             memberIndex = index;
-            page = hero / targetRows.Length;
+            target = heroId;
             level = stars;
-            ChooseTarget(hero % targetRows.Length);
+            sidebar.Show(league, day, CurrentMember);
+            OpenProject(true);
         }
 
-        internal void Close() => root.gameObject.SetActive(false);
+        internal void Close()
+        {
+            picker?.Hide();
+            sidebar.ClosePool();
+            root.gameObject.SetActive(false);
+        }
 
         private Member CurrentMember => members[memberIndex];
         private Research.Project CurrentProject => projectIndex < projects.Length ? projects[projectIndex] : null;

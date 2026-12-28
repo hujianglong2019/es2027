@@ -273,6 +273,7 @@ namespace ESportsClub.Editor
                 int available = (int)Invoke(communication, "HeroUnderstanding", memberId, -1);
                 PlayerPrefs.SetInt(language, 1);
                 Click("Open MOBA Skill Research");
+                Click("Review Research");
                 Require(home.GetComponentsInChildren<UnityEngine.UI.Button>().Single(button => button.name == "Research Type 0")
                     .GetComponentInChildren<UnityEngine.UI.Text>().text == "Melee" &&
                     Label("Research Title") == "MOBA skill research" &&
@@ -284,6 +285,7 @@ namespace ESportsClub.Editor
                 Click("Close MOBA Research");
                 PlayerPrefs.SetInt(language, 0);
                 Click("Open MOBA Skill Research");
+                Click("Review Research");
                 Require(home.GetComponentsInChildren<UnityEngine.UI.Button>().Single(button => button.name == "Research Type 0")
                     .GetComponentInChildren<UnityEngine.UI.Text>().text == "近身" &&
                     Label("Research Title") == "MOBA 技巧研发" &&
@@ -292,6 +294,7 @@ namespace ESportsClub.Editor
                     "Returning to Chinese must retain the same balance and restore the selection prompt.");
                 Click("Close MOBA Research");
                 Click("Open MOBA Skill Research");
+                Click("Review Research");
                 Click("Research Target 0");
                 Click("Research Type 0");
                 ChooseCoach(false);

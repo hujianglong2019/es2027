@@ -260,7 +260,8 @@ namespace ESportsClub.Club
         {
             ClosePlayers();
             CloseCoachPicker();
-            profileHeroes?.Close();
+            pausedForResearch = false;
+            sidebar.ClosePool();
             root.gameObject.SetActive(false);
         }
 

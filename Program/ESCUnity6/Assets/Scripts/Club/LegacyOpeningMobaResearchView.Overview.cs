@@ -1,0 +1,392 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UI;
+using static ESportsClub.Club.LegacyOpeningBusinessView;
+using static ESportsClub.Club.LegacyOpeningScheduleView;
+using static ESportsClub.Club.LegacyOpeningSocialPanel;
+using static ESportsClub.Club.LegacyOpeningTrainingView;
+using static ESportsClub.Club.LegacyTitleGameSettings;
+using Member = ESportsClub.Club.LegacyOpeningLeague.LeagueMember;
+using Skill = ESportsClub.Club.LegacyStarterRoster.HeroSkill;
+using Research = ESportsClub.Club.LegacyOpeningMobaResearch;
+using State = ESportsClub.Club.LegacyOpeningMobaResearch.State;
+using Object = UnityEngine.Object;
+
+namespace ESportsClub.Club
+{
+    internal sealed partial class LegacyOpeningMobaResearchView
+    {
+        private RectTransform original, overview, development, learnedSkills, leagueInfo;
+        private LegacyOpeningTrainingSidebar sidebar;
+        private LegacyOpeningMobaDraftBoard assets;
+        private LegacyOpeningMobaSkillGuide guide;
+        private LegacyOpeningTrainingTargets picker;
+        private Font font;
+        private Button planButton, historyButton, forgetButton, poolButton, recordsButton, viewsButton;
+        private ScrollRect players, ongoing;
+        private readonly ScrollRect[] skillColumns = new ScrollRect[2];
+        private readonly Button[] filters = new Button[7];
+        private readonly List<RectTransform> portraits = new();
+        private readonly List<RectTransform> activeProjects = new();
+        private readonly List<RectTransform>[] skillCards = { new(), new() };
+        private readonly int[] visibleCards = new int[2];
+        private int roleFilter;
+        private Transform headings;
+        private Text rankText;
+        private int ranking = -1;
+        private string[] rankings;
+
+        private void BuildOverview(Font regular, LegacyOpeningMobaDraftBoard board,
+            Action<Member, bool, bool> contract, Action<int> emotion, Action backToTraining)
+        {
+            font = regular;
+            assets = board;
+            original = Rect("Original Research", root, Vector2.zero, Vector2.one);
+            overview = (RectTransform)LegacyOpeningCareerMenu.Instantiate("UI/Club/training_main", original,
+                "Training Research Overview", font).transform;
+            overview.Find("TrainingBase").gameObject.SetActive(false);
+            development = (RectTransform)overview.Find("UITeamTacticsDevelop");
+            development.gameObject.SetActive(true);
+            var shell = (RectTransform)LegacyOpeningCareerMenu.Instantiate("UI/Club/business_publicity_shell",
+                overview, "Research Window", font).transform;
+            shell.SetAsFirstSibling();
+            shell.anchoredPosition = Vector2.zero;
+            shell.gameObject.SetActive(true);
+            shell.Find("Time").gameObject.SetActive(false);
+            LegacyOpeningCareerMenu.Bind(shell, "Btn_Close", "Close MOBA Research", () => close());
+            headings = shell.Find("TabsBg");
+            Wire(headings.Find("1 (0)"), "Research Basic Training", backToTraining);
+            Wire(headings.Find("1 (2)"), "Research Skill Counters", ShowCounters);
+            headings.Find("1 (3)").gameObject.SetActive(false);
+            headings.Find("1 (4)").gameObject.SetActive(false);
+            historyButton = AddButton("Review Research", overview, font, "",
+                new Vector2(.693f, .948f), new Vector2(.878f, .991f), () => Review(false));
+            viewsButton = AddButton("Return to Research Overview", panel, font, "",
+                new Vector2(.46f, .947f), new Vector2(.728f, .99f), ShowOverview);
+
+            sidebar = new LegacyOpeningTrainingSidebar(original, contract, emotion);
+            leagueInfo = (RectTransform)development.Find("Info");
+            learnedSkills = (RectTransform)development.Find("Detail/PanelSkill");
+            players = development.Find("Detail/PanelPlayer/MemberScroll").GetComponent<ScrollRect>();
+            ongoing = development.Find("Develop/Scroll View").GetComponent<ScrollRect>();
+            var blank = ongoing.content.Find("Item");
+            planButton = Wire(blank.Find("Empty/SkillAdd"), "New Original Research", () => OpenProject(false));
+            recordsButton = Wire(development.Find("Detail/ButtonSkill"), "Open Player Research History", () => Review(true));
+            forgetButton = Wire(learnedSkills.Find("ButtonForget"), "Open Original Skill Forget", OpenForget);
+            poolButton = Wire(learnedSkills.Find("ButtonHeroPool"), "Research Hero Pool", sidebar.InspectTraineeHeroes);
+            skillColumns[0] = learnedSkills.Find("GeneralScroll").GetComponent<ScrollRect>();
+            skillColumns[1] = learnedSkills.Find("SpecialScroll").GetComponent<ScrollRect>();
+            for (int i = 0; i < filters.Length; i++)
+            {
+                int index = i;
+                filters[i] = Wire(learnedSkills.Find("Buttons").GetChild(i), "Mastery Role " + i, () =>
+                {
+                    roleFilter = index;
+                    RenderSkills();
+                });
+            }
+            string[] hit = { "Total", "Top", "Jun", "Mid", "Adc", "Sup" };
+            for (int i = 0; i < hit.Length; i++)
+            {
+                int column = i;
+                Wire(leagueInfo.Find("Hint" + hit[i]), "Compare League Skills " + i, () =>
+                {
+                    ranking = ranking == column ? -1 : column;
+                    ShowRanking();
+                });
+            }
+            rankText = Label("Research League Comparison", development, font, "", 19,
+                new Vector2(.145f, .035f), new Vector2(.66f, .68f), TextAnchor.MiddleCenter);
+            var shade = Rect("Close League Comparison", development, new Vector2(.145f, .035f), new Vector2(.66f, .68f));
+            Wire(shade, shade.name, () => { ranking = -1; ShowRanking(); }).image.color = new Color(.08f, .11f, .16f, .99f);
+            rankText.transform.SetAsLastSibling();
+            rankText.raycastTarget = false;
+        }
+
+        private void ShowRanking()
+        {
+            development.Find("Close League Comparison").gameObject.SetActive(ranking >= 0);
+            rankText.gameObject.SetActive(ranking >= 0);
+            if (ranking >= 0)
+                SetValue(rankText, rankings[ranking]);
+        }
+
+        private void ShowCounters()
+        {
+            if (guide == null)
+            {
+                guide = Object.Instantiate(Resources.Load<LegacyOpeningMobaSkillGuide>("UI/Club/moba_skill_guide"), original, false);
+                guide.Bind(league.DevelopmentRules, (view, id, stars) => assets.ShowGuideHero(league, view, id, stars),
+                    () => { guide.gameObject.SetActive(false); overview.gameObject.SetActive(true); });
+            }
+            overview.gameObject.SetActive(false);
+            guide.transform.SetAsLastSibling();
+            guide.Show();
+        }
+
+        private void ShowOverview()
+        {
+            members = league.AllPlayerMembers.ToArray();
+            memberIndex = Math.Clamp(memberIndex, 0, Math.Max(0, members.Length - 1));
+            panel.gameObject.SetActive(false);
+            root.GetComponent<Image>().color = Color.clear;
+            original.gameObject.SetActive(true);
+            overview.gameObject.SetActive(true);
+            if (guide != null)
+                guide.gameObject.SetActive(false);
+            if (projectView != null)
+                projectView.gameObject.SetActive(false);
+            if (forgetView != null)
+                forgetView.gameObject.SetActive(false);
+            picker?.Hide();
+            SetValue(Caption(historyButton), Localize("研发对比", "Compare projects"));
+            SetValue(Caption(viewsButton), Localize("技巧总览", "Skill overview"));
+            CopyText(overview, "Research Window/Title/Text", Localize("训练", "Training"), false);
+            CopyText(headings, "Research Basic Training/Text", Localize("基础训练", "Basic training"));
+            CopyText(headings, "1 (1)/Text", Localize("技巧研发", "Skill research"));
+            CopyText(headings, "Research Skill Counters/Text", Localize("技巧克制", "Skill counters"));
+            AlignBusinessTab(headings, "1 (1)");
+            SetValue(Caption(recordsButton), Localize("选手技巧", "Player skills"));
+            SetValue(Caption(forgetButton), Localize("技巧遗忘", "Forget skills"));
+            SetValue(Caption(poolButton), Localize("选手英雄池", "Hero pool"));
+            CopyText(learnedSkills, "GeneralText", Localize("通用技巧", "General skills"));
+            CopyText(learnedSkills, "SpecialText", Localize("特定英雄技巧", "Hero-specific skills"));
+            CopyText(development, "Develop/Text", Localize("技巧研发", "Skill research"));
+            SetValue(Caption(planButton), Localize("研发新技巧", "Research a skill"));
+            foreach (var button in new[] { historyButton, planButton, recordsButton, forgetButton, poolButton })
+                button.interactable = members.Length > 0;
+            for (int i = 0; i < filters.Length; i++)
+                SetValue(Caption(filters[i]), i == 0 ? Localize("所有", "All") : LegacyOpeningCommunicationView.Role(i));
+
+            ranking = -1;
+            ShowRanking();
+            RenderLeagueSkills();
+            RenderProjects();
+            var template = development.Find("Detail/PanelPlayer/Item");
+            while (portraits.Count < members.Length)
+            {
+                int index = portraits.Count;
+                var item = Clone(template, players.content, "Skill Player " + index);
+                Wire(item, item.name, () => SelectPlayer(index));
+                item.anchoredPosition = new Vector2(5, -103.8f * index);
+                portraits.Add(item);
+            }
+            for (int i = 0; i < portraits.Count; i++)
+            {
+                var item = portraits[i];
+                item.gameObject.SetActive(i < members.Length);
+                if (i < members.Length)
+                    Portrait(item.Find("Member"), members[i]);
+            }
+            SetHeight(players.content, members.Length * 103.8f);
+            players.StopMovement();
+            players.verticalNormalizedPosition = members.Length <= 5 ? 1 : 1 - Mathf.Clamp01(memberIndex / (members.Length - 4.9f));
+            SelectPlayer(memberIndex);
+        }
+
+        private void SelectPlayer(int index)
+        {
+            memberIndex = index;
+            selectedSkill = -1;
+            projectIndex = skillPage = 0;
+            roleFilter = 0;
+            for (int i = 0; i < members.Length; i++)
+                portraits[i].Find("Image").gameObject.SetActive(i == index);
+            sidebar.Show(league, day, members.ElementAtOrDefault(index));
+            RenderSkills();
+        }
+
+        private static void Portrait(Transform head, Member member)
+        {
+            LegacyOpeningFpsTacticManagerView.BindPortrait(head, member);
+            CopyText(head, "nickname", LegacyOpeningCommunicationView.MemberName(member));
+        }
+
+        private void RenderLeagueSkills()
+        {
+            var clubs = league.GetCupDomesticTeams(league.CommunicationDivisionLevel(day), day).ToArray();
+            string[] columns = { "Total", "Top", "Jungle", "Mid", "Adc", "Support" };
+            string[] positions = { Localize("综合", "Overall"), Localize("上单", "Top"), Localize("打野", "Jungle"),
+                Localize("中单", "Mid"), Localize("射手", "ADC"), Localize("辅助", "Support") };
+            CopyText(leagueInfo, "Text", Localize("选手技巧实力水平", "Skill strength by position"));
+            CopyText(leagueInfo, "Legend/Player/Text", Localize("选手", "Your team"));
+            CopyText(leagueInfo, "Legend/Average/Text", Localize("联赛平均", "Average"));
+            CopyText(leagueInfo, "Legend/Best/Text", Localize("联赛最高", "Best"));
+            // Original UITeamTacticsDevelopInfo includes vacant positions as zero and caps each at 100.
+            // Overall best is one team's average across its five positions.
+            float[] Points(LegacyOpeningLeague.LeagueTeam team)
+            {
+                var values = new float[6];
+                for (int j = 1; j < values.Length; j++)
+                    values[j] = Mathf.Clamp(team.Members.ElementAtOrDefault(j - 1)?.Draft.Development.SkillCost ?? 0, 0, 100);
+                values[0] = values.Skip(1).Average();
+                return values;
+            }
+            var own = Points(league.PlayerTeam);
+            var totals = clubs.Select(team => (team.Name, Scores: Points(team))).ToArray();
+            rankings = new string[columns.Length];
+            for (int i = 0; i < columns.Length; i++)
+            {
+                var bars = leagueInfo.Find(columns[i]);
+                CopyText(bars, "Text", positions[i]);
+                Bar("Progress", own[i]);
+                Bar("Average", totals.Length == 0 ? 0 : totals.Average(score => score.Scores[i]));
+                Bar("Best", totals.Length == 0 ? 0 : totals.Max(score => score.Scores[i]));
+                rankings[i] = positions[i] + "\n\n" + string.Join("\n", totals.OrderByDescending(score => score.Scores[i])
+                    .Select((score, place) => $"{place + 1}.    {score.Name}     {score.Scores[i]:0.##}"));
+                void Bar(string path, float value)
+                {
+                    var rect = (RectTransform)bars.Find(path);
+                    rect.sizeDelta = new Vector2(1.28f * value, rect.sizeDelta.y);
+                }
+            }
+        }
+
+        private void RenderSkills()
+        {
+            for (int i = 0; i < filters.Length; i++)
+                filters[i].interactable = members.Length > 0 && i != roleFilter;
+            Array.Clear(visibleCards, 0, visibleCards.Length);
+            var capacity = learnedSkills.Find("HeroPoolDeep");
+            capacity.gameObject.SetActive(members.Length > 0);
+            if (members.Length > 0)
+            {
+                var depth = CurrentMember.Draft.Development;
+                CopyText(capacity, "Current", Localize("选手英雄池深度", "Hero pool depth"));
+                RenderDepth(capacity.Find("CurrentBar"), depth.SkillCost, depth.Capacity);
+                var skills = depth.Skills;
+                for (int i = 0; i < skills.Count; i++)
+                {
+                    var skill = skills[i];
+                    bool hero = skill.HeroId > 0;
+                    if (roleFilter > 0 && !(hero ? league.DevelopmentRules.GetChampion(skill.HeroId).Roles.Contains(RoleKeys[roleFilter])
+                        : skill.Character == RoleKeys[roleFilter]))
+                        continue;
+                    int column = hero ? 1 : 0;
+                    int slot = visibleCards[column]++;
+                    var list = skillCards[column];
+                    if (slot == list.Count)
+                        list.Add(Clone(learnedSkills.Find("Item"), skillColumns[column].content, "Skill Entry"));
+                    var row = list[slot];
+                    row.anchoredPosition = new Vector2(5, -72 * slot);
+                    RenderSkill(row, skill);
+                    int skillIndex = i;
+                    Wire(row, "Review Skill " + i, () => Review(false, skillIndex));
+                }
+            }
+            for (int i = 0; i < 2; i++)
+            {
+                for (int j = visibleCards[i]; j < skillCards[i].Count; j++)
+                    skillCards[i][j].gameObject.SetActive(false);
+                SetHeight(skillColumns[i].content, visibleCards[i] * 72);
+                skillColumns[i].StopMovement();
+                skillColumns[i].verticalNormalizedPosition = 1;
+            }
+        }
+
+        private static void RenderDepth(Transform bar, float used, float limit)
+        {
+            var grid = bar.Find("UIbarFront").GetComponent<GridLayoutGroup>();
+            ResizeCells(bar.Find("UIbarBG"), bar.Find("bgItem"), Mathf.CeilToInt(limit / 10));
+            ResizeCells(grid.transform, bar.Find("frontItem"), Mathf.CeilToInt(used / 10));
+            float units = used / 10;
+            ((RectTransform)grid.transform).SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,
+                units * grid.cellSize.x + Mathf.Floor(units) * grid.spacing.x);
+        }
+
+        private void RenderSkill(Transform item, Skill skill)
+        {
+            item.gameObject.SetActive(true);
+            string name = localize(league.DevelopmentRules.GetSkillNameKey(skill.EffectId));
+            CopyText(item, "Name", name);
+            item.Find("Type").GetComponent<Image>().sprite = assets.SkillTypeIcon(skill.Type);
+            item.Find("Hero").GetComponent<Image>().sprite = skill.HeroId == 0
+                ? assets.SkillClassIcon(skill.Character) : LegacyRosterPortraits.ResolveHero(league.DevelopmentRules.GetChampion(skill.HeroId).Image);
+            item.Find("Hero").GetComponent<Image>().preserveAspect = true;
+            DrawSegments(item.Find("Effect/value"), skill.Stars / 5f);
+            item.Find("Hide")?.gameObject.SetActive(skill.HiddenUses > 0);
+            item.Find("Hint").gameObject.SetActive(false);
+        }
+
+        private void RenderProjects()
+        {
+            var active = league.MobaResearch.Projects.Where(project => project.Status is State.Running or State.Ready &&
+                members.Any(player => player.Id == project.MemberId)).OrderBy(project => project.DueOn).ToArray();
+            var blank = planButton.transform.parent.parent;
+            while (activeProjects.Count < active.Length)
+            {
+                var card = Clone(blank, ongoing.content, "Research in progress");
+                card.Find("Empty").gameObject.SetActive(false);
+                foreach (var button in card.GetComponentsInChildren<Button>(true))
+                    button.enabled = false;
+                activeProjects.Add(card);
+            }
+            for (int i = 0; i < activeProjects.Count; i++)
+            {
+                var row = activeProjects[i];
+                row.gameObject.SetActive(i < active.Length);
+                if (i >= active.Length)
+                    continue;
+                row.anchoredPosition = new Vector2(6.5f, -184 * i);
+                var entry = active[i];
+                int player = Array.FindIndex(members, m => m.Id == entry.MemberId);
+                var doing = row.Find("Doing");
+                doing.gameObject.SetActive(true);
+                Wire(row, "Review Research Project " + entry.Id, () => Review(true, project: entry));
+                CopyText(doing, "MemberText", Localize("选手", "Player"));
+                Portrait(doing.Find("Member"), members[player]);
+                CopyText(doing, "Skill/Title", StatusName(entry.Status));
+                CopyText(doing, "Skill/HeroText", Localize("研发目标", "Target"));
+                CopyText(doing, "Skill/CoachText", Localize("教练", "Coach"));
+                CopyText(doing, "Skill/Hero/Name", TargetName(entry.Target));
+                var face = doing.Find("Skill/Hero/Icon").GetComponent<Image>();
+                face.sprite = TargetIcon(entry.Target);
+                face.preserveAspect = true;
+                var trainer = league.TrainingCoach(entry.CoachId);
+                var head = doing.Find("Skill/Coach").GetComponent<Image>();
+                head.enabled = trainer != null;
+                if (trainer != null)
+                    head.sprite = LegacyRosterPortraits.ResolveStaff(trainer.Portrait);
+                CopyText(doing, "Skill/Coach/name", entry.CoachName);
+                float fraction = (float)(day - entry.StartedOn).Days / Math.Max(1, (entry.DueOn - entry.StartedOn).Days);
+                var fill = (RectTransform)doing.Find("Progress/Progress");
+                fill.anchorMax = new Vector2(Mathf.Clamp01(fraction), 1);
+                CopyText(doing, "Progress/Text", FormatShortDate(entry.DueOn));
+            }
+            blank.SetAsLastSibling();
+            ((RectTransform)blank).anchoredPosition = new Vector2(6.5f, -184 * active.Length);
+            SetHeight(ongoing.content, (active.Length + 1) * 184);
+            ongoing.StopMovement();
+            ongoing.verticalNormalizedPosition = 1;
+        }
+
+        private Sprite TargetIcon(int id) => id < 0 ? assets.SkillClassIcon(RoleKeys[-id])
+            : LegacyRosterPortraits.ResolveHero(league.DevelopmentRules.GetChampion(id).Image);
+
+        private void Review(bool resultsOnly, int skill = -1, Research.Project project = null)
+        {
+            if (members.Length == 0)
+                return;
+            original.gameObject.SetActive(false);
+            panel.gameObject.SetActive(true);
+            root.GetComponent<Image>().color = new Color(.025f, .04f, .07f, .89f);
+            if (project != null)
+                memberIndex = Math.Max(0, Array.FindIndex(members, player => player.Id == project.MemberId));
+            showingResults = resultsOnly;
+            projectIndex = 0;
+            selectedSkill = skill;
+            skillPage = Math.Max(0, selectedSkill / skillRows.Length);
+            ResetConfirmation();
+            Refresh();
+            if (project != null)
+            {
+                projectIndex = Math.Max(0, Array.IndexOf(projects, project));
+                Refresh();
+            }
+            if (skill >= 0)
+                feedback.text = SelectionInfo();
+        }
+    }
+}

@@ -30,9 +30,20 @@
             if (mailbox != null)
                 mailbox.gameObject.SetActive(false);
             email.SetSelected(false);
-            research ??= new LegacyOpeningMobaResearchView(transform, funds.font, draftBoardPrefab.Localize,
-                OnClubMailSettlement, () => research.Close());
+            research ??= new LegacyOpeningMobaResearchView(transform, funds.font, draftBoardPrefab,
+                OnClubMailSettlement, ReturnFromResearch, OpenTrainingContract, OpenTeamRelationsForPlayer, () =>
+                {
+                    ReturnFromResearch();
+                    OpenTraining();
+                });
+            training?.PauseForResearch(true);
             research.Show(league, currentDate, projectId);
+        }
+
+        private void ReturnFromResearch()
+        {
+            research.Close();
+            training?.PauseForResearch(false);
         }
     }
 }

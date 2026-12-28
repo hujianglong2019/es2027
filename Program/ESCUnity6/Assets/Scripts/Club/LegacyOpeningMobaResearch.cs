@@ -225,6 +225,22 @@ namespace ESportsClub.Club
             return true;
         }
 
+        internal bool TryForgetMany(int memberId, IEnumerable<int> selection)
+        {
+            var member = FindMember(memberId);
+            if (member == null || league.RunningMobaDraft != null || selection == null)
+                return false;
+            var indices = selection.Distinct().OrderByDescending(i => i).ToArray();
+            if (indices.Length == 0 || indices[^1] < 0 || indices[0] >= member.Draft.Development.Skills.Count)
+                return false;
+            // Validate every index before changing knowledge or a parked draft. Descending
+            // order preserves the positions of the remaining selections.
+            foreach (int index in indices)
+                if (!TryForget(memberId, index))
+                    throw new InvalidOperationException("Training roster changed during skill removal.");
+            return true;
+        }
+
         internal bool TryForget(int memberId, int index)
         {
             var member = FindMember(memberId);

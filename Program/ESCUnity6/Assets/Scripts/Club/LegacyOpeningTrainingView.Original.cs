@@ -13,15 +13,13 @@ namespace ESportsClub.Club
 {
     internal sealed partial class LegacyOpeningTrainingView
     {
-        private RectTransform original, nativeBase, report, playerWindow, stopDialog;
+        private RectTransform original, nativeBase, report, stopDialog;
         private Transform nativeTabs, nativeResearch, counters, baseTab, actionBar;
-        private LegacyOpeningPlayerDetail profile;
-        private LegacyOpeningMobaPickSelector profileHeroes;
+        private LegacyOpeningTrainingSidebar sidebar;
         private LegacyOpeningMobaSkillGuide skillGuide;
         private LegacyOpeningMobaDraftBoard draftAssets;
-        private Action updateProfile;
-        private CanvasGroup nativeInputs;
-        private Text profileName, noMembers;
+        private Text noMembers;
+        private bool pausedForResearch;
         private Font nativeFont;
         private ScrollRect rosterScroll;
         private Dropdown periodMenu;
@@ -35,7 +33,6 @@ namespace ESportsClub.Club
             nativeFont = font;
             draftAssets = assets;
             original = Rect("Original Training Layout", root, Vector2.zero, Vector2.one);
-            nativeInputs = original.gameObject.AddComponent<CanvasGroup>();
             nativeBase = (RectTransform)LegacyOpeningCareerMenu.Instantiate("UI/Club/training_main",
                 original, "Original Training", font).transform;
             var shell = (RectTransform)LegacyOpeningCareerMenu.Instantiate("UI/Club/business_publicity_shell",
@@ -76,42 +73,27 @@ namespace ESportsClub.Club
             AddButton("Recent Training Results", actionBar, font, "", new Vector2(.355f, 0), new Vector2(.66f, 1), () => Compare(true));
             AddButton("Open Training Reports", actionBar, font, "", new Vector2(.675f, 0), Vector2.one, () => openReports());
 
-            profile = LegacyOpeningFpsTacticManagerView.CreateProfile(original, out var window);
-            playerWindow = (RectTransform)window.transform;
-            playerWindow.name = "Training Sidebar";
-            var profileScroll = (RectTransform)profile.GetComponentInParent<ScrollRect>(true).transform;
-            profileScroll.anchoredPosition = new Vector2(232.5f, -460);
-            profileScroll.sizeDelta = new Vector2(435, 803);
-            LegacyOpeningCareerMenu.Bind(playerWindow, "Btn_Close", "Close Training Sidebar",
-                () => playerWindow.gameObject.SetActive(false)).transform.SetAsLastSibling();
-            profileName = playerWindow.Find("Title/Text").GetComponent<Text>();
-            profileName.name = "Training Member Name";
-            updateProfile = BindCaptions(window);
-            profile.BindListing(player => contract(player, true, false));
-            profile.BindRenewal(player => contract(player, false, false));
-            profile.BindTermination(player => contract(player, false, true));
-            profile.BindEmotion(emotion);
-            var more = profile.GetComponentInChildren<LegacyOpeningHeroPool>(true).transform.Find("DetailBtn").GetComponent<Button>();
-            more.interactable = true;
-            more.onClick.AddListener(InspectTraineeHeroes);
+            sidebar = new LegacyOpeningTrainingSidebar(original, contract, emotion);
             CreateStopDialog();
             original.gameObject.SetActive(false);
         }
 
-        private void InspectTraineeHeroes()
+        internal void PauseForResearch(bool pause)
         {
-            if (league.GameType != LegacyOpeningConfig.Game.MOBA || memberIndex >= members.Length)
-                return;
-            if (profileHeroes == null)
+            if (pause && IsOpen)
             {
-                profileHeroes = Object.Instantiate(Resources.Load<LegacyOpeningMobaPickSelector>("UI/Club/moba_pick_preferences"), root, false);
-                profileHeroes.name = "Training Sidebar Heroes";
-                profileHeroes.GetComponent<Image>().raycastTarget = true;
-                profileHeroes.Closed += () => nativeInputs.interactable = nativeInputs.blocksRaycasts = true;
+                pausedForResearch = true;
+                root.gameObject.SetActive(false);
             }
-            nativeInputs.interactable = nativeInputs.blocksRaycasts = false;
-            profileHeroes.transform.SetAsLastSibling();
-            profileHeroes.InspectPool(league, members[memberIndex]);
+            else if (!pause && pausedForResearch)
+            {
+                pausedForResearch = false;
+                root.gameObject.SetActive(true);
+                if (original.gameObject.activeSelf)
+                    RefreshRoster();
+                else
+                    Refresh();
+            }
         }
 
         private void ShowCounters()
@@ -147,7 +129,6 @@ namespace ESportsClub.Club
             if (planWindow != null)
                 planWindow.gameObject.SetActive(false);
             stopDialog.gameObject.SetActive(false);
-            nativeInputs.interactable = nativeInputs.blocksRaycasts = true;
             bool fps = league.GameType == LegacyOpeningConfig.Game.FPS;
             counters.gameObject.SetActive(!fps);
             nativeResearch.name = research.name;
@@ -168,7 +149,6 @@ namespace ESportsClub.Club
             SetValue(actionBar.GetChild(1).GetComponentInChildren<Text>(), Localize("近期结果", "Results"));
             SetValue(actionBar.GetChild(2).GetComponentInChildren<Text>(), Localize("队务邮箱", "Team mail"));
             noMembers.text = Localize("当前没有可安排训练的选手", "No players available");
-            updateProfile();
             RefreshRoster(true);
         }
 
@@ -207,7 +187,7 @@ namespace ESportsClub.Club
             if (members.Length > 0)
                 SelectTrainee(Math.Clamp(memberIndex, 0, members.Length - 1), focus);
             else
-                playerWindow.gameObject.SetActive(false);
+                sidebar.Show(league, day, null);
         }
 
         private void SelectTrainee(int index, bool focus)
@@ -228,14 +208,7 @@ namespace ESportsClub.Club
                 if (index == 0)
                     rosterScroll.verticalNormalizedPosition = 1;
             }
-            playerWindow.gameObject.SetActive(true);
-            var player = members[index];
-            SetValue(profileName, Name(player));
-            profile.SetVisible(true);
-            profile.SetClubAndLeague(league.PlayerClub, league.GetDomesticLeagueName(league.GetEnrolledLeagueId(day)),
-                league.IdentityEditConfig.Colors);
-            profile.Show(player, league, LegacyOpeningCoachView.TrainingPositionName, day);
-            profile.ShowOverview();
+            sidebar.Show(league, day, members[index]);
             RefreshReport();
         }
 
@@ -317,7 +290,7 @@ namespace ESportsClub.Club
             DrawSegments(item.Find("energy/value"), bonus / .3f);
         }
 
-        private static void DrawSegments(Transform value, float fraction)
+        internal static void DrawSegments(Transform value, float fraction)
         {
             float amount = Mathf.Clamp01(fraction) * 5;
             int part = Mathf.Min(4, Mathf.FloorToInt(amount));
@@ -380,7 +353,7 @@ namespace ESportsClub.Club
             ((RectTransform)front).SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width);
         }
 
-        private static void ResizeCells(Transform group, Transform template, int count)
+        internal static void ResizeCells(Transform group, Transform template, int count)
         {
             while (group.childCount < count)
                 Object.Instantiate(template, group, false);
@@ -442,14 +415,14 @@ namespace ESportsClub.Club
             return button;
         }
 
-        private static Text CopyText(Transform parent, string path, string text, bool fit = true)
+        internal static Text CopyText(Transform parent, string path, string text, bool fit = true)
         {
             var result = parent.Find(path).GetComponent<Text>();
             SetValue(result, text, fit);
             return result;
         }
 
-        private static void SetValue(Text label, string text, bool fit = true)
+        internal static void SetValue(Text label, string text, bool fit = true)
         {
             label.supportRichText = false;
             label.text = text;

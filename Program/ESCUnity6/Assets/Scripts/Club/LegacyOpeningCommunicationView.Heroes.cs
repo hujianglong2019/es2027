@@ -1,56 +1,28 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using static ESportsClub.Club.LegacyTitleGameSettings;
 using UnityEngine;
 using UnityEngine.UI;
-using static ESportsClub.Club.LegacyOpeningScheduleView;
-using static ESportsClub.Club.LegacyOpeningSocialPanel;
-using Member = ESportsClub.Club.LegacyOpeningLeague.LeagueMember;
-using Resource = ESportsClub.Club.LegacyOpeningCommunication.Resource;
-
 namespace ESportsClub.Club
 {
     internal sealed partial class LegacyOpeningCommunicationView
     {
-        private RectTransform heroPanel, heroContent;
-        private LegacyOpeningMobaPickSelector details;
-        private Text heroHeading;
-        private Button confirmHeroes, cancelHeroes;
-        private readonly List<RectTransform> heroChoices = new();
-        private readonly List<int> pendingTargets = new();
-        private readonly Toggle[] levels = new Toggle[7], roles = new Toggle[7];
-        private int levelFilter, roleFilter, replaceSlot;
+        private LegacyOpeningTrainingTargets targetPicker;
+        private void SetupHeroes() => targetPicker = new LegacyOpeningTrainingTargets(root, font, TargetName, false);
+        private Sprite TargetIcon(int target) => targetPicker.Icon(league, target);
 
-        private void SetupHeroes()
+        private void OpenHeroSelection(int id, int slot)
         {
-            heroPanel = LoadPanel("communication_heroes", root, "UICommunicationTrainHeroSelect", font);
-            heroHeading = Copy(heroPanel, "MemberText");
-            heroHeading.name = "Communication Hero Selection Heading";
-            Place(heroHeading.transform, 243, 73, 1100, 45);
-            heroHeading.alignment = TextAnchor.MiddleLeft;
-            heroPanel.Find("CharacterDetail").gameObject.SetActive(false);
-            heroContent = heroPanel.Find("Heros/Scroll View").GetComponent<ScrollRect>().content;
-            heroContent.Find("BigItem").gameObject.SetActive(false);
-            cancelHeroes = Wire(heroPanel.Find("btnClose"), "Cancel Communication Heroes", () => EndHeroSelection(false));
-            confirmHeroes = Wire(heroPanel.Find("btnOK"), "Close Communication Heroes", () => EndHeroSelection(true));
-            for (int i = 0; i <= 6; i++)
+            var member = System.Array.Find(Roster(), item => item.Id == id);
+            targetPicker.Open(league, member, chosenHeroes.GetValueOrDefault(id), slot, -Selected.TargetHeroRole, result =>
             {
-                int index = i;
-                levels[i] = BindChoice(heroPanel.Find("ToggleLevel").GetChild(i), $"Communication Level {i}",
-                    () => { levelFilter = index; FilterHeroes(); });
-                roles[i] = BindChoice(heroPanel.Find("TouggleType").GetChild(i), $"Communication Role {i}",
-                    () => { roleFilter = index; FilterHeroes(); });
-            }
-            details = UnityEngine.Object.Instantiate(Resources.Load<LegacyOpeningMobaPickSelector>("UI/Club/moba_pick_preferences"),
-                heroPanel, false);
-            details.PrepareTrainingDetails((RectTransform)heroPanel.Find("HeroMember"));
-            heroPanel.gameObject.SetActive(false);
+                chosenHeroes[id] = result;
+                Refresh();
+            });
         }
 
         // Duration, level and role choices are authored ToggleGroups. A Selectable
         // cannot share its GameObject with another Selectable, even if disabled.
-        private static Toggle BindChoice(Transform node, string name, Action action)
+        internal static Toggle BindChoice(Transform node, string name, Action action)
         {
             var toggle = node.GetComponent<Toggle>();
             toggle.name = name;
@@ -65,139 +37,6 @@ namespace ESportsClub.Club
                 action();
             });
             return toggle;
-        }
-
-        private Sprite TargetIcon(int target) => target < 0
-            ? details.RolePortrait(LegacyOpeningCommunication.TrainingRole(-target))
-            : LegacyRosterPortraits.ResolveHero(league.DevelopmentRules.GetChampion(target).Image);
-
-        private int HeroTarget(int slot) => slot < 6 ? -slot - 1 : league.DevelopmentRules.Champions[slot - 6].Id;
-
-        private void OpenHeroSelection(int id, int slot)
-        {
-            editingHeroMember = id;
-            var member = Roster().Single(m => m.Id == id);
-            pendingTargets.Clear();
-            if (chosenHeroes.TryGetValue(id, out var previous))
-                pendingTargets.AddRange(previous);
-            replaceSlot = slot < pendingTargets.Count ? slot : -1;
-            levelFilter = roleFilter = 0;
-            var portrait = heroPanel.Find("Member");
-            LegacyOpeningTeamBuildingView.ShowPortrait(portrait, member);
-            Copy(portrait, "id").text = MemberName(member);
-            Caption(confirmHeroes).text = Localize("确定", "Confirm");
-            Caption(cancelHeroes).text = Localize("取消", "Cancel");
-            for (int i = 0; i <= 6; i++)
-            {
-                Caption(levels[i]).text = i == 0 ? Localize("全部等级", "All levels") : details.MasteryName(6 - i);
-                Caption(roles[i]).text = i == 0 ? Localize("全部定位", "All roles") : Role(i);
-            }
-            int count = league.DevelopmentRules.Champions.Count + 6;
-            while (heroChoices.Count < count)
-            {
-                int index = heroChoices.Count;
-                var card = Clone(heroContent.Find("BigItem/Item"), heroContent, $"Communication Hero {index}");
-                heroChoices.Add(card);
-                Wire(card, card.name, () => ToggleHero(index));
-            }
-            heroPanel.gameObject.SetActive(true);
-            FilterHeroes();
-            details.ShowTrainingDetail(league, member, replaceSlot < 0 ? -Selected.TargetHeroRole : pendingTargets[replaceSlot]);
-        }
-
-        private void EndHeroSelection(bool apply)
-        {
-            if (apply)
-                chosenHeroes[editingHeroMember] = new List<int>(pendingTargets);
-            heroPanel.gameObject.SetActive(false);
-            Refresh();
-        }
-
-        private void ToggleHero(int slot)
-        {
-            int target = HeroTarget(slot);
-            if (!pendingTargets.Remove(target))
-            {
-                if (replaceSlot >= 0 && replaceSlot < pendingTargets.Count)
-                    pendingTargets[replaceSlot] = target;
-                else if (pendingTargets.Count < 3)
-                    pendingTargets.Add(target);
-            }
-            replaceSlot = -1;
-            details.ShowTrainingDetail(league, Roster().Single(m => m.Id == editingHeroMember), target);
-            RefreshHeroSelection();
-        }
-
-        private void FilterHeroes()
-        {
-            ResetScroll(heroPanel.Find("Heros/Scroll View"));
-            levels[levelFilter].SetIsOnWithoutNotify(true);
-            roles[roleFilter].SetIsOnWithoutNotify(true);
-            var member = Roster().Single(m => m.Id == editingHeroMember);
-            var pool = league.DevelopmentRules.GetHeroPool(member.Draft.Development).ToDictionary(item => item.Hero.Id);
-            int visible = 0;
-            for (int i = 0; i < heroChoices.Count; i++)
-            {
-                var card = heroChoices[i];
-                card.gameObject.SetActive(false);
-                if (i >= pool.Count + 6)
-                    continue;
-                int target = HeroTarget(i);
-                bool role = target < 0;
-                if (role && roleFilter > 0 && -target != roleFilter)
-                    continue;
-                if (!role && ((levelFilter > 0 && pool[target].Level != 6 - levelFilter) ||
-                    (roleFilter > 0 && !pool[target].Hero.Roles.Contains(LegacyOpeningCommunication.TrainingRole(roleFilter)))))
-                    continue;
-                card.gameObject.SetActive(true);
-                card.anchoredPosition = new Vector2(71 + visible % 10 * 127, -83 - visible / 10 * 178);
-                visible++;
-                card.Find("HeroIcon").gameObject.SetActive(!role);
-                card.Find("CharacterIcon").gameObject.SetActive(role);
-                var face = card.Find(role ? "CharacterIcon" : "HeroIcon");
-                face.Find("Icon").GetComponent<Image>().sprite = TargetIcon(target);
-                Copy(face, "Name").text = TargetName(target);
-                int amount = league.Communication.HeroUnderstanding(editingHeroMember, target);
-                if (role)
-                {
-                    if (face.Find("Knowledge") == null)
-                    {
-                        var caption = Clone(card.Find("HeroIcon/Exp"), face, "Knowledge");
-                        caption.anchoredPosition = new Vector2(0, -80);
-                    }
-                    Copy(face, "Knowledge").text = $"{amount}/1000";
-                }
-                else
-                {
-                    int level = pool[target].Level;
-                    Copy(face, "TextLevel").text = details.MasteryName(level);
-                    face.Find("Bg").GetComponent<Image>().color = LegacyOpeningMobaPickSelector.MasteryColor(level);
-                    Copy(face, "Exp").text = $"{amount}/1000";
-                }
-            }
-            SetHeight(heroContent, (visible + 9) / 10 * 178 + 10);
-            RefreshHeroSelection();
-        }
-
-        private void RefreshHeroSelection()
-        {
-            int count = pendingTargets.Count;
-            string summary = Localize($"集训目标 {count}/3", $"Training targets {count}/3");
-            heroHeading.text = $"{MemberName(editingHeroMember)} · {summary}    " +
-                string.Join(Localize("、", ", "), pendingTargets.Select(TargetName));
-            for (int i = 0; i < heroChoices.Count; i++)
-            {
-                var card = heroChoices[i];
-                if (!card.gameObject.activeSelf)
-                    continue;
-                bool selected = pendingTargets.Contains(HeroTarget(i));
-                bool enabled = selected || count < 3 || replaceSlot >= 0;
-                card.GetComponent<Button>().interactable = enabled;
-                card.Find("Selected").gameObject.SetActive(selected);
-                card.Find("NotAvaliable").gameObject.SetActive(!enabled);
-                card.Find("HeroIcon/select").gameObject.SetActive(selected);
-                card.Find("CharacterIcon/select").gameObject.SetActive(selected);
-            }
         }
     }
 }

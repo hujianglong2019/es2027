@@ -2143,6 +2143,7 @@ namespace ESportsClub.Editor
             Invoke(home, "OpenTraining");
             Button ActionButton(string name) => home.GetComponentsInChildren<Button>().Single(item => item.name == name);
             ActionButton("Open MOBA Skill Research").onClick.Invoke();
+            ActionButton("Review Research").onClick.Invoke();
             var equip = ActionButton("Equip Research Skill");
             var checkpoint = CapturePreparationChange(home, league, Semi, () =>
             {
@@ -2163,6 +2164,7 @@ namespace ESportsClub.Editor
             (league, draft) = RestoreParked(home, checkpoint, Semi, seed);
             Invoke(home, "OpenTraining");
             ActionButton("Open MOBA Skill Research").onClick.Invoke();
+            ActionButton("Review Research").onClick.Invoke();
             ActionButton("Mastered Skill 1").onClick.Invoke();
             Require(ActionButton("Equip Research Skill").GetComponentInChildren<Text>().text == "Equipped" &&
                 home.GetComponentsInChildren<Text>().Single(t => t.name == "MOBA Research Feedback").text.Contains("5 uses left"),
@@ -2202,6 +2204,7 @@ namespace ESportsClub.Editor
                 button.onClick.Invoke();
             }
             Click("Open MOBA Skill Research");
+            Click("Review Research");
             for (int i = 0; i < slot; i++)
                 Click("Next Research Member");
             if (before.SkillIndex > 1)

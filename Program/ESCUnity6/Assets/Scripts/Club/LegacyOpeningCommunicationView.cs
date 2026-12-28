@@ -22,7 +22,7 @@ namespace ESportsClub.Club
         private static readonly string[] Positions = { "上单", "打野", "中单", "射手", "辅助" };
         private static readonly string[] Roles = { "", "战士", "法师", "刺客", "坦克", "射手", "辅助" };
         private static readonly string[] EnglishRoles = { "", "Fighter", "Mage", "Assassin", "Tank", "Marksman", "Support" };
-        private static string Role(int index) => English ? EnglishRoles[index] : Roles[index];
+        internal static string Role(int index) => English ? EnglishRoles[index] : Roles[index];
         private const int PageSize = 16;
         private readonly RectTransform root, panel, tradePanel, trainingPanel;
         private readonly Font font;
@@ -36,7 +36,7 @@ namespace ESportsClub.Club
         private DateTime day;
         private Kind tab;
         private int? selection;
-        private int page, durationIndex, editingHeroMember;
+        private int page, durationIndex;
         private Text feedback;
 
         internal bool IsOpen => root.gameObject.activeInHierarchy;
@@ -103,7 +103,7 @@ namespace ESportsClub.Club
         {
             participants.Clear();
             chosenHeroes.Clear();
-            heroPanel.gameObject.SetActive(false);
+            targetPicker.Hide();
             durationIndex = 0;
             selection = id;
             if (Selected is { IsRead: false } offer)
@@ -368,7 +368,7 @@ namespace ESportsClub.Club
         private string TargetName(int id) => id < 0 ? Localize($"{Role(-id)}类", Role(-id)) : HeroName(id);
         private string MemberName(int id) => MemberName(league.AllPlayerMembers.FirstOrDefault(member => member.Id == id), id);
 
-        private static string MemberName(Member member, int fallbackId = 0)
+        internal static string MemberName(Member member, int fallbackId = 0)
         {
             if (member == null)
                 return Localize($"选手 {fallbackId}", $"Player {fallbackId}");
