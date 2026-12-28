@@ -118,15 +118,31 @@ namespace ESportsClub.Club
 
     public sealed partial class LegacyOpeningLeague
     {
-        internal bool WonCupForTeammate(DateTime since, DateTime through, int level)
+        internal bool WonCupForTeammate(DateTime since, DateTime through, int level) =>
+            HasCupPlacement(since, through, level, 0, 1, allowHigherTier: true);
+
+        // A contract can specify a single cup or an exact tier. A promise to a teammate also accepts
+        // stronger competition. In both cases the match date, not the prize claim, determines eligibility.
+        internal bool HasCupPlacement(DateTime since, DateTime through, int tier, int cupId, int top,
+            bool allowHigherTier = false)
         {
-            const int champion = 1;
-            bool Qualifies(int cupId) => config.CupRewards.TryFind(cupId, champion, out var cup) &&
-                (cup.Type switch { "MINI" => 1, "AREA" => 2, "IC" => 3, "WORLD" => 4, _ => 0 }) >= level;
-            return openingCups.Values.Any(cup => cup.Entered && cup.LastDay >= since && cup.LastDay <= through &&
-                    Qualifies(cup.Id) && cup.FinalRank() == champion) ||
-                GetWorldCupAwardsDue(through.AddDays(1)).Any(award =>
-                    award.Delivery.AddDays(-1) >= since && award.Rank == champion && Qualifies(award.CupId));
+            if (since.Date > through.Date || top < 1 || cupId == 0 && tier is < 1 or > 4)
+                return false;
+            bool Qualifies(int id, DateTime date, int? rank)
+            {
+                if (date.Date < since.Date || date.Date > through.Date || rank is not > 0 || rank > top)
+                    return false;
+                if (cupId != 0)
+                    return id == cupId;
+                if (!config.CupRewards.TryFind(id, rank.Value, out var cup))
+                    return false;
+                int level = cup.Type switch { "MINI" => 1, "AREA" => 2, "IC" => 3, "WORLD" => 4, _ => 0 };
+                return allowHigherTier ? level >= tier : level == tier;
+            }
+            return openingCups.Values.Any(cup => cup.Entered && cup.LastDay >= since.Date &&
+                cup.LastDay <= through.Date && Qualifies(cup.Id, cup.LastDay, cup.FinalRank())) ||
+                GetWorldCupAwardsDue(through.Date.AddDays(1)).Any(award =>
+                    Qualifies(award.CupId, award.Delivery.AddDays(-1), award.Rank));
         }
     }
 }

@@ -75,7 +75,8 @@ namespace ESportsClub.Editor
                 Require(savedDay == newYear && league.GetEnrolledLeagueId(newYear) == 221 &&
                     CareerButton(home, "Acknowledge Winter Transfer") is { } notice && notice.IsInteractable() &&
                     home.GetComponentsInChildren<Text>().Any(label => label.name == "Winter Window Dates" &&
-                        label.text.Contains("2020/01/01") && label.text.Contains("2020/01/30")),
+                        label.text.Contains(LegacyLeaguePreviewValidation.ExpectedProfileDate(newYear)) &&
+                        label.text.Contains(LegacyLeaguePreviewValidation.ExpectedProfileDate(newYear.AddDays(29)))),
                     "January 1 must enter the true league and restore the original winter-window mail.");
                 CareerButton(home, "Acknowledge Winter Transfer").onClick.Invoke();
                 InvokeRegionalCup(league, "ProcessWinterTransferWindow", newYear);

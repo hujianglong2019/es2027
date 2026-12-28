@@ -2764,7 +2764,8 @@ namespace ESportsClub.Editor
                         CurrentLeague() == null, "An original copy must remain a read-only preview.");
                 }
                 CheckCopy(2, "Test <Club>");
-                CheckCopy(2, "CHN    Shanghai    开档地区 CHN Zhejiang");
+                CheckCopy(2, "中国 · 上海    开档地区 中国 · 浙江");
+                CheckCopy(4, "德国 · 柏林");
                 CheckCopy(2, "自动存档");
                 CheckCopy(2, "信用 81    杯赛积分 123");
                 CheckCopy(2, "近期赛季记录数 1");
@@ -3027,7 +3028,8 @@ namespace ESportsClub.Editor
                 CheckCopy(8, "Pending invitations 0");
                 CheckCopy(2, "Operating funds spent");
                 CheckCopy(5, "Team Test Team");
-                CheckCopy(4, "GER    Berlin");
+                CheckCopy(4, "GER · Berlin");
+                CheckCopy(2, "CHN · Shanghai    Started in CHN · Zhejiang");
                 CheckCopy(4, "Quick save");
                 CheckCopy(4, "Credit 81    Cup points 123");
                 CheckCopy(2, "Base level 3    Construction days left 4");

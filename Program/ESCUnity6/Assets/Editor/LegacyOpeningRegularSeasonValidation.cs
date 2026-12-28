@@ -191,7 +191,10 @@ namespace ESportsClub.Editor
             panel.Find("Next Month").GetComponent<Button>().onClick.Invoke();
             Require(panel.Find("Schedule Title").GetComponent<Text>().text == "次季赛程" &&
                 panel.Find("Days").GetComponentsInChildren<Text>().Any(label => label.text == "11:00 · 联赛第 1 轮"),
-                "The club calendar must display the active August dates and times.");
+                "The club calendar must display the active August dates and times. " +
+                panel.Find("Schedule Title").GetComponent<Text>().text + " " + string.Join(", ",
+                    panel.Find("Days").GetComponentsInChildren<Text>().Where(t => t.name == "Kickoff" &&
+                        t.text.Length != 0).Select(t => t.text)));
             panel.Find("Close Schedule").GetComponent<Button>().onClick.Invoke();
 
             advance.onClick.Invoke();
@@ -202,7 +205,7 @@ namespace ESportsClub.Editor
                 yield return null;
             var mailbox = home.GetComponentInChildren<LegacyOpeningMailbox>();
             Require((DateTime)date.GetValue(home) == julyEnd && mailbox != null,
-                "Continuing from July 1 must reach the July payroll before the next fixture.");
+                "Continuing from July 1 must reach the July payroll before the next fixture. " + CalendarStop(home));
             mailbox.GetComponentsInChildren<Button>().Single(button => button.name == "Confirm Payroll").onClick.Invoke();
             var opening = ContinueSummer2019Calendar(home, advance, augustRound);
             while (opening.MoveNext())
@@ -739,6 +742,10 @@ namespace ESportsClub.Editor
         {
             var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.MOBA, 2, LegacyOpeningConfig.Finance.Normal);
             var identity = new LegacyOpeningLeague.ClubIdentity("Season Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+            // Keep league-only demands in the long schedule. Other fixtures intentionally include
+            // players asking for cup results or a coaching upgrade.
+            if (LegacyLeaguePreviewValidation.CheckingSeasonCalendar && gameSeed == 17729)
+                gameSeed = 17733;
             var league = new LegacyOpeningLeague(config, identity, gameSeed: gameSeed, unitySeed: 38467);
             league.SelectLeague(config.LeagueId);
             league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
@@ -754,6 +761,13 @@ namespace ESportsClub.Editor
             return league;
         }
 
+        internal static LegacyOpeningLeague CompetitionClaimTable()
+        {
+            var league = CreateLeague();
+            SettleControlledRegularSeason(league, true);
+            return league;
+        }
+
         internal static void SettleControlledRegularSeason(LegacyOpeningLeague league, bool runnerUp) =>
             SettleControlledSeason(league, league.RegularFixtures, runnerUp ? 2 : 1);
 
@@ -766,6 +780,13 @@ namespace ESportsClub.Editor
             var leaders = league.GetStandings(closing).Rows.Where(row => !row.IsPlayer).OrderByDescending(row => row.Wins).ToArray();
 
             // Control only player regular-season results. All AI results and playoffs use their normal simulators.
+            // Controlled seasons skip the intervening manager days. Do not create unrelated automatic
+            // unlock letters on the first simulated day after promotion; staff mail has its own scenario.
+            if (LegacyLeaguePreviewValidation.CheckingSeasonCalendar)
+            {
+                league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.StaffPositionUnlock, false);
+                league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.StaffRecruitStyleUnlock, false);
+            }
             int[] losses = placement switch
             {
                 1 => new int[leaders.Length],
@@ -793,6 +814,43 @@ namespace ESportsClub.Editor
             var standings = league.GetStandings(closing);
             Require(standings.SettledMatches == schedule.Count && standings.Rows.Single(row => row.IsPlayer).Rank == placement,
                 "The controlled fixtures must finish the season at the intended placement.");
+            if (LegacyLeaguePreviewValidation.CheckingSeasonCalendar)
+                RenewSeasonStarters(league, closing);
+        }
+
+        // Sign the actual extensions before skipping the winter break. The next live day must still
+        // run the normal expiry checks, including after a serialize/restore cycle.
+        private static void RenewSeasonStarters(LegacyOpeningLeague league, DateTime date)
+        {
+            object market = typeof(LegacyOpeningLeague).GetProperty("ContractMarket", Internal).GetValue(league);
+            var club = league.Teams.Single(team => team.ClubId == int.MaxValue);
+            var memberType = typeof(LegacyOpeningLeague.LeagueMember);
+            var read = market.GetType().GetMethod("ContractAt", Internal);
+            var pending = market.GetType().GetMethod("PendingContract", Internal);
+            var sign = market.GetType().GetMethods(Internal).Single(method => method.Name == "TryRenew" &&
+                method.GetParameters().Length == 4);
+            var choice = sign.GetParameters()[2].ParameterType;
+            foreach (var member in club.Members)
+            {
+                var pair = new object[] { member, date };
+                var terms = (LegacyOpeningContracts.Terms)read.Invoke(market, pair);
+                if (date < terms.RenewalWindowStart || pending.Invoke(market, pair) != null)
+                    continue;
+                var block = market.GetType().GetMethod("RenewalBlock", Internal, null,
+                    new[] { memberType, typeof(DateTime) }, null);
+                string reason = (string)block.Invoke(market, pair);
+                Require(reason.Length == 0, $"Cannot renew a season starter at {date:yyyy-MM-dd}. {reason}");
+                bool accepted = false;
+                foreach (int length in new[] { 3, 2, 1, 0 })
+                {
+                    var offer = Activator.CreateInstance(choice, Internal, null, new object[] { 3, length, 2, 0, 2, true, 2 }, null);
+                    accepted = (bool)sign.Invoke(market, new[] { member, (object)date, offer, true });
+                    if (accepted)
+                        break;
+                }
+                Require(accepted && pending.Invoke(market, pair) is LegacyOpeningContracts.Terms replacement &&
+                    replacement.EndDate > terms.EndDate, "Every controlled starter needs a valid contract extension.");
+            }
         }
 
         private static int[] RunnerUpLosses(LegacyOpeningStandings.Entry[] leaders, int gameCount)
@@ -834,6 +892,15 @@ namespace ESportsClub.Editor
         private static LegacyOpeningLeague.RegularSeasonResult? GetSeasonResult(LegacyOpeningLeague league, LegacyOpeningStandings standings) =>
             (LegacyOpeningLeague.RegularSeasonResult?)typeof(LegacyOpeningLeague)
                 .GetMethod("GetRegularSeasonResult", Internal).Invoke(league, new object[] { standings });
+
+        private static string CalendarStop(LegacyOpeningHomeView home)
+        {
+            var day = (DateTime)typeof(LegacyOpeningHomeView).GetProperty("CurrentDate", Internal).GetValue(home);
+            var mail = home.GetComponentInChildren<LegacyOpeningMailbox>();
+            string actions = mail == null ? "closed" : string.Join(", ", mail.GetComponentsInChildren<Button>()
+                .Where(button => button.IsInteractable()).Select(button => button.name).Distinct().Take(16));
+            return $"Current date {day:yyyy-MM-dd}, mailbox {actions}.";
+        }
 
         private static void Require(bool condition, string message)
         {

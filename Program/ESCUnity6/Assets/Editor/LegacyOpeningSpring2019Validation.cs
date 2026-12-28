@@ -74,7 +74,7 @@ namespace ESportsClub.Editor
                     while ((CurrentDate() != boundary || !advance.IsInteractable()) && Time.realtimeSinceStartupAsDouble < deadline)
                         yield return null;
                     Require(CurrentDate() == boundary && advance.IsInteractable(),
-                        $"Home must reach the calendar breakpoint on {boundary:yyyy-MM-dd}.");
+                        $"Home must reach the calendar breakpoint on {boundary:yyyy-MM-dd}. " + CalendarStop(home));
                     Require(league.GetEnrolledLeagueId(boundary) == (boundary < newYear ? 231 : 221),
                         "The actual scheduled division must change only on January 1.");
                     if (boundary == decemberPayroll || boundary == januaryPayroll)
@@ -168,14 +168,15 @@ namespace ESportsClub.Editor
                 }
 
                 homeType.GetMethod("Show", Internal).Invoke(home, new object[] { restored, last });
-                advance.onClick.Invoke();
-                double closeDeadline = Time.realtimeSinceStartupAsDouble + 8;
-                while (CurrentDate() != close && Time.realtimeSinceStartupAsDouble < closeDeadline)
-                    yield return null;
+                var finishSeason = ContinueToSeasonSettlement(home, advance, close);
+                while (finishSeason.MoveNext())
+                    yield return finishSeason.Current;
+                Require(CurrentDate() == close, "The 2019 spring calendar must reach May 29. " + CalendarStop(home));
                 var (final, finalDay) = Reload(restored, close);
-                Require(CurrentDate() == close && finalDay == close &&
-                    historical.All(table => table.Rows.SequenceEqual(final.GetStandings(table.ThroughDate).Rows)),
-                    "The original 2019 May 29 standings and all four earlier tables must persist.");
+                Require(finalDay == close, "The May 29 checkpoint must preserve the end of the season.");
+                foreach (var table in historical)
+                    Require(table.Rows.SequenceEqual(final.GetStandings(table.ThroughDate).Rows),
+                        $"The historical standings for {table.ThroughDate:yyyy-MM-dd} must survive the 2019 spring season.");
                 foreach (int id in new[] { 211, 221, 231 })
                 {
                     var table = final.GetSpring2019Standings(id, finalDay);
@@ -203,7 +204,8 @@ namespace ESportsClub.Editor
             var notice = CareerButton(home, "Open Winter Transfer Market");
             Require(notice != null && notice.IsInteractable() &&
                 home.GetComponentsInChildren<Text>().Any(label => label.name == "Winter Window Dates" &&
-                    label.text.Contains("2019/01/01") && label.text.Contains("2019/01/30")),
+                    label.text.Contains(LegacyLeaguePreviewValidation.ExpectedProfileDate(day)) &&
+                    label.text.Contains(LegacyLeaguePreviewValidation.ExpectedProfileDate(day.AddDays(29)))),
                 "January 1 must reopen the unacknowledged original winter market notice after reload.");
             var market = typeof(LegacyOpeningLeague).GetProperty("ContractMarket", Internal).GetValue(league);
             var windowOpen = market.GetType().GetMethod("WindowOpen", Internal);
@@ -219,6 +221,7 @@ namespace ESportsClub.Editor
             T Field<T>(object item, string name) => (T)item.GetType().GetField(name, Internal | BindingFlags.Public).GetValue(item);
             var transferBlock = market.GetType().GetMethod("TransferBlock", Internal);
             object listing = listings.Where(item => Field<int>(item, "SellerLevel") == 3 &&
+                Field<LegacyOpeningConfig>(item, "Division").LeagueId == 221 &&
                 !league.Teams.Any(team => team.Id == Field<LegacyOpeningLeague.LeagueTeam>(item, "Seller").Id) &&
                 (string)transferBlock.Invoke(market, new[] { item, (object)day }) == string.Empty)
                 .OrderBy(item => Field<long>(item, "Cash")).FirstOrDefault();

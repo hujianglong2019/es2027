@@ -73,7 +73,7 @@ namespace ESportsClub.Editor
                 var pay = home.GetComponentInChildren<LegacyOpeningMailbox>()?.GetComponentsInChildren<Button>()
                     .SingleOrDefault(button => button.name == "Confirm Payroll");
                 Require(CurrentDate() == may && pay != null && pay.IsInteractable() && !home.TryShowMatchDay(may, _ => false),
-                    "The May 31 payroll must pause the same-day postseason kickoff.");
+                    "The May 31 payroll must pause the same-day postseason kickoff. " + CalendarStop(home));
                 pay.onClick.Invoke();
                 advance.onClick.Invoke();
                 StartNativeMatch(home, defending ? 195311 : 195302);

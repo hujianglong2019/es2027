@@ -54,7 +54,7 @@ namespace ESportsClub.Editor
             var pay = home.GetComponentInChildren<LegacyOpeningMailbox>()?.GetComponentsInChildren<Button>()
                 .SingleOrDefault(button => button.name == "Confirm Payroll");
             Require(CurrentDate() == payrollDay && pay != null && pay.IsInteractable(),
-                "January payroll must pause advancement as it did in 2017.");
+                "January payroll must pause advancement as it did in 2017. " + CalendarStop(home));
             pay.onClick.Invoke();
             advance.onClick.Invoke();
             deadline = Time.realtimeSinceStartupAsDouble + 8;

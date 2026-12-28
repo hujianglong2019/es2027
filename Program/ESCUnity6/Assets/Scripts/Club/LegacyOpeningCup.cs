@@ -298,8 +298,8 @@ namespace ESportsClub.Club
             internal OpeningCup Conflict => league.openingCups.Values.FirstOrDefault(other =>
                 other != this && other.Entered && FirstDay <= other.LastDay && LastDay >= other.FirstDay);
 
-            internal bool CanRegister(DateTime day) => !Entered && day.Date >= RegistrationOpen && day.Date < FirstDay &&
-                Conflict == null;
+            internal bool CanRegister(DateTime day) => !Entered && day.Date >= league.OpeningDate &&
+                day.Date >= RegistrationOpen && day.Date < FirstDay && Conflict == null;
 
             internal bool Register(DateTime day) => Register(day, null, league.GameType == LegacyOpeningConfig.Game.FPS);
 

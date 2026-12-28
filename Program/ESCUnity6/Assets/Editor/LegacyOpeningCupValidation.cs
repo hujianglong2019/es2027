@@ -20,6 +20,102 @@ namespace ESportsClub.Editor
         private static readonly DateTime Final = Semi.AddDays(1);
         private static readonly DateTime Delivery = Final.AddDays(1);
 
+        public static void RunCompetitionClaims()
+        {
+            var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.MOBA, 2, LegacyOpeningConfig.Finance.Normal);
+            var club = new LegacyOpeningLeague.ClubIdentity("Cup Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+            var league = new LegacyOpeningLeague(config, club, 17731, 38467);
+            league.SelectLeague(config.LeagueId);
+            league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
+            league.Settings.SetEmailAutoConfirmed(LegacyOpeningSettings.EmailType.CupSecretaryEnd, false);
+            league.ConfirmTeam();
+
+            var market = Read(league, "ContractMarket");
+            var player = league.Teams.Single(team => team.ClubId == int.MaxValue).Members
+                .First(member => member.TeamClaims.SequenceEqual(new[] { 100002 }));
+            var earlier = Invoke(league, "GetOpeningCup", 1);
+            Require(!(bool)Invoke(earlier, "Register", (DateTime)Read(earlier, "RegistrationOpen")),
+                "A pre-opening registration cannot create history for a later renewal.");
+            const int cityId = 5;
+            var city = Invoke(league, "GetOpeningCup", cityId);
+            var first = (DateTime)Read(city, "FirstDay");
+            var last = (DateTime)Read(city, "LastDay");
+            bool Meets(int claim, DateTime date) => (bool)Invoke(market, "SatisfiesTeammateClaim", player, claim, date);
+            var offerDate = player.Contract.RenewalWindowStart;
+            string Block() => (string)Invoke(market, "RenewalBlock", player, offerDate);
+            const string language = "ESC2027.Language";
+            bool existed = PlayerPrefs.HasKey(language);
+            int saved = PlayerPrefs.GetInt(language);
+            try
+            {
+                PlayerPrefs.SetInt(language, 0);
+                Require(Block() == "最近 12 个月内需赢得城市杯冠军。", "Explain the actual Chinese cup requirement.");
+                PlayerPrefs.SetInt(language, 1);
+                Require(Block() == "Win a city cup in the last 12 months.", "Explain the actual English cup requirement.");
+            }
+            finally
+            {
+                if (existed)
+                    PlayerPrefs.SetInt(language, saved);
+                else
+                    PlayerPrefs.DeleteKey(language);
+            }
+            Require(Block().Length > 0 && !Meets(100002, last) &&
+                (bool)Invoke(city, "Register", (DateTime)Read(city, "RegistrationOpen")),
+                "An unplayed city cup cannot satisfy the renewal condition.");
+            for (DateTime day = first; day <= last; day = day.AddDays(1))
+            {
+                Advance(league, day);
+                for (int game = 0; game < 15 && league.GetDuePlayerFixture(day, _ => false) != null; game++)
+                {
+                    var clock = new LegacyMobaMatchClock(false);
+                    clock.BeginTick(false, true, 0, 0);
+                    Require(league.TryRecordMobaResult(Draft(league, day), clock, default, default),
+                        "The city cup must settle each scheduled game exactly once.");
+                    Advance(league, day);
+                }
+            }
+            int? rank = (int?)Invoke(city, "FinalRank");
+            Require(rank == 1, $"The controlled city cup must have a champion. Got {rank} at {last:yyyy-MM-dd}.");
+            Require(!Meets(100002, last.AddDays(-1)) && Meets(100002, last),
+                "The result must be available on the final day, never before.");
+            Require(Meets(100002, last.AddMonths(12)) && !Meets(100002, last.AddMonths(12).AddDays(1)),
+                "The rolling twelve-month window includes its lower boundary.");
+            Require(!Meets(110002, last), "A city championship cannot satisfy a regional claim.");
+            Require(Meets(30002, last.AddMonths(13)), "An undated city title must remain valid after 12 months.");
+            Require(Block().Length == 0, "The cup winner must satisfy the squad requirements. " + Block());
+            Require((bool)Invoke(league, "HasCupPlacement", first, last, 2, cityId, 1, false) &&
+                !(bool)Invoke(league, "HasCupPlacement", first, last, 1, 501, 1, false),
+                "When a cup ID is specified it takes precedence over the tier.");
+
+            Advance(league, last.AddDays(1));
+            var rewards = Read(league, "CupRewards");
+            var award = Invoke(rewards, "ForEdition", cityId, last.AddDays(1));
+            Require((bool)Invoke(rewards, "TryClaim", award) && !(bool)Invoke(rewards, "TryClaim", award) &&
+                Block().Length == 0, "Claiming the prize must not consume the cup result or allow double payment.");
+            LegacyOpeningRegularSeasonValidation.SettleControlledRegularSeason(league, false);
+            var choiceType = Read(league, "Recruitment").GetType().GetNestedType("Choice", BindingFlags.NonPublic);
+            var offer = Activator.CreateInstance(choiceType, Internal, null, new object[] { 3, 3, 2, 0, 2, true, 2 }, null);
+            Require((bool)Invoke(market, "TryRenew", player, offerDate, offer, true),
+                "The championship must enable a real extension.");
+            long balance = league.Balance;
+            ValidateSigningDayRatings(league, offerDate, player.Id);
+            league = Restore(league, offerDate);
+            market = Read(league, "ContractMarket");
+            player = league.Teams.Single(team => team.ClubId == int.MaxValue).Members.Single(member => member.Id == player.Id);
+            Require(Meets(100002, offerDate) && Invoke(market, "PendingContract", player, offerDate) != null &&
+                league.Balance == balance, "Restoring the contract requires the actual cup result and one payment.");
+
+            var runnerUp = LegacyOpeningRegularSeasonValidation.CompetitionClaimTable();
+            var table = runnerUp.GetStandings(runnerUp.RegularSeasonEndDate);
+            var member = runnerUp.Teams.Single(team => team.ClubId == int.MaxValue).Members[0];
+            bool Ranked(int id) => (bool)Invoke(Read(runnerUp, "ContractMarket"), "SatisfiesTeammateClaim", member,
+                id, runnerUp.RegularSeasonEndDate);
+            Require(table.Rows.Single(row => row.IsPlayer).Rank == 2 && Ranked(102001) && !Ranked(111001),
+                "A runner-up meets the matching league threshold but cannot qualify for a higher division.");
+            Debug.Log("Competition claims validated: cup dates, tiers, rank, payment, renewal, reload and league table.");
+        }
+
         internal static IEnumerator Run()
         {
             var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.MOBA, 2, LegacyOpeningConfig.Finance.Normal);
@@ -2638,6 +2734,25 @@ namespace ESportsClub.Editor
 
         private static void Advance(LegacyOpeningLeague league, DateTime day) =>
             typeof(LegacyOpeningLeague).GetMethod("AdvanceOpeningCupThrough", Internal).Invoke(league, new object[] { day });
+
+        private static void ValidateSigningDayRatings(LegacyOpeningLeague league, DateTime day, int playerId)
+        {
+            var snapshot = typeof(LegacyOpeningLeague).GetMethod("CaptureCheckpoint", Internal).Invoke(league, new object[] { day });
+            var records = (IEnumerable)snapshot.GetType().GetField("contractMarket").GetValue(snapshot);
+            var entry = records.Cast<object>().Single(item => (int)item.GetType().GetField("memberId").GetValue(item) == playerId);
+            var ratings = (float[])entry.GetType().GetField("renewalAbilities").GetValue(entry);
+            Require(ratings is { Length: 5 }, "The renewal must preserve the five signing-day abilities.");
+            ratings[0] = -1;
+            try
+            {
+                snapshot.GetType().GetMethod("Restore", Internal).Invoke(snapshot, null);
+            }
+            catch (TargetInvocationException error) when (error.InnerException is System.IO.InvalidDataException)
+            {
+                return;
+            }
+            throw new InvalidOperationException("A damaged signing-day rating must not produce a new quote.");
+        }
 
         internal static LegacyOpeningLeague Restore(LegacyOpeningLeague league, DateTime day, bool legacyCup = false)
         {

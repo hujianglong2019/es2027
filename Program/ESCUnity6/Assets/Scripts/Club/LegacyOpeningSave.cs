@@ -655,6 +655,7 @@ namespace ESportsClub.Club
                 league.MatchMail.Restore(matchMail, day);
                 league.LeagueResultMail.Restore(leagueResultMail, day);
                 league.RestoreFinanceLedger(financeLedger, day);
+                league.ContractMarket.ValidateRestoredClaims();
                 league.RestoreClubEdits(rivalClubs);
                 return (league, day);
             }
@@ -780,6 +781,7 @@ namespace ESportsClub.Club
                 league.MatchMail.Restore(matchMail, day);
                 league.LeagueResultMail.Restore(leagueResultMail, day);
                 league.RestoreFinanceLedger(financeLedger, day);
+                league.ContractMarket.ValidateRestoredClaims();
                 league.RestoreClubEdits(rivalClubs);
                 return (league, day);
             }

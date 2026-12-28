@@ -199,6 +199,61 @@ namespace ESportsClub.Editor
             }
         }
 
+        internal static bool CheckingSeasonCalendar { get; private set; }
+
+        // Calendar and standings assertions compare the original Chinese labels.
+        private static IEnumerator WithChineseCalendar(IEnumerator scenario, bool validateOpening = false)
+        {
+            const string language = "ESC2027.Language";
+            bool existed = PlayerPrefs.HasKey(language);
+            int saved = PlayerPrefs.GetInt(language);
+            try
+            {
+                PlayerPrefs.SetInt(language, 0);
+                using (scenario as IDisposable)
+                {
+                    CheckingSeasonCalendar = !validateOpening;
+                    if (validateOpening)
+                        Validate();
+                    while (scenario.MoveNext())
+                    {
+                        if (CheckingSeasonCalendar)
+                            ConfirmInterveningStatement();
+                        yield return scenario.Current;
+                    }
+                }
+            }
+            finally
+            {
+                CheckingSeasonCalendar = false;
+                if (existed)
+                    PlayerPrefs.SetInt(language, saved);
+                else
+                    PlayerPrefs.DeleteKey(language);
+            }
+        }
+
+        // The calendar also pauses for maintenance and prizes between the requested checkpoints.
+        // Use the visible statement. Leave payroll, registration, match and contract decisions to the scenario.
+        private static void ConfirmInterveningStatement()
+        {
+            var inbox = Object.FindFirstObjectByType<LegacyOpeningMailbox>();
+            if (inbox == null)
+                return;
+            var action = inbox.GetComponentsInChildren<Button>().SingleOrDefault(button =>
+                button.name is "Confirm Facility Maintenance" or "Confirm Season Team Prize" &&
+                button.IsInteractable());
+            if (action == null)
+                return;
+            var home = inbox.GetComponentInParent<LegacyOpeningHomeView>();
+            var advance = Bound<Button>(home, "continueButton");
+            Require(advance.IsInteractable(), "A statement must stop the calendar before payment.");
+            Click(action);
+            Require(!action.isActiveAndEnabled || !action.IsInteractable(),
+                "A maintenance or prize receipt cannot be claimed twice.");
+            advance.onClick.Invoke();
+        }
+
         private static void ValidateAndExit()
         {
             try
@@ -206,8 +261,6 @@ namespace ESportsClub.Editor
                 var scope = (Scope)SessionState.GetInt(ValidationScope, (int)Scope.All);
                 if (matchLaunchProbe == null)
                 {
-                    if (scope is Scope.All or Scope.LeagueSponsorMail)
-                        Validate();
                     matchLaunchProbe = scope switch
                     {
                         Scope.PromotedSummer2017 => LegacyOpeningRegularSeasonValidation.ValidatePromotedSummer2017(),
@@ -248,6 +301,15 @@ namespace ESportsClub.Editor
                         Scope.FacilityUpgrade => LegacyOpeningRegularSeasonValidation.ValidateFacilityUpgradeInHome(),
                         _ => ValidateMatchesAndSeason()
                     };
+                    if (scope is Scope.PromotedSummer2017 or Scope.PromotedSpring2018 or Scope.SuperLeague2018 or
+                        Scope.Spring2019 or Scope.Summer2019 or Scope.Spring2020 or Scope.Summer2020 or
+                        Scope.Spring2021 or Scope.Summer2021 or Scope.Spring2022 or Scope.Summer2022 or
+                        Scope.Spring2023 or Scope.Summer2023 or Scope.Career2024 or Scope.WorldCup2018 or
+                        Scope.WorldCup2019 or Scope.WorldCup2020 or Scope.WorldCup2021 or Scope.WorldCup2022 or
+                        Scope.WorldCup2023)
+                        matchLaunchProbe = WithChineseCalendar(matchLaunchProbe);
+                    else if (scope is Scope.All or Scope.LeagueSponsorMail)
+                        matchLaunchProbe = WithChineseCalendar(matchLaunchProbe, validateOpening: true);
                 }
                 if (matchLaunchProbe.MoveNext())
                     return;
@@ -1045,9 +1107,11 @@ namespace ESportsClub.Editor
             var previous = PanelButton("Previous Month");
             var next = PanelButton("Next Month");
             Canvas.ForceUpdateCanvases();
+            var close = PanelButton("Close Schedule");
             Require(((RectTransform)dayGrid).rect.width > 700 && ((RectTransform)dayGrid).rect.height > 350 &&
-                RendersFullLabel(monthTitle) &&
-                RendersFullLabel(PanelButton("Close Schedule").GetComponentInChildren<Text>()),
+                RendersFullLabel(monthTitle) && RendersFullLabel(panel.Find("Schedule Panel/Schedule Title").GetComponent<Text>()) &&
+                close.IsInteractable() && close.targetGraphic is Image icon && icon.sprite != null && icon.raycastTarget &&
+                ((RectTransform)close.transform).rect is { width: > 0, height: > 0 },
                 "The calendar layout and its controls must fit the preview canvas.");
             Require(dayGrid.childCount == 42 && !previous.IsInteractable(),
                 "The original calendar layout must provide six rows and start at the opening month.");
@@ -2688,7 +2752,7 @@ namespace ESportsClub.Editor
                 "The characteristics foldout must show the exact selected member's localized traits in original order and spacing.");
         }
 
-        private static string ExpectedProfileDate(DateTime day) =>
+        internal static string ExpectedProfileDate(DateTime day) =>
             day.ToString(PlayerPrefs.GetInt("timeformat", 0) switch
             {
                 1 => "MM/dd/yyyy",

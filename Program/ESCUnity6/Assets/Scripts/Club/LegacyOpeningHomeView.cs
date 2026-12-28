@@ -787,10 +787,8 @@ namespace ESportsClub.Club
 
         private void OpenEmail() => OpenMailboxForDay(preferPending: false);
 
-        private void OpenRequiredMail() => OpenMailboxForDay(preferPending:
-            league.HasPendingSponsorPayment ||
-            league.GameType == LegacyOpeningConfig.Game.MOBA &&
-            league.GetDuePlayerFixture(currentDate, isFixtureFinished) != null);
+        // Continue must reveal the action that stopped the calendar even when a newer letter is unread.
+        private void OpenRequiredMail() => OpenMailboxForDay(preferPending: league.MandatoryClubMailPending);
 
         private void OpenMailboxForDay(bool preferPending, LegacyOpeningFacilityMaintenance.Statement bill = null,
             LegacyOpeningEndorsements.Receipt endorsement = null, bool teamOnly = false,

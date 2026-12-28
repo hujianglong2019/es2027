@@ -156,7 +156,21 @@ namespace ESportsClub.Club
                         saved.legacyDayTicks < league.OpeningDate.Ticks || saved.legacyDayTicks > day.Date.Ticks ||
                         saved.legacyDayTicks % TimeSpan.TicksPerDay != 0) ||
                     !Comparable(archived).SequenceEqual(Comparable(entries)))
+                {
+#if UNITY_EDITOR
+                    var expected = Comparable(archived).ToArray();
+                    var actual = Comparable(entries).ToArray();
+                    int i = 0;
+                    while (i < expected.Length && i < actual.Length && expected[i] == actual[i])
+                        ++i;
+                    string Detail((long Ticks, Kind Type, long Value, string Caption)[] rows) => i >= rows.Length
+                        ? "end" : $"{rows[i].Ticks / TimeSpan.TicksPerDay} {rows[i].Type} {rows[i].Value}";
+                    throw new InvalidDataException($"The finance journal differs at entry {i}. " +
+                        $"Saved {expected.Length} entries ({Detail(expected)}), replayed {actual.Length} ({Detail(actual)}).");
+#else
                     throw new InvalidDataException("The finance journal does not match settled club operations.");
+#endif
+                }
                 // A 204 report is unique per due date. Old journals lack this link and retain their original order.
                 var reports = entries.Where(entry => entry.endorsementTicks != 0).ToDictionary(entry => entry.endorsementTicks);
                 foreach (var entry in archived)

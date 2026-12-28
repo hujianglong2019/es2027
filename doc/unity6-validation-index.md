@@ -1,6 +1,6 @@
 # Unity 6 编辑器专项入口
 
-2026-12-26 接手时共 180 个公开无参 Run 系列验证方法。已增加原版故事档导入、赞助品牌核对、球队编辑与地区名、FPS 五图整场对照共四项。只列类名含 Validation 的源码入口。集中回归列仅指直接调用，其他方法可能被间接调用，不能据此推断是否覆盖。核对 [本轮清单](unity6-offline-checklist.md) 与对应日志。
+2026-12-26 接手时共 180 个公开无参 Run 系列验证方法。已增加原版故事档导入、赞助品牌核对、球队编辑与地区名、FPS 五图整场对照、赛事与续约资格共五项。只列类名含 Validation 的源码入口。集中回归列仅指直接调用，其他方法可能被间接调用，不能据此推断是否覆盖。核对 [本轮清单](unity6-offline-checklist.md) 与对应日志。
 
 | 方法 | 23 时直接调用 | 源码 |
 | --- | --- | --- |
@@ -74,6 +74,7 @@
 | `LegacyOpeningAppearanceDialogueValidation.Run` | — | [入口](../Program/ESCUnity6/Assets/Editor/LegacyOpeningAppearanceDialogueValidation.cs#L26) |
 | `LegacyOpeningCommunicationValidation.Run` | — | [入口](../Program/ESCUnity6/Assets/Editor/LegacyOpeningCommunicationValidation.cs#L16) |
 | `LegacyOpeningCupPlacementValidation.Run` | — | [入口](../Program/ESCUnity6/Assets/Editor/LegacyOpeningCupPlacementValidation.cs#L17) |
+| `LegacyOpeningCupValidation.RunCompetitionClaims` | — | [入口](../Program/ESCUnity6/Assets/Editor/LegacyOpeningCupValidation.cs#L23) |
 | `LegacyOpeningEndorsementValidation.Run` | — | [入口](../Program/ESCUnity6/Assets/Editor/LegacyOpeningEndorsementValidation.cs#L14) |
 | `LegacyOpeningFacilityEffectsValidation.Run` | — | [入口](../Program/ESCUnity6/Assets/Editor/LegacyOpeningFacilityEffectsValidation.cs#L13) |
 | `LegacyOpeningFacilityEffectsValidation.RunScenes` | — | [入口](../Program/ESCUnity6/Assets/Editor/LegacyOpeningFacilityEffectsValidation.cs#L15) |

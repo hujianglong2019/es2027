@@ -49,6 +49,8 @@ namespace ESportsClub.Club
             public int memberId, wage, length, penalty, signingFee, matchBonus, seasonBonus;
             public bool starter;
             public bool useDailyTransferCost;
+            // Rosters continue to develop after signing. Replay the quote with the signing-day ratings.
+            public float[] renewalAbilities;
             public long dayTicks;
         }
 
@@ -713,15 +715,20 @@ namespace ESportsClub.Club
                 return LegacyTitleGameSettings.Localize("选手舆论好感度过低，暂不续约。", "Player approval is too low to renew.");
             if (PatienceRemaining(member, day) <= 0)
                 return LegacyTitleGameSettings.Localize("本转会期的协商机会已用完。", "No offers left this window.");
-            if (member.TeamClaims.Any(id => !ClaimAchieved(member, id, day)))
-                return LegacyTitleGameSettings.Localize("俱乐部未满足选手的战队要求。", "Squad requirements not met.");
+            foreach (int id in member.TeamClaims)
+                if (!RenewalClaimSatisfied(member, id, day, restoring))
+                    return RenewalRequirement(member, id);
             return "";
         }
 
-        internal Offer QuoteRenewal(Member member, DateTime day, Choice choice, bool starter)
+        internal Offer QuoteRenewal(Member member, DateTime day, Choice choice, bool starter) =>
+            QuoteAtSigning(member, day, choice, starter, member.Draft);
+
+        private Offer QuoteAtSigning(Member member, DateTime day, Choice choice, bool starter,
+            LegacyStarterRoster.Starter draft)
         {
             DateTime start = config.Contracts.RenewalStart(day.Date, ContractAt(member, day));
-            return config.Contracts.FreeAgentOffers.Quote(config.Contracts, member.Draft, start, choice,
+            return config.Contracts.FreeAgentOffers.Quote(config.Contracts, draft, start, choice,
                 league.Publicity.PlayerSalary(day), starter);
         }
 
@@ -739,30 +746,139 @@ namespace ESportsClub.Club
         }
 
         internal bool TryRenew(Member member, DateTime day, Choice choice, bool starter) =>
-            TryRenew(member, day, choice, starter, restoring: false);
+            TryRenew(member, day, choice, starter, restoring: false, null);
 
-        private bool TryRenew(Member member, DateTime day, Choice choice, bool starter, bool restoring)
+        private bool TryRenew(Member member, DateTime day, Choice choice, bool starter, bool restoring,
+            float[] renewalAbilities)
         {
             if (RenewalBlock(member, day, restoring).Length != 0 || !config.Contracts.FreeAgentOffers.Contains(choice))
                 return false;
-            var offer = QuoteRenewal(member, day, choice, starter);
+            var draft = member.Draft;
+            if (renewalAbilities is { Length: > 0 })
+            {
+                if (renewalAbilities.Length != draft.Abilities.Count ||
+                    renewalAbilities.Any(value => !float.IsFinite(value) || value is < 0f or > 100f))
+                    return false;
+                draft = draft.WithTraining(renewalAbilities, draft.Endurance);
+            }
+            var offer = QuoteAtSigning(member, day, choice, starter, draft);
             if (!offer.Accepted || (offer.SigningFee > 0 && !league.TrySpend(offer.SigningFee, day,
                     LegacyOpeningFinanceLedger.Kind.Transfer, "续约 · " + member.Draft.PlayerIdentity.Nickname)))
                 return false;
             if (!renewals.TryGetValue(member.Id, out var list))
                 renewals.Add(member.Id, list = new List<Terms>());
             list.Add(offer.Terms);
-            RecordOffer(Operation.Renew, member, day, choice, starter);
+            RecordOffer(Operation.Renew, member, day, choice, starter, draft.Abilities.ToArray());
             return true;
         }
 
-        private void RecordOffer(Operation type, Member member, DateTime day, Choice choice, bool starter) =>
+        private void RecordOffer(Operation type, Member member, DateTime day, Choice choice, bool starter,
+            float[] abilities = null) =>
             records.Add(new Record
             {
-                operation = type, memberId = member.Id, dayTicks = day.Date.Ticks,
+                operation = type, memberId = member.Id, dayTicks = day.Date.Ticks, renewalAbilities = abilities,
                 wage = choice.Wage, length = choice.Length, penalty = choice.Penalty, signingFee = choice.Fee,
                 starter = starter, matchBonus = choice.MatchBonus, seasonBonus = choice.SeasonBonus
             });
+
+        // The FPS checkpoint restores contracts before that season's fixtures. Coaching appointments
+        // are restored later in both modes. Recheck these claims once all their inputs are present.
+        private readonly List<(Member Player, int Claim, DateTime Signed)> restoredClaims = new();
+
+        private bool RenewalClaimSatisfied(Member member, int id, DateTime day, bool restoring)
+        {
+            if (restoring && config.ContractMarketRules.Claim(id).Type is "CoachAbility" or
+                "CupRank" or "CupRankInMonths" or "LeagueRank" or "LeagueRankInSeaons")
+            {
+                restoredClaims.Add((member, id, day));
+                return true;
+            }
+            return ClaimAchieved(member, id, day);
+        }
+
+        internal void ValidateRestoredClaims()
+        {
+            foreach (var item in restoredClaims)
+                if (!ClaimAchieved(item.Player, item.Claim, item.Signed))
+                    throw new InvalidDataException("A saved renewal does not satisfy the squad requirements on its signing date.");
+            restoredClaims.Clear();
+        }
+
+        private bool LeagueRankMet(DateTime day, int level, int threshold, int pastSeasons = 0)
+        {
+            int LeagueLevel(DateTime date) =>
+                league.LeagueOptions.Single(option => option.Id == league.GetEnrolledLeagueId(date)).Level;
+            DateTime Before(DateTime date) => new DateTime(date.Year, date.Month < 7 ? 1 : 7, 1).AddDays(-1);
+            LegacyOpeningStandings.Entry Player(LegacyOpeningStandings table) => table.Rows.Single(row => row.IsPlayer);
+            // The source rank in EMSeason is zero-based. The standings shown here use one-based ranks.
+            bool Meets(LegacyOpeningStandings.Entry row) => row.Rank - 1 <= threshold;
+            if (pastSeasons > 0)
+            {
+                DateTime end = Before(day);
+                for (int i = 0; i < Math.Min(3, pastSeasons) && end >= league.OpeningDate; ++i, end = Before(end))
+                {
+                    int previousLevel = LeagueLevel(end);
+                    if (previousLevel > level || previousLevel == level && Meets(Player(league.GetStandings(end))))
+                        return true;
+                }
+                return false;
+            }
+            int currentLevel = LeagueLevel(day);
+            if (currentLevel != level)
+                return currentLevel > level;
+            var standings = league.GetStandings(day);
+            var row = Player(standings);
+            DateTime previous = Before(day);
+            if (row.Wins == 0 && threshold != standings.Rows.Count && Before(previous) >= league.OpeningDate &&
+                league.GetEnrolledLeagueId(previous) == league.GetEnrolledLeagueId(day))
+                row = Player(league.GetStandings(previous));
+            return Meets(row);
+        }
+
+        private string RenewalRequirement(Member member, int id)
+        {
+            var (type, fields) = config.ContractMarketRules.Claim(id);
+            int N(int field) => int.Parse(fields[field], CultureInfo.InvariantCulture);
+            string L(string zh, string en) => LegacyTitleGameSettings.Localize(zh, en);
+            string Division() => N(0) switch
+            {
+                2 => L("乙级联赛", "Challenger League"),
+                3 => L("甲级联赛", "Major League"),
+                _ => L("超级联赛", "Super League")
+            };
+            switch (type)
+            {
+                case "CupRank":
+                case "CupRankInMonths":
+                    string cup = N(1) != 0 && config.CupRewards.TryFind(N(1), 1, out var named)
+                        ? LegacyOpeningCupDefinition.DisplayName(named.Name) : N(0) switch
+                        {
+                            1 => L("城市杯", "a city cup"),
+                            2 => L("地区杯", "a regional cup"),
+                            3 => L("洲际杯", "an intercontinental cup"),
+                            _ => L("世界赛", "a world championship")
+                        };
+                    string period = type == "CupRank" ? "" : L($"最近 {N(3)} 个月内", $" in the last {N(3)} months");
+                    return N(2) == 1 ? L($"{period}需赢得{cup}冠军。", $"Win {cup}{period}.")
+                        : L($"{period}需取得{cup}前 {N(2)} 名。", $"Finish in the top {N(2)} of {cup}{period}.");
+                case "LeagueIn":
+                    return L($"需进入{Division()}或更高联赛。", $"Reach the {Division()} or higher.");
+                case "LeagueRank":
+                    return L($"需进入{Division()}前 {N(1) + 1} 名或更高联赛。",
+                        $"Reach the top {N(1) + 1} in the {Division()} or play in a higher league.");
+                case "CoachAbility":
+                    return L($"需有 {N(0)} 名至少 {fields[1]} 星的教练。",
+                        $"Hire {N(0)} {(N(0) == 1 ? "coach" : "coaches")} rated {fields[1]} stars or higher.");
+                case "MemberAbility":
+                    return DescribeTeammateClaim(id);
+                case "MemberNation":
+                    string code = fields[0] == "SELF" ? member.Draft.PlayerIdentity.Nation : fields[0];
+                    return L($"需有 {N(1)} 名来自{LegacyOpeningPlayerEditView.ChineseNation(code, code)}的选手。",
+                        $"Have {N(1)} {(N(1) == 1 ? "player" : "players")} from {code}.");
+                default:
+                    return L("俱乐部未满足选手的战队要求。", "Squad requirements not met.");
+            }
+        }
 
         private bool ClaimAchieved(Member member, int id, DateTime day)
         {
@@ -773,6 +889,10 @@ namespace ESportsClub.Club
             return type switch
             {
                 "LeagueIn" => league.LeagueOptions.Single(option => option.Id == league.GetEnrolledLeagueId(day)).Level >= Count(0),
+                "LeagueRank" => LeagueRankMet(day, Count(0), Count(1)),
+                "LeagueRankInSeaons" => LeagueRankMet(day, Count(0), Count(1), Count(2)),
+                "CupRank" => league.HasCupPlacement(league.OpeningDate, day, Count(0), Count(1), Count(2)),
+                "CupRankInMonths" => league.HasCupPlacement(day.AddMonths(-Count(3)), day, Count(0), Count(1), Count(2)),
                 "TeamNation" => league.PlayerClub.Nation == Nation(),
                 "MemberNation" => league.AllPlayerMembers.Count(other => other.Draft.PlayerIdentity.Nation == Nation()) >= Count(1),
                 "ClubLevel" => league.Construction.GetLevel(fields[0]) >= Count(1),
@@ -861,7 +981,11 @@ namespace ESportsClub.Club
         internal IEnumerable<(DateTime Day, int ClubId, int PlayerId)> ReplacementReserves(DateTime start, DateTime close) =>
             reserveReplacements.Where(item => item.Day >= start && item.Day < close);
 
-        internal Record[] Capture() => records.ToArray();
+        internal Record[] Capture() => records.Select(entry =>
+        {
+            entry.renewalAbilities = entry.renewalAbilities?.ToArray();
+            return entry;
+        }).ToArray();
 
         internal void Restore(Record[] saved, DateTime day)
         {
@@ -869,7 +993,8 @@ namespace ESportsClub.Club
             foreach (Record entry in saved ?? Array.Empty<Record>())
             {
                 DateTime changed = new(entry.dayTicks);
-                if (changed < previous || changed > day.Date || changed != changed.Date)
+                if (changed < previous || changed > day.Date || changed != changed.Date ||
+                    (entry.operation != Operation.Renew && entry.renewalAbilities is { Length: > 0 }))
                     throw new InvalidDataException("Invalid transfer or renewal date in checkpoint.");
                 previous = changed;
                 league.ApplyAiRosterReplayThrough(changed);
@@ -888,7 +1013,7 @@ namespace ESportsClub.Club
                         entry.starter, entry.seasonBonus);
                     applied = !entry.useDailyTransferCost && player != null && (entry.operation switch
                     {
-                        Operation.Renew => TryRenew(player, changed, choice, entry.starter, restoring: true),
+                        Operation.Renew => TryRenew(player, changed, choice, entry.starter, restoring: true, entry.renewalAbilities),
                         Operation.Refusal => RestoreRefusal(player, changed, choice, entry.starter),
                         _ => false
                     });

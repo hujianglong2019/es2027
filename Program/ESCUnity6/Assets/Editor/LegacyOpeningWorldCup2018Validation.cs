@@ -163,7 +163,7 @@ namespace ESportsClub.Editor
                     Time.realtimeSinceStartupAsDouble < deadline)
                     yield return null;
                 Require(CurrentDate() == payrollDay && ButtonByName("Confirm Payroll") is { } pay && pay.IsInteractable(),
-                    "The normal May payroll must still pause before the June championship.");
+                    "The normal May payroll must still pause before the June championship. " + CalendarStop(home));
                 ButtonByName("Confirm Payroll").onClick.Invoke();
                 advance.onClick.Invoke();
                 deadline = Time.realtimeSinceStartupAsDouble + 75;
@@ -265,8 +265,7 @@ namespace ESportsClub.Editor
                     Require(junePayroll != null && junePayroll.IsInteractable(),
                         "June payroll must still be available at the spring career boundary.");
                     long beforePayroll = league.Balance;
-                    long payroll = (long)typeof(LegacyOpeningLeague).GetMethod("MonthlyPayrollOn", Internal)
-                        .Invoke(league, new object[] { juneEnd });
+                    long payroll = WorldCupPayrollDue(league, juneEnd);
                     junePayroll.onClick.Invoke();
                     junePayroll.onClick.Invoke();
 
@@ -433,8 +432,7 @@ namespace ESportsClub.Editor
                 var pay = CareerButton(home, "Confirm Payroll");
                 Require(pay != null && pay.IsInteractable(), "Continue must reach December payroll after the Global Finals.");
                 long beforePayroll = league.Balance;
-                long payroll = (long)typeof(LegacyOpeningLeague).GetMethod("MonthlyPayrollOn", Internal)
-                    .Invoke(league, new object[] { yearEnd });
+                long payroll = WorldCupPayrollDue(league, yearEnd);
                 pay.onClick.Invoke();
                 pay.onClick.Invoke();
                 var (archived, dateAfterReload) = Reload(league, yearEnd);
@@ -464,12 +462,26 @@ namespace ESportsClub.Editor
                 "The prior edition's prize letter must be settled before proceeding to the next season.");
         }
 
+        private static long WorldCupPayrollDue(LegacyOpeningLeague league, DateTime date)
+        {
+            var payroll = ReadRegionalCup(league, "Payroll");
+            var bill = RegionalCupItems(InvokeRegionalCup(payroll, "VisibleStatements", date))
+                .Single(item => (DateTime)ReadRegionalCup(item, "Day") == date);
+            var lines = RegionalCupItems(ReadRegionalCup(bill, "Salaries")).ToArray();
+            long wages = lines.Sum(item => (long)ReadRegionalCup(item, "salary"));
+            long bonuses = lines.Sum(item => (long)ReadRegionalCup(item, "seasonBonus"));
+            Require(!(bool)ReadRegionalCup(bill, "IsPaid") && wages > 0 && bonuses >= 0 &&
+                wages + bonuses == (long)ReadRegionalCup(bill, "Amount"),
+                "The unpaid statement must reconcile base pay and earned championship bonuses.");
+            return wages + bonuses;
+        }
+
         private static void ValidateTransferSellers(LegacyOpeningLeague league, DateTime window,
             Func<int, DateTime, IReadOnlyList<Fixture>> getFixtures)
         {
-            var sellers = ((IEnumerable<(LegacyOpeningLeague.LeagueTeam Team, int Level)>)
+            var sellers = ((IEnumerable<(LegacyOpeningLeague.LeagueTeam Team, LegacyOpeningConfig Division)>)
                 typeof(LegacyOpeningLeague).GetMethod("GetTransferSellers", Internal)
-                    .Invoke(league, new object[] { window })).ToDictionary(seller => seller.Team.Id, seller => seller.Level);
+                    .Invoke(league, new object[] { window })).ToDictionary(seller => seller.Team.Id, seller => seller.Division.Level);
             var teamIds = new[] { 211, 221, 231 }.SelectMany((id, tier) => getFixtures(id, window)
                 .SelectMany(fixture => new[] { fixture.ScheduledClub1Id, fixture.ScheduledClub2Id }).Distinct()
                 .Select(club => (Club: league.ResolveFixtureClub(club).Id, Level: 4 - tier))).ToArray();

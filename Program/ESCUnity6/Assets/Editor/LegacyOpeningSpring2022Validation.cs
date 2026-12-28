@@ -81,7 +81,8 @@ namespace ESportsClub.Editor
                 var notice = CareerButton(home, "Acknowledge Winter Transfer");
                 Require(savedDay == newYear && league.GetEnrolledLeagueId(newYear) == 221 && notice != null && notice.IsInteractable() &&
                     home.GetComponentsInChildren<Text>().Any(label => label.name == "Winter Window Dates" &&
-                        label.text.Contains("2022/01/01") && label.text.Contains("2022/01/30")),
+                        label.text.Contains(LegacyLeaguePreviewValidation.ExpectedProfileDate(newYear)) &&
+                        label.text.Contains(LegacyLeaguePreviewValidation.ExpectedProfileDate(newYear.AddDays(29)))),
                     "The January checkpoint must activate the actual promotion and keep the original 2022 winter window.");
                 var sellers = ((IEnumerable<(LegacyOpeningLeague.LeagueTeam Team, int Level)>)typeof(LegacyOpeningLeague)
                     .GetMethod("GetTransferSellers", Internal).Invoke(league, new object[] { newYear })).ToArray();

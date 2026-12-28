@@ -77,6 +77,8 @@ namespace ESportsClub.Editor
             Require(defence.value == 1 && routing.gameObject.activeInHierarchy &&
                 routing.Find("Mid/Positions/Position 0").GetComponent<Toggle>().isOn,
                 "The restored BO5 decider must start with the pregame defense and custom Top assignment.");
+            // uGUI creates the dropdown's fade runner in Start, after this tactics panel is activated.
+            yield return null;
             defence.Show();
             Require(defence.transform.Find("Dropdown List") != null, "Expand the live defense options.");
             LiveKey(dialog, KeyCode.Return);

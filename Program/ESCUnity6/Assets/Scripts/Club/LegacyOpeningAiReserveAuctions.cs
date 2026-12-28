@@ -58,8 +58,10 @@ namespace ESportsClub.Club
         internal void AdvanceAiReserveDeals(DateTime day)
         {
             day = day.Date;
-            foreach (var deal in aiReserveDeals.Where(item => !item.cancelled && !item.settled && item.Delivery == day))
-                DeliverAiReserveDeal(deal, day);
+            // A season jump can pass the delivery date. Settle the original bid once, at its due date,
+            // before considering new listings or a later transfer window.
+            foreach (var deal in aiReserveDeals.Where(item => !item.cancelled && !item.settled && item.Delivery <= day))
+                DeliverAiReserveDeal(deal, deal.Delivery);
 
             if (ContractMarket.WindowStart(day) is not { } window)
                 return;
