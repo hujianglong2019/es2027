@@ -2,6 +2,15 @@
 
 2026-12-28　[离线缺口与复验清单](unity6-offline-checklist.md) · [FPS 五图对照](unity6-fps-v18.md) · [语言修订](unity6-localization-review.md)
 
+## 21:56 常规版
+
+[本机 Windows 试玩包](../Program/ESCUnity6/Builds/Preview-20261228-2156/ESportsClub-Preview-20261228-2156-Win64.zip) 解压后运行 `Win64/ESportsClub.exe`。保留 20:28 版可回退。包含[经理跨季续玩、账簿及 FPS 购买指令](unity6-original-seasons.md)和[赞助、分图、训练室实屏复核](unity6-dec28-club.md)。后续顶栏导航改动不在本包内。
+
+- 三份构建与复核输入清单一致，标识 `bd479ee5d052fe82`。常规 ZIP 为 141,054,162 字节，SHA-256 `751f9469d7aabd9bcca0a45788c4660fc2ee27082af8c2634c5dc8866f7977a5`。干净解压后 149 个文件逐个比对一致。提交[证据清单](unity6-dec28-2156.sha256)，路径相对本机 `Program/ESCUnity6/Builds`。
+- ProbeQA 的经理开档组合通过 160 组，包括两个项目、不同国家和财政、第一场实战及重读。更新训练检查，从原版基础训练页点击计划对比，再检查计划、教练、取消和语言往返。FPS 开档校验使用当前 V19。
+- 同源隔离包 `Session-20261226/Review-28-2158` 在 1280×720 完成 15 次进程、415 次命中。经理 MOBA 与 FPS 存取、故事新档与重开、工资、直播、败局、重试、胜局、回退、新章入口、接续和退出均通过。LG 败局在第 483 步，胜局在第 594 步。Train V3 为 40–36、4,973 步，Mirage V4 为 16–13、1,681 步。另有 9 张 FPS 研发实屏。
+- 本轮未使用常规版的用户目录跑桌面流程，未用同版重录系统声音。历史候选的常规桌面结论不转移。本包只作阶段试玩，未据此打标签。
+
 ## 20:28 常规版
 
 [Windows 试玩压缩包](../Program/ESCUnity6/Builds/Preview-20261228-2028/ESportsClub-Preview-20261228-2028-Win64.zip) 解压后运行 `Win64/ESportsClub.exe`。相对 16:34 新增[选手战棋五职责及已备战旧档兼容](unity6-career-chess-duty.md)和[第一章外出、地点与状态菜单](unity6-career-exploration.md)。日历进入外出，Q 回地图，Esc 打开菜单。
