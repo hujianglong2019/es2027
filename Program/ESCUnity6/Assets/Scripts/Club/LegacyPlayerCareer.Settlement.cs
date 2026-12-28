@@ -77,6 +77,7 @@ namespace ESportsClub.Club
         {
             if (Node.action != "PracticeChess" || CurrentPracticeResult.HasValue ||
                 match?.Result is not { } finish || match.Input.Seed != current.practice.simulationSeed ||
+                match.OriginalDuties != UsesOriginalChessDuties ||
                 match.Input.Opponent.TeamId != ActivePracticeOpponent.id ||
                 !match.Input.Player.Starters.Select(player => player.MemberId).SequenceEqual(TeamMembers().Take(5)) ||
                 !match.Input.Opponent.Starters.Select(player => player.MemberId).SequenceEqual(ActivePracticeOpponent.opponents.Select(member => member.id)))

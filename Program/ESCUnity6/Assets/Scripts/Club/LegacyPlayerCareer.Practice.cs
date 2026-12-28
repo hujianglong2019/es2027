@@ -33,7 +33,7 @@ namespace ESportsClub.Club
         [Serializable]
         internal struct PracticeProgress
         {
-            public int opponent, draftSeed, draftTurn, draftRules, setupUnlocked, talent, simulationSeed;
+            public int opponent, draftSeed, draftTurn, draftRules, setupUnlocked, talent, simulationSeed, battleRules;
             public bool talentChanged;
             public int[] duties, tactics, customLanes;
             public int[] lineup, bans;
@@ -43,6 +43,14 @@ namespace ESportsClub.Club
             public PracticeHeroLock[] heroLocks;
             public PracticeSkillLock[] skillLocks;
             public int[] bluePickOrder;
+
+            // Freeze the combat rules with the seed. A prepared match from an older checkpoint
+            // has no battleRules field and must keep its original formation and targeting.
+            internal void BeginBattle(int seed)
+            {
+                simulationSeed = seed;
+                battleRules = 1;
+            }
 
             // The preference stays fixed. A switch only affects this turn and later turns.
             internal DraftMode ModeAt(int turn)
@@ -175,7 +183,7 @@ namespace ESportsClub.Club
             var state = save.practice;
             if (ImportDay(save) > 0 && !IsFollowUpMatchNode(save.node))
                 return state.lineup != null && state.lineup.SequenceEqual(save.imported.lineup) &&
-                    state.opponent == 0 && state.draftSeed == 0 && state.simulationSeed == 0 && state.draftTurn == 0 &&
+                    state.opponent == 0 && state.draftSeed == 0 && state.simulationSeed == 0 && state.battleRules == 0 && state.draftTurn == 0 &&
                     (state.bans?.Length ?? 0) == 0 && (state.picks?.Length ?? 0) == 0 &&
                     save.practiceResult.IsEmpty && ValidDraftLocks(save);
             if (!ValidPracticeResult(save) || !ValidDraftLocks(save))

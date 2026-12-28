@@ -241,7 +241,7 @@ namespace ESportsClub.Club
             var next = current;
             next.practice.setupUnlocked = Math.Min(LastSetupStage, Math.Max(PracticeSetupUnlocked, stage + 1));
             if (stage == LastSetupStage)
-                next.practice.simulationSeed = NewPracticeSimulationSeed();
+                next.practice.BeginBattle(NewPracticeSimulationSeed());
             Commit(next, Node.next[0]);
             return true;
         }
@@ -256,6 +256,8 @@ namespace ESportsClub.Club
             return seed;
         }
 
+        internal bool UsesOriginalChessDuties => current.practice.simulationSeed == 0 || current.practice.battleRules >= 1;
+
         internal int PreparePracticeSimulationSeed()
         {
             if (Node.action != "PracticeChess")
@@ -264,7 +266,7 @@ namespace ESportsClub.Club
             if (current.practice.simulationSeed == 0)
             {
                 var next = current;
-                next.practice.simulationSeed = NewPracticeSimulationSeed();
+                next.practice.BeginBattle(NewPracticeSimulationSeed());
                 Commit(next, Node.id);
             }
             return current.practice.simulationSeed;
@@ -351,7 +353,8 @@ namespace ESportsClub.Club
         {
             var state = save.practice;
             int stage = SetupStage(save.node);
-            if (state.simulationSeed < 0 || stage != ChessStage && state.simulationSeed != 0)
+            if (state.battleRules is < 0 or > 1 || state.simulationSeed == 0 && state.battleRules != 0 ||
+                state.simulationSeed < 0 || stage != ChessStage && state.simulationSeed != 0)
                 return false;
             if (stage == 0)
                 return (state.duties?.Length ?? 0) == 0 && (state.tactics?.Length ?? 0) == 0 &&

@@ -86,7 +86,7 @@ namespace ESportsClub.Editor
                 host.transform, font, (Action<int>)(team => selectedTeam = team), (Action)(() => closed++)
             });
             ((Component)host.GetType().GetField("form", instance).GetValue(host)).gameObject.SetActive(false);
-            viewType.GetMethod("Show", instance).Invoke(view, new object[] { teams, (Func<int, bool>)defeated.Contains });
+            viewType.GetMethod("Show", instance).Invoke(view, new object[] { teams, (Func<int, bool>)defeated.Contains, 1, false });
             yield return null;
             yield return null;
 
@@ -118,7 +118,7 @@ namespace ESportsClub.Editor
             Click(confirm, confirm.transform.Find("Image"));
             Require(selectedTeam == 103, "The original confirmation control must dispatch the selected opponent.");
             defeated.Add(103);
-            viewType.GetMethod("Show", instance).Invoke(view, new object[] { teams, (Func<int, bool>)defeated.Contains });
+            viewType.GetMethod("Show", instance).Invoke(view, new object[] { teams, (Func<int, bool>)defeated.Contains, 1, false });
             yield return null;
             Require(rows[2].transform.Find("Reward/Text/Get").gameObject.activeSelf &&
                 !rows[0].transform.Find("Reward/Text/Get").gameObject.activeSelf,

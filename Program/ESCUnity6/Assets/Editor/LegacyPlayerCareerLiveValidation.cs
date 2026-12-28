@@ -16,7 +16,7 @@ namespace ESportsClub.Editor
         private static readonly string[] Teams = { "CrazyPink", "KingBilil", "ACGame", "IBOX", "LG" };
         private static readonly int[] ReleaseBans = { 8, 12, 9 };
         private static readonly (string Team, int Trial, int Seed, int Tick, int Target, int DaysOff) ReleaseApril =
-            ("CrazyPink", 1, 752298621, 898, 0, 0);
+            ("CrazyPink", 2, 1720500717, 604, 0, 0);
 
         internal static void Capture(string key, string path)
         {
@@ -148,7 +148,9 @@ namespace ESportsClub.Editor
         private static void PlayLadder(string path, ref object career, DateTime date, int target, bool invest)
         {
             var control = Enum.Parse(career.GetType().GetNestedType("LadderControl", BindingFlags.NonPublic), "Team");
-            var seeds = new System.Random(2017000 + date.DayOfYear);
+            // Fixed daily encounters for both legs of this route. Keep every loss and charge.
+            int leg = date < new DateTime(2017, 5, 14) ? 2017000 : 2017200;
+            var seeds = new System.Random(leg + date.DayOfYear);
             while ((int)Property(career, "LadderScore") < target && Property(career, "LadderStartBlock") == null)
             {
                 int seed = seeds.Next(1, int.MaxValue);
@@ -228,10 +230,10 @@ namespace ESportsClub.Editor
                 foreach (var (team, trial, seed, tick, target, daysOff) in new[]
                 {
                     ReleaseApril,
-                    ("KingBilil", 1, 743183925, 741, 2250, 0),
-                    ("ACGame", 1, 1071936507, 655, 2500, 0),
-                    ("IBOX", 2, 237274705, 654, 2750, 0),
-                    ("LG", 9, 693492941, 594, 2750, 3)
+                    ("KingBilil", 2, 237274705, 760, 2250, 0),
+                    ("ACGame", 1, 138080317, 879, 2500, 0),
+                    ("IBOX", 2, 1621695414, 606, 2750, 0),
+                    ("LG", 2, 1744128715, 662, 2750, 3)
                 })
                 {
                     string input = Train(winner, team, true, research: true, rest: true, daysOff: daysOff, ladderTarget: target);
@@ -259,7 +261,7 @@ namespace ESportsClub.Editor
         }
 
         private static string WinReleaseQualifier() => Search(Train(ReleaseOpening(), "FFG", true, rest: true),
-            new[] { "FFG" }, 1, 1, true, null, 199432973, 600);
+            new[] { "FFG" }, 1, 1, true, null, 199432973, 638);
 
         internal static (string Receipt, int Money) CaptureReleaseAprilVictory()
         {
@@ -358,6 +360,42 @@ namespace ESportsClub.Editor
         }
 
         // Exercise a save written by the pre-version player, including pending official payouts.
+        // Exercise the actual prepared checkpoint before comparing the new route. Do not start a
+        // fresh draft or copy its random seed into another save, either of which would hide drift.
+        public static void RunPreparedFinal()
+        {
+            string fixture = Environment.GetEnvironmentVariable("ES2027_PREPARED_FINAL");
+            if (!File.Exists(fixture))
+                throw new FileNotFoundException("Set ES2027_PREPARED_FINAL to the archived June 24 LG save.");
+            var folder = Directory.CreateDirectory(Path.Combine("Builds", "PreparedFinal-" + Guid.NewGuid().ToString("N")));
+            string path = Path.Combine(folder.FullName, "legacy-player-career." + Guid.NewGuid().ToString("N") + ".json");
+            File.Copy(fixture, path);
+            var random = UnityEngine.Random.state;
+            try
+            {
+                object career = Load(path);
+                int seed = (int)career.GetType().GetMethod("PreparePracticeSimulationSeed", Instance).Invoke(career, null);
+                object match = typeof(LegacyPlayerCareerQualifierValidation).GetMethod("OpenMatch", Static)
+                    .Invoke(null, new object[] { career, seed });
+                if (seed != 693492941 || (bool)Property(match, "OriginalDuties") ||
+                    !File.ReadAllBytes(path).SequenceEqual(File.ReadAllBytes(fixture)))
+                    throw new InvalidOperationException("An archived match was rewritten or given new battle rules.");
+                var (battles, _, _) = LegacyCareerPracticeMatchValidation.ResolveMatch(match, focusFire: true);
+                var finish = (LegacyMobaMatchClock.Finish)Property(match, "Result");
+                int tick = (int)Property(match, "TickCount");
+                if (finish.WinnerSide != 0 || finish.Reason != LegacyMobaMatchClock.EndReason.NexusDestroyed ||
+                    tick != 594 || battles.Count != 11)
+                    throw new InvalidOperationException($"The old LG save ended at {tick}, side {finish.WinnerSide}, {battles.Count} encounters.");
+                int money = (int)Property(career, "Money");
+                Invoke(career, "RecordPracticeResult", match);
+                Invoke(Load(path), "ConfirmPracticeResult");
+                if ((int)Property(Load(path), "Money") != money + 500)
+                    throw new InvalidOperationException("Archived final payout changed.");
+                Debug.Log("Prepared LG retained 11 encounters, tick 594 and a single 500 payout.");
+            }
+            finally { UnityEngine.Random.state = random; }
+        }
+
         public static void RunArchivedRosters()
         {
             string root = Environment.GetEnvironmentVariable("ES2027_CAREER_INPUTS");
@@ -472,7 +510,9 @@ namespace ESportsClub.Editor
                         }
                         int seed = Prepare(career, trial, focus, bans, prefer28);
                         career = Load(path);
-                        string setup = DescribeSetup(career);
+                        if (!(bool)Property(career, "UsesOriginalChessDuties"))
+                        throw new InvalidOperationException("A newly confirmed match must retain the new combat rules after reload.");
+                    string setup = DescribeSetup(career);
                         object match = typeof(LegacyPlayerCareerQualifierValidation).GetMethod("OpenMatch", Static)
                             .Invoke(null, new object[] { career, seed });
                         var (encounters, _, _) = LegacyCareerPracticeMatchValidation.ResolveMatch(match, focusFire: focus);

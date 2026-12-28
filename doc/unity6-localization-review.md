@@ -1919,3 +1919,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ### L037 · FPS 地图与技巧研发 · 2026-12-28
 
 简中与英文原包直接打开研发预制体时，标题、图例、页签、提示和底部按钮都会留有 WORD、DEVELOPFPS、UIFPSSKILLFORGET 等内部键名。迁移版按对应功能补齐中英文本，用「地图理解」「技巧理解」「已学技巧」区分材料与成品。英文库存标题缩短为 Techniques，避免与计数连读。遗忘前按实际份数显示总消耗，不把整组理解写成单份。原技能表中若干武器的说明仍引用 M4，界面沿用各自名称和真实扣料，未增写与运行逻辑不一致的效果。见[研发与原版差异](unity6-fps-research-native.md)。
+
+### L038 · 天梯撤退和午间对白 · 2026-12-28
+
+敌方先手进攻后撤走时，旧界面会统一写成撤退判负。现按胜负回执区分「胜利（对方撤退）」与「撤退判负」，英文分别显示 Victory (enemy retreated) 和 Defeat (retreat)。沿用原有压力、精神和天梯分结算。4 月 10 日午间对白校验同时核对原始行、人物名替换以及英文台词，完成后复原输入语言。见[生涯战棋](unity6-career-chess-duty.md)。

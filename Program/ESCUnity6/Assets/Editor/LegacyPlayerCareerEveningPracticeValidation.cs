@@ -86,8 +86,8 @@ namespace ESportsClub.Editor
                     }
                     for (int step = 0; step < 3; step++)
                     {
-                        if (step == 2 && games == 3)
-                            UnityEngine.Random.InitState(3601);
+                        if (step == 2 && games >= 3)
+                            UnityEngine.Random.InitState(games == 3 ? 3601 : 3602);
                         Require(Call<bool>(career, "AdvancePracticePreparation"), "Each original pregame page must confirm.");
                     }
                     int seed = Call<int>(career, "PreparePracticeSimulationSeed");
@@ -215,6 +215,11 @@ namespace ESportsClub.Editor
                 Require(outcome != null && Call<bool>(current, "TryRecordLadderResult", board), "The actual ladder board must finish.");
                 current = Reopen();
                 var result = Property(current, "PendingLadderResult");
+                var battle = (LegacyCareerChessOutcome)outcome;
+                Require((bool)Property(current, "PendingLadderRetreat") == battle.AttackerEscaped &&
+                    (int)Field(result, "winnerSide") == battle.WinnerSide,
+                    "An AI withdrawal must reload with the actual victor and reason.");
+                Debug.Log($"Automatic ladder winner={battle.WinnerSide} retreat={battle.AttackerEscaped}.");
                 Require((int)Property(current, "Stamina") == stamina - 10 &&
                     Mathf.Approximately((float)Property(current, "Stress"), stress + 10f) &&
                     Call<float>(current, "AccumulatedExperience", 0) == exp &&

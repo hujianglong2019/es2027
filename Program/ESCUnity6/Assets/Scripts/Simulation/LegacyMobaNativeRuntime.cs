@@ -114,7 +114,8 @@ namespace ESportsClub.Simulation
             Match.SynchronizeEvents();
         }
 
-        internal LegacyCareerChessBoard CreateCareerBoard(LegacyCareerChessEventInput input) => new(random, input);
+        internal LegacyCareerChessBoard CreateCareerBoard(LegacyCareerChessEventInput input) =>
+            new(random, input, heroLinks: true, goldBonuses: true, originalDuties: career.OriginalDuties);
 
         internal Totals GetTotals(int side) => new(KillCount(side), battlefield.TowerKills(side), battlefield.DragonKills(side));
 

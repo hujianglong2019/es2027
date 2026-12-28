@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using ESportsClub.Simulation;
 using UnityEngine;
 using Random = System.Random;
@@ -10,7 +11,8 @@ namespace ESportsClub.Editor
         public static void Run()
         {
             CheckOriginalStats();
-            CheckOriginalGank();
+            CheckOriginalGank(false);
+            CheckOriginalGank(true);
             CheckLearnedTechniques();
             CheckTower();
             CheckRetreat();
@@ -27,7 +29,7 @@ namespace ESportsClub.Editor
                     "An authored attack asset did not use the original hero range.");
         }
 
-        private static void CheckOriginalGank()
+        private static void CheckOriginalGank(bool duties)
         {
             // Original 0_TEST/TeamBattleData/GankTest_a/WarChessTestData_gank_gv_less-2.asset.
             // The referenced _skillBase assets resolve to 201, 301, 401, 401, 201 in event order.
@@ -43,8 +45,10 @@ namespace ESportsClub.Editor
                 Player(5, 23, 3, 201, 0, 10, 10, 10, 20, new[] { 0, 0, 9, 100, 0, 1 })
             };
             var input = new LegacyCareerChessEventInput(LegacyCareerChessEventKind.Gank, 0, 0, blue, red);
-            var board = new LegacyCareerChessBoard(new Random(1729), input);
-            var replay = new LegacyCareerChessBoard(new Random(1729), input);
+            LegacyCareerChessBoard Create() => duties ? new LegacyCareerChessBoard(new Random(1729), input)
+                : LegacyCareerBoardValidation.BeforeDutyRules(new Random(1729), input);
+            var board = Create();
+            var replay = Create();
             Require(board.CanFight && !board.IsComplete && board.Outcome == null, "An unplayed event was awarded a result.");
 
             LegacyCareerChessAttack last = null;
@@ -74,15 +78,23 @@ namespace ESportsClub.Editor
             LegacyCareerChessOutcome game = board.Outcome;
             Require(game != null && replay.Outcome?.WinnerSide == game.WinnerSide && hits > 0 && deaths > 0,
                 "Actual original attacks did not drive this event to a result.");
+            Require(game.AttackerEscaped == duties && replay.Outcome.AttackerEscaped == duties,
+                "New rules must yield a retreat after combat. Old recordings must still run to elimination.");
+            if (duties)
+                Require(game.WinnerSide == 1 && game.Participants.Any(p => p.Side == 0 && p.IsAlive)
+                    && game.Participants.Any(p => p.Side == 1 && p.IsAlive), "Retreat requires two living sides.");
             float experience = 0;
             float gold = 0;
             int kills = 0;
             int assists = 0;
             foreach (LegacyCareerChessParticipantResult player in game.Participants)
             {
-                Require(player.Side == game.WinnerSide || !player.IsAlive, "An alive opponent was left in an elimination result.");
-                Require(player.StressChange == (!player.IsAlive && player.Side == 1 ? 10 : 0)
-                    && player.SpiritChange == player.Kills * (player.Side == 0 ? 20 : 30), "Original Gank morale awards diverged.");
+                if (!duties)
+                    Require(player.Side == game.WinnerSide || !player.IsAlive, "An alive opponent was left in an elimination result.");
+                int stress = !player.IsAlive && player.Side == 1 ? 10 : 0;
+                int spirit = player.Kills * (player.Side == 0 ? 20 : 30);
+                Require(player.StressChange == stress + (duties && player.Side == 0 ? 20 : 0)
+                    && player.SpiritChange == spirit + (duties && player.Side == 1 ? 20 : 0), "Original Gank morale awards diverged.");
                 Require(Mathf.Abs(player.Health) <= player.MaximumHealth, "A chess result contained invalid health.");
                 kills += player.Kills;
                 assists += player.Assists;
@@ -94,7 +106,7 @@ namespace ESportsClub.Editor
                 "Original experience, gold or participation accounting diverged.");
             Require(!board.Advance(0.02f) && !board.TryAttack(Vector2Int.zero) && !board.EndTurn()
                 && board.Capture().ActivePiece == null, "Terminal event accepted another action.");
-            Debug.Log($"CAREER CHESS COMBAT VALIDATED original Gank winner side {game.WinnerSide}, {hits} hits, {deaths} deaths, "
+            Debug.Log($"CAREER CHESS COMBAT VALIDATED original Gank retreat={game.AttackerEscaped}, winner side {game.WinnerSide}, {hits} hits, {deaths} deaths, "
                 + $"{experience} experience, {gold} gold, {board.Capture().Turn} turns.");
         }
 

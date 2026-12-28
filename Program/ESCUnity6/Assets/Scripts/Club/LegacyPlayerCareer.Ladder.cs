@@ -123,7 +123,7 @@ namespace ESportsClub.Club
             if (HasPendingLadder || LadderStartBlock != null || seed <= 0 || !Training.heroes.Any(hero => hero.id == heroId))
                 return false;
             var next = current;
-            next.ladder.attempt = new LadderAttempt { hero = heroId, seed = seed, kind = BattleKind(seed), relationRules = 4 };
+            next.ladder.attempt = new LadderAttempt { hero = heroId, seed = seed, kind = BattleKind(seed), relationRules = 5 };
             Commit(next, Node.id);
             return true;
         }
@@ -159,7 +159,8 @@ namespace ESportsClub.Club
             var input = CreateLadderInput(attempt, matchmaking, random);
             // A different damage rule can invalidate the next recorded target or finish the encounter early.
             var board = new LegacyCareerChessBoard(random, input, heroLinks: attempt.relationRules >= 2,
-                goldBonuses: attempt.relationRules >= 3, skillMatchups: attempt.relationRules >= 4);
+                goldBonuses: attempt.relationRules >= 3, skillMatchups: attempt.relationRules >= 4,
+                originalDuties: attempt.relationRules >= 5);
             return board.BeginRecording(commands) && !board.IsComplete ? board : null;
         }
 
@@ -246,10 +247,20 @@ namespace ESportsClub.Club
         private static bool ValidLadder(Checkpoint save)
         {
             var ladder = save.ladder;
-            if (ladder.pendingRetreat && (ladder.attempt.kind != LadderBattleKind.StartGank ||
-                ladder.attempt.control is not (LadderControl.Team or LadderControl.Player) ||
-                ladder.result.hero == 0 || ladder.result.winnerSide != 1))
-                return false;
+            if (ladder.pendingRetreat)
+            {
+                // Rules 0–4 only recorded a manual withdrawal from a player-initiated gank.
+                // With duty AI either attacking side can withdraw, including in automatic play.
+                bool manual = ladder.attempt.control is LadderControl.Team or LadderControl.Player;
+                bool valid = ladder.attempt.kind switch
+                {
+                    LadderBattleKind.StartGank => !ladder.result.Won && (manual || ladder.attempt.relationRules >= 5),
+                    LadderBattleKind.DefendGank => ladder.result.Won && ladder.attempt.relationRules >= 5,
+                    _ => false
+                };
+                if (!valid || ladder.result.hero == 0)
+                    return false;
+            }
             var history = ladder.history ?? Array.Empty<LadderReceipt>();
             var commands = ladder.commands ?? Array.Empty<LegacyCareerChessBoard.Command>();
             if (commands.Length == 0 ? ladder.replayVersion != 0 :
@@ -303,7 +314,7 @@ namespace ESportsClub.Club
             if (attempt.hero == 0)
                 return attempt.Equals(default(LadderAttempt)) && ladder.result.Equals(default(LadderReceipt));
             if (save.node != "evening3:free" || !Training.heroes.Any(hero => hero.id == attempt.hero) || attempt.seed <= 0 ||
-                attempt.kind != BattleKind(attempt.seed) || attempt.relationRules is not (0 or 1 or 2 or 3 or 4) ||
+                attempt.kind != BattleKind(attempt.seed) || attempt.relationRules is < 0 or > 5 ||
                 attempt.control is < LadderControl.None or > LadderControl.Automatic)
                 return false;
             float beforeStress = ThirdEveningBaseStress(save) + history.Length * LadderStressCost;

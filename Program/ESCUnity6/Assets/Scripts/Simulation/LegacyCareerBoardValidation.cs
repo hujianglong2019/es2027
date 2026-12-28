@@ -5,9 +5,40 @@ using UnityEngine;
 
 namespace ESportsClub.Simulation
 {
+    public sealed partial class LegacyCareerChessBoard
+    {
+        // The two protect attacks can target allies, including their caster. Repeatedly
+        // selecting the first allied square cannot stop a distant defender from waiting.
+        internal bool StrikeOpponentForValidation()
+        {
+            var actor = actors[activeIndex];
+            var targets = GetLegalAttackTargets();
+            foreach (var cell in targets)
+                if (!originalDuties || Occupant(cell).Side != actor.Side)
+                    return TryAttack(cell);
+            return false;
+        }
+
+        // Some maps require a sideways or backward step before a manual fighter can close the gap.
+        // Use the same walkable cells as the UI. The caller still has to issue a normal move.
+        internal Vector2Int? ApproachForValidation()
+        {
+            var actor = actors[activeIndex];
+            var route = FindAutoRoute(actor, cell => actors.Exists(other => other.Side != actor.Side &&
+                CanTarget(actor, other, cell)));
+            for (int index = Math.Min(actor.MoveRemaining, route.Length - 1); index > 0; index--)
+                if (GetMovePathInternal(route[index]).Length != 0)
+                    return route[index];
+            return null;
+        }
+    }
+
     // Both validation players use the same legal inputs for the same saved battle.
     public static class LegacyCareerBoardValidation
     {
+        public static LegacyCareerChessBoard BeforeDutyRules(System.Random random, LegacyCareerChessEventInput input) =>
+            new(random, input, true, true, originalDuties: false);
+
         // Only issue commands from the legal button targets of a manually controlled piece.
         private static bool TryFocusFire(LegacyCareerChessBoard board, LegacyCareerChessPiece active)
         {
@@ -48,6 +79,19 @@ namespace ESportsClub.Simulation
                 if (active == null || board.TryAutoTurn())
                     continue;
                 Require(active.Participant.IsManual, "Only a manually assigned piece may wait for a player command.");
+                if (board.ClearingDanger)
+                {
+                    // The opponent is gone. Only a legal exit or waiting for another survivor can finish.
+                    if (board.GetExitMove() is { } exit)
+                    {
+                        Require(board.TryMove(exit), "The indicated exit was not a legal move.");
+                        if (active.Participant.MemberId == 0)
+                            playerMoves++;
+                    }
+                    if (!board.IsComplete)
+                        Require(board.EndTurn(), "The survivor could not end its turn.");
+                    continue;
+                }
                 if (focusFire && TryFocusFire(board, active))
                     continue;
                 if (TryAttack())
@@ -60,10 +104,12 @@ namespace ESportsClub.Simulation
                 var moves = board.GetLegalMoves();
                 if (moves.Count > 0)
                 {
-                    var move = moves.OrderBy(DistanceToEnemy).First();
-                    if (DistanceToEnemy(move) < DistanceToEnemy(active.Location))
+                    var nearest = moves.OrderBy(DistanceToEnemy).First();
+                    Vector2Int? move = DistanceToEnemy(nearest) < DistanceToEnemy(active.Location)
+                        ? nearest : board.ApproachForValidation();
+                    if (move.HasValue)
                     {
-                        Require(board.TryMove(move), "The manual piece could not execute its legal move.");
+                        Require(board.TryMove(move.Value), "The manual piece could not execute its legal move.");
                         if (active.Participant.MemberId == 0)
                             playerMoves++;
                     }
@@ -81,8 +127,7 @@ namespace ESportsClub.Simulation
 
                 bool TryAttack()
                 {
-                    var targets = board.GetLegalAttackTargets();
-                    return targets.Count > 0 && board.TryAttack(targets[0]);
+                    return board.StrikeOpponentForValidation();
                 }
             }
             return board.Outcome;

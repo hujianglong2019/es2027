@@ -120,6 +120,8 @@ namespace ESportsClub.Editor
                 ladderSort.value = 1;
                 var mageOrder = new[] { 1, 2, 11, 12, 13, 14, 15, 16, 17, 18, 30 }
                     .OrderByDescending(id => ValueWithArg<int>("PlayerHeroMastery", id)).ThenBy(id => id).ToArray();
+                // Let newly shown graphics register before raycasting in batch Play Mode.
+                yield return null;
                 var hovered = host.GetComponentsInChildren<Button>().Single(button =>
                     button.name == $"Select Player Career Ladder Hero {mageOrder[0]}");
                 ExecuteEvents.Execute(hovered.gameObject, new PointerEventData(EventSystem.current), ExecuteEvents.pointerEnterHandler);
@@ -127,6 +129,7 @@ namespace ESportsClub.Editor
                 var ladderSheet = ReadRegionalCup(ladderPicker, "details");
                 Require((int)ReadRegionalCup(ladderSheet, "selected") == mageOrder[0] && Visible("Career Hero Catalog"),
                     "The detail button must follow the hovered hero without replacing the ranked pick.");
+                yield return null;
                 Click("Next Career Catalog Hero");
                 InvokeRegionalCup(view, "ConfirmPreparationFromKeyboard");
                 Require((int)ReadRegionalCup(ladderSheet, "selected") == mageOrder[1] && !Value<bool>("HasPendingLadder"),
@@ -143,16 +146,19 @@ namespace ESportsClub.Editor
                 {
                     Click("Confirm Player Career Ladder Hero");
                     InvokeRegionalCup(view, "ConfirmPreparationFromKeyboard");
+                    yield return null;
                     Click("Retry Player Career Ladder Save");
                     Require(Visible("Player Career Ladder Save Error") && !Value<bool>("HasPendingLadder") &&
                         File.ReadAllText(file) == day, "A failed hero retry must keep the original save and block the picker.");
                 }
+                yield return null;
                 Click("Retry Player Career Ladder Save");
                 Require((int)ReadRegionalCup(ReadRegionalCup(Career(), "ActiveLadderAttempt"), "seed") == expectedSeed,
                     "Retry must not reroll the encounter.");
                 Require(Visible("Original Player Career Ladder Encounter Offer") && Value<int>("Stamina") == initialStamina,
                     "The randomly selected encounter prompt must appear before any stamina is charged.");
                 string offered = File.ReadAllText(file);
+                yield return null;
                 Click("Return From Saved Ladder");
                 Require(Visible("Continue Player Career"), "The offer must return to the menu without starting a board.");
                 Open();
@@ -163,13 +169,16 @@ namespace ESportsClub.Editor
                 using (File.Open(file + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
                 {
                     Click("Player Career Ladder Control Team");
+                    yield return null;
                     Click("Cancel Player Career Ladder Save");
                     Require(Visible("Original Player Career Ladder Encounter Offer") && File.ReadAllText(file) == offered,
                         "Cancel must keep the saved offer, without starting the selected control mode.");
+                    yield return null;
                     Click("Player Career Ladder Control Automatic");
                     Require(!Visible("Running Player Career Ladder Match") && Value<int>("Stamina") == initialStamina,
                         "Autoplay cannot run before the control choice commits.");
                 }
+                yield return null;
                 Click("Retry Player Career Ladder Save");
                 Require(Visible("Save Automatic Ladder Progress"), "Retry must start the selected automatic board.");
 
@@ -183,6 +192,7 @@ namespace ESportsClub.Editor
                         "A real save lock must leave the finished battle recoverable and the checkpoint untouched.");
                     pendingPoints = (int)ReadRegionalCup(ReadRegionalCup(Career(), "ladderReceipt"), "points");
                 }
+                yield return null;
                 Click("Retry Player Career Ladder Save");
                 string savedBattle = File.ReadAllText(file);
                 var battleSheet = host.GetComponentsInChildren<RectTransform>().Single(item => item.name == "BattleResult");
@@ -190,11 +200,14 @@ namespace ESportsClub.Editor
                     !Visible("Save Automatic Ladder Progress") && !battleSheet.Find("Warning").gameObject.activeSelf &&
                     !battleSheet.Find("Top/clubicon1").gameObject.activeSelf && !battleSheet.Find("Top/clubicon2").gameObject.activeSelf,
                     "Retry must open the completed battle before points, without the autoplay overlay.");
+                yield return null;
                 Click("Player Career Chess Result 0");
                 Require(Visible("Resume Player Career Chess") &&
                     !host.GetComponentsInChildren<Button>().Single(item => item.name == "Finish Player Career Chess Encounter").IsInteractable(),
                     "Reviewing a ladder participant must block the underlying receipt action.");
+                yield return null;
                 Click("Player Career Chess Full Profile");
+                yield return null;
                 Click("Show Career Combatant Base");
                 InvokeRegionalCup(view, "ExitPracticeMatch");
                 Require(!Visible("Career Combatant Sheet") && Visible("Resume Player Career Chess") &&
@@ -203,6 +216,7 @@ namespace ESportsClub.Editor
                 InvokeRegionalCup(view, "ExitPracticeMatch");
                 Require(!Visible("Resume Player Career Chess") && Visible("Player Career Chess Results"),
                     "Back must return to battle results before showing points.");
+                yield return null;
                 Click("Finish Player Career Chess Encounter");
                 Require(File.ReadAllText(file) == savedBattle, "Reviewing a result must not reroll or confirm ladder rewards.");
                 Require(Visible("Original Player Career Ladder Result"), "The fully automatic board must finish to the original ladder receipt.");
@@ -225,6 +239,7 @@ namespace ESportsClub.Editor
                 Require(Value<int>("Stamina") == initialStamina - 10 && Mathf.Approximately(Value<float>("Stress"), initialStress + 10)
                     && Value<int>("LadderScore") == 2000 && ValueWithArg<float>("AccumulatedExperience", 0) == initialExperience,
                     "The terminal board must charge resources once and keep payout pending confirmation.");
+                yield return null;
                 Click("Return From Saved Ladder");
                 Require(Visible("Continue Player Career"), "An unclaimed receipt must be able to leave for the menu.");
                 Click("Continue Player Career");
@@ -239,6 +254,7 @@ namespace ESportsClub.Editor
                         "Escape must restore the unclaimed receipt after a failed payout.");
                     Click("Confirm Player Career Ladder Result");
                 }
+                yield return null;
                 Click("Retry Player Career Ladder Save");
                 Require(Value<int>("LadderScore") == 2000 + points && Value<int>("Money") == initialMoney &&
                     ValueWithArg<float>("AccumulatedExperience", 0) == initialExperience + (won ? 1 : 0) &&
@@ -251,6 +267,7 @@ namespace ESportsClub.Editor
                     !Visible("Player Career Ladder Control Automatic") &&
                     host.GetComponentsInChildren<Text>().Any(label => label.text.Contains("本局行动力 -10，压力 +10")),
                     "A committed receipt must show the actual cost and replace encounter controls.");
+                yield return null;
                 Click("Continue Player Career Ladder Training");
                 Require(Visible("Original Player Career Evening Ladder") && File.ReadAllText(file) == confirmed,
                     "Playing again must first show goals without charging or selecting another hero.");
@@ -283,6 +300,7 @@ namespace ESportsClub.Editor
                     Followup(restarted);
                 Require(restarted.Capture().ActivePiece?.Participant.IsManual == true && restarted.GetLegalMoves().Count > 0,
                     "The resumption fixture must reach a manual turn with legal moves.");
+                yield return null;
                 var originalView = MoveAfterRotation(restarted);
                 var storedFrame = restarted.Capture();
                 var targets = restarted.GetLegalAttackTargets().ToArray();
@@ -291,12 +309,14 @@ namespace ESportsClub.Editor
                 using (File.Open(file + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
                 {
                     Click("Save Player Career Chess Progress");
+                    yield return null;
                     Click("Cancel Player Career Ladder Save");
                     Require(Visible("Original Player Career Chess") && restarted.CanUndoMove &&
                         ReferenceEquals(restarted, ReadRegionalCup(ReadRegionalCup(view, "eveningLadder"), "board")) &&
                         File.ReadAllText(file) == beforeMoveSave, "Cancel must resume the same board with undo intact.");
                     Click("Save Player Career Chess Progress");
                 }
+                yield return null;
                 Click("Retry Player Career Ladder Save");
                 string duringBattle = File.ReadAllText(file);
                 Require(duringBattle.Contains("\"replayVersion\":1") && !Visible("Original Player Career Chess") &&
@@ -328,11 +348,14 @@ namespace ESportsClub.Editor
                 Require(host.GetComponentsInChildren<Text>().Any(item => item.text == "遭遇战已暂停") &&
                     !host.GetComponentsInChildren<Button>().Single(item => item.name == "Save Player Career Chess Progress").IsInteractable(),
                     "Inspecting a resumed battle must block saving behind the overlay.");
+                yield return null;
                 Click("Player Career Chess Full Profile");
+                yield return null;
                 Click("Switch Career Combatant Team");
                 Require(Visible("Champion Effects Summary") &&
                     host.GetComponentsInChildren<Text>().Any(item => item.name == "Career Combatant Identity" &&
                         item.text.StartsWith("敌方 · ")), "The restored board must expose the opponent's live effects.");
+                yield return null;
                 Click("Inspect Career Combatant");
                 var profile = host.GetComponentsInChildren<RectTransform>().Single(item => item.name == "Chess Player Profile");
                 string ProfileText(string path) => profile.Find(path).GetComponent<Text>().text;
@@ -342,11 +365,13 @@ namespace ESportsClub.Editor
                     ProfileText("RolePanel/Exp") == "?" && ProfileText("RolePanel/Level") == opponent.Participant.Combat.RoleLevel.ToString() &&
                     ProfileText("AbilityPanel/Ability/txt_abilityName5").StartsWith("判断("),
                     "A ladder opponent must show role level and abilities without revealing identity, team or XP.");
+                yield return null;
                 Click("Switch Chess Player Team");
                 Require(ProfileText("RolePanel/Player Career Coach Scout Nickname") == Value<string>("PlayerNickname") &&
                     ProfileText("RolePanel/Exp").EndsWith(" EXP"), "Switching teams must restore the player's own profile.");
                 var firstHero = profile.Find("HeroPanel/Scroll/Viewport/HeroPool").Cast<Transform>()
                     .First(row => row.gameObject.activeInHierarchy);
+                yield return null;
                 Click(firstHero.name);
                 Require(ProfileText("Chess Player Skill Hint/ContentName/Name") == firstHero.Find("HeroIcon/Name").GetComponent<Text>().text &&
                     ProfileText("Chess Player Skill Hint/ContentDesc/Desc").Contains("★"), "A ladder hero must expose learned skills.");
@@ -354,11 +379,13 @@ namespace ESportsClub.Editor
                     .Find("hero_details/Name").GetComponent<Text>().text;
                 var learnedRows = firstHero.parent.Cast<Transform>().Where(row => row.gameObject.activeInHierarchy).ToArray();
                 string learnedHint = ProfileText("Chess Player Skill Hint/ContentDesc/Desc");
+                yield return null;
                 Click(firstHero.name);
                 Require(PoolHeroName() == firstHero.Find("HeroIcon/Name").GetComponent<Text>().text &&
                     !Visible("Champion Effects Summary"), "The second click must inspect the selected hero's base profile.");
                 if (learnedRows.Length > 1)
                 {
+                    yield return null;
                     Click("Next Career Catalog Hero");
                     Require(PoolHeroName() == learnedRows[1].Find("HeroIcon/Name").GetComponent<Text>().text,
                         "Hero details must page through this player's learned pool in list order.");
@@ -367,15 +394,19 @@ namespace ESportsClub.Editor
                 Require(!Visible("Career Hero Catalog") && Visible("Chess Player Profile") &&
                     ProfileText("Chess Player Skill Hint/ContentDesc/Desc") == learnedHint,
                     "Escape must return to the same skill preview, not the match or another player.");
+                yield return null;
                 Click("Show Chess Player Talents");
                 Require(ProfileText("Chess Player Skill Hint/ContentDesc/Desc") == "本局无法使用" &&
                     Visible("Chess Player Talent 5004") && !Visible("Aim Chess Player Talent"),
                     "Legacy talents must not be remapped to a released cast by the player sheet.");
+                yield return null;
                 Click("Show Chess Player Hero");
+                yield return null;
                 Click("Back from Career Hero Catalog");
                 Require(Visible("Toggle Chess Hero Pool") && resumed.CanUndoMove &&
                     File.ReadAllText(file) == duringBattle && PieceState(resumed.Capture()).SequenceEqual(PieceState(resumedFrame)),
                     "Browsing a resumed battle must leave the saved move and its undo intact.");
+                yield return null;
                 Click("Toggle Chess Hero Pool");
                 string PoolPage() => host.GetComponentsInChildren<Text>().Single(item => item.name == "Chess Pool Page").text;
                 string PoolSkill() => host.GetComponentsInChildren<Button>().Single(item => item.name == "Chess Pool Row 0")
@@ -383,6 +414,7 @@ namespace ESportsClub.Editor
                 const string poolHint = "左键技巧 · 右键英雄资料";
                 Require(PoolPage().StartsWith(poolHint) && PoolSkill().Contains("★"),
                     "The resumed fighter must have a localized hero pool with stars.");
+                yield return null;
                 if (host.GetComponentsInChildren<Button>().Single(item => item.name == "Next Chess Pool").IsInteractable())
                     Click("Next Chess Pool");
                 string listPage = PoolPage(), bestSkill = PoolSkill();
@@ -395,6 +427,7 @@ namespace ESportsClub.Editor
                 Require(!Visible("Career Hero Catalog") && PoolPage() == listPage && PoolSkill() == bestSkill &&
                     resumed.CanUndoMove && File.ReadAllText(file) == duringBattle,
                     "Escape after right-click must return directly to the same list with undo intact.");
+                yield return null;
                 Click("Chess Pool Row 0");
                 var poolEntries = RegionalCupItems(InvokeRegionalCup(Career(), "ChessHeroPool", resumedFrame.ActivePiece.Participant.MemberId, true));
                 int poolOffset = listPage.StartsWith(poolHint + "  1/") ? 0 : 4;
@@ -411,16 +444,20 @@ namespace ESportsClub.Editor
                         "Hero-specific skills must precede general skills, retaining star order within each group.");
                 }
                 string skillPage = PoolPage(), selectedSkill = PoolSkill();
+                yield return null;
                 Click("Chess Pool Row 0");
                 Require(selectedSkill.StartsWith(PoolHeroName() + "   ", StringComparison.Ordinal),
                     "A skill row must open its own hero, even on a later pool page.");
+                yield return null;
                 Click("Back from Career Hero Catalog");
                 Require(!Visible("Career Hero Catalog") && PoolPage() == skillPage && PoolSkill() == selectedSkill &&
                     resumed.CanUndoMove && File.ReadAllText(file) == duringBattle &&
                     PieceState(resumed.Capture()).SequenceEqual(PieceState(resumedFrame)),
                     "Returning to skills must preserve the board, checkpoint and move undo.");
+                yield return null;
                 Click("Toggle Chess Hero Pool");
                 Require(PoolPage() == listPage && PoolSkill() == bestSkill, "Back must restore the same pool page.");
+                yield return null;
                 Click("Toggle Chess Talents");
                 var fighter = resumedFrame.ActivePiece.Participant;
                 var held = RegionalCupItems(InvokeRegionalCup(Career(), "ChessOwnedTalents", fighter.MemberId, true));
@@ -438,10 +475,12 @@ namespace ESportsClub.Editor
                 Require(PoolPage().StartsWith("持有的比赛天赋  1/") &&
                     !host.GetComponentsInChildren<Button>().Any(button => button.name == "Chess Pool Row 0"),
                     "Anonymous ladder opponents must open their own talent list without stale hero rows.");
+                yield return null;
                 Click("Toggle Chess Hero Pool");
                 Require(PoolPage().StartsWith(poolHint + "  1/") && PoolSkill().Contains("★"),
                     "Switching teams must load the anonymous opponent's own skill list.");
                 Click("Switch Player Career Chess Team");
+                yield return null;
                 Click("Toggle Chess Hero Pool");
                 Require(File.ReadAllText(file) == duringBattle && resumed.CanUndoMove &&
                     PieceState(resumed.Capture()).SequenceEqual(PieceState(resumedFrame)),
@@ -454,23 +493,35 @@ namespace ESportsClub.Editor
                         item.text.StartsWith("局内金币")) && resumed.CanUndoMove,
                     "New ladder saves must restore hero links, gold and skill matchups after moving.");
                 object oldAttempt = ReadRegionalCup(Career(), "ActiveLadderAttempt");
-                oldAttempt.GetType().GetField("relationRules").SetValue(oldAttempt, 3);
-                var prior = (LegacyCareerChessBoard)InvokeRegionalCup(Career(), "BuildLadderBoard", oldAttempt, null, null);
-                // Record with the old rules from the start. A new journal must never be relabelled as an old one.
-                for (int step = 0; step < 1000 && !prior.IsComplete && prior.LastAttack == null; step++)
+                Require((int)ReadRegionalCup(oldAttempt, "relationRules") == 5 && (bool)ReadRegionalCup(resumed, "originalDuties"),
+                    "New encounters must resume the same duty rules after a manual move.");
+                var previous = CheckPreviousBattle(4);
+                Require((bool)ReadRegionalCup(previous, "SkillMatchupsEnabled") &&
+                    !(bool)ReadRegionalCup(previous, "originalDuties"),
+                    "Version 4 must retain skill matchups and its previous targeting and deployment.");
+                var prior = CheckPreviousBattle(3);
+                LegacyCareerChessBoard CheckPreviousBattle(int version)
                 {
-                    if (prior.Capture().ActivePiece == null)
-                        prior.Advance(.25f);
-                    else
-                        prior.TryAutoTurn();
-                }
-                if (!prior.IsComplete && prior.LastAttack != null)
-                {
-                    var priorCommands = InvokeRegionalCup(prior, "CaptureCommands");
-                    var restored = (LegacyCareerChessBoard)InvokeRegionalCup(Career(), "BuildLadderBoard", oldAttempt, priorCommands, null);
-                    Require(restored != null && restored.LastAttack?.Damage == prior.LastAttack.Damage &&
-                        PieceState(prior.Capture()).SequenceEqual(PieceState(restored.Capture())),
-                        "Reload the previous rules' first hit without changing deaths, positions or health.");
+                    oldAttempt.GetType().GetField("relationRules").SetValue(oldAttempt, version);
+                    var earlier = (LegacyCareerChessBoard)InvokeRegionalCup(Career(), "BuildLadderBoard", oldAttempt, null, null);
+                    // Record with the old rules from the start. A new journal must never be relabelled as an old one.
+                    for (int step = 0; step < 1000 && !earlier.IsComplete && earlier.LastAttack == null; step++)
+                    {
+                        if (earlier.Capture().ActivePiece == null)
+                            earlier.Advance(.25f);
+                        else
+                            earlier.TryAutoTurn();
+                    }
+                    if (!earlier.IsComplete && earlier.LastAttack != null)
+                    {
+                        var priorCommands = InvokeRegionalCup(earlier, "CaptureCommands");
+                        var restored = (LegacyCareerChessBoard)InvokeRegionalCup(Career(), "BuildLadderBoard", oldAttempt, priorCommands, null);
+                        Require(restored != null && restored.LastAttack?.Damage == earlier.LastAttack.Damage &&
+                            PieceState(earlier.Capture()).SequenceEqual(PieceState(restored.Capture())),
+                            "Reload the previous rules' first hit without changing deaths, positions or health.");
+                    }
+                    Require(earlier.LastAttack != null, $"The version {version} fixture must reach an actual hit.");
+                    return earlier;
                 }
                 var supportAttack = LegacyCareerChessCombatStats.LoadOriginal(4, 1, 401, 0, 0);
                 var magicBurst = LegacyCareerChessCombatStats.LoadOriginal(1, 1, 102, 0, 0);
@@ -543,6 +594,7 @@ namespace ESportsClub.Editor
                     host.GetComponentsInChildren<Text>().Any(text => text.name == zoneHint && text.text.Contains("Red: tower range.")) &&
                     host.GetComponentsInChildren<Text>().Any(text => text.name == retreat + " Hint" &&
                         text.text.Contains("costs ladder points")), "The saved turn must retain the retreat choice in English.");
+                yield return null;
                 Click(retreat);
                 Require(Visible("Player Career Chess Results") && Value<bool>("PendingLadderRetreat") &&
                     host.GetComponentsInChildren<Button>().Single(item => item.name == "Finish Player Career Chess Encounter")
@@ -706,7 +758,7 @@ namespace ESportsClub.Editor
                         var hits = new List<RaycastResult>();
                         EventSystem.current.RaycastAll(pointer, hits);
                         Require(hits.Count > 0 && hits[0].gameObject.GetComponentInParent<Button>() == button,
-                            "A real raycast must reach " + name);
+                            "A real raycast must reach " + name + ", got " + (hits.Count > 0 ? hits[0].gameObject.name : "none"));
                         ExecuteEvents.Execute(button.gameObject, pointer, ExecuteEvents.pointerClickHandler);
                     }
                     else

@@ -265,7 +265,8 @@ namespace ESportsClub.Editor
                 Require(Read<bool>(career, "IsNoonFreeTime") && Read<int>(career, "Money") == beforeMoney &&
                     (int)Invoke(career, "OutingTrait", 0) == 0, "Leaving the netbar must have no charge or trait reward.");
 
-                VerifyOutings();
+                foreach (var frame in VerifyOutings())
+                    yield return frame;
                 VerifyEveningOuting();
                 File.WriteAllText(path, noon);
                 career = Reload();
@@ -300,15 +301,18 @@ namespace ESportsClub.Editor
                     "Hide restaurant and evening pins on the noon city map.");
                 CheckMapSite(4, "城市赛场", "icon_chenshisaichang2", background: "bg_yuan4");
                 CheckMapSite(8, "购物广场", "icon_shangchen2", district: true);
+                yield return null;
                 Click("Career Map Site 8");
                 Require(Artwork() == "map_shangcheng", "Browsing the mall must not enter the bookstore.");
                 CheckMapSite(14, "闲适书馆", "icon_book");
                 Click("Open Free Time Social");
                 Require(!(bool)Invoke(travel, "NavigateMap"), "Do not exit the district behind the phone.");
+                yield return null;
                 Click("Close Player Career Social");
                 Require(Artwork() == "map_shangcheng" && File.ReadAllText(path) == beforeMap,
                     "Reading social history on the district map must preserve the route and save.");
                 Click("Back to Free Time Map");
+                yield return null;
                 TravelTo("战队基地");
                 Require(Artwork() == "map_jidi", "The base must have its own district map.");
                 PlayerPrefs.SetInt(languageKey, 1);
@@ -332,6 +336,7 @@ namespace ESportsClub.Editor
                     yield return null;
                 }
                 PlayerPrefs.SetInt(languageKey, 1);
+                yield return null;
                 Click("Open Career Restaurant Shop");
                 yield return null;
                 string ShopText(string label) => testCanvas.GetComponentsInChildren<Text>().Single(t => t.name == label).text;
@@ -340,6 +345,7 @@ namespace ESportsClub.Editor
                     ShopText("Career Food Details").Contains("Stress -45") && ShopText("Career Goods Quantity") == "1/3" &&
                     ShopText("Career Goods Title").Contains($"Funds {beforeMoney}G"),
                     "Reopening a restaurant in English must preserve the current funds and original item.");
+                yield return null;
                 Click("Increase Career Goods Quantity");
                 Click("Increase Career Goods Quantity");
                 Click("Confirm Career Goods");
@@ -347,10 +353,12 @@ namespace ESportsClub.Editor
                     "An unconfirmed purchase must show the full price and leave the bag unchanged.");
                 Require(ShopText("Career Store Question") == "Buy Deluxe lunch box ×3 for 300G?" &&
                     !Shown("Career Goods Bag Tab"), "The purchase dialogue must show the quantity and full price and block the bag.");
+                yield return null;
                 Click("Cancel Career Goods Confirmation");
                 Require(!Shown("Career Store Confirmation") && ShopText("Career Goods Quantity") == "3/3" &&
                     Read<int>(career, "Money") == beforeMoney && (int)Invoke(career, "FoodStock", 2) == 3,
                     "Cancel must preserve the order without spending money or reducing stock.");
+                yield return null;
                 Click("Confirm Career Goods");
                 yield return null;
                 Click("Confirm Career Goods");
@@ -364,6 +372,7 @@ namespace ESportsClub.Editor
                 Click("Career Bag Tools Tab");
                 Require(ShopText("Text_NoGood") == "No tools." && !canvas.GetComponentsInChildren<Button>().Any(b => b.name == "Use Career Food"),
                     "The tools tab must not reuse a food selection.");
+                yield return null;
                 Click("Career Bag Food Tab");
                 string beforeChoosing = File.ReadAllText(path);
                 SubmitFoodButton("Use Career Food");
@@ -393,6 +402,7 @@ namespace ESportsClub.Editor
                     "Browsing recipients must neither save nor allow switching the underlying bag.");
                 Require((bool)Invoke(travel, "TryBack") && (int)Invoke(career, "FoodCount", 2) == 3,
                     "Backing out of the picker must keep the bag open without using the food.");
+                yield return null;
                 Click("Use Career Food");
                 ExecuteEvents.Execute(diners.Single(b => b.name == "Career Food Recipient 2").gameObject,
                     new PointerEventData(EventSystem.current), ExecuteEvents.pointerEnterHandler);
@@ -404,26 +414,34 @@ namespace ESportsClub.Editor
                     ShopText("Career Store Question").Contains("Deluxe lunch box") &&
                     EventSystem.current.currentSelectedGameObject?.GetComponent<Button>().navigation.selectOnDown?.name ==
                         "Cancel Career Goods Confirmation", "Submit must keep the preview and offer a keyboard route to cancel.");
+                yield return null;
                 Click("Cancel Career Goods Confirmation");
+                yield return null;
                 Click("Use Career Food");
+                yield return null;
                 Click("Career Food Recipient 0");
                 string firstTarget = ((IReadOnlyList<int>)Invoke(career, "TeamMembers"))[0] == 0 ? "Use on yourself" : "Give to ";
                 Require(ShopText("Career Food Details").Contains(firstTarget) && ShopText("Career Food Details").Contains("Current spirit"),
                     "The gift preview must name its recipient and current condition.");
+                yield return null;
                 Click("Cancel Career Goods Confirmation");
                 yield return null;
                 Require((int)Invoke(career, "FoodCount", 2) == 3 && File.ReadAllText(path) == beforeChoosing &&
                     EventSystem.current.currentSelectedGameObject?.name == "Use Career Food",
                     "Cancelling a gift must return focus to the bag without spending an item or saving.");
+                yield return null;
                 Click("Close Career Goods");
                 Require(ShopText("Career Food Details") == "Sold out.", "The bag must return to its parent shop without reopening a sold-out store.");
                 PlayerPrefs.SetInt(languageKey, 0);
+                yield return null;
                 Click("Career Goods Sell Tab");
                 yield return null;
                 Click("Increase Career Goods Quantity");
                 Click("Career Goods Bag Tab");
+                yield return null;
                 Click("Close Career Goods");
                 Require(ShopText("Career Goods Quantity") == "2/3", "Returning from the bag must preserve the sale quantity.");
+                yield return null;
                 Click("Decrease Career Goods Quantity");
                 Require(ShopText("Career Food Name") == "销魂盒饭精英版" &&
                     ShopText("Career Food Details").Contains("回收价 50G"), "The sale must restore Chinese and half price.");
@@ -450,13 +468,16 @@ namespace ESportsClub.Editor
                 Invoke(travel, "Show", career);
                 yield return null;
                 Click("Back to Free Time Map");
+                yield return null;
                 Click("Career Map Site 9");
                 yield return null;
                 CheckMapSite(10, "辣出火火锅店", "icon_huoguo");
+                yield return null;
                 Click("Career Map Site 10");
                 yield return null;
                 Require(Artwork() == "hotpot" && !Shown("Career Map Site 10") && File.ReadAllText(path) == noon,
                     "Visiting the hot pot restaurant must clear all pins and leave lunch unpaid.");
+                yield return null;
                 Click("Enter Free Time Activity");
                 yield return null;
                 for (int line = 0; line < 5; line++)
@@ -464,6 +485,7 @@ namespace ESportsClub.Editor
                     Click("Advance Free Time Dialogue");
                     yield return null;
                 }
+                yield return null;
                 Click("Order Career Lunch");
                 Require(orders == 1 && !Pass("TryDine", hotPot), "An original order from the scene can consume the free slot only once.");
                 career = Reload();
@@ -585,34 +607,46 @@ namespace ESportsClub.Editor
                     Invoke(view, "OpenSlot", slot);
                     yield return null;
                     Click("Open Player Career Free Time");
+                    yield return null;
                     Click("Back to Free Time Map");
                     yield return null;
                     Require(!Shown("Career Map Site 6") && !Shown("Career Map Site 9"), "Hide noon pins after lunch.");
                     CheckMapSite(1, "Late-night bar", "icon_jiuba2");
+                    yield return null;
                     Click("Career Map Site 13");
                     CheckMapSite(2, "Training room", "icon_xunlianshi2");
+                    yield return null;
                     Click("Career Map Site 2");
                     string room = ShopText("Free Time Location");
                     Require(room.Contains("Training room") && !Shown("Career Map Site 2"), "Enter the actual training room.");
+                    yield return null;
                     Click("Enter Free Time Activity");
                     yield return null;
                     Click("Player Career Coach Choice 1");
                     Require(ShopText("Player Career Coach Dialogue Line") == "Let's study CrazyPink today.",
                         "Name the coach's roster independently of the calendar qualifier.");
+                    yield return null;
                     Click("Advance Player Career Coach Dialogue");
                     Require(ShopText("Player Career Coach Dialogue Line") == "They're tough. We need to be ready.",
                         "The coach must not promise a qualification reward for every fixture.");
+                    yield return null;
                     Click("Advance Player Career Coach Dialogue");
+                    yield return null;
                     Click("Advance Player Career Coach Dialogue");
                     yield return null;
                     Require(ShopText("Player Career Coach Scout Club") == "CrazyPink", "The preview must match the coach's dialogue.");
+                    yield return null;
                     Click("Close Player Career Coach Scout");
+                    yield return null;
                     Click("Advance Player Career Coach Dialogue");
                     Require(ShopText("Free Time Location") == room, "Finish the coach's last line back in the training room.");
+                    yield return null;
                     Click("Back to Free Time Map");
                     CheckMapSite(2, "Training room", "icon_xunlianshi2", current: true);
                     Click("Exit Career Free Time");
+                    yield return null;
                     Click("Open Player Career Evening Coach");
+                    yield return null;
                     Click("Player Career Coach Choice 5");
                     Require(!Shown("Career Free Time") && Shown("Open Player Career Free Time") &&
                         File.ReadAllText(path) == eveningSave, "Direct coach visits must return to the schedule without spending a turn.");
@@ -628,8 +662,10 @@ namespace ESportsClub.Editor
                     var card = Read<Transform>(travel, "matchCard");
                     string LabelAt(string child) => card.Find(child).GetComponent<Text>().text;
                     string location = ShopText("Free Time Location");
+                    int visitedSite = Read<int>(Read<object>(travel, "selected"), "id");
                     if (!finalMatch)
                     {
+                        yield return null;
                         Click("Open Career Hero Catalog");
                         yield return null;
                         var catalog = Read<object>(travel, "catalog");
@@ -638,6 +674,7 @@ namespace ESportsClub.Editor
                         string Detail(string node) => sheet.Find(node).GetComponent<Text>().text;
                         Require(pool.Find("Detail/Text").GetComponent<Text>().text == "全部英雄  ·  30" &&
                             !(bool)Invoke(travel, "NavigateMap"), "Open the whole career catalog and block map navigation.");
+                        yield return null;
                         Click("Career Hero Filter 2");
                         yield return null;
                         Require(Read<List<int>>(catalog, "filtered").SequenceEqual(new[] { 1, 2, 11, 12, 13, 14, 15, 16, 17, 18, 30 }) &&
@@ -651,7 +688,9 @@ namespace ESportsClub.Editor
                             previewWindow.Find("Major/Double/Item (1)/Image/Value").GetComponent<Text>().text == "6" &&
                             previewWindow.GetComponentsInChildren<Graphic>(true).All(graphic => !graphic.raycastTarget),
                             "The original hover window must show both roles and pass through pointer input.");
+                        yield return null;
                         ClickButton(hero, PointerEventData.InputButton.Right);
+                        yield return null;
                         Require(!previewWindow.gameObject.activeSelf &&
                             previewWindow.Find("bg/Move/Move").GetComponent<Text>().text == Detail("Bg/Move/MoveAbility") &&
                             previewWindow.Find("bg/OutPut/OffenseAbility").GetComponent<Text>().text == Detail("Bg/OutPut/OffenseAbility"),
@@ -663,17 +702,21 @@ namespace ESportsClub.Editor
                             Read<List<Transform>>(catalog, "economy")[0].GetComponent<Text>().text.Contains("1000 金币"),
                             "Right-click opens the raw growth, role score and both bonus schedules.");
                         var ally = Read<List<Transform>>(catalog, "links")[0].Find("Icon").GetComponent<Button>();
+                        yield return null;
                         ClickButton(ally, PointerEventData.InputButton.Left);
                         Require(Detail("Name") != "克里夫" && !sheet.Find("BtnChangeHero").gameObject.activeSelf &&
                             (bool)Invoke(travel, "TryBack") && Detail("Name") == "克里夫",
                             "Inspect a linked hero outside the filter and return to the original detail.");
+                            yield return null;
                         Invoke(catalog, "Shortcut", KeyCode.LeftArrow);
                         Require(!Read<Button>(catalog, "previous").interactable && Read<int>(catalog, "selected") == 1,
                             "Stop at the first matching hero.");
                         Click("Next Career Catalog Hero");
+                        yield return null;
                         Invoke(catalog, "Shortcut", KeyCode.RightArrow);
                         Require(Read<int>(catalog, "selected") == 11 && Detail("BtnChangeHero/Text (1)") == "3 / 11",
                             "Both paging methods must skip heroes outside the current filter.");
+                        yield return null;
                         Click("Back from Career Hero Catalog");
                         Require(pool.gameObject.activeInHierarchy && !Read<Button[]>(catalog, "filters")[2].interactable &&
                             (bool)Invoke(travel, "TryBack") && ShopText("Free Time Location") == location &&
@@ -682,18 +725,22 @@ namespace ESportsClub.Editor
                     Require(card.gameObject.activeInHierarchy && card.Find("Team/Icon").GetComponent<Image>().sprite != null &&
                         LabelAt("Team/Name") == team && LabelAt("Date/Days") == (finalMatch ? "10" : "1") &&
                         LabelAt("Date/Date") == (finalMatch ? "6月24日" : "4月15日"), "Show the next official match after reload.");
+                    yield return null;
                     Click("Open Career Next Match");
                     yield return null;
                     Require(ShopText("Player Career Coach Scout Nickname") == first &&
                         ShopText("Player Career Coach Scout Club") == team, "Start with the scheduled team's first player.");
+                    yield return null;
                     Click("Open Player Career Coach Scout Talents");
                     yield return null;
                     if (!finalMatch)
                         Require(canvas.GetComponentsInChildren<Text>().Any(label => label.text.Contains("消耗 50 精神")),
                             "JokerA's 30001 talent must show its combat cost.");
+                    yield return null;
                     Click("Next Player Career Coach Scout Member");
                     yield return null;
                     Require(ShopText("Player Career Coach Scout Nickname") != first, "Changing player must keep the roster open.");
+                    yield return null;
                     Click("Open Player Career Coach Scout Heroes");
                     yield return null;
                     var rosterView = Read<object>(travel, "scout");
@@ -702,6 +749,7 @@ namespace ESportsClub.Editor
                     Require(ShopText("Player Career Coach Scout Nickname") == first &&
                         Read<Transform>(rosterView, "talentPanel").gameObject.activeInHierarchy,
                         "Left and Space must restore the first player's talent list.");
+                    yield return null;
                     if (finalMatch)
                         Click("Close Player Career Coach Scout");
                     else
@@ -711,11 +759,17 @@ namespace ESportsClub.Editor
                         "Keep the selected map location.");
                     PlayerPrefs.SetInt(languageKey, 1);
                     Invoke(travel, "ReturnToLocation", career);
+                    var translatedSite = Read<object>(travel, "selected");
+                    string translatedLocation = ShopText("Free Time Location");
+                    Require(Read<int>(translatedSite, "id") == visitedSite &&
+                        translatedLocation.Contains(Read<string>(translatedSite, "DisplayName")) && translatedLocation != location,
+                        "Switching language must translate the current location without travelling.");
                     Require(LabelAt("Date/Text") == (finalMatch ? "days left" : "day left") &&
                         LabelAt("Date/Date") == (finalMatch ? "Jun 24" : "Apr 15") && LabelAt("Team/Text") == "Scout",
                         "Use English month names and countdown agreement.");
                     if (!finalMatch)
                     {
+                        yield return null;
                         Click("Open Career Hero Catalog");
                         yield return null;
                         var catalog = Read<object>(travel, "catalog");
@@ -724,6 +778,7 @@ namespace ESportsClub.Editor
                         Require(help.gameObject.activeInHierarchy && help.Find("Bg/Title").GetComponent<Text>().text == "Skill matchups" &&
                             help.Find("Panel (1)/Text (6)").GetComponent<Text>().text.Contains("10% less") &&
                             (bool)Invoke(travel, "TryBack"), "H must open the English skill diagram above the catalog.");
+                        yield return null;
                         Click("Career Catalog Hero 1");
                         var sheet = Read<Transform>(catalog, "detail");
                         Require(sheet.Find("Name").GetComponent<Text>().text == "Kliffe" &&
@@ -731,6 +786,7 @@ namespace ESportsClub.Editor
                             (bool)Invoke(travel, "TryBack") && (bool)Invoke(travel, "TryBack") &&
                             File.ReadAllText(path) == before, "Reopen unfiltered in English without altering the save.");
                     }
+                    yield return null;
                     Click("Open Career Status");
                     yield return null;
                     var statusRoot = Read<GameObject>(rosterView, "statusPanel").transform.Find("StatusPanel");
@@ -759,9 +815,12 @@ namespace ESportsClub.Editor
                     Invoke(rosterView, "Shortcut", KeyCode.RightArrow);
                     Require((bool)Invoke(travel, "TryBack") && statusRoot.gameObject.activeInHierarchy &&
                         !Read<bool>(rosterView, "Listing"), "Return directly to status after cycling members.");
+                    yield return null;
                     Click("Close Career Status");
-                    Require(!Read<bool>(rosterView, "IsOpen") && ShopText("Free Time Location") == location,
+                    Require(!Read<bool>(rosterView, "IsOpen") && ShopText("Free Time Location") == translatedLocation &&
+                        Read<int>(Read<object>(travel, "selected"), "id") == visitedSite,
                         "Status preserves the visited scene.");
+                    yield return null;
                     Click("Open Career Home Team");
                     yield return null;
                     var lineup = (IReadOnlyList<int>)Invoke(career, "TeamMembers");
@@ -774,6 +833,7 @@ namespace ESportsClub.Editor
                     yield return null;
                     Require(Read<int>(rosterView, "CurrentMemberId") == lineup[lineup.Count - 1],
                         "Wrap from the first card to the last reserve.");
+                    yield return null;
                     Click("Career Team Card " + lineup[lineup.Count - 1]);
                     Require(!Read<bool>(rosterView, "Listing") && (bool)Invoke(travel, "TryBack") &&
                         cards[lineup.Count - 1].transform.Find("Select").gameObject.activeInHierarchy,
@@ -801,13 +861,16 @@ namespace ESportsClub.Editor
                     }
                     Require(visited.SetEquals(lineup) && Read<int>(rosterView, "CurrentMemberId") == 0,
                         "Cycle through the saved roster including reserves.");
+                    yield return null;
                     Click("Close Player Career Coach Scout");
+                    yield return null;
                     Click("Close Career Team List");
                     Require(!Read<bool>(rosterView, "IsOpen"), "Back from the team list must restore the map.");
                     PlayerPrefs.SetInt(languageKey, 0);
                     Invoke(travel, "ReturnToLocation", career);
                     yield return null;
-                    Require(File.ReadAllText(path) == before, "Scouting must not change the saved career.");
+                    Require(ShopText("Free Time Location") == location && File.ReadAllText(path) == before,
+                        "Scouting must restore the Chinese location and leave the saved career intact.");
                 }
 
                 void OpenMorning(int dayNumber, string firstLine)
@@ -869,7 +932,7 @@ namespace ESportsClub.Editor
 
                 bool HasOutingChoice() => Read<string[]>(Read<object>(career, "Node"), "choices") is { Length: > 0 };
 
-                void VerifyOutings()
+                IEnumerable VerifyOutings()
                 {
                     foreach (var (site, trait, cost) in new[] { (6, 0, 0), (7, 4, 0), (14, 1, 50), (15, 2, 50), (16, 3, 50) })
                     {
@@ -925,6 +988,7 @@ namespace ESportsClub.Editor
                             item.Find("Notice/Text").GetComponent<Text>().text == Read<string>(career, "OutingPost") &&
                             item.Find("Notice/Fans").GetComponent<Text>().text == $"+{added} 粉丝"),
                         "Reloaded bookstore dialogue must show the saved post and rolled fans in the story phone.");
+                    yield return null;
                     Click(HasOutingChoice() ? "Career Outing Choice 0" : "Advance Free Time Dialogue");
                     career = Reload();
                     Require(Read<IEnumerable>(career, "CareerSocialHistory").Cast<object>().Count() == count,
@@ -1116,42 +1180,55 @@ namespace ESportsClub.Editor
                         var roster = ((IReadOnlyList<int>)Invoke(career, "TeamMembers")).ToList();
                         if (target == 0)
                         {
+                            yield return null;
                             Click("Open Career Food Bag");
+                            yield return null;
                             Click("Use Career Food");
+                            yield return null;
                             Click("Career Food Recipient " + roster.IndexOf(target));
                             Require(ShopText("Career Food Details").Contains("自己食用") &&
                                 (bool)Invoke(travel, "TryBack") && (bool)Invoke(travel, "TryBack") &&
                                 (int)Invoke(career, "FoodCount", 1) == 1,
                                 "Cancel self-use from the general bag before entering status.");
+                            yield return null;
                             Click("Open Career Status");
+                            yield return null;
                             Click("Open Career Status Details");
+                            yield return null;
                             Click("Open Career Member Bag");
                         }
                         else
                         {
+                            yield return null;
                             Click("Open Career Home Team");
                             yield return null;
                             var home = Read<object>(travel, "scout");
                             int other = roster.First(id => id != target);
                             if (Read<int>(home, "CurrentMemberId") == target)
                                 Click("Career Team Card " + other);
+                            yield return null;
                             Click("Career Team Card " + target);
                             Require(Read<bool>(home, "Listing") && Read<int>(home, "CurrentMemberId") == target &&
                                 Read<Button>(home, "detail").GetComponentInChildren<Text>().text == "查看详情",
                                 "Selecting a different teammate must highlight the card without opening it.");
+                            yield return null;
                             Click("Open Career Team Details");
+                            yield return null;
                             Click("Open Player Career Coach Scout Talents");
+                            yield return null;
                             Click("Open Career Member Bag");
                         }
                         yield return null;
                         Require(ShopText("Career Food Name") == "特制静心滋补牛肉面" &&
                             ShopText("Career Food Details").Contains("精神 -20"), "The bag must show the actual noodle effects.");
+                        yield return null;
                         Click("Use Career Food");
                         yield return null;
                         if (target != 0)
                         {
                             Require((bool)Invoke(travel, "TryBack") && (int)Invoke(career, "FoodCount", 1) == 2,
                                 "Back cancels targeted use without spending food.");
+                            yield return null;
                             Click("Use Career Food");
                         }
                         yield return null;
@@ -1168,6 +1245,7 @@ namespace ESportsClub.Editor
                         if (target == teammate)
                         {
                             string savedBefore = File.ReadAllText(path);
+                            yield return null;
                             using (File.Open(path + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
                                 Click("Confirm Career Goods");
                             Require(ShopText("Career Store Question") == question + "\n保存失败，请重试。" &&
@@ -1182,6 +1260,7 @@ namespace ESportsClub.Editor
                             !Shown("Confirm Career Goods") && !Shown("Use Career Food") && Shown("Continue Career Food Result"),
                             "The result subtitle must report actual changes without a second confirm action.");
                         string committed = File.ReadAllText(path);
+                        yield return null;
                         if (target == 0)
                             Require((bool)Invoke(travel, "TryBack"), "Back must acknowledge self-use.");
                         else
@@ -1189,6 +1268,7 @@ namespace ESportsClub.Editor
                         Require(File.ReadAllText(path) == committed && !Shown("Career Store Confirmation") &&
                             ShopText("Career Food Name") == (target == 0 ? "销魂盒饭精英版" : "特制静心滋补牛肉面"),
                             "Return to the same stack or the next food after the last serving, without another save.");
+                        yield return null;
                         Click("Close Career Goods");
                         career = Reload();
                         Require(((float, float))Invoke(career, "FoodRecipientStats", target) == predicted,
@@ -1202,6 +1282,7 @@ namespace ESportsClub.Editor
                                 Read<Text>(home, "spirit").text == $"{stats.Spirit:0.#}/" &&
                                 Read<Text>(home, "stress").text == $"{stats.Stress:0.#}/",
                                 "Return to the same teammate and tab with the reloaded condition.");
+                            yield return null;
                             Click("Close Player Career Coach Scout");
                             Require(Read<bool>(home, "Listing") && Read<int>(home, "CurrentMemberId") == target &&
                                 (bool)Invoke(travel, "TryBack") && !Read<bool>(home, "IsOpen"),
@@ -1209,6 +1290,7 @@ namespace ESportsClub.Editor
                         }
                         else
                         {
+                            yield return null;
                             Click("Close Player Career Coach Scout");
                             var selfPanel = Read<GameObject>(Read<object>(travel, "scout"), "statusPanel").transform.Find("StatusPanel");
                             var selfStats = ((float Stress, float Spirit))Invoke(career, "FoodRecipientStats", 0);
@@ -1216,6 +1298,7 @@ namespace ESportsClub.Editor
                                 selfPanel.Find("SpiritLimit/SpiritLimit").GetComponent<Text>().text == $"{selfStats.Spirit:0.#}/" &&
                                 selfPanel.Find("StressLimit/StressLimit").GetComponent<Text>().text == $"{selfStats.Stress:0.#}/",
                                 "After eating, status must agree with the reloaded player's condition.");
+                            yield return null;
                             Click("Close Career Status");
                         }
                         Require((int)Invoke(career, "FoodCount", 1) == (target == 0 ? 0 : 1), "Each confirmed use must survive reload exactly once.");
@@ -1307,9 +1390,11 @@ namespace ESportsClub.Editor
                     foreach (var frame in MerchantDialogue())
                         yield return frame;
                     Require(!Shown("Career Training Plan Stock"), "A visitor below the trait requirement must hear the refusal.");
+                    yield return null;
                     Click("Advance Career Training Merchant");
                     Require(ShopText("Career Training Merchant Copy").Contains("智力提升到3级再来找我吧"),
                         "The refusal must resolve the trait placeholder and June level before leaving.");
+                    yield return null;
                     Click("Close Career Training Shop");
                     Invoke(travel, "Hide");
 
@@ -1365,6 +1450,7 @@ namespace ESportsClub.Editor
                     foreach (var frame in MerchantDialogue())
                         yield return frame;
                     PlayerPrefs.SetInt(languageKey, 1);
+                    yield return null;
                     Click("Advance Career Training Merchant");
                     yield return null;
                     Click("Select Career Training Offer 1");
@@ -1381,29 +1467,37 @@ namespace ESportsClub.Editor
                         "Cancel Career Goods Confirmation", "Keyboard submission must focus the plan payment and allow moving to Cancel.");
                     Require(Shown("Career Training Plan Stock") && Read<int>(career, "Money") == money,
                         "Confirmation must block tab shortcuts and must not charge.");
+                    yield return null;
                     Click("Cancel Career Goods Confirmation");
                     Invoke(counter, "StoreShortcut", KeyCode.S);
+                    yield return null;
                     Click("Increase Career Goods Quantity");
                     Require(ShopText("Career Food Details").Contains("Sell for 100G"), "Two lunch boxes must sell for 100G.");
                     Click("Confirm Career Goods");
                     Require(ShopText("Career Store Question") == "Sell Deluxe lunch box ×2 for 100G?",
                         "The sale must quote the proceeds, not the retail price.");
+                    yield return null;
                     Click("Cancel Career Goods Confirmation");
                     Invoke(counter, "StoreShortcut", KeyCode.U);
                     yield return null;
                     Click("Use Career Food");
                     yield return null;
                     Click("Career Food Recipient 0");
+                    yield return null;
                     Click("Confirm Career Goods");
                     Require(ShopText("Career Store Question").Contains("ate a deluxe lunch box.") &&
                         ShopText("Career Store Question").Contains("Stress") && ShopText("Career Store Question").Contains("Spirit"),
                         "The English result must name the meal and both condition values.");
                     SubmitFoodButton("Continue Career Food Result");
+                    yield return null;
                     Click("Close Career Goods");
                     Require(ShopText("Career Goods Quantity") == "2/2" && Read<int>(career, "Money") == money,
                         "One gift must reduce inventory without collecting the cancelled sale.");
+                    yield return null;
                     Click("Decrease Career Goods Quantity");
+                    yield return null;
                     Click("Confirm Career Goods");
+                    yield return null;
                     Click("Confirm Career Goods");
                     money += 50;
                     Require(ShopText("Career Goods Feedback") == "Sold." && Read<int>(career, "Money") == money &&
@@ -1411,16 +1505,20 @@ namespace ESportsClub.Editor
                         "The merchant pays half in gold without refilling the restaurant.");
                     Invoke(counter, "StoreShortcut", KeyCode.B);
                     Require(ShopText("Career Food Name") == support, "Returning to plans must keep the selected offer.");
+                    yield return null;
                     Click("Buy Career Training Plan");
+                    yield return null;
                     using (File.Open(path + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
                         Click("Buy Career Training Plan");
                     Require(ShopText("Career Store Question").Contains("Save failed") &&
                         ShopText("Career Goods Feedback").Contains("Save failed") && Read<int>(career, "Money") == money &&
                         !Pass("IsTrainingOfferSold", 12018), "A blocked write must leave the purchase pending and retryable.");
+                    yield return null;
                     Click("Buy Career Training Plan");
                     Require(ShopText("Career Goods Feedback") == $"Unlocked {support}." && !Shown("Select Career Training Offer 1") &&
                         ShopText("Career Goods Quantity") == "1" && ShopText("Career Food Name") == "Tank XP training 9",
                         "One retry must unlock the support plan and select only the remaining tank plan.");
+                    yield return null;
                     Click("Close Career Training Shop");
                     PlayerPrefs.SetInt(languageKey, 0);
                     Invoke(travel, "Hide");
@@ -1441,21 +1539,30 @@ namespace ESportsClub.Editor
                     Require(ShopText("Career Goods Title").Contains($"粉丝 {fans}") &&
                         ShopText("Career Food Details").Contains("50 粉丝") && !Pass("TrySellFood", 14, 2, 1),
                         "The night counter must distinguish fan costs from cash and close the noon bookstore.");
+                    yield return null;
                     Click("Select Career Training Offer 5");
+                    yield return null;
                     Click("Career Goods Sell Tab");
+                    yield return null;
                     Click("Confirm Career Goods");
+                    yield return null;
                     Click("Confirm Career Goods");
                     money += 50;
                     Require(Read<int>(career, "Money") == money - 6000 && Read<int>(career, "CareerFans") == fans &&
                         ShopText("Career Food Details") == "没有可出售的食品。", "Even at the bar a sale pays gold, never fans.");
+                    yield return null;
                     Click("Career Goods Buy Tab");
                     Require(ShopText("Career Food Name") == "粉丝驱动辅助训练3" &&
                         ShopText("Career Goods Quantity") == "6", "The bar must restore the sixth plan after selling.");
+                    yield return null;
                     Click("Select Career Training Offer 0");
+                    yield return null;
                     Click("Buy Career Training Plan");
                     Require(ShopText("Career Store Question").StartsWith("支付 4000 粉丝", StringComparison.Ordinal) &&
                         Read<int>(career, "CareerFans") == fans, "The bar must quote fans before charging them.");
+                    yield return null;
                     Click("Buy Career Training Plan");
+                    yield return null;
                     Click("Close Career Training Shop");
                     Invoke(travel, "Hide");
                     career = Reload();
@@ -1515,13 +1622,16 @@ namespace ESportsClub.Editor
                                 (supportPlan ? "Hero knowledge (Support)" : "战士英雄理解") &&
                             cost.Find("Value").GetComponent<Text>().text == (supportPlan ? "- 12" : "- 50"),
                             "The ascending card must quote the selected plan's repeat cost and available balance.");
+                        yield return null;
                         Click("Confirm Player Career Training Plan");
                         Invoke(training, "Show", career);
+                        yield return null;
                         Click("Return to Player Career Training Plan");
                         Invoke(training, "Show", career);
                         Require(planOrder.value == 1 && Highlighted() == plan && Read<int>(career, "CareerFans") == priorFans &&
                             (int)Invoke(career, "OutingTrait", 0) == priorTrait && Read<int>(career, "Stamina") == 90,
                             "Backing out before training must restore the highlighted plan and sort without a charge.");
+                        yield return null;
                         Click("Confirm Player Career Training Plan");
                         career = Reload();
                         Require(Read<int>(Read<object>(career, "ActiveCareerTrainingPlan"), "id") == plan,
@@ -1533,6 +1643,7 @@ namespace ESportsClub.Editor
                         Require(!Pass("ChooseTrainingHero", excluded) &&
                             !canvas.GetComponentsInChildren<Button>().Any(button => button.name == $"Select Player Career Training Hero {excluded}"),
                             "The hero chooser and model must both exclude other roles.");
+                        yield return null;
                         Click($"Select Player Career Training Hero {allowed}");
                         yield return null;
                         var chooser = Read<object>(training, "heroes");
@@ -1546,6 +1657,7 @@ namespace ESportsClub.Editor
                             slotButton.transform.Find("Item/Icon").GetComponent<Image>().sprite != null &&
                             visibleIds.SequenceEqual(Enumerable.Range(1, 60).Where(id => Pass("CanTrainHero", id))),
                             "The selected hero and delete mark must occupy the original active slot beside the eligible roster.");
+                        yield return null;
                         ClickButton(canvas.GetComponentsInChildren<Button>().Single(button =>
                             button.name == $"Select Player Career Training Hero {allowed}"), PointerEventData.InputButton.Right);
                         var sheet = Read<object>(chooser, "details");
@@ -1558,11 +1670,14 @@ namespace ESportsClub.Editor
                                 (supportPlan ? "Gold bonuses" : "金币加成") && (bool)Invoke(training, "TryBack") &&
                             Read<int>(chooser, "chosen") == allowed && File.ReadAllText(path) == pendingHero,
                             "Paging follows the paid role filter. Escape must restore the previous pick without writing.");
+                        yield return null;
                         Click("Remove Player Career Training Hero");
                         Require(!Shown("Confirm Player Career Training Hero") && !slotButton.IsInteractable() &&
                             slotButton.transform.Find("Lock").GetComponent<Image>().sprite.name == "icon_hero" &&
                             File.ReadAllText(path) == pendingHero, "Clearing the slot must restore the empty icon without charging.");
+                        yield return null;
                         Click($"Select Player Career Training Hero {allowed}");
+                        yield return null;
                         Click("Confirm Player Career Training Hero");
                         Invoke(training, "Hide");
                         int priorUnderstanding = (int)Invoke(career, "HeroUnderstanding", allowed);
@@ -1583,6 +1698,7 @@ namespace ESportsClub.Editor
                             ? "Support XP training 9\nStamina -90 (0 left)  ·  Integrity -12 (8 left at this level)"
                             : $"粉丝驱动战士训练3\n行动力 -90（剩余 0）  ·  粉丝 -50（剩余 {priorFans - 50}）") &&
                             File.ReadAllText(path) == beforeClaim, "Reopening must show only the paid charge and remaining balance.");
+                        yield return null;
                         Click("Confirm Player Career Training Result");
                         Invoke(training, "Hide");
                         Require(!Pass("SettleTraining"), "Claiming a paid training reward twice must be rejected.");
@@ -1689,6 +1805,7 @@ namespace ESportsClub.Editor
                         !row.Find("Notice").gameObject.activeSelf && SocialText("LevelChange/Text") == "升级到" &&
                         SocialText("LevelChange/LevelBg/Level") == "2" && SocialText("LevelChange/Title") == "社交新人",
                         "The social history must render the persisted interview upgrade at its original rank.");
+                    yield return null;
                     Click("Close Player Career Social");
                     Require(!feed.gameObject.activeInHierarchy && story.gameObject.activeSelf, "Back must return to the story.");
                     PlayerPrefs.SetInt(languageKey, 1);
@@ -1708,12 +1825,14 @@ namespace ESportsClub.Editor
                     Require(badge.image.sprite?.name == "bg_19" &&
                         Read<Text>(travel, "socialTitle").text == "Social\nNewcomer" &&
                         Read<Text>(travel, "socialLevel").text == "2", "Show the reloaded interview rank on the outing HUD.");
+                    yield return null;
                     Click("Open Free Time Social");
                     yield return null;
                     var savedRow = SocialFeed().content.GetChild(0);
                     Require(savedRow.Find("Time").GetComponent<Text>().text == line &&
                         savedRow.Find("LevelChange/Title").GetComponent<Text>().text == "Newcomer",
                         "The outing phone must show the same saved promotion as the schedule.");
+                    yield return null;
                     Click("Close Player Career Social");
                     Require(Shown("Open Free Time Social") && File.ReadAllText(path) == beforePhone,
                         "Returning to free time must not repeat the interview reward.");
@@ -1751,6 +1870,7 @@ namespace ESportsClub.Editor
                     Require(Shown("Career Relationships Empty") && !Shown("Career Contact 15") &&
                         !Shown("Travel to Career Contact") && (bool)Invoke(travel, "TryBack"),
                         "Do not show a visitor or a reward before establishing a relationship.");
+                    yield return null;
                     TravelTo("战队基地");
                     yield return null;
                     TravelTo("选手宿舍");
@@ -1785,6 +1905,7 @@ namespace ESportsClub.Editor
                                 At("Content/GetTalent/Text (1)") == "Shock Thrust" &&
                                 At("Content/GetTalent/Text (3)").Contains("Spirit cost 50") &&
                                 File.ReadAllText(path) == pendingRank, "The reloaded reward must be presented without a second grant.");
+                            yield return null;
                             Click("Advance Free Time Dialogue");
                             Require(Read<int>(career, "PendingRelationshipLevel") == 0,
                                 "Confirming the original reward must resume the visit.");
@@ -1826,6 +1947,7 @@ namespace ESportsClub.Editor
                     var coach = canvas.GetComponentsInChildren<Button>().Single(button =>
                         button.name.StartsWith("Talk to Career NPC ", StringComparison.Ordinal) &&
                         button.GetComponentInChildren<Text>().text == "赵峰");
+                    yield return null;
                     Click(coach.name);
                     Require(Read<bool>(career, "InNpcDialogue"), "The city arena must open the original coach scene.");
                     int steps = 0, choices = 0;
@@ -1904,16 +2026,18 @@ namespace ESportsClub.Editor
                     Require(options.Length >= 3 && options.Any(button => button.name == "Select Player Career Talent 10003") &&
                         options.Any(button => button.name == "Select Player Career Talent 30003"),
                         "The preparation interface must expose both earned talents alongside the starter.");
-                    VerifyTalentPairing(preparation, player, options.Single(button => button.name == "Select Player Career Talent 10003"));
+                    foreach (var frame in VerifyTalentPairing(preparation, player, options.Single(button => button.name == "Select Player Career Talent 10003")))
+                        yield return frame;
                     Invoke(preparation, "Hide");
                     Invoke(travel, "Hide");
                     Debug.Log("Original coach relationship passed: dated arena and dormitory visits, reloadable rewards, and original preparation with both NPC talents.");
 
                     VerifyOtherRelationships(final.Noon, checkpointType, calendarField);
-                    VerifyHighRankRewards(final.Noon, checkpointType, calendarField);
+                    foreach (var frame in VerifyHighRankRewards(final.Noon, checkpointType, calendarField))
+                        yield return frame;
                 }
 
-                void VerifyTalentPairing(object preparation, int player, Button option)
+                IEnumerable VerifyTalentPairing(object preparation, int player, Button option)
                 {
                     int Pick(int slot) => Read<int>(Invoke(career, "PracticePick", 0, slot), "HeroId");
                     string before = File.ReadAllText(path);
@@ -1921,6 +2045,7 @@ namespace ESportsClub.Editor
                         "The wrong class must still block direct equipping.");
                     ExecuteEvents.Execute(option.gameObject, new PointerEventData(EventSystem.current), ExecuteEvents.pointerEnterHandler);
                     int first = Read<int>(preparation, "previewOwner");
+                    yield return null;
                     Click("Cycle Career Talent Hero");
                     int owner = Read<int>(preparation, "previewOwner");
                     int outgoing = Pick(player), incoming = Pick(owner);
@@ -1940,6 +2065,7 @@ namespace ESportsClub.Editor
                         !Pass("TryEquipPracticePair", owner, player, incoming, outgoing, 10003) &&
                         !Pass("TryEquipPracticePair", player, owner, outgoing, incoming, int.MaxValue) &&
                         File.ReadAllText(path) == before, "Hover, paging and rejected swaps must leave the checkpoint untouched.");
+                    yield return null;
                     Click("Equip Career Talent Pair");
                     career = Reload();
                     Invoke(preparation, "Show", career);
@@ -1953,9 +2079,11 @@ namespace ESportsClub.Editor
                         !Read<Button>(preparation, "equipPair").interactable &&
                         !Pass("TryEquipPracticePair", player, owner, outgoing, incoming, 10003),
                         "A single confirmation must restore both heroes, the equipped reward and its highlight after reload.");
+                    yield return null;
                     Click("Remove Player Career Talent");
                     Invoke(preparation, "Show", career);
                     ExecuteEvents.Execute(option.gameObject, new PointerEventData(EventSystem.current), ExecuteEvents.pointerEnterHandler);
+                    yield return null;
                     Click("Equip Career Talent Pair");
                     career = Reload();
                     Require((int)Invoke(career, "PracticeSelectedTalent", 0, player) == 10003 &&
@@ -1987,7 +2115,9 @@ namespace ESportsClub.Editor
                     Invoke(travel, "Show", career);
                     yield return null;
                     Click("Open Career Hero Catalog");
+                    yield return null;
                     Click("Career Hero Filter 2");
+                    yield return null;
                     Click("BtnRelation");
                     yield return null;
                     var catalog = Read<object>(travel, "catalog");
@@ -2000,6 +2130,7 @@ namespace ESportsClub.Editor
                         !Shown("Career Relationship Reward 2") &&
                         relationPanel.Find("NPCImage/Portrait").GetComponent<RawImage>().texture != null,
                         "Show only earned ranks after reload, with the actual manual talent range and original portrait.");
+                    yield return null;
                     Click("Career Relationship Reward 1");
                     yield return null;
                     var pages = Read<List<int>>(catalog, "compatible");
@@ -2012,13 +2143,16 @@ namespace ESportsClub.Editor
                     string initial = Effects();
                     Require(initial.Contains("Hero Lv. 1") && initial.Contains("damage") && initial.Contains("Action -60") &&
                         initial.Contains("Try to move next to the target"), "Show all three effects in English before selecting a hero.");
+                    yield return null;
                     Click("Cycle Career Catalog Talent Level");
                     Require(Effects().Contains("Hero Lv. 6") && Effects().Split('\n')[3] != initial.Split('\n')[3],
                         "Changing the preview level must recalculate the damage.");
+                    yield return null;
                     Click("Toggle Career Catalog Talent");
                     Require(!Shown("Career Catalog Talent Effects") && Shown("Career Catalog Eco 0"),
                         "Keep the original economy page accessible.");
                     Click("Toggle Career Catalog Talent");
+                    yield return null;
                     Click("Next Career Catalog Hero");
                     Require(Read<int>(catalog, "compatibleHero") == pages[1] && Effects().Contains("Hero Lv. 6") &&
                         Shown("Career Catalog Talent Effects") && (bool)Invoke(travel, "TryBack") &&
@@ -2028,10 +2162,12 @@ namespace ESportsClub.Editor
                     Require(!Read<Button[]>(catalog, "filters")[2].interactable && Read<int>(catalog, "selected") == 1,
                         "Compatible heroes must not replace the original mage selection.");
                     Invoke(catalog, "Shortcut", KeyCode.RightArrow);
+                    yield return null;
                     Click("Travel to Career Contact");
                     yield return null;
                     Require(ShopText("Free Time Location").Contains("Player dorm") && !Read<bool>(career, "InNpcDialogue") &&
                         File.ReadAllText(path) == before, "Travel to Monday's meeting point without starting or charging for a visit.");
+                    yield return null;
                     Click(canvas.GetComponentsInChildren<Button>().Single(button =>
                         button.name.StartsWith("Talk to Career NPC ", StringComparison.Ordinal) &&
                         button.GetComponentInChildren<Text>().text == "Forum troll").name);
@@ -2113,7 +2249,7 @@ namespace ESportsClub.Editor
                     }
                 }
 
-                void VerifyHighRankRewards(string juneNoon, Type checkpointType, FieldInfo calendarField)
+                IEnumerable VerifyHighRankRewards(string juneNoon, Type checkpointType, FieldInfo calendarField)
                 {
                     int[] effects = { 40401011, 40401012, 40401013, 40401014, 40401016, 40401017,
                         40402011, 40402012, 40402013, 40402015, 40402016, 40403011, 40403013, 40403014,
@@ -2155,6 +2291,7 @@ namespace ESportsClub.Editor
                         "Original high-rank relations must unlock their effects and sum all authored capacity, stress, and spirit awards.");
                     var persisted = File.ReadAllText(path);
                     Invoke(travel, "Show", career);
+                    yield return null;
                     Click("Open Career Relationships");
                     var directoryView = Read<object>(Read<object>(travel, "catalog"), "relationships");
                     var rows = Read<List<Transform>>(directoryView, "awards");
@@ -2163,6 +2300,7 @@ namespace ESportsClub.Editor
                         !rows[1].GetComponent<Button>().interactable && !rows[2].GetComponent<Button>().interactable &&
                         rows[2].Find("Desc").GetComponent<Text>().text.Length > 0,
                         "High ranks must show attribute and skill effect awards without exposing a talent action on them.");
+                    yield return null;
                     Click("Career Contact 13");
                     Require(Shown("Career Relationship Reward 7") && !Shown("Career Relationship Reward 8") &&
                         File.ReadAllText(path) == persisted, "Changing contacts must drop surplus reward rows without writing to the save.");

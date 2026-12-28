@@ -63,7 +63,9 @@ namespace ESportsClub.Club
             root.SetActive(true);
             root.transform.SetAsLastSibling();
             refreshCaptions();
-            heading.text = career.PendingLadderRetreat ? LegacyTitleGameSettings.Localize("天梯结算　撤退判负", "Ladder · Defeat (retreat)") :
+            heading.text = career.PendingLadderRetreat && receipt.Won
+                ? LegacyTitleGameSettings.Localize("天梯结算　胜利（对方撤退）", "Ladder · Victory (enemy retreated)")
+                : career.PendingLadderRetreat ? LegacyTitleGameSettings.Localize("天梯结算　撤退判负", "Ladder · Defeat (retreat)") :
                 receipt.Won ? LegacyTitleGameSettings.Localize("天梯结算　胜利", "Ladder · Victory") :
                 LegacyTitleGameSettings.Localize("天梯结算　失败", "Ladder · Defeat");
             score.text = Math.Max(0, career.LadderScore + receipt.points).ToString();

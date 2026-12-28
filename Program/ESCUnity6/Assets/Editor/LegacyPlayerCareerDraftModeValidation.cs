@@ -583,7 +583,13 @@ namespace ESportsClub.Editor
                 int locked = Hero(Decisions()[0]);
                 Click($"Draft Detail Red Hero {locked}");
                 Click("Draft Detail BtnDetail");
-                Click("Next Career Catalog Hero");
+                var sheet = Button("Next Career Catalog Hero");
+                var otherPage = sheet.IsInteractable() ? sheet : Button("Previous Career Catalog Hero");
+                var page = host.GetComponentsInChildren<RectTransform>().Single(item => item.name == "BtnChangeHero")
+                    .Find("Text (1)").GetComponent<Text>();
+                string inspected = page.text;
+                Click(otherPage.name);
+                Require(page.text != inspected, "The hero sheet must turn to another visible hero.");
                 Click("Back from Career Hero Catalog");
                 Require(acting.Find("Hero/Hero/Icon").GetComponent<Image>().sprite == icon && File.ReadAllText(path) == before,
                     "A disabled hero and paging through the catalog cannot replace or save a pending pick.");

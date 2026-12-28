@@ -11,12 +11,37 @@ namespace ESportsClub.Simulation
     [Flags]
     public enum LegacyCareerChessTile { Ground = 0, Obstacle = 1, Border = 2, Tower = 4 }
 
+    // CfgChampionDistribution stores these indices. The preparation dropdown puts Strike and Disturb first.
+    public enum LegacyCareerChessDuty { None, Front, Back, Strike, Disturb, Support }
+
     public sealed class LegacyCareerChessParticipant
     {
         public int MemberId { get; }
         public int HeroId { get; }
         public int Position { get; }
         public IReadOnlyList<int> DutyValues { get; }
+        public LegacyCareerChessDuty Duty { get; }
+
+        internal static LegacyCareerChessDuty FromMenu(int index) => index switch
+        {
+            0 => LegacyCareerChessDuty.Strike,
+            1 => LegacyCareerChessDuty.Disturb,
+            2 => LegacyCareerChessDuty.Front,
+            3 => LegacyCareerChessDuty.Back,
+            4 => LegacyCareerChessDuty.Support,
+            _ => throw new ArgumentOutOfRangeException(nameof(index))
+        };
+
+        // The two existing champion readers emit None, Assassin, Fighter, Tank, Caster/Shooter, Support.
+        // Reorder the base weights as well as the +100 for the assigned role. Never edit the shared table.
+        internal static int[] AssignDuty(int[] menuWeights, int index, bool originalOrder)
+        {
+            int[] result = originalOrder
+                ? new[] { 0, menuWeights[3], menuWeights[4], menuWeights[1], menuWeights[2], menuWeights[5] }
+                : (int[])menuWeights.Clone();
+            result[originalOrder ? (int)FromMenu(index) : index + 1] += 100;
+            return result;
+        }
         public int SkillStars { get; }
         public int Kills { get; }
         public float Consciousness { get; }
@@ -37,7 +62,8 @@ namespace ESportsClub.Simulation
         public LegacyCareerChessParticipant(int memberId, int heroId, int position, IReadOnlyList<int> dutyValues,
             int skillStars, int kills, float consciousness, float judgement, float actionSpeed, int moveRange,
             float health, bool isManual, LegacyCareerChessCombatStats combat = null, uint talentId = 0,
-            float spirit = 100, float spiritLimit = 100, float stress = 0, float stressLimit = 100, float spiritReserve = 0)
+            float spirit = 100, float spiritLimit = 100, float stress = 0, float stressLimit = 100, float spiritReserve = 0,
+            LegacyCareerChessDuty duty = LegacyCareerChessDuty.None)
         {
             if ((uint)position >= 5 || dutyValues == null || dutyValues.Count != 6 || heroId <= 0
                 || skillStars < 0 || kills < 0 || moveRange < 0
@@ -54,6 +80,11 @@ namespace ESportsClub.Simulation
             for (int index = 0; index < duties.Length; index++)
                 duties[index] = dutyValues[index];
             DutyValues = Array.AsReadOnly(duties);
+            int best = 0;
+            for (int i = 1; i < duties.Length; i++)
+                if (duties[i] >= duties[best])
+                    best = i;
+            Duty = duty == LegacyCareerChessDuty.None ? (LegacyCareerChessDuty)best : duty;
             SkillStars = skillStars;
             Kills = kills;
             Consciousness = consciousness;

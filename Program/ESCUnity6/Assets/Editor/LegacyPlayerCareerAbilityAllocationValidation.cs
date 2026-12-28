@@ -113,7 +113,7 @@ namespace ESportsClub.Editor
                         case "ThirdEveningFree":
                             var (level, experience) = ((int, float))Call(career, "LadderMemberProgress", 0);
                             float threshold = (float)InvokeStatic(career.GetType(), "ExperienceForLevel", level);
-                            if (ladderUps == 0 && threshold - experience <= 10 && Read<string>(career, "LadderStartBlock") == null)
+                            if (ladderUps == 0 && threshold - experience <= 4 && Read<string>(career, "LadderStartBlock") == null)
                                 PlayLadder(path, ref career);
                             else
                                 Do(career, "TryAdvanceEveningCalendar");
@@ -179,23 +179,19 @@ namespace ESportsClub.Editor
         private static void PlayLadder(string path, ref object career)
         {
             var control = Enum.Parse(career.GetType().GetNestedType("LadderControl", BindingFlags.NonPublic), "Automatic");
-            int wins = 0;
-            for (int seed = 183; seed < 209 && wins < 3 && Read<string>(career, "LadderStartBlock") == null; seed++)
+            int day = Read<DateTime>(career, "Date").DayOfYear;
+            var (level, earned) = ((int, float))Call(career, "LadderMemberProgress", 0);
+            Debug.Log($"Evening level {level}, XP {earned} of {InvokeStatic(career.GetType(), "ExperienceForLevel", level)}.");
+            for (int seed = 183 + day * 10; Read<string>(career, "LadderStartBlock") == null; seed++)
             {
-                string beforeQueue = File.ReadAllText(path);
                 Do(career, "TrySelectLadderHero", 28, seed);
                 var board = Call(career, "TryStartLadderBoard", control);
                 object outcome = InvokeStatic(typeof(LegacyCareerPracticeMatchValidation), "ResolveAiBoard", board);
                 Require(outcome != null, "A real played ladder encounter must resolve.");
-                if (Read<int>(outcome, "WinnerSide") != 0)
-                {
-                    File.WriteAllText(path, beforeQueue);
-                    career = Load(path);
-                    continue;
-                }
-                wins++;
+                Debug.Log($"Ladder progression seed={seed} won={Read<int>(outcome, "WinnerSide") == 0}.");
                 Do(career, "TryRecordLadderResult", board);
                 Do(career, "TryConfirmLadderResult");
+                career = Load(path);
                 if (Read<bool>(career, "HasPendingSettlementAllocation"))
                     return;
             }

@@ -26,15 +26,17 @@ namespace ESportsClub.Simulation
         internal bool HeroLinksEnabled { get; }
         internal bool GoldBonusesEnabled { get; }
         internal bool SkillMatchupsEnabled { get; }
+        private readonly bool originalDuties;
 
         public LegacyCareerChessBoard(Random random, LegacyCareerChessEventInput input) : this(random, input, true, true) { }
 
         internal LegacyCareerChessBoard(Random random, LegacyCareerChessEventInput input, bool heroLinks, bool goldBonuses,
-            bool skillMatchups = true)
+            bool skillMatchups = true, bool originalDuties = true)
         {
             HeroLinksEnabled = heroLinks;
             GoldBonusesEnabled = goldBonuses;
             SkillMatchupsEnabled = skillMatchups;
+            this.originalDuties = originalDuties;
             if (random == null)
                 throw new ArgumentNullException(nameof(random));
             this.input = input ?? throw new ArgumentNullException(nameof(input));
@@ -236,7 +238,7 @@ namespace ESportsClub.Simulation
 
         // EMMobaWarChessMap.MakeOne searches by the original integer staggered-grid heuristic.
         // Tile costs remain zero. Ties keep right, left, up, down insertion order.
-        private Vector2Int[] FindOriginalPath(Actor actor, Vector2Int destination)
+        private Vector2Int[] FindOriginalPath(Actor actor, Vector2Int destination, bool allowOccupiedGoal = false)
         {
             var open = new List<Vector2Int> { actor.Location };
             var visited = new bool[terrain.Width * terrain.Height];
@@ -259,7 +261,7 @@ namespace ESportsClub.Simulation
                     if (visited[index])
                         continue;
                     Actor occupant = Occupant(next);
-                    if (occupant != null && occupant.Side != actor.Side)
+                    if (occupant != null && occupant.Side != actor.Side && (!allowOccupiedGoal || next != destination))
                         continue;
 
                     visited[index] = true;
@@ -304,7 +306,7 @@ namespace ESportsClub.Simulation
             internal Vector2Int TurnOrigin;
             internal float Action;
             internal int? TalentReset;
-            internal bool TalentMoveLocked;
+            internal bool TalentMoveLocked, WantsRetreat;
             internal float ActionSpeed;
             internal int Level;
             internal float Health;

@@ -139,14 +139,15 @@ namespace ESportsClub.Club
 
                 var combat = LegacyCareerChessCombatStats.LoadOriginal(hero, level, attack, Ability(0), Ability(1), roleLevel,
                     effectId: researchEffect);
-                var duties = (int[])LadderDuties.Value[hero].Clone();
-                // GetTeamMember creates a new member with mobaWarchessPosition=0 (Strike).
-                duties[1] += 100;
+                // GetTeamMember starts a ladder participant with menu index 0 (Strike).
+                bool originalOrder = attempt.relationRules >= 5;
+                var duties = LegacyCareerChessParticipant.AssignDuty(LadderDuties.Value[hero], 0, originalOrder);
                 float judgement = Ability(4);
                 bool manual = side == 0 && (attempt.control == LadderControl.Team || attempt.control == LadderControl.Player && player);
                 teams[side].Add(new LegacyCareerChessParticipant(memberId, hero, position, duties, stars, 0,
                     Ability(3), judgement, 30 + judgement / 5f, combat.MoveRange, combat.MaximumHealth, manual, combat,
-                    talent, spiritLimit, spiritLimit, 0, stressLimit));
+                    talent, spiritLimit, spiritLimit, 0, stressLimit, duty: originalOrder
+                        ? LegacyCareerChessDuty.Strike : LegacyCareerChessDuty.None));
             }
         }
 

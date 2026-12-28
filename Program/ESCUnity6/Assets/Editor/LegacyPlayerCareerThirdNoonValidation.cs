@@ -30,14 +30,39 @@ namespace ESportsClub.Editor
 
             Require(nodes.Length >= ids.Length && nodes.Take(ids.Length).Select(node => Read<string>(node, "id")).SequenceEqual(ids),
                 "The original coach scene must load its four ordered lines and free-period handoff.");
-            for (int index = 0; index < rendered.Length; index++)
+            const string language = "ESC2027.Language";
+            bool hadLanguage = PlayerPrefs.HasKey(language);
+            int savedLanguage = PlayerPrefs.GetInt(language);
+            var view = careerType.Assembly.GetType("ESportsClub.Club.LegacyPlayerCareerView", true);
+            var storyLine = view.GetMethod("StoryLine", statics);
+            string[] english =
             {
-                var node = nodes[index];
-                string caption = (string)substitute.Invoke(career, new object[] { Read<string>(node, "text") });
-                Require(Read<int>(node, "actor") == 16 && caption == rendered[index] &&
-                    Read<string[]>(node, "next").SequenceEqual(new[] { ids[index + 1] }) &&
-                    string.IsNullOrEmpty(Read<string>(node, "action")),
-                    $"Original coach line {index + 1} must keep its speaker, rendered name and direct successor.");
+                "You've got some free time. Spend it however you like.",
+                "Oh, Lu Ming misses you. Drop by and see him. I think he has something for you!",
+                "It was Lu Ming who helped me spot your potential.",
+                "You've made quite a name for yourself at his internet café!"
+            };
+            try
+            {
+                foreach (int option in new[] { 0, 1 })
+                {
+                    PlayerPrefs.SetInt(language, option);
+                    for (int index = 0; index < rendered.Length; index++)
+                    {
+                        var node = nodes[index];
+                        var line = storyLine.Invoke(null, new object[] { ids[index], Read<string>(node, "text") });
+                        string caption = (string)substitute.Invoke(career, new[] { line });
+                        Require(Read<int>(node, "actor") == 16 && caption == (option == 0 ? rendered : english)[index] &&
+                            Read<string[]>(node, "next").SequenceEqual(new[] { ids[index + 1] }) &&
+                            string.IsNullOrEmpty(Read<string>(node, "action")),
+                            $"Original coach line {index + 1} ({option}) must keep its speaker and successor. Got {caption}");
+                    }
+                }
+            }
+            finally
+            {
+                if (hadLanguage) PlayerPrefs.SetInt(language, savedLanguage);
+                else PlayerPrefs.DeleteKey(language);
             }
             Require(Read<string>(nodes[4], "action") == "ThirdNoonFree" && Read<string[]>(nodes[4], "next").SequenceEqual(new[] { "noon3:room" }),
                 "After the coach, noon remains free. The original dialogue does not grant an item or begin the evening.");

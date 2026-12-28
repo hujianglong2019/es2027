@@ -151,11 +151,14 @@ namespace ESportsClub.Editor
                 "The original legal world cell must physically reach the Move handler.");
             var moved = board.Capture();
             ClickCell(destination, PointerEventData.InputButton.Right);
+            // Batch Mode registers the newly enabled overlay in the next rendered frame.
+            yield return null;
             Require(root.GetComponentsInChildren<Text>().Single(item => item.name == "Career Combatant Identity")
                 .text.StartsWith("我方 · ") && root.GetComponentsInChildren<Button>().Any(item =>
                     item.name == "Show Career Combatant Base"),
                 "Right-click on the moved unit must open the live combat page.");
             ClickButton("Back from Career Hero Catalog");
+            yield return null;
             Require(board.CanUndoMove && board.Capture().ActiveIndex == moved.ActiveIndex &&
                 board.Capture().Pieces.Select(ClockState).SequenceEqual(moved.Pieces.Select(ClockState)) &&
                 root.GetComponentsInChildren<Text>().Single(item => item.name == "Player Career Chess Target Hint")
@@ -239,6 +242,7 @@ namespace ESportsClub.Editor
                 .GetComponentInChildren<Text>().text.Contains($"英雄经验 +{Mathf.FloorToInt(reward.Experience)} · 局内金币 +{Mathf.FloorToInt(reward.Gold)}"),
                 "Chinese results must distinguish match gains from career rewards.");
             ClickButton("Player Career Chess Result 0");
+            yield return null;
             ClickButton("Toggle Player Career Chess Hero");
             Require(root.GetComponentsInChildren<Text>().Single(item => item.name == "Player Career Chess Economy")
                 .text.StartsWith($"局内金币 {Mathf.FloorToInt(reward.Gold)} ·") && finished == 0,
@@ -247,10 +251,13 @@ namespace ESportsClub.Editor
                 .GetComponentInChildren<Text>().text == "返回战果" && finished == 0,
                 "Inspecting a finished encounter must not return to the map.");
             ClickButton("Resume Player Career Chess");
+            yield return null;
             ClickButton("Finish Player Career Chess Encounter");
             Require(finished == 1, "The return control must acknowledge a genuine result.");
-            CheckHeroNavigation();
-            CheckTowerControls();
+            var navigation = CheckHeroNavigation();
+            while (navigation.MoveNext()) yield return navigation.Current;
+            var tower = CheckTowerControls();
+            while (tower.MoveNext()) yield return tower.Current;
             var casters = combat.Blue.Select(player => new LegacyCareerChessParticipant(player.MemberId, player.HeroId, player.Position,
                 player.DutyValues, player.SkillStars, player.Kills, player.Consciousness, player.Judgement, player.ActionSpeed,
                 player.MoveRange, player.Health, true, player.Combat, 30001, spirit: 50, spiritLimit: 50)).ToArray();
@@ -268,49 +275,61 @@ namespace ESportsClub.Editor
                 "The imported talent button must appear for the actual supported manual caster.");
             ClickButton("Player Career Chess Talent");
             ClickButton("Player Career Chess Current Hero");
+            yield return null;
             Require(root.GetComponentsInChildren<Text>().Any(item => item.name == "Player Career Chess Milestones" &&
                 item.text.StartsWith("关键等级")) && board.Capture().ActiveIndex == casterIndex,
                 "The current caster must open on hero details without spending the selected talent.");
             ClickButton("Resume Player Career Chess");
+            yield return null;
             ClickCell(board.GetLegalTalentTargets().Single());
             Require(board.LastTalent?.TalentId == 30001 && board.Capture().Pieces[casterIndex].Spirit == 0 &&
                 root.GetComponentsInChildren<Text>().Any(label => label.text.Contains("大声声援", StringComparison.Ordinal)),
                 "The original talent control must spend 50 spirit and report the actual cast.");
             int afterCast = board.Capture().Turn;
             ClickButton("Player Career Chess Roster");
+            yield return null;
             ClickButton($"Player Career Chess Participant {casterIndex}");
+            yield return null;
             ClickButton("Toggle Player Career Chess Effects");
+            yield return null;
             bool ArmorVisible() => root.GetComponentsInChildren<Text>().Any(text => text.name == "Desc" &&
                 text.text.StartsWith("护甲 +") && text.transform.parent.Find("Time").GetComponent<Text>().text == "剩余 2 回合" &&
                 text.transform.parent.Find("Icon").GetComponent<Image>().sprite.name == "buff_wk");
             Require(ArmorVisible(), "Show the caster's live armor bonus, original icon and duration.");
             ClickButton("Switch Player Career Chess Team");
+            yield return null;
             Require(!ArmorVisible(), "The caster's armor effect must not leak to the opponent.");
             ClickButton($"Player Career Chess Participant {casterIndex}");
+            yield return null;
             Require(ArmorVisible() && board.Capture().Turn == afterCast, "Inspection must not consume effects or turns.");
             ClickButton("Toggle Player Career Chess Effects");
+            yield return null;
             ClickButton("Resume Player Career Chess");
             viewType.GetMethod("Hide", instance).Invoke(view, null);
             Require(!root.gameObject.activeInHierarchy && GameObject.Find("Original Career Chess Camera") == null,
                 "Closing the overlay must stop both the board view and its rendering camera.");
             Debug.Log($"Original career chess UI passed with {frame.Width * frame.Height} recovered tiles, 3v2, actual HP, AI, move, undo, wait, attack, the original talent control and outcome acknowledgement.");
 
-            void CheckTowerControls()
+            IEnumerator CheckTowerControls()
             {
                 var duel = LegacyCareerChessTalentValidation.TowerTurn();
                 int edits = 0;
                 viewType.GetMethod("Show", instance).Invoke(view, new object[] { duel, "Blue", "Red", null,
                     (Action)(() => edits++), null });
                 var gauge = root.GetComponentsInChildren<RectTransform>().Single(node => node.name == "Career Chess Tower Gauge");
+                yield return null;
                 Require(gauge.Find("heroIcon").GetComponent<Image>().sprite.name == "icon_tower2" &&
                     gauge.Find("red").gameObject.activeInHierarchy && !gauge.Find("blue").gameObject.activeSelf,
                     "The defending red tower must have its own original initiative icon.");
                 ClickButton("Player Career Chess Tower Target");
+                yield return null;
                 Require(root.GetComponentsInChildren<Text>().Any(label => label.text.StartsWith("Blue · ")) && edits == 0,
                     "Inspecting the expected target must pause on the attacker without recording a turn.");
                 ClickButton("Resume Player Career Chess");
+                yield return null;
                 var exit = duel.GetTowerExitMove();
                 ClickButton("Player Career Chess Exit Move");
+                yield return null;
                 Require(exit.HasValue && duel.Capture().ActivePiece.Location == exit.Value && !gauge.gameObject.activeSelf &&
                     GameObject.Find("Player Career Chess Tower Target") == null && edits == 1,
                     "One move must hide the tower controls once no attacker is in range.");
@@ -319,7 +338,7 @@ namespace ESportsClub.Editor
                     "Undo must restore the gauge and target on the same turn.");
             }
 
-            void CheckHeroNavigation()
+            IEnumerator CheckHeroNavigation()
             {
                 LegacyCareerChessParticipant Role(int id, int slot, float gold)
                 {
@@ -331,12 +350,15 @@ namespace ESportsClub.Editor
                     new LegacyCareerChessEventInput(LegacyCareerChessEventKind.Teamfight, 0, 0,
                         new[] { Role(4, 0, 1000), Role(26, 1, 999) }, new[] { Role(15, 0, 2000) }));
                 viewType.GetMethod("Show", instance).Invoke(view, new object[] { links, "Blue", "Red", null, null, null });
+                yield return null;
                 ClickButton("Player Career Chess Roster");
+                yield return null;
                 Require(root.GetComponentsInChildren<Button>().Single(item => item.name == "Switch Player Career Chess Team")
                     .GetComponentInChildren<Text>().text == "切换队伍", "The team switch must use the current language.");
                 string Gold() => root.GetComponentsInChildren<Text>().Single(item => item.name == "Player Career Chess Economy").text;
                 Require(Gold().StartsWith("局内金币 1000 · 已达 2/4 档"), "Exact gold thresholds must count.");
                 ClickButton("Player Career Chess Full Profile");
+                yield return null;
                 var battlePanel = root.GetComponentsInChildren<RectTransform>().Single(item => item.name == "Champion Battle")
                     .Find("DetailPanel");
                 var progress = root.GetComponentsInChildren<Text>().Single(item => item.name == "Career Combatant Progress");
@@ -345,6 +367,7 @@ namespace ESportsClub.Editor
                         .Any(label => label.name == "Time" && label.text == "1000 金币"),
                     "The real battle panel must include the newly reached 1000 gold bonus.");
                 ClickButton("Show Career Combatant Base");
+                yield return null;
                 var basePanel = root.GetComponentsInChildren<RectTransform>().Single(item => item.name == "hero_details")
                     .Find("BasePanel");
                 int GoldMarkers() => basePanel.Find("Eco/Viewport/Content").Cast<Transform>().Count(row =>
@@ -357,13 +380,16 @@ namespace ESportsClub.Editor
                 Require(progress.text.EndsWith("金币档位已达 0/4") && GoldMarkers() == 0,
                     "Following the allied hero at 999 must clear the previous hero's gold markers.");
                 ClickButton("Show Career Combatant Battle");
+                yield return null;
                 Require(!battlePanel.Find("Buffs/Viewport/Content").GetComponentsInChildren<Text>()
                     .Any(label => label.name == "Time" && label.text.EndsWith(" 金币")),
                     "The reused effect list must not show bonuses from the last hero.");
                 ClickButton("Back from Career Hero Catalog");
+                yield return null;
                 Require(Gold().StartsWith("局内金币 1000 ·") && links.Capture().Turn == 0,
                     "Back must restore the same participant and keep the battle paused.");
                 ClickButton("Toggle Player Career Chess Effects");
+                yield return null;
                 Require(root.GetComponentsInChildren<Text>().Any(item => item.name == "Chess Effects Page") &&
                     !root.GetComponentsInChildren<Text>().Any(item => item.name == "Player Career Chess Economy"),
                     "Only one detail page may be visible.");
@@ -375,6 +401,7 @@ namespace ESportsClub.Editor
                 {
                     Require(++page <= 10, "Effect paging must stop at the last page.");
                     ClickButton("Next Chess Effects");
+                    yield return null;
                     firstGold |= EffectTime("500 金币");
                     secondGold |= EffectTime("1000 金币");
                 }
@@ -382,9 +409,11 @@ namespace ESportsClub.Editor
                 while (page-- > 1)
                     ClickButton("Previous Chess Effects");
                 ClickButton("Toggle Player Career Chess Effects");
+                yield return null;
                 Require(Gold().StartsWith("局内金币 1000 ·") && links.Capture().Turn == 0,
                     "Closing battle effects must restore the same hero without advancing play.");
                 ClickButton("Toggle Player Career Chess Gold");
+                yield return null;
                 string Steps() => root.GetComponentsInChildren<Text>().Single(item => item.name == "Player Career Chess Milestones").text;
                 Require(Steps().Contains("已达  1000   物攻 +9") && Steps().Contains("未达  2000   生命 +288") &&
                     Gold().Contains("生命上限在升级或重置生命时更新"), "Show actual gold effects and delayed HP updates.");
@@ -395,10 +424,12 @@ namespace ESportsClub.Editor
                 ClickButton("Next Player Career Chess Member");
                 Require(Gold().StartsWith("局内金币 1000 ·"), "Next from the last member must wrap to the first.");
                 ClickButton("Switch Player Career Chess Team");
+                yield return null;
                 Require(Gold().StartsWith("局内金币 2000 ·") &&
                     !root.GetComponentsInChildren<Button>().Any(item => item.name == "Previous Player Career Chess Member"),
                     "Red has one combatant. Do not show arrows or change the tab.");
                 ClickButton("Switch Player Career Chess Team");
+                yield return null;
                 Require(Gold().StartsWith("局内金币 1000 ·") && Steps().StartsWith("金币加成"),
                     "Changing sides must select the first team member.");
                 var roster = viewType.GetField("roster", instance).GetValue(view);
@@ -408,10 +439,13 @@ namespace ESportsClub.Editor
                     Shortcut(KeyCode.RightArrow) && Gold().StartsWith("局内金币 1000 ·"),
                     "Arrow shortcuts must select the same members as the original buttons.");
                 ClickButton("Player Career Chess Ally");
+                yield return null;
                 Require(Steps().Contains("未达  1000   魔抗 +18"), "Gold steps must follow the selected ally.");
                 Require(Gold().StartsWith("局内金币 999 · 已达 0/4 档"), "Follow the actual ally on the hero sheet.");
                 ClickButton("Player Career Chess Participant 0");
+                yield return null;
                 ClickButton("Player Career Chess Enemy");
+                yield return null;
                 Require(Gold().StartsWith("局内金币 2000 · 已达 1/5 档") && Steps().Contains("已达  2000   法穿 +7%") && links.Capture().Turn == 0,
                     "Follow the opposing hero without advancing the battle.");
                 ClickButton("Resume Player Career Chess");

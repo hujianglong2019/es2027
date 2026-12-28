@@ -222,7 +222,7 @@ namespace ESportsClub.Editor
                 string settledCoachSlot = File.ReadAllText(path);
                 PrepareDraft(career);
                 Require((int)Property(career, "PracticeRewardHero") == hero, "The prepared draft must pick the trained champion.");
-                Call<object>(view, "ShowSelect", career, hero, 0);
+                Call<object>(view, "ShowSelect", career, hero, 0, -1);
                 yield return null;
                 Pointer($"Select Player Career Learned Skill {index}");
                 yield return null;

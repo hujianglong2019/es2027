@@ -44,6 +44,7 @@ namespace ESportsClub.Simulation
             setup = career.PracticeChessSetup ??
                 throw new InvalidOperationException("The practice map requires the actual completed draft and preparation.");
             ValidatePreparation(setup);
+            OriginalDuties = career.UsesOriginalChessDuties;
             blueStressAtStart = setup.Blue.Select(member => career.MatchOpeningStress(member.MemberId)).ToArray();
             blueSpiritAtStart = setup.Blue.Select(member => career.MatchOpeningSpirit(member.MemberId, member.SpiritLimit)).ToArray();
             learnedTechniques = setup.Blue.Where(member => member.LearnedEffectId != 0)
@@ -53,6 +54,7 @@ namespace ESportsClub.Simulation
             runtime = new LegacyMobaNativeRuntime(Input, this);
         }
 
+        internal bool OriginalDuties { get; }
         internal Input Input { get; }
         internal IReadOnlyList<int> OpponentLevels { get; }
         internal LegacyMobaBattlefield Battlefield => runtime.Match.Battlefield;
@@ -201,9 +203,7 @@ namespace ESportsClub.Simulation
 
         private LegacyCareerChessParticipant ChessPlayer(LegacyMobaHeroActor actor, SetupMember member, bool isManual)
         {
-            int[] duties = (int[])Rules.Value.DutyValues[member.HeroId].Clone();
-            // UI duty order is strike, disturb, front, back, support and the source enum begins with None.
-            duties[member.Duty + 1] += 100;
+            var duties = LegacyCareerChessParticipant.AssignDuty(Rules.Value.DutyValues[member.HeroId], member.Duty, OriginalDuties);
             var stats = LegacyCareerChessCombatStats.BaseStats(member.HeroId, actor.ChampionLevel);
             float consciousness = actor.GetAbility(LegacyMobaHeroActor.Ability.Consciousness);
             float judgement = actor.GetAbility(LegacyMobaHeroActor.Ability.Judgement);
@@ -212,7 +212,8 @@ namespace ESportsClub.Simulation
                 member.Level, actor.SpectatorStats.Experience, member.LearnedEffectId, actor.Gold, actor.MaximumHealth);
             return new LegacyCareerChessParticipant(member.MemberId, member.HeroId, member.Position, duties, actor.Starter.HeroSkillLevel,
                 actor.Kills, consciousness, judgement, 30f + judgement / 5f, stats.MoveRange, actor.CurrentHealth, isManual, combat,
-                (uint)member.TalentId, actor.Spirit, actor.SpiritLimit, actor.Stress, actor.StressLimit, SpiritReserve);
+                (uint)member.TalentId, actor.Spirit, actor.SpiritLimit, actor.Stress, actor.StressLimit, SpiritReserve,
+                OriginalDuties ? LegacyCareerChessParticipant.FromMenu(member.Duty) : LegacyCareerChessDuty.None);
         }
 
         private Input.Side CreateSide(LegacyPlayerCareer career, int side, IReadOnlyList<SetupMember> members)

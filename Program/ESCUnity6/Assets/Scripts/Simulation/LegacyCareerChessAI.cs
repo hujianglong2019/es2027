@@ -34,7 +34,7 @@ namespace ESportsClub.Simulation
             simulatingCommand = true;
             try
             {
-                return CompleteAutomaticTurn(actor);
+                return originalDuties ? TakeDutyTurn(actor) : CompleteAutomaticTurn(actor);
             }
             finally
             {
@@ -42,6 +42,7 @@ namespace ESportsClub.Simulation
             }
         }
 
+        // Retain the earlier placement and actions when replaying ladder encounters saved under rules 0–4.
         private bool CompleteAutomaticTurn(Actor actor)
         {
             if (TryAutoOffense(actor))
