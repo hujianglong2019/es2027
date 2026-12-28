@@ -118,3 +118,26 @@ Preview-20261219-174956，10dd1ad 含本机改动。17:43 初包从报价返回�
 UI01、UI02 保留待实屏。尚缺 Build 3483620 同场景对照、邮件和赛前入口、改选、签约后只读与结算等状态。本次结果仅覆盖上述路径。
 
 18:00 运行 audit_ui_parity.py 返回 1，40 条中简化 2、局部 33、待核 1、待实屏 4、已验 0。共 26 条定位或证据异常、21 个候选控件。含 UI01 角标的动态定位，需逐项核查。不能将告警数等同于缺失页面数。
+
+## 2026-12-28 杯赛邮件
+
+原工程的 `Email/Email_Content.prefab` 内含四页运行时正文，提取时保留原名。导出入口为 `Migration/Validation/convert_club_panels.py --cup-mail`。独立的报名确认、领取结算和官方公告触发不同流程。
+
+| 原类型 | 页面 | 本次复查 |
+| --- | --- | --- |
+| 1005 | Content_CupSignUp | 从月初收件箱进入，切换邀请、自动选择、清空，在月历预览，确认或跳过，重新读取。 |
+| 1001 | Content_CupOfiicialStart | 赛前一天收到官方信。点击详情进入本届概览，关闭返回原信，手动确认。 |
+| 1003 | Content_CupSecretaryStart | 参赛时附带秘书提醒。仅标已读，保留官方待确认状态。 |
+| 1000 | Content_CupOfiicialEnd | 完赛次日收到前三名和最佳五人。名单和头像在发信时固定。滚动查看媒体报道，自动确认后不改动待领的 1004 奖金。 |
+
+隔离工程 `1f1289bceed644bc` 的 Unity Play Mode 入口为 `LegacyLeaguePreviewValidation.RunCupMail`。设置 `ES2027_CUP_EVIDENCE` 到本机空目录可输出下列十张 1280×720 画面。仅实例化主页与邮箱，场景底层为黑色。路径指向本机独立证据目录，括号内是 SHA-256 前十二位。
+
+| 状态 | 简体中文 | 英文 |
+| --- | --- | --- |
+| 原版报名日历 | [registration-zh.png](../Program/ESCUnity6/Builds/Session-20261226/Visual/CupMail-1f1289bceed644bc/registration-zh.png)（517106a23686） | [registration-en.png](../Program/ESCUnity6/Builds/Session-20261226/Visual/CupMail-1f1289bceed644bc/registration-en.png)（2e2cd7a0c633） |
+| 赛前公告 | [begin-zh.png](../Program/ESCUnity6/Builds/Session-20261226/Visual/CupMail-1f1289bceed644bc/begin-zh.png)（5f58c3743faf） | [begin-en.png](../Program/ESCUnity6/Builds/Session-20261226/Visual/CupMail-1f1289bceed644bc/begin-en.png)（63f916d86fa3） |
+| 秘书通知 | [reminder-zh.png](../Program/ESCUnity6/Builds/Session-20261226/Visual/CupMail-1f1289bceed644bc/reminder-zh.png)（19330d21dbe6） | [reminder-en.png](../Program/ESCUnity6/Builds/Session-20261226/Visual/CupMail-1f1289bceed644bc/reminder-en.png)（73503e14e44c） |
+| 前三名 | [end-zh.png](../Program/ESCUnity6/Builds/Session-20261226/Visual/CupMail-1f1289bceed644bc/end-zh.png)（37f9bb3b1834） | [end-en.png](../Program/ESCUnity6/Builds/Session-20261226/Visual/CupMail-1f1289bceed644bc/end-en.png)（4bd70b752b09） |
+| 五人与评论 | [stars-zh.png](../Program/ESCUnity6/Builds/Session-20261226/Visual/CupMail-1f1289bceed644bc/stars-zh.png)（735f140c1748） | [stars-en.png](../Program/ESCUnity6/Builds/Session-20261226/Visual/CupMail-1f1289bceed644bc/stars-en.png)（55545129ddec） |
+
+同一用例跑完三场原生 MOBA 比赛。MOBA、FPS 洲际杯还覆盖未报名时按替补表补满参赛组、只收官方信、赛前最后一天补报、旁观完赛和读档不发玩家奖金。仍需在常规 Windows 包复查两种分辨率、原版同状态实屏以及 UI33 的完整结算回流。

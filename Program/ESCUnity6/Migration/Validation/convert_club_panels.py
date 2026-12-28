@@ -24,6 +24,7 @@ PANELS = {
 }
 # Unity 5 stored uGUI as file ids in UnityEngine.UI.dll. Unity 6 references each script.
 SCRIPTS = {
+    -900027084: "e19747de3f5aca642ab2be37e372fb86",  # Text outline
     -765806418: "fe87c0e1cc204ed48ad3b37840f39efc",  # Image
     708705254: "5f7201a12d95ffc409449d95f23cf332",  # Text
     1392445389: "4e29b1a8efbd4b44bb3f3716e73f07ff",  # Button
@@ -48,7 +49,7 @@ CHILD = re.compile(r"^  - \{fileID: (\d+)\}\n", re.M)
 
 def isolate(blocks, child_name):
     """Copy an authored subtree, including its local components, as a standalone prefab."""
-    transforms = {key: body for key, (kind, body) in blocks.items() if kind == "224"}
+    transforms = {key: body for key, (kind, body) in blocks.items() if kind in ("4", "224")}
 
     def field(body, name):
         return re.search(r"(?m)^  " + name + r": \{fileID: (\d+)\}", body)[1]
@@ -134,17 +135,32 @@ def convert(text, subtree=None, omit=()):
     return data
 
 
+CUP_MAIL = ("Content_CupOfiicialStart", "Content_CupSecretaryStart", "Content_CupOfiicialEnd", "Content_CupSignUp")
+
+
+def cup_mail(source, index, destination):
+    # UIEmailContent instantiates Email_Content, whose live children differ from the loose prefabs.
+    row = index["Email_Content.prefab"]
+    path = source / "Resources" / (row["legacy_resources_key"] + ".prefab")
+    data = path.read_bytes()
+    if sha256(data).hexdigest() != row["sha256"].lower():
+        raise ValueError("Unexpected original revision of Email_Content")
+    text = data.decode("utf-8-sig").replace("\r\n", "\n")
+    return {destination / "SponsorMail" / (name + ".prefab"): convert(text, name) for name in CUP_MAIL}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("assets", type=Path)
     parser.add_argument("--write", action="store_true")
+    parser.add_argument("--cup-mail", action="store_true", help="Only extract original cup mail screens")
     args = parser.parse_args()
     app = Path(__file__).resolve().parents[2]
     dest = app / "Assets/Resources/UI/Club"
     with (app / "Migration/ArtAssetIndex.csv").open(encoding="utf-8-sig", newline="") as fp:
         index = {row["file_name"]: row for row in csv.DictReader(fp) if row["kind"] == "prefab"}
-    converted = {}
-    for name, target in PANELS.items():
+    converted = cup_mail(args.assets, index, dest) if args.cup_mail else {}
+    for name, target in (() if args.cup_mail else PANELS.items()):
         row = index[name + ".prefab"]
         source = args.assets / "Resources" / (row["legacy_resources_key"] + ".prefab")
         data = source.read_bytes()
@@ -182,6 +198,7 @@ def main():
     # Resolve every external image dependency before changing any files.
     pending = {guid for data in converted.values()
                for guid in re.findall(r"m_Sprite: \{fileID: -?\d+, guid: (\w+), type: 3\}", data)}
+    pending.discard("0000000000000000f000000000000000")  # Unity built-in UI sprite
     for meta in (app / "Assets").rglob("*.meta"):
         if not pending:
             break

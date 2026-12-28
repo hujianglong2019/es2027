@@ -227,6 +227,7 @@ namespace ESportsClub.Club
             RefreshPayrollGroups();
             RefreshCupRewardGroups();
             RefreshRegistrationGroups();
+            RefreshCupNoticeGroups();
             var transfer = RefreshWinterTransferGroup();
             RefreshSponsorGroups();
             RefreshTrainingGroups();

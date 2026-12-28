@@ -115,6 +115,27 @@ namespace ESportsClub.Editor
                 Require(registered.SequenceEqual(RegionalCupItems(ReadRegionalCup(source, "cups"))
                     .Select(cup => (int)ReadRegionalCup(cup, "id")).OrderBy(id => id)),
                     "A registered cup disappeared on reload.");
+                foreach (var invitation in RegionalCupItems(ReadRegionalCup(source, "cups")))
+                {
+                    var edition = InvokeRegionalCup(current, "GetOpeningCup", (int)ReadRegionalCup(invitation, "id"));
+                    var draw = RegionalCupItems(ReadRegionalCup(edition, "Draw"))
+                        .Select(entry => ((LegacyOpeningLeague.LeagueTeam Team, int Group))entry).ToArray();
+                    int playerId = ((LegacyOpeningLeague.LeagueTeam)ReadRegionalCup(current, "PlayerTeam")).Id;
+                    Require(draw.Select(row => row.Team.Id == playerId ? 0 : row.Team.ClubId)
+                            .SequenceEqual((int[])ReadRegionalCup(invitation, "clubs")) &&
+                        draw.GroupBy(row => row.Group).Select(group => group.Count())
+                            .SequenceEqual((int[])ReadRegionalCup(invitation, "groupSizes")),
+                        "The original draw and group ordering must survive the first and subsequent loads.");
+                }
+                var news = RegionalCupItems(InvokeRegionalCup(current, "VisibleCupNotices", day)).ToArray();
+                var originalNews = RegionalCupItems(ReadRegionalCup(source, "mail"))
+                    .Where(row => (int)ReadRegionalCup(row, "type") is 1000 or 1001 or 1003).ToArray();
+                Require(news.Length == originalNews.Length && originalNews.All(row => news.Any(item =>
+                    Convert.ToInt32(ReadRegionalCup(item, "type")) == (int)ReadRegionalCup(row, "type") &&
+                    (int)ReadRegionalCup(item, "cupId") == (int)ReadRegionalCup(row, "cup") &&
+                    (bool)ReadRegionalCup(item, "read") == (bool)ReadRegionalCup(row, "read") &&
+                    (bool)ReadRegionalCup(item, "Pending") == ((bool)ReadRegionalCup(row, "required") &&
+                        !(bool)ReadRegionalCup(row, "answered")))), "Original cup mail lost its read or reply state.");
                 foreach (var friendly in RegionalCupItems(ReadRegionalCup(source, "friendlies")))
                 {
                     var date = new DateTime((long)ReadRegionalCup(friendly, "date"));

@@ -16,10 +16,12 @@ namespace ESportsClub.Club
             }
             else if (day >= RegularSeasonEndDate)
                 AdvancePromotionThrough(day);
+            DrawIntercontinentalCups(day);
             AdvanceOpeningCupThrough(day);
             if (isFps)
                 AdvanceWorldCupCareerThrough(day);
             AdvanceWorldCupRewardsThrough(day);
+            AdvanceCupNotices(day);
             AdvanceLeagueResultMail(day);
             AdvanceRetirements(day);
             MatchMail.AdvanceThrough(day);

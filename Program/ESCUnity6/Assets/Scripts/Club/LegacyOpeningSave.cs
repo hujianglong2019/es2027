@@ -324,6 +324,7 @@ namespace ESportsClub.Club
             public LegacyOpeningCupSponsors.Saved cupSponsors;
             public LegacyOpeningLeagueSponsors.Saved leagueSponsors;
             public LegacyOpeningCupRegistration.Saved[] cupRegistrations;
+            public LegacyOpeningLeague.CupNotice[] cupNotices;
             public LegacyOpeningTraining.Saved training;
             public LegacyOpeningMemberEvents.Saved memberEvents;
             public LegacyOpeningMatchMail.Notice[] matchMail;
@@ -654,6 +655,7 @@ namespace ESportsClub.Club
                 league.AdvanceWorldCupRewardsThrough(day);
                 league.StaffRecruitment.RestoreUnlocks(staffRecruitment, day);
                 league.MatchMail.Restore(matchMail, day);
+                league.RestoreCupNotices(cupNotices, day);
                 league.LeagueResultMail.Restore(leagueResultMail, day);
                 league.RestoreFinanceLedger(financeLedger, day);
                 league.ContractMarket.ValidateRestoredClaims();
@@ -782,6 +784,7 @@ namespace ESportsClub.Club
                 league.Payroll.Restore(payroll, day);
                 league.StaffRecruitment.RestoreUnlocks(staffRecruitment, day);
                 league.MatchMail.Restore(matchMail, day);
+                league.RestoreCupNotices(cupNotices, day);
                 league.LeagueResultMail.Restore(leagueResultMail, day);
                 league.RestoreFinanceLedger(financeLedger, day);
                 league.ContractMarket.ValidateRestoredClaims();
@@ -894,6 +897,7 @@ namespace ESportsClub.Club
                     earnedCupPoints = league.EarnedCupPoints,
                     openingCups = league.CaptureOpeningCups(day),
                     cupRegistrations = league.CaptureCupRegistration(),
+                    cupNotices = league.CaptureCupNotices(day),
                     cupRewards = league.CaptureCupRewards(),
                     winterPlayoffs = league.CaptureWinterPlayoffs(day),
                     spring2018Playoffs = league.CaptureSpring2018Playoffs(day),
@@ -981,6 +985,7 @@ namespace ESportsClub.Club
                 cupSponsors = league.CaptureCupSponsors(),
                 leagueSponsors = league.CaptureLeagueSponsors(),
                 cupRegistrations = league.CaptureCupRegistration(),
+                cupNotices = league.CaptureCupNotices(day),
                 training = league.Training.Capture(day),
                 memberEvents = league.MemberEvents.Capture(),
                 matchMail = league.MatchMail.Capture(),

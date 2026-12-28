@@ -824,6 +824,7 @@ namespace ESportsClub.Club
                 mailbox.CupRegistrationChanged += OnClubMailSettlement;
                 mailbox.CupDetailsRequested += (mail, id, toggle) =>
                     CupBrowser.ShowInvitation(league, currentDate, mail, id, toggle);
+                mailbox.CupNoticeDetailsRequested += cup => CupBrowser.ShowEdition(league, currentDate, cup);
                 mailbox.WinterTransferChanged += OnClubMailSettlement;
                 mailbox.SponsorMailChanged += OnClubMailSettlement;
                 mailbox.FirstLeagueSponsorTutorialRequested += StartSponsorTutorial;

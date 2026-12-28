@@ -1870,3 +1870,10 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 - 区分“接续经理副本”和“导入故事副本”。经理档提供中文与英文的独立槽确认，明示其他俱乐部和未支持的记录会重建。保留不支持状态的只读预览。
 - 早期 FPS 比分缺少地图标识时显示“原档未记录地图”或“Map not recorded”。MOBA 缺失结束原因时显示“原版战绩”或“Original result”，总计只列存档能证明的击杀数。
 - 53e6128064c422bc 验证两种经理档经列表动作转换、继续比赛和重载。双语实屏与布局另验。
+
+### L029 · 杯赛报名、秘书与官方信件 · 2026-12-28
+
+- 赛果公告和奖金结算原先同名为“results”。现在分别使用“final standings”和“prize statement”。单日赛事只出现一次日期。修正原版地区杯赛中英文结赛信把结束日期填入赛事名称的问题。
+- 修正原版“表现出了在赛场上”、英文“influenctial”“donimated”和“every 1 years”等问题。统一媒体互动、赛事报道和秘书提醒的用语。每年举办的比赛写作“every year”。秘书行显示姓名，完整职务和姓名保留在正文上方。
+- 提取工具 `Migration/Validation/extract_cup_mail.py` 读取原版 english.po、CfgCompetition、CfgSponsor 和 CfgMediaPublicity，在导出时按原文编号修订。检查 72 行文案的参数集合、所需原键和四档媒体参数，保留原版源文件。
+- 1f1289bceed644bc 用独木桥杯走通中英文收信、查看详情、回信、读档与榜单。其他赛事的所有随机评论、超长自定义名称和旧版同帧比对仍待复验。

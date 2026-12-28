@@ -2789,7 +2789,7 @@ namespace ESportsClub.Editor
             return draft.CreateMatchInput(1729 + draft.GameNumber);
         }
 
-        private static bool Play(LegacyOpeningLeague league, DateTime date)
+        internal static bool Play(LegacyOpeningLeague league, DateTime date)
         {
             var input = Draft(league, date);
             var result = NativeGame(input);

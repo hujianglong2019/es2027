@@ -1,0 +1,554 @@
+{
+  "lines": [
+    {
+      "kind": "CupOfficialBegin",
+      "index": 1,
+      "condition": "IsMINICup",
+      "zh": "{0}年的{1}即将开始，本次赛事将于{2}~{3}举行，总共有{4}支战队参与。这些各有特色的战队即将展开激烈的竞争和对抗，在这里我们祝愿他们能够取得好的成绩。",
+      "en": "{0} {1} is about to begin. It will start on {2} and end on {3}. {4} teams will battle to see who is the best of them all."
+    },
+    {
+      "kind": "CupOfficialBegin",
+      "index": 1,
+      "condition": "IsAERACup",
+      "zh": "{1}的战幕即将拉开，{4}支战队将齐聚一堂，在{2}~{3}进行激烈的对抗！让我们共同期待冠军的诞生！",
+      "en": "{1} is finally starting. {4} teams will compete from {2} to {3} to see who's the true champion."
+    },
+    {
+      "kind": "CupOfficialBegin",
+      "index": 1,
+      "condition": "IsICCup",
+      "zh": "令人瞩目的{1}终于要开始了，这是一场大规模、高水平的比赛，来自世界各地共{4}支战队要来证明谁才是真正的强者！比赛将于{2}打响，让我们一起欣赏选手们的精彩表现！",
+      "en": "{4} teams from around the world will compete in the {1}. Play begins on {2}."
+    },
+    {
+      "kind": "CupOfficialBegin",
+      "index": 1,
+      "condition": "IsWorldCup",
+      "zh": "{1}{5}举办一次。本届赛事将于{2}至{3}举行，各赛区的顶尖战队将争夺冠军。",
+      "en": "The {1} takes place {5}. This year's tournament runs from {2} to {3} and brings together the best teams from every region."
+    },
+    {
+      "kind": "CupOfficialBegin",
+      "index": 2,
+      "condition": "None",
+      "zh": "感谢以下媒体对本赛事的关注和报道：",
+      "en": "Media coverage"
+    },
+    {
+      "kind": "CupOfficialEnd",
+      "index": 1,
+      "condition": "IsMINICup",
+      "zh": "经过{2}~{3}这段时间内的激烈对抗，{6}战队脱颖而出，拿下了赛事的冠军！",
+      "en": "After intense competitions from {2} to {3}, {6} emerges victorious."
+    },
+    {
+      "kind": "CupOfficialEnd",
+      "index": 1,
+      "condition": "IsAERACup",
+      "zh": "{0}年{1}的全部比赛已经结束，{6}战队击败了所有对手，夺得冠军！",
+      "en": "{6} won the {0} {1}, defeating every opponent along the way."
+    },
+    {
+      "kind": "CupOfficialEnd",
+      "index": 1,
+      "condition": "IsICCup",
+      "zh": "令人激动的{0}{1}已经落下了帷幕，来自世界各地的战队经过了激烈的角逐，共同演绎了一场场高水平的比赛。而{6}战队则是其中最出色的一支，他们是我们的冠军！",
+      "en": "{6} won the {0} {1} against a field of international challengers."
+    },
+    {
+      "kind": "CupOfficialEnd",
+      "index": 1,
+      "condition": "IsWorldCup",
+      "zh": "{3}，{0}年{1}结束了决赛日的比赛。{6}战队在击败{7}战队后，赢得了本次{1}冠军。作为所有比赛中最高荣誉、最高含金量、最高竞技水平、最高知名度的比赛之一，今年的比赛绝对是精彩纷呈令人目不暇接，而其中最闪耀的就是{6}战队！他们一路走来披荆斩麻，凭借出色的个人能力和默契的团队配合最终在所有观众的期待中成为新的王者！让我们为他们欢呼！",
+      "en": "{6} beat {7} in the final on {3} to win the {0} {1}."
+    },
+    {
+      "kind": "CupOfficialEnd",
+      "index": 2,
+      "condition": "None",
+      "zh": "以下选手当选了本次的最佳阵容，他们都用各自精湛的操作为观众奉献的无数精彩镜头，同时他们强大的内心和赛场上永不放弃的精神更是让我们动容。",
+      "en": "These five players earned a place on the team of the tournament."
+    },
+    {
+      "kind": "CupOfficialEnd",
+      "index": 3,
+      "condition": "None",
+      "zh": "感谢以下媒体对本赛事的关注和报道：",
+      "en": "Media reactions"
+    },
+    {
+      "kind": "CupSecretaryBegin",
+      "index": 1,
+      "condition": "IsWorldCup",
+      "zh": "好激动，终于到这一天了，参加{0}！",
+      "en": "Finally! I'm so thrilled that we can attend {0}."
+    },
+    {
+      "kind": "CupSecretaryBegin",
+      "index": 1,
+      "condition": "IsWorldCup",
+      "zh": "这是俱乐部的头等大事啊，{0}马上开始了，全力备战！",
+      "en": "The {0} is about to start. It's our biggest priority this season!"
+    },
+    {
+      "kind": "CupSecretaryBegin",
+      "index": 1,
+      "condition": "IsWorldCup",
+      "zh": "这可是{0}啊，只是参加就让人兴奋不已！",
+      "en": "This is {0}! Just thinking about it gives me chills."
+    },
+    {
+      "kind": "CupSecretaryBegin",
+      "index": 1,
+      "condition": "IsFristInCup",
+      "zh": "马上要参加{0}了，这还是我们第一次呢。",
+      "en": "We're making our debut at the {0}."
+    },
+    {
+      "kind": "CupSecretaryBegin",
+      "index": 1,
+      "condition": "IsFristInCup",
+      "zh": "第一次参加{0}，我感到有一些紧张。",
+      "en": "It's our first time at the {0}. I'm a little nervous!"
+    },
+    {
+      "kind": "CupSecretaryBegin",
+      "index": 1,
+      "condition": "IsFristInCup",
+      "zh": "没想到会有机会参加{0}。",
+      "en": "Can't believe that we are able to attend {0}."
+    },
+    {
+      "kind": "CupSecretaryBegin",
+      "index": 1,
+      "condition": "IsNotFristInCup",
+      "zh": "{0}即将开始。",
+      "en": "{0} is about to begin."
+    },
+    {
+      "kind": "CupSecretaryBegin",
+      "index": 1,
+      "condition": "IsNotFristInCup",
+      "zh": "马上就要开始了{0}，战队都做好准备了吗？",
+      "en": "We're heading back to the {0}. Are we ready?"
+    },
+    {
+      "kind": "CupSecretaryBegin",
+      "index": 1,
+      "condition": "IsNotFristInCup",
+      "zh": "又一次参加{0}了，应该能比上次发挥的更好吧！",
+      "en": "We're back at the {0}. Let's beat our last result."
+    },
+    {
+      "kind": "CupSecretaryBegin",
+      "index": 2,
+      "condition": "HasHighLeagueLevelEnemyTeam",
+      "zh": "有几个队伍实力出众呢，希望我们能顶住压力，发挥出应有的水平吧。",
+      "en": "There are a few teams that really stand out. I hope we can do our best under the pressure."
+    },
+    {
+      "kind": "CupSecretaryBegin",
+      "index": 2,
+      "condition": "HasHighLeagueLevelEnemyTeam",
+      "zh": "虽然对手都很强，但即使不能赢和他们交手的经验也很宝贵呢。",
+      "en": "The opponents seem to be really strong. Even if we can't win, this experience would be really valuable for us."
+    },
+    {
+      "kind": "CupSecretaryBegin",
+      "index": 2,
+      "condition": "HasHighLeagueLevelEnemyTeam",
+      "zh": "啊，运气不是很好，有不少强队也参加了，就以学习为主要目的吧。",
+      "en": "Unlucky. Many strong teams came to this tournament. Our chance of winning isn't too high, but we sure will learn a lot."
+    },
+    {
+      "kind": "CupSecretaryBegin",
+      "index": 2,
+      "condition": "IsAllLowLeagueLevelEnemyTeam",
+      "zh": "对手都不是很强，期待能获得一个不错的成绩。",
+      "en": "The opponents aren't that strong. We can expect a pretty good result."
+    },
+    {
+      "kind": "CupSecretaryBegin",
+      "index": 2,
+      "condition": "IsAllLowLeagueLevelEnemyTeam",
+      "zh": "没有发现有威胁的队伍呢，是我们大展身手的时候啊！",
+      "en": "I like our chances against this field. Let's show them what we can do!"
+    },
+    {
+      "kind": "CupSecretaryBegin",
+      "index": 2,
+      "condition": "IsAllLowLeagueLevelEnemyTeam",
+      "zh": "这次的对手们……获得冠军也不是不可能的吧？",
+      "en": "Looking at the draw, I think we have a shot at the title."
+    },
+    {
+      "kind": "CupSecretaryBegin",
+      "index": 2,
+      "condition": "HasHighLeaguePositionEnemyTeam",
+      "zh": "有一些队伍实力强劲，可能要多多注意了。",
+      "en": "Some teams are really strong. We need to keep an eye on them."
+    },
+    {
+      "kind": "CupSecretaryBegin",
+      "index": 2,
+      "condition": "HasHighLeaguePositionEnemyTeam",
+      "zh": "嗯，有个别队伍恐怕会给我们带来不小的麻烦，得谨慎的比赛了。",
+      "en": "Some teams may be big trouble for us. We need to proceed with caution."
+    },
+    {
+      "kind": "CupSecretaryBegin",
+      "index": 2,
+      "condition": "HasHighLeaguePositionEnemyTeam",
+      "zh": "注意到一些不好惹的队伍了，但我们还是有希望的吧？",
+      "en": "I noticed that there are teams that we can't mess around with. But we still stand a chance."
+    },
+    {
+      "kind": "CupSecretaryBegin",
+      "index": 2,
+      "condition": "NoHighLeaguePositionEnemyTeam",
+      "zh": "对手都不是很强，期待能获得一个不错的成绩。",
+      "en": "The opponents aren't that strong. We can expect a pretty good result."
+    },
+    {
+      "kind": "CupSecretaryBegin",
+      "index": 2,
+      "condition": "NoHighLeaguePositionEnemyTeam",
+      "zh": "没有发现有威胁的队伍呢，是我们大展身手的时候啊！",
+      "en": "I like our chances against this field. Let's show them what we can do!"
+    },
+    {
+      "kind": "CupSecretaryBegin",
+      "index": 2,
+      "condition": "NoHighLeaguePositionEnemyTeam",
+      "zh": "这次的对手们……获得冠军也不是不可能的吧？",
+      "en": "Looking at the draw, I think we have a shot at the title."
+    },
+    {
+      "kind": "CupOfficialBegin",
+      "index": 0,
+      "condition": "Media",
+      "zh": "很期待这场赛事。",
+      "en": "Looking forward to this game."
+    },
+    {
+      "kind": "CupOfficialBegin",
+      "index": 0,
+      "condition": "Media",
+      "zh": "很看好{3}战队，期待他们的精彩表现。",
+      "en": "I have high expectations for {3}. Don't let me down."
+    },
+    {
+      "kind": "CupOfficialBegin",
+      "index": 0,
+      "condition": "Media",
+      "zh": "觉得{2}战队最近表现不错，应该不会辜负粉丝的期待。",
+      "en": "{2} has been doing great recently. They won't let their fans down, will they?"
+    },
+    {
+      "kind": "CupOfficialBegin",
+      "index": 0,
+      "condition": "Media",
+      "zh": "{2}战队？抱歉，我想他们没有什么机会了！",
+      "en": "{2}? Sorry, I don't think they stand a chance."
+    },
+    {
+      "kind": "CupOfficialBegin",
+      "index": 0,
+      "condition": "Media",
+      "zh": "{0}去年的参赛队伍都挺出色，今年想必会更加精彩！",
+      "en": "Lots of outstanding teams participated in {0} last year. I'm sure we can expect even more this year."
+    },
+    {
+      "kind": "CupOfficialBegin",
+      "index": 0,
+      "condition": "Media",
+      "zh": "不知道{2}战队能否挺过第一轮。",
+      "en": "Not sure if {2} can make it through the first round."
+    },
+    {
+      "kind": "CupOfficialBegin",
+      "index": 0,
+      "condition": "Media",
+      "zh": "{2}战队有成为黑马的机会。",
+      "en": "{2} is the wild card here."
+    },
+    {
+      "kind": "CupOfficialBegin",
+      "index": 0,
+      "condition": "Media",
+      "zh": "不少粉丝都关注着这场赛事，相信参加的战队都会全力以赴！",
+      "en": "Lots of fans are really looking forward to this tournament. This is going to be a good one."
+    },
+    {
+      "kind": "CupOfficialBegin",
+      "index": 0,
+      "condition": "Media",
+      "zh": "{0}是我们相当关注的一场赛事！",
+      "en": "{0} is a tournament that everybody's been talking about."
+    },
+    {
+      "kind": "CupOfficialBegin",
+      "index": 0,
+      "condition": "Media",
+      "zh": "如果可以，真希望{0}可以天天举办！",
+      "en": "I wish I could watch the {0} every day!"
+    },
+    {
+      "kind": "CupOfficialBegin",
+      "index": 0,
+      "condition": "Media",
+      "zh": "{2}战队还是{3}战队？我猜冠军会在他们之间产生！",
+      "en": "{2} or {3}? I bet the champion is one of the two."
+    },
+    {
+      "kind": "CupOfficialBegin",
+      "index": 0,
+      "condition": "Media",
+      "zh": "最近没什么能引起关注的比赛，{0}能否让观众满意呢？",
+      "en": "It's been a quiet spell. Can the {0} bring the fans back?"
+    },
+    {
+      "kind": "CupOfficialBegin",
+      "index": 0,
+      "condition": "Media",
+      "zh": "{3}战队的选手最近状态都相当不错，或许这将成为他们大展身手的时候！",
+      "en": "{3} has been performing consistently well recently. Maybe this is the time for them to shine."
+    },
+    {
+      "kind": "CupOfficialBegin",
+      "index": 0,
+      "condition": "Media",
+      "zh": "除非{2}战队能战胜{3}战队，否则他们是拿不到冠军的！",
+      "en": "Unless {2} can beat {3}, they stand no chance of winning this."
+    },
+    {
+      "kind": "CupOfficialBegin",
+      "index": 0,
+      "condition": "Media",
+      "zh": "听说{3}战队的教练已经下了死命令，这次必须有个好成绩。",
+      "en": "I hear the coach at {3} is demanding a strong result this time."
+    },
+    {
+      "kind": "CupOfficialBegin",
+      "index": 0,
+      "condition": "Media",
+      "zh": "这是我第一次关注{0}，主要是因为{2}战队参加了，我相当喜欢他们！",
+      "en": "It's my first time covering the {0}. My pick is {2}."
+    },
+    {
+      "kind": "CupOfficialBegin",
+      "index": 0,
+      "condition": "Media",
+      "zh": "如果{2}战队能做好准备，他们还是能获得好成绩的。",
+      "en": "If {2} did their preparation properly, they should be able to perform well."
+    },
+    {
+      "kind": "CupOfficialBegin",
+      "index": 0,
+      "condition": "Media",
+      "zh": "{0}点燃了观众的热情，期待选手们都能有精彩的发挥！",
+      "en": "The audience is just so excited about {0}. Hope that players do their best."
+    },
+    {
+      "kind": "CupOfficialBegin",
+      "index": 0,
+      "condition": "Media",
+      "zh": "我还记得{3}战队上次的表现，给我留下了深刻的印象。",
+      "en": "I still remember how well {3} did last time. It was really impressive."
+    },
+    {
+      "kind": "CupOfficialBegin",
+      "index": 0,
+      "condition": "Media",
+      "zh": "希望{3}战队能解决好自身的问题，不然恐怕会无所作为。",
+      "en": "I hope {3} can sort things out. Otherwise, they might struggle."
+    },
+    {
+      "kind": "CupOfficialEnd",
+      "index": 0,
+      "condition": "Media",
+      "zh": "非常精彩的比赛，所有的战队都表现的很出色！",
+      "en": "Very exciting game! Every team performed so well."
+    },
+    {
+      "kind": "CupOfficialEnd",
+      "index": 0,
+      "condition": "Media",
+      "zh": "虽然{4}战队不是冠军，但他们的表现也很精彩。",
+      "en": "Although not the champion, {4} still performed really well."
+    },
+    {
+      "kind": "CupOfficialEnd",
+      "index": 0,
+      "condition": "Media",
+      "zh": "{2}战队果然是最强的，他们获得冠军也是众望所归。",
+      "en": "{2} dominated the competition. The result comes as no surprise."
+    },
+    {
+      "kind": "CupOfficialEnd",
+      "index": 0,
+      "condition": "Media",
+      "zh": "这届的{0}确实令人印象深刻，非常期待下一届比赛。",
+      "en": "This year's {0} had some really impressive moments. Looking forward to next year's games."
+    },
+    {
+      "kind": "CupOfficialEnd",
+      "index": 0,
+      "condition": "Media",
+      "zh": "{2}战队？我觉的他们这个冠军名不副实。",
+      "en": "{2}? I don't think they deserved the title."
+    },
+    {
+      "kind": "CupOfficialEnd",
+      "index": 0,
+      "condition": "Media",
+      "zh": "{7}这位选手的表现另人难忘！",
+      "en": "{7}'s performance was unforgettable."
+    },
+    {
+      "kind": "CupOfficialEnd",
+      "index": 0,
+      "condition": "Media",
+      "zh": "我敢说{6}将成为一个了不起的选手！",
+      "en": "{6} could be a star before long."
+    },
+    {
+      "kind": "CupOfficialEnd",
+      "index": 0,
+      "condition": "Media",
+      "zh": "{4}战队相当可惜，如果他们能处理好细节，本有机会获得冠军。",
+      "en": "{4} came so close. A few small changes could have won them the title."
+    },
+    {
+      "kind": "CupOfficialEnd",
+      "index": 0,
+      "condition": "Media",
+      "zh": "{2}战队和{3}战队的决赛实在是太精彩了，令人难忘！",
+      "en": "What a final between {2} and {3}! I'll never forget it."
+    },
+    {
+      "kind": "CupOfficialEnd",
+      "index": 0,
+      "condition": "Media",
+      "zh": "{8}选手的表现绝对是教科书级别的！",
+      "en": "That was vintage {8}!"
+    },
+    {
+      "kind": "CupOfficialEnd",
+      "index": 0,
+      "condition": "Media",
+      "zh": "{9}选手在赛场上展现了绝对的统治力！",
+      "en": "{9} absolutely dominated the game!"
+    },
+    {
+      "kind": "CupOfficialEnd",
+      "index": 0,
+      "condition": "Media",
+      "zh": "{3}战队实在很可惜，要不是那个失误，他们会拿下冠军的！",
+      "en": "{3} came so close. One mistake cost them the match."
+    },
+    {
+      "kind": "CupOfficialEnd",
+      "index": 0,
+      "condition": "Media",
+      "zh": "感谢{2}战队和{3}战队，他们是所有战队的楷模。",
+      "en": "A big shoutout to {2} and {3}. They are the teams that all other teams should look up to."
+    },
+    {
+      "kind": "CupOfficialEnd",
+      "index": 0,
+      "condition": "Media",
+      "zh": "虽然我事前不看好{2}战队，但他们实际行动证明了他们是最强的！",
+      "en": "I didn't expect much from {2}, but they proved me wrong."
+    },
+    {
+      "kind": "CupOfficialEnd",
+      "index": 0,
+      "condition": "Media",
+      "zh": "{2}战队用实际行动回应了所有的质疑！",
+      "en": "{2} answered all of the doubts people had with their amazing performance."
+    },
+    {
+      "kind": "CupOfficialEnd",
+      "index": 0,
+      "condition": "Media",
+      "zh": "最终结果对于{3}战队有点残酷，但是电子竞技不相信眼泪！",
+      "en": "A tough result for {3}. That's the price of playing at this level."
+    },
+    {
+      "kind": "CupOfficialEnd",
+      "index": 0,
+      "condition": "Media",
+      "zh": "出乎意料！{2}战队竟然有这么出色的发挥！",
+      "en": "{2} surprised everyone with their outstanding performance."
+    },
+    {
+      "kind": "CupOfficialEnd",
+      "index": 0,
+      "condition": "Media",
+      "zh": "{2}战队！{2}战队！{2}战队！",
+      "en": "{2}! {2}! {2}!"
+    },
+    {
+      "kind": "CupOfficialEnd",
+      "index": 0,
+      "condition": "Media",
+      "zh": "每次的{0}都会留下遗憾，{4}战队请保重。",
+      "en": "Another heartbreaking finish at the {0} for {4}. Hang in there!"
+    },
+    {
+      "kind": "CupOfficialEnd",
+      "index": 0,
+      "condition": "Media",
+      "zh": "期待来年的{0}，期待{3}战队的复仇！",
+      "en": "Looking forward to next year's {0}. Hope that {3} will get their revenge."
+    }
+  ],
+  "levels": [
+    {
+      "level": "MINI",
+      "count": 1,
+      "minLike": 25,
+      "maxLike": 50,
+      "minDislike": 3,
+      "maxDislike": 5
+    },
+    {
+      "level": "AREA",
+      "count": 2,
+      "minLike": 101,
+      "maxLike": 230,
+      "minDislike": 10,
+      "maxDislike": 20
+    },
+    {
+      "level": "IC",
+      "count": 4,
+      "minLike": 1000,
+      "maxLike": 2000,
+      "minDislike": 100,
+      "maxDislike": 200
+    },
+    {
+      "level": "WORLD",
+      "count": 8,
+      "minLike": 10000,
+      "maxLike": 20000,
+      "minDislike": 1000,
+      "maxDislike": 2000
+    }
+  ],
+  "icons": [
+    "Defenseof the Esports",
+    "E-league",
+    "Esports Club",
+    "Esports Daily column",
+    "Esports Fantasy",
+    "Esports world",
+    "Gaming hero newspaper",
+    "Gaming star",
+    "Global Esports",
+    "Kinggdom of Esport"
+  ]
+}

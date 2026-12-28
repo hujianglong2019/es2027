@@ -23,10 +23,22 @@ namespace ESportsClub.Club
         private bool expanded = true, hasMail, isDateHeader, read, selected, pending;
         private float firstRowY;
 
-        private void Awake() => header.onClick.AddListener(() => SetExpanded(!expanded));
+        private void Awake()
+        {
+            header.onClick.AddListener(() => SetExpanded(!expanded));
+            FitLabel(title, 14);
+            FitLabel(sender, 12);
+        }
+
+        internal static void FitLabel(Text label, int minimum)
+        {
+            label.resizeTextMaxSize = label.fontSize;
+            label.resizeTextMinSize = Math.Min(label.fontSize, minimum);
+            label.resizeTextForBestFit = true;
+        }
 
         internal string Subject => title.text;
-        internal string From => sender.text;
+        internal string From { get; private set; }
         internal Sprite SenderPortrait { get; private set; }
         internal bool Read => read;
         internal bool HasMail => hasMail && gameObject.activeSelf;
@@ -49,7 +61,8 @@ namespace ESportsClub.Club
             if (!visible)
                 row.gameObject.SetActive(false);
             date.text = dateLabel;
-            sender.text = from ?? LegacyOpeningLeague.WelcomeLetter.Sender;
+            From = from ?? LegacyOpeningLeague.WelcomeLetter.Sender;
+            sender.text = From == LegacyOpeningMailbox.DefaultSecretaryEnglish ? "Huanyue" : From;
             SenderPortrait = portrait;
             if (subject != null)
                 title.text = subject;

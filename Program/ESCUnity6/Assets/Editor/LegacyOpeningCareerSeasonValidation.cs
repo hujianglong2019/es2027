@@ -126,23 +126,29 @@ namespace ESportsClub.Editor
                     yield return rounds.Current;
                 CompleteEarnedCareerPlayoff(springArchive, summerEnd.AddDays(2), 20241127);
                 var end2024 = january2025.AddDays(-1);
+                // Fork both checkpoints from the same November state. A restored mailbox cannot move backwards.
+                var (decemberArchive, decemberDay) = Reload(springArchive, end2024.AddDays(-1));
                 var (yearArchive, yearEnd) = Reload(springArchive, end2024);
                 ValidateCareerArchive(springArchive, yearArchive, yearEnd);
                 Require(yearArchive.GetWorldTopDivisionStandings(211, new DateTime(2024, 11, 30)).SeasonId == 2024001211 &&
                     CareerDivisions.All(id => originalHistory[id].SequenceEqual(yearArchive.GetSummer2023Standings(id, december).Rows)),
                     "The December qualifier and historical domestic tables must keep their own complete standings.");
 
-                var (decemberArchive, decemberDay) = Reload(yearArchive, end2024.AddDays(-1));
                 InvokeRegionalCup(home, "Show", decemberArchive, decemberDay);
                 step = ContinueSummer2019Calendar(home, advance, end2024);
                 while (step.MoveNext())
                     yield return step.Current;
                 Pay2020ValidationPayroll(home);
+                // December departures can leave the home screen waiting for a free-agent signing.
+                CompleteRegistration(decemberArchive, end2024);
+                Require(!(bool)ReadRegionalCup(decemberArchive, "NeedsStartingPlayers"),
+                    "The December market must fill the five starting positions before the new season.");
                 step = ContinueSummer2019Calendar(home, advance, january2025);
                 while (step.MoveNext())
                     yield return step.Current;
                 var (continued, continuedDay) = Reload(decemberArchive, january2025);
                 Require(continuedDay == january2025 && continued.GetCareerSeasonMembership(january2025).HasValue &&
+                    !(bool)ReadRegionalCup(continued, "NeedsStartingPlayers") &&
                     CareerDivisions.All(id => continued.GetCareerSeasonFixtures(id, january2025).Count == 132 &&
                         continued.GetCareerSeasonFixtures(id, new DateTime(2025, 7, 1)).Count == 0) &&
                     continued.GetNextPlayerFixture(january2025, _ => false)?.Date == new DateTime(2025, 2, 3, 11, 0, 0),
@@ -213,6 +219,8 @@ namespace ESportsClub.Editor
             var dates = league.GetCareerSeasonFixtures(active, start).Select(fixture => fixture.Date.Date).Distinct();
             foreach (var date in dates.Skip(skipOpening ? 1 : 0))
             {
+                // This branch skips management days between rounds, including the delivery day of a June 30 bid.
+                InvokeRegionalCup(league, "SettleDueAiReserveDeals", date);
                 Require(league.AdvanceAiMatchesThrough(date) == 5 && league.AdvanceAiMatchesThrough(date) == 0,
                     $"Only five new active-division AI games should settle on {date:yyyy-MM-dd}.");
                 PlaySpring2020ValidationMatch(league, date, seed + date.DayOfYear);

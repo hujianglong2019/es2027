@@ -72,7 +72,7 @@ namespace ESportsClub.Club
             {
                 var cup = GetOpeningCupEdition(item.id, day.Year);
                 if (item.finished || item.locked || day < cup.RegistrationOpen || day > cup.FirstDay ||
-                    !cup.Register(cup.RegistrationOpen))
+                    !cup.RegisterOriginal(item))
                     throw new InvalidDataException("Unsupported original cup registration.");
             }
             var registrations = source.mail.Where(item => item.type == (int)Mail.CupRegister).Select(item =>
@@ -124,6 +124,12 @@ namespace ESportsClub.Club
                 });
             }
             MatchMail.Restore(letters.ToArray(), day);
+            RestoreCupNotices(source.mail.Where(entry => entry.type is (int)Mail.CupOfficialBegin or
+                (int)Mail.CupOfficialEnd or (int)Mail.CupSecretaryBegin).Select(entry => new CupNotice
+            {
+                type = (Mail)entry.type, cupId = entry.cup, dayTicks = entry.date, read = entry.read,
+                confirmed = entry.required && entry.answered
+            }).ToArray(), day, importing: true);
             if (GameType != LegacyOpeningConfig.Game.MOBA)
                 return;
             Communication.Restore(new LegacyOpeningCommunication.Saved

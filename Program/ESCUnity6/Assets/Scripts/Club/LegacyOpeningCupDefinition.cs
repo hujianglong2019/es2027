@@ -41,6 +41,7 @@ namespace ESportsClub.Club
 
         internal readonly int Id, BaseDay, FirstYear, RepeatYears;
         internal readonly int PlayerSlot;
+        internal readonly Invitation? SpectatorReplacement;
         // Display only. CfgCompetition shares names across the two projects.
         // Keep the original identifiers and Chinese names in archives and ledger rows.
         internal static string DisplayName(string name) => !LegacyTitleGameSettings.English ? name : name switch
@@ -138,6 +139,16 @@ namespace ESportsClub.Club
                 GroupStage = new LegacyOpeningCupGroupDefinition(phases, groups, context);
                 Invitations = GroupStage.Groups.SelectMany(group => group.Invitations).ToArray();
                 PlayerSlot = Invitations.Sum(invitation => invitation.Count);
+                if (cup.Get<string>("type") == "IC")
+                {
+                    int last = Integer(openingGroups, openingGroups.Length, context);
+                    using var group = Table(phases, last, "CfgCupPhase");
+                    var replacements = Strings(group, "replaceTeams", context);
+                    if (replacements.Length != 1 || new Invitation(replacements[0], context) is not
+                        { Count: 1, Division: not null } replacement)
+                        throw new InvalidDataException($"{context} has no substitute for the open intercontinental slot.");
+                    SpectatorReplacement = replacement;
+                }
                 Days = GroupStage.GroupDates.Concat(GroupStage.PlayoffDays).ToArray();
                 Systems = GroupStage.GroupDates.Select(_ => GroupStage.Groups[0].Format)
                     .Concat(GroupStage.PlayoffFormats).ToArray();

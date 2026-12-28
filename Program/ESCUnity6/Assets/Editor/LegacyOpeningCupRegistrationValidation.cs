@@ -17,6 +17,71 @@ namespace ESportsClub.Editor
         private static readonly DateTime FebruaryMail = new(2017, 2, 1);
         private static readonly DateTime FebruaryQualifier = new(2017, 2, 14);
 
+        internal static IEnumerator RunCupMail()
+        {
+            const string language = "ESC2027.Language";
+            bool existed = PlayerPrefs.HasKey(language);
+            int previous = PlayerPrefs.GetInt(language);
+            var canvas = new GameObject("Original cup mail validation", typeof(Canvas)).GetComponent<Canvas>();
+            try
+            {
+                PlayerPrefs.SetInt(language, 0);
+                Run(canvas);
+            }
+            finally
+            {
+                if (existed) PlayerPrefs.SetInt(language, previous);
+                else PlayerPrefs.DeleteKey(language);
+                Object.DestroyImmediate(canvas.gameObject);
+            }
+            yield break;
+        }
+
+        private static void CaptureCupPreview(Canvas canvas, string page)
+        {
+            string folder = Environment.GetEnvironmentVariable("ES2027_CUP_EVIDENCE");
+            if (string.IsNullOrWhiteSpace(folder))
+                return;
+            System.IO.Directory.CreateDirectory(folder);
+            string filename = System.IO.Path.Combine(folder, page + ".png");
+            float scale = canvas.scaleFactor;
+            var previousMode = canvas.renderMode;
+            var previousCamera = canvas.worldCamera;
+            var previousPlane = canvas.planeDistance;
+            var previousActive = RenderTexture.active;
+            var camera = new GameObject("Cup mail preview").AddComponent<Camera>();
+            var target = RenderTexture.GetTemporary(1280, 720, 24, RenderTextureFormat.ARGB32);
+            var pixels = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
+            try
+            {
+                camera.clearFlags = CameraClearFlags.SolidColor;
+                camera.backgroundColor = Color.black;
+                camera.cullingMask = ~0;
+                camera.targetTexture = target;
+                canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                canvas.worldCamera = camera;
+                canvas.planeDistance = 1f;
+                canvas.scaleFactor = target.width / 1920f;
+                Canvas.ForceUpdateCanvases();
+                camera.Render();
+                RenderTexture.active = target;
+                pixels.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
+                pixels.Apply();
+                System.IO.File.WriteAllBytes(filename, pixels.EncodeToPNG());
+            }
+            finally
+            {
+                canvas.scaleFactor = scale;
+                canvas.renderMode = previousMode;
+                canvas.worldCamera = previousCamera;
+                canvas.planeDistance = previousPlane;
+                RenderTexture.active = previousActive;
+                Object.DestroyImmediate(pixels);
+                Object.DestroyImmediate(camera.gameObject);
+                RenderTexture.ReleaseTemporary(target);
+            }
+        }
+
         internal static IEnumerator RunCityCups()
         {
             const string language = "ESC2027.Language";
@@ -166,7 +231,185 @@ namespace ESportsClub.Editor
             {
                 Object.DestroyImmediate(home.gameObject);
             }
+            ValidateCupNews(canvas, config);
+            ValidateIntercontinentalNews(LegacyOpeningConfig.Game.MOBA);
+            ValidateIntercontinentalNews(LegacyOpeningConfig.Game.FPS);
             Debug.Log("Original first-of-month cup registration, mandatory mailbox, calendar return and v1 persistence validated.");
+        }
+
+        private static void ValidateCupNews(Canvas canvas, LegacyOpeningConfig config)
+        {
+            const string language = "ESC2027.Language";
+            int previous = PlayerPrefs.GetInt(language);
+            var home = CreateHome(canvas);
+            try
+            {
+                var before = new DateTime(2017, 2, 8);
+                var first = before.AddDays(1);
+                var after = first.AddDays(1);
+                var league = CreateClub(config);
+                league.Settings.SetEmailAutoConfirmed(Email.CupSecretaryEnd, false);
+                var cup = Invoke(league, "GetOpeningCup", 5);
+                Check((bool)Invoke(cup, "Register", FebruaryMail), "Register for the one-day Plank Cup.");
+
+                object[] Letters(DateTime date) =>
+                    ((IEnumerable)Invoke(league, "VisibleCupNotices", date)).Cast<object>().ToArray();
+                bool Blocked() => (bool)Read(league, "HasPendingCupNotices");
+                void Send(DateTime date) => Invoke(league, "AdvanceCupNotices", date);
+                void Open(string title)
+                {
+                    var row = home.GetComponentsInChildren<Button>().Single(button =>
+                        button.name == "emailItem" && button.transform.Find("title").GetComponent<Text>().text == title);
+                    row.onClick.Invoke();
+                }
+                Transform Page(string name) => home.GetComponentsInChildren<RectTransform>()
+                    .Single(node => node.name == "Content_Cup" + name);
+
+                Send(before.AddDays(-1));
+                Check(!Blocked() && Letters(before).Length == 0, "Never disclose future draws early.");
+                league.Settings.SetEmailEnabled(Email.CupOfficialBegin, false);
+                Send(before);
+                Check(!Blocked() && Letters(before).Length == 1, "Secretary-only news cannot block the calendar.");
+                league.Settings.SetEmailEnabled(Email.CupOfficialBegin, true);
+                Send(before);
+                Send(before);
+                Check(Blocked() && Letters(before).Length == 2 && (int)Read(league, "CupNoticeUnread") == 2,
+                    "The eve of a registered cup sends exactly two distinct notices.");
+                league = Restore(league, before);
+                foreach (int value in new[] { 1, 0 })
+                {
+                    PlayerPrefs.SetInt(language, value);
+                    Invoke(home, "Show", league, before);
+                    bool en = value == 1;
+                    string name = en ? "Plank Cup" : "独木桥杯";
+                    Open(name + (en ? " is about to begin" : "即将开始"));
+                    var start = Page("OfiicialStart");
+                    Check(start.Find("CupInformation").GetComponent<Text>().text.Contains(name) &&
+                        start.Find("Medias/mediaItem/icon").GetComponent<Image>().sprite != null &&
+                        ButtonByName(home, "Confirm Cup Notice").IsInteractable() && Blocked(),
+                        "Official mail uses the original copy, media logo and mandatory receipt.");
+                    CaptureCupPreview(canvas, en ? "begin-en" : "begin-zh");
+                    start.Find("CupInformation/Detail").GetComponent<Button>().onClick.Invoke();
+                    Check(home.GetComponentsInChildren<Text>().Any(label =>
+                        label.name == "Name" && label.transform.parent.name == "Top" && label.text == name), "Open this edition from official news.");
+                    Click(home, "Close Club Cup");
+                    Open(name + (en ? " reminder" : "通知"));
+                    var reminder = Page("SecretaryStart");
+                    Check(reminder.Find("CupInformation").GetComponent<Text>().text.Contains(name) &&
+                        reminder.Find("CupInfo/Icon").GetComponent<Image>().sprite != null && Blocked() &&
+                        !home.GetComponentsInChildren<Button>().Any(button => button.name == "Confirm Cup Notice"),
+                        "Reading a personal reminder never accepts the official letter.");
+                    CaptureCupPreview(canvas, en ? "reminder-en" : "reminder-zh");
+                    reminder.Find("CupInfo/Detail").GetComponent<Button>().onClick.Invoke();
+                    Click(home, "Close Club Cup");
+                }
+                Open("独木桥杯即将开始");
+                Click(home, "Confirm Cup Notice");
+                Check(!Blocked() && (int)Read(league, "CupNoticeUnread") == 0 &&
+                    !ButtonByName(home, "Confirm Cup Notice").IsInteractable(),
+                    "Acknowledgement clears exactly one gate and cannot be repeated.");
+                league = Restore(league, before);
+                Send(before);
+                Check(!Blocked() && Letters(before).Length == 2, "No duplicate announcement on reloading the cup eve.");
+
+                league.AdvanceAiMatchesThrough(first);
+                Invoke(league, "AdvanceOpeningCupThrough", first);
+                int games = 0;
+                while (league.GetDuePlayerFixture(first, _ => false) is { CompetitionId: 5 } && games < 8)
+                {
+                    LegacyOpeningCupValidation.Play(league, first);
+                    games++;
+                    Invoke(league, "AdvanceOpeningCupThrough", first);
+                }
+                Invoke(league, "AdvanceOpeningCupThrough", after);
+                Send(after);
+                Check(games > 0 && Blocked() && Letters(after).Length == 3,
+                    "A settled cup produces just one results letter in addition to its prize.");
+                long balance = league.Balance;
+                int points = league.CupPoints;
+                string snapshot = JsonUtility.ToJson(Letters(after)[0]);
+                league = Restore(league, after);
+                Send(after);
+                Check(JsonUtility.ToJson(Letters(after)[0]) == snapshot && Blocked(),
+                    "The podium, five player portraits and receipt survive a manager save.");
+                foreach (int value in new[] { 1, 0 })
+                {
+                    PlayerPrefs.SetInt(language, value);
+                    bool en = value == 1;
+                    Invoke(home, "Show", league, after);
+                    Open(en ? "Plank Cup final standings" : "独木桥杯赛果公告");
+                    var end = Page("OfiicialEnd");
+                    Check(end.Find("players").GetComponentsInChildren<Text>().Count(label =>
+                        label.name == "name" && label.text.Length > 0) == 5 &&
+                        end.Find("CupItems").GetComponentsInChildren<Text>().Count(label =>
+                            label.name == "text" && label.text.Length > 0) == 3 &&
+                        !end.GetComponentsInChildren<Text>().Any(label => label.text.Contains("{")),
+                        "The finished cup must bind every podium place and best-five slot.");
+                    CaptureCupPreview(canvas, en ? "end-en" : "end-zh");
+                    var scroll = end.GetComponentInParent<ScrollRect>();
+                    scroll.verticalNormalizedPosition = 0;
+                    CaptureCupPreview(canvas, en ? "stars-en" : "stars-zh");
+                }
+                league.Settings.SetEmailAutoConfirmed(Email.CupOfficialEnd, true);
+                Open("独木桥杯赛果公告");
+                Check(!Blocked() && league.Balance == balance && league.CupPoints == points &&
+                    (bool)Read(league, "HasPendingCupRewards") && Letters(after.AddDays(30)).Length == 0,
+                    "Auto-confirm only acknowledges the news. The separate prize remains unclaimed.");
+                Debug.Log($"Cup announcement receipts and podium passed with {games} native games.");
+            }
+            finally
+            {
+                PlayerPrefs.SetInt(language, previous);
+                Object.DestroyImmediate(home.gameObject);
+            }
+        }
+
+        private static void ValidateIntercontinentalNews(LegacyOpeningConfig.Game game)
+        {
+            var config = LegacyOpeningConfig.Load("CHN", game, 2, LegacyOpeningConfig.Finance.Normal);
+            int id = game == LegacyOpeningConfig.Game.FPS ? 1007 : 7;
+            var league = CreateClub(config);
+            var cup = Invoke(league, "GetOpeningCup", id);
+            var before = ((DateTime)Read(cup, "FirstDay")).AddDays(-1);
+            var after = ((DateTime)Read(cup, "LastDay")).AddDays(1);
+            int[] Entrants(object edition) => Enumerable.Range(0, (int)Read(edition, "GroupCount"))
+                .SelectMany(group => GroupTeams(edition, group)).Select(team => team.Id).OrderBy(team => team).ToArray();
+            object[] News(LegacyOpeningLeague state, DateTime date) =>
+                ((IEnumerable)Invoke(state, "VisibleCupNotices", date)).Cast<object>().ToArray();
+
+            Invoke(league, "DrawIntercontinentalCups", before.AddDays(-1));
+            Check(!(bool)Read(cup, "HasDraw"), "A club can still select the open slot.");
+            Invoke(league, "DrawIntercontinentalCups", before);
+            Invoke(league, "AdvanceCupNotices", before);
+            int[] teams = Entrants(cup);
+            Check(!(bool)Read(cup, "Entered") && teams.Length == 16 && teams.Distinct().Count() == 16 &&
+                News(league, before).Length == 1 && (bool)Read(News(league, before)[0], "Pending"),
+                $"{game} non-participants receive official news without a personal invitation.");
+            var alternate = Restore(league, before);
+            object late = Invoke(alternate, "GetOpeningCup", id);
+            Check((bool)Invoke(late, "Register", before) && (bool)Read(late, "Entered") &&
+                Entrants(late).Except(teams).Count() == 1 && News(alternate, before).Length == 2,
+                "The last-day entry must replace exactly one club and send only the missing reminder.");
+            var letter = News(league, before)[0];
+            Check((bool)Invoke(league, "ReadCupNotice", letter, before, true) &&
+                !(bool)Invoke(league, "ReadCupNotice", letter, before, true), "The announcement can be acknowledged once.");
+            league = Restore(league, before);
+            cup = Invoke(league, "GetOpeningCup", id);
+            Check(Entrants(cup).SequenceEqual(teams) && !(bool)Read(league, "HasPendingCupNotices"),
+                "A saved spectator draw must retain the original clubs and confirmation.");
+            for (var day = before.AddDays(1); day <= after; day = day.AddDays(1))
+            {
+                Invoke(league, "AdvanceOpeningCupThrough", day);
+                Invoke(league, "AdvanceCupNotices", day);
+                Check(!ClubFixtures(league, day, id).Any(), "An AI-only cup cannot reserve player match time.");
+            }
+            var reloaded = Restore(league, after);
+            var edition = Invoke(reloaded, "GetOpeningCup", id);
+            Check((bool)Read(edition, "Completed") && !(bool)Read(edition, "Entered") &&
+                Invoke(edition, "FinalRank") == null && News(reloaded, after).Length == 2 &&
+                (bool)Read(News(reloaded, after)[0], "Ended") && !(bool)Read(reloaded, "HasPendingCupRewards") &&
+                Entrants(edition).SequenceEqual(teams), "No player rank or prize may leak out of a spectator cup.");
+            Debug.Log($"{game} intercontinental spectator draw, late entry, final and restore passed.");
         }
 
         private static void ValidateFps(Canvas canvas)
@@ -276,7 +519,7 @@ namespace ESportsClub.Editor
             PlayerPrefs.SetInt("ESC2027.Language", 1);
             Invoke(home, "Show", league, awardDay);
             string Report(string field) => home.GetComponentsInChildren<Text>().Single(label => label.name == "Cup Reward " + field).text;
-            Check(Report("Heading") == "Moon Cup results" && Report("Rank") == "Final rank  1" &&
+            Check(Report("Heading") == "Moon Cup prize statement" && Report("Rank") == "Final rank  1" &&
                 Report("Points Heading") == "Cup points" && Report("Points") == "+5" &&
                 Report("Prize").Length > 0 && Report("Prize") == Report("Total") &&
                 home.GetComponentsInChildren<Text>().Any(label => label.text == "Cup prize") &&
@@ -341,7 +584,7 @@ namespace ESportsClub.Editor
             Check(home.GetComponentsInChildren<Text>().Any(row => row.name == "Match Details" &&
                 row.text.Contains("Pending") && row.text.Contains("5 cup points")), "Pending prize breakdown.");
             Click(home, "Cup Settlement");
-            Check(CupLabel(home, "Cup Reward Heading") == "Moon Cup results" && league.Balance == balance,
+            Check(CupLabel(home, "Cup Reward Heading") == "Moon Cup prize statement" && league.Balance == balance,
                 "A previous cup receipt cannot replace the pending reward.");
             var claim = ButtonByName(home, "Confirm Cup Reward");
             var ledger = ButtonByName(home, "Cup Reward Prize Ledger");
@@ -365,7 +608,7 @@ namespace ESportsClub.Editor
             Click(home, "Back From Cup Statements");
             Check(selected.GetComponent<Text>().text == "> Moon Cup", "Keep the highlighted prize after closing its receipt.");
             Click(home, "Close Finance");
-            Check(CupLabel(home, "Cup Reward Heading") == "Moon Cup results" &&
+            Check(CupLabel(home, "Cup Reward Heading") == "Moon Cup prize statement" &&
                 CupLabel(home, "Cup Reward Status") == "Reward credited", "Return to the exact paid letter.");
             var inbox = home.GetComponentInChildren<LegacyOpeningMailbox>();
             ((Button)typeof(LegacyOpeningMailbox).GetField("close", Members).GetValue(inbox)).onClick.Invoke();
@@ -1754,6 +1997,10 @@ namespace ESportsClub.Editor
                     Check((bool)(dated ? Invoke(model, action, row, day) : Invoke(model, action, row)),
                         $"World cup career must settle {source} before advancing.");
             }
+            foreach (var notice in (IEnumerable)Invoke(league, "VisibleCupNotices", day))
+                if ((bool)Read(notice, "Pending"))
+                    Check((bool)Invoke(league, "ReadCupNotice", notice, day, true),
+                        "An official announcement must be acknowledged before advancing.");
             Settle("Payroll", "VisibleStatements", "IsPaid", false, "TryPay", false);
             Settle("FacilityMaintenance", "Visible", "IsPaid", false, "TryPay", true);
             Settle("MatchMail", "Visible", "Pending", true, "TryAcknowledgeOn", true);
@@ -1959,13 +2206,21 @@ namespace ESportsClub.Editor
                 foreach (int value in new[] { 1, 0 })
                 {
                     PlayerPrefs.SetInt(language, value);
+                    Invoke(home, "Show", pending, FebruaryMail);
                     mailbox.Show(pending, FebruaryMail);
                     string subject = value == 1 ? "Monthly cup registration" : "本月杯赛报名";
                     var registrationRow = mailbox.GetComponentsInChildren<Button>().Single(button =>
                         button.name == "emailItem" && button.transform.Find("title").GetComponent<Text>().text == subject);
                     registrationRow.onClick.Invoke();
-                    string choice = ButtonByName(home, "Toggle Cup Registration 501").GetComponentInChildren<Text>().text;
-                    Check(choice.Contains(value == 1 ? "China Youth E-Sports Competition" : "中国青年电子竞技大赛") &&
+                    var toggle = ButtonByName(home, "Toggle Cup Registration 501");
+                    string choice = toggle.GetComponentInChildren<Text>().text;
+                    string title = toggle.transform.parent.Find("Name").GetComponent<Text>().text;
+                    var calendar = mailbox.GetComponentsInChildren<RectTransform>()
+                        .Single(node => node.name == "Registration Day 14");
+                    CaptureCupPreview(home.GetComponentInParent<Canvas>(), value == 1 ? "registration-en" : "registration-zh");
+                    Check(title == (value == 1 ? "China Youth E-Sports Competition" : "中国青年电子竞技大赛") &&
+                        calendar.Find("cup/Name").GetComponent<Text>().text == title &&
+                        calendar.Find("cup").gameObject.activeInHierarchy &&
                         choice.Contains(fixtureDates) && choice.Contains(value == 1 ? "Selected" : "已选择") &&
                         ButtonByName(home, "Confirm Cup Registration").GetComponentInChildren<Text>().text ==
                             (value == 1 ? "Register" : "确认报名") && !Entered(pending) && HasPending(pending),
@@ -1987,6 +2242,10 @@ namespace ESportsClub.Editor
             Click(home, "Clear Cup Registration");
             Check(!ButtonByName(home, "Toggle Cup Registration 501").GetComponentInChildren<Text>().text.Contains("已选择"),
                 "Clear removes all tentative entries.");
+            Click(home, "Auto Cup Registration");
+            Check(ButtonByName(home, "Toggle Cup Registration 501").GetComponentInChildren<Text>().text.Contains("已选择") &&
+                !Entered(pending) && HasPending(pending), "Auto select must preview the youth cup without submitting.");
+            Click(home, "Clear Cup Registration");
             Click(home, "Toggle Cup Registration 501");
             var confirm = ButtonByName(home, "Confirm Cup Registration");
             confirm.onClick.Invoke();
@@ -2050,6 +2309,7 @@ namespace ESportsClub.Editor
             {
                 checkpoint.GetType().GetField("fpsWorldCupStartTicks", Members).SetValue(checkpoint, 0L);
                 checkpoint.GetType().GetField("worldCupCareer", Members).SetValue(checkpoint, null);
+                checkpoint.GetType().GetField("cupNotices", Members).SetValue(checkpoint, null);
             }
             var json = JsonUtility.ToJson(checkpoint);
             if (omitRegistration)

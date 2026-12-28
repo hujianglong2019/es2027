@@ -38,8 +38,9 @@ namespace ESportsClub.Club
         private Image senderPortrait;
         private Sprite welcomeSenderPortrait;
 
+        internal const string DefaultSecretaryEnglish = "Club secretary · Huanyue";
         private string SecretaryName => league.Secretary.Name == LegacyOpeningLeague.DefaultSecretaryName ?
-            LegacyTitleGameSettings.Localize("俱乐部秘书-幻月", "Club secretary · Huanyue") : league.Secretary.Name;
+            LegacyTitleGameSettings.Localize("俱乐部秘书-幻月", DefaultSecretaryEnglish) : league.Secretary.Name;
         private Sprite SecretaryPortrait => LegacyRosterPortraits.ResolveStaff(league.Secretary.Portrait);
 
         private void InitializeMailShell()
@@ -48,6 +49,8 @@ namespace ESportsClub.Club
             mailRecords.SetParent(list.content, false);
             mailRecords.gameObject.SetActive(false);
 
+            LegacyOpeningMailGroup.FitLabel(sharedSubject, 18);
+            LegacyOpeningMailGroup.FitLabel(sender, 16);
             senderFrame = (RectTransform)sender.transform.parent;
             senderPortrait = senderFrame.Find("iconOther").GetComponent<Image>();
             welcomeSenderPortrait = senderPortrait.sprite;
@@ -124,7 +127,7 @@ namespace ESportsClub.Club
             bool welcome = welcomeGroup >= 0 && source == groups[welcomeGroup];
             senderFrame.SetParent(welcome ? nativeMailFrame : sharedMailBody.parent, false);
             sharedSubject.text = source.Subject;
-            sender.text = addressLabel + ":" + source.From;
+            sender.text = addressLabel + LegacyTitleGameSettings.Localize("：", ": ") + source.From;
             senderPortrait.sprite = source.SenderPortrait ?? welcomeSenderPortrait;
             sharedMailFrame.gameObject.SetActive(!welcome);
             // The source X is part of the welcome paper. Keep it on the visible letter after changing rows.
@@ -145,6 +148,8 @@ namespace ESportsClub.Club
                 HideFinanceRisk();
             if (showingMaintenance == null || maintenanceGroups[showingMaintenance] != source)
                 HideFacilityMaintenance();
+            if (shownCupNotice == null || cupNoticeGroups[shownCupNotice] != source)
+                HideCupNotice();
             UseCommonBody(payrollLetter);
             UseCommonBody(registrationPanel);
             UseCommonBody(cupRewardPanel);
@@ -204,6 +209,8 @@ namespace ESportsClub.Club
                 Add(group, statement.Day, FinanceCategory, () => !statement.IsPaid);
             foreach (var (award, group) in cupRewardGroups)
                 Add(group, award.Day, CupCompetitionCategory, () => !award.IsClaimed);
+            foreach (var (letter, group) in cupNoticeGroups)
+                Add(group, letter.Day, CupCompetitionCategory, () => letter.Pending);
             foreach (var (mail, group) in registrationGroups)
                 Add(group, mail.Day, CupCompetitionCategory, () => !mail.IsConfirmed);
             foreach (var report in visibleLeagueResults)

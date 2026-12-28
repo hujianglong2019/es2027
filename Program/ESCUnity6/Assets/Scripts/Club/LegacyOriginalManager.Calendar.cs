@@ -10,6 +10,7 @@ namespace ESportsClub.Club
         internal sealed class Cup
         {
             public int id, firstDay, seed;
+            public int[] groupSizes, clubs;
             public bool finished, locked;
         }
 
@@ -65,12 +66,30 @@ namespace ESportsClub.Club
                     .Select(row => ReadGame(row, teams)).ToArray();
             var department = game.Child("_emailManager", "EMEmail");
             mail = Rows(department, "_email", 4096).Select(ReadLetter).ToArray();
-            cups = Rows(game, "_cup", 256).Where(cup => cup.Value("playerJoin") is true)
-                .Select(cup => new Cup
+            var clubs = Entries(game, "_team", 2048).Select(team => team.Child("_data", "TeamData"))
+                .ToDictionary(team => team.Integer("id"), team => team.Integer("clubId"));
+            int Club(Row participant)
+            {
+                int id = participant.Integer("_teamId");
+                if (id == sourceTeam)
+                    return 0;
+                return clubs.TryGetValue(id, out int club) && club > 0 ? club : throw Invalid("unknown cup team");
+            }
+            cups = Rows(game, "_cup", 256).Where(cup => cup.Value("playerJoin") is true).Select(cup =>
+            {
+                var phase = Rows(cup, "phases", 16).FirstOrDefault() ?? throw Invalid("empty cup draw");
+                var groups = Rows(phase, "_group", 32).Select(group => Rows(group, "_team", 64)
+                    .Select(Club).ToArray()).ToArray();
+                var draw = groups.SelectMany(group => group).ToArray();
+                if (!draw.Contains(0) || draw.Distinct().Count() != draw.Length)
+                    throw Invalid("invalid cup draw");
+                return new Cup
                 {
                     id = cup.Integer("cupID"), firstDay = cup.Integer("day"), seed = cup.Integer("seed"),
-                    finished = cup.Value("finished") is true, locked = cup.Value("sponsorLocked") is true
-                }).ToArray();
+                    finished = cup.Value("finished") is true, locked = cup.Value("sponsorLocked") is true,
+                    groupSizes = groups.Select(group => group.Length).ToArray(), clubs = draw
+                };
+            }).ToArray();
 
             var brands = game.Child("_sponsorManager", "EMSponsorManager");
             sponsor = brands.Integer("_sponsorContractId");

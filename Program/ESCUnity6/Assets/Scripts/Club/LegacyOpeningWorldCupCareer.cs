@@ -335,6 +335,21 @@ namespace ESportsClub.Club
                         .SelectMany(match => new[] { match.FirstTeamId, match.SecondTeamId }).ToArray();
                     if (!seeds.Contains(player))
                         return groups.Participants.Sum(group => group.Count);
+                    int rank = RankKnockout(seeds).IndexOf(player) + 1;
+                    return rank == 4 ? 3 : rank;
+                }
+
+                internal LeagueTeam[] Podium()
+                {
+                    if (groups.CreateKnockout() is not { ChampionTeamId: not null } bracket)
+                        throw new InvalidDataException("The final has not been decided.");
+                    var seeds = bracket.Matches.Where(match => match.Round == 0)
+                        .SelectMany(match => new[] { match.FirstTeamId, match.SecondTeamId }).ToArray();
+                    return RankKnockout(seeds).Take(3).Select(id => byTeam[id]).ToArray();
+                }
+
+                private List<int> RankKnockout(int[] seeds)
+                {
                     var ratings = seeds.ToDictionary(team => team,
                         _ => (Score: 0, Played: 0, Average: 0f));
 
@@ -357,8 +372,7 @@ namespace ESportsClub.Club
                         var b = ratings[right];
                         return a.Score == b.Score ? b.Average.CompareTo(a.Average) : b.Score.CompareTo(a.Score);
                     });
-                    int rank = ranked.IndexOf(player) + 1;
-                    return rank == 4 ? 3 : rank;
+                    return ranked;
                 }
 
                 internal Saved Capture(DateTime day) => new()
@@ -431,6 +445,8 @@ namespace ESportsClub.Club
                 var key = (Year: seasonId / 1000000, Id: seasonId % 1000000);
                 TryPrepare(Definition(key.Id, key.Year), day)?.AdvanceThrough(day);
             }
+
+            internal LeagueTeam[] Podium(int year, int cupId) => editions[(year, cupId)].Podium();
 
             internal string CompetitionName(PlayerFixture fixture) => EditionFor(fixture).CompetitionName;
             internal string RoundName(PlayerFixture fixture) => EditionFor(fixture).RoundName(fixture);

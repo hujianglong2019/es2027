@@ -29,7 +29,7 @@ namespace ESportsClub.Editor
         private const string Running = "ESportsClub.ValidateLegacyLeaguePreview";
         private const string Failed = Running + ".Failed";
         private const string ValidationScope = Running + ".Scope";
-        private enum Scope { All, SuperLeague2018, WorldCup2018, Spring2019, WorldCup2019, Summer2019, WorldCup2020, Spring2020, Summer2020, CupSponsorBusiness, WorldCup2021, Spring2021, LeagueSponsorBusiness, Summer2021, LeagueSponsorMail, Spring2022, WorldCup2022, Summer2022, Spring2023, WorldCup2023, Summer2023, PlayerTraining, ClubSocial, CareerMenu, Career2024, MobaResearch, MobaSpectator, MatchMail, FpsPresentation, FpsMatchMail, OriginalFrontend, FacilityUpgrade, PracticeSettlement, PromotedSummer2017, PromotedSpring2018, ListedTransferFilters, CityCupRegistration }
+        private enum Scope { All, SuperLeague2018, WorldCup2018, Spring2019, WorldCup2019, Summer2019, WorldCup2020, Spring2020, Summer2020, CupSponsorBusiness, WorldCup2021, Spring2021, LeagueSponsorBusiness, Summer2021, LeagueSponsorMail, Spring2022, WorldCup2022, Summer2022, Spring2023, WorldCup2023, Summer2023, PlayerTraining, ClubSocial, CareerMenu, Career2024, MobaResearch, MobaSpectator, MatchMail, FpsPresentation, FpsMatchMail, OriginalFrontend, FacilityUpgrade, PracticeSettlement, PromotedSummer2017, PromotedSpring2018, ListedTransferFilters, CityCupRegistration, CupMail }
         private static IEnumerator matchLaunchProbe;
 
         static LegacyLeaguePreviewValidation() => EditorApplication.playModeStateChanged += OnPlayModeChanged;
@@ -128,6 +128,8 @@ namespace ESportsClub.Editor
 
         public static void RunFpsMatchMail() => EnterValidation(Scope.FpsMatchMail);
 
+        public static void RunCupMail() => EnterValidation(Scope.CupMail);
+
         public static void RunCityCupRegistration() => EnterValidation(Scope.CityCupRegistration);
 
         [MenuItem("Tools/ESports Club/Validate Original Frontend")]
@@ -202,7 +204,8 @@ namespace ESportsClub.Editor
         internal static bool CheckingSeasonCalendar { get; private set; }
 
         // Calendar and standings assertions compare the original Chinese labels.
-        private static IEnumerator WithChineseCalendar(IEnumerator scenario, bool validateOpening = false)
+        private static IEnumerator WithChineseCalendar(IEnumerator scenario, bool validateOpening = false,
+            bool advanceStatements = true)
         {
             const string language = "ESC2027.Language";
             bool existed = PlayerPrefs.HasKey(language);
@@ -212,7 +215,7 @@ namespace ESportsClub.Editor
                 PlayerPrefs.SetInt(language, 0);
                 using (scenario as IDisposable)
                 {
-                    CheckingSeasonCalendar = !validateOpening;
+                    CheckingSeasonCalendar = !validateOpening && advanceStatements;
                     if (validateOpening)
                         Validate();
                     while (scenario.MoveNext())
@@ -241,7 +244,7 @@ namespace ESportsClub.Editor
             if (inbox == null)
                 return;
             var action = inbox.GetComponentsInChildren<Button>().SingleOrDefault(button =>
-                button.name is "Confirm Facility Maintenance" or "Confirm Season Team Prize" &&
+                button.name is "Confirm Facility Maintenance" or "Confirm Season Team Prize" or "Confirm Cup Notice" &&
                 button.IsInteractable());
             if (action == null)
                 return;
@@ -250,7 +253,7 @@ namespace ESportsClub.Editor
             Require(advance.IsInteractable(), "A statement must stop the calendar before payment.");
             Click(action);
             Require(!action.isActiveAndEnabled || !action.IsInteractable(),
-                "A maintenance or prize receipt cannot be claimed twice.");
+                "A maintenance bill, prize or cup announcement cannot be confirmed twice.");
             advance.onClick.Invoke();
         }
 
@@ -295,6 +298,7 @@ namespace ESportsClub.Editor
                         Scope.FpsPresentation => LegacyOpeningRegularSeasonValidation.ValidateFpsPresentation(),
                         Scope.FpsMatchMail => LegacyOpeningRegularSeasonValidation.ValidateFpsMatchMail(),
                         Scope.CityCupRegistration => LegacyOpeningCupRegistrationValidation.RunCityCups(),
+                    Scope.CupMail => LegacyOpeningCupRegistrationValidation.RunCupMail(),
                         Scope.PracticeSettlement => LegacyOpeningRegularSeasonValidation.ValidatePracticeSettlement(),
                         Scope.OriginalFrontend => LegacyOpeningRegularSeasonValidation.ValidateOriginalFrontend(),
                         Scope.ListedTransferFilters => LegacyOpeningContractMarketValidation.ValidateListedTransferFilters(),
@@ -308,7 +312,9 @@ namespace ESportsClub.Editor
                         Scope.WorldCup2019 or Scope.WorldCup2020 or Scope.WorldCup2021 or Scope.WorldCup2022 or
                         Scope.WorldCup2023)
                         matchLaunchProbe = WithChineseCalendar(matchLaunchProbe);
-                    else if (scope is Scope.All or Scope.LeagueSponsorMail)
+                    else if (scope is Scope.CupSponsorBusiness or Scope.LeagueSponsorBusiness)
+                    matchLaunchProbe = WithChineseCalendar(matchLaunchProbe, advanceStatements: false);
+                else if (scope is Scope.All or Scope.LeagueSponsorMail)
                         matchLaunchProbe = WithChineseCalendar(matchLaunchProbe, validateOpening: true);
                 }
                 if (matchLaunchProbe.MoveNext())
@@ -344,6 +350,7 @@ namespace ESportsClub.Editor
                     Scope.MobaResearch => "MOBA research Play Mode validation passed.",
                     Scope.FpsPresentation => "Original FPS pregame, tactical pause, settlement, mailbox and replay Play Mode validation passed.",
                     Scope.FpsMatchMail => "Original FPS match mail Play Mode validation passed.",
+                    Scope.CupMail => "Original cup mail Play Mode passed.",
                     Scope.CityCupRegistration => "FPS city cup and MOBA registration Play Mode validation passed.",
                     Scope.PracticeSettlement => "Original player career settlement Play Mode validation passed.",
                     Scope.OriginalFrontend => "Original startup, title settings and profile loading Play Mode validation passed.",

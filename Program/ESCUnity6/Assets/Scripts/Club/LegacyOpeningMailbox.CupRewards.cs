@@ -27,7 +27,7 @@ namespace ESportsClub.Club
         internal event Func<Award, Kind, Action, bool> CupLedgerRequested;
 
         private static string RewardSubject(Award award) =>
-            LegacyOpeningCupDefinition.DisplayName(award.CupName) + Localize("结算", " results");
+            LegacyOpeningCupDefinition.DisplayName(award.CupName) + Localize("结算", " prize statement");
 
         private Award RefreshCupRewardGroups()
         {
