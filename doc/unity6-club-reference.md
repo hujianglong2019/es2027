@@ -23,3 +23,20 @@
 ## 定向检查
 
 Cups、CupSponsorBusiness、LeagueSponsorBusiness、Publicity、Endorsements、Tutorial 在开发期间分别通过。731efbb4dede4ea6 对应 Teams 的 LeagueSponsorMail 和 Visual 的 Finance 均通过，覆盖账簿、跨日和经营流程。这些异版检查不能替代同一版集中回归、生产包人工操作或打标条件。
+
+## UI24 和基地实景 · 14:42 常规包同期
+
+[原版 80 张、独立 Win64 120 张和输入校验值](unity6-facility-reference.sha256)。根目录同上。Unity 6 测试包和[常规预览](unity6-dec28-preview.md)均为 5187f0a949074800，图来自测试包。原版在隔离副本中按相同初始化流程运行，将画质设为 5 再打开首页。四轮都已写出 UI_COMPLETE，退出阶段仍有旧版遥测异常，取图完成后的残留进程单独结束。
+
+| 语言与尺寸 | 原版在 NativeUI/Test 下的目录 | Unity 6 在 Review-28-1438/Standalone/Screens 下的文件后缀 | 结果 |
+|---|---|---|---|
+| 简中 1280×720 | HighQuality | -zh-1280x720.png | 30 图，实点通过 |
+| English 1280×720 | EnglishHigh720 | -en-1280x720.png | 30 图，实点通过 |
+| 简中 1920×1080 | ChineseHigh1080 | -zh-1920x1080.png | 30 图，实点通过 |
+| English 1920×1080 | EnglishHigh1080 | -en-1920x1080.png | 30 图，实点通过 |
+
+- **首页**　对照 Home.png 与 ClubHome。原版最低画质的灰色地面、无投影在同画质复拍后不再是差异。按头型选择三套骨架，发型、眼镜和胡须按原子物体顺序绑定。原版 FacilityManager3D 在每个时钟循环都重置至 10:00，因此沿用电脑前的 PlayComputer 动画。对每位队员检查动作时间前进和网格在镜头内。原版厂牌或球员随机外观、姓名、跨日提醒与测试档不同。独立 Facility 检查 92a5356661a690ef 验证开局、三级基地、二级训练室、读档后的名单和座位、动画资源、退出时恢复环境光。
+- **设置**　对照 Settings.png、Settings1.png 与 MailSettings、AutomaticMail。实际入口为主页齿轮 → 存档自定义 → 屏蔽邮件 → 自动确认邮件 → 返回第一页 → 确认 → 继续。原版四列，保留原版十个屏蔽项和十二个自动确认项。迁移版续用战队赛季结果及球探结果开关，共十一和十四项。测试档主动屏蔽了欢迎信。验证切页保留编辑、选框初值、反向切换、确认及返回，逐项检查文本可见字符数。OriginalFrontend 用相同源码通过启动、语言切换和存档设置回归。长文案见 L032。
+- **报价**　Offers.png 对照 Offers。整屏虚化第一次在 Direct3D 上下倒置，修正贴图方向后复验。报价保留新版本的切换合同、消耗说明和签约对象，不能按逐像素相同处理。
+
+本轮没有覆盖所有队员的进出队、超员重叠、每档画质、每一份签约结果及主机实机手动操作。原版员工建议头像有白块时，迁移版仍显示有效头像。

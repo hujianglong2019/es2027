@@ -2,6 +2,14 @@
 
 2026-12-28　[离线缺口与复验清单](unity6-offline-checklist.md) · [FPS 五图对照](unity6-fps-v18.md) · [语言修订](unity6-localization-review.md)
 
+## 14:42 常规版
+
+[Win64 压缩包](../Program/ESCUnity6/Builds/Preview-20261228-1442/ESportsClub-Preview-20261228-1442-Win64.zip) 在本机解压运行 `Win64/ESportsClub.exe`。Unity 6000.3.30f1，源码快照 `5187f0a949074800`。包含基地角色和动画、首页建议、商务和存档自定义修订。后续进行中的潜力突破未编入。
+
+新目录解压，149 个文件哈希全同。包大小 117,534,558 字节。ZIP 的 SHA-256 为 `2007d055e21f40d740ba7a4c063ede53fd7ca99d125b6735322e540c81b54f85`，Win64.sha256 文件本身为 `4fa84cb5216ed48159d73923e04f0f49b17457e11bd7658604b0162bfc0aa94f`。
+
+运行验证使用同源码的独立身份测试版，生产目录不写入测试档。原版和迁移版双语双分辨率、设置和人物证据见[对照记录](unity6-club-reference.md)。上轮 FPS、生涯和冠军路线不能直接结转，保留开发预览状态。
+
 ## 13:08 常规版
 
 本机 [Win64 压缩包](../Program/ESCUnity6/Builds/Preview-20261228-1308/ESportsClub-Preview-20261228-1308-Win64.zip) 是本地构建产物，不随源码入库。基于 `9fa52cf`，Unity 6000.3.30f1，源码快照 `1f1289bceed644bc`。新建空目录，解压保留数据目录，从 `Win64/ESportsClub.exe` 启动。建议另开存档。此包含 2017 春季经理档初版接续、杯赛抽签及开赛和闭幕邮件，后续的身心状态与理解点修订需新包。

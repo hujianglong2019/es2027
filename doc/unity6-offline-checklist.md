@@ -183,6 +183,7 @@
 | 12 月 28 日 13:21 | A01、A13、A14 | b53b3126f03b59fb 通过 ManagerImport，两份旧经理档恢复身心状态、基础士气、训练周月年对照值和可用理解点。已接续一场 FPS 和三场 MOBA 再读档。 | [旧档边界](unity6-original-import.md)。2018 年版本的重建和核对未完成。 |
 | 12 月 28 日 13:43 | A03、A04、A05、A13、A17 | 7611c58016a22a87 通过 FpsRoster、Presentation、RelationsPlay、Replay。经理五场的 20 份原版输出和五份输入逐字节一致。5ceffaa30e91cb09 仅更新逐步检查，Matrix 固定六场的 12 份结果一致。 | [V19 修订及复现](unity6-fps-manager.md)，合计 256 回合、193,530 行。旧截图和录像测试不替代新版整包实测。 |
 | 12 月 28 日 14:20 | A13、A14、A15、A17 | 731efbb4dede4ea6 通过 LeagueSponsorMail 和 Finance。9ffee1353d704947 独立客户端首次保存及四组重开都通过，留存 112 张截图。 | [原版 40 张参考图与商务、首页建议检查](unity6-club-reference.md)。尚需复验签约回流、其余界面和实景人物。 |
+| 12 月 28 日 14:45 | A13、A14、A15、A16、A17、A18 | 5187f0a949074800 简英各两档 Win64 实点，首页人员动作与两页邮件设置通过。OriginalFrontend 通过。常规包 149 文件解压核对一致。 | [14:42 包](unity6-dec28-preview.md) · [原版四组画面与新版证据](unity6-club-reference.md)。原始 UI 清单补入 UI52，升级后实屏另验。 |
 
 ## 其他专项和验收口径
 

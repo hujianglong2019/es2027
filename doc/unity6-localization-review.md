@@ -1889,3 +1889,9 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 原版商务、赞助商、投资代言和公关推广分别对应 Business、Sponsors、Endorsements 和 Publicity。原版英文吸引力标题和洲际杯名称在格内显示不全，改用 Cup sponsor appeal、League sponsor appeal 和 Continental cup。品牌表中的 fei qiu 等拉丁拼写来自原数据，继续按原品牌标识匹配图标，不擅自翻译商标。见[对照样本](unity6-club-reference.md)。
 
 原版开局已有分析师时提示空闲分析师，保持 Staff advice 与 Club advice 分组。简英两档分辨率均可打开派遣框。自定义长队名、签约后的回款与奖励说明仍待验。
+
+### L032 · 邮件自动确认标题截断 · 2026-12-28
+
+旧预览英文在 1280×720 只显示了部分杯赛领取条件和招聘解锁说明。沿用原版四列，标签统一按 14 至 20 号字适配。杯赛和代言分别写作 Claim cup rewards on open 与 Claim plan payouts on open，明确领取时点。职员招募方式解锁写作 Hiring methods unlocked。保留迁移版的战队赛季结果和球探结果选项。
+
+同源码 5187f0a949074800 通过简英 720、1080 实点及两页逐项可见字符数检查。缩短后的英文文本已复看。[双语对照与路径](unity6-club-reference.md)。

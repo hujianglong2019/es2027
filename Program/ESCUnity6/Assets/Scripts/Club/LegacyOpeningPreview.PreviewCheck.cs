@@ -97,7 +97,7 @@ namespace ESportsClub.Club
                 $"acknowledged={opened.acknowledged} firstRead={writing} checked={current.Count}.");
         }
 
-        private static void ClickStandalone(Button button)
+        private static void ClickStandalone(Selectable button)
         {
             Canvas.ForceUpdateCanvases();
             var rect = (RectTransform)button.transform;

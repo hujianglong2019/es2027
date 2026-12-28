@@ -155,14 +155,18 @@ namespace ESportsClub.Club
         private void LateUpdate()
         {
             bool visible = facilityCamera != null && facility != null && facility.isActiveAndEnabled &&
-                home != null && home.isActiveAndEnabled && home.BlurFacility;
+                home != null && home.isActiveAndEnabled;
             if (visible && backdrop == null && SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
             {
                 if (!facilityCamera.TryGetComponent(out backdrop))
                     backdrop = facilityCamera.gameObject.AddComponent<LegacyOpeningClubBackdrop>();
             }
-            if (backdrop != null && backdrop.enabled != visible)
-                backdrop.enabled = visible;
+            if (backdrop != null)
+            {
+                backdrop.BlurBackground = visible && home.BlurFacility;
+                if (backdrop.enabled != visible)
+                    backdrop.enabled = visible;
+            }
         }
 
         private void OnDisable()
@@ -662,7 +666,7 @@ namespace ESportsClub.Club
                     Destroy(facility.gameObject);
                 }
                 facility = Instantiate(template);
-                facility.Show(facilityCamera, () => this == null || home == null || !home.isActiveAndEnabled || home.HasOpenPanel);
+                facility.Show(facilityCamera, () => this == null || home == null || !home.isActiveAndEnabled || home.HasOpenPanel, league);
                 visibleBaseLevel = level;
             }
             facility.RefreshRooms(construction, level);

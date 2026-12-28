@@ -23,10 +23,13 @@ namespace ESportsClub.Editor
             var league = CreateLeague();
             var field = typeof(LegacyOpeningPreview).GetField("league", Internal);
             field.SetValue(preview, league);
+            var ambientMode = RenderSettings.ambientMode;
+            var ambientSky = RenderSettings.ambientSkyColor;
             InvokeRegionalCup(preview, "OpenHome", league.OpeningDate);
             var before = (LegacyOpeningFacility)ReadRegionalCup(preview, "facility");
             yield return null;
             Require(before != null && HasRoom(before, "TrainingRoom1"), "The opening home should mount its original training room.");
+            CheckPlayers(before, league);
             DateTime day = new DateTime(2017, 3, 15);
             BuildTreatmentFacility(league, day);
             var upgraded = (LegacyOpeningFacility)ReadRegionalCup(preview, "facility");
@@ -34,6 +37,7 @@ namespace ESportsClub.Editor
             Require(upgraded != null && upgraded != before && upgraded.name.StartsWith("BuildLevel3", StringComparison.Ordinal) &&
                 HasRoom(upgraded, "TrainingRoom1") && HasRoom(upgraded, "HealthCenterRoom1") && HasRoom(upgraded, "DiningRoom1"),
                 "Construction completion should switch the actual home and mount the level-three room models.");
+            CheckPlayers(upgraded, league);
             var construction = ReadRegionalCup(league, "Construction");
             Require((bool)InvokeRegionalCup(construction, "TryOrder", "TrainingRoom", day), "The room must support an actual level-two upgrade.");
             var active = ReadRegionalCup(construction, "Active");
@@ -43,8 +47,11 @@ namespace ESportsClub.Editor
             Require(HasRoom(upgraded, "TrainingRoom2") && !HasRoom(upgraded, "TrainingRoom1"),
                 "An upgraded room must replace its old live variant in the same building.");
 
+            CheckPlayers(upgraded, league);
             var (restored, _) = Reload(league, day);
             InvokeRegionalCup(preview, "ReleaseHome");
+            Require(RenderSettings.ambientMode == ambientMode && RenderSettings.ambientSkyColor == ambientSky,
+                "Leaving a manager save must restore the previous scene lighting.");
             field.SetValue(preview, restored);
             InvokeRegionalCup(preview, "OpenHome", day);
             yield return null;
@@ -53,7 +60,34 @@ namespace ESportsClub.Editor
             Require(reopened != upgraded && HasRoom(reopened, "TrainingRoom2") && HasRoom(reopened, "HealthCenterRoom1") &&
                 Mathf.Approximately(camera.orthographicSize, 13f) && camera.cullingMask == 1536,
                 "The saved facility rooms and original level-three camera must reopen.");
+            CheckPlayers(reopened, restored);
             Debug.Log("Facility home upgrade Play Mode passed: native construction, base and room swaps, camera and replayed save.");
+
+            static void CheckPlayers(LegacyOpeningFacility facility, LegacyOpeningLeague state)
+            {
+                var team = ((IEnumerable)ReadRegionalCup(state, "AllPlayerMembers")).Cast<LegacyOpeningLeague.LeagueMember>().ToArray();
+                var computers = facility.GetComponentsInChildren<LegacyFacilityItem>()
+                    .Where(item => item.Type == LegacyFacilityItem.ItemType.Computer).ToArray();
+                var players = facility.GetComponentsInChildren<Animator>()
+                    .Where(item => item.name.StartsWith("Club Player ", StringComparison.Ordinal)).ToArray();
+                Require(players.Length == team.Length && players.Length >= 5 && computers.Length > 0,
+                    $"The training room should seat the actual roster. Actors {players.Length}, members {team.Length}, PCs {computers.Length}.");
+                for (int i = 0; i < players.Length; i++)
+                {
+                    var player = players[i];
+                    var seat = computers[Math.Min(i, computers.Length - 1)].transform;
+                    var position = seat.position;
+                    position.y = 0;
+                    Require(player.name == "Club Player " + team[i].Id && player.transform.position == position &&
+                        Quaternion.Angle(seat.rotation, player.transform.rotation) < 0.1f, "Seat order and orientation must follow the roster.");
+                    Require(player.avatar != null && player.avatar.isHuman && player.avatar.isValid &&
+                        player.runtimeAnimatorController.animationClips.Any(clip => clip.name == "playgame" && clip.isLooping),
+                        "The original seated animation and humanoid rig must survive importing and reloading.");
+                    var meshes = player.GetComponentsInChildren<SkinnedMeshRenderer>();
+                    Require(meshes.Length > 0 && meshes.All(m => m.gameObject.layer == 9 && m.sharedMesh != null &&
+                        m.sharedMaterial != null && m.sharedMaterial.mainTexture != null), "Visible body parts need the original material and layer.");
+                }
+            }
 
             static bool HasRoom(LegacyOpeningFacility facility, string name) =>
                 facility.GetComponentsInChildren<Transform>(false).Any(item => item.name == name);

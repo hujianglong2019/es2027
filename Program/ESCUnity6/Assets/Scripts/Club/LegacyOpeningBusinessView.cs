@@ -890,6 +890,7 @@ namespace ESportsClub.Club
                     count == 1 ? $"Contract {other + 1} · View 1 offer" : $"Contract {other + 1} · View {count} offers"));
             sponsorPanel.gameObject.SetActive(false);
             comparison.gameObject.SetActive(true);
+            LegacyOpeningModalBackdrop.Show(comparison, .53f);
             comparisonTitle.text = signed
                 ? Localize($"合同 {slot + 1} · 已签约", $"Contract {slot + 1} · Signed")
                 : Localize($"选择杯赛赞助 · 合同 {slot + 1}", $"Choose a cup sponsor · Contract {slot + 1}");

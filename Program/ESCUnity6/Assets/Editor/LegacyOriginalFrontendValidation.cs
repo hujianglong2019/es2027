@@ -233,10 +233,10 @@ namespace ESportsClub.Editor
                                 string text = row.GetComponentInChildren<Text>(true).text;
                                 if ((LegacyOpeningSettings.EmailType)ReadRegionalCup(entries[i], "type") ==
                                     LegacyOpeningSettings.EmailType.CupSecretaryEnd)
-                                    return text == (value == 1 ? "Claim cup rewards when mail opens" : "打开邮件时领取杯赛奖励");
+                                    return text == (value == 1 ? "Claim cup rewards on open" : "打开邮件时领取杯赛奖励");
                                 if ((LegacyOpeningSettings.EmailType)ReadRegionalCup(entries[i], "type") ==
                                     LegacyOpeningSettings.EmailType.ClubEndorsementResult)
-                                    return text == (value == 1 ? "Collect plan payments when mail opens" : "打开邮件时领取投资代言款");
+                                    return text == (value == 1 ? "Claim plan payouts on open" : "打开邮件时领取投资代言款");
                                 return value == 1 ? !string.IsNullOrWhiteSpace(text) && !text.Any(c => c >= '一' && c <= '鿿') :
                                     text == (string)ReadRegionalCup(entries[i], "label");
                             }).All(valid => valid), "Both mail settings pages must restore their own authored labels.");

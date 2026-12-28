@@ -6,29 +6,43 @@ namespace ESportsClub.Club
     [DisallowMultipleComponent, RequireComponent(typeof(Camera))]
     internal sealed class LegacyOpeningClubBackdrop : MonoBehaviour
     {
-        private Material blur;
+        internal bool BlurBackground { get; set; }
+        private Material blur, antialiasing;
 
         private void OnEnable()
         {
-            if (blur != null)
-                return;
-            var shader = Resources.Load<Shader>("UI/Club/fps_round_blur");
-            if (shader == null || !shader.isSupported)
-            {
-                enabled = false;
-                return;
-            }
-            blur = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
+            if (blur == null)
+                blur = CreateMaterial("UI/Club/fps_round_blur");
+            if (antialiasing == null)
+                antialiasing = CreateMaterial("UI/Club/club_aa");
+        }
+
+        internal static Material CreateMaterial(string resource)
+        {
+            var shader = Resources.Load<Shader>(resource);
+            return shader == null || !shader.isSupported ? null :
+                new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
         }
 
         private void OnDestroy()
         {
             if (blur != null)
                 Destroy(blur);
+            if (antialiasing != null)
+                Destroy(antialiasing);
         }
 
         private void OnRenderImage(RenderTexture source, RenderTexture destination)
         {
+            // The authored camera uses Antialiasing mode 5 (SSAA). A downsampled blur already filters edges.
+            if (!BlurBackground || blur == null)
+            {
+                if (antialiasing == null)
+                    Graphics.Blit(source, destination);
+                else
+                    Graphics.Blit(source, destination, antialiasing);
+                return;
+            }
             var target = RenderTexture.GetTemporary(Mathf.Max(1, source.width >> 2),
                 Mathf.Max(1, source.height >> 2), 0, source.format);
             target.filterMode = FilterMode.Bilinear;

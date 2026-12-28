@@ -62,6 +62,65 @@ namespace ESportsClub.Club
 
             var clubHome = Capture("ClubHome");
             while (clubHome.MoveNext()) yield return clubHome.Current;
+            var actors = facility.GetComponentsInChildren<Animator>()
+                .Where(animator => animator.name.StartsWith("Club Player ", StringComparison.Ordinal)).ToArray();
+            Expect(actors.Length == league.AllPlayerMembers.Count() && actors.Length >= 5, "team in the training room");
+            var time = actors.Select(actor => actor.GetCurrentAnimatorStateInfo(0).normalizedTime).ToArray();
+            yield return null;
+            yield return null;
+            for (int i = 0; i < actors.Length; i++)
+            {
+                var playing = actors[i].GetCurrentAnimatorStateInfo(0);
+                Expect(playing.IsName("PlayComputer") && playing.normalizedTime > time[i] &&
+                    actors[i].GetComponentsInChildren<SkinnedMeshRenderer>().Any(mesh => mesh.isVisible),
+                    "visible seated player " + i);
+            }
+            press("Open Club Pause Menu");
+            yield return null;
+            press("GameSetting");
+            var blocked = Capture("MailSettings");
+            while (blocked.MoveNext()) yield return blocked.Current;
+            Toggle MailToggle(string name) => settings.GetComponentsInChildren<Toggle>().Single(t => t.name == name);
+            Toggle MailRow(LegacyOpeningSettings.EmailType type) =>
+                settings.GetComponentsInChildren<Toggle>().Single(t => t.transform.parent.name == type.ToString());
+            void CheckMailCaptions()
+            {
+                Canvas.ForceUpdateCanvases();
+                foreach (var toggle in settings.GetComponentsInChildren<Toggle>())
+                {
+                    var label = toggle.GetComponentInChildren<Text>();
+                    if (label == null)
+                        continue;
+                    Expect(label.cachedTextGenerator.characterCountVisible >= label.text.Length,
+                        "unclipped mail setting " + label.text);
+                }
+            }
+            CheckMailCaptions();
+            var welcome = MailRow(LegacyOpeningSettings.EmailType.Welcome);
+            bool original = welcome.isOn;
+            ClickStandalone(welcome);
+            Expect(welcome.isOn != original, "change the welcome mail setting");
+            ClickStandalone(MailToggle("Tab2"));
+            yield return new WaitForSecondsRealtime(.15f);
+            Expect(!welcome.isActiveAndEnabled, "switch to automatic mail");
+            var automatic = Capture("AutomaticMail");
+            while (automatic.MoveNext()) yield return automatic.Current;
+            CheckMailCaptions();
+            var reward = MailRow(LegacyOpeningSettings.EmailType.CupSecretaryEnd);
+            Expect(reward.isOn == league.Settings.IsEmailAutoConfirmed(LegacyOpeningSettings.EmailType.CupSecretaryEnd),
+                "show auto-confirmation from the current save");
+            ClickStandalone(reward);
+            ClickStandalone(reward);
+            ClickStandalone(MailToggle("Tab1"));
+            yield return new WaitForSecondsRealtime(.15f);
+            Expect(welcome.isActiveAndEnabled && welcome.isOn != original, "retain an unconfirmed change across tabs");
+            ClickStandalone(welcome);
+            ClickStandalone(settings.GetComponentsInChildren<Button>().Single(b => b.name == "Button_OK"));
+            yield return null;
+            Expect(!settings.gameObject.activeSelf && league.Settings.IsEmailEnabled(LegacyOpeningSettings.EmailType.Welcome) != original,
+                "confirm mail settings and return to pause");
+            press("Resume");
+            yield return null;
             var observer = league.ObserversOn(home.CurrentDate).Single().Staff;
             Expect(button("Advice Recruit Coach") == null && button("Advice Recruit Analyst") == null,
                 "filled jobs must not advertise recruitment");

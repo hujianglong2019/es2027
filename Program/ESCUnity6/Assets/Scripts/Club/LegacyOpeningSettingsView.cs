@@ -15,9 +15,9 @@ namespace ESportsClub.Club
 
             // The two pages share some IDs but have different original Chinese labels.
             public string Caption => type == EmailType.CupSecretaryEnd
-                ? LegacyTitleGameSettings.Localize("打开邮件时领取杯赛奖励", "Claim cup rewards when mail opens")
+                ? LegacyTitleGameSettings.Localize("打开邮件时领取杯赛奖励", "Claim cup rewards on open")
                 : type == EmailType.ClubEndorsementResult
-                ? LegacyTitleGameSettings.Localize("打开邮件时领取投资代言款", "Collect plan payments when mail opens")
+                ? LegacyTitleGameSettings.Localize("打开邮件时领取投资代言款", "Claim plan payouts on open")
                 : !LegacyTitleGameSettings.English ? label : type switch
             {
                 EmailType.Welcome => "Welcome letter",
@@ -36,7 +36,7 @@ namespace ESportsClub.Club
                 EmailType.MatchResult => "Match results",
                 EmailType.PlayerMarket => "Scouting results",
                 EmailType.StaffPositionUnlock => "Staff slots unlocked",
-                EmailType.StaffRecruitStyleUnlock => "Recruitment methods unlocked",
+                EmailType.StaffRecruitStyleUnlock => "Hiring methods unlocked",
                 EmailType.TeamBuildResult_Character => "Team events · Relationships",
                 EmailType.TeamBuildResult_Mood => "Team events · Mood",
                 EmailType.TeamBuildResult_Morale => "Team events · Morale",
@@ -65,12 +65,10 @@ namespace ESportsClub.Club
                 for (int i = 0; i < entries.Length; i++)
                 {
                     var text = rows[i].GetComponentInChildren<Text>(true);
-                    if (entries[i].type == EmailType.ClubEndorsementResult)
-                    {
-                        text.resizeTextForBestFit = true;
-                        text.resizeTextMinSize = 14;
-                        text.resizeTextMaxSize = 20;
-                    }
+                    // Keep both payment conditions and the staff unlock labels inside the original four columns.
+                    text.resizeTextForBestFit = true;
+                    text.resizeTextMinSize = 14;
+                    text.resizeTextMaxSize = 20;
                     text.text = entries[i].Caption;
                 }
             }
@@ -160,6 +158,7 @@ namespace ESportsClub.Club
             automatic.Begin();
             transform.SetAsLastSibling();
             gameObject.SetActive(true);
+            LegacyOpeningModalBackdrop.Show(transform, .9f);
             blocked.tab.SetIsOnWithoutNotify(true);
             Select(blocked);
             blocked.tab.Select();
