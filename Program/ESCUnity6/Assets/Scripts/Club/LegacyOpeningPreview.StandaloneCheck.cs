@@ -935,6 +935,19 @@ namespace ESportsClub.Club
             Debug.Log("Standalone FPS research passed: two projects, costs, empty, cancel, selection and reload.");
         }
 
+        // CaptureScreenshot writes asynchronously. A frame count is unreliable on fast
+        // render loops and when a concurrent editor build is using the same disk.
+        private static IEnumerable WaitForScreen(string file)
+        {
+            double deadline = Time.realtimeSinceStartupAsDouble + 12;
+            while (!File.Exists(file) || new FileInfo(file).Length == 0)
+            {
+                if (Time.realtimeSinceStartupAsDouble >= deadline)
+                    throw new IOException("Capture did not arrive: " + Path.GetFileName(file));
+                yield return null;
+            }
+        }
+
         private IEnumerator CheckStandalone(string phase)
         {
             string root = Application.persistentDataPath;
@@ -1011,7 +1024,13 @@ namespace ESportsClub.Club
                 yield return null;
                 if (story)
                 {
-                    string path = Directory.GetFiles(root, "legacy-player-career.*.json").Single();
+                    // Match the ordering in the actual title picker. Free-time checks may already
+                    // have populated this isolated profile with additional career slots.
+                    var slots = LegacyPlayerCareerStore.Discover(root);
+                    var target = slots.First();
+                    string path = Path.Combine(root, target.Store.FileName);
+                    var untouched = slots.Skip(1).Select(entry => Path.Combine(root, entry.Store.FileName))
+                        .ToDictionary(name => name, File.ReadAllText);
                     string initial = File.ReadAllText(path);
                     Press("Open Player Career Slots");
                     yield return null;
@@ -1049,7 +1068,10 @@ namespace ESportsClub.Club
                         Require(career.Date == new DateTime(2017, 6, 12) && disk.node == career.Node.id &&
                             disk.rosterVersion == 0 && File.ReadAllText(path) != initial, "Day change did not persist.");
                     }
-                    Debug.Log($"Standalone story {career.Date:yyyy-MM-dd} node={career.Node.id} balance={career.Money}.");
+                    Require(LegacyPlayerCareerStore.Discover(root).Count == slots.Count &&
+                        untouched.All(pair => File.ReadAllText(pair.Key) == pair.Value),
+                        "Advancing or loading the story modified a different career slot.");
+                    Debug.Log($"Standalone story {career.Date:yyyy-MM-dd} node={career.Node.id} balance={career.Money} otherSlots={untouched.Count}.");
                 }
                 else
                 {
@@ -1074,7 +1096,10 @@ namespace ESportsClub.Club
                     }
                     if (parts[0] == "FPS")
                         Require(LegacyStarterRoster.FpsSlots.Select(LegacyOpeningCoachView.TrainingPositionName)
-                            .SequenceEqual(new[] { "突破手", "辅助", "自由人", "指挥", "狙击手" }), "Wrong FPS training labels.");
+                            .SequenceEqual(LegacyTitleGameSettings.English
+                                ? new[] { "Entry Fragger", "Support", "Lurker", "IGL", "Sniper" }
+                                : new[] { "突破手", "辅助", "自由人", "指挥", "狙击手" }),
+                            "Wrong FPS training labels for the current language.");
                     string club = parts[0] == "MOBA" ? "Season Test" : "FPS 2025 Test";
                     var current = save.Load();
                     // Original MOBA checkpoints predate the optional game field.
@@ -1104,13 +1129,13 @@ namespace ESportsClub.Club
                         ClickStandalone(nav.GetComponentInChildren<Button>());
                         yield return null;
                         string sponsorsShot = Snapshot("Sponsors");
-                        for (int frame = 0; frame < 12 && !File.Exists(sponsorsShot); frame++) yield return null;
+                        foreach (var step in WaitForScreen(sponsorsShot)) yield return step;
                         Require(home.transform.Find("Business Sponsors/UIBusiness/UITeamSponser/Cup").gameObject.activeInHierarchy,
                             "The original cup sponsor panel must open from the club.");
                         Press("Sign Cup Sponsor 0 0");
                         yield return null;
                         string offersShot = Snapshot("Offers");
-                        for (int frame = 0; frame < 12 && !File.Exists(offersShot); frame++) yield return null;
+                        foreach (var step in WaitForScreen(offersShot)) yield return step;
                         Require(ButtonFor("Confirm Cup Sponsor Contract") != null, "Missing offer confirmation.");
                         Press("Back To Cup Sponsors");
                         yield return null;
@@ -1118,11 +1143,11 @@ namespace ESportsClub.Club
                         Press("Open Business Endorsements");
                         yield return null;
                         string endorsementsShot = Snapshot("Endorsements");
-                        for (int frame = 0; frame < 12 && !File.Exists(endorsementsShot); frame++) yield return null;
+                        foreach (var step in WaitForScreen(endorsementsShot)) yield return step;
                         Press("Endorsement Publicity Tab");
                         yield return null;
                         string publicityShot = Snapshot("Publicity");
-                        for (int frame = 0; frame < 12 && !File.Exists(publicityShot); frame++) yield return null;
+                        foreach (var step in WaitForScreen(publicityShot)) yield return step;
                         Press("Return to Business Sponsors");
                         yield return null;
                         Require(ButtonFor("Sign Cup Sponsor 0 0")?.IsInteractable() == true &&

@@ -303,7 +303,9 @@ namespace ESportsClub.Club
                 if (choices && node.id.StartsWith("may:june:live:", StringComparison.Ordinal) &&
                     node.choices.Any(choice => choice.Contains("{ability:", StringComparison.Ordinal)))
                 {
-                    string[] names = { "德行", "智力", "体质", "审美", "劳动" };
+                    string[] names = LegacyTitleGameSettings.English
+                        ? new[] { "Integrity", "Intelligence", "Fitness", "Taste", "Diligence" }
+                        : new[] { "德行", "智力", "体质", "审美", "劳动" };
                     for (int index = 0; index < names.Length; index++)
                     {
                         int option = Array.FindIndex(node.choices, choice => choice.Contains($"{{ability:{index}}}", StringComparison.Ordinal));

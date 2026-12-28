@@ -39,9 +39,7 @@ namespace ESportsClub.Club
                 yield return null;
                 Canvas.ForceUpdateCanvases();
                 string file = snapshot(phase + page);
-                for (int frame = 0; frame < 100 && (!File.Exists(file) || new FileInfo(file).Length == 0); frame++)
-                    yield return null;
-                require(File.Exists(file) && new FileInfo(file).Length > 0, page + " capture");
+                foreach (var step in WaitForScreen(file)) yield return step;
             }
 
             press("Open Player Career Free Time");

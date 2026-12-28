@@ -191,6 +191,7 @@
 | 12 月 28 日 16:37 | A13、A14、A17、A18 | 3797dc9157c91402 还原 FPS 研发四个面板及批量遗忘。训练、MOBA 研发、沟通与两个项目的简英独立包均通过。 | [研发](unity6-fps-research-native.md) · [16:34 常规包](unity6-dec28-preview.md) · [L037](unity6-localization-review.md) |
 | 12 月 28 日 17:24 | A07、A08、A17 | 按原版映射落实五种战棋职责，兼容旧版已备战的天梯和正式赛。720 场自动对战、48 对重放、连续生涯夺冠与 15 个独立进程分批通过。 | [实战和证据](unity6-career-chess-duty.md) · [L038](unity6-localization-review.md) |
 | 12 月 28 日 20:34 | A08、A17、A18 | 还原生涯外出、时间、原图地点、访客、导航和底栏。8 组独立进程，16 张原版参照、96 张新版，5 个专项通过。 | [外出](unity6-career-exploration.md) · [20:28 常规包](unity6-dec28-preview.md) · [L039](unity6-localization-review.md) |
+| 12 月 28 日 21:02 | A05、A08、A14、A15、A16、A17、A18 | 20:25 版两模式中英双分辨率 8 次复核，20:48 版英文环境、多槽及剧情 17 次复核。分版本归档 308 张实屏。 | [独立进程和清单](unity6-dec28-desktop.md) |
 
 ## 其他专项和验收口径
 
