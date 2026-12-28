@@ -136,10 +136,15 @@ namespace ESportsClub.Club
             registrationHeading.text = English ? FormattableString.Invariant($"Cup registration · {mail.Day:MMMM yyyy}") :
                 FormattableString.Invariant($"{mail.Day:yyyy年M月}杯赛报名");
             confirmRegistration.GetComponentInChildren<Text>(true).text = Localize("确认报名", "Register");
-            skipRegistration.GetComponentInChildren<Text>(true).text = Localize("跳过此信", "Skip letter");
-            RegistrationText(registrationHeader, Localize("可报名赛事", "Cup invitations"), 19, TextAnchor.MiddleLeft);
+            bool automaticOnly = mail.Options.Count == 0;
+            skipRegistration.GetComponentInChildren<Text>(true).text = automaticOnly
+                ? Localize("知道了", "OK") : Localize("跳过此信", "Skip letter");
+            RegistrationText(registrationHeader, automaticOnly ? Localize("已获资格", "Qualified") :
+                Localize("可报名赛事", "Cup invitations"), 19, TextAnchor.MiddleLeft);
             int count = mail.Options.Count(item => mail.IsSelected(item.Id) && !item.Cup.Entered);
             registrationStatus.text = feedback.Length != 0 ? feedback :
+                automaticOnly ? Localize("已获得参赛资格，已自动报名。点击赛事图标查看分组和赛程。",
+                    "Qualified and entered automatically. Open the event icon for groups and fixtures.") :
                 mail.IsConfirmed ? Localize("报名信已处理，详情可查赛程。", "Letter processed. Open Details for fixtures.") :
                 count > 0 ? Localize($"已选 {count} 项。确认后生成赛程，跳过将清空选择。",
                     count == 1 ? "1 cup selected. Register to draw fixtures. Skipping clears your selection." :
@@ -147,16 +152,16 @@ namespace ESportsClub.Club
                 Localize("详情可查赛制和奖励。跳过后仍可在截止前从日历报名。",
                     "See Details for prizes and formats. If you skip, you can still enter from the calendar before the deadline.");
             confirmRegistration.interactable = clearRegistration.interactable = count > 0;
-            confirmRegistration.gameObject.SetActive(!mail.IsConfirmed);
+            confirmRegistration.gameObject.SetActive(!mail.IsConfirmed && !automaticOnly);
             skipRegistration.gameObject.SetActive(!mail.IsConfirmed);
-            clearRegistration.gameObject.SetActive(!mail.IsConfirmed);
+            clearRegistration.gameObject.SetActive(!mail.IsConfirmed && !automaticOnly);
             registrationGroups[mail].SetReadState(mail.IsRead, selected: true);
             RefreshUnreadCount();
 
-            autoRegistration.gameObject.SetActive(!mail.IsConfirmed);
+            autoRegistration.gameObject.SetActive(!mail.IsConfirmed && !automaticOnly);
             autoRegistration.GetComponentInChildren<Text>(true).text = Localize("自动选择", "Auto select");
             clearRegistration.GetComponentInChildren<Text>(true).text = Localize("清空", "Clear");
-            var options = mail.Options;
+            var options = mail.Invitations;
             bool canSelect = options.Any(option => !mail.IsSelected(option.Id) &&
                 league.CupRegistration.BlockSelection(mail, option, currentDate).Length == 0);
             autoRegistration.interactable = !mail.IsConfirmed && canSelect;
@@ -199,6 +204,12 @@ namespace ESportsClub.Club
         {
             if (showingRegistration != mail)
                 return;
+            if (LegacyOpeningWorldCup.Supports(league.GameType, id))
+            {
+                var viewed = currentDate.Year == mail.Day.Year ? currentDate : new DateTime(mail.Day.Year, 12, 31);
+                ShowWorldMailEdition(viewed, id);
+                return;
+            }
             CupDetailsRequested?.Invoke(mail, id, selected =>
             {
                 if (showingRegistration == mail)
@@ -224,9 +235,8 @@ namespace ESportsClub.Club
             rect.sizeDelta = new Vector2(width, height);
         }
 
-        private static void RegistrationLogo(Image target, LegacyOpeningLeague.OpeningCup cup)
+        private static void RegistrationLogo(Image target, string icon)
         {
-            string icon = cup.Rewards?.Icon;
             target.sprite = string.IsNullOrEmpty(icon) ? null : Resources.Load<Sprite>("UI/cuplogo/" + icon);
             target.preserveAspect = true;
             target.enabled = target.sprite != null;
@@ -236,12 +246,11 @@ namespace ESportsClub.Club
         {
             int id = option.Id;
             string key = id.ToString(CultureInfo.InvariantCulture);
-            var cup = option.Cup;
             row.name = "Cup Invitation " + key;
             row.gameObject.SetActive(true);
             var details = row.GetComponentsInChildren<Button>(true)[0];
             var toggle = row.GetComponentsInChildren<Button>(true)[1];
-            string icon = cup.Rewards?.Icon;
+            string icon = option.Icon;
             var background = row.Find("IconBg").GetComponent<Image>();
             int suffix = icon?.IndexOf("bg_", StringComparison.Ordinal) ?? -1;
             background.sprite = suffix < 0 ? null : Resources.LoadAll<Sprite>("UI/cuplogoBg")
@@ -257,10 +266,10 @@ namespace ESportsClub.Club
             toggle.onClick.AddListener(() => ToggleRegistration(id));
             bool selected = mail.IsSelected(id);
             string reason = !selected ? league.CupRegistration.BlockSelection(mail, option, currentDate) : "";
-            bool conflict = !selected && !cup.Entered && !mail.IsConfirmed && reason.Length != 0;
-            string state = cup.Entered ? Localize("已报名", "Registered") : mail.IsConfirmed ? Localize("未报名", "Not entered") :
+            bool conflict = !selected && !option.Entered && !mail.IsConfirmed && reason.Length != 0;
+            string state = option.Entered ? Localize("已报名", "Registered") : mail.IsConfirmed ? Localize("未报名", "Not entered") :
                 selected ? Localize("已选择", "Selected") : conflict ? Localize("不可选", "Unavailable") : Localize("选择", "Select");
-            string range = FormatShortDate(cup.FirstDay) + "–" + FormatShortDate(cup.LastDay);
+            string range = FormatShortDate(option.FirstDay) + "–" + FormatShortDate(option.LastDay);
             var time = row.GetComponentsInChildren<Text>(true).First(label => label.name == "Time");
             time.transform.SetParent(toggle.transform, false);
             time.transform.SetAsFirstSibling();
@@ -273,18 +282,18 @@ namespace ESportsClub.Club
             RegistrationBox(name.transform, 103, 37, 220, 76);
             name.transform.SetAsLastSibling();
             RegistrationText(time, range + "   " + state, 19, TextAnchor.MiddleLeft);
-            RegistrationText(name, LegacyOpeningCupDefinition.DisplayName(cup.Name), 22, TextAnchor.MiddleLeft);
-            time.color = selected || cup.Entered ? new Color32(108, 231, 183, 255) :
+            RegistrationText(name, LegacyOpeningCupDefinition.DisplayName(option.Name), 22, TextAnchor.MiddleLeft);
+            time.color = selected || option.Entered ? new Color32(108, 231, 183, 255) :
                 conflict ? new Color32(255, 183, 139, 255) : new Color32(192, 215, 234, 255);
             name.color = Color.white;
             var select = toggle.transform.Find("SelectBg/Select");
-            select.gameObject.SetActive(selected || cup.Entered);
-            select.Find("Lock").gameObject.SetActive(false);
+            select.gameObject.SetActive(selected || option.Entered);
+            select.Find("Lock").gameObject.SetActive(option.World != null);
             toggle.transform.Find("SelectBg/No").gameObject.SetActive(conflict);
-            toggle.interactable = !mail.IsConfirmed && !cup.Entered && !conflict;
+            toggle.interactable = !mail.IsConfirmed && !option.Entered && !conflict;
             details.transform.Find("Level").gameObject.SetActive(false);
             details.transform.Find("LevelIcon").gameObject.SetActive(false);
-            RegistrationLogo(details.GetComponent<Image>(), cup);
+            RegistrationLogo(details.GetComponent<Image>(), icon);
             row.Find("Pointer").gameObject.SetActive(false);
         }
 
@@ -313,30 +322,30 @@ namespace ESportsClub.Club
                 cell.name = "Registration Day " + day.ToString(CultureInfo.InvariantCulture);
                 RegistrationBox(cell, i % 7 * 156.3f + 1, i / 7 * 132.2f + 1, 154, 130);
                 var date = month.AddDays(day - 1);
-                var selected = mail.Options.FirstOrDefault(option => (option.Cup.Entered || mail.IsSelected(option.Id)) &&
-                    date >= option.Cup.FirstDay && date <= option.Cup.LastDay);
+                var selected = mail.Invitations.FirstOrDefault(option => (option.Entered || mail.IsSelected(option.Id)) &&
+                    date >= option.FirstDay && date <= option.LastDay);
                 var contents = cell.Find("Day");
                 var badge = cell.Find("cup");
                 foreach (Transform child in cell)
-                    child.gameObject.SetActive(child == contents || selected.Cup != null && child == badge);
+                    child.gameObject.SetActive(child == contents || selected.Id != 0 && child == badge);
                 contents.Find("TransferTextBG").gameObject.SetActive(false);
                 contents.SetAsLastSibling();
                 var dayShade = contents.GetComponent<Image>();
                 dayShade.raycastTarget = false;
-                dayShade.color = selected.Cup == null ? Color.clear : new Color32(46, 138, 147, 68);
+                dayShade.color = selected.Id == 0 ? Color.clear : new Color32(46, 138, 147, 68);
                 var label = contents.Find("Text_Day").GetComponent<Text>();
                 RegistrationBox(label.transform, 3, 1, 38, 32);
                 RegistrationText(label, day.ToString(CultureInfo.InvariantCulture), 26, TextAnchor.MiddleCenter);
                 label.color = date == currentDate.Date ? new Color32(255, 198, 73, 255) : Color.white;
-                if (selected.Cup == null)
+                if (selected.Id == 0)
                     continue;
                 var logo = badge.Find("Icon").GetComponent<Image>();
                 logo.sprite = Resources.LoadAll<Sprite>("UI/cup")
-                    .FirstOrDefault(sprite => sprite.name == selected.Cup.Rewards?.Icon);
+                    .FirstOrDefault(sprite => sprite.name == selected.Icon);
                 logo.enabled = logo.sprite != null;
                 var cupName = badge.Find("Name").GetComponent<Text>();
                 RegistrationBox(cupName.transform, 2, 77, 150, 52);
-                RegistrationText(cupName, LegacyOpeningCupDefinition.DisplayName(selected.Cup.Name), 24, TextAnchor.MiddleCenter);
+                RegistrationText(cupName, LegacyOpeningCupDefinition.DisplayName(selected.Name), 24, TextAnchor.MiddleCenter);
                 cupName.color = Color.white;
                 var link = badge.GetComponent<Button>();
                 link.onClick.RemoveAllListeners();

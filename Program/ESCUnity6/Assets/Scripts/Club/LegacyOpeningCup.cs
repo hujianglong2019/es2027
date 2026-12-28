@@ -179,6 +179,7 @@ namespace ESportsClub.Club
                 internal readonly PlayerFixture Player;
                 internal readonly int GroupIndex;
                 internal LegacyOpeningAiMatchResult AiResult;
+                internal LegacyOriginalManager.Game OriginalGame;
 
                 internal Match(Fixture fixture, LeagueTeam first, LeagueTeam second, LeagueTeam player, int cupId, int groupIndex = -1)
                 {
@@ -210,6 +211,9 @@ namespace ESportsClub.Club
                     if (Player != null)
                     {
                         bool onPlayerTeam = teamId == Player.Team1Id;
+                        if (OriginalGame != null)
+                            return (onPlayerTeam ? OriginalGame.one : OriginalGame.two)
+                                .Sum(row => Rating(row.kills, row.deaths, row.assists));
                         if (league.GameType == LegacyOpeningConfig.Game.FPS)
                             return league.GetFpsGames(Player).Where(game => game.Statistics != null)
                                 .SelectMany(game => game.Statistics.Players).Where(row => row.Side == (onPlayerTeam ? 0 : 1))
@@ -349,6 +353,8 @@ namespace ESportsClub.Club
                 }
                 InstallDraw(RegistrationOpen, invited, Array.IndexOf(source.clubs, 0), false,
                     league.GameType == LegacyOpeningConfig.Game.FPS);
+                if (source.finished)
+                    RestoreFinishedCup(source);
                 return true;
             }
 
@@ -577,14 +583,16 @@ namespace ESportsClub.Club
                 datedForeignInvitations = this.datedForeignInvitations,
                 spectator = this.spectator,
                 entrants = originalEntrants,
-                opponents = Matches.Where(match => match.Fixture.Date.Date <= day.Date && match.AiResult != null)
+                opponents = originalResults ? Array.Empty<LegacyOpeningAiMatchResult.Saved>() :
+                    Matches.Where(match => match.Fixture.Date.Date <= day.Date && match.AiResult != null)
                     .Select(match => new LegacyOpeningAiMatchResult.Saved(match.AiResult)).ToArray()
             } : null;
 
             internal void Restore(Saved saved, DateTime day)
             {
                 var entered = new DateTime(saved.registrationTicks);
-                var original = Year == league.OpeningDate.Year ? league.OriginalManager?.cups?.FirstOrDefault(cup => cup.id == Id && cup.clubs is { Length: > 0 }) : null;
+                var original = league.OriginalManager is { } source && Year == new DateTime(source.day).Year
+                    ? source.cups?.SingleOrDefault(cup => cup.id == Id && cup.clubs is { Length: > 0 }) : null;
                 if (HasDraw || entered > day.Date || entered != entered.Date)
                     throw new InvalidDataException("Invalid opening cup date.");
                 if (original != null)

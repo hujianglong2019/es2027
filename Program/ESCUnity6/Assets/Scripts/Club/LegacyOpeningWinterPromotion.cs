@@ -114,9 +114,10 @@ namespace ESportsClub.Club
         internal LegacyOpeningAiMatchResult.Saved[] CaptureWinterPlayoffs(DateTime day) =>
             CaptureDomesticPlayoffs(winterExchanges, day);
 
-        private static LegacyOpeningAiMatchResult.Saved[] CaptureDomesticPlayoffs(
+        private LegacyOpeningAiMatchResult.Saved[] CaptureDomesticPlayoffs(
             Dictionary<int, SeasonExchange> exchanges, DateTime day) =>
-            exchanges?.Values.Where(exchange => exchange.AiResult != null && exchange.Playoff.Date.Date <= day.Date)
+            exchanges?.Values.Where(exchange => exchange.AiResult != null && exchange.Playoff.Date.Date <= day.Date &&
+                ArchivedDivision(exchange.Playoff.SeasonId) == null)
                 .Select(exchange => new LegacyOpeningAiMatchResult.Saved(exchange.AiResult)).ToArray();
 
         internal void RestoreWinterPlayoffs(LegacyOpeningAiMatchResult.Saved[] saved, DateTime day) =>

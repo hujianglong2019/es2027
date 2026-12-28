@@ -40,7 +40,7 @@ namespace ESportsClub.Club
 
             private static bool IsBadgeFigure(string value)
             {
-                if (LegacyClubBadgeView.IsTeamBadge(value))
+                if (LegacyClubBadgeView.IsTeamBadge(value) || LegacyClubBadgeView.IsCustomBadge(value))
                     return true;
                 var parts = value?.Split('_');
                 return parts?.Length == 6 && parts.All(part =>

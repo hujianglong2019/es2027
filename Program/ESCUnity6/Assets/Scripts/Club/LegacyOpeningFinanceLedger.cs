@@ -12,7 +12,8 @@ namespace ESportsClub.Club
         {
             Sponsorship, TournamentPrize, DiplomacyIncome,
             Payroll, Construction, Transfer, DiplomacyExpense,
-            MediaExpense, ProductRevenue, TransferIncome, Treatment, MatchRevenue
+            MediaExpense, ProductRevenue, TransferIncome, Treatment, MatchRevenue,
+            ContractPenalty, OtherIncome, OtherExpense
         }
 
         [Serializable]
@@ -23,11 +24,13 @@ namespace ESportsClub.Club
             public long amount;
             public string title;
             public long endorsementTicks;
+            [NonSerialized] internal bool Imported;
 
             internal DateTime Day => new(dateTicks);
 
             internal Entry(DateTime day, Kind kind, long amount, string title) =>
-                (dateTicks, this.kind, this.amount, this.title, endorsementTicks) = (day.Date.Ticks, kind, amount, title, 0);
+                (dateTicks, this.kind, this.amount, this.title, endorsementTicks, Imported) =
+                    (day.Date.Ticks, kind, amount, title, 0, false);
         }
 
         [Serializable]
@@ -70,7 +73,7 @@ namespace ESportsClub.Club
         internal LegacyOpeningFinanceLedger(LegacyOpeningLeague league) => this.league = league;
 
         internal static bool IncomeKind(Kind kind) =>
-            kind is Kind.Sponsorship or Kind.TournamentPrize or Kind.DiplomacyIncome or Kind.ProductRevenue or Kind.TransferIncome;
+            kind is Kind.Sponsorship or Kind.TournamentPrize or Kind.DiplomacyIncome or Kind.ProductRevenue or Kind.TransferIncome or Kind.OtherIncome;
 
         internal static string Category(Kind kind) => kind switch
         {
@@ -86,6 +89,9 @@ namespace ESportsClub.Club
             Kind.TransferIncome => "转会收入",
             Kind.Treatment => "选手治疗",
             Kind.MatchRevenue => "比赛收入",
+            Kind.ContractPenalty => "合同与解约",
+            Kind.OtherIncome => "其他收入",
+            Kind.OtherExpense => "其他支出",
             _ => throw new ArgumentOutOfRangeException(nameof(kind))
         };
 
@@ -117,6 +123,34 @@ namespace ESportsClub.Club
             return starts.ToArray();
         }
 
+        private Entry[] originalEntries;
+
+        // EMFinance stores net match proceeds, including losses, in its income bucket.
+        // Keep its category and sign. Deduct the recorded net once when reconstructing
+        // the opening balance, since InitialFunds is the wallet at conversion.
+        internal void BindHistory(LegacyOriginalManager source)
+        {
+            if (source.transactions == null)
+                return;
+            if (source.transactions.Length > 65536)
+                throw new InvalidDataException("Invalid original journal length.");
+            Kind[] income = { Kind.Sponsorship, Kind.ProductRevenue, Kind.TransferIncome, Kind.MatchRevenue,
+                Kind.TournamentPrize, Kind.DiplomacyIncome, Kind.OtherIncome };
+            Kind[] expense = { Kind.Payroll, Kind.Construction, Kind.Transfer, Kind.MediaExpense,
+                Kind.DiplomacyExpense, Kind.ContractPenalty, Kind.OtherExpense };
+            originalEntries = source.transactions.Select(row =>
+            {
+                if (row == null || row.category is < 0 or > 6 || row.date < source.start ||
+                    row.date > source.day || row.date % TimeSpan.TicksPerDay != 0 || row.amount == long.MinValue ||
+                    row.title == null || row.title.Length > 256 || row.title.Any(char.IsControl) ||
+                    (row.income ? row.category != 3 && row.amount < 0 : row.amount > 0))
+                    throw new InvalidDataException("Invalid original journal entry.");
+                var kind = (row.income ? income : expense)[row.category];
+                return new Entry(new DateTime(row.date), kind, row.amount, row.title) { Imported = true };
+            }).ToArray();
+            _ = checked(source.funds - originalEntries.Sum(row => row.amount));
+        }
+
         internal SeasonReport Report(DateTime start, DateTime day)
         {
             var periods = SeasonStarts(day);
@@ -124,10 +158,13 @@ namespace ESportsClub.Club
             if (index < 0)
                 throw new ArgumentOutOfRangeException(nameof(start));
             var end = index + 1 < periods.Length ? periods[index + 1].AddDays(-1) : day.Date;
-            long opening = checked(league.InitialFunds + entries.Where(entry => entry.dateTicks < start.Date.Ticks)
+            var historical = originalEntries ?? Array.Empty<Entry>();
+            long opening = checked(league.InitialFunds - historical.Where(entry => entry.dateTicks >= start.Date.Ticks)
+                .Sum(entry => entry.amount) + entries.Where(entry => entry.dateTicks < start.Date.Ticks)
                 .Sum(entry => entry.amount) + (legacyDay != default && legacyDay < start.Date ? legacyBalance : 0));
             long adjustment = legacyDay >= start.Date && legacyDay <= end ? legacyBalance : 0;
-            var periodEntries = entries.Where(entry => entry.dateTicks >= start.Date.Ticks && entry.dateTicks <= end.Ticks)
+            var periodEntries = historical.Concat(entries)
+                .Where(entry => entry.dateTicks >= start.Date.Ticks && entry.dateTicks <= end.Ticks)
                 .Reverse().OrderByDescending(entry => entry.dateTicks).ToArray();
             return new SeasonReport(start.Date, end, opening, adjustment, periodEntries);
         }

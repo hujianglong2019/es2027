@@ -144,8 +144,8 @@ namespace ESportsClub.Club
             try
             {
                 var state = Read(path);
-                if (state.day < state.start || state.day >= new DateTime(2017, 6, 1).Ticks ||
-                    state.competition != state.registeredCompetition || state.firstSlot != state.seasonSlot ||
+                if (state.day < state.start || !state.HasSeasons && (state.day >= new DateTime(2017, 6, 1).Ticks ||
+                    state.competition != state.registeredCompetition || state.firstSlot != state.seasonSlot) ||
                     state.squad.Length != 5 || state.squad.Any(player => player.contracts.Length == 0) ||
                     state.history.Any(game => game.phase != 0 || game.score.Length != 2 || game.score.Sum() != 1) ||
                     state.project == "FPS" && state.history.Length != 0)
@@ -203,6 +203,7 @@ namespace ESportsClub.Club
                 credit = preview.Credit, cupPoints = preview.CupPoints, hasCredit = preview.HasFinanceStatus,
                 squad = players.Select(id => ReadPlayer(entries[id], teamId)).ToArray()
             };
+            state.ReadFinance(finance);
             state.ReadDevelopment(game, entries);
             state.ReadSeason(game, team, seasons[^1]);
             state.ReadAdministration(game, preview.PlayerClubId);

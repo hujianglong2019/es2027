@@ -131,12 +131,15 @@ namespace ESportsClub.Club
             internal bool IsRead { get; set; }
             internal DateTime? ClaimedOn { get; set; }
             internal bool IsClaimed => ClaimedOn.HasValue;
+            internal bool CombinedPayment { get; }
 
-            internal Award(Catalog.Cup cup, int rank, DateTime day, long sponsorCash, bool read, DateTime? claimedOn)
+            internal Award(Catalog.Cup cup, int rank, DateTime day, long sponsorCash, bool read, DateTime? claimedOn,
+                bool combinedPayment = false)
             {
                 (CupId, CupName, Rank, Day, IsRead, ClaimedOn) = (cup.Id, cup.Name, rank, day, read, claimedOn);
                 (Cash, SponsorCash, Points) = (checked(cup.Prize(rank) + sponsorCash), sponsorCash, cup.Points(rank));
                 (Icon, PrizePool) = (cup.Icon, cup.TotalPrize);
+                CombinedPayment = combinedPayment;
             }
 
             internal Saved Capture() =>
@@ -147,23 +150,56 @@ namespace ESportsClub.Club
         private readonly LegacyOpeningLeague league;
         private readonly Catalog catalog;
         private readonly Dictionary<(int CupId, int Year), Award> awards = new();
+        private readonly Dictionary<(int CupId, int Year), Award> history = new();
+        private IEnumerable<Award> Results => awards.Values.Concat(history.Values);
 
         internal LegacyOpeningCupRewards(LegacyOpeningLeague league, Catalog catalog)
         {
             this.league = league;
             this.catalog = catalog;
+            if (league.OriginalManager is { cupRecords: { Length: > 0 }, transactions: { } journal } source)
+                ReadOriginalHistory(source, journal);
+        }
+
+        private void ReadOriginalHistory(LegacyOriginalManager source, LegacyOriginalManager.Transaction[] journal)
+        {
+            // Expired letters are not pending mail. Restore their receipts only where the
+            // original rank and the single combined cash row on the delivery date agree.
+            var payments = journal.Where(item => item.income && item.category == 0 &&
+                item.title == "STRINGS.UI.SPONSOR.SPONSOR").ToLookup(item => item.date);
+            foreach (var group in source.cupRecords.GroupBy(item => item.finalDay))
+            {
+                var delivery = new DateTime(group.Key).AddDays(1);
+                if (group.Count() != 1 || payments[delivery.Ticks].Count() != 1)
+                    continue;
+                var result = group.Single();
+                if (league.OriginalPrize(result.cup, delivery) != null ||
+                    !catalog.TryFind(result.cup, result.rank, out var definition))
+                    continue;
+                long bonus = payments[delivery.Ticks].Single().amount - definition.Prize(result.rank);
+                if (bonus < 0)
+                    continue;
+                var award = new Award(definition, result.rank, delivery, bonus, read: true, claimedOn: delivery,
+                    combinedPayment: true);
+                if (!history.TryAdd((result.cup, delivery.Year), award))
+                    throw new InvalidDataException("Duplicate original cup receipt.");
+            }
         }
 
         internal bool HasPending => awards.Values.Any(award => !award.IsClaimed);
         internal int UnreadCount => awards.Values.Count(award => !award.IsRead);
 
         internal Award ForEdition(int cupId, DateTime delivery) =>
-            awards.TryGetValue((cupId, delivery.Year), out var award) && award.Day == delivery.Date ? award : null;
+            FindResult(cupId, delivery.Year) is { } award && award.Day == delivery.Date ? award : null;
+
+        private Award FindResult(int cupId, int year) =>
+            awards.TryGetValue((cupId, year), out var live) ? live :
+            history.TryGetValue((cupId, year), out var previous) ? previous : null;
 
         internal int? RecordedRank(int cupId, int year) =>
-            awards.TryGetValue((cupId, year), out var award) ? award.Rank : null;
+            FindResult(cupId, year)?.Rank;
 
-        internal Award PreviousResult(Award current) => awards.Values
+        internal Award PreviousResult(Award current) => Results
             .Where(other => other.CupId == current.CupId && other.Day < current.Day)
             .OrderByDescending(other => other.Day).FirstOrDefault();
 
@@ -174,7 +210,7 @@ namespace ESportsClub.Club
             .OrderByDescending(award => award.Day).ThenBy(award => award.CupId);
 
         // Retain the whole settlement even if no contract was selected or the letter has expired.
-        internal Award[] ResultsThrough(DateTime day) => awards.Values.Where(award => award.Day <= day.Date)
+        internal Award[] ResultsThrough(DateTime day) => Results.Where(award => award.Day <= day.Date)
             .OrderByDescending(award => award.Day).ThenBy(award => award.CupId).ToArray();
 
         internal Award RecordedAward(LegacyOpeningFinanceLedger.Entry cash)
@@ -184,9 +220,13 @@ namespace ESportsClub.Club
                 return null;
             // Legacy rows have no edition key. Never guess between indistinguishable payments.
             Award match = null;
-            foreach (var award in awards.Values)
+            foreach (var award in Results)
             {
-                if (award.ClaimedOn != cash.Day || cash.title != (bonus ? award.CupName + "赞助" : award.CupName) ||
+                if (award.ClaimedOn != cash.Day || award.CombinedPayment != cash.Imported)
+                    continue;
+                // The original game deposited both parts together under Sponsoring.
+                if (cash.Imported ? !bonus || cash.amount != award.Cash || cash.title != "STRINGS.UI.SPONSOR.SPONSOR" :
+                    cash.title != (bonus ? award.CupName + "赞助" : award.CupName) ||
                     cash.amount != (bonus ? award.SponsorCash : award.Cash - award.SponsorCash))
                     continue;
                 if (match != null)
@@ -225,18 +265,25 @@ namespace ESportsClub.Club
             {
                 DateTime day = new(saved.dayTicks);
                 if (day < league.OpeningDate || day > checkpointDay || day != day.Date || (saved.claimed && !saved.read) ||
-                    !catalog.TryFind(saved.cupId, saved.rank, out var definition) || awards.ContainsKey((saved.cupId, day.Year)))
+                    !catalog.TryFind(saved.cupId, saved.rank, out var definition) || FindResult(saved.cupId, day.Year) != null)
                     throw new InvalidDataException("Invalid cup rewards in opening checkpoint.");
 
-                long sponsorCash = league.CupSponsors.SavedPrize(saved.cupId, saved.rank, day);
+                var original = league.OriginalPrize(saved.cupId, day);
+                if (original != null && (original.prize != definition.Prize(saved.rank) ||
+                    original.bonuses == null || original.sponsorIds == null ||
+                    original.sponsorIds.Length != original.bonuses.Length || original.bonuses.Any(value => value < 0) ||
+                    original.answered && (!saved.claimed || saved.claimedTicks != original.date)))
+                    throw new InvalidDataException("Original cup payout changed.");
+                long sponsorCash = original?.bonuses.Sum() ?? league.CupSponsors.SavedPrize(saved.cupId, saved.rank, day);
                 // Before claim dates were saved, the journal always used the delivery date.
                 if (saved.claimedTicks != 0 && (!saved.claimed || saved.claimedTicks < day.Ticks ||
                     saved.claimedTicks > checkpointDay.Date.Ticks || saved.claimedTicks % TimeSpan.TicksPerDay != 0))
                     throw new InvalidDataException("Invalid cup reward payment date.");
                 DateTime? paid = saved.claimed ? new DateTime(saved.claimedTicks == 0 ? day.Ticks : saved.claimedTicks) : null;
-                var award = new Award(definition, saved.rank, day, sponsorCash, saved.read, paid);
+                var award = new Award(definition, saved.rank, day, sponsorCash, saved.read, paid,
+                    combinedPayment: original?.answered == true);
                 awards.Add((award.CupId, day.Year), award);
-                if (paid.HasValue)
+                if (paid.HasValue && original?.answered != true)
                     league.CreditCupRewards(award, paid.Value);
             }
         }
@@ -252,7 +299,9 @@ namespace ESportsClub.Club
 
         internal bool QueueCupRewards(int cupId, int rank, DateTime deliveryDay)
         {
-            if (Stage != OpeningStage.Confirmed || !config.CupRewards.TryFind(cupId, rank, out _))
+            // Converted wallets and sponsor balances already include earlier tournament awards.
+            if (Stage != OpeningStage.Confirmed || OriginalManager != null && deliveryDay.Date.Ticks <= OriginalManager.day ||
+                !config.CupRewards.TryFind(cupId, rank, out _))
                 return false;
             long sponsorCash = CupSponsors.Settle(cupId, rank, deliveryDay);
             return CupRewards.TryQueue(cupId, rank, deliveryDay, sponsorCash);

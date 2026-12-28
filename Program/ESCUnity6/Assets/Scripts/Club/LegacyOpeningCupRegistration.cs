@@ -14,7 +14,15 @@ namespace ESportsClub.Club
         {
             internal readonly int Id;
             internal readonly Cup Cup;
-            internal Option(int id, Cup cup) => (Id, Cup) = (id, cup);
+            internal readonly LegacyOpeningWorldCup World;
+            internal readonly string Icon;
+            internal Option(int id, Cup cup) => (Id, Cup, World, Icon) = (id, cup, null, cup.Rewards?.Icon);
+            internal Option(LegacyOpeningWorldCup world, string icon) =>
+                (Id, Cup, World, Icon) = (world.Id, null, world, icon);
+            internal bool Entered => World != null || Cup?.Entered == true;
+            internal string Name => World?.Name ?? Cup.Name;
+            internal DateTime FirstDay => World?.FirstMatch.Date ?? Cup.FirstDay;
+            internal DateTime LastDay => World?.KnockoutDates[^1].Date ?? Cup.LastDay;
         }
 
         [Serializable]
@@ -29,14 +37,17 @@ namespace ESportsClub.Club
         {
             private readonly HashSet<int> selected = new();
             internal readonly DateTime Day;
-            internal readonly IReadOnlyList<Option> Options;
+            // The original mail includes mandatory qualifiers alongside elective registration.
+            // Only the latter participate in toggles, clearing, conflicts and the regional browser.
+            internal readonly IReadOnlyList<Option> Options, Invitations;
             internal bool IsRead { get; set; }
             internal bool IsConfirmed { get; set; }
 
             internal Mail(DateTime day, Option[] options)
             {
                 Day = day;
-                Options = Array.AsReadOnly(options);
+                Invitations = Array.AsReadOnly(options);
+                Options = Array.AsReadOnly(options.Where(option => option.World == null).ToArray());
             }
 
             internal bool IsSelected(int id) => selected.Contains(id);
@@ -67,7 +78,8 @@ namespace ESportsClub.Club
             .OrderByDescending(mail => mail.Day);
 
         private Option[] OptionsFor(DateTime day) => league.RegistrationCupSources(day.Year)
-            .Where(option => option.Cup.RegistrationOpen == day.Date).OrderBy(option => option.Cup.FirstDay).ToArray();
+            .Where(option => option.Cup.RegistrationOpen == day.Date)
+            .Concat(league.MandatoryCupEntries(day)).OrderBy(option => option.FirstDay).ToArray();
 
         internal void ProcessDay(DateTime day)
         {
@@ -81,7 +93,7 @@ namespace ESportsClub.Club
 
         internal string BlockSelection(Mail mail, Option option, DateTime day)
         {
-            if (!IsPending(mail, day) || option.Cup.Entered)
+            if (!IsPending(mail, day) || option.Entered)
                 return Localize("报名当前不可更改。", "Registration cannot be changed right now.");
             if (option.Cup.Conflict is { } entered)
                 return ConflictText(entered);
@@ -158,7 +170,7 @@ namespace ESportsClub.Club
                 var mail = new Mail(day, options) { IsRead = entry.read, IsConfirmed = entry.confirmed };
                 foreach (int id in entry.selected ?? Array.Empty<int>())
                 {
-                    if (!options.Any(option => option.Id == id && (!entry.confirmed || option.Cup.Entered)) || !mail.TryAdd(id))
+                    if (!mail.Options.Any(option => option.Id == id && (!entry.confirmed || option.Cup.Entered)) || !mail.TryAdd(id))
                         throw new InvalidDataException("Invalid selected opening cup.");
                 }
                 var chosen = options.Where(option => mail.IsSelected(option.Id)).ToArray();
@@ -179,6 +191,20 @@ namespace ESportsClub.Club
 
         internal bool HasPendingCupRegistration => cupRegistration?.HasPending == true;
         internal int CupRegistrationUnread => cupRegistration?.UnreadCount ?? 0;
+
+        internal IEnumerable<LegacyOpeningCupRegistration.Option> MandatoryCupEntries(DateTime day)
+        {
+            var ids = GameType == LegacyOpeningConfig.Game.FPS
+                ? new[] { LegacyOpeningWorldCup.FpsMidSeason, LegacyOpeningWorldCup.FpsGlobalFinals }
+                : new[] { LegacyOpeningWorldCup.MidSeason, LegacyOpeningWorldCup.GlobalFinals };
+            foreach (int id in ids)
+            {
+                var definition = WorldCups.Definition(id, day.Year);
+                if (definition.QualificationDate == day.Date &&
+                    GetWorldCupStatus(id, day).Entry == WorldCupEntry.PlayerQualified)
+                    yield return new LegacyOpeningCupRegistration.Option(definition, CupNoticeDefinition(id).Icon);
+            }
+        }
 
         internal IEnumerable<LegacyOpeningCupRegistration.Option> RegistrationCupSources(int year)
         {

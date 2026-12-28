@@ -51,10 +51,26 @@ namespace ESportsClub.Club
                 Layer(parts[5].Value), Layer(parts[6].Value), noGlasses ? null : Layer(glasses));
         }
 
+        internal static string OriginalStaff(LegacyOpeningStaff.Role role, string filename)
+        {
+            if (IsStaffPortrait(role, filename) || LegacyImportedArtwork.Staff(filename) != null)
+                return filename;
+            return role switch
+            {
+                LegacyOpeningStaff.Role.Coach => "coach_1.png",
+                LegacyOpeningStaff.Role.Observer => "observers_1.png",
+                _ => "secretary_1.png"
+            };
+        }
+
+        // Keep the generated layers available whenever the original external photo is absent.
+        internal static string OriginalPlayer(string filename) =>
+            IsPlayerPortrait(filename) || LegacyImportedArtwork.Player(filename) != null ? filename : "";
+
         public static Sprite ResolveStaff(string filename)
         {
             if (!TryStaffPortrait(filename, out _))
-                throw new ArgumentException($"Invalid original staff portrait filename '{filename}'.", nameof(filename));
+                return LegacyImportedArtwork.Staff(filename) ?? throw new ArgumentException($"Invalid original staff portrait filename '{filename}'.", nameof(filename));
 
             string key = $"UI/Club/StaffPortraits/{filename.Substring(0, filename.Length - 4).ToLowerInvariant()}";
             var portrait = Resources.Load<Sprite>(key);
@@ -88,7 +104,7 @@ namespace ESportsClub.Club
         public static Sprite ResolvePlayer(string filename)
         {
             if (!IsPlayerPortrait(filename))
-                throw new ArgumentException($"Invalid original player portrait filename '{filename}'.", nameof(filename));
+                return LegacyImportedArtwork.Player(filename) ?? throw new ArgumentException($"Invalid original player portrait filename '{filename}'.", nameof(filename));
             string key = $"UI/Club/PlayerPortraits/{filename.Substring(0, filename.Length - 4)}";
             var portrait = Resources.Load<Sprite>(key);
             return portrait != null ? portrait : throw new InvalidOperationException($"Missing original player portrait '{key}'.");

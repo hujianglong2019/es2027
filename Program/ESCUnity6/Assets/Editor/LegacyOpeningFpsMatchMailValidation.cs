@@ -220,7 +220,7 @@ namespace ESportsClub.Editor
         }
 
         private static LegacyOpeningFpsMatchResult PlayFpsMailFixture(LegacyOpeningLeague league, DateTime day, int seed,
-            bool archiveStatistics = false, bool requireWin = false)
+            bool archiveStatistics = false, bool requireWin = false, bool managerInput = false)
         {
             var fixture = league.GetDuePlayerFixture(day, _ => false);
             Require(fixture != null, $"An original FPS fixture must be due on {day:yyyy-MM-dd}.");
@@ -229,12 +229,15 @@ namespace ESportsClub.Editor
                 members.Select(member => new LegacyFpsStarter(member.Id, member.Draft.PlayerIdentity.Nickname, member.Draft.Abilities)).ToArray();
             var firstSide = Side(player);
             var secondSide = Side(opponent);
+            LegacyFpsMatchInput input = null;
+            LegacyFpsMatchSimulation simulation = null;
             LegacyFpsMatchFrame frame = null;
             for (int attempt = 0; attempt < (requireWin ? 32 : 1); attempt++)
             {
                 if (attempt > 0)
                     seed++;
-                var simulation = new LegacyFpsMatchSimulation(new LegacyFpsMatchInput(seed, firstSide, secondSide));
+                input = managerInput ? MatrixFpsInput(league, fixture, seed) : new LegacyFpsMatchInput(seed, firstSide, secondSide);
+                simulation = new LegacyFpsMatchSimulation(input);
                 frame = simulation.Capture();
                 for (int tick = 0; tick < 25000 && !frame.WinnerSide.HasValue; tick++)
                 {
@@ -250,8 +253,10 @@ namespace ESportsClub.Editor
             var first = league.Teams.Single(team => team.Id == fixture.Team1Id);
             var second = league.Teams.Single(team => team.Id == fixture.Team2Id);
             var statistics = archiveStatistics ? LegacyOpeningFpsScorecard.Capture(frame, first, second) : null;
+            var replay = managerInput ? LegacyOpeningFpsReplay.Capture(input, first, second,
+                simulation.TacticCommands, simulation.ElapsedTicks) : null;
             Require(frame.WinnerSide.HasValue && !league.TryRecordFpsMatch(fixture, seed, frame.FirstScore, frame.SecondScore, 6) &&
-                league.TryRecordFpsMatch(fixture, seed, frame.FirstScore, frame.SecondScore, statistics: statistics) &&
+                league.TryRecordFpsMatch(fixture, seed, frame.FirstScore, frame.SecondScore, input.MapId, replay, statistics) &&
                 !league.TryRecordFpsMatch(fixture, seed, frame.FirstScore, frame.SecondScore),
                 "The native final may settle the correct FPS fixture only once, on an original map.");
             if (statistics != null)

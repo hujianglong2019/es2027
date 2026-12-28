@@ -51,16 +51,22 @@ namespace ESportsClub.Club
 
         private void RestoreOriginalMobaGame(PlayerFixture fixture, Original.Game game)
         {
-            if (game.ticks?.Length != 1 || game.history?.Length != 1 || game.history[0] != game.score[1] ||
-                game.one?.Length != 5 || game.two?.Length != 5)
+            int count = game.history?.Length ?? 0;
+            if (count == 0 || count > fixture.BestOf || game.ticks?.Length != count || game.score?.Length != 2 ||
+                game.history.Any(side => side is < 0 or > 1) || game.score[0] != game.history.Count(side => side == 0) ||
+                game.score[1] != game.history.Count(side => side == 1) || game.score.Max() != fixture.BestOf / 2 + 1 ||
+                game.one?.Length != 5 * count || game.two?.Length != 5 * count)
                 throw new InvalidDataException("Incomplete original player match.");
-            var result = new LegacyOpeningMobaResult(fixture, 0, game.score[1], game.ticks[0],
-                LegacyMobaMatchClock.EndReason.OriginalRecord,
-                new LegacyOpeningMobaResult.TeamTotals(game.one.Sum(row => row.kills), 0, 0),
-                new LegacyOpeningMobaResult.TeamTotals(game.two.Sum(row => row.kills), 0, 0));
-            // The saved balance, player development and fans already include this game.
-            if (!RecordMobaGame(result))
-                throw new InvalidDataException("Duplicate original player match.");
+            for (int index = 0; index < count; index++)
+            {
+                LegacyOpeningMobaResult.TeamTotals Totals(Original.Performance[] rows) =>
+                    new(rows.Skip(index * 5).Take(5).Sum(row => row.kills), 0, 0);
+                var result = new LegacyOpeningMobaResult(fixture, 0, game.history[index], game.ticks[index],
+                    LegacyMobaMatchClock.EndReason.OriginalRecord, Totals(game.one), Totals(game.two), gameNumber: index + 1);
+                // The saved balance, player development and fans already include this game.
+                if (!RecordMobaGame(result))
+                    throw new InvalidDataException("Duplicate original player match.");
+            }
         }
 
         // Only the first conversion seeds these systems. Later loads replay their native, mutable records.
@@ -70,10 +76,16 @@ namespace ESportsClub.Club
             var day = new DateTime(source.day);
             foreach (var item in source.cups.OrderBy(cup => cup.firstDay))
             {
+                if (LegacyOpeningWorldCup.Supports(GameType, item.id))
+                {
+                    RestoreOriginalWorldDraw(item, day);
+                    continue;
+                }
                 var cup = GetOpeningCupEdition(item.id, day.Year);
-                if (item.finished || item.locked || day < cup.RegistrationOpen || day > cup.FirstDay ||
+                if (day < cup.RegistrationOpen ||
+                    (item.finished ? !source.HasSeasons || day < cup.LastDay : item.locked || day > cup.FirstDay) ||
                     !cup.RegisterOriginal(item))
-                    throw new InvalidDataException("Unsupported original cup registration.");
+                    throw new InvalidDataException($"Unsupported original cup registration {item.id}.");
             }
             var registrations = source.mail.Where(item => item.type == (int)Mail.CupRegister).Select(item =>
                 new LegacyOpeningCupRegistration.Saved
@@ -86,6 +98,29 @@ namespace ESportsClub.Club
             StartOriginalDevelopment(day);
             StartOriginalSponsors(day);
             StartOriginalCorrespondence(day);
+        }
+
+        private void RestoreOriginalWorldDraw(Original.Cup source, DateTime day)
+        {
+            var definition = LegacyOpeningWorldCup.Load(source.id, day.Year);
+            if (!OriginalManager.HasSeasons || source.finished || source.locked ||
+                day < definition.QualificationDate || day > definition.FirstMatch.Date ||
+                definition.FirstMatch.DayOfYear != source.firstDay || source.clubs.Count(id => id == 0) != 1)
+                throw new InvalidDataException("Invalid original world tournament registration.");
+            var teams = GetWorldClubTeams().ToDictionary(team => team.ClubId, team => team.Id);
+            int[] participants = source.clubs.Select(club => club == 0 ? PlayerTeam.Id :
+                teams.TryGetValue(club, out int id) ? id : throw new InvalidDataException("Missing world entrant.")).ToArray();
+            LoadWorldCupCareer(new[] { new WorldCupCareer.Saved
+            {
+                year = day.Year, cupId = source.id, participants = participants,
+                results = Array.Empty<LegacyOpeningAiMatchResult.Saved>()
+            } }, day);
+            FinishRestoringWorldCupCareer(day);
+            var status = GetWorldCupStatus(source.id, day);
+            if (status.Entry != WorldCupEntry.PlayerQualified ||
+                !source.groupSizes.SequenceEqual(status.Groups.Select(group => group.Count)) ||
+                !participants.SequenceEqual(status.Groups.SelectMany(group => group.Select(team => team.Id))))
+                throw new InvalidDataException("Original world draw does not match the saved groups.");
         }
 
         private void StartOriginalSponsors(DateTime day)
@@ -115,9 +150,15 @@ namespace ESportsClub.Club
             {
                 bool preview = entry.type == (int)Mail.MatchPreAnalyze;
                 var date = new DateTime(entry.date).AddDays(preview ? 1 : 0);
-                if (!firstPlayerFixtureByDay.TryGetValue(date, out var fixture) ||
-                    preview && entry.season != fixture.SeasonId || !preview && !entry.answered)
-                    throw new InvalidDataException("Unmatched original match letter.");
+                // Multiple group games can be played on the same day. The result message
+                // contains the actual match, independently of the season registration.
+                var fixture = GetScheduledPlayerFixtures(date).SingleOrDefault(candidate =>
+                    entry.cup > 0 ? candidate.IsCup && candidate.CompetitionId == entry.cup && candidate.MatchId == entry.matchId :
+                    candidate.IsFriendly ? source.friendlies.Any(match => match.date == date.Ticks &&
+                        match.season == entry.season && match.number == entry.matchId) :
+                    !candidate.IsCup && candidate.SeasonId == entry.season && (preview || candidate.MatchId == entry.matchId));
+                if (fixture == null || !preview && !entry.answered)
+                    throw new InvalidDataException($"Unmatched original match letter on {date:yyyy-MM-dd}.");
                 letters.Add(new LegacyOpeningMatchMail.Notice
                 {
                     type = (Mail)entry.type, fixtureTicks = fixture.Date.Ticks, seasonId = fixture.SeasonId,
@@ -125,6 +166,7 @@ namespace ESportsClub.Club
                 });
             }
             MatchMail.Restore(letters.ToArray(), day);
+            StartOriginalResultMail(day);
             RestoreCupNotices(source.mail.Where(entry => entry.type is (int)Mail.CupOfficialBegin or
                 (int)Mail.CupOfficialEnd or (int)Mail.CupSecretaryBegin).Select(entry => new CupNotice
             {

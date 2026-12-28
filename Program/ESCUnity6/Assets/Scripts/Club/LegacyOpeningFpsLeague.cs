@@ -79,7 +79,11 @@ namespace ESportsClub.Club
             return TryStartReserve(incoming, slot);
         }
 
-        internal int FpsForceBuyTendency(int teamId) => new Random(unchecked(gameSeed * 397 ^ teamId * 7919)).Next(0, 5);
+        // Unity 5 CSTeam reads the second instruction when choosing between saving and a force buy.
+        // The other two values remain in the source snapshot. Retail did not use them for purchases.
+        internal int FpsForceBuyTendency(int teamId) =>
+            teamId == PlayerTeam.Id && OriginalManager is { project: "FPS", instructions: { Length: 3 } instructions }
+                ? instructions[1] : new Random(unchecked(gameSeed * 397 ^ teamId * 7919)).Next(0, 5);
 
         internal LegacyFpsMatchInput CreateFpsMatchInput(PlayerFixture fixture, IReadOnlyList<LeagueMember> first,
             IReadOnlyList<LeagueMember> second, int seed, int mapId, bool? firstOnDefense) =>

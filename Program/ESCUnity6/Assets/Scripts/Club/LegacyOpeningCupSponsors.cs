@@ -220,14 +220,18 @@ namespace ESportsClub.Club
         internal int Score(DateTime day)
         {
             var earliest = ScoreStart(day);
-            return outcomes.Values.Where(item => item.dayTicks >= earliest.Ticks && item.dayTicks <= day.Date.Ticks)
+            int first = earliest.Year * 100 + earliest.Month;
+            int last = day.Year * 100 + day.Month;
+            int imported = league.OriginalManager?.sponsorScores?.Where(item => item.month >= first && item.month <= last)
+                .Sum(item => item.points) ?? 0;
+            return checked(imported + outcomes.Values.Where(item => item.dayTicks >= earliest.Ticks && item.dayTicks <= day.Date.Ticks)
                 .Sum(item =>
                 {
                     if (!cups.TryFind(item.edition % 1000000, item.rank, out var cup))
                         return 0;
                     int rankBand = item.rank switch { 1 => 0, 2 => 1, <= 4 => 2, <= 8 => 3, <= 16 => 4, _ => -1 };
                     return rankBand < 0 ? 0 : Rules.Value.Scores[Tier(cup.Type)][rankBand];
-                });
+                }));
         }
 
         private static (int Level, int Minimum, int Maximum, int[] Counts) Band(int points)

@@ -475,7 +475,10 @@ namespace ESportsClub.Editor
                 Require(tips.Length == original.Length && tips.Distinct().Count() == original.Length &&
                     tips.All(tip => tip.StartsWith("Tip: ") && tip.Length > 5), "Every loading tip must retain its own row.");
                 PlayerPrefs.SetInt(key, 0);
-                var view = type.GetConstructors(Internal).Single().Invoke(new object[] { parent.transform, null, null, null, null, null });
+                var draftAssets = Resources.Load<GameObject>("UI/Club/moba_active_draft")
+                    .GetComponentInChildren<LegacyOpeningMobaDraftBoard>(true);
+                var view = type.GetConstructors(Internal).Single().Invoke(new object[]
+                    { parent.transform, null, null, null, null, null, draftAssets, null, null });
                 var scoutType = assembly.GetType("ESportsClub.Club.LegacyOpeningScoutingView", true);
                 var scouting = scoutType.GetConstructors(Internal).Single()
                     .Invoke(new object[] { parent.transform, null, null, null, null });
@@ -506,6 +509,19 @@ namespace ESportsClub.Editor
                         ScoutStatus(0, 0) == (english ? "Scouting time: 7 days" : "考察耗时 7 天"),
                         "Scouting must preserve the selected candidate and refresh reports and actions in both projects.");
                     InvokeRegionalCup(scouting, "Close");
+
+                    // The original training home now opens first. The quoted-plan and coach
+                    // controls belong to the comparison page reached from its action bar.
+                    var trainingHome = (RectTransform)ReadRegionalCup(view, "nativeBase");
+                    var comparison = trainingHome.GetComponentsInChildren<UnityEngine.UI.Button>()
+                        .Single(button => button.name == "Compare Training Plans");
+                    Require(comparison.IsInteractable() &&
+                        comparison.GetComponentInChildren<UnityEngine.UI.Text>().text == (english ? "Compare" : "计划对比"),
+                        "Native training did not offer plan comparison in the selected language.");
+                    comparison.onClick.Invoke();
+                    Require(!trainingHome.gameObject.activeInHierarchy &&
+                        ((UnityEngine.UI.Button)ReadRegionalCup(view, "start")).gameObject.activeInHierarchy,
+                        "The comparison action did not open the plan controls.");
                     string[] labels = PlanNames();
                     var rows = (UnityEngine.UI.Button[])ReadRegionalCup(view, "planRows");
                     var numbers = (UnityEngine.UI.Button[])ReadRegionalCup(view, "pageNumbers");
@@ -1572,7 +1588,7 @@ namespace ESportsClub.Editor
             var lineup = league.GetFpsLineups(fixture);
             var input = (LegacyFpsMatchInput)InvokeRegionalCup(league, "CreateFpsMatchInput", fixture,
                 lineup.Player, lineup.Opponent, seed, LegacyFpsBattlefield.DefaultMapId, null);
-            Require(input.Rules == LegacyFpsRulesVersion.V18 && !input.IncludesKnifeRound && input.FirstOnDefense &&
+            Require(input.Rules == LegacyFpsRulesVersion.V19 && !input.IncludesKnifeRound && input.FirstOnDefense &&
                 input.First.Select(player => player.MemberId).SequenceEqual(lineup.Player.Select(member => member.Id)) &&
                 input.Second.Select(player => player.MemberId).SequenceEqual(lineup.Opponent.Select(member => member.Id)) &&
                 input.FirstForceBuyTendency == (int)InvokeRegionalCup(league, "FpsForceBuyTendency", fixture.Team1Id) &&

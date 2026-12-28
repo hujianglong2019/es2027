@@ -306,6 +306,8 @@ namespace ESportsClub.Club
             periodIndex = Array.FindLastIndex(periods, start => start <= paid);
             if (periodIndex < 0)
                 return false;
+            if (award.CombinedPayment)
+                kind = Kind.Sponsorship;
             highlightedCup = award;
             cupCategory = kind;
             int page = SourcePage(Report().Entries.Where(entry => entry.kind == kind).ToArray());
@@ -417,7 +419,8 @@ namespace ESportsClub.Club
             Field("Description").text = Localize("选择收支科目查看流水", "Select a category to view transactions") +
                 (report.LegacyAdjustment == 0 ? "" : Localize(" · 旧档余额调整 ", " · Legacy balance adjustment ") +
                     Cash(report.LegacyAdjustment, true));
-            Field("Original Salary").text = Localize("期初资金", "Opening balance");
+            Field("Original Salary").text = report.Entries.Any(entry => entry.Imported)
+                ? Localize("期初资金（推算）", "Opening (est.)") : Localize("期初资金", "Opening balance");
             Field("Original Salary/Original Salary Value").text = Cash(report.Opening);
             Field("Profit or Loss").text = Localize("盈亏", "Profit or loss");
             var result = Field("Profit or Loss/Profit or Loss Value");
@@ -432,11 +435,17 @@ namespace ESportsClub.Club
             Field("LossCal/Title").text = Localize("总支出", "Total expenses");
             Field("LossCal/Cost").text = Cash(-report.Expense);
 
-            var totals = report.Entries.GroupBy(entry => (entry.kind, entry.amount > 0))
+            var totals = report.Entries.GroupBy(entry => (entry.kind, IsCredit(entry)))
                 .ToDictionary(group => group.Key, group => group.Sum(entry => entry.amount));
             int credits = 0, debits = 0;
             foreach (var (kind, credit, button) in overviewRows)
             {
+                if (kind is Kind.OtherIncome or Kind.OtherExpense or Kind.ContractPenalty &&
+                    !totals.ContainsKey((kind, credit)))
+                {
+                    button.gameObject.SetActive(false);
+                    continue;
+                }
                 int index = credit ? credits++ : debits++;
                 var row = (RectTransform)button.transform;
                 row.anchoredPosition = new Vector2(0, -26 - 46 * index);
@@ -574,7 +583,11 @@ namespace ESportsClub.Club
             net.text = Cash(report.Net, true);
             net.color = report.Net < 0 ? ExpenseColor : IncomeColor;
             closing.text = Cash(report.Closing);
-            cutover.text = report.LegacyAdjustment == 0 ? "" :
+            cutover.text = report.LegacyAdjustment == 0
+                ? report.Entries.Any(entry => entry.Imported)
+                    ? Localize("旧档流水已计入余额，期初资金由余额和收支推算。",
+                        "Imported transactions are already paid. Opening balance is calculated from the journal.") : ""
+                :
                 LegacyTitleGameSettings.Localize("旧档余额调整 ", "Legacy balance adjustment ") + Cash(report.LegacyAdjustment, true);
 
             allCategories.image.color = category == null ? ActiveColor : ButtonColor;
@@ -593,12 +606,12 @@ namespace ESportsClub.Club
                 bounds.anchorMax = new Vector2(0.94f, top);
                 button.image.color = group.Key == category ? ActiveColor : ButtonColor;
                 bool? credit = group.Key == category ? incomeOnly : null;
-                long subtotal = group.Where(entry => credit == null || (entry.amount > 0) == credit).Sum(entry => entry.amount);
+                long subtotal = group.Where(entry => credit == null || (IsCredit(entry)) == credit).Sum(entry => entry.amount);
                 button.GetComponentInChildren<Text>().text = $"{CategoryName(group.Key, credit)}  {Cash(subtotal, true)}";
             }
 
             var entries = report.Entries.Where(entry => (category == null || entry.kind == category) &&
-                (incomeOnly == null || (entry.amount > 0) == incomeOnly)).ToArray();
+                (incomeOnly == null || (IsCredit(entry)) == incomeOnly)).ToArray();
             // Collecting another award from the inbox can insert a row before the one we opened.
             if (restorePosition)
                 pageIndex = SourcePage(entries);
@@ -645,13 +658,14 @@ namespace ESportsClub.Club
                 row[2].raycastTarget = linked;
                 row[2].color = !linked ? Color.white : cash.amount < 0 ? ExpenseColor : IncomeColor;
                 row[0].text = LegacyTitleGameSettings.FormatShortDate(cash.Day);
-                row[1].text = CategoryName(cash.kind, cash.amount > 0);
+                row[1].text = CategoryName(cash.kind, IsCredit(cash));
                 bool selected = highlightedPayment is { } chosen && paymentRows[index] is { } payment && SamePayment(chosen, payment) ||
                     highlightedEndorsement != null && businessRows[index] == highlightedEndorsement ||
                     highlightedCampaign != null && campaignRows[index] == highlightedCampaign ||
                     highlightedPrize != null && prizeRows[index] == highlightedPrize ||
                     highlightedCup != null && cash.kind == cupCategory && cupRows[index].Award == highlightedCup;
-                string title = cash.kind == Kind.MatchRevenue && cash.title == "比赛收入"
+                string title = cash.Imported ? OriginalTransactionTitle(cash) :
+                    cash.kind == Kind.MatchRevenue && cash.title == "比赛收入"
                     ? Localize("比赛净额", "Net match result")
                     : TransactionTitle(cash.kind, cash.title);
                 if (businessRows[index] is { } source && entries.Any(other => other.kind == cash.kind &&
@@ -1034,9 +1048,31 @@ namespace ESportsClub.Club
                 Kind.Payroll => "Payroll", Kind.Construction => "Facilities",
                 Kind.Transfer => "Signings", Kind.TransferIncome => "Player sales",
                 Kind.ProductRevenue => "Investments & endorsements",
-                Kind.Treatment => "Treatment",
+                Kind.Treatment => "Treatment", Kind.ContractPenalty => "Contracts & releases",
+                Kind.OtherIncome => "Other income", Kind.OtherExpense => "Other expenses",
                 _ => throw new ArgumentOutOfRangeException(nameof(kind))
             };
+
+        private static bool IsCredit(CashEntry entry) => entry.amount > 0 ||
+            entry.amount == 0 && (entry.kind == Kind.MatchRevenue || LegacyOpeningFinanceLedger.IncomeKind(entry.kind));
+
+        private static string OriginalTransactionTitle(CashEntry cash) => cash.title switch
+        {
+            "STRINGS.UI.SPONSOR.SPONSOR" => Localize("杯赛奖金与赞助", "Cup prize & sponsorship"),
+            "STRINGS.UI.EMAIL.FINANCE.SPONSORNAME" => Localize("联赛赞助", "League sponsorship"),
+            "STRINGS.UI.EMAIL.GAMEEND.GAMEREVENUE" => Localize("比赛净额", "Net match result"),
+            "STRINGS.UI.EMAIL.LEAGUE.TOURNEMENTBONUS" => Localize("联赛奖金", "League prize"),
+            "STRINGS.UI.COMMUNICATION.TRADE" => Localize("俱乐部交易", "Club trade"),
+            "STRINGS.UI.FACILITY.FEEPERWEEK" => Localize("设施维护费", "Facility maintenance"),
+            "STRINGS.UI.GAMEMAIN.DESC_SCOUTING" => Localize("球探考察", "Scouting"),
+            "STRINGS.UI.BUSINESS.PUBLICITY" => Localize("媒体宣传", "Publicity"),
+            "STRINGS.UI.STAFF.SEEKCOACH" => Localize("招聘教练", "Coach recruitment"),
+            "STRINGS.UI.STAFF_DETAIL.BREAKCLAUSE" => Localize("解约金", "Release fee"),
+            "STRINGS.GAME_EVENT.TEAM_EVENT.FANS_GIVE_MONEY_TO_CLUB_EVENT.TITLE" => Localize("粉丝捐赠", "Fan donation"),
+            "STRINGS.GAME_EVENT.TEAM_EVENT.CHARITY_ASK_DONATION_EVENT.TITLE" => Localize("慈善捐款", "Charity donation"),
+            "STRINGS.GAME_EVENT.TEAM_EVENT.DUNAI_BLESS_TEAM_EVENT.TITLE" => Localize("战队祈福", "Team blessing"),
+            _ => CategoryName(cash.kind, IsCredit(cash))
+        };
 
         // The original titles participate in ledger reconciliation. Translate only at display time.
         private static string TransactionTitle(Kind kind, string title)

@@ -49,15 +49,37 @@ namespace ESportsClub.Club
             if (original.originalCopyId?.Length != 64 || !original.originalCopyId.All(Uri.IsHexDigit) ||
                 original.nation != config.Nation || original.project != GameType.ToString() ||
                 original.finance != (int)FinanceLevel || original.start != OpeningDate.Ticks ||
-                date < OpeningDate || date != date.Date || date > checkpointDay || date >= NextSeasonStartDate ||
+                date < OpeningDate || date != date.Date || date > checkpointDay ||
+                (original.HasSeasons ? GameType != LegacyOpeningConfig.Game.MOBA || date >= Summer2018StartDate
+                    : date >= NextSeasonStartDate) ||
                 original.squad?.Length != Tactics.StarterCount || original.squad.Any(row => row == null) ||
                 original.squad.Select(row => row.id).Distinct().Count() != original.squad.Length ||
                 original.lineup == null || !original.lineup.OrderBy(i => i).SequenceEqual(Enumerable.Range(0, original.squad.Length)) ||
-                !CanStartInLeague(original.competition) || original.competition != original.registeredCompetition ||
-                original.firstSlot != original.seasonSlot || (uint)original.firstSlot >= config.ClubSlots.Count ||
+                !CanStartInLeague(original.competition) || !original.HasSeasons &&
+                (original.competition != original.registeredCompetition || original.firstSlot != original.seasonSlot) ||
+                (uint)original.firstSlot >= config.ClubSlots.Count ||
                 original.cupPoints < 0 || original.hasCredit && original.credit < 0 ||
-                original.history == null || original.history.Length > 512)
+                original.history == null || original.history.Length > 512 || original.history.Any(game => game == null) ||
+                original.mailEnabled == null || original.mailEnabled.Any(item => item == null) ||
+                original.autoConfirm == null || original.autoConfirm.Any(item => item == null) ||
+                original.HasSeasons && (original.transactions == null || original.sponsorScores == null))
                 throw new InvalidDataException("Unsupported manager date, roster or division.");
+            if (GameType == LegacyOpeningConfig.Game.FPS &&
+                (original.instructions?.Length != 3 || original.instructions.Any(value => value is < 0 or > 4)))
+                throw new InvalidDataException("Invalid original FPS team instructions.");
+            if (original.sponsorScores is { } scores)
+            {
+                int previous = OpeningDate.Year * 100 + OpeningDate.Month - 1;
+                foreach (var row in scores)
+                {
+                    if (row == null || row.month <= previous || row.month % 100 is < 1 or > 12 ||
+                        row.month > date.Year * 100 + date.Month || row.points < 0)
+                        throw new InvalidDataException("Invalid or duplicate monthly sponsor score.");
+                    previous = row.month;
+                }
+                _ = scores.Sum(row => row.points);
+            }
+            FinanceLedger.BindHistory(original);
             OriginalManager = original;
             replacedTeam = PlayerSlot;
             Balance = original.funds;
@@ -80,7 +102,8 @@ namespace ESportsClub.Club
                 player.relationIds?.Length != player.relationValues?.Length || player.relationIds == null)
                 throw new InvalidDataException("Unsupported manager player.");
             var identity = new Roster.Identity(player.first, player.last, player.nickname, player.display,
-                player.figure, player.customFigure, LegacyOriginalSavePreview.OriginalNation(player.nation),
+                player.figure, LegacyRosterPortraits.OriginalPlayer(player.customFigure),
+                LegacyOriginalSavePreview.OriginalNation(player.nation),
                 player.region, new DateTime(player.birth));
             var goals = player.targets.Select((target, index) => new Roster.PotentialGoal(
                 index < player.potentialClaims.Length ? player.potentialClaims[index] : null, target)).ToArray();
@@ -103,7 +126,7 @@ namespace ESportsClub.Club
         private void ApplyOriginalTeam()
         {
             var state = OriginalManager;
-            if (StartingLeagueId != state.competition || RegularFixtures[0].SeasonId != state.registeredSeason)
+            if (StartingLeagueId != state.competition || !state.HasSeasons && RegularFixtures[0].SeasonId != state.registeredSeason)
                 throw new InvalidDataException("Original registration does not match the league.");
             var ids = state.squad.Select((row, index) => (row.id, local: firstPlayerMemberId + index))
                 .ToDictionary(pair => pair.id, pair => pair.local);
@@ -131,9 +154,18 @@ namespace ESportsClub.Club
             {
                 SetMobaBanPickMode((Tactics.BanPickMode)state.draftMode);
                 var tactics = PlayerTeam.MobaTactics;
-                tactics.ApplyBanDraft(state.bans);
+                // Leave a gap in the active order for retired heroes. The source snapshot
+                // retains their original IDs just as it does for unavailable signature skills.
+                if (state.bans?.Length != 6 || state.preferences?.Length != Tactics.StarterCount ||
+                    state.preferences.Any(row => row?.values?.Length != 9) ||
+                    state.instructions == null || state.instructions.Length < Tactics.OpeningInstructionCount)
+                    throw new InvalidDataException("Incomplete original pick and ban settings.");
+                int[] ActiveOrder(int[] order) => order.Select(id => id < 0
+                    ? throw new InvalidDataException("Invalid original champion.")
+                    : id == 0 || DevelopmentRules.ContainsChampion(id) ? id : 0).ToArray();
+                tactics.ApplyBanDraft(ActiveOrder(state.bans));
                 for (int i = 0; i < Tactics.StarterCount; i++)
-                    tactics.RestorePickPreferences(i, state.preferences[i].values);
+                    tactics.RestorePickPreferences(i, ActiveOrder(state.preferences[i].values));
                 for (int i = 0; i < Tactics.OpeningInstructionCount; i++)
                 {
                     var kind = (Tactics.Instruction)i;
@@ -152,7 +184,8 @@ namespace ESportsClub.Club
                 source.employees.Select(employee => employee.id).Distinct().Count() != source.employees.Length)
                 throw new InvalidDataException("Invalid original appointments.");
             Secretary = new LegacyOpeningStaff.IdentityEdit(0, LegacyOpeningStaff.Role.Secretary, source.secretaryName,
-                LegacyOriginalSavePreview.OriginalNation(source.secretaryNation), source.secretaryPortrait);
+                LegacyOriginalSavePreview.OriginalNation(source.secretaryNation),
+                LegacyRosterPortraits.OriginalStaff(LegacyOpeningStaff.Role.Secretary, source.secretaryPortrait));
             Coach = Appointment(1, ref coaches);
             Observer = Appointment(2, ref observers);
 
@@ -177,42 +210,21 @@ namespace ESportsClub.Club
             var source = OriginalManager;
             if (source.history.Length != 0 && GameType != LegacyOpeningConfig.Game.MOBA)
                 throw new InvalidDataException("Unsupported FPS match history.");
+            if (source.HasSeasons)
+            {
+                RestoreOriginalSeasons();
+                return;
+            }
             foreach (var game in source.history)
             {
-                if (game.phase != 0 || (uint)game.number >= RegularFixtures.Count || game.date > source.day ||
-                    game.score?.Length != 2 || game.score.Any(score => score is < 0 or > 1) || game.score.Sum() != 1 ||
-                    game.one?.Length != Tactics.StarterCount || game.two?.Length != Tactics.StarterCount)
-                    throw new InvalidDataException("Unsupported original season result.");
-                var match = RegularFixtures[game.number];
-                bool player = game.first == source.seasonSlot;
-                if (match.SeasonId != game.season || match.MatchId != game.number || match.Date.Date.Ticks != game.date ||
-                    match.MatchType != 1 || match.RoundIndex != game.round || game.second == source.seasonSlot ||
-                    !((match.Team1Index == game.first && match.Team2Index == game.second) ||
-                        (player && match.Team2Index == game.first && match.Team1Index == game.second)))
-                    throw new InvalidDataException("Original match and schedule disagree.");
-                if (player)
-                {
-                    if (!firstPlayerFixtureByDay.TryGetValue(match.Date.Date, out var fixture) ||
-                        fixture.MatchId != match.MatchId || fixture.SeasonId != match.SeasonId)
-                        throw new InvalidDataException("Incomplete original player fixture.");
-                    RestoreOriginalMobaGame(fixture, game);
-                }
-                else
-                {
-                    LegacyOpeningAiMatchResult.MemberKda[] Side(int club, Original.Performance[] rows)
-                    {
-                        var team = ResolveFixtureClub(club);
-                        return rows.Select((row, index) => new LegacyOpeningAiMatchResult.MemberKda(
-                            team.Members[index].Id, row.kills, row.deaths, row.assists)).ToArray();
-                    }
-                    aiMatchResults.Add((match.SeasonId, match.MatchId), new LegacyOpeningAiMatchResult(
-                        match, game.score[1], (LegacyOpeningAiMatchResult.WinType)game.winType,
-                        Side(match.ScheduledClub1Id, game.one), Side(match.ScheduledClub2Id, game.two)));
-                }
+                if (game == null || (uint)game.number >= RegularFixtures.Count)
+                    throw new InvalidDataException("Invalid original match number.");
+                RestoreOriginalRegular(RegularFixtures[game.number], game, source.seasonSlot);
             }
         }
 
         internal bool OriginalAiMatch(int season, int match) =>
+            ArchivedDivision(season) != null ||
             OriginalManager != null && OriginalManager.registeredSeason == season &&
             OriginalManager.history.Any(game => game.number == match && game.first != OriginalManager.seasonSlot);
     }

@@ -26,6 +26,9 @@ namespace ESportsClub.Club
             int.TryParse(value[..^4], NumberStyles.None, CultureInfo.InvariantCulture, out int id) &&
             id is >= 1 and <= TeamBadgeCount && value == id.ToString(CultureInfo.InvariantCulture) + ".png";
 
+        internal static bool IsCustomBadge(string name) =>
+            !IsTeamBadge(name) && LegacyImportedArtwork.IsPngName(name);
+
         internal static Sprite TeamBadge(string value)
         {
             if (!IsTeamBadge(value))
@@ -103,6 +106,17 @@ namespace ESportsClub.Club
             {
                 SetFlatBadge(TeamBadge(figure));
                 return;
+            }
+            if (IsCustomBadge(figure))
+            {
+                if (LegacyImportedArtwork.Badge(figure) is { } custom)
+                {
+                    SetFlatBadge(custom);
+                    return;
+                }
+                // Keep the original basename in the slot. The owner can restore the image
+                // later without recreating the club or importing the copy a second time.
+                figure = "1_1_1_1_1_1";
             }
             _kuang.gameObject.SetActive(true);
             _di2.gameObject.SetActive(true);

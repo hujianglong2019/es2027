@@ -565,6 +565,13 @@ namespace ESportsClub.Club
                         string hint = Localize(
                             "独立存档，保留原件。再次选择会打开已接续的进度。\n保留队员、在岗职员、合同、资金、积分、日期和联赛战绩。其他俱乐部和未支持的管理记录重新初始化。",
                             "Creates a separate slot. Select the same copy again to resume it.\nKeeps the squad, staff, contracts, funds, points, date and league results. Other clubs and unsupported records are initialized anew.");
+                        if (LegacyClubBadgeView.IsCustomBadge(source.badge) ||
+                            source.squad.Any(player => !string.IsNullOrEmpty(player.customFigure)) ||
+                            !LegacyRosterPortraits.IsStaffPortrait(LegacyOpeningStaff.Role.Secretary, source.secretaryPortrait) ||
+                            source.employees.Any(employee => !LegacyRosterPortraits.IsStaffPortrait(
+                                employee.type == 1 ? LegacyOpeningStaff.Role.Coach : LegacyOpeningStaff.Role.Observer, employee.portrait)))
+                            hint += Localize("\n外部图片缺失时使用默认队徽、职员头像和选手原有五官。",
+                                "\nMissing images use a default crest, staff portraits and generated player faces.");
                         return new Slot($"[{ready}] {copy.Name}", copy.Day, File.GetLastWriteTimeUtc(path),
                             () => importManager(path, id), managerCopy: true,
                             preview: $"{hint}\n{mode}    {copy.Name}\n{copy.Day:yyyy-MM-dd}\n{details}");

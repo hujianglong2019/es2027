@@ -10,17 +10,25 @@ namespace ESportsClub.Editor
     public static class LegacyOriginalManagerImportValidation
     {
         public static void Run() => LegacyOpeningRegularSeasonValidation.ValidateOriginalManagerImport();
+        public static void RunSeasons() => LegacyOpeningRegularSeasonValidation.ValidateOriginalManagerImport(true);
     }
 
     internal static partial class LegacyOpeningRegularSeasonValidation
     {
-        internal static void ValidateOriginalManagerImport()
+        internal static void ValidateOriginalManagerImport(bool seasonsOnly = false)
         {
             string folder = Environment.GetEnvironmentVariable("ES2027_STORY_COPIES");
             if (!Directory.Exists(folder))
                 throw new InvalidOperationException("Set ES2027_STORY_COPIES to a directory of original manager copies.");
             const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Static;
             var leagueType = typeof(LegacyOpeningLeague);
+            var artwork = leagueType.Assembly.GetType("ESportsClub.Club.LegacyImportedArtwork", true)
+                .GetMethod("IsPngName", flags);
+            bool Image(string name) => (bool)artwork.Invoke(null, new object[] { name });
+            Require(Image("队徽-01 (2).PNG") && Image("coach_2.png") &&
+                new[] { "../custom.png", @"..\people.png", "C:/face.png", "NUL.png", "com1.PNG",
+                    "a:b.png", ".png", "face.png.exe", "trailing .png" }.All(name => !Image(name)),
+                "Custom badge or portrait path check failed.");
             var read = leagueType.Assembly.GetType("ESportsClub.Club.LegacyOriginalManager", true).GetMethod("Read", flags);
             var title = leagueType.Assembly.GetType("ESportsClub.Club.LegacyOpeningTitleSaves", true)
                 .GetMethod("ReadOriginalSlot", flags);
@@ -31,14 +39,21 @@ namespace ESportsClub.Editor
                 total++;
                 var source = read.Invoke(null, new object[] { path });
                 var day = new DateTime((long)ReadRegionalCup(source, "day"));
-                if (day >= new DateTime(2017, 6, 1))
+                bool historic = day >= new DateTime(2017, 6, 1);
+                if (seasonsOnly && !historic)
                     continue;
                 string profile = Path.Combine(Path.GetTempPath(), "ESC-Manager-Import-" + Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(profile);
                 try
                 {
                     VerifyOriginalManagerSlot(profile, library, title, path, day, source);
-                    VerifyActivePotentialImport(source, day);
+                    if (historic)
+                    {
+                        VerifyOriginalHistoryGuards(source);
+                        Debug.Log("Cross-season table, roster and reload passed.");
+                    }
+                    else
+                        VerifyActivePotentialImport(source, day);
                     converted++;
                 }
                 finally
@@ -48,6 +63,103 @@ namespace ESportsClub.Editor
             }
             Require(converted > 0, "No supported manager fixture.");
             Debug.Log($"Original manager import passed: {converted} resumed from {total} copies.");
+        }
+
+        private static void VerifyOriginalHistoryGuards(object source)
+        {
+            // Change only the decoded copy. An invalid history must never be treated as an empty journal.
+            var create = typeof(LegacyOpeningLeague).GetMethod("FromOriginal", BindingFlags.Static | BindingFlags.NonPublic);
+            void Refuse(object row, string key, object invalid)
+            {
+                var field = row.GetType().GetField(key);
+                object before = field.GetValue(row);
+                try
+                {
+                    field.SetValue(row, invalid);
+                    create.Invoke(null, new[] { source });
+                    throw new InvalidOperationException("Unexpectedly resumed an invalid history: " + key);
+                }
+                catch (TargetInvocationException ex) when (ex.InnerException is InvalidDataException) { }
+                finally { field.SetValue(row, before); }
+            }
+            Refuse(source, "transactions", null);
+            Refuse(source, "sponsorScores", null);
+            var scores = RegionalCupItems(ReadRegionalCup(source, "sponsorScores")).ToArray();
+            if (scores.Length >= 2)
+                Refuse(scores[1], "month", ReadRegionalCup(scores[0], "month"));
+            var bans = (int[])ReadRegionalCup(source, "bans");
+            Refuse(source, "bans", bans.Select((id, i) => i == 0 ? -1 : id).ToArray());
+            var division = RegionalCupItems(ReadRegionalCup(source, "divisions")).First();
+            var ranking = (int[])ReadRegionalCup(division, "ranking");
+            Refuse(division, "ranking", ranking.Select((id, i) => i == 0 ? ranking[1] : id).ToArray());
+        }
+
+        private static void VerifyManagerJournal(object source, LegacyOpeningLeague league, DateTime day)
+        {
+            var ledger = ReadRegionalCup(league, "FinanceLedger");
+            var periods = (DateTime[])InvokeRegionalCup(ledger, "SeasonStarts", day);
+            var history = RegionalCupItems(ReadRegionalCup(source, "transactions")).ToArray();
+            long Amount(object row) => (long)ReadRegionalCup(row, "amount");
+            int count = 0;
+            long closing = checked(league.InitialFunds - history.Sum(Amount));
+            foreach (var start in periods)
+            {
+                var report = InvokeRegionalCup(ledger, "Report", start, day);
+                var entries = RegionalCupItems(ReadRegionalCup(report, "Entries")).ToArray();
+                var through = (DateTime)ReadRegionalCup(report, "Through");
+                var expected = history.Where(row => (long)ReadRegionalCup(row, "date") >= start.Ticks &&
+                    (long)ReadRegionalCup(row, "date") <= through.Ticks).ToArray();
+                Require(entries.Length == expected.Length && (long)ReadRegionalCup(report, "Opening") == closing &&
+                    entries.OrderBy(Amount).Select(Amount).SequenceEqual(expected.OrderBy(Amount).Select(Amount)) &&
+                    (long)ReadRegionalCup(report, "Income") == expected.Where(row => Amount(row) > 0).Sum(Amount) &&
+                    (long)ReadRegionalCup(report, "Expense") == -expected.Where(row => Amount(row) < 0).Sum(Amount),
+                    "The imported finance journal has changed between seasons.");
+                closing = (long)ReadRegionalCup(report, "Closing");
+                count += entries.Length;
+                if (day == new DateTime(2018, 6, 1) && through == day)
+                {
+                    var rewards = ReadRegionalCup(league, "CupRewards");
+                    var payment = entries.Single(row => Amount(row) == 335000);
+                    Require(InvokeRegionalCup(rewards, "RecordedAward", payment) ==
+                        RegionalCupItems(InvokeRegionalCup(rewards, "Visible", day)).Single(),
+                        "The combined original payment must resolve to the actual cup receipt.");
+                }
+            }
+            Require(count == history.Length && closing == league.Balance,
+                "The imported journal must reconcile without paying any line twice.");
+        }
+
+        private static void VerifyOriginalResultMail(LegacyOpeningLeague league, DateTime day)
+        {
+            var club = ReadRegionalCup(league, "LeagueResultMail");
+            var rounds = RegionalCupItems(InvokeRegionalCup(club, "Visible", day)).ToArray();
+            var season = RegionalCupItems(InvokeRegionalCup(club, "VisibleSeasons", day)).Single();
+            var summary = ReadRegionalCup(season, "Data");
+            Require(rounds.Length == 6 && rounds.All(row => (bool)ReadRegionalCup(row, "IsRead")) &&
+                rounds.Select(row => (int)ReadRegionalCup(row, "RoundIndex")).SequenceEqual(Enumerable.Range(16, 6).Reverse()) &&
+                (int)ReadRegionalCup(summary, "season") == 2018000211 && !(bool)ReadRegionalCup(summary, "read") &&
+                (int)ReadRegionalCup(summary, "wins") == 22, "Season and round reports changed during conversion.");
+            var notices = RegionalCupItems(InvokeRegionalCup(ReadRegionalCup(league, "MatchMail"), "Visible", day)).ToArray();
+            Require(notices.Count(row => Convert.ToInt32(ReadRegionalCup(row, "type")) == 800) == 6 &&
+                notices.Count(row => Convert.ToInt32(ReadRegionalCup(row, "type")) == 801) == 16 &&
+                notices.All(row => !(bool)ReadRegionalCup(row, "Pending") && (bool)ReadRegionalCup(row, "read")),
+                "A pre-match report or a result was reopened or lost.");
+            var rewards = ReadRegionalCup(league, "CupRewards");
+            var payment = RegionalCupItems(InvokeRegionalCup(rewards, "Visible", day)).Single();
+            var prior = InvokeRegionalCup(rewards, "PreviousResult", payment);
+            var history = RegionalCupItems(InvokeRegionalCup(rewards, "ResultsThrough", day)).ToArray();
+            Require(history.Length == 38 && prior != null && (int)ReadRegionalCup(prior, "Rank") == 3 &&
+                (long)ReadRegionalCup(prior, "Cash") == 14000 && (bool)ReadRegionalCup(prior, "IsClaimed") &&
+                !(bool)InvokeRegionalCup(rewards, "TryClaimOn", prior, day),
+                $"Original receipts changed or became claimable. Restored {history.Length} of 38.");
+            var sponsor = ReadRegionalCup(league, "CupSponsors");
+            Require(Enumerable.Range(0, 4).Select(offset => (int)InvokeRegionalCup(sponsor, "Score", day.AddMonths(offset)))
+                .SequenceEqual(new[] { 80, 60, 40, 0 }), "Original sponsor scores did not expire by calendar month.");
+            Require((int)ReadRegionalCup(payment, "CupId") == 18 && (int)ReadRegionalCup(payment, "Rank") == 1 &&
+                (bool)ReadRegionalCup(payment, "IsClaimed") && (bool)ReadRegionalCup(payment, "IsRead") &&
+                (long)ReadRegionalCup(payment, "SponsorCash") == 275000 && (long)ReadRegionalCup(payment, "Cash") == 335000 &&
+                !(bool)InvokeRegionalCup(rewards, "TryClaimOn", payment, day),
+                "The prize letter must retain both amounts and reject a second claim.");
         }
 
         private static void VerifyActivePotentialImport(object source, DateTime day)
@@ -100,8 +212,12 @@ namespace ESportsClub.Editor
             long funds = (long)ReadRegionalCup(source, "funds");
             int fans = (int)ReadRegionalCup(source, "followers");
             var squad = RegionalCupItems(ReadRegionalCup(source, "squad")).ToArray();
+            object ActiveTerms(object person) => RegionalCupItems(ReadRegionalCup(person, "contracts"))
+                .Where(item => (long)ReadRegionalCup(item, "start") <= day.Ticks)
+                .OrderByDescending(item => (long)ReadRegionalCup(item, "start")).First();
             void Compare(LegacyOpeningLeague current)
             {
+                VerifyManagerJournal(source, current, day);
                 var players = ((LegacyOpeningLeague.LeagueTeam)ReadRegionalCup(current, "PlayerTeam")).Members;
                 Require(players.Count == 5 && players.Sum(member => member.Draft.Fans) == fans &&
                     current.Balance == funds && current.InitialFunds == funds &&
@@ -147,7 +263,11 @@ namespace ESportsClub.Editor
                             "HeroUnderstanding", player.Id, target) == (active ? amount : 0),
                             "A hero or position understanding amount changed.");
                     }
-                    var contract = RegionalCupItems(ReadRegionalCup(row, "contracts")).Last();
+                    Require(string.IsNullOrEmpty(player.Draft.PlayerIdentity.CustomFigure)
+                        ? LegacyRosterPortraits.ResolveFace(player.Draft.PlayerIdentity.Figure).Head != null
+                        : LegacyRosterPortraits.ResolvePlayer(player.Draft.PlayerIdentity.CustomFigure) != null,
+                        "No player portrait or generated fallback.");
+                    var contract = ActiveTerms(row);
                     Require(player.Draft.Abilities.SequenceEqual(((float[])ReadRegionalCup(row, "abilities")).Take(5)) &&
                         player.Draft.Endurance == (int)ReadRegionalCup(row, "endurance") &&
                         player.Draft.PlayerIdentity.Nickname == (string)ReadRegionalCup(row, "nickname") &&
@@ -160,8 +280,9 @@ namespace ESportsClub.Editor
                 foreach (var employee in RegionalCupItems(ReadRegionalCup(source, "employees")))
                 {
                     var job = (int)ReadRegionalCup(employee, "type") == 1 ? current.Coach : current.Observer;
-                    var terms = RegionalCupItems(ReadRegionalCup(employee, "contracts")).Last();
+                    var terms = ActiveTerms(employee);
                     Require(job != null && job.Value.Staff.Id == (int)ReadRegionalCup(employee, "id") &&
+                        LegacyRosterPortraits.ResolveStaff(job.Value.Staff.Portrait) != null &&
                         job.Value.MonthlySalary == (long)ReadRegionalCup(terms, "salary") &&
                         job.Value.StartDate.Ticks == (long)ReadRegionalCup(terms, "start") &&
                         job.Value.Penalty == (long)ReadRegionalCup(terms, "penalty") &&
@@ -171,16 +292,48 @@ namespace ESportsClub.Editor
                         "An original staff member lost their contract, abilities or assignments.");
                 }
                 Require(current.Secretary.Name == (string)ReadRegionalCup(source, "secretaryName") &&
-                    current.Secretary.Portrait == (string)ReadRegionalCup(source, "secretaryPortrait"),
+                    (string)ReadRegionalCup(ReadRegionalCup(current, "OriginalManager"), "secretaryPortrait") ==
+                        (string)ReadRegionalCup(source, "secretaryPortrait") &&
+                    LegacyRosterPortraits.ResolveStaff(current.Secretary.Portrait) != null,
                     "Original secretary identity changed.");
+                if (day == new DateTime(2018, 6, 1))
+                {
+                    VerifyOriginalResultMail(current, day);
+                    foreach (var (cutoff, season, rank, points) in new[]
+                    {
+                        (new DateTime(2017, 5, 31), 2017000211, 12, 21),
+                        (new DateTime(2017, 11, 30), 2017001221, 1, 66),
+                        (day, 2018000211, 1, 66)
+                    })
+                    {
+                        var table = current.GetStandings(cutoff);
+                        var player = table.Rows.Single(row => row.IsPlayer);
+                        Require(table.SeasonId == season && table.SettledMatches == 132 && table.SettledAiMatches == 110 &&
+                            player.Rank == rank && player.Points == points, "Standings changed for " + season);
+                    }
+                }
                 var registered = RegionalCupItems(InvokeRegionalCup(current, "CalendarCupEntries", day.Year))
                     .Select(cup => (int)ReadRegionalCup(cup, "Id")).OrderBy(id => id);
                 Require(registered.SequenceEqual(RegionalCupItems(ReadRegionalCup(source, "cups"))
-                    .Select(cup => (int)ReadRegionalCup(cup, "id")).OrderBy(id => id)),
+                    .Select(cup => (int)ReadRegionalCup(cup, "id")).Where(id => id != 37).OrderBy(id => id)),
                     "A registered cup disappeared on reload.");
                 foreach (var invitation in RegionalCupItems(ReadRegionalCup(source, "cups")))
                 {
-                    var edition = InvokeRegionalCup(current, "GetOpeningCup", (int)ReadRegionalCup(invitation, "id"));
+                    int id = (int)ReadRegionalCup(invitation, "id");
+                    if (id == 37)
+                    {
+                        var world = current.GetWorldCupStatus(id, day);
+                        Require(world.Entry == LegacyOpeningLeague.WorldCupEntry.PlayerQualified &&
+                            world.Groups.SelectMany(group => group).Select(team => team.ClubId == int.MaxValue ? 0 : team.ClubId)
+                                .SequenceEqual((int[])ReadRegionalCup(invitation, "clubs")) &&
+                            world.Groups.Select(group => group.Count)
+                                .SequenceEqual((int[])ReadRegionalCup(invitation, "groupSizes")),
+                            "Mid-season world groups changed during conversion.");
+                        continue;
+                    }
+                    var edition = InvokeRegionalCup(current, "GetOpeningCupEdition", id, day.Year);
+                    Require((bool)ReadRegionalCup(edition, "Completed") == (bool)ReadRegionalCup(invitation, "finished"),
+                        "A completed cup reopened.");
                     var draw = RegionalCupItems(ReadRegionalCup(edition, "Draw"))
                         .Select(entry => ((LegacyOpeningLeague.LeagueTeam Team, int Group))entry).ToArray();
                     int playerId = ((LegacyOpeningLeague.LeagueTeam)ReadRegionalCup(current, "PlayerTeam")).Id;
@@ -230,13 +383,50 @@ namespace ESportsClub.Editor
             var (loaded, date) = Reload(league, day);
             Require(date == day, "The original manager date changed.");
             Compare(loaded);
-            var next = Enumerable.Range(0, 30).Select(offset => date.AddDays(offset))
-                .First(test => loaded.GetDuePlayerFixture(test, _ => false) != null);
-            loaded.AdvanceAiMatchesThrough(next);
+            var next = date;
+            if (day >= new DateTime(2017, 6, 1))
+            {
+                var registrations = ReadRegionalCup(loaded, "CupRegistration");
+                var monthly = RegionalCupItems(InvokeRegionalCup(registrations, "Visible", day)).ToArray();
+                if (day == new DateTime(2018, 6, 1))
+                    Require(monthly.Any(letter => !(bool)ReadRegionalCup(letter, "IsConfirmed")),
+                        "A pending world invitation disappeared.");
+                foreach (var letter in monthly)
+                {
+                    if ((bool)ReadRegionalCup(letter, "IsConfirmed"))
+                        continue;
+                    if (day == new DateTime(2018, 6, 1))
+                        Require(!RegionalCupItems(ReadRegionalCup(letter, "Options")).Any() &&
+                            RegionalCupItems(ReadRegionalCup(letter, "Invitations")).Any(item =>
+                                (int)ReadRegionalCup(item, "Id") == 37 && (bool)ReadRegionalCup(item, "Entered")) &&
+                            !(bool)InvokeRegionalCup(registrations, "Toggle", letter, 37, day),
+                            "A mandatory world event must stay entered when the player opens the invitation.");
+                    Require((string)InvokeRegionalCup(registrations, "Confirm", letter, day) == "",
+                        "A qualified club must be able to acknowledge the original letter.");
+                }
+                while (loaded.GetDuePlayerFixture(next, _ => false) == null)
+                {
+                    Require(next < date.AddDays(30), "No new match scheduled after the imported season.");
+                    next = next.AddDays(1);
+                    InvokeRegionalCup(loaded, "AdvanceManagementDay", next);
+                }
+                if (day == new DateTime(2018, 6, 1))
+                    Require(loaded.GetDuePlayerFixture(next, _ => false).IsWorldCup &&
+                        loaded.CupPoints == (int)ReadRegionalCup(source, "cupPoints") &&
+                        loaded.Balance == funds, "First world fixture or the imported prize balances changed.");
+            }
+            else
+            {
+                next = Enumerable.Range(0, 30).Select(offset => date.AddDays(offset))
+                    .First(test => loaded.GetDuePlayerFixture(test, _ => false) != null);
+                loaded.AdvanceAiMatchesThrough(next);
+            }
             int played = 0;
             if (loaded.GameType == LegacyOpeningConfig.Game.FPS)
             {
-                PlayFpsMailFixture(loaded, next, 20272, archiveStatistics: true);
+                var match = PlayFpsMailFixture(loaded, next, 20272, archiveStatistics: true, managerInput: true);
+                Require(match.Replay.Input.FirstForceBuyTendency == ((int[])ReadRegionalCup(source, "instructions"))[1],
+                    "The original force-buy preference must drive the first resumed match.");
                 played++;
             }
             else
@@ -270,6 +460,15 @@ namespace ESportsClub.Editor
             var (after, afterDate) = ((LegacyOpeningLeague, DateTime))InvokeRegionalCup(reopened, "Restore");
             Require(afterDate == next && after.GetDuePlayerFixture(next, _ => false) == null &&
                 after.Balance == loaded.Balance, "Re-import must preserve the new match and balance.");
+            if (after.GameType == LegacyOpeningConfig.Game.FPS)
+            {
+                var fixture = RegionalCupItems(InvokeRegionalCup(after, "GetScheduledPlayerFixtures", next))
+                    .Cast<LegacyOpeningLeague.PlayerFixture>().Single(item => item.Date.Date == next.Date);
+                var input = after.GetFpsMatchResult(fixture).Replay.Input;
+                Require(input.FirstForceBuyTendency == ((int[])ReadRegionalCup(source, "instructions"))[1] &&
+                    input.SecondForceBuyTendency == (int)InvokeRegionalCup(after, "FpsForceBuyTendency", fixture.Team2Id),
+                    "Reloading either changed the original purchase policy or applied it to the other team.");
+            }
             File.WriteAllBytes(copy, new byte[] { 1, 2, 3 });
             bool refused = false;
             try { open(); }

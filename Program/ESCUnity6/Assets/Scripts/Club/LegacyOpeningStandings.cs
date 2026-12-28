@@ -110,9 +110,14 @@ namespace ESportsClub.Club
             }
 
             int Points(LeagueTeam team) => records[team.Id].Wins * 3 + records[team.Id].Draws;
-            var order = participants.OrderByDescending(Points).ThenByDescending(team => team.Id).ToArray();
+            // A closed original season already records how ties were resolved. Local team IDs
+            // differ from the original IDs and must not change its playoff opponents.
+            var ranking = due.Length == schedule.Count ? ArchivedDivision(seasonId)?.ranking : null;
+            var order = ranking == null
+                ? participants.OrderByDescending(Points).ThenByDescending(team => team.Id).ToArray()
+                : participants.OrderByDescending(Points).ThenBy(team => Array.IndexOf(ranking, team.ClubId)).ToArray();
             int playerRank = Array.FindIndex(order, team => team.Id == playerId);
-            if (playerRank >= 0)
+            if (playerRank >= 0 && ranking == null)
             {
                 // EMSeason.SortRankData swaps the player with the first club tied on points.
                 int firstTied = Array.FindIndex(order, team => Points(team) == Points(order[playerRank]));

@@ -125,7 +125,7 @@ namespace ESportsClub.Club
         {
             Id = employee.id;
             Name = employee.name;
-            Portrait = employee.portrait;
+            Portrait = LegacyRosterPortraits.OriginalStaff(employee.type == 1 ? Role.Coach : Role.Observer, employee.portrait);
             Nation = LegacyOriginalSavePreview.OriginalNation(employee.nation);
             Region = employee.region;
             BirthDate = new DateTime(employee.birth);
