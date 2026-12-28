@@ -16,123 +16,7 @@ namespace ESportsClub.Club
 {
     internal sealed partial class LegacyOpeningMobaResearchView
     {
-        private sealed class SectionList
-        {
-            private readonly ScrollRect scroll;
-            private readonly RectTransform[] rows;
-            private readonly bool[] folded;
-            private readonly int[] heights;
-            private readonly RectTransform[] arrows;
-            internal readonly RectTransform View;
-            internal readonly Button Confirm, Cancel;
-            internal readonly Text Note;
-            internal readonly List<RectTransform> Players = new();
-
-            internal SectionList(RectTransform parent, Font font, string asset, string prefix, string[] names,
-                Action submit, Action cancel)
-            {
-                View = (RectTransform)LegacyOpeningCareerMenu.Instantiate("UI/Club/" + asset, parent, prefix, font).transform;
-                scroll = View.Find("Scroll View").GetComponent<ScrollRect>();
-                Confirm = Wire(View.Find("Btn/btnConfirm"), prefix + " Accept", submit);
-                Cancel = Wire(View.Find("Btn/btnCancel"), prefix + " Cancel", cancel);
-                Note = Label(prefix + " Note", View, font, "", 19,
-                    new Vector2(.02f, .006f), new Vector2(.53f, .062f), TextAnchor.MiddleLeft);
-                rows = names.Select(name => (RectTransform)scroll.content.Find(name)).ToArray();
-                folded = new bool[rows.Length];
-                heights = rows.Select(row => Mathf.RoundToInt(row.sizeDelta.y)).ToArray();
-                arrows = new RectTransform[rows.Length];
-                for (int i = 0; i < rows.Length; i++)
-                {
-                    int row = i;
-                    var button = rows[i].Find("Title/Button");
-                    arrows[i] = (RectTransform)button.GetChild(0);
-                    Wire(button, prefix + " Fold " + names[i], () =>
-                    {
-                        folded[row] = !folded[row];
-                        Arrange();
-                    });
-                }
-                View.gameObject.SetActive(false);
-            }
-
-            internal RectTransform this[int index] => rows[index];
-
-            internal void Begin(string title, params string[] labels)
-            {
-                View.gameObject.SetActive(true);
-                View.SetAsLastSibling();
-                CopyText(View, "UICenter/Title/Text", title, false);
-                CopyText(Cancel.transform, "Text", Localize("取消", "Cancel"));
-                CopyText(Confirm.transform, "Text", Localize("确定", "Confirm"));
-                for (int i = 0; i < rows.Length; i++)
-                    CopyText(rows[i], "Title", labels[i]);
-                Array.Clear(folded, 0, folded.Length);
-                Note.color = Color.white;
-                SetValue(Note, "");
-                scroll.StopMovement();
-                scroll.verticalNormalizedPosition = 1;
-            }
-
-            internal void ShowPlayers(Member[] entries, int picked, Action<int> choose, Func<Member, bool> busy)
-            {
-                var list = rows[0].Find("Row1");
-                while (Players.Count < entries.Length)
-                {
-                    int index = Players.Count;
-                    var card = index == 0 ? (RectTransform)list.Find("Member1") :
-                        Clone(Players[0], list, View.name + " Player " + index);
-                    card.anchoredPosition = new Vector2(33 + 100 * (index % 10), -62 - 131 * (index / 10));
-                    Players.Add(card);
-                }
-                for (int i = 0; i < Players.Count; i++)
-                {
-                    var card = Players[i];
-                    card.gameObject.SetActive(i < entries.Length);
-                    if (i >= entries.Length)
-                        continue;
-                    int index = i;
-                    var member = entries[i];
-                    Wire(card, View.name + " Player " + i, () => choose(index));
-                    LegacyOpeningFpsTacticManagerView.BindPortrait(card, member);
-                    CopyText(card, "head/nickname", LegacyOpeningCommunicationView.MemberName(member));
-                    card.Find("select").gameObject.SetActive(i == picked);
-                    bool running = busy != null && busy(member);
-                    card.Find("busy")?.gameObject.SetActive(running);
-                    if (running)
-                        CopyText(card, "busy/Text", Localize("研发中", "Busy"));
-                    card.Find("waring")?.gameObject.SetActive(false);
-                    card.Find("other")?.gameObject.SetActive(false);
-                }
-                rows[0].Find("Warning1").gameObject.SetActive(false);
-                heights[0] = 182 + Math.Max(0, (entries.Length - 1) / 10) * 131;
-                Arrange();
-            }
-
-            internal void SetRowHeight(int row, int size)
-            {
-                heights[row] = size;
-                Arrange();
-            }
-
-            private void Arrange()
-            {
-                int top = 0;
-                for (int i = 0; i < rows.Length; i++)
-                {
-                    var rect = rows[i];
-                    int height = folded[i] ? 39 : heights[i];
-                    rect.anchoredPosition = new Vector2(0, -top);
-                    SetHeight(rect, height);
-                    arrows[i].localEulerAngles = new Vector3(0, 0, folded[i] ? 0 : -90);
-                    top += height;
-                }
-                SetHeight(scroll.content, top);
-                scroll.StopMovement();
-                scroll.verticalNormalizedPosition = Mathf.Clamp01(scroll.verticalNormalizedPosition);
-            }
-        }
-
-        private SectionList application, deletion;
+        private LegacyOpeningResearchForm application, deletion;
         private RectTransform projectView => application?.View;
         private RectTransform forgetView => deletion?.View;
         private readonly List<RectTransform> starOptions = new(), typesAvailable = new(), tutors = new();
@@ -145,7 +29,7 @@ namespace ESportsClub.Club
                 return;
             if (application == null)
             {
-                application = new SectionList(original, font, "moba_skill_research", "Original Research Application",
+                application = new LegacyOpeningResearchForm(original, font, "moba_skill_research", "Original Research Application",
                     new[] { "Player", "Hero", "Level", "Skill", "Coach", "Summary" }, BeginResearch, ShowOverview);
                 goal = application[1].Find("Row1/Hero");
                 Wire(goal, "Choose Research Subject", ChooseSubject);

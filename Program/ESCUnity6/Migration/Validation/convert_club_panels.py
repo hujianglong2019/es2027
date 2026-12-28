@@ -34,6 +34,10 @@ PANELS = {
     "UITrainingRoom": "facility_training_room",
     "UITraining": "training_main",
     "UITrainingPlan": "training_plan",
+    "UIMapKnowledgeResearchFps": "fps_map_research",
+    "UITeamTacticsDevelopFps": "fps_research_home",
+    "UIFpsMapSkillResearch": "fps_skill_research",
+    "UIFpsSkillForget": "fps_skill_forget",
     "UIHeroSkillResearch": "moba_skill_research",
     "UIHeroSkillForget": "moba_skill_forget",
 }

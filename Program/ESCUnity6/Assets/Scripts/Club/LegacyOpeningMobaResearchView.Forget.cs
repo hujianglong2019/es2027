@@ -22,7 +22,7 @@ namespace ESportsClub.Club
                 return;
             if (deletion == null)
             {
-                deletion = new SectionList(original, font, "moba_skill_forget", "Original Skill Removal",
+                deletion = new LegacyOpeningResearchForm(original, font, "moba_skill_forget", "Original Skill Removal",
                     new[] { "Player", "Skill" }, ForgetSelected, ShowOverview);
                 allSkills = deletion[1].Find("Toggle").GetComponent<Toggle>();
                 allSkills.transform.Find("Button").gameObject.SetActive(false);

@@ -4,6 +4,7 @@
     {
         private LegacyOpeningMobaResearchView research;
         private LegacyOpeningFpsResearchView fpsResearchView;
+        private bool ResearchOpen => research?.IsOpen == true || fpsResearchView?.IsOpen == true;
 
         private void OpenMobaResearch() => OpenMobaResearch(null);
 
@@ -19,7 +20,12 @@
             if (mailbox != null)
                 mailbox.gameObject.SetActive(false);
             email.SetSelected(false);
-            fpsResearchView ??= new LegacyOpeningFpsResearchView(transform, funds.font, OnClubMailSettlement);
+            fpsResearchView ??= new LegacyOpeningFpsResearchView(transform, funds.font, OnClubMailSettlement, () =>
+            {
+                fpsResearchView.Close();
+                training?.PauseForResearch(false);
+            }, OpenTrainingContract, OpenTeamRelationsForPlayer);
+            training?.PauseForResearch(true);
             fpsResearchView.Show(league, currentDate, projectId);
         }
 

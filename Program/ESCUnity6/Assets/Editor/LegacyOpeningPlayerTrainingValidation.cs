@@ -424,6 +424,9 @@ namespace ESportsClub.Editor
                     "FPS must use its own ability names and start with no invented changes.");
                 Click("Return From Training Changes");
                 Click("Open FPS Map Research");
+                Require(CareerButton(home, "Open FPS Map Application").GetComponentInChildren<Text>().text == "Map knowledge",
+                    "The FPS overview must localize its map research entry.");
+                Click("Compare FPS Projects");
                 string Materials() => home.GetComponentsInChildren<Text>().Single(label => label.name == "FPS Research Materials").text;
                 var center = CareerButton(home, "Close FPS Map Research").transform.parent;
                 Require(center.name == "UICenter" && center.Find("Title/Text").GetComponent<Text>().text == "FPS research" &&
@@ -703,6 +706,7 @@ namespace ESportsClub.Editor
                 var nav = home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(button => button.name == "training");
                 ((Button)ReadRegionalCup(nav, "button")).onClick.Invoke();
                 Click("Open FPS Map Research");
+                Click("Compare FPS Projects");
             }
 
             void Click(string name)

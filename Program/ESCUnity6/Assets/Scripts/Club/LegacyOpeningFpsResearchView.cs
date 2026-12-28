@@ -14,7 +14,7 @@ using State = ESportsClub.Club.LegacyOpeningFpsResearch.State;
 
 namespace ESportsClub.Club
 {
-    internal sealed class LegacyOpeningFpsResearchView
+    internal sealed partial class LegacyOpeningFpsResearchView
     {
         private readonly RectTransform root, center;
         private readonly Action changed;
@@ -30,12 +30,13 @@ namespace ESportsClub.Club
         private int? focusedProject;
         private bool confirmingForget, researchingSkills;
 
-        internal LegacyOpeningFpsResearchView(Transform parent, Font font, Action changed)
+        internal LegacyOpeningFpsResearchView(Transform parent, Font font, Action changed, Action exit,
+            Action<Member, bool, bool> contract, Action<int> emotion)
         {
             this.changed = changed;
             root = Rect("FPS Map Research", parent, Vector2.zero, Vector2.one);
             root.gameObject.AddComponent<Image>().color = new Color(0.025f, 0.04f, 0.07f, 0.9f);
-            center = CreateCenter(root, font, "FPS 研发", "Close FPS Map Research", Close);
+            center = CreateCenter(root, font, "FPS 研发", "Close FPS Map Research", () => exit());
             var panel = Rect("Map Research Panel", center.Find("Bg"), Vector2.zero, Vector2.one);
             void Heading(string caption, float x, float right) =>
                 Label(caption, panel, font, caption, 25, new Vector2(x, .88f), new Vector2(right, .97f), TextAnchor.MiddleLeft);
@@ -94,6 +95,7 @@ namespace ESportsClub.Club
             claim = ButtonAt("Claim FPS Map Research", "领取成果", .76f, .10f, .96f, .18f, Claim);
             start = ButtonAt("Start FPS Map Research", "开始研发", .76f, .10f, .96f, .18f, Start);
             refreshCaptions = BindCaptions(root.gameObject);
+            BuildOverview(font, exit, contract, emotion);
         }
 
         // Both research prefabs and UIFpsSkillForget use the same 1095 x 875 UICenter.
@@ -134,14 +136,17 @@ namespace ESportsClub.Club
             confirmingForget = false;
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);
-            FitCenter(center);
-            Refresh();
+            if (project == null)
+                ShowOverview();
+            else
+                ShowDetail();
         }
 
         internal void Close()
         {
             Dismiss(confirmation);
             Dismiss(picker);
+            sidebar.ClosePool();
             root.gameObject.SetActive(false);
         }
 

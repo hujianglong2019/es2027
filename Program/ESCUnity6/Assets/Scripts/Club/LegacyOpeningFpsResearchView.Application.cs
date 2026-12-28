@@ -1,0 +1,224 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using ESportsClub.Simulation;
+using UnityEngine;
+using UnityEngine.UI;
+using static ESportsClub.Club.LegacyOpeningBusinessView;
+using static ESportsClub.Club.LegacyOpeningScheduleView;
+using static ESportsClub.Club.LegacyOpeningSocialPanel;
+using static ESportsClub.Club.LegacyOpeningTrainingView;
+using static ESportsClub.Club.LegacyTitleGameSettings;
+using Member = ESportsClub.Club.LegacyOpeningLeague.LeagueMember;
+using Research = ESportsClub.Club.LegacyOpeningFpsResearch;
+using Form = ESportsClub.Club.LegacyOpeningResearchForm;
+
+namespace ESportsClub.Club
+{
+    internal sealed partial class LegacyOpeningFpsResearchView
+    {
+        private Form mapApplication, skillApplication;
+        private int cardIndex;
+        private Form Application => researchingSkills ? skillApplication : mapApplication;
+        private Research.Knowledge[] options;
+        private LegacyOpeningStaff[] staff;
+
+        private void OpenApplication(bool skills)
+        {
+            if (CurrentMember() == null)
+                return;
+            researchingSkills = skills;
+            overview.gameObject.SetActive(false);
+            if (skills)
+            {
+                skillApplication ??= new Form(original, regular, "fps_skill_research", "FPS Skill Application",
+                    new[] { "Player", "Map", "Skill", "Konwledge", "Coach", "Summary" }, SubmitApplication, ShowOverview);
+                skillApplication.Begin(Localize("技巧研发", "Skill research"), Localize("选择选手", "Select a player"),
+                    Localize("选择地图理解", "Select map knowledge"), Localize("选择技巧", "Select a skill"),
+                    Localize("所需技巧理解", "Required techniques"), Localize("选择教练", "Select a coach"),
+                    Localize("研发概览", "Summary"));
+            }
+            else
+            {
+                mapApplication ??= new Form(original, regular, "fps_map_research", "FPS Map Application",
+                    new[] { "Player", "Map", "MapKonwledge", "MapKonwledgeNeed", "Summary" }, SubmitApplication, ShowOverview);
+                mapApplication.Begin(Localize("地图理解研发", "Map research"), Localize("选择选手", "Select a player"),
+                    Localize("选择地图", "Select a map"), Localize("研发目标", "Select target tier"),
+                    Localize("所需地图理解", "Required map knowledge"), Localize("研发概览", "Summary"));
+            }
+            staff = league.CoachesOn(day).Select(item => item.Staff).ToArray();
+            SetCaption(Application.Confirm, "开始研发", "Research");
+            SelectApplicant(memberIndex);
+        }
+
+        private void SelectApplicant(int index)
+        {
+            SelectPlayer(index);
+            cardIndex = coachIndex = skillFamily = 0;
+            options = MaterialCards(CurrentMember().Id);
+            RefreshApplication();
+        }
+
+        private static void Grid(Transform section, int count, Action<RectTransform, int> setup)
+        {
+            var grid = section.Find("Row1") ?? section.Find("Items");
+            ResizeCells(grid, grid.GetChild(0), count);
+            for (int i = 0; i < count; i++)
+            {
+                var item = (RectTransform)grid.GetChild(i);
+                foreach (var child in item.GetComponentsInChildren<Button>(true))
+                    if (child.transform != item)
+                        child.enabled = false;
+                setup(item, i);
+            }
+        }
+
+        private static void SelectableIcon(Transform item, Sprite image, string caption, bool selected, int stars = 0)
+        {
+            Icon(item.Find("Icon/Icon"), image);
+            CopyText(item, "Name", caption);
+            item.Find("Select").gameObject.SetActive(selected);
+            item.Find("Conflict")?.gameObject.SetActive(false);
+            var gauge = item.Find("value") ?? item.Find("value (1)");
+            if (gauge == null)
+                return;
+            gauge.gameObject.SetActive(stars > 0);
+            if (stars > 0)
+                DrawSegments(gauge, stars / 5f);
+        }
+
+        private static int Rows(Transform section, int count, string emptyText = "")
+        {
+            var grid = section.Find("Row1") ?? section.Find("Items");
+            var empty = section.Find("No");
+            grid.gameObject.SetActive(count > 0);
+            section.Find("Cover")?.gameObject.SetActive(false);
+            if (empty != null)
+            {
+                empty.gameObject.SetActive(count == 0);
+                SetValue(empty.GetComponent<Text>(), emptyText);
+            }
+            return count == 0 ? 116 : Form.GridHeight(grid, count);
+        }
+
+        private void RefreshApplication()
+        {
+            var form = Application;
+            var player = CurrentMember();
+            form.ShowPlayers(league.AllPlayerMembers.ToArray(), memberIndex, SelectApplicant, m => Model.Active(m.Id) != null);
+            if (researchingSkills)
+                ShowSkillApplication(form, player);
+            else
+                ShowMapApplication(form, player);
+        }
+
+        private void ShowMapApplication(Form form, Member player)
+        {
+            mapId = mapIds[cardIndex];
+            level = skillFamily + 2;
+            Grid(form[1], mapIds.Length, (card, i) =>
+            {
+                int id = mapIds[i];
+                Wire(card, "FPS Application Map " + id, () => { cardIndex = i; RefreshApplication(); });
+                SelectableIcon(card, planImages[id], Research.MapName(id), i == cardIndex);
+            });
+            Grid(form[2], 4, (card, i) =>
+            {
+                Wire(card, "FPS Application Tier " + (i + 2), () => { skillFamily = i; RefreshApplication(); });
+                SelectableIcon(card, planImages[mapId], Research.MapName(mapId), level == i + 2, i + 2);
+            });
+            int have = Model.Count(player.Id, mapId, level - 1);
+            Grid(form[3], 1, (card, _) =>
+                Ingredient(card, planImages[mapId], Research.MapName(mapId), have, Research.MaterialCost, level - 1));
+            form.SetRows(Rows(form[1], mapIds.Length), Rows(form[2], 4), Rows(form[3], 1), 165);
+            string price = $"{Research.MapName(mapId)} · {Tier(level - 1)} × {Research.MaterialCost} → {Tier(level)}";
+            Summarize(form, player, Model.StartBlocker(player.Id, mapId, level), price, Research.ResearchDays, 4);
+        }
+
+        private void ShowSkillApplication(Form form, Member player)
+        {
+            Grid(form[1], options.Length, (card, i) =>
+            {
+                var option = options[i];
+                Wire(card, "FPS Skill Material " + i, () => { cardIndex = i; RefreshApplication(); });
+                SelectableIcon(card, planImages[option.mapId], Research.MapName(option.mapId), i == cardIndex, option.level);
+            });
+            int height = Rows(form[1], options.Length, Localize("暂无地图理解", "No map knowledge available"));
+            if (options.Length == 0)
+            {
+                form.SetRows(height, 0, 0, 0, 0);
+                SetValue(form.Note, Localize("需要选手拥有地图理解", "This player needs map knowledge"));
+                form.Confirm.interactable = false;
+                return;
+            }
+
+            mapId = options[cardIndex].mapId;
+            level = options[cardIndex].level;
+            Grid(form[2], Research.SkillFamilies, (card, i) =>
+            {
+                int skill = Research.SkillId(i, level);
+                Wire(card, "FPS Application Skill " + i, () => { skillFamily = i; RefreshApplication(); });
+                SelectableIcon(card, SkillIcon(skill), ShortName(Research.SkillName(skill)), i == skillFamily);
+                CopyText(card, "Icon/LV", Tier(level));
+            });
+            Grid(form[3], 2, (card, i) =>
+            {
+                int id = i == 0 ? Research.M4Knowledge : Research.PeekKnowledge;
+                Ingredient(card, TechniqueIcon(id), Research.TechniqueName(id), Model.TechniqueCount(player.Id, id),
+                    i == 0 ? level : Research.PeekCost(level));
+            });
+            Grid(form[4], staff.Length, (card, i) =>
+            {
+                Wire(card, "FPS Application Coach " + i, () => { coachIndex = i; RefreshApplication(); });
+                Icon(card.Find("Head"), LegacyRosterPortraits.ResolveStaff(staff[i].Portrait));
+                CopyText(card, "Head/Name", staff[i].Name);
+                card.Find("Select").gameObject.SetActive(i == coachIndex);
+                card.Find("busy").gameObject.SetActive(false);
+            });
+            form.SetRows(height, Rows(form[2], Research.SkillFamilies), Rows(form[3], 2),
+                Rows(form[4], staff.Length, Localize("暂无在任教练", "No coaches available")), 165);
+            int skillId = Research.SkillId(skillFamily, level);
+            int trainer = staff.ElementAtOrDefault(coachIndex)?.Id ?? 0;
+            string plan = $"{Research.MapName(mapId)} · {Tier(level)} · {Research.SkillName(skillId)} · " +
+                (staff.ElementAtOrDefault(coachIndex)?.Name ?? "—");
+            Summarize(form, player, Model.SkillStartBlocker(player.Id, mapId, skillId, trainer, day), plan,
+                Model.SkillDays(player.Id, level, trainer, day), 5);
+        }
+
+        private static string ShortName(string text) => text.Substring(text.LastIndexOf('·') + 1).Trim();
+
+        private static void Ingredient(RectTransform card, Sprite icon, string name, int count, int cost, int tier = 0)
+        {
+            SelectableIcon(card, icon, name, false, tier);
+            card.Find("Conflict").gameObject.SetActive(count < cost);
+            card.Find("Icon/LVBG").gameObject.SetActive(count >= cost);
+            card.Find("Icon/LVBG2").gameObject.SetActive(count < cost);
+            CopyText(card, "Icon/LV", $"{count}/{cost}");
+        }
+
+        private void Summarize(Form form, Member player, string blocker, string info, int days, int section)
+        {
+            string end = days > 0 ? Duration(days) + " · " + FormatDate(day.AddDays(days)) : "";
+            string text = $"{LegacyOpeningCommunicationView.MemberName(player)} · {info}\n{end}";
+            CopyText(form[section], "Content", text);
+            SetValue(form.Note, blocker.Length == 0 ? end : blocker);
+            form.Confirm.interactable = blocker.Length == 0;
+        }
+
+        private void SubmitApplication()
+        {
+            if (!Application.View.gameObject.activeInHierarchy || !Application.Confirm.IsInteractable())
+                return;
+            int id = CurrentMember().Id;
+            if (researchingSkills
+                ? Model.TryStartSkill(id, mapId, Research.SkillId(skillFamily, level), staff[coachIndex].Id, day)
+                : Model.TryStart(id, mapId, level, day))
+            {
+                changed();
+                ShowOverview();
+            }
+            else
+                SelectApplicant(memberIndex);
+        }
+    }
+}

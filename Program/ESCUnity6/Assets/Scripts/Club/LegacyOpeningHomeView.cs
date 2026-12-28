@@ -103,7 +103,7 @@ namespace ESportsClub.Club
             pregame.ResumePreparation(saved);
             return true;
         }
-        internal bool BlurFacility => research?.IsOpen == true || training?.IsOpen == true || facility?.IsOpen == true || business?.IsOpen == true || leagueBusiness?.IsOpen == true ||
+        internal bool BlurFacility => ResearchOpen || training?.IsOpen == true || facility?.IsOpen == true || business?.IsOpen == true || leagueBusiness?.IsOpen == true ||
             publicityView?.IsOpen == true || endorsementView?.IsOpen == true ||
             (mailbox != null && mailbox.gameObject.activeInHierarchy);
         internal bool DraftAtHome => draftBoard != null && !draftBoard.gameObject.activeSelf;
@@ -113,7 +113,7 @@ namespace ESportsClub.Club
             teamHome?.IsOpen == true || (roster != null && roster.gameObject.activeInHierarchy) || finance?.IsOpen == true ||
             facility?.IsOpen == true || schedule?.IsOpen == true || cupView?.IsOpen == true || scouting?.IsOpen == true ||
             recruitment?.IsOpen == true || mobaResult?.IsOpen == true || business?.IsOpen == true || leagueBusiness?.IsOpen == true || publicityView?.IsOpen == true || endorsementView?.IsOpen == true ||
-            training?.IsOpen == true || health?.IsOpen == true || staffCenter?.IsOpen == true || research?.IsOpen == true || SocialPanelOpen || appearanceDialogue?.IsOpen == true || DraftOpen || advancing != null;
+            training?.IsOpen == true || health?.IsOpen == true || staffCenter?.IsOpen == true || ResearchOpen || SocialPanelOpen || appearanceDialogue?.IsOpen == true || DraftOpen || advancing != null;
 
         private void Awake()
         {
@@ -357,7 +357,7 @@ namespace ESportsClub.Club
             if (returnToRenewalMail || rosterContractMember.HasValue || fpsSpectator != null || fpsResult != null || fpsMapDraft != null || fpsKnife != null || advancing != null || DraftOpen || finance?.IsOpen == true || facility?.IsOpen == true ||
                 schedule?.IsOpen == true || cupView?.IsOpen == true || scouting?.IsOpen == true ||
                 recruitment?.IsOpen == true || mobaResult?.IsOpen == true || business?.IsOpen == true ||
-                leagueBusiness?.IsOpen == true || publicityView?.IsOpen == true || endorsementView?.IsOpen == true || training?.IsOpen == true || health?.IsOpen == true || staffCenter?.IsOpen == true || research?.IsOpen == true || SocialPanelOpen)
+                leagueBusiness?.IsOpen == true || publicityView?.IsOpen == true || endorsementView?.IsOpen == true || training?.IsOpen == true || health?.IsOpen == true || staffCenter?.IsOpen == true || ResearchOpen || SocialPanelOpen)
                 return;
             CloseRoster();
             if (league.WelcomeMail is { IsRead: false } || league.MandatoryClubMailPending)
@@ -444,7 +444,7 @@ namespace ESportsClub.Club
         {
             if (league == null)
                 throw new InvalidOperationException("Show the confirmed club before opening match-day preparation.");
-            if (draftBoard != null || mobaResult?.IsOpen == true || training?.IsOpen == true || health?.IsOpen == true || research?.IsOpen == true || SocialPanelOpen ||
+            if (draftBoard != null || mobaResult?.IsOpen == true || training?.IsOpen == true || health?.IsOpen == true || ResearchOpen || SocialPanelOpen ||
                 league.MandatoryClubMailPending || league.NeedsStartingPlayers ||
                 !(league.GameType == LegacyOpeningConfig.Game.FPS
                       ? ShowFpsMatchDay(day, isFinished)

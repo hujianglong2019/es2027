@@ -759,6 +759,182 @@ namespace ESportsClub.Club
             Debug.Log("Standalone advice passed: training, research, dispatch and 60-day reminder.");
         }
 
+        private IEnumerator InspectFpsResearch(Action<string> press, Func<string, Button> button, Func<string, string> snapshot)
+        {
+            void Check(bool pass, string step)
+            {
+                if (!pass)
+                    throw new InvalidOperationException("Standalone FPS research failed: " + step);
+            }
+            IEnumerator Capture(string page)
+            {
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                var file = snapshot("FpsResearch" + page);
+                for (int i = 0; i < 80 && (!File.Exists(file) || new FileInfo(file).Length == 0); i++)
+                    yield return null;
+                Check(File.Exists(file) && new FileInfo(file).Length > 0, page);
+            }
+
+            // Original retail FPS matches do not award inventory. Give this disposable team materials
+            // directly, leaving the user's roster, the 2025 save and the production rules untouched.
+            var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.FPS, 2, LegacyOpeningConfig.Finance.Normal);
+            var state = new LegacyOpeningLeague(config,
+                new LegacyOpeningLeague.ClubIdentity("Session Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang"), 1729, 1729);
+            state.SelectLeague(config.LeagueId);
+            state.ConfirmTeam();
+            var day = state.OpeningDate;
+            var players = state.AllPlayerMembers.ToArray();
+            int id = players[0].Id, other = players[1].Id;
+            var model = state.FpsResearch;
+            model.Restore(new LegacyOpeningFpsResearch.Saved
+            {
+                knowledge = new[]
+                {
+                    new LegacyOpeningFpsResearch.Knowledge { memberId = id, mapId = 1, level = 1, count = 16 },
+                    new LegacyOpeningFpsResearch.Knowledge { memberId = id, mapId = 2, level = 3, count = 1 },
+                    new LegacyOpeningFpsResearch.Knowledge { memberId = other, mapId = 3, level = 2, count = 1 }
+                },
+                techniqueKnowledge = new[]
+                {
+                    new LegacyOpeningFpsResearch.TechniqueKnowledge { memberId = id, knowledgeId = 2, count = 4 },
+                    new LegacyOpeningFpsResearch.TechniqueKnowledge { memberId = id, knowledgeId = 4, count = 3 },
+                    new LegacyOpeningFpsResearch.TechniqueKnowledge { memberId = other, knowledgeId = 4, count = 2 },
+                    new LegacyOpeningFpsResearch.TechniqueKnowledge { memberId = other, knowledgeId = 8, count = 4 }
+                },
+                learnedSkills = new[]
+                {
+                    new LegacyOpeningFpsResearch.LearnedSkill { memberId = id, mapId = 1, skillId = 3 },
+                    new LegacyOpeningFpsResearch.LearnedSkill { memberId = id, mapId = 2, skillId = 3 }
+                }
+            }, day);
+            var prior = home;
+            prior.gameObject.SetActive(false);
+            home = Instantiate(homePrefab, transform, false);
+            home.Show(state, day);
+            yield return null;
+            if (button("Close Mailbox") != null) press("Close Mailbox");
+            yield return null;
+            ClickStandalone(home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n => n.name == "training")
+                .GetComponentInChildren<Button>());
+            yield return null;
+            press("Open FPS Map Research");
+            var main = Capture("Home");
+            while (main.MoveNext()) yield return main.Current;
+            press("View FPS Skills");
+            var learned = Capture("Learned");
+            while (learned.MoveNext()) yield return learned.Current;
+            Check(home.HasOpenPanel && home.BlurFacility, "modal research background");
+            press("Inspect FPS Skill 1");
+            yield return null;
+            var filter = button("Inspect FPS Skill 1").transform.parent.parent.parent.parent.Find("Dropdown_Map")
+                .GetComponent<Dropdown>();
+            ClickStandalone(filter);
+            yield return null;
+            ClickStandalone(filter.GetComponentsInChildren<Toggle>().ElementAt(1));
+            for (int i = 0; i < 35 && filter.transform.Find("Dropdown List") != null; i++) yield return null;
+            Check(filter.value == 1 && button("Inspect FPS Skill 0") != null && button("Inspect FPS Skill 1") == null,
+                "filter identical skills by map");
+            press("View FPS Knowledge");
+            yield return null;
+            press("Open FPS Map Application");
+            yield return null;
+            press("FPS Application Map 2");
+            yield return null;
+            const string map = "FPS Map Application Accept";
+            Check(!button(map).IsInteractable(), "cannot borrow inventory from another map");
+            press("FPS Application Map 1");
+            yield return null;
+            press("FPS Application Tier 3");
+            yield return null;
+            Check(!button(map).IsInteractable(), "tier must match");
+            press("FPS Application Tier 2");
+            var apply = Capture("Map");
+            while (apply.MoveNext()) yield return apply.Current;
+            var submit = button(map);
+            submit.transform.parent.parent.Find("Scroll View").GetComponent<ScrollRect>().verticalNormalizedPosition = 0;
+            var price = Capture("Cost");
+            while (price.MoveNext()) yield return price.Current;
+            press(map);
+            yield return null;
+            submit.onClick.Invoke();
+            var project = model.Active(id);
+            Check(project is { mapId: 1, level: 2 } && model.Count(id, 1, 1) == 1 && project.DueOn == day.AddDays(7),
+                "one charge and correct due date");
+            press("Inspect FPS Project " + project.id);
+            yield return null;
+            press("Return to FPS Overview");
+            yield return null;
+            press("FPS Research Player 2");
+            yield return null;
+            press("Open FPS Skill Application");
+            var empty = Capture("Empty");
+            while (empty.MoveNext()) yield return empty.Current;
+            const string train = "FPS Skill Application Accept";
+            Check(!button(train).IsInteractable(), "no starting materials");
+            press("FPS Skill Application Player 1");
+            var skills = Capture("Skill");
+            while (skills.MoveNext()) yield return skills.Current;
+            press("FPS Application Skill 1");
+            yield return null;
+            var scroll = button("FPS Application Skill 1").GetComponentInParent<ScrollRect>();
+            scroll.verticalNormalizedPosition = 0;
+            yield return null;
+            press("FPS Application Coach 0");
+            var coach = Capture("Coach");
+            while (coach.MoveNext()) yield return coach.Current;
+            press(train);
+            var active = Capture("Active");
+            while (active.MoveNext()) yield return active.Current;
+            Check(model.Active(other) is { mapId: 3, skillId: 7 } && model.KnowledgeCount(other) == 0 &&
+                model.TechniqueCount(other, 4) == 0 && model.TechniqueCount(other, 8) == 0, "skill and technique charge");
+            press("FPS Research Player 0");
+            yield return null;
+            press("Forget FPS Materials");
+            yield return null;
+            press("FPS Forget Entry 0 0");
+            yield return null;
+            press("FPS Skill Removal Accept");
+            yield return null;
+            press("FPS Skill Removal Cancel");
+            yield return null;
+            Check(model.KnowledgeCount(id) == 2, "cancel cannot spend inventory");
+            var stale = model.TechniqueMaterials(id).ToArray();
+            stale[0].count++;
+            Check(!model.TryForgetSelection(id, model.MapMaterials(id).ToArray(), stale, model.Learned(id).ToArray(),
+                new[] { 1 }) && model.KnowledgeCount(id) == 2 && model.Learned(id).Count() == 2 &&
+                model.TechniqueCount(id, 2) == 4, "a stale stack must cancel the entire operation");
+            press("Forget FPS Materials");
+            yield return null;
+            press("FPS Forget Entry 0 0");
+            yield return null;
+            var pick = button("FPS Forget Entry 1 0");
+            ClickStandalone(pick.transform.parent.parent.Find("Toggle").GetComponent<Toggle>());
+            yield return null;
+            pick.GetComponentInParent<ScrollRect>().verticalNormalizedPosition = 0;
+            yield return null;
+            press("FPS Forget Entry 2 1");
+            yield return null;
+            press("FPS Skill Removal Accept");
+            var forget = Capture("Forget");
+            while (forget.MoveNext()) yield return forget.Current;
+            press("FPS Skill Removal Accept");
+            yield return null;
+            var restored = state.CaptureCheckpoint(day).Restore().League.FpsResearch;
+            Check(restored.Count(id, 2, 3) == 1 && restored.Count(id, 1, 1) == 0 &&
+                !restored.TechniqueMaterials(id).Any() && restored.Learned(id).Single().mapId == 1 &&
+                restored.Active(other)?.skillId == 7 && restored.Active(id)?.level == 2, "group removal and reload");
+            press("Leave FPS Research");
+            yield return null;
+            press("Close Club Training");
+            yield return null;
+            home.gameObject.SetActive(false);
+            Destroy(home.gameObject);
+            home = prior;
+            home.gameObject.SetActive(true);
+            Debug.Log("Standalone FPS research passed: two projects, costs, empty, cancel, selection and reload.");
+        }
+
         private IEnumerator CheckStandalone(string phase)
         {
             string root = Application.persistentDataPath;
@@ -966,6 +1142,14 @@ namespace ESportsClub.Club
                         while (steps.MoveNext()) yield return steps.Current;
                         steps = InspectPotential(Press, ButtonFor, Snapshot);
                         while (steps.MoveNext()) yield return steps.Current;
+                    }
+                    if (phase == "FPS-reload" && Environment.GetCommandLineArgs().Contains("-checkFpsResearch"))
+                    {
+                        PlayerPrefs.SetInt(LegacyTitleGameSettings.LanguageKey,
+                            Environment.GetCommandLineArgs().Contains("-checkEnglish") ? 1 : 0);
+                        var steps = InspectFpsResearch(Press, ButtonFor, Snapshot);
+                        while (steps.MoveNext()) yield return steps.Current;
+                        PlayerPrefs.SetInt(LegacyTitleGameSettings.LanguageKey, 0);
                     }
                     var saved = save.Load();
                     Require(saved.saveName == label && saved.days == current.days && MatchesGame(saved.game) &&

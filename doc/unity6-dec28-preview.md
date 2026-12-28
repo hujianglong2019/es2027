@@ -2,6 +2,12 @@
 
 2026-12-28　[离线缺口与复验清单](unity6-offline-checklist.md) · [FPS 五图对照](unity6-fps-v18.md) · [语言修订](unity6-localization-review.md)
 
+## 16:34 常规版
+
+[Windows 试玩压缩包](../Program/ESCUnity6/Builds/Preview-20261228-1634/ESportsClub-Preview-20261228-1634-Win64.zip) 解压后运行 `Win64/ESportsClub.exe`。本版在 15:55 版上增加了[经理 MOBA 研发](unity6-moba-research-native.md)和[FPS 地图及技巧研发](unity6-fps-research-native.md)。包含原版四个 FPS 面板和两套模式的遗忘多选。尚未包含接下来处理的生涯战棋改动。
+
+Teams、Visual 和 Release 使用 `3797dc9157c91402` 的 3,804 个输入。隔离版的两项目各四种语言和分辨率组合已通过。常规版解压后逐个核对 149 个文件，压缩包大小 119,939,652 字节，SHA-256 为 `6d5287e2e871b58929c82d05a22467e864843d578fc350d2eaaff9a20c622667`。文件清单的 SHA-256 为 `2d30040132e5300d041ef9a95c102f95b42fa97de47d73495150f40defe8d1c2`。未完成同包全部桌面验收，未打标签。
+
 ## 15:55 常规版
 
 [Windows 试玩压缩包](../Program/ESCUnity6/Builds/Preview-20261228-1555/ESportsClub-Preview-20261228-1555-Win64.zip) 在本机解压后运行 `Win64/ESportsClub.exe`。相对 14:42 新增[潜力挑战](unity6-potential.md)、[基地房间](unity6-facility-rooms.md)和[训练页及计划](unity6-training-native.md)。研发页的新改动尚未打入。

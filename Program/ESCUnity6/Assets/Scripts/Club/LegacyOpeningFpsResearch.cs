@@ -173,10 +173,7 @@ namespace ESportsClub.Club
                 int excess = UsedSkillCapacity(member) + SkillCost(project.level) - SkillCapacity(member);
                 if (excess <= 0 || indexes.Sum(i => SkillCost(SkillLevel(snapshot[i].skillId))) < excess)
                     return false;
-                // Remove by position so identical skills on either side of another skill retain their order.
-                var positions = Enumerable.Range(0, learnedSkills.Count).Where(i => learnedSkills[i].memberId == member).ToArray();
-                foreach (int index in indexes.OrderByDescending(i => i))
-                    learnedSkills.RemoveAt(positions[index]);
+                RemoveSkills(member, indexes);
             }
             else
             {
@@ -213,6 +210,47 @@ namespace ESportsClub.Club
             project.state = State.Discarded;
             project.read = true;
             return true;
+        }
+
+        internal IEnumerable<Project> CurrentProjects => projects.Where(p => p.state is State.Running or State.Ready);
+
+        internal IEnumerable<Knowledge> MapMaterials(int memberId) =>
+            knowledge.Where(pair => pair.Key.Member == memberId)
+                .OrderBy(pair => pair.Key.Map).ThenBy(pair => pair.Key.Level)
+                .Select(pair => new Knowledge { memberId = memberId, mapId = pair.Key.Map, level = pair.Key.Level, count = pair.Value });
+
+        internal IEnumerable<TechniqueKnowledge> TechniqueMaterials(int memberId) =>
+            techniqueKnowledge.Where(pair => pair.Key.Member == memberId).OrderBy(pair => pair.Key.Id)
+                .Select(pair => new TechniqueKnowledge { memberId = memberId, knowledgeId = pair.Key.Id, count = pair.Value });
+
+        // In the original each map is a separate entry and each technique is one stack.
+        // Validate every row before touching any inventory, including duplicate skills on different maps.
+        internal bool TryForgetSelection(int member, Knowledge[] maps, TechniqueKnowledge[] techniques,
+            LearnedSkill[] snapshot, int[] indexes)
+        {
+            if (!HasMember(member) || maps.Length + techniques.Length + indexes.Length == 0 ||
+                maps.Select(m => (m.mapId, m.level)).Distinct().Count() != maps.Length ||
+                maps.Any(m => m.memberId != member || m.count < 1 || m.count > Count(member, m.mapId, m.level)) ||
+                techniques.Select(t => t.knowledgeId).Distinct().Count() != techniques.Length ||
+                techniques.Any(t => t.memberId != member || t.count < 1 || t.count != TechniqueCount(member, t.knowledgeId)) ||
+                !Learned(member).SequenceEqual(snapshot) || indexes.Distinct().Count() != indexes.Length ||
+                indexes.Any(i => i < 0 || i >= snapshot.Length))
+                return false;
+
+            foreach (var map in maps)
+                SetCount(member, map.mapId, map.level, Count(member, map.mapId, map.level) - map.count);
+            foreach (var technique in techniques)
+                techniqueKnowledge.Remove((member, technique.knowledgeId));
+            RemoveSkills(member, indexes);
+            return true;
+        }
+
+        private void RemoveSkills(int member, int[] indexes)
+        {
+            // Remove by position so identical skills on either side of another skill retain their order.
+            var positions = Enumerable.Range(0, learnedSkills.Count).Where(i => learnedSkills[i].memberId == member).ToArray();
+            foreach (int index in indexes.OrderByDescending(i => i))
+                learnedSkills.RemoveAt(positions[index]);
         }
 
         internal bool TryForget(int memberId, int mapId, int level)

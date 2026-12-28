@@ -188,6 +188,7 @@
 | 12 月 28 日 15:35 | A13、A14、A15、A17 | 94095ca0cad55374 的维护费、治疗、引导、基地升级和四组 Win64 经营实点通过。原版九页重建，七笔康复前置及本体工程按预估完工。 | [建设与升级](unity6-facility-rooms.md) · [L034](unity6-localization-review.md) |
 | 12 月 28 日 15:59 | A13、A14、A17、A18 | 27f958c4ef085592 还原经理训练主界面及计划卡，训练、引导与简英两档 Win64 通过。常规版本地解压核对 149 个文件。 | [训练](unity6-training-native.md) · [15:55 预览](unity6-dec28-preview.md) · [L035](unity6-localization-review.md) |
 | 12 月 28 日 16:16 | A13、A14、A17 | 18fa38e4ba201b3b 恢复经理 MOBA 研发总览、单目标申请、批量遗忘。研发、杯赛和简英两档独立包通过。 | [研发](unity6-moba-research-native.md) · [L036](unity6-localization-review.md) |
+| 12 月 28 日 16:37 | A13、A14、A17、A18 | 3797dc9157c91402 还原 FPS 研发四个面板及批量遗忘。训练、MOBA 研发、沟通与两个项目的简英独立包均通过。 | [研发](unity6-fps-research-native.md) · [16:34 常规包](unity6-dec28-preview.md) · [L037](unity6-localization-review.md) |
 
 ## 其他专项和验收口径
 
