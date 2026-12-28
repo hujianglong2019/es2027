@@ -46,6 +46,7 @@ namespace ESportsClub.Club
         }
 
         private readonly LegacyOpeningFacilityCatalog catalog = new();
+        internal LegacyOpeningFacilityCatalog Catalog => catalog;
         private readonly Dictionary<string, int> levels = new(StringComparer.Ordinal);
         private readonly List<Order> orders = new();
         private readonly List<Project> completedProjects = new();

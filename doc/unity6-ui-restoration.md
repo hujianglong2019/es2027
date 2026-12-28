@@ -74,6 +74,7 @@
 | UI51 | 经营 | 经理首页 → 建议 → 分析师、训练、研究及建设 | UIGameAdvise | LegacyOpeningHomeView.Advice | UI/Club/game_advice + ShowPlayerAdvice + AdviceCard | 局部 | 原版双语、Win64 简中和英文 720、1080 [截图及条件](unity6-club-reference.md)。已实点训练、研究、派遣和建设。待核更多建议及优先级。 |
 | UI52 | 经营 | 经理首页 → 训练室队员 → 基地及训练室升级 → 读档 | UIGameMain | LegacyOpeningPreview、Club/Facility/LegacyOpeningFacility、Club/Facility/LegacyFacilityPlayers | RefreshFacilityRooms + RefreshPlayers + ClubPlayers + PlayComputer | 待实屏 | 原版与 Win64 简中、英文 720 和 1080 [开局实屏](unity6-club-reference.md)。升级和重开另有 Play Mode 检查。升级后双语实屏、替补与人员变动待验。 |
 | UI53 | 人员 | 经理首页 → 突破对话 → 接受 → 建议 → 选手资料 → 未来潜力 | UIGameAdvise,UITeamMember | LegacyOpeningHomeView.Advice、LegacyOpeningAppearanceDialogueView、LegacyOpeningPlayerOverview | player_concerns_dialog + ShowPotential + PotentialScript | 局部 | [简英双分辨率分支及进度](unity6-potential.md)。待核多人同时达标、长目标和原版同期截图。 |
+| UI54 | 经营 | 建设建议或工具按钮 → 基地 → 房间详情 → 报价、取消或确认 → 施工 → 康复中心 | UIFacility,UIHome,UITrainingRoom,UIRestRoom,UIEnterainmentRoom,UIGym,UIDiningRoom,UIHealthCenter,UIMediaRoom,UIPeripheralRoom | Club/Facility/LegacyOpeningFacilityView、Club/Facility/LegacyOpeningFacilityView.Rooms | facility_navigation + RefreshNavigation + RefreshRoom + ShowSummary | 局部 | [旧版 36 张及新版 168 张实屏](unity6-facility-rooms.md)。已核三档基地与九页开局，待核全部房间最高级及施工组合。 |
 
 ### 23 时专项反馈
 

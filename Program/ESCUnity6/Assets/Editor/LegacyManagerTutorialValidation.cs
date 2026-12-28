@@ -783,12 +783,14 @@ namespace ESportsClub.Editor
             Require(home.transform.Find("Manager Facility Tutorial") == null && league.Balance == funds,
                 "Reviewing the construction introduction must not place an order.");
             var facility = home.transform.Find("Facility Management");
-            var order = facility.GetComponentsInChildren<Button>().First(button => button.name.StartsWith("Order ", StringComparison.Ordinal) &&
-                button.IsInteractable());
-            Click(input, order);
+            Click(input, ButtonNamed(facility, "Room BedRoom"));
+            yield return null;
+            Click(input, ButtonNamed(facility, "BtnBuild"));
             yield return null;
             Require(ButtonNamed(facility, "Confirm Construction").IsInteractable() && league.Balance == funds,
                 "The live construction row must show its quote and wait for confirmation.");
+            Click(input, ButtonNamed(facility, "Cancel Construction Quote"));
+            yield return null;
             Click(input, ButtonNamed(facility, "Close Facility"));
             yield return null;
         }

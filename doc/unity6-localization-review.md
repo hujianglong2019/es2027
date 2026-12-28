@@ -1901,3 +1901,9 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 英文实屏仍出现“比赛、较简单、杯赛、较难、时尚达人”。这些是运行时从简中预制体直接写回的动态文字。改为按语言显示 7 个类别、6 档难度、未知状态与 13 项特性。80 单位的窄列中将三档高难度写作 Hard、Very hard、Extreme。原版“泡面王子”的英文谈到披萨，按原文和 INSTANT_NOODLE_FAN 改为 Instant Noodle Fan。
 
 选择前明确挑战目标、两种收益和停止后续挑战的代价。接受后还原资料中的目标行，进度和目标分开显示。复看英文 720 画面已为 Match / Easy、Cup / Hard、Fashion Insider。简英两档分辨率通过目标和混语检查，未逐一截图 13 项特性。[实屏与检验范围](unity6-potential.md)。
+
+### L034 · 基地与房间 · 2026-12-28
+
+原版媒体室效果框在简中显示 WORD.MEDIAROOMEFFECT，旧迁移页又写成“本级无额外数值加成”。实际公关功能读取 CfgMediaPublicity 的 lockLevel。改为按房间等级统计可用推广渠道，单、复数分别显示 1 publicity channel available 或相应数量的 channels。一级可用 3 个渠道。未解锁时按下一级预览，当前效果留空。
+
+保留项目既有 Rest room、Games room、Rehab center 等名称，导航短列中将 Merchandise room 缩为 Merch room，详情使用全名。可建时显示 Build level 1，区分首次建造与升级费用。康复计划和扣款确认分行列出独立施工与连续施工的完工时间，消除图标遮盖。简英 720、1080 九个房间均点击复查，见[实屏证据](unity6-facility-rooms.md)。

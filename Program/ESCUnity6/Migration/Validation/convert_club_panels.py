@@ -22,6 +22,16 @@ PANELS = {
     "UITeamEdit": "team_edit",
     "UICalendar": "club_calendar",
     "UIGameAdvise": "game_advice",
+    "UIDiningRoom": "facility_dining_room",
+    "UIEnterainmentRoom": "facility_entertainment_room",
+    "UIFacility": "facility_navigation",
+    "UIGym": "facility_gym",
+    "UIHealthCenter": "facility_health_center",
+    "UIHome": "facility_home",
+    "UIMediaRoom": "facility_media_room",
+    "UIPeripheralRoom": "facility_peripheral_room",
+    "UIRestRoom": "facility_rest_room",
+    "UITrainingRoom": "facility_training_room",
 }
 # Unity 5 stored uGUI as file ids in UnityEngine.UI.dll. Unity 6 references each script.
 SCRIPTS = {
@@ -171,6 +181,14 @@ def main():
                        {"UITransfers": "Task", "UITeam": "Home"}.get(name),
                        # The detail card has its own converted prefab and the guide uses live targets.
                        ("detail", "Tutorial") if name == "UICalendar" else ())
+        if target.startswith("facility_") and name != "UIFacility":
+            # UIFacilityInfoBase replaces HomeImage on every refresh. Its preview GUID
+            # points at a generated file outside the original source checkout.
+            preview = "ab93414d0ea649a4695ba1920a1526d9"
+            data, count = re.subn(r"m_Sprite: \{fileID: 21300000, guid: " + preview + r", type: 3\}",
+                                  "m_Sprite: {fileID: 0}", data)
+            if count != 1:
+                raise ValueError(f"Unexpected HomeImage placeholder on {name}")
         if name == "UITeamEdit":
             # BigItem/Item/productIcon is only a placeholder. The selected club badge
             # is supplied by the profile or the local badge collection at runtime.

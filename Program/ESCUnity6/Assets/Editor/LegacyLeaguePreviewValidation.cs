@@ -1002,24 +1002,37 @@ namespace ESportsClub.Editor
             Canvas.ForceUpdateCanvases();
             var facility = home.transform.Find("Facility Management");
             var card = facility.Find("Facility Details");
-            var rows = card.Cast<Transform>().Where(row => row.name.StartsWith("Facility Row ", StringComparison.Ordinal)).ToArray();
-            var expected = new[]
+            Button Room(string id) => card.GetComponentsInChildren<Button>().Single(b => b.name == "Room " + id);
+            Button Order(string id, bool upgrade = false) => card.Find("Facility " + id + "/LevelUp/" +
+                (upgrade ? "BtnLevelUp" : "BtnBuild")).GetComponent<Button>();
+            var close = card.Find("UICenter/Close Facility").GetComponent<Button>();
+            var summary = card.Find("Facility Home/RoomList/Scroll View/Viewport/Content");
+            Require(facility.gameObject.activeInHierarchy && summary.childCount == 3 &&
+                card.GetComponentsInChildren<Button>().Count(b => b.name.StartsWith("Room ", StringComparison.Ordinal)) == 9 &&
+                summary.Find("Review Room TrainingRoom/Fee").GetComponent<Text>().text == "$512" &&
+                !Room("BedRoom").transform.Find("Lock").gameObject.activeSelf &&
+                Room("Gym").transform.Find("Lock").gameObject.activeSelf,
+                "The original navigation must list nine rooms, three available and five locked besides the base.");
+            foreach (var (id, cost, duration, enabled) in new[]
             {
-                new[] { "基地", "1 级", "免收", "$20,000 / 10 天", "需先建造休息室、娱乐室" },
-                new[] { "训练房", "1 级", "$512", "$8,192 / 7 天", "可升级至 2 级" },
-                new[] { "休息室", "未建造", "$0", "$2,500 / 3 天", "满足建造条件" },
-                new[] { "娱乐室", "未建造", "$0", "$2,704 / 3 天", "满足建造条件" },
-                new[] { "健身房", "未建造", "$0", "$1,600 / 2 天", "基地 3 级解锁" },
-                new[] { "餐厅", "未建造", "$0", "$1,764 / 3 天", "基地 2 级解锁" }
-            };
-            Require(facility.gameObject.activeInHierarchy && rows.Length == 9 &&
-                expected.SelectMany(item => item).SequenceEqual(rows.Take(expected.Length)
-                    .SelectMany(row => row.GetComponentsInChildren<Text>()).Select(label => label.text.Split('\n')[0])) &&
-                rows.SelectMany(row => row.GetComponentsInChildren<Text>()).All(RendersFullLabel),
-                "Facility management must fit the original room levels, costs, upkeep and construction gates.");
+                ("Home", "$20,000", "10 天", false), ("TrainingRoom", "$8,192", "7 天", true),
+                ("BedRoom", "$2,500", "3 天", true), ("EntertainmentRoom", "$2,704", "3 天", true),
+                ("Gym", "$1,600", "2 天", false), ("DiningRoom", "$1,764", "3 天", false)
+            })
+            {
+                Click(Room(id));
+                Canvas.ForceUpdateCanvases();
+                var page = card.Find("Facility " + id);
+                Require(page.gameObject.activeInHierarchy && page.Find("Info/HomeImage").GetComponent<Image>().sprite != null &&
+                    page.Find("LevelUp/Cost").GetComponent<Text>().text == cost &&
+                    page.Find("LevelUp/Time").GetComponent<Text>().text == duration &&
+                    Order(id, id == "Home" || id == "TrainingRoom").IsInteractable() == enabled &&
+                    page.GetComponentsInChildren<Text>().Where(t => t.text.Length > 0).All(RendersFullLabel),
+                    "Original panel preview, fees, days, text and eligibility for " + id);
+            }
             Click(advance);
             Require(date.text == "19/01/2017" && funds.text == "$300,000", "Reading facility terms cannot change the date or balance.");
-            Click(card.Find("Close Facility").GetComponent<Button>());
+            Click(close);
             Require(!facility.gameObject.activeSelf && advance.IsInteractable() && finance.IsInteractable(),
                 "Closing facility management must restore the home controls.");
             Click(button);
@@ -1041,22 +1054,23 @@ namespace ESportsClub.Editor
             int BedRoomLevel(object projects) => (int)projects.GetType().GetMethod("GetLevel", internalInstance)
                 .Invoke(projects, new object[] { "BedRoom" });
 
-            var orderBed = card.Find("Order BedRoom").GetComponent<Button>();
-            var orderEntertainment = card.Find("Order EntertainmentRoom").GetComponent<Button>();
-            var confirm = card.Find("Confirm Construction").GetComponent<Button>();
-            Require(!card.Find("Order Home").GetComponent<Button>().IsInteractable() &&
-                !card.Find("Order Gym").GetComponent<Button>().IsInteractable(),
+            var orderBed = Order("BedRoom");
+            var orderEntertainment = Order("EntertainmentRoom");
+            var confirm = card.Find("Facility Quote/Animation/btn/Confirm Construction").GetComponent<Button>();
+            Require(!Order("Home", true).interactable && !Order("Gym").interactable,
                 "Construction must respect the original base prerequisites and room unlocks.");
+            Click(Room("BedRoom"));
             Click(orderBed);
             var estimate = card.Find("Upkeep Forecast").GetComponent<Text>();
-            Require(estimate.text.Contains("$825") && card.Find("Facility Status").GetComponent<Text>().text.Contains("$313"),
+            Require(estimate.text.Contains("$825") && card.Find("Facility Quote/Animation/Facility Status").GetComponent<Text>().text.Contains("$313"),
                 "The upkeep preview combines the completed bedroom and training room without base upkeep.");
-            Click(card.Find("Cancel Construction Quote").GetComponent<Button>());
+            Click(card.Find("Facility Quote/Animation/btn/Cancel Construction Quote").GetComponent<Button>());
             Require(estimate.text.Contains("$512") && !confirm.gameObject.activeSelf && funds.text == "$300,000",
                 "Canceling the quote must restore the current total without debiting funds.");
             Click(orderBed);
             Require(confirm.gameObject.activeSelf && funds.text == "$300,000", "Choosing construction must wait for confirmation.");
             Click(confirm);
+            Click(Room("EntertainmentRoom"));
             Require(funds.text == "$297,500" && !orderEntertainment.IsInteractable() && !confirm.gameObject.activeSelf,
                 "Confirming a room must debit the original price once and reserve the only construction slot.");
             var restored = Reload(league, openingDay.AddDays(2));
@@ -1101,7 +1115,7 @@ namespace ESportsClub.Editor
                 reports.gameObject.SetActive(false);
                 Object.Destroy(reports.gameObject);
             }
-            Click(card.Find("Close Facility").GetComponent<Button>());
+            Click(close);
         }
 
         private static void ValidateClubSchedule(LegacyOpeningHomeView home, LegacyOpeningLeague league)

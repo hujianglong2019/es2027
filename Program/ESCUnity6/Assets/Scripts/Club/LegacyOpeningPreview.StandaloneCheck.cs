@@ -135,7 +135,55 @@ namespace ESportsClub.Club
             press("Advice Build Facility");
             var facilities = Capture("Facility");
             while (facilities.MoveNext()) yield return facilities.Current;
+            var panel = home.transform.Find("Facility Management/Facility Details");
+            long beforeBuild = league.Balance;
+            int visited = 0;
+            foreach (var room in LegacyOpeningFacilityCatalog.Rooms)
+            {
+                string id = room.Id;
+                press("Room " + id);
+                var roomScreen = Capture("Room" + ++visited);
+                while (roomScreen.MoveNext()) yield return roomScreen.Current;
+                var roomPage = panel.Find("Facility " + id);
+                var preview = roomPage.GetComponentsInChildren<Image>().Single(image => image.name == "HomeImage");
+                Expect(roomPage.gameObject.activeInHierarchy && preview.sprite != null &&
+                    button("Room " + id).transform.Find("Select").gameObject.activeInHierarchy, "room selection " + id);
+                foreach (var copy in panel.GetComponentsInChildren<Text>())
+                {
+                    string value = copy.text ?? string.Empty;
+                    if (value.Length == 0)
+                        continue;
+                    Expect(!value.Contains("WORD.") && !value.Contains("STRINGS.") &&
+                        (!LegacyTitleGameSettings.English || !value.Any(ch => ch >= '\u4e00' && ch <= '\u9fff')),
+                        $"room {id} caption {copy.name} '{value}'");
+                    if (copy.name == "Func" || copy.name == "HomeDesc" || copy.name == "DisableText" ||
+                        copy.name == "Name" || copy.name == "Upkeep Forecast")
+                        Expect(copy.cachedTextGenerator.characterCountVisible >= value.Replace("\n", "").Length,
+                            $"room {id} truncated {copy.name} '{value}'");
+                }
+                if (visited is 2 or 3)
+                {
+                    press(visited == 2 ? "BtnLevelUp" : "BtnBuild");
+                    var offer = Capture(visited == 2 ? "UpgradeQuote" : "BuildQuote");
+                    while (offer.MoveNext()) yield return offer.Current;
+                    Expect(button("Confirm Construction") != null && league.Balance == beforeBuild, "unpaid quote " + id);
+                    press("Cancel Construction Quote");
+                    yield return null;
+                    Expect(button("Confirm Construction") == null && league.Balance == beforeBuild &&
+                        league.Construction.Active == null, "cancel quote " + id);
+                }
+                else if (visited >= 5)
+                    Expect(!button("BtnBuild").interactable, "locked room " + id);
+            }
+            press("Room Home");
+            yield return null;
+            press("Review Room BedRoom");
+            yield return null;
+            Expect(button("BtnBuild").interactable && league.Balance == beforeBuild, "summary to bedroom");
             press("Close Facility");
+            yield return null;
+            var projects = InspectConstruction(press, button, snapshot);
+            while (projects.MoveNext()) yield return projects.Current;
             yield return null;
             Expect(button("Advice Search Players " + observer.Id) != null, "advice must return after closing facilities");
 
@@ -307,6 +355,92 @@ namespace ESportsClub.Club
             yield return null;
             Expect(button("Close Scouting") == null, "return from scouting");
             Debug.Log("Standalone management screens passed: staff, badge roster, relations, activities, communication and analyst tasks.");
+        }
+
+        private IEnumerator InspectConstruction(Action<string> press, Func<string, Button> button,
+            Func<string, string> snapshot)
+        {
+            // Replay only the construction clock in a separate copy. No checkpoint or user profile is written.
+            var (state, day) = save.Load().Restore();
+            var model = state.Construction;
+            var initial = model.RehabPlan(day);
+            long funds = state.Balance;
+            home.gameObject.SetActive(false);
+            var previous = home;
+            var previousLeague = league;
+            home = Instantiate(homePrefab, transform, false);
+            league = state;
+            IEnumerator OpenBase()
+            {
+                home.Show(state, day);
+                RefreshFacilityRooms();
+                yield return null;
+                if (button("Close Mailbox") != null)
+                    press("Close Mailbox");
+                yield return null;
+                var nav = home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n => n.name == "construction");
+                ClickStandalone(nav.GetComponentInChildren<Button>());
+                yield return null;
+            }
+            IEnumerator Capture(string key)
+            {
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                string file = snapshot(key);
+                for (int i = 0; i < 80 && !File.Exists(file); i++)
+                    yield return null;
+                if (!File.Exists(file))
+                    throw new InvalidOperationException("Missing building capture " + key);
+            }
+            for (int step = 0; step < 7; step++)
+            {
+                var open = OpenBase();
+                while (open.MoveNext()) yield return open.Current;
+                string next = model.RehabPlan(day).Next;
+                press("Plan Rehab Center");
+                yield return null;
+                if (step == 0)
+                {
+                    var preview = Capture("RehabQuote");
+                    while (preview.MoveNext()) yield return preview.Current;
+                }
+                press("Confirm Construction");
+                yield return null;
+                if (model.Active?.Quote.RoomId != next || button("Confirm Construction") != null)
+                    throw new InvalidOperationException("Wrong project or stale confirmation after step " + step);
+                if (step == 0)
+                {
+                    var building = Capture("RoomBuilding");
+                    while (building.MoveNext()) yield return building.Current;
+                    press("Room Home");
+                    var summary = Capture("BaseBuilding");
+                    while (summary.MoveNext()) yield return summary.Current;
+                }
+                day = model.Active.CompletionDay;
+                model.AdvanceThrough(day);
+                if (next == LegacyOpeningFacilityCatalog.Home)
+                {
+                    open = OpenBase();
+                    while (open.MoveNext()) yield return open.Current;
+                    var upgraded = Capture("BaseLevel" + model.GetLevel(next));
+                    while (upgraded.MoveNext()) yield return upgraded.Current;
+                }
+            }
+            var finished = OpenBase();
+            while (finished.MoveNext()) yield return finished.Current;
+            press("Room HealthCenter");
+            var center = Capture("ReadyHealthCenter");
+            while (center.MoveNext()) yield return center.Current;
+            if (state.Balance != funds - initial.Remaining || day != initial.Earliest ||
+                !state.Injuries.HasTreatmentRoom || button("Plan Rehab Center") != null)
+                throw new InvalidOperationException("Rehab center did not unlock on the quoted terms.");
+            home.gameObject.SetActive(false);
+            Destroy(home.gameObject);
+            home = previous;
+            league = previousLeague;
+            RefreshFacilityRooms();
+            home.gameObject.SetActive(true);
+            Debug.Log("Standalone facility passed: seven confirmed projects and all three base levels.");
         }
 
         private IEnumerator InspectPotential(Action<string> press, Func<string, Button> button,

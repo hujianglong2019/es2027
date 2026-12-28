@@ -66,14 +66,15 @@ namespace ESportsClub.Editor
                 var card = home.transform.Find("Facility Management/Facility Details");
                 Text ForecastLabel() => card.Find("Upkeep Forecast").GetComponent<Text>();
                 void ClickFacility(string name) => SaleButton(card, name).onClick.Invoke();
-                ClickFacility("Order TrainingRoom");
-                Require(ForecastLabel().text.Contains("$1,024") && league.Balance == opening &&
-                    MaintenanceStatements(model, due).Length == 0, "Same-day completion belongs in the preview only.");
-                ClickFacility("Cancel Construction Quote");
-                Require(ForecastLabel().text.Contains("$512") && league.Balance == opening &&
-                    !card.Find("Confirm Construction").gameObject.activeSelf, "Cancel must drop the proposed room level.");
-                ClickFacility("Order TrainingRoom");
-                var confirm = SaleButton(card, "Confirm Construction");
+                ClickFacility("Room TrainingRoom");
+            ClickFacility("BtnLevelUp");
+            Require(ForecastLabel().text.Contains("$1,024") && league.Balance == opening &&
+                MaintenanceStatements(model, due).Length == 0, "Same-day completion belongs in the preview only.");
+            ClickFacility("Cancel Construction Quote");
+            Require(ForecastLabel().text.Contains("$512") && league.Balance == opening &&
+                !card.Find("Facility Quote").gameObject.activeSelf, "Cancel must drop the proposed room level.");
+            ClickFacility("BtnLevelUp");
+            var confirm = SaleButton(card, "Confirm Construction");
                 confirm.onClick.Invoke();
                 confirm.onClick.Invoke();
                 Require(league.Balance == beforeBill && ForecastLabel().text.Contains("$1,024"),
