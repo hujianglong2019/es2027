@@ -29,13 +29,15 @@ namespace ESportsClub.Editor
         private const string Running = "ESportsClub.ValidateLegacyLeaguePreview";
         private const string Failed = Running + ".Failed";
         private const string ValidationScope = Running + ".Scope";
-        private enum Scope { All, SuperLeague2018, WorldCup2018, Spring2019, WorldCup2019, Summer2019, WorldCup2020, Spring2020, Summer2020, CupSponsorBusiness, WorldCup2021, Spring2021, LeagueSponsorBusiness, Summer2021, LeagueSponsorMail, Spring2022, WorldCup2022, Summer2022, Spring2023, WorldCup2023, Summer2023, PlayerTraining, Potential, ClubSocial, CareerMenu, Career2024, MobaResearch, MobaSpectator, MatchMail, FpsPresentation, FpsMatchMail, OriginalFrontend, FacilityUpgrade, PracticeSettlement, PromotedSummer2017, PromotedSpring2018, ListedTransferFilters, CityCupRegistration, CupMail }
+        private enum Scope { All, SuperLeague2018, WorldCup2018, Spring2019, WorldCup2019, Summer2019, WorldCup2020, Spring2020, Summer2020, CupSponsorBusiness, WorldCup2021, Spring2021, LeagueSponsorBusiness, Summer2021, LeagueSponsorMail, Spring2022, WorldCup2022, Summer2022, Spring2023, WorldCup2023, Summer2023, PlayerTraining, Potential, ClubSocial, CareerMenu, Career2024, MobaResearch, MobaSpectator, MatchMail, FpsPresentation, FpsMatchMail, OriginalFrontend, FacilityUpgrade, PracticeSettlement, PromotedSummer2017, PromotedSpring2018, ListedTransferFilters, CityCupRegistration, CupMail, PromotionCalendar }
         private static IEnumerator matchLaunchProbe;
 
         static LegacyLeaguePreviewValidation() => EditorApplication.playModeStateChanged += OnPlayModeChanged;
 
         [MenuItem("Tools/ESports Club/Validate Original League Preview")]
         public static void Run() => EnterValidation(Scope.All);
+
+        public static void RunPromotionCalendar() => EnterValidation(Scope.PromotionCalendar);
 
         public static void RunPromotedSummer2017() => EnterValidation(Scope.PromotedSummer2017);
 
@@ -267,6 +269,7 @@ namespace ESportsClub.Editor
                 {
                     matchLaunchProbe = scope switch
                     {
+                        Scope.PromotionCalendar => LegacyOpeningRegularSeasonValidation.ValidatePromotionCalendar(),
                         Scope.PromotedSummer2017 => LegacyOpeningRegularSeasonValidation.ValidatePromotedSummer2017(),
                         Scope.PromotedSpring2018 => LegacyOpeningRegularSeasonValidation.ValidatePromotedSpring2018(),
                         Scope.SuperLeague2018 => LegacyOpeningRegularSeasonValidation.ValidatePromotedTopSpring2018(),
@@ -307,7 +310,7 @@ namespace ESportsClub.Editor
                         Scope.FacilityUpgrade => LegacyOpeningRegularSeasonValidation.ValidateFacilityUpgradeInHome(),
                         _ => ValidateMatchesAndSeason()
                     };
-                    if (scope is Scope.PromotedSummer2017 or Scope.PromotedSpring2018 or Scope.SuperLeague2018 or
+                    if (scope is Scope.PromotionCalendar or Scope.PromotedSummer2017 or Scope.PromotedSpring2018 or Scope.SuperLeague2018 or
                         Scope.Spring2019 or Scope.Summer2019 or Scope.Spring2020 or Scope.Summer2020 or
                         Scope.Spring2021 or Scope.Summer2021 or Scope.Spring2022 or Scope.Summer2022 or
                         Scope.Spring2023 or Scope.Summer2023 or Scope.Career2024 or Scope.WorldCup2018 or
@@ -315,14 +318,15 @@ namespace ESportsClub.Editor
                         Scope.WorldCup2023)
                         matchLaunchProbe = WithChineseCalendar(matchLaunchProbe);
                     else if (scope is Scope.CupSponsorBusiness or Scope.LeagueSponsorBusiness)
-                    matchLaunchProbe = WithChineseCalendar(matchLaunchProbe, advanceStatements: false);
-                else if (scope is Scope.All or Scope.LeagueSponsorMail)
+                        matchLaunchProbe = WithChineseCalendar(matchLaunchProbe, advanceStatements: false);
+                    else if (scope is Scope.All or Scope.LeagueSponsorMail)
                         matchLaunchProbe = WithChineseCalendar(matchLaunchProbe, validateOpening: true);
                 }
                 if (matchLaunchProbe.MoveNext())
                     return;
                 Debug.Log(scope switch
                 {
+                    Scope.PromotionCalendar => "2017 promotion and winter playoff calendars passed.",
                     Scope.PromotedSummer2017 => "2017 promoted summer Play Mode validation passed.",
                     Scope.PromotedSpring2018 => "2018 promoted spring Play Mode validation passed.",
                     Scope.SuperLeague2018 => "2018 Super League Play Mode validation passed.",
@@ -374,14 +378,21 @@ namespace ESportsClub.Editor
 
         private static IEnumerator ValidateMatchesAndSeason()
         {
+            // Keep the native BO1 roster and player decisions. Only service intervening bills
+            // during the calendar, not during the cup and launch scenarios that inspect them.
+            var season = LegacyOpeningRegularSeasonValidation.Run();
             foreach (var validation in new[] { LegacyOpeningCupValidation.Run(), LegacyOpeningShanghaiCupValidation.Run(),
-                LegacyMobaMatchLaunchValidation.Run(),
-                LegacyOpeningMobaSeriesValidation.Run(), LegacyOpeningRegularSeasonValidation.Run() })
+                LegacyMobaMatchLaunchValidation.Run(), LegacyOpeningMobaSeriesValidation.Run(), season,
+                WithChineseCalendar(LegacyOpeningRegularSeasonValidation.ValidatePromotionCalendar()) })
             {
                 try
                 {
                     while (validation.MoveNext())
+                    {
+                        if (validation == season)
+                            ConfirmInterveningStatement();
                         yield return validation.Current;
+                    }
                 }
                 finally
                 {

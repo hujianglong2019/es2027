@@ -105,13 +105,12 @@ namespace ESportsClub.Editor
             }
 
             homeType.GetMethod("Show", Internal).Invoke(home, new object[] { restored, last });
-            advance.onClick.Invoke();
-            deadline = Time.realtimeSinceStartupAsDouble + 8;
-            while (CurrentDate() != close && Time.realtimeSinceStartupAsDouble < deadline)
-                yield return null;
+            var settlement = ContinueToSeasonSettlement(home, advance, close);
+            while (settlement.MoveNext())
+                yield return settlement.Current;
             var (final, settledDay) = Reload(restored, close);
             Require(CurrentDate() == close && settledDay == close && ArchivalStandingsMatch(final),
-                "Home must stop for the November settlement and preserve all historical seasons.");
+                $"Home must stop for the November settlement and preserve all historical seasons. {CalendarStop(home)}");
             foreach (int leagueId in new[] { 211, 221, 231 })
             {
                 var table = final.GetSummer2018Standings(leagueId, settledDay);
@@ -182,7 +181,9 @@ namespace ESportsClub.Editor
             var date = homeType.GetProperty("CurrentDate", Internal);
             DateTime CurrentDate() => (DateTime)date.GetValue(home);
             homeType.GetMethod("Show", Internal).Invoke(home, new object[] { league, close });
-            advance.onClick.Invoke();
+            var kickoff = ContinueSummer2019Calendar(home, advance, day);
+            while (kickoff.MoveNext())
+                yield return kickoff.Current;
             double deadline = Time.realtimeSinceStartupAsDouble + 8;
             while ((CurrentDate() != day || home.GetComponentInChildren<LegacyOpeningMobaOverview>() == null) &&
                 Time.realtimeSinceStartupAsDouble < deadline)
@@ -201,10 +202,9 @@ namespace ESportsClub.Editor
             panel.Find("Close MOBA Result").GetComponent<Button>().onClick.Invoke();
 
             var payrollDay = new DateTime(2018, 11, 30);
-            advance.onClick.Invoke();
-            deadline = Time.realtimeSinceStartupAsDouble + 18;
-            while ((CurrentDate() != payrollDay || !advance.IsInteractable()) && Time.realtimeSinceStartupAsDouble < deadline)
-                yield return null;
+            var payroll = ContinueSummer2019Calendar(home, advance, payrollDay);
+            while (payroll.MoveNext())
+                yield return payroll.Current;
             var pay = home.GetComponentInChildren<LegacyOpeningMailbox>()?.GetComponentsInChildren<Button>()
                 .SingleOrDefault(button => button.name == "Confirm Payroll");
             Require(CurrentDate() == payrollDay && pay != null && pay.IsInteractable(),

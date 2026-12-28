@@ -127,6 +127,10 @@ namespace ESportsClub.Editor
             {
                 Object.DestroyImmediate(home.gameObject);
             }
+        }
+
+        internal static IEnumerator ValidatePromotionCalendar()
+        {
             var routes = ValidatePromotionRoutes();
             while (routes.MoveNext())
                 yield return routes.Current;
@@ -467,22 +471,20 @@ namespace ESportsClub.Editor
                 homeType.GetMethod("Show", Internal).Invoke(home, new object[] { league, closing });
                 home.SetMobaMatchRunner(LegacyMobaNativeRunner.Run);
                 var advance = (Button)homeType.GetField("continueButton", Internal).GetValue(home);
-                advance.onClick.Invoke();
-                double deadline = Time.realtimeSinceStartupAsDouble + 8;
-                while ((!advance.IsInteractable() || home.GetComponentInChildren<LegacyOpeningMailbox>() == null) &&
-                    Time.realtimeSinceStartupAsDouble < deadline)
-                    yield return null;
+                var upcoming = ContinueSummer2019Calendar(home, advance, date);
+                while (upcoming.MoveNext())
+                    yield return upcoming.Current;
                 var mailbox = home.GetComponentInChildren<LegacyOpeningMailbox>();
                 Require((DateTime)homeType.GetProperty("CurrentDate", Internal).GetValue(home) == date &&
                     mailbox != null && !home.TryShowMatchDay(date, _ => false),
-                    "The May 31 payroll must pause the playoff before kickoff.");
+                    "The May 31 payroll must pause the playoff before kickoff. " + CalendarStop(home));
                 var pay = mailbox.GetComponentsInChildren<Button>().Single(button => button.name == "Confirm Payroll");
                 Require(pay.IsInteractable(), "May payroll payment must be accessible.");
                 pay.onClick.Invoke();
                 advance.onClick.Invoke();
 
                 StartNativeMatch(home, 88221);
-                deadline = Time.realtimeSinceStartupAsDouble + 30;
+                double deadline = Time.realtimeSinceStartupAsDouble + 30;
                 while (home.IsMobaMatchRunning && Time.realtimeSinceStartupAsDouble < deadline)
                     yield return null;
 
@@ -604,10 +606,9 @@ namespace ESportsClub.Editor
 
                 foreach (var boundary in new[] { new DateTime(2017, 11, 30), new DateTime(2017, 12, 31), newYear })
                 {
-                    advance.onClick.Invoke();
-                    deadline = Time.realtimeSinceStartupAsDouble + 18;
-                    while ((CurrentDate() != boundary || !advance.IsInteractable()) && Time.realtimeSinceStartupAsDouble < deadline)
-                        yield return null;
+                    var calendar = ContinueSummer2019Calendar(home, advance, boundary);
+                    while (calendar.MoveNext())
+                        yield return calendar.Current;
                     Require(CurrentDate() == boundary && advance.IsInteractable(),
                         $"The club calendar must reach {boundary:yyyy-MM-dd} before continuing toward winter entry.");
                     if (boundary == newYear)

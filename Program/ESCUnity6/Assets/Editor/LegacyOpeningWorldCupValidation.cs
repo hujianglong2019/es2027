@@ -27,6 +27,9 @@ namespace ESportsClub.Editor
             var identity = new LegacyOpeningLeague.ClubIdentity("World Cup Probe", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
             var simulator = new LegacyOpeningLeague(config, identity, GameSeed, UnitySeed);
             int openingClub = simulator.Teams[config.PlayerSlotIndex].ClubId;
+            // The AI aging rules distinguish players from opponents by the confirmed team ID.
+            simulator.SelectLeague(config.LeagueId);
+            simulator.ConfirmTeam();
             var divisions = new[] { "CHN", "KOR", "GER", "USA", "AUS" }.Select(BuildDivision).ToArray();
             var teams = divisions.SelectMany(division => division.Rosters).ToDictionary(team => team.ClubId);
             var pool = teams.Keys.ToArray();
@@ -179,7 +182,7 @@ namespace ESportsClub.Editor
         private static (LegacyOpeningConfig Config, Team[] Rosters) BuildDivision(string nation)
         {
             var config = (LegacyOpeningConfig)typeof(LegacyOpeningConfig).GetMethod("LoadCupOpponentLeague", HiddenStatic)
-                .Invoke(null, new object[] { nation, 4 });
+                .Invoke(null, new object[] { nation, 4, LegacyOpeningConfig.Game.MOBA });
             var roster = new LegacyStarterRoster(config, GameSeed ^ config.LeagueId, UnitySeed ^ config.LeagueId);
             var squads = ((LegacyStarterRoster.Starter Member, LegacyOpeningContracts.Terms Contract)[][])
                 typeof(LegacyStarterRoster).GetMethod("CreateAiRosters", Hidden).Invoke(roster, null);
