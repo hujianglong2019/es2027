@@ -101,7 +101,7 @@ def isolate(blocks, child_name):
     return {key: value for key, value in blocks.items() if key in keep}
 
 
-def convert(text, subtree=None, omit=()):
+def convert(text, subtree=None, omit=(), ui_library="f5f67c52d1564df4a8936ccd202a3bd8"):
     blocks = {ident: (typ, body) for typ, ident, body in
               re.findall(r"(?ms)^--- !u!(\d+) &(\d+)\n(.*?)(?=^--- |\Z)", text)}
     if subtree:
@@ -131,7 +131,7 @@ def convert(text, subtree=None, omit=()):
                     "    m_FontStyle: 0\n    m_BestFit: 1\n    m_MinSize: 12\n"
                     "    m_MaxSize: 20\n    m_Alignment: 4\n    m_LineSpacing: 1\n"
                     "  m_Text: \"\"\n")
-            elif guid != "f5f67c52d1564df4a8936ccd202a3bd8":
+            elif guid != ui_library:
                 continue
             body = SCRIPT.sub(f"m_Script: {{fileID: 11500000, guid: {SCRIPTS[int(file_id)]}, type: 3}}", body)
             body = re.sub(r"(?ms)^      m_Calls:.*?(?=^    m_TypeName:|^  \w|\Z)", "      m_Calls: []\n", body)

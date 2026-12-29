@@ -224,20 +224,24 @@ namespace ESportsClub.Simulation
             return -1;
         }
 
+        private bool TryGetLiveLink(Actor actor, Actor other, out LegacyCareerChessCombatStats.Link link)
+        {
+            link = default;
+            var combat = actor.Participant.Combat;
+            if (!HeroLinksEnabled || !actor.IsAlive || !other.IsAlive || actor == other || combat == null)
+                return false;
+            link = actor.Side == other.Side ? combat.Ally : combat.Enemy;
+            return link.Hero == other.Participant.HeroId;
+        }
+
         private float LinkBonus(Actor actor, int ability)
         {
             if (!HeroLinksEnabled || !actor.IsAlive)
                 return 0;
-            var combat = actor.Participant.Combat;
             float bonus = 0;
             foreach (var other in actors)
-            {
-                if (other == actor || !other.IsAlive)
-                    continue;
-                var link = actor.Side == other.Side ? combat.Ally : combat.Enemy;
-                if (link.Ability == ability && link.Hero == other.Participant.HeroId)
+                if (TryGetLiveLink(actor, other, out var link) && link.Ability == ability)
                     bonus += link.Value;
-            }
             return bonus;
         }
 

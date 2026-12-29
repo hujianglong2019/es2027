@@ -14,7 +14,7 @@ namespace ESportsClub.Simulation
             internal readonly Technique.ChangeKind Kind;
             internal readonly int Ability;
             internal readonly float Value;
-            internal int Turns;
+            internal int Turns, DisplayOrder;
 
             internal TechniqueBuff(Technique.ChangeKind kind, int ability, float value, int turns) =>
                 (Kind, Ability, Value, Turns) = (kind, ability, value, turns);
@@ -103,7 +103,7 @@ namespace ESportsClub.Simulation
         {
             if (!techniqueBuffs.TryGetValue(actor, out var buffs))
                 techniqueBuffs.Add(actor, buffs = new List<TechniqueBuff>());
-            buffs.Add(new TechniqueBuff(change.type, ability, value, change.duration));
+            buffs.Add(new TechniqueBuff(change.type, ability, value, change.duration) { DisplayOrder = ++effectDisplayOrder });
         }
 
         private float TechniqueAdjustedAbility(Actor actor, int ability, float baseValue)

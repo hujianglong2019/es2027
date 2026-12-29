@@ -79,7 +79,15 @@ namespace ESportsClub.Editor
             float armor = Stat(fight.Piece(2), 3);
             float pierce = Stat(fight.Piece(0), 5) + .08f;
             float power = Stat(fight.Piece(0), 1) * 2.5f; // Skill 401 uses B6 at zero stars.
-            Require(Mathf.Approximately(Read(fight, 2, 3), armor + 40) &&
+            bool HasLink(int index, int hero)
+            {
+                var visible = (IEnumerable)typeof(LegacyCareerChessBoard).GetMethod("InspectEffects", Instance)
+                    .Invoke(fight.Board, new object[] { index });
+                return visible.Cast<object>().Any(effect => effect.GetType().GetField("Item5").GetValue(effect).ToString() == "HeroLink" &&
+                    (int)effect.GetType().GetField("Item6").GetValue(effect) == hero);
+            }
+            Require(HasLink(2, 29) && HasLink(0, 5) &&
+                Mathf.Approximately(Read(fight, 2, 3), armor + 40) &&
                 Mathf.Approximately(Read(fight, 0, 5), pierce) && fight.Random.Floats == 0,
                 "Inspecting the two active hero links must not draw random numbers.");
             Require(fight.Board.TryAttack(target) && Mathf.Abs(fight.Board.LastAttack.Damage -
@@ -90,8 +98,8 @@ namespace ESportsClub.Editor
             fight.Health(3, 1);
             fight.Activate(0);
             Require(fight.Board.TryAttack(target) && fight.Board.LastAttack.Killed &&
-                Mathf.Approximately(Read(fight, 2, 3), armor),
-                "Killing hero 29 must immediately remove hero 14's armor bonus.");
+                Mathf.Approximately(Read(fight, 2, 3), armor) && !HasLink(2, 29) && HasLink(0, 5),
+                "Killing hero 29 must clear hero 14's armor and its marker without affecting the other side.");
 
             var linked = new Fixture(Player(4, 0), Player(15, 0), Player(26, 0, 1));
             var pair = linked.AdjacentPair(Vector2Int.right);

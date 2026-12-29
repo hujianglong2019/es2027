@@ -1,4 +1,4 @@
-"""Convert the six original WarChess particle families and their short audio cues.
+"""Convert the WarChess status strip, six particle families and their short audio cues.
 
 Pass the source project's Assets directory. With no --write this verifies all
 generated resources byte for byte against the indexed, unmodified sources.
@@ -7,6 +7,7 @@ import argparse
 import csv
 import hashlib
 import re
+import runpy
 from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parents[2]
@@ -99,6 +100,16 @@ def convert(assets):
     source = verified('Assets/Resources/Sim/MobaWarChess.prefab').read_text(encoding='utf-8-sig')
     blocks = {uid: (int(kind), text) for kind, uid, text in re.findall(
         r'(?ms)^--- !u!(\d+) &(\d+)\n(.*?)(?=^--- |\Z)', source)}
+    # The WarChess scene comes from an earlier uGUI assembly than the club panels.
+    panel = runpy.run_path(str(Path(__file__).with_name("convert_club_panels.py")))["convert"]
+    status = panel(source, "Canvas/WarChessUI/HeroHud/Item/buffers",
+                   ui_library="f70555f144d8491a825f0804e09c671c")
+    if status.count("  m_Name: buffer") != 5 or status.count("  m_Name: IconBg\n") != 4:
+        raise ValueError("Expected four original overhead status slots")
+    strip = DEST.parent / "hero_effects.prefab"
+    generated[strip] = norm(status.replace("m_RaycastTarget: 1", "m_RaycastTarget: 0"))
+    generated[meta(strip)] = generated_meta(strip.name)
+
     for name in EFFECTS:
         path = DEST / (name + '.prefab')
         generated[path] = prefab(blocks, name)
@@ -142,4 +153,4 @@ if __name__ == '__main__':
             target.write_bytes(expected)
         if target.read_bytes() != expected:
             raise ValueError(f'Stale resource {target}')
-    print(f'Verified {len(EFFECTS)} particle systems, {len(SOUNDS)} cues, {len(files)} files.')
+    print(f'Verified hero effects, {len(EFFECTS)} particle systems, {len(SOUNDS)} cues, {len(files)} files.')

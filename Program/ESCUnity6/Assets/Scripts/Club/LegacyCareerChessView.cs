@@ -17,7 +17,7 @@ using Combatants = ESportsClub.Club.LegacyPlayerCareerHeroCatalogView.Combatants
 
 namespace ESportsClub.Club
 {
-    internal sealed class LegacyCareerChessView
+    internal sealed partial class LegacyCareerChessView
     {
         internal static string AbilityLabel(int ability) =>
             ability switch
@@ -134,6 +134,9 @@ namespace ESportsClub.Club
             towerMarker = Object.Instantiate(actionTemplate, progress, false);
             towerMarker.name = "Career Chess Tower Gauge";
             var atlas = Resources.LoadAll<Sprite>("PlayerCareer/CareerUI2");
+            effectIcons = atlas.Where(sprite => sprite.name.StartsWith("buff_", StringComparison.Ordinal))
+                .ToDictionary(sprite => sprite.name);
+            effectStrip = Resources.Load<RectTransform>("PlayerCareer/Chess/hero_effects");
             towerIcons = new[] { atlas.Single(s => s.name == "icon_tower1"), atlas.Single(s => s.name == "icon_tower2") };
             foreach (var graphic in hud.GetComponentsInChildren<Graphic>(true))
                 graphic.raycastTarget = false;
@@ -825,6 +828,7 @@ namespace ESportsClub.Club
                     continue;
                 var piece = frame.Pieces[index];
                 PositionHealth(index);
+                RenderOverheadEffects(index);
                 float value = Mathf.Clamp01(piece.Health / piece.MaximumHealth);
                 healthFill[index].fillAmount = value;
                 healthFill[index].color = piece.Side == 0 ? new Color32(66, 158, 38, 255) : new Color32(196, 32, 0, 255);
@@ -1341,7 +1345,7 @@ namespace ESportsClub.Club
                     PreviewKind.Action => Localize("行动值 ", "Action ") + effect.Value.ToString("+0.##;-0.##;0"),
                     PreviewKind.Shift => Localize("尝试移至目标身边", "Try to move next to the target"),
                     PreviewKind.Push => Localize("有概率改变目标位置", "Chance to displace the target"),
-                    _ => Roster.DescribeEffect(effect.Modifier, effect.Ability, effect.Value).Item2
+                    _ => Roster.DescribeEffect(effect.Modifier, effect.Ability, effect.Value)
                 };
             }
 
@@ -1483,7 +1487,6 @@ namespace ESportsClub.Club
             private readonly RectTransform effectsPanel;
             private readonly RectTransform[] effectRows = new RectTransform[5];
             private readonly Text effectPageLabel;
-            private readonly Dictionary<string, Sprite> effectIcons;
             private int effectPage;
             private readonly Button[] members = new Button[10];
             private readonly Text heading, hero, stats, encounter, skills;
@@ -1567,8 +1570,6 @@ namespace ESportsClub.Club
                         Select(selectedIndex);
                     });
                 effectsPanel = Rect("Player Career Chess Effects", panel, new Vector2(.28f, .13f), new Vector2(.72f, .71f));
-                effectIcons = Resources.LoadAll<Sprite>("PlayerCareer/CareerUI2")
-                    .Where(sprite => sprite.name.StartsWith("buff_", StringComparison.Ordinal)).ToDictionary(sprite => sprite.name);
                 for (int i = 0; i < effectRows.Length; i++)
                 {
                     var row = (RectTransform)LegacyOpeningCareerMenu.Instantiate("PlayerCareer/Chess/battle_effect",
@@ -2069,13 +2070,9 @@ namespace ESportsClub.Club
             private void DrawEffect(Transform row, (EffectKind, int, float, int, EffectSource, int) effect)
             {
                 var (kind, ability, value, turns, source, threshold) = effect;
-                var (icon, description) = DescribeEffect(kind, ability, value);
-                row.Find("Icon").GetComponent<Image>().sprite = effectIcons["buff_" + icon];
-                bool negative = value < 0 || kind == EffectKind.MoveLock;
-                row.Find("IconBg").GetComponent<Image>().color = negative ?
-                    new Color32(50, 31, 33, 255) : new Color32(37, 54, 46, 255);
-                row.Find("IconBg/Kuang").GetComponent<Image>().color = negative ?
-                    new Color32(230, 36, 66, 255) : new Color32(53, 224, 131, 255);
+                string description = DescribeEffect(kind, ability, value);
+                view.PaintEffect(row.Find("Icon").GetComponent<Image>(), row.Find("IconBg").GetComponent<Image>(),
+                    row.Find("IconBg/Kuang").GetComponent<Image>(), kind, ability, value);
                 if (source == EffectSource.Gold && ability == 0)
                     description += Localize("（升级或重置生命时更新）", " (on level-up or HP reset)");
                 row.Find("Desc").GetComponent<Text>().text = description;
@@ -2084,30 +2081,27 @@ namespace ESportsClub.Club
                     EffectSource.Level => Localize($"{threshold} 级", $"Lv. {threshold}"),
                     EffectSource.Gold => Localize($"{threshold} 金币", $"{threshold} gold"),
                     EffectSource.Passive => Localize("被动技巧", "Passive skill"),
+                    EffectSource.HeroLink => Localize("英雄搭配", "Hero link"),
                     _ => Localize($"剩余 {turns} 回合", turns == 1 ? "1 turn left" : $"{turns} turns left")
                 };
             }
 
-            internal static (string, string) DescribeEffect(EffectKind kind, int ability, float value)
+            internal static string DescribeEffect(EffectKind kind, int ability, float value)
             {
                 string amount = value.ToString("0.##");
                 string percent = value.ToString("+0.##%;-0.##%;0%");
                 switch (kind)
                 {
-                    case EffectKind.ActionReset: return ("qita", Localize($"回合结束行动值设为 {amount}", $"End-of-turn action set to {amount}"));
-                    case EffectKind.MoveLock: return ("move", Localize("无法移动", "Cannot move"));
-                    case EffectKind.Shield: return ("hp", Localize($"通用护盾 {amount}", $"Universal shield {amount}"));
-                    case EffectKind.PhysicalShield: return ("hp", Localize($"物理护盾 {amount}", $"Physical shield {amount}"));
-                    case EffectKind.MagicShield: return ("hp", Localize($"魔法护盾 {amount}", $"Magic shield {amount}"));
-                    case EffectKind.Speed: return ("move", Localize($"行动速度修正 {percent}", $"Action speed modifier {percent}"));
+                    case EffectKind.ActionReset: return Localize($"回合结束行动值设为 {amount}", $"End-of-turn action set to {amount}");
+                    case EffectKind.MoveLock: return Localize("无法移动", "Cannot move");
+                    case EffectKind.Shield: return Localize($"通用护盾 {amount}", $"Universal shield {amount}");
+                    case EffectKind.PhysicalShield: return Localize($"物理护盾 {amount}", $"Physical shield {amount}");
+                    case EffectKind.MagicShield: return Localize($"魔法护盾 {amount}", $"Magic shield {amount}");
+                    case EffectKind.Speed: return Localize($"行动速度修正 {percent}", $"Action speed modifier {percent}");
                 }
-                string icon = ability switch
-                {
-                    0 => "hp", 1 => "wg", 2 => "mg", 3 => "wk", 4 => "mk", 5 => "wc", 6 => "mc", _ => "qita"
-                };
-                return (icon, kind == EffectKind.AttributeScale
+                return kind == EffectKind.AttributeScale
                     ? AbilityLabel(ability) + " " + percent
-                    : Bonus(ability, value));
+                    : Bonus(ability, value);
             }
 
             private void ShowHero(LegacyCareerChessPiece piece, float earned)

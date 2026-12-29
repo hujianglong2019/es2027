@@ -95,7 +95,7 @@ namespace ESportsClub.Simulation
             internal readonly int Ability;
             internal readonly float Value, SpeedMultiplier;
             internal readonly TalentBuffKind Kind;
-            internal int Turns = 2;
+            internal int Turns = 2, DisplayOrder;
             internal float Shield;
 
             internal TalentBuff(int ability = -1, float value = 0, float speedMultiplier = 0, TalentBuffKind kind = TalentBuffKind.Attribute) =>
@@ -464,39 +464,59 @@ namespace ESportsClub.Simulation
         // LaunchSkill samples each effect and each recipient even when the authored chance is 100%.
         private bool TalentSucceeded() => LegacyCareerChessTerrain.Roll(random, 0f, 1f) <= 1f;
 
-        internal enum EffectSource { Temporary, Level, Gold, Passive }
+        internal enum EffectSource { Temporary, Level, Gold, Passive, HeroLink }
 
         // Copy values only. Inspecting a paused encounter must never advance or consume a buff.
-        internal List<(TalentBuffKind Kind, int Ability, float Value, int Turns, EffectSource Source, int Threshold)> InspectEffects(int index)
+        // Talent buffs and learned techniques have different lifetimes. Preserve their original
+        // insertion order for the four HUD slots, without changing resolution or replay inputs.
+        private int effectDisplayOrder;
+
+        internal void CollectBattleEffects(int index,
+            List<(TalentBuffKind Kind, int Ability, float Value, int Turns, EffectSource Source, int Threshold)> effects)
         {
+            effects.Clear();
             var actor = actors[index];
-            var effects = new List<(TalentBuffKind, int, float, int, EffectSource, int)>();
-            void Temporary(TalentBuffKind kind, int ability, float value, int turns) =>
-                effects.Add((kind, ability, value, turns, EffectSource.Temporary, 0));
+            if (!actor.IsAlive)
+                return;
             if (actor.ResetTurns > 0)
-                Temporary(TalentBuffKind.ActionReset, -1, actor.ResetValue, actor.ResetTurns);
-            if (techniqueBuffs.TryGetValue(actor, out var techniques))
-                foreach (var buff in techniques)
+                effects.Add((TalentBuffKind.ActionReset, -1, actor.ResetValue, actor.ResetTurns, EffectSource.Temporary, 0));
+            if (HeroLinksEnabled)
+                foreach (var other in actors)
+                    if (TryGetLiveLink(actor, other, out var link))
+                        effects.Add((TalentBuffKind.Attribute, link.Ability, link.Value, -1, EffectSource.HeroLink, link.Hero));
+
+            techniqueBuffs.TryGetValue(actor, out var techniques);
+            talentBuffs.TryGetValue(actor, out var talents);
+            int i = 0, j = 0, count = techniques?.Count ?? 0, total = talents?.Count ?? 0;
+            while (i < count || j < total)
+            {
+                if (j == total || i < count && techniques[i].DisplayOrder < talents[j].DisplayOrder)
                 {
+                    var buff = techniques[i++];
                     var kind = buff.Kind switch
                     {
                         Technique.ChangeKind.ResetAction => TalentBuffKind.ActionReset,
                         Technique.ChangeKind.FlatAttribute => TalentBuffKind.Attribute,
                         _ => TalentBuffKind.AttributeScale
                     };
-                    Temporary(kind, buff.Ability, buff.Value, buff.Turns);
+                    effects.Add((kind, buff.Ability, buff.Value, buff.Turns, EffectSource.Temporary, 0));
                 }
-            if (talentBuffs.TryGetValue(actor, out var talents))
-                foreach (var buff in talents)
+                else
                 {
-                    if (buff.SpeedMultiplier != 0)
-                        Temporary(TalentBuffKind.Speed, -1, buff.SpeedMultiplier, buff.Turns);
-                    else
-                    {
-                        bool shield = buff.Kind is TalentBuffKind.Shield or TalentBuffKind.PhysicalShield or TalentBuffKind.MagicShield;
-                        Temporary(buff.Kind, buff.Ability, shield ? buff.Shield : buff.Value, buff.Turns);
-                    }
+                    var buff = talents[j++];
+                    var kind = buff.SpeedMultiplier != 0 ? TalentBuffKind.Speed : buff.Kind;
+                    bool shield = kind is TalentBuffKind.Shield or TalentBuffKind.PhysicalShield or TalentBuffKind.MagicShield;
+                    float value = shield ? buff.Shield : kind == TalentBuffKind.Speed ? buff.SpeedMultiplier : buff.Value;
+                    effects.Add((kind, buff.Ability, value, buff.Turns, EffectSource.Temporary, 0));
                 }
+            }
+        }
+
+        internal List<(TalentBuffKind Kind, int Ability, float Value, int Turns, EffectSource Source, int Threshold)> InspectEffects(int index)
+        {
+            var actor = actors[index];
+            var effects = new List<(TalentBuffKind, int, float, int, EffectSource, int)>();
+            CollectBattleEffects(index, effects);
             var combat = actor.Participant.Combat;
             if (combat == null)
                 return effects;
@@ -525,6 +545,7 @@ namespace ESportsClub.Simulation
                 talentBuffs.Add(actor, buffs = new List<TalentBuff>());
             if (buff.SpeedMultiplier != 0)
                 UpdateTalentActionSpeed(actor, buffs);
+            buff.DisplayOrder = ++effectDisplayOrder;
             buffs.Add(buff);
         }
 

@@ -46,9 +46,9 @@ namespace ESportsClub.Club
                 return new LegacyCareerChessParticipant(member, hero, slot, duties, stars, 0, awareness, judgement,
                     30 + judgement / 5, combat.MoveRange, combat.MaximumHealth, manual, combat, talent, 50);
             }
-            LegacyCareerChessEventInput Gank(bool manual, bool skip = false)
+            LegacyCareerChessEventInput Gank(bool manual, bool skip = false, uint ability = 30001)
             {
-                uint talent = manual ? 30001u : 0;
+                uint talent = manual ? ability : 0;
                 var blue = new[]
                 {
                     Player(1, 23, 3, 201, 0, 4, 6, 5, 4, new[] { 0, 0, 9, 100, 0, 1 }, manual, talent),
@@ -148,6 +148,7 @@ namespace ESportsClub.Club
             yield return null;
             require(board.Capture().ActivePiece.Location == active.Location && hero.position == origin,
                 "Undo left the portrait in motion.");
+            int caster = board.Capture().ActiveIndex;
             press("Player Career Chess Talent");
             yield return null;
             press("Player Career Chess Current Hero");
@@ -176,10 +177,67 @@ namespace ESportsClub.Club
             bool Floating() => GetComponentsInChildren<Text>().Any(t => t.name == "Career Chess Floating Result" &&
                 t.GetComponent<CanvasGroup>().alpha > .1f && !string.IsNullOrEmpty(t.text));
             require(Floating(), "Missing the cast caption.");
+            void CheckMarkers(int index, string expected = null)
+            {
+                Canvas.ForceUpdateCanvases();
+                var bar = GameObject.Find($"Career Chess Health {index}").transform;
+                var strip = bar.Find("buffers");
+                var current = board.InspectEffects(index).Where(effect => effect.Source is
+                    LegacyCareerChessBoard.EffectSource.Temporary or LegacyCareerChessBoard.EffectSource.HeroLink).Take(4).ToArray();
+                require((strip != null && strip.gameObject.activeInHierarchy) == (current.Length != 0),
+                    "Show only current combat effects above the unit.");
+                if (current.Length == 0)
+                    return;
+                var cells = strip.Cast<Transform>().Where(item => item.gameObject.activeInHierarchy).ToArray();
+                require(cells.Length == current.Length && strip.childCount == 4 &&
+                    cells.All(cell => cell.Find("Icon").GetComponent<Image>().sprite != null) &&
+                    strip.GetComponentsInChildren<Graphic>(true).All(graphic => !graphic.raycastTarget),
+                    "Restore the four non-blocking status slots.");
+                if (expected != null)
+                    require(cells.Any(cell => cell.Find("Icon").GetComponent<Image>().sprite.name == expected),
+                        "Missing battle status " + expected);
+                var healthValue = bar.Find($"Career Chess Health Value {index}");
+                var a = RectTransformUtility.CalculateRelativeRectTransformBounds(bar, healthValue);
+                var b = RectTransformUtility.CalculateRelativeRectTransformBounds(bar, strip);
+                require(a.min.y >= b.max.y, "Health text overlaps battle icons.");
+            }
             foreach (var item in WaitForScreen(snapshot("ChessTalent"))) yield return item;
+            CheckMarkers(caster, "buff_wk");
             view.Hide();
             Show(board);
             require(Silent() && !Floating(), "Resuming replayed the last talent.");
+            CheckMarkers(caster, "buff_wk");
+
+            board = new LegacyCareerChessBoard(new Random(1729), Gank(true, ability: 30002));
+            Show(board);
+            while (board.Capture().ActivePiece == null) yield return null;
+            yield return null;
+            caster = board.Capture().ActiveIndex;
+            CheckMarkers(caster);
+            press("Player Career Chess Talent");
+            yield return null;
+            var self = board.Capture().ActivePiece.Location;
+            require(board.GetLegalTalentTargets().Contains(self), "The shield must be usable on the caster.");
+            Tap(self);
+            yield return null;
+            bool Shielded() => board.InspectEffects(caster).Any(impact =>
+                impact.Kind == LegacyCareerChessBoard.TalentBuffKind.MagicShield && impact.Value > 0);
+            require(Shielded(), "The caster must have a magic shield.");
+            CheckMarkers(caster, "buff_hp");
+            foreach (var item in WaitForScreen(snapshot("ChessShield"))) yield return item;
+            view.Hide();
+            for (int tick = 0; tick < 1000 && !board.IsComplete && Shielded(); tick++)
+            {
+                if (board.Capture().ActivePiece != null)
+                    board.EndTurn();
+                else
+                    board.Advance(.25f);
+            }
+            require(!Shielded() && !board.IsComplete, "Expire the temporary shield by advancing turns.");
+            Show(board);
+            yield return null;
+            CheckMarkers(caster);
+            foreach (var item in WaitForScreen(snapshot("ChessExpired"))) yield return item;
 
             board = new LegacyCareerChessBoard(new Random(1729), Gank(false));
             Show(board);
