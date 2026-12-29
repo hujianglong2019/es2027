@@ -1,4 +1,11 @@
 # 12 月 30 日 Win64 阶段试玩
+## 01:59 版
+
+[直接启动](../Program/ESCUnity6/Builds/Preview-20261230-0159/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261230-0159/ESportsClub-Preview-20261230-0159-Win64.zip) · [验收证据](unity6-dec30-0159.sha256)
+
+- 代码 `26545d9`，常规包、隔离 Win64 和人员专项初轮使用同一份源文件清单 `d357fd3d0a5ceb69`。增加职员编辑与资料、任务、城市招聘、招聘信和报价、必须回复提示及商务页面修订。
+- 同源隔离运行 27 项，1,051 次指针操作、319 张图。包含 B6、F2 的 15 段，4 个市场入口及教练和分析师资料、两种招聘、伤病与商务的 8 个补充流程。常规 ZIP 共 149 个文件，校验 CRC，干净解压后逐文件比对。ZIP 的 SHA-256 为 `175186b6433f30b76786616f9a96a824a9b749aa2e0befa44ad002e07c7811d6`。
+- 已知在 1080p 的职员侧栏，训练能力、训练计划、团建及考察能力标题可能空白，建议本包先用 720p。修复 `29dd448` 在 [16 组实机复测](unity6-staff-profiles.md)未再出现，本包未包含该修复。发行平台、正式产品存档目录运行、听音和最终同版综合验收不在以上结论内。
 ## 00:40 版
 
 [直接启动](../Program/ESCUnity6/Builds/Preview-20261230-0040/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261230-0040/ESportsClub-Preview-20261230-0040-Win64.zip) · [验收证据](unity6-dec30-0040.sha256)
