@@ -109,6 +109,137 @@ namespace ESportsClub.Club
             Debug.Log("Standalone consecutive cup claims passed: paid twice, 58000 cash and 20 points after reload.");
         }
 
+        private IEnumerator InspectTransferMarket(string phase, Action<string> press, Func<string, Button> button,
+            Func<string, string> snapshot, Action<bool, string> require)
+        {
+            var game = phase == "FpsMarket" ? LegacyOpeningConfig.Game.FPS : LegacyOpeningConfig.Game.MOBA;
+            var config = LegacyOpeningConfig.Load("CHN", game, 2, LegacyOpeningConfig.Finance.Normal);
+            var club = new LegacyOpeningLeague.ClubIdentity("Season Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+            var source = new LegacyOpeningLeague(config, club, gameSeed: 1729, unitySeed: 1729);
+            source.SelectLeague(config.LeagueId);
+            source.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
+            source.ConfirmTeam();
+            string path = Path.Combine(Application.persistentDataPath, $"legacy-opening.{Guid.NewGuid():N}.json");
+            File.WriteAllText(path, JsonUtility.ToJson(source.CaptureCheckpoint(source.OpeningDate)));
+            while (button("Enter Career Game") == null) yield return null;
+            yield return null;
+            press("Enter Career Game");
+            yield return null;
+            press("Open Career Manager Mode");
+            yield return null;
+            press("Continue Latest Career");
+            yield return null;
+            while (loadingProfile) yield return null;
+            require(home != null && league != null && save != null && league.GameType == game, "Load the transfer test club.");
+            if (button("Close Mailbox") != null) press("Close Mailbox");
+            yield return null;
+            long cash = league.Balance;
+            var day = home.CurrentDate;
+            var market = league.ContractMarket;
+            int points = league.CupPoints;
+            IEnumerable Capture(string stage)
+            {
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                foreach (var step in WaitForScreen(snapshot(phase + stage))) yield return step;
+            }
+
+            Button Row(string name) => home.GetComponentsInChildren<Button>().First(b => b.name == name);
+            string PlayerName() => Row("Contract Candidate").transform.Find("nickName").GetComponent<Text>().text;
+            ClickStandalone(home.GetComponentsInChildren<LegacyOpeningHomeNav>()
+                .Single(n => n.name == "scouting").GetComponentInChildren<Button>());
+            yield return null;
+            require(button("Close Scouting") == null && button("Browse Rival Clubs") != null,
+                "The scouting icon must enter the original free market directly.");
+            foreach (var step in Capture("Free")) yield return step;
+            require(button("Market Scout Search") != null &&
+                home.GetComponentsInChildren<Button>().Count(b => b.name == "Free Agent") == 5, "The initial free player pool and analyst desk.");
+            press("Sort Free Agent age");
+            yield return null;
+            ClickStandalone(Row("Negotiate Free Agent"));
+            foreach (var step in Capture("Terms")) yield return step;
+            require(!button("Confirm Free Agent Signing").IsInteractable(), "An unopened offer cannot be signed.");
+            press("Free Market Tab");
+            foreach (var step in Capture("FreeAgain")) yield return step;
+            press("Open Listed Transfers");
+            foreach (var step in Capture("Listed")) yield return step;
+            string name = PlayerName();
+            var first = market.Listings(day).First().Player;
+            require(name == first.Draft.PlayerIdentity.Nickname, "The first offer must match the displayed name.");
+            press("Market Conditions");
+            foreach (var step in Capture("Conditions")) yield return step;
+            press("Choose Market Age");
+            foreach (var step in Capture("AgeRule")) yield return step;
+            require(market.CaptureFilters().Length == 0 && home.GetComponentsInChildren<InputField>()
+                .Any(input => input.text == "20"), "Draft age should not replace the current filter before Search.");
+            press("Market Abilities");
+            foreach (var step in Capture("Abilities")) yield return step;
+            press("Choose Ability 0");
+            yield return null;
+            press("Move Market Rule Up 1");
+            foreach (var step in Capture("Reordered")) yield return step;
+            press("Delete Market Rule 0");
+            yield return null;
+            press("Search Market Rules");
+            foreach (var step in Capture("Searched")) yield return step;
+            var filters = market.CaptureFilters();
+            require(filters.Length == 1 && filters[0].First == 20 &&
+                filters[0].Kind == LegacyOpeningContractMarket.FilterKind.Age &&
+                filters[0].Compare == LegacyOpeningContractMarket.Comparison.AtLeast &&
+                home.GetComponentsInChildren<Button>().Where(b => b.name == "Contract Candidate").All(b =>
+                    int.Parse(b.transform.Find("Age").GetComponent<Text>().text) >= 20), "Only players meeting the age rule.");
+            press("Open Listed Transfer Filters");
+            foreach (var step in Capture("Editor")) yield return step;
+            press("Cancel Listed Transfer Filters");
+            yield return null;
+            press("Reset Market Rules");
+            yield return null;
+            require(market.CaptureFilters().Length == 0 && PlayerName() == name, "Reset must restore the original player order.");
+            ClickStandalone(Row("Follow Listed Player"));
+            yield return null;
+            press("Toggle Followed Listings");
+            foreach (var step in Capture("Favourite")) yield return step;
+            require(market.IsFollowed(first.Id) && PlayerName() == name, "The favourite must match the first offer.");
+            press("All Transfer Players");
+            foreach (var step in Capture("All")) yield return step;
+            var all = market.Listings(day).Concat(market.DirectOffers(day)).ToArray();
+            require(all.Select(q => q.Player.Id).Distinct().Count() == all.Length &&
+                home.GetComponentsInChildren<Text>().Single(t => t.name == "Listed Transfer Filter Result").text.Contains(all.Length.ToString()),
+                "Each available player must appear once in the combined market.");
+            press("Sort Listings Age");
+            foreach (var step in Capture("Age")) yield return step;
+            press("Next Contract Page");
+            foreach (var step in Capture("Page2")) yield return step;
+            name = PlayerName();
+            ClickStandalone(Row("Contract Candidate"));
+            foreach (var step in Capture("Profile")) yield return step;
+            require(home.GetComponentsInChildren<Text>().Single(t => t.name == "Listed Name").text == name,
+                "Sorted profile must belong to the player clicked.");
+            press("Back To Listing");
+            foreach (var step in Capture("Quote")) yield return step;
+            press("Close Contract Market");
+            foreach (var step in Capture("ListReturn")) yield return step;
+            require(PlayerName() == name && home.GetComponentsInChildren<Text>()
+                .Single(t => t.name == "Transfer List Page").text.StartsWith("2 / "),
+                "A quote must return to the same page, order and market scope.");
+            press("Unlisted Players Tab");
+            foreach (var step in Capture("Unlisted")) yield return step;
+            press("Dismiss Contract Market");
+            yield return null;
+            require(button("Open Listed Transfers") != null && league.Balance == cash && league.CupPoints == points &&
+                home.CurrentDate == day, "Close without advancing or paying for an unconfirmed offer.");
+            press("Browse Rival Clubs");
+            foreach (var step in Capture("Rivals")) yield return step;
+            press("Open Free Market");
+            yield return null;
+            press("Dismiss Free Market");
+            yield return null;
+            press("Close Scouting");
+            yield return null;
+            require(home.CheckCurrentPage == "Home" && button("Dismiss Free Market") == null,
+                "The rival club route must release both windows.");
+        }
+
         private IEnumerator InspectClubHistory(Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
@@ -226,6 +357,12 @@ namespace ESportsClub.Club
             Navigate("scouting");
             yield return null;
             State("Scouting", true, false);
+            press("Open Transfer History");
+            yield return null;
+            State("Scouting", false, false);
+            press("Close Transfer History");
+            yield return null;
+            State("Scouting", true, false);
             Navigate("scouting");
             yield return null;
             State("Scouting", true, false);
@@ -234,7 +371,8 @@ namespace ESportsClub.Club
             State("Home", false, true);
             ClickStandalone(next);
             yield return null;
-            press("Close Scouting");
+            State("Scouting", true, false);
+            press("Dismiss Free Market");
             yield return null;
             State("Home", false, false);
             void Top(string name) => ClickStandalone(home.transform.Find(name).GetComponent<Button>());

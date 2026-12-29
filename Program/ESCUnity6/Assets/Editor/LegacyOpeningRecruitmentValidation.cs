@@ -34,7 +34,6 @@ namespace ESportsClub.Editor
             {
                 home.Show(league);
                 ButtonByName(home, "scouting").onClick.Invoke();
-                ButtonByName(home, "Open Free Market").onClick.Invoke();
                 Check(home.GetComponentsInChildren<Button>().Count(button => button.name == "Free Agent") == 5, "home navigation opens the five scouted special players.");
                 var model = Read(league, "Recruitment");
                 var firstFive = ((IEnumerable)Invoke(model, "Market", date)).Cast<object>().ToArray();
@@ -44,6 +43,7 @@ namespace ESportsClub.Editor
                     .Select(item => (int)Read(item, "Sequence")).ToArray();
                 Check(oldCandidates.SequenceEqual(Enumerable.Range(0, 5)), "old saves deterministically open the same market.");
 
+                Click(home, "Free Agent");
                 Click(home, "Next Clause 3");
                 var feeText = home.GetComponentsInChildren<Text>().Single(label => label.name == "Contract Value 3").text;
                 long fee = long.Parse(feeText.TrimStart('$'), NumberStyles.Number, CultureInfo.InvariantCulture);
@@ -90,7 +90,7 @@ namespace ESportsClub.Editor
                     "the next day replenishes special players but blocks signings into a full roster.");
                 Invoke(home, "Show", league, next);
                 Click(home, "scouting");
-                Click(home, "Open Free Market");
+                Click(home, "Free Agent");
                 var submit = ButtonByName(home, "Submit Free Agent Offer");
                 Check(!submit.IsInteractable() && submit.GetComponentInChildren<Text>().text.Contains("10") &&
                     !ButtonByName(home, "Confirm Free Agent Signing").IsInteractable(),

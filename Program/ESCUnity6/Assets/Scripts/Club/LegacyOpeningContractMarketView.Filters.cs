@@ -377,6 +377,14 @@ namespace ESportsClub.Club
             _ => Array.Empty<(string, string)>()
         };
 
+        private string[] RegionsFor(string code, string selected)
+        {
+            var configured = league.IdentityEditConfig.Nations.FirstOrDefault(item => item.Code == code)?.Regions;
+            var identities = FilterIdentities()
+                .Where(player => player.Nation == code).Select(player => player.Region?.Trim());
+            return (configured ?? Array.Empty<string>()).Concat(identities).Append(selected)
+                .Where(region => !string.IsNullOrWhiteSpace(region)).Distinct().ToArray();
+        }
         private void SetRegions(string selected)
         {
             bool nation = (FilterKind)filterKind.value == FilterKind.Nation && editorOptions.Length > 0;
@@ -384,11 +392,7 @@ namespace ESportsClub.Club
             if (!nation)
                 return;
             string code = editorOptions[filterOption.value].Key;
-            var configured = league.IdentityEditConfig.Nations.FirstOrDefault(item => item.Code == code)?.Regions;
-            var identities = FilterIdentities()
-                .Where(player => player.Nation == code).Select(player => player.Region?.Trim());
-            regionKeys = (configured ?? Array.Empty<string>()).Concat(identities).Append(selected)
-                .Where(region => !string.IsNullOrWhiteSpace(region)).Distinct().ToArray();
+            regionKeys = RegionsFor(code, selected);
             var labels = regionKeys.Select(region => LegacyRegionLabels.Display(code, region));
             SetDropdown(filterRegion, labels.Prepend(Localize("全部地区", "All regions")),
                 Array.IndexOf(regionKeys, selected) + 1);
@@ -572,6 +576,7 @@ namespace ESportsClub.Club
         {
             if (!filterDialog.gameObject.activeInHierarchy)
                 return;
+            pendingRules = null;
             var market = league.ContractMarket;
             market.RestoreFilters(draftFilters);
             if (renewing)

@@ -48,6 +48,7 @@ SCRIPTS = {
     708705254: "5f7201a12d95ffc409449d95f23cf332",  # Text
     1392445389: "4e29b1a8efbd4b44bb3f3716e73f07ff",  # Button
     -146154839: "3312d7739989d2b4e91e6319e9a96d76",  # RectMask2D
+    575553740: "d199490a83bb2b844b9695cbf13b01ef",  # InputField
     853051423: "0d0b652f32a2cc243917e4028fa0f046",  # Dropdown
     -1200242548: "31a19414c41e5ae4aae2af33fee712f6",  # Mask
     1367256648: "1aa08ab6e0800fa44ae55d278d1423e3",  # ScrollRect
@@ -172,20 +173,27 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("assets", type=Path)
     parser.add_argument("--write", action="store_true")
-    parser.add_argument("--cup-mail", action="store_true", help="Only extract original cup mail screens")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--markets", action="store_true", help="Only extract the two original transfer market views")
+    group.add_argument("--cup-mail", action="store_true", help="Only extract original cup mail screens")
     args = parser.parse_args()
     app = Path(__file__).resolve().parents[2]
     dest = app / "Assets/Resources/UI/Club"
     with (app / "Migration/ArtAssetIndex.csv").open(encoding="utf-8-sig", newline="") as fp:
         index = {row["file_name"]: row for row in csv.DictReader(fp) if row["kind"] == "prefab"}
     converted = cup_mail(args.assets, index, dest) if args.cup_mail else {}
-    for name, target in (() if args.cup_mail else PANELS.items()):
+    for name, target in (() if args.cup_mail else (("UITransfers", ""),) if args.markets else PANELS.items()):
         row = index[name + ".prefab"]
         source = args.assets / "Resources" / (row["legacy_resources_key"] + ".prefab")
         data = source.read_bytes()
         if sha256(data).hexdigest() != row["sha256"].lower():
             raise ValueError(f"Unexpected original revision of {name}")
-        data = convert(data.decode("utf-8-sig").replace("\r\n", "\n"),
+        source_text = data.decode("utf-8-sig").replace("\r\n", "\n")
+        if args.markets:
+            for tree, output in (("PlayerMarket", "player_market"), ("FreeMarket", "free_market")):
+                converted[dest / (output + ".prefab")] = convert(source_text, tree)
+            continue
+        data = convert(source_text,
                        {"UITransfers": "Task", "UITeam": "Home"}.get(name),
                        # The detail card has its own converted prefab and the guide uses live targets.
                        ("detail", "Tutorial") if name == "UICalendar" else ())

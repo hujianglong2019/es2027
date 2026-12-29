@@ -129,9 +129,15 @@ namespace ESportsClub.Club
             directTab = LegacyOpeningCareerMenu.Bind(marketTabs, "1 (4)", "Unlisted Players Tab", () => SwitchOffers(true));
             historyTab = LegacyOpeningCareerMenu.Bind(marketTabs, "1 (3)", "Open Listed Transfer History", OpenHistory);
             MarketProfile.FitLabels(panel);
-            var body = Rect("Contract Market Content", panel, 0, 0, 1, .93f);
+            var body = marketBody = Rect("Contract Market Content", panel, 0, 0, 1, .93f);
             heading = Label("Contract Market Heading", body, "", 27, 0.025f, 0.90f, 0.70f, 0.985f);
-            backLabel = Button("Close Contract Market", body, "返回市场", Return, 0.87f, 0.9f, 0.975f, 0.96f)
+            backLabel = Button("Close Contract Market", body, "返回市场", () =>
+            {
+                if (HasMarketList)
+                    Select(null, null);
+                else
+                    Return();
+            }, 0.87f, 0.9f, 0.975f, 0.96f)
                 .GetComponentInChildren<Text>(true);
             filterButton = Button("Open Listed Transfer Filters", body, "筛选", OpenFilters, 0.705f, 0.9f, 0.85f, 0.96f);
             filterStatus = Label("Listed Transfer Filter Result", body, "", 15, 0.025f, 0.008f, 0.235f, 0.056f);
@@ -287,7 +293,9 @@ namespace ESportsClub.Club
             order = ListingOrder.Default;
             descending = false;
             followedOnly = false;
-            directOffers = false;
+            pendingRules = null;
+            directOffers = includeUnlisted = false;
+            purchasedPlayer = null;
             scoutedListing = null;
             panel.Find("Title/Text").GetComponent<Text>().text = renew ? Localize("合同续约", "Renewals") : Localize("转会中心", "Transfers");
             marketTabs.gameObject.SetActive(!renew);
@@ -298,7 +306,7 @@ namespace ESportsClub.Club
             tasksTab.GetComponentInChildren<Text>(true).text = Localize("分析师任务", "Analyst tasks");
             listedTab.GetComponentInChildren<Text>(true).text = Localize("挂牌转会", "Listed players");
             directTab.gameObject.SetActive(!renew);
-            directTab.GetComponentInChildren<Text>(true).text = Localize("未挂牌转会", "Unlisted players");
+            directTab.GetComponentInChildren<Text>(true).text = Localize("未挂牌转会", "Unlisted");
             historyTab.GetComponentInChildren<Text>(true).text = Localize("转会历史", "Transfer history");
             filterStatus.gameObject.SetActive(!renew);
             directListing = false;
@@ -310,8 +318,7 @@ namespace ESportsClub.Club
             Select(null, null);
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);
-            var size = root.rect.size;
-            panel.localScale = Vector3.one * (size.x > 0 && size.y > 0 ? Mathf.Min(1, size.x / 1120, size.y / 810) : 1);
+            ResizeMarket(InMarketList);
             if (!renew)
                 HighlightOffers();
         }
@@ -340,13 +347,14 @@ namespace ESportsClub.Club
         internal void SwitchOffers(bool direct)
         {
             if (renewing || !panel.gameObject.activeInHierarchy ||
-                directOffers == direct && scoutedListing == null && !followedOnly)
+                directOffers == direct && !includeUnlisted && scoutedListing == null && !followedOnly && listing == null)
                 return;
             ShowOffers(direct, false);
         }
 
-        private void ShowOffers(bool direct, bool followed)
+        private void ShowOffers(bool direct, bool followed, bool all = false)
         {
+            includeUnlisted = all;
             var market = league.ContractMarket;
             var quote = listing;
             bool locate = quote != null && (followed ? market.IsFollowed(quote.Player.Id) : quote.Direct == direct);
@@ -1305,8 +1313,9 @@ namespace ESportsClub.Club
             }
         }
 
-        private void Select(Member player, Listing row)
+        private void Select(Member player, Listing row, Member signing = null)
         {
+            purchasedPlayer = signing;
             member = player;
             listing = row;
             purchaseSlot = -1;
@@ -1351,13 +1360,8 @@ namespace ESportsClub.Club
             {
                 int index = (int)field;
                 float left = index % 5 * .2f, top = 1f - index / 5 * .5f;
-                var button = Button("Sort Listings " + field, sortHeader, "", () =>
-                {
-                    descending = field != ListingOrder.Default && order == field && !descending;
-                    order = field;
-                    page = 0;
-                    RefreshCandidates(Array.Empty<Member>(), listing != null);
-                }, left, top - .46f, left + .194f, top);
+                var button = Button("Sort Listings " + field, sortHeader, "", () => SortOffers(field),
+                    left, top - .46f, left + .194f, top);
                 var icon = Rect("Direction", button.transform, .80f, .26f, .98f, .74f).gameObject.AddComponent<Image>();
                 icon.sprite = arrow;
                 icon.preserveAspect = true;
@@ -1413,7 +1417,7 @@ namespace ESportsClub.Club
         {
             var market = league.ContractMarket;
             // DirectOffers excludes every live listing. Keep both quote objects intact for CurrentOffer.
-            if (followedOnly)
+            if (followedOnly || includeUnlisted)
                 return market.Listings(date).Concat(market.DirectOffers(date));
             return directOffers ? market.DirectOffers(date) : market.Listings(date);
         }
@@ -1522,6 +1526,12 @@ namespace ESportsClub.Club
             if (scoutedListing != null)
                 filterStatus.text = Localize("球探选定 · 未套用筛选", "Scouted player · Filters not applied");
             Clear(entries);
+            DisplayMarket(InMarketList);
+            if (InMarketList)
+            {
+                DrawMarket(rows);
+                return rows.Length;
+            }
             var starters = renewing ? league.PlayerTeam.Members.ToArray() : null;
             // Give smaller squads room for both the contract status and the active sort value.
             float step = renewing ? 1f / Math.Clamp(rows.Length, 7, PageSize) : 1f / PageSize;
@@ -1631,7 +1641,6 @@ namespace ESportsClub.Club
                     $"\n{name} · Primary role: {position} · Min. stars: {target.Stars} · Players: {target.Have}/{target.Required}");
             }
 
-            purchasedPlayer = null;
             startPurchase.gameObject.SetActive(false);
             compareListed.gameObject.SetActive(!renewing && member != null);
             compareListed.GetComponentInChildren<Text>(true).text = Localize("资料与对比", "View & compare");
@@ -2022,14 +2031,14 @@ namespace ESportsClub.Club
                 int assignedSlot = Array.FindIndex(league.PlayerTeam.Members.ToArray(), player => player.Id == id);
                 bool starts = assignedSlot >= 0;
                 scoutedListing = null;
-                Select(null, null);
+                // Keep the payment receipt visible when the last matching offer disappears.
+                Select(null, null, signing);
                 string paid = Money(balance - league.Balance);
                 string remaining = Money(league.Balance);
                 int spent = points - league.CupPoints;
                 costs.text = Localize($"已付转会费 {paid} · 余额 {remaining}\n杯赛积分 · 已用 {spent} · 剩余 {league.CupPoints}",
                     $"Transfer fee paid: {paid} · Balance: {remaining}\nCup points spent: {spent} · Remaining: {league.CupPoints}");
                 details.text = name;
-                purchasedPlayer = signing;
                 if (purchasedPlayer != null && SlotRequested != null && !league.MobaLineupLocked && league.SalaryOn(purchasedPlayer, date) > 0)
                 {
                     startPurchase.GetComponentInChildren<Text>(true).text = starts

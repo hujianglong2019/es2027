@@ -106,6 +106,8 @@ namespace ESportsClub.Club
             ChangeSeason(0);
         }
 
+        internal bool IsOpen => overlay.gameObject.activeInHierarchy;
+
         internal void Close()
         {
             dropdown.Hide();

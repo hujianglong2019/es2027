@@ -17,7 +17,7 @@ namespace ESportsClub.Editor
     {
         private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
-        internal static IEnumerator ValidateListedTransferFilters()
+        internal static IEnumerator ValidateListedTransferFilters(bool screensOnly = false)
         {
             var canvas = new GameObject("Listed transfer validation", typeof(Canvas), typeof(GraphicRaycaster)).GetComponent<Canvas>();
             const string key = "ESC2027.Language";
@@ -40,16 +40,27 @@ namespace ESportsClub.Editor
                     var home = Object.Instantiate(Resources.Load<LegacyOpeningHomeView>("UI/Club/game_main"), canvas.transform, false);
                     var config = LegacyOpeningConfig.Load("CHN", game, 2, LegacyOpeningConfig.Finance.Normal);
                     var club = new LegacyOpeningLeague.ClubIdentity("Market Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+                    if (screensOnly)
+                    {
+                        ValidateFreeAgentFilters(home, CreateClub(config, club, 1729));
+                        ValidatePlannedSigning(home, CreateClub(config, club, 1729));
+                        ValidateMarketLineup(home, CreateClub(config, club, 1729));
+                        ValidatePlannedTransfer(home, CreateClub(config, club, 1729));
+                        ValidateScoutMailSigning(home, CreateClub(config, club, 1729));
+                        Object.DestroyImmediate(home.gameObject);
+                        yield return null;
+                        continue;
+                    }
                     Debug.Log($"Market {game}: listed offers.");
-                var validation = ValidateFilters(home, CreateClub(config, club, 1729));
+                    var validation = ValidateFilters(home, CreateClub(config, club, 1729));
                     while (validation.MoveNext())
                         yield return validation.Current;
                     Debug.Log($"Market {game}: lineups and scouting.");
-                ValidateMarketLineup(home, CreateClub(config, club, 1729));
+                    ValidateMarketLineup(home, CreateClub(config, club, 1729));
                     ValidateScoutedTransfer(home, CreateClub(config, club, 1729));
                     ValidateDirectTransfer(home, CreateClub(config, club, 1729));
                     Debug.Log($"Market {game}: cross-division approaches.");
-                ValidateCrossDivisionApproach(home, config, club);
+                    ValidateCrossDivisionApproach(home, config, club);
                     ValidatePromotedScouting(home, CreateClub(config, club, 1729));
                     if (game == LegacyOpeningConfig.Game.MOBA)
                     {
@@ -57,22 +68,23 @@ namespace ESportsClub.Editor
                         ValidateVisitingBuyerReport(home, CreateClub(config, club, 1729));
                     }
                     Debug.Log($"Market {game}: free agents and planned signings.");
-                ValidateFreeAgentFilters(home, CreateClub(config, club, 1729));
+                    ValidateFreeAgentFilters(home, CreateClub(config, club, 1729));
                     ValidatePlannedSigning(home, CreateClub(config, club, 1729));
                     ValidatePlannedTransfer(home, CreateClub(config, club, 1729));
                     ValidateSquadListings(home, CreateClub(config, club, 1729), true);
                     ValidateSquadListings(home, CreateClub(config, club, 1729), false);
                     Debug.Log($"Market {game}: publicity and vacancies.");
-                ValidatePublicityTransfer(home, config, club);
+                    ValidatePublicityTransfer(home, config, club);
                     ValidateVacantMarketSlot(home, CreateClub(config, club, 1729));
                     ValidateScoutMailSigning(home, CreateClub(config, club, 1729));
                     Debug.Log($"Market {game}: renewals.");
-                var renewals = ValidateRenewalLineup(home, config, club);
+                    var renewals = ValidateRenewalLineup(home, config, club);
                     while (renewals.MoveNext())
                         yield return renewals.Current;
                     Object.DestroyImmediate(home.gameObject);
                 }
-                Run(canvas);
+                if (!screensOnly)
+                    Run(canvas);
             }
             finally
             {
@@ -210,9 +222,13 @@ namespace ESportsClub.Editor
             {
                 var expected = listings.Where(match).Select(Player).ToArray();
                 var shown = home.GetComponentsInChildren<Button>().Where(button => button.name == "Contract Candidate")
-                    .Select(button => button.GetComponentInChildren<Text>().text).ToArray();
+                    .ToArray();
                 Check(shown.Length == Math.Min(10, expected.Length) &&
-                    shown.Zip(expected, (label, player) => label.StartsWith(player.Draft.PlayerIdentity.Nickname + " ·", StringComparison.Ordinal)).All(value => value) &&
+                    shown.Zip(expected, (button, player) =>
+                        button.transform.Find("nickName").GetComponent<Text>().text == player.Draft.PlayerIdentity.Nickname &&
+                        button.transform.Find("Age").GetComponent<Text>().text == (day.Year - player.Draft.PlayerIdentity.BirthDate.Year).ToString() &&
+                        !string.IsNullOrWhiteSpace(button.transform.Find("Position/Position1/Text").GetComponent<Text>().text))
+                        .All(value => value) &&
                     Control<Text>(home, "Listed Transfer Filter Result").text == $"符合条件 {expected.Length} 人",
                     $"{league.GameType}: {message}");
             }
@@ -544,7 +560,7 @@ namespace ESportsClub.Editor
             Click(home, "Back To Listing");
             Check(Control<Text>(home, "Listed Scouting Report").text.Contains("剩余 7 天"),
                 "The original quote reflects the new task.");
-            Click(home, "Close Contract Market");
+            Click(home, "Dismiss Contract Market");
             Click(home, "Market Analyst Tasks");
             Check(Control<Text>(home, "Market Investigations 0").text.Contains(name + " · 预计 ") &&
                 (int)Invoke(scouting, "ActiveCount", day) == 1, "The analyst tab shows the current target without restarting the investigation.");
@@ -556,7 +572,7 @@ namespace ESportsClub.Editor
             Check(((Member)Read(Read(home, "contractMarketView"), "member")).Id == target.Id &&
                 league.Balance == beforeFollow && league.CupPoints == beforePoints,
                 "Review the exact listing without buying or charging points.");
-            Click(home, "Close Contract Market");
+            Click(home, "Dismiss Contract Market");
             Click(home, "Market Investigations 0");
             Click(home, "Close Investigation Profile");
             Check((int)Invoke(scouting, "ActiveCount", day) == 1, "Return to the same active investigation.");
@@ -568,7 +584,7 @@ namespace ESportsClub.Editor
             Click(home, "Apply Listed Transfer Filters");
             Check(!home.GetComponentsInChildren<Button>().Any(button => button.name == "Contract Candidate"),
                 "The saved age filter must exclude the target.");
-            Click(home, "Close Contract Market");
+            Click(home, "Dismiss Contract Market");
             Click(home, "Close Free Market");
             Click(home, "Close Scouting");
             var later = day.AddDays(1);
@@ -577,6 +593,7 @@ namespace ESportsClub.Editor
             PlayerPrefs.SetInt(language, 1);
             Invoke(home, "Show", resumed, later);
             Click(home, "scouting");
+            Click(home, "Browse Rival Clubs");
             Click(home, "Active Investigation");
             var money = typeof(LegacyOpeningLeague).Assembly.GetType("ESportsClub.Club.LegacyTitleGameSettings", true)
                 .GetMethod("FormatMoney", BindingFlags.Static | BindingFlags.NonPublic);
@@ -601,7 +618,7 @@ namespace ESportsClub.Editor
             Check(Control<Text>(home, "Contract Status").text.Contains("filters exclude") &&
                 !home.GetComponentsInChildren<Button>().Any(button => button.name == "Confirm Contract Transaction"),
                 "Returning to saved filters must explain why the scouted quote disappeared and prevent payment.");
-            Click(home, "Close Contract Market");
+            Click(home, "Dismiss Contract Market");
             Click(home, "Close Free Market");
             Click(home, "Next Followed Rival");
             Click(home, "Check Scouted Listing");
@@ -642,7 +659,7 @@ namespace ESportsClub.Editor
             Check((bool)Read(fallback, "Direct") && Candidate(fallback).Id == seller.Members[0].Id &&
                 Candidate(fallback).Id != target.Id && resumed.Balance == before - cash && resumed.CupPoints == points - fee,
                 "The fallback starter opens a direct quote, never the purchased reserve's listing.");
-            Click(home, "Close Contract Market");
+            Click(home, "Dismiss Contract Market");
             Click(home, "Close Free Market");
             Click(home, "Close Scouting");
             var tomorrow = later.AddDays(1);
@@ -683,6 +700,7 @@ namespace ESportsClub.Editor
             var summer = Restore(spring, day);
             Invoke(home, "Show", summer, day);
             Click(home, "scouting");
+            Click(home, "Browse Rival Clubs");
             var panel = Control<RectTransform>(home, "Scouting Panel");
             var teams = (LegacyOpeningLeague.LeagueTeam[])Read(Read(home, "scouting"), "opponents");
             Button[] Rows(string key) => panel.GetComponentsInChildren<Button>().Where(button => button.name == key).ToArray();
@@ -756,6 +774,7 @@ namespace ESportsClub.Editor
             PlayerPrefs.SetInt(language, 1);
             Invoke(home, "Show", ready, due);
             Click(home, "scouting");
+            Click(home, "Browse Rival Clubs");
             Click(home, "Next Followed Rival");
             Check(Control<Text>(home, "Scouting Candidate").text.StartsWith(target.Draft.PlayerIdentity.Nickname + " ·") &&
                 Rows("Follow Rival Player")[(int)Read(Read(home, "scouting"), "memberIndex")].GetComponentInChildren<Text>().text == "Unfollow",
@@ -799,6 +818,7 @@ namespace ESportsClub.Editor
             var outside = Restore(spring, closed);
             Invoke(home, "Show", outside, closed);
             Click(home, "scouting");
+            Click(home, "Browse Rival Clubs");
             int outsideIndex = SelectTarget();
             Check(!ButtonByName(home, "Check Scouted Listing").IsInteractable() &&
                 Control<Text>(home, "Scouted Listing Status").text.Contains("Window closed"),
@@ -840,8 +860,8 @@ namespace ESportsClub.Editor
             Click(home, "Follow Listed Player");
             Click(home, "Toggle Followed Listings");
             var rows = Rows();
-            Check(rows.Length == 2 && rows[0].GetComponentInChildren<Text>().text.EndsWith(" · 挂牌") &&
-                rows[1].GetComponentInChildren<Text>().text.EndsWith(" · 未挂牌"),
+            Check(rows.Length == 2 && rows[0].transform.Find("state").GetComponent<Text>().text == "挂牌" &&
+                rows[1].transform.Find("state").GetComponent<Text>().text == "未挂牌",
                 "The listed tab finds both followed players, each under the current contract status.");
             rows[1].onClick.Invoke();
             Click(home, "Back To Listing");
@@ -929,7 +949,7 @@ namespace ESportsClub.Editor
                 "Scouting is free and a direct offer cannot be accepted without cup points.");
             Click(home, "Cancel Transfer Review");
             ValidateFollowedOffers(home, league, direct[index]);
-            Click(home, "Close Contract Market");
+            Click(home, "Dismiss Contract Market");
             Click(home, "Close Free Market");
             Click(home, "Close Scouting");
 
@@ -980,7 +1000,7 @@ namespace ESportsClub.Editor
                 resumed.CupPoints == points - cost && PlayerTeam(resumed).Members[2].Id == id &&
                 Reserves(resumed).Single().Id == outgoing && (int)Invoke(Read(resumed, "Scouting"), "ActiveCount", later) == 0,
                 "Charge once, replace the seller's starter in place, start the signing and release the analyst.");
-            Click(home, "Close Contract Market");
+            Click(home, "Dismiss Contract Market");
             Click(home, "Dismiss Free Market");
             Click(home, "Close Scouting");
             var tomorrow = later.AddDays(1);
@@ -1079,7 +1099,7 @@ namespace ESportsClub.Editor
             Click(home, "Back To Listing");
             Check(league.Balance == balance && league.CupPoints == points && (int)Invoke(scouting, "ActiveCount", day) == 1,
                 "A visiting starter can be investigated without paying the fee.");
-            Click(home, "Close Contract Market");
+            Click(home, "Dismiss Contract Market");
             Click(home, "Close Free Market");
             Click(home, "Close Scouting");
 
@@ -1112,7 +1132,7 @@ namespace ESportsClub.Editor
             Click(home, "Accept Listed Transfer");
             Check(resumed.Balance == balance - fee && resumed.CupPoints == points - cost &&
                 !(bool)Invoke(live, "TryBuy", quote, later), "One payment at the current price, even on retry.");
-            Click(home, "Close Contract Market");
+            Click(home, "Dismiss Contract Market");
             Click(home, "Dismiss Free Market");
             Click(home, "Close Scouting");
             var next = later.AddDays(1);
@@ -1168,7 +1188,7 @@ namespace ESportsClub.Editor
                     Check(Read(Read(home, "contractMarketView"), "listing") == offer &&
                         home.GetComponentsInChildren<Button>().Count(button => button.name == "Contract Candidate") == 1,
                         "The old report and favourites resolve the same visiting buyer and unlisted quote.");
-                    Click(home, "Close Contract Market");
+                    Click(home, "Dismiss Contract Market");
                     Click(home, "Dismiss Free Market");
                     Click(home, "Close Scouting");
                     return;
@@ -1219,7 +1239,7 @@ namespace ESportsClub.Editor
             Click(home, "Investigate Listed Player");
             Click(home, "Confirm Scout Search");
             Click(home, "Back To Listing");
-            Click(home, "Close Contract Market");
+            Click(home, "Dismiss Contract Market");
             Click(home, "Market Analyst Tasks");
             Click(home, "Market Investigations 0");
             Check(Control<Text>(home, "Investigation Name").text == name &&
@@ -1235,6 +1255,7 @@ namespace ESportsClub.Editor
             PlayerPrefs.SetInt(language, 1);
             Invoke(home, "Show", resumed, later);
             Click(home, "scouting");
+            Click(home, "Browse Rival Clubs");
             Click(home, "Active Investigation");
             Check(Control<Text>(home, "Investigation Name").text == name &&
                 Control<Text>(home, "Investigation Transfer Price").text.StartsWith("Listed · Transfer fee ", StringComparison.Ordinal) &&
@@ -1256,7 +1277,7 @@ namespace ESportsClub.Editor
             Check(PlayerTeam(resumed).Members[1].Id == id && resumed.Balance == balance - cash &&
                 resumed.CupPoints == points - fee && ((Array)Invoke(Read(resumed, "Scouting"), "Capture")).Length == 0,
                 "Buying from another division ends scouting, debits the current quote and starts the player.");
-            Click(home, "Close Contract Market");
+            Click(home, "Dismiss Contract Market");
             Click(home, "Dismiss Free Market");
             Click(home, "Close Scouting");
             var tomorrow = later.AddDays(1);
@@ -1499,6 +1520,7 @@ namespace ESportsClub.Editor
                 !home.GetComponentsInChildren<Button>().Any(button => button.name == "Close Contract Market"),
                 "An exclusive free-agent search carries the follow filter to the live free market.");
 
+            Click(home, "Free Agent");
             Click(home, "Plan Free Agent Placement");
             Click(home, "Plan Free Agent Slot 2");
             Click(home, open);
@@ -1587,6 +1609,7 @@ namespace ESportsClub.Editor
             long balance = league.Balance;
             int points = league.CupPoints;
             ShowMarket(home, league, day, null);
+            Click(home, "Free Agent");
             var view = Read(home, "recruitment");
             var candidate = Read(view, "selected");
             int id = (int)Invoke(league, "RecruitedMemberId", Read(candidate, "Sequence"));
@@ -1698,7 +1721,7 @@ namespace ESportsClub.Editor
                 Control<Text>(home, "Contract Details").text.Contains("Current lineup · Starter") &&
                 Control<Text>(home, "Renewal Agreement").text.Contains("Promised role · Bench"),
                 "Starting the player does not rewrite the signed promise.");
-            Click(home, "Close Contract Market");
+            Click(home, "Dismiss Contract Market");
             Click(home, "Close Free Market");
             Click(home, "Close Scouting");
             var next = day.AddDays(1);
@@ -1763,7 +1786,7 @@ namespace ESportsClub.Editor
                     var shown = Candidates();
                     var expected = sorted.Skip(offset).Take(10).ToArray();
                     Check(shown.Length == expected.Length && shown.Select((button, i) =>
-                        button.GetComponentInChildren<Text>().text.StartsWith(Nick(expected[i]) + " ·", StringComparison.Ordinal)).All(ok => ok),
+                        button.transform.Find("nickName").GetComponent<Text>().text == Nick(expected[i])).All(ok => ok),
                         "Sort all matching listings before paging.");
                 }
                 Click(home, "Sort Listings Age");
@@ -1791,7 +1814,7 @@ namespace ESportsClub.Editor
                 Click(home, "Sort Listings Club");
                 CheckPage(rows.OrderBy(row => ((LegacyOpeningLeague.LeagueTeam)Read(row, "Seller")).Name).ToArray(), 0);
                 Click(home, "Sort Listings Ability");
-                Check(Candidates().All(button => button.GetComponentInChildren<Text>().text.Contains("Ability known: ")),
+                Check(Candidates().All(button => button.transform.Find("state").GetComponent<Text>().text.Contains("Ability known: ")),
                     "Show scouting knowledge separately from the ability order.");
                 Click(home, "Sort Listings Default");
                 CheckPage(rows, 0);
@@ -1839,7 +1862,8 @@ namespace ESportsClub.Editor
                 "Reach analyst tasks directly from the third tab.");
             Click(home, "Open Listed Transfers");
             Click(home, "Listed To Free Market");
-            Check(Control<RectTransform>(home, "Free Market Content").gameObject.activeInHierarchy,
+            Check(Control<RectTransform>(home, "Original Transfer Free Market").gameObject.activeInHierarchy &&
+                ButtonByName(home, "Free Agent").IsInteractable(),
                 "Return to free agents even after entering from tasks.");
             Click(home, "Open Listed Transfers");
             Invoke(Read(home, "contractMarketView"), "FocusScoutedListing", quote);
@@ -1903,7 +1927,7 @@ namespace ESportsClub.Editor
             league.ExchangeMobaStarters(2, 3);
             Click(home, plan);
             Click(home, "Plan Transfer Slot 4");
-            Click(home, "Close Contract Market");
+            Click(home, "Dismiss Contract Market");
             Click(home, "Close Free Market");
             Click(home, "Close Scouting");
             PlayerPrefs.SetInt("ESC2027.Language", 1);
@@ -1961,7 +1985,7 @@ namespace ESportsClub.Editor
             Click(home, "Choose Purchased Slot");
             Check(((Member)Read(Read(home, "contractMarketView"), "member")).Id == target.Id,
                 "The receipt opens the registered starter's contract.");
-            Click(home, "Close Contract Market");
+            Click(home, "Dismiss Contract Market");
             Click(home, "Close Free Market");
             Click(home, "Close Scouting");
             var tomorrow = day.AddDays(1);
@@ -2183,6 +2207,7 @@ namespace ESportsClub.Editor
             PlayerPrefs.SetInt("ESC2027.Language", 1);
             Invoke(home, "Show", copy, day.AddDays(days));
             Click(home, "scouting");
+            Click(home, "Browse Rival Clubs");
             Check(!home.GetComponentsInChildren<Button>().Any(button => button.name == "Cancel Scouting Task 0"),
                 "A completed report has no cancellation action.");
             Click(home, "Open Free Market");
@@ -2260,6 +2285,7 @@ namespace ESportsClub.Editor
             PlayerPrefs.SetInt("ESC2027.Language", 1);
             Invoke(home, "Show", league, day);
             Click(home, "scouting");
+            Click(home, "Browse Rival Clubs");
             var row = ButtonByName(home, "Free Agent Investigation");
             Check(Mathf.Approximately(((RectTransform)row.transform.Find("Task Progress")).anchorMax.x, 1f / days) &&
                 row.GetComponentInChildren<Text>().text.Contains((days - 1) + " days left"),
@@ -2620,7 +2646,7 @@ namespace ESportsClub.Editor
             Check(((Member)Read(Read(home, "contractMarketView"), "member")).Id == signedId &&
                 Control<Text>(home, "Renewal Agreement").text.Contains("Promised role · Starter"),
                 "A signed row reopens the exact active contract and promise after reload.");
-            Click(home, "Close Contract Market");
+            Click(home, "Dismiss Contract Market");
             Check(Control<Text>(home, "Scout Report Source").text.Length > 0, "Contract review returns to this search.");
             var repeat = Invoke(Read(restored, "Scouting"), "CurrentSeek", Read(report, "observerId"));
             Check(repeat != null && (DateTime)Read(repeat, "Start") == due &&
@@ -2644,7 +2670,7 @@ namespace ESportsClub.Editor
             {
                 int all = Rows().Length;
                 Click(home, "Toggle Scout Candidates");
-                Check(Rows().Length == remaining && Rows().All(row => row.GetComponentInChildren<Text>().text.Contains("Sign by ")),
+                Check(Rows().Length == remaining && Rows().All(row => row.transform.Find("state").GetComponent<Text>().text.Contains("Sign by ")),
                     "The regular market can isolate remaining scouted candidates.");
                 Click(home, "Toggle Scout Candidates");
                 Check(Rows().Length == all, "Show all returns to the public pool and remaining scout results.");
@@ -2796,7 +2822,7 @@ namespace ESportsClub.Editor
                 "The purchase shortcut must use the registered player, not the seller's record.");
             Click(home, "Adjust Renewed Lineup");
             Click(home, "Renewal Exchange 1");
-            Click(home, "Close Contract Market");
+            Click(home, "Dismiss Contract Market");
             Check(PlayerTeam(league).Members[1].Id == incoming.Id && PlayerTeam(league).Members[4] == shifted &&
                 Reserves(league).Length == 0 && league.Balance == balance && league.CupPoints == remaining,
                 "Correcting the purchased starter's position must not spend cash or points a second time.");
@@ -2868,7 +2894,7 @@ namespace ESportsClub.Editor
                 league.CupPoints == points && (long)Read(league, "MonthlyPayroll") == salary &&
                 (fps || PlayerTeam(league).MobaTactics.GetPickPreferences(2).SequenceEqual(picks)),
                 "A position exchange follows the player without changing commitments, payroll or cup points.");
-            Click(home, "Close Contract Market");
+            Click(home, "Dismiss Contract Market");
             Check(Read(market, "selected") == candidate && ButtonByName(home, "Confirm Free Agent Signing").IsInteractable() &&
                 ButtonByName(home, "Review Market Starter 2").GetComponentInChildren<Text>().text.Contains(original[0].Draft.PlayerIdentity.Nickname),
                 "The same accepted offer and the new positions must both be visible on return.");
@@ -2895,6 +2921,7 @@ namespace ESportsClub.Editor
                     PlayerPrefs.SetInt(formatKey, order);
                     PlayerPrefs.SetInt(language, order % 2);
                     ShowMarket(home, league, day, null);
+            Click(home, "Free Agent");
                     var view = Read(home, "recruitment");
                     var quote = Invoke(Read(league, "Recruitment"), "Quote", Read(view, "selected"), day, Invoke(view, "Choice"));
                     var terms = (Terms)Read(quote, "Terms");
@@ -2937,6 +2964,7 @@ namespace ESportsClub.Editor
                 PlayerPrefs.SetInt(language, 0);
             }
             ShowMarket(home, league, day, null);
+            Click(home, "Free Agent");
             for (int i = 0; i < 2; i++)
             {
                 for (int step = 0; step < 3; step++)
@@ -2981,7 +3009,7 @@ namespace ESportsClub.Editor
                     Check((Member)Read(Read(home, "contractMarketView"), "member") == Reserves(league)[0] &&
                         Control<Text>(home, "Contract Details").text.Contains("当前阵容 · 替补"),
                         "The bench shortcut opens the selected reserve's actual contract.");
-                    Click(home, "Close Contract Market");
+                    Click(home, "Dismiss Contract Market");
                     Check(Read(Read(home, "recruitment"), "selected") == prospect &&
                         ButtonByName(home, "Confirm Free Agent Signing").IsInteractable() &&
                         Control<Text>(home, "Contract Value 3").text == signingFee && league.Balance == before,
@@ -3003,7 +3031,7 @@ namespace ESportsClub.Editor
                     Control<Text>(home, "Renewal Agreement").text.Contains("阵容承诺 · 替补") &&
                     !ButtonByName(home, "Submit Renewal Offer").IsInteractable(),
                     "The signing shortcut must follow the latest recruit ID and show the active agreement.");
-                Click(home, "Close Contract Market");
+                Click(home, "Dismiss Contract Market");
             }
 
             var recruits = Reserves(league);
@@ -3038,6 +3066,7 @@ namespace ESportsClub.Editor
 
             PlayerPrefs.SetInt(language, 1);
             ShowMarket(home, league, day, null);
+            Click(home, "Free Agent");
             var review = ButtonByName(home, "Review Market Reserve 0");
             Check(review.image.sprite != null && review.GetComponentInChildren<Text>().text == "Contract",
                 "The English bench action uses the market button artwork.");
@@ -3045,7 +3074,7 @@ namespace ESportsClub.Editor
             Check((Member)Read(Read(home, "contractMarketView"), "member") == recruits[0] &&
                 Control<Text>(home, "Renewal Agreement").text.Contains("Promised role · Bench"),
                 "An earlier recruit remains accessible independently of the latest signing.");
-            Click(home, "Close Contract Market");
+            Click(home, "Dismiss Contract Market");
             Click(home, "Switch Market Roster");
             Click(home, "Review Market Starter 2");
             Click(home, "Adjust Renewed Lineup");
@@ -3058,7 +3087,7 @@ namespace ESportsClub.Editor
                 "English comparison must show the outgoing player and the confirmation action.");
             Control<RectTransform>(home, "First Lineup Profile").Find("Btn_Close").GetComponent<Button>().onClick.Invoke();
             Click(home, "Adjust Renewed Lineup");
-            Click(home, "Close Contract Market");
+            Click(home, "Dismiss Contract Market");
             Click(home, "Switch Market Roster");
             Check(Control<Text>(home, "Signing Summary").text.Contains("Joins the bench") &&
                 !Control<Text>(home, "Signing Summary").text.Contains("or match bonus"),
@@ -3111,6 +3140,7 @@ namespace ESportsClub.Editor
             }
             PlayerPrefs.SetInt(language, 0);
             ShowMarket(home, restored, tomorrow, null);
+            Click(home, "Free Agent");
             Click(home, "Choose Reserve Slot");
             Click(home, "Replace Starter " + slot);
             Check(Starters(restored).SequenceEqual(initial) && restored.Balance == league.Balance,
@@ -3123,11 +3153,11 @@ namespace ESportsClub.Editor
             Check(Control<Text>(home, "Contract Details").text.Contains("当前阵容 · 首发") &&
                 Control<Text>(home, "Renewal Agreement").text.Contains("阵容承诺 · 替补"),
                 "Promoting from contract review must not rewrite the signed role.");
-            Click(home, "Close Contract Market");
+            Click(home, "Dismiss Contract Market");
             Click(home, "Review Market Reserve 1");
             Check(((Member)Read(Read(home, "contractMarketView"), "member")).Id == initial[slot],
                 "After substitution the same row opens the displaced starter.");
-            Click(home, "Close Contract Market");
+            Click(home, "Dismiss Contract Market");
             var promoted = Restore(restored, tomorrow);
             Check(Starters(promoted)[slot] == recruits[0].Id && Bench(promoted).SequenceEqual(Bench(restored)) &&
                 promoted.Balance == league.Balance, "The contract substitution persists without a second signing fee.");
@@ -3232,7 +3262,7 @@ namespace ESportsClub.Editor
                 embedded.GetComponentsInChildren<Button>().Single(b => b.name == "Close Free Market").onClick.Invoke();
                 Check(Control<Text>(home, "Renewal Agreement").text.Contains("现合同") && league.Balance == before &&
                     league.CupPoints == points, "Cancel back to the current contract without spending.");
-                Click(home, "Close Contract Market");
+                Click(home, "Dismiss Contract Market");
                 Click(home, "Close Free Market");
                 Click(home, "Close Scouting");
 
@@ -3253,7 +3283,7 @@ namespace ESportsClub.Editor
                     !home.GetComponentsInChildren<Button>().Any(b => b.name == "Find Renewal Teammate" ||
                         b.name == "Submit Renewal Offer" || b.name == "Manage Player Listing" || b.name == "Toggle Current Contract"),
                     "Inspect the requester without opening a second negotiation or sale.");
-                Click(home, "Close Contract Market");
+                Click(home, "Dismiss Contract Market");
                 Click(home, "Open Listed Transfers");
                 var picker = Read(Read(Read(home, "teamRelations"), "squadSearch"), "squadListings");
                 var filtered = ((IEnumerable)Invoke(picker, "SortedListings")).Cast<object>().ToArray();
@@ -3350,7 +3380,7 @@ namespace ESportsClub.Editor
             Check(!(bool)Invoke(market, "WindowOpen", date) && Control<Text>(home, "Contract Details").text.Contains("window is closed") &&
                 !home.GetComponentsInChildren<Button>().Any(b => b.name == "Confirm Contract Transaction"),
                 "A closed transfer window cannot charge or submit an offer.");
-            Click(home, "Close Contract Market");
+            Click(home, "Dismiss Contract Market");
             Click(home, "Start Renewal Search");
             var search = ButtonByName(home, "Start Renewal Search");
             search.onClick.Invoke();
@@ -3426,7 +3456,7 @@ namespace ESportsClub.Editor
             Click(home, "Review Market Starter 2");
             Check(Control<Text>(home, "Renewal Agreement").text.Contains("现合同") &&
                 Control<Text>(home, "Contract Status").text.Contains("不收取费用"), "Review the new signing in Chinese.");
-            Click(home, "Close Contract Market");
+            Click(home, "Dismiss Contract Market");
             Click(home, "Close Free Market");
             Check(Control<Text>(home, "Contract Details").text.Contains(requester.Draft.PlayerIdentity.Nickname) &&
                 Control<Text>(home, "Contract Status").text.Contains("已满足队友要求") &&
@@ -3937,7 +3967,7 @@ namespace ESportsClub.Editor
             Click(home, "Apply Compared Lineup");
             Check(PlayerTeam(league).Members[2] == recruit && Reserves(league).Single() == outgoing && league.Balance == paid,
                 "A confirmed substitution must use the requested slot without another charge.");
-            Click(home, "Close Contract Market");
+            Click(home, "Dismiss Contract Market");
             Check(action.gameObject.activeInHierarchy && action.GetComponentInChildren<Text>(true).text == "查看合同" &&
                 ((Text)Read(mail, "reminderDetails")).text.Contains($"已续约，新合同至 {expiry}") &&
                 (int)Read(league, "UnconfirmedContractReminders") == 1, "Returning to mail must not acknowledge the notice.");
@@ -3990,7 +4020,7 @@ namespace ESportsClub.Editor
             Click(home, "Renewal Swap 0");
             Check(PlayerTeam(restored).Members[2].Id == outgoing.Id && Reserves(restored).Single().Id == recruit.Id &&
                 restored.Balance == league.Balance, "A starter can also return to the bench without rewriting the contract.");
-            Click(home, "Close Contract Market");
+            Click(home, "Dismiss Contract Market");
             ((Button)Read(reopened, "confirmReminder")).onClick.Invoke();
             Check((int)Read(restored, "UnconfirmedContractReminders") == 0 && (int)Read(league, "UnconfirmedContractReminders") == 1,
                 "Cached rows must acknowledge only the restored notice.");
@@ -4032,7 +4062,7 @@ namespace ESportsClub.Editor
             Check(Reserves(league).Length == 0 && league.Balance == balance - reserve.Contract.Penalty &&
                 Invoke(Read(league, "ContractMarket"), "PendingContract", reserve, day) == null,
                 "Releasing a reserve cancels the extension and charges only the active contract penalty.");
-            Click(home, "Close Contract Market");
+            Click(home, "Dismiss Contract Market");
             var restored = Restore(league, day);
             Check(Reserves(restored).Length == 0 && restored.Balance == league.Balance &&
                 Invoke(Read(restored, "ContractMarket"), "PendingContract", reserve, day) == null,
@@ -4228,6 +4258,7 @@ namespace ESportsClub.Editor
         private static void ValidateRenewal(LegacyOpeningHomeView home, LegacyOpeningLeague league)
         {
             ShowMarket(home, league, league.OpeningDate, null);
+            Click(home, "Free Agent");
             Click(home, "Submit Free Agent Offer");
             Click(home, "Confirm Free Agent Signing");
             var recruit = Reserves(league).Single();
@@ -4299,7 +4330,7 @@ namespace ESportsClub.Editor
             Click(home, "Submit Renewal Offer");
             Click(home, "Confirm Contract Transaction");
             ButtonByName(home, "Confirm Contract Transaction").onClick.Invoke();
-            Click(home, "Close Contract Market");
+            Click(home, "Dismiss Contract Market");
             bool english = PlayerPrefs.GetInt("ESC2027.Language", 0) == 1;
             Check((int)Read(detail, "displayedMemberId") == reserve.Id && league.Balance == expectedBalance &&
                 renew.GetComponentInChildren<Text>().text == (english ? "New contract" : "查看新合同") &&
@@ -4328,6 +4359,7 @@ namespace ESportsClub.Editor
         {
             Invoke(home, "Show", league, day);
             Click(home, "scouting");
+            Click(home, "Browse Rival Clubs");
             Click(home, "Open Free Market");
             if (tab != null)
                 Click(home, tab);

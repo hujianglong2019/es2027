@@ -36,6 +36,7 @@ namespace ESportsClub.Club
         private int teamIndex, memberIndex, selectedObserver;
 
         internal bool IsOpen => root.gameObject.activeInHierarchy;
+        internal void SetMarketOpen(bool open) => LegacyOpeningTransferWindow.Cover(root, open);
 
         internal LegacyOpeningScoutingView(Transform parent, Font font, Action onChanged, Action onClose, Action onMarket)
         {

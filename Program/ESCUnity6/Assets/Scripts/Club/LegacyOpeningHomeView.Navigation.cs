@@ -54,7 +54,7 @@ namespace ESportsClub.Club
             if (staffCenter?.IsOpen == true) return ClubPage.Staff;
             if (facility?.IsOpen == true) return ClubPage.Facility;
             if (training?.IsOpen == true) return ClubPage.Training;
-            if (scouting?.IsOpen == true) return ClubPage.Scouting;
+            if (scouting?.IsOpen == true || marketFromHome && recruitment?.IsOpen == true) return ClubPage.Scouting;
             if (communication?.IsOpen == true) return ClubPage.Communication;
             if (teamRelations?.IsOpen == true) return ClubPage.Relations;
             if (teamHome?.IsOpen == true) return ClubPage.Team;
@@ -73,7 +73,8 @@ namespace ESportsClub.Club
             businessFixture == null && business?.ComparingOffers != true && returnToCampaign == null &&
             mailbox?.ReturnToCupSponsors == null &&
             roster?.gameObject.activeInHierarchy != true && health?.IsOpen != true &&
-            recruitment?.IsOpen != true && mobaResult?.IsOpen != true && cupView?.IsOpen != true && !ResearchOpen;
+            (recruitment?.IsOpen != true || marketFromHome && recruitment.CanUsePageHistory) &&
+            mobaResult?.IsOpen != true && cupView?.IsOpen != true && !ResearchOpen;
 
         private void UpdatePageHistory()
         {
@@ -197,7 +198,7 @@ namespace ESportsClub.Club
                 case ClubPage.Calendar: OpenSchedule(); break;
                 case ClubPage.Staff: OpenStaffCenter(); break;
                 case ClubPage.Facility: OpenFacility(); break;
-                case ClubPage.Scouting: OpenScouting(); break;
+                case ClubPage.Scouting: OpenTransferCenter(); break;
                 case ClubPage.Training: OpenTraining(); break;
                 case ClubPage.Relations: OpenTeamRelations(); break;
                 case ClubPage.Communication: OpenCommunication(); break;

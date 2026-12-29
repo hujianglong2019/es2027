@@ -1,0 +1,278 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using static ESportsClub.Club.LegacyTitleGameSettings;
+using UnityEngine;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+using Candidate = ESportsClub.Club.LegacyOpeningRecruitment.Candidate;
+
+namespace ESportsClub.Club
+{
+    internal sealed partial class LegacyOpeningFreeMarketView
+    {
+        private bool showFreeList;
+        private RectTransform originalList, agentRows;
+        private Button seekButton, rivalClubs;
+
+        internal Action RivalClubsRequested { get; set; }
+        internal bool CanUsePageHistory => originalList != null && originalList.gameObject.activeInHierarchy &&
+            marketControls.interactable && root.GetComponent<CanvasGroup>()?.interactable != false &&
+            comparison == null && history?.IsOpen != true;
+
+        internal void SetHomePage(bool homePage)
+        {
+            var backdrop = root.GetComponent<Image>();
+            if (homePage)
+                LegacyOpeningHomeView.FitPageBackdrop(backdrop);
+            else
+                backdrop.raycastPadding = Vector4.zero;
+            if (rivalClubs != null)
+            {
+                rivalClubs.gameObject.SetActive(homePage);
+                rivalClubs.GetComponentInChildren<Text>(true).text = Localize("查看对手", "Rival clubs");
+            }
+        }
+
+        private Text resultCount;
+        private readonly List<(Button Button, Vector2 Min, Vector2 Max)> shortcuts = new();
+        private readonly List<(Text Label, string Column, string Chinese, string English)> freeHeaders = new();
+        private string freeSort;
+        private bool freeDescending;
+
+        private bool CanBrowseAgents => requester == null && report == null &&
+            coverFor == null && !league.NeedsStartingPlayers;
+
+        private void ShowAgentList()
+        {
+            if (CanBrowseAgents) showFreeList = true;
+            ShowTasks(false);
+            Refresh();
+        }
+
+        private void ShowAgentTerms(Candidate candidate)
+        {
+            showFreeList = false;
+            if (selected == candidate)
+                Refresh();
+            else
+                Select(candidate);
+        }
+
+        private void BuildAgentList()
+        {
+            originalList = (RectTransform)LegacyOpeningCareerMenu.Instantiate(
+                "UI/Club/free_market", shell, "Original Transfer Free Market", font).transform;
+            var team = originalList.Find("TeamMember");
+            var view = team.Find("Scroll View").GetComponent<ScrollRect>();
+            agentRows = view.content;
+            agentRows.pivot = new Vector2(.5f, 1);
+            view.horizontal = false;
+            view.vertical = true;
+            view.movementType = ScrollRect.MovementType.Clamped;
+            seekButton = originalList.Find("Observer/SeekBtn").GetComponent<Button>();
+            seekButton.name = "Market Scout Search";
+            seekButton.onClick.AddListener(OpenSearch);
+            rivalClubs = Button("Browse Rival Clubs", originalList, "", () => RivalClubsRequested?.Invoke(),
+                .627f, .69f, .787f, .733f);
+            rivalClubs.gameObject.SetActive(false);
+            resultCount = team.Find("FilterResult/FindResult").GetComponent<Text>();
+            resultCount.rectTransform.sizeDelta = new Vector2(405, 30);
+            resultCount.rectTransform.anchoredPosition = new Vector2(-320, 1);
+            void Column(string id, string zh, string en)
+            {
+                var target = team.Find("title/" + id);
+                var label = target.GetComponent<Text>();
+                label.raycastTarget = true;
+                label.resizeTextForBestFit = true;
+                label.resizeTextMaxSize = label.fontSize;
+                label.resizeTextMinSize = 11;
+                freeHeaders.Add((label, id, zh, en));
+                var key = target.GetComponent<Button>();
+                key.name = id == "follow" ? "Sort Free Agent Follows" : "Sort Free Agent " + id;
+                key.onClick.AddListener(() =>
+                {
+                    if (id == "follow")
+                    {
+                        freeSort = null;
+                        sortFollows.onClick.Invoke();
+                        return;
+                    }
+                    bool descending = id == freeSort && !freeDescending;
+                    freeSort = id;
+                    freeDescending = descending;
+                    followOrder = FollowOrder.Default;
+                    IComparable Value(Candidate c) => id switch
+                    {
+                        "potential" => c.Player.GetOverallRating(league.RatingMagnification),
+                        "id" => c.Player.PlayerIdentity.Nickname,
+                        "age" => date.Year - c.Player.PlayerIdentity.BirthDate.Year,
+                        "position" => RoleIndex(c.Player),
+                        "nation" => c.Player.PlayerIdentity.Nation,
+                        "value" => KnownValue(c) ?? 0L,
+                        _ => 0
+                    };
+                    var offers = MatchingOffers();
+                    comparisonRanks = (descending ? offers.OrderByDescending(Value) : offers.OrderBy(Value))
+                        .Select((candidate, rank) => (candidate, rank))
+                        .ToDictionary(pair => pair.candidate, pair => pair.rank);
+                    Refresh();
+                });
+            }
+            Column("follow", "关注", "Follow");
+            Column("potential", "评分", "Rating");
+            Column("id", "ID", "ID");
+            Column("age", "年龄", "Age");
+            Column("position", "位置", "Role");
+            var club = team.Find("title/club");
+            club.GetComponent<Text>().raycastTarget = false;
+            club.GetComponent<Button>().enabled = false;
+            club.Find("Image").gameObject.SetActive(false);
+            Column("nation", "国家/地区", "Nation");
+            Column("value", "身价", "Value");
+            foreach (var control in new[] { compare, renewals, editFilters, toggleFilters, budgetButton, back, scoutFilter })
+            {
+                var item = (RectTransform)control.transform;
+                shortcuts.Add((control, item.anchorMin, item.anchorMax));
+            }
+        }
+
+        private void ArrangeFreeMarket(bool list)
+        {
+            if (list && originalList == null)
+                BuildAgentList();
+            if (originalList == null) return;
+            originalList.gameObject.SetActive(list);
+            marketBody.gameObject.SetActive(!list && !taskBody.gameObject.activeSelf);
+            LegacyOpeningTransferWindow.Resize(root, shell, list);
+            for (int i = 0; i < shortcuts.Count; i++)
+            {
+                var (button, min, max) = shortcuts[i];
+                var rect = (RectTransform)button.transform;
+                rect.SetParent(list ? originalList : marketBody, false);
+                if (list)
+                {
+                    float left = i < 6 ? .213f + .128f * i : .804f;
+                    min = new Vector2(left, i < 6 ? .94f : .69f);
+                    max = min + new Vector2(i < 6 ? .122f : .16f, .043f);
+                }
+                rect.anchorMin = min;
+                rect.anchorMax = max;
+                rect.offsetMin = rect.offsetMax = Vector2.zero;
+            }
+        }
+
+        private void RefreshAgentList(Candidate[] offers)
+        {
+            var observers = league.ObserversOn(date).ToArray();
+            var desk = originalList.Find("Observer");
+            desk.Find("Title").GetComponent<Text>().text = Localize("分析师", "Analysts");
+            var seats = desk.Find("Staffer");
+            for (int i = 0; i < seats.childCount; i++)
+            {
+                var seat = seats.GetChild(i);
+                var person = seat.Find("ObserverHead");
+                person.gameObject.SetActive(i < observers.Length);
+                seat.Find("Locked").gameObject.SetActive(i >= observers.Length);
+                if (i >= observers.Length) continue;
+                var analyst = observers[i].Staff;
+                var head = person.Find("Head").GetComponent<Image>();
+                head.sprite = LegacyRosterPortraits.ResolveStaff(analyst.Portrait);
+                head.preserveAspect = true;
+                var name = person.Find("Name").GetComponent<Text>();
+                name.text = analyst.Name;
+                name.resizeTextMaxSize = name.fontSize;
+                name.resizeTextMinSize = 11;
+                name.resizeTextForBestFit = true;
+                var button = name.GetComponent<Button>();
+                button.onClick.RemoveAllListeners();
+                button.onClick.AddListener(() => OpenSearchFor(analyst.Id));
+                name.raycastTarget = true;
+                LegacyOpeningScoutSearchView.Stars(person.Find("Overall"), analyst.Abilities.Average());
+            }
+            SyncMarketSearch(observers.Any(o => league.Scouting.CurrentSeek(o.Staff.Id) != null));
+            var team = originalList.Find("TeamMember");
+            team.Find("title/club").GetComponent<Text>().text = Localize("俱乐部", "Club");
+            foreach (var (label, column, chinese, english) in freeHeaders)
+            {
+                label.text = Localize(chinese, english);
+                var arrow = label.transform.Find("Image");
+                bool follow = column == "follow" && followOrder != FollowOrder.Default;
+                arrow.gameObject.SetActive(follow || column == freeSort);
+                arrow.localEulerAngles = new Vector3(0, 0, (follow ? followOrder == FollowOrder.First : freeDescending) ? 270 : 90);
+            }
+            resultCount.text = Localize($"共找到{offers.Length}名选手", offers.Length == 1 ? "1 player found" : $"{offers.Length} players found");
+            var empty = team.Find("Text").GetComponent<Text>();
+            empty.gameObject.SetActive(offers.Length == 0);
+            empty.text = emptyList.text;
+            float scroll = agentRows.anchoredPosition.y;
+            Clear(agentRows);
+            agentRows.sizeDelta = new Vector2(0, offers.Length * 60);
+            agentRows.anchoredPosition = new Vector2(0, Mathf.Clamp(scroll, 0, Mathf.Max(0, offers.Length * 60 - 524)));
+            var source = (RectTransform)team.Find("Item");
+            for (int i = 0; i < offers.Length; i++)
+                AddFreeOffer(source, offers[i], i);
+        }
+
+        private void SyncMarketSearch(bool active)
+        {
+            var seek = seekButton.GetComponentInChildren<Text>(true);
+            ((RectTransform)seekButton.transform).sizeDelta = active ? new Vector2(212, 54) : new Vector2(160, 30);
+            seek.text = active ? marketSearch.GetComponentInChildren<Text>(true).text : Localize("搜寻选手", "Search players");
+            seek.resizeTextForBestFit = true;
+            seek.resizeTextMinSize = 12;
+            seek.resizeTextMaxSize = 16;
+        }
+
+        private void AddFreeOffer(RectTransform source, Candidate candidate, int index)
+        {
+            var row = Object.Instantiate(source, agentRows, false);
+            row.name = "Free Agent";
+            row.anchoredPosition = new Vector2(0, -60 * index);
+            var player = candidate.Player;
+            var identity = player.PlayerIdentity;
+            var button = row.GetComponent<Button>();
+            button.image.color = CandidateRowColor(candidate, index);
+            button.onClick.AddListener(() => ShowAgentTerms(candidate));
+            row.Find("follow/Image").gameObject.SetActive(IsFollowed(candidate));
+            var follow = row.Find("follow").GetComponent<Button>();
+            follow.name = "Follow Free Agent";
+            follow.onClick.AddListener(() => ToggleFreeFollow(candidate));
+            Text Cell(string path)
+            {
+                var label = row.Find(path).GetComponent<Text>();
+                label.resizeTextMaxSize = Math.Max(12, label.fontSize);
+                label.resizeTextMinSize = 11;
+                label.resizeTextForBestFit = true;
+                return label;
+            }
+            Cell("nickName").text = identity.Nickname;
+            Cell("Age").text = (date.Year - identity.BirthDate.Year).ToString();
+            LegacyRosterStars.Bind(row.Find("potential/potential")).Show(
+                player.GetPotentialRating(league.RatingMagnification), player.GetOverallRating(league.RatingMagnification));
+            row.Find("Position/Position3").gameObject.SetActive(false);
+            row.Find("Position/Position2").gameObject.SetActive(false);
+            Cell("Position/Position1/Text").text = Role(player);
+            row.Find("Position").GetComponent<Button>().enabled = false;
+            row.Find("Position/Position1").GetComponent<Button>().enabled = false;
+            row.Find("clubicon").gameObject.SetActive(false);
+            if (candidate.ScoutKnowledge.HasValue)
+            {
+                var deadline = Cell("state");
+                deadline.rectTransform.anchoredPosition = new Vector2(565, -30);
+                deadline.rectTransform.sizeDelta = new Vector2(170, 50);
+                deadline.text = Localize("签约截止 ", "Sign by ") + FormatDate(candidate.Expires.AddDays(-1));
+                deadline.gameObject.SetActive(true);
+            }
+            LegacyRosterPortraits.ShowNationFlag(row.Find("Nation").GetComponent<Image>(), identity.Nation);
+            row.Find("value/BtnInvestigate").gameObject.SetActive(false);
+            Cell("value").text = KnownValue(candidate) is long known ? Dollars(known) : Localize("待考察", "Unknown");
+            Cell("signbtn/Text").text = CanOffer(candidate) ? Localize("协商合同", "Negotiate") : Localize("机会用完", "No offers");
+            var offer = row.Find("signbtn").GetComponent<Button>();
+            offer.interactable = CanOffer(candidate);
+            offer.onClick.AddListener(() => ShowAgentTerms(candidate));
+            offer.name = "Negotiate Free Agent";
+            row.gameObject.SetActive(true);
+        }
+    }
+}

@@ -28,6 +28,7 @@ namespace ESportsClub.Club
                 status.text = Localize("该选手已不可签约。", "This player is no longer available.");
                 return;
             }
+            showFreeList = false;
             Select(candidate);
             ScrollToOffer(position);
             OpenComparison();
@@ -295,6 +296,7 @@ namespace ESportsClub.Club
                 if (!row.gameObject.activeInHierarchy)
                     return;
                 CloseComparison();
+                showFreeList = false;
                 var available = Available();
                 int position = Array.IndexOf(available, candidate);
                 if (position < 0)
@@ -312,6 +314,8 @@ namespace ESportsClub.Club
                             ? Localize("金额已重算，已取消原首发预选。请核对后报价。", "Amounts recalculated. Starting slot cleared. Review and submit a new offer.")
                             : Localize("金额已重算，请核对后报价。", "Amounts recalculated. Review and submit a new offer.");
                 }
+                else
+                    Refresh();
                 ScrollToOffer(position);
             }
             row.GetComponent<Button>().onClick.AddListener(() =>

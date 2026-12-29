@@ -297,6 +297,7 @@ namespace ESportsClub.Club
         private readonly CanvasGroup slotControls;
 
         internal bool IsOpen => root.gameObject.activeInHierarchy;
+        internal void SetContractOpen(bool open) => LegacyOpeningTransferWindow.Cover(root, open);
 
         // UITransfers/PlayerMarket/Filter/condition. Keep the original search and reset artwork.
         internal static Button FilterAction(Transform panel, Font font, string path, string name, float left, float right, Action click)
@@ -349,7 +350,7 @@ namespace ESportsClub.Club
                 label.resizeTextMaxSize = 20;
                 return button;
             }
-            freeTab = Tab(0, "Free Market Tab", () => ShowTasks(false));
+            freeTab = Tab(0, "Free Market Tab", ShowAgentList);
             taskTab = Tab(1, "Market Analyst Tasks", () => ShowTasks(true));
             transfers = Tab(2, "Open Listed Transfers", () =>
             {
@@ -564,8 +565,10 @@ namespace ESportsClub.Club
 
         internal void ShowTasks(bool show)
         {
+            SetContractOpen(false);
             marketBody.gameObject.SetActive(!show);
             taskBody.gameObject.SetActive(show);
+            ArrangeFreeMarket(!show && showFreeList && CanBrowseAgents);
             freeTab.GetComponent<Image>().color = new Color(1, 1, 1, show ? 0 : .2f);
             taskTab.GetComponent<Image>().color = new Color(1, 1, 1, show ? .2f : 0);
             HighlightMarketTab(tabs, show ? taskTab : freeTab);
@@ -949,7 +952,8 @@ namespace ESportsClub.Club
 
         private void OpenSearch()
         {
-            if (!marketSearch.IsInteractable() || !marketSearch.gameObject.activeInHierarchy)
+            if ((seekButton == null || !seekButton.isActiveAndEnabled || !seekButton.IsInteractable()) &&
+                (!marketSearch.IsInteractable() || !marketSearch.gameObject.activeInHierarchy))
                 return;
             // UITransferObserver.SeekPlayer shows a single-button UIDialog before opening Seek.
             if (!league.ObserversOn(date).Any())
@@ -1029,6 +1033,8 @@ namespace ESportsClub.Club
             marketSearch.GetComponentInChildren<Text>(true).text = tasks.Length == 0
                 ? Localize("搜寻自由选手", "Scout free agents")
                 : Localize($"管理搜寻 · {tasks.Length} 项 · 最早 {due}", $"Manage searches ({tasks.Length}) · Next due {due}");
+            if (seekButton != null)
+                SyncMarketSearch(tasks.Length != 0);
         }
 
         private void NextAnalyst()
@@ -1098,6 +1104,9 @@ namespace ESportsClub.Club
             reviewSigning.gameObject.SetActive(false);
             report = source;
             reportAnalystId = source?.observerId ?? 0;
+            showFreeList = CanBrowseAgents;
+            freeSort = null;
+            if (agentRows != null) agentRows.anchoredPosition = Vector2.zero;
             scoutedOnly = followedFreeAgents = false;
             useMarketFilters = report == null && requester == null && FreeAgentFiltersRequested != null &&
                 !league.NeedsStartingPlayers && league.ContractMarket.FreeAgentsOnly;
@@ -1108,7 +1117,7 @@ namespace ESportsClub.Club
             freeTab.GetComponentInChildren<Text>(true).text = Localize("自由市场", "Free agents");
             taskTab.GetComponentInChildren<Text>(true).text = Localize("分析师任务", "Analyst tasks");
             transfers.GetComponentInChildren<Text>(true).text = Localize("挂牌转会", "Listed players");
-            unlisted.GetComponentInChildren<Text>(true).text = Localize("未挂牌转会", "Unlisted players");
+            unlisted.GetComponentInChildren<Text>(true).text = Localize("未挂牌转会", "Unlisted");
             unlisted.gameObject.SetActive(report == null && (requester != null || DirectMarketRequested != null));
             historyTab.GetComponentInChildren<Text>(true).text = Localize("转会历史", "Transfer history");
             taskTab.gameObject.SetActive(report == null && requester == null);
@@ -1280,6 +1289,7 @@ namespace ESportsClub.Club
 
         internal void Close()
         {
+            SetContractOpen(false);
             squadListings?.Close();
             shell.gameObject.SetActive(true);
             reactions.CloseRefusal();
@@ -1349,6 +1359,16 @@ namespace ESportsClub.Club
         }
 
         private void Refresh()
+        {
+            ArrangeFreeMarket(false);
+            RefreshTerms();
+            if (!showFreeList || !CanBrowseAgents || taskBody.gameObject.activeSelf)
+                return;
+            ArrangeFreeMarket(true);
+            RefreshAgentList(Available());
+        }
+
+        private void RefreshTerms()
         {
             var market = league.Recruitment;
             var available = Available();
@@ -2065,6 +2085,26 @@ namespace ESportsClub.Club
         private int? rosterContractMember;
 
         private void OpenRecruitment() => ShowRecruitment(null);
+        private bool marketFromHome;
+
+        // UIGameMain routes the scouting icon to UITransfer.OnFreeMarket.
+        private void OpenTransferCenter()
+        {
+            if (advancing != null || DraftOpen || recruitment?.IsOpen == true)
+                return;
+            if (league.NeedsStartingPlayers)
+            {
+                OpenScouting();
+                return;
+            }
+            if (scouting?.IsOpen == true)
+                CloseScouting();
+            OpenRecruitment();
+            marketFromHome = true;
+            recruitment.SetHomePage(true);
+            scoutingNav.SetSelected(true);
+        }
+
 
         private bool returnToTeamRecruitment;
 
@@ -2106,6 +2146,7 @@ namespace ESportsClub.Club
                 CheckpointChanged?.Invoke(currentDate);
             }, () => ReturnToScouting(null), () => OpenContractMarket(false), () => OpenContractMarket(true))
             {
+                RivalClubsRequested = OpenScouting,
                 FreeAgentFiltersRequested = (followed, onClose) =>
                     GetContractMarket().ShowFreeAgentFilters(league, currentDate, followed, onClose),
                 DirectMarketRequested = () =>
@@ -2133,6 +2174,7 @@ namespace ESportsClub.Club
             if (returnToScoutMail)
                 mailbox.gameObject.SetActive(false);
             recruitment.ShowMarket(league, currentDate, report);
+            scouting?.SetMarketOpen(true);
         }
 
         private void ReturnToScouting(int? memberId)
@@ -2194,7 +2236,11 @@ namespace ESportsClub.Club
                 SlotRequested = player => recruitment.ChoosePurchasedSlot(player)
             };
 
-        private void OpenContractMarket(bool renew) => GetContractMarket().Show(league, currentDate, renew);
+        private void OpenContractMarket(bool renew)
+        {
+            GetContractMarket().Show(league, currentDate, renew);
+            if (recruitment?.IsOpen == true) recruitment.SetContractOpen(true);
+        }
 
         private void OpenEndorserContract(LegacyOpeningLeague.LeagueMember player, bool withdraw)
         {
@@ -2239,6 +2285,7 @@ namespace ESportsClub.Club
 
         private void ReturnFromContractMarket()
         {
+            recruitment?.SetContractOpen(false);
             if (returnToPayments)
             {
                 returnToPayments = false;
@@ -2263,6 +2310,13 @@ namespace ESportsClub.Club
 
         private void CloseRecruitment()
         {
+            if (marketFromHome)
+            {
+                marketFromHome = false;
+                scoutingNav.SetSelected(false);
+                recruitment.SetHomePage(false);
+            }
+            scouting?.SetMarketOpen(false);
             returnToTeamRecruitment = false;
             returnToPayments = false;
             returnToScoutMail = false;

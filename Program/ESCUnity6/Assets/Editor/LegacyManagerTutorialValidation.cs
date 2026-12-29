@@ -937,6 +937,8 @@ namespace ESportsClub.Editor
         {
             Click(input, Navigation(home, "scouting"));
             yield return null;
+            Click(input, ButtonNamed(home.transform, "Browse Rival Clubs"));
+            yield return null;
             var panel = home.transform.Find("Club Scouting");
             var guide = panel.Find("Manager Scouting Tutorial");
             Require(guide != null && guide.GetComponentsInChildren<Text>().Any(label => label.text.Contains("获得更多信息")),
@@ -1012,6 +1014,8 @@ namespace ESportsClub.Editor
                 (float)potential.GetValue(after) > (float)potential.GetValue(before),
                 "The completed report must increase actual knowledge of the selected player.");
             Click(input, Navigation(home, "scouting"));
+            yield return null;
+            Click(input, ButtonNamed(home.transform, "Browse Rival Clubs"));
             yield return null;
             Require(panel.Find("Manager Scouting Tutorial") == null &&
                 panel.GetComponentsInChildren<Button>().Any(button => button.name == "Completed Investigation") &&
