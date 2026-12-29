@@ -2111,3 +2111,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L081　语言预览与放弃修改（12 月 30 日）
 
 设置内即时预览，保留其他下拉选项，确认后写入偏好。旧版放弃询问容易被理解为清除已保存数据，现明确只放弃本次修改。Run in background 改为完整两行。日期用四位年份示例。[标题与重启](unity6-title-settings.md)。
+
+## L082　转会市场的范围与交互（12 月 30 日）
+
+旧标题“所有在约选手”和“已关注的在约选手”会排除自由选手。对照原版集合，改为“所有选手 / All players”“收藏选手 / Favourites”，筛选页同步改名。本队按钮注明身份，禁用买入。窗外在约按钮显示“转会窗关闭 / Window closed”，自由选手仍为“协商合同 / Negotiate”。避免沿用原版误写“协商转会”或英文截成“Transfe...”。[操作与原始样本口径](unity6-world-market.md)。

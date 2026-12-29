@@ -1,4 +1,5 @@
 # 转会中心与自由市场还原
+12 月 30 日补正见[全员名单与签约路径](unity6-world-market.md)。下文 2,139 人是此前记录，已经补回跨级挂牌、本队和自由选手。
 
 2026-12-29 12:22 版，程序提交 `271e7c5`，测试与常规构建输入 `1cd7e2cdb3ffbc74`。对应 A12、A17、UI04、UI05、UI06、UI55。[包和验证边界](unity6-dec29-preview.md) · [证据校验清单](unity6-transfer-screens.sha256)。
 
