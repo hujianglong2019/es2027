@@ -198,11 +198,10 @@ namespace ESportsClub.Club
                 press("Select Player Career Chapter 1");
                 while (loadingProfile) yield return null;
                 require(playerCareer.StandaloneCareer.Date == new DateTime(2017, 4, 8), "Wrong new story date.");
-                for (int n = 0; n < 16; n++)
+                for (int n = 0; n < 10; n++)
                 {
                     yield return null;
-                    press(n == 4 ? "Player Career Dialogue Choice 0" :
-                        n == 10 ? "Player Career Dialogue Choice 1" : "Advance Player Career Story");
+                    press(n is 2 or 8 ? "Player Career Dialogue Choice 0" : "Advance Player Career Story");
                 }
                 yield return null;
                 var fields = GetComponentsInChildren<InputField>();
@@ -296,6 +295,17 @@ namespace ESportsClub.Club
                     Debug.Log($"Preview end {career.Date:yyyy-MM-dd} {node.id} balance={career.Money} fans={career.CareerFans}.");
                     yield break;
                 }
+                if (node.action == "Rest")
+                {
+                    foreach (var control in new[] { "Use Original Player Career Bed", "Advance Player Career Rest",
+                        "Player Career Rest Choice 0", "Advance Player Career Rest", "Advance Player Career Rest" })
+                    {
+                        yield return null;
+                        press(control);
+                    }
+                    yield return null;
+                    continue;
+                }
                 if (node.action == "CareerCalendarTransition")
                 {
                     // Advance the same animation clock in larger steps. A2 checks both clips in real time.
@@ -357,6 +367,7 @@ namespace ESportsClub.Club
                 }
                 string id = node.action switch
                 {
+                    "OpenMap" => "Visit Original Career Training Room",
                     "OpenUICreateTeam" => "Create Player Career Team",
                     "ResearchTutorial" => "Advance Player Career Research Tutorial",
                     "PracticeOpponent" => "Confirm Player Career Practice Opponent",

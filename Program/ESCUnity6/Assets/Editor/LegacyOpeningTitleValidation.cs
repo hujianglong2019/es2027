@@ -220,7 +220,8 @@ namespace ESportsClub.Editor
                 Click("Load Selected Player Career");
                 yield return null;
                 Require(!root.gameObject.activeInHierarchy && host.GetComponentsInChildren<Text>()
-                    .Any(label => label.name == "Player Career Date" && label.text.StartsWith("2017/04/08", StringComparison.Ordinal)) &&
+                    .Any(label => label.name == "Player Career Line" &&
+                        (label.text.Contains("明天准时") || label.text.Contains("training room"))) &&
                     File.ReadAllText(slot) == checkpoint,
                     "Confirmation must restore the authored chapter checkpoint without changing its file.");
             }

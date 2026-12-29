@@ -59,6 +59,7 @@ namespace ESportsClub.Club
         private LegacyPlayerCareerQualifierView qualifierStory;
         private LegacyPlayerCareerQualifierPointView qualifierPoints;
         private Action<Action> loadProfile;
+        private Action showTitle;
         private int logoIndex;
 
         internal LegacyPlayerCareerView(Transform parent, Font font, string directory, Func<bool> unlocked, Action returnToMenu)
@@ -149,7 +150,6 @@ namespace ESportsClub.Club
             playerName.onValueChanged.AddListener(_ => ValidatePlayer());
             playerId.onValueChanged.AddListener(_ => ValidatePlayer());
             playerPosition.onValueChanged.AddListener(ShowAbility);
-            AddButton("Close Player Career Registration", playerForm, font, "主菜单", new Vector2(.82f, .86f), new Vector2(.92f, .92f), Show);
 
             teamForm = Load("register_team", root);
             teamForm.Find("Image/NameError").gameObject.SetActive(false);
@@ -180,7 +180,6 @@ namespace ESportsClub.Club
             createTeam.gameObject.name = "Create Player Career Team";
             createTeam.onClick.AddListener(() => Progress(() => career.CreateTeam(teamName.text, LegacyPlayerCareer.Original.logoNames[logoIndex])));
             teamName.onValueChanged.AddListener(_ => ValidateTeam());
-            AddButton("Close Player Career Team Registration", teamForm, font, "主菜单", new Vector2(.82f, .86f), new Vector2(.92f, .92f), Show);
 
             notice = Label("Player Career Notice", root, font, "", 20, new Vector2(.08f, .021f), new Vector2(.94f, .068f), TextAnchor.MiddleLeft);
             refreshCaptions = LegacyTitleGameSettings.BindCaptions(root.gameObject);
@@ -286,7 +285,11 @@ namespace ESportsClub.Club
                 preparation?.ConfirmFromKeyboard();
         }
 
-        internal void SetProfileLoading(Action<Action> loading) => loadProfile = loading;
+        internal void BindTitle(Action<Action> loading, Action title)
+        {
+            loadProfile = loading;
+            showTitle = title;
+        }
 
         private void StartChapter()
         {
@@ -400,6 +403,10 @@ namespace ESportsClub.Club
             if (node.action == "OpenUICreatePlayer")
             {
                 SetPanel(playerForm);
+                qualifierStory ??= new LegacyPlayerCareerQualifierView(root, font, AdvanceQualifier);
+                qualifierStory.Show(career);
+                playerForm.SetAsLastSibling();
+                notice.transform.SetAsLastSibling();
                 playerName.SetTextWithoutNotify("");
                 playerId.SetTextWithoutNotify("");
                 playerPosition.SetValueWithoutNotify(0);
@@ -410,6 +417,10 @@ namespace ESportsClub.Club
             if (node.action == "OpenUICreateTeam")
             {
                 SetPanel(teamForm);
+                qualifierStory ??= new LegacyPlayerCareerQualifierView(root, font, AdvanceQualifier);
+                qualifierStory.Show(career);
+                teamForm.SetAsLastSibling();
+                notice.transform.SetAsLastSibling();
                 teamName.SetTextWithoutNotify("");
                 SelectLogo(0);
                 ValidateTeam();
@@ -461,7 +472,7 @@ namespace ESportsClub.Club
                 return;
             }
 
-            if (node.action is "Bedroom" or "BedroomDialogue" or "BedroomRestEffect")
+            if (node.action is "Rest" or "Bedroom" or "BedroomDialogue" or "BedroomRestEffect")
             {
                 SetPanel(null, keepBedroom: true);
                 bedroom ??= new LegacyPlayerCareerRoomView(root, font, directory, move => Progress(move));
@@ -508,12 +519,12 @@ namespace ESportsClub.Club
                 return;
             }
 
-            if (node.action == LegacyPlayerCareer.SettlementLevelUpAction ||
+            if (career.InIntroduction || node.action == LegacyPlayerCareer.SettlementLevelUpAction ||
                 career.IsQualifierNarrative || career.IsInterviewNarrative || career.IsAprilNarrative)
             {
                 SetPanel(null);
                 qualifierStory ??= new LegacyPlayerCareerQualifierView(root, font, AdvanceQualifier);
-                qualifierStory.Show(career);
+                qualifierStory.Show(career, resumeEntry != null);
                 notice.transform.SetAsLastSibling();
                 return;
             }
@@ -604,7 +615,7 @@ namespace ESportsClub.Club
             ("noon3:rest-question" or "calendar:noon:rest-question", 0) => "Take a nap",
             ("noon3:rest-question" or "calendar:noon:rest-question", 1) => "Never mind",
             _ when id.StartsWith("interview:", StringComparison.Ordinal) => LegacyPlayerCareer.InterviewCopy(original),
-            _ when id == "calendar:digB:12" || id == "qualifier:loss:options" ||
+            _ when id is "calendar:digB:12" or "qualifier:loss:options" or "invite:end:options" ||
                 id.StartsWith("april:", StringComparison.Ordinal) || id.StartsWith("may:", StringComparison.Ordinal)
                 => ScheduleChoice(original),
             ("invite:10", 0) => "Answer",
@@ -850,6 +861,18 @@ namespace ESportsClub.Club
             "calendar:digB:28" => "You drove them off before the first mid tower fell and started a fight that got IceSword a pentakill.",
             "calendar:digB:37" => "Leaving IceSword on his own cost you mid, but gave you time to clear both jungles.",
             "calendar:friendly:close" => "You trained late. Exhausted, you washed up and went straight to bed.",
+            "invite:end:1" => "I thought it over. I had other things in my life to consider.",
+            "invite:end:2" => "So I told {npc:16:name} what was on my mind…",
+            "invite:end:3" => "All right.",
+            "invite:end:4" => "I understand.",
+            "invite:end:5" => "Let's leave it at that, then.",
+            "invite:end:6" => "…",
+            "invite:end:7" => "I turned down the chance to go pro…",
+            "invite:end:8" => "Will I ever get another chance?",
+            "invite:end:9" => "Probably not.",
+            "invite:end:10" => "There's so much else to do.",
+            "invite:end:11" => "I guess I'll settle back into my quiet life.",
+            "invite:end:12" => "Game over",
             "invite:2" => "Beep, beep! You have a new message.",
             "invite:8" => "{npc:16:name} is calling.",
             "invite:18" => "Good news! Regional qualifiers for this year's MOBA World Championship are about to start.",
@@ -929,9 +952,28 @@ namespace ESportsClub.Club
 
         private void AdvanceQualifier(int choice)
         {
+            if (career.Node.action == "InvitationEndingOptions")
+            {
+                switch (choice)
+                {
+                    case 0: OpenSlot(resumeEntry); break;
+                    case 1: StartChapter(); break;
+                    case 2: Hide(); returnToMenu(); showTitle?.Invoke(); break;
+                }
+                return;
+            }
             if (career.Node.action != "QualifierEndingOptions")
             {
-                Progress(() => career.Advance(choice));
+                Progress(() =>
+                {
+                    if (!career.Advance(choice))
+                        return false;
+                    // Both messages are already on the phone when the incoming call appears.
+                    while (career.Node.id is "phone:2" or "phone:4")
+                        if (!career.Advance())
+                            return false;
+                    return true;
+                });
                 return;
             }
             switch (choice)

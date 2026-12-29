@@ -353,7 +353,7 @@
       "id": "invite:28",
       "next": [
         "invite:34",
-        "invite:48"
+        "invite:end:1"
       ],
       "choices": [
         "当然愿意，我已经等不及了",
@@ -438,6 +438,112 @@
       ],
       "text": "不要犹豫了，来了你就知道了.",
       "actor": 16
+    },
+    {
+      "id": "invite:end:1",
+      "next": [
+        "invite:end:2"
+      ],
+      "text": "想了一会，感觉生活上还是有别的顾虑。",
+      "actor": 0
+    },
+    {
+      "id": "invite:end:2",
+      "next": [
+        "invite:end:3"
+      ],
+      "text": "于是和{npc:16:name}说明了自己的一些顾虑……",
+      "actor": 0
+    },
+    {
+      "id": "invite:end:3",
+      "next": [
+        "invite:end:4"
+      ],
+      "text": "嗯，好吧。",
+      "actor": 16
+    },
+    {
+      "id": "invite:end:4",
+      "next": [
+        "invite:end:5"
+      ],
+      "text": "你的考虑也没有问题。",
+      "actor": 16
+    },
+    {
+      "id": "invite:end:5",
+      "next": [
+        "invite:end:6"
+      ],
+      "text": "那就先这样了。",
+      "actor": 16
+    },
+    {
+      "id": "invite:end:6",
+      "next": [
+        "invite:end:7"
+      ],
+      "text": "……",
+      "actor": 0
+    },
+    {
+      "id": "invite:end:7",
+      "next": [
+        "invite:end:8"
+      ],
+      "text": "放弃了成为职业选手的邀请……",
+      "actor": 0
+    },
+    {
+      "id": "invite:end:8",
+      "next": [
+        "invite:end:9"
+      ],
+      "text": "至于以后会不会再有机会的话……",
+      "actor": 0
+    },
+    {
+      "id": "invite:end:9",
+      "next": [
+        "invite:end:10"
+      ],
+      "text": "可能不会了吧。",
+      "actor": 0
+    },
+    {
+      "id": "invite:end:10",
+      "next": [
+        "invite:end:11"
+      ],
+      "text": "毕竟生活还有其他的事情要忙。",
+      "actor": 0
+    },
+    {
+      "id": "invite:end:11",
+      "next": [
+        "invite:end:12"
+      ],
+      "text": "接下来就顺理成章地平静生活吧。",
+      "actor": 0
+    },
+    {
+      "id": "invite:end:12",
+      "next": [
+        "invite:end:options"
+      ],
+      "text": "游戏结束",
+      "actor": 0
+    },
+    {
+      "id": "invite:end:options",
+      "next": [],
+      "action": "InvitationEndingOptions",
+      "choices": [
+        "载入最近存档",
+        "重新开始游戏",
+        "退出游戏"
+      ]
     },
     {
       "id": "phone:2",

@@ -9,15 +9,18 @@ using Object = UnityEngine.Object;
 
 namespace ESportsClub.Club
 {
-    internal sealed class LegacyPlayerCareerRoomView
+    internal sealed partial class LegacyPlayerCareerRoomView
     {
         private static readonly Vector2 CameraSize = new(19.2f, 10.8f);
 
         internal static void FrameDorm(RawImage background)
         {
             background.GetComponent<AspectRatioFitter>().aspectRatio = CameraSize.x / CameraSize.y;
-            background.uvRect = new Rect(0, 0, CameraSize.x * 100 / background.texture.width, 1);
+            background.uvRect = BedroomFrame(background.texture);
         }
+
+        // The original bedroom camera starts at the left edge of the wider illustration.
+        internal static Rect BedroomFrame(Texture image) => new Rect(0, 0, CameraSize.x * 100 / image.width, 1);
 
         private const string AssetsPath = "PlayerCareer/Room/";
         private readonly RectTransform root;
@@ -46,9 +49,7 @@ namespace ESportsClub.Club
             var viewport = Rect("Original Bedroom Camera Frame", root, Vector2.zero, Vector2.one);
             var frame = viewport.gameObject.AddComponent<AspectRatioFitter>();
             frame.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
-            var background = viewport.gameObject.AddComponent<RawImage>();
-            background.texture = Resources.Load<Texture2D>(AssetsPath + "bedroom_afternoon");
-            FrameDorm(background);
+            background = viewport.gameObject.AddComponent<RawImage>();
             background.raycastTarget = false;
 
             // Scene_LivingRoom2 stores the interaction rectangles as BoxCollider2D geometry.
@@ -64,7 +65,7 @@ namespace ESportsClub.Club
             icon.texture = Resources.Load<Texture2D>(AssetsPath + "icon_computer");
             icon.raycastTarget = false;
 
-            var footer = Mount("PlayerCareer/Practice/receipt_bottom", root, font);
+            footer = Mount("PlayerCareer/Practice/receipt_bottom", root, font);
             money = footer.transform.Find("Content/Money").GetComponent<Text>();
             date = footer.transform.Find("Content/Date").GetComponent<Text>();
             footer.GetComponentInChildren<Button>(true).gameObject.SetActive(false);
@@ -102,7 +103,7 @@ namespace ESportsClub.Club
                     choices[0].targetGraphic == graphic || choices[1].targetGraphic == graphic;
             var input = Rect("Advance Player Career Rest", root, Vector2.zero, Vector2.one);
             input.gameObject.AddComponent<Image>().color = Color.clear;
-            next = Bind(input, input.name, () => progress(() => career.Advance()));
+            next = Bind(input, input.name, AdvanceRoom);
             input.SetSiblingIndex(dialogue.transform.GetSiblingIndex());
 
             restEffect = Mount(AssetsPath + "rest_effect", root, font);
@@ -137,6 +138,19 @@ namespace ESportsClub.Club
                 music.Play();
                 ambience.Play();
             }
+            bool firstNight = state.Node.action == "Rest";
+            background.texture = Resources.Load<Texture2D>(AssetsPath + (firstNight ? "bedroom_evening" : "bedroom_afternoon"));
+            FrameDorm(background);
+            footer.SetActive(!firstNight);
+            choices[1].gameObject.SetActive(true);
+            if (firstNight)
+            {
+                ShowNight(NightPage.Room);
+                return;
+            }
+            night = NightPage.Inactive;
+            if (nightActions != null)
+                nightActions.SetActive(false);
             money.text = state.Money.ToString("N0", CultureInfo.InvariantCulture);
             date.text = LegacyTitleGameSettings.FormatDate(state.Date) + "    " + LegacyTitleGameSettings.Localize("中午", "Noon");
             restTitle.text = LegacyTitleGameSettings.Localize("压力减少", "Stress relief");
@@ -184,6 +198,11 @@ namespace ESportsClub.Club
 
         private void ShowComputer(string message)
         {
+            if (night != NightPage.Inactive)
+            {
+                ShowNight(NightPage.Saved, message);
+                return;
+            }
             usingComputer = true;
             relax.gameObject.SetActive(true);
             relax.transform.Find("Text").GetComponent<Text>().text =
@@ -207,6 +226,11 @@ namespace ESportsClub.Club
 
         private void Choose(int selected)
         {
+            if (night == NightPage.BedOptions)
+            {
+                ShowNight(selected == 0 ? NightPage.Rested : NightPage.Room);
+                return;
+            }
             if (!usingComputer)
             {
                 progress(() => career.Advance(selected));
@@ -221,12 +245,18 @@ namespace ESportsClub.Club
             {
                 var entries = LegacyPlayerCareerStore.Discover(directory);
                 saves ??= new LegacyPlayerCareerTitleSaves(root, font, saving: true);
-                saves.ShowDestinations(entries, career.SaveFileName, target => TrySaveAction(() =>
+                saves.ShowDestinations(entries, career, target => TrySaveAction(() =>
                 {
                     career.SaveBedroomCopy(directory, target);
                     ShowComputer(LegacyTitleGameSettings.Localize("已保存。自动保存仍使用当前存档。",
                         "Saved. Autosave still uses the current slot."));
-                }), () => dialogue.SetActive(true));
+                }), () =>
+                {
+                    if (night != NightPage.Inactive)
+                        ShowNight(NightPage.Room);
+                    else
+                        dialogue.SetActive(true);
+                });
                 dialogue.SetActive(false);
             });
         }
@@ -253,6 +283,11 @@ namespace ESportsClub.Club
             if (effectTime < 1.5f)
                 return;
             effectWaiting = false;
+            if (night == NightPage.Relief)
+            {
+                restEffect.SetActive(false);
+                return;
+            }
             next.gameObject.SetActive(true);
             progress(() => career.Advance());
         }
@@ -269,6 +304,14 @@ namespace ESportsClub.Club
         {
             if (saves?.TryBack() == true)
                 return true;
+            if (night != NightPage.Inactive && root.gameObject.activeInHierarchy)
+            {
+                if (night == NightPage.Room)
+                    return false;
+                if (night is not (NightPage.Rested or NightPage.Relief))
+                    ShowNight(NightPage.Room);
+                return true;
+            }
             if (door.gameObject.activeInHierarchy)
                 door.onClick.Invoke();
             else if (choices[1].gameObject.activeInHierarchy)

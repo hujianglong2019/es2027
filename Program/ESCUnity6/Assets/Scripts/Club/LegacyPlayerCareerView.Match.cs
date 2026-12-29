@@ -176,6 +176,21 @@ namespace ESportsClub.Club
                 practiceEncounter?.TryCloseDetails() == true || practiceChess?.TryCloseRoster() == true ||
                 practiceSpectator?.TryClosePanel() == true)
                 return;
+            if (teamForm.gameObject.activeInHierarchy && teamName.isFocused ||
+                playerForm.gameObject.activeInHierarchy &&
+                (playerName.isFocused || playerId.isFocused || playerPosition.transform.Find("Dropdown List") != null))
+                return;
+            if (career?.Node.action == "Rest")
+            {
+                if (bedroom?.TryBack() != true)
+                    Show();
+                return;
+            }
+            if (career?.InIntroduction == true)
+            {
+                Show();
+                return;
+            }
             if (chapter.gameObject.activeInHierarchy)
             {
                 Hide();

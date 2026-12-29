@@ -587,18 +587,37 @@ namespace ESportsClub.Editor
                 PlayerPrefs.SetInt(languageKey, 1);
                 Click("Open Player Career");
                 Click("Select Player Career Chapter 1");
-                Require(Control<Text>("Player Career Date").text.StartsWith("2017/04/08", StringComparison.Ordinal) &&
-                    Control<Text>("Player Career Date").text.Contains("Evening"),
-                    "The story must open on the original April 8 evening.");
-                for (int i = 0; i < 4; i++) Click("Advance Player Career Story");
-                Require(Control<Button>("Player Career Dialogue Choice 0").GetComponentInChildren<Text>().text == "Answer",
-                    "The English phone branch must keep the original choice index.");
-                Click("Player Career Dialogue Choice 0");
-                for (int i = 0; i < 5; i++) Click("Advance Player Career Story");
+                IEnumerable ReachOffer()
+                {
+                    Require((DateTime)ReadRegionalCup(CurrentCareer(), "Date") == new DateTime(2017, 4, 8) &&
+                        Control<Text>("Player Career Line").text.Contains("new message"),
+                        "Start on April 8 with the original nighttime message.");
+                    yield return null;
+                    PointerClick("Advance Player Career Story");
+                    Require(Control<Text>("Player Career Line").text.Contains("is calling") &&
+                        host.GetComponentsInChildren<Text>().Any(t => t.text == "Got a minute to talk?"),
+                        "Keep both texts on the phone under the invitation.");
+                    yield return null;
+                    PointerClick("Advance Player Career Story");
+                    Require(Control<Button>("Player Career Dialogue Choice 0").GetComponentInChildren<Text>().text == "Answer",
+                        "The English phone branch must keep the original choice index.");
+                    Click("Player Career Dialogue Choice 0");
+                    for (int i = 0; i < 5; i++) Click("Advance Player Career Story");
+                    Require(Control<Text>("Player Career Line").text == "Are you in?",
+                        "Keep Zhao Feng's question visible while the player chooses.");
+                }
+                foreach (var frame in ReachOffer()) yield return frame;
                 Click("Player Career Dialogue Choice 1");
-                for (int i = 0; i < 5; i++) Click("Advance Player Career Story");
+                for (int i = 0; i < 12; i++) Click("Advance Player Career Story");
+                Require(!Control<Button>("Player Career Dialogue Choice 0").IsInteractable() &&
+                    Directory.GetFiles(directory, "legacy-player-career.*.json").Length == 0,
+                    "Declining must finish the story without inventing a save.");
+                Click("Player Career Dialogue Choice 1");
+                foreach (var frame in ReachOffer()) yield return frame;
+                Click("Player Career Dialogue Choice 0");
+                Click("Advance Player Career Story");
                 Require(Directory.GetFiles(directory, "legacy-player-career.*.json").Length == 0,
-                    "The phone and alternate dialogue branch must reach registration without a partial save.");
+                    "The phone and acceptance branch must reach registration without a partial save.");
                 var position = Control<Dropdown>("Player Career Position");
                 Require(position.options.Count == 5 && position.options[4].text == "Support" && !host.GetComponentsInChildren<Button>().Any(button => button.name == "Create Player Career Player"),
                     "Original registration must have five MOBA roles and require both names.");
@@ -630,13 +649,12 @@ namespace ESportsClub.Editor
                 string playerFile = Directory.GetFiles(directory, "legacy-player-career.*.json").Single();
                 string slot = File.ReadAllText(playerFile);
                 Require(slot.Contains("\"position\":4") && slot.Contains("\"node\":\"invite:40\"") &&
-                    Control<Text>("Player Career Profile").text.Contains("2000") &&
-                    Control<Text>("Player Career Profile").text.Contains("90/90"),
+                    (int)ReadRegionalCup(CurrentCareer(), "Money") == 2000 && Stamina() == 90,
                     "Registration must capture the original selected position and starting player resources.");
                 Require(Control<Text>("Player Career Line").text.Contains("training room") &&
-                    Control<Text>("Player Career Profile").text.Contains("Support"),
+                    (int)ReadRegionalCup(ReadRegionalCup(CurrentCareer(), "PlayerRole"), "position") == 4,
                     "Registration must retain the English invite and the selected role.");
-                Click("Return to Player Career Chapters");
+                InvokeRegionalCup(ReadRegionalCup(host, "playerCareer"), "ExitPracticeMatch");
                 Click("Open Player Career Saves");
                 Text SlotLabel(int index, string field) => Control<Button>("Player Career Title Save Slot " + index)
                     .transform.Find("Panel/" + field).GetComponent<Text>();
@@ -651,10 +669,27 @@ namespace ESportsClub.Editor
                 Click("Load Selected Player Career");
                 Require(Control<Text>("Player Career Line").text.Contains("\u660e\u5929\u51c6\u65f6") && File.ReadAllText(playerFile) == slot,
                     "Loading the independent slot must resume the exact authored line.");
-                for (int i = 0; i < 5; i++) Click("Advance Player Career Story");
-                Require(Control<Text>("Player Career Date").text.StartsWith("2017/04/09", StringComparison.Ordinal),
+                for (int i = 0; i < 4; i++) Click("Advance Player Career Story");
+                Click("Use Original Player Career Bed");
+                Click("Advance Player Career Rest");
+                Click("Player Career Rest Choice 1");
+                Click("Use Original Player Career Computer");
+                Click("Advance Player Career Rest");
+                Click("Player Career Computer Choice 0");
+                Require(!Control<Button>("Player Career Computer Slot 1").IsInteractable(),
+                    "The first-night computer must protect the active slot.");
+                Click("Close Player Career Computer Saves");
+                Click("Use Original Player Career Bed");
+                Click("Advance Player Career Rest");
+                Click("Player Career Rest Choice 0");
+                Click("Advance Player Career Rest");
+                Click("Advance Player Career Rest");
+                Require((DateTime)ReadRegionalCup(CurrentCareer(), "Date") == new DateTime(2017, 4, 9) &&
+                    Control<Text>("Player Career Line").text.Contains("战队"),
                     "Rest must advance one day to the original morning at the club base.");
-                for (int i = 0; i < 12; i++) Click("Advance Player Career Story");
+                Click("Advance Player Career Story");
+                Click("Visit Original Career Training Room");
+                for (int i = 0; i < 10; i++) Click("Advance Player Career Story");
                 CheckRegistrationText("Player Career Team Name", "New Five");
                 Click("Select Player Career Team Logo 3");
                 SubmitRegistration();

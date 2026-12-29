@@ -319,8 +319,10 @@ namespace ESportsClub.Editor
                 deadline = Time.realtimeSinceStartup + 12f;
                 while (Loading() && Time.realtimeSinceStartup < deadline)
                     yield return null;
-                Require(!Loading() && host.GetComponentsInChildren<Text>().Any(label =>
-                    label.name == "Player Career Date" && label.text.StartsWith("2017/04/08", StringComparison.Ordinal)) &&
+                Require(!Loading() && (DateTime)ReadRegionalCup(ReadRegionalCup(ReadRegionalCup(host, "playerCareer"), "career"), "Date") ==
+                    new DateTime(2017, 4, 8) && host.GetComponentsInChildren<Text>().Any(label =>
+                    label.name == "Player Career Line" &&
+                        (label.text.Contains("明天准时") || label.text.Contains("training room"))) &&
                     File.ReadAllText(storySlot) == storyCheckpoint, "Story loading must restore the selected checkpoint without overwriting it.");
             }
             finally

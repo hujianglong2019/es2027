@@ -89,6 +89,9 @@ namespace ESportsClub.Club
         internal static Definition Original => definition ??= JsonUtility.FromJson<Definition>(
             Resources.Load<TextAsset>("PlayerCareer/opening").text);
         internal StoryNode Node => SettlementAllocationNode(story[current.node]);
+        internal bool InIntroduction => current.node.StartsWith("invite:", StringComparison.Ordinal) ||
+            current.node.StartsWith("base:", StringComparison.Ordinal);
+        internal string IntroductionText(string id) => story[id].text;
         internal DateTime Date => CareerDateFor(current);
         internal ThirdEveningGoal ActiveLadderGoal => NextThirdEveningLadderGoal(current.thirdEvening);
         internal IReadOnlyList<ThirdEveningPracticeTeam> EveningOpponents => Rosters(current.rosterVersion).Available(current.thirdEvening);
@@ -98,7 +101,7 @@ namespace ESportsClub.Club
 
         internal void SaveBedroomCopy(string directory, LegacyPlayerCareerStore.Entry target)
         {
-            if ((Node.action != "Bedroom" && (!IsNoonFreeTime || InNpcDialogue)) || !CanResume(current) || !CanRestoreSavedLadder(current) ||
+            if ((Node.action is not ("Bedroom" or "Rest") && (!IsNoonFreeTime || InNpcDialogue)) || !CanResume(current) || !CanRestoreSavedLadder(current) ||
                 (target != null && (!target.Checkpoint.HasValue || target.Store.FileName == SaveFileName)))
                 throw new InvalidDataException("Invalid bedroom save or destination.");
 

@@ -25,7 +25,7 @@ namespace ESportsClub.Club
         private Action<Entry> open;
         private int selected;
         private readonly bool saving;
-        private readonly Text prompt;
+        private readonly Text prompt, funds, date, destinationTitle;
         private string activeFile;
         private Action cancelled;
 
@@ -69,18 +69,35 @@ namespace ESportsClub.Club
             if (saving)
             {
                 root.name = "Player Career Computer Saves";
+                var shade = LegacyOpeningScheduleView.Rect("Story Save Backdrop", container, Vector2.zero, Vector2.one);
+                shade.SetAsFirstSibling();
+                shade.gameObject.AddComponent<Image>().color = new Color(.16f, .14f, .20f, .86f);
+                var bar = Instantiate("PlayerCareer/Practice/receipt_bottom", container, "Original Computer Save Footer", font);
+                bar.transform.SetSiblingIndex(confirmation.transform.GetSiblingIndex());
+                bar.transform.Find("Content/BtnBack").gameObject.SetActive(false);
+                foreach (var item in bar.GetComponentsInChildren<Graphic>(true))
+                    item.raycastTarget = false;
+                funds = bar.transform.Find("Content/Money").GetComponent<Text>();
+                date = bar.transform.Find("Content/Date").GetComponent<Text>();
+                destinationTitle = panel.Find("Pool/Title").GetComponent<Text>();
+                cancel.transform.SetAsLastSibling();
                 cancel.name = "Close Player Career Computer Saves";
                 confirm.name = "Confirm Player Career Computer Save";
             }
             Hide();
         }
 
-        internal void ShowDestinations(IReadOnlyList<Entry> slots, string current, Action<Entry> write, Action cancel)
+        internal void ShowDestinations(IReadOnlyList<Entry> slots, LegacyPlayerCareer state, Action<Entry> write, Action cancel)
         {
-            activeFile = current;
+            activeFile = state.SaveFileName;
             var destinations = new List<Entry> { null };
             destinations.AddRange(slots);
             Show(destinations, write, cancel);
+            funds.text = state.Money.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+            date.text = LegacyTitleGameSettings.FormatDate(state.Date) + "   " +
+                LegacyPlayerCareer.TimeLabel(state.Date, state.Node.id);
+            destinationTitle.text =
+                Localize("选择存档保存的位置", "Choose where to save");
         }
 
         internal bool TryBack()

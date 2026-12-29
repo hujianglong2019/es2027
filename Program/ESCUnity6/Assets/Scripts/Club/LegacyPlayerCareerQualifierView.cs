@@ -1,4 +1,6 @@
 using System;
+using System.Linq;
+using System.Text.RegularExpressions;
 using UnityEngine;
 using UnityEngine.UI;
 using static ESportsClub.Club.LegacyOpeningScheduleView;
@@ -19,9 +21,13 @@ namespace ESportsClub.Club
         private readonly Button advance;
         private Text stressAmount, effectTitle;
         private readonly Button[] choices = new Button[6];
+        private readonly Font font;
+        private LegacyPlayerCareerMapSite trainingRoom;
+        private Transform phone, firstBubble, secondBubble;
 
         internal LegacyPlayerCareerQualifierView(Transform parent, Font font, Action<int> move)
         {
+            this.font = font;
             root = Rect("Original Player Career Qualifier Dialogue", parent, Vector2.zero, Vector2.one);
             backdrop = Rect("Original Career Qualifier Scene", root, Vector2.zero, Vector2.one).gameObject.AddComponent<RawImage>();
             backdrop.raycastTarget = false;
@@ -83,9 +89,19 @@ namespace ESportsClub.Club
             : experience ? LegacyTitleGameSettings.Localize("经验增加", "XP gained")
             : LegacyTitleGameSettings.Localize("压力增加", "Stress increased");
 
-        internal void Show(LegacyPlayerCareer career)
+        internal void Show(LegacyPlayerCareer career, bool canResume = false)
         {
             var node = career.Node;
+            if (trainingRoom != null)
+                trainingRoom.gameObject.SetActive(false);
+            if (career.InIntroduction)
+            {
+                ShowIntroduction(career, canResume);
+                return;
+            }
+            if (phone != null)
+                phone.gameObject.SetActive(false);
+            text.name = "Player Career Qualifier Line";
             bool interview = career.IsInterviewNarrative;
             var april = node as LegacyPlayerCareer.AprilStoryNode;
             bool settlementLevelUp = node.action == LegacyPlayerCareer.SettlementLevelUpAction;
@@ -123,6 +139,7 @@ namespace ESportsClub.Club
                 _ => "PlayerCareer/Qualifier/scene_4"
             };
             backdrop.texture = Resources.Load<Texture2D>(scene);
+            backdrop.uvRect = new Rect(0, 0, 1, 1);
             backdrop.color = backdrop.texture == null ? Color.black : Color.white;
             namePanel.SetActive(node.actor != 0);
             name.text = node.actor != 0 ? career.ActorName(node.actor) : "";
@@ -141,10 +158,20 @@ namespace ESportsClub.Club
             arrow.SetActive(!hasChoices);
             advance.gameObject.SetActive(!hasChoices);
             optionPanel.SetActive(hasChoices);
+            LayoutChoices(career);
+        }
+
+        private void LayoutChoices(LegacyPlayerCareer career, bool canResume = false)
+        {
+            var node = career.Node;
+            bool interview = career.IsInterviewNarrative;
+            var april = node as LegacyPlayerCareer.AprilStoryNode;
             for (int index = 0; index < choices.Length; index++)
             {
                 var button = choices[index];
-                button.name = interview ? $"Player Career Interview Answer {index}" : april != null && node.action != "QualifierEndingOptions"
+                button.interactable = index != 0 || node.action != "InvitationEndingOptions" || canResume;
+                button.name = career.InIntroduction ? $"Player Career Dialogue Choice {index}" :
+                    interview ? $"Player Career Interview Answer {index}" : april != null && node.action != "QualifierEndingOptions"
                     ? $"Player Career April Choice {index}" : $"Player Career Qualifier Ending Choice {index}";
                 bool available = index < (node.choices?.Length ?? 0);
                 button.gameObject.SetActive(available);
@@ -155,6 +182,110 @@ namespace ESportsClub.Club
             LayoutRebuilder.ForceRebuildLayoutImmediate(options);
         }
 
+        private void ShowIntroduction(LegacyPlayerCareer career, bool canResume)
+        {
+            var node = career.Node;
+            string caption = node.id switch
+            {
+                "base:32" => "base:30",
+                "invite:36" => "invite:34",
+                "invite:10" => "invite:8",
+                "invite:28" => "invite:26",
+                _ => node.id
+            };
+            bool incoming = caption == "invite:8";
+            bool ending = node.action == "InvitationEndingOptions";
+            bool choosing = node.choices is { Length: > 0 };
+            bool blackoutLine = node.id is "invite:end:6" or "invite:end:7" or "invite:end:8" or "invite:end:9" or
+                "invite:end:10" or "invite:end:11" or "invite:end:12";
+            lastCareer = null;
+            root.gameObject.SetActive(true);
+            root.SetAsLastSibling();
+            bool map = node.action == "OpenMap";
+            bool club = node.id.StartsWith("base:", StringComparison.Ordinal) && node.id != "base:2";
+            string scene = map ? "FreeTime/map_jidi" : club ? "FreeTime/club" : node.id == "base:2"
+                ? "Room/bedroom_afternoon" : "Room/bedroom_evening";
+            backdrop.texture = Resources.Load<Texture2D>("PlayerCareer/" + scene);
+            backdrop.uvRect = club ? new Rect(0, 0, 1, 1) : LegacyPlayerCareerRoomView.BedroomFrame(backdrop.texture);
+            if (map)
+                ShowTrainingRoom();
+            backdrop.color = Color.white;
+            blackout.alpha = blackoutTarget = blackoutLine ? 1 : 0;
+            stressReceipt.SetActive(false);
+            if (incoming)
+                ShowPhone(career);
+            else if (phone != null)
+                phone.gameObject.SetActive(false);
+
+            subtitlesPanel.SetActive(!ending && !map);
+            int actor = node.id switch
+            {
+                "invite:28" or "invite:36" => 16,
+                "base:32" => 25,
+                _ => node.actor
+            };
+            namePanel.SetActive(actor != 0);
+            name.text = actor == 0 ? "" : career.ActorName(actor);
+            string art = actor == 16 ? "PlayerCareer/Coach/portrait" : $"PlayerCareer/Qualifier/actor_{actor}";
+            portrait.sprite = actor == 0 || choosing ? null : Resources.Load<Sprite>(art);
+            portrait.gameObject.SetActive(portrait.sprite != null);
+            text.name = "Player Career Line";
+            string copy = ending || map ? "" : LegacyPlayerCareerView.StoryLine(caption, career.IntroductionText(caption));
+            // Color only authored tokens. Names from a player or a save must never introduce markup.
+            string line = career.Substitute(copy);
+            text.supportRichText = !line.Contains('<') && copy.Contains('{');
+            if (text.supportRichText)
+            {
+                string colored = Regex.Replace(copy, @"\{(?:npc:\d+|player|playerteam):(?:name|nickname)\}", "<color=#238BFF>$0</color>");
+                line = career.Substitute(colored);
+            }
+            text.text = line;
+            arrow.SetActive(true);
+            advance.name = "Advance Player Career Story";
+            advance.gameObject.SetActive(!map && !choosing && node.action is not ("OpenUICreatePlayer" or "OpenUICreateTeam"));
+            optionPanel.SetActive(choosing);
+            LayoutChoices(career, canResume);
+        }
+
+        private void ShowTrainingRoom()
+        {
+            var location = LegacyPlayerCareer.FreeTime.locations.Single(s => s.id == 2);
+            if (trainingRoom == null)
+            {
+                trainingRoom = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/FreeTime/map_site", backdrop.transform,
+                    "Visit Original Career Training Room", font).AddComponent<LegacyPlayerCareerMapSite>();
+                var icons = Resources.LoadAll<Sprite>("PlayerCareer/CareerUI2").ToDictionary(sprite => sprite.name);
+                trainingRoom.Bind(location, icons, () => advance.onClick.Invoke());
+            }
+            trainingRoom.Show(location, false);
+        }
+        private void ShowPhone(LegacyPlayerCareer career)
+        {
+            if (phone == null)
+            {
+                phone = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/Coach/appointment", root,
+                    "Original Career Invitation Phone", font).transform;
+                phone.SetSiblingIndex(blackout.transform.GetSiblingIndex());
+                firstBubble = phone.Find("Appointment/Content/Talk/Item");
+                secondBubble = Object.Instantiate(firstBubble, firstBubble.parent, false);
+                firstBubble.gameObject.SetActive(true);
+                secondBubble.gameObject.SetActive(true);
+                var head = Resources.Load<Sprite>("PlayerCareer/Coach/head");
+                firstBubble.Find("Icon").GetComponent<Image>().sprite = head;
+                secondBubble.Find("Icon").GetComponent<Image>().sprite = head;
+                foreach (var graphic in phone.GetComponentsInChildren<Graphic>(true))
+                    graphic.raycastTarget = false;
+            }
+            phone.gameObject.SetActive(true);
+            var content = phone.Find("Appointment/Content");
+            content.Find("Name").GetComponent<Text>().text = career.ActorName(16);
+            content.Find("Relation").GetComponent<Text>().text = "0";
+            LegacyPlayerCareerCoachView.SetPhoneMessage(firstBubble,
+                LegacyPlayerCareerView.StoryLine("phone:2", career.IntroductionText("phone:2")));
+            LegacyPlayerCareerCoachView.SetPhoneMessage(secondBubble,
+                LegacyPlayerCareerView.StoryLine("phone:4", career.IntroductionText("phone:4")));
+            LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)firstBubble.parent);
+        }
         internal void Tick(float delta)
         {
             if (root.gameObject.activeInHierarchy)

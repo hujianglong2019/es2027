@@ -1219,7 +1219,7 @@ namespace ESportsClub.Club
             }
 
             var run = phase == "CupClaims" ? InspectCupClaims(Press, ButtonFor, Snapshot, Require)
-                : phase is "ChapterLocked" or "ChapterGrant" or "ChapterKeep" or "ChapterSlots"
+                : phase is "ChapterLocked" or "ChapterGrant" or "ChapterKeep" or "ChapterSlots" or "ChapterAccept" or "ChapterRefuse"
                 ? InspectChapter(phase, Press, ButtonFor, Snapshot, Require)
                 : phase == "ChessFX" ? InspectChessFeedback(Press, ButtonFor, Snapshot, Require)
                 : phase is "MobaTable" or "FpsTable" ? InspectLeagueTable(phase, Press, ButtonFor, Snapshot, Require)

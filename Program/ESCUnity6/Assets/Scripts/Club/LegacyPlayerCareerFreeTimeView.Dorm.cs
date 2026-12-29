@@ -75,7 +75,7 @@ namespace ESportsClub.Club
                 var entries = LegacyPlayerCareerStore.Discover(saveDirectory);
                 dormSaves ??= new LegacyPlayerCareerTitleSaves(root, phoneFont, saving: true);
                 appointment.Hide();
-                dormSaves.ShowDestinations(entries, career.SaveFileName, target =>
+                dormSaves.ShowDestinations(entries, career, target =>
                 {
                     try
                     {

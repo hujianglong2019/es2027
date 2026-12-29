@@ -26,11 +26,13 @@ namespace ESportsClub.Club
             require(Application.productName.StartsWith("ESCUnity6-Test-", StringComparison.Ordinal) &&
                 careerLibrary.Entries().Count == 0, "Use an isolated profile with no manager slots.");
             string copy = null;
-            if (phase == "ChapterGrant" || slots)
+            bool refusal = phase == "ChapterRefuse";
+            if (phase == "ChapterGrant" || slots || refusal)
             {
-                string prefix = slots ? "legacy-player-career." : "legacy-opening.";
+                bool story = phase != "ChapterGrant";
+                string prefix = story ? "legacy-player-career." : "legacy-opening.";
                 copy = Path.Combine(root, prefix + Guid.NewGuid().ToString("N") + ".json");
-                File.Copy(Path.Combine(Application.dataPath, "..", "Samples", slots ? "Story.json" : "FPS.json"), copy);
+                File.Copy(Path.Combine(Application.dataPath, "..", "Samples", story ? "Story.json" : "FPS.json"), copy);
                 File.SetLastWriteTimeUtc(copy, DateTime.UtcNow);
             }
             yield return null;
@@ -100,7 +102,163 @@ namespace ESportsClub.Club
                 foreach (var step in Capture("Opening")) yield return step;
                 require(playerCareer.StandaloneCareer?.Date == new DateTime(2017, 4, 8) &&
                     button("Advance Player Career Story") != null, "Enter the first story after deleting the manager slot.");
+                string original = refusal ? File.ReadAllText(copy) : null;
+                int count = Directory.GetFiles(root, "legacy-player-career.*.json").Length;
                 press("Advance Player Career Story");
+                if (refusal || phase == "ChapterAccept")
+                {
+                    bool english = LegacyTitleGameSettings.English;
+                    var state = playerCareer.StandaloneCareer;
+                    const string advance = "Advance Player Career Story", choose = "Player Career Dialogue Choice ";
+                    yield return null;
+                    require(state.Node.id == "invite:8" && GetComponentsInChildren<Text>().Any(t =>
+                        t.text == (english ? "Got a minute to talk?" : "可以聊聊吗?")), "Open the phone with both messages.");
+                    press(advance);
+                    foreach (var step in Capture("Phone")) yield return step;
+                    press(choose + 0);
+                    foreach (var step in Capture("Coach")) yield return step;
+                    for (int i = 0; i < 5; i++)
+                    {
+                        press(advance);
+                        yield return null;
+                    }
+                    foreach (var step in Capture("Offer")) yield return step;
+                    require(state.Node.id == "invite:28" && GetComponentsInChildren<Text>().Any(t =>
+                        t.text == (english ? "Are you in?" : "愿意加入我们吗？")), "Keep the last question visible.");
+                    press(choose + (refusal ? 1 : 0));
+                    yield return null;
+                    if (refusal)
+                    {
+                        for (int i = 1; i <= 12; i++)
+                        {
+                            require(state.Node.id == "invite:end:" + i && !state.HasPlayer, "Wrong refusal line " + i);
+                            if (i == 2 || i == 4 || i == 12)
+                                foreach (var step in Capture("Ending" + i)) yield return step;
+                            press(advance);
+                            yield return null;
+                        }
+                        foreach (var step in Capture("Choices")) yield return step;
+                        require(state.Node.action == "InvitationEndingOptions" && button(choose + 0).IsInteractable() &&
+                            !GetComponentsInChildren<InputField>().Any(t => t.name == "Player Career Name"),
+                            "Decline must never open registration.");
+                        int choice = Screen.width == 1920 ? 0 : english ? 1 : 2;
+                        press(choose + choice);
+                        yield return null;
+                        while (loadingProfile) yield return null;
+                        foreach (var step in Capture("Return")) yield return step;
+                        require(choice == 0 ? playerCareer.StandaloneCareer?.Date == new DateTime(2017, 6, 11) &&
+                                button("Finish Career Free Time") != null : choice == 1 ?
+                                playerCareer.StandaloneCareer?.Node.id == "invite:2" : button("Enter Career Game") != null,
+                            "Reload, restart or quit to the title.");
+                        require(File.ReadAllText(copy) == original, "Declining must not replace an old story.");
+                    }
+                    else
+                    {
+                        require(state.Node.id == "invite:34", "Continue with the registration email.");
+                        press(advance);
+                        foreach (var step in Capture("Registration")) yield return step;
+                        require(state.Node.action == "OpenUICreatePlayer" && GetComponentsInChildren<InputField>().Any(
+                            t => t.name == "Player Career Name"), "Open the player form after acceptance.");
+                    }
+                    require(Directory.GetFiles(root, "legacy-player-career.*.json").Length == count,
+                        "No new save before submitting a player.");
+                    if (!refusal)
+                    {
+                        var fields = GetComponentsInChildren<InputField>();
+                        fields.Single(t => t.name == "Player Career Name").text = "林舟";
+                        fields.Single(t => t.name == "Player Career ID").text = "Pilot";
+                        yield return null;
+                        press("Create Player Career Player");
+                        foreach (var step in Capture("Joined")) yield return step;
+                        require(state.Node.id == "invite:40", "Start the accepted branch.");
+                        for (int i = 0; i < 4; i++)
+                        {
+                            press(advance);
+                            yield return null;
+                        }
+                        foreach (var step in Capture("Room")) yield return step;
+                        string active = Path.Combine(root, state.SaveFileName);
+                        string contents = File.ReadAllText(active);
+                        require(state.Node.id == "rest" && button("Leave Original Player Career Bedroom") == null,
+                            "The first bedroom has no free-time exit.");
+                        const string computer = "Use Original Player Career Computer", bed = "Use Original Player Career Bed";
+                        const string next = "Advance Player Career Rest";
+                        foreach (string action in new[] { bed, computer })
+                        {
+                            var icon = button(action).transform.Find("Image").GetComponent<Image>();
+                            require(icon.isActiveAndEnabled && icon.sprite != null && icon.sprite.texture != null,
+                                "A bedroom action lost its original icon.");
+                        }
+                        press(computer);
+                        yield return null;
+                        press(next);
+                        foreach (var step in Capture("Computer")) yield return step;
+                        require(button("Relax at Player Career Computer") == null && button("Player Career Computer Choice 1") == null,
+                            "The first evening offers only the save action.");
+                        press("Player Career Computer Choice 0");
+                        foreach (var step in Capture("Save")) yield return step;
+                        require(!button("Player Career Computer Slot 1").IsInteractable(), "Protect the active save.");
+                        press("Confirm Player Career Computer Save");
+                        yield return null;
+                        press("Cancel Player Career Save Confirmation");
+                        yield return null;
+                        press("Confirm Player Career Computer Save");
+                        foreach (var step in Capture("Confirm")) yield return step;
+                        press("Write Player Career Computer Save");
+                        foreach (var step in Capture("Saved")) yield return step;
+                        var files = Directory.GetFiles(root, "legacy-player-career.*.json");
+                        require(files.Length == count + 2 && File.ReadAllText(active) == contents &&
+                            files.Any(path => path != active && File.ReadAllText(path) == contents),
+                            "Keep a separate first-night copy and the same autosave.");
+                        press(next);
+                        yield return null;
+                        press(bed);
+                        yield return null;
+                        press(next);
+                        foreach (var step in Capture("Bed")) yield return step;
+                        press("Player Career Rest Choice 1");
+                        yield return null;
+                        require(state.Node.id == "rest" && File.ReadAllText(active) == contents,
+                            "Declining to rest must not spend the night.");
+                        press(bed);
+                        yield return null;
+                        press(next);
+                        yield return null;
+                        press("Player Career Rest Choice 0");
+                        yield return null;
+                        press(next);
+                        foreach (var step in Capture("Relief")) yield return step;
+                        press(next);
+                        foreach (var step in Capture("Morning")) yield return step;
+                        require(state.Node.id == "base:2" && state.Date == new DateTime(2017, 4, 9) && state.Stress == 0 &&
+                            File.ReadAllText(active) != contents && files.Any(path => path != active && File.ReadAllText(path) == contents),
+                            "Rest once, stay above the stress floor and autosave only the active slot.");
+                        press(advance);
+                        foreach (var step in Capture("Map")) yield return step;
+                        require(state.Node.id == "base:4" && button(advance) == null, "Only show the training room on the first map.");
+                        press("Visit Original Career Training Room");
+                        foreach (var step in Capture("Owner")) yield return step;
+                        require(state.Node.id == "base:12" && GetComponentsInChildren<Text>().Any(t =>
+                            t.name == "Player Career Line" && t.text.Contains("Pilot")), "Meet the owner in the training room.");
+                        for (int i = 0; i < 10; i++)
+                        {
+                            press(advance);
+                            yield return null;
+                            if (state.Node.id is "base:20" or "base:28")
+                                foreach (var step in Capture("Member" + state.Node.actor)) yield return step;
+                        }
+                        require(state.Node.action == "OpenUICreateTeam", "Reach the original team form.");
+                        GetComponentsInChildren<InputField>().Single(t => t.name == "Player Career Team Name").text = "New Five";
+                        yield return null;
+                        press("Select Player Career Team Logo 3");
+                        foreach (var step in Capture("Team")) yield return step;
+                        press("Create Player Career Team");
+                        foreach (var step in Capture("Founded")) yield return step;
+                        require(state.Node.id == "base:36" && state.TeamName == "New Five" &&
+                            state.Logo == "teamlogo_8" && GetComponentsInChildren<Text>().Any(t =>
+                            t.name == "Player Career Line" && t.text.Contains("New Five")), "Use the chosen team name and original logo.");
+                    }
+                }
             }
             yield return null;
             Debug.Log("Standalone chapter passed: " + phase);
