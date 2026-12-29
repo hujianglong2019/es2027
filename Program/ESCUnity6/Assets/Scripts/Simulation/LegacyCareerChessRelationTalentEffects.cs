@@ -60,11 +60,7 @@ namespace ESportsClub.Simulation
             {
                 case 0:
                     bool magic = effect.damageType == 2 || effect.damageType == 0 && caster.Participant.Combat.IsMagic;
-                    float damage = ScaleChessDamage(caster, recipient, magnitude, magic, 1f);
-                    damage = DamageAfterTalentShields(recipient, damage, magic);
-                    bool killed = ApplyDamage(caster, recipient, damage);
-                    LastAttack = new LegacyCareerChessAttack(caster.Side, caster.Participant.Position, caster.Location,
-                        recipient.Side, recipient.Participant.Position, recipient.Location, (uint)talent.id, damage, killed);
+                    ApplyTalentDamage(caster, recipient, (uint)talent.id, magnitude, magic);
                     break;
                 case 14:
                     recipient.Action = Mathf.Max(MinimumAction, recipient.Action + magnitude);

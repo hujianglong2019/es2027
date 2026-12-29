@@ -19,9 +19,14 @@ namespace ESportsClub.Simulation
         public bool Hit { get; }
         public bool Killed { get; }
         public bool IsTower => AttackerSlot < 0;
+        internal bool IsMagic { get; }
+        internal float ShieldAbsorbed { get; }
+        internal bool DealsDamage { get; }
+        internal bool Advantage { get; }
 
         internal LegacyCareerChessAttack(int attackerSide, int attackerSlot, Vector2Int attackerPosition,
-            int targetSide, int targetSlot, Vector2Int targetPosition, uint skillId, float damage, bool killed, bool hit = true)
+            int targetSide, int targetSlot, Vector2Int targetPosition, uint skillId, float damage, bool killed,
+            float incoming, bool magic, bool hit = true, bool dealsDamage = true, bool advantage = false)
         {
             AttackerSide = attackerSide;
             AttackerSlot = attackerSlot;
@@ -31,6 +36,10 @@ namespace ESportsClub.Simulation
             TargetPosition = targetPosition;
             SkillId = skillId;
             Damage = damage;
+            IsMagic = magic;
+            ShieldAbsorbed = Mathf.Max(0, incoming - damage);
+            DealsDamage = dealsDamage;
+            Advantage = advantage;
             Hit = hit;
             Killed = killed;
         }
@@ -140,12 +149,16 @@ namespace ESportsClub.Simulation
             var attack = attacker.Participant.Combat.Attack;
             ActivateTechnique(attacker, defender, LegacyCareerChessTechnique.Phase.BeforeAttack);
             bool hit = (float)random.NextDouble() <= attack.success;
-            float damage = hit ? DamageAfterTalentShields(defender, CalculateDamage(attacker, defender),
-                attack.kind == 0 ? attacker.Participant.Combat.IsMagic : attack.kind % 2 == 0) : 0;
-            bool killed = hit && (attack.kind == 0 || attacker.Side != defender.Side) && ApplyDamage(attacker, defender, damage);
+            bool magic = attack.kind == 0 ? attacker.Participant.Combat.IsMagic : attack.kind % 2 == 0;
+            float matchup = hit ? MatchupMultiplier(attacker.Participant.Combat, defender.Participant.Combat) : 1;
+            float incoming = hit ? CalculateDamage(attacker, defender, matchup) : 0;
+            float damage = hit ? DamageAfterTalentShields(defender, incoming, magic) : 0;
+            bool dealsDamage = attack.kind == 0 || attacker.Side != defender.Side;
+            bool killed = hit && dealsDamage && ApplyDamage(attacker, defender, damage);
 
             LastAttack = new LegacyCareerChessAttack(attacker.Side, attacker.Participant.Position, attacker.Location,
-                defender.Side, defender.Participant.Position, defender.Location, attack.id, damage, killed, hit);
+                defender.Side, defender.Participant.Position, defender.Location, attack.id, damage, killed, incoming, magic, hit, dealsDamage,
+                attack.kind != 0 && matchup > 1);
             ActivateTechnique(attacker, defender, LegacyCareerChessTechnique.Phase.AfterAttack);
             FinishTurn(0);
             CheckForOutcome();
@@ -248,10 +261,9 @@ namespace ESportsClub.Simulation
                 ChessPenetration(actor, 5), ChessPenetration(actor, 6));
         }
 
-        private float CalculateDamage(Actor attacker, Actor target)
+        private float CalculateDamage(Actor attacker, Actor target, float? matchup = null)
         {
             LegacyCareerChessCombatStats from = attacker.Participant.Combat;
-            LegacyCareerChessCombatStats to = target.Participant.Combat;
             var attack = from.Attack;
             bool common = attack.kind == 0;
             if (!common && attacker.Side == target.Side)
@@ -263,7 +275,8 @@ namespace ESportsClub.Simulation
             bool protect = SkillMatchupsEnabled ? from.AttackKind == 4 : attack.tag == 4;
             float power = common ? (ChessAttack(attacker, 1) * 5 + ChessAttack(attacker, 2) * 5)
                 : ChessAttack(attacker, offense) * (protect ? ProtectPower[stars] : AttackPower[stars]);
-            return ScaleChessDamage(attacker, target, power, magic, MatchupMultiplier(from, to));
+            return ScaleChessDamage(attacker, target, power, magic,
+                matchup ?? MatchupMultiplier(from, target.Participant.Combat));
         }
 
         private float ScaleChessDamage(Actor attacker, Actor target, float power, bool magic, float restraint)

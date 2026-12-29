@@ -62,6 +62,7 @@ namespace ESportsClub.Club
         private LegacyCareerChessPiece displayedPiece;
         private readonly Text teams, turn, lastAction, targetHint;
         private readonly LegacyCareerChessStage stage;
+        private readonly LegacyCareerChessPopText popText;
         private readonly Roster roster;
         private LegacyPlayerCareer career;
         internal void SetCareer(LegacyPlayerCareer source) => career = source;
@@ -91,6 +92,7 @@ namespace ESportsClub.Club
             viewport = Rect("Player Career Chess Viewport", root, Vector2.zero, Vector2.one);
             var image = viewport.gameObject.AddComponent<RawImage>();
             stage = new LegacyCareerChessStage();
+            popText = new LegacyCareerChessPopText(viewport, font, stage);
             image.texture = stage.Texture;
             var driver = viewport.gameObject.AddComponent<LegacyCareerChessViewDriver>();
             driver.Bind(Tick, OnCellClick, OnCellHover, stage.Dispose, InspectParticipant, AdjustView);
@@ -138,7 +140,7 @@ namespace ESportsClub.Club
 
             turnBadge = (RectTransform)hud.Find("Turn");
             turnBadge.anchorMin = turnBadge.anchorMax = new Vector2(.5f, 0);
-            turnBadge.anchoredPosition = new Vector2(0, 185);
+            turnBadge.anchoredPosition = new Vector2(0, 240);
             turn = turnBadge.Find("Text").GetComponent<Text>();
             turn.name = "Player Career Chess Turn";
             turn.supportRichText = false;
@@ -185,8 +187,11 @@ namespace ESportsClub.Club
                 new Vector2(.012f, .12f), new Vector2(.225f, .322f));
             BindSkillHint(attack, Selection.Attack);
             BindSkillHint(talent, Selection.Talent);
-            teams = Label("Player Career Chess Teams", root, font, "", 23, new Vector2(.27f, .928f), new Vector2(.73f, .982f));
+            teams = Label("Player Career Chess Teams", root, font, "", 23, new Vector2(.24f, .829f), new Vector2(.76f, .878f));
             teams.supportRichText = false;
+            teams.resizeTextForBestFit = true;
+            teams.resizeTextMinSize = 14;
+            teams.resizeTextMaxSize = 23;
             lastAction = Label("Player Career Chess Action", turnBadge, font, "", 22, new Vector2(-.34f, -.90f), new Vector2(1.34f, -.12f));
             lastAction.supportRichText = false;
             targetHint = Label("Player Career Chess Target Hint", turnBadge, font, "", 21,
@@ -379,6 +384,7 @@ namespace ESportsClub.Club
             pointer = null;
             if (changedBoard)
             {
+                popText.Clear();
                 stage.Build(frame, board);
                 selection = DefaultSelection();
                 nextAutoAt = Time.unscaledTime + .35f;
@@ -391,7 +397,7 @@ namespace ESportsClub.Club
             root.gameObject.SetActive(true);
             stage.SetVisible(true);
             teams.text = $"{blueName}    vs    {redName}";
-            RenderFrame();
+            RenderFrame(false);
         }
 
         internal void SetMatchLogos(string blue, string red) => results.SetLogos(blue, red);
@@ -407,10 +413,16 @@ namespace ESportsClub.Club
             CloseRoster();
             root.gameObject.SetActive(false);
             stage.SetVisible(false);
+            popText.Clear();
         }
 
         private void Tick(float seconds)
         {
+            popText.Tick(seconds);
+            if (stage.Animate(seconds) && frame != null)
+                for (int i = 0; i < frame.Pieces.Count; i++)
+                    if (frame.Pieces[i].IsAlive)
+                        PositionHealth(i);
             if (roster.Open)
             {
                 roster.Fit();
@@ -516,7 +528,7 @@ namespace ESportsClub.Club
 
         private void PositionHealth(int index)
         {
-            var point = stage.Viewport(frame.Pieces[index].Location, 1.19f);
+            var point = stage.PortraitViewport(index, .65f);
             var bar = healthBars[index];
             bar.anchorMin = bar.anchorMax = point;
             bar.anchoredPosition = Vector2.zero;
@@ -570,7 +582,7 @@ namespace ESportsClub.Club
                 var piece = frame.Pieces[index];
                 if (!piece.IsAlive || !stage.ContainsPortrait(index, view))
                     continue;
-                var icon = stage.Viewport(piece.Location, .58f);
+                var icon = stage.PortraitViewport(index, .04f);
                 float distance = Distance(icon);
                 if (distance >= best)
                     continue;
@@ -600,7 +612,7 @@ namespace ESportsClub.Club
             return true;
         }
 
-        private void RenderAction()
+        private void RenderAction(bool animate)
         {
             var hit = board.LastAttack;
             if (board.Outcome?.AttackerEscaped == true)
@@ -612,13 +624,23 @@ namespace ESportsClub.Club
                 var actor = frame.Pieces.First(piece => piece.Side == used.Side && piece.Participant.Position == used.Position);
                 string caster = memberName?.Invoke(used.Side, actor.Participant.MemberId) ?? Positions[used.Position];
                 string skill = source?.DisplayName ?? Localize("天赋", "Talent");
+                if (animate)
+                {
+                    popText.Add(actor.Location, skill, Color.white);
+                    if (used.Impacts != null)
+                        foreach (var damageEvent in used.Impacts)
+                            popText.Hit(damageEvent);
+                }
                 lastAction.text = $"{teamNames[used.Side]} {caster} · {skill}  {Localize("精神", "Spirit")} -{used.SpiritCost}";
             }
             else if (hit != null && !ReferenceEquals(lastAttack, hit))
             {
+                if (animate)
+                    popText.Hit(hit);
                 string attacker = hit.IsTower ? Localize("防御塔", "Tower") : Positions[hit.AttackerSlot];
                 string damage = !hit.Hit ? Localize("未命中", "Miss") :
-                    hit.Damage > 0 ? $"-{hit.Damage:0.##}" : Localize("伤害为 0", "0 damage");
+                    hit.Damage > 0 ? $"-{hit.Damage:0.##}" : hit.ShieldAbsorbed > 0 ?
+                    Localize("护盾吸收", "Blocked") : Localize("伤害为 0", "0 damage");
                 lastAction.text = $"{teamNames[hit.AttackerSide]} {attacker} → " +
                     $"{teamNames[hit.TargetSide]} {Positions[hit.TargetSlot]}  {damage}";
             }
@@ -646,6 +668,7 @@ namespace ESportsClub.Club
             bool clearing = board.ClearingDanger;
             bool showHint = showDanger && (!aiming || (frame.ActivePiece.Side == frame.AttackingSide &&
                 (board.InDanger(frame.ActivePiece.Location) || clearing)));
+            teams.gameObject.SetActive(!showHint);
             dangerHint.transform.parent.gameObject.SetActive(showHint);
             exitMove.gameObject.SetActive(!aiming && showDanger && suggestedExit.HasValue);
             if (showHint)
@@ -773,11 +796,12 @@ namespace ESportsClub.Club
                 : Localize("危险区外", "Outside danger zones");
         }
 
-        private void RenderFrame()
+        private void RenderFrame(bool animate = true)
         {
             if (board.IsComplete)
                 stage.ResetView();
             stage.RenderPieces(frame, piece => piece.IsAlive);
+            stage.Observe(board, frame, board.QuickPass && !ladder);
             for (int index = 0; index < healthBars.Length; index++)
             {
                 bool shown = index < frame.Pieces.Count && frame.Pieces[index].IsAlive;
@@ -796,7 +820,7 @@ namespace ESportsClub.Club
                     stage.Hero(piece.Participant.HeroId));
             }
             RenderTower();
-            RenderAction();
+            RenderAction(animate && (!board.QuickPass || ladder));
             RenderControls();
             RefreshTargets();
             InspectAt(board.IsComplete ? null : pointer);
@@ -1434,7 +1458,7 @@ namespace ESportsClub.Club
             private readonly LegacyCareerChessView view;
             private readonly RectTransform overlay;
             private readonly RectTransform sheet, changeMember;
-            private readonly Button entry, current, previous, next, changeTeam, resume, toggle, goldToggle, ally, enemy;
+            private readonly Button entry, summary, current, previous, next, changeTeam, resume, toggle, goldToggle, ally, enemy;
             private readonly Text memberNumber;
             private readonly Text milestones, economy;
             private int selectedIndex;
@@ -1476,19 +1500,23 @@ namespace ESportsClub.Club
                     text.alignment = TextAnchor.MiddleCenter;
                 }
                 // Both WarChessUI triggers must remain outside the suspended team sheet.
+                // The original ShowAllDetail and ShowCurrentPlayerDetail both
+                // immediately switch UICareerTeamMember to UICareerChampion.
                 entry = LegacyOpeningCareerMenu.Bind(sheet, "BtnOverview", "Player Career Chess Roster",
-                    () =>
+                    () => view.OpenRoster(0, RosterPage.Profile));
+                summary = AddButton("Player Career Chess Overview", view.root, font, "",
+                    new Vector2(.025f, .762f), new Vector2(.15f, .813f), () =>
                     {
-                        // Keep the exposed survivor and the exit instructions selected during cleanup.
                         bool clearing = view.board.ClearingDanger;
-                        view.OpenRoster(clearing ? Mathf.Max(0, view.frame.ActiveIndex) : 0,
-                            clearing ? RosterPage.Stats : RosterPage.Milestones);
+                        int actor = clearing || view.frame.ActivePiece?.Participant.IsManual == true ?
+                            Mathf.Max(0, view.frame.ActiveIndex) : 0;
+                        view.OpenRoster(actor, clearing ? RosterPage.Stats : RosterPage.Milestones);
                     });
                 current = LegacyOpeningCareerMenu.Bind(sheet, "Button_Detail", "Player Career Chess Current Hero",
                     () =>
                     {
                         if (view.frame.ActiveIndex >= 0)
-                            view.OpenRoster(view.frame.ActiveIndex, RosterPage.Milestones);
+                            view.OpenRoster(view.frame.ActiveIndex, RosterPage.Profile);
                     });
                 entry.transform.SetParent(view.root, false);
                 current.transform.SetParent(view.root, false);
@@ -1862,6 +1890,8 @@ namespace ESportsClub.Club
             internal void UpdateEntry(bool available)
             {
                 entry.gameObject.SetActive(available);
+                summary.gameObject.SetActive(available);
+                summary.GetComponentInChildren<Text>(true).text = Localize("战场总览", "Overview");
                 current.gameObject.SetActive(available && view.frame.ActivePiece?.Participant.IsManual == true);
                 entry.GetComponentInChildren<Text>(true).text = Localize("参战详情", "Combatants");
             }

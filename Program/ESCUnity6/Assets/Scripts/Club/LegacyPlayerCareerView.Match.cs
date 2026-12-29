@@ -123,6 +123,8 @@ namespace ESportsClub.Club
             try
             {
                 practiceBoard = practiceMatch.CreatePendingBoard();
+                if (!practiceBoard.CanFight)
+                    throw new InvalidDataException("An encounter participant has no combat data.");
                 practiceChess ??= new LegacyCareerChessView(root, font, ReturnFromPracticeEncounter);
                 practiceChess.SetCareer(career);
                 practiceChess.SetMatchLogos("PlayerCareer/" + career.Logo, career.ActivePracticeOpponent.logo);
@@ -132,10 +134,12 @@ namespace ESportsClub.Club
             }
             catch (Exception error) when (error is InvalidDataException or NotSupportedException)
             {
+                // A missing input is not proof that a board rule is absent.
+                // Do not advance the map or award an outcome on a failed load.
                 practiceMatchStopped = true;
-                practiceSpectator.SetInputEnabled(true);
-                practiceSpectator.ShowActivity(LegacyTitleGameSettings.Localize("此战斗事件需要尚未迁移的棋盘规则。",
-                    "The board rules for this encounter are not available yet."));
+                practiceChess?.Hide();
+                practiceBoard = null;
+                practiceSpectator.ShowEncounterFailure(error is NotSupportedException);
                 Debug.LogWarning(error.Message);
             }
         }

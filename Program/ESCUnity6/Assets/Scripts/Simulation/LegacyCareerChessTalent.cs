@@ -13,6 +13,9 @@ namespace ESportsClub.Simulation
         public int Position { get; }
         public int SpiritCost { get; }
         public IReadOnlyList<Vector2Int> Targets { get; }
+        private List<LegacyCareerChessAttack> impacts;
+        internal IReadOnlyList<LegacyCareerChessAttack> Impacts => impacts;
+        internal void AddImpact(LegacyCareerChessAttack hit) => (impacts ??= new()).Add(hit);
 
         internal LegacyCareerChessTalentUse(uint talentId, int side, int position, int spiritCost, Vector2Int[] targets) =>
             (TalentId, Side, Position, SpiritCost, Targets) = (talentId, side, position, spiritCost, Array.AsReadOnly(targets));
@@ -330,6 +333,18 @@ namespace ESportsClub.Simulation
                 _ => new[] { target }
             };
 
+        // LastAttack is still the final hit for existing consumers. The live HUD
+        // needs each recipient and the damage type actually selected by the skill.
+        private void ApplyTalentDamage(Actor caster, Actor recipient, uint skill, float power, bool magic)
+        {
+            float incoming = ScaleChessDamage(caster, recipient, power, magic, 1f);
+            float damage = DamageAfterTalentShields(recipient, incoming, magic);
+            bool killed = ApplyDamage(caster, recipient, damage);
+            LastAttack = new LegacyCareerChessAttack(caster.Side, caster.Participant.Position, caster.Location,
+                recipient.Side, recipient.Participant.Position, recipient.Location, skill, damage, killed, incoming, magic);
+            LastTalent.AddImpact(LastAttack);
+        }
+
         private bool LaunchTalent(Actor caster, Actor target, Talent talent)
         {
             Actor[] targets = TalentRecipients(caster, target, talent);
@@ -349,11 +364,7 @@ namespace ESportsClub.Simulation
                         continue;
                     var stats = caster.Participant.Combat;
                     float power = TalentPower(TalentAttack(caster), talent, score);
-                    float damage = ScaleChessDamage(caster, recipient, power, stats.IsMagic, 1f);
-                    damage = DamageAfterTalentShields(recipient, damage, stats.IsMagic);
-                    bool killed = ApplyDamage(caster, recipient, damage);
-                    LastAttack = new LegacyCareerChessAttack(caster.Side, caster.Participant.Position, caster.Location,
-                        recipient.Side, recipient.Participant.Position, recipient.Location, talent.Id, damage, killed);
+                    ApplyTalentDamage(caster, recipient, talent.Id, power, stats.IsMagic);
                 }
 
             if (talent.Id == 25401)

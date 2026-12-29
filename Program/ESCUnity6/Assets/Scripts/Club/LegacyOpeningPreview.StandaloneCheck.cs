@@ -948,7 +948,7 @@ namespace ESportsClub.Club
             if (inspectSponsors || inspectManagement || inspectAdvice ||
                 phase is "FreeNoon" or "FreeEvening" or "PhoneVisit" or "MentorVisit" or "MentorTrain" or
                     "DormNap" or "DormPC" or "DormForum" or "Restaurant" or "BookVisit" or
-                    "QuizStart" or "QuizResume" or "CityVote" or "BarVisit" or "BallotEligible" or "BallotLoss" or "WorldEntry" or "SponsorSign" or "FpsCupDecider" or "RoomReserve" or "ClubHistory" or "CupClaims" or "PlayerMarket" or "FpsMarket" or "PlayerTerms" or "FpsTerms")
+                    "QuizStart" or "QuizResume" or "CityVote" or "BarVisit" or "BallotEligible" or "BallotLoss" or "WorldEntry" or "SponsorSign" or "FpsCupDecider" or "RoomReserve" or "ClubHistory" or "CupClaims" or "PlayerMarket" or "FpsMarket" or "PlayerTerms" or "FpsTerms" or "ChessFX")
                 PlayerPrefs.SetInt(LegacyTitleGameSettings.LanguageKey, Environment.GetCommandLineArgs().Contains("-checkEnglish") ? 1 : 0);
 
             string Snapshot(string page)
@@ -1190,6 +1190,7 @@ namespace ESportsClub.Club
             }
 
             var run = phase == "CupClaims" ? InspectCupClaims(Press, ButtonFor, Snapshot, Require)
+                : phase == "ChessFX" ? InspectChessFeedback(Press, ButtonFor, Snapshot, Require)
                 : phase is "PlayerMarket" or "FpsMarket" or "PlayerTerms" or "FpsTerms" ? InspectTransferMarket(phase, Press, ButtonFor, Snapshot, Require)
                 : phase == "ClubHistory" ? InspectClubHistory(Press, ButtonFor, Snapshot, Require)
                 : phase == "RoomReserve" ? InspectReserveRoom(Press, ButtonFor, Snapshot, Require)

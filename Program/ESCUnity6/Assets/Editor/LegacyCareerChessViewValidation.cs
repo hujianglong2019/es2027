@@ -276,6 +276,12 @@ namespace ESportsClub.Editor
             ClickButton("Player Career Chess Talent");
             ClickButton("Player Career Chess Current Hero");
             yield return null;
+            Require(root.GetComponentsInChildren<Button>().Any(b => b.name == "Show Career Combatant Base") &&
+                board.Capture().ActiveIndex == casterIndex, "The active character must open directly on the combat sheet.");
+            ClickButton("Back from Career Hero Catalog");
+            yield return null;
+            ClickButton("Player Career Chess Overview");
+            yield return null;
             Require(root.GetComponentsInChildren<Text>().Any(item => item.name == "Player Career Chess Milestones" &&
                 item.text.StartsWith("关键等级")) && board.Capture().ActiveIndex == casterIndex,
                 "The current caster must open on hero details without spending the selected talent.");
@@ -286,7 +292,7 @@ namespace ESportsClub.Editor
                 root.GetComponentsInChildren<Text>().Any(label => label.text.Contains("大声声援", StringComparison.Ordinal)),
                 "The original talent control must spend 50 spirit and report the actual cast.");
             int afterCast = board.Capture().Turn;
-            ClickButton("Player Career Chess Roster");
+            ClickButton("Player Career Chess Overview");
             yield return null;
             ClickButton($"Player Career Chess Participant {casterIndex}");
             yield return null;
@@ -351,7 +357,7 @@ namespace ESportsClub.Editor
                         new[] { Role(4, 0, 1000), Role(26, 1, 999) }, new[] { Role(15, 0, 2000) }));
                 viewType.GetMethod("Show", instance).Invoke(view, new object[] { links, "Blue", "Red", null, null, null });
                 yield return null;
-                ClickButton("Player Career Chess Roster");
+                ClickButton("Player Career Chess Overview");
                 yield return null;
                 Require(root.GetComponentsInChildren<Button>().Single(item => item.name == "Switch Player Career Chess Team")
                     .GetComponentInChildren<Text>().text == "切换队伍", "The team switch must use the current language.");

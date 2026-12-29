@@ -1205,6 +1205,18 @@ namespace ESportsClub.Editor
                             ((int)(float)ReadRegionalCup(stats, "Gold")).ToString("N0", System.Globalization.CultureInfo.InvariantCulture)),
                         "Selecting either side must show the same live counters in the chosen language.");
                 }
+                foreach (bool unsupported in new[] { false, true })
+                {
+                    PlayerPrefs.SetInt(languageKey, unsupported ? 1 : 0);
+                    InvokeRegionalCup(hud, "SetInputEnabled", false);
+                    InvokeRegionalCup(hud, "ShowEncounterFailure", unsupported);
+                    Require(activity.text.Contains(unsupported ? "Unsupported battle rules" : "战斗数据") &&
+                        !((Button)ReadRegionalCup(hud, "pause")).IsInteractable() &&
+                        !((Button)ReadRegionalCup(hud, "speedButton")).IsInteractable() &&
+                        ((Button)ReadRegionalCup(hud, "back")).IsInteractable(),
+                        "A stopped encounter must distinguish bad data from unavailable rules and allow a return.");
+                }
+                PlayerPrefs.SetInt(languageKey, 0);
                 InvokeRegionalCup(hud, "ShowActivity", "Save error");
                 InvokeRegionalCup(hud, "SelectPlayer", 2);
                 Require(activity.text == "Save error", "Changing selection must preserve the retry notice.");
@@ -1345,6 +1357,13 @@ namespace ESportsClub.Editor
                 battleClock.enabled = false;
                 yield return null;
                 PointerClick("Player Career Chess Roster");
+                Require(Control<Text>("Career Combatant Identity").text.StartsWith("Allies · ") &&
+                    Control<Button>("Show Career Combatant Base").IsInteractable(),
+                    "The original combatants trigger must open battle stats for the first allied hero.");
+                yield return null;
+                PointerClick("Back from Career Hero Catalog");
+                yield return null;
+                PointerClick("Player Career Chess Overview");
                 battleClock.enabled = true;
                 Require(Control<Text>("Player Career Chess Milestones").text.StartsWith("Level milestones") &&
                     Control<Button>("Switch Player Career Chess Team").GetComponentInChildren<Text>().text == "Switch team" &&
@@ -1985,6 +2004,12 @@ namespace ESportsClub.Editor
                         "Inspecting the rival must not change the active player.");
                     yield return null;
                     PointerClick("Player Career Chess Current Hero");
+                    Require(Control<Text>("Career Combatant Identity").text.StartsWith("Allies · "),
+                        "The current hero trigger must ignore the hovered opponent.");
+                    yield return null;
+                    PointerClick("Back from Career Hero Catalog");
+                    yield return null;
+                    PointerClick("Player Career Chess Overview");
                     Require(Control<Text>("Player Career Chess Hero").text.StartsWith("Blue · ") &&
                         Control<Text>("Player Career Chess Milestones").text.StartsWith("Level milestones") &&
                         !host.GetComponentsInChildren<Button>().Any(item => item.name == "Next Player Career Chess Member"),
@@ -2033,7 +2058,7 @@ namespace ESportsClub.Editor
                             if (budget < 50)
                             {
                                 yield return null;
-                                PointerClick("Player Career Chess Current Hero");
+                                PointerClick("Player Career Chess Overview");
                                 yield return null;
                                 PointerClick("Player Career Chess Full Profile");
                             }
@@ -2123,7 +2148,7 @@ namespace ESportsClub.Editor
                             !cleared.TryRetreat(0),
                             "Moving out to win must be distinct from conceding.");
                         yield return null;
-                        PointerClick("Player Career Chess Roster");
+                    PointerClick("Player Career Chess Overview");
                         Require(!Control<Button>(step).IsInteractable() &&
                             Control<Button>("Player Career Chess Participant 1").GetComponentInChildren<Text>().text.Contains("Must move out") &&
                             Control<Text>("Player Career Chess Attributes").text.Contains("Enemy safe zone"),

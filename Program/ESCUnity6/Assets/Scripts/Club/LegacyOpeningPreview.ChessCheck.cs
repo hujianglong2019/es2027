@@ -1,0 +1,225 @@
+#if ES2027_STANDALONE_CHECK && UNITY_STANDALONE_WIN && !UNITY_EDITOR
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using ESportsClub.Simulation;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+using Random = System.Random;
+
+namespace ESportsClub.Club
+{
+    public sealed partial class LegacyOpeningPreview
+    {
+        private IEnumerator InspectChessFeedback(Action<string> press, Func<string, Button> button,
+            Func<string, string> snapshot, Action<bool, string> require)
+        {
+            while (button("Enter Career Game") == null) yield return null;
+            yield return null;
+            LegacyTitleSettingsView.SetTitleAudioActive(false);
+            const string path = "PlayerCareer/Chess/Feedback/";
+            foreach (string effect in new[] { "Hit", "Die_Blue", "Die_Red", "BulletBlue", "BulletRed", "MagicChargeBlue" })
+            {
+                var prefab = Resources.Load<GameObject>(path + effect);
+                var systems = prefab.GetComponentsInChildren<ParticleSystem>();
+                require(systems.Length >= 2 && systems.All(s => !s.main.playOnAwake && s.gameObject.layer == 31),
+                    "Missing original effect or incorrect layer: " + effect);
+                foreach (var renderer in prefab.GetComponentsInChildren<ParticleSystemRenderer>())
+                {
+                    var material = renderer.sharedMaterial;
+                    require(material != null && material.shader.isSupported &&
+                        !material.shader.name.Contains("Error") && material.mainTexture != null,
+                        "Missing particle material: " + renderer.name);
+                }
+            }
+            var clips = Resources.LoadAll<AudioClip>(path + "Audio");
+            require(clips.Length == 7 && clips.All(c => c.samples > 0 && c.length > 0 && c.length < 10),
+                "Original chess sound cues are incomplete.");
+
+            var view = new LegacyCareerChessView(transform, status.font, () => { });
+            LegacyCareerChessParticipant Player(int member, int hero, int slot, uint skill, int stars, float solo,
+                float team, float awareness, float judgement, int[] duties, bool manual, uint talent = 0)
+            {
+                var combat = LegacyCareerChessCombatStats.LoadOriginal(hero, 1, skill, solo, team);
+                return new LegacyCareerChessParticipant(member, hero, slot, duties, stars, 0, awareness, judgement,
+                    30 + judgement / 5, combat.MoveRange, combat.MaximumHealth, manual, combat, talent, 50);
+            }
+            LegacyCareerChessEventInput Gank(bool manual, bool skip = false)
+            {
+                uint talent = manual ? 30001u : 0;
+                var blue = new[]
+                {
+                    Player(1, 23, 3, 201, 0, 4, 6, 5, 4, new[] { 0, 0, 9, 100, 0, 1 }, manual, talent),
+                    Player(2, 4, 1, 301, 1, 6, 4, 5, 6, new[] { 0, 0, 0, 104, 6, 0 }, manual, talent),
+                    Player(3, 22, 4, 401, 1, 4, 4, 6, 6, new[] { 0, 4, 0, 100, 0, 6 }, manual, talent)
+                };
+                var red = new[]
+                {
+                    Player(4, 18, 4, 401, 0, 10, 10, 10, 20, new[] { 0, 0, 2, 100, 0, 8 }, manual, talent),
+                    Player(5, 23, 3, 201, 0, 10, 10, 10, 20, new[] { 0, 0, 9, 100, 0, 1 }, manual, talent)
+                };
+                return new LegacyCareerChessEventInput(LegacyCareerChessEventKind.Gank, 0, 0, blue, red, quickPass: skip);
+            }
+            void Show(LegacyCareerChessBoard value) => view.Show(value, "Blue", "Red",
+                (side, id) => "Player " + id);
+            void Tap(Vector2Int cell, bool inspect = false)
+            {
+                Canvas.ForceUpdateCanvases();
+                var driver = GetComponentInChildren<LegacyCareerChessViewDriver>();
+                var viewport = (RectTransform)driver.transform;
+                Vector2 local = Rect.NormalizedToPoint(viewport.rect, view.CellViewport(cell));
+                var input = new PointerEventData(EventSystem.current)
+                {
+                    button = inspect ? PointerEventData.InputButton.Right : PointerEventData.InputButton.Left,
+                    position = RectTransformUtility.WorldToScreenPoint(
+                        viewport.GetComponentInParent<Canvas>().worldCamera, viewport.TransformPoint(local))
+                };
+                var hits = new List<RaycastResult>();
+                EventSystem.current.RaycastAll(input, hits);
+                require(hits.Count > 0 && ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject)
+                    == driver.gameObject, "Cell blocked: " + cell + " by " + hits.FirstOrDefault().gameObject);
+                input.pointerPressRaycast = input.pointerCurrentRaycast = hits[0];
+                Debug.Log($"Standalone pointer chess {cell} at {input.position}");
+                ExecuteEvents.Execute(driver.gameObject, input, ExecuteEvents.pointerClickHandler);
+            }
+
+            var board = new LegacyCareerChessBoard(new Random(1729), Gank(true));
+            Show(board);
+            while (board.Capture().ActivePiece == null) yield return null;
+            yield return null;
+            var effects = GameObject.Find("Original Chess Effects");
+            var sound = effects.GetComponent<AudioSource>();
+            bool Has(string name) => effects.GetComponentsInChildren<ParticleSystem>()
+                .Any(s => s.name.StartsWith(name, StringComparison.Ordinal) && s.IsAlive(true));
+            bool Silent() => !sound.isPlaying && effects.GetComponentsInChildren<ParticleSystem>().Length == 0;
+            var active = board.Capture().ActivePiece;
+            var hero = GameObject.Find($"Career Chess Hero {active.Side} {active.Participant.Position}").transform;
+            Vector3 origin = hero.position;
+            require(Silent(), "A new board played an action.");
+            var destination = board.GetLegalMoves().OrderByDescending(cell => board.GetMovePath(cell).Count).First();
+            press("Player Career Chess Move");
+            yield return null;
+            Tap(destination);
+            require(board.CanUndoMove && board.LastMovePath[0] == active.Location &&
+                board.LastMovePath.Last() == destination, "Wrong walk path.");
+            yield return null;
+            require(hero.position != origin, "The walking portrait never left the starting cell.");
+            bool audioPlayed = sound.isPlaying;
+            foreach (var item in WaitForScreen(snapshot("ChessWalk"))) yield return item;
+            yield return new WaitForSecondsRealtime(.28f);
+            Tap(destination, true);
+            yield return null;
+            require(button("Show Career Combatant Base") != null, "Right click did not open the combat sheet.");
+            foreach (var item in WaitForScreen(snapshot("ChessStats"))) yield return item;
+            press("Show Career Combatant Base");
+            yield return null;
+            foreach (var item in WaitForScreen(snapshot("ChessBase"))) yield return item;
+            press("Switch Career Combatant Team");
+            yield return null;
+            foreach (var item in WaitForScreen(snapshot("ChessSwitch"))) yield return item;
+            press("Back from Career Hero Catalog");
+            yield return null;
+            require(board.CanUndoMove && board.Capture().ActivePiece.Location == destination,
+                "Combatant details consumed a pending action.");
+            press("Player Career Chess Undo");
+            yield return null;
+            require(board.Capture().ActivePiece.Location == active.Location && hero.position == origin,
+                "Undo left the portrait in motion.");
+            press("Player Career Chess Talent");
+            yield return null;
+            press("Player Career Chess Current Hero");
+            yield return null;
+            require(button("Show Career Combatant Base") != null, "Current hero did not open the original battle panel.");
+            foreach (var item in WaitForScreen(snapshot("ChessHero"))) yield return item;
+            press("Back from Career Hero Catalog");
+            yield return null;
+            press("Player Career Chess Roster");
+            yield return null;
+            require(GetComponentsInChildren<Text>().Single(t => t.name == "Career Combatant Identity").text.Contains("Player 1"),
+                "The overview trigger must select the first allied hero.");
+            foreach (var item in WaitForScreen(snapshot("ChessFirstAlly"))) yield return item;
+            press("Back from Career Hero Catalog");
+            yield return null;
+            press("Player Career Chess Overview");
+            yield return null;
+            require(button("Player Career Chess Full Profile") != null, "Expanded summary unavailable.");
+            press("Resume Player Career Chess");
+            yield return null;
+            Tap(board.GetLegalTalentTargets().Single());
+            require(board.LastTalent?.TalentId == 30001 && Has("MagicChargeBlue"), "Talent charge was missing.");
+            yield return null;
+            audioPlayed |= sound.isPlaying;
+            yield return new WaitForSecondsRealtime(.47f);
+            bool Floating() => GetComponentsInChildren<Text>().Any(t => t.name == "Career Chess Floating Result" &&
+                t.GetComponent<CanvasGroup>().alpha > .1f && !string.IsNullOrEmpty(t.text));
+            require(Floating(), "Missing the cast caption.");
+            foreach (var item in WaitForScreen(snapshot("ChessTalent"))) yield return item;
+            view.Hide();
+            Show(board);
+            require(Silent() && !Floating(), "Resuming replayed the last talent.");
+
+            board = new LegacyCareerChessBoard(new Random(1729), Gank(false));
+            Show(board);
+            bool impact = false, death = false;
+            while (!board.IsComplete && !death)
+            {
+                yield return null;
+                if (!impact && Has("Hit"))
+                {
+                    impact = true;
+                    audioPlayed |= sound.isPlaying;
+                    foreach (var item in WaitForScreen(snapshot("ChessImpact"))) yield return item;
+                }
+                if (Has("Die_"))
+                {
+                    death = true;
+                    require(board.Capture().Pieces.Any(piece => !piece.IsAlive), "Unjustified death effect.");
+                    yield return new WaitForSecondsRealtime(.16f);
+                    foreach (var item in WaitForScreen(snapshot("ChessDefeat"))) yield return item;
+                }
+            }
+            require(impact && death, "The gank did not play both impact and death.");
+            view.Hide();
+            Show(board);
+            require(Silent(), "Resuming replayed damage or a death.");
+
+            var attacker = Player(1, 4, 1, 301, 1, 6, 4, 5, 6, new[] { 0, 0, 0, 104, 6, 0 }, true);
+            var defender = Player(2, 23, 3, 201, 0, 10, 10, 10, 20, new[] { 0, 0, 9, 100, 0, 1 }, true);
+            board = new LegacyCareerChessBoard(new Random(1729), new LegacyCareerChessEventInput(
+                LegacyCareerChessEventKind.Duel, 0, 0, new[] { attacker }, new[] { defender }, defenderHasTower: true));
+            for (int step = 0; step < 3000 && board.TowerTargetIndex < 0; ++step)
+            {
+                board.Advance(.02f);
+                var turn = board.Capture().ActivePiece;
+                if (turn == null) continue;
+                if (turn.Side == 0)
+                {
+                    var target = board.GetLegalMoves().OrderBy(cell => ((Vector2)cell - new Vector2(9.5f, 3.5f)).sqrMagnitude).First();
+                    require(board.TryMove(target), "Tower approach failed.");
+                }
+                board.EndTurn();
+            }
+            require(board.LastAttack == null && board.TowerTargetIndex >= 0, "Tower must still be charged.");
+            Show(board);
+            while (board.LastAttack == null) yield return null;
+            require(board.LastAttack.IsTower && Has("BulletRed"), "Wrong tower projectile.");
+            foreach (var item in WaitForScreen(snapshot("ChessTower"))) yield return item;
+            while (Has("BulletRed")) yield return null;
+            require(Has("Hit"), "No tower impact.");
+            yield return new WaitForSecondsRealtime(.28f);
+            require(Floating() && GetComponentsInChildren<Text>().Any(t => t.name == "Career Chess Floating Result" &&
+                t.text == ((int)board.LastAttack.Damage).ToString()), "The tower caption must show its actual damage.");
+            foreach (var item in WaitForScreen(snapshot("ChessTowerHit"))) yield return item;
+            board = new LegacyCareerChessBoard(new Random(1729), Gank(false, true));
+            Show(board);
+            while (!board.IsComplete) yield return null;
+            require(Silent() && !Floating(), "Quick pass replayed combat effects.");
+            foreach (var item in WaitForScreen(snapshot("ChessQuick"))) yield return item;
+            view.Hide();
+            Debug.Log($"Standalone chess effects passed: impact, talent, both resets, tower and quick pass. AudioSource={audioPlayed}.");
+        }
+    }
+}
+#endif

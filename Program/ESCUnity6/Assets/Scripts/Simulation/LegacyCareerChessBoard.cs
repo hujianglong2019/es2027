@@ -126,6 +126,10 @@ namespace ESportsClub.Simulation
         public IReadOnlyList<Vector2Int> GetMovePath(Vector2Int destination) =>
             Array.AsReadOnly(GetMovePathInternal(destination));
 
+        // Retain the actual traversed cells for the live view. The command log
+        // already reconstructs these and remains the only persisted input.
+        internal IReadOnlyList<Vector2Int> LastMovePath { get; private set; }
+
         public bool TryMove(Vector2Int destination)
         {
             Vector2Int[] path = GetMovePathInternal(destination);
@@ -133,6 +137,7 @@ namespace ESportsClub.Simulation
                 return false;
             Actor actor = actors[activeIndex];
             TrackCommand(CommandKind.Move, destination);
+            LastMovePath = Array.AsReadOnly(path);
             actor.Location = destination;
             actor.MoveRemaining = actor.Participant.IsManual ? 0 : actor.MoveRemaining - (path.Length - 1);
             CheckForOutcome();

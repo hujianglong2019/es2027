@@ -37,8 +37,10 @@ namespace ESportsClub.Club
         private Vector3 gridOrigin;
         private int width, height;
         private GameObject content;
+        private readonly Material portraitMaterial;
 
         internal RenderTexture Texture { get; }
+        private readonly LegacyCareerChessFeedback feedback;
 
         internal LegacyCareerChessStage()
         {
@@ -47,6 +49,7 @@ namespace ESportsClub.Club
             grass = MeshByName(terrain, "Grass_01");
             dirt = MeshByName(terrain, "Dirt");
             obstacles = new[] { MeshByName(props, "Tree_01"), MeshByName(props, "Props_Rock"), MeshByName(props, "Bush") };
+            portraitMaterial = new Material(Resources.Load<Shader>(AssetsPath + "chess_portrait"));
             grassMaterial = Resources.Load<Material>(AssetsPath + "Terrain/Grass");
             dirtMaterial = Resources.Load<Material>(AssetsPath + "Terrain/Dirt");
             obstacleMaterial = Resources.Load<Material>(AssetsPath + "Terrain/Props");
@@ -74,15 +77,30 @@ namespace ESportsClub.Club
             camera.targetTexture = Texture;
             Light("WarChess key light", new Vector3(50f, -165f, 0f), .9f);
             Light("WarChess fill light", new Vector3(23.416f, -230.025f, -336.566f), .58f);
+            feedback = new LegacyCareerChessFeedback(stage.transform, Point);
             stage.SetActive(false);
         }
 
-        internal void SetVisible(bool visible) => stage.SetActive(visible);
+        internal void SetVisible(bool visible)
+        {
+            if (!visible)
+                feedback.Clear();
+            stage.SetActive(visible);
+        }
+
+        internal void Observe(LegacyCareerChessBoard battle, LegacyCareerChessFrame frame, bool skip) =>
+            feedback.Observe(battle, frame, heroes, rings, skip);
+
+        internal bool Animate(float seconds) => feedback.Animate(seconds);
+
+        internal Vector2 PortraitViewport(int index, float offset = 0f) =>
+            camera.WorldToViewportPoint(heroes[index].transform.position + Vector3.up * offset);
 
         internal int TerrainCellCount { get; private set; }
 
         internal void Build(LegacyCareerChessFrame frame, LegacyCareerChessBoard battle)
         {
+            feedback.Clear();
             if (content != null)
             {
                 content.SetActive(false);
@@ -155,6 +173,8 @@ namespace ESportsClub.Club
                 var piece = frame.Pieces[index];
                 heroes[index] = Billboard($"Career Chess Hero {piece.Side} {piece.Participant.Position}", pieces,
                     Hero(piece.Participant.HeroId), Point(piece.Location, .5f), .93f, Color.white);
+                heroes[index].sharedMaterial = portraitMaterial;
+                heroes[index].sortingOrder = 1;
                 rings[index] = Surface($"Career Chess Side Marker {piece.Side} {piece.Participant.Position}", pieces, targetZone,
                     Point(piece.Location, .029f), .78f, SideColor(piece.Side, .75f));
             }
@@ -322,6 +342,8 @@ namespace ESportsClub.Club
                 Texture.Release();
                 Object.Destroy(Texture);
             }
+            if (portraitMaterial != null)
+                Object.Destroy(portraitMaterial);
             if (stage != null)
                 Object.Destroy(stage);
         }

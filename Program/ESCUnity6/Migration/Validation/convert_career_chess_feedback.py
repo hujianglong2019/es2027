@@ -1,0 +1,145 @@
+"""Convert the six original WarChess particle families and their short audio cues.
+
+Pass the source project's Assets directory. With no --write this verifies all
+generated resources byte for byte against the indexed, unmodified sources.
+"""
+import argparse
+import csv
+import hashlib
+import re
+from pathlib import Path
+
+PROJECT = Path(__file__).resolve().parents[2]
+DEST = PROJECT / 'Assets/Resources/PlayerCareer/Chess/Feedback'
+EFFECTS = ('Hit', 'MagicChargeBlue', 'Die_Blue', 'Die_Red', 'BulletBlue', 'BulletRed')
+SOUNDS = ('移动', '死亡', '使用技能', '光魔法受击', '冰系魔法受击', '防御塔攻击', '防御塔受击')
+
+
+def meta(path):
+    return Path(str(path) + '.meta')
+
+
+def norm(text):
+    return ('\n'.join(line.rstrip() for line in text.splitlines()).rstrip() + '\n').encode('utf-8')
+
+
+def generated_meta(name, folder=False):
+    guid = hashlib.sha256(('PlayerCareer/Chess/' + name).encode()).hexdigest()[:32]
+    importer = 'folderAsset: yes\nDefaultImporter' if folder else 'PrefabImporter'
+    return norm(f'fileFormatVersion: 2\nguid: {guid}\n{importer}:\n  externalObjects: {{}}\n'
+                '  userData:\n  assetBundleName:\n  assetBundleVariant:\n')
+
+
+def modernize(body):
+    body = body.replace('  m_PrefabParentObject:', '  m_CorrespondingSourceObject:')
+    return re.sub(r'  m_PrefabInternal: .*', '  m_PrefabInstance: {fileID: 0}\n  m_PrefabAsset: {fileID: 0}', body)
+
+
+def prefab(blocks, name):
+    # Only Transform and particle components cross the boundary. In particular,
+    # old MonoBehaviours, pool managers and SelfDestruct must never be loaded.
+    root, = [uid for uid, (kind, data) in blocks.items()
+             if kind == 1 and f'  m_Name: {name}\n' in data]
+    parts = {}
+
+    def visit(uid):
+        kind, body = blocks[uid]
+        if kind == 1:
+            body = body.replace('  serializedVersion: 5', '  serializedVersion: 6')
+            body = re.sub('  m_Layer: .*', '  m_Layer: 31', body)
+            body = body.replace('  m_IsActive: 0', '  m_IsActive: 1')
+            for cid in re.findall(r'  - component: {fileID: (\d+)}', body):
+                if blocks[cid][0] == 114:
+                    body = body.replace('  - component: {fileID: ' + cid + '}\n', '')
+                else:
+                    visit(cid)
+        elif kind == 4:
+            if f'  m_GameObject: {{fileID: {root}}}' in body:
+                body = re.sub('  m_Father: .*', '  m_Father: {fileID: 0}', body)
+                body = re.sub('  m_RootOrder: .*', '  m_RootOrder: 0', body)
+                body = re.sub('  m_LocalPosition: .*', '  m_LocalPosition: {x: 0, y: 0, z: 0}', body)
+            for child in re.findall(r'  - {fileID: (\d+)}', body):
+                visit(re.search(r'm_GameObject: {fileID: (\d+)}', blocks[child][1])[1])
+        elif kind == 198:
+            body = body.replace('  playOnAwake: 1', '  playOnAwake: 0')
+        elif kind != 199:
+            raise ValueError(f'Unexpected component {kind} in {name}')
+        parts[uid] = modernize(body).replace('  m_ObjectHideFlags: 1', '  m_ObjectHideFlags: 0')
+
+    visit(root)
+    result = '%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n'
+    for uid, (kind, _) in blocks.items():
+        if uid in parts:
+            result += f'--- !u!{kind} &{uid}\n' + parts[uid]
+    for ref in re.findall(r'{fileID: (\d+)}', result):
+        if ref != '0' and ref not in parts:
+            raise ValueError(f'External object {ref} in {name}')
+    return norm(result)
+
+
+def convert(assets):
+    with (PROJECT / 'Migration/ArtAssetIndex.csv').open(encoding='utf-8-sig') as index:
+        rows = {row['source_path'].replace('\\', '/'): row for row in csv.DictReader(index)}
+    by_guid = {entry['guid']: path for path, entry in rows.items() if entry['guid']}
+
+    def verified(path):
+        source = assets / Path(path).relative_to('Assets')
+        for item, field in ((source, 'sha256'), (meta(source), 'meta_sha256')):
+            if hashlib.sha256(item.read_bytes()).hexdigest() != rows[path][field].lower():
+                raise ValueError(f'Changed source {item}')
+        return source
+
+    generated = {meta(DEST): generated_meta('Feedback', True)}
+    dependencies = set()
+
+    def collect(data):
+        dependencies.update(g for g in re.findall(r'guid: (\w+)', data.decode('utf-8'))
+                            if not g.startswith('0000000000000000'))
+
+    source = verified('Assets/Resources/Sim/MobaWarChess.prefab').read_text(encoding='utf-8-sig')
+    blocks = {uid: (int(kind), text) for kind, uid, text in re.findall(
+        r'(?ms)^--- !u!(\d+) &(\d+)\n(.*?)(?=^--- |\Z)', source)}
+    for name in EFFECTS:
+        path = DEST / (name + '.prefab')
+        generated[path] = prefab(blocks, name)
+        generated[meta(path)] = generated_meta('Feedback/' + path.name)
+        collect(generated[path])
+
+    def include(source, subdir):
+        folder = DEST / subdir
+        generated[meta(folder)] = generated_meta('Feedback/' + subdir, True)
+        path = folder / source.name
+        if path in generated:
+            raise ValueError(f'Conflicting resource {path}')
+        generated[meta(path)] = norm(meta(source).read_text(encoding='utf-8-sig'))
+        if source.suffix == '.mat':
+            generated[path] = norm(modernize(source.read_text(encoding='utf-8-sig')))
+            collect(generated[path])
+        else:
+            generated[path] = source.read_bytes()
+
+    visited = set()
+    while dependencies - visited:
+        guid = sorted(dependencies - visited)[0]
+        source = verified(by_guid[guid])
+        visited.add(guid)
+        include(source, {'.mat': 'Materials', '.png': 'Textures'}[source.suffix])
+    include(verified('Assets/Resources/UI/Career/IconDamage.png'), 'Icons')
+    for name in SOUNDS:
+        include(verified(f'Assets/Assets/Sound/Career/SFX_{name}.wav'), 'Audio')
+    return generated
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('assets', type=Path)
+    parser.add_argument('--write', action='store_true')
+    options = parser.parse_args()
+    files = convert(options.assets)
+    for target, expected in files.items():
+        if options.write:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(expected)
+        if target.read_bytes() != expected:
+            raise ValueError(f'Stale resource {target}')
+    print(f'Verified {len(EFFECTS)} particle systems, {len(SOUNDS)} cues, {len(files)} files.')

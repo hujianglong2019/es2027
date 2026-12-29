@@ -23,7 +23,7 @@ namespace ESportsClub.Club
         private LegacyMobaLiveFrame displayed;
         private int selected;
         private bool hasNotice;
-        private readonly Button pause, back;
+        private readonly Button pause, back, speedButton;
         private readonly Sprite playIcon, pauseIcon, encounterIcon;
 
         internal bool Paused { get; private set; }
@@ -100,7 +100,7 @@ namespace ESportsClub.Club
             var controls = UnityEngine.Object.Instantiate(Resources.Load<GameObject>("PlayerCareer/Practice/match_controls"), panel, false);
             var bar = controls.transform.Find("bg");
             pause = bar.Find("Btn_Play").GetComponent<Button>();
-            var speedButton = bar.Find("Btn_PlaySpeed").GetComponent<Button>();
+            speedButton = bar.Find("Btn_PlaySpeed").GetComponent<Button>();
             speedText = speedButton.transform.Find("Text").GetComponent<Text>();
             var playbackSprites = Resources.LoadAll<Sprite>("UI/fps").ToDictionary(sprite => sprite.name);
             pauseIcon = playbackSprites["btn_pause"];
@@ -169,9 +169,21 @@ namespace ESportsClub.Club
         internal void ShowActivity(string text)
         {
             hasNotice = !string.IsNullOrEmpty(text);
+            pause.interactable = speedButton.interactable = !hasNotice;
             notice.text = text;
             if (!hasNotice)
                 RefreshPlayerStats();
+        }
+
+        internal void ShowEncounterFailure(bool unsupported)
+        {
+            SetInputEnabled(true);
+            MarkEncounter(null);
+            ShowActivity(unsupported
+                ? LegacyTitleGameSettings.Localize("本次遭遇的战斗规则暂不支持。请返回生涯，赛前进度已保留。",
+                    "Unsupported battle rules. Return to career. Your pre-match save is intact.")
+                : LegacyTitleGameSettings.Localize("无法读取本次遭遇的战斗数据。请返回生涯，从赛前存档重试。",
+                    "Could not load battle data. Return to career and retry from your pre-match save."));
         }
 
         internal void SetResultRetry(Action retry)

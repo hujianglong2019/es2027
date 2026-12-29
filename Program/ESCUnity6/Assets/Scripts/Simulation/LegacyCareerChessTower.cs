@@ -58,10 +58,11 @@ namespace ESportsClub.Simulation
             towerAction = 0;
             float defense = Mathf.Max(0,
                 TalentAdjustedAbility(towerTarget, 3, towerTarget.BaseAbility(3, towerTarget.Level)) + LinkBonus(towerTarget, 3));
-            float damage = DamageAfterTalentShields(towerTarget, TowerPower * (100 / (100 + defense)), false);
+            float incoming = TowerPower * (100 / (100 + defense));
+            float damage = DamageAfterTalentShields(towerTarget, incoming, false);
             bool killed = ApplyDamage(null, towerTarget, damage);
             LastAttack = new LegacyCareerChessAttack(1 - input.AttackingSide, -1, tower, towerTarget.Side,
-                towerTarget.Participant.Position, towerTarget.Location, 0, damage, killed);
+                towerTarget.Participant.Position, towerTarget.Location, 0, damage, killed, incoming, false);
             CheckForOutcome();
         }
 
