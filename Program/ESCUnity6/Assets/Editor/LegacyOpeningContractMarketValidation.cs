@@ -3497,7 +3497,13 @@ namespace ESportsClub.Editor
             float timeout = Time.realtimeSinceStartup + 20;
             while (!home.GetComponentsInChildren<Button>().Any(button => button.name == name && button.IsInteractable()))
             {
-                Check(Time.realtimeSinceStartup < timeout, "Timed out waiting for " + name);
+                if (Time.realtimeSinceStartup >= timeout)
+                {
+                    var actions = home.GetComponentsInChildren<Button>()
+                        .Where(button => button.name.Contains("Player Dialogue"))
+                        .Select(button => button.name + "=" + button.IsInteractable());
+                    Check(false, $"Timed out waiting for {name}. Visible dialogue controls: {string.Join(", ", actions)}.");
+                }
                 yield return null;
             }
         }

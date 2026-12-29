@@ -586,13 +586,23 @@ namespace ESportsClub.Club
             label.text = text;
             label.ForceMeshUpdate();
             var info = label.textInfo;
-            for (int word = 0; word < info.wordCount; word++)
+            // Use elapsed UI time so a paused match or slow frames cannot delay every word.
+            double start = Time.realtimeSinceStartupAsDouble;
+            int visible = -1;
+            while (true)
             {
-                label.maxVisibleCharacters = word == 0 ? 0 : info.wordInfo[word - 1].lastCharacterIndex + 1;
-                yield return new WaitForSeconds(0.1f);
+                int word = (int)((Time.realtimeSinceStartupAsDouble - start) * 10);
+                if (word >= info.wordCount)
+                    break;
+                if (word != visible)
+                {
+                    label.maxVisibleCharacters = word == 0 ? 0 : info.wordInfo[word - 1].lastCharacterIndex + 1;
+                    visible = word;
+                }
+                yield return null;
             }
             label.maxVisibleCharacters = info.characterCount;
-            yield return new WaitForSeconds(0.5f);
+            yield return new WaitForSecondsRealtime(0.5f);
         }
 
         private RectTransform NewLine(string speaker)
