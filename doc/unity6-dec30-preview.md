@@ -1,4 +1,11 @@
 # 12 月 30 日 Win64 阶段试玩
+## 07:05 版
+
+[直接启动](../Program/ESCUnity6/Builds/Preview-20261230-0705/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261230-0705/ESportsClub-Preview-20261230-0705-Win64.zip) · [验收证据](unity6-dec30-0705.sha256)
+
+- 代码 `b122e17`，输入 `d4472a10d3b25794`。经理禁选可[看双方阵容与技巧](unity6-manager-draft-detail.md)，战队页可[查看和编辑对手、离队选手](unity6-rival-and-release.md)。修复挂牌后改名以及解约后再改名的账目重载。
+- 同源隔离包 `Review-30-0701` 43 段通过，1,356 次指针、508 张图。含 B6 与 F2 共 15 段、双项目选手编辑与解约 16 段、MOBA 杯赛禁选 4 段、日历推进 8 段。Visual 的 MarketRoster 和 RenewalContracts 通过。Visual 与 Release 的输入清单一致。
+- 普通 ZIP 全新解压并比对 149 个文件，SHA-256 为 `6901a9914751943b6bf4f922e7d94173f14172f7a2bcf87e64440afb8a5c79a1`。本版教练侧栏会挡住积分榜边缘，本队侧栏切换选手需先关闭。后续修订另验。普通产品存档目录、人工听音与最终同包回归未完成。
 ## 06:15 版
 
 [直接启动](../Program/ESCUnity6/Builds/Preview-20261230-0615/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261230-0615/ESportsClub-Preview-20261230-0615-Win64.zip) · [验收证据](unity6-dec30-0615.sha256)
