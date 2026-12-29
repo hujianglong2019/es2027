@@ -18,6 +18,7 @@ namespace ESportsClub.Club
         private readonly Button[] inspect = new Button[8];
         private readonly CanvasGroup listInput;
         private CanvasGroup profileInput;
+        private LegacyOpeningRosterEditor profileEditor;
         private LegacyOpeningMobaPickSelector heroes;
         private Action<int> drawProfile;
         private int selectedSlot;
@@ -127,6 +128,7 @@ namespace ESportsClub.Club
         {
             if (profileInput == null || !profileInput.gameObject.activeSelf)
                 return;
+            profileEditor?.Close();
             heroes?.Close();
             profileInput.gameObject.SetActive(false);
             var list = (RectTransform)listInput.transform;
@@ -162,6 +164,18 @@ namespace ESportsClub.Club
             more.interactable = true;
             LegacyOpeningLeague.LeagueMember Selected() =>
                 league.AllPlayerMembers.First(member => member.Id == readoutMembers[selectedSlot]);
+            profileEditor = new LegacyOpeningRosterEditor(root, profileInput, id =>
+            {
+                Refresh();
+                selectedSlot = Array.IndexOf(readoutMembers, id);
+                if (selectedSlot >= 0)
+                    drawProfile(selectedSlot);
+                else
+                    CloseProfile();
+                changed();
+            });
+            profile.SetEditVisible(true);
+            profile.BindEdit(() => profileEditor.Open(league, Selected().Id));
             more.onClick.AddListener(() =>
             {
                 if (league.GameType != LegacyOpeningConfig.Game.MOBA || !more.isActiveAndEnabled || !more.IsInteractable())

@@ -22,6 +22,8 @@ namespace ESportsClub.Club
         private LegacyRosterCard[] members;
         private CanvasGroup input;
         private int selectedMember;
+        private int? editablePlayer;
+        private LegacyOpeningRosterEditor rosterEditor;
         private Detail selectedDetail;
         private Action refreshCaptions;
         private LegacyOpeningLeague.LeagueMember heroPoolOwner;
@@ -55,7 +57,13 @@ namespace ESportsClub.Club
             moreHeroes.onClick.AddListener(OpenMemberHeroes);
             start.interactable = true;
             start.onClick.AddListener(() => Confirmed?.Invoke());
-            playerDetail.BindEdit(() => EditPlayer?.Invoke(selectedMember));
+            playerDetail.BindEdit(() =>
+            {
+                if (league.Stage == LegacyOpeningLeague.OpeningStage.TeamSetup)
+                    EditPlayer?.Invoke(selectedMember);
+                else if (editablePlayer.HasValue)
+                    rosterEditor?.Open(league, editablePlayer.Value);
+            });
             staffDetail.BindEdit(role => EditStaff?.Invoke(role));
             coach.BindSelection(() => ShowStaff(Detail.Coach));
             observer.BindSelection(() => ShowStaff(Detail.Observer));
@@ -129,6 +137,18 @@ namespace ESportsClub.Club
             input.interactable = enabled;
             input.blocksRaycasts = enabled;
         }
+
+        internal void BindRosterEditor(Action changed)
+        {
+            EnsureBindings();
+            rosterEditor = new LegacyOpeningRosterEditor(transform.parent, input, id =>
+            {
+                ReturnToContract(id);
+                changed();
+            });
+        }
+
+        private void OnDestroy() => rosterEditor?.Destroy();
 
         internal void RefreshPlayerEdits() => ShowMembers();
 
@@ -205,8 +225,13 @@ namespace ESportsClub.Club
 
         private void BindMemberHeroes(LegacyOpeningLeague.LeagueMember member)
         {
-            heroPoolOwner = league.GameType == LegacyOpeningConfig.Game.MOBA && member != null &&
-                league.AllPlayerMembers.Contains(member) ? member : null;
+            bool own = member != null && league.AllPlayerMembers.Contains(member);
+            if (league.Stage == LegacyOpeningLeague.OpeningStage.Confirmed)
+            {
+                editablePlayer = own && rosterEditor != null ? member.Id : null;
+                playerDetail.SetEditVisible(editablePlayer.HasValue);
+            }
+            heroPoolOwner = league.GameType == LegacyOpeningConfig.Game.MOBA && own ? member : null;
             moreHeroes.interactable = heroPoolOwner != null;
         }
 

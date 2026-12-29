@@ -94,7 +94,9 @@ namespace ESportsClub.Club
             choice = null;
             instructor = null;
             Array.Clear(collapsed, 0, collapsed.Length);
-            CopyText(planWindow, "UICenter/Title/Text", Localize("特殊训练选择", "Special training"), false);
+            var title = CopyText(planWindow, "UICenter/Title/Text", Localize("特殊训练选择", "Special training"), false);
+            ((RectTransform)title.transform.parent).SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,
+                Mathf.Ceil(title.preferredWidth) + 64);
             CopyText(discard.transform, "Text", Localize("取消", "Cancel"));
             CopyText(submit.transform, "Text", Localize("确定", "Confirm"));
             CopyText(sections[0], "Title", Localize("选手", "Player"));

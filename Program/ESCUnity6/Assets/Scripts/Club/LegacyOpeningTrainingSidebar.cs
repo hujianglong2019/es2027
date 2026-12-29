@@ -18,14 +18,13 @@ namespace ESportsClub.Club
         private LegacyOpeningLeague league;
         private Member member;
         private LegacyOpeningMobaPickSelector profileHeroes;
-        private LegacyOpeningPlayerEditView editor;
-        private readonly Action edited;
+        private readonly LegacyOpeningRosterEditor editor;
 
         internal LegacyOpeningTrainingSidebar(RectTransform parent, Action<Member, bool, bool> contract,
             Action<int> emotion, Action edited)
         {
-            this.edited = edited;
             inputs = parent.gameObject.AddComponent<CanvasGroup>();
+            editor = new LegacyOpeningRosterEditor(parent.parent, inputs, _ => edited());
             profile = LegacyOpeningFpsTacticManagerView.CreateProfile(parent, out var window);
             playerWindow = (RectTransform)window.transform;
             playerWindow.name = "Training Sidebar";
@@ -69,24 +68,13 @@ namespace ESportsClub.Club
 
         private void EditPlayer()
         {
-            if (member == null || !inputs.interactable || !playerWindow.gameObject.activeInHierarchy)
-                return;
-            if (editor == null)
-            {
-                var prefab = Resources.Load<LegacyOpeningPlayerEditView>("UI/Club/team_member_edit");
-                editor = Object.Instantiate(prefab, inputs.transform.parent, false);
-                editor.name = "Current Player Editor";
-                editor.Closed += () => inputs.interactable = inputs.blocksRaycasts = true;
-                editor.Applied += edited;
-            }
-            editor.ShowCurrentTeam(league, member.Id);
-            if (editor.gameObject.activeSelf)
-                inputs.interactable = inputs.blocksRaycasts = false;
+            if (member != null && playerWindow.gameObject.activeInHierarchy)
+                editor.Open(league, member.Id);
         }
 
         internal void ClosePool()
         {
-            editor?.Close();
+            editor.Close();
             profileHeroes?.Close();
             inputs.interactable = inputs.blocksRaycasts = true;
         }

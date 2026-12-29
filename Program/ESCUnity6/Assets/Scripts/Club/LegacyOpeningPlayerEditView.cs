@@ -8,6 +8,54 @@ using Rejection = ESportsClub.Club.LegacyOpeningLeague.PlayerEditRejection;
 
 namespace ESportsClub.Club
 {
+    // Manager profiles share the same editor. Keep the panel outside the disabled sheet
+    // and refresh the current page by the original player ID after closing it.
+    internal sealed class LegacyOpeningRosterEditor
+    {
+        private readonly Transform parent;
+        private readonly CanvasGroup inputs;
+        private readonly Action<int> applied;
+        private LegacyOpeningPlayerEditView editor;
+        private int focus;
+
+        internal LegacyOpeningRosterEditor(Transform parent, CanvasGroup inputs, Action<int> applied)
+        {
+            this.parent = parent;
+            this.inputs = inputs;
+            this.applied = applied;
+        }
+
+        internal void Open(LegacyOpeningLeague league, int memberId)
+        {
+            if (!inputs.gameObject.activeInHierarchy || !inputs.interactable ||
+                !league.AllPlayerMembers.Any(member => member.Id == memberId))
+                return;
+            if (editor == null)
+            {
+                var prefab = Resources.Load<LegacyOpeningPlayerEditView>("UI/Club/team_member_edit");
+                editor = UnityEngine.Object.Instantiate(prefab, parent, false);
+                editor.name = "Current Player Editor";
+                editor.Closed += () => inputs.interactable = inputs.blocksRaycasts = true;
+                editor.Applied += () => applied(focus);
+            }
+            focus = memberId;
+            editor.ShowCurrentTeam(league, memberId);
+            inputs.interactable = inputs.blocksRaycasts = false;
+        }
+
+        internal void Close()
+        {
+            if (editor != null) editor.Close();
+        }
+
+        internal void Destroy()
+        {
+            if (editor == null) return;
+            Close();
+            UnityEngine.Object.Destroy(editor.gameObject);
+        }
+    }
+
     public sealed class LegacyOpeningPlayerEditView : MonoBehaviour
     {
         [Serializable]

@@ -1082,6 +1082,7 @@ namespace ESportsClub.Club
             {
                 roster = Instantiate(rosterPrefab, transform, false);
                 roster.Back += CloseRosterFromBack;
+                roster.BindRosterEditor(() => CheckpointChanged?.Invoke(currentDate));
                 roster.BindContracts(player => OpenRosterContract(player, true), player => OpenRosterContract(player, false),
                     player => OpenRosterContract(player, false, terminate: true));
                 roster.BindPlayerEmotion(OpenTeamRelationsForPlayer);

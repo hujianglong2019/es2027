@@ -61,6 +61,7 @@ namespace ESportsClub.Club
 
         private void OnDisable()
         {
+            rosterEditor?.Close();
             if (heroPool != null)
                 heroPool.Close();
             CancelManagerTutorial();

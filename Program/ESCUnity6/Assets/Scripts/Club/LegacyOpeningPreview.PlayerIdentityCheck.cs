@@ -154,6 +154,31 @@ namespace ESportsClub.Club
                 current.Draft.PlayerIdentity.Nickname == "Rook88" && current.Draft.Endurance ==
                     trainee.Draft.Endurance - course.EnduranceCost && current.Experience == trainee.Experience - course.ExperienceCost,
                 "Training and renamed player must reload together, with the cost deducted once.");
+
+            press("Close Club Training");
+            yield return null;
+            ClickStandalone(home.transform.Find("Team/Button").GetComponent<Button>());
+            yield return null;
+            press("Team Member " + slot);
+            foreach (var step in Capture("Lineup")) yield return step;
+            Edit();
+            foreach (var step in Capture("LineupEditor")) yield return step;
+            require(Field("NickNameInput").text == "Rook88" && !button("Close Team Member").IsInteractable(),
+                "Open the player from the club sheet and block controls behind the editor.");
+            Field("NickNameInput").text = "Star99";
+            press("Apply Player Identity");
+            yield return new WaitForSecondsRealtime(.2f);
+            foreach (var step in Capture("LineupEdited")) yield return step;
+            var sheet = home.GetComponentInChildren<LegacyTeamInitView>();
+            require(sheet.transform.Find("Team Member Profile/Title/Text").GetComponent<Text>().text == "Star99" &&
+                button("Close Team Member").IsInteractable(), "Update the selected member after editing.");
+            press("Close Team Member");
+            foreach (var step in Capture("LineupBack")) yield return step;
+            var after = recoverySave.Load().Restore().League;
+            require(button("Team Member " + slot).GetComponentsInChildren<Text>().Any(text => text.text == "Star99") &&
+                after.Training.GetActive(trainee.Id)?.PlanId == course.Id &&
+                after.AllPlayerMembers.Single(m => m.Id == trainee.Id).Draft.PlayerIdentity.Nickname == "Star99" &&
+                after.Balance == funds, "Return to the same club with the updated name and ongoing plan.");
         }
     }
 }

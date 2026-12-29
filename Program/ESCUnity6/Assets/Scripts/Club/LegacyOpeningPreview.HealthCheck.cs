@@ -76,6 +76,22 @@ namespace ESportsClub.Club
                 "Two injured members must sort ahead of their healthy teammates.");
             ClickStandalone(injuries[1]);
             foreach (var step in Capture("Profile")) yield return step;
+            var patient = home.GetComponentInChildren<LegacyOpeningPlayerDetail>();
+            ClickStandalone(patient.GetComponentsInChildren<Button>().Single(item => item.name == "editBtn"));
+            foreach (var step in Capture("Editor")) yield return step;
+            var input = home.GetComponentInChildren<LegacyOpeningPlayerEditView>()
+                .GetComponentsInChildren<TMPro.TMP_InputField>().Single(item => item.name == "NickNameInput");
+            require(!button("Treat From Profile").IsInteractable() &&
+                input.text == source.AllPlayerMembers.First(m => m.Id == ids[2]).Draft.PlayerIdentity.Nickname,
+                "The sorted injury profile must edit the correct player and block treatment.");
+            input.text = "River92";
+            press("Apply Player Identity");
+            yield return new WaitForSecondsRealtime(.2f);
+            foreach (var step in Capture("Edited")) yield return step;
+            require(source.AllPlayerMembers.First(m => m.Id == ids[2]).Draft.PlayerIdentity.Nickname == "River92" &&
+                button("Treat From Profile").IsInteractable() && source.Balance == funds &&
+                source.Injuries.QuoteTreatment(ids[2], day)?.cost == quote.cost,
+                "Refresh the injury sheet without changing the quote or paying for treatment.");
             if (!fps)
             {
                 var detail = home.GetComponentInChildren<LegacyOpeningPlayerDetail>();
