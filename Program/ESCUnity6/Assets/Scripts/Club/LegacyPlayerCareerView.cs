@@ -267,6 +267,8 @@ namespace ESportsClub.Club
                     confirm.onClick.Invoke();
                 return;
             }
+            if (practiceSpectator?.TryConfirm() == true)
+                return;
             if (draft?.TryConfirm() != true && qualifierPoints?.TryConfirm() != true && qualifierStory?.TryConfirm() != true &&
                 research?.TryConfirm() != true && eveningLadder?.TryConfirm() != true &&
                 eveningOpponents?.TryConfirm() != true && eveningCoach?.TryConfirm() != true &&

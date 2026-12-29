@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using ESportsClub.Club;
@@ -78,9 +79,80 @@ namespace ESportsClub.Editor
             }
             Require((bool)Invoke(match, "AdvanceTick") && field.TickCount == assembled + 1 && Read(match, "Result") == null,
                 "Finishing one chess encounter must resume the real map without fabricating an overall match result.");
+            CheckLiveOrders();
             Debug.Log($"Gaint practice map passed: 01:00 fountains, 01:15 first six waves, {request.Kind} {request.Lane} " +
                 $"scheduled at {scheduled}s, assembled at tick {assembled}, wave {waveNumber}, {request.Blue.Count}v{request.Red.Count}, " +
                 $"board result side {outcome.WinnerSide}, then live tick {field.TickCount}.");
+        }
+
+        private static void CheckLiveOrders()
+        {
+            const int seed = 734;
+            var directory = Path.Combine(Path.GetTempPath(), "ES2027-LiveOrders-" + Guid.NewGuid().ToString("N"));
+            const string file = "orders.json";
+            var assembly = typeof(LegacyOpeningLeague).Assembly;
+            var store = Activator.CreateInstance(assembly.GetType("ESportsClub.Club.LegacyPlayerCareerStore", true),
+                Instance, null, new object[] { directory, file }, null);
+            try
+            {
+                var story = CreateCareer(seed, false, store: store);
+                var match = Activator.CreateInstance(assembly.GetType("ESportsClub.Simulation.LegacyCareerPracticeMatch", true),
+                    Instance, null, new[] { story, (object)seed }, null);
+                var field = (LegacyMobaBattlefield)Read(match, "Battlefield");
+                int start = field.TickCount;
+                int[] initial = ((IEnumerable<int>)Read(match, "Instructions")).ToArray();
+                int[] orders = { 2, 1, 2, 2, 1, 1, 1 | (2 << 5) | (28 << 10), 2, 0, 0 };
+                int[] lanes = { 0, 1, 2, 2, 2 };
+                Require((bool)Invoke(match, "TryOpenTactics") && !(bool)Invoke(match, "TryOpenTactics") &&
+                    !(bool)Invoke(match, "AdvanceTick") && field.TickCount == start &&
+                    !(bool)Invoke(match, "CloseTactics", initial, lanes) && (bool)Read(match, "TacticsOpen"),
+                    "A paused map must reject both a second pause and an inconsistent lane mask.");
+                Require((bool)Invoke(match, "CloseTactics", orders, lanes) && (int)Read(match, "TacticsCooldown") == 300 &&
+                    ((IEnumerable<int>)Read(story, "PracticeTactics")).SequenceEqual(initial),
+                    "The new plan must belong only to the live match until settlement.");
+                var runtime = match.GetType().GetField("runtime", Instance).GetValue(match);
+                var team = Invoke(runtime, "GetSide", 0);
+                Require(team is LegacyMobaEventSide side && side.DefenseAttitude == 2 && side.JungleRoam == 2, "The battle runtime ignored the new defense order.");
+
+                int encounters = 0;
+                while (field.TickCount < start + 100 || Read(match, "PendingEncounter") != null)
+                {
+                    if (Read(match, "PendingEncounter") != null)
+                    {
+                        Require(!(bool)Invoke(match, "TryOpenTactics"), "An encounter cannot be covered by new orders.");
+                        var board = (LegacyCareerChessBoard)Invoke(match, "CreatePendingBoard");
+                        Require((bool)Invoke(match, "TryApplyChessOutcome", ResolveAiBoard(board)), "Failed to resume the map.");
+                        encounters++;
+                        continue;
+                    }
+                    Require(!(bool)Invoke(match, "TryOpenTactics") && (bool)Invoke(match, "AdvanceTick"),
+                        "Tactics became available before five game minutes.");
+                }
+                Require(encounters > 0 && (int)Read(match, "TacticsCooldown") == 0 && (bool)Invoke(match, "TryOpenTactics") &&
+                    (bool)Invoke(match, "CloseTactics", null, null) && (int)Read(match, "TacticsCooldown") == 300 &&
+                    ((IEnumerable<int>)Read(match, "Instructions")).SequenceEqual(orders) &&
+                    ((IEnumerable<int>)Read(match, "LaneAssignments")).SequenceEqual(lanes),
+                    "Cancelling the next pause must restore the committed plan and restart its cooldown.");
+
+                ResolveMatch(match);
+                Require(!File.Exists(Path.Combine(directory, file)) && !(bool)Invoke(match, "TryOpenTactics") &&
+                    (bool)Invoke(story, "RecordPracticeResult", match), "Only settlement can write the changed plan.");
+                var checkpoint = Invoke(store, "Load");
+                var restored = story.GetType().GetConstructors(Instance).Single().Invoke(new[] { store, checkpoint });
+                Require(((IEnumerable<int>)Read(restored, "PracticeTactics")).SequenceEqual(orders) &&
+                    ((IEnumerable<int>)Read(restored, "PracticeCustomLanes")).SequenceEqual(lanes),
+                    "Post-match reload lost a tactical adjustment.");
+                Debug.Log($"Career live tactics passed: {encounters} encounters in 300 game seconds, applied, cancelled and reloaded.");
+            }
+            finally
+            {
+                if (Directory.Exists(directory))
+                {
+                    File.Delete(Path.Combine(directory, file));
+                    File.Delete(Path.Combine(directory, file + ".lock"));
+                    Directory.Delete(directory);
+                }
+            }
         }
 
         public static void RunFull() => RunToFinish(playerBenched: true);
@@ -253,7 +325,7 @@ namespace ESportsClub.Editor
                 Instance, null, new object[] { career, simulationSeed }, null);
         }
 
-        private static object CreateCareer(int simulationSeed, bool playerBenched, int starterTalentVersion = 0)
+        private static object CreateCareer(int simulationSeed, bool playerBenched, int starterTalentVersion = 0, object store = null)
         {
             var assembly = typeof(LegacyOpeningLeague).Assembly;
             var careerType = assembly.GetType("ESportsClub.Club.LegacyPlayerCareer", true);
@@ -263,7 +335,7 @@ namespace ESportsClub.Editor
             if (starterTalentVersion != 0)
                 saveType.GetField("starterTalentVersion").SetValue(saved, starterTalentVersion);
             var constructor = careerType.GetConstructors(Instance).Single();
-            return constructor.Invoke(new[] { null, saved });
+            return constructor.Invoke(new[] { store, saved });
         }
 
         internal static string PracticeFixture(int simulationSeed, bool playerBenched)

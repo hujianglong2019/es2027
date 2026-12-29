@@ -28,8 +28,8 @@ def main():
             raise ValueError(f"Unexpected original revision of {key}")
         return src
 
-    def source(name):
-        text = checked("UIPrefabs/Career/" + name).read_text(encoding="utf-8-sig")
+    def source(name, directory="Career"):
+        text = checked(f"UIPrefabs/{directory}/{name}").read_text(encoding="utf-8-sig")
         # These files contain both versions of the original UnityEngine.UI assembly.
         return text.replace("f70555f144d8491a825f0804e09c671c", "f5f67c52d1564df4a8936ccd202a3bd8")
 
@@ -52,6 +52,32 @@ def main():
     files = {dest / (name + ".prefab"): data.encode("utf-8") for name, data in output.items()}
     files[dest.parent / "Practice/draft_exchange.prefab"] = convert(
         source("StartMatch/UICareerStartMatchBP"), "HeroExchangePanel").encode("utf-8")
+    files[dest.parent / "Practice/live_tactics.prefab"] = convert(
+        source("UIMobaDynamicTacticSettingCareer", "Sim")).encode("utf-8")
+    practice = dest.parent / "Practice"
+    files[practice / "match_log.prefab"] = convert(source("UIMobaSimMainCareer", "Sim"), "GameLogger").encode("utf-8")
+
+    def sprite(key, target):
+        image = checked(key)
+        meta = Path(str(image) + ".meta").read_bytes()
+        if sha256(meta).hexdigest() != index[key]["meta_sha256"].lower():
+            raise ValueError(f"Unexpected sprite metadata for {key}")
+        files[practice / f"{target}.png"] = image.read_bytes()
+        files[practice / f"{target}.png.meta"] = re.sub(rb"[ \t]+(?=\r?$)", b"", meta, flags=re.M)
+
+    sprite("UI/Career/map", "map")
+    # MapImg file numbers do not match hero IDs. Follow CfgChampionNew._simImage, not the portrait.
+    icons_by_guid = {row["guid"]: key for key, row in index.items() if key.startswith("Career/Champion/ChampionImage/MapImg/")}
+    assigned = set()
+    for hero in range(1, 31):
+        authoring = args.assets / f"Resources/Career/Champion/ChampionData/{hero}.asset"
+        yaml = authoring.read_text(encoding="utf-8-sig")
+        link = re.search(r"_simImage: \{fileID: 21300000, guid: (\w+)", yaml)
+        if not link or link[1] in assigned or not re.search(rf"^  ID: {hero}$", yaml, re.M):
+            raise ValueError(f"Invalid or duplicate map image for champion {hero}")
+        assigned.add(link[1])
+        sprite(icons_by_guid[link[1]], f"map_hero_{hero}")
+
     # The names below are the role IDs, not the on-disk head numbers.
     icons = {10: 13, 12: 12, 13: 11, 14: 14, 15: 15, 16: 10, 17: 3, 18: 2, 19: 5, 20: 6, 21: 4, 22: 9, 25: 7, 26: 8}
     for actor, icon in icons.items():
@@ -99,7 +125,7 @@ def main():
             meta.write_text(f"fileFormatVersion: 2\nguid: {uuid.uuid4().hex}\nPrefabImporter:\n"
                             "  externalObjects: {}\n  userData:\n  assetBundleName:\n  assetBundleVariant:\n",
                             encoding="utf-8", newline="\n")
-    print(f"Verified {len(output) + 1} panels, {len(icons)} visitor and {len(heads)} phone portraits, {len(portraits)} scene icons.")
+    print(f"Verified {len(output) + 3} panels, one battlefield, {len(assigned)} map heroes, {len(icons)} visitor and {len(heads)} phone portraits, {len(portraits)} scene icons.")
 
 
 if __name__ == "__main__":

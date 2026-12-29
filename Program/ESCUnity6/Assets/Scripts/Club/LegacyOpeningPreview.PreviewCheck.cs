@@ -47,6 +47,7 @@ namespace ESportsClub.Club
     {
         internal bool StandaloneMatchReady => practiceMatch != null && practiceLoading == null;
         internal bool StandaloneHasBoard => practiceBoard != null;
+        internal LegacyCareerPracticeMatch StandaloneMatch => practiceMatch;
 
         internal void PlayStandaloneFinal(bool champion)
         {
@@ -149,6 +150,13 @@ namespace ESportsClub.Club
             Func<string, string> snapshot)
         {
             string root = Application.persistentDataPath;
+            bool discard = phase == "Preview-discard";
+            if (discard)
+            {
+                phase = "Preview-draft";
+                var capture = snapshot;
+                snapshot = name => capture("Discard" + name);
+            }
             bool champion = phase is "Preview-win" or "Preview-rollback";
             string finalFixture = Path.Combine(Application.dataPath, "..", "Samples", "LG.json");
             if (phase == "Preview-win")
@@ -298,7 +306,7 @@ namespace ESportsClub.Club
                 }
                 if (phase == "Preview-draft" && node.action == "PracticeDuty")
                 {
-                    foreach (var frame in InspectCareerSwap(career, press, require, snapshot)) yield return frame;
+                    foreach (var frame in InspectCareerSwap(career, press, require, snapshot, discard)) yield return frame;
                     yield break;
                 }
                 if (node.action == "PracticeChess")

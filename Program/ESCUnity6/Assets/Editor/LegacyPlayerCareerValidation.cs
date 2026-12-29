@@ -1200,7 +1200,7 @@ namespace ESportsClub.Editor
                 InvokeRegionalCup(careerView, "AdvancePracticeMatch", .5f);
                 Require(clock.text != "01:00", "The visible clock must advance only with live simulation ticks.");
                 var hud = ReadRegionalCup(careerView, "practiceSpectator");
-                var activity = spectator.Find("Career Match Activity").GetComponent<Text>();
+                var activity = spectator.Find("Career Match Log/Simple/SimpleText").GetComponent<Text>();
                 var hudNames = (string[])ReadRegionalCup(hud, "names");
                 var displayedPlayers = RegionalCupItems(ReadRegionalCup(ReadRegionalCup(hud, "displayed"), "Players"));
                 foreach (int hudSlot in new[] { 0, 9, 4 })

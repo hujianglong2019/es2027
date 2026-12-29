@@ -88,6 +88,12 @@ namespace ESportsClub.Club
             float stress = match.PlayerSlot is { } slot && match.Battlefield.GetPlayers(0)[(int)slot] is LegacyMobaHeroActor player
                 ? player.Stress : IsFollowUpMatch ? Stress : 0f;
             var next = current;
+            // Keep the pre-match checkpoint unchanged until the whole result commits.
+            if (match.TacticsChanged)
+            {
+                next.teamInstructions = next.practice.tactics = match.Instructions.ToArray();
+                next.teamLanes = next.practice.customLanes = match.LaneAssignments.ToArray();
+            }
             next.practiceResult = new PracticeResultProgress
             {
                 tick = match.TickCount,

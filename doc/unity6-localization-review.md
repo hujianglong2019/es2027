@@ -2033,3 +2033,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L065　生涯社交手机（12 月 29 日）
 
 核对简英商业区的主动进入、返回及读书会剧情发帖。手机滑入期间保留底层对话，抢点不会跳过剧情。长帖和超长称号单列待验，见[手机实测](unity6-career-social.md)。
+
+## L066　生涯战术暂停与分路（12 月 29 日）
+
+英文原版的常规分路说明误写为随局势自动购买武器和装备，原设置实际控制的是位置分配。赛前和赛中统一解释为选手根据比赛进展自动换线。原文截短的 Mid/Lat… 和 Focus o… 沿用 L064 的短标签，放弃确认改用 Discard 和 Keep editing，明确保留编辑与撤销的区别。见[比赛底栏](unity6-career-live.md)。

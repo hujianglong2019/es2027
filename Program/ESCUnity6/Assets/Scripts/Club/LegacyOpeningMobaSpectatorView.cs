@@ -406,22 +406,35 @@ namespace ESportsClub.Club
                 Record(frame, Localize("交锋指令 · ", "Battle order · ") + LaneName(order.lane) +
                     EventName(order.type) + " · " + BattleName(order.kind) + " · " + BattleOutcome(frame));
             }
+            RecordMapEvents(previous, frame, teamNames, playerNames, Record);
+            previous = frame;
+        }
+
+        internal static void RecordMapEvents(LegacyMobaLiveFrame previous, LegacyMobaLiveFrame frame,
+            string[] teamNames, string[] playerNames, Action<LegacyMobaLiveFrame, string> record)
+        {
             if (frame.ActiveEncounter is { Finished: false } active &&
                 (previous.ActiveEncounter is not { } prior || prior.Type != active.Type || prior.Lane != active.Lane ||
                     prior.Side != active.Side || prior.ScheduledSeconds != active.ScheduledSeconds))
-                Record(frame, $"{teamNames[active.Side]} · {LaneName(active.Lane)}{EventName(active.Type)}{Localize("集结", " forming")}");
-            for (int i = 0; i < rows.Length; i++)
+                record(frame, $"{teamNames[active.Side]} · {LaneName(active.Lane)}{EventName(active.Type)}{Localize("集结", " forming")}");
+            for (int i = 0; i < playerNames.Length; i++)
             {
                 var current = frame.Players[i];
                 var priorStats = previous.Players[i];
                 string delta = CombatSummary(current.Kills - priorStats.Kills, current.Deaths - priorStats.Deaths,
                     current.Assists - priorStats.Assists);
                 if (delta.Length > 0)
-                    Record(frame, $"{playerNames[i]} {delta}" + KillTargets(previous, frame, i, playerNames));
+                    record(frame, $"{playerNames[i]} {delta}" + KillTargets(previous, frame, i, playerNames));
             }
-            RecordObjectives(frame, 0, frame.Blue, previous.Blue);
-            RecordObjectives(frame, 1, frame.Red, previous.Red);
-            previous = frame;
+            RecordObjectives(0, frame.Blue, previous.Blue);
+            RecordObjectives(1, frame.Red, previous.Red);
+
+            void RecordObjectives(int side, Totals current, Totals before)
+            {
+                string update = ObjectiveSummary(current.Towers - before.Towers, current.Dragons - before.Dragons);
+                if (update.Length > 0)
+                    record(frame, $"{teamNames[side]} {update}" + TowerLocations(previous, frame, side));
+            }
         }
 
         // Snapshots share a cumulative, immutable event list. Read only its new suffix.
@@ -518,13 +531,6 @@ namespace ESportsClub.Club
         {
             root.SetActive(false);
             UnityEngine.Object.Destroy(root);
-        }
-
-        private void RecordObjectives(LegacyMobaLiveFrame frame, int side, Totals current, Totals before)
-        {
-            string update = ObjectiveSummary(current.Towers - before.Towers, current.Dragons - before.Dragons);
-            if (update.Length > 0)
-                Record(frame, $"{teamNames[side]} {update}" + TowerLocations(previous, frame, side));
         }
 
         internal static string TowerLocations(LegacyMobaLiveFrame before, LegacyMobaLiveFrame frame, int side)
@@ -636,9 +642,12 @@ namespace ESportsClub.Club
             private readonly GameObject selected, dead;
             private readonly Transform health;
             private readonly Text kills, deaths, assists, level, gold, deadWait;
+            private readonly bool compactLevel;
 
-            internal PlayerRow(Transform row, string champion, string name, string position, Sprite portrait, Action select)
+            internal PlayerRow(Transform row, string champion, string name, string position, Sprite portrait, Action select,
+                bool compactLevel = false)
             {
+                this.compactLevel = compactLevel;
                 row.Find("txt_name").GetComponent<Text>().text = name;
                 SetSingleLine(row.Find("lv/position").GetComponent<Text>(), position);
                 row.Find("tip/txt_tip").GetComponent<Text>().text = "";
@@ -663,7 +672,7 @@ namespace ESportsClub.Club
             internal void Show(LegacyMobaLiveFrame.Player player)
             {
                 health.localScale = new Vector3(Mathf.Clamp01(player.Health), 1, 1);
-                level.text = $"LV{player.Level}";
+                level.text = compactLevel ? player.Level.ToString() : $"LV{player.Level}";
                 gold.text = ((int)player.Gold).ToString();
                 kills.text = player.Kills.ToString();
                 deaths.text = player.Deaths.ToString();
@@ -678,6 +687,7 @@ namespace ESportsClub.Club
             private static readonly string[] CampNames = { "baron", "Canyon", "dragon" };
             private readonly RectTransform chart, waveLayer;
             private readonly int columns, rows;
+            private readonly bool careerMap;
             private readonly Image[] players, towers, inhibitors, monsters, heroPortraits, fallenHeroes;
             private readonly MapHealth[] heroHealth, towerHealth, monsterHealth;
             private readonly RectTransform selected;
@@ -687,13 +697,18 @@ namespace ESportsClub.Club
             private Image encounterMarker;
             private int selectedPlayer;
 
-            internal BattlefieldMap(Transform parent, LegacyMobaLiveFrame initial, Sprite[] portraits, Image selectionArt)
+            internal BattlefieldMap(Transform parent, LegacyMobaLiveFrame initial, Sprite[] portraits, Image selectionArt,
+                bool career = false)
             {
+                careerMap = career;
                 columns = initial.Map.Columns;
                 rows = initial.Map.Rows;
                 chart = Rect("Battlefield", parent, 0, 1, 0, 1);
                 chart.gameObject.AddComponent<AspectRatioFitter>().aspectMode = AspectRatioFitter.AspectMode.FitInParent;
-                MakeMarker("Terrain", chart).sprite = Resources.Load<Sprite>("UI/moba_spectator_map");
+                var terrain = MakeMarker("Terrain", chart);
+                terrain.sprite = Resources.Load<Sprite>(career ? "PlayerCareer/Practice/map" : "UI/moba_spectator_map");
+                if (career)
+                    terrain.color = new Color32(193, 193, 193, 255);
 
                 waveLayer = Rect("Creep Waves", chart, 0, 1, 0, 1);
                 towers = CreateMarkers("Towers", "Tower", initial.Towers.Count);
@@ -774,7 +789,7 @@ namespace ESportsClub.Club
                     bool nexus = type == (int)LegacyMobaTowerType.Nexus;
                     int side = tower.Side + 1;
                     towers[i].sprite = MobaSprite(nexus ? $"base{side}" : $"tower{side}{(tower.Health <= 0 ? "dead" : "")}");
-                    Place(towers[i].rectTransform, tower.Position, nexus ? 1.10f : 0.83f);
+                    Place(towers[i].rectTransform, tower.Position, nexus ? 1.10f : careerMap ? 1.05f : 0.83f);
                     towerHealth[i].Show(tower.Health, always: false);
                     if (inhibitors[i] != null)
                         inhibitors[i].gameObject.SetActive(tower.Health > 0);
@@ -815,19 +830,25 @@ namespace ESportsClub.Club
                         Place(players[i].rectTransform, hero.Position, 0.84f);
                         continue;
                     }
+                    // Keep the health bars and team markers inside the two inset career fountains.
+                    var position = hero.Position;
+                    if (careerMap && position == Vector2Int.zero)
+                        position = Vector2Int.one;
+                    else if (careerMap && position.x == columns - 1 && position.y == rows - 1)
+                        position -= Vector2Int.one;
                     int count = occupants[hero.Position];
                     int index = placed.GetValueOrDefault(hero.Position);
                     placed[hero.Position] = index + 1;
                     if (count == 1)
                     {
-                        Place(players[i].rectTransform, hero.Position, 1.10f);
+                        Place(players[i].rectTransform, position, 1.10f);
                         continue;
                     }
 
                     int width = count <= 4 ? 2 : 3;
                     int height = (count + width - 1) / width;
                     var spread = new Vector2(index % width - (width - 1) * 0.5f, index / width - (height - 1) * 0.5f) * 0.59f;
-                    Place(players[i].rectTransform, hero.Position, 0.70f, spread);
+                    Place(players[i].rectTransform, position, 0.70f, spread);
                 }
 
                 UpdateSelection();

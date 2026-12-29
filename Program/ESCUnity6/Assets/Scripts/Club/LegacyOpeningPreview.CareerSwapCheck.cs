@@ -10,8 +10,119 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningPreview
     {
+        private IEnumerable InspectMatchControls(Action<string> press, Action<bool, string> require,
+            Func<string, string> snapshot, bool discard)
+        {
+            var match = playerCareer.StandaloneMatch;
+            var before = match.Instructions.ToArray();
+            var lanes = match.LaneAssignments.ToArray();
+            Transform Panel(string name) => GetComponentsInChildren<Transform>().Single(item => item.name == name);
+            void Toggle(string name) => ClickStandalone(GetComponentsInChildren<Toggle>().Single(t => t.name == name));
+
+            var hud = Panel("Original Player Career Match Spectator");
+            var terrain = hud.Find("Map Area/Battlefield/Terrain").GetComponent<Image>();
+            var backdrop = hud.Find("Battlefield Background").GetComponent<Image>();
+            require(terrain.sprite == Resources.Load<Sprite>("PlayerCareer/Practice/map") && terrain.sprite != null &&
+                backdrop.sprite != null, "The career must use its original battlefield art.");
+            var starters = match.Input.Player.Starters.Concat(match.Input.Opponent.Starters).ToArray();
+            var markers = hud.Find("Map Area/Battlefield/Heroes");
+            for (int i = 0; i < starters.Length; i++)
+            {
+                var marker = markers.GetChild(i).Find("Portrait").GetComponent<Image>();
+                var icon = Resources.Load<Sprite>($"PlayerCareer/Practice/map_hero_{starters[i].HeroId}");
+                require(icon != null && icon == marker.sprite, $"Unexpected career map icon for slot {i}.");
+            }
+            var log = hud.Find("Career Match Log");
+            string latest = log.Find("Simple/SimpleText").GetComponent<Text>().text;
+            ClickStandalone(log.Find("ButtonShow").GetComponent<Button>());
+            yield return null;
+            var history = log.Find("Detail/Viewport/Content/TextMeshPro Text").GetComponent<Text>();
+            require(history.isActiveAndEnabled && latest.Length > 0 && history.text.Contains(latest),
+                "The expanded log must include the latest match event.");
+            foreach (var item in WaitForScreen(snapshot("LiveLog"))) yield return item;
+            ClickStandalone(log.Find("ButtonHide").GetComponent<Button>());
+            yield return null;
+            require(!history.isActiveAndEnabled, "Folding the log must leave the HUD open.");
+            press("Btn_Statistic");
+            int tick = match.TickCount;
+            yield return null;
+            var stats = Panel("Spectator Statistics");
+            var portraits = stats.GetComponentsInChildren<Button>().Where(b => b.name == "productIcon").ToArray();
+            require(portraits.Length == 10 && portraits.All(icon => icon.GetComponent<Image>().sprite != null),
+                "Stats must show the ten actual drafted heroes.");
+            ClickStandalone(stats.Find("Touggle/1").GetComponent<Toggle>());
+            playerCareer.AdvancePracticeMatch(1);
+            require(match.TickCount == tick && !stats.Find("Touggle/1").GetComponent<Toggle>().isOn,
+                "Viewing damage must pause the map and accept the filter.");
+            foreach (var item in WaitForScreen(snapshot("LiveStats"))) yield return item;
+            ClickStandalone(portraits[9]);
+            yield return null;
+            require(!stats || !stats.gameObject.activeInHierarchy, "Selecting the enemy support must close stats.");
+
+            press("Btn_Economic");
+            yield return null;
+            var economy = Panel("Spectator Economy");
+            var values = economy.Find("MobaPlayers").Cast<Transform>().Take(10)
+                .Select(row => int.Parse(row.Find("Slider/Position").GetComponentInChildren<Text>().text)).ToArray();
+            var expected = match.Capture().Players.Select(player => (int)player.Gold).OrderByDescending(gold => gold);
+            require(values.SequenceEqual(expected), "Economy must list the ten live gold balances in rank order.");
+            foreach (var item in WaitForScreen(snapshot("LiveGold"))) yield return item;
+            playerCareer.ExitPracticeMatch();
+            yield return null;
+            require(playerCareer.StandaloneMatchReady && (!economy || !economy.gameObject.activeInHierarchy),
+                "Back should close only the economy overlay.");
+
+            press("Btn_Tactic");
+            yield return null;
+            tick = match.TickCount;
+            playerCareer.AdvancePracticeMatch(3);
+            require(match.TacticsOpen && !match.TryOpenTactics() && match.TickCount == tick && match.TacticsCooldown == 300,
+                "Pause must freeze the clock and prevent re-entry.");
+            foreach (var item in WaitForScreen(snapshot("LiveTactics"))) yield return item;
+            Toggle("Player Career Tactic Control 0");
+            Toggle("Player Career Tactic CustomLane 1");
+            yield return null;
+            Toggle("Player Career Custom Lane 2 0");
+            yield return null;
+            for (int lane = 0; lane < 3; lane++)
+                for (int slot = 0; slot < 5; slot++)
+                {
+                    var assignment = Panel($"Player Career Custom Lane {lane} {slot}").GetComponent<Toggle>();
+                    bool selected = lane == (slot == 0 ? 2 : lanes[slot]);
+                    require(assignment.isOn == selected && assignment.graphic != null &&
+                        (assignment.graphic.canvasRenderer.GetAlpha() > .5f) == selected,
+                        $"Selected lane and visible highlight differ at {lane}/{slot}.");
+                }
+            require(match.Instructions.SequenceEqual(before) && match.LaneAssignments.SequenceEqual(lanes),
+                "A draft edit changed the live team.");
+            foreach (var item in WaitForScreen(snapshot("LiveLanes"))) yield return item;
+            press("Cancel Career Live Tactics");
+            yield return null;
+            foreach (var item in WaitForScreen(snapshot("LiveDiscard"))) yield return item;
+            if (discard)
+                press("Discard Career Live Tactics");
+            else
+            {
+                press("Keep Editing Career Tactics");
+                yield return null;
+                require(match.TacticsOpen, "Keep editing closed the tactic window.");
+                press("Apply Career Live Tactics");
+                lanes[0] = 2;
+                before[(int)LegacyPlayerCareer.PracticeTactic.Control] = 0;
+                before[(int)LegacyPlayerCareer.PracticeTactic.CustomLane] = 1;
+                before[(int)LegacyPlayerCareer.PracticeTactic.LaneMask] = LegacyPlayerCareer.LaneMask(lanes);
+            }
+            playerCareer.AdvancePracticeMatch(1);
+            yield return null;
+            require(!match.TacticsOpen && match.TickCount > tick && match.TacticsCooldown is > 0 and < 300 &&
+                !match.TryOpenTactics() && !Panel("Btn_Tactic").GetComponent<Button>().IsInteractable() &&
+                match.Instructions.SequenceEqual(before) && match.LaneAssignments.SequenceEqual(lanes),
+                "Applied or discarded orders, clock or cooldown mismatch.");
+            foreach (var item in WaitForScreen(snapshot("LiveReturn"))) yield return item;
+        }
+
         private IEnumerable InspectCareerSwap(LegacyPlayerCareer career, Action<string> press,
-            Action<bool, string> require, Func<string, string> snapshot)
+            Action<bool, string> require, Func<string, string> snapshot, bool discard)
         {
             int[] Picks(LegacyPlayerCareer state) => state.PracticeDraftDecisions.Select(d => d.HeroId).ToArray();
             Transform Control(string name) => GetComponentsInChildren<Button>().Single(x => x.name == name).transform;
@@ -120,6 +231,8 @@ namespace ESportsClub.Club
             yield return null;
             foreach (var frame in WaitForScreen(snapshot("DraftField"))) yield return frame;
             var ready = Saved();
+            foreach (var item in InspectMatchControls(press, require, snapshot, discard)) yield return item;
+            require(Saved() == ready, "In-match adjustments must not rewrite the pre-match checkpoint.");
             Button[] Cards() => GetComponentsInChildren<Button>().Where(b => b.name.StartsWith("Participant ",
                 StringComparison.Ordinal)).ToArray();
             // Use the normal clock, processing one second per frame up to the first encounter.
@@ -132,6 +245,9 @@ namespace ESportsClub.Club
             yield return null;
             var cards = Cards();
             require(cards.Length >= 2, "Both teams must take part in the first encounter.");
+            var feed = GetComponentsInChildren<Transform>().Single(t => t.name == "Career Match Log");
+            string report = feed.Find("Simple/SimpleText").GetComponent<Text>().text;
+            require(report.Contains("forming") || report.Contains("集结"), "The scheduler must announce the live gank.");
             foreach (var card in cards)
             {
                 int side = card.name[^3] - '1', slotIndex = card.name[^1] - '1';

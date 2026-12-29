@@ -12,7 +12,7 @@ using Talent = ESportsClub.Club.LegacyPlayerCareerDraftRules.Talent;
 
 namespace ESportsClub.Club
 {
-    internal sealed class LegacyPlayerCareerPreparationView
+    internal sealed partial class LegacyPlayerCareerPreparationView
     {
         [Serializable]
         private sealed class Wording
@@ -69,11 +69,9 @@ namespace ESportsClub.Club
         private readonly Button[] tabs;
         private readonly Button next, start;
         private readonly Transform[] dutyRows, talentRows, dutyMarkers;
-        private readonly Dropdown[] dutyOptions, tacticOptions;
-        private readonly (Tactic Field, int Offset, string[] Details, Text Description)[] tacticBindings;
-        private readonly (Tactic Field, Toggle[] Options, Text Description, string[] Details)[] pairs;
-        private readonly Toggle[,] laneOptions = new Toggle[3, 5];
-        private readonly Transform selectedTalent, emptyTalent, talentItem, talentRight, commonLanes, customLanes;
+        private readonly Dropdown[] dutyOptions;
+        private readonly TacticEditor tacticEditor;
+        private readonly Transform selectedTalent, emptyTalent, talentItem, talentRight;
         private readonly List<Transform> talentItems = new();
         private readonly GameObject talentPoint;
         private readonly RectTransform comparison;
@@ -116,21 +114,6 @@ namespace ESportsClub.Club
                 Caption(talents, "Center/Bg/Title", "Equipped talent");
                 Caption(talents, "Center/Slots/Slot/Empty/Name", "Empty");
                 Caption(talents, "Right/Title", "Available talents");
-                var panel = tactics.Find("TacticSetting");
-                Caption(panel, "Key", "Match focus");
-                Caption(panel, "Control", "Control mode");
-                Caption(panel, "Early", "Laning phase");
-                Caption(panel, "Early/Gank/Title", "Roaming and ganks");
-                Caption(panel, "Early/Lane/Title", "Lane approach");
-                Caption(panel, "Early/Lane/AdcAndSupport", "Duo lane");
-                Caption(panel, "Late", "Mid to late game");
-                Caption(panel, "Late/Attack/Title", "Lane assignments");
-                Caption(panel, "Late/Attack/CommonPanel/Text", "Players switch lanes automatically as the match develops.");
-                Caption(panel, "Late/Attack/CustomPanel/Top", "Top");
-                Caption(panel, "Late/Attack/CustomPanel/Mid", "Mid");
-                Caption(panel, "Late/Attack/CustomPanel/Bot", "Bottom");
-                Caption(panel, "Late/Defense/Title", "Defense");
-                Caption(panel, "Late/Defense/Strategy", "Defensive approach");
             }
             tabs = PrepareTabs(top, font);
             tabs[0].onClick.AddListener(() => reviewDraft());
@@ -219,43 +202,9 @@ namespace ESportsClub.Club
                 });
             LegacyCareerTalentWindow.FrameButtons(cycleTalent, cycleLevel, cycleHero, equipPair);
 
-            var setting = tactics.Find("TacticSetting");
-            pairs = new[]
-            {
-                Pair(Tactic.KeyPeriod, "Key/Toggles/Early", "Key/Toggles/Mid", text.keyOptions, "Key/Desc", text.keyDetails),
-                Pair(Tactic.Control, "Control/Toggles/Single", "Control/Toggles/Team", text.controlOptions, "Control/Desc", text.controlDetails),
-                Pair(Tactic.CustomLane, "Late/Attack/Toggles/Common", "Late/Attack/Toggles/Custom", text.laneMode, null, null)
-            };
-            TextAt(setting, "Early/Gank/Jungle").text = Positions[1];
-            TextAt(setting, "Early/Gank/Mid").text = Positions[2];
-            TextAt(setting, "Early/Lane/Top").text = Positions[0];
-            TextAt(setting, "Early/Lane/Mid").text = Positions[2];
-            tacticOptions = new Dropdown[6];
-            tacticBindings = new[]
-            {
-                Choice(Tactic.JungleRoam, 0, "Early/Gank/Jungle", text.gankOptions, text.gankDetails, 0),
-                Choice(Tactic.MidRoam, 1, "Early/Gank/Mid", text.gankOptions, text.gankDetails, 1),
-                Choice(Tactic.TopAttitude, 0, "Early/Lane/Top", text.laneOptions, text.laneDetails, 2),
-                Choice(Tactic.MidAttitude, 0, "Early/Lane/Mid", text.laneOptions, text.laneDetails, 3),
-                Choice(Tactic.BottomAttitude, 0, "Early/Lane/AdcAndSupport", text.laneOptions, text.laneDetails, 4),
-                Choice(Tactic.Defense, 0, "Late/Defense", text.defenseOptions, text.defenseDetails, 5)
-            };
-
-            commonLanes = setting.Find("Late/Attack/CommonPanel");
-            customLanes = setting.Find("Late/Attack/CustomPanel");
-            string[] lanes = { "Top", "Mid", "Bot" };
-            for (int index = 0; index < lanes.Length; index++)
-            {
-                int lane = index;
-                var buttons = Expand(customLanes.Find(lanes[index] + "/Positions/0"));
-                for (int j = 0; j < buttons.Length; j++)
-                {
-                    int position = j;
-                    var option = ToggleAt(buttons[j], $"Player Career Custom Lane {lane} {position}", Positions[position]);
-                    laneOptions[lane, position] = option;
-                    option.onValueChanged.AddListener(value => act(() => career.SetPracticeLane(position, value ? lane : -1)));
-                }
-            }
+            tacticEditor = new TacticEditor(tactics,
+                (field, choice) => act(() => career.SetPracticeTactic(field, choice)),
+                (position, lane) => act(() => career.SetPracticeLane(position, lane)));
             Hide();
 
             Button Footer(string source, string name, string label)
@@ -269,37 +218,6 @@ namespace ESportsClub.Club
                 TextAt(rect, "Text (1)").text = label;
                 button.onClick.AddListener(Confirm);
                 return button;
-            }
-
-            (Tactic, Toggle[], Text, string[]) Pair(Tactic field, string first, string second, string[] options,
-                string detailsPath, string[] details)
-            {
-                var buttons = new[] { ToggleAt(setting.Find(first), $"Player Career Tactic {field} 0", options[0]),
-                    ToggleAt(setting.Find(second), $"Player Career Tactic {field} 1", options[1]) };
-                for (int i = 0; i < buttons.Length; i++)
-                {
-                    int choice = i;
-                    var button = buttons[i];
-                    button.onValueChanged.AddListener(value =>
-                    {
-                        if (!value || !act(() => career.SetPracticeTactic(field, choice)))
-                            button.SetIsOnWithoutNotify(career.PracticeTactics[(int)field] == choice);
-                    });
-                }
-                return (field, buttons, detailsPath == null ? null : TextAt(setting, detailsPath), details);
-            }
-
-            (Tactic, int, string[], Text) Choice(Tactic field, int offset, string path, string[] options,
-                string[] details, int index)
-            {
-                var dropdown = DropdownAt(setting, path + "/Dropdown", "Player Career Tactic " + field, options.Skip(offset));
-                tacticOptions[index] = dropdown;
-                dropdown.onValueChanged.AddListener(value =>
-                {
-                    if (!act(() => career.SetPracticeTactic(field, value + offset)))
-                        dropdown.SetValueWithoutNotify(career.PracticeTactics[(int)field] - offset);
-                });
-                return (field, offset, details, TextAt(setting, path + "/Desc"));
             }
         }
 
@@ -361,7 +279,7 @@ namespace ESportsClub.Club
                     break;
                 case 3:
                     tutorial.text = string.Join("\n", steps.Skip(6));
-                    RenderTactics();
+                    tacticEditor.Render(career.PracticeTactics, career.PracticeCustomLanes);
                     break;
             }
         }
@@ -509,36 +427,6 @@ namespace ESportsClub.Club
             }
         }
 
-        private void RenderTactics()
-        {
-            var plan = career.PracticeTactics;
-            foreach (var pair in pairs)
-            {
-                int value = plan[(int)pair.Field];
-                for (int i = 0; i < pair.Options.Length; i++)
-                    pair.Options[i].SetIsOnWithoutNotify(i == value);
-                if (pair.Description != null)
-                    pair.Description.text = pair.Details[value];
-            }
-            for (int i = 0; i < tacticBindings.Length; i++)
-            {
-                var binding = tacticBindings[i];
-                int value = plan[(int)binding.Field];
-                tacticOptions[i].SetValueWithoutNotify(value - binding.Offset);
-                binding.Description.text = binding.Details[value];
-            }
-            bool custom = plan[(int)Tactic.CustomLane] == 1;
-            commonLanes.gameObject.SetActive(!custom);
-            customLanes.gameObject.SetActive(custom);
-            var missing = Enumerable.Range(0, 5).Where(position => career.PracticeCustomLanes[position] < 0)
-                .Select(position => Positions[position]).ToArray();
-            TextAt(customLanes, "Warning").text = missing.Length == 0 ? "" :
-                string.Format(text.missingLane, "<color=red>" + string.Join(Localize("、", ", "), missing) + "</color>");
-            for (int lane = 0; lane < 3; lane++)
-                for (int position = 0; position < 5; position++)
-                    laneOptions[lane, position].SetIsOnWithoutNotify(career.PracticeCustomLanes[position] == lane);
-        }
-
         private void RenderPlayer(Transform row, int position)
         {
             int id = career.TeamMembers()[position];
@@ -661,10 +549,15 @@ namespace ESportsClub.Club
             node.name = name;
             var toggle = node.GetComponent<Toggle>();
             if (toggle == null)
-            {
                 toggle = node.gameObject.AddComponent<Toggle>();
+            // The three lane templates used the original UIToggle subclass. Unity's Toggle needs
+            // an explicit graphic or every position appears checked, even when the saved mask is correct.
+            if (toggle.graphic == null)
+            {
                 toggle.targetGraphic = ImageAt(node, "Background");
                 toggle.graphic = ImageAt(node, "Background/Checkmark");
+                toggle.toggleTransition = Toggle.ToggleTransition.None;
+                toggle.graphic.canvasRenderer.SetAlpha(toggle.isOn ? 1f : 0f);
             }
             EnsureRaycast(node);
             TextAt(node, "Label").text = label;

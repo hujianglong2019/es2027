@@ -52,7 +52,7 @@ namespace ESportsClub.Club
                 practiceLoading.Dispose();
                 practiceLoading = null;
                 practiceMatch = new LegacyCareerPracticeMatch(career, career.PreparePracticeSimulationSeed());
-                practiceSpectator = new LegacyCareerPracticeSpectatorView(root, font, career, practiceMatch.Capture(),
+                practiceSpectator = new LegacyCareerPracticeSpectatorView(root, font, career, practiceMatch,
                     ExitPracticeMatch);
                 return;
             }
@@ -172,7 +172,8 @@ namespace ESportsClub.Club
         internal void ExitPracticeMatch()
         {
             if (social?.TryClose() == true || draft?.TryBack() == true ||
-                practiceEncounter?.TryCloseDetails() == true || practiceChess?.TryCloseRoster() == true)
+                practiceEncounter?.TryCloseDetails() == true || practiceChess?.TryCloseRoster() == true ||
+                practiceSpectator?.TryClosePanel() == true)
                 return;
             if (practiceBoard?.Outcome != null)
             {

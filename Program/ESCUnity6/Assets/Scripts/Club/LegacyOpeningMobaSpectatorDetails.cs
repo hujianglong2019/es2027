@@ -60,6 +60,19 @@ namespace ESportsClub.Club
         internal event Action<int, int> InspectStarter;
         internal event Action Closed;
         private readonly LegacyOpeningMobaDraftBoard copy;
+        private readonly string[] careerHeroNames;
+
+        // The career has no league fixture or scouting reports. Its hero IDs belong to the story catalog.
+        internal LegacyOpeningMobaSpectatorDetails(Transform parent, Font font, LegacyOpeningMobaMatchInput input,
+            Sprite[] careerPortraits, string[] heroNames)
+        {
+            this.parent = parent;
+            this.font = font;
+            starters = input.Player.Starters.Concat(input.Opponent.Starters).ToArray();
+            perSide = input.Player.Starters.Count;
+            portraits = careerPortraits;
+            careerHeroNames = heroNames;
+        }
 
         internal LegacyOpeningMobaSpectatorDetails(Transform parent, Font font, LegacyOpeningLeague league,
             LegacyOpeningMobaMatchInput input)
@@ -547,6 +560,8 @@ namespace ESportsClub.Club
             if (parent is RectTransform owner && owner.rect.width > 0 && owner.rect.height > 0)
                 overlay.localScale = new Vector3(owner.rect.width / 1920, owner.rect.height / 1080, 1);
             overlay.SetAsLastSibling();
+            if (careerHeroNames != null)
+                LegacyOpeningModalBackdrop.Show(overlay, .8f);
             Caption(overlay, "CloseBtn/Text", Localize("关闭", "Close"));
             var close = At(overlay, "CloseBtn").GetComponent<Button>();
             close.onClick.AddListener(() =>
@@ -585,7 +600,7 @@ namespace ESportsClub.Club
 
         private void RefreshAttributes()
         {
-            if (current == null)
+            if (current == null || attributes == null)
                 return;
             var starter = starters[selected];
             var live = current.Players[selected];
@@ -867,8 +882,13 @@ namespace ESportsClub.Club
             // UIStatisticsMoba ships with productIcon hidden until HeroIcon.Show runs.
             portrait.gameObject.SetActive(true);
             var name = slot.GetComponentsInChildren<Text>(true).FirstOrDefault(item => item.name == "productname");
-            if (name != null && copy != null)
-                name.text = copy.Localize(league.DevelopmentRules.GetChampion(starters[index].HeroId).NameKey);
+            if (name != null)
+            {
+                if (careerHeroNames != null)
+                    name.text = careerHeroNames[index];
+                else if (copy != null)
+                    name.text = copy.Localize(league.DevelopmentRules.GetChampion(starters[index].HeroId).NameKey);
+            }
         }
 
         private void BindHead(Transform head, int index)
@@ -882,9 +902,11 @@ namespace ESportsClub.Club
             var hair = FaceImage("hair");
             var bread = FaceImage("bread");
             var glass = FaceImage("glass");
-            if (LegacyRosterPortraits.IsPlayerPortrait(starter.CustomFigure))
+            if (careerHeroNames != null || LegacyRosterPortraits.IsPlayerPortrait(starter.CustomFigure))
             {
-                Apply(headImage, LegacyRosterPortraits.ResolvePlayer(starter.CustomFigure));
+                Apply(headImage, careerHeroNames != null
+                    ? Resources.Load<Sprite>(starter.Figure)
+                    : LegacyRosterPortraits.ResolvePlayer(starter.CustomFigure));
                 Apply(hair, null);
                 Apply(bread, null);
                 Apply(glass, null);

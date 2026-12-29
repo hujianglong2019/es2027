@@ -202,7 +202,13 @@ namespace ESportsClub.Club
             var next = current;
             next.practice.tactics = PracticeTactics.ToArray();
             next.practice.tactics[(int)field] = value;
-            if (current.practice.tactics is not { Length: > 0 })
+            if (field == PracticeTactic.CustomLane && value != 0)
+            {
+                // The five assignments already selected on the form must apply without a second click.
+                next.practice.customLanes = PracticeCustomLanes.ToArray();
+                next.practice.tactics[(int)PracticeTactic.LaneMask] = LaneMask(next.practice.customLanes);
+            }
+            else if (current.practice.tactics is not { Length: > 0 })
                 next.practice.customLanes = current.teamLanes;
             CommitTeamInstructions(next);
             return true;
@@ -406,7 +412,7 @@ namespace ESportsClub.Club
                 .Any(talent => talent.id == state.talent && MeetsHeroRequirement(talent, hero));
         }
 
-        private static bool ValidTeamInstructions(int[] instructions, int[] lanes)
+        internal static bool ValidTeamInstructions(int[] instructions, int[] lanes)
         {
             bool custom = lanes is { Length: > 0 };
             if (instructions is not { Length: > 0 })
@@ -428,7 +434,7 @@ namespace ESportsClub.Club
             _ => false
         };
 
-        private static int LaneMask(IReadOnlyList<int> lanes)
+        internal static int LaneMask(IReadOnlyList<int> lanes)
         {
             int mask = 0;
             for (int slot = 0; slot < lanes.Count; slot++)

@@ -44,6 +44,8 @@ namespace ESportsClub.Simulation
             setup = career.PracticeChessSetup ??
                 throw new InvalidOperationException("The practice map requires the actual completed draft and preparation.");
             ValidatePreparation(setup);
+            Instructions = setup.TeamInstruction;
+            LaneAssignments = career.PracticeCustomLanes;
             OriginalDuties = career.UsesOriginalChessDuties;
             blueStressAtStart = setup.Blue.Select(member => career.MatchOpeningStress(member.MemberId)).ToArray();
             blueSpiritAtStart = setup.Blue.Select(member => career.MatchOpeningSpirit(member.MemberId, member.SpiritLimit)).ToArray();
@@ -85,7 +87,47 @@ namespace ESportsClub.Simulation
             members.All(member => member.Level > 0 && member.HeroId > 0 && member.Ability.Count == 5 &&
                 member.Ability.All(value => value >= 0 && !float.IsInfinity(value)) && member.Duty is >= 0 and < 5);
 
-        internal bool AdvanceTick() => PendingEncounter == null && runtime.Match.AdvanceTick();
+        private int nextTacticsSeconds;
+        internal bool TacticsOpen { get; private set; }
+        internal bool TacticsChanged { get; private set; }
+        internal IReadOnlyList<int> Instructions { get; private set; }
+        internal IReadOnlyList<int> LaneAssignments { get; private set; }
+        internal int TacticsCooldown => Math.Max(0, nextTacticsSeconds - runtime.Match.Clock.GameSeconds);
+
+        internal bool TryOpenTactics()
+        {
+            if (TacticsOpen || PendingEncounter != null || Result.HasValue || TacticsCooldown != 0)
+                return false;
+            nextTacticsSeconds = runtime.Match.Clock.GameSeconds + 300;
+            TacticsOpen = true;
+            return true;
+        }
+
+        internal bool CloseTactics(int[] instructions, int[] lanes)
+        {
+            if (!TacticsOpen)
+                return false;
+            if (instructions != null || lanes != null)
+            {
+                if (instructions is not { Length: > 0 } || lanes is not { Length: 5 } ||
+                    !LegacyPlayerCareer.ValidTeamInstructions(instructions, lanes))
+                    return false;
+                Instructions = Array.AsReadOnly((int[])instructions.Clone());
+                LaneAssignments = Array.AsReadOnly((int[])lanes.Clone());
+                TacticsChanged = true;
+            }
+
+            // The original refreshes strategy on both confirmation and cancellation.
+            runtime.ApplyLiveTactics(MapInstructions(Instructions), new LegacyOpeningMobaTactics.LanePlan(
+                Instructions[(int)Tactic.CustomLane] != 0, Instructions[(int)Tactic.LaneMask]));
+            TacticsOpen = false;
+            return true;
+        }
+
+        private static int[] MapInstructions(IReadOnlyList<int> plan) =>
+            plan.Take(5).Append(plan[(int)Tactic.Defense]).ToArray();
+
+        internal bool AdvanceTick() => !TacticsOpen && PendingEncounter == null && runtime.Match.AdvanceTick();
 
         internal LegacyMobaLiveFrame Capture() => new(runtime, runtime.GetTotals(0), runtime.GetTotals(1));
 
@@ -186,10 +228,10 @@ namespace ESportsClub.Simulation
                 });
             var events = runtime.Match.Events;
             bool lateFight = events.DeepLate;
-            bool controlledPeriod = setup.TeamInstruction[(int)Tactic.KeyPeriod] ==
+            bool controlledPeriod = Instructions[(int)Tactic.KeyPeriod] ==
                 (events.Phase == LegacyMobaEventPhase.Early ? 0 : 1);
             bool requiresPlayerControl = lateFight || controlledPeriod && blue.Any(actor => actor.MemberId == 0);
-            bool fullTeam = setup.TeamInstruction[(int)Tactic.Control] == 1;
+            bool fullTeam = Instructions[(int)Tactic.Control] == 1;
             var board = new LegacyCareerChessEventInput(kind, active.AttackingSide, runtime.GetSide(defender).DefenseAttitude,
                 blue.Select(actor => ChessPlayer(actor, setup.Blue[(int)actor.Role],
                     requiresPlayerControl && (fullTeam || actor.MemberId == 0))).ToArray(),
@@ -218,8 +260,8 @@ namespace ESportsClub.Simulation
 
         private Input.Side CreateSide(LegacyPlayerCareer career, int side, IReadOnlyList<SetupMember> members)
         {
-            var tactics = setup.TeamInstruction;
-            var instructions = side == 0 ? tactics.Take(5).Append(tactics[(int)Tactic.Defense]).ToArray() : new int[6];
+            var tactics = Instructions;
+            var instructions = side == 0 ? MapInstructions(tactics) : new int[6];
             // Gank_Mid maps raw zero to the original free roaming mode in LegacyMobaEventSide.
             var saved = new Saved.Side
             {

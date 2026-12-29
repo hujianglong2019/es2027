@@ -383,9 +383,18 @@ namespace ESportsClub.Editor
                 match = ReadRegionalCup(view, "practiceMatch");
                 var input = ReadRegionalCup(match, "Input");
                 var opponent = ReadRegionalCup(input, "Opponent");
+                var rose = RegionalCupItems(ReadRegionalCup(opponent, "Starters"))
+                    .Select((starter, index) => (starter, index))
+                    .Single(pair => (string)ReadRegionalCup(pair.starter, "Nickname") == "Red Rose");
+                var hudRoot = host.GetComponentsInChildren<RectTransform>()
+                    .Single(rect => rect.name == "Original Player Career Match Spectator");
+                var roseRow = hudRoot.Find("PlayerInfo2/" + (rose.index == 0 ? "Player2Info" : $"Player2Info ({rose.index})"));
+                roseRow.GetComponent<Button>().onClick.Invoke();
                 Require((int)ReadRegionalCup(opponent, "TeamId") == 102 &&
-                    host.GetComponentsInChildren<Text>().Any(item => item.text == "Red Rose"),
-                    "A ready-to-play checkpoint must restore the chosen side and its actual live lineup.");
+                    !roseRow.Find("txt_name").gameObject.activeSelf &&
+                    roseRow.Find("Statuts").gameObject.activeInHierarchy &&
+                    hudRoot.Find("Career Match Log/Simple/SimpleText").GetComponent<Text>().text.StartsWith("Red Rose    K/D/A "),
+                    "A ready-to-play checkpoint must restore the chosen team and show the selected starter in the HUD.");
                 var (eveningEvents, _, _) = LegacyCareerPracticeMatchValidation.ResolveMatch(match);
                 Require(eveningEvents.Count > 0 && ReadRegionalCup(match, "Result") is LegacyMobaMatchClock.Finish,
                     "The real R.O.S.E match must reach a terminal result through native encounters.");
@@ -406,6 +415,21 @@ namespace ESportsClub.Editor
                     (int)ReadRegionalCup(career, "Money") == expectedMoney + (eveningWon ? 100 : 0) &&
                     (bool)InvokeRegionalCup(career, "HasDefeatedEveningTeam", 102) == eveningWon,
                     "The match must settle its real cash and permanent first-win flag exactly once.");
+                // Experience depends on the actual friendly result. A level-up must be acknowledged before the fatigue line.
+                if ((bool)ReadRegionalCup(career, "HasPendingSettlementAllocation"))
+                {
+                    int unspent = (int)ReadRegionalCup(career, "AvailableAbilityPoints");
+                    Require(unspent > 0, "The post-match level-up must grant at least one ability point.");
+                    Click("Advance Player Career Settlement Level Up");
+                    Require(Visible("Original Player Career Qualifier Ability Points"), "Open the earned point allocation.");
+                    Click("Return Player Career Qualifier Ability Points");
+                    Reopen();
+                    Require(!(bool)ReadRegionalCup(career, "HasPendingSettlementAllocation") &&
+                        (int)ReadRegionalCup(career, "AvailableAbilityPoints") == unspent &&
+                        (int)ReadRegionalCup(career, "Money") == expectedMoney + (eveningWon ? 100 : 0),
+                        "Deferring the new ability points must retain them without a second first-win reward.");
+                    Debug.Log("Post-friendly level-up deferred through reload.");
+                }
                 Click("Advance Player Career Story");
                 Require(Visible("Original Player Career Next Day"), "The original fatigue line must lead to the next date.");
                 Reopen();
