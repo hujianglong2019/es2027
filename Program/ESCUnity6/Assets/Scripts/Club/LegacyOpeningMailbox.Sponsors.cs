@@ -744,16 +744,29 @@ namespace ESportsClub.Club
                     label.resizeTextMaxSize = 24;
                     label.resizeTextMinSize = 14;
                     label.resizeTextForBestFit = true;
-                    label.text = offer.DisplayName + (target is { Signed: true }
-                        ? Localize(" · 已签约", " · Signed") : "");
+                    label.text = offer.DisplayName;
+                    // Offers can share a logo. Mark each contract separately and reset the reused mail row.
+                    logo.color = target.HasValue ? Color.white : new Color32(167, 177, 196, 164);
+                    label.color = target.HasValue ? Color.white : new Color32(165, 175, 193, 255);
+                    var state = brand.Find("Offer Status")?.GetComponent<Text>();
+                    if (state == null)
+                    {
+                        state = Instantiate(label, brand, false);
+                        state.name = "Offer Status";
+                        state.resizeTextMaxSize = 20;
+                        state.rectTransform.anchoredPosition += Vector2.down * 32;
+                    }
+                    state.gameObject.SetActive(target is not { Signed: false });
+                    state.text = target.HasValue ? Localize("已签约", "Signed") : Localize("不可选", "Unavailable");
+                    state.color = target.HasValue ? new Color32(114, 230, 190, 255) : label.color;
                     var badge = brand.GetChild(1);
                     badge.gameObject.SetActive(offer.SponsorId > 100);
                     badge.GetComponentInChildren<Text>(true).text = Localize("真实赞助商", "Real sponsor");
                 }
             }
             sponsorCupContent.Find("CupInformation").GetComponent<Text>().text = hasTarget
-                ? Localize("点击品牌确认收信并比较报价或查看合同，不会自动签约。灰色品牌不可选。",
-                    "Select a logo to acknowledge this mail and review terms without signing. Greyed-out logos are unavailable.")
+                ? Localize("点击品牌可确认收信并查看条款，不会自动签约。已签约的合同可再次查看。",
+                    "Select a logo to acknowledge this mail and view terms without signing. You can review signed contracts.")
                 : Localize("这是历史报价。点击「杯赛赞助」查看当前合同与报价。",
                     "This letter lists past offers. Open Cup sponsors for current contracts and offers.");
         }

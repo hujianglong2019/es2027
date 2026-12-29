@@ -678,6 +678,7 @@ LegacyPlayerCareerDraftRules.Talent.DisplayName 共用名称。LegacyCareerChess
 待验。LegacyPlayerCareerValidation.Run 含英文防守禁用、攻方代价、悬停与撤退结果，LegacyCareerChessTalentValidation.Run 含受击后两次行动、精神消耗与攻防变化。另待 LegacyPlayerCareerLadderValidation.Run 简中保存 → 英文撤退 → 简中重开确认。未覆盖零伤害与未命中实屏对照、多人受伤、残血、长队名及 720p / 1080p 截断。
 
 ### L005 · 杯赛赞助报价、次数与领奖 · 2026-12-26
+**20261229 实屏**　[品牌对照](unity6-sponsor-brands.md)核对 11、18、1 和 22、17、8 六份，签约后名称下方分行区分已签约 / Signed、不可选 / Unavailable。再开原信验证同名合同只能查看被签的那份。原版名次不大于门槛即达标，保留前 2 名 / Top 2。
 
 **20261226-225521 · 纠正名称来源，待运行及实屏**　复核了 12 月 19 日记录的图标与中文品牌不符问题。原版 CfgSponsor 只加载 id、icon、name，UITeamLeagueSponserItem 与 UIEmailContentItemSponsorItem 读取名称键。迁移版原先在经营页读取未使用的 nameCN，邮件读取语言表，同一个品牌会出现两个名称。简中与英文现在按 Build 3483620 的 strings.lua 和 english.po 共 28 对键取名，去除行尾空格，保留发行版品牌拼写。例如 11 号图标的简中报价「谷歌」改为「Online 8」，18 号「联想」改为「海越」，1 号「明基BenQ」改为「basketball fire」。
 
