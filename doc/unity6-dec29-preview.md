@@ -1,4 +1,10 @@
 # 12 月 29 日 Win64 阶段试玩
+## 18:08 版
+
+[直接启动](../Program/ESCUnity6/Builds/Preview-20261229-1808/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261229-1808/ESportsClub-Preview-20261229-1808-Win64.zip) · [验收证据](unity6-dec29-1808.sha256)
+
+- 源码 `364a179`，输入 `d3005ae90a69e155` 共 4092 个文件。日历 → 积分榜已恢复[联赛四页与常规赛个人榜](unity6-league-competition.md)。
+- 同源隔离 Win64 的 MobaTable、FpsTable 两项目简英 720p / 1080p 共 8 次进程、120 次点击、80 张画面。常规 ZIP 143,015,007 字节，SHA-256 `6294de142a46036fd30793665ddbea8a1cfab6df1b95c3ec01d067284447c894`，独立解压 149 文件逐一校验一致。未接触玩家目录，最终验收与集中回归待完成。
 ## 17:43 版
 
 [直接启动](../Program/ESCUnity6/Builds/Preview-20261229-1743/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261229-1743/ESportsClub-Preview-20261229-1743-Win64.zip) · [验收证据](unity6-dec29-1743.sha256)
