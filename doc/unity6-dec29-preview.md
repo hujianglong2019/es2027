@@ -1,4 +1,10 @@
 # 12 月 29 日 Win64 阶段试玩
+## 16:36 版
+
+[直接启动](../Program/ESCUnity6/Builds/Preview-20261229-1636/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261229-1636/ESportsClub-Preview-20261229-1636-Win64.zip) · [验收证据](unity6-dec29-1636.sha256)
+
+- 源码 `7518509`，构建和实点输入 `8723db690888b50f`。ZIP 142,958,683 字节，SHA-256 `ca4dcff50f9431ef0219c3781346c17cccedb85ff8285d7ba3c0c8c1c8f4f0fe`，解压后核对 149 个文件。
+- 可从经理模式进入 MOBA 观战，切手动交锋，看双方命中动画，随后从比赛结果点开左侧 MVP 或右侧选手。原版战报恢复了队徽比分、英雄、补刀、伤害和赛事信息。[实点 12 组及已知边界](unity6-moba-series.md)。本包尚无后续餐厅改动，也未完成常规目录、系统音频和整体回归。
 ## 15:55 版
 
 [直接启动](../Program/ESCUnity6/Builds/Preview-20261229-1555/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261229-1555/ESportsClub-Preview-20261229-1555-Win64.zip) · [验收证据](unity6-dec29-1555.sha256)

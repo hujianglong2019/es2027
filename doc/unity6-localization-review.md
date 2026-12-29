@@ -2005,3 +2005,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L058　MOBA 观战位置和交锋切换（12 月 29 日）
 
 原版位置栏的固定宽度让英文 Jungler、Support 断成两行，交锋开关即使自动调字号也会把 Manual 挤出控制条，战报标题还保留中文。按实际字体测量两队位置和控制文字，保留完整词，标题改为 Match log。[简英 720p、1080p 实点](unity6-moba-hud.sha256)要求十个位置、五个常驻按钮、手动模式和标题各一行且无丢字。
+
+## L059　MOBA 战报中的昵称、国名和表头（12 月 29 日）
+
+左侧 MVP 姓名改绑原版可见控件，国名复用中英文配置，中文世界赛截图由 TUN 改为突尼斯。英文同原版使用 MVP 和 CS，保留 Kills、Deaths、Assists，缩窄三个表头的文字范围，避免紧挨。联赛与杯赛名称分别取对应配置。[两种语言与两档分辨率](unity6-moba-series.md)已实点杯赛和世界赛。
