@@ -2091,3 +2091,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L076　FPS 下一回合预约（12 月 29 日）
 
 把按钮状态与具体回合分开显示。例如 Round 2 · CT · Half buy，另行说明预约商店。短经济条的浅色数字置于深色区域，避免尾数或首位落在背景外。[实机证据](unity6-fps-match-day.md)。
+
+## L077　日历交锋（12 月 29 日）
+
+“已完赛交锋 / Completed meetings”和“暂无交锋记录 / No completed meetings”区分尚无对阵、已完成比赛和当前尚未决出胜负的系列赛。保留真实队名，日期和 BO 与赛事同列。[中英文实机记录](unity6-calendar-meeting.md)。

@@ -107,7 +107,9 @@ namespace ESportsClub.Editor
                 var detail = calendar.Find("Schedule Panel/Match Detail");
                 Require(detail != null && detail.gameObject.activeInHierarchy &&
                     detail.Find("bg/team/vs").GetComponent<Text>().text == "VS" &&
-                    detail.Find("bg/fighthistory/Meeting 0").GetComponent<Text>().text == "暂无交锋记录" &&
+                    detail.Find("bg/fighthistory/No meetings").GetComponent<Text>().text == "暂无交锋记录" &&
+                    detail.Find("bg/fighthistory/No meetings").gameObject.activeInHierarchy &&
+                    !detail.Find("bg/fighthistory/Meeting 0").gameObject.activeInHierarchy &&
                     detail.Find("bg/team/clubicon/logo").GetComponent<Image>().sprite != null &&
                     detail.GetComponentsInChildren<Graphic>().All(graphic => !graphic.raycastTarget),
                     "The first meeting must show a non-blocking preview with real badges and no invented results.");

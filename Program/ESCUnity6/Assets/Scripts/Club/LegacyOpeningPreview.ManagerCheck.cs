@@ -4,6 +4,7 @@ using System.Collections;
 using System.IO;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace ESportsClub.Club
@@ -701,6 +702,40 @@ namespace ESportsClub.Club
             }
             ClickStandalone(home.transform.Find("Btn_Date/bg").GetComponent<Button>());
             yield return null;
+            bool sawMeeting = false;
+            var pointer = new PointerEventData(EventSystem.current);
+            foreach (var cell in home.GetComponentsInChildren<EventTrigger>().Where(item =>
+                         item.name.StartsWith("Day ", StringComparison.Ordinal)))
+            {
+                ExecuteEvents.Execute(cell.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+                var detail = home.GetComponentsInChildren<RectTransform>().FirstOrDefault(item => item.name == "Match Detail");
+                var row = detail?.Find("bg/fighthistory/Meeting 0");
+                if (row != null && row.gameObject.activeInHierarchy)
+                {
+                    require(row.Find("vs").GetComponent<Text>().text.Length > 0 &&
+                        row.Find("leagueIcon/phase").GetComponent<Text>().text.Contains("BO") &&
+                        row.Find("Text").GetComponent<Text>().text.Length > 0 &&
+                        row.Find("Text (2)").GetComponent<Text>().text.Length > 0 &&
+                        detail.GetComponentsInChildren<Graphic>().All(graphic => !graphic.raycastTarget),
+                        "Calendar meeting must show both teams, competition and score without blocking the day.");
+                    bool scroll = detail.Find("bg/history/title").GetComponent<Text>().text.Contains("1/");
+                    if (!sawMeeting || scroll)
+                        foreach (var step in Capture(scroll ? "Meetings" : "Meeting")) yield return step;
+                    sawMeeting = true;
+                    if (scroll)
+                    {
+                        pointer.scrollDelta = Vector2.down;
+                        ExecuteEvents.Execute(cell.gameObject, pointer, ExecuteEvents.scrollHandler);
+                        require(detail.Find("bg/history/title").GetComponent<Text>().text.Contains("2/"),
+                            "Wheel must page through earlier meetings.");
+                        foreach (var step in Capture("Earlier")) yield return step;
+                        ExecuteEvents.Execute(cell.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+                        break;
+                    }
+                }
+                ExecuteEvents.Execute(cell.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+            }
+            require(sawMeeting, "The calendar should include a completed match with this opponent.");
             press("Open Match Archive");
             foreach (var step in Capture("List")) yield return step;
             void VerifyRow(int index, LegacyOpeningLeague.ArchivedGame game)

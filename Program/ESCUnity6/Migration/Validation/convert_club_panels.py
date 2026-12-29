@@ -181,6 +181,7 @@ def main():
     parser.add_argument("assets", type=Path)
     parser.add_argument("--write", action="store_true")
     group = parser.add_mutually_exclusive_group()
+    group.add_argument("--calendar-meeting", action="store_true", help="Extract the original calendar head-to-head row")
     group.add_argument("--match-records", action="store_true", help="Extract the original match recording list and details")
     group.add_argument("--career-prematch", action="store_true", help="Restore the first friendly frame and player selector")
     group.add_argument("--hero-pool", action="store_true", help="Extract the original member portrait, title and knowledge row")
@@ -199,6 +200,7 @@ def main():
     converted = cup_mail(args.assets, index, dest) if args.cup_mail else {}
     panels = ({"UICareerPreMatch": "pre_match", "UICareerPlayerSelect": "player_select"} if args.career_prematch else
               {"UIMemberHeroPool": "moba_pool_header"} if args.hero_pool else
+              {"UICalendar": "calendar_meeting"} if args.calendar_meeting else
               {"UIMobaRecords": "match_records"} if args.match_records else
               {"UICompetitionDetail": "league_competition"} if args.league else
               {"UIMobaSimBattle": "moba_battle_overall"} if args.moba_battle_stars else
@@ -230,6 +232,9 @@ def main():
             # The offline cup catalogue uses group and single-elimination rounds.
             converted[dest / "cup_ratings.prefab"] = convert(source_text, "OverView/CupDetail/Mid")
             converted[dest / "cup_schedule.prefab"] = convert(source_text, "Schedule", ("DET",))
+            continue
+        if args.calendar_meeting:
+            converted[dest / "calendar_meeting.prefab"] = convert(source_text, "detail/bg/fighthistory/Scroll View/Item")
             continue
         if args.markets:
             for tree, output in (("PlayerMarket", "player_market"), ("FreeMarket", "free_market")):

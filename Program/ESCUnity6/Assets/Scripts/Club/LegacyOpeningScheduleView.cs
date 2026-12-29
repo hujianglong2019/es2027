@@ -266,7 +266,8 @@ namespace ESportsClub.Club
         private int detailIndex = -1, historyPage;
         private Fixture[] meetings;
         private ILookup<int, Fixture> completedByOpponent;
-        private readonly Text[] historyRows = new Text[4];
+        private readonly RectTransform[] historyRows = new RectTransform[2];
+        private Text noMeetings;
         private Sprite[] leagueIcons;
 
         private void BindMatchDetail(RectTransform cell, int index)
@@ -311,6 +312,17 @@ namespace ESportsClub.Club
             {
                 detail = (RectTransform)LegacyOpeningCareerMenu.Instantiate("UI/Club/calendar_detail",
                     panel, "Match Detail", font).transform;
+                var list = detail.Find("bg/fighthistory");
+                noMeetings = Label("No meetings", list, font, "", 20, Vector2.zero, Vector2.one);
+                for (int i = 0; i < historyRows.Length; i++)
+                {
+                    var row = (RectTransform)LegacyOpeningCareerMenu.Instantiate("UI/Club/calendar_meeting",
+                        list, "Meeting " + i, font).transform;
+                    row.anchorMin = row.anchorMax = row.pivot = new Vector2(.5f, .5f);
+                    row.localScale = Vector3.one * .95f;
+                    row.anchoredPosition = new Vector2(0, i == 0 ? 32 : -32);
+                    historyRows[i] = row;
+                }
                 foreach (var label in detail.GetComponentsInChildren<Text>(true))
                 {
                     label.supportRichText = false;
@@ -318,10 +330,8 @@ namespace ESportsClub.Club
                     label.resizeTextMinSize = 12;
                     label.resizeTextMaxSize = label.fontSize;
                 }
-                var list = detail.Find("bg/fighthistory");
-                for (int i = 0; i < historyRows.Length; i++)
-                    historyRows[i] = Label("Meeting " + i, list, font, "", 17,
-                        new Vector2(.02f, .75f - i * .25f), new Vector2(.98f, 1 - i * .25f));
+                foreach (var graphic in detail.GetComponentsInChildren<Graphic>(true))
+                    graphic.raycastTarget = false;
             }
             detailIndex = index;
             detail.gameObject.SetActive(true);
@@ -333,22 +343,7 @@ namespace ESportsClub.Club
                 panel.rect.height * .96f / detail.sizeDelta.y);
 
             var icon = detail.Find("bg/competition/leagueIcon").GetComponent<Image>();
-            var option = league.LeagueOptions.FirstOrDefault(item => item.Id == fixture.CompetitionId);
-            if (fixture.IsCup)
-            {
-                var (_, _, rewards) = league.GetCupPreview(fixture);
-                icon.sprite = rewards?.Icon is { Length: > 0 } key ? Resources.Load<Sprite>("UI/cuplogo/" + key) : null;
-            }
-            else
-            {
-                leagueIcons ??= Resources.LoadAll<Sprite>("UI/league_logos");
-                icon.sprite = fixture.IsFriendly ? null : leagueIcons.FirstOrDefault(item => item.name == option?.Icon);
-            }
-            icon.enabled = icon.sprite != null;
-            icon.preserveAspect = true;
-            icon.transform.Find("name").GetComponent<Text>().text = fixture.IsCup ? league.GetCupMatchLabels(fixture).Name :
-                fixture.IsFriendly ? Localize("友谊赛", "Friendly") : option?.DisplayName ?? Localize("联赛", "League");
-            icon.transform.Find("phase").GetComponent<Text>().text = $"{FixturePhase(league, fixture)} · BO{fixture.BestOf}";
+            BindCompetition(icon, fixture, $"{FixturePhase(league, fixture)} · BO{fixture.BestOf}");
             detail.Find("bg/bg/title").GetComponent<Text>().text = FormatShortDate(fixture.Date, includeTime: true);
             void Badge(string path, int id)
             {
@@ -374,6 +369,25 @@ namespace ESportsClub.Club
             RefreshMeetings();
         }
 
+        private void BindCompetition(Image icon, Fixture fixture, string phase)
+        {
+            var option = league.LeagueOptions.FirstOrDefault(item => item.Id == fixture.CompetitionId);
+            if (fixture.IsCup)
+            {
+                var (_, _, rewards) = league.GetCupPreview(fixture);
+                icon.sprite = rewards?.Icon is { Length: > 0 } key ? Resources.Load<Sprite>("UI/cuplogo/" + key) : null;
+            }
+            else
+            {
+                leagueIcons ??= Resources.LoadAll<Sprite>("UI/league_logos");
+                icon.sprite = fixture.IsFriendly ? null : leagueIcons.FirstOrDefault(item => item.name == option?.Icon);
+            }
+            icon.enabled = icon.sprite != null;
+            icon.preserveAspect = true;
+            icon.transform.Find("name").GetComponent<Text>().text = fixture.IsCup ? league.GetCupMatchLabels(fixture).Name :
+                fixture.IsFriendly ? Localize("友谊赛", "Friendly") : option?.DisplayName ?? Localize("联赛", "League");
+            icon.transform.Find("phase").GetComponent<Text>().text = phase;
+        }
         private int? Winner(Fixture match) =>
             league.GetFpsMatchResult(match)?.WinnerTeamId ?? league.GetMobaResult(match)?.WinnerTeamId;
 
@@ -387,21 +401,23 @@ namespace ESportsClub.Club
             title.rectTransform.sizeDelta = new Vector2(390, 30);
             title.text = Localize("已完赛交锋", "Completed meetings") + (pages > 1 ?
                 Localize($" · 滚轮翻页 {historyPage + 1}/{pages}", $" · Scroll {historyPage + 1}/{pages}") : "");
+            noMeetings.gameObject.SetActive(meetings.Length == 0);
+            noMeetings.text = Localize("暂无交锋记录", "No completed meetings");
             for (int i = 0; i < historyRows.Length; i++)
             {
                 int index = historyPage * historyRows.Length + i;
-                var label = historyRows[i];
+                var row = historyRows[i];
+                row.gameObject.SetActive(index < meetings.Length);
                 if (index >= meetings.Length)
-                {
-                    label.color = Color.white;
-                    label.text = index == 0 ? Localize("暂无交锋记录", "No completed meetings") : "";
                     continue;
-                }
                 var match = meetings[index];
-                string outcome = Winner(match) == league.PlayerTeam.Id ? Localize("胜", "Win") : Localize("负", "Loss");
-                string phase = match.IsCup ? league.GetCupMatchLabels(match).Name : FixturePhase(league, match);
-                label.color = OutcomeColor(match);
-                label.text = $"{FormatDate(match.Date)} · {phase} · BO{match.BestOf} · {FixtureScoreOrTime(league, match)} {outcome}";
+                row.Find("Text").GetComponent<Text>().text = league.GetMatchTeam(match.Team1Id).Name;
+                row.Find("Text (2)").GetComponent<Text>().text = league.GetMatchTeam(match.Team2Id).Name;
+                var score = row.Find("vs").GetComponent<Text>();
+                score.color = OutcomeColor(match);
+                score.text = FixtureScoreOrTime(league, match);
+                BindCompetition(row.Find("leagueIcon").GetComponent<Image>(), match,
+                    $"{FormatDate(match.Date)} · BO{match.BestOf}");
             }
         }
 

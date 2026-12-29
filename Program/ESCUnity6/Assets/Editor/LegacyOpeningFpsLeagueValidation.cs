@@ -204,8 +204,11 @@ namespace ESportsClub.Editor
                 cell.GetComponent<UnityEngine.EventSystems.EventTrigger>().OnPointerEnter(null);
                 var detail = canvas.transform.Find("Club Schedule/Schedule Panel/Match Detail");
                 Require(detail != null && detail.Find("bg/team/vs").GetComponent<Text>().text == "19-17" &&
-                    detail.Find("bg/fighthistory/Meeting 0").GetComponent<Text>().text.Contains("19-17") &&
-                    detail.Find("bg/fighthistory/Meeting 1").GetComponent<Text>().text == "" && selected == null,
+                    detail.Find("bg/fighthistory/Meeting 0/vs").GetComponent<Text>().text == "19-17" &&
+                    detail.Find("bg/fighthistory/Meeting 0/Text").GetComponent<Text>().text.Length > 0 &&
+                    detail.Find("bg/fighthistory/Meeting 0/Text (2)").GetComponent<Text>().text.Length > 0 &&
+                    !detail.Find("bg/fighthistory/Meeting 1").gameObject.activeInHierarchy &&
+                    !detail.Find("bg/fighthistory/No meetings").gameObject.activeInHierarchy && selected == null,
                     "A loaded BO1 must appear once with its round score, without opening the result on hover.");
                 cell.onClick.Invoke();
                 Require(!detail.gameObject.activeInHierarchy, "The report must dismiss the preview.");
@@ -223,7 +226,7 @@ namespace ESportsClub.Editor
             try
             {
                 var detail = team.GetComponentInChildren<LegacyOpeningPlayerDetail>(true);
-                Invoke(detail, "Show", member, league, (Func<string, string>)(position => position), day);
+                Invoke(detail, "Show", member, league, (Func<string, string>)(position => position), day, false);
                 detail.GetType().GetMethod("ShowAbility", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(detail, new object[] { true });
                 var ability = detail.GetType().GetField("ability", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(detail);
                 var values = (Text[])ability.GetType().GetField("values", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(ability);
