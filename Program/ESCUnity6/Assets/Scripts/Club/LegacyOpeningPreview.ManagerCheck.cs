@@ -743,10 +743,16 @@ namespace ESportsClub.Club
                 var fields = home.GetComponentsInChildren<Text>();
                 string TextOf(string id) => fields.Single(label => label.name == id).text;
                 var (blue, red) = game.ScoreAfterGame(league);
-                require(blue + red == game.Number &&
+                var row = fields.Single(label => label.name == "Archive Game " + index);
+                string kind = game.Match.IsCup ? LegacyTitleGameSettings.Localize("杯赛", "Cup") :
+                    game.Match.IsFriendly ? LegacyTitleGameSettings.Localize("友谊赛", "Friendly") :
+                    game.Match.IsPromotionPlayoff ? LegacyTitleGameSettings.Localize("附加赛", "Playoff") :
+                    LegacyTitleGameSettings.Localize("联赛", "League");
+                require(row.text.Contains(kind) && row.cachedTextGenerator.lineCount == 2 &&
+                    row.text.Contains(league.GetMatchTeam(game.Match.Team2Id).Name) && blue + red == game.Number &&
                     TextOf("Archive Series").EndsWith($"{blue} : {red}", StringComparison.Ordinal) &&
                     TextOf("Archive Score") == game.Score && TextOf("Archive Date") == LegacyTitleGameSettings.FormatDate(game.Match.Date) &&
-                    TextOf("Archive Game " + index).Contains(game.Score) && (button("Archive Watch " + index) != null) == game.HasReplay &&
+                    row.text.Contains(game.Score) && (button("Archive Watch " + index) != null) == game.HasReplay &&
                     button("Watch Selected Match").IsInteractable() == game.HasReplay, "Invalid historical detail or replay availability.");
             }
             VerifyRow(0, games[0]);

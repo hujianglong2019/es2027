@@ -54,11 +54,14 @@ namespace ESportsClub.Club
             {
                 var fixture = Match;
                 string opponent = league.GetMatchTeam(fixture.Team2Id).Name;
+                string kind = fixture.IsCup ? Localize("杯赛", "Cup") :
+                    fixture.IsFriendly ? Localize("友谊赛", "Friendly") :
+                    fixture.IsPromotionPlayoff ? Localize("附加赛", "Playoff") : Localize("联赛", "League");
                 string statistic = Moba != null ? Localize("击杀", "Kills") : LegacyOpeningFpsResearch.MapName(Fps.MapId);
                 string outcome = (Moba?.WinnerTeamId ?? Fps.WinnerTeamId) == league.PlayerTeam.Id ?
                     Localize("胜", "Win") : Localize("负", "Loss");
                 string number = fixture.BestOf > 1 ? Localize($"第 {Number} 局   ", $"Game {Number}   ") : "";
-                return $"{FormatDate(fixture.Date)}    {opponent}\n{number}{statistic}   {Score}    {outcome}";
+                return $"{FormatDate(fixture.Date)}   {kind}   {opponent}\n{number}{statistic}   {Score}    {outcome}";
             }
         }
 

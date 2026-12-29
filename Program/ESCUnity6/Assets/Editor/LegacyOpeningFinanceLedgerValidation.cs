@@ -1897,7 +1897,7 @@ namespace ESportsClub.Editor
                 foreach (object kind in values)
                 {
                     bool credit = kind.ToString() is "Sponsorship" or "TournamentPrize" or "DiplomacyIncome" or
-                        "ProductRevenue" or "TransferIncome" or "MatchRevenue";
+                        "ProductRevenue" or "TransferIncome" or "MatchRevenue" or "OtherIncome";
                     InvokeRegionalCup(ledger, "Record", sample.OpeningDate, kind, credit ? 1L : -1L,
                         kind.ToString() switch
                         {
@@ -1932,6 +1932,15 @@ namespace ESportsClub.Editor
                         bounds.anchorMax.y > bounds.anchorMin.y, "All finance categories must fit without overlapping.");
                     previousBottom = bounds.anchorMin.y;
                     Click(name);
+                    if (values.GetValue(i).ToString() is "OtherIncome" or "OtherExpense" or "ContractPenalty")
+                    {
+                        var kind = values.GetValue(i).ToString();
+                        string expected = kind == "OtherIncome" ? "Other income" :
+                            kind == "OtherExpense" ? "Other expenses" : "Contracts & releases";
+                        Require(bounds.GetComponentInChildren<Text>().text.StartsWith(expected, StringComparison.Ordinal) &&
+                            Label("Finance Transaction 0 1").text == expected,
+                            "Imported cash categories must agree between the summary and the transaction.");
+                    }
                     if (values.GetValue(i).ToString() is "TournamentPrize" or "Sponsorship")
                         Require(Label("Finance Transaction 0 2").text ==
                             (values.GetValue(i).ToString() == "Sponsorship" ? "Plank Cup sponsorship" : "Plank Cup"),
@@ -1952,6 +1961,11 @@ namespace ESportsClub.Editor
                 Click("Finance Category " + Array.IndexOf(values, Enum.Parse(kinds, "Transfer")));
                 Require(Label("Season Finance Heading").text == "赛季财务" &&
                     Label("Finance Transaction 0 2").text == "续约 · Test · 选手", "Switching back must preserve ledger titles.");
+                foreach (var (name, caption) in new[] { ("OtherIncome", "其他收入"), ("OtherExpense", "其他支出"), ("ContractPenalty", "合同与解约") })
+                {
+                    Click("Finance Category " + Array.IndexOf(values, Enum.Parse(kinds, name)));
+                    Require(Label("Finance Transaction 0 1").text == caption, "Switching back must also restore cash categories.");
+                }
                 VerifyCurrentFinanceBills(canvas.transform, language);
                 VerifyPayrollPages(canvas.transform, language);
                 VerifyLeagueTitlePayroll(canvas.transform, language, LegacyOpeningConfig.Game.MOBA);

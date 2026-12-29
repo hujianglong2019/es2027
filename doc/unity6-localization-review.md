@@ -2095,3 +2095,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L077　日历交锋（12 月 29 日）
 
 “已完赛交锋 / Completed meetings”和“暂无交锋记录 / No completed meetings”区分尚无对阵、已完成比赛和当前尚未决出胜负的系列赛。保留真实队名，日期和 BO 与赛事同列。[中英文实机记录](unity6-calendar-meeting.md)。
+
+## L078　历史比赛的赛事类型和账本分类（12 月 29 日）
+
+历史页此前只在详情里显示完整赛事名。列表补回友谊赛 Friendly、杯赛 Cup、联赛 League、附加赛 Playoff。两种语言在两个尺寸核对。财务专项中“其他收入”测试输入为负数，改为正数后保留账本校验，并增加 Other income、Other expenses、Contracts & releases 在分类和流水中的一致性及切回中文检查。[补测证据](unity6-dec29-archive-fix.sha256)。
