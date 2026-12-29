@@ -10,13 +10,62 @@ namespace ESportsClub.Club
     internal sealed partial class LegacyOpeningFreeMarketView
     {
         private Transform agentCard;
+        private string signingReceipt;
 
         private void CloseAgentCard()
         {
+            signingReceipt = null;
             if (agentCard == null) return;
             agentCard.gameObject.SetActive(false);
             Object.Destroy(agentCard.gameObject);
             agentCard = null;
+        }
+
+        private void ShowNewSigning(LegacyOpeningLeague.LeagueMember player, string receipt)
+        {
+            CloseAgentCard();
+            var profile = OwnedProfile(shell, league, player, date, ReviewSigningRequested, out var side, out var scroll);
+            agentCard = side;
+            signingReceipt = receipt;
+            side.name = "Signed Player Profile";
+            ((RectTransform)side).anchoredPosition += new Vector2(76, 8);
+            side.Find("Btn_Close").GetComponent<Button>().onClick.AddListener(CloseAgentCard);
+            side.Find("Btn_Close").name = "Close Signed Player";
+            var body = scroll.content;
+            var contract = body.Find("contract/contractSelf");
+            contract.Find("btnRenewal").name = "Review Signed Contract";
+            if (league.Reserves.Contains(player))
+            {
+                var assign = Object.Instantiate(contract.Find("btnSell").GetComponent<Button>(), contract, false);
+                assign.name = "Start Signed Player";
+                assign.gameObject.SetActive(true);
+                assign.interactable = !league.MobaLineupLocked && league.SalaryOn(player, date) > 0;
+                ContractText(assign.transform, "Text", Localize("安排首发", "Lineup"));
+                assign.onClick = new Button.ButtonClickedEvent();
+                assign.onClick.AddListener(() =>
+                {
+                    if (side == null || agentCard != side || !league.Reserves.Contains(player)) return;
+                    ShowSlots(player.Draft, player, (slot, outgoing) =>
+                    {
+                        Promote(player, slot, outgoing);
+                        if (showFreeList && CanBrowseAgents)
+                            ShowNewSigning(player, status.text);
+                    });
+                });
+            }
+
+            var message = Rect("Signing Receipt", body, 0, 1, 1, 1);
+            message.pivot = Vector2.up;
+            message.sizeDelta = new Vector2(0, 112);
+            message.SetSiblingIndex(contract.parent.GetSiblingIndex() + 1);
+            var summary = LegacyOpeningScheduleView.Label("Paid Contract", message, font, receipt, 20,
+                new Vector2(.04f, .02f), new Vector2(.96f, .98f), TextAnchor.MiddleLeft);
+            summary.supportRichText = false;
+            summary.resizeTextMinSize = 15;
+            summary.resizeTextMaxSize = 20;
+            summary.resizeTextForBestFit = true;
+            profile.ShowOverview();
+            scroll.verticalNormalizedPosition = 1;
         }
 
         private void InspectAgent(Candidate candidate)
@@ -42,33 +91,6 @@ namespace ESportsClub.Club
             var body = PrepareProfile(side, font, league, date, draft, Role(draft),
                 Localize("自由选手", "Free agent"), out var scroll);
 
-            var scout = body.Find("investigate/Investigate");
-            ContractText(scout, "Text", Localize("了解程度", "Knowledge"));
-            ContractText(scout, "ProgressText", LegacyOpeningScoutingView.Percent(report.Knowledge));
-            var progress = scout.Find("Progress").GetComponent<Image>();
-            progress.rectTransform.localScale = Vector3.one;
-            progress.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(report.Knowledge), 1);
-            progress.rectTransform.offsetMax = Vector2.zero;
-            ContractText(scout, "ViewText", Localize("人际关系预测", "Team relationships"));
-            var see = scout.Find("BtnView").GetComponent<Button>();
-            ConnectRelationships(browsing ? shell : contractSheet.Form, font, league, draft,
-                league.RecruitedMemberId(candidate.Sequence), report, null, see);
-            ContractText(scout, "BtnView/Text", report.CanViewRelations ? Localize("查看", "View") :
-                Localize("需了解 50%", "Need 50%"));
-            see.name = "Open Free Player Relationships";
-            ContractText(scout, "InvestigateText", Localize("考察选手", "Scouting"));
-            var investigate = scout.Find("BtnInvestigate").GetComponent<Button>();
-            investigate.interactable = !report.FullKnowledge;
-            ContractText(scout, "BtnInvestigate/Text", report.FullKnowledge ? Localize("考察完成", "Complete") :
-                report.Remaining > 0 ? Localize("查看进度", "Progress") : Localize("考察", "Scout"));
-            investigate.name = "Contract Scout Player";
-            investigate.onClick.AddListener(() =>
-            {
-                if (browsing) CloseAgentCard();
-                else ClosePlayerContract();
-                ShowProspect(candidate);
-            });
-
             var deal = body.Find("contract");
             deal.Find("contractSelf").gameObject.SetActive(false);
             var other = deal.Find("contract");
@@ -89,6 +111,49 @@ namespace ESportsClub.Club
                 Button("Free Agent Squad Options", other, Localize("阵容与合同", "Squad & contract"),
                     () => ShowAgentTerms(candidate), .06f, .075f, .59f, .25f);
             }
+            string until = FormatDate(candidate.Expires.AddDays(-1));
+            BindScoutingSide(browsing ? shell : contractSheet.Form, font, league, body, scroll, draft,
+                league.RecruitedMemberId(candidate.Sequence), report, null,
+                Localize($"体力　{draft.Endurance}\n可签约至 {until}", $"Stamina    {draft.Endurance}\nAvailable through {until}"), () =>
+                {
+                    if (browsing) CloseAgentCard();
+                    else ClosePlayerContract();
+                    ShowProspect(candidate);
+                });
+            if (browsing)
+            {
+                LegacyOpeningCareerMenu.Bind(side, "Btn_Close", "Close Free Player Side", CloseAgentCard);
+                return;
+            }
+            contractSheet.BindProfile(side);
+        }
+
+        internal static void BindScoutingSide(RectTransform panel, Font font, LegacyOpeningLeague league,
+            RectTransform body, ScrollRect scroll, LegacyStarterRoster.Starter draft, int playerId,
+            LegacyOpeningScouting.Report report, LegacyOpeningLeague.LeagueMember rival, string condition,
+            System.Action openSearch)
+        {
+            var scout = body.Find("investigate/Investigate");
+            ContractText(scout, "Text", Localize("了解程度", "Knowledge"));
+            ContractText(scout, "ProgressText", LegacyOpeningScoutingView.Percent(report.Knowledge));
+            var progress = scout.Find("Progress").GetComponent<Image>();
+            progress.rectTransform.localScale = Vector3.one;
+            progress.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(report.Knowledge), 1);
+            progress.rectTransform.offsetMax = Vector2.zero;
+            ContractText(scout, "ViewText", Localize("人际关系预测", "Team relationships"));
+            var see = scout.Find("BtnView").GetComponent<Button>();
+            ConnectRelationships(panel, font, league, draft, playerId, report, rival, see);
+            ContractText(scout, "BtnView/Text", report.CanViewRelations ? Localize("查看", "View") :
+                Localize("需了解 50%", "Need 50%"));
+            see.name = rival == null ? "Open Free Player Relationships" : "Open Listed Player Relationships";
+            ContractText(scout, "InvestigateText", Localize("考察选手", "Scouting"));
+            var investigate = scout.Find("BtnInvestigate").GetComponent<Button>();
+            investigate.interactable = !report.FullKnowledge;
+            ContractText(scout, "BtnInvestigate/Text", report.FullKnowledge ? Localize("考察完成", "Complete") :
+                report.Remaining > 0 ? Localize("查看进度", "Progress") : Localize("考察", "Scout"));
+            investigate.name = rival == null ? "Contract Scout Player" : "Scout Listed Profile";
+            investigate.onClick.AddListener(() => openSearch());
+
             var evaluation = body.Find("evaluation");
             ContractText(evaluation, "Title", Localize("潜力", "Potential"));
             var rating = evaluation.Find("content");
@@ -117,16 +182,16 @@ namespace ESportsClub.Club
             var playerState = statusPanel.Find("content");
             foreach (Transform child in playerState)
                 child.gameObject.SetActive(child.name == "bg");
-            Label("Contract Condition", playerState, Localize($"体力　{draft.Endurance}\n可签约至 {FormatDate(candidate.Expires.AddDays(-1))}",
-                $"Stamina    {draft.Endurance}\nAvailable through {FormatDate(candidate.Expires.AddDays(-1))}"),
-                18, .04f, .15f, .96f, .95f, TextAnchor.MiddleLeft);
+            LegacyOpeningScheduleView.Label("Contract Condition", playerState, font, condition, 18,
+                new Vector2(.04f, .15f), new Vector2(.96f, .95f), TextAnchor.MiddleLeft);
             var skills = body.Find("abilitiesandstates");
             ContractText(skills, "Title", Localize("能力", "Abilities"));
             var abilities = skills.Find("content");
             foreach (Transform child in abilities)
                 child.gameObject.SetActive(false);
-            Label("Negotiation Abilities", abilities, ProspectAbilities(candidate, report).Replace(" · ", "\n"),
-                21, .05f, .05f, .95f, .94f, TextAnchor.UpperLeft);
+            LegacyOpeningScheduleView.Label("Negotiation Abilities", abilities, font,
+                ScoutedAbilities(league, draft, playerId, report).Replace(" · ", "\n"),
+                21, new Vector2(.05f, .05f), new Vector2(.95f, .94f), TextAnchor.UpperLeft);
 
             var overviewButton = body.Find("buttonType/Overview").GetComponent<Button>();
             var skillsButton = body.Find("buttonType/Ability").GetComponent<Button>();
@@ -165,12 +230,6 @@ namespace ESportsClub.Club
             overviewButton.onClick.AddListener(() => Layout(false));
             skillsButton.onClick.AddListener(() => Layout(true));
             Layout(false);
-            if (browsing)
-            {
-                LegacyOpeningCareerMenu.Bind(side, "Btn_Close", "Close Free Player Side", CloseAgentCard);
-                return;
-            }
-            contractSheet.BindProfile(side);
         }
     }
 }

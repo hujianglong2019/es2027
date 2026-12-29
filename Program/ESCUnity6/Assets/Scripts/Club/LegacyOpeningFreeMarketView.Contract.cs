@@ -80,9 +80,18 @@ namespace ESportsClub.Club
             if (contractSheet == null || selected != offeredAgent || !negotiated) return;
             Sign();
             if (selected == offeredAgent)
+            {
                 RefreshPlayerContract();
-            else
-                ClosePlayerContract();
+                return;
+            }
+            var signed = league.Recruitment.WasSigned(offeredAgent);
+            ClosePlayerContract();
+            if (signed && lastSigning != null && CanBrowseAgents)
+            {
+                string receipt = status.text;
+                ShowAgentList();
+                ShowNewSigning(lastSigning, receipt);
+            }
         }
 
         private void CancelPlayerContract()

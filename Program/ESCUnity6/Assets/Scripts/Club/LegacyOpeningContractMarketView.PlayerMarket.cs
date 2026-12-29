@@ -202,6 +202,7 @@ namespace ESportsClub.Club
         {
             if (show && originalMarket == null)
                 BuildPlayerMarket();
+            CloseMarketSide();
             HideMarketMenu();
             originalMarket?.gameObject.SetActive(show);
             marketBody.gameObject.SetActive(!show);
@@ -352,7 +353,7 @@ namespace ESportsClub.Club
                 Select(player, quote);
                 if (reviewPurchase.interactable) OpenTransferReview();
             });
-            var candidate = Connect(row, "Contract Candidate", () => OpenCandidate(player, quote));
+            var candidate = Connect(row, "Contract Candidate", () => InspectMarketPlayer(quote, row.GetComponent<Image>()));
             candidate.image.color = ListingRowColor(index, false);
             row.gameObject.SetActive(true);
         }

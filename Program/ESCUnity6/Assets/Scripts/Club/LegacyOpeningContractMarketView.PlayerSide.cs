@@ -1,0 +1,122 @@
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UI;
+using MarketProfile = ESportsClub.Club.LegacyOpeningFreeMarketView;
+using Listing = ESportsClub.Club.LegacyOpeningContractMarket.Listing;
+using static ESportsClub.Club.LegacyOpeningPlayerContractSheet;
+using static ESportsClub.Club.LegacyTitleGameSettings;
+
+namespace ESportsClub.Club
+{
+    internal sealed partial class LegacyOpeningContractMarketView
+    {
+        private Transform playerSide;
+        private Image selectedResult;
+        private Color previousColor;
+
+        private void CloseMarketSide()
+        {
+            if (selectedResult != null)
+                selectedResult.color = previousColor;
+            selectedResult = null;
+            if (playerSide == null) return;
+            playerSide.gameObject.SetActive(false);
+            Object.Destroy(playerSide.gameObject);
+            playerSide = null;
+        }
+
+        private void InspectMarketPlayer(Listing quote, Image row)
+        {
+            if (!InMarketList || !panel.gameObject.activeInHierarchy) return;
+            CloseMarketSide();
+            if (!league.ContractMarket.CurrentOffer(quote, date))
+            {
+                OpenCandidate(quote.Player, quote);
+                return;
+            }
+            selectedResult = row;
+            previousColor = row.color;
+            row.color = ListingRowColor(0, true);
+            ShowMarketSide(quote, panel, false);
+        }
+
+        private void ShowMarketSide(Listing quote, RectTransform parent, bool reviewing)
+        {
+            var player = quote.Player;
+            var draft = league.ContractMarket.PlayerAfterAgingOn(player, date).Draft;
+            var report = league.Scouting.GetSpectatorReport(player.Id, date);
+            var side = playerSide = LegacyOpeningCareerMenu.Instantiate("UI/Club/player_side", parent,
+                "Transfer Player Side", font).transform;
+            ((RectTransform)side).anchoredPosition += new Vector2(76, 8);
+            var body = PrepareProfile(side, font, league, date, draft, PositionLabel(draft.Positions[0]),
+                quote.Division.LeagueAbbreviation, out var scroll);
+            side.Find("Title/Text").name = "Listed Name";
+            var person = body.Find("person");
+            person.Find("nation/img_nation/nationName").name = "Listed Origin";
+            bool onTeam = league.GetAiRosterOn(quote.Seller, date).Members.Take(LegacyOpeningMobaTactics.StarterCount).Any(m => m.Id == player.Id);
+            person.Find("start").gameObject.SetActive(true);
+            ContractText(person, "start/Text", onTeam ? Localize("首发", "Starter") : Localize("替补", "Reserve"));
+            var deal = body.Find("contract");
+            deal.Find("contractSelf").gameObject.SetActive(false);
+            var contract = deal.Find("contract");
+            contract.gameObject.SetActive(true);
+            contract.Find("freeAgent").gameObject.SetActive(false);
+            contract.Find("btnNegotiateContract").gameObject.SetActive(false);
+            var club = contract.Find("clubicon");
+            LegacyClubBadgeView.BindOriginal(club).ShowNamedBadge(quote.Seller.Name,
+                quote.Seller.BadgeFigure, league.IdentityEditConfig.Colors);
+            ContractText(club, "Name", quote.Seller.Name);
+            ContractText(contract, "listingTip", quote.Direct ? Localize("未挂牌", "Unlisted") : Localize("待售选手", "Listed"));
+            contract.Find("listingTip").gameObject.SetActive(true);
+            string value = report.FullKnowledge ? Money(league.ContractMarket.ListedPlayerValue(quote, date)) : Localize("未知", "Unknown");
+            ContractText(contract, "value", Localize("身价 ", "Value ") + value);
+            string expiry = FormatDate(quote.Contract.EndDate);
+            ContractText(contract, "salaryUnitl", report.FullKnowledge || reviewing
+                ? Money(quote.Contract.MonthlySalary) + Localize(" / 月\n到期 ", " / month\nExpires ") + expiry
+                : Localize("合同未知", "Unknown contract"));
+
+            bool Choose()
+            {
+                if (side == null || side != playerSide || !side.gameObject.activeInHierarchy)
+                    return false;
+                if (reviewing)
+                    CloseTransferReview();
+                else
+                    CloseMarketSide();
+                if (!league.ContractMarket.CurrentOffer(quote, date))
+                {
+                    OpenCandidate(player, quote);
+                    return false;
+                }
+                if (listing != quote)
+                    Select(player, quote);
+                return true;
+            }
+
+            var offer = contract.Find("btnNegotiateTransfer");
+            offer.gameObject.SetActive(!reviewing);
+            if (!reviewing)
+            {
+                ContractText(offer, "Text", Localize("查看报价", "View quote"));
+                Connect(offer, "Back To Listing", () => Choose());
+                var compare = (RectTransform)Object.Instantiate(contract.Find("btnNegotiateContract"), contract, false);
+                compare.anchoredPosition += Vector2.left * 145;
+                compare.gameObject.SetActive(true);
+                ContractText(compare, "Text", Localize("阵容对比", "Compare"));
+                Connect(compare, "Compare Market Player", () =>
+                {
+                    if (Choose()) OpenListedProfile();
+                });
+            }
+
+            string condition = report.FullKnowledge ? Localize($"体力　{draft.Endurance}", $"Stamina    {draft.Endurance}")
+                : Localize("完成考察后可查看体力", "Complete scouting to view stamina");
+            MarketProfile.BindScoutingSide(parent, font, league, body, scroll, draft, player.Id, report, player,
+                condition, () =>
+                {
+                    if (Choose()) ScoutSelected();
+                });
+            LegacyOpeningCareerMenu.Bind(side, "Btn_Close", "Close Listed Profile", CloseMarketSide);
+        }
+    }
+}

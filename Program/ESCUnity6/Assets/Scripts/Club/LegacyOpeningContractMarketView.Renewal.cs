@@ -13,9 +13,9 @@ namespace ESportsClub.Club
         private Member renewalPlayer;
         private Text renewalSchedule;
 
-        private void OpenRenewalContract()
+        internal void OpenRenewalContract()
         {
-            if (renewalSheet != null || !renewing || member == null || !offer.IsInteractable() ||
+            if (renewalSheet != null || !renewing || member == null || !offer.isActiveAndEnabled || !offer.IsInteractable() ||
                 viewingCurrent || lineupOnly || league.ContractMarket.RenewalBlock(member, date).Length != 0)
                 return;
             var current = league.ContractAt(member, date);
@@ -33,24 +33,10 @@ namespace ESportsClub.Club
 
         private void BindRenewalSide(LegacyOpeningContracts.Terms current)
         {
-            var profile = LegacyOpeningFpsTacticManagerView.CreateProfile(renewalSheet.Root, out var window);
-            window.name = "Player Contract Profile";
-            window.SetActive(true);
-            BindCaptions(window)();
-            var side = window.transform;
-            ContractText(side, "Title/Text", member.Draft.PlayerIdentity.Nickname);
-            side.Find("Btn_Close").SetAsLastSibling();
-            profile.SetVisible(true);
-            profile.SetClubAndLeague(league.PlayerClub, league.GetDomesticLeagueName(league.GetEnrolledLeagueId(date)),
-                league.IdentityEditConfig.Colors);
-            profile.Show(member, league, LegacyOpeningCoachView.TrainingPositionName, date);
-            var scroll = profile.GetComponentInParent<ScrollRect>(true);
+            var profile = OwnedProfile(renewalSheet.Root, league, member, date, null, out var side, out var scroll);
             var body = scroll.content;
-            body.Find("contract/contractSelf/shineBg").gameObject.SetActive(false);
             body.Find("buttonType/Ability").name = "Renewal Player Ability";
             body.Find("buttonType/Overview").name = "Renewal Player Overview";
-            if (!side.TryGetComponent<RectMask2D>(out _))
-                side.gameObject.AddComponent<RectMask2D>();
             var payments = Rect("Existing Contract Bonuses", body, 0, 1, 1, 1);
             payments.pivot = new Vector2(.5f, 1);
             payments.sizeDelta = new Vector2(0, 145);

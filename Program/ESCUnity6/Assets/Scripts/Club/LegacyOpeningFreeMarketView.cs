@@ -1277,17 +1277,19 @@ namespace ESportsClub.Club
                 lastSigning = null;
                 reviewSigning.gameObject.SetActive(false);
             }
+            string receipt = signingReceipt;
             if (selected == null || !Available().Contains(selected))
-            {
                 RefreshFilteredOffers();
-                return;
+            else
+            {
+                // Recheck cash and roster space without dropping pending terms.
+                status.text = "";
+                if (negotiated && !league.Recruitment.IsFull && league.RunningMobaDraft == null)
+                    ShowOfferResult();
+                Refresh();
             }
-
-            // Inspection and lineup changes should not discard a pending offer. Recheck cash and roster space.
-            status.text = "";
-            if (negotiated && !league.Recruitment.IsFull && league.RunningMobaDraft == null)
-                ShowOfferResult();
-            Refresh();
+            if (receipt != null && lastSigning != null && showFreeList && CanBrowseAgents)
+                ShowNewSigning(lastSigning, receipt);
         }
 
         internal void Close()
@@ -2274,6 +2276,7 @@ namespace ESportsClub.Club
             OpenContractMarket(true);
             contractMarketView.ShowMailReturn();
             contractMarketView.SelectRenewalMember(player);
+            contractMarketView.OpenRenewalContract();
         }
 
         private void OpenRosterContract(Member player, bool listing, bool terminate = false)
@@ -2290,6 +2293,8 @@ namespace ESportsClub.Club
                 contractMarketView.OpenSelectedTermination();
             else if (listing)
                 contractMarketView.OpenSelectedListing();
+            else
+                contractMarketView.OpenRenewalContract();
         }
 
         private void ReturnFromContractMarket()

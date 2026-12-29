@@ -945,6 +945,7 @@ namespace ESportsClub.Editor
                 .ElementAt(index % 10).onClick.Invoke();
             Click(home, "Toggle Followed Listings");
             Click(home, "Contract Candidate");
+            Click(home, "Compare Market Player");
             Check(Control<Text>(home, "Listed Attributes").text.StartsWith("未挂牌") &&
                 Control<Text>(home, "Listed Name").text == target.Draft.PlayerIdentity.Nickname,
                 "The followed unlisted rival opens in the comparison profile.");
@@ -1089,6 +1090,7 @@ namespace ESportsClub.Editor
                 for (int i = 0; i < index / 10; i++) Click(home, "Next Contract Page");
                 home.GetComponentsInChildren<Button>().Where(button => button.name == "Contract Candidate")
                     .ElementAt(index % 10).onClick.Invoke();
+                Click(home, "Compare Market Player");
             }
             FilterTo(upper);
             Check(Control<Text>(home, "Listed Plan Hint").text.Contains("超级联赛") &&
@@ -3225,6 +3227,8 @@ namespace ESportsClub.Editor
             var groups = (IDictionary)Read(mailbox, "contractReminderGroups");
             Invoke(groups[(requester.Id, date.Ticks)], "Open");
             ((Button)Read(mailbox, "renewReminder")).onClick.Invoke();
+            if (home.GetComponentsInChildren<Button>().Any(b => b.name == "Cancel Player Contract"))
+                Click(home, "Cancel Player Contract");
         }
 
         private static void ValidateSquadListings(LegacyOpeningHomeView home, LegacyOpeningLeague league, bool planStart)
@@ -3308,6 +3312,7 @@ namespace ESportsClub.Editor
                     Click(home, "Next Contract Page");
                 home.GetComponentsInChildren<Button>().Where(b => b.name == "Contract Candidate").ElementAt(index % 10).onClick.Invoke();
                 Check(Control<Text>(home, "Listed Name").text == target.Draft.PlayerIdentity.Nickname, "Open the selected profile.");
+                Click(home, "Compare Market Player");
                 var profile = Control<RectTransform>(home, "Listed Player Profile");
                 profile.Find("TabsBg/1 (1)").GetComponent<Button>().onClick.Invoke();
                 Click(home, planStart ? "Use Listed Slot" : "Close Listed Profile");
@@ -3922,6 +3927,9 @@ namespace ESportsClub.Editor
             var mail = OpenNotice(league, date);
             var action = (Button)Read(mail, "renewReminder");
             action.onClick.Invoke();
+            Check(ButtonByName(home, "Send Player Terms").IsInteractable(),
+                "An eligible player must negotiate directly from the reminder.");
+            Click(home, "Cancel Player Contract");
             Check((bool)Read(home, "HasOpenPanel") && Control<Text>(home, "Contract Details").text.Contains(recruit.Draft.PlayerIdentity.Nickname) &&
                 ButtonByName(home, "Close Contract Market").GetComponentInChildren<Text>().text == "返回邮箱",
                 "Mail opens the right contract even without a free market underneath.");

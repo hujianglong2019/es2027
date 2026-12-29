@@ -279,6 +279,7 @@ namespace ESportsClub.Club
 
         internal void Show(LegacyOpeningLeague state, DateTime today, bool renew)
         {
+            CloseMarketSide();
             CloseRenewalContract();
             reactions.CloseRefusal();
             CloseTransferReview();
@@ -424,6 +425,7 @@ namespace ESportsClub.Club
 
         internal void Close()
         {
+            CloseMarketSide();
             CloseRenewalContract();
             reactions.CloseRefusal();
             CloseTransferReview();
@@ -655,6 +657,7 @@ namespace ESportsClub.Club
         {
             if (transferReview == null)
                 return;
+            CloseMarketSide();
             transferReview.gameObject.SetActive(false);
             UnityEngine.Object.Destroy(transferReview.gameObject);
             transferReview = null;
@@ -678,8 +681,9 @@ namespace ESportsClub.Club
             form.anchoredPosition = Vector2.zero;
             shell.sizeDelta = form.sizeDelta;
             var size = root.rect.size;
-            float scale = size.x > 0 && size.y > 0 ? Mathf.Min(1, size.x / 1120f, size.y / 900f) : 1;
-            shell.localScale = new Vector3(scale, scale, 1);
+            float scale = size.x > 0 && size.y > 0 ? Mathf.Min(size.x / 1920f, size.y / 1080f) : 1;
+            shell.localScale = Vector3.one * scale;
+            shell.anchoredPosition = new Vector2(-76, -8) * scale;
             panel.gameObject.SetActive(false);
 
             Text Field(string path) => form.Find(path).GetComponent<Text>();
@@ -787,6 +791,7 @@ namespace ESportsClub.Club
             });
             pay.interactable = confirm.interactable;
             MarketProfile.FitLabels(shell);
+            ShowMarketSide(quote, shell, true);
             cancel.Select();
         }
 

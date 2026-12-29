@@ -8,6 +8,15 @@ using UnityEngine.UI;
 
 namespace ESportsClub.Club
 {
+    public sealed partial class LegacyOpeningLeague
+    {
+        internal void CheckRenewalMail(DateTime day)
+        {
+            Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.PlayerRenewal, true);
+            Settings.SetEmailAutoConfirmed(LegacyOpeningSettings.EmailType.PlayerRenewal, false);
+            ProcessContractReminders(day);
+        }
+    }
     public sealed partial class LegacyOpeningHomeView
     {
         internal Button CheckContinueButton => continueButton;
@@ -157,13 +166,35 @@ namespace ESportsClub.Club
             var market = league.ContractMarket;
             int attempts = market.PatienceRemaining(reserve, day);
             var previous = league.ContractAt(reserve, day);
-            foreach (string step in new[] { "Browse Rival Clubs", "Open Free Market", "Open Contract Renewals", "Next Expiring Contract" })
+            if (phase == "PlayerRenew")
             {
-                press(step);
+                if (button("Close Mailbox") == null)
+                {
+                    var nav = home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n => n.name == "email");
+                    ClickStandalone(nav.GetComponentInChildren<Button>());
+                    yield return null;
+                }
+                // The inbox reparents visible rows under a shared date group, leaving their original owners inactive.
+                var notice = home.GetComponentsInChildren<LegacyOpeningMailGroup>(true)
+                    .SingleOrDefault(group => group.name == "Contract Renewal Reminder" &&
+                        group.Row != null && group.Row.gameObject.activeInHierarchy);
+                require(notice != null, "The 90-day renewal reminder must be visible in today's mail.");
+                ScrollTo(notice.Row);
                 yield return null;
+                ClickStandalone(notice.Row.GetComponent<Button>());
+                foreach (var step in capture("Reminder")) yield return step;
+                press("ButtonRenewal");
             }
-            foreach (var step in capture("Reserve")) yield return step;
-            press("Submit Renewal Offer");
+            else
+            {
+                foreach (string step in new[] { "Browse Rival Clubs", "Open Free Market", "Open Contract Renewals", "Next Expiring Contract" })
+                {
+                    press(step);
+                    yield return null;
+                }
+                foreach (var step in capture("Reserve")) yield return step;
+                press("Submit Renewal Offer");
+            }
             foreach (var step in capture("Opened")) yield return step;
             var claims = home.GetComponentsInChildren<RectTransform>()
                 .Where(r => r.name.StartsWith("Player Claim ")).ToArray();
@@ -370,6 +401,35 @@ namespace ESportsClub.Club
             require(savedDay == day && restored.Balance == league.Balance &&
                 restored.AllPlayerMembers.Count(m => m.Id == id) == 1 && restored.Recruitment.WasSigned(candidate),
                 "Recovery must contain the paid contract exactly once.");
+            require(button("Market Scout Search") != null && button("Start Signed Player")?.IsInteractable() == true &&
+                home.GetComponentsInChildren<Text>().Single(t => t.name == "Paid Contract").text.Contains(nickname),
+                "Signing must return to the market with the paid player, receipt and a working bench action.");
+            press("Review Signed Contract");
+            foreach (var step in Capture("Contract")) yield return step;
+            require(home.GetComponentsInChildren<Text>().Single(t => t.name == "Contract Details").text.Contains(nickname),
+                "The signed player's actual contract must open, not the next candidate's.");
+            press("Close Contract Market");
+            yield return null;
+            press("Start Signed Player");
+            foreach (var step in Capture("ChooseSlot")) yield return step;
+            press("Compare Reserve Slot 2");
+            foreach (var step in Capture("Compare")) yield return step;
+            press("Back To Substitutions");
+            yield return null;
+            require(league.Reserves.Contains(signed) && league.Balance == cash - fee,
+                "Previewing a replacement must leave the roster and cash untouched.");
+            var outgoing = league.PlayerTeam.Members[1];
+            press("Compare Reserve Slot 1");
+            yield return null;
+            press("Apply Compared Lineup");
+            foreach (var step in Capture("Started")) yield return step;
+            var updated = recoverySave.Load().Restore().League;
+            require(league.PlayerTeam.Members[1] == signed && league.Reserves.Contains(outgoing) &&
+                updated.PlayerTeam.Members[1].Id == signed.Id && updated.Reserves.Single().Id == outgoing.Id &&
+                updated.Balance == cash - fee && league.Balance == cash - fee && button("Start Signed Player") == null,
+                "The chosen swap must survive reload without charging a second time.");
+            press("Close Signed Player");
+            foreach (var step in Capture("Returned")) yield return step;
             Debug.Log($"Standalone player terms passed: {phase}, {nickname}, patience {patience}, fee {fee}.");
         }
 
@@ -389,6 +449,8 @@ namespace ESportsClub.Club
             bool renewal = phase is "PlayerRenew" or "FpsRenew";
             if (renewal)
                 source = CreateRenewalClub(config, club, out fixtureDay);
+            if (phase == "PlayerRenew")
+                source.CheckRenewalMail(fixtureDay);
             if (testTerms)
             {
                 require(source.Scouting.TrySeek(0, fixtureDay), "A starting analyst must be able to find free agents.");
@@ -410,7 +472,7 @@ namespace ESportsClub.Club
             yield return null;
             while (loadingProfile) yield return null;
             require(home != null && league != null && save != null && league.GameType == game, "Load the transfer test club.");
-            if (button("Close Mailbox") != null) press("Close Mailbox");
+            if (phase != "PlayerRenew" && button("Close Mailbox") != null) press("Close Mailbox");
             yield return null;
             long cash = league.Balance;
             var day = home.CurrentDate;
@@ -425,11 +487,14 @@ namespace ESportsClub.Club
 
             Button Row(string name) => home.GetComponentsInChildren<Button>().First(b => b.name == name);
             string PlayerName() => Row("Contract Candidate").transform.Find("nickName").GetComponent<Text>().text;
-            ClickStandalone(home.GetComponentsInChildren<LegacyOpeningHomeNav>()
-                .Single(n => n.name == "scouting").GetComponentInChildren<Button>());
-            yield return null;
-            require(button("Close Scouting") == null && button("Browse Rival Clubs") != null,
-                "The scouting icon must enter the original free market directly.");
+            if (phase != "PlayerRenew")
+            {
+                ClickStandalone(home.GetComponentsInChildren<LegacyOpeningHomeNav>()
+                    .Single(n => n.name == "scouting").GetComponentInChildren<Button>());
+                yield return null;
+                require(button("Close Scouting") == null && button("Browse Rival Clubs") != null,
+                    "The scouting icon must enter the original free market directly.");
+            }
             if (renewal)
             {
                 var check = InspectPlayerTerms(phase, press, button, snapshot, require);
@@ -529,8 +594,32 @@ namespace ESportsClub.Club
             foreach (var step in Capture("Profile")) yield return step;
             require(home.GetComponentsInChildren<Text>().Single(t => t.name == "Listed Name").text == name,
                 "Sorted profile must belong to the player clicked.");
+            require(button("Next Contract Page") != null && PlayerName() == name &&
+                button("Open Listed Player Relationships") != null && button("Scout Listed Profile") != null,
+                "Inspecting a rival must preserve the sorted list and show the live scouting desk.");
+            press("Contract Profile Ability");
+            foreach (var step in Capture("ListedAbility")) yield return step;
+            press("Contract Profile Overview");
+            yield return null;
+            press("Close Listed Profile");
+            yield return null;
+            require(PlayerName() == name && button("Back To Listing") == null,
+                "Closing the side must not open a quote or change the page.");
+            ClickStandalone(Row("Contract Candidate"));
+            yield return null;
+            press("Compare Market Player");
+            foreach (var step in Capture("Comparison")) yield return step;
+            require(home.GetComponentsInChildren<Text>().Single(t => t.name == "Listed Name").text == name,
+                "The comparison must use the player inspected on this page.");
             press("Back To Listing");
             foreach (var step in Capture("Quote")) yield return step;
+            press("Review Transfer Terms");
+            foreach (var step in Capture("TransferTerms")) yield return step;
+            require(button("Accept Listed Transfer") != null && button("Close Listed Profile") != null &&
+                home.GetComponentsInChildren<Text>().Single(t => t.name == "Listed Name").text == name,
+                "The carried contract review must show the matching player beside it.");
+            press("Cancel Transfer Review");
+            yield return null;
             press("Close Contract Market");
             foreach (var step in Capture("ListReturn")) yield return step;
             require(PlayerName() == name && home.GetComponentsInChildren<Text>()

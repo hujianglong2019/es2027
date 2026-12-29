@@ -293,6 +293,29 @@ namespace ESportsClub.Club
             result.gameObject.SetActive(true);
         }
 
+        internal static LegacyOpeningPlayerDetail OwnedProfile(RectTransform parent, LegacyOpeningLeague league, Member member,
+            DateTime date, Action<Member> review, out Transform side, out ScrollRect scroll)
+        {
+            var profile = LegacyOpeningFpsTacticManagerView.CreateProfile(parent, out var window);
+            window.name = "Player Contract Profile";
+            window.SetActive(true);
+            BindCaptions(window)();
+            side = window.transform;
+            ContractText(side, "Title/Text", member.Draft.PlayerIdentity.Nickname);
+            side.Find("Btn_Close").SetAsLastSibling();
+            if (review != null)
+                profile.BindRenewal(review);
+            profile.SetVisible(true);
+            profile.SetClubAndLeague(league.PlayerClub, league.GetDomesticLeagueName(league.GetEnrolledLeagueId(date)),
+                league.IdentityEditConfig.Colors);
+            profile.Show(member, league, LegacyOpeningCoachView.TrainingPositionName, date);
+            scroll = profile.GetComponentInParent<ScrollRect>(true);
+            scroll.content.Find("contract/contractSelf/shineBg").gameObject.SetActive(false);
+            if (!side.TryGetComponent<RectMask2D>(out _))
+                side.gameObject.AddComponent<RectMask2D>();
+            return profile;
+        }
+
         internal static RectTransform PrepareProfile(Transform side, Font font, LegacyOpeningLeague league,
             DateTime date, LegacyStarterRoster.Starter draft, string role, string team, out ScrollRect scroll)
         {
