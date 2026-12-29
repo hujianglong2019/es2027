@@ -2173,3 +2173,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L095　队员编辑（12 月 30 日）
 
 原版将昵称字段显示为 ID，内部的选手编号不能在这里更改。简中改为“昵称”，英文改为 Nickname，提交按钮用 Confirm。姓与名分栏保留，头像和选手分别标记。简英两档共八次[桌面流程](unity6-player-editor.md)已重测。
+
+## L096　存档地区与联赛名（12 月 30 日）
+
+原版简中卡片直接显示 Zhejiang . CHN。沿用已校对的地区表，简中显示“中国 · 浙江”，英文显示 CHN · Zhejiang。旧档中未知的联赛、资金显示“—”，避免显示错误的零或开局值。英文 China Challenger League MOBA 在初版换成两行且偏低，已对齐队徽并适配一行，[双项目两档实测](unity6-manager-save-card.md)。
