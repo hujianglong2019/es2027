@@ -2021,3 +2021,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L062　选手状态名单（12 月 29 日）
 
 原版隐藏的伤员列表有表头直接显示 WORD 和 STRINGS 键名。迁移时按实际数据改为选手、年龄、位置、生理、心理、训练效率、伤病与恢复时间。简英分别按项目既有称呼显示，健康时不显示治疗按钮。见[原版与两种游戏模式的记录](unity6-health-center.md)。
+
+## L063　联赛积分规则和个人榜（12 月 29 日）
+
+原版关于页把负场写成 1 分。对照 EMSeason 的计算规则和迁移后的积分表，简英同改为胜 3、平 1、负 0。英文统计页签由 Total 改为 Statistics，积分表用 W、L、Pts、Win %，区分赛程和返回日历。四个榜名按实际降序指标显示，缺少旧个人数据时明示。见[联赛详情](unity6-league-competition.md)。

@@ -205,41 +205,9 @@ namespace ESportsClub.Club
             var fixtures = GetActiveRegularFixtures(day);
             if (fixtures.Count == 0)
                 return false;
-            int season = fixtures[0].SeasonId;
-            var totals = new Dictionary<int, (int Points, int Deaths)>();
-            void Add(int memberId, int kills, int deaths, int assists)
-            {
-                var sum = totals.GetValueOrDefault(memberId);
-                totals[memberId] = (sum.Points + kills + assists, sum.Deaths + deaths);
-            }
-
-            foreach (var fixture in fixtures.Where(f => f.Date.Date <= day.Date))
-            {
-                if (GameType == LegacyOpeningConfig.Game.FPS)
-                {
-                    if (fpsAiKda.TryGetValue(fixture, out var squad))
-                        foreach (var line in squad)
-                            Add(line.MemberId, line.Kills, line.Deaths, line.Assists);
-                }
-                else if (GetAiResult(fixture) is { } result)
-                    foreach (var line in result.Team1Players.Concat(result.Team2Players))
-                        Add(line.MemberId, line.Kills, line.Deaths, line.Assists);
-            }
-            foreach (var game in GetMatchArchive(day))
-            {
-                if (game.Match.RegularFixture is not { } regular || regular.SeasonId != season)
-                    continue;
-                if (game.Moba?.Statistics is { } moba)
-                    foreach (var line in moba.Player.Concat(moba.Opponent))
-                        Add(line.MemberId, line.Kills, line.Deaths, line.Assists);
-                if (game.Fps?.Statistics is { } fps)
-                    foreach (var line in fps.Players)
-                        Add(line.MemberId, line.Kills, line.Deaths, line.Assists);
-            }
-            // EMSeason.TeamMemberStatsType.rating differs from the season awards' KDA.
-            return totals.GetValueOrDefault(id).Points > 0 &&
-                totals.OrderByDescending(row => row.Value.Points / (float)(row.Value.Deaths + 1))
-                    .Take(rank).Any(row => row.Key == id);
+            var totals = RegularPlayerTotals(fixtures, day, out _);
+            return totals.TryGetValue(id, out var player) && player.Rating > 0 &&
+                totals.Values.OrderByDescending(row => row.Rating).Take(rank).Any(row => row.MemberId == id);
         }
     }
 }

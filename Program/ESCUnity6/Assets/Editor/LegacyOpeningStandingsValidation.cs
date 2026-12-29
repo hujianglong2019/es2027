@@ -69,7 +69,8 @@ namespace ESportsClub.Editor
             }
         }
 
-        internal static void CheckView(Transform schedule, LegacyOpeningLeague league, LegacyOpeningStandings standings)
+        internal static void CheckView(Transform schedule, LegacyOpeningLeague league, LegacyOpeningStandings standings,
+            LegacyOpeningMobaResult played)
         {
             var toggle = schedule.Find("Toggle Standings").GetComponent<Button>();
             var calendar = schedule.Find("Days");
@@ -85,15 +86,42 @@ namespace ESportsClub.Editor
 
             foreach (var entry in standings.Rows)
             {
-                var row = table.Find("Standing " + entry.Rank);
+                var row = table.Find("Home/TeamRank/Rank/Viewport/Content/Standing " + entry.Rank);
                 var points = row.Find("Points").GetComponent<Text>();
-                var name = row.Find("Team").GetComponent<Text>();
+                var name = row.Find("clubicon/Team").GetComponent<Text>();
                 int decided = entry.Wins + entry.Losses;
                 Require(row.Find("Win Rate").GetComponent<Text>().text == $"{(decided == 0 ? 0 : 100 * entry.Wins / decided)}%" &&
                     name.text == entry.TeamName && points.text == entry.Points.ToString(CultureInfo.InvariantCulture) &&
                     Renders(name) && Renders(points),
                     "Each of the twelve ordered standings rows must display its club and earned points.");
             }
+
+            // Calculate the first-round leaderboard directly from the six match records.
+            // A friendly must not add personal statistics to the regular season.
+            var totals = league.GetAiFixturesOn(standings.ThroughDate).Select(league.GetAiResult)
+                .SelectMany(result => result.Team1Players.Concat(result.Team2Players))
+                .Select(p => (p.Kills, p.Deaths, p.Assists)).ToList();
+            if (!played.Fixture.IsFriendly)
+                totals.AddRange(played.Statistics.Player.Concat(played.Statistics.Opponent)
+                    .Select(p => (p.Kills, p.Deaths, p.Assists)));
+            Require(totals.Count == (played.Fixture.IsFriendly ? 0 : 60), "Use the actual lineups for the first round.");
+            void VerifyTop(string name, Func<(int Kills, int Deaths, int Assists), float> choose, string format)
+            {
+                var values = totals.Select(choose).OrderByDescending(value => value).Take(5).ToArray();
+                var list = table.Find($"Home/{name}/Stats/Viewport/Content");
+                for (int i = 0; i < 5; i++)
+                {
+                    var field = list.Find($"Top {i + 1}/value").GetComponent<Text>();
+                    float target = i < values.Length ? values[i] : 0;
+                    Require(field.text == target.ToString(format, CultureInfo.InvariantCulture) && Renders(field),
+                        $"The overview must show the actual first-round {name} leaders.");
+                }
+            }
+            VerifyTop("StatsMvp", line => (float)(line.Kills + line.Assists) / (line.Deaths + 1), "0.00");
+            VerifyTop("StatsKill", line => line.Kills, "0");
+            VerifyTop("StatsAssist", line => line.Assists, "0");
+            VerifyTop("StatsDead", line => line.Deaths, "0");
+            Debug.Log($"Competition overview checked all four top fives against {totals.Count} regular-season player lines.");
 
             Click(toggle);
             Require(!table.gameObject.activeSelf && calendar.gameObject.activeSelf,

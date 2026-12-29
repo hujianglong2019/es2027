@@ -250,8 +250,8 @@ namespace ESportsClub.Editor
         }
 
         private static bool ShowsChampion(Transform standings, LegacyOpeningLeague league) =>
-            standings.Find("Standing 1/Team").GetComponent<Text>().text == league.PlayerClub.Name &&
-            standings.Find("Standing 1/Points").GetComponent<Text>().text == "66";
+            standings.Find("Home/TeamRank/Rank/Viewport/Content/Standing 1/clubicon/Team").GetComponent<Text>().text == league.PlayerClub.Name &&
+            standings.Find("Home/TeamRank/Rank/Viewport/Content/Standing 1/Points").GetComponent<Text>().text == "66";
 
         private static void ValidateSpring2018Rosters(LegacyOpeningLeague league, DateTime newYear, DateTime first, DateTime last)
         {

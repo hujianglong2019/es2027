@@ -99,12 +99,26 @@ namespace ESportsClub.Club
 
         private string Copy(string key) => LegacyMobaEnglish.Resolve(key, labels[key]);
 
-        private void CreateCards()
+        internal static string LeagueRule(string key, string original)
+        {
+            if (key == "STRINGS.CONFIG.LEAGUE.RULE_LEAGUE1" && !LegacyTitleGameSettings.English)
+                return "每年分春季赛和夏季赛。各赛季先打常规赛，再按排名决定升降级。\n" +
+                    "有上级联赛时，第一名直接升级，第二名与上级联赛倒数第二名争夺席位。\n" +
+                    "有下级联赛时，最后一名直接降级，倒数第二名参加保级附加赛。";
+            return LegacyMobaEnglish.Resolve(key, original);
+        }
+
+        internal static Dictionary<string, string> LoadLeagueLabels()
         {
             const string labelPath = "Configuration/LegacyOpening/league_selection_labels";
             TextAsset text = Resources.Load<TextAsset>(labelPath) ??
                 throw new FileNotFoundException($"Missing original league selection labels '{labelPath}'.");
-            labels = JsonUtility.FromJson<LabelTable>(text.text).entries.ToDictionary(entry => entry.key, entry => entry.text);
+            return JsonUtility.FromJson<LabelTable>(text.text).entries.ToDictionary(entry => entry.key, entry => entry.text);
+        }
+
+        private void CreateCards()
+        {
+            labels = LoadLeagueLabels();
             logos = Resources.LoadAll<Sprite>("UI/league_logos").ToDictionary(sprite => sprite.name);
             cards = new LegacyLeagueCard[league.LeagueOptions.Count];
             var size = ((RectTransform)itemTemplate.transform).sizeDelta;
@@ -132,7 +146,7 @@ namespace ESportsClub.Club
             for (int i = 0; i < cards.Length; i++)
                 cards[i].SetSelected(i == index);
             title.text = option.DisplayName;
-            description.text = Copy(option.RuleKey);
+            description.text = LeagueRule(option.RuleKey, labels[option.RuleKey]);
             championPrize.text = LegacyTitleGameSettings.FormatMoney(option.ChampionPrize);
 
             bool supported = league.CanStartInLeague(option.Id);

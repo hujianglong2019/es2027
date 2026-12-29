@@ -478,8 +478,11 @@ namespace ESportsClub.Club
             matchDay?.Close();
             worldCup?.Close();
             standingsOpen = open;
+            panel.Find("Open Match Archive")?.gameObject.SetActive(!open);
+            if (cupButton != null)
+                cupButton.gameObject.SetActive(!open && league.GetOpeningCups(today.Year).Any());
             title.text = open ? Localize("联赛积分榜", "Standings") : Localize("俱乐部赛程", "Club schedule");
-            standingsToggleLabel.text = open ? Localize("赛程", "Fixtures") : Localize("积分榜", "Standings");
+            standingsToggleLabel.text = open ? Localize("返回日历", "Calendar") : Localize("积分榜", "Standings");
             SetCalendarVisible(!open);
             if (open)
             {

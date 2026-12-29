@@ -6,25 +6,26 @@ using UnityEngine.UI;
 using Fixture = ESportsClub.Club.LegacyOpeningLeague.PlayerFixture;
 using Match = ESportsClub.Club.LegacyRegularSchedule.Fixture;
 using static ESportsClub.Club.LegacyTitleGameSettings;
+using Panel = ESportsClub.Club.LegacyOpeningSocialPanel;
 using static ESportsClub.Club.LegacyOpeningScheduleView;
 
 namespace ESportsClub.Club
 {
-    internal sealed class LegacyOpeningStandingsView
+    internal sealed partial class LegacyOpeningStandingsView
     {
-        private static readonly float[] ColumnEdges = { 0, .11f, .47f, .56f, .65f, .74f, .84f, 1 };
         private static readonly Color HeaderText = new(0.68f, 0.76f, 0.83f, 1f);
         private static readonly Color PlayerText = new Color32(111, 255, 243, 255);
 
         private readonly RectTransform root;
-        private readonly Text coverage, seasonResult;
+        private readonly Text coverage, seasonResult, rankingTitle;
         private readonly Text[][] rows;
         private readonly Text[] header;
         private static readonly string[] Chinese = { "排名", "俱乐部", "胜", "平", "负", "积分", "胜率" };
         private static readonly string[] EnglishHeaders = { "Rank", "Club", "W", "D", "L", "Pts", "Win %" };
         private readonly LegacyClubBadgeView[] badges;
-        private readonly Text roundTitle;
+        private readonly Text roundTitle, roundDate;
         private readonly Text[][] matches;
+        private readonly string[] roundScores;
         private readonly Button previous, next, report, prepare;
         private Match[][] rounds;
         private int roundIndex;
@@ -35,81 +36,152 @@ namespace ESportsClub.Club
         internal LegacyOpeningStandingsView(Transform parent, Font font, int teamCount,
             Action<Fixture> openReport, Action<Fixture> enter)
         {
-            root = Rect("League Standings", parent, new Vector2(0.022f, 0.035f), new Vector2(0.978f, 0.88f));
-            coverage = Label("Standings Coverage", root, font, string.Empty, 17,
-                new Vector2(0.02f, 0.93f), new Vector2(0.98f, 1f), TextAnchor.MiddleLeft);
-            coverage.color = HeaderText;
-
-            seasonResult = Label("Regular Season Result", root, font, string.Empty, 19,
-                new Vector2(0.02f, 0.85f), new Vector2(0.98f, 0.93f), TextAnchor.MiddleLeft);
-            seasonResult.color = PlayerText;
-            header = Row("Standings Header", font, 0.78f, 0.85f, new Color(0.10f, 0.15f, 0.23f, 1f));
-            foreach (var field in header)
-                field.color = HeaderText;
-
+            this.font = font;
+            root = Panel.LoadPanel("league_competition", parent, "League Standings", font);
+            root.anchoredPosition = Vector2.zero;
+            tabs = parent.Find("UICenter/TabsBg");
+            tabs.SetParent(root, false);
+            tabs.gameObject.SetActive(true);
+            string[] sections = { "Home", "Schedule", "Stat", "About" };
+            pages = sections.Select(name => root.Find(name).gameObject).ToArray();
+            for (int i = 0; i < pages.Length; i++)
+            {
+                int index = i;
+                var tab = Panel.Wire(tabs.Find($"1 ({i})"), "Competition " + sections[i], () => SelectTab(index));
+                tab.GetComponent<LayoutElement>().minWidth = 160;
+                tabText[i] = tab.GetComponentInChildren<Text>(true);
+            }
+            var ranking = root.Find("Home/TeamRank");
+            // UICompetitionHome has two sibling nodes named Title: the caption and the column group.
+            var heading = ranking.Cast<Transform>().Single(child => child.name == "Title" && child.Find("PTS") != null);
+            rankingTitle = ranking.Cast<Transform>().Single(child => child.name == "Title" && child != heading).GetComponent<Text>();
+            heading.name = "Standings Header";
+            header = new[] { "POS", "TEAM", "W", "D", "L", "PTS", "rate" }
+                .Select(key => Panel.Copy(heading, key)).ToArray();
+            var names = new[] { "Rank", "Team", "Wins", "Draws", "Losses", "Points", "Win Rate" };
+            for (int i = 0; i < header.Length; i++)
+            {
+                header[i].name = names[i];
+                header[i].color = HeaderText;
+                header[i].fontStyle = FontStyle.Normal;
+                header[i].resizeTextMaxSize = 17;
+            }
+            var scroll = ranking.Find("Rank").GetComponent<ScrollRect>();
             rows = new Text[teamCount][];
             badges = new LegacyClubBadgeView[teamCount];
-            var badgeSource = Resources.Load<GameObject>("UI/Club/calendar_detail").transform.Find("bg/team/clubicon");
-            for (int i = 0; i < rows.Length; i++)
+            float height = Mathf.Min(40.6f, 493f / teamCount);
+            Panel.SetHeight(scroll.content, height * teamCount);
+            Panel.Place(scroll.transform, 7, 64, 396, height * teamCount + 1);
+            scroll.horizontal = false;
+            scroll.vertical = false;
+            for (int i = 0; i < teamCount; i++)
             {
-                float edge = 0.78f / rows.Length;
-                var color = i % 2 == 0 ? new Color32(105, 159, 171, 64) : new Color32(78, 105, 127, 64);
-                rows[i] = Row("Standing " + (i + 1), font, 0.78f - (i + 1) * edge, 0.78f - i * edge, color);
-                var team = rows[i][1].rectTransform;
-                team.anchorMin = new Vector2(.19f, .06f);
-                var icon = (RectTransform)UnityEngine.Object.Instantiate(badgeSource, team.parent, false);
-                icon.anchorMin = icon.anchorMax = icon.pivot = new Vector2(.15f, .5f);
-                icon.anchoredPosition = Vector2.zero;
-                icon.localScale = Vector3.one * (24f / icon.sizeDelta.x);
-                icon.Find("name").gameObject.SetActive(false);
+                var row = Panel.Clone(scroll.transform.Find("RankItem"), scroll.content, "Standing " + (i + 1));
+                Panel.Place(row, 0, height * i, 396, height);
+                var icon = row.Find("clubicon");
                 badges[i] = LegacyClubBadgeView.BindOriginal(icon);
+                rows[i] = new[] { "rank", "clubicon/name", "w", "d", "l", "p", "rate" }
+                    .Select(key => Panel.Copy(row, key)).ToArray();
+                for (int j = 0; j < names.Length; j++)
+                    rows[i][j].name = names[j];
+                foreach (var text in rows[i])
+                {
+                    text.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 28);
+                    text.resizeTextMaxSize = 19;
+                }
+                rows[i][1].alignment = TextAnchor.MiddleLeft;
+                rows[i][1].horizontalOverflow = HorizontalWrapMode.Wrap;
             }
-            Button ActionButton(string name, float left, float right, float bottom, float top, Action click)
-            {
-                var rect = Rect(name, root, new Vector2(left, bottom), new Vector2(right, top));
-                var image = rect.gameObject.AddComponent<Image>();
-                image.color = new Color(.14f, .26f, .35f);
-                var button = rect.gameObject.AddComponent<Button>();
-                button.targetGraphic = image;
-                button.onClick.AddListener(() => click());
-                Label("Label", rect, font, "", 17, Vector2.zero, Vector2.one);
-                return button;
-            }
-            var arrow = Resources.Load<GameObject>("UI/Club/league_round_arrow");
-            Button RoundButton(string name, float left, int step)
-            {
-                var rect = Rect(name, root, new Vector2(left, .76f), new Vector2(left + .105f, .84f));
-                rect.gameObject.AddComponent<Image>().color = Color.clear;
-                var graphic = UnityEngine.Object.Instantiate(arrow, rect, false).GetComponent<Image>();
-                graphic.transform.localScale = new Vector3(step, 1, 1);
-                var button = rect.gameObject.AddComponent<Button>();
-                button.targetGraphic = graphic;
-                var colors = button.colors;
-                colors.normalColor = new Color32(255, 255, 255, 200);
-                colors.disabledColor = new Color32(200, 200, 200, 128);
-                button.colors = colors;
-                button.onClick.AddListener(() => MoveRound(step));
-                return button;
-            }
-            previous = RoundButton("Previous League Round", .555f, -1);
-            next = RoundButton("Next League Round", .895f, 1);
-            roundTitle = Label("League Round", root, font, "", 19, new Vector2(.66f, .76f), new Vector2(.895f, .84f));
+            coverage = Footer("Standings Coverage", 627, 67);
+            coverage.color = HeaderText;
+            coverage.resizeTextMaxSize = 17;
+            seasonResult = Footer("Regular Season Result", 698, 87);
+            seasonResult.color = PlayerText;
+            var fixtures = root.Find("Home/Matchs");
+            var controls = fixtures.Find("Time_Round");
+            previous = Panel.Wire(controls.Find("BtnLastRound"), "Previous League Round", () => MoveRound(-1));
+            next = Panel.Wire(controls.Find("BtnNextRound"), "Next League Round", () => MoveRound(1));
+            roundTitle = Panel.Copy(controls, "Text");
+            roundTitle.name = "League Round";
+            roundTitle.alignment = TextAnchor.MiddleLeft;
+            roundDate = Label("League Round Date", controls, font, "", 18, Vector2.zero, Vector2.one);
+            Panel.Place(roundDate.transform, -183, 0, 226, 42);
+            roundDate.color = HeaderText;
+            var list = fixtures.GetComponent<ScrollRect>();
+            list.horizontal = false;
+            list.vertical = true;
+            list.scrollSensitivity = 35;
             matches = new Text[teamCount / 2][];
+            roundScores = new string[matches.Length];
             for (int i = 0; i < matches.Length; i++)
             {
-                float height = .64f / matches.Length;
-                var row = Rect("League Match " + i, root, new Vector2(.555f, .74f - (i + 1) * height),
-                    new Vector2(1, .74f - i * height));
-                matches[i] = new[]
-                {
-                    Label("First Club", row, font, "", 17, Vector2.zero, new Vector2(.35f, 1)),
-                    Label("Round Score", row, font, "", 17, new Vector2(.35f, 0), new Vector2(.65f, 1)),
-                    Label("Second Club", row, font, "", 17, new Vector2(.65f, 0), Vector2.one)
-                };
+                var row = Panel.Clone(fixtures.Find("MatchItem"), list.content, "League Match " + (i + 1));
+                Panel.Place(row, 0, i * 39, 566, 38);
+                matches[i] = new[] { Panel.Copy(row, "Text"), Panel.Copy(row, "Text (1)"), Panel.Copy(row, "Text (2)") };
+                matches[i][0].name = "First Club";
+                matches[i][1].name = "Round Score";
+                matches[i][1].resizeTextMaxSize = 19;
+                matches[i][1].fontStyle = FontStyle.Normal;
+                matches[i][1].rectTransform.sizeDelta = new Vector2(-414, 0);
+                matches[i][2].name = "Second Club";
+                matches[i][0].rectTransform.sizeDelta = matches[i][2].rectTransform.sizeDelta = new Vector2(-368, 0);
             }
-            report = ActionButton("Round Report", .555f, .765f, 0, .085f, () => openReport(current));
-            prepare = ActionButton("Round Pregame", .775f, 1, 0, .085f, () => enter(current));
+            report = ActionButton("Round Report", 17, () => openReport(current));
+            prepare = ActionButton("Round Pregame", 216, () => enter(current));
+            BindSchedule();
+            BindStatistics();
+            BindAbout();
             Close();
+        }
+
+        private readonly Font font;
+        private readonly Transform tabs;
+        private readonly GameObject[] pages;
+        private readonly Text[] tabText = new Text[4];
+        private LegacyOpeningStandings standings;
+        private LegacyOpeningConfig.LeagueOption competition;
+        private bool hasResult, hasReport;
+        private int tabIndex;
+
+        private Text Footer(string name, float top, float height)
+        {
+            var field = Label(name, root, font, "", 19, Vector2.zero, Vector2.one, TextAnchor.MiddleLeft);
+            Panel.Place(field.transform, 17, top, 390, height);
+            field.horizontalOverflow = HorizontalWrapMode.Wrap;
+            return field;
+        }
+
+        private Button ActionButton(string name, float left, Action action)
+        {
+            var rect = Rect(name, root, Vector2.zero, Vector2.one);
+            Panel.Place(rect, left, 796, 189, 51);
+            rect.gameObject.AddComponent<Image>().color = new Color(.15f, .26f, .35f);
+            var button = Panel.Wire(rect, name, action);
+            Label("Label", rect, font, "", 18, Vector2.zero, Vector2.one);
+            return button;
+        }
+
+        private void SelectTab(int index)
+        {
+            tabIndex = index;
+            for (int i = 0; i < pages.Length; i++)
+                pages[i].SetActive(i == index);
+            LegacyOpeningBusinessView.AlignBusinessTab(tabs, "Competition " + pages[index].name);
+            coverage.gameObject.SetActive(index == 0);
+            seasonResult.gameObject.SetActive(index == 0 && hasResult);
+            if (index == 1)
+                ShowSchedule();
+            else if (index == 2)
+                ShowStatistics(metric);
+            else if (index == 3)
+                ShowAbout();
+            SetActions();
+        }
+
+        private void SetActions()
+        {
+            report.gameObject.SetActive(tabIndex == 0 && hasReport);
+            prepare.gameObject.SetActive(tabIndex == 0 && current != null && current == due);
         }
 
         private void ShowRounds(LegacyOpeningLeague state, LegacyOpeningStandings table, Fixture pending, string action)
@@ -141,8 +213,14 @@ namespace ESportsClub.Club
             next.interactable = roundIndex < rounds.Length - 1;
             int number = games[0].RoundIndex + 1;
             roundTitle.text = Localize($"第 {number} 轮", $"Round {number}");
+            bool singleDay = games.All(game => game.Date.Date == games[0].Date.Date);
+            roundDate.text = singleDay ? FormatDate(games[0].Date) : "";
             current = null;
-            bool hasReport = false;
+            hasReport = false;
+            var list = root.Find("Home/Matchs").GetComponent<ScrollRect>();
+            Panel.SetHeight(list.content, games.Length * 39f);
+            list.StopMovement();
+            list.content.anchoredPosition = Vector2.zero;
             bool fps = league.GameType == LegacyOpeningConfig.Game.FPS;
             for (int i = 0; i < matches.Length; i++)
             {
@@ -156,6 +234,8 @@ namespace ESportsClub.Club
                 var first = league.ResolveFixtureClub(sides.Club1Id);
                 var second = league.ResolveFixtureClub(sides.Club2Id);
                 bool own = first.Id == league.PlayerTeam.Id;
+                fields[0].transform.parent.GetComponent<Image>().color = own
+                    ? new Color32(21, 66, 112, 235) : new Color32(67, 86, 110, 75);
                 fields[0].text = first.Name;
                 fields[2].text = second.Name;
                 foreach (var field in fields)
@@ -181,20 +261,38 @@ namespace ESportsClub.Club
                         score = LegacyOpeningAiResultsView.Score(league, match) ?? score;
                     }
                 }
-                fields[1].text = FormatShortDate(match.Date) + "\n" + score;
+                roundScores[i] = score;
+                fields[1].color = own ? PlayerText : new Color32(152, 210, 108, 255);
+                fields[1].text = singleDay ? score : FormatShortDate(match.Date) + " · " + score;
             }
-            report.gameObject.SetActive(hasReport);
+
             if (hasReport)
                 report.GetComponentInChildren<Text>(true).text = !fps && current.BestOf > 1
                     ? Localize($"第 {league.GetMobaGames(current).Count} 局战报", $"Game {league.GetMobaGames(current).Count} report")
                     : Localize("本队战报", "Match report");
-            prepare.gameObject.SetActive(current != null && current == due);
+            SetActions();
         }
 
         internal void Show(LegacyOpeningLeague state, LegacyOpeningStandings standings, Fixture pending, string action,
             LegacyOpeningLeague.RegularSeasonResult? result, string nextSeason, bool summerComplete)
         {
+            this.standings = standings;
+            competition = state.LeagueOptions.Single(x => x.Id == state.GetEnrolledLeagueId(standings.ThroughDate));
+            root.gameObject.SetActive(true);
             ShowRounds(state, standings, pending, action);
+            tabText[0].text = Localize("概述", "Overview");
+            tabText[1].text = Localize("赛程", "Schedule");
+            tabText[2].text = Localize("统计", "Statistics");
+            tabText[3].text = Localize("关于", "About");
+            rankingTitle.text = Localize("联赛排行榜", "League standings");
+            ShowLeagueLogo(root.Find("Home/Name/leagueIcon"));
+            var first = rounds[0][0].Date;
+            var last = rounds[^1][^1].Date;
+            var dates = $"{first.Year}, S{(first.Month <= 6 ? 1 : 2)}  {FormatDate(first)} – {FormatDate(last)}";
+            Panel.Copy(root, "Home/Name/cpDate").text = dates;
+            hasResult = result.HasValue || summerComplete;
+            bool showDraws = standings.Rows.Any(row => row.Draws != 0);
+            AlignColumns(header);
             for (int i = 0; i < header.Length; i++)
                 header[i].text = English ? EnglishHeaders[i] : Chinese[i];
             coverage.text = English ? FormattableString.Invariant(
@@ -202,7 +300,7 @@ namespace ESportsClub.Club
                 FormattableString.Invariant(
                 $"截至 {LegacyTitleGameSettings.FormatShortDate(standings.ThroughDate)}   联赛已结算 {standings.SettledMatches}/{standings.DueMatches} 场   AI 已结算 {standings.SettledAiMatches}/{standings.DueAiMatches} 场");
             string RankLabel(int rank) => Localize($"常规赛结束   本队第 {rank} 名", $"Regular season complete   Your rank {rank}");
-            seasonResult.gameObject.SetActive(result.HasValue || summerComplete);
+
             if (summerComplete)
                 seasonResult.text = RankLabel(standings.Rows.Single(row => row.IsPlayer).Rank);
             if (result is { } final)
@@ -220,6 +318,10 @@ namespace ESportsClub.Club
             for (int i = 0; i < rows.Length; i++)
             {
                 var entry = standings.Rows[i];
+                AlignColumns(rows[i]);
+                rows[i][0].transform.parent.GetComponent<Image>().color = entry.IsPlayer
+                    ? new Color32(23, 85, 74, 200)
+                    : i % 2 == 0 ? new Color32(105, 159, 171, 64) : new Color32(78, 105, 127, 64);
                 var fields = rows[i];
                 var tint = entry.IsPlayer ? PlayerText : Color.white;
                 foreach (var field in fields)
@@ -234,26 +336,30 @@ namespace ESportsClub.Club
                 int decided = entry.Wins + entry.Losses;
                 fields[6].text = (decided == 0 ? 0 : entry.Wins * 100 / decided).ToString(CultureInfo.InvariantCulture) + "%";
             }
-            root.gameObject.SetActive(true);
+            playoff = league.GetTablePlayoff(standings, last.Date, due);
+            ShowLeaders();
+            SelectTab(0);
+
+            void AlignColumns(Text[] fields)
+            {
+                fields[3].gameObject.SetActive(showDraws);
+                // Only draws from historical results need this extra column.
+                float[] offsets = showDraws ? new[] { 11f, 44f, 77f, 113f, 165f } : new[] { 34f, 0, 74f, 114f, 165f };
+                for (int i = 2; i < fields.Length; i++)
+                {
+                    var cell = fields[i].rectTransform;
+                    cell.anchoredPosition = new Vector2(offsets[i - 2], cell.anchoredPosition.y);
+                    cell.sizeDelta = new Vector2(i == 6 ? 56 : i == 5 ? 40 : 32, fields == header ? 25 : 28);
+                }
+                if (fields != header)
+                {
+                    fields[1].rectTransform.anchoredPosition = new Vector2(showDraws ? 72 : 85, 0);
+                    fields[1].rectTransform.sizeDelta = new Vector2(showDraws ? 102 : 128, 29);
+                }
+            }
         }
 
         internal void Close() => root.gameObject.SetActive(false);
 
-        private Text[] Row(string name, Font font, float bottom, float top, Color color)
-        {
-            var row = Rect(name, root, new Vector2(0, bottom), new Vector2(.54f, top));
-            var background = row.gameObject.AddComponent<Image>();
-            background.color = color;
-            background.raycastTarget = false;
-            var names = new[] { "Rank", "Team", "Wins", "Draws", "Losses", "Points", "Win Rate" };
-            var fields = new Text[names.Length];
-            for (int i = 0; i < fields.Length; i++)
-            {
-                fields[i] = Label(names[i], row, font, string.Empty, 17,
-                    new Vector2(ColumnEdges[i], 0.06f), new Vector2(ColumnEdges[i + 1], 0.94f),
-                    i == 1 ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter);
-            }
-            return fields;
-        }
     }
 }

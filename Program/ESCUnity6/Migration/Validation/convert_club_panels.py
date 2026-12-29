@@ -184,6 +184,7 @@ def main():
     group.add_argument("--markets", action="store_true", help="Only extract the two original transfer market views")
     group.add_argument("--negotiation", action="store_true", help="Extract player negotiation and the side profile")
     group.add_argument("--cup-schedule", action="store_true", help="Extract the original group and knockout pages")
+    group.add_argument("--league", action="store_true", help="Extract the league overview, schedule, statistics and about tabs")
     group.add_argument("--moba-score", action="store_true", help="Extract the original MOBA score and MVP board")
     group.add_argument("--moba-battle-stars", action="store_true", help="Extract the original battle rating strip")
     group.add_argument("--cup-mail", action="store_true", help="Only extract original cup mail screens")
@@ -193,7 +194,8 @@ def main():
     with (app / "Migration/ArtAssetIndex.csv").open(encoding="utf-8-sig", newline="") as fp:
         index = {row["file_name"]: row for row in csv.DictReader(fp) if row["kind"] == "prefab"}
     converted = cup_mail(args.assets, index, dest) if args.cup_mail else {}
-    panels = ({"UIMobaSimBattle": "moba_battle_overall"} if args.moba_battle_stars else
+    panels = ({"UICompetitionDetail": "league_competition"} if args.league else
+              {"UIMobaSimBattle": "moba_battle_overall"} if args.moba_battle_stars else
               {"UIMobaGameEndResult": "moba_scoreboard"} if args.moba_score else
               {"UICup": "cup_schedule"} if args.cup_schedule else {} if args.cup_mail else {"UITransfers": ""} if args.markets
               else NEGOTIATION if args.negotiation else PANELS)
@@ -220,6 +222,8 @@ def main():
                        {"UITransfers": "Task", "UITeam": "Home"}.get(name),
                        # The detail card has its own converted prefab and the guide uses live targets.
                        {"UICalendar": ("detail", "Tutorial"), "UITeamMember": ("Tutorial",),
+                        # The original competition chooser is visible only in debug mode.
+                        "UICompetitionDetail": ("CompetitionSelect",),
                         "UIMobaGameEndResult": ("Record",)}.get(name, ()))
         if target.startswith("facility_") and name != "UIFacility":
             # UIFacilityInfoBase replaces HomeImage on every refresh. Its preview GUID

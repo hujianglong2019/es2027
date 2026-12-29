@@ -189,7 +189,7 @@ namespace ESportsClub.Editor
                     Require(scoreCell.text.StartsWith(score, StringComparison.Ordinal) && RendersFullLabel(scoreCell),
                         "The visible club calendar must show the actual BO1 score on the played date.");
                     var standings = LegacyOpeningStandingsValidation.Check(league, day, played);
-                    LegacyOpeningStandingsValidation.CheckView(schedule, league, standings);
+                    LegacyOpeningStandingsValidation.CheckView(schedule, league, standings, played);
                     Click(scheduleDay.GetComponent<Button>());
                     Require(!schedule.gameObject.activeInHierarchy && scorecard.gameObject.activeInHierarchy,
                         "Choosing a played fixture on the calendar must reopen the scorecard.");
