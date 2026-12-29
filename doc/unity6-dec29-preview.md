@@ -1,4 +1,10 @@
 # 12 月 29 日 Win64 阶段试玩
+## 17:14 版
+
+[直接启动](../Program/ESCUnity6/Builds/Preview-20261229-1714/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261229-1714/ESportsClub-Preview-20261229-1714-Win64.zip) · [验收证据](unity6-dec29-1714.sha256)
+
+- 源码 `8ab914e`，同源输入 `4c5e170d17d5988b`。包含餐厅买卖、背包使用、训练商人和付款回执。[训练商店、领奖和复验](unity6-training-merchant.md)共 20 次独立 Win64 启动、428 次点击和 136 张截图。普通包默认存档目录未做写入测试。
+- ZIP 142,964,390 字节，SHA-256 `3946ab1b0b23b954dbd0d51a5ea78cafd8be0e58ea6cca6825c44912dcc0201c`，解压校验 149 份文件。未打标签。
 ## 16:36 版
 
 [直接启动](../Program/ESCUnity6/Builds/Preview-20261229-1636/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261229-1636/ESportsClub-Preview-20261229-1636-Win64.zip) · [验收证据](unity6-dec29-1636.sha256)
