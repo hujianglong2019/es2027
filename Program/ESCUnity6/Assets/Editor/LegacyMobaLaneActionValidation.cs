@@ -20,6 +20,7 @@ public static class LegacyMobaLaneActionValidation
         VerifyJungleCampReselection();
         VerifyContestedRecall();
         VerifyOriginalSkillTable();
+        VerifyLaneRewardsAndAuras();
         Debug.Log("Legacy MOBA lane action validation passed.");
     }
 
@@ -192,6 +193,77 @@ public static class LegacyMobaLaneActionValidation
             "The lower mastery hero cannot deny minions from the higher mastery hero.");
     }
 
+    // In the shipped player both creep rewards use the attacker's counter row, even at higher mastery.
+    // Use a separate actor RNG so that hero creation cannot advance the lane effect stream.
+    private static void VerifyLaneRewardsAndAuras()
+    {
+        var actions = new LegacyMobaLaneActions(new LegacyMobaRandom(17729));
+        var actors = new LegacyMobaRandom(1);
+        var catalog = LegacyMobaHeroCatalog.LoadOriginal();
+        LegacyMobaHeroActor Hero(int side, int skill, int stars, Role role = Role.Top)
+        {
+            var starter = Arena.CreateStarter(side, role);
+            Arena.Set(starter, "ActiveSkillEffectId", skill);
+            Arena.Set(starter, "HeroSkillLevel", stars);
+            return new LegacyMobaHeroActor(side, starter, catalog, actors, actions);
+        }
+
+        foreach (var row in new[] { (0, 0, 0), (1, 0, 0), (2, 0, 0), (3, 0, 0), (4, 0, 0), (5, 0, 0),
+            (104, 2772, 2781), (204, 1698, 1774), (304, 2757, 2816) })
+        {
+            var (skill, expectedGold, expectedXp) = row;
+            int gold = 0, xp = 0, denied = 0;
+            for (int stars = 1; stars <= 5; stars++)
+            {
+                var enemies = new LegacyMobaBattlefieldPlayer[] { Hero(0, skill, stars) };
+                foreach (int rival in new[] { 1, 101, 201, 301, 401 })
+                foreach (int mastery in new[] { 1, 3, 5 })
+                {
+                    var victim = Hero(1, rival, mastery);
+                    int before = gold;
+                    for (int wave = 0; wave < 96; wave++)
+                    {
+                        gold += (int)actions.LostCreeps(victim, enemies, true);
+                        xp += (int)actions.LostCreeps(victim, enemies, false);
+                    }
+                    if (gold != before)
+                        denied++;
+                }
+            }
+            Check(gold == expectedGold && xp == expectedXp && denied == (skill < 100 ? 0 : 36),
+                $"Lane skill {skill}: denied gold on {gold} minions and XP on {xp}, across {denied} matchups.");
+        }
+
+        var skills = typeof(LegacyMobaLaneActions).GetField("skills", BindingFlags.Instance | BindingFlags.NonPublic)
+            .GetValue(actions);
+        var bonus = (Func<LegacyMobaHeroActor, LegacyMobaBattlefieldPlayer, LegacyMobaBattlefield, float>)
+            skills.GetType().GetMethod("ConsumeBonusHits").CreateDelegate(
+                typeof(Func<LegacyMobaHeroActor, LegacyMobaBattlefieldPlayer, LegacyMobaBattlefield, float>), skills);
+        var map = LegacyMobaMap.LoadOriginal();
+        foreach (int skill in new[] { 401, 402, 403, 404 })
+        for (int stars = 1; stars <= 5; stars++)
+        {
+            var support = Hero(0, skill, stars);
+            var buddy = Hero(0, 0, stars, Role.Jungle);
+            var rival = Hero(1, 0, stars);
+            var field = new LegacyMobaBattlefield(map, new[] { support, buddy }, new[] { rival });
+            foreach (var hero in new[] { support, buddy, rival })
+                typeof(LegacyMobaBattlefieldPlayer).GetProperty(nameof(hero.Position)).SetValue(hero, new Vector2Int(10, 3));
+            float own = 0, enemy = 0, ally = 0;
+            for (int hit = 0; hit < 120; hit++)
+            {
+                enemy += bonus(rival, support, field);
+                own += bonus(support, rival, field);
+                ally += bonus(buddy, rival, field);
+            }
+            // The release checks both aura types on the attacking side. Only I and III buff allies.
+            int expected = skill == 401 ? 120 / (8 - stars) : skill == 403 ? 120 / (9 - stars) : 0;
+            Check(enemy == 0 && own == 0 && ally == expected,
+                $"Support {skill} at mastery {stars}: enemy {enemy}, self {own}, ally {ally}.");
+        }
+        Debug.Log("Release lane rewards matched 675 matchups and 20 support auras.");
+    }
+
     private static void Check(bool condition, string message)
     {
         if (!condition)
@@ -219,7 +291,7 @@ public static class LegacyMobaLaneActionValidation
             Actions.BindBattlefield(Field);
         }
 
-        private static Starter CreateStarter(int side, Role role)
+        public static Starter CreateStarter(int side, Role role)
         {
             var starter = (Starter)FormatterServices.GetUninitializedObject(typeof(Starter));
             int slot = side * 5 + (int)role + 1;
@@ -236,7 +308,7 @@ public static class LegacyMobaLaneActionValidation
             return starter;
         }
 
-        private static void Set(Starter starter, string property, object value)
+        public static void Set(Starter starter, string property, object value)
         {
             typeof(Starter).GetField($"<{property}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)
                 .SetValue(starter, value);

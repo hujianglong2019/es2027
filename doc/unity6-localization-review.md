@@ -1773,7 +1773,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 
 ## 待核实
 
-- 2026-12-19 · L003 · BP → 悬停普通系或辅助 II、IV。当前 LostCreeps 要求克制，Common 没有非空克制行。ConsumeBonusHits 只累计友方增攻，原 MobaCorePlayerChampion.GetSkillDamage 也遍历本队，而减攻效果查对侧。提示仅说明当前对线不会触发扣兵收益或敌方减攻，英文对应 cannot deny minion rewards in lane / Enemy attack reduction does not trigger in lane。发行版实际表现待核，未改模拟或推断设计意图。
+- 2026-12-19 · L003 · BP → 悬停普通系或辅助 II、IV。当前 LostCreeps 要求克制，Common 没有非空克制行。ConsumeBonusHits 只累计友方增攻，原 MobaCorePlayerChampion.GetSkillDamage 也遍历本队，而减攻效果查对侧。提示仅说明当前对线不会触发扣兵收益或敌方减攻，英文对应 cannot deny minion rewards in lane / Enemy attack reduction does not trigger in lane。12 月 29 日发行版实测确认，见文末 L003 补验。
 
 - 2026-12-19 · L005 · Preview-20261219-174956 经理模式 → 商业经营 → 比较第一份杯赛报价。同一测试档简中、英文 720p 和 1080p 三行分别显示「谷歌 / Online 8」「联想 / hai yue」「明基BenQ / basketball fire」，对应图标未随语言切换。LegacyOpeningLeagueSponsors.SponsorLabel 的英文按 ID 11、18、1 映射，简中取原配置。保留现有名称，待对照原版同档的品牌设置和邮件，确认应否统一显示名。见[实屏证据](unity6-ui-restoration.md)。
 
@@ -2050,3 +2050,12 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L069　生涯时段和队员资料（12 月 29 日）
 
 “结束自由时间 / End free time”推进到晚间，“休息 / Rest”过夜，“返回日程 / Schedule”保留当前时段。英文资料页恢复 Match abilities 和 Use food，简英 1080p 也显示精神和压力的当前值及上限。见[自由活动实屏](unity6-career-exploration.md)。
+
+## L003 补验　普通系和辅助的实际对线效果（12 月 29 日）
+
+保留“普通系无法形成技巧克制，对线时不会触发扣减小兵收益的效果”和“削弱敌方攻击的效果在当前对线中不会触发”。对应英文仍为 cannot deny minion rewards in lane 和 Enemy attack reduction does not trigger in lane。该结论只适用经理模式的对线结算，不能外推到选手战棋。
+
+- 在隔离发行版副本的既有函数上放置同格、存活、补刀属性 100 的可控对手。随机种子 17729，早期、满级。以无技巧、普通 I–V、104、204、304 分别对五类技巧，己方熟练 1–5，对方 1、3、5。共 675 组，每组连续 96 波，每波 4 兵各 10 金和 10 经验。直接调用 AddGoldHaveCreep 和 AddExprienceCreep。
+- 无技巧和普通系的 450 组都保留 384 个补刀、3840 金、3840 经验。104、204、304 各有 36 组产生扣减。三种技巧分别扣掉 2772、1698、2757 兵的金币和 2781、1774、2816 兵的经验。Unity 6 复跑相同组合，逐技巧核对累计扣兵数和发生组数。
+- 辅助 I–IV 各五档，逐档调用 GetSkillDamage 120 次。辅助 II、IV 的对手实扣均为零。单独给正确敌人调用效果本身却得到 17、20、24、30、40 和 15、17、20、24、30，由此排除配置未加载。辅助 I、III 给队友的增益分别等于这两组数，自己均为零。Unity 6 按档复验三方结果一致。
+- [四项证据](unity6-lane-skills.sha256)相对 Session-20261226。原版第一次未接入经验阶段，第二次退出报错，两次都排除。正式采样在输出完整标记后由工具停止隔离副本，未验原版退出。新版 MobaLane 编辑器测试通过。这里验证效果，尚未用全部技能逐一悬停做简英实屏对照。

@@ -1,5 +1,6 @@
 # ES2027 Unity 6 后续验收交接
 2026-12-29 更新　[阶段预览包与同源 Win64 实点记录](unity6-dec29-preview.md) · [验收清单](unity6-offline-checklist.md)。
+20:37 [普通系与辅助](unity6-localization-review.md)实测并加入 MobaLane，保留目前简英说明。
 20:31 [生涯日历直达和队员页](unity6-career-exploration.md)16 组、344 次实点。
 20:15 [原版赞助品牌](unity6-sponsor-brands.md)两组报价实测，补上同名签约和不可选状态。
 20:05 [白天地点和用餐](unity6-career-scene-resume.md)已验 22 组，隔离剧情回读合计 30/31 可续。
