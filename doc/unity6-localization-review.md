@@ -2193,3 +2193,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L100　经理日期条（12 月 30 日）
 
 保留“今天 / Today”“暂停 / Pause”“友谊赛 / Friendly Match”和完整星期名。英文日期用固定英文星期，简中用“星期一”至“星期日”，避免跟随 Windows 区域设置。汇总新邮件时区分“1 new message”和复数。见[日期条原版对照](unity6-manager-calendar-advance.md)。
+
+## L101　经理禁选定位和技巧（12 月 30 日）
+
+旧详情借用主禁选页的少量翻译，定位筛选不能覆盖全部名称。详情接回英雄池的定位和熟练度词表。简中“英雄技巧选择”与英文“Hero skills”显示当前选手和分路，区分“已装备”和仅可查看的对手技巧。见[四种组合和原版对照](unity6-manager-draft-detail.md)。
