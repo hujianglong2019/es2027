@@ -408,10 +408,24 @@ namespace ESportsClub.Club
             return data;
         }
 
+        private FileStream Lock() =>
+            File.Open(path + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
+
+        internal void Delete(DateTime expectedModified)
+        {
+            // Only the enumerated local slot is eligible. Never follow an original-copy path or remove a backup.
+            if (!IsSlot(FileName) || previous == null)
+                throw new InvalidDataException("This story save cannot be deleted.");
+            using var writeLock = Lock();
+            if (File.GetLastWriteTimeUtc(path) != expectedModified || File.ReadAllText(path) != previous)
+                throw new IOException("The player career has changed in another game instance.");
+            File.Delete(path);
+        }
+
         internal void Write(LegacyPlayerCareer.Checkpoint checkpoint)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path));
-            using var writeLock = File.Open(path + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
+            using var writeLock = Lock();
             string onDisk = File.Exists(path) ? File.ReadAllText(path) : null;
             if (onDisk != previous)
                 throw new IOException("The player career has changed in another game instance.");

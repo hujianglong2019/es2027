@@ -1124,7 +1124,7 @@ namespace ESportsClub.Club
                     "Preview-draft" or "Preview-discard" or "HeroResearch" or "FpsMatch" or "MobaHealth" or "FpsHealth" or "MobaStaff" or "FpsStaff" or "MobaHire" or "FpsHire" or "MobaResult" or "FpsResult" or "MobaTable" or "FpsTable" or
                     "ClubCamp" or "CampRepeat" or "ClubTrade" or "ClubDecline" or "MobaTeam" or "FpsTeam" or "MobaDraw" or "FpsDraw" or "SponsorTabs" or "SponsorBrands" or "LeagueQuotes" or "BusinessDetails" or "BusinessEndorser" or
                     "MobaArchive" or "FpsArchive" or "MobaFinance" or "FpsFinance" or
-                    "MobaSlots" or "FpsSlots" or "MobaIdentity" or "FpsIdentity" or
+                    "StorySlots" or "MobaSlots" or "FpsSlots" or "MobaIdentity" or "FpsIdentity" or
                     "MobaCup" or "MobaCupNext" or "MobaBenchNext" or "MobaBattle" or "MobaSkills" or "MobaWorld" or "MobaWorldNext")
                 PlayerPrefs.SetInt(LegacyTitleGameSettings.LanguageKey, Environment.GetCommandLineArgs().Contains("-checkEnglish") ? 1 : 0);
 
@@ -1376,6 +1376,7 @@ namespace ESportsClub.Club
                 : phase is "MobaTable" or "FpsTable" ? InspectLeagueTable(phase, Press, ButtonFor, Snapshot, Require)
                 : phase is "MobaResult" or "FpsResult" ? InspectResearchLetters(phase, Press, ButtonFor, Snapshot, Require)
                 : phase is "MobaStaff" or "FpsStaff" or "MobaHire" or "FpsHire" ? InspectStaffCenter(phase, Press, ButtonFor, Snapshot, Require)
+                : phase == "StorySlots" ? InspectStorySlots(Press, ButtonFor, Snapshot, Require)
                 : phase is "MobaSlots" or "FpsSlots" ? InspectSaveCards(phase, Press, ButtonFor, Snapshot, Require)
                 : phase is "MobaIdentity" or "FpsIdentity" ? InspectPlayerEditor(phase, Press, ButtonFor, Snapshot, Require)
                 : phase is "MobaHealth" or "FpsHealth" ? InspectHealth(phase, Press, ButtonFor, Snapshot, Require)

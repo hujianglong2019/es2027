@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using UnityEngine;
 using UnityEngine.UI;
 using static ESportsClub.Club.LegacyOpeningCareerMenu;
@@ -17,15 +18,16 @@ namespace ESportsClub.Club
         private const string Weekdays = "\u65e5\u4e00\u4e8c\u4e09\u56db\u4e94\u516d";
 
         private readonly Action refreshCaptions;
-        private readonly GameObject root, confirmation;
+        private readonly GameObject root;
+        private readonly LegacyPlayerCareerSaveDialog confirmation;
         private readonly ScrollRect scroll;
-        private readonly Button prototype, confirm;
+        private readonly Button prototype, confirm, delete;
         private readonly List<Button> rows = new();
         private IReadOnlyList<Entry> entries;
         private Action<Entry> open;
         private int selected;
         private readonly bool saving;
-        private readonly Text prompt, funds, date, destinationTitle;
+        private readonly Text funds, date, destinationTitle;
         private string activeFile;
         private Action cancelled;
 
@@ -42,11 +44,12 @@ namespace ESportsClub.Club
 
             var panel = Instantiate("Title/story-save-panel", container, "Original Story Save Cards", font).transform;
             panel.Find("Pool/Title").GetComponent<Text>().text = "\u9009\u62e9\u5b58\u6863";
-            panel.Find("Btn/BtnDelete").gameObject.SetActive(false);
+            delete = Bind(panel, "Btn/BtnDelete", "Delete Player Career Save", AskDelete);
+            delete.transform.Find("Text").GetComponent<Text>().text = "删除";
             var cancel = Bind(panel, "Btn/BtnBack", "Cancel Player Career Title Load", Cancel);
             cancel.gameObject.SetActive(true);
             cancel.transform.Find("Text")
-                .GetComponent<Text>().text = "\u53d6\u6d88";
+                .GetComponent<Text>().text = "返回";
             confirm = Bind(panel, "Btn/BtnConfirm", "Confirm Player Career Title Load", ShowConfirmation);
             confirm.transform.Find("Text").GetComponent<Text>().text = "\u786e\u5b9a";
 
@@ -56,15 +59,8 @@ namespace ESportsClub.Club
             prototype = scroll.content.Find("Item").GetComponent<Button>();
             prototype.gameObject.SetActive(false);
 
-            confirmation = Instantiate("Title/dialog", container, "Player Career Load Confirmation", font);
-            confirmation.GetComponent<Image>().enabled = true;
-            confirmation.GetComponent<CanvasRenderer>().cullTransparentMesh = false;
-            var dialog = confirmation.transform.Find("Animation");
-            dialog.Find("title").GetComponent<Text>().text = heading;
-            prompt = dialog.Find("content").GetComponent<Text>();
-            dialog.Find("content").GetComponent<Text>().text = "\u662f\u5426\u8f7d\u5165\u6e38\u620f\uff1f";
-            Bind(dialog, "btn/btnCancel", "Cancel Player Career Save Confirmation", () => confirmation.SetActive(false));
-            Bind(dialog, "btn/btnConfirm", saving ? "Write Player Career Computer Save" : "Load Selected Player Career", OpenSelected);
+            confirmation = root.AddComponent<LegacyPlayerCareerSaveDialog>();
+            confirmation.Bind(panel, font, delete);
             refreshCaptions = BindCaptions(root);
             if (saving)
             {
@@ -73,17 +69,17 @@ namespace ESportsClub.Club
                 shade.SetAsFirstSibling();
                 shade.gameObject.AddComponent<Image>().color = new Color(.16f, .14f, .20f, .86f);
                 var bar = Instantiate("PlayerCareer/Practice/receipt_bottom", container, "Original Computer Save Footer", font);
-                bar.transform.SetSiblingIndex(confirmation.transform.GetSiblingIndex());
+                bar.transform.SetAsLastSibling();
                 bar.transform.Find("Content/BtnBack").gameObject.SetActive(false);
                 foreach (var item in bar.GetComponentsInChildren<Graphic>(true))
                     item.raycastTarget = false;
                 funds = bar.transform.Find("Content/Money").GetComponent<Text>();
                 date = bar.transform.Find("Content/Date").GetComponent<Text>();
                 destinationTitle = panel.Find("Pool/Title").GetComponent<Text>();
-                cancel.transform.SetAsLastSibling();
                 cancel.name = "Close Player Career Computer Saves";
                 confirm.name = "Confirm Player Career Computer Save";
             }
+            cancel.transform.SetAsLastSibling();
             Hide();
         }
 
@@ -104,8 +100,8 @@ namespace ESportsClub.Club
         {
             if (!root.activeInHierarchy)
                 return false;
-            if (confirmation.activeSelf)
-                confirmation.SetActive(false);
+            if (confirmation.Open)
+                confirmation.Back();
             else
                 Cancel();
             return true;
@@ -122,11 +118,17 @@ namespace ESportsClub.Club
         {
             cancelled = cancel;
             refreshCaptions();
-            entries = slots;
             open = openSlot;
             root.transform.SetAsLastSibling();
-            confirmation.SetActive(false);
+            confirmation.Dismiss();
             root.SetActive(true);
+            Populate(slots);
+            LegacyOpeningModalBackdrop.Show(root.transform, .93f);
+        }
+
+        private void Populate(IReadOnlyList<Entry> slots)
+        {
+            entries = slots;
             int count = saving ? entries.Count : Math.Max(OriginalSlotCount, entries.Count);
             int latest = saving ? 0 : -1;
             for (int index = 0; index < count; index++)
@@ -149,7 +151,7 @@ namespace ESportsClub.Club
 
         internal void Hide()
         {
-            confirmation.SetActive(false);
+            confirmation.Dismiss();
             root.SetActive(false);
             open = null;
             cancelled = null;
@@ -162,7 +164,7 @@ namespace ESportsClub.Club
             row.onClick.RemoveAllListeners();
             row.onClick.AddListener(() =>
             {
-                if (confirmation.activeSelf || !row.interactable)
+                if (confirmation.Open || !row.interactable)
                     return;
                 if (selected == index)
                     ShowConfirmation();
@@ -187,7 +189,7 @@ namespace ESportsClub.Club
             number.horizontalOverflow = HorizontalWrapMode.Overflow;
             bool current = saving && entry?.Store.FileName == activeFile;
             number.text = current ? Localize("当前", "Current") :
-                saving && entry == null ? "+" : $"NO.{(saving ? index : index + 1)}";
+                saving && entry == null ? "+" : (saving ? index : index + 1).ToString();
             row.interactable = (saving && entry == null) || (data.HasValue && !current);
             row.gameObject.SetActive(true);
             if (data is not { } save)
@@ -199,12 +201,12 @@ namespace ESportsClub.Club
             }
 
             DateTime day = LegacyPlayerCareer.CareerDateFor(save);
-            Set("Text", day.ToString("MM/dd"));
+            Set("Text", day.ToString("MM/dd", System.Globalization.CultureInfo.InvariantCulture));
             Set("Text (1)", English ? day.ToString("ddd", System.Globalization.CultureInfo.InvariantCulture) : "\u661f\u671f" + Weekdays[(int)day.DayOfWeek]);
             Set("Text (2)", LegacyPlayerCareer.TimeLabel(day, save.node));
             Set("Text (3)", save.nickname);
             Set("Text (4)", $"LV {LegacyPlayerCareer.CheckpointMemberLevel(save, 0)}");
-            Set("Text (5)/Text (6)", entry.Modified.ToLocalTime().ToString("yyyy-MM-dd HH:mm"));
+            Set("Text (5)/Text (6)", FormatDate(entry.Modified.ToLocalTime(), true));
             // Preserve the original two-line card and use its spare annotation for the saved activity.
             string node = save.node ?? "";
             bool dorm = node is "noon3:room" or "calendar:noon:room" ||
@@ -235,22 +237,59 @@ namespace ESportsClub.Club
             if (selected >= 0)
                 rows[selected].transform.Find("select").gameObject.SetActive(true);
             confirm.gameObject.SetActive(selected >= 0);
+            delete.gameObject.SetActive(CanDelete);
+        }
+
+        private bool CanDelete => selected >= 0 && selected < entries.Count &&
+            entries[selected]?.Checkpoint.HasValue == true && entries[selected].Store.FileName != activeFile;
+
+        private void AskDelete()
+        {
+            if (!CanDelete || confirmation.Open)
+                return;
+            var target = entries[selected];
+            var save = target.Checkpoint.Value;
+            int number = saving ? selected : selected + 1;
+            // The original story row always shows MM/dd, including in day-first locales.
+            string day = LegacyPlayerCareer.CareerDateFor(save).ToString("yyyy/MM/dd",
+                System.Globalization.CultureInfo.InvariantCulture);
+            string caption = $"{save.nickname} · {day}";
+            confirmation.Show(Localize($"确定删除第 {number} 个存档（{caption}）吗？",
+                    $"Delete save {number} ({caption})?"), "Confirm Player Career Save Deletion", () =>
+            {
+                if (!CanDelete || entries[selected] != target)
+                    return;
+                try
+                {
+                    target.Store.Delete(target.Modified);
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
+                {
+                    confirmation.Show(Localize("存档已变更或无法删除，请重新打开列表。",
+                        "The save changed or could not be deleted. Reopen the list."),
+                        "Career Save Deletion Failed", null, Cancel);
+                    return;
+                }
+                var remaining = new List<Entry>(entries);
+                remaining.RemoveAt(selected);
+                Populate(remaining);
+            });
         }
 
         private void ShowConfirmation()
         {
-            if (selected < 0)
+            if (selected < 0 || confirmation.Open)
                 return;
-            if (saving)
-                prompt.text = entries[selected] == null
-                    ? Localize("新建独立存档？", "Create a separate save?")
-                    : Localize($"覆盖第 {selected} 个存档？原进度将丢失。", $"Overwrite save {selected}? Its progress will be lost.");
-            confirmation.SetActive(true);
+            string prompt = !saving ? Localize("是否载入游戏？", "Load this save?") :
+                entries[selected] == null ? Localize("新建独立存档？", "Create a separate save?") :
+                    Localize($"覆盖第 {selected} 个存档？原进度将丢失。", $"Overwrite save {selected}? Its progress will be lost.");
+            confirmation.Show(prompt, saving ? "Write Player Career Computer Save" : "Load Selected Player Career",
+                OpenSelected);
         }
 
         private void OpenSelected()
         {
-            if (selected < 0 || open == null || !confirmation.activeSelf)
+            if (selected < 0 || open == null)
                 return;
             var callback = open;
             var entry = entries[selected];

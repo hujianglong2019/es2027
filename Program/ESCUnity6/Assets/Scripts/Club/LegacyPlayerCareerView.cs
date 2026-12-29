@@ -59,7 +59,7 @@ namespace ESportsClub.Club
         private LegacyPlayerCareerQualifierView qualifierStory;
         private LegacyPlayerCareerQualifierPointView qualifierPoints;
         private Action<Action> loadProfile;
-        private Action showTitle;
+        private Action showTitle, refreshStorySaves;
         private int logoIndex;
 
         internal LegacyPlayerCareerView(Transform parent, Font font, string directory, Func<bool> unlocked, Action returnToMenu)
@@ -285,10 +285,11 @@ namespace ESportsClub.Club
                 preparation?.ConfirmFromKeyboard();
         }
 
-        internal void BindTitle(Action<Action> loading, Action title)
+        internal void BindTitle(Action<Action> loading, Action title, Action refreshSaves = null)
         {
             loadProfile = loading;
             showTitle = title;
+            refreshStorySaves = refreshSaves;
         }
 
         private void StartChapter()
@@ -306,7 +307,7 @@ namespace ESportsClub.Club
         {
             chapterSaves ??= new LegacyPlayerCareerTitleSaves(root, font);
             chapter.gameObject.SetActive(false);
-            chapterSaves.Show(entries, OpenSlot, () => chapter.gameObject.SetActive(true));
+            chapterSaves.Show(entries, OpenSlot, Show);
         }
 
         private void OpenSlot(LegacyPlayerCareerStore.Entry entry)

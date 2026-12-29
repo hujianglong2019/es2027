@@ -167,17 +167,20 @@ namespace ESportsClub.Club
                 .Concat(originalCopies().Select(path => LegacyOpeningTitleSaves.ReadOriginalSlot(path, importStory, importManager))).ToArray();
         }
 
+        internal void RefreshStorySaves()
+        {
+            string description = latestPlayerCareer?.Invoke();
+            bool hasSave = !string.IsNullOrEmpty(description);
+            UpdateSubtitle(storyResume, description);
+            storyResume.interactable = hasSave;
+            storyLoad.interactable = hasSave;
+        }
+
         private void Select(Page next, bool animate = true)
         {
             page = next;
             if (page == Page.Story)
-            {
-                string description = latestPlayerCareer?.Invoke();
-                bool hasSave = !string.IsNullOrEmpty(description);
-                UpdateSubtitle(storyResume, description);
-                storyResume.interactable = hasSave;
-                storyLoad.interactable = hasSave;
-            }
+                RefreshStorySaves();
             for (int index = 0; index < panels.Length; index++)
                 panels[index].gameObject.SetActive(index == (int)page);
             animation.Enter(panels[(int)page], animate && root.activeInHierarchy);

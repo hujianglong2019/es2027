@@ -76,7 +76,7 @@ namespace ESportsClub.Club
             {
                 Show();
                 OpenSlot(entry);
-            }));
+            }), refreshStorySaves);
         }
     }
 }

@@ -204,8 +204,8 @@ namespace ESportsClub.Club
             if (useOriginalEntry)
                 careerMenu.BindLatestRecovery(ReadLatestRecovery);
             playerCareer = new LegacyPlayerCareerView(transform, status.font, directory, PlayerCareerUnlocked, () => ShowCareerMenu());
-            if (useOriginalEntry)
-                playerCareer.BindTitle(open => StartCoroutine(LoadPlayerProfile(open)), () => careerMenu.ShowTitle());
+            playerCareer.BindTitle(useOriginalEntry ? open => StartCoroutine(LoadPlayerProfile(open)) : null,
+                useOriginalEntry ? () => careerMenu.ShowTitle() : null, careerMenu.RefreshStorySaves);
             CloseForm();
         }
 
