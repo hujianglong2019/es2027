@@ -46,6 +46,8 @@ def main():
         "next_match": convert(home, "Match"),
         "scene_navigation": convert(source("Navigation/UICareerNavigationBar")),
         "scene_bottom": convert(source("UICareerBottomBar")),
+        # The item holds both the phone and the shop dialogue. The shop uses the subtitle and choice groups.
+        "store_dialogue": convert(source("UICareerDialogueCustom"), "UICareerDialogueCustomItem", ("Appointment",)),
     }
     files = {dest / (name + ".prefab"): data.encode("utf-8") for name, data in output.items()}
     # The names below are the role IDs, not the on-disk head numbers.

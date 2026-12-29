@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using UnityEngine;
@@ -33,14 +34,14 @@ namespace ESportsClub.Club
         private readonly GameObject transaction, optionsGroup, waitInput;
         private readonly Button acknowledge;
         private readonly int[] recipientIds;
-        private readonly Text question;
+        private readonly Text question, funds, date;
         private readonly Button approve, cancelTrade;
 
         internal LegacyPlayerCareerFoodView(Transform owner, Font font, Action refreshProfile)
         {
             this.refreshProfile = refreshProfile;
             root = Rect("Career Restaurant Shop and Bag", owner, Vector2.zero, Vector2.one);
-            root.gameObject.AddComponent<Image>().color = new Color(.015f, .025f, .036f, .86f);
+            root.gameObject.AddComponent<Image>().color = new Color(.015f, .025f, .036f, .2f);
             store = Load("Store", root);
             storePanel = Load("StorePanel", store);
             bag = Load("Bag", root);
@@ -84,8 +85,26 @@ namespace ESportsClub.Club
                 new Vector2(.22f, .79f), new Vector2(.78f, .85f));
             forecast = Label("Career Food Forecast", picker, font, "", 26,
                 new Vector2(.12f, .105f), new Vector2(.88f, .21f));
-            feedback = Label("Career Goods Feedback", root, font, "", 22, new Vector2(.025f, .01f),
-                new Vector2(.45f, .087f), TextAnchor.MiddleLeft);
+            var footer = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/FreeTime/scene_bottom", root,
+                "Career Goods Footer", font).transform.Find("Content");
+            footer.Find("BtnBack").gameObject.SetActive(false);
+            foreach (var graphic in footer.GetComponentsInChildren<Graphic>(true))
+                graphic.raycastTarget = false;
+            funds = At(footer, "Money");
+            funds.name = "Career Goods Funds";
+            date = At(footer, "Date");
+            date.name = "Career Goods Date";
+            date.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 364);
+            date.rectTransform.anchoredPosition += new Vector2(54, 0);
+            date.alignment = TextAnchor.MiddleLeft;
+            foreach (var label in new[] { funds, date })
+            {
+                label.resizeTextMaxSize = label.fontSize;
+                label.resizeTextMinSize = 15;
+                label.resizeTextForBestFit = true;
+            }
+            feedback = Label("Career Goods Feedback", root, font, "", 22, new Vector2(.68f, .89f),
+                new Vector2(.98f, .986f), TextAnchor.MiddleRight);
 
             // Keep the original rightmost action available above the picker as well.
             back = Bind(store, "Btn/BtnBack", "Close Career Goods", () => TryClose());
@@ -96,11 +115,10 @@ namespace ESportsClub.Club
             rect.anchoredPosition = new Vector2(-12, 50);
             back.gameObject.SetActive(true);
 
-            // DialogueCustom shares the room dialogue's subtitle and option layout.
             var overlay = Rect("Career Store Confirmation", root, Vector2.zero, Vector2.one);
             transaction = overlay.gameObject;
-            transaction.AddComponent<Image>().color = new Color(0, 0, 0, .62f);
-            var dialogue = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/Room/dialogue", overlay,
+            transaction.AddComponent<Image>().color = new Color(0, 0, 0, .17f);
+            var dialogue = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/FreeTime/store_dialogue", overlay,
                 "Career Store Dialogue", font).transform;
             var subtitles = dialogue.Find("SubtitlesGroup");
             subtitles.Find("NameBG").gameObject.SetActive(false);
@@ -248,6 +266,7 @@ namespace ESportsClub.Club
             acknowledge.gameObject.SetActive(false);
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);
+            LegacyOpeningModalBackdrop.Show(root, .88f);
             ChangePage(scene == 0 ? Trade.Gift : Trade.Buy);
         }
 
@@ -388,17 +407,21 @@ namespace ESportsClub.Club
             bool buying = trade == Trade.Buy;
             store.gameObject.SetActive(!gifting);
             bag.gameObject.SetActive(gifting);
-            string title = gifting ? Localize("背包", "Bag") : merchant?.DisplayName ?? Localize("餐厅商店", "Restaurant shop");
-            At(gifting ? bag : store, "Bg/Career Goods Title").text =
-                Localize($"{title}　资金 {career.Money}G", $"{title}    Funds {career.Money}G");
+            string title = gifting ? Localize("背包", "Bag") : merchant?.DisplayName ??
+                LegacyPlayerCareer.FreeTime.locations.Single(location => location.id == scene).DisplayName;
+            At(gifting ? bag : store, "Bg/Career Goods Title").text = title;
+            funds.text = career.Money.ToString("N0", CultureInfo.InvariantCulture);
+            date.text = FormatDate(career.Date) + "    " + Localize("自由时间", "Free time");
             bool result = acknowledge.gameObject.activeSelf;
             bool modal = confirming || result;
             bag.GetComponent<CanvasGroup>().interactable = !modal && !picker.gameObject.activeSelf;
             feedback.enabled = !modal;
             transaction.SetActive(modal);
+            if (modal)
+                LegacyOpeningModalBackdrop.Show(transaction.transform, .94f);
             back.gameObject.SetActive(!modal);
             optionsGroup.SetActive(!result);
-            waitInput.SetActive(result);
+            waitInput.SetActive(modal);
             if (result)
                 question.text = feedback.text;
             else if (confirming)
@@ -472,7 +495,9 @@ namespace ESportsClub.Club
                 Caption(confirm, buying ? Localize("购买", "Buy") : Localize("出售", "Sell"));
                 confirm.gameObject.SetActive(!modal && selected != null);
                 confirm.interactable = quantity <= MaximumQuantity;
-                At(storePanel, "Title/Text").text = buying ? Localize("购买", "Buy") : Localize("出售", "Sell");
+                At(storePanel, "Title/Text").text = buying
+                    ? Localize("想要买点什么？", "What will you buy?")
+                    : Localize("想要卖点什么？", "What will you sell?");
                 storeName.text = selected?.DisplayName ?? "";
                 At(storePanel, "detail/CurrentHave/Text (1)").text = Localize("已拥有", "Owned");
                 At(storePanel, "detail/CurrentHave/Text").text = selected == null ? "—" : career.FoodCount(selected.id).ToString();
@@ -495,7 +520,7 @@ namespace ESportsClub.Club
                 return;
             }
 
-            detail.text = selected.DisplayDescription + "\n";
+            detail.text = selected.DisplayDescription;
             if (selected.stress != 0)
                 detail.text += $"\n{Localize("压力", "Stress")} {selected.stress:+0;-0;0}";
             if (selected.spirit != 0)

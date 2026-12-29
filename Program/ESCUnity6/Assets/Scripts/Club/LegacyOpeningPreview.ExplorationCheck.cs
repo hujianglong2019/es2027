@@ -64,6 +64,12 @@ namespace ESportsClub.Club
                 {
                     press("Open Career Restaurant Shop");
                     foreach (var step in capture("Shop")) yield return step;
+                    if (phase == "FoodUse")
+                    {
+                        foreach (var step in InspectFood(career, path, Reopen, press, button, capture, require))
+                            yield return step;
+                        yield break;
+                    }
                     press("Close Career Goods");
                     yield return null;
                     press("Cancel Career Lunch");
@@ -224,11 +230,11 @@ namespace ESportsClub.Club
             bool vote = results || phase == "CityVote";
             bool bar = phase == "BarVisit";
             bool dorm = phase is "DormNap" or "DormPC" or "DormForum";
-            bool shopping = phase is "Restaurant" or "BookVisit";
-            bool noon = shopping || dorm || mentor || incoming || vote || phase is "FreeNoon" or "QuizStart";
+            bool shopping = phase is "Restaurant" or "BookVisit" or "FoodUse" or "FoodReturn";
+            bool noon = shopping || phase == "FoodPressure" || dorm || mentor || incoming || vote || phase is "FreeNoon" or "QuizStart";
             bool quizStart = phase == "QuizStart", quizResume = phase == "QuizResume";
             string save;
-            if (quizResume)
+            if (quizResume || phase == "FoodReturn")
             {
                 var last = LegacyPlayerCareerStore.Discover(Application.persistentDataPath).First();
                 save = Path.Combine(Application.persistentDataPath, last.Store.FileName);
@@ -266,7 +272,7 @@ namespace ESportsClub.Club
             }
             require(career != null && (quizResume ? career.InQuiz : career.CanVisitFreeTime && career.IsNoonFreeTime == noon) &&
                 career.Date == (results ? new DateTime(2017, 5, 29) :
-                    incoming || mentor || vote || quizStart || quizResume ? new DateTime(2017, 5, 20) : new DateTime(2017, 4, 14)), "Incorrect free-time slot.");
+                    incoming || mentor || vote || quizStart || quizResume || phase == "FoodPressure" ? new DateTime(2017, 5, 20) : new DateTime(2017, 4, 14)), "Incorrect free-time slot.");
             string Location() => GetComponentsInChildren<Text>().Single(t => t.name == "Free Time Location").text;
             IEnumerable Capture(string page)
             {
@@ -276,6 +282,28 @@ namespace ESportsClub.Club
                 foreach (var step in WaitForScreen(file)) yield return step;
             }
 
+            if (phase == "FoodPressure")
+            {
+                foreach (var step in InspectTeamMeal(career, save, press, button, Capture, require))
+                    yield return step;
+                yield break;
+            }
+            if (phase == "FoodReturn")
+            {
+                require(career.FoodCount(2) == 1 && career.FoodStock(2) == 0 && career.Money == 1950,
+                    "Resume the previous shop session with its saved stock, bag and funds.");
+                press("Open Player Career Free Time");
+                yield return null;
+                press("Open Career Menu");
+                yield return null;
+                press("Open Career Food Bag");
+                foreach (var step in Capture("Bag")) yield return step;
+                require(button("Use Career Food") != null, "The remaining serving must be usable after restart.");
+                press("Close Career Goods");
+                yield return null;
+                require(File.ReadAllText(save) == original, "Reviewing the bag cannot settle another transaction.");
+                yield break;
+            }
             if (shopping)
             {
                 foreach (var step in InspectShops(career, phase, save, press, button, Capture, require))

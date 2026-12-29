@@ -360,7 +360,9 @@ namespace ESportsClub.Editor
                 Require(!(bool)Invoke(travel, "NavigateMap"), "Q must not leave the restaurant behind the shop.");
                 Require(ShopText("Career Food Name") == "Deluxe lunch box" &&
                     ShopText("Career Food Details").Contains("Stress -45") && ShopText("Career Goods Quantity") == "1/3" &&
-                    ShopText("Career Goods Title").Contains($"Funds {beforeMoney}G"),
+                    ShopText("Career Goods Title") == "Plenty Diner" &&
+                    ShopText("Career Goods Funds") == beforeMoney.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) &&
+                    ShopText("Career Goods Date").EndsWith("Free time", StringComparison.Ordinal),
                     "Reopening a restaurant in English must preserve the current funds and original item.");
                 yield return null;
                 Click("Increase Career Goods Quantity");

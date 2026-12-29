@@ -2009,3 +2009,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L059　MOBA 战报中的昵称、国名和表头（12 月 29 日）
 
 左侧 MVP 姓名改绑原版可见控件，国名复用中英文配置，中文世界赛截图由 TUN 改为突尼斯。英文同原版使用 MVP 和 CS，保留 Kills、Deaths、Assists，缩窄三个表头的文字范围，避免紧挨。联赛与杯赛名称分别取对应配置。[两种语言与两档分辨率](unity6-moba-series.md)已实点杯赛和世界赛。
+
+## L060　生涯商店的提示与效果（12 月 29 日）
+
+英文提问缩为 What will you buy?，两侧留出菱形标题框的斜边。使用前同时列出压力和精神变化，效果为零也能看到预测。简英与两档尺寸的确认和结果均可点击，见[餐厅实测](unity6-city-shops.md)。
