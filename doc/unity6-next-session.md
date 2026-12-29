@@ -1,4 +1,5 @@
 # ES2027 Unity 6 后续验收交接
+2026-12-29 更新　[阶段预览包与同源 Win64 实点记录](unity6-dec29-preview.md) · [验收清单](unity6-offline-checklist.md)。
 
 **2026-12-29 已恢复离线迁移。** 先看[本轮离线清单](unity6-offline-checklist.md)、[故事存档的自由活动](unity6-story-free-time.md)、[主界面导航及退役表](unity6-home-history.md)、[杯赛和退役表对照](unity6-cup-mail-decider.md)及[故事手机邀约](unity6-story-appointments.md)。[12 月 28 日断点](unity6-dec28-checkpoint.md)保留历史，不再表示当前暂停。按可操作的功能连续交付，23 时集中回归，完整验收后再打试玩标签。
 
