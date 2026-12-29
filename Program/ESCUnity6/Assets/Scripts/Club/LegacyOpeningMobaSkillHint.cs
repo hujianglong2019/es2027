@@ -117,6 +117,9 @@ namespace ESportsClub.Club
                     description = (classOnly ? Localize("基础效果", "Base effect") :
                         Localize($"对线效果 {effectLevel} 级", $"Lane effect Lv. {effectLevel}")) + "\n" +
                         string.Join("\n", definition.Mastery[effectLevel - 1].Select(Describe));
+                if (classOnly)
+                    description += "\n" + Localize("选择该类别的英雄后，熟练度和士气会影响本局效果。",
+                        "Select a hero to see how mastery and morale affect this skill.");
                 string hidden = skill.HiddenUses > 0 ? " · " + Concealment(skill) : "";
                 var body = (RectTransform)root.Find("Content");
                 Label(body, stars + hidden + " · " + description, 16);
