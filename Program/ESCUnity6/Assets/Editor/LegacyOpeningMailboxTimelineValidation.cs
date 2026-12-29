@@ -118,6 +118,15 @@ namespace ESportsClub.Editor
                     ((Text)ReadRegionalCup(mailbox, "sharedSubject")).text == "属于您的电竞时代开始了",
                     "The original welcome must open, mark read and use the shared title.");
 
+                var sunday = start.AddDays((7 - (int)start.DayOfWeek) % 7);
+                mailbox.Show(league, sunday);
+                yield return null;
+                Require((int)ReadRegionalCup(mailbox, "welcomeGroup") == 0,
+                    "Opening-week mail must still be in This Week on Sunday.");
+                mailbox.Show(league, sunday.AddDays(1));
+                yield return null;
+                Require((int)ReadRegionalCup(mailbox, "welcomeGroup") == 1,
+                    "On Monday the same message must move to Last Week.");
                 var construction = ReadRegionalCup(league, "Construction");
                 Require((bool)InvokeRegionalCup(construction, "TryOrder", "BedRoom", start.AddDays(1)),
                     "The real construction journal supplies the facility letter.");
@@ -152,7 +161,7 @@ namespace ESportsClub.Editor
                     button.onClick.Invoke();
                 }
 
-                Require(groups.Length == 3 &&
+                Require(groups.Length == 3 && ((Text)ReadRegionalCup(groups[2], "groupTitle")).text == "更早" &&
                     Rows(0).Select(Subject).SequenceEqual(new[] { "本月杯赛报名", "月度工资账单" }) &&
                     Rows(1).Select(Subject).SequenceEqual(new[] { "选手训练报告", "收到了新的联赛赞助", "设施建造完成" }) &&
                     Rows(2).Select(Subject).SequenceEqual(new[] { "属于您的电竞时代开始了" }),

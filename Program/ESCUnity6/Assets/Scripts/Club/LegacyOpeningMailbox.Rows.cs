@@ -302,8 +302,9 @@ namespace ESportsClub.Club
 
         private static int GroupFor(DateTime day, DateTime current)
         {
-            DateTime sunday = current.Date.AddDays(-(int)current.DayOfWeek);
-            return day > sunday ? 0 : day > sunday.AddDays(-7) ? 1 : 2;
+            // Keep Sunday in the week that started on Monday, including messages at midnight.
+            DateTime monday = current.Date.AddDays(-(((int)current.DayOfWeek + 6) % 7));
+            return day.Date >= monday ? 0 : day.Date >= monday.AddDays(-7) ? 1 : 2;
         }
     }
 }

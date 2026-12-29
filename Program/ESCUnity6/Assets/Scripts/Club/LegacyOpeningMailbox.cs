@@ -121,6 +121,8 @@ namespace ESportsClub.Club
             refreshMailCaptions = () =>
             {
                 refresh();
+                // The third group includes mail retained across a month boundary.
+                groups[2].SetCategoryLabel(Localize("更早", "Earlier"));
                 addressLabel = Localize(address, "From");
                 todayLabel = Localize(today, "Today");
                 daysAgoFormat = Localize(ago, "{0:D}d ago");
