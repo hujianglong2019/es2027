@@ -1,4 +1,12 @@
 # 12 月 29 日 Win64 阶段试玩
+## 21:53 版
+
+[直接启动](../Program/ESCUnity6/Builds/Preview-20261229-2153/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261229-2153/ESportsClub-Preview-20261229-2153-Win64.zip) · [验收证据](unity6-dec29-2153.sha256)
+
+- 代码 `7d2749f`，输入 `9367ea7b0222f20f`。发布包、隔离测试包和编辑器清单一致，共 4188 项。ZIP 干净解压，149 个文件的 SHA-256 全部相同。
+- 隔离 Win64 走完 15 次 B6 和 F2，592 次点击、72 张图。覆盖赞助、俱乐部及职员、球探、FPS 旧录像与 Train V3 40 比 36、Mirage V4 16 比 13、故事读回、工资直播、LG 败局重试、胜局回退、新建生涯与重新进入。
+- 另有 9 次隔离启动、724 次点击、240 张图，覆盖[英雄池和教练侧栏](unity6-manager-roster.md)、标题返回及战棋。新开档仍包含旧预览版的 4 月 9 日训练教学，待按发行包日程校正。
+- 仅为阶段包。普通产品目录未写入用户存档，不计作普通版全流程实测、听音或最终验收。
 ## 20:31 版
 
 [直接启动](../Program/ESCUnity6/Builds/Preview-20261229-2031/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261229-2031/ESportsClub-Preview-20261229-2031-Win64.zip) · [验收证据](unity6-dec29-2031.sha256)
