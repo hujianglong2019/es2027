@@ -109,8 +109,12 @@ namespace ESportsClub.Club
             var side = AgentProfile(screen, browsing ? shell : contractSheet.Form, font, league, date, candidate,
                 Role(candidate.Player), () =>
                 {
-                    if (browsing) CloseAgentCard();
-                    else ClosePlayerContract();
+                    if (browsing)
+                    {
+                        ScoutFreeAgent(candidate, fromList: false);
+                        return;
+                    }
+                    ClosePlayerContract();
                     ShowProspect(candidate);
                 }, out var other);
             if (browsing)

@@ -437,7 +437,8 @@ namespace ESportsClub.Club
         private IEnumerator InspectTransferMarket(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
-            var game = phase is "FpsMarket" or "FpsTerms" or "FpsRenew" or "FpsClosed" ? LegacyOpeningConfig.Game.FPS : LegacyOpeningConfig.Game.MOBA;
+            var game = phase is "FpsMarket" or "FpsTerms" or "FpsRenew" or "FpsClosed" or "FpsFreeScout"
+                ? LegacyOpeningConfig.Game.FPS : LegacyOpeningConfig.Game.MOBA;
             var config = LegacyOpeningConfig.Load("CHN", game, 2, LegacyOpeningConfig.Finance.Normal);
             var club = new LegacyOpeningLeague.ClubIdentity("Season Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
             var source = new LegacyOpeningLeague(config, club, gameSeed: 1729, unitySeed: 1729);
@@ -446,7 +447,8 @@ namespace ESportsClub.Club
             source.ConfirmTeam();
             string path = Path.Combine(Application.persistentDataPath, $"legacy-opening.{Guid.NewGuid():N}.json");
             bool closed = phase is "MobaClosed" or "FpsClosed";
-            bool testTerms = phase is "PlayerTerms" or "FpsTerms";
+            bool scout = phase is "MobaFreeScout" or "FpsFreeScout";
+            bool testTerms = phase is "PlayerTerms" or "FpsTerms" || scout;
             var fixtureDay = source.OpeningDate;
             bool renewal = phase is "PlayerRenew" or "FpsRenew";
             if (renewal)
@@ -558,6 +560,63 @@ namespace ESportsClub.Club
             require(button("Market Scout Search") != null &&
                 home.GetComponentsInChildren<Button>().Count(b => b.name == "Free Agent") ==
                 (testTerms ? league.Recruitment.Market(day).Count : 5), "The initial free player pool and analyst desk.");
+            if (scout)
+            {
+                var pool = league.Recruitment.Market(day);
+                var target = pool.First(c => !league.ContractMarket.KnownFreeAgentValue(c, day).HasValue);
+                string targetName = target.Player.PlayerIdentity.Nickname;
+                Button TargetRow() => home.GetComponentsInChildren<Button>().Single(b => b.name == "Free Agent" &&
+                    b.transform.Find("nickName").GetComponent<Text>().text == targetName);
+                Button ScoutButton() => TargetRow().transform.Find("value/Investigate Free Agent").GetComponent<Button>();
+                bool Assigned(LegacyOpeningLeague state) => state.Scouting.Investigator(
+                    state.Recruitment.Market(day).Single(c => c.Sequence == target.Sequence), day).HasValue;
+                var list = TargetRow().GetComponentInParent<ScrollRect>();
+                list.StopMovement();
+                list.content.anchoredPosition = Vector2.up * Mathf.Clamp(
+                    -((RectTransform)TargetRow().transform).anchoredPosition.y - 90, 0,
+                    Mathf.Max(0, list.content.rect.height - list.viewport.rect.height));
+                foreach (var step in Capture("Partial")) yield return step;
+                require(ScoutButton().IsInteractable() && TargetRow().transform.Find("value").GetComponent<Text>().text == "" &&
+                    home.GetComponentsInChildren<Button>().Count(b => b.name == "Investigate Free Agent") ==
+                    pool.Count(c => !market.KnownFreeAgentValue(c, day).HasValue), "Only unknown values offer a scout.");
+                ClickStandalone(ScoutButton());
+                foreach (var step in Capture("Scout")) yield return step;
+                var feedback = home.GetComponentsInChildren<Text>().Single(item => item.name == "Search Feedback");
+                var bounds = new Vector3[4];
+                var back = new Vector3[4];
+                feedback.rectTransform.GetWorldCorners(bounds);
+                ((RectTransform)button("Back From Scout Search").transform).GetWorldCorners(back);
+                require(bounds[2].x < back[0].x && feedback.cachedTextGenerator.characterCountVisible > 0 &&
+                    TargetRow().GetComponentInParent<CanvasGroup>().alpha == 0, "Isolate the task page and keep feedback clear of Back.");
+                require(button("Confirm Scout Search").IsInteractable() && !TargetRow().IsInteractable() &&
+                    home.GetComponentsInChildren<Transform>().Single(t => t.name == "UIObserverTaskPanel")
+                        .Find("Investigate/TargetPlayer/Name").GetComponent<Text>().text == targetName, "The clicked player is the target.");
+                press("Back From Scout Search");
+                yield return null;
+                require(!Assigned(league) && ScoutButton().IsInteractable(), "Cancel does not dispatch an analyst.");
+                ClickStandalone(ScoutButton());
+                yield return null;
+                press("Confirm Scout Search");
+                foreach (var step in Capture("Assigned")) yield return step;
+                require(!ScoutButton().IsInteractable() && Assigned(league) && Assigned(recoverySave.Load().Restore().League),
+                    "The saved investigation prevents duplicate assignments.");
+                ClickStandalone(TargetRow());
+                yield return null;
+                press("Contract Scout Player");
+                foreach (var step in Capture("Progress")) yield return step;
+                press("Confirm Scout Search");
+                foreach (var step in Capture("Stop")) yield return step;
+                press("Keep Scout Search");
+                yield return null;
+                require(Assigned(league), "Stay on the assignment when dismissal is cancelled.");
+                press("Confirm Scout Search");
+                yield return null;
+                press("Stop Scout Search");
+                foreach (var step in Capture("Back")) yield return step;
+                require(!Assigned(league) && !Assigned(recoverySave.Load().Restore().League) && ScoutButton().IsInteractable() &&
+                    league.Balance == cash && league.CupPoints == points, "Stop once, recover the button and preserve funds.");
+                yield break;
+            }
             if (phase is "PlayerTerms" or "FpsTerms")
             {
                 var check = InspectPlayerTerms(phase, press, button, snapshot, require);

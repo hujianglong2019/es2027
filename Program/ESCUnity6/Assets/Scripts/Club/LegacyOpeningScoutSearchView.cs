@@ -12,6 +12,7 @@ namespace ESportsClub.Club
     {
         private readonly RectTransform overlay, panel;
         private readonly CanvasGroup sourceControls, pickerControls;
+        private readonly bool replaceList;
         private readonly LegacyOpeningLeague league;
         private readonly DateTime date;
         private readonly Font font;
@@ -30,7 +31,7 @@ namespace ESportsClub.Club
 
         internal LegacyOpeningScoutSearchView(RectTransform parent, CanvasGroup sourceControls, Font font, LegacyOpeningLeague league,
             DateTime date, int preferred, Action<int> changed, LegacyOpeningRecruitment.Candidate prospect = null,
-            LegacyOpeningLeague.LeagueMember rival = null)
+            LegacyOpeningLeague.LeagueMember rival = null, bool replaceList = false)
         {
             this.league = league;
             this.date = date;
@@ -45,6 +46,7 @@ namespace ESportsClub.Club
                 preferred = investigating ?? preferred;
             }
             this.sourceControls = sourceControls;
+            this.replaceList = replaceList;
             overlay = (RectTransform)new GameObject("Scout Search", typeof(RectTransform), typeof(Image)).transform;
             overlay.SetParent(parent, false);
             overlay.anchorMin = Vector2.zero;
@@ -55,7 +57,15 @@ namespace ESportsClub.Club
                 overlay, "UIObserverTaskPanel", font).transform;
             pickerControls = panel.gameObject.AddComponent<CanvasGroup>();
             var size = parent.rect.size;
-            if (size.x > 0 && size.y > 0)
+            if (replaceList)
+            {
+                // The original investigation takes the transfer window's place on the club canvas.
+                var list = (RectTransform)sourceControls.transform;
+                panel.localScale = list.localScale;
+                panel.anchoredPosition = list.anchoredPosition;
+                overlay.GetComponent<Image>().color = Color.clear;
+            }
+            else if (size.x > 0 && size.y > 0)
                 panel.localScale = Vector3.one * Mathf.Min(1, size.x / 1110, size.y / 890);
             foreach (var label in panel.GetComponentsInChildren<Text>(true))
                 Fit(label);
@@ -74,7 +84,8 @@ namespace ESportsClub.Club
             LegacyOpeningCareerMenu.Bind(page, "CancelBtn", "Back From Scout Search", Close)
                 .GetComponentInChildren<Text>().text = Localize("返回", "Back");
             confirm = LegacyOpeningCareerMenu.Bind(page, "OKButton", "Confirm Scout Search", Submit);
-            feedback = Caption(page, "Search Feedback", -155, -394, 700, 64);
+            feedback = Caption(page, "Search Feedback", -245, -394, 525, 64);
+            feedback.horizontalOverflow = HorizontalWrapMode.Wrap;
             details = Searching ? Caption(page, "Search Details", 0, -278, 960, 134)
                 : Caption(page, "Search Details", 162, 242, 650, 140);
 
@@ -125,7 +136,10 @@ namespace ESportsClub.Club
                 initial = Array.FindIndex(analysts, a => Searching ? league.Scouting.CanSeek(a.Staff.Id, date)
                     : league.Scouting.ActiveCountFor(date, a.Staff.Id) < LegacyOpeningScouting.Capacity);
             Select(Math.Max(0, initial));
-            sourceControls.interactable = false;
+            if (replaceList)
+                LegacyOpeningTransferWindow.Cover((RectTransform)sourceControls.transform, true);
+            else
+                sourceControls.interactable = false;
         }
 
         private void BindTarget(Transform page)
@@ -242,7 +256,7 @@ namespace ESportsClub.Club
                     !league.StaffRecruitment.StaysEmployed(staff.Id, date, due, beforeDismissal: true, beforeRetirement: true)
                         ? Localize("分析师预计提前离职，考察将中止。", "The analyst is due to leave before reporting.") :
                     rival != null ? RivalNotice(due) :
-                    Localize("签约或离市后考察结束。", "Signing or leaving the market ends the investigation.");
+                    Localize("签约或离市后考察结束。", "Scouting ends when the player signs or leaves the market.");
                 return;
             }
             running = scouting.CurrentSeek(staff.Id);
@@ -379,7 +393,10 @@ namespace ESportsClub.Club
         {
             if (overlay == null || !overlay.gameObject.activeSelf)
                 return;
-            sourceControls.interactable = true;
+            if (replaceList)
+                LegacyOpeningTransferWindow.Cover((RectTransform)sourceControls.transform, false);
+            else
+                sourceControls.interactable = true;
             overlay.gameObject.SetActive(false);
             Object.Destroy(overlay.gameObject);
         }

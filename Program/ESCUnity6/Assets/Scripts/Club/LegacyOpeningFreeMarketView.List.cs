@@ -225,6 +225,21 @@ namespace ESportsClub.Club
             seek.resizeTextMaxSize = 16;
         }
 
+        private void ScoutFreeAgent(Candidate candidate, bool fromList)
+        {
+            if (!IsOpen || !showFreeList || !CanBrowseAgents || !marketControls.interactable ||
+                !Available().Contains(candidate) || KnownValue(candidate).HasValue ||
+                fromList && league.Scouting.Investigator(candidate, date).HasValue)
+                return;
+            CloseAgentCard();
+            searchPicker?.Close();
+            searchPicker = new LegacyOpeningScoutSearchView(root, marketControls, font, league, date, 0, _ =>
+            {
+                RefreshAgentList(Available());
+                changed();
+            }, prospect: candidate, replaceList: true);
+        }
+
         private void AddFreeOffer(RectTransform source, Candidate candidate, int index)
         {
             var row = Object.Instantiate(source, agentRows, false);
@@ -266,8 +281,18 @@ namespace ESportsClub.Club
                 deadline.gameObject.SetActive(true);
             }
             LegacyRosterPortraits.ShowNationFlag(row.Find("Nation").GetComponent<Image>(), identity.Nation);
-            row.Find("value/BtnInvestigate").gameObject.SetActive(false);
-            Cell("value").text = KnownValue(candidate) is long known ? Dollars(known) : Localize("待考察", "Unknown");
+            var value = KnownValue(candidate);
+            var investigate = row.Find("value/BtnInvestigate").GetComponent<Button>();
+            investigate.gameObject.SetActive(!value.HasValue);
+            Cell("value").text = value.HasValue ? Dollars(value.Value) : "";
+            if (!value.HasValue)
+            {
+                bool active = league.Scouting.Investigator(candidate, date).HasValue;
+                Cell("value/BtnInvestigate/Text").text = active ? Localize("考察中", "Scouting") : Localize("考察", "Scout");
+                investigate.name = "Investigate Free Agent";
+                investigate.interactable = !active;
+                investigate.onClick.AddListener(() => ScoutFreeAgent(candidate, fromList: true));
+            }
             Cell("signbtn/Text").text = CanOffer(candidate) ? Localize("协商合同", "Negotiate") : Localize("机会用完", "No offers");
             var offer = row.Find("signbtn").GetComponent<Button>();
             offer.interactable = CanOffer(candidate);

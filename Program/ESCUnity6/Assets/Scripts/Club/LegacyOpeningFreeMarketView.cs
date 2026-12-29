@@ -991,7 +991,7 @@ namespace ESportsClub.Club
                 if (taskBody.gameObject.activeSelf)
                     RefreshTasks();
                 changed();
-            });
+            }, replaceList: showFreeList && CanBrowseAgents && !taskBody.gameObject.activeSelf);
         }
 
         private void RefreshMarketSearch()
