@@ -34,6 +34,47 @@ namespace ESportsClub.Club
         [SerializeField] private Text[] roles, strongTerms;
         [SerializeField] private RelatedHero[] partners, counters, counteredBy;
 
+        internal static LegacyOpeningMobaHeroDetail BindDraftProfile(Transform content)
+        {
+            var view = content.gameObject.AddComponent<LegacyOpeningMobaHeroDetail>();
+            var header = content.Find("BaseInfo");
+            view.portrait = header.Find("HeroIcon/productIcon").GetComponent<Image>();
+            view.heroName = header.Find("HeroIcon/productname").GetComponent<Text>();
+            view.defense = (RectTransform)header.Find("ATT1/slider/sVlue");
+            view.offense = (RectTransform)header.Find("ATT2/slider/sVlue");
+            view.difficulty = (RectTransform)header.Find("ATT3/slider/sVlue");
+            view.roles = new Text[4];
+            for (int i = 0; i < view.roles.Length; i++)
+            {
+                string index = (i % 2 + 1).ToString();
+                var tag = header.Find("Tpye/Type" + index + (i >= 2 ? " (1)" : ""));
+                view.roles[i] = tag.Find("type" + index).GetComponent<Text>();
+            }
+            view.strongTerms = new Text[3];
+            for (int i = 0; i < view.strongTerms.Length; i++)
+                view.strongTerms[i] = header.Find($"StrongTime/StrongTime ({i + 1})").GetComponent<Text>();
+            view.equipment = header.Find("EquipmentReq/StrongTime (1)").GetComponent<Text>();
+
+            RelatedHero[] BindRelated(string name)
+            {
+                var list = content.Find("Collocation/" + name);
+                var slots = new RelatedHero[3];
+                for (int i = 0; i < slots.Length; i++)
+                {
+                    var icon = list.Find(i == 0 ? "HeroIcon" : $"HeroIcon ({i})");
+                    icon.Find("Proficiency").gameObject.SetActive(false);
+                    icon.Find("select")?.gameObject.SetActive(false);
+                    slots[i].portrait = icon.Find("productIcon").GetComponent<Image>();
+                    slots[i].label = icon.Find("productname").GetComponent<Text>();
+                }
+                return slots;
+            }
+            view.partners = BindRelated("Collocation");
+            view.counters = BindRelated("Restraint");
+            view.counteredBy = BindRelated("BeRestraint");
+            return view;
+        }
+
         internal void Show(Catalog catalog, Catalog.Champion hero, Func<string, string> localize)
         {
             portrait.sprite = LegacyRosterPortraits.ResolveHero(hero.Image);

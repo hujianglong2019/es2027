@@ -808,9 +808,16 @@ namespace ESportsClub.Editor
             var roster = home.GetComponentInChildren<LegacyTeamInitView>();
             var detail = Bound<LegacyOpeningPlayerDetail>(roster, "playerDetail");
             Require(Bound<TMP_Text>(detail, "heading").text == league.Teams.Single(team => team.ClubId == int.MaxValue)
-                .Members[0].Draft.PlayerIdentity.Nickname && !Bound<Button>(detail, "edit").gameObject.activeSelf &&
+                .Members[0].Draft.PlayerIdentity.Nickname && Bound<Button>(detail, "edit").IsInteractable() &&
                 !roster.transform.Find("Title").gameObject.activeSelf && !Bound<Button>(roster, "start").gameObject.activeSelf,
-                "The member profile must show the confirmed starter without exposing the setup editor.");
+                "Our confirmed starter must allow identity edits without exposing the team setup controls.");
+            Click(Bound<Button>(detail, "edit"));
+            var identity = home.transform.parent.GetComponentsInChildren<Button>().Single(b => b.name == "Cancel Player Identity");
+            Require(identity.IsInteractable() && !Bound<Button>(roster, "back").IsInteractable(),
+                "The roster editor must hold input until confirmed or cancelled.");
+            Click(identity);
+            Require(!identity.gameObject.activeInHierarchy && Bound<Button>(roster, "back").IsInteractable(),
+                "Cancelling an identity edit must return to this player.");
             Click(Bound<Button>(roster, "back"));
             Click(TeamAction("Close Team Home"));
             Require(!home.transform.Find("Club Team Home").gameObject.activeSelf && continueButton.IsInteractable(),
@@ -1712,7 +1719,7 @@ namespace ESportsClub.Editor
             Require(blue.GetComponentsInChildren<Button>().Count(button => button.name.StartsWith("Hero ", StringComparison.Ordinal)) < fullCount,
                 "The original exact mastery filter must narrow the active hero pool.");
             role.value = 6;
-            Click(NamedButton(blue, "Starter 2"));
+            ClickDraftMember(blue, 1);
             Require(mastery.value == 0 && role.value == 0 && blue.GetComponentsInChildren<Button>().Count(button => button.name.StartsWith("Hero ", StringComparison.Ordinal)) == fullCount,
                 "Selecting a different starter must clear both filters.");
             Click(NamedButton(red, "Hero " + draft.OpponentBans[0]));
@@ -1765,19 +1772,25 @@ namespace ESportsClub.Editor
             var blue = panel.Find("Details Frame/Blue Details");
             var red = panel.Find("Details Frame/Red Details");
             int lane = Enumerable.Range(0, 5).First(position => draft.GetPlayerSkillSuggestions(position).Count > 0);
-            Click(NamedButton(blue, "Starter " + (lane + 1)));
+            ClickDraftMember(blue, lane);
             var skill = NamedButton(blue, "Hero Skill 1");
             var choices = draft.GetPlayerSkillSuggestions(lane).Select(option => option.Index).OrderBy(index => index).ToArray();
             Require(skill.IsInteractable(), "Finished details must enable applicable skills on the selected blue hero.");
             Click(skill);
             Require(draft.PlayerPicks[lane].Value.SkillIndex == choices[0],
                 "Choosing a listed skill must immediately update the real finished draft.");
-            Click(NamedButton(red, "Starter " + (lane + 1)));
+            ClickDraftMember(red, lane);
             Require(red.GetComponentsInChildren<Button>().Where(button => button.name.StartsWith("Hero Skill ", StringComparison.Ordinal))
                 .All(button => !button.IsInteractable()), "Opponent skills in finished details are read-only.");
             Click(NamedButton(panel, "Confirm Selection"));
             Require(!panel.gameObject.activeSelf && draft.IsComplete,
                 "Confirming finished skills must return to the same completed draft.");
+        }
+
+        private static void ClickDraftMember(Transform side, int lane)
+        {
+            Click(NamedButton(side, "Member List"));
+            Click(side.parent.parent.Find("Member List Layer/AllPanel/Starter " + (lane + 1)).GetComponent<Button>());
         }
 
         private static Button NamedButton(Transform panel, string button) =>

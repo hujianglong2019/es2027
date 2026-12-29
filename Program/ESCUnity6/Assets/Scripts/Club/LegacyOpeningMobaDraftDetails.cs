@@ -11,10 +11,8 @@ namespace ESportsClub.Club
 {
     internal sealed class LegacyOpeningMobaDraftDetails
     {
-        private static readonly Color Panel = new(0.09f, 0.14f, 0.20f, 1f);
         private static readonly Color ButtonColor = new(0.21f, 0.31f, 0.43f, 1f);
         private static readonly Color Selected = new(0.28f, 0.46f, 0.64f, 1f);
-        private static readonly Color Used = new(0.16f, 0.19f, 0.24f, 1f);
 
         private static readonly string[] Roles = { "Fighters", "Master", "Assassin", "Tank", "Shooter", "Support" };
         private static readonly string[] EnglishRoles = { "Fighter", "Mage", "Assassin", "Tank", "Marksman", "Support" };
@@ -36,8 +34,8 @@ namespace ESportsClub.Club
         private readonly Button compare;
         private readonly Text compareLabel;
         private readonly Image target;
-        private readonly Button pendingBan;
-        private readonly LegacyRosterFaceView targetFace;
+        private readonly RectTransform pendingBan;
+        private readonly Transform targetRow;
         private int targetLane;
         private readonly Side blue, red;
         private Side selectedPool;
@@ -45,7 +43,7 @@ namespace ESportsClub.Club
         private Catalog catalog;
         private int selectedHero;
 
-        private readonly Sprite lineupFrame;
+        private readonly LegacyOpeningMobaDraftBoard board;
         private readonly CanvasGroup frameInput;
         private RectTransform lineupLayer;
         internal int PlayerLane => targetLane;
@@ -54,8 +52,7 @@ namespace ESportsClub.Club
         internal LegacyOpeningMobaDraftDetails(Transform parent, Font font, string[] lanes, string[] mastery,
             Func<string, string> localize, Action close, Action<int> chooseHero, Action<int, int> chooseSkill,
             LegacyOpeningMobaSkillHint.Panel skillHint,
-            Button banTemplate, LegacyClubBadgeView badgeTemplate, LegacyRosterFaceView faceTemplate,
-            LegacyOpeningMobaDraftRow[] ownRows, LegacyOpeningMobaDraftRow[] enemyRows, Sprite lineupArrow, Sprite lineupFrame)
+            LegacyOpeningMobaDraftRow[] ownRows, LegacyOpeningMobaDraftRow[] enemyRows)
         {
             this.font = font;
             originalLanes = lanes;
@@ -65,47 +62,75 @@ namespace ESportsClub.Club
             this.chooseHero = chooseHero;
             this.chooseSkill = chooseSkill;
             this.skillHint = skillHint;
-            this.lineupFrame = lineupFrame;
-
+            board = parent.GetComponent<LegacyOpeningMobaDraftBoard>();
             overlay = Rect(parent, "Draft Details", Vector2.zero, Vector2.zero);
             overlay.anchorMin = Vector2.zero;
             overlay.anchorMax = Vector2.one;
             overlay.offsetMin = overlay.offsetMax = Vector2.zero;
-            overlay.gameObject.AddComponent<Image>().color = new Color(0f, 0f, 0f, 0.79f);
-            var frame = Rect(overlay, "Details Frame", new Vector2(1510, 844), Vector2.zero);
+            var frame = LegacyOpeningCareerMenu.Instantiate("UI/Club/manager_draft_detail", overlay,
+                "Details Frame", font).transform;
             frameInput = frame.gameObject.AddComponent<CanvasGroup>();
-            frame.gameObject.AddComponent<Image>().color = Panel;
-            title = Label(frame, "Title", "", 28, 900, 44, 0, 384);
-            closeLabel = Button(frame, "Close Details", "", 100, 40, 681, 384, close).label;
-            blue = new Side(this, frame, true, -369, banTemplate, badgeTemplate, ownRows, lineupArrow);
-            red = new Side(this, frame, false, 369, banTemplate, badgeTemplate, enemyRows, lineupArrow);
-            targetFace = CloneArt(faceTemplate, frame, "Target Starter", -690, -381, 0.78f);
-            // UIHeroBanPickDetail.ShowTargetBan marks the empty target until a hero is selected.
-            pendingBan = CloneArt(banTemplate, frame, "Pending Ban", -625, -381, 1f);
-            pendingBan.enabled = false;
-            pendingBan.transform.Find("productIcon").gameObject.SetActive(false);
-            pendingBan.transform.Find("select").gameObject.SetActive(true);
-            foreach (var graphic in pendingBan.GetComponentsInChildren<Graphic>(true))
-                graphic.raycastTarget = false;
-            target = Rect(frame, "Target Hero", new Vector2(52, 52), new Vector2(-625, -381)).gameObject.AddComponent<Image>();
+            var backdrop = frame.Find("Bg").GetComponent<Image>();
+            backdrop.raycastTarget = true;
+            backdrop.color = new Color32(16, 18, 28, 255);
+            title = frame.Find("Title").GetComponent<Text>();
+            title.resizeTextForBestFit = true;
+            title.resizeTextMaxSize = 32;
+            title.resizeTextMinSize = 18;
+            var cancel = Move(frame.Find("Buttons/Cancel"), frame, "Close Details");
+            closeLabel = cancel.Find("Text").GetComponent<Text>();
+            cancel.GetComponent<Button>().onClick.AddListener(() => close());
+            var apply = Move(frame.Find("Buttons/Confirm"), frame, "Confirm Selection");
+            confirm = apply.GetComponent<Button>();
+            confirm.onClick.AddListener(Confirm);
+            confirmLabel = apply.Find("Text").GetComponent<Text>();
+            targetRow = frame.Find("Target/Pick");
+            targetRow.Find("Member").gameObject.SetActive(false);
+            pendingBan = Move(frame.Find("Target/Ban"), frame, "Pending Ban");
+            pendingBan.Find("productIcon").gameObject.SetActive(false);
+            pendingBan.Find("select").gameObject.SetActive(true);
+            pendingBan.Find("add").gameObject.SetActive(false);
+            pendingBan.Find("tip").gameObject.SetActive(false);
+            target = Rect(frame, "Target Hero", new Vector2(55, 55), Vector2.zero).gameObject.AddComponent<Image>();
             target.preserveAspect = true;
             target.raycastTarget = false;
-            status = Label(frame, "Selection Status", "", 20, 897, 58, -139, -381);
-            (compare, compareLabel) = Button(frame, "Compare Target", "", 218, 44, 433, -381, CompareTarget);
-            (confirm, confirmLabel) = Button(frame, "Confirm Selection", "", 154, 44, 640, -381, Confirm);
+            status = Label(frame, "Selection Status", "", 17, 347, 89, 412, 410);
+            (compare, compareLabel) = Button(frame, "Compare Target", "", 201, 36, 474, -495, CompareTarget);
+            blue = new Side(this, frame, true, ownRows);
+            red = new Side(this, frame, false, enemyRows);
             Close();
         }
 
-        private static T CloneArt<T>(T source, Transform parent, string name, float x, float y, float scale) where T : Component
+        // Retain the prefab's visual position when grouping controls by team for input and focus.
+        private static RectTransform Move(Transform child, Transform parent, string name)
         {
-            var copy = UnityEngine.Object.Instantiate(source, parent, false);
-            copy.name = name;
-            var rect = (RectTransform)copy.transform;
-            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
-            rect.anchoredPosition = new Vector2(x, y);
-            rect.localScale = Vector3.one * scale;
-            copy.gameObject.SetActive(true);
-            return copy;
+            var rect = (RectTransform)child;
+            rect.SetParent(parent, true);
+            rect.name = name;
+            return rect;
+        }
+
+        private static void CopyMember(Transform container, LegacyOpeningMobaDraftRow source)
+        {
+            var previous = container.Find("Member");
+            if (previous != null)
+            {
+                previous.gameObject.SetActive(false);
+                previous.name = "Previous Member";
+                UnityEngine.Object.Destroy(previous.gameObject);
+            }
+            var member = (RectTransform)UnityEngine.Object.Instantiate(source.transform.Find("Member"), container, false);
+            member.name = "Member";
+            member.anchorMin = member.anchorMax = member.pivot = new Vector2(.5f, .5f);
+            member.anchoredPosition = Vector2.zero;
+            if (!member.TryGetComponent(out CanvasGroup group))
+                group = member.gameObject.AddComponent<CanvasGroup>();
+            group.blocksRaycasts = false;
+            foreach (var control in member.GetComponentsInChildren<Selectable>(true))
+                control.enabled = false;
+            member.Find("Change")?.gameObject.SetActive(false);
+            member.Find("HintBtn")?.gameObject.SetActive(false);
+            member.gameObject.SetActive(true);
         }
 
         internal void Show(LegacyOpeningLeague league, LegacyOpeningMobaDraft state, Team opponent, int adviceLane)
@@ -128,8 +153,8 @@ namespace ESportsClub.Club
                         league.PlayerTeam.Members[position].Draft.PlayerIdentity.Nickname;
             blue.Show(league.PlayerTeam, position, league.IdentityEditConfig.Colors);
             red.Show(opponent, position, league.IdentityEditConfig.Colors);
-            targetFace.gameObject.SetActive(draft.IsComplete || draft.CurrentTurn?.StarterPosition != null);
-            if (!draft.IsComplete && targetFace.gameObject.activeSelf)
+            targetRow.gameObject.SetActive(draft.IsComplete || draft.CurrentTurn?.StarterPosition != null);
+            if (!draft.IsComplete && targetRow.gameObject.activeSelf)
                 blue.ShowFace(position);
             UpdateSelection();
         }
@@ -166,12 +191,19 @@ namespace ESportsClub.Club
             var dismiss = CreateButton(lineupLayer, CloseLineup);
             dismiss.image.color = Color.clear;
             dismiss.transition = Selectable.Transition.None;
-            var panel = Rect(lineupLayer, "AllPanel", new Vector2(461.04f, 441), new Vector2(side == blue ? -369 : 369, -8));
-            panel.gameObject.AddComponent<Image>().color = Panel;
+            var panel = UnityEngine.Object.Instantiate(side.lineup, side.lineup.parent, false);
+            Move(panel, lineupLayer, "AllPanel");
+            panel.gameObject.SetActive(true);
+            foreach (Transform child in panel)
+                if (child.name.StartsWith("Bg", StringComparison.Ordinal))
+                    child.GetComponent<Image>().raycastTarget = false;
+            panel.Find("Image").GetComponent<Image>().raycastTarget = false;
             for (int i = 0; i < rows.Length; i++)
             {
                 int position = i;
-                var item = Rect(panel, "Starter " + (i + 1), new Vector2(455, 86.7f), new Vector2(0, (2 - i) * 86.7f));
+                string name = (side == blue ? "Player (" : "AI (") + (i + 1) + ")";
+                var item = (RectTransform)panel.Find(name);
+                item.name = "Starter " + (i + 1);
                 var button = CreateButton(item, () =>
                 {
                     CloseLineup();
@@ -183,22 +215,9 @@ namespace ESportsClub.Club
                     else
                         side.SelectMember(position);
                 });
-                button.image.color = i == side.Lane ? Selected : ButtonColor;
-                var member = (RectTransform)UnityEngine.Object.Instantiate(rows[i].transform.Find("Member"), item, false);
-                member.name = "Member";
-                member.anchoredPosition = new Vector2(10, 0);
-                member.gameObject.AddComponent<CanvasGroup>().blocksRaycasts = false;
-                foreach (var control in member.GetComponentsInChildren<Selectable>(true))
-                    control.enabled = false;
-                member.Find("Change")?.gameObject.SetActive(false);
-                member.Find("HintBtn")?.gameObject.SetActive(false);
+                if (i == side.Lane) button.image.color = Selected;
+                CopyMember(item, rows[i]);
             }
-            var border = Rect(panel, "Image", panel.sizeDelta, Vector2.zero).gameObject.AddComponent<Image>();
-            border.sprite = lineupFrame;
-            border.type = Image.Type.Sliced;
-            border.fillCenter = false;
-            border.color = new Color32(36, 163, 168, 255);
-            border.raycastTarget = false;
         }
 
         private string HeroName(int heroId) => localize(catalog.GetChampion(heroId).NameKey);
@@ -207,8 +226,10 @@ namespace ESportsClub.Club
         {
             int? picker = draft.CurrentTurn?.StarterPosition;
             bool banning = !draft.IsComplete && !picker.HasValue;
-            pendingBan.gameObject.SetActive(banning && selectedHero == 0);
-            target.gameObject.SetActive(draft.IsComplete || selectedHero != 0);
+            pendingBan.gameObject.SetActive(banning);
+            pendingBan.Find("select").gameObject.SetActive(selectedHero == 0);
+            target.rectTransform.anchoredPosition = banning ? new Vector2(0, 419) : new Vector2(183, 410);
+            target.gameObject.SetActive(!draft.IsComplete && selectedHero != 0);
             compare.gameObject.SetActive(draft.IsComplete || selectedHero != 0);
             if (banning)
             {
@@ -243,7 +264,7 @@ namespace ESportsClub.Club
         private void ShowMatchup(int position)
         {
             targetLane = position;
-            title.text = Localize("己方技巧 · ", "Your team’s skills · ") + Lanes[position] + " · " +
+            title.text = Localize("英雄技巧选择 · ", "Hero skills · ") + Lanes[position] + " · " +
                 blue.StarterName(position);
             blue.ShowFace(position);
             int hero = draft.PlayerPicks[position].Value.HeroId;
@@ -295,7 +316,7 @@ namespace ESportsClub.Club
         {
             private readonly LegacyOpeningMobaDraftDetails view;
             private readonly bool isBlue;
-            private readonly Text heading, bans, heroHeading, attributes, matchups, skillStatus;
+            private readonly Text heroHeading, skillStatus;
             private readonly Button previousSkills, nextSkills;
             private readonly (Button control, Text label) counterToggle;
             private readonly Text matchupHint;
@@ -303,7 +324,6 @@ namespace ESportsClub.Club
             private int skillPage;
             private readonly Dropdown masteryFilter, roleFilter;
             private readonly (Button control, Text label) clearFilters;
-            private readonly (Button control, Text label)[] members = new (Button, Text)[5];
             private readonly (Button control, Text label)[] skills = new (Button, Text)[4];
             private readonly ScrollRect scroll;
             private readonly RectTransform pool;
@@ -320,132 +340,112 @@ namespace ESportsClub.Club
             private readonly Button[] banSlots = new Button[3];
 
             private readonly LegacyClubBadgeView badge;
-            private readonly Text listLabel;
+            internal readonly RectTransform lineup;
+            private readonly Transform activeRow, cardTemplate;
+            private readonly LegacyOpeningMobaDraftRow[] rows;
+            private readonly Text masteryLabel, roleLabel;
+            private readonly LegacyOpeningMobaDraftProfile profile;
 
-            internal Side(LegacyOpeningMobaDraftDetails view, Transform parent, bool isBlue, float x, Button banTemplate,
-                LegacyClubBadgeView badgeTemplate, LegacyOpeningMobaDraftRow[] rows, Sprite arrow)
+            internal Side(LegacyOpeningMobaDraftDetails view, Transform parent, bool isBlue,
+                LegacyOpeningMobaDraftRow[] rows)
             {
                 this.view = view;
                 this.isBlue = isBlue;
-                var pane = Rect(parent, isBlue ? "Blue Details" : "Red Details", new Vector2(704, 694), new Vector2(x, 9));
-                pane.gameObject.AddComponent<Image>().color = new Color(0.12f, 0.19f, 0.27f, 1f);
-                badge = CloneArt(badgeTemplate, pane, "Club Badge", -304, 305, 0.84f);
-                heading = view.Label(pane, "Club Name", "", 23, 284, 34, -116, 321);
-                var lineup = view.Button(pane, "Member List", "", 122, 33, 95, 321, () => view.OpenLineup(this, rows));
-                lineup.control.image.color = new Color32(76, 159, 179, 255);
-                listLabel = lineup.label;
-                listLabel.color = new Color32(9, 28, 43, 255);
-                listLabel.rectTransform.sizeDelta = new Vector2(90, 31);
-                listLabel.rectTransform.anchoredPosition = new Vector2(-11, 0);
-                var icon = Rect(lineup.control.transform, "Image", new Vector2(20, 26), new Vector2(45, 0))
-                    .gameObject.AddComponent<Image>();
-                icon.sprite = arrow;
-                icon.color = new Color32(55, 108, 128, 255);
-                icon.raycastTarget = false;
-                heading.color = isBlue ? new Color(0.56f, 0.80f, 1f) : new Color(1f, 0.63f, 0.57f);
-                bans = view.Label(pane, "Club Bans", "", 17, 414, 32, -51, 289);
+                this.rows = rows;
+                string team = isBlue ? "Player" : "AI";
+                var pane = parent.Find(team);
+                pane.name = isBlue ? "Blue Details" : "Red Details";
+                var crest = Move(parent.Find(isBlue ? "BP/BlueTeam" : "BP/Red"), pane, "Club Badge");
+                badge = LegacyClubBadgeView.BindOriginal(crest);
                 for (int i = 0; i < banSlots.Length; i++)
                 {
                     int slot = i;
-                    var button = banSlots[i] = UnityEngine.Object.Instantiate(banTemplate, pane, false);
-                    button.name = "Inspect Ban " + (i + 1);
-                    var rect = (RectTransform)button.transform;
-                    rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
-                    rect.anchoredPosition = new Vector2(190 + i * 59, 305);
+                    string path = (isBlue ? "BP/BanBlue/" : "BP/BanRed/") + (i == 0 ? "banHero" : $"banHero ({i})");
+                    var rect = Move(parent.Find(path), pane, "Inspect Ban " + (i + 1));
                     rect.Find("select").gameObject.SetActive(false);
-                    button.image.raycastTarget = true;
-                    button.onClick.AddListener(() =>
+                    rect.Find("add").gameObject.SetActive(false);
+                    rect.Find("tip").gameObject.SetActive(false);
+                    var button = banSlots[i] = CreateButton(rect, () =>
                     {
                         var list = isBlue ? view.draft.PlayerBans : view.draft.OpponentBans;
-                        if (slot < list.Count)
-                            view.InspectHero(this, list[slot]);
+                        if (slot < list.Count) view.InspectHero(this, list[slot]);
                     });
+                    button.transition = Selectable.Transition.None;
                 }
-                for (int i = 0; i < members.Length; i++)
-                {
-                    int position = i;
-                    members[i] = view.Button(pane, "Starter " + (i + 1), "", 129, 49, -272 + i * 136, 242,
-                        () => SelectMember(position));
-                }
-                // Same arrow, checkmark and list hierarchy as UIBanPickDetail/DropdownCharacter.
-                var template = Resources.Load<GameObject>("UI/Club/season_finance").GetComponentInChildren<Dropdown>(true);
-                masteryFilter = Filter(template, pane, "Mastery Filter", -170);
-                roleFilter = Filter(template, pane, "Role Filter", 170);
+                var member = pane.Find("Member");
+                lineup = (RectTransform)member.Find("AllPanel");
+                lineup.gameObject.SetActive(false);
+                activeRow = member.Find(team);
+                var open = Move(member.Find("Button"), pane, "Member List").GetComponent<Button>();
+                open.onClick.AddListener(() => view.OpenLineup(this, rows));
+                masteryLabel = member.Find("Proficiency/Text").GetComponent<Text>();
+                roleLabel = member.Find("Character/Text").GetComponent<Text>();
+                masteryFilter = Filter(member.Find("Proficiency/DropdownProficiency"), pane, "Mastery Filter");
+                roleFilter = Filter(member.Find("Character/DropdownCharacter"), pane, "Role Filter");
 
-                var viewport = Rect(pane, "Hero Pool Viewport", new Vector2(675, 228), new Vector2(0, 46));
-                viewport.gameObject.AddComponent<Image>().color = new Color(0.07f, 0.12f, 0.18f, 1f);
-                viewport.gameObject.AddComponent<RectMask2D>();
-                scroll = viewport.gameObject.AddComponent<ScrollRect>();
-                scroll.viewport = viewport;
+                var viewport = pane.Find(team + "Heroes");
+                viewport.name = "Hero Pool Viewport";
+                scroll = viewport.GetComponent<ScrollRect>();
                 scroll.horizontal = false;
+                scroll.scrollSensitivity = 60;
                 scroll.movementType = ScrollRect.MovementType.Clamped;
-                scroll.scrollSensitivity = 33;
-                pool = Rect(viewport, "Hero Pool", Vector2.zero, Vector2.zero);
-                pool.anchorMin = new Vector2(0, 1);
-                pool.anchorMax = Vector2.one;
-                pool.pivot = new Vector2(0.5f, 1f);
-                pool.anchoredPosition = Vector2.zero;
+                var clip = (RectTransform)viewport.Find("Viewport");
+                pool = (RectTransform)clip.Find("Content");
+                pool.name = "Hero Pool";
+                cardTemplate = pool.Find("BigItem");
+                cardTemplate.gameObject.SetActive(false);
+                scroll.viewport = clip;
                 scroll.content = pool;
-                clearFilters = view.Button(pane, "Clear Filters", "", 410, 44, 0, 46, ResetFilters);
+                clearFilters = view.Button(pane, "Clear Filters", "", 410, 44, 0, -75, ResetFilters);
                 var grid = pool.gameObject.AddComponent<GridLayoutGroup>();
-                grid.padding = new RectOffset(6, 6, 6, 6);
-                grid.cellSize = new Vector2(160, 47);
-                grid.spacing = new Vector2(6, 5);
+                grid.padding = new RectOffset(12, 10, 8, 5);
+                grid.cellSize = new Vector2(100, 148);
+                grid.spacing = new Vector2(10, 12);
                 grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
-                grid.constraintCount = 4;
+                grid.constraintCount = 5;
 
-                heroHeading = view.Label(pane, "Inspected Hero", "", 22, 663, 34, 0, -93);
-                attributes = view.Label(pane, "Hero Attributes", "", 16, 660, 34, 0, -128);
-                matchups = view.Label(pane, "Hero Matchups", "", 16, 660, 54, 0, -171);
-                skillStatus = view.Label(pane, "Skill Status", "", 16, 524, 28, 0, -216);
-                previousSkills = view.Button(pane, "Previous Skills", "‹", 52, 30, -302, -216, () => ChangeSkillPage(-1)).control;
-                nextSkills = view.Button(pane, "Next Skills", "›", 52, 30, 302, -216, () => ChangeSkillPage(1)).control;
+                var sidebar = Move(parent.Find(team + "HeroMember"), pane, "Hero Profile");
+                profile = new LegacyOpeningMobaDraftProfile(sidebar, view.board);
+                heroHeading = profile.HeroName;
+                var section = profile.Skills;
+                skillStatus = view.Label(section, "Skill Status", "", 16, 260, 33, 0, 113);
+                previousSkills = view.Button(section, "Previous Skills", "‹", 38, 30, -149, 114, () => ChangeSkillPage(-1)).control;
+                nextSkills = view.Button(section, "Next Skills", "›", 38, 30, 149, 114, () => ChangeSkillPage(1)).control;
                 for (int i = 0; i < skills.Length; i++)
                 {
                     int slot = i;
-                    skills[i] = view.Button(pane, "Hero Skill " + (i + 1), "", 326, 35,
-                        i % 2 == 0 ? -170 : 170, -257 - i / 2 * 41, () => SelectSkill(slot));
+                    skills[i] = profile.CreateSkill(i, () => SelectSkill(slot));
                 }
                 if (isBlue)
-                    counterToggle = view.Button(pane, "Counter Skills", "", 190, 28, 238, -330, ToggleCounters);
-                matchupHint = view.Label(pane, "Skill Matchup", "", 16, isBlue ? 468 : 660, 28, isBlue ? -99 : 0, -330);
+                    counterToggle = view.Button(section, "Counter Skills", "", 205, 28, 0, -152, ToggleCounters);
+                matchupHint = view.Label(section, "Skill Matchup", "", 15, 330, 33, 0, -121);
             }
 
-            private Dropdown Filter(Dropdown template, Transform parent, string name, float x)
+            private Dropdown Filter(Transform source, Transform parent, string name)
             {
-                var filter = UnityEngine.Object.Instantiate(template, parent, false);
-                filter.name = name;
-                var rect = (RectTransform)filter.transform;
-                rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
-                rect.localScale = Vector3.one;
-                rect.sizeDelta = new Vector2(326, 38);
-                rect.anchoredPosition = new Vector2(x, 187);
-                filter.image.color = new Color32(87, 95, 117, 255);
-                rect.Find("Arrow").GetComponent<Image>().color = new Color32(148, 158, 173, 255);
-                filter.template.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 256);
-                var item = filter.template.GetComponentInChildren<Toggle>(true);
-                item.targetGraphic.color = Color.white;
-                var colors = item.colors;
-                colors.normalColor = Panel;
-                colors.highlightedColor = colors.selectedColor = Selected;
-                colors.pressedColor = ButtonColor;
-                item.colors = colors;
+                var filter = Move(source, parent, name).GetComponent<Dropdown>();
+                filter.image.raycastTarget = true;
+                var item = filter.itemText.transform.parent.GetComponent<Toggle>();
+                var hit = item.transform.Find("Item Background").GetComponent<Image>();
+                hit.enabled = hit.raycastTarget = true;
+                hit.color = new Color32(87, 95, 117, 255);
+                item.targetGraphic = hit;
+                filter.template.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 252);
                 foreach (var label in new[] { filter.captionText, filter.itemText })
                 {
                     label.font = view.font;
-                    label.fontSize = 17;
                     label.resizeTextForBestFit = true;
-                    label.resizeTextMinSize = 12;
-                    label.resizeTextMaxSize = 17;
+                    label.resizeTextMinSize = 11;
+                    label.resizeTextMaxSize = 16;
                 }
                 filter.onValueChanged.AddListener(_ => RefreshPool());
                 return filter;
             }
 
-            private static void SetOptions(Dropdown filter, string prefix, string[] names)
+            private static void SetOptions(Dropdown filter, string[] names)
             {
                 filter.ClearOptions();
-                filter.AddOptions(new[] { Localize("全部", "All") }.Concat(names).Select(name => prefix + name).ToList());
+                filter.AddOptions(new[] { Localize("所有", "All") }.Concat(names).ToList());
             }
 
             private void ResetFilters()
@@ -458,12 +458,12 @@ namespace ESportsClub.Club
             internal void Show(Team newTeam, int position, Color[] palette)
             {
                 team = newTeam;
-                SetOptions(masteryFilter, Localize("熟练度 · ", "Mastery · "), view.Mastery);
-                SetOptions(roleFilter, Localize("定位 · ", "Role · "), RoleNames);
+                masteryLabel.text = Localize("英雄熟练度", "Mastery");
+                roleLabel.text = Localize("英雄定位", "Role");
+                SetOptions(masteryFilter, view.Mastery);
+                SetOptions(roleFilter, RoleNames);
                 clearFilters.label.text = Localize("没有符合条件的英雄 · 清除筛选", "No matching heroes · Clear filters");
                 badge.ShowNamedBadge(team.Name, team.BadgeFigure, palette);
-                heading.text = team.Name;
-                listLabel.text = Localize("首发阵容", "Starters");
                 var banList = isBlue ? view.draft.PlayerBans : view.draft.OpponentBans;
                 for (int i = 0; i < banSlots.Length; i++)
                 {
@@ -475,15 +475,10 @@ namespace ESportsClub.Club
                     if (slot.interactable)
                         icon.sprite = LegacyRosterPortraits.ResolveHero(view.catalog.GetChampion(banList[i]).Image);
                 }
-                bans.text = banList.Count == 0 ? Localize("禁用 · 暂无", "No bans") : Localize("禁用 · ", "Bans · ") + string.Join(Localize("、", ", "), banList.Select(view.HeroName));
                 ShowMember(position);
             }
 
-            internal void ShowFace(int position)
-            {
-                var identity = team.Members[position].Draft.PlayerIdentity;
-                view.targetFace.Show(identity.Figure, identity.CustomFigure);
-            }
+            internal void ShowFace(int position) => CopyMember(view.targetRow, rows[position]);
 
             internal string EquippedSummary(int position)
             {
@@ -513,10 +508,10 @@ namespace ESportsClub.Club
             {
                 ShowMember(position);
                 Inspect(heroId);
-                int row = cards.FindIndex(card => card.id == heroId) / 4;
+                int row = cards.FindIndex(card => card.id == heroId) / 5;
                 float range = pool.rect.height - scroll.viewport.rect.height;
                 if (range > 0)
-                    scroll.verticalNormalizedPosition = 1f - Mathf.Clamp01(row * 52f / range);
+                    scroll.verticalNormalizedPosition = 1f - Mathf.Clamp01(row * 160f / range);
             }
 
             internal void SelectMember(int position)
@@ -534,11 +529,7 @@ namespace ESportsClub.Club
             private void ShowMember(int position)
             {
                 lane = position;
-                for (int i = 0; i < members.Length; i++)
-                {
-                    members[i].label.text = view.Lanes[i] + "\n" + team.Members[i].Draft.PlayerIdentity.Nickname;
-                    members[i].control.image.color = i == lane ? Selected : ButtonColor;
-                }
+                CopyMember(activeRow, rows[lane]);
                 ResetFilters();
                 Inspect(Picks[position]?.HeroId ?? 0);
             }
@@ -560,8 +551,8 @@ namespace ESportsClub.Club
                 }
                 for (int i = heroes.Length; i < cards.Count; i++)
                     cards[i].control.gameObject.SetActive(false);
-                int rows = (heroes.Length + 3) / 4;
-                pool.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, rows == 0 ? 12 : rows * 52 + 7);
+                int rows = (heroes.Length + 4) / 5;
+                pool.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, rows == 0 ? 12 : rows * 160 + 5);
                 scroll.StopMovement();
                 scroll.verticalNormalizedPosition = 1;
                 ColorCards();
@@ -575,8 +566,8 @@ namespace ESportsClub.Club
                         continue;
                     bool focused = view.draft.IsComplete ? card.id == inspectedHero :
                         view.selectedPool == this && card.id == view.selectedHero;
-                    card.control.image.color = focused ? Selected
-                        : view.draft.IsAvailable(card.id) ? ButtonColor : Used;
+                    card.control.image.color = focused ? new Color32(46, 157, 166, 170)
+                        : view.draft.IsAvailable(card.id) ? Color.clear : new Color32(141, 36, 47, 150);
                     card.portrait.color = focused || view.draft.IsAvailable(card.id) ? Color.white : new Color(0.72f, 0.72f, 0.72f, 1f);
                 }
             }
@@ -646,6 +637,7 @@ namespace ESportsClub.Club
             {
                 view.skillHint.Hide();
                 int heroId = inspectedHero;
+                profile.Show(view.catalog, heroId);
                 ShowCounterFilter();
                 var options = Skills();
                 if (focusEquipped)
@@ -663,7 +655,7 @@ namespace ESportsClub.Club
                 if (heroId == 0)
                 {
                     heroHeading.text = Localize("选择英雄以查看详情", "Select a hero for details");
-                    attributes.text = matchups.text = skillStatus.text = "";
+                    skillStatus.text = "";
                 }
                 else
                 {
@@ -671,11 +663,7 @@ namespace ESportsClub.Club
                     int level = view.catalog.GetHeroSkills(Development, hero).Where(skill => isBlue || skill.HiddenUses <= 0)
                         .Select(skill => skill.Stars).DefaultIfEmpty().Max();
                     heroHeading.text = view.HeroName(heroId) + " · " + view.Mastery[level];
-                    attributes.text = string.Join(" / ", hero.Roles.Select(RoleName)) +
-                        Localize($"    防御 {hero.Defense}    输出 {hero.Offense}    难度 {hero.Difficulty}",
-                            $"    Defense {hero.Defense}    Offense {hero.Offense}    Difficulty {hero.Difficulty}");
-                    matchups.text = Localize("搭档 ", "Partners ") + Names(hero.Partners) + Localize("    克制 ", "    Counters ") + Names(hero.Counters) +
-                        Localize("\n被克制 ", "\nCountered by ") + Names(view.catalog.GetCounteredBy(heroId));
+
                     if (options.Length == 0)
                         skillStatus.text = countersOnly ?
                             Localize("当前熟练度和士气下没有克制技巧", "No counters at current mastery and morale") :
@@ -696,6 +684,7 @@ namespace ESportsClub.Club
                     if (option >= options.Length)
                         continue;
                     var (skill, index) = options[option];
+                    profile.ShowSkill(button, view.catalog, skill);
                     LegacyOpeningMobaSkillHint.Bind(button, view.skillHint, skill,
                         view.draft.PreviewSkill(isBlue, lane, heroId, skill.EffectId));
                     bool equipped = Picks[lane]?.HeroId == heroId && Picks[lane]?.SkillIndex == index;
@@ -708,17 +697,7 @@ namespace ESportsClub.Club
                 }
             }
 
-            private static string RoleName(string key)
-            {
-                int at = Array.IndexOf(Roles, key);
-                return at >= 0 ? RoleNames[at] : key;
-            }
 
-            private string Names(IEnumerable<int> ids)
-            {
-                var names = ids.Select(view.HeroName).ToArray();
-                return names.Length == 0 ? "—" : string.Join(Localize("、", ", "), names);
-            }
 
             private bool CanEditSkill => isBlue && view.draft.IsComplete && Picks[lane]?.HeroId == inspectedHero;
 
@@ -751,6 +730,7 @@ namespace ESportsClub.Club
                 if (option >= options.Length)
                     return;
                 view.chooseSkill(lane, options[option].index);
+                CopyMember(activeRow, rows[lane]);
                 ShowInspection();
                 view.ShowMatchup(lane);
             }
@@ -759,6 +739,7 @@ namespace ESportsClub.Club
             {
                 internal readonly Button control;
                 internal readonly Image portrait;
+                private readonly LegacyOpeningMobaDraftHero icon;
                 private readonly Text label;
                 private readonly Side side;
                 internal int id;
@@ -766,21 +747,34 @@ namespace ESportsClub.Club
                 internal HeroCard(Side side, Transform parent)
                 {
                     this.side = side;
-                    var rect = Rect(parent, "Hero Pool Entry", new Vector2(160, 47), Vector2.zero);
+                    var rect = (RectTransform)UnityEngine.Object.Instantiate(side.cardTemplate, parent, false);
                     control = CreateButton(rect, () => side.view.InspectHero(side, id));
-                    portrait = Rect(control.transform, "Champion Portrait", new Vector2(36, 36), new Vector2(-57, 0))
-                        .gameObject.AddComponent<Image>();
-                    portrait.raycastTarget = false;
-                    portrait.preserveAspect = true;
-                    label = side.view.Label(control.transform, "Champion Name And Mastery", "", 13, 108, 43, 22, 0);
+                    control.transition = Selectable.Transition.None;
+                    var art = (RectTransform)rect.Find("HeroIcon");
+                    art.anchorMin = art.anchorMax = art.pivot = new Vector2(.5f, .5f);
+                    art.anchoredPosition = Vector2.zero;
+                    art.Find("Hide").gameObject.SetActive(false);
+                    art.Find("select").gameObject.SetActive(false);
+                    art.Find("disable").gameObject.SetActive(false);
+                    var oldButton = art.GetComponent<Button>();
+                    if (oldButton != null) oldButton.enabled = false;
+                    foreach (var image in art.GetComponentsInChildren<Graphic>(true)) image.raycastTarget = false;
+                    icon = LegacyOpeningMobaDraftHero.BindSwapChoice(rect);
+                    portrait = icon.Portrait;
+                    label = art.Find("Name").GetComponent<Text>();
+                    label.resizeTextForBestFit = true;
+                    label.resizeTextMinSize = 10;
+                    label.resizeTextMaxSize = 16;
                 }
 
                 internal void Show(Catalog.Champion hero, int level)
                 {
                     id = hero.Id;
                     control.name = "Hero " + id;
-                    portrait.sprite = LegacyRosterPortraits.ResolveHero(hero.Image);
-                    label.text = side.view.HeroName(id) + "\n" + side.view.Mastery[level];
+                    var name = side.view.HeroName(id);
+                    icon.Show(id, LegacyRosterPortraits.ResolveHero(hero.Image), name, side.view.Mastery[level],
+                        LegacyOpeningMobaPickSelector.MasteryColor(level));
+                    label.text = name;
                     control.gameObject.SetActive(true);
                 }
             }
@@ -821,9 +815,14 @@ namespace ESportsClub.Club
 
         private static Button CreateButton(RectTransform rect, Action action)
         {
-            var image = rect.gameObject.AddComponent<Image>();
-            image.color = ButtonColor;
-            var button = rect.gameObject.AddComponent<Button>();
+            if (!rect.TryGetComponent(out Image image))
+            {
+                image = rect.gameObject.AddComponent<Image>();
+                image.color = ButtonColor;
+            }
+            image.raycastTarget = true;
+            if (!rect.TryGetComponent(out Button button))
+                button = rect.gameObject.AddComponent<Button>();
             button.targetGraphic = image;
             button.onClick.AddListener(() => action());
             return button;

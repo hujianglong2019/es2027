@@ -598,7 +598,7 @@ namespace ESportsClub.Club
             skillHint?.Hide();
             CancelHeroDrag();
         }
-        private string Localize(string key) => LocalizedCopy.Resolve(labels, key);
+        internal string Localize(string key) => LocalizedCopy.Resolve(labels, key);
 
         internal string MasteryName(int level) => LegacyMobaEnglish.LevelNames(levelLabels)[level];
 

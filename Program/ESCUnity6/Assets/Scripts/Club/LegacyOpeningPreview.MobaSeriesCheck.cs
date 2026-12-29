@@ -117,6 +117,8 @@ namespace ESportsClub.Club
             foreach (var step in Capture("Draft")) yield return step;
             var board = home.GetComponentInChildren<LegacyOpeningMobaDraftBoard>();
             require(board != null && board.Fixture == fixture, "Expected the same competition and opponent.");
+            if (phase == "MobaCup")
+                foreach (var step in InspectManagerDraft(board, false, Capture, require)) yield return step;
             if (!board.IsComplete && previous > 0)
             {
                 if (button("BtnHand")?.IsInteractable() == true)
@@ -139,6 +141,8 @@ namespace ESportsClub.Club
                 foreach (var step in Capture("Complete")) yield return step;
             }
             require(board.IsComplete && button("BtnPass")?.IsInteractable() == true, "The draft must be ready to play.");
+            if (phase == "MobaCup")
+                foreach (var step in InspectManagerDraft(board, true, Capture, require)) yield return step;
             if (phase == "MobaSkills")
                 foreach (var step in InspectParkedResearch(press, button, Capture, require)) yield return step;
             press("BtnPass");

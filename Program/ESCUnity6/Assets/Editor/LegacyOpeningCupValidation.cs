@@ -1160,24 +1160,24 @@ namespace ESportsClub.Editor
             var enemy = frame.Find("Red Details");
             var mastery = enemy.Find("Mastery Filter").GetComponent<Dropdown>();
             var role = enemy.Find("Role Filter").GetComponent<Dropdown>();
-            var pool = enemy.Find("Hero Pool Viewport/Hero Pool");
+            var pool = enemy.Find("Hero Pool Viewport/Viewport/Hero Pool");
             var clear = enemy.Find("Clear Filters").GetComponent<Button>();
             var own = frame.Find("Blue Details/Role Filter").GetComponent<Dropdown>();
             var confirm = frame.Find("Confirm Selection").GetComponent<Button>();
             Require(mastery.options.Count == 7 && role.options.Count == 7 &&
-                mastery.options[6].text == (english ? "Mastery · Legendary" : "熟练度 · 传奇级") &&
-                role.options[6].text == (english ? "Role · Support" : "定位 · 辅助") &&
+                mastery.options[6].text == (english ? "Legendary" : "传奇级") &&
+                role.options[6].text == (english ? "Support" : "辅助") &&
                 mastery.template.GetComponentInChildren<Toggle>(true) != null && role.image.raycastTarget,
                 "Offer direct mastery and role choices on the opposing pool.");
-            var all = pool.GetComponentsInChildren<Button>().Select(card => card.name).ToArray();
+            var all = VisibleDraftCards(pool).Select(card => card.name).ToArray();
             own.value = 2;
             role.value = 6;
-            var support = pool.GetComponentsInChildren<Button>().Select(card => card.name).ToArray();
+            var support = VisibleDraftCards(pool).Select(card => card.name).ToArray();
             Require(support.Length > 0 && support.Length < all.Length, "Show only support heroes.");
             mastery.value = 6;
-            Require(pool.GetComponentsInChildren<Button>().All(card => support.Contains(card.name) &&
-                card.GetComponentInChildren<Text>().text.EndsWith(english ? "Legendary" : "传奇级")) &&
-                clear.gameObject.activeSelf == (pool.GetComponentsInChildren<Button>().Length == 0),
+            Require(VisibleDraftCards(pool).All(card => support.Contains(card.name) &&
+                card.transform.Find("HeroIcon/TextLevel").GetComponent<Text>().text == (english ? "Legendary" : "传奇级")) &&
+                clear.gameObject.activeSelf == (VisibleDraftCards(pool).Length == 0),
                 "Intersect both filters and offer a reset only for an empty result.");
             if (clear.gameObject.activeSelf)
             {
@@ -1191,18 +1191,44 @@ namespace ESportsClub.Editor
                 role.value = 0;
             }
             Require(own.value == 2 && mastery.value == 0 && role.value == 0 && !confirm.IsInteractable() &&
-                pool.GetComponentsInChildren<Button>().Select(card => card.name).SequenceEqual(all),
+                VisibleDraftCards(pool).Select(card => card.name).SequenceEqual(all),
                 "Clearing enemy filters must preserve our filter and cannot commit a ban.");
             FilterBanByMastery(mastery, pool, "Hero " + hero);
         }
 
+        private static Button[] VisibleDraftCards(Transform pool) => pool.GetComponentsInChildren<Button>()
+            .Where(b => b.isActiveAndEnabled && b.name.StartsWith("Hero ", StringComparison.Ordinal)).ToArray();
+
+        private static string DraftCardCaption(Transform card) =>
+            card.Find("HeroIcon/Name").GetComponent<Text>().text + " · " +
+            card.Find("HeroIcon/TextLevel").GetComponent<Text>().text;
+
+        private static bool DraftLane(Transform side, LegacyOpeningMobaDraftBoard board, int lane)
+        {
+            bool own = side.name == "Blue Details";
+            var row = ((LegacyOpeningMobaDraftRow[])Read(Read(board, own ? "player" : "opponent"), "Rows"))[lane];
+            var current = side.Find(own ? "Member/Player/Member/Head" : "Member/AI/Member/Head");
+            return current.Find("name").GetComponent<Text>().text == ((Text)Read(row, "nickname")).text &&
+                current.Find("Position").GetComponent<Text>().text == ((Text)Read(row, "position")).text;
+        }
+
+        private static void ChangeDraftLane(Transform side, int lane)
+        {
+            var open = side.Find("Member List").GetComponent<Button>();
+            Require(open.IsInteractable(), "Open the original draft starter list.");
+            open.onClick.Invoke();
+            var row = side.parent.parent.Find("Member List Layer/AllPanel/Starter " + (lane + 1)).GetComponent<Button>();
+            Require(row.IsInteractable(), "The selected starter must be available.");
+            row.onClick.Invoke();
+        }
+
         private static Button FilterBanByMastery(Dropdown mastery, Transform pool, string heroName)
         {
-            var label = pool.Find(heroName).GetComponentInChildren<Text>().text.Split('\n').Last();
-            mastery.value = mastery.options.FindIndex(option => option.text.EndsWith(" · " + label));
+            var label = pool.Find(heroName + "/HeroIcon/TextLevel").GetComponent<Text>().text;
+            mastery.value = mastery.options.FindIndex(option => option.text == label);
             Require(mastery.value > 0, "Locate the hero by visible mastery.");
             // The pool reuses card objects after filtering.
-            return pool.GetComponentsInChildren<Button>().Single(card => card.name == heroName);
+            return VisibleDraftCards(pool).Single(card => card.name == heroName);
         }
 
         private static void ValidateBanAdvice(LegacyOpeningHomeView home, (Type Type, string Json) opening,
@@ -1251,15 +1277,14 @@ namespace ESportsClub.Editor
                 Require(empty.gameObject.activeInHierarchy && !empty.GetComponent<Button>().IsInteractable() &&
                     empty.Find("select").gameObject.activeInHierarchy && !empty.Find("productIcon").gameObject.activeSelf &&
                     !enemy.Find("Inspect Ban 1/select").gameObject.activeSelf, "Only the pending blue ban slot should glow.");
-                Require(enemy.Find("Starter 2").GetComponent<Image>().color != enemy.Find("Starter 1").GetComponent<Image>().color &&
-                    enemy.Find("Starter 2").GetComponent<Image>().color != enemy.Find("Starter 3").GetComponent<Image>().color,
+                Require(DraftLane(enemy, board, 1),
                     "The advice shortcut must follow the opposing Jungler.");
                 ValidateDraftFilters(frame, english, hero);
                 var pending = frame.Find("Pending Ban/select");
                 var compare = frame.Find("Compare Target").GetComponent<Button>();
                 Require(pending.gameObject.activeInHierarchy && !compare.gameObject.activeSelf,
                     "An empty ban target must not offer a comparison.");
-                enemy.Find("Hero Pool Viewport/Hero Pool/Hero " + hero).GetComponent<Button>().onClick.Invoke();
+                enemy.Find("Hero Pool Viewport/Viewport/Hero Pool/Hero " + hero).GetComponent<Button>().onClick.Invoke();
                 Require(!pending.gameObject.activeInHierarchy && compare.isActiveAndEnabled && compare.IsInteractable() &&
                     compare.GetComponentInChildren<Text>().text == (english ? "Compare · Jungler" : "对比双方 · 打野") &&
                     frame.Find("Title").GetComponent<Text>().text.StartsWith(english ? "Ban preview · " : "待禁用 · "),
@@ -1270,12 +1295,12 @@ namespace ESportsClub.Editor
                     "Changing the comparison lane must keep the pending hero.");
                 compare.onClick.Invoke();
                 var summary = frame.Find("Selection Status").GetComponent<Text>().text;
-                string path = "Hero Pool Viewport/Hero Pool/Hero " + hero;
+                string path = "Hero Pool Viewport/Viewport/Hero Pool/Hero " + hero;
                 foreach (var pane in new[] { own, enemy })
                 {
-                    string shown = pane.Find("Inspected Hero").GetComponent<Text>().text;
-                    Require(pane.Find("Starter 5").GetComponent<Image>().color != pane.Find("Starter 2").GetComponent<Image>().color &&
-                        shown == pane.Find(path + "/Champion Name And Mastery").GetComponent<Text>().text.Replace("\n", " · ") &&
+                    string shown = pane.Find("Hero Profile/Viewport/Content/BaseInfo/HeroIcon/productname").GetComponent<Text>().text;
+                    Require(DraftLane(pane, board, 4) &&
+                        shown == DraftCardCaption(pane.Find(path)) &&
                         summary.Contains(shown), "Show each Support's visible mastery for the same pending ban.");
                 }
                 var sourceColor = enemy.Find(path).GetComponent<Image>().color;
@@ -1318,11 +1343,11 @@ namespace ESportsClub.Editor
             AdviceBrowser(board, true, PlayerPrefs.GetInt("ESC2027.Language", 0) == 1).onClick.Invoke();
             var panel = board.transform.Find("Draft Details/Details Frame");
             var confirm = panel.Find("Confirm Selection").GetComponent<Button>();
-            var pool = panel.Find("Red Details/Hero Pool Viewport/Hero Pool");
+            var pool = panel.Find("Red Details/Hero Pool Viewport/Viewport/Hero Pool");
             pool.Find("Hero " + hero).GetComponent<Button>().onClick.Invoke();
             Require(!confirm.IsInteractable(), "The previous ban cannot be repeated after reload.");
             var suggested = resumed.GetHeroSuggestions(0).Select(entry => entry.HeroId).ToArray();
-            var extra = pool.GetComponentsInChildren<Button>().First(button =>
+            var extra = VisibleDraftCards(pool).First(button =>
                 button.name.StartsWith("Hero ", StringComparison.Ordinal) &&
                 int.TryParse(button.name.Substring(5), out int id) && !suggested.Contains(id) &&
                 !resumed.PlayerBans.Contains(id) && !resumed.OpponentBans.Contains(id));
@@ -1546,7 +1571,7 @@ namespace ESportsClub.Editor
             var confirm = frame.Find("Confirm Selection").GetComponent<Button>();
             var rows = (LegacyOpeningMobaDraftRow[])Read(Read(board, own ? "player" : "opponent"), "Rows");
             string before = JsonUtility.ToJson(Invoke(board, "CaptureCompletedDraft"));
-            Require(open.IsInteractable() && open.GetComponentInChildren<Text>().text == (english ? "Starters" : "首发阵容") &&
+            Require(open.IsInteractable() && open.image.raycastTarget &&
                 open.transform.Find("Image").GetComponent<Image>().sprite != null, "Open the side's starter list.");
             open.onClick.Invoke();
             var layer = overlay.Find("Member List Layer");
@@ -1601,9 +1626,8 @@ namespace ESportsClub.Editor
             var title = frame.Find("Title").GetComponent<Text>();
             Require(title.text.Contains(own.Members[4].Draft.PlayerIdentity.Nickname) &&
                 summary.text.Contains(rival.Members[4].Draft.PlayerIdentity.Nickname) &&
-                new[] { blue, red }.All(side => side.Find("Starter 5").GetComponent<Image>().color !=
-                    side.Find("Starter 1").GetComponent<Image>().color), "Inspect Support on both teams, not Top.");
-            Require(frame.Find("Target Starter").GetComponent<LegacyRosterFaceView>().isActiveAndEnabled &&
+                new[] { blue, red }.All(side => DraftLane(side, board, 4)), "Inspect Support on both teams, not Top.");
+            Require(frame.Find("Target/Pick/Member/Head").GetComponent<LegacyRosterFaceView>().isActiveAndEnabled &&
                 frame.Find("Target Hero").GetComponent<Image>().sprite != null &&
                 blue.Find("Club Badge").GetComponent<LegacyClubBadgeView>().isActiveAndEnabled &&
                 red.Find("Club Badge").GetComponent<LegacyClubBadgeView>().isActiveAndEnabled &&
@@ -1611,8 +1635,8 @@ namespace ESportsClub.Editor
                 "Finished BP must expose the original starter, badges and matchup action.");
             ValidateCounterSkills(home, board, league, draft, blue, english, resume);
             int slot = Enumerable.Range(0, 5).OrderByDescending(i => draft.GetPlayerSkillSuggestions(i).Count).First();
-            blue.Find("Starter " + ((slot + 1) % 5 + 1)).GetComponent<Button>().onClick.Invoke();
-            red.Find("Starter " + (slot + 1)).GetComponent<Button>().onClick.Invoke();
+            ChangeDraftLane(blue, (slot + 1) % 5);
+            ChangeDraftLane(red, slot);
             Require(title.text.Contains(own.Members[slot].Draft.PlayerIdentity.Nickname) &&
                 summary.text.Contains(own.Members[slot].Draft.PlayerIdentity.Nickname) &&
                 summary.text.Contains(rival.Members[slot].Draft.PlayerIdentity.Nickname) && compare.IsInteractable(),
@@ -1623,9 +1647,9 @@ namespace ESportsClub.Editor
             foreach (var side in new[] { blue, red })
             {
                 int hero = (side == blue ? before : opponents)[slot].Value.HeroId;
-                var card = side.Find("Hero Pool Viewport/Hero Pool/Hero " + hero);
-                Require(side.Find("Inspected Hero").GetComponent<Text>().text ==
-                    card.Find("Champion Name And Mastery").GetComponent<Text>().text.Replace("\n", " · "),
+                var card = side.Find("Hero Pool Viewport/Viewport/Hero Pool/Hero " + hero);
+                Require(side.Find("Hero Profile/Viewport/Content/BaseInfo/HeroIcon/productname").GetComponent<Text>().text ==
+                    DraftCardCaption(card),
                     "Each side must inspect its own locked hero.");
             }
             Require(draft.PlayerPicks.SequenceEqual(before) && draft.OpponentPicks.SequenceEqual(opponents) &&
@@ -1644,8 +1668,8 @@ namespace ESportsClub.Editor
                     "Equip only the matched starter before parking and restoring the series.");
             }
             // The last red-side target must win even without another comparison or equipment change.
-            blue.Find("Starter " + ((slot + 1) % 5 + 1)).GetComponent<Button>().onClick.Invoke();
-            red.Find("Starter " + (slot + 1)).GetComponent<Button>().onClick.Invoke();
+            ChangeDraftLane(blue, (slot + 1) % 5);
+            ChangeDraftLane(red, slot);
             frame.Find("Confirm Selection").GetComponent<Button>().onClick.Invoke();
             Require(!frame.gameObject.activeInHierarchy && draft.IsComplete && browse.IsInteractable() &&
                 (int)Read(board, "advicePosition") == slot, "Done returns to the inspected player.");
@@ -1742,8 +1766,8 @@ namespace ESportsClub.Editor
             var input = draft.CreateMatchInput(1731);
             var before = draft.PlayerPicks.ToArray();
             var opponents = draft.OpponentPicks.ToArray();
-            var toggle = blue.Find("Counter Skills").GetComponent<Button>();
-            var heading = blue.Find("Inspected Hero").GetComponent<Text>();
+            var toggle = blue.Find("Hero Profile/Viewport/Content/Skill/Counter Skills").GetComponent<Button>();
+            var heading = blue.Find("Hero Profile/Viewport/Content/BaseInfo/HeroIcon/productname").GetComponent<Text>();
             var side = Read(Read(board, "draftDetails"), "blue");
             Button[] Visible() => blue.GetComponentsInChildren<Button>().Where(b => b.name.StartsWith("Hero Skill ")).ToArray();
             bool Equipped(Button b) => b.GetComponentInChildren<Text>().text.StartsWith(english ? "Equipped · " : "已选 · ");
@@ -1756,7 +1780,7 @@ namespace ESportsClub.Editor
             {
                 for (int lane = 0; lane < 5; lane++)
                 {
-                    blue.Find($"Starter {lane + 1}").GetComponent<Button>().onClick.Invoke();
+                    ChangeDraftLane(blue, lane);
                     string title = heading.text;
                     int originalPage = (int)Read(side, "skillPage");
                     var original = Visible().SingleOrDefault(Equipped);
@@ -1781,7 +1805,7 @@ namespace ESportsClub.Editor
                     var own = input.Player.Starters[lane];
                     var enemy = input.Opponent.Starters[lane];
                     if (visible.Length == 0)
-                        Require(blue.Find("Skill Status").GetComponent<Text>().text.Contains(english ? "No counters" : "没有克制技巧"),
+                        Require(blue.Find("Hero Profile/Viewport/Content/Skill/Skill Status").GetComponent<Text>().text.Contains(english ? "No counters" : "没有克制技巧"),
                             "Explain the empty filter and keep the way back.");
                     foreach (var candidate in visible)
                     {
@@ -1811,7 +1835,7 @@ namespace ESportsClub.Editor
                     {
                         // The seeded semifinal and decider continue with their original inputs.
                         int delta = originalPage - (int)Read(side, "skillPage");
-                        var page = blue.Find(delta < 0 ? "Previous Skills" : "Next Skills").GetComponent<Button>();
+                        var page = blue.Find(delta < 0 ? "Hero Profile/Viewport/Content/Skill/Previous Skills" : "Hero Profile/Viewport/Content/Skill/Next Skills").GetComponent<Button>();
                         for (int i = 0; i < Math.Abs(delta); i++)
                             page.onClick.Invoke();
                         Require(original.isActiveAndEnabled && original.IsInteractable(), "Recover the original unfiltered skill page.");
@@ -1846,8 +1870,8 @@ namespace ESportsClub.Editor
                 Require(button.isActiveAndEnabled && button.IsInteractable(), "Expected active BP control " + path);
                 button.onClick.Invoke();
             }
-            string Card(int id) => "Red Details/Hero Pool Viewport/Hero Pool/Hero " + id;
-            Click("Blue Details/Starter 4");
+            string Card(int id) => "Red Details/Hero Pool Viewport/Viewport/Hero Pool/Hero " + id;
+            ChangeDraftLane(frame.Find("Blue Details"), 3);
             SelectDraftStarter(board, false, 2, english);
             Click(Card(hero));
             Require(confirm.IsInteractable() && target.isActiveAndEnabled && status.text.Contains(picker) &&
@@ -1866,14 +1890,14 @@ namespace ESportsClub.Editor
                 "A used hero in the grid must also clear confirmation.");
             Click(Card(hero));
             Click("Compare Target");
-            string actual = frame.Find("Blue Details/Inspected Hero").GetComponent<Text>().text;
+            string actual = frame.Find("Blue Details/Hero Profile/Viewport/Content/BaseInfo/HeroIcon/productname").GetComponent<Text>().text;
             Require(status.text.EndsWith(actual, StringComparison.Ordinal),
                 "The preview must use the actual picker's mastery, even for a selection from the opponent pool.");
             foreach (string side in new[] { "Blue Details", "Red Details" })
             {
                 var pane = frame.Find(side);
-                Require(pane.Find("Starter 2").GetComponent<Image>().color != pane.Find("Starter 3").GetComponent<Image>().color &&
-                    status.text.Contains(pane.Find("Inspected Hero").GetComponent<Text>().text.Split('·')[0].Trim()),
+                Require(DraftLane(pane, board, 1) &&
+                    status.text.Contains(pane.Find("Hero Profile/Viewport/Content/BaseInfo/HeroIcon/productname").GetComponent<Text>().text.Split('·')[0].Trim()),
                     "Compare both Junglers on the same hero before committing.");
             }
             Click("Close Details");
@@ -2272,7 +2296,7 @@ namespace ESportsClub.Editor
             var details = board.transform.Find("Draft Details/Details Frame");
             var done = details.Find("Confirm Selection").GetComponent<Button>();
             Require(done.GetComponentInChildren<Text>().text == (english ? "Done" : "完成") &&
-                details.Find("Blue Details/Starter 1/Label").GetComponent<Text>().text.StartsWith(english ? "Top" : "上单"),
+                details.Find("Blue Details/Member/Player/Member/Head/Position").GetComponent<Text>().text.StartsWith(english ? "Top" : "上单"),
                 "Reused details must reflect the active language and immediate skill selection.");
             var draft = (LegacyOpeningMobaDraft)Read(board, "draft");
             var blue = details.Find("Blue Details");
@@ -2283,15 +2307,14 @@ namespace ESportsClub.Editor
             bool changed = false;
             foreach (int slot in Enumerable.Range(0, 5).OrderByDescending(i => draft.GetPlayerSkillSuggestions(i).Count))
             {
-                var member = blue.Find($"Starter {slot + 1}").GetComponent<Button>();
-                member.onClick.Invoke();
+                ChangeDraftLane(blue, slot);
                 var before = draft.PlayerPicks[slot].Value;
                 Require(VisibleSkills().Count(Equipped) == (before.SkillIndex > 0 ? 1 : 0),
                     "Opening a member must locate the page containing the current skill.");
                 if (english || changed || draft.GetPlayerSkillSuggestions(slot).Count < 2)
                     continue;
-                var next = blue.Find("Next Skills").GetComponent<Button>();
-                var previous = blue.Find("Previous Skills").GetComponent<Button>();
+                var next = blue.Find("Hero Profile/Viewport/Content/Skill/Next Skills").GetComponent<Button>();
+                var previous = blue.Find("Hero Profile/Viewport/Content/Skill/Previous Skills").GetComponent<Button>();
                 if (next.isActiveAndEnabled && next.IsInteractable())
                     next.onClick.Invoke();
                 else if (previous.isActiveAndEnabled && previous.IsInteractable())
@@ -2304,7 +2327,7 @@ namespace ESportsClub.Editor
                     after.MemberId == before.MemberId, "Select the actual skill without changing the hero or starter.");
                 done.onClick.Invoke();
                 ((Button)Read(board, "detail")).onClick.Invoke();
-                member.onClick.Invoke();
+                ChangeDraftLane(blue, slot);
                 Require(other.gameObject.activeInHierarchy && Equipped(other) && draft.PlayerPicks[slot].Value.Equals(after),
                     "Reopening details must preserve the choice and focus its page.");
                 changed = true;

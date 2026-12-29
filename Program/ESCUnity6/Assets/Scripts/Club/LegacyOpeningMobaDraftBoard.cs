@@ -210,9 +210,7 @@ namespace ESportsClub.Club
                 return;
             draftDetails ??= new LegacyOpeningMobaDraftDetails(transform, turnTip.font, lanes, levelLabels,
                 Localize, CloseDraftDetails, ChooseDetailedHero, ApplyDetailedSkill, skillHint,
-                player.bans[0].Control, player.badge,
-                player.template.GetComponentInChildren<LegacyRosterFaceView>(true),
-                player.Rows, opponent.Rows, lineupArrow, lineupFrame);
+                player.Rows, opponent.Rows);
             SetBoardInput(false);
             draftDetails.Show(league, draft, opposingTeam, advicePosition ?? 0);
         }
@@ -646,7 +644,7 @@ namespace ESportsClub.Club
                 LegacyMobaEnglish.LevelNames(levelLabels)[level], LegacyOpeningMobaPickSelector.MasteryColor(level));
         }
 
-        private Sprite SkillTarget(LegacyStarterRoster.HeroSkill skill) =>
+        internal Sprite SkillTarget(LegacyStarterRoster.HeroSkill skill) =>
             skill.HeroId == 0 ? FindIcon(characterIcons, skill.Character) : Portrait(skill.HeroId);
 
         private void ShowSkill(LegacyOpeningMobaPickSkill view, LegacyStarterRoster.HeroSkill skill,
