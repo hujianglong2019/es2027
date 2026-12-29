@@ -337,6 +337,12 @@ namespace ESportsClub.Club
             Expect(button("Close Club Communication") == null, "return from communication");
 
             Navigate("scouting");
+            capture = Capture("TransferCenter");
+            while (capture.MoveNext()) yield return capture.Current;
+            Expect(button("Browse Rival Clubs") != null && button("Free Market Tab") != null,
+                "open the original transfers page before browsing rival clubs");
+            press("Browse Rival Clubs");
+            yield return null;
             capture = Capture("Scouting");
             while (capture.MoveNext()) yield return capture.Current;
             press("Open Free Market");
@@ -1067,7 +1073,8 @@ namespace ESportsClub.Club
                         "Title did not restore the original story checkpoint.");
                     if (writing)
                     {
-                        Press("Advance Player Career Story");
+                        Require(career.CanVisitFreeTime && !career.IsNoonFreeTime, "Restore the June 11 evening.");
+                        Press("Finish Career Free Time");
                         var calendar = GetComponentsInChildren<RectTransform>().Single(t => t.name == "Original Player Career Next Day");
                         var days = (RectTransform)calendar.Find("Day/Days");
                         var curtain = (RectTransform)calendar.Find("Time/Black");

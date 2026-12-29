@@ -377,6 +377,7 @@ namespace ESportsClub.Club
                     _ when career.IsAprilNarrative => choices ? "Player Career April Choice " + (node.id == "may:june:live:10" ? 1 : 0) :
                         "Advance Player Career April Story",
                     _ when career.IsQualifierNarrative => "Advance Player Career Qualifier Story",
+                    _ when career.CanVisitFreeTime => "Finish Career Free Time",
                     _ => choices ? "Player Career Dialogue Choice 0" : "Advance Player Career Story"
                 };
                 heroSelected = node.action == "TrainingHero" && !heroSelected;
