@@ -697,16 +697,24 @@ namespace ESportsClub.Editor
                 yield return null;
 
                 string final = File.ReadAllText(playerFile);
-                string profile = Control<Text>("Player Career Profile").text;
+                var founding = RegionalCupItems(InvokeRegionalCup(CurrentCareer(), "TeamMembers")).Cast<int>().ToArray();
                 Require(final.Contains("\"node\":\"openingComplete\"") && final.Contains("\"logo\":\"teamlogo_8\"") &&
-                    profile.Contains("New Five") && profile.Contains("\u8f85\u52a9    Pilot") && profile.Contains("\u66ff\u8865    \u9648\u7136") &&
+                    final.Contains("\"openingSchedule\":1") && (string)ReadRegionalCup(CurrentCareer(), "TeamName") == "New Five" &&
+                    founding.Length == 6 && founding[4] == 0 && founding[5] != 0 && founding.Distinct().Count() == 6 &&
                     File.ReadAllText(clubFile) == clubData,
-                    "Team creation must preserve the original logo order and move only the replaced teammate to reserve.");
-                Click("Return to Player Career Chapters");
-                Click("Continue Player Career");
-                Require(Control<Text>("Player Career Profile").text == profile,
-                    "Continuing the standalone story must reload the real roster and terminal opening state.");
-
+                    "Team registration must keep the selected logo and put the displaced player on the bench.");
+                ReopenStory();
+                Require((bool)ReadRegionalCup(CurrentCareer(), "FirstScrimTransition"), "Resume on the first time card.");
+                InvokeRegionalCup(ReadRegionalCup(host, "playerCareer"), "AdvancePracticeMatch", 5f);
+                yield return null;
+                Require((string)ReadRegionalCup(ReadRegionalCup(CurrentCareer(), "Node"), "id") == "evening:2" &&
+                    (DateTime)ReadRegionalCup(CurrentCareer(), "Date") == new DateTime(2017, 4, 9) &&
+                    Stamina() == 90 && Experience(0) == 0 && Understanding(28) == 0, "No training before the first scrim.");
+                for (int i = 0; i < 4; i++) Click("Advance Player Career Story");
+                ReopenStory();
+                Require(Control<Button>("Confirm Player Career Practice Opponent").IsInteractable() &&
+                    Stamina() == 90 && Experience(0) == 0 && File.ReadAllText(clubFile) == clubData,
+                    "The released opening must reload at the Gaint match without tutorial costs or rewards.");
                 void ReopenStory()
                 {
                     InvokeRegionalCup(ReadRegionalCup(host, "playerCareer"), "Show");
@@ -717,7 +725,7 @@ namespace ESportsClub.Editor
                 int Understanding(int hero) => (int)InvokeRegionalCup(CurrentCareer(), "HeroUnderstanding", hero);
                 int Stamina() => (int)ReadRegionalCup(CurrentCareer(), "Stamina");
 
-                string oldSlot = Regex.Replace(final, ",\"(?:training|morningTraining|practice|practiceResult)\":\\{[^}]+\\}|,\"researchStep\":0", "");
+                string oldSlot = Regex.Replace(final.Replace(",\"openingSchedule\":1", ""), ",\"(?:training|morningTraining|practice|practiceResult)\":\\{[^}]+\\}|,\"researchStep\":0", "");
                 Require(!oldSlot.Contains("\"training\"") && !oldSlot.Contains("\"practice\""),
                     "The career validation must exercise the old v1 JSON shape.");
                 File.WriteAllText(playerFile, oldSlot);

@@ -202,7 +202,9 @@ namespace ESportsClub.Club
             root.gameObject.SetActive(true);
             root.SetAsLastSibling();
             bool map = node.action == "OpenMap";
-            bool club = node.id.StartsWith("base:", StringComparison.Ordinal) && node.id != "base:2";
+            bool club = node.id.StartsWith("evening:", StringComparison.Ordinal) ||
+                node.id.StartsWith("morning3:", StringComparison.Ordinal) ||
+                node.id.StartsWith("base:", StringComparison.Ordinal) && node.id != "base:2";
             string scene = map ? "FreeTime/map_jidi" : club ? "FreeTime/club" : node.id == "base:2"
                 ? "Room/bedroom_afternoon" : "Room/bedroom_evening";
             backdrop.texture = Resources.Load<Texture2D>("PlayerCareer/" + scene);

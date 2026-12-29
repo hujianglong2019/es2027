@@ -12,6 +12,8 @@ namespace ESportsClub.Club
     internal sealed partial class LegacyPlayerCareerResearchView
     {
         private static readonly string[] MasteryNames = { "路人", "普通职业", "职业高手", "职业顶级", "王者级", "传奇级" };
+        internal static string MasteryName(int tier) =>
+            LegacyMobaEnglish.LevelNames(MasteryNames)[Mathf.Clamp(tier, 0, MasteryNames.Length - 1)];
         private static readonly string[] OriginalRoleNames = { "NONE", "Fighters", "Master", "Assassin", "Tank", "Shooter", "Support" };
 
         private void BindTarget(Transform card, int heroId, int roleId, int? stars, int? understanding, string levelPath = "Level")
@@ -35,7 +37,7 @@ namespace ESportsClub.Club
             }
             Label(card, "Name", displayName);
             int tier = Mathf.Clamp(stars ?? mastered, 0, MasteryNames.Length - 1);
-            Label(card, levelPath, LegacyMobaEnglish.LevelNames(MasteryNames)[tier]);
+            Label(card, levelPath, MasteryName(tier));
             var frame = card.Find("Bg");
             if (frame != null)
                 foreach (var image in frame.GetComponentsInChildren<Image>(true))
@@ -110,7 +112,7 @@ namespace ESportsClub.Club
             string target = skill.hero > 0
                 ? Array.Find(Training.heroes, item => item.id == skill.hero)?.DisplayName
                 : Array.Find(ResearchRules.roles, item => item.character == skill.character)?.DisplayName;
-            string mastery = LegacyMobaEnglish.LevelNames(MasteryNames)[Mathf.Clamp(skill.level, 0, MasteryNames.Length - 1)];
+            string mastery = MasteryName(skill.level);
             string detail = $"{target} · {mastery}\n{action?.DisplayDescription}";
             if (bonus != null)
                 detail += $"\n\n<color=#FFCF39>{bonus.DisplayName}</color>\n{EffectDescription(bonus, action?.type ?? 0)}";

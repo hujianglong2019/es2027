@@ -66,6 +66,7 @@ namespace ESportsClub.Club
                         reason = Localize("开场存档包含尚不能恢复的人员或物品变化。", "This opening has unsupported roster or inventory changes.");
                         return false;
                     }
+                    next.openingSchedule = 1;
                     next.node = "rest";
                 }
                 else if (!TryImportFreeTime(game, player, source, lineup, talents, ref next))

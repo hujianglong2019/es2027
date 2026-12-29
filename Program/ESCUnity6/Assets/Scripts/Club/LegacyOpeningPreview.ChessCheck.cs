@@ -103,6 +103,22 @@ namespace ESportsClub.Club
             var hero = GameObject.Find($"Career Chess Hero {active.Side} {active.Participant.Position}").transform;
             Vector3 origin = hero.position;
             require(Silent(), "A new board played an action.");
+            var hint = GameObject.Find("Player Career Chess Detail").GetComponent<Text>();
+            foreach (var command in new[] { "Wait", "Undo" })
+            {
+                var control = GameObject.Find("Player Career Chess " + command);
+                var icon = control.transform.Find("icon").GetComponent<Image>();
+                require(icon.isActiveAndEnabled && icon.sprite != null, command + " icon.");
+                var hover = new PointerEventData(EventSystem.current);
+                ExecuteEvents.Execute(control, hover, ExecuteEvents.pointerEnterHandler);
+                yield return null;
+                foreach (var item in WaitForScreen(snapshot("ChessHint" + command))) yield return item;
+                string key = command == "Wait" ? LegacyTitleGameSettings.Localize("待机", "Wait") :
+                    LegacyTitleGameSettings.Localize("撤销", "undo");
+                require(hint.text.Contains(key) && hint.cachedTextGenerator.vertexCount > 0,
+                    command + " should explain the original icon without playing an action.");
+                ExecuteEvents.Execute(control, hover, ExecuteEvents.pointerExitHandler);
+            }
             var destination = board.GetLegalMoves().OrderByDescending(cell => board.GetMovePath(cell).Count).First();
             press("Player Career Chess Move");
             yield return null;

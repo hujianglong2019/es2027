@@ -338,11 +338,12 @@ namespace ESportsClub.Editor
             return constructor.Invoke(new[] { store, saved });
         }
 
-        internal static string PracticeFixture(int simulationSeed, bool playerBenched)
+        internal static string PracticeFixture(int simulationSeed, bool playerBenched, bool releasedOpening = false)
         {
             return "{\"version\":1,\"chapter\":1,\"position\":4,\"node\":\"practice:chess\"," +
                 "\"name\":\"Career\",\"nickname\":\"Live\",\"team\":\"Practice\",\"logo\":\"teamlogo_1\"," +
-                "\"training\":{\"plan\":10001,\"hero\":28,\"charged\":true,\"settled\":true},\"researchStep\":20," +
+                (releasedOpening ? "\"openingSchedule\":1,\"rosterVersion\":3483620," :
+                    "\"training\":{\"plan\":10001,\"hero\":28,\"charged\":true,\"settled\":true},\"researchStep\":20,") +
                 "\"practice\":{\"opponent\":100,\"lineup\":[17,20,18,21," + (playerBenched ? "19,0" : "0,19") +
                 "],\"draftSeed\":1729,\"draftTurn\":16,\"setupUnlocked\":3,\"tactics\":[0,3,0,0,0,0,0,0,1," +
                 (playerBenched ? "0" : "1") + "],\"simulationSeed\":" + simulationSeed + "}}";

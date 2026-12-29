@@ -69,6 +69,8 @@ namespace ESportsClub.Club
             }
         }
 
+        private static bool IsFirstScrimReview(string node) => node is "morning3:review:2" or "morning3:review:4";
+
         internal static bool IsThirdDay(string node) =>
             node.StartsWith("morning3:", StringComparison.Ordinal) || IsThirdNoon(node) || IsThirdEvening(node) ||
             IsCareerCalendarNode(node) || IsQualifierStory(node) || IsInterviewNode(node) || IsSalaryNode(node) || IsAprilStory(node) || IsMayStory(node);
@@ -125,17 +127,23 @@ namespace ESportsClub.Club
                 ArchiveQualifier(current);
                 return true;
             }
-            Commit(current, Node.next[0], AllocationSource.OpeningMatch);
+            Commit(current, UsesOpeningSchedule ? "morning3:review:2" : Node.next[0], AllocationSource.OpeningMatch);
             return true;
         }
 
         internal bool ContinueThirdDayTransition()
         {
+            if (FirstScrimTransition)
+            {
+                Commit(current, "evening:2");
+                return true;
+            }
             if (Node.action == "CareerCalendarTransition")
                 return TryContinueCareerCalendarTransition();
             if (Node.action is not ("PracticeNextMorning" or "PracticeNextNoon" or "PracticeNextEvening"))
                 return false;
-            Commit(current, Node.next[0]);
+            Commit(current, UsesOpeningSchedule && current.node == "morning3:transition" ?
+                "morning3:coach:2" : Node.next[0]);
             return true;
         }
 

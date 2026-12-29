@@ -166,8 +166,8 @@ namespace ESportsClub.Club
             talent.targetGraphic.raycastTarget = true;
             talent.onClick.AddListener(() => Choose(Selection.Talent));
             HideNode(talent.transform, "Red", "Text_None", "Mark", "Lock");
-            wait = Wire("Button_Wait", "Player Career Chess Wait", "待机", () => Run(() => board.EndTurn()));
-            undo = Wire("Button_Undo", "Player Career Chess Undo", "撤销", () => Run(() => board.TryUndoMove()));
+            wait = Wire("Button_Wait", "Player Career Chess Wait", null, () => Run(() => board.EndTurn()));
+            undo = Wire("Button_Undo", "Player Career Chess Undo", null, () => Run(() => board.TryUndoMove()));
             HideNode(move.transform, "Red", "Text_SP", "Lock");
             HideNode(attack.transform, "Red", "Text_SP", "Text_None", "Mark", "Lock");
             save = AddButton("Save Player Career Chess Progress", root, font, "保存并返回",
@@ -185,8 +185,12 @@ namespace ESportsClub.Club
                 new Vector2(.735f, .12f), new Vector2(.975f, .211f));
             detail = PanelText("Player Career Chess Detail",
                 new Vector2(.012f, .12f), new Vector2(.225f, .322f));
-            BindSkillHint(attack, Selection.Attack);
-            BindSkillHint(talent, Selection.Talent);
+            BindHint(attack, () => ShowSkillHint(Selection.Attack));
+            BindHint(talent, () => ShowSkillHint(Selection.Talent));
+            BindHint(wait, () => ShowActionHint(Localize("待机：结束当前棋子的行动。", "Wait to end this unit's turn.")));
+            BindHint(undo, () => ShowActionHint(board.CanUndoMove ?
+                Localize("撤销移动，回到出发格。", "Undo the move and return to the starting tile.") :
+                Localize("当前没有可撤销的移动。", "There is no move to undo.")));
             teams = Label("Player Career Chess Teams", root, font, "", 23, new Vector2(.24f, .829f), new Vector2(.76f, .878f));
             teams.supportRichText = false;
             teams.resizeTextForBestFit = true;
@@ -247,11 +251,14 @@ namespace ESportsClub.Club
                 hit.raycastTarget = true;
                 if (hit.color.a < .01f)
                     hit.color = new Color(1f, 1f, 1f, .012f);
-                var label = item.Find("Text_NAME")?.GetComponent<Text>() ??
-                    Label(name + " Label", item, font, caption, 17, new Vector2(-.2f, -.43f), new Vector2(1.2f, -.04f));
-                label.gameObject.SetActive(true);
-                label.text = caption;
-                label.raycastTarget = false;
+                // Wait and undo use the original icons above the command bar.
+                if (item.Find("Text_NAME") is { } text)
+                {
+                    var label = text.GetComponent<Text>();
+                    label.gameObject.SetActive(true);
+                    label.text = caption;
+                    label.raycastTarget = false;
+                }
                 button.onClick.AddListener(update);
                 return button;
             }
@@ -259,12 +266,12 @@ namespace ESportsClub.Club
 
         internal bool IsVisible => root.gameObject.activeInHierarchy;
 
-        private void BindSkillHint(Button button, Selection skill)
+        private void BindHint(Button button, Action show)
         {
             var trigger = button.gameObject.AddComponent<EventTrigger>();
             var enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
             var exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
-            enter.callback.AddListener(_ => ShowSkillHint(skill));
+            enter.callback.AddListener(_ => show());
             exit.callback.AddListener(_ => ShowDetail(frame?.ActivePiece));
             trigger.triggers.Add(enter);
             trigger.triggers.Add(exit);
@@ -290,9 +297,14 @@ namespace ESportsClub.Club
             }
             else
                 text = AttackText(active.Participant.Combat);
+            ShowActionHint(text, skill == Selection.Talent);
+        }
+
+        private void ShowActionHint(string text, bool talentHint = false)
+        {
             displayedPiece = null;
             var panel = (RectTransform)detail.transform.parent;
-            panel.anchorMax = skill == Selection.Talent ? new Vector2(.31f, .56f) : new Vector2(.225f, .322f);
+            panel.anchorMax = talentHint ? new Vector2(.31f, .56f) : new Vector2(.225f, .322f);
             panel.anchoredPosition = Vector2.zero;
             panel.gameObject.SetActive(true);
             detail.text = text;

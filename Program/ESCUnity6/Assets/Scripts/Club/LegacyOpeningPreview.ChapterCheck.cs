@@ -269,6 +269,90 @@ namespace ESportsClub.Club
                         require(state.Node.id == "base:36" && state.TeamName == "New Five" &&
                             state.Logo == "teamlogo_8" && GetComponentsInChildren<Text>().Any(t =>
                             t.name == "Player Career Line" && t.text.Contains("New Five")), "Use the chosen team name and original logo.");
+                        for (int i = 0; i < 5; i++)
+                        {
+                            press(advance);
+                            yield return null;
+                        }
+                        require(state.FirstScrimTransition && state.Date == new DateTime(2017, 4, 9),
+                            "Enter free time directly after founding the team.");
+                        yield return new WaitForSecondsRealtime(.7f);
+                        foreach (var step in Capture("FreeTime")) yield return step;
+                        while (state.FirstScrimTransition) yield return null;
+                        foreach (var step in Capture("Scrim")) yield return step;
+                        require(state.Node.id == "evening:2" && state.Stamina == 90 && state.GameExperience(0) == 0 &&
+                            state.HeroUnderstanding(28) == 0 && state.LastTrainedHero == null,
+                            "A new career must reach practice without paying for an extra training session.");
+                        for (int i = 0; i < 4; i++)
+                        {
+                            if (i == 3)
+                                foreach (var step in Capture("ChooseOpponent")) yield return step;
+                            press(advance);
+                            yield return null;
+                        }
+                        foreach (var step in Capture("Opponent")) yield return step;
+                        require(state.Node.action == "PracticeOpponent" &&
+                            GetComponentsInChildren<Text>().Any(t => t.text == "Gaint"), "Show the first opponent.");
+                        press("Confirm Player Career Practice Opponent");
+                        foreach (var step in Capture("Lineup")) yield return step;
+                        require(state.Node.action == "PracticeLineup", "Open lineup from the first friendly.");
+                        int first = state.TeamMembers()[0], reserve = state.TeamMembers()[5];
+                        press("Swap Player Career Starter 0");
+                        foreach (var step in Capture("Swap")) yield return step;
+                        require(button("Choose Player Career Lineup Slot 0") == null &&
+                            Enumerable.Range(1, 5).All(slot => button("Choose Player Career Lineup Slot " + slot) != null),
+                            "Omit the selected player from the original five-row popup.");
+                        press("Choose Player Career Lineup Slot 5");
+                        yield return null;
+                        require(state.TeamMembers()[0] == reserve && state.TeamMembers()[5] == first, "Swap with the bench.");
+                        press("Confirm Player Career Practice Lineup");
+                        foreach (var step in Capture("Settings")) yield return step;
+                        press("Set Player Career Draft CustomAuto");
+                        yield return null;
+                        press("Reopen Player Career Lineup");
+                        yield return null;
+                        require(state.Node.action == "PracticeLineup" && state.TeamMembers()[0] == reserve,
+                            "The preparation tab must reopen the same lineup.");
+                        press("Open Player Career BP Settings");
+                        foreach (var step in Capture("Custom")) yield return step;
+                        require(state.Node.action == "PracticePreferences" && state.PreferredDraftMode.ToString() == "CustomAuto",
+                            "Switch tabs without dropping the chosen draft mode.");
+                        press("Edit Player Career Ban Priorities");
+                        foreach (var step in Capture("BanPool")) yield return step;
+                        press("Select Player Career Draft Hero 1");
+                        press("Select Player Career Draft Hero 2");
+                        press("Select Player Career Draft Hero 3");
+                        press("Remove Player Career Draft Priority 1");
+                        foreach (var step in Capture("Bans")) yield return step;
+                        press("Confirm Player Career Hero Priorities");
+                        yield return null;
+                        press("Edit Player Career Ban Priorities");
+                        yield return null;
+                        foreach (int id in new[] { 2, 4, 5, 6, 7 })
+                            press("Select Player Career Draft Hero " + id);
+                        require(button("Remove Player Career Draft Priority 5").IsInteractable() &&
+                            button("Remove Player Career Draft Priority 6") == null, "Use six priority slots.");
+                        press("Cancel Player Career Hero Priorities");
+                        yield return null;
+                        require(state.PracticeBans.SequenceEqual(new[] { 1, 3 }), "Cancel must discard edits.");
+                        press("Edit Player Career Pick Priorities 0");
+                        yield return null;
+                        press("Select Player Career Draft Hero 4");
+                        press("Select Player Career Draft Hero 5");
+                        foreach (var step in Capture("Picks")) yield return step;
+                        press("Confirm Player Career Hero Priorities");
+                        yield return null;
+                        press("Reopen Player Career Lineup");
+                        yield return null;
+                        press("Open Player Career BP Settings");
+                        foreach (var step in Capture("SavedDraft")) yield return step;
+                        var savedDraft = LegacyPlayerCareerStore.Discover(root).Single(entry =>
+                            entry.Store.FileName == state.SaveFileName);
+                        var restored = new LegacyPlayerCareer(savedDraft.Store, savedDraft.Store.Load());
+                        require(restored.Node.action == "PracticePreferences" && restored.TeamMembers()[0] == reserve &&
+                            restored.PracticeBans.SequenceEqual(new[] { 1, 3 }) &&
+                            restored.PracticePicks(reserve).SequenceEqual(new[] { 4, 5 }),
+                            "Load the swapped lineup and both ordered lists after returning from preparation.");
                     }
                 }
             }

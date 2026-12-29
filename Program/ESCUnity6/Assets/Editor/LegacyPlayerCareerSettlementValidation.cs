@@ -29,10 +29,39 @@ namespace ESportsClub.Editor
                 Button Button(string name) => host.GetComponentsInChildren<Button>().Single(button => button.name == name);
                 bool Visible(string name) => host.GetComponentsInChildren<RectTransform>().Any(item => item.name == name);
                 string path = Path.Combine(directory, "legacy-player-career." + Guid.NewGuid().ToString("N") + ".json");
-                File.WriteAllText(path, LegacyCareerPracticeMatchValidation.PracticeFixture(1, playerBenched: false));
+                File.WriteAllText(path, LegacyCareerPracticeMatchValidation.PracticeFixture(1, false, releasedOpening: true));
                 InvokeRegionalCup(host, "EnableCareerMenu", directory);
                 InvokeRegionalCup(host, "OpenPlayerCareer");
                 object view = ReadRegionalCup(host, "playerCareer");
+                Button("Continue Player Career").onClick.Invoke();
+                InvokeRegionalCup(view, "AdvancePracticeMatch", 4f);
+                var releasedMatch = ReadRegionalCup(view, "practiceMatch");
+                Require(releasedMatch != null, "Resume the released Gaint match without prior training.");
+                LegacyCareerPracticeMatchValidation.ResolveMatch(releasedMatch);
+                InvokeRegionalCup(view, "AdvancePracticeMatch", 2f);
+                Button("Confirm Player Career Match Result").onClick.Invoke();
+                object Active() => ReadRegionalCup(view, "career");
+                string Stage() => (string)ReadRegionalCup(ReadRegionalCup(Active(), "Node"), "id");
+                int Cash() => (int)ReadRegionalCup(Active(), "Money");
+                int Xp() => (int)InvokeRegionalCup(Active(), "GameExperience", 0);
+                int paid = Cash(), gained = Xp();
+                Require(Stage() == "morning3:review:2" && (DateTime)ReadRegionalCup(Active(), "Date") == new DateTime(2017, 4, 9),
+                    "The released coach summary must precede the next day.");
+                Button("Advance Player Career Story").onClick.Invoke();
+                InvokeRegionalCup(view, "Show");
+                Button("Continue Player Career").onClick.Invoke();
+                Require(Stage() == "morning3:review:4" && Cash() == paid && Xp() == gained,
+                    "Resuming the coach's dismissal cannot repeat match rewards.");
+                Button("Advance Player Career Story").onClick.Invoke();
+                InvokeRegionalCup(view, "AdvancePracticeMatch", 10f);
+                Require(Stage() == "morning3:coach:2" && (DateTime)ReadRegionalCup(Active(), "Date") == new DateTime(2017, 4, 10),
+                    "The first morning briefing must follow the calendar.");
+                for (int i = 0; i < 5; i++) Button("Advance Player Career Story").onClick.Invoke();
+                Require(Stage() == "morning3:plan" && Cash() == paid && Xp() == gained &&
+                    (int)ReadRegionalCup(Active(), "Stamina") == 90, "Reach the first real training plan with full stamina.");
+                Debug.Log("Released April 9 friendly and April 10 briefing passed.");
+                File.WriteAllText(path, LegacyCareerPracticeMatchValidation.PracticeFixture(1, playerBenched: false));
+                InvokeRegionalCup(view, "Show");
                 Button("Continue Player Career").onClick.Invoke();
                 InvokeRegionalCup(view, "AdvancePracticeMatch", 4f);
                 var match = ReadRegionalCup(view, "practiceMatch");

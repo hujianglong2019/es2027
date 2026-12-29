@@ -306,7 +306,7 @@ namespace ESportsClub.Club
                     yield return null;
                     continue;
                 }
-                if (node.action == "CareerCalendarTransition")
+                if (career.FirstScrimTransition || node.action == "CareerCalendarTransition")
                 {
                     // Advance the same animation clock in larger steps. A2 checks both clips in real time.
                     playerCareer.AdvancePracticeMatch(.25f);

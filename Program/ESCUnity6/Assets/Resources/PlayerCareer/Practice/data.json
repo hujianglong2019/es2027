@@ -396,7 +396,7 @@
     },
     {
       "id": "evening:8",
-      "text": "选择一只战队作为训练对手。",
+      "text": "选一支战队作为训练赛对手。",
       "next": [
         "practice:opponent"
       ]
@@ -467,6 +467,45 @@
     {
       "id": "morning3:transition",
       "action": "PracticeNextMorning",
+      "next": [
+        "morning3:start00"
+      ]
+    },
+    {
+      "id": "morning3:review:2",
+      "actor": 16,
+      "text": "嗯，打得还不错。我们再多练习几局。",
+      "next": [
+        "morning3:review:4"
+      ]
+    },
+    {
+      "id": "morning3:review:4",
+      "text": "又继续训练了一会儿，之后所有人都上楼休息了。",
+      "next": [
+        "morning3:transition"
+      ]
+    },
+    {
+      "id": "morning3:coach:2",
+      "actor": 16,
+      "text": "大家都起来了吗？",
+      "next": [
+        "morning3:coach:4"
+      ]
+    },
+    {
+      "id": "morning3:coach:4",
+      "actor": 16,
+      "text": "接下来我们要开始正式训练了！",
+      "next": [
+        "morning3:coach:6"
+      ]
+    },
+    {
+      "id": "morning3:coach:6",
+      "actor": 16,
+      "text": "战队资格赛就要开始了，希望大家都不要松懈！",
       "next": [
         "morning3:start00"
       ]

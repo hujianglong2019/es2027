@@ -12,26 +12,28 @@ using Player = ESportsClub.Club.LegacyPlayerCareer.PracticePlayer;
 
 namespace ESportsClub.Club
 {
-    internal sealed class LegacyPlayerCareerPracticeView
+    internal sealed partial class LegacyPlayerCareerPracticeView
     {
         private readonly string[] Positions = English
             ? new[] { "Top", "Jungler", "Mid", "ADC", "Support", "Reserve" }
             : new[] { "上单", "打野", "中单", "射手", "辅助", "替补" };
         private readonly LegacyPlayerCareer.PracticeDefinition rules = LegacyPlayerCareer.Practice;
-        private readonly RectTransform opponent, overview, preferences, swapPanel, heroPicker;
+        private readonly RectTransform opponent, overview, preferences, swapPanel;
         private readonly Transform[] starters, rivals, preferenceRows, banSlots;
         private readonly Button[] replacementChoices, draftModes, pickButtons;
         private readonly Text[] replacementLabels;
         private readonly Button bansButton;
-        private readonly Text reserve, preferenceCopy, priority, pickerTitle, overviewBack, preferencesBack;
+        private readonly Text reserve, preferenceCopy, overviewBack, preferencesBack;
         private readonly Transform preferenceCover;
         private readonly Dictionary<int, Sprite> portraits, heroArt;
-        private readonly List<int> pendingHeroes = new();
+        private readonly Action<Func<bool>> progress;
+        private LegacyPlayerCareerTrainingHeroes heroPicker;
         private LegacyPlayerCareer career;
-        private int targetSlot, targetMember;
+        private int targetSlot;
 
         internal LegacyPlayerCareerPracticeView(Transform parent, Font font, Action<Func<bool>> act, Action close)
         {
+            progress = act;
             portraits = rules.squad.Concat(rules.opponents).ToDictionary(player => player.id,
                 player => Resources.Load<Sprite>(player.portrait));
             heroArt = LegacyPlayerCareer.Training.heroes.ToDictionary(hero => hero.id, hero => Resources.Load<Sprite>(hero.portrait));
@@ -61,7 +63,10 @@ namespace ESportsClub.Club
             matchButton.GetComponentInChildren<Text>(true).text = Localize("确定", "Confirm");
             matchButton.onClick.AddListener(() => act(() => career.SelectPracticeOpponent(rules.id)));
 
-            overview = Load("overview", parent);
+            frame = (RectTransform)LegacyOpeningCareerMenu.Instantiate("PlayerCareer/Practice/pre_match",
+                parent, "Original Career Pre-Match", font).transform;
+            overview = Load("overview", frame);
+            BindFrame(act);
             TextAt(overview, "Middle/VS/Score1").text = "0";
             TextAt(overview, "Middle/VS/Score2").text = "0";
             TextAt(overview, "Middle/VS/Changci").text = Localize("第1场", "Game 1");
@@ -79,29 +84,16 @@ namespace ESportsClub.Club
                 starters[index].GetComponent<Button>().onClick.AddListener(() => OpenSwap(slot));
                 rivals[index].GetComponent<Button>().interactable = false;
             }
-            reserve = Label("Player Career Practice Reserve", overview, font, "", 23, new Vector2(.06f, .049f),
-                new Vector2(.34f, .113f), TextAnchor.MiddleLeft);
-            AddButton("Confirm Player Career Practice Lineup", overview, font, Localize("继续", "Continue"), new Vector2(.78f, .043f),
-                new Vector2(.94f, .113f), () => act(() => career.ConfirmPracticeLineup()));
-            overviewBack = AddButton("Return from Player Career Practice Overview", overview, font, Localize("主菜单", "Main Menu"), new Vector2(.65f, .043f),
-                new Vector2(.76f, .113f), close.Invoke).GetComponentInChildren<Text>();
-            swapPanel = Rect("Player Career Practice Lineup Swap", overview, new Vector2(.31f, .20f), new Vector2(.69f, .80f));
-            Surface(swapPanel);
-            Label("Swap Career Player Heading", swapPanel, font, Localize("交换队员位置", "Swap players"), 30, new Vector2(.08f, .88f), new Vector2(.92f, .98f));
+            reserve = Label("Player Career Practice Reserve", overview, font, "", 19,
+                new Vector2(.204f, .02f), new Vector2(.48f, .075f), TextAnchor.MiddleLeft);
+            overviewBack = Back(overview, "Return from Player Career Practice Overview", font, close);
+            swapPanel = (RectTransform)LegacyOpeningCareerMenu.Instantiate("PlayerCareer/Practice/player_select",
+                overview, "Player Career Lineup Swap", font).transform;
             replacementChoices = new Button[6];
             replacementLabels = new Text[6];
-            for (int index = 0; index < replacementChoices.Length; index++)
-            {
-                int slot = index;
-                float top = .87f - index * .119f;
-                replacementChoices[index] = AddButton($"Choose Player Career Lineup Slot {slot}", swapPanel, font, "",
-                    new Vector2(.08f, top - .096f), new Vector2(.92f, top), () => act(() => career.SwapPracticeLineup(targetSlot, slot)));
-                replacementLabels[index] = replacementChoices[index].GetComponentInChildren<Text>();
-            }
-            AddButton("Cancel Player Career Lineup Swap", swapPanel, font, Localize("返回", "Back"), new Vector2(.34f, .037f), new Vector2(.66f, .134f),
-                () => swapPanel.gameObject.SetActive(false));
+            BindSwapPicker(act);
 
-            preferences = Load("preferences", parent);
+            preferences = Load("preferences", frame);
             TextAt(preferences, "Top/Text").text = Localize("禁用&选用设置", "Pick and ban settings");
             TextAt(preferences, "Mid/Ban/Bg/Text").text = Localize("禁用", "Bans");
             TextAt(preferences, "Mid/Pick/Bg/Text").text = Localize("选用", "Picks");
@@ -141,41 +133,7 @@ namespace ESportsClub.Club
                 button.onClick.AddListener(() => OpenHeroPicker(career.TeamMembers()[slot]));
                 pickButtons[index] = button;
             }
-            AddButton("Proceed to Player Career Draft Tutorial", preferences, font, Localize("下一步", "Next"), new Vector2(.78f, .043f),
-                new Vector2(.94f, .113f), () => act(() => career.EnterPracticeTutorial()));
-            preferencesBack = AddButton("Return from Player Career Draft Preferences", preferences, font, Localize("主菜单", "Main Menu"), new Vector2(.65f, .043f),
-                new Vector2(.76f, .113f), close.Invoke).GetComponentInChildren<Text>();
-
-            heroPicker = Rect("Player Career Practice Hero Priorities", preferences, new Vector2(.065f, .05f), new Vector2(.935f, .95f));
-            Surface(heroPicker);
-            pickerTitle = Label("Player Career Practice Priority Heading", heroPicker, font, "", 27,
-                new Vector2(.06f, .86f), new Vector2(.94f, .95f), TextAnchor.MiddleLeft);
-            var pool = Rect("Player Career Practice Hero Pool", heroPicker, new Vector2(.05f, .23f), new Vector2(.95f, .84f));
-            const int columns = 10, rows = 3;
-            for (int index = 0; index < LegacyPlayerCareer.Training.heroes.Length; index++)
-            {
-                var hero = LegacyPlayerCareer.Training.heroes[index];
-                float x = (index % columns) / (float)columns;
-                float y = 1f - (index / columns + 1f) / rows;
-                var button = AddButton($"Select Player Career Draft Hero {hero.id}", pool, font, hero.DisplayName,
-                    new Vector2(x + .004f, y + .012f), new Vector2(x + .096f, y + .32f), () => ToggleHero(hero.id));
-                var label = (RectTransform)button.GetComponentInChildren<Text>().transform;
-                label.anchorMin = Vector2.zero;
-                label.anchorMax = new Vector2(1, .3f);
-                label.offsetMin = label.offsetMax = Vector2.zero;
-                label.GetComponent<Text>().resizeTextForBestFit = true;
-                var icon = Rect("Original Career Hero Portrait", button.transform, new Vector2(.11f, .32f), new Vector2(.89f, .96f));
-                var image = icon.gameObject.AddComponent<Image>();
-                image.sprite = heroArt[hero.id];
-                image.preserveAspect = true;
-                image.raycastTarget = false;
-            }
-            priority = Label("Player Career Hero Priority Order", heroPicker, font, "", 20,
-                new Vector2(.06f, .145f), new Vector2(.94f, .22f), TextAnchor.MiddleLeft);
-            AddButton("Confirm Player Career Hero Priorities", heroPicker, font, Localize("确定", "Confirm"), new Vector2(.74f, .038f), new Vector2(.94f, .13f),
-                () => act(() => targetMember == -1 ? career.SavePracticeBans(pendingHeroes) : career.SavePracticePicks(targetMember, pendingHeroes)));
-            AddButton("Cancel Player Career Hero Priorities", heroPicker, font, Localize("返回", "Back"), new Vector2(.53f, .038f), new Vector2(.72f, .13f),
-                () => heroPicker.gameObject.SetActive(false));
+            preferencesBack = Back(preferences, "Return from Player Career Draft Preferences", font, close);
 
             Hide();
         }
@@ -183,14 +141,17 @@ namespace ESportsClub.Club
         internal void Release()
         {
             Hide();
-            foreach (var panel in new[] { opponent, overview, preferences })
-                Object.Destroy(panel.gameObject);
+            Object.Destroy(frame.gameObject);
+            Object.Destroy(opponent.gameObject);
         }
 
         internal void Hide()
         {
-            foreach (var panel in new[] { opponent, overview, preferences })
-                panel.gameObject.SetActive(false);
+            heroPicker?.Hide();
+            opponent.gameObject.SetActive(false);
+            frame.gameObject.SetActive(false);
+            overview.gameObject.SetActive(false);
+            preferences.gameObject.SetActive(false);
         }
 
         internal void Show(LegacyPlayerCareer currentCareer)
@@ -203,15 +164,18 @@ namespace ESportsClub.Club
             switch (career.Node.action)
             {
                 case "PracticeOpponent":
+                    opponent.Find("Times").gameObject.SetActive(!career.UsesOpeningSchedule);
                     opponent.gameObject.SetActive(true);
                     break;
                 case "PracticeLineup":
                     RefreshLineup();
                     overview.gameObject.SetActive(true);
+                    ShowFrame(false);
                     break;
                 case "PracticePreferences":
                     RefreshPreferences();
                     preferences.gameObject.SetActive(true);
+                    ShowFrame(true);
                     break;
 
             }
@@ -219,8 +183,9 @@ namespace ESportsClub.Club
 
         private void RefreshLineup()
         {
+            swapCover.gameObject.SetActive(false);
             swapPanel.gameObject.SetActive(false);
-            TextAt(overview, "Middle/VS/Date").text = career.Date.ToString("yyyy/MM/dd");
+            TextAt(overview, "Middle/VS/Date").text = LegacyTitleGameSettings.FormatDate(career.Date);
             TextAt(overview, "Middle/Team1/Team/Text").text = career.TeamName;
             overview.Find("Middle/Team1/Team").GetComponent<Image>().sprite = Resources.Load<Sprite>("PlayerCareer/" + career.Logo);
             var opponentTeam = career.ActivePracticeOpponent;
@@ -238,19 +203,35 @@ namespace ESportsClub.Club
 
         private void OpenSwap(int slot)
         {
+            guide.gameObject.SetActive(false);
             targetSlot = slot;
+            var members = career.TeamMembers();
             for (int i = 0; i < replacementChoices.Length; i++)
             {
-                replacementChoices[i].interactable = i != slot;
-                replacementLabels[i].text = $"{Positions[i]}   {Name(career.TeamMembers()[i])}";
+                var choice = replacementChoices[i];
+                choice.gameObject.SetActive(i != slot);
+                if (i == slot)
+                    continue;
+                var member = career.PracticeMember(members[i]);
+                replacementLabels[i].text = Name(member.id);
+                var role = member.id == 0 ? career.PlayerRole.position : member.position;
+                TextAt(choice.transform, "Position/Text").text = Positions[role];
+                choice.transform.Find("Role").GetComponent<Image>().sprite = portraits[member.id];
             }
+            swapCover.SetAsLastSibling();
+            swapCover.gameObject.SetActive(true);
             swapPanel.SetAsLastSibling();
             swapPanel.gameObject.SetActive(true);
+            var local = overview.InverseTransformPoint(starters[slot].position);
+            var point = local - (Vector3)overview.rect.min;
+            swapPanel.anchoredPosition = new Vector2(112, Mathf.Clamp(point.y - overview.rect.height + 44, -630, -140));
+            Canvas.ForceUpdateCanvases();
+            swapPanel.GetComponent<ScrollRect>().verticalNormalizedPosition = 1;
+            guide.gameObject.SetActive(false);
         }
 
         private void RefreshPreferences()
         {
-            heroPicker.gameObject.SetActive(false);
             var mode = career.PreferredDraftMode;
             preferenceCopy.text = !English ? rules.preferenceNotes[(int)mode] : mode switch
             {
@@ -276,25 +257,12 @@ namespace ESportsClub.Club
 
         private void OpenHeroPicker(int member)
         {
-            targetMember = member;
-            pendingHeroes.Clear();
-            pendingHeroes.AddRange(member == -1 ? career.PracticeBans : career.PracticePicks(member));
-            pickerTitle.text = member == -1 ? Localize("设置禁用优先级", "Ban priorities") : Localize($"{Name(member)} 的选用优先级", $"Pick priorities for {Name(member)}");
-            UpdatePriority();
-            heroPicker.SetAsLastSibling();
-            heroPicker.gameObject.SetActive(true);
+            guide.gameObject.SetActive(false);
+            heroPicker ??= new LegacyPlayerCareerTrainingHeroes(frame, preferenceCopy.font, progress, draft: true);
+            heroPicker.ShowDraft(career, member);
         }
 
-        private void ToggleHero(int id)
-        {
-            if (!pendingHeroes.Remove(id) && pendingHeroes.Count < 6)
-                pendingHeroes.Add(id);
-            UpdatePriority();
-        }
-
-        private void UpdatePriority() => priority.text = $"{pendingHeroes.Count} / 6   " + string.Join("  →  ",
-            pendingHeroes.Select(id => LegacyPlayerCareer.Training.heroes.Single(hero => hero.id == id).DisplayName));
-
+        internal void UpdateShortcuts() => heroPicker?.UpdateShortcuts();
         private void RenderPriorityIcons(IReadOnlyList<Transform> slots, IReadOnlyList<int> choices)
         {
             for (int index = 0; index < slots.Count; index++)
@@ -341,10 +309,14 @@ namespace ESportsClub.Club
             return result;
         }
 
-        private static void Surface(RectTransform panel) =>
-            panel.gameObject.AddComponent<Image>().color = new Color(.07f, .13f, .20f);
-
-        private static Text TextAt(Transform root, string path) => root.Find(path).GetComponent<Text>();
+        private static Text TextAt(Transform root, string path)
+        {
+            var label = root.Find(path).GetComponent<Text>();
+            if (path is "Mid/Ban/Bg/Text" or "Mid/Pick/Bg/Text" or
+                "Bg/Title" or "Position/Text" or "Level" or "Middle/VS/Changci" or "Middle/VS/BO")
+                LegacyTitleGameSettings.FitCaption(label);
+            return label;
+        }
 
         private static RectTransform Load(string name, Transform parent) =>
             (RectTransform)Object.Instantiate(Resources.Load<GameObject>("PlayerCareer/Practice/" + name), parent, false).transform;

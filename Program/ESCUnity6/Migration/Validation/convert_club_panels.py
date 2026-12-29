@@ -181,6 +181,7 @@ def main():
     parser.add_argument("assets", type=Path)
     parser.add_argument("--write", action="store_true")
     group = parser.add_mutually_exclusive_group()
+    group.add_argument("--career-prematch", action="store_true", help="Restore the first friendly frame and player selector")
     group.add_argument("--hero-pool", action="store_true", help="Extract the original member portrait, title and knowledge row")
     group.add_argument("--markets", action="store_true", help="Only extract the two original transfer market views")
     group.add_argument("--negotiation", action="store_true", help="Extract player negotiation and the side profile")
@@ -191,11 +192,12 @@ def main():
     group.add_argument("--cup-mail", action="store_true", help="Only extract original cup mail screens")
     args = parser.parse_args()
     app = Path(__file__).resolve().parents[2]
-    dest = app / "Assets/Resources/UI/Club"
+    dest = app / ("Assets/Resources/PlayerCareer/Practice" if args.career_prematch else "Assets/Resources/UI/Club")
     with (app / "Migration/ArtAssetIndex.csv").open(encoding="utf-8-sig", newline="") as fp:
         index = {row["file_name"]: row for row in csv.DictReader(fp) if row["kind"] == "prefab"}
     converted = cup_mail(args.assets, index, dest) if args.cup_mail else {}
-    panels = ({"UIMemberHeroPool": "moba_pool_header"} if args.hero_pool else
+    panels = ({"UICareerPreMatch": "pre_match", "UICareerPlayerSelect": "player_select"} if args.career_prematch else
+              {"UIMemberHeroPool": "moba_pool_header"} if args.hero_pool else
               {"UICompetitionDetail": "league_competition"} if args.league else
               {"UIMobaSimBattle": "moba_battle_overall"} if args.moba_battle_stars else
               {"UIMobaGameEndResult": "moba_scoreboard"} if args.moba_score else
@@ -208,6 +210,9 @@ def main():
         if sha256(data).hexdigest() != row["sha256"].lower():
             raise ValueError(f"Unexpected original revision of {name}")
         source_text = data.decode("utf-8-sig").replace("\r\n", "\n")
+        if args.career_prematch:
+            # The original career prefabs mix two Unity UI assembly references.
+            source_text = source_text.replace("f70555f144d8491a825f0804e09c671c", "f5f67c52d1564df4a8936ccd202a3bd8")
         if args.hero_pool:
             # The common picker already supplies the filter, grid and skill components.
             converted[dest / "moba_pool_header.prefab"] = convert(source_text, omit=(

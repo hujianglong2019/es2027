@@ -57,6 +57,8 @@ namespace ESportsClub.Club
         internal struct Checkpoint
         {
             public int version, chapter, position, rosterVersion, starterTalentVersion, teamPressureVersion;
+            // Zero keeps the extra tutorial and its receipts in saves made by earlier previews.
+            public int openingSchedule;
             public bool releaseSave;
             public string node, name, nickname, team, logo, originalCopyId;
             public ImportedStory imported;
@@ -90,7 +92,12 @@ namespace ESportsClub.Club
             Resources.Load<TextAsset>("PlayerCareer/opening").text);
         internal StoryNode Node => SettlementAllocationNode(story[current.node]);
         internal bool InIntroduction => current.node.StartsWith("invite:", StringComparison.Ordinal) ||
-            current.node.StartsWith("base:", StringComparison.Ordinal);
+            current.node.StartsWith("base:", StringComparison.Ordinal) ||
+            current.node is "evening:2" or "evening:4" or "evening:6" or "evening:8" ||
+            UsesOpeningSchedule && current.node.StartsWith("morning3:", StringComparison.Ordinal) &&
+                string.IsNullOrEmpty(Node.action) && !string.IsNullOrEmpty(Node.text);
+        internal bool UsesOpeningSchedule => current.openingSchedule == 1;
+        internal bool FirstScrimTransition => UsesOpeningSchedule && current.node == "openingComplete";
         internal string IntroductionText(string id) => story[id].text;
         internal DateTime Date => CareerDateFor(current);
         internal ThirdEveningGoal ActiveLadderGoal => NextThirdEveningLadderGoal(current.thirdEvening);
@@ -122,13 +129,15 @@ namespace ESportsClub.Club
             current = continuation ?? new Checkpoint
             {
                 version = 1, rosterVersion = ReleaseRoster, starterTalentVersion = 1, teamPressureVersion = 2,
-                chapter = Original.id, node = Original.startNode
+                chapter = Original.id, node = Original.startNode, openingSchedule = 1
             };
             if (continuation.HasValue && !CanResume(current))
                 throw new InvalidDataException("Invalid player career checkpoint.");
         }
 
         internal static DateTime DateFor(string node) =>
+            // The result is settled before the coach dismisses the team on April 9.
+            IsFirstScrimReview(node) ? Original.Starts.AddDays(1) :
             IsThirdDay(node) ? Original.Starts.AddDays(2) :
             node.StartsWith("base:", StringComparison.Ordinal) || node == "openingComplete" || IsAfternoon(node) || IsEvening(node) ?
                 Original.Starts.AddDays(1) : Original.Starts;
@@ -141,6 +150,8 @@ namespace ESportsClub.Club
             string evening = LegacyTitleGameSettings.Localize("晚上", "Evening");
             if (IsOuting(node) && OutingNodesById.Value.TryGetValue(node, out var outing))
                 return outing.Evening ? evening : noon;
+            if (IsFirstScrimReview(node))
+                return LegacyTitleGameSettings.Localize("自由时间", "Free time");
             if (day == Original.Starts || IsEvening(node) || IsCalendarEvening(node))
                 return evening;
             if (IsAfternoon(node) || IsCalendarBedroom(node) || IsMealReceipt(node) ||
@@ -151,7 +162,7 @@ namespace ESportsClub.Club
 
         internal static bool CanResume(Checkpoint save)
         {
-            if (save.version != 1 || save.rosterVersion is not (0 or ReleaseRoster) ||
+            if (save.version != 1 || save.openingSchedule is not (0 or 1) || save.rosterVersion is not (0 or ReleaseRoster) ||
                 save.starterTalentVersion is not (0 or 1) || save.teamPressureVersion is not (0 or 1 or 2) ||
                 save.chapter != Original.id || !ValidName(save.name) || !ValidName(save.nickname) ||
                 (uint)save.position >= Original.roles.Length || !ValidImportedStory(save) || !ValidFreeTimeScene(save) ||
@@ -243,6 +254,8 @@ namespace ESportsClub.Club
                 "PracticeResult" or "PracticeNextMorning" or "PracticeNextNoon" or "PracticeNextEvening" or
                 "CareerCalendarTransition" or "QualifierEndingOptions" or "QualifierAllocatePoints")
                 return false;
+            if (FirstScrimTransition)
+                return ContinueThirdDayTransition();
             if (node.next[choice] == QualifierLineup)
                 return BeginQualifier();
             if (node.next[choice] == "qualifier:win:next")

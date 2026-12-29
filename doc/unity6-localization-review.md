@@ -2073,3 +2073,9 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 - 纠正标题的“游戏组模”为“游戏模组”。模组和联机保留原位禁用，显示“本版本未开放”或 Unavailable in this build。原来的副标题在 720p 会被裁掉，此处没有开放相关服务。
 - 英雄池装备需求改用 Item needs，避免较长的 Gold Requirement 换行压到下一栏。长英雄名与经验值分离，教练薪资与到期日分别占一行。
 - [实测范围和已知问题](unity6-manager-roster.md)。游戏标题实测中文返回，经营界面中英各两档，未宣称所有界面通过。
+
+## L073　首次训练赛、战棋操作（12 月 29 日）
+
+- 校对教练复盘、次晨说明和首次训练对手提示，中文用“一支战队”。英文按实际步骤引导，不沿用旧版英文中残留的中文。Free time 与日期分别按实宽排列。
+- Bans、Picks 标题适配 1080p 的英文行高。英雄熟练度按实际选手显示，Amateur、Pro 等用已有等级名称。待机和撤销改为图标悬停提示，保留无可撤销移动的说明。
+- [第一章赛前实测](unity6-career-first-scrim.md)。开局与后续正式禁选分开统计。

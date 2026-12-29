@@ -259,6 +259,9 @@ namespace ESportsClub.Club
 
         private static bool ValidTraining(Checkpoint save)
         {
+            if (save.openingSchedule == 0 && (IsFirstScrimReview(save.node) ||
+                save.node.StartsWith("morning3:coach:", StringComparison.Ordinal)))
+                return false;
             if (ImportDay(save) > 0)
                 return save.morningTraining.Equals(default(TrainingProgress)) &&
                     save.training.Equals(default(TrainingProgress)) && save.researchStep == 0;
@@ -266,6 +269,12 @@ namespace ESportsClub.Club
                 return false;
 
             var progress = save.training;
+            // ScheduleDay_StoryStart_001 goes directly from founding to a friendly.
+            // Only the third morning can have a basic training receipt on this route.
+            if (save.openingSchedule == 1)
+                return progress.Equals(default(TrainingProgress)) && save.researchStep == 0 &&
+                    !save.node.StartsWith("training:", StringComparison.Ordinal) &&
+                    !save.node.StartsWith("midday:", StringComparison.Ordinal) && save.node != "afternoonComplete";
             if (save.node is "training:hero")
                 return progress.plan == Training.plan.id && progress.hero == 0 && !progress.charged && !progress.settled && save.researchStep == 0;
             if (save.node is "training:start02" or "training:start03" or "training:end01" or "training:end02")

@@ -126,7 +126,9 @@ namespace ESportsClub.Club
 
             timePanel.transform.Find("Bg").GetComponent<Image>().color =
                 newDay ? new Color32(40, 95, 108, 255) : evening ? new Color32(44, 38, 72, 255) : new Color32(108, 75, 40, 255);
-            ((RectTransform)timePanel.transform.Find("Content")).anchoredPosition = new Vector2(newDay ? -15 : evening ? 800 : 334, 187);
+            // The source strip uses a 20 px gap. Size localized labels before laying out both rules.
+            var strip = (RectTransform)timePanel.transform.Find("Content");
+            strip.anchoredPosition = new Vector2(newDay ? -15 : evening ? 800 : 334, 187);
             calendarSound = screen.AddComponent<AudioSource>();
             calendarSound.playOnAwake = false;
             calendarSound.volume = LegacyTitleSettingsView.EffectVolume;
@@ -134,12 +136,10 @@ namespace ESportsClub.Club
                 PlayCalendarCue("calendar_turn");
             var dateLabel = TextAt(timePanel.transform, "Content/Date");
             dateLabel.text = LegacyTitleGameSettings.Localize($"{state.Date.Month}月{state.Date.Day}日", LegacyTitleGameSettings.FormatShortDate(state.Date));
-            // Keep the original evening offset clear of the larger Chinese time label in the Unity 6 font.
-            if (evening)
-                dateLabel.rectTransform.anchoredPosition += Vector2.up * 32f;
-            TextAt(timePanel.transform, "Content/Text").text = newDay ? LegacyTitleGameSettings.Localize("上午", "Morning") :
+            TextAt(timePanel.transform, "Content/Text").text = state.FirstScrimTransition ?
+                LegacyTitleGameSettings.Localize("自由时间", "Free time") : newDay ? LegacyTitleGameSettings.Localize("上午", "Morning") :
                 evening ? LegacyTitleGameSettings.Localize("晚上", "Evening") : LegacyTitleGameSettings.Localize("中午", "Noon");
-            timePanel.transform.Find("Bg/Moon").gameObject.SetActive(evening);
+            timePanel.transform.Find("Bg/Moon").gameObject.SetActive(!newDay);
             timePanel.transform.Find("Bg/Sun").gameObject.SetActive(!evening);
             Tick(0f);
         }
@@ -183,6 +183,7 @@ namespace ESportsClub.Club
             {
                 dayPanel.SetActive(false);
                 timePanel.SetActive(true);
+                LayoutTimeStrip();
                 timeStarted = true;
                 PlayCalendarCue("calendar_time_in");
             }
@@ -200,6 +201,23 @@ namespace ESportsClub.Club
             }
         }
 
+        private void LayoutTimeStrip()
+        {
+            var strip = (RectTransform)timePanel.transform.Find("Content");
+            float width = 0;
+            foreach (RectTransform item in strip)
+            {
+                if (item.TryGetComponent<Text>(out var label))
+                {
+                    if (item.TryGetComponent<ContentSizeFitter>(out var fitter))
+                        fitter.enabled = false;
+                    item.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, Mathf.Ceil(label.preferredWidth));
+                }
+                item.anchoredPosition = new Vector2(width + item.pivot.x * item.rect.width, item.anchoredPosition.y);
+                width += item.rect.width + 20;
+            }
+            strip.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width - 20);
+        }
         internal bool TryConfirm()
         {
             if (transitionComplete)

@@ -131,7 +131,7 @@ namespace ESportsClub.Club
                             HasMayTrainingAward(save, save.calendar.dayOffset, 0) ? 1.8f : 1f);
                     return (save.node is "training:stamina" or "training:end03" && save.training.settled) ||
                         (save.node is "morning3:stamina" or "morning3:end03" && save.morningTraining.settled) ? Training.plan.exp : 0f;
-                case AllocationSource.OpeningMatch when save.node == "morning3:transition":
+                case AllocationSource.OpeningMatch when save.node is "morning3:transition" or "morning3:review:2":
                     return PracticeExperienceFor(Practice, save.practiceResult.Won, save.practice, 0,
                         id => OriginalMemberLevel(save, id));
                 case AllocationSource.FriendlyMatch when save.node == FriendlyCloseNode &&

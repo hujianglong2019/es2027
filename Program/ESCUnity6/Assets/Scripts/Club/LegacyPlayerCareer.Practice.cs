@@ -126,7 +126,21 @@ namespace ESportsClub.Club
             (lineup[first], lineup[second]) = (lineup[second], lineup[first]);
             var next = current;
             next.practice.lineup = lineup;
+            if (next.practice.picks != null)
+                next.practice.picks = next.practice.picks.Where(row => lineup.Take(5).Contains(row.member)).ToArray();
             Commit(next, Node.id);
+            return true;
+        }
+
+        internal bool ReopenPracticeLineup()
+        {
+            if (Node.action != "PracticePreferences")
+                return false;
+            var lineup = story.Values.FirstOrDefault(node => node.action == "PracticeLineup" &&
+                node.next is { Length: 1 } && node.next[0] == Node.id);
+            if (lineup == null)
+                return false;
+            Commit(current, lineup.id);
             return true;
         }
 
@@ -198,8 +212,7 @@ namespace ESportsClub.Club
                 !Enum.IsDefined(typeof(DraftMode), state.mode) || !ValidHeroes(state.bans ?? Array.Empty<int>()) ||
                 !ValidPracticeDraft(save.node, state) || !ValidPracticePreparation(save))
                 return false;
-            if (save.node is "practice:lineup" or "evening3:lineup" or QualifierLineup or AprilPrelimLineup or MayKnockoutLineup or MayAcGameLineup or JuneIBoxLineup or FinalLineup)
-                return state.mode == DraftMode.FullAuto && (state.bans?.Length ?? 0) == 0 && (state.picks?.Length ?? 0) == 0;
+            // Returning from BP preserves bans and picks belonging to the current starters.
             var picks = state.picks ?? Array.Empty<HeroPreferences>();
             return picks.Select(entry => entry.member).Distinct().Count() == picks.Length &&
                 picks.All(entry => state.lineup.Take(5).Contains(entry.member) && ValidHeroes(entry.heroes));

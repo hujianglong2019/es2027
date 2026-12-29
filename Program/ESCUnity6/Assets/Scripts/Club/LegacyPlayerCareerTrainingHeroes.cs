@@ -15,6 +15,11 @@ namespace ESportsClub.Club
         private readonly ScrollRect scroll;
         private readonly Dropdown filter, sort;
         private readonly Button confirm, back, inspect, remove;
+        private readonly bool draft;
+        private readonly List<int> priorities = new();
+        private readonly List<Button> slots = new();
+        private int draftMember;
+        private ScrollRect priorityScroll;
         private readonly List<int> visibleHeroes = new();
         private LegacyPlayerCareerHeroCatalogView details;
         private int preview;
@@ -25,14 +30,24 @@ namespace ESportsClub.Club
         private readonly Dictionary<int, Transform> categoryButtons = new();
         private readonly bool ladder;
         private readonly Text heading;
+        private readonly RectTransform draftLayer;
+        private readonly Text draftMoney, draftDate;
         private LegacyPlayerCareer career;
         private int chosen, category, returnedFrame;
 
         internal LegacyPlayerCareerTrainingHeroes(Transform parent, Font font, Action<Func<bool>> act,
-            Action<int> onLadderConfirmed = null, Action onLadderBack = null)
+            Action<int> onLadderConfirmed = null, Action onLadderBack = null, bool draft = false)
         {
             ladder = onLadderConfirmed != null;
-            string context = ladder ? "Ladder" : "Training";
+            this.draft = draft;
+            string context = draft ? "Draft" : ladder ? "Ladder" : "Training";
+            if (draft)
+            {
+                // Block both the previous screen and its input while a draft list or details are open.
+                draftLayer = LegacyOpeningScheduleView.Rect("Player Career Draft Overlay", parent, Vector2.zero, Vector2.one);
+                draftLayer.gameObject.AddComponent<Image>().color = Color.black;
+                parent = draftLayer;
+            }
             root = (RectTransform)Object.Instantiate(Resources.Load<GameObject>("PlayerCareer/Training/hero_select"), parent, false).transform;
             root.name = $"Original Player Career {context} Heroes";
             var panel = Object.Instantiate(Resources.Load<GameObject>("PlayerCareer/Training/hero_select_panel"), root, false).transform;
@@ -45,17 +60,24 @@ namespace ESportsClub.Club
             heading = panel.Find("Detail/Title").GetComponent<Text>();
             var buttons = root.Find("Buttons");
             inspect = Bind(buttons.Find("BtnDetail"), $"Inspect Player Career {context} Hero", () => Inspect(preview));
-            confirm = Bind(buttons.Find("BtnConfirm"), $"Confirm Player Career {context} Hero", () =>
+            confirm = Bind(buttons.Find("BtnConfirm"), draft ? "Confirm Player Career Hero Priorities" :
+                $"Confirm Player Career {context} Hero", () =>
             {
-                if (ladder)
+                if (draft)
+                    act(() => draftMember == -1 ? career.SavePracticeBans(priorities) :
+                        career.SavePracticePicks(draftMember, priorities));
+                else if (ladder)
                     onLadderConfirmed(chosen);
                 else
                     act(() => career.ChooseTrainingHero(chosen));
             });
-            back = Bind(buttons.Find("BtnBackToTrainPlan"), ladder ? "Return to Player Career Ladder Goals" : "Return to Player Career Training Plan",
+            back = Bind(buttons.Find("BtnBackToTrainPlan"), draft ? "Cancel Player Career Hero Priorities" :
+                ladder ? "Return to Player Career Ladder Goals" : "Return to Player Career Training Plan",
                 () =>
                 {
-                    if (ladder)
+                    if (draft)
+                        Hide();
+                    else if (ladder)
                         onLadderBack();
                     else
                         act(() => career.ReturnToTrainingPlan());
@@ -114,16 +136,77 @@ namespace ESportsClub.Club
 
             var slot = panel.Find("Detail/Scroll View/Viewport/Slots/Slot");
             slot.gameObject.SetActive(true);
-            remove = Bind(slot, $"Remove Player Career {context} Hero", () => Choose(0));
-            empty = slot.Find("Lock");
-            empty.GetComponent<Image>().sprite = Resources.LoadAll<Sprite>("PlayerCareer/CareerUI")
-                .Single(sprite => sprite.name == "icon_hero");
-            selected = slot.Find("Item");
-            foreach (var graphic in slot.GetComponentsInChildren<Graphic>(true))
-                graphic.raycastTarget = graphic == remove.targetGraphic;
+            if (draft)
+            {
+                priorityScroll = slot.GetComponentInParent<ScrollRect>(true);
+                for (int index = 0; index < 6; index++)
+                {
+                    int position = index;
+                    var item = index == 0 ? slot : Object.Instantiate(slot, slot.parent, false);
+                    slots.Add(BindSlot(item, $"Remove Player Career Draft Priority {position}", () =>
+                    {
+                        if (position < priorities.Count)
+                            Choose(priorities[position]);
+                    }));
+                }
+            }
+            else
+            {
+                remove = BindSlot(slot, $"Remove Player Career {context} Hero", () => Choose(0));
+                empty = slot.Find("Lock");
+                empty.GetComponent<Image>().sprite = Resources.LoadAll<Sprite>("PlayerCareer/CareerUI")
+                    .Single(sprite => sprite.name == "icon_hero");
+                selected = slot.Find("Item");
+            }
+            if (draft)
+            {
+                var footer = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/Practice/receipt_bottom", root,
+                    "Original Player Career Draft Footer", font).transform.Find("Content");
+                footer.Find("BtnBack").gameObject.SetActive(false);
+                draftMoney = footer.Find("Money").GetComponent<Text>();
+                draftDate = footer.Find("Date").GetComponent<Text>();
+                FitCaption(draftMoney);
+                FitCaption(draftDate);
+                foreach (var decoration in footer.GetComponentsInChildren<Graphic>(true))
+                    decoration.raycastTarget = false;
+            }
             Hide();
         }
 
+        private static Button BindSlot(Transform slot, string name, UnityEngine.Events.UnityAction action)
+        {
+            var button = Bind(slot, name, action);
+            foreach (var graphic in slot.GetComponentsInChildren<Graphic>(true))
+                graphic.raycastTarget = graphic == button.targetGraphic;
+            return button;
+        }
+
+        internal void ShowDraft(LegacyPlayerCareer state, int member)
+        {
+            draftLayer.gameObject.SetActive(true);
+            draftLayer.SetAsLastSibling();
+            draftMoney.text = state.Money.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+            draftDate.text = FormatDate(state.Date) + "    " +
+                (state.IsQualifierMatch ? Localize("上午", "Morning") : state.UsesOpeningSchedule && state.Node.id == "practice:preferences"
+                    ? Localize("自由时间", "Free time") : Localize("晚上", "Evening"));
+            draftMember = member;
+            priorities.Clear();
+            priorities.AddRange(member == -1 ? state.PracticeBans : state.PracticePicks(member));
+            var atlas = Resources.LoadAll<Sprite>("PlayerCareer/CareerUI");
+            var emptyIcon = atlas.Single(sprite => sprite.name == (member == -1 ? "icon_ban1" : "icon_hero"));
+            var lockIcon = atlas.Single(sprite => sprite.name == (member == -1 ? "icon_ban2" : "icon_pick2"));
+            foreach (var slot in slots)
+                slot.transform.Find("Lock").GetComponent<Image>().sprite = emptyIcon;
+            foreach (var tile in cards.Values)
+                tile.Card.Find("Lock").GetChild(0).GetComponent<Image>().sprite = lockIcon;
+            Show(state);
+            heading.text = member == -1 ? Localize("选择要禁用的英雄", "Choose heroes to ban") :
+                Localize("选择要选用的英雄", "Choose heroes to pick");
+            confirm.GetComponentInChildren<Text>(true).text = Localize("确定", "Confirm");
+            LayoutRebuilder.ForceRebuildLayoutImmediate(priorityScroll.content);
+            priorityScroll.StopMovement();
+            priorityScroll.verticalNormalizedPosition = 1;
+        }
         internal void Show(LegacyPlayerCareer state)
         {
             details?.Hide();
@@ -138,9 +221,11 @@ namespace ESportsClub.Club
             SetOptions(filter, new[] { Localize("全部", "All") }.Concat(Enumerable.Range(0, 6)
                 .Select(index => $"{mastery} {5 - index}")).ToArray());
             SetOptions(sort, Localize("默认排序", "Default"), mastery, Localize("英雄理解", "Hero knowledge"));
+            int seat = draft && draftMember > 0 ? Array.IndexOf(state.TeamMembers().ToArray(), draftMember) : -1;
             foreach (var hero in LegacyPlayerCareer.Training.heroes)
             {
-                masteryLevels[hero.id] = state.PlayerHeroMastery(hero.id);
+                masteryLevels[hero.id] = seat < 0 ? state.PlayerHeroMastery(hero.id) :
+                    state.AutomaticPracticeSkill(seat, hero.id)?.level ?? 0;
                 var (card, background) = cards[hero.id];
                 card.Find("Name").GetComponent<Text>().text = hero.DisplayName;
                 ShowMastery(card, background, SkillLevel(hero.id));
@@ -162,6 +247,8 @@ namespace ESportsClub.Club
         {
             details?.Hide();
             root.gameObject.SetActive(false);
+            if (draft)
+                draftLayer.gameObject.SetActive(false);
         }
 
         private void Inspect(int id)
@@ -236,7 +323,7 @@ namespace ESportsClub.Club
             {
                 var card = cards[id].Card;
                 bool visible = (category == 0 || categories[id].Contains(category)) &&
-                    (filter.value == 0 || SkillLevel(id) == 6 - filter.value) && (ladder || career.CanTrainHero(id));
+                    (filter.value == 0 || SkillLevel(id) == 6 - filter.value) && (draft || ladder || career.CanTrainHero(id));
                 card.gameObject.SetActive(visible);
                 if (visible)
                     visibleHeroes.Add(id);
@@ -253,6 +340,11 @@ namespace ESportsClub.Club
 
         private void Choose(int id)
         {
+            if (draft)
+            {
+                ChoosePriority(id);
+                return;
+            }
             chosen = id;
             if (id != 0)
                 preview = id;
@@ -273,9 +365,40 @@ namespace ESportsClub.Club
             confirm.Select();
         }
 
-        private static void ShowMastery(Transform card, Transform background, int level)
+        private void ChoosePriority(int id)
         {
-            card.Find("Level").GetComponent<Text>().text = level.ToString();
+            if (id != 0)
+            {
+                preview = id;
+                if (!priorities.Remove(id) && priorities.Count < slots.Count)
+                    priorities.Add(id);
+            }
+            foreach (var (hero, tile) in cards)
+                tile.Card.Find("Lock").gameObject.SetActive(priorities.Contains(hero));
+            for (int index = 0; index < slots.Count; index++)
+            {
+                bool filled = index < priorities.Count;
+                var slot = slots[index];
+                slot.interactable = filled;
+                var item = slot.transform.Find("Item");
+                slot.transform.Find("Lock").gameObject.SetActive(!filled);
+                item.gameObject.SetActive(filled);
+                if (!filled)
+                    continue;
+                int hero = priorities[index];
+                var source = cards[hero].Card;
+                item.Find("Icon").GetComponent<Image>().sprite = source.Find("Icon").GetComponent<Image>().sprite;
+                item.Find("Name").GetComponent<Text>().text = source.Find("Name").GetComponent<Text>().text;
+                ShowMastery(item, item.Find("Bg"), SkillLevel(hero));
+            }
+            confirm.interactable = true;
+            confirm.gameObject.SetActive(true);
+        }
+
+        private void ShowMastery(Transform card, Transform background, int level)
+        {
+            card.Find("Level").GetComponent<Text>().text = draft ?
+                LegacyPlayerCareerResearchView.MasteryName(level) : level.ToString();
             Color color = LegacyOpeningMobaPickSelector.MasteryColor(level);
             foreach (var image in background.GetComponentsInChildren<Image>(true))
             {

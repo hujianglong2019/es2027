@@ -275,7 +275,7 @@ namespace ESportsClub.Club
                     confirm.onClick.Invoke();
                 return;
             }
-            if (practiceSpectator?.TryConfirm() == true)
+            if (practiceSpectator?.TryConfirm() == true || practice?.TryConfirm() == true)
                 return;
             if (draft?.TryConfirm() != true && qualifierPoints?.TryConfirm() != true && qualifierStory?.TryConfirm() != true &&
                 research?.TryConfirm() != true && eveningLadder?.TryConfirm() != true &&
@@ -497,7 +497,8 @@ namespace ESportsClub.Club
                 return;
             }
 
-            if (node.action is "PracticeResult" or "PracticeNextMorning" or "PracticeNextNoon" or "PracticeNextEvening" or "CareerCalendarTransition")
+            if (career.FirstScrimTransition || node.action is "PracticeResult" or "PracticeNextMorning" or
+                "PracticeNextNoon" or "PracticeNextEvening" or "CareerCalendarTransition")
             {
                 SetPanel(null);
                 settlement ??= new LegacyPlayerCareerSettlementView(root, font, move => Progress(move));
@@ -756,6 +757,11 @@ namespace ESportsClub.Club
             "training:end02" or "morning3:end02" or "calendar:train:end02" => "Training paid off!",
             "training:stamina" or "morning3:stamina" or "calendar:train:stamina" => "Stamina -{training:stamina}",
             "training:end03" or "morning3:end03" or "calendar:train:end03" => "Daily training is over.",
+            "morning3:review:2" => "Nice work. Let's play a few more games.",
+            "morning3:review:4" => "After a little more practice, everyone headed upstairs to rest.",
+            "morning3:coach:2" => "Everyone up?",
+            "morning3:coach:4" => "Time to start our regular training!",
+            "morning3:coach:6" => "Our qualifier is coming up. Let's keep working hard!",
             "evening:2" => "Our scrim starts soon.",
             "evening:4" => "Relax. It's our first time playing together.",
             "evening:6" => "Let's get to know each other's play styles. Good luck!",

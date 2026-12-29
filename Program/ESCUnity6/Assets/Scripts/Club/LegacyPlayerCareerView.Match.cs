@@ -38,6 +38,7 @@ namespace ESportsClub.Club
                 return;
             freeTime?.UpdateShortcuts();
             training?.UpdateShortcuts();
+            practice?.UpdateShortcuts();
             eveningLadder?.UpdateShortcuts();
             coachRoster?.UpdateShortcuts();
             settlement?.Tick(delta);
@@ -172,7 +173,7 @@ namespace ESportsClub.Club
         internal void ExitPracticeMatch()
         {
             if (chapterSaves?.TryBack() == true || titleSaves?.TryBack() == true ||
-                social?.TryClose() == true || draft?.TryBack() == true ||
+                social?.TryClose() == true || practice?.TryBack() == true || draft?.TryBack() == true ||
                 practiceEncounter?.TryCloseDetails() == true || practiceChess?.TryCloseRoster() == true ||
                 practiceSpectator?.TryClosePanel() == true)
                 return;
