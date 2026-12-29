@@ -1,4 +1,11 @@
 # 12 月 30 日 Win64 阶段试玩
+## 02:32 版
+
+[直接启动](../Program/ESCUnity6/Builds/Preview-20261230-0232/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261230-0232/ESportsClub-Preview-20261230-0232-Win64.zip) · [验收证据](unity6-dec30-0232.sha256)
+
+- 代码 `506c4cd`，输入清单 `b5545b16b78c18f2`。包含 1080p 职员分栏修正、原版研发成果邮件、熟练度前后对照、满容量替换、按选手回到研发总览及周日分组。新增流程和原版差异见[研发信记录](unity6-research-mail.md)。
+- 同源隔离 Win64 共 29 个流程，1,108 次指针操作、359 张实屏。包括 B6、F2 的 15 段、转会市场 4 段、职员与健康和商务 8 段、研发信 2 段。另有[两项目双语与两档尺寸](unity6-research-mail.md)交叉实测，统计不重复相加。
+- 常规包 ZIP 通过 CRC 和解压后 149 个文件逐个核验。SHA-256 为 `b63e5231172dd0d525dcff6478d5db5e71b46b586477cc18af7fd1d6248ec37e`。常规产品存档目录、实机听音和最终同版本综合回归未完成，本包不打试玩标签。
 ## 01:59 版
 
 [直接启动](../Program/ESCUnity6/Builds/Preview-20261230-0159/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261230-0159/ESportsClub-Preview-20261230-0159-Win64.zip) · [验收证据](unity6-dec30-0159.sha256)
