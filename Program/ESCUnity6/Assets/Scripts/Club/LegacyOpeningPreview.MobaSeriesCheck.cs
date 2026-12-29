@@ -54,7 +54,7 @@ namespace ESportsClub.Club
             {
                 var layout = label.cachedTextGenerator;
                 require(layout.lineCount == 1 && layout.characterCountVisible >= label.text.Length,
-                    $"Clipped pregame caption {label.text} ({layout.lineCount} lines, {layout.characterCountVisible} visible).");
+                    $"Clipped match caption {label.text} ({layout.lineCount} lines, {layout.characterCountVisible} visible).");
             }
             var pregame = home.GetComponentInChildren<LegacyOpeningMobaOverview>();
             SingleLine(pregame.transform.Find("UICenter/Title/Text").GetComponent<Text>());
@@ -144,6 +144,15 @@ namespace ESportsClub.Club
             while (button("Btn_Finish") == null && Time.realtimeSinceStartup < limit) yield return null;
             foreach (var step in Capture("Live")) yield return step;
             require(home.IsMobaMatchRunning, "Use the production spectator.");
+            var hud = home.GetComponentsInChildren<RectTransform>().Single(t => t.name == "MOBA Spectator");
+            var title = hud.Find("GameLogger/Panel/Title").GetComponent<Text>();
+            require(title.text == LegacyTitleGameSettings.Localize("比赛战报", "Match log"), "Translate the live match log.");
+            SingleLine(title);
+            var roles = hud.GetComponentsInChildren<Text>().Where(t => t.name == "position" && t.transform.parent.name == "lv").ToArray();
+            require(roles.Length == 10, "Show all ten player positions.");
+            foreach (var role in roles) SingleLine(role);
+            foreach (string key in new[] { "Btn_Battle", "Btn_Economic", "Btn_Statistic", "Btn_Tactic", "Btn_Finish" })
+                SingleLine(button(key).transform.Find("Text").GetComponent<Text>());
             press("Btn_PlaySpeed");
             yield return null;
             press("Btn_Play");

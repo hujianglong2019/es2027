@@ -103,6 +103,7 @@ namespace ESportsClub.Club
             var mapArea = Rect("Map Area", overlay, 0.344f, 0.656f, 0.137f, 0.685f);
             mapArea.SetSiblingIndex(1);
             map = new BattlefieldMap(mapArea, initial, portraits, overlay.Find("Map Selection Art").GetComponent<Image>());
+            overlay.Find("GameLogger/Panel/Title").GetComponent<Text>().text = Localize("比赛战报", "Match log");
             feedScroll = overlay.Find("GameLogger/Scroll View").GetComponent<ScrollRect>();
             feed = feedScroll.content.Find("TextMeshPro Text").GetComponent<TextMeshProUGUI>();
             feed.richText = false;
@@ -273,11 +274,21 @@ namespace ESportsClub.Club
 
         private static void SetCaption(Button button, string caption)
         {
-            var label = button.transform.Find("Text").GetComponent<Text>();
-            label.resizeTextMaxSize = label.fontSize;
-            label.resizeTextMinSize = 16;
-            label.resizeTextForBestFit = true;
+            SetSingleLine(button.transform.Find("Text").GetComponent<Text>(), caption);
+        }
+
+        // Best Fit alone can still put two lines in the controller's tall text box.
+        private static void SetSingleLine(Text label, string caption)
+        {
             label.text = caption;
+            var settings = label.GetGenerationSettings(Vector2.zero);
+            settings.resizeTextForBestFit = false;
+            float width = label.cachedTextGeneratorForLayout.GetPreferredWidth(caption, settings) / label.pixelsPerUnit;
+            float room = label.rectTransform.rect.width - 2;
+            label.resizeTextMinSize = 14;
+            label.resizeTextMaxSize = width > room && room > 0
+                ? Mathf.Max(14, Mathf.FloorToInt(label.fontSize * room / width)) : label.fontSize;
+            label.resizeTextForBestFit = true;
         }
 
         internal void BindReplayEnd(Action restart, Action showResult)
@@ -629,7 +640,7 @@ namespace ESportsClub.Club
             internal PlayerRow(Transform row, string champion, string name, string position, Sprite portrait, Action select)
             {
                 row.Find("txt_name").GetComponent<Text>().text = name;
-                row.Find("lv/position").GetComponent<Text>().text = position;
+                SetSingleLine(row.Find("lv/position").GetComponent<Text>(), position);
                 row.Find("tip/txt_tip").GetComponent<Text>().text = "";
                 row.Find(champion).GetComponent<Image>().sprite = portrait;
                 health = row.Find("hp/img_hp");

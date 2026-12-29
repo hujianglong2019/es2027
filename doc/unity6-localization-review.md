@@ -2001,3 +2001,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ### L057　赛前裁字与世界赛资格
 
 英文 Match Preparation 在原始标题框换行，第二行被下方选项卡遮挡，改为 Pregame。战术页的 ADC and Support 在窄栏仅显示前半句，改用 ADC & Support 并启用字号适配。检查渲染行数及可见字符，复看 720p 英文战术页。世界赛分别说明每赛区名额、外卡、单循环或双循环和晋级数。见[赛程专项](unity6-cup-schedule.md)。
+
+## L058　MOBA 观战位置和交锋切换（12 月 29 日）
+
+原版位置栏的固定宽度让英文 Jungler、Support 断成两行，交锋开关即使自动调字号也会把 Manual 挤出控制条，战报标题还保留中文。按实际字体测量两队位置和控制文字，保留完整词，标题改为 Match log。[简英 720p、1080p 实点](unity6-moba-hud.sha256)要求十个位置、五个常驻按钮、手动模式和标题各一行且无丢字。

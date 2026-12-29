@@ -13,6 +13,11 @@ namespace ESportsClub.Club
             Func<string, IEnumerable> capture, Action<bool, string> require)
         {
             press("Btn_Battle");
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            var mode = button("Btn_Battle").transform.Find("Text").GetComponent<Text>();
+            require(mode.cachedTextGenerator.lineCount == 1 && mode.cachedTextGenerator.characterCountVisible >= mode.text.Length,
+                "The manual mode caption must fit in the live controls.");
             for (int i = 0; i < 3 && button("Btn_PlaySpeed").GetComponentInChildren<Text>().text != "X4"; i++)
                 press("Btn_PlaySpeed");
             press("Btn_Play");
