@@ -28,3 +28,12 @@
 - 对照原版 `EMMobaWarChessHeroHud.OnBuffChanged` 和 `UICareerChampionBattleBuff`，从 `Sim/MobaWarChess` 还原四槽状态条。前四个生效的战斗状态按顺序出现，保留增益和减益边框。护盾、双抗、限制行动及重置行动按原图标对应，完整列表可在参战详情查看。击败搭档后连携加成及图标一起撤下，不改变存档。
 - `55b1ffd`，源指纹 `c6ad76722e56ce48`。相同输入隔离通过 ChessTalents、ChessCombat、ChessBoard、Duties、ChessView。Win64 ChessFX 简英各 720p 和 1080p 通过，68 次点击、64 张截图。第一轮发现血量与状态行相交，改按文本上沿留空，并检查护盾生效、到期撤下、图标分隔和鼠标穿透。抽看英文 720p 护盾画面。转换器核对 63 个文件一致。
 - [本轮 76 项证据索引](unity6-chess-effects30.sha256)相对同一 Session 目录。没有把声音播放状态当作扬声器听感验收。尚需检查左右信息窗及技能提示窗。
+
+## 12 月 30 日　行动者、悬停资料、技能和视角
+
+`74c777d`，指纹 `dd9adb24c89f11a3`。对应 [112 项摘要](unity6-chess-cards30.sha256)，其中原版 4 份运行记录及 20 张图、Unity 6 四组运行记录及 76 张图、两份源码清单和 6 份构建及编辑器记录。路径相对 `Builds/Session-20261226`，本地存放。
+
+- 从 `MobaWarChess/Canvas/WarChessUI` 还原 Player、DetailWindow、SkillWindow、BtnChangeView 和 BtnEscape。转换时同一原件包含两种 UnityEngine.UI 组件引用，两张卡各校验 25 个文字节点。左下行动者与右下悬停对象分别显示头像、英雄、熟练度、生命、精神、压力和六项属性。指针移开后保留三秒。左下详情图标、原有右键及参战入口保留，卡面其余区域不截走落点。
+- 取原版相机的初始方位，选目标时兼顾双方棋子与合法格。手动缩放、右键旋转和全盘仍可用。远端地块合并为一个网格，不改变寻路。翻转四次后回原投影，移动、撤销、护盾、击杀和防御塔仍过。
+- 英文原版 EnglishChessB 和 B1080 取首场可操作遭遇，简中 ChineseChessD 和 D1080 使用相同参赛人员切换成手动显示，均在独立副本跳过首场教程。简中前两轮遇到自动结算的黑图或没有战斗截图，未计入。手动参考仅用于界面，不判定触发条件。抽查 720p 英文左右卡和中文攻击提示。旧版压力次序、翻译和英文字段相撞见 L090。
+- 隔离 Win64 Review-30-0328 的 ChessFX 在中英文 720p 及 1080p 共 84 次点击。抽查英文攻击与天赋图，确认实际显示效果和数值。同源 ChessView、ChessTalents、ChessBoard、ChessCombat、Duties 通过。普通存档、全部战况、整盘光照与原版逐帧一致性未验。
