@@ -20,7 +20,8 @@ namespace ESportsClub.Club
                 {
                     if (visible && staffOfferMailbox == null && mailbox != null && mailbox.gameObject.activeInHierarchy)
                     {
-                        staffOfferMailbox = mailbox.GetComponent<CanvasGroup>() ?? mailbox.gameObject.AddComponent<CanvasGroup>();
+                        if (!mailbox.TryGetComponent(out staffOfferMailbox))
+                            staffOfferMailbox = mailbox.gameObject.AddComponent<CanvasGroup>();
                         mailboxOpacity = staffOfferMailbox.alpha;
                         staffOfferMailbox.alpha = 0;
                     }

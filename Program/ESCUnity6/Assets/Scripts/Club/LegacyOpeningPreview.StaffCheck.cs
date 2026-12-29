@@ -91,6 +91,14 @@ namespace ESportsClub.Club
                 !form.Find("Player/contract/clubicon").gameObject.activeInHierarchy, "Vacant position accepts a free staff offer.");
             var terms = new[] { "Staff Contract Salary", "Staff Contract Duration", "Staff Contract Penalty" }
                 .Select(key => form.GetComponentsInChildren<Dropdown>().Single(t => t.name == key)).ToArray();
+            void CheckResult(bool accepted)
+            {
+                var label = form.Find(accepted ? "ResultPanel/AgreePanel/AgreeText" : "ResultPanel/RefusePanel/RefuseText")
+                    .GetComponent<Text>();
+                require(label.gameObject.activeInHierarchy && label.text.StartsWith(staff.Name, StringComparison.Ordinal) &&
+                    label.text.Length > staff.Name.Length && label.cachedTextGenerator.characterCountVisible >= label.text.Length,
+                    "The full staff offer outcome must fit beside the employee name.");
+            }
             void Choose(bool positive)
             {
                 for (int i = 0; i < terms.Length; i++)
@@ -106,6 +114,7 @@ namespace ESportsClub.Club
                 Choose(false);
                 press("Submit Staff Contract");
                 foreach (var step in Capture("Refused")) yield return step;
+                CheckResult(false);
                 press("Acknowledge Staff Offer Refusal");
                 foreach (var step in Capture("Reaction")) yield return step;
                 require(model.Patience(staff, day) == staff.Patience - 1 && league.Balance == funds &&
@@ -127,6 +136,7 @@ namespace ESportsClub.Club
                 "Do not reveal reactions to untried terms.");
             press("Submit Staff Contract");
             foreach (var step in Capture("Accepted")) yield return step;
+            CheckResult(true);
             press("Acknowledge Staff Signing");
             foreach (var step in Capture("Signed")) yield return step;
             require(mailbox.GetComponent<CanvasGroup>().alpha > 0 && model.IsHired(id, day) &&

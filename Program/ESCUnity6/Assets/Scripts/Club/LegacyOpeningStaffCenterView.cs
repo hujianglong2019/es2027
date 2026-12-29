@@ -537,8 +537,14 @@ namespace ESportsClub.Club
             var result = contract.transform.Find(signed ? "ResultPanel/AgreePanel" : "ResultPanel/RefusePanel");
             result.parent.gameObject.SetActive(true);
             result.gameObject.SetActive(true);
-            result.Find(signed ? "AgreeText" : "RefuseText").GetComponent<Text>().text = signed
+            var outcome = result.Find(signed ? "AgreeText" : "RefuseText").GetComponent<Text>();
+            outcome.supportRichText = false;
+            outcome.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 444);
+            outcome.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 86);
+            LegacyOpeningExpenseDialog.FitLine(outcome, 13, 24);
+            outcome.text = signed
                 ? candidate.Name + Localize("接受了合同报价。", " accepted the offer.") : candidate.Name + Localize("拒绝了合同报价。", " declined the offer.");
+            ShowNegotiationResponse("", signed);
             offer.interactable = false;
             changed();
         }

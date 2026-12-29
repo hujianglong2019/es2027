@@ -136,7 +136,7 @@ namespace ESportsClub.Club
             }
         }
 
-        private void ShowNegotiationResponse(string block)
+        private void ShowNegotiationResponse(string block, bool? signed = null)
         {
             var panel = contract.transform;
             int left = league.StaffRecruitment.Patience(candidate, day);
@@ -150,12 +150,13 @@ namespace ESportsClub.Club
                     ? new Color32(216, 35, 35, 255) : new Color32(134, 135, 142, 255);
             }
             var message = Panel.Copy(panel, "Player/attitude/communicate/msg");
-            message.text = block.Length != 0 ? block : left != candidate.Patience
+            message.text = signed == true ? Localize("我接受这份合同。", "I accept the offer.")
+                : block.Length != 0 ? block : signed == false || left != candidate.Patience
                 ? Localize("这些条件还不够，请调整报价。", "Those terms didn't work for me. Please revise the offer.")
                 : Localize("请告诉我合同条件。", "What terms can you offer me?");
             LegacyOpeningExpenseDialog.FitLine(message, 13, 18);
             panel.Find("Player/attitude/Image").GetComponent<Image>().sprite =
-                LegacyPlayerOfferReactions.Face(block.Length == 0 && left == candidate.Patience ? 1 : -1);
+                LegacyPlayerOfferReactions.Face((signed ?? (block.Length == 0 && left == candidate.Patience)) ? 1 : -1);
         }
     }
 }
