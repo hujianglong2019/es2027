@@ -3,6 +3,7 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 using static ESportsClub.Club.LegacyTitleGameSettings;
+using Team = ESportsClub.Club.LegacyOpeningLeague.LeagueTeam;
 using Cup = ESportsClub.Club.LegacyOpeningLeague.OpeningCup;
 
 namespace ESportsClub.Club
@@ -10,6 +11,20 @@ namespace ESportsClub.Club
     internal sealed partial class LegacyOpeningCupView
     {
         private void ShowTable(Transform page, Cup cup)
+        {
+            var setup = cup.Definition.GroupStage.Groups[group];
+            var standings = cup.GetGroupStandings(group).Select(row => (row.Team, row.Wins, row.Losses)).ToArray();
+            var matches = cup.Matches.Where(m => m.GroupIndex == group).OrderBy(m => m.Fixture.MatchId).ToArray();
+            // A schedule preview must not consume draw randomness.
+            var fixtures = LegacyOpeningCupGroupDefinition.Pairings(setup.Count).Select((pairing, i) =>
+                i < matches.Length ? DrawFixture(matches[i]) :
+                new DrawGame(cup.FirstDay.AddDays(setup.Days[pairing.Round]), setup.Format)).ToArray();
+            FillTable(page, setup.Count, setup.Promotion, setup.Count - 1, standings, fixtures,
+                cup.Rewards?.Prize(3) > 0 ? 3 : 2);
+        }
+
+        private void FillTable(Transform page, int count, int promotion, int gamesPerTeam,
+            (Team Team, int Wins, int Losses)[] standings, DrawGame[] fixtures, int paid = 0)
         {
             var ranks = page.Find("Ranking");
             var games = page.Find("Record");
@@ -26,28 +41,25 @@ namespace ESportsClub.Club
             ScheduleText(header, "RecordText", Localize("比分", "Score"));
             ScheduleText(header, "SystemText", Localize("赛制", "Format"));
             ScheduleText(header, "ResultText", Localize("时间", "Date"));
-            var setup = cup.Definition.GroupStage.Groups[group];
-            var standings = cup.GetGroupStandings(group);
-            var rankContent = ResetTable(ranks, setup.Count, 50);
-            bool finished = standings.Count == setup.Count && standings.All(row => row.Played == setup.Count - 1);
-            int paid = cup.Rewards?.Prize(3) > 0 ? 3 : 2;
-            for (int i = 0; i < setup.Count; i++)
+            var rankContent = ResetTable(ranks, count, 50);
+            bool finished = standings.Length == count && standings.All(row => row.Wins + row.Losses == gamesPerTeam);
+            for (int i = 0; i < count; i++)
             {
                 int rank = i + 1;
                 var row = TableRow(ranks.Find("RankingItem"), rankContent, i, $"Cup Standing {rank}");
-                var entry = i < standings.Count ? standings[i] : null;
-                var club = entry?.Team;
+                var entry = i < standings.Length ? standings[i] : default;
+                var club = entry.Team;
                 row.Find("IsPlayer").gameObject.SetActive(club?.Id == league.PlayerTeam.Id);
                 ScheduleText(row, "Rank", rank.ToString());
                 ShowSide(row, club, "ClubIcon", "No");
-                ScheduleText(row, "Record", entry == null ? "" : $"{entry.Wins}-{entry.Losses}");
-                ScheduleText(row, "Point", entry?.Wins.ToString() ?? "");
-                bool promoted = setup.Promotion == 0 || rank <= setup.Promotion;
+                ScheduleText(row, "Record", club == null ? "" : $"{entry.Wins}-{entry.Losses}");
+                ScheduleText(row, "Point", club == null ? "" : entry.Wins.ToString());
+                bool promoted = promotion == 0 || rank <= promotion;
                 var result = row.Find("Result").GetComponent<Text>();
                 row.Find("Tag").GetComponent<Image>().color = promoted
                     ? new Color32(63, 123, 145, 255) : new Color32(130, 75, 86, 255);
                 result.color = promoted ? new Color32(167, 227, 63, 255) : new Color32(244, 139, 134, 255);
-                if (setup.Promotion == 0)
+                if (promotion == 0)
                     result.text = rank > paid ? "" : rank == 1 ? "1st" : rank == 2 ? "2nd" : "3rd";
                 else if (promoted)
                     result.text = finished ? Localize("晋级", "Qualified") : Localize("晋级区", "In contention");
@@ -60,26 +72,23 @@ namespace ESportsClub.Club
                 link.targetGraphic = hit;
                 link.onClick.RemoveAllListeners();
                 link.interactable = club != null;
-                if (club != null) link.onClick.AddListener(() => SelectSchedule(ScheduleMode.Club, group, club));
+                if (club != null) link.onClick.AddListener(() => ShowTeamFixtures(club));
             }
 
-            var matches = cup.Matches.Where(m => m.GroupIndex == group).OrderBy(m => m.Fixture.MatchId).ToArray();
-            // Preview the same fixture offsets without generating clubs or consuming draw randomness.
-            var pairings = LegacyOpeningCupGroupDefinition.Pairings(setup.Count).ToArray();
-            var gameContent = ResetTable(games, pairings.Length, 48);
-            games.Find("NoRecord").gameObject.SetActive(false);
-            for (int i = 0; i < pairings.Length; i++)
+            var gameContent = ResetTable(games, fixtures.Length, 48);
+            games.Find("NoRecord").gameObject.SetActive(fixtures.Length == 0);
+            for (int i = 0; i < fixtures.Length; i++)
             {
                 var row = TableRow(games.Find("RecordItem"), gameContent, i, $"Cup Pool Match {i + 1}");
-                var match = i < matches.Length ? matches[i] : null;
-                var date = match?.Fixture.Date ?? cup.FirstDay.AddDays(setup.Days[pairings[i].Round]);
-                var score = Score(match, out var report);
-                ShowSide(row, match?.First, "Club1Icon", "No1");
-                ShowSide(row, match?.Second, "Club2Icon", "No2");
-                ScheduleText(row, "Score", $"{score.First}-{score.Second}");
-                ScheduleText(row, "Time", FormatDate(date));
-                ScheduleText(row, "System", $"BO{setup.Format}");
-                row.Find("Kuang").gameObject.SetActive(match?.Player != null);
+                var match = fixtures[i];
+                var report = match.Report;
+                ShowSide(row, match.First, "Club1Icon", "No1");
+                ShowSide(row, match.Second, "Club2Icon", "No2");
+                ScheduleText(row, "Score", $"{match.Score.First}-{match.Score.Second}");
+                ScheduleText(row, "Time", FormatDate(match.Date));
+                ScheduleText(row, "System", $"BO{match.Format}");
+                row.Find("Kuang").gameObject.SetActive(match.First?.Id == league.PlayerTeam.Id ||
+                    match.Second?.Id == league.PlayerTeam.Id);
                 var stripe = row.Find("Image").GetComponent<Image>();
                 stripe.color = i % 2 == 0 ? new Color32(105, 159, 171, 64) : new Color32(78, 105, 127, 64);
                 var button = row.GetComponent<Button>() ?? row.gameObject.AddComponent<Button>();

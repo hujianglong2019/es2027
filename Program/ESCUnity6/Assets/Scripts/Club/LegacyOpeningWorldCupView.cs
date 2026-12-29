@@ -22,11 +22,13 @@ namespace ESportsClub.Club
 
         internal bool IsOpen => root.gameObject.activeSelf;
 
-        internal LegacyOpeningWorldCupView(Transform parent, Font font)
+        internal LegacyOpeningWorldCupView(Transform parent, Font font, Action<DateTime, int> openDetails)
         {
             root = Rect("World Cup Calendar", parent, new Vector2(0.025f, 0.045f), new Vector2(0.975f, 0.88f));
-            midSeason = Button("World Cup Midseason", "季中冠军赛", 0.06f, 0.28f, 0.92f, 1, () => Select(midSeasonId));
-            globalFinals = Button("World Cup Finals", "全球总冠军赛", 0.31f, 0.54f, 0.92f, 1, () => Select(globalFinalsId));
+            midSeason = Button("World Cup Midseason", "季中冠军赛", 0.02f, 0.23f, 0.92f, 1, () => Select(midSeasonId));
+            globalFinals = Button("World Cup Finals", "全球总冠军赛", 0.245f, 0.475f, 0.92f, 1, () => Select(globalFinalsId));
+            Button("World Cup Details", Localize("赛事详情", "Cup details"), .49f, .665f, .92f, 1,
+                () => openDetails(viewedDate, selection));
             previousYear = Button("Previous World Cup Year", "‹", 0.69f, 0.75f, 0.92f, 1, () => MoveYear(-1));
             nextYear = Button("Next World Cup Year", "›", 0.91f, 0.97f, 0.92f, 1, () => MoveYear(1));
             seasonYear = Label("World Cup Year", root, font, "", 19, new Vector2(0.76f, 0.92f), new Vector2(0.90f, 1));

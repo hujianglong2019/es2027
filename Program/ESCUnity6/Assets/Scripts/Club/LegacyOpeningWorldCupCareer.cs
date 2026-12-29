@@ -67,6 +67,8 @@ namespace ESportsClub.Club
             fpsWorldCupStart = start;
         }
 
+        internal LegacyOpeningCupRewards.Catalog.Cup WorldCupRewards(int cupId) =>
+            config.CupRewards.TryFind(cupId, 1, out var rewards) ? rewards : null;
         public WorldCupStatus GetWorldCupStatus(int cupId, DateTime day)
         {
             RequireStage(OpeningStage.Confirmed);

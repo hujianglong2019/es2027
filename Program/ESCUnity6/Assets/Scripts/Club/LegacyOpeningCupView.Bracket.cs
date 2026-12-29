@@ -11,12 +11,24 @@ namespace ESportsClub.Club
     {
         private void ShowBracket(Transform page, Cup cup)
         {
-            const float width = 256, step = 160;
             var setup = cup.Definition;
             bool qualifiers = setup.ReseedSemifinals && group == 0;
             int start = setup.PlayoffRoundOffset + (setup.ReseedSemifinals ? group : 0);
             int stages = qualifiers ? 1 : cup.RoundCount - start;
             int pairs = qualifiers ? 4 : 1 << (stages - 1);
+            var rounds = cup.Matches.Where(match => match.GroupIndex < 0)
+                .OrderBy(match => match.Fixture.MatchId).ToLookup(match => match.Fixture.RoundIndex);
+            FillBracket(page, start, stages, pairs, qualifiers, round =>
+            {
+                var name = LegacyOpeningCupDefinition.DisplayRound(cup.RoundName(round));
+                return $"{name}  ·  BO{cup.SeriesFormat(round)}  ·  {FormatShortDate(cup.RoundDate(round))}";
+            }, (round, slot) => rounds[round].ElementAtOrDefault(slot) is { } match ? DrawFixture(match) : default);
+        }
+
+        private void FillBracket(Transform page, int start, int stages, int pairs, bool qualifiers,
+            System.Func<int, string> titleFor, System.Func<int, int, DrawGame> gameFor)
+        {
+            const float width = 256, step = 160;
             var scroll = page.Find("KnockOut").GetComponent<ScrollRect>();
             scroll.StopMovement();
             var content = scroll.content;
@@ -24,8 +36,6 @@ namespace ESportsClub.Club
             var tree = content.Find("Container");
             var headings = content.Find("RoundTitle");
             var pieces = draw.Find("Elements");
-            var fixtures = cup.Matches.Where(match => match.GroupIndex < 0)
-                .OrderBy(match => match.Fixture.MatchId).ToLookup(match => match.Fixture.RoundIndex);
             var advancing = new Team[pairs * 2];
             // Qualifying winners are reseeded. No fixed link exists across that phase boundary.
             HideRows(tree, stages + 1);
@@ -46,25 +56,22 @@ namespace ESportsClub.Club
             for (int i = 0; i < stages; i++)
             {
                 int round = start + i;
-                var name = LegacyOpeningCupDefinition.DisplayRound(cup.RoundName(round));
-                var column = Column(i, $"{name}  ·  BO{cup.SeriesFormat(round)}  ·  {FormatShortDate(cup.RoundDate(round))}");
+                var column = Column(i, titleFor(round));
                 int count = pairs >> i;
                 float spacing = step * (1 << i);
                 HideRows(column, count);
-                var matches = fixtures[round].ToArray();
                 for (int j = 0; j < count; j++)
                 {
                     var pair = BracketRow(column, pieces.Find("Pair"), j, $"Cup Pair {round + 1} {j + 1}");
                     pair.anchoredPosition = new Vector2(0, -spacing * j);
                     pair.sizeDelta = new Vector2(width, spacing);
                     ((RectTransform)pair.Find("LineDown")).sizeDelta = new Vector2(spacing / 2 + 1, 1.9f);
-                    var match = j < matches.Length ? matches[j] : null;
-                    var first = match?.First ?? advancing[j * 2];
-                    var second = match?.Second ?? advancing[j * 2 + 1];
-                    var score = Score(match, out var report);
-                    ShowSeed(pair, "Team1", first, score.First, -spacing / 4, i > 0, report);
-                    ShowSeed(pair, "Team2", second, score.Second, spacing / 4, i > 0, report);
-                    advancing[j] = match?.Winner(league);
+                    var match = gameFor(round, j);
+                    var first = match.First ?? advancing[j * 2];
+                    var second = match.Second ?? advancing[j * 2 + 1];
+                    ShowSeed(pair, "Team1", first, match.Score.First, -spacing / 4, i > 0, match.Report);
+                    ShowSeed(pair, "Team2", second, match.Score.Second, spacing / 4, i > 0, match.Report);
+                    advancing[j] = match.Winner;
                 }
             }
             var winners = Column(stages, qualifiers ? Localize("晋级", "Qualified") : Localize("冠军", "Champion"));
@@ -110,7 +117,7 @@ namespace ESportsClub.Club
             button.onClick.RemoveAllListeners();
             button.interactable = team != null;
             if (report != null && OpenReport != null) button.onClick.AddListener(() => OpenReport(report));
-            else if (team != null) button.onClick.AddListener(() => SelectSchedule(ScheduleMode.Club, team: team));
+            else if (team != null) button.onClick.AddListener(() => ShowTeamFixtures(team));
         }
     }
 }

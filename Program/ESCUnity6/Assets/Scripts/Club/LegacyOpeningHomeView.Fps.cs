@@ -99,19 +99,7 @@ namespace ESportsClub.Club
                     league.GetOpeningCupEdition(fixture.CompetitionId, fixture.SeasonId / 1000000));
                 return;
             }
-
-            string project = league.GameType == LegacyOpeningConfig.Game.MOBA ? "MOBA" : "FPS";
-            var panel = LegacyOpeningScheduleView.Rect($"{project} World Cup Details", transform, Vector2.zero, Vector2.one);
-            panel.gameObject.AddComponent<UnityEngine.UI.Image>().color = new Color32(12, 21, 33, 255);
-            var calendar = new LegacyOpeningWorldCupView(panel, date.font);
-            calendar.ShowEdition(league, currentDate, fixture.CompetitionId);
-            LegacyOpeningBusinessView.AddButton($"Back To {project} Cup", panel, date.font,
-                LegacyTitleGameSettings.Localize("返回", "Back"), new Vector2(.84f, .9f), new Vector2(.97f, .97f),
-                () =>
-                {
-                    panel.gameObject.SetActive(false);
-                    Destroy(panel.gameObject);
-                });
+            CupBrowser.ShowWorldEdition(league, currentDate, fixture.CompetitionId);
         }
 
         private void OpenFpsMapDraft(LegacyOpeningLeague.PlayerFixture fixture)

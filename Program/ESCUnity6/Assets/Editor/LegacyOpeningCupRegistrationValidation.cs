@@ -134,7 +134,7 @@ namespace ESportsClub.Editor
                     object Panel(string type, params object[] args) =>
                         Activator.CreateInstance(assembly.GetType("ESportsClub.Club." + type, true), Members, null, args, null);
                     var calendar = Panel("LegacyOpeningCupView", host.transform, font, (Action)(() => { }));
-                    var world = Panel("LegacyOpeningWorldCupView", host.transform, font);
+                    var world = Panel("LegacyOpeningWorldCupView", host.transform, font, (Action<DateTime, int>)((_, _) => { }));
                     var schedule = Panel("LegacyOpeningScheduleView", host.transform, font, null, null, null, null);
                     var ai = Panel("LegacyOpeningAiResultsView", host.transform, font);
                     var daily = Panel("LegacyOpeningMatchDayView", host.transform, font, (Action<LegacyOpeningLeague.PlayerFixture>)(_ => { }));
@@ -2187,9 +2187,11 @@ namespace ESportsClub.Editor
                                 page.Find("RecordInfo/Score").GetComponent<Text>().text == "1 - 0",
                                 "The world final uses its own crest and the saved map score.");
                             page.Find("CupInfo/BtnDetail").GetComponent<Button>().onClick.Invoke();
-                            Check(!ButtonByName(finalHome, "World Cup Finals").interactable,
-                                "World cup details open directly on the final tournament.");
-                            Click(finalHome, "Back To FPS Cup");
+                            var original = ButtonByName(finalHome, "Close Club Cup").transform.parent;
+                            Check(original.Find("OverView/CupDetail/Top/Icon").GetComponent<Image>().sprite.name == "world_1_bg_11" &&
+                                ButtonByName(finalHome, "Cup Schedule Tab").IsInteractable(),
+                                "Open the same edition's original overview and schedule from the world final.");
+                            Click(finalHome, "Close Club Cup");
                             Check(FpsCupPage(finalHome) == page && Invoke(league, "NextFpsSeriesMap", resumed) is 2,
                                 "Closing the world bracket keeps the pending map.");
                         }

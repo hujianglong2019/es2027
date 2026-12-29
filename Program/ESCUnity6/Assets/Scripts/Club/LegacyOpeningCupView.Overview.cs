@@ -36,11 +36,11 @@ namespace ESportsClub.Club
             }
         }
 
-        private void BindRatings(LegacyOpeningCupDefinition cup)
+        private void BindRatings(string tier, float bonus, float challenge, float fans)
         {
             var value = ratings.Find("Value");
             value.GetComponent<Text>().text = Localize("等级", "Tier");
-            value.Find("Text").GetComponent<Text>().text = cup.Tier switch
+            value.Find("Text").GetComponent<Text>().text = tier switch
             {
                 "AREA" => Localize("地区级", "Regional"),
                 "IC" => Localize("洲际级", "Intercontinental"),
@@ -48,7 +48,7 @@ namespace ESportsClub.Club
                 _ => Localize("城市级", "City")
             };
             var icon = value.Find("Icon").GetComponent<Image>();
-            string spriteName = "cup_" + cup.Tier.ToLowerInvariant();
+            string spriteName = "cup_" + tier.ToLowerInvariant();
             icon.sprite = Resources.LoadAll<Sprite>("UI/cup").FirstOrDefault(sprite => sprite.name == spriteName);
             icon.enabled = icon.sprite != null;
 
@@ -61,9 +61,9 @@ namespace ESportsClub.Club
                 float width = ((RectTransform)mask.GetChild(0)).sizeDelta.x;
                 mask.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width * Mathf.Clamp(level, 0, 5));
             }
-            Meter("Bonus", Localize("奖金", "Prize money"), cup.BonusLevel);
-            Meter("Challenge", Localize("挑战性", "Difficulty"), cup.ChallengeLevel);
-            Meter("Fans", Localize("影响力", "Prestige"), cup.FansLevel);
+            Meter("Bonus", Localize("奖金", "Prize money"), bonus);
+            Meter("Challenge", Localize("挑战性", "Difficulty"), challenge);
+            Meter("Fans", Localize("影响力", "Prestige"), fans);
         }
 
         private static string CompetitionRules(Cup cup)

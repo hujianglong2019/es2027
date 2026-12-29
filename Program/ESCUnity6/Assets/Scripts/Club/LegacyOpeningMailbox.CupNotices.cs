@@ -46,8 +46,7 @@ namespace ESportsClub.Club
         private RectTransform cupNoticePanel;
         private ScrollRect cupNewsScroll;
         private Button confirmCupNotice;
-        private LegacyOpeningWorldCupView newsWorldCup;
-        private RectTransform worldMailCover, worldMailShell;
+        internal event Action<DateTime, int> WorldCupDetailsRequested;
         internal event Action<LegacyOpeningLeague.OpeningCup> CupNoticeDetailsRequested;
 
         private void RefreshCupNoticeGroups()
@@ -84,7 +83,6 @@ namespace ESportsClub.Club
 
         private void HideCupNotice()
         {
-            CloseWorldMail();
             if (shownCupNotice != null)
                 cupNoticeGroups[shownCupNotice].SetReadState(shownCupNotice.read, selected: false);
             shownCupNotice = null;
@@ -164,38 +162,6 @@ namespace ESportsClub.Club
             confirmCupNotice.onClick.AddListener(ConfirmCupNotice);
         }
 
-        private void ShowWorldMailEdition(DateTime viewed, int competition)
-        {
-            if (worldMailCover == null)
-            {
-                // The calendar usually lives inside the schedule window. Mail detail needs
-                // its own backdrop and return control so clicks cannot reach the letter.
-                worldMailCover = Rect("World Cup Mail", transform, Vector2.zero, Vector2.one);
-                worldMailCover.gameObject.AddComponent<Image>().color = new Color(0.035f, 0.05f, 0.08f, 0.81f);
-                worldMailShell = (RectTransform)LegacyOpeningCareerMenu.Instantiate("UI/Club/business_publicity_shell",
-                    worldMailCover, "UICenter", sender.font).transform;
-                worldMailShell.anchoredPosition = Vector2.zero;
-                worldMailShell.Find("Time").gameObject.SetActive(false);
-                worldMailShell.Find("TabsBg").gameObject.SetActive(false);
-                LegacyOpeningCareerMenu.Bind(worldMailShell, "Btn_Close", "Return To Cup Letter", CloseWorldMail);
-                newsWorldCup = new LegacyOpeningWorldCupView(worldMailShell, sender.font);
-            }
-            worldMailCover.gameObject.SetActive(true);
-            worldMailCover.SetAsLastSibling();
-            var size = worldMailCover.rect.size;
-            float scale = size.x > 0 && size.y > 0 ? Mathf.Min(1, size.x / 1120f, size.y / 900f) : 1;
-            worldMailShell.localScale = new Vector3(scale, scale, 1);
-            worldMailShell.Find("Title/Text").GetComponent<Text>().text = Localize("世界赛", "World tournaments");
-            newsWorldCup.ShowEdition(league, viewed, competition);
-        }
-
-        private void CloseWorldMail()
-        {
-            newsWorldCup?.Close();
-            if (worldMailCover != null)
-                worldMailCover.gameObject.SetActive(false);
-        }
-
         private void ReadNoticeDetails()
         {
             var letter = shownCupNotice;
@@ -203,7 +169,8 @@ namespace ESportsClub.Club
                 return;
             if (LegacyOpeningWorldCup.Supports(league.GameType, letter.cupId))
             {
-                ShowWorldMailEdition(currentDate, letter.cupId);
+                var viewed = letter.Year == currentDate.Year ? currentDate : new DateTime(letter.Year, 12, 31);
+                WorldCupDetailsRequested?.Invoke(viewed, letter.cupId);
             }
             else
                 CupNoticeDetailsRequested?.Invoke(league.GetOpeningCupEdition(letter.cupId, letter.Year));

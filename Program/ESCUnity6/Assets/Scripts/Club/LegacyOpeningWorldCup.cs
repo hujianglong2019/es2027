@@ -86,12 +86,29 @@ namespace ESportsClub.Club
         public IReadOnlyList<DateTime> KnockoutDates { get; }
         internal int KnockoutBestOf => knockout.Formats[0];
         internal bool HasWildcard => groups.Any(group => group.Seeds.Any(seed => seed.Source == Source.Wildcard));
+        internal readonly float BonusLevel, ChallengeLevel, FansLevel;
+        internal int DrawSize => groups.Sum(phase => phase.TeamCount);
+        internal int PoolCount => groups.Length;
+        internal int PoolSize(int group) => groups[group].TeamCount;
+        internal int PoolGames(int group) => groups[group].Days.Length;
+        internal int Qualifiers(int group) => knockout.Seeds.Count(seed =>
+            seed.Source == Source.OverallRank || seed.Pool == group);
+        internal IEnumerable<DateTime> PoolDates(int group)
+        {
+            var phase = groups[group];
+            foreach (int day in phase.Days)
+                for (int pair = 0; pair < phase.TeamCount / 2; pair++)
+                    yield return FirstMatch.AddDays(day);
+        }
 
         private LegacyOpeningWorldCup(int id, int year, Game game, LuaTable cup, LuaTable phases, IReadOnlyDictionary<string, int> leagues)
         {
             Id = id;
             Name = cup.Get<string>("nameCN");
             const string context = "CfgCup for a world cup";
+            BonusLevel = cup.Get<float>("bonusLevel");
+            ChallengeLevel = cup.Get<float>("challengeLevel");
+            FansLevel = cup.Get<float>("fansLevel");
             bool fps = game == Game.FPS;
             using var layout = Table(cup, "phase", context);
             using var groupIds = Table(layout, 1, context);

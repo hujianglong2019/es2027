@@ -47,13 +47,13 @@ namespace ESportsClub.Club
                 Canvas.ForceUpdateCanvases();
                 foreach (var step in WaitForScreen(snapshot(phase + stage))) yield return step;
             }
-            IEnumerable Set(string name, int value)
+            IEnumerable Set(string name, int value, string prefix = "")
             {
                 var field = home.GetComponentsInChildren<Dropdown>().Single(item => item.name == name);
                 if (field.value == value) yield break;
                 ClickStandalone(field);
                 yield return null;
-                foreach (var step in Capture(name + value)) yield return step;
+                foreach (var step in Capture(prefix + name + value)) yield return step;
                 ClickStandalone(field.GetComponentsInChildren<Toggle>().ElementAt(value));
                 for (int i = 0; i < 60 && field.transform.Find("Dropdown List") != null; i++) yield return null;
                 require(field.value == value, "Could not change draw " + name);
@@ -170,6 +170,31 @@ namespace ESportsClub.Club
             press("Cup Knockout");
             foreach (var step in Capture("Return")) yield return step;
             press("Close Club Cup");
+            yield return null;
+            ClickStandalone(home.transform.Find("Btn_Date/bg").GetComponent<Button>());
+            yield return null;
+            press("Open World Cups");
+            yield return null;
+            press("World Cup Finals");
+            yield return null;
+            press("World Cup Details");
+            foreach (var step in Capture("WorldFinals")) yield return step;
+            require(Rows("Cup Entrant ").Length == 16 && button("Cup Entrant 1")?.IsInteractable() == false,
+                "Do not generate the finals draw before the qualification date.");
+            press("Cup Schedule Tab");
+            foreach (var step in Capture("WorldPools")) yield return step;
+            foreach (var step in Set("Group", 3, "Finals")) yield return step;
+            foreach (var step in Capture("WorldLastPool")) yield return step;
+            require(Rows("Cup Standing ").Length == 4 && Rows("Cup Pool Match ").Length == 12 &&
+                Rows("Cup Pool Match ").All(row => row.Find("No1").gameObject.activeInHierarchy),
+                "Preview both cycles of Group D without revealing a team.");
+            foreach (var step in Set("Phase", 1, "Finals")) yield return step;
+            foreach (var step in Capture("WorldPlayoff")) yield return step;
+            require(Rows("Cup Pair ").Length == 7, "World Championship knockout has seven matches.");
+            press("Close Club Cup");
+            yield return null;
+            require(button("World Cup Finals")?.IsInteractable() == false, "Return to the selected edition.");
+            press("Close Schedule");
             yield return null;
             Debug.Log($"Standalone cup draw verified: {phase}, {london.Matches.Count()} games, champion {champion.Name}.");
         }

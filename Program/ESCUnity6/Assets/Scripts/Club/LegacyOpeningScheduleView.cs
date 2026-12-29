@@ -457,13 +457,14 @@ namespace ESportsClub.Club
             aiResults.Show(league, day);
         }
 
+        internal Action<DateTime, int> OnWorldCup { get; set; }
         private void OpenWorldCup()
         {
             SetStandingsOpen(false);
             title.text = Localize("世界赛", "World cups");
             standingsToggleLabel.text = Localize("赛程", "Fixtures");
             SetCalendarVisible(false);
-            worldCup ??= new LegacyOpeningWorldCupView(panel, font);
+            worldCup ??= new LegacyOpeningWorldCupView(panel, font, (day, id) => OnWorldCup?.Invoke(day, id));
             worldCup.Show(league, today);
         }
 

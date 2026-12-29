@@ -869,6 +869,7 @@ namespace ESportsClub.Club
                 mailbox.CupDetailsRequested += (mail, id, toggle) =>
                     CupBrowser.ShowInvitation(league, currentDate, mail, id, toggle);
                 mailbox.CupNoticeDetailsRequested += cup => CupBrowser.ShowEdition(league, currentDate, cup);
+                mailbox.WorldCupDetailsRequested += (day, id) => CupBrowser.ShowWorldEdition(league, day, id);
                 mailbox.WinterTransferChanged += OnClubMailSettlement;
                 mailbox.SponsorMailChanged += OnClubMailSettlement;
                 mailbox.FirstLeagueSponsorTutorialRequested += StartSponsorTutorial;
@@ -1751,6 +1752,7 @@ namespace ESportsClub.Club
             schedule ??= new LegacyOpeningScheduleView(transform, date.font, ShowMobaResult, OpenCup,
                 ShowSavedFpsResult, OpenArchivedGame);
             schedule.OnCupDay = edition => CupBrowser.ShowEdition(league, currentDate, edition);
+            schedule.OnWorldCup = (day, id) => CupBrowser.ShowWorldEdition(league, day, id);
             var due = league.GetDuePlayerFixture(currentDate, isFixtureFinished);
             bool fps = league.GameType == LegacyOpeningConfig.Game.FPS;
             string action = due == null ? null : FixtureEntryRequirement() ??

@@ -1128,8 +1128,40 @@ namespace ESportsClub.Club
                 "A qualified club must not select or lose its spot.");
             foreach (var step in Capture("WorldInvitation")) yield return step;
             press("Cup Details 37");
+            foreach (var step in Capture("WorldOverview")) yield return step;
+            var window = (RectTransform)button("Close Club Cup").transform.parent;
+            var corners = new Vector3[4];
+            window.GetWorldCorners(corners);
+            var canvas = window.GetComponentInParent<Canvas>().rootCanvas;
+            var camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+            var min = RectTransformUtility.WorldToScreenPoint(camera, corners[0]);
+            var max = RectTransformUtility.WorldToScreenPoint(camera, corners[2]);
+            var screen = new Vector2(Screen.width, Screen.height);
+            require((max - min).x >= .53f * screen.x && (max - min).y >= .74f * screen.y &&
+                Vector2.Distance((max + min) * .5f, screen * .5f) <= .06f * screen.y &&
+                min.x >= -1 && min.y >= -1 && max.x <= screen.x + 1 && max.y <= screen.y + 1,
+                $"World tournament detail must fill the center of the screen. Found {min} to {max} on {screen}.");
+            int Rows(string prefix) => window.GetComponentsInChildren<RectTransform>()
+                .Count(node => node.name.StartsWith(prefix, StringComparison.Ordinal));
+            require(Rows("Cup Entrant ") == 10 && button("Cup Entrant 1")?.IsInteractable() == true,
+                "The original world overview must show the ten qualified teams.");
+            press("Cup Entrant 1");
+            foreach (var step in Capture("WorldTeam")) yield return step;
+            require(Rows("Cup Pool Match ") == 9, "Show only the selected team's nine fixtures.");
+            press("Cup Schedule Records");
             foreach (var step in Capture("WorldGroups")) yield return step;
-            press("Return To Cup Letter");
+            require(Rows("Cup Standing ") == 10 && Rows("Cup Pool Match ") == 45,
+                "The group must contain ten teams and the full round robin.");
+            var phasePicker = window.Find("Schedule/Phase").GetComponent<Dropdown>();
+            ClickStandalone(phasePicker);
+            yield return null;
+            ClickStandalone(phasePicker.GetComponentsInChildren<Toggle>().Last());
+            for (int i = 0; i < 60 && phasePicker.transform.Find("Dropdown List") != null; i++) yield return null;
+            foreach (var step in Capture("WorldBracket")) yield return step;
+            require(Rows("Cup Pair ") == 3 && Rows("Cup Winner ") == 1, "Preview two semifinals and a final.");
+            press("Cup Overview Tab");
+            yield return null;
+            press("Close Club Cup");
             yield return null;
             require(button("Cup Details 37") != null, "Return did not restore the original registration.");
             foreach (var step in OpenLetter("Cup Reward Mail")) yield return step;

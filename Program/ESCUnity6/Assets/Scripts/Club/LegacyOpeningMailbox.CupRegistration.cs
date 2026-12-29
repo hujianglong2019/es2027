@@ -207,7 +207,7 @@ namespace ESportsClub.Club
             if (LegacyOpeningWorldCup.Supports(league.GameType, id))
             {
                 var viewed = currentDate.Year == mail.Day.Year ? currentDate : new DateTime(mail.Day.Year, 12, 31);
-                ShowWorldMailEdition(viewed, id);
+                WorldCupDetailsRequested?.Invoke(viewed, id);
                 return;
             }
             CupDetailsRequested?.Invoke(mail, id, selected =>

@@ -37,6 +37,11 @@ namespace ESportsClub.Club
             phases.onValueChanged.AddListener(index =>
             {
                 if (selectingDraw) return;
+                if (world != null)
+                {
+                    SelectSchedule(index == 0 ? ScheduleMode.Table : ScheduleMode.Knockout, Math.Max(group, 0));
+                    return;
+                }
                 var cup = cups[selection];
                 var mode = cup.HasGroups && index == 0 ? ScheduleMode.Table : ScheduleMode.Knockout;
                 SelectSchedule(mode, cup.Definition.ReseedSemifinals ? index : Math.Max(group, 0));
@@ -48,7 +53,7 @@ namespace ESportsClub.Club
             drawTitle = Label("Cup Schedule Name", draw, font, "", 19, new Vector2(.375f, .94f), new Vector2(.595f, .984f));
             drawList = AddButton("Cup Schedule All", draw, font, "", .60f, .724f, () => SelectSchedule(ScheduleMode.All), .94f, .984f);
             drawGroup = AddButton("Cup Schedule Records", draw, font, "", .73f, .861f,
-                () => SelectSchedule(ScheduleMode.GroupFixtures, group), .94f, .984f);
+                () => SelectSchedule(world == null ? ScheduleMode.GroupFixtures : ScheduleMode.Table, group), .94f, .984f);
             drawPrizes = AddButton("Cup Schedule Prizes", draw, font, "", .867f, .98f, () =>
             {
                 showingPrizes = true;
@@ -94,11 +99,19 @@ namespace ESportsClub.Club
             bool split = definition.ReseedSemifinals;
             group = Mathf.Clamp(group, 0, split ? 1 : Math.Max(0, count - 1));
             drawTitle.text = title.text;
+            drawList.gameObject.SetActive(true);
             drawList.GetComponentInChildren<Text>(true).text = Localize("全部赛程", "All fixtures");
             drawGroup.gameObject.SetActive(table && cup.HasDraw);
             drawGroup.GetComponentInChildren<Text>(true).text = Localize("小组赛程", "Group fixtures");
             drawPrizes.gameObject.SetActive(cup.Rewards != null);
             drawPrizes.GetComponentInChildren<Text>(true).text = Localize("名次奖励", "Prizes");
+            var page = DrawPage(table, count, mixed, split);
+            if (table) ShowTable(page, cup);
+            else ShowBracket(page, cup);
+        }
+
+        private Transform DrawPage(bool table, int count, bool mixed, bool split)
+        {
             selectingDraw = true;
             try
             {
@@ -127,10 +140,47 @@ namespace ESportsClub.Club
             var knockoutPage = draw.Find("KnockOut");
             robin.gameObject.SetActive(table);
             knockoutPage.gameObject.SetActive(!table);
-            if (table) ShowTable(robin, cup);
-            else ShowBracket(knockoutPage, cup);
+            return table ? robin : knockoutPage;
         }
 
+        private readonly struct DrawGame
+        {
+            internal readonly Team First, Second, Winner;
+            internal readonly DateTime Date;
+            internal readonly int Format;
+            internal readonly (int First, int Second) Score;
+            internal readonly LegacyOpeningFpsMatchResult Report;
+
+            internal DrawGame(DateTime day, int format, Team first = null, Team second = null,
+                (int First, int Second) score = default, Team winner = null, LegacyOpeningFpsMatchResult report = null)
+            {
+                Date = day;
+                Format = format;
+                First = first;
+                Second = second;
+                Score = score;
+                Winner = winner;
+                Report = report;
+            }
+        }
+
+        private DrawGame DrawFixture(Cup.Match match)
+        {
+            var score = Score(match, out var report);
+            return new DrawGame(match.Fixture.Date, match.Fixture.MatchType, match.First, match.Second,
+                score, match.Winner(league), report);
+        }
+
+        private void ShowTeamFixtures(Team team)
+        {
+            showingPrizes = false;
+            if (world != null)
+            {
+                int pool = world.Groups.ToList().FindIndex(set => set.Any(entry => entry.Id == team.Id));
+                if (pool >= 0) SelectSchedule(ScheduleMode.Table, pool, team);
+            }
+            else SelectSchedule(ScheduleMode.Club, team: team);
+        }
         private (int First, int Second) Score(Cup.Match match, out LegacyOpeningFpsMatchResult report)
         {
             report = null;

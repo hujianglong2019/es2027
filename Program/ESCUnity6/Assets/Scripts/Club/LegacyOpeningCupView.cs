@@ -59,7 +59,8 @@ namespace ESportsClub.Club
             scheduleTab = LegacyOpeningCareerMenu.Bind(tabs, "1 (1)", "Cup Schedule Tab", () =>
             {
                 showingPrizes = false;
-                OpenDraw(cups[selection]);
+                if (world != null) OpenWorldDraw();
+                else OpenDraw(cups[selection]);
             });
             overview = (RectTransform)LegacyOpeningCareerMenu.Instantiate("UI/Club/cup_overview", shell, "OverView", font).transform;
             foreach (var label in shell.GetComponentsInChildren<Text>(true))
@@ -135,6 +136,7 @@ namespace ESportsClub.Club
         internal void Close()
         {
             root.SetActive(false);
+            world = null;
             invitation = null;
             toggleChoice = null;
         }
@@ -176,12 +178,16 @@ namespace ESportsClub.Club
             Open(state, day);
         }
 
-        private void Open(LegacyOpeningLeague state, DateTime day, bool startOnOverview = false)
+        private void Open(LegacyOpeningLeague state, DateTime day, bool startOnOverview = false,
+            LegacyOpeningLeague.WorldCupStatus edition = null)
         {
             archivedReceipt?.Hide();
             shell.gameObject.SetActive(true);
             refreshCaptions();
             league = state;
+            world = edition;
+            shell.anchoredPosition = world != null ? Vector2.zero : new Vector2(-76, -8);
+            root.GetComponent<Image>().color = world != null ? new Color(.035f, .05f, .08f, .92f) : Color.clear;
             today = day.Date;
             showingPrizes = false;
             displayedCup = null;
@@ -267,7 +273,8 @@ namespace ESportsClub.Club
             var active = (RectTransform)(visible ? overviewTab : scheduleTab).transform;
             highlight.anchoredPosition = active.anchoredPosition;
             highlight.sizeDelta = active.sizeDelta;
-            Refresh();
+            if (world != null) RefreshWorld(visible);
+            else Refresh();
         }
 
         internal static void BindCupLogo(Transform top, string icon)
@@ -294,11 +301,24 @@ namespace ESportsClub.Club
             string registration = $"{FormatDate(cup.RegistrationOpen)} – {FormatDate(cup.FirstDay.AddDays(-1))}";
             overviewDates.text = Localize($"通过杯赛邀请邮件报名\n报名日期  {registration}",
                 $"Register via the cup invitation in your inbox.\nRegistration dates   {registration}");
-            BindRatings(cup.Definition);
+            var levels = cup.Definition;
+            BindRatings(levels.Tier, levels.BonusLevel, levels.ChallengeLevel, levels.FansLevel);
             overviewRegister.gameObject.SetActive(register.gameObject.activeSelf);
             overviewRegister.GetComponentInChildren<Text>(true).text = register.GetComponentInChildren<Text>(true).text;
             overviewPrizes.gameObject.SetActive(rewards != null);
             overviewPrizes.GetComponentInChildren<Text>(true).text = Localize("名次奖励", "Prizes");
+            BindPrizes(detail, rewards);
+            teams.Find("CupRule/Title").GetComponent<Text>().text = Localize("赛程规则", "Competition rules");
+            var stages = Enumerable.Range(0, cup.RoundCount)
+                .Select(i => $"{LegacyOpeningCupDefinition.DisplayRound(cup.RoundName(i))} BO{cup.SeriesFormat(i)}").Distinct();
+            overviewRules.text = CompetitionRules(cup) + "\n" + string.Join("  ·  ", stages);
+            BindEntrants(teams, cup.DrawSize, cup.Draw.ToArray(), displayedCup != cup || displayedEntry != cup.Entered);
+            displayedCup = cup;
+            displayedEntry = cup.Entered;
+        }
+
+        private static void BindPrizes(Transform detail, LegacyOpeningCupRewards.Catalog.Cup rewards)
+        {
             detail.Find("Mid2/Text").GetComponent<Text>().text = Localize("参赛资格", "Eligibility");
             detail.Find("Mid2").gameObject.SetActive(rewards != null);
             void Prize(int rank, string key, string place)
@@ -312,26 +332,21 @@ namespace ESportsClub.Club
             Prize(1, "First", Localize("冠军", "1st"));
             Prize(2, "Second", Localize("亚军", "2nd"));
             Prize(3, "Third", rewards?.Prize(4) > 0 ? Localize("3–4 名", "3rd–4th") : Localize("季军", "3rd"));
+        }
 
-            teams.Find("CupRule/Title").GetComponent<Text>().text = Localize("赛程规则", "Competition rules");
-            var stages = Enumerable.Range(0, cup.RoundCount)
-                .Select(i => $"{LegacyOpeningCupDefinition.DisplayRound(cup.RoundName(i))} BO{cup.SeriesFormat(i)}").Distinct();
-            overviewRules.text = CompetitionRules(cup) + "\n" + string.Join("  ·  ", stages);
-            int drawSize = cup.DrawSize;
+        private void BindEntrants(Transform teams, int drawSize, (LegacyOpeningLeague.LeagueTeam Team, int Group)[] entrants,
+            bool reset)
+        {
             teams.Find("Title").GetComponent<Text>().text = Localize($"参赛队伍（{drawSize}）", $"Teams ({drawSize})");
             teams.Find("ClubHeader").GetComponent<Text>().text = Localize("俱乐部", "Club");
             teams.Find("ScheduleHeader").GetComponent<Text>().text = Localize("查看赛程", "View fixtures");
-            var entrants = cup.Draw.ToArray();
             var scroll = teams.Find("Scroll View").GetComponent<ScrollRect>();
             var content = scroll.content;
             var template = (RectTransform)teams.Find("Item");
             float height = template.sizeDelta.y;
             content.sizeDelta = new Vector2(0, height * drawSize);
             scroll.StopMovement();
-            if (displayedCup != cup || displayedEntry != cup.Entered)
-                content.anchoredPosition = Vector2.zero;
-            displayedCup = cup;
-            displayedEntry = cup.Entered;
+            if (reset) content.anchoredPosition = Vector2.zero;
             for (int i = 0; i < Math.Max(content.childCount, drawSize); i++)
             {
                 var item = i < content.childCount ? (RectTransform)content.GetChild(i) :
@@ -364,11 +379,7 @@ namespace ESportsClub.Club
                 string caption = pool < 0 ? Localize("赛程", "Fixtures") :
                     Localize($"{(char)('A' + pool)} 组", $"Group {(char)('A' + pool)}");
                 link.text = (team.Id == league.PlayerTeam.Id ? Localize("本队 · ", "Your team · ") : "") + caption + "  >";
-                button.onClick.AddListener(() =>
-                {
-                    showingPrizes = false;
-                    SelectSchedule(ScheduleMode.Club, team: team);
-                });
+                button.onClick.AddListener(() => ShowTeamFixtures(team));
             }
         }
 
