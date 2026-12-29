@@ -55,9 +55,8 @@ namespace ESportsClub.Club
             float total = frame.rect.width + gap + side.rect.width;
             float scale = Mathf.Min(originalScale, (Mathf.Max(32, root.rect.width) - 16) / total);
             frame.localScale = side.localScale = Vector3.one * scale;
-            float shift = Mathf.Max(0, (frame.rect.width * .5f + gap + side.rect.width) * scale + 8 - root.rect.width * .5f);
-            frame.anchoredPosition = Vector2.left * shift;
-            side.anchoredPosition = Vector2.right * ((total + gap) * .5f * scale - shift);
+            PositionFrame(scale, (frame.rect.width * .5f + gap + side.rect.width) * scale + 8 - root.rect.width * .5f);
+            side.anchoredPosition = frame.anchoredPosition + Vector2.right * ((total + gap) * .5f * scale);
         }
 
         private void BindMemberEditor(RectTransform side, RectTransform overlay, Member member, string button,
@@ -143,9 +142,7 @@ namespace ESportsClub.Club
             side.name = "Rival Team Member";
             LegacyOpeningCareerMenu.Bind(side, "Btn_Close", "Close Rival Member", CloseMemberSide);
             FitMemberSide(side);
-            selectedRow = MemberViewport.Find("Content/Team Member " + slot).GetComponent<Image>();
-            rowColor = selectedRow.color;
-            selectedRow.color = new Color(.12f, .33f, .4f, .7f);
+            HighlightMember(slot);
 
             BindMemberEditor(side, overlay, member, "Edit Rival Member", id =>
             {

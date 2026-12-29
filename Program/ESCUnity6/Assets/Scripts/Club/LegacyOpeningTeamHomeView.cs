@@ -48,7 +48,7 @@ namespace ESportsClub.Club
             this.clubChanged = clubChanged;
             leagueIcons = Resources.LoadAll<Sprite>("UI/league_logos");
             root = Rect("Club Team Home", parent, Vector2.zero, Vector2.one);
-            root.gameObject.AddComponent<Image>().color = new Color(.025f, .04f, .07f, .89f);
+            root.gameObject.AddComponent<Image>().color = Color.clear;
             LegacyOpeningHomeView.FitPageBackdrop(root.GetComponent<Image>());
             frame = Rect("UITeam", root, Vector2.one * .5f, Vector2.one * .5f);
             frame.sizeDelta = new Vector2(1095, 875);
@@ -119,29 +119,33 @@ namespace ESportsClub.Club
                 scale = Mathf.Min(scale, Mathf.Max(.1f, (root.rect.width - 498f) / frame.rect.width));
             frame.localScale = Vector3.one * scale;
             float available = (root.rect.width - frame.rect.width * scale) * .5f;
-            float shift = Mathf.Clamp(490f - available, 0f, Mathf.Max(0, available - 8f));
-            frame.anchoredPosition = open ? Vector2.left * shift : Vector2.zero;
+            PositionFrame(scale, open ? 490f - available : 0f);
+        }
+
+        // UITeam is offset from the centre to leave room for the member sheet.
+        private void PositionFrame(float scale, float minimumShift)
+        {
+            float available = (root.rect.width - frame.rect.width * scale) * .5f;
+            float shift = Mathf.Min(Mathf.Max(76f * scale, minimumShift), Mathf.Max(0, available - 8f));
+            frame.anchoredPosition = new Vector2(-shift, -8f * scale);
         }
 
         internal void SelectMember(int id)
         {
-            var players = league.AllPlayerMembers.ToArray();
-            var list = MemberViewport.Find("Content");
-            for (int i = 0; i < players.Length; i++)
-            {
-                var row = list.Find("Team Member " + i);
-                if (row == null) continue;
-                var background = row.GetComponent<Image>();
-                if (players[i].Id == id)
-                {
-                    if (selectedRow == background) return;
-                    ClearSelection();
-                    selectedRow = background;
-                    rowColor = background.color;
-                    background.color = new Color(.12f, .33f, .4f, .7f);
-                    return;
-                }
-            }
+            int slot = Array.FindIndex(league.AllPlayerMembers.ToArray(), player => player.Id == id);
+            if (slot >= 0) HighlightMember(slot);
+        }
+
+        private void HighlightMember(int slot)
+        {
+            var row = MemberViewport.Find("Content/Team Member " + slot);
+            if (row == null) return;
+            var background = row.GetComponent<Image>();
+            if (selectedRow == background) return;
+            ClearSelection();
+            selectedRow = background;
+            rowColor = background.color;
+            background.color = new Color(.12f, .33f, .4f, .7f);
         }
 
         internal void RefreshAfterProfile()

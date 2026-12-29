@@ -168,6 +168,8 @@ namespace ESportsClub.Club
             yield return null;
             var teamPage = home.transform.Find("Club Team Home/UITeam");
             var teamList = button("Team Member 0").GetComponentInParent<ScrollRect>();
+            var beforeProfile = ((RectTransform)teamPage).anchoredPosition;
+            require(home.BlurFacility && beforeProfile.x < 0 && beforeProfile.y < 0, "Team home position and facility blur.");
             float beforeCoach = teamList.verticalNormalizedPosition;
             press("Team Coach 0");
             foreach (var step in Capture("CoachSide")) yield return step;
@@ -180,7 +182,7 @@ namespace ESportsClub.Club
             press("Close Staff Contract Profile");
             yield return null;
             teamList = button("Team Member 0").GetComponentInParent<ScrollRect>();
-            require(Mathf.Abs(((RectTransform)teamPage).anchoredPosition.x) < .01f &&
+            require(Vector2.Distance(((RectTransform)teamPage).anchoredPosition, beforeProfile) < .01f &&
                 Mathf.Abs(beforeCoach - teamList.verticalNormalizedPosition) < .01f, "Restore roster after coach.");
             var second = button("Team Member 1").transform.Find("person");
             var mood = second.Find("Emotion").GetComponent<Button>();
@@ -253,6 +255,22 @@ namespace ESportsClub.Club
                 after.Training.GetActive(trainee.Id)?.PlanId == course.Id &&
                 after.AllPlayerMembers.Single(m => m.Id == trainee.Id).Draft.PlayerIdentity.Nickname == "Star99" &&
                 after.Balance == funds, "Return to the same club with the updated name and ongoing plan.");
+
+            press("Team Open Transfers");
+            foreach (var step in Capture("TeamMarket")) yield return step;
+            require(button("Open Listed Transfers") != null && button("Close Contract Market") == null,
+                "The team page recruits from the free market.");
+            press("Dismiss Free Market");
+            yield return null;
+            press("Team Open Calendar");
+            foreach (var step in Capture("TeamCalendar")) yield return step;
+            require(home.transform.Find("Club Schedule/Schedule Panel/Days").childCount == 42,
+                "The club schedule must include the complete six-week grid.");
+            press("Close Schedule");
+            foreach (var step in Capture("TeamReturn")) yield return step;
+            require(button("Team Open Transfers") != null && button("Team Open Calendar") != null &&
+                button("Team Member " + slot).GetComponentsInChildren<Text>().Any(text => text.text == "Star99"),
+                "Return to the same club and preserve the edited roster.");
 
             string move = button("Next Club Team").IsInteractable() ? "Next Club Team" : "Previous Club Team";
             string back = move == "Next Club Team" ? "Previous Club Team" : "Next Club Team";

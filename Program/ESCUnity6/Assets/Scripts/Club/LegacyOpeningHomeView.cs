@@ -118,7 +118,7 @@ namespace ESportsClub.Club
             (pregame != null && pregame.gameObject.activeInHierarchy) || ResearchOpen || training?.IsOpen == true || facility?.IsOpen == true || business?.IsOpen == true || leagueBusiness?.IsOpen == true ||
             publicityView?.IsOpen == true || endorsementView?.IsOpen == true || recruitment?.IsOpen == true ||
             finance?.IsOpen == true || scouting?.IsOpen == true || contractMarketView?.IsOpen == true ||
-            cupView?.IsOpen == true || staffCenter?.IsOpen == true || SocialPanelOpen ||
+            cupView?.IsOpen == true || staffCenter?.IsOpen == true || teamHome?.IsOpen == true || SocialPanelOpen ||
             (mailbox != null && mailbox.gameObject.activeInHierarchy);
         internal bool DraftAtHome => draftBoard != null && !draftBoard.gameObject.activeSelf;
         private bool DraftOpen => draftBoard != null && draftBoard.gameObject.activeSelf;
