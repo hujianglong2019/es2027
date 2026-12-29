@@ -2115,3 +2115,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L082　转会市场的范围与交互（12 月 30 日）
 
 旧标题“所有在约选手”和“已关注的在约选手”会排除自由选手。对照原版集合，改为“所有选手 / All players”“收藏选手 / Favourites”，筛选页同步改名。本队按钮注明身份，禁用买入。窗外在约按钮显示“转会窗关闭 / Window closed”，自由选手仍为“协商合同 / Negotiate”。避免沿用原版误写“协商转会”或英文截成“Transfe...”。[操作与原始样本口径](unity6-world-market.md)。
+
+## L083　商务页的单位、项目名和余额（12 月 30 日）
+
+积分确认单把扣除额显示为积分，去掉货币符号，区分当前余额和积分。英文产品类型缩短为 Investment 和 Endorsement，周数补空格并区分单复数。个人代言显示选手名、粉丝数及耐力分段和实际点数。[原版和 Win64 证据](unity6-business-actions.md)。
