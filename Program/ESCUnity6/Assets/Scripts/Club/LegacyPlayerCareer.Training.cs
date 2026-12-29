@@ -36,6 +36,8 @@ namespace ESportsClub.Club
                     string category = name.Substring(0, name.Length - number.Length);
                     if (category == "基本训练方案")
                         return $"Basic training {number}";
+                    if (category == "教练的新方案")
+                        return $"Coach's plan {number}";
                     if (category == "天梯训练方案")
                         return $"Ranked training {number}";
                     if (character > 0 && character < TrainingHeroClasses.Length)
@@ -79,7 +81,7 @@ namespace ESportsClub.Club
         private TrainingProgress ActiveTraining => HasCalendarDay ? CalendarTraining :
             IsThirdDay(Node.id) ? current.morningTraining : current.training;
         private static TrainingPlan TrainingPlanFor(int id) => id == 0 || id == Training.plan.id ? Training.plan :
-            Training.ladderPlans.FirstOrDefault(plan => plan.id == id) ?? TrainingOfferForPlan(id)?.plan;
+            Training.ladderPlans.FirstOrDefault(plan => plan.id == id) ?? TrainingOfferForPlan(id)?.plan ?? MentorPlan(id);
 
         private static bool TrainingHeroAllowed(TrainingPlan plan, int id) => plan != null &&
             Training.heroes.Any(hero => hero.id == id) && (plan.isAll ||
@@ -107,6 +109,8 @@ namespace ESportsClub.Club
                 return true;
             if (save.calendar.dayOffset <= 0 || TrainingPlanFor(id) == null)
                 return false;
+            if (MentorsByPlan.Value.ContainsKey(id))
+                return MentorPlanAvailable(save, id, historyIndex);
             if (TrainingOfferForPlan(id) is { } offer)
                 return PurchasedBeforeTraining(save, offer, historyIndex);
             int unlockDay = id switch
@@ -129,6 +133,7 @@ namespace ESportsClub.Club
         internal IReadOnlyList<TrainingPlan> AvailableCareerTrainingPlans => Training.ladderPlans
             .Concat(ImportedTrainingGoods(current).Select(id => TrainingOffers.Value[id].Offer.plan))
             .Concat(ShopPurchases(current).Select(purchase => TrainingOffers.Value[purchase.good].Offer.plan))
+            .Concat(MentorLessons.Value.SelectMany(lesson => lesson.plans))
             .Where(plan => TrainingPlanAvailable(current, plan.id)).Append(Training.plan)
             .OrderByDescending(plan => plan.level).ThenByDescending(plan => plan.id).ToArray();
         internal TrainingPlan ActiveCareerTrainingPlan => HasCalendarDay

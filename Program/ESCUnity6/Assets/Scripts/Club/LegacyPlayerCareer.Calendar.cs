@@ -23,6 +23,9 @@ namespace ESportsClub.Club
             public FoodReceipt[] foodReceipts;
             public TrainingShopPurchase[] trainingPurchases;
             public TrainingShopUse[] paidTraining;
+            public MentorAward[] mentorAwards;
+            public CityBallot[] ballots;
+            public BarVisit[] barVisits;
             public CareerSocialNotice[] socialNotices;
             public NpcRelation[] npcRelations;
             public NpcRankReceipt[] npcRanks;
@@ -227,7 +230,7 @@ namespace ESportsClub.Club
         {
             if (destination != "calendar:train:result" || next.calendar.training.charged)
                 return;
-            if (TrainingOfferForPlan(next.calendar.training.plan) != null)
+            if (RecordsTrainingUse(next.calendar.training.plan))
                 next.calendar.paidTraining = ShopUses(next).Append(new TrainingShopUse
                 {
                     day = next.calendar.dayOffset, plan = next.calendar.training.plan
@@ -373,12 +376,15 @@ namespace ESportsClub.Club
                 return training.Equals(default(TrainingProgress));
             if (save.node == "calendar:train:hero")
                 return plan && training.hero == 0 && !training.charged && !training.settled;
+            // The first-day MVP is already included in the imported totals.
+            // Keep the award at zero for these saves, including the next training result.
+            bool awarded = ImportDay(save) > 0 || calendar.trainingReward != 0;
             if (save.node == "calendar:train:result")
-                return selected && training.charged && !training.settled && calendar.trainingReward != 0;
+                return selected && training.charged && !training.settled && awarded;
             if (save.node is "calendar:train:stamina" or "calendar:train:end03" or "calendar:noon:transition" or
                 "calendar:noon:free" or "calendar:evening:transition" or "evening3:free" || IsEveningPracticeNode(save.node) ||
                 CalendarEveningState(save.node))
-                return selected && training.charged && training.settled && calendar.trainingReward != 0;
+                return selected && training.charged && training.settled && awarded;
             return selected && !training.charged && !training.settled;
         }
     }

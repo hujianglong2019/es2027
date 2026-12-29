@@ -154,7 +154,7 @@ namespace ESportsClub.Club
                 !ValidTeamInstructions(save.teamInstructions, save.teamLanes) ||
                 !ValidFoodReceipts(save) || !ValidTrainingPurchases(save) ||
                 !ValidSocialNotices(save) || !ValidNpcStories(save) || !ValidateOutingProgress(ref save) ||
-                !ValidMerchantSales(save) ||
+                !ValidMerchantSales(save) || !ValidCityActivity(save) ||
                 !AllStoryNodes.Any(node => node.id == save.node && node.Visible) ||
                 save.node.StartsWith("phone:", StringComparison.Ordinal) ||
                 save.node.StartsWith("invite:", StringComparison.Ordinal) && save.node is not ("invite:40" or "invite:42" or "invite:44" or "invite:46") ||

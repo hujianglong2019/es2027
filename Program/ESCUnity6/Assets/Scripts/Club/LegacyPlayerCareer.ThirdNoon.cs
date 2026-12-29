@@ -159,7 +159,13 @@ namespace ESportsClub.Club
             var gifts = FoodGiftsAfter(save, 0, matchDay).Select(gift => (gift.day,
                 Phase: gift.moment switch { FoodMoment.Noon => 0, FoodMoment.EveningBeforeMatch => 2, _ => 3 },
                 Ladder: gift.ladderBefore, Relief: -FoodFor(gift.id).stress)).Where(gift => gift.Relief != 0f);
-            foreach (var rest in noon.Concat(night).Concat(gifts).OrderBy(rest => rest.day).ThenBy(rest => rest.Phase))
+            var morning = ShopUses(save).Where(use => use.day > matchDay)
+                .Select(use => (use.day, Phase: -1, Ladder: 0, Relief: -(float)TrainingPlanFor(use.plan).stress))
+                .Where(entry => entry.Relief != 0f);
+            var drinks = BarVisits(save).Where(item => item.day >= matchDay)
+                .Select(item => (item.day, Phase: 5, Ladder: item.ladderBefore, Relief: (float)BarStressRelief));
+            var changes = morning.Concat(noon).Concat(night).Concat(gifts).Concat(drinks);
+            foreach (var rest in changes.OrderBy(rest => rest.day).ThenBy(rest => rest.Phase))
             {
                 stress = StoryStressThrough(save, stress, matchDay, rest.day);
                 int ladder = rest.Ladder * LadderStressCost;

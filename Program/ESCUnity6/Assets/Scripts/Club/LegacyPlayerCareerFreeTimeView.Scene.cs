@@ -123,43 +123,89 @@ namespace ESportsClub.Club
         {
             foreach (var person in people)
                 person.gameObject.SetActive(false);
-            if (visitors.Length == 0)
+            if (career.InOuting || career.InNpcDialogue)
                 return;
 
-            // UICareerMain.OnRefreshNpcs uses the width of the template as its horizontal stride.
-            for (int i = 0; i < visitors.Length; i++)
+            // Scene elements and visitors share the same row. Item buttons (e.g. the
+            // dorm computer) stay in the right-hand group used by the original.
+            int index = 0;
+            void Tile(string key, string label, string portrait, UnityAction select, bool chat = false, bool levelUp = false)
             {
-                if (i == people.Count)
+                if (index == people.Count)
                 {
                     var item = UnityEngine.Object.Instantiate(card, card.parent, false);
-                    item.name = "Career Scene Visitor " + i;
-                    item.anchoredPosition = new Vector2(10 + card.sizeDelta.x * i, 0);
-                    var button = item.Find("Button");
-                    button.name = "Talk to Career NPC " + i;
-                    var label = item.Find("Text");
-                    label.SetParent(button, false);
-                    label.GetComponent<Text>().raycastTarget = false;
+                    item.name = "Career Scene Visitor " + index;
+                    item.anchoredPosition = new Vector2(10 + card.sizeDelta.x * index, 0);
+                    var text = item.Find("Text");
+                    text.SetParent(item.Find("Button"), false);
+                    text.GetComponent<Text>().raycastTarget = false;
                     FitLabels(item);
                     people.Add(item);
                 }
-                var actor = visitors[i];
-                var tile = people[i];
+                var tile = people[index++];
                 tile.gameObject.SetActive(true);
-                var portrait = tile.Find("Image").GetComponent<Image>();
-                portrait.sprite = Resources.Load<Sprite>("PlayerCareer/FreeTime/visit_" + actor.id);
-                portrait.preserveAspect = true;
+                var picture = tile.Find("Image").GetComponent<Image>();
+                picture.sprite = Resources.Load<Sprite>("PlayerCareer/FreeTime/" + portrait);
+                picture.preserveAspect = true;
+                tile.Find("Icon_talk").gameObject.SetActive(chat);
+                tile.Find("Icon_relation_levelup").gameObject.SetActive(levelUp);
+                var button = tile.GetComponentInChildren<Button>();
+                button.name = key;
+                button.GetComponentInChildren<Text>().text = label;
+                button.onClick.RemoveAllListeners();
+                button.onClick.AddListener(select);
+            }
+
+            void Item(string key, string text, int head, UnityAction onClick)
+            {
+                Tile(key, text, head == 10 ? "visit_16" : head == 15 ? "visit_15" : "head_" + head, () =>
+                {
+                    LegacyTitleSettingsView.PlayClick();
+                    onClick();
+                });
+            }
+
+            void MoveToCard(Button action, string text, int head)
+            {
+                if (!action.gameObject.activeSelf)
+                    return;
+                // Preserve existing input names and keep exactly one active target.
+                Tile(action.name, text, head == 15 ? "visit_15" : "head_" + head, action.onClick.Invoke);
+                action.gameObject.SetActive(false);
+            }
+
+            void Merchant() => MoveToCard(plans, Localize("神秘人", "Stranger"), place.id == 6 ? 24 : 15);
+            if (place.id == 4 && career.IsNoonFreeTime)
+                Item("Career City Ballot", Localize("票选选手活动", "Fan vote"), 19, VisitBallot);
+            if (place.id == 1 && !career.IsNoonFreeTime)
+                Item("Career Bar Special", place.DisplayName, 23, VisitBar);
+            if (place.id is 14 or 15 or 16)
+                Merchant();
+            int icon = place.id switch
+            {
+                6 => 15, 14 => 16, 15 => 17, 16 => 18, 12 => 19, 11 => 20, 10 => 21, 7 => 22, _ => 0
+            };
+            if (icon > 0)
+                MoveToCard(visit, place.DisplayName, icon);
+            if (place.id is not (14 or 15 or 16))
+                Merchant();
+            if (place.id == 1)
+                MoveToCard(visit, Localize("奇怪商品的市场人员", "Sales rep"), 15);
+            MoveToCard(encounter, Localize("突发事件", "Chance event"), 26);
+            if (career.CanVisitMentor(place.id))
+                Item("Visit Career Mentor " + place.id, LegacyPlayerCareer.MentorName(place.id),
+                    place.id == 2 ? 10 : 19, VisitMentor);
+
+            for (int i = 0; i < visitors.Length; i++)
+            {
+                var actor = visitors[i];
                 var relation = career.KnownRelationships().FirstOrDefault(entry => entry.actor.id == actor.id).relation;
                 bool canTalk = relation.level < actor.maxLevel;
-                tile.Find("Icon_talk").gameObject.SetActive(canTalk);
-                tile.Find("Icon_relation_levelup").gameObject.SetActive(canTalk && relation.points == 100);
-                var talk = tile.GetComponentInChildren<Button>();
-                talk.GetComponentInChildren<Text>().text = career.NpcName(actor.id);
-                talk.onClick.RemoveAllListeners();
-                talk.onClick.AddListener(() =>
+                Tile("Talk to Career NPC " + i, career.NpcName(actor.id), "visit_" + actor.id, () =>
                 {
                     LegacyTitleSettingsView.PlayClick();
                     startNpc(place.id, actor.id);
-                });
+                }, canTalk, canTalk && relation.points == 100);
             }
         }
     }

@@ -15,7 +15,11 @@ namespace ESportsClub.Club
             Func<string, string> snapshot, Action<bool, string> require)
         {
             bool incoming = phase == "PhoneVisit";
-            bool noon = incoming || phase == "FreeNoon";
+            bool mentor = phase == "MentorVisit";
+            bool results = phase is "BallotEligible" or "BallotLoss";
+            bool vote = results || phase == "CityVote";
+            bool bar = phase == "BarVisit";
+            bool noon = mentor || incoming || vote || phase == "FreeNoon";
             string source = Path.Combine(Application.dataPath, "..", "Samples", phase + ".json");
             string save = Path.Combine(Application.persistentDataPath, "legacy-player-career." + Guid.NewGuid().ToString("N") + ".json");
             File.Copy(source, save);
@@ -32,8 +36,21 @@ namespace ESportsClub.Club
             yield return null;
 
             var career = playerCareer.StandaloneCareer;
+            if (phase == "MentorTrain")
+            {
+                require(career.Node.action == "TrainingPlan", "Expected a Monday training session.");
+                press("Select Player Career Training Plan 20105");
+                foreach (var step in Capture("Plan")) yield return step;
+                require(button("Confirm Player Career Training Plan").interactable, "Cannot select the earned plan.");
+                press("Confirm Player Career Training Plan");
+                foreach (var step in Capture("Heroes")) yield return step;
+                require(career.Node.action == "TrainingHero" && career.ActiveCareerTrainingPlan.id == 20105 &&
+                    career.CanTrainHero(1), "The awarded fighter plan must reach compatible hero selection.");
+                yield break;
+            }
             require(career != null && career.CanVisitFreeTime && career.IsNoonFreeTime == noon &&
-                career.Date == (incoming ? new DateTime(2017, 5, 20) : new DateTime(2017, 4, 14)), "Incorrect free-time slot.");
+                career.Date == (results ? new DateTime(2017, 5, 29) :
+                    incoming || mentor || vote ? new DateTime(2017, 5, 20) : new DateTime(2017, 4, 14)), "Incorrect free-time slot.");
             string Location() => GetComponentsInChildren<Text>().Single(t => t.name == "Free Time Location").text;
             IEnumerable Capture(string page)
             {
@@ -79,6 +96,110 @@ namespace ESportsClub.Club
             }
 
             press("Open Player Career Free Time");
+            if (vote || bar)
+            {
+                LegacyPlayerCareer Reload()
+                {
+                    var entry = LegacyPlayerCareerStore.Discover(Application.persistentDataPath)
+                        .Single(item => item.Store.FileName == Path.GetFileName(save));
+                    return new LegacyPlayerCareer(entry.Store, entry.Store.Load());
+                }
+
+                yield return null;
+                int cash = career.Money;
+                int day = career.CareerDayOffset;
+                int[] traits = Enumerable.Range(0, 5).Select(career.OutingTrait).ToArray();
+                press("Back to Free Time Map");
+                yield return null;
+                press("Back to Free Time Map");
+                yield return null;
+                press(vote ? "Career Map Site 4" : "Career Map Site 1");
+                foreach (var step in Capture("Location")) yield return step;
+                string interact = vote ? "Career City Ballot" : "Career Bar Special";
+                press(interact);
+                foreach (var step in Capture("Offer")) yield return step;
+                if (results)
+                {
+                    press("Advance Free Time Dialogue");
+                    foreach (var step in Capture("Result")) yield return step;
+                    var outcome = Reload().CurrentBallot;
+                    int after = cash + (outcome.Won ? 3000 : 0);
+                    require(outcome.month == 5 && outcome.resolved == day && Reload().Money == after &&
+                        (phase == "BallotLoss" ? outcome.roll == 0 && !outcome.Won : outcome.roll is >= 1 and <= 100),
+                        "A vote must use the original registration, May fan threshold and a single prize.");
+                    press("Advance Free Time Dialogue");
+                    yield return null;
+                    press(interact);
+                    foreach (var step in Capture("Repeat")) yield return step;
+                    require(Reload().Money == after && Reload().CurrentBallot.roll == outcome.roll &&
+                        !career.TryCheckVoteResult(), "Reopening a ballot may not roll again.");
+                    yield break;
+                }
+
+                press("Career Outing Choice 1");
+                yield return null;
+                require(File.ReadAllText(save) == original, "Declining an activity must not spend money or time.");
+                press(interact);
+                yield return null;
+                press("Career Outing Choice 0");
+                foreach (var step in Capture("Confirm")) yield return step;
+                var saved = Reload();
+                if (vote)
+                    require(saved.RegisteredForVote && saved.CurrentBallot.registered == day &&
+                        saved.Money == cash && !saved.IsNoonFreeTime && !saved.TryRegisterForVote() &&
+                        !saved.TryCheckVoteResult(), "Registration should spend just this lunch.");
+                else
+                {
+                    var drink = saved.LastBarVisit;
+                    require(saved.CareerDayOffset == day + 1 && saved.Money == cash - 250 &&
+                        drink.day == day && saved.OutingTrait(drink.attribute) == traits[drink.attribute] + drink.gain &&
+                        drink.gain == 3 && saved.Stress == 0 && !saved.TryOrderBarSpecial(),
+                        "A bar special must consume one evening, charge 250 and apply its effects once.");
+                }
+                press("Advance Free Time Dialogue");
+                foreach (var step in Capture("Return")) yield return step;
+                require(button(interact) == null, "The scene remained active after the end of free time.");
+                yield break;
+            }
+            if (mentor)
+            {
+                foreach (var step in Capture("Training")) yield return step;
+                press("Visit Career Mentor 2");
+                foreach (var step in Capture("Coach")) yield return step;
+                press("Career Outing Choice 1");
+                yield return null;
+                require(File.ReadAllText(save) == original, "Declining a lesson changed the save.");
+                press("Back to Free Time Map");
+                yield return null;
+                press("Back to Free Time Map");
+                yield return null;
+                press("Career Map Site 6");
+                foreach (var step in Capture("Netbar")) yield return step;
+                require(button("Open Career Training Merchant") != null && button("Enter Free Time Activity") != null &&
+                    button("Talk to Career NPC 0") != null, "Missing location, stranger or weekend visitor.");
+                press("Visit Career Mentor 6");
+                foreach (var step in Capture("Offer")) yield return step;
+                press("Career Outing Choice 0");
+                foreach (var step in Capture("Reward")) yield return step;
+                require(career.NextMentorLesson(6)?.Id == 20105, "The first reward did not unlock the next lesson.");
+                press("Advance Free Time Dialogue");
+                yield return null;
+                press("Visit Career Mentor 6");
+                foreach (var step in Capture("Second")) yield return step;
+                press("Career Outing Choice 0");
+                yield return null;
+                press("Advance Free Time Dialogue");
+                yield return null;
+                require(career.NextMentorLesson(6) == null && career.OutingTrait(0) == 125,
+                    "A free lesson must not consume training costs.");
+                press("Visit Career Mentor 6");
+                foreach (var step in Capture("Complete")) yield return step;
+                press("Advance Free Time Dialogue");
+                yield return null;
+                press("Open Career Training Merchant");
+                foreach (var step in Capture("Shop")) yield return step;
+                yield break;
+            }
             foreach (var step in Capture("Training")) yield return step;
             var card = button("Open Career Next Match").transform;
             var suffix = card.Find("Date/Text").GetComponent<Text>();

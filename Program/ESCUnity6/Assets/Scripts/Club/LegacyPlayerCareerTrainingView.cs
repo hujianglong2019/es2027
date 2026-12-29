@@ -214,6 +214,12 @@ namespace ESportsClub.Club
                 Localize($"{heroClass}英雄理解", $"Hero knowledge ({heroClass})");
             TextAt(info, "Stamina/Value").text = $"- {choice.stamina}";
             info.Find("Stamina/Warning").gameObject.SetActive(career.Stamina < choice.stamina);
+            info.Find("Stress").gameObject.SetActive(choice.stress != 0);
+            if (choice.stress != 0)
+            {
+                TextAt(info, "Stress/Info").text = Localize("压力", "Stress");
+                TextAt(info, "Stress/Value").text = $"+ {choice.stress}";
+            }
             info.Find("Fans").gameObject.SetActive(choice.fans > 0);
             if (choice.fans > 0)
                 TextAt(info, "Fans/Info").text = Localize($"粉丝（现有 {career.CareerFans}）", $"Fans ({career.CareerFans} available)");
@@ -304,6 +310,8 @@ namespace ESportsClub.Club
             if (paid.fans > 0)
                 costs += Localize($"  ·  粉丝 -{paid.fans}（剩余 {career.CareerFans}）",
                     $"  ·  Fans -{paid.fans} ({career.CareerFans} left)");
+            if (paid.stress != 0)
+                costs += Localize($"  ·  压力 +{paid.stress}", $"  ·  Stress +{paid.stress}");
             if (paid.roleCharacterAbility > 0)
             {
                 var trait = career.StatusTrait(paid.roleCharacter);

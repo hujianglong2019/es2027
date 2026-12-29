@@ -71,6 +71,19 @@ def main():
         files[dest / f"contact_{actor}.png"] = image.read_bytes()
         files[dest / f"contact_{actor}.png.meta"] = re.sub(rb"[ \t]+(?=\r?$)", b"", meta, flags=re.M)
 
+    # SceneElement cards follow the released CityScenes icon references,
+    # including a separate restaurant keeper and the random-event silhouette.
+    # head_15 and icon_computer already live in FreeTime and Room.
+    portraits = [f"head_{i}" for i in (*range(16, 25), 26)] + ["icon_bed"]
+    for name in portraits:
+        key = "Career/CityScenes/Icon/" + name
+        image = checked(key)
+        meta = Path(str(image) + ".meta").read_bytes()
+        if sha256(meta).hexdigest() != index[key]["meta_sha256"].lower():
+            raise ValueError(f"Unexpected scene icon metadata for {key}")
+        files[dest / f"{name}.png"] = image.read_bytes()
+        files[dest / f"{name}.png.meta"] = re.sub(rb"[ \t]+(?=\r?$)", b"", meta, flags=re.M)
+
     for target, data in files.items():
         if target.is_file() and target.read_bytes() == data:
             continue
@@ -82,7 +95,7 @@ def main():
             meta.write_text(f"fileFormatVersion: 2\nguid: {uuid.uuid4().hex}\nPrefabImporter:\n"
                             "  externalObjects: {}\n  userData:\n  assetBundleName:\n  assetBundleVariant:\n",
                             encoding="utf-8", newline="\n")
-    print(f"Verified {len(output)} panels, {len(icons)} visitor and {len(heads)} phone portraits.")
+    print(f"Verified {len(output)} panels, {len(icons)} visitor and {len(heads)} phone portraits, {len(portraits)} scene icons.")
 
 
 if __name__ == "__main__":

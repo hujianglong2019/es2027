@@ -1,0 +1,1018 @@
+{
+  "lessons": [
+    {
+      "scene": 2,
+      "month": 4,
+      "stage": 1,
+      "count": 3,
+      "stars": 1,
+      "common": false,
+      "trait": -1,
+      "rank": 0,
+      "anyRole": false,
+      "plans": [
+        {
+          "id": 40101,
+          "name": "教练的新方案1",
+          "icon": "PlayerCareer/FreeTime/training-shop-plan",
+          "isAll": true,
+          "level": 1,
+          "exp": 8,
+          "heroCount": 1,
+          "character": 3,
+          "understand": 5,
+          "stamina": 40,
+          "stress": 0,
+          "roleCharacter": 3,
+          "roleCharacterAbility": 0
+        }
+      ]
+    },
+    {
+      "scene": 2,
+      "month": 5,
+      "stage": 1,
+      "count": 1,
+      "stars": 1,
+      "common": true,
+      "trait": -1,
+      "rank": 0,
+      "anyRole": false,
+      "plans": [
+        {
+          "id": 40201,
+          "name": "教练的新方案2",
+          "icon": "PlayerCareer/FreeTime/training-shop-plan",
+          "isAll": true,
+          "level": 4,
+          "exp": 26,
+          "heroCount": 1,
+          "character": 3,
+          "understand": 6,
+          "stamina": 40,
+          "stress": 0,
+          "roleCharacter": 3,
+          "roleCharacterAbility": 0
+        }
+      ]
+    },
+    {
+      "scene": 2,
+      "month": 6,
+      "stage": 1,
+      "count": 1,
+      "stars": 2,
+      "common": false,
+      "trait": -1,
+      "rank": 0,
+      "anyRole": false,
+      "plans": [
+        {
+          "id": 40301,
+          "name": "教练的新方案3",
+          "icon": "PlayerCareer/FreeTime/training-shop-plan",
+          "isAll": true,
+          "level": 7,
+          "exp": 60,
+          "heroCount": 1,
+          "character": 3,
+          "understand": 10,
+          "stamina": 40,
+          "stress": 0,
+          "roleCharacter": 3,
+          "roleCharacterAbility": 0
+        }
+      ]
+    },
+    {
+      "scene": 6,
+      "month": 4,
+      "stage": 1,
+      "count": 4,
+      "stars": 1,
+      "common": false,
+      "trait": 0,
+      "rank": 1,
+      "anyRole": false,
+      "plans": [
+        {
+          "id": 20101,
+          "name": "经验强化战士训练1",
+          "icon": "PlayerCareer/FreeTime/training-shop-plan",
+          "isAll": false,
+          "level": 1,
+          "exp": 12,
+          "heroCount": 1,
+          "character": 1,
+          "understand": 4,
+          "stamina": 90,
+          "stress": 0,
+          "roleCharacter": 0,
+          "roleCharacterAbility": 10
+        }
+      ]
+    },
+    {
+      "scene": 6,
+      "month": 4,
+      "stage": 2,
+      "count": 5,
+      "stars": 1,
+      "common": false,
+      "trait": 0,
+      "rank": 1,
+      "anyRole": false,
+      "plans": [
+        {
+          "id": 20102,
+          "name": "经验强化战士训练2",
+          "icon": "PlayerCareer/FreeTime/training-shop-plan",
+          "isAll": false,
+          "level": 2,
+          "exp": 16,
+          "heroCount": 1,
+          "character": 1,
+          "understand": 5,
+          "stamina": 90,
+          "stress": 5,
+          "roleCharacter": 0,
+          "roleCharacterAbility": 5
+        }
+      ]
+    },
+    {
+      "scene": 6,
+      "month": 5,
+      "stage": 1,
+      "count": 2,
+      "stars": 1,
+      "common": true,
+      "trait": 0,
+      "rank": 2,
+      "anyRole": false,
+      "plans": [
+        {
+          "id": 20104,
+          "name": "经验强化战士训练4",
+          "icon": "PlayerCareer/FreeTime/training-shop-plan",
+          "isAll": false,
+          "level": 4,
+          "exp": 32,
+          "heroCount": 1,
+          "character": 1,
+          "understand": 10,
+          "stamina": 90,
+          "stress": 0,
+          "roleCharacter": 0,
+          "roleCharacterAbility": 10
+        }
+      ]
+    },
+    {
+      "scene": 6,
+      "month": 5,
+      "stage": 2,
+      "count": 3,
+      "stars": 1,
+      "common": true,
+      "trait": 0,
+      "rank": 2,
+      "anyRole": false,
+      "plans": [
+        {
+          "id": 20105,
+          "name": "经验强化战士训练5",
+          "icon": "PlayerCareer/FreeTime/training-shop-plan",
+          "isAll": false,
+          "level": 5,
+          "exp": 38,
+          "heroCount": 1,
+          "character": 1,
+          "understand": 13,
+          "stamina": 90,
+          "stress": 5,
+          "roleCharacter": 0,
+          "roleCharacterAbility": 5
+        }
+      ]
+    },
+    {
+      "scene": 6,
+      "month": 6,
+      "stage": 1,
+      "count": 2,
+      "stars": 2,
+      "common": false,
+      "trait": 0,
+      "rank": 3,
+      "anyRole": false,
+      "plans": [
+        {
+          "id": 20107,
+          "name": "经验强化战士训练7",
+          "icon": "PlayerCareer/FreeTime/training-shop-plan",
+          "isAll": false,
+          "level": 7,
+          "exp": 80,
+          "heroCount": 1,
+          "character": 1,
+          "understand": 18,
+          "stamina": 90,
+          "stress": 0,
+          "roleCharacter": 0,
+          "roleCharacterAbility": 10
+        }
+      ]
+    },
+    {
+      "scene": 6,
+      "month": 6,
+      "stage": 2,
+      "count": 3,
+      "stars": 2,
+      "common": false,
+      "trait": 0,
+      "rank": 3,
+      "anyRole": false,
+      "plans": [
+        {
+          "id": 20108,
+          "name": "经验强化战士训练8",
+          "icon": "PlayerCareer/FreeTime/training-shop-plan",
+          "isAll": false,
+          "level": 8,
+          "exp": 100,
+          "heroCount": 1,
+          "character": 1,
+          "understand": 21,
+          "stamina": 90,
+          "stress": 5,
+          "roleCharacter": 0,
+          "roleCharacterAbility": 5
+        }
+      ]
+    },
+    {
+      "scene": 14,
+      "month": 4,
+      "stage": 1,
+      "count": 4,
+      "stars": 1,
+      "common": false,
+      "trait": 1,
+      "rank": 1,
+      "anyRole": true,
+      "plans": [
+        {
+          "id": 20201,
+          "name": "经验强化坦克训练1",
+          "icon": "PlayerCareer/FreeTime/training-shop-plan",
+          "isAll": false,
+          "level": 1,
+          "exp": 12,
+          "heroCount": 1,
+          "character": 4,
+          "understand": 4,
+          "stamina": 90,
+          "stress": 0,
+          "roleCharacter": 0,
+          "roleCharacterAbility": 10
+        },
+        {
+          "id": 20601,
+          "name": "经验强化辅助训练1",
+          "icon": "PlayerCareer/FreeTime/training-shop-plan",
+          "isAll": false,
+          "level": 1,
+          "exp": 12,
+          "heroCount": 1,
+          "character": 6,
+          "understand": 4,
+          "stamina": 90,
+          "stress": 0,
+          "roleCharacter": 0,
+          "roleCharacterAbility": 10
+        }
+      ]
+    },
+    {
+      "scene": 14,
+      "month": 4,
+      "stage": 2,
+      "count": 5,
+      "stars": 1,
+      "common": false,
+      "trait": 1,
+      "rank": 1,
+      "anyRole": true,
+      "plans": [
+        {
+          "id": 20202,
+          "name": "经验强化坦克训练2",
+          "icon": "PlayerCareer/FreeTime/training-shop-plan",
+          "isAll": false,
+          "level": 2,
+          "exp": 16,
+          "heroCount": 1,
+          "character": 4,
+          "understand": 5,
+          "stamina": 90,
+          "stress": 5,
+          "roleCharacter": 0,
+          "roleCharacterAbility": 5
+        },
+        {
+          "id": 20602,
+          "name": "经验强化辅助训练2",
+          "icon": "PlayerCareer/FreeTime/training-shop-plan",
+          "isAll": false,
+          "level": 2,
+          "exp": 16,
+          "heroCount": 1,
+          "character": 6,
+          "understand": 5,
+          "stamina": 90,
+          "stress": 5,
+          "roleCharacter": 0,
+          "roleCharacterAbility": 5
+        }
+      ]
+    },
+    {
+      "scene": 14,
+      "month": 5,
+      "stage": 1,
+      "count": 2,
+      "stars": 1,
+      "common": true,
+      "trait": 1,
+      "rank": 2,
+      "anyRole": true,
+      "plans": [
+        {
+          "id": 20204,
+          "name": "经验强化坦克训练4",
+          "icon": "PlayerCareer/FreeTime/training-shop-plan",
+          "isAll": false,
+          "level": 4,
+          "exp": 32,
+          "heroCount": 1,
+          "character": 4,
+          "understand": 10,
+          "stamina": 90,
+          "stress": 0,
+          "roleCharacter": 0,
+          "roleCharacterAbility": 10
+        },
+        {
+          "id": 20604,
+          "name": "经验强化辅助训练4",
+          "icon": "PlayerCareer/FreeTime/training-shop-plan",
+          "isAll": false,
+          "level": 4,
+          "exp": 32,
+          "heroCount": 1,
+          "character": 6,
+          "understand": 10,
+          "stamina": 90,
+          "stress": 0,
+          "roleCharacter": 0,
+          "roleCharacterAbility": 10
+        }
+      ]
+    },
+    {
+      "scene": 14,
+      "month": 5,
+      "stage": 2,
+      "count": 3,
+      "stars": 1,
+      "common": true,
+      "trait": 1,
+      "rank": 2,
+      "anyRole": false,
+      "plans": [
+        {
+          "id": 20205,
+          "name": "经验强化坦克训练5",
+          "icon": "PlayerCareer/FreeTime/training-shop-plan",
+          "isAll": false,
+          "level": 5,
+          "exp": 38,
+          "heroCount": 1,
+          "character": 4,
+          "understand": 13,
+          "stamina": 90,
+          "stress": 5,
+          "roleCharacter": 0,
+          "roleCharacterAbility": 5
+        },
+        {
+          "id": 20605,
+          "name": "经验强化辅助训练5",
+          "icon": "PlayerCareer/FreeTime/training-shop-plan",
+          "isAll": false,
+          "level": 5,
+          "exp": 38,
+          "heroCount": 1,
+          "character": 6,
+          "understand": 13,
+          "stamina": 90,
+          "stress": 5,
+          "roleCharacter": 0,
+          "roleCharacterAbility": 5
+        }
+      ]
+    },
+    {
+      "scene": 14,
+      "month": 6,
+      "stage": 1,
+      "count": 2,
+      "stars": 2,
+      "common": false,
+      "trait": 1,
+      "rank": 3,
+      "anyRole": false,
+      "plans": [
+        {
+          "id": 20207,
+          "name": "经验强化坦克训练7",
+          "icon": "PlayerCareer/FreeTime/training-shop-plan",
+          "isAll": false,
+          "level": 7,
+          "exp": 80,
+          "heroCount": 1,
+          "character": 4,
+          "understand": 18,
+          "stamina": 90,
+          "stress": 0,
+          "roleCharacter": 0,
+          "roleCharacterAbility": 10
+        },
+        {
+          "id": 20607,
+          "name": "经验强化辅助训练7",
+          "icon": "PlayerCareer/FreeTime/training-shop-plan",
+          "isAll": false,
+          "level": 7,
+          "exp": 80,
+          "heroCount": 1,
+          "character": 6,
+          "understand": 18,
+          "stamina": 90,
+          "stress": 0,
+          "roleCharacter": 0,
+          "roleCharacterAbility": 10
+        }
+      ]
+    },
+    {
+      "scene": 14,
+      "month": 6,
+      "stage": 2,
+      "count": 3,
+      "stars": 2,
+      "common": false,
+      "trait": 1,
+      "rank": 3,
+      "anyRole": false,
+      "plans": [
+        {
+          "id": 20208,
+          "name": "经验强化坦克训练8",
+          "icon": "PlayerCareer/FreeTime/training-shop-plan",
+          "isAll": false,
+          "level": 8,
+          "exp": 100,
+          "heroCount": 1,
+          "character": 4,
+          "understand": 21,
+          "stamina": 90,
+          "stress": 5,
+          "roleCharacter": 0,
+          "roleCharacterAbility": 5
+        },
+        {
+          "id": 20608,
+          "name": "经验强化辅助训练8",
+          "icon": "PlayerCareer/FreeTime/training-shop-plan",
+          "isAll": false,
+          "level": 8,
+          "exp": 100,
+          "heroCount": 1,
+          "character": 6,
+          "understand": 21,
+          "stamina": 90,
+          "stress": 5,
+          "roleCharacter": 0,
+          "roleCharacterAbility": 5
+        }
+      ]
+    },
+    {
+      "scene": 15,
+      "month": 4,
+      "stage": 1,
+      "count": 4,
+      "stars": 1,
+      "common": false,
+      "trait": 2,
+      "rank": 1,
+      "anyRole": false,
+      "plans": [
+        {
+          "id": 20301,
+          "name": "经验强化法师训练1",
+          "icon": "PlayerCareer/FreeTime/training-shop-plan",
+          "isAll": false,
+          "level": 1,
+          "exp": 12,
+          "heroCount": 1,
+          "character": 2,
+          "understand": 4,
+          "stamina": 90,
+          "stress": 0,
+          "roleCharacter": 0,
+          "roleCharacterAbility": 10
+        }
+      ]
+    },
+    {
+      "scene": 15,
+      "month": 4,
+      "stage": 2,
+      "count": 5,
+      "stars": 1,
+      "common": false,
+      "trait": 2,
+      "rank": 1,
+      "anyRole": false,
+      "plans": [
+        {
+          "id": 20302,
+          "name": "经验强化法师训练2",
+          "icon": "PlayerCareer/FreeTime/training-shop-plan",
+          "isAll": false,
+          "level": 2,
+          "exp": 16,
+          "heroCount": 1,
+          "character": 2,
+          "understand": 5,
+          "stamina": 90,
+          "stress": 5,
+          "roleCharacter": 0,
+          "roleCharacterAbility": 5
+        }
+      ]
+    },
+    {
+      "scene": 15,
+      "month": 5,
+      "stage": 1,
+      "count": 2,
+      "stars": 1,
+      "common": true,
+      "trait": 2,
+      "rank": 2,
+      "anyRole": false,
+      "plans": [
+        {
+          "id": 20304,
+          "name": "经验强化法师训练4",
+          "icon": "PlayerCareer/FreeTime/training-shop-plan",
+          "isAll": false,
+          "level": 4,
+          "exp": 32,
+          "heroCount": 1,
+          "character": 2,
+          "understand": 10,
+          "stamina": 90,
+          "stress": 0,
+          "roleCharacter": 0,
+          "roleCharacterAbility": 10
+        }
+      ]
+    },
+    {
+      "scene": 15,
+      "month": 5,
+      "stage": 2,
+      "count": 3,
+      "stars": 1,
+      "common": true,
+      "trait": 2,
+      "rank": 2,
+      "anyRole": false,
+      "plans": [
+        {
+          "id": 20305,
+          "name": "经验强化法师训练5",
+          "icon": "PlayerCareer/FreeTime/training-shop-plan",
+          "isAll": false,
+          "level": 5,
+          "exp": 38,
+          "heroCount": 1,
+          "character": 2,
+          "understand": 13,
+          "stamina": 90,
+          "stress": 5,
+          "roleCharacter": 0,
+          "roleCharacterAbility": 5
+        }
+      ]
+    },
+    {
+      "scene": 15,
+      "month": 6,
+      "stage": 1,
+      "count": 2,
+      "stars": 2,
+      "common": false,
+      "trait": 2,
+      "rank": 3,
+      "anyRole": false,
+      "plans": [
+        {
+          "id": 20307,
+          "name": "经验强化法师训练7",
+          "icon": "PlayerCareer/FreeTime/training-shop-plan",
+          "isAll": false,
+          "level": 7,
+          "exp": 80,
+          "heroCount": 1,
+          "character": 2,
+          "understand": 18,
+          "stamina": 90,
+          "stress": 0,
+          "roleCharacter": 0,
+          "roleCharacterAbility": 10
+        }
+      ]
+    },
+    {
+      "scene": 15,
+      "month": 6,
+      "stage": 2,
+      "count": 3,
+      "stars": 2,
+      "common": false,
+      "trait": 2,
+      "rank": 3,
+      "anyRole": false,
+      "plans": [
+        {
+          "id": 20308,
+          "name": "经验强化法师训练8",
+          "icon": "PlayerCareer/FreeTime/training-shop-plan",
+          "isAll": false,
+          "level": 8,
+          "exp": 100,
+          "heroCount": 1,
+          "character": 2,
+          "understand": 21,
+          "stamina": 90,
+          "stress": 5,
+          "roleCharacter": 0,
+          "roleCharacterAbility": 5
+        }
+      ]
+    },
+    {
+      "scene": 16,
+      "month": 4,
+      "stage": 1,
+      "count": 4,
+      "stars": 1,
+      "common": false,
+      "trait": 3,
+      "rank": 1,
+      "anyRole": false,
+      "plans": [
+        {
+          "id": 20401,
+          "name": "经验强化刺客训练1",
+          "icon": "PlayerCareer/FreeTime/training-shop-plan",
+          "isAll": false,
+          "level": 1,
+          "exp": 12,
+          "heroCount": 1,
+          "character": 3,
+          "understand": 4,
+          "stamina": 90,
+          "stress": 0,
+          "roleCharacter": 0,
+          "roleCharacterAbility": 10
+        }
+      ]
+    },
+    {
+      "scene": 16,
+      "month": 4,
+      "stage": 2,
+      "count": 5,
+      "stars": 1,
+      "common": false,
+      "trait": 3,
+      "rank": 1,
+      "anyRole": false,
+      "plans": [
+        {
+          "id": 20402,
+          "name": "经验强化刺客训练2",
+          "icon": "PlayerCareer/FreeTime/training-shop-plan",
+          "isAll": false,
+          "level": 2,
+          "exp": 16,
+          "heroCount": 1,
+          "character": 3,
+          "understand": 5,
+          "stamina": 90,
+          "stress": 5,
+          "roleCharacter": 0,
+          "roleCharacterAbility": 5
+        }
+      ]
+    },
+    {
+      "scene": 16,
+      "month": 5,
+      "stage": 1,
+      "count": 2,
+      "stars": 1,
+      "common": true,
+      "trait": 3,
+      "rank": 2,
+      "anyRole": false,
+      "plans": [
+        {
+          "id": 20404,
+          "name": "经验强化刺客训练4",
+          "icon": "PlayerCareer/FreeTime/training-shop-plan",
+          "isAll": false,
+          "level": 4,
+          "exp": 32,
+          "heroCount": 1,
+          "character": 3,
+          "understand": 10,
+          "stamina": 90,
+          "stress": 0,
+          "roleCharacter": 0,
+          "roleCharacterAbility": 10
+        }
+      ]
+    },
+    {
+      "scene": 16,
+      "month": 5,
+      "stage": 2,
+      "count": 3,
+      "stars": 1,
+      "common": true,
+      "trait": 3,
+      "rank": 2,
+      "anyRole": false,
+      "plans": [
+        {
+          "id": 20405,
+          "name": "经验强化刺客训练5",
+          "icon": "PlayerCareer/FreeTime/training-shop-plan",
+          "isAll": false,
+          "level": 5,
+          "exp": 38,
+          "heroCount": 1,
+          "character": 3,
+          "understand": 13,
+          "stamina": 90,
+          "stress": 5,
+          "roleCharacter": 0,
+          "roleCharacterAbility": 5
+        }
+      ]
+    },
+    {
+      "scene": 16,
+      "month": 6,
+      "stage": 1,
+      "count": 2,
+      "stars": 2,
+      "common": false,
+      "trait": 3,
+      "rank": 3,
+      "anyRole": false,
+      "plans": [
+        {
+          "id": 20407,
+          "name": "经验强化刺客训练7",
+          "icon": "PlayerCareer/FreeTime/training-shop-plan",
+          "isAll": false,
+          "level": 7,
+          "exp": 80,
+          "heroCount": 1,
+          "character": 3,
+          "understand": 18,
+          "stamina": 90,
+          "stress": 0,
+          "roleCharacter": 0,
+          "roleCharacterAbility": 10
+        }
+      ]
+    },
+    {
+      "scene": 16,
+      "month": 6,
+      "stage": 2,
+      "count": 3,
+      "stars": 2,
+      "common": false,
+      "trait": 3,
+      "rank": 3,
+      "anyRole": false,
+      "plans": [
+        {
+          "id": 20408,
+          "name": "经验强化刺客训练8",
+          "icon": "PlayerCareer/FreeTime/training-shop-plan",
+          "isAll": false,
+          "level": 8,
+          "exp": 100,
+          "heroCount": 1,
+          "character": 3,
+          "understand": 21,
+          "stamina": 90,
+          "stress": 5,
+          "roleCharacter": 0,
+          "roleCharacterAbility": 5
+        }
+      ]
+    },
+    {
+      "scene": 7,
+      "month": 4,
+      "stage": 1,
+      "count": 4,
+      "stars": 1,
+      "common": false,
+      "trait": 4,
+      "rank": 1,
+      "anyRole": false,
+      "plans": [
+        {
+          "id": 20501,
+          "name": "经验强化射手训练1",
+          "icon": "PlayerCareer/FreeTime/training-shop-plan",
+          "isAll": false,
+          "level": 1,
+          "exp": 12,
+          "heroCount": 1,
+          "character": 5,
+          "understand": 4,
+          "stamina": 90,
+          "stress": 0,
+          "roleCharacter": 0,
+          "roleCharacterAbility": 10
+        }
+      ]
+    },
+    {
+      "scene": 7,
+      "month": 4,
+      "stage": 2,
+      "count": 5,
+      "stars": 1,
+      "common": false,
+      "trait": 4,
+      "rank": 1,
+      "anyRole": false,
+      "plans": [
+        {
+          "id": 20502,
+          "name": "经验强化射手训练2",
+          "icon": "PlayerCareer/FreeTime/training-shop-plan",
+          "isAll": false,
+          "level": 2,
+          "exp": 16,
+          "heroCount": 1,
+          "character": 5,
+          "understand": 5,
+          "stamina": 90,
+          "stress": 5,
+          "roleCharacter": 0,
+          "roleCharacterAbility": 5
+        }
+      ]
+    },
+    {
+      "scene": 7,
+      "month": 5,
+      "stage": 1,
+      "count": 2,
+      "stars": 1,
+      "common": true,
+      "trait": 4,
+      "rank": 2,
+      "anyRole": false,
+      "plans": [
+        {
+          "id": 20504,
+          "name": "经验强化射手训练4",
+          "icon": "PlayerCareer/FreeTime/training-shop-plan",
+          "isAll": false,
+          "level": 4,
+          "exp": 32,
+          "heroCount": 1,
+          "character": 5,
+          "understand": 10,
+          "stamina": 90,
+          "stress": 0,
+          "roleCharacter": 0,
+          "roleCharacterAbility": 10
+        }
+      ]
+    },
+    {
+      "scene": 7,
+      "month": 5,
+      "stage": 2,
+      "count": 3,
+      "stars": 1,
+      "common": true,
+      "trait": 4,
+      "rank": 2,
+      "anyRole": false,
+      "plans": [
+        {
+          "id": 20505,
+          "name": "经验强化射手训练5",
+          "icon": "PlayerCareer/FreeTime/training-shop-plan",
+          "isAll": false,
+          "level": 5,
+          "exp": 38,
+          "heroCount": 1,
+          "character": 5,
+          "understand": 13,
+          "stamina": 90,
+          "stress": 5,
+          "roleCharacter": 0,
+          "roleCharacterAbility": 5
+        }
+      ]
+    },
+    {
+      "scene": 7,
+      "month": 6,
+      "stage": 1,
+      "count": 2,
+      "stars": 2,
+      "common": false,
+      "trait": 4,
+      "rank": 3,
+      "anyRole": false,
+      "plans": [
+        {
+          "id": 20507,
+          "name": "经验强化射手训练7",
+          "icon": "PlayerCareer/FreeTime/training-shop-plan",
+          "isAll": false,
+          "level": 7,
+          "exp": 80,
+          "heroCount": 1,
+          "character": 5,
+          "understand": 18,
+          "stamina": 90,
+          "stress": 0,
+          "roleCharacter": 0,
+          "roleCharacterAbility": 10
+        }
+      ]
+    },
+    {
+      "scene": 7,
+      "month": 6,
+      "stage": 2,
+      "count": 3,
+      "stars": 2,
+      "common": false,
+      "trait": 4,
+      "rank": 3,
+      "anyRole": false,
+      "plans": [
+        {
+          "id": 20508,
+          "name": "经验强化射手训练8",
+          "icon": "PlayerCareer/FreeTime/training-shop-plan",
+          "isAll": false,
+          "level": 8,
+          "exp": 100,
+          "heroCount": 1,
+          "character": 5,
+          "understand": 21,
+          "stamina": 90,
+          "stress": 5,
+          "roleCharacter": 0,
+          "roleCharacterAbility": 5
+        }
+      ]
+    }
+  ]
+}

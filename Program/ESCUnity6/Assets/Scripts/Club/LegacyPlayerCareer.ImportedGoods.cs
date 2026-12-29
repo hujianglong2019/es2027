@@ -32,6 +32,14 @@ namespace ESportsClub.Club
                 int count = entry.Integer("value");
                 if (count == 0)
                     continue;
+                if (id is >= 90001 and <= 90003)
+                {
+                    int month = 1 << (id - 90001);
+                    if (count != 1 || (initial.ballotMask & month) != 0)
+                        return false;
+                    initial.ballotMask |= month;
+                    continue;
+                }
                 if (FoodFor(id) == null || count < 0 ||
                     !inventory.TryAdd(id, new ImportedFood { id = id, owned = count }))
                     return false;
@@ -68,8 +76,10 @@ namespace ESportsClub.Club
             foreach (var reward in RewardsFromFlags(initial.claimedGoals))
                 if (reward.kind == ThirdEveningRewardKind.TrainingPlan && !plans.Remove(reward.itemId))
                     return false;
+            var mentors = plans.Where(id => MentorPlan(id) != null).OrderBy(id => id).ToArray();
+            initial.mentorPlans = mentors;
             var goods = new HashSet<int>();
-            foreach (int plan in plans)
+            foreach (int plan in plans.Except(mentors))
             {
                 if (TrainingOfferForPlan(plan) is not { } offer || !goods.Add(offer.id))
                     return false;

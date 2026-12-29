@@ -11,6 +11,72 @@ namespace ESportsClub.Club
     internal sealed partial class LegacyPlayerCareerFreeTimeView
     {
         private AppointmentView appointment;
+        private bool inSceneConversation;
+        private AppointmentView Conversation => appointment ??= new AppointmentView(root, phoneFont, advanceOuting);
+
+        private void Ask(string text, Action<int> answer, params string[] choices)
+        {
+            inSceneConversation = true;
+            HideSceneControls();
+            paper.gameObject.SetActive(false);
+            Conversation.Ask(text, answer, choices);
+        }
+
+        private void LeaveConversation(int choice = 0)
+        {
+            if (career.CanVisitFreeTime)
+                ShowAt(career, selected);
+            else
+            {
+                inSceneConversation = false;
+                appointment?.Hide();
+                Hide();
+                refreshStory?.Invoke();
+            }
+        }
+
+        private void VisitMentor()
+        {
+            int scene = selected.id;
+            var lesson = career.NextMentorLesson(scene);
+            string name = LegacyPlayerCareer.MentorName(scene);
+            if (lesson == null)
+            {
+                Ask(name + "　" + LegacyTitleGameSettings.Localize("本月的方案都给你了。", "You have all my plans for this month."), LeaveConversation);
+                return;
+            }
+            string requirements = career.MentorRequirements(lesson);
+            Ask(name + "　" + lesson.Names + "\n" + requirements, answer =>
+            {
+                if (answer != 0)
+                {
+                    LeaveConversation();
+                    return;
+                }
+                if (!SaveSceneChoice(() => career.TryLearnMentorLesson(scene, lesson.Id)))
+                    return;
+                Ask(LegacyTitleGameSettings.Localize("获得训练方案　", "Training plans unlocked   ") + lesson.Names + "\n" +
+                    LegacyTitleGameSettings.Localize("下次晨训时可以选择。", "Choose them at your next morning session."), LeaveConversation);
+            }, LegacyTitleGameSettings.Localize("我满足条件了", "Check my progress"),
+                LegacyTitleGameSettings.Localize("下次再说", "Maybe later"));
+        }
+
+        private bool SaveSceneChoice(Func<bool> action)
+        {
+            try
+            {
+                if (action())
+                    return true;
+                Ask(LegacyTitleGameSettings.Localize("还没达到要求，准备好再来吧。", "You haven't met the requirements yet. Come back later."),
+                    LeaveConversation);
+            }
+            catch (Exception error) when (error is System.IO.IOException or UnauthorizedAccessException)
+            {
+                Ask(LegacyTitleGameSettings.Localize("未能保存，请检查存档目录后重试。", "Could not save. Check the save folder and try again."),
+                    LeaveConversation);
+            }
+            return false;
+        }
 
         // Phone conversations have their own contact, messages and answer sheet.
         // UICareerSNSPhone is the public feed and must not replace these messages.
@@ -22,10 +88,13 @@ namespace ESportsClub.Club
             private readonly Text name, level, speech;
             private readonly List<Transform> bubbles = new();
             private readonly Button advance;
-            private readonly Button[] replies = new Button[2];
+            private readonly Action<int> advanceStory;
+            private Action<int> respond;
+            private readonly Button[] replies = new Button[3];
 
             internal AppointmentView(Transform parent, Font font, Action<int> choose)
             {
+                advanceStory = choose;
                 layer = Rect("Career Appointment", parent, Vector2.zero, Vector2.one);
                 phone = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/Coach/appointment", layer,
                     "Original Career Contact Messages", font);
@@ -56,7 +125,7 @@ namespace ESportsClub.Club
                     Transform item = i == 0 ? original : UnityEngine.Object.Instantiate(original, options, false);
                     var button = replies[i] = item.GetComponent<Button>();
                     button.name = "Career Outing Choice " + index;
-                    button.onClick.AddListener(() => choose(index));
+                    button.onClick.AddListener(() => respond(index));
                 }
                 foreach (var graphic in layer.GetComponentsInChildren<Graphic>(true))
                     graphic.raycastTarget = Array.Exists(replies, button => button.targetGraphic == graphic);
@@ -66,7 +135,7 @@ namespace ESportsClub.Club
                 hit.canvasRenderer.cullTransparentMesh = false;
                 advance = input.gameObject.AddComponent<Button>();
                 advance.targetGraphic = hit;
-                advance.onClick.AddListener(() => choose(0));
+                advance.onClick.AddListener(() => respond(0));
             }
 
             internal void Hide() => layer.gameObject.SetActive(false);
@@ -88,8 +157,22 @@ namespace ESportsClub.Club
                         text = text.Replace(name.text, "<color=#0089ff>" + name.text + "</color>");
                     ShowMessages(state, contact);
                 }
+                Display(text, advanceStory, current.choices?.Select(state.NpcLineCopy).ToArray());
+            }
+
+            internal void Ask(string text, Action<int> onAnswer, string[] choices)
+            {
+                layer.SetAsLastSibling();
+                layer.gameObject.SetActive(true);
+                phone.SetActive(false);
+                Display(text, onAnswer, choices);
+            }
+
+            private void Display(string text, Action<int> onAnswer, string[] choices)
+            {
+                respond = onAnswer;
                 speech.text = text;
-                int count = current.choices?.Length ?? 0;
+                int count = choices?.Length ?? 0;
                 advance.gameObject.SetActive(count == 0);
                 options.parent.gameObject.SetActive(count > 0);
                 for (int i = 0; i < replies.Length; i++)
@@ -97,7 +180,7 @@ namespace ESportsClub.Club
                     var button = replies[i];
                     button.gameObject.SetActive(i < count);
                     if (i < count)
-                        button.GetComponentInChildren<Text>(true).text = state.NpcLineCopy(current.choices[i]);
+                        button.GetComponentInChildren<Text>(true).text = choices[i];
                 }
                 if (count > 0)
                     LayoutRebuilder.ForceRebuildLayoutImmediate(options);

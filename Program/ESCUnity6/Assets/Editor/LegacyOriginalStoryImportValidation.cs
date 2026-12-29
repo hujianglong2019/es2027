@@ -120,6 +120,120 @@ namespace ESportsClub.Editor
             Debug.Log("Imported phone invitations passed: " + (twoCalls ? "queue" : "prior notice"));
         }
 
+        private static void AdvanceToActivity(Func<object> resume, string target)
+        {
+            bool Try(string name, params object[] args) => (bool)InvokeRegionalCup(resume(), name, args);
+            string Action() => (string)ReadRegionalCup(ReadRegionalCup(resume(), "Node"), "action");
+            for (int i = 0; i < 96; i++)
+            {
+                string action = Action();
+                if (action == target)
+                    return;
+                Require(action switch
+                {
+                    "CareerCalendarTransition" => Try("TryContinueCareerCalendarTransition"),
+                    "QualifierAllocatePoints" => Try("TryFinishQualifierAllocation", new int[5]),
+                    _ => Try("Advance", 0)
+                }, "Cannot advance an imported save at " + action);
+            }
+            throw new InvalidOperationException("Did not reach " + target);
+        }
+
+        private static void ExerciseBallot(Func<object> resume, string file, bool eligible)
+        {
+            bool Try(string name, params object[] args) => (bool)InvokeRegionalCup(resume(), name, args);
+            object Property(string name) => ReadRegionalCup(resume(), name);
+            object Result(string name) => ReadRegionalCup(Property("CurrentBallot"), name);
+            // May 29 starts with a media interview. Avoid fan gains so the two
+            // original copies can exercise both sides of the threshold at noon.
+            for (int i = 0; i < 80; i++)
+            {
+                var node = Property("Node");
+                if (node.GetType().Name != "InterviewNode")
+                    break;
+                var scores = (int[])ReadRegionalCup(node, "scoreDelta");
+                int index = scores is { Length: > 0 } ? Array.IndexOf(scores, scores.Min()) : 0;
+                Require(Try("Advance", index), "Complete the May 29 interview.");
+            }
+            AdvanceToActivity(resume, "CalendarNoonFree");
+            Require((DateTime)Property("Date") == new DateTime(2017, 5, 29) &&
+                (bool)Property("RegisteredForVote") && !Try("TryRegisterForVote") &&
+                (int)Property("CareerFans") == (eligible ? 5000 : 4999),
+                $"Verify May ticket. Date {Property("Date")}, registered {Property("RegisteredForVote")}, fans {Property("CareerFans")}.");
+            int money = (int)Property("Money");
+            string folder = Environment.GetEnvironmentVariable("ES2027_BALLOT_SAMPLES");
+            if (!string.IsNullOrEmpty(folder))
+            {
+                Directory.CreateDirectory(folder);
+                File.Copy(file, Path.Combine(folder, eligible ? "BallotEligible.json" : "BallotLoss.json"));
+            }
+            var before = UnityEngine.Random.state;
+            try
+            {
+                // Select a reproducible winning draw without changing the gameplay odds.
+                for (int seed = 0; seed < 256; seed++)
+                {
+                    UnityEngine.Random.InitState(seed);
+                    if (UnityEngine.Random.Range(1, 101) > 35)
+                        continue;
+                    UnityEngine.Random.InitState(seed);
+                    break;
+                }
+                Require(Try("TryCheckVoteResult") && (bool)Result("Won") == eligible,
+                    "At 4,999 fans even a winning draw must fail. At 5,000 it can win.");
+                int roll = (int)Result("roll");
+                Require((eligible ? roll is >= 1 and <= 35 : roll == 0) &&
+                    !Try("TryCheckVoteResult") && !Try("TryRegisterForVote") &&
+                    (int)Result("roll") == roll && (int)Property("Money") == money + (eligible ? 3000 : 0),
+                    "Reading a vote result after reload must neither reroll nor credit a second prize.");
+            }
+            finally
+            {
+                UnityEngine.Random.state = before;
+            }
+            Debug.Log("Imported city vote passed, eligible=" + eligible);
+        }
+
+        private static DateTime ExerciseMentorTraining(Func<object> resume, string file)
+        {
+            bool Try(string name, params object[] args) => (bool)InvokeRegionalCup(resume(), name, args);
+            int Integrity() => (int)InvokeRegionalCup(resume(), "OutingTrait", 0);
+            bool HasPlan(int id) => RegionalCupItems(ReadRegionalCup(resume(), "AvailableCareerTrainingPlans"))
+                .Any(item => (int)ReadRegionalCup(item, "id") == id);
+            void Sample(string name)
+            {
+                var folder = Environment.GetEnvironmentVariable("ES2027_MENTOR_SAMPLES");
+                if (string.IsNullOrEmpty(folder))
+                    return;
+                Directory.CreateDirectory(folder);
+                File.Copy(file, Path.Combine(folder, name + ".json"));
+            }
+
+            AdvanceToActivity(resume, "CalendarNoonFree");
+            Require(Integrity() == 125 && HasPlan(20101) && !HasPlan(20104), "Keep existing traits and awards.");
+            Sample("MentorVisit");
+            Require(!Try("TryLearnMentorLesson", 6, 20105) && !Try("TryLearnMentorLesson", 16, 20404) &&
+                Try("TryLearnMentorLesson", 6, 20104) && !Try("TryLearnMentorLesson", 6, 20104) &&
+                Try("TryLearnMentorLesson", 6, 20105) && !Try("TryLearnMentorLesson", 6, 20105) &&
+                Try("TryLearnMentorLesson", 14, 20204) && !Try("TryLearnMentorLesson", 14, 20205) &&
+                Try("TryLearnMentorLesson", 2, 40201), "Check stage order, paired awards and exact skill requirements.");
+            AdvanceToActivity(resume, "TrainingPlan");
+            Require(HasPlan(20104) && HasPlan(20105) && HasPlan(20204) && HasPlan(20604) && HasPlan(40201) &&
+                !HasPlan(20404) && !HasPlan(20205), "Monday training must list all and only the awards earned.");
+            Sample("MentorTrain");
+            Require(Try("ChooseTrainingPlan", 20105) && Try("ChooseTrainingHero", 1), "Choose the fighter plan.");
+            AdvanceToActivity(resume, "TrainingResult");
+            Require(Integrity() == 120 && Convert.ToSingle(ReadRegionalCup(resume(), "Stress")) == 5f &&
+                Try("SettleTraining") && !Try("SettleTraining"), "Charge the five trait points and stress just once.");
+            AdvanceToActivity(resume, "CalendarNoonFree");
+            Require(Integrity() == 120 && Convert.ToSingle(ReadRegionalCup(resume(), "Stress")) == 5f,
+                "Reloading after the result may not change the cost.");
+            var date = (DateTime)ReadRegionalCup(resume(), "Date");
+            Require(date == new DateTime(2017, 5, 22), "Expected the first Monday after the Friday import.");
+            Debug.Log("Mentor training passed: Friday import, Saturday lessons, Monday payment, settlement and noon.");
+            return date;
+        }
+
         private static void CheckImportedPlan(object career)
         {
             int[] Values(string name) => ((IEnumerable)ReadRegionalCup(career, name)).Cast<int>().ToArray();
@@ -164,7 +278,10 @@ namespace ESportsClub.Editor
                 string invite = Environment.GetEnvironmentVariable("ES2027_STORY_INVITE_COPY");
                 string phone = Environment.GetEnvironmentVariable("ES2027_STORY_PHONE_COPY");
                 string queue = Environment.GetEnvironmentVariable("ES2027_STORY_QUEUE_COPY");
-                var extra = new[] { trade, orders, invite, phone, queue }.Where(file => !string.IsNullOrEmpty(file)).ToArray();
+                string mentor = Environment.GetEnvironmentVariable("ES2027_STORY_MENTOR_COPY");
+                string high = Environment.GetEnvironmentVariable("ES2027_STORY_BALLOT_HIGH_COPY");
+                string low = Environment.GetEnvironmentVariable("ES2027_STORY_BALLOT_LOW_COPY");
+                var extra = new[] { trade, orders, invite, phone, queue, mentor, high, low }.Where(file => !string.IsNullOrEmpty(file)).ToArray();
                 var originals = Directory.EnumerateFiles(fixtures, "*.savCareer").OrderBy(path => path).Concat(extra);
                 foreach (string original in originals)
                 {
@@ -248,6 +365,16 @@ namespace ESportsClub.Editor
                         }
                         else if (original == trade)
                             ExerciseImportedWeekend(() => Resume(entry));
+                        else if (original == high || original == low)
+                        {
+                            string file = Path.Combine(profile, (string)ReadRegionalCup(ReadRegionalCup(entry, "Store"), "FileName"));
+                            ExerciseBallot(() => Resume(entry), file, original == high);
+                        }
+                        else if (original == mentor)
+                        {
+                            string file = Path.Combine(profile, (string)ReadRegionalCup(ReadRegionalCup(entry, "Store"), "FileName"));
+                            date = ExerciseMentorTraining(() => Resume(entry), file);
+                        }
                         else if (original == phone || original == queue)
                         {
                             string file = Path.Combine(profile, (string)ReadRegionalCup(ReadRegionalCup(entry, "Store"), "FileName"));

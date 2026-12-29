@@ -143,15 +143,17 @@ namespace ESportsClub.Club
         private static TrainingShopUse[] ShopUses(Checkpoint save) =>
             save.calendar.paidTraining ?? Array.Empty<TrainingShopUse>();
         private static TrainingOffer TrainingOfferForPlan(int plan) => TrainingPlansById.Value.GetValueOrDefault(plan);
+        private static bool RecordsTrainingUse(int id) => id >= 20000 &&
+            (TrainingOfferForPlan(id) != null || MentorsByPlan.Value.ContainsKey(id));
         private static int TrainingShopCash(Checkpoint save) => ShopPurchases(save)
             .Select(purchase => TrainingOffers.Value[purchase.good]).Where(entry => !entry.Shop.CostsFans)
             .Sum(entry => entry.Offer.price);
         private static int TrainingShopFans(Checkpoint save, int lastDay) => ShopPurchases(save)
             .Where(purchase => purchase.day <= lastDay).Select(purchase => TrainingOffers.Value[purchase.good])
             .Where(entry => entry.Shop.CostsFans).Sum(entry => entry.Offer.price) +
-            ShopUses(save).Where(use => use.day <= lastDay).Sum(use => TrainingOfferForPlan(use.plan).plan.fans);
+            ShopUses(save).Where(use => use.day <= lastDay).Sum(use => TrainingPlanFor(use.plan).fans);
         private static int TrainingShopTraits(Checkpoint save, int attribute, int lastDay = int.MaxValue) => ShopUses(save)
-            .Where(use => use.day <= lastDay).Select(use => TrainingOfferForPlan(use.plan).plan)
+            .Where(use => use.day <= lastDay).Select(use => TrainingPlanFor(use.plan))
             .Where(plan => plan.roleCharacter == attribute).Sum(plan => plan.roleCharacterAbility);
 
         private static bool PurchasedBeforeTraining(Checkpoint save, TrainingOffer offer, int? historyIndex) =>
@@ -161,6 +163,8 @@ namespace ESportsClub.Club
 
         private static bool ValidTrainingPurchases(Checkpoint save)
         {
+            if (!ValidMentorAwards(save))
+                return false;
             int lastDay = ImportDay(save);
             var bought = new HashSet<int>(ImportedTrainingGoods(save));
             foreach (var purchase in ShopPurchases(save))
@@ -176,18 +180,22 @@ namespace ESportsClub.Club
             var history = save.calendar.priorTrainingPlans ?? Array.Empty<int>();
             int recorded = 0;
             lastDay = 0;
-            int paidChoices = history.Count(id => id >= 20000 && TrainingOfferForPlan(id) != null);
-            bool activePaid = save.calendar.training.charged && save.calendar.training.plan >= 20000 &&
-                TrainingOfferForPlan(save.calendar.training.plan) != null;
+            int paidChoices = history.Count(RecordsTrainingUse);
+            bool activePaid = save.calendar.training.charged && RecordsTrainingUse(save.calendar.training.plan);
             var uses = ShopUses(save);
             if (uses.Length != paidChoices + (activePaid ? 1 : 0))
                 return false;
             foreach (var use in uses)
             {
-                if (use.day <= lastDay || use.day > save.calendar.dayOffset || use.day > FinalDay ||
-                    TrainingOfferForPlan(use.plan) is not { } offer ||
-                    !(ImportedTrainingGoods(save).Contains(offer.id) && use.day > ImportDay(save)) &&
-                    !ShopPurchases(save).Any(purchase => purchase.good == offer.id && purchase.day < use.day))
+                if (use.day <= lastDay || use.day > save.calendar.dayOffset || use.day > FinalDay)
+                    return false;
+                if (TrainingOfferForPlan(use.plan) is { } offer)
+                {
+                    if (!(ImportedTrainingGoods(save).Contains(offer.id) && use.day > ImportDay(save)) &&
+                        !ShopPurchases(save).Any(purchase => purchase.good == offer.id && purchase.day < use.day))
+                        return false;
+                }
+                else if (!HasMentorPlan(save, use.plan, use.day))
                     return false;
                 int index = TrainingHistoryCount(save, use.day);
                 if (use.day == save.calendar.dayOffset

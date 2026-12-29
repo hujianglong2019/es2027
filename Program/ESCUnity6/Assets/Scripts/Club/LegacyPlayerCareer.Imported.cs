@@ -15,9 +15,9 @@ namespace ESportsClub.Club
             public int day, money, stamina, fans, points, defeatedTeams;
             public int[] lineup, understanding;
             public ImportedFood[] foods;
-            public int[] trainingGoods, commonKnowledge;
+            public int[] trainingGoods, commonKnowledge, mentorPlans, traits;
             public bool hasLadderScore;
-            public int ladderScore, claimedGoals, coachInviteThrough;
+            public int ladderScore, claimedGoals, coachInviteThrough, ballotMask;
             public ImportedMember[] members;
             // Older imported slots left the player list empty to use the original role.
             // A custom list can legitimately be empty after the last skill was forgotten.
@@ -87,7 +87,6 @@ namespace ESportsClub.Club
                 source.StaminaLimit != Original.startingStamina || source.LadderScore < 0 || player.Integer("_ladderBattleIndex") != 0 ||
                 source.Salary != Original.salary || source.CharacterPoints != 0 || player.Real("_characterExp") != 0 ||
                 player.Integer("_cocahID") != Original.startingCoach ||
-                !player.ArrayOf("_characterAbility", 5).Select(Number).SequenceEqual(new int[5]) ||
                 player.List("EMCareerRole+_buffs", 128).Length != 0 ||
                 game.List("_npcAppointmentWait", 256).Length != 0 ||
                 !ReadTeamInstructions(game, ref next))
@@ -226,6 +225,7 @@ namespace ESportsClub.Club
                 fans = player.Integer("EMCareerRole+<Fans>k__BackingField"), points = source.GamerPoints,
                 defeatedTeams = next.thirdEvening.defeatedTeams, lineup = lineup, understanding = knowledge,
                 commonKnowledge = common, hasLadderScore = true, ladderScore = source.LadderScore,
+                traits = player.ArrayOf("_characterAbility", 5).Select(Number).ToArray(),
                 claimedGoals = next.thirdEvening.claimedGoals, customPlayerSkills = customSkills,
                 members = lineup.Select(id => ReadMember(id, id == 0 ? player : contacts[id], customSkills)).ToArray()
             };
@@ -315,6 +315,7 @@ namespace ESportsClub.Club
                     (common.Length != 7 || common[0] != 0 || common.Any(value => value is < 0 or > 10000)) ||
                 initial.coachInviteThrough < 0 || initial.coachInviteThrough > save.calendar.coach.relationLevel ||
                 !ValidImportedGoods(save) || initial.ladderScore is < 0 or > 1000000 ||
+                initial.traits != null && (initial.traits.Length != 5 || initial.traits.Any(value => value < 0 || value > TraitLimit)) ||
                 (initial.claimedGoals & save.thirdEvening.claimedGoals) != initial.claimedGoals ||
                 (initial.claimedGoals & (initial.claimedGoals + 1)) != 0 ||
                 (initial.defeatedTeams & save.thirdEvening.defeatedTeams) != initial.defeatedTeams)

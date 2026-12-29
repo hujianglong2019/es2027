@@ -262,8 +262,7 @@ namespace ESportsClub.Club
             if (career.InNpcAppointment || career.NpcDialoguePhone)
             {
                 paper.gameObject.SetActive(false);
-                appointment ??= new AppointmentView(root, phoneFont, advanceOuting);
-                appointment.Show(career);
+                Conversation.Show(career);
                 return;
             }
             paper.gameObject.SetActive(true);
@@ -377,6 +376,11 @@ namespace ESportsClub.Club
             }
             if (!root.gameObject.activeInHierarchy || career.InOuting || career.InNpcDialogue)
                 return false;
+            if (inSceneConversation)
+            {
+                LeaveConversation();
+                return true;
+            }
             if (catalog?.TryBack() == true || phone?.TryClose() == true)
                 return true;
             if (scout?.IsOpen == true && foodView.TryClose())
@@ -473,6 +477,7 @@ namespace ESportsClub.Club
 
         private void Select(Scene scene)
         {
+            inSceneConversation = false;
             appointment?.Hide();
             selected = scene;
             browsingMap = false;
