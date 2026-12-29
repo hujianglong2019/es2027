@@ -119,6 +119,32 @@ namespace ESportsClub.Editor
                 Pointer($"Select Player Career Research Hero {hero}");
                 yield return null;
                 string beforeDetails = File.ReadAllText(path);
+                var filter = (Dropdown)Field(view, "masteryFilter");
+                var sort = (Dropdown)Field(view, "heroSort");
+                int[] VisibleHeroes() => ((IEnumerable)Field(view, "visibleHeroes")).Cast<int>().ToArray();
+                int Tier(int id) => Call<int>(career, "ResearchHeroSkillLevel", id);
+                int Knowledge(int id) => Call<int>(career, "HeroUnderstanding", id);
+                var sameClass = VisibleHeroes();
+                Require(filter.isActiveAndEnabled && filter.options.Count == 7 &&
+                    sort.isActiveAndEnabled && sort.options.Count == 3 &&
+                    sameClass.Contains(hero) && sameClass.SequenceEqual(sameClass.OrderBy(id => id)),
+                    "Expose the original level and sort menus above the role-filtered pool.");
+                sort.value = 1;
+                Require(VisibleHeroes().SequenceEqual(sameClass.OrderByDescending(Tier).ThenBy(id => id)),
+                    "Mastery order must use the highest compatible technique, then hero ID.");
+                sort.value = 2;
+                filter.value = 6 - Tier(hero);
+                yield return null;
+                Require(VisibleHeroes().SequenceEqual(sameClass.Where(id => Tier(id) == Tier(hero))
+                    .OrderByDescending(Knowledge).ThenBy(id => id)) &&
+                    Button($"Select Player Career Research Class {ChampionClass(hero)}") != null,
+                    "Mastery and class filters compose without hiding class-wide research.");
+                filter.value = Tier(hero) == 5 ? 6 : 1;
+                Require(!VisibleHeroes().Contains(hero) && (int)Field(view, "hero") == hero &&
+                    (int)Field(view, "previewHero") == 0 && File.ReadAllText(path) == beforeDetails,
+                    "Filtering out a target must clear the inspection shortcut without mutating the draft or save.");
+                filter.value = sort.value = 0;
+                yield return null;
                 var order = ((IEnumerable)Field(view, "visibleHeroes")).Cast<int>().ToArray();
                 var first = Button($"Select Player Career Research Hero {order[0]}");
                 Require(((RectTransform)Field(view, "roleSelection")).anchoredPosition ==

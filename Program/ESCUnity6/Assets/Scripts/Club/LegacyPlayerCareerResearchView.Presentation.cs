@@ -11,6 +11,7 @@ namespace ESportsClub.Club
 {
     internal sealed partial class LegacyPlayerCareerResearchView
     {
+        private static readonly string[] MasteryNames = { "路人", "普通职业", "职业高手", "职业顶级", "王者级", "传奇级" };
         private static readonly string[] OriginalRoleNames = { "NONE", "Fighters", "Master", "Assassin", "Tank", "Shooter", "Support" };
 
         private void BindTarget(Transform card, int heroId, int roleId, int? stars, int? understanding, string levelPath = "Level")
@@ -29,10 +30,27 @@ namespace ESportsClub.Club
             {
                 displayName = Array.Find(ResearchRules.roles, role => role.character == roleId).DisplayName;
                 art = roleIcons[roleId];
-                mastered = career.ResearchDraftSkills.FirstOrDefault(skill => skill.hero == 0 && skill.character == roleId)?.level ?? 0;
+                mastered = career.ResearchDraftSkills.Where(skill => skill.hero == 0 && skill.character == roleId)
+                    .Select(skill => skill.level).DefaultIfEmpty().Max();
             }
             Label(card, "Name", displayName);
-            Label(card, levelPath, $"{stars ?? mastered} ★");
+            if (understanding.HasValue && !stars.HasValue)
+            {
+                int tier = Mathf.Clamp(mastered, 0, MasteryNames.Length - 1);
+                Label(card, levelPath, LegacyMobaEnglish.LevelNames(MasteryNames)[tier]);
+                var background = Child(card, "Bg").GetComponent<Image>();
+                Color color = LegacyOpeningMobaPickSelector.MasteryColor(tier);
+                color.a = background.color.a;
+                background.color = color;
+                foreach (string field in new[] { "Name", levelPath })
+                {
+                    var caption = Child(card, field).GetComponent<Text>();
+                    caption.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 114);
+                    LegacyPlayerCareerHeroCatalogView.Fit(caption);
+                }
+            }
+            else
+                Label(card, levelPath, $"{stars ?? mastered} ★");
             if (understanding.HasValue)
                 Label(card, "UnderstandCount", understanding.Value.ToString());
             var icon = Child(card, "Icon").GetComponent<Image>();

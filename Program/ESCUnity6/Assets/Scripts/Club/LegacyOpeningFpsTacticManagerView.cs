@@ -63,6 +63,7 @@ namespace ESportsClub.Club
                 var definition = LegacyFpsBattlefield.AvailableMaps[index];
                 var row = maps[index];
                 row.name = "Tactic Map " + definition.MapId;
+                row.GetComponent<Button>().transition = Selectable.Transition.None;
                 row.Find("Map").GetComponent<Image>().sprite = Resources.Load<Sprite>(definition.TextureResourcePath);
                 SetText(row, "Name", MapName(definition.MapId));
                 row.GetComponent<Button>().onClick.AddListener(() => SelectMap(definition.MapId));
@@ -114,7 +115,7 @@ namespace ESportsClub.Club
                     OpenProfile();
                 });
                 SetText(swap.transform, "position", RoleLabel(LegacyStarterRoster.FpsSlots[slot]));
-                SetText(row, "t1/index", (slot + 1).ToString(CultureInfo.InvariantCulture));
+                SetPoints(row, "t1/index", (slot + 1).ToString(CultureInfo.InvariantCulture));
                 row.Find("t1").GetComponent<Image>().color = new Color32(241, 138, 47, 255);
             }
             Refresh();
@@ -136,7 +137,12 @@ namespace ESportsClub.Club
             SetText(panel, "TacticExp/text_value", exp.ToString(CultureInfo.InvariantCulture) + unit);
             LegacyOpeningFpsTacticControls.Scale(panel.Find("TacticExp/EXP/CurrentExp"), Mathf.Min(1f, exp / 10000f));
             for (int index = 0; index < maps.Length; index++)
-                maps[index].GetComponent<Button>().interactable = LegacyFpsBattlefield.AvailableMaps[index].MapId != selectedMap;
+            {
+                bool current = LegacyFpsBattlefield.AvailableMaps[index].MapId == selectedMap;
+                maps[index].GetComponent<Button>().interactable = !current;
+                maps[index].GetComponent<Image>().color = current
+                    ? new Color32(36, 46, 86, 255) : new Color32(79, 85, 113, 46);
+            }
 
             for (int side = 0; side < tacticRows.Length; side++)
             {
@@ -154,11 +160,14 @@ namespace ESportsClub.Club
                     float power = league.FpsTacticPower(league.PlayerTeam, selectedMap, option.Id);
                     total += power;
                     SetText(row, "Name", option.Name);
-                    SetText(row, "Image/Text", LegacyOpeningFpsTacticControls.Points(power));
-                    LegacyOpeningFpsTacticControls.Scale(row.Find("Image/power"), power);
+                    SetPoints(row, "Image/Text", LegacyOpeningFpsTacticControls.Points(power));
+                    var bar = row.Find("Image/power");
+                    LegacyOpeningFpsTacticControls.Scale(bar, power);
+                    bar.GetComponent<Image>().color = panel.Find(defense ? "CT_Overall/Image/power" :
+                        "T_Overall/Image/power").GetComponent<Image>().color;
                     var upgrade = row.Find("Btn_Levelup").GetComponent<Button>();
                     int cost = LegacyOpeningFpsTactics.NextPointCost(power);
-                    SetText(row, "Btn_Levelup/Text", Localize("提升", "Upgrade"));
+                    SetPoints(row, "Btn_Levelup/Text", "+1");
                     FitCaption(Label(row, "Btn_Levelup/Text_NeedExp"), cost.ToString(CultureInfo.InvariantCulture) + unit, 18);
                     upgrade.interactable = exp > cost;
                     upgrade.onClick.RemoveAllListeners();
@@ -171,7 +180,7 @@ namespace ESportsClub.Club
                     });
                 }
                 var overall = panel.Find(defense ? "CT_Overall/Image" : "T_Overall/Image");
-                SetText(overall, "Text", ((int)(total * 100)).ToString(CultureInfo.InvariantCulture));
+                SetPoints(overall, "Text", ((int)(total * 100)).ToString(CultureInfo.InvariantCulture));
                 LegacyOpeningFpsTacticControls.Scale(overall.Find("power"), total / options.Length);
             }
         }
@@ -456,6 +465,8 @@ namespace ESportsClub.Club
             {
                 var image = head.Find(layer).GetComponent<Image>();
                 image.sprite = sprite;
+                // Eye layers inherit the inactive glasses template in the original lineup.
+                image.gameObject.SetActive(sprite != null);
                 image.enabled = sprite != null;
             }
         }
@@ -465,7 +476,24 @@ namespace ESportsClub.Club
             1 => "Dust2", 2 => "Cache", 3 => "Mirage", 4 => "Train", _ => "Inferno"
         };
 
-        private static void SetText(Transform parent, string path, string value) => Label(parent, path).text = value;
+        private static void SetPoints(Transform parent, string path, string value)
+        {
+            // The replacement font's line height exceeds the original 21–25 px boxes.
+            var text = Label(parent, path);
+            text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            text.verticalOverflow = VerticalWrapMode.Overflow;
+            text.raycastTarget = false;
+            text.text = value;
+        }
+
+        private static void SetText(Transform parent, string path, string value)
+        {
+            var text = Label(parent, path);
+            text.resizeTextForBestFit = true;
+            text.resizeTextMaxSize = text.fontSize;
+            text.resizeTextMinSize = Math.Min(14, text.fontSize);
+            text.text = value;
+        }
     }
 
     internal static class LegacyOpeningFpsTacticControls

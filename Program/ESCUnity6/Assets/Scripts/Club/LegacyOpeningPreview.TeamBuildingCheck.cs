@@ -174,6 +174,12 @@ namespace ESportsClub.Club
             }
             Pick("Team Activity " + plan.activity % 3);
             foreach (var step in Capture("Organizer")) yield return step;
+            for (int slot = 0; slot < players.Length; slot++)
+            {
+                var name = button("Team Activity Organizer " + slot).transform.Find("head/nickname").GetComponent<Text>();
+                require(!string.IsNullOrWhiteSpace(name.text) &&
+                    name.cachedTextGenerator.characterCountVisible >= name.text.Length, "The organizer's name must fit the card.");
+            }
             Pick("Team Activity Organizer " + plan.organizer);
             yield return null;
             foreach (int index in plan.guests)

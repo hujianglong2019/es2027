@@ -1329,6 +1329,9 @@ namespace ESportsClub.Editor
                 Invoke(home, "Show", league, semiDay);
                 Check(home.TryShowMatchDay(semiDay, _ => false), "The real FPS match-day entry opens the BO3 semifinal.");
                 Click(home, "Btn_StartMatch");
+                Click(home, "Btn_StartMatch");
+                Check(ButtonByName(home, "Fps Lineup Slot 0").IsInteractable(), "Show the starting lineup before veto.");
+                Click(home, "Btn_StartMatch");
                 var draft = canvas.transform.Find("FPS Map Draft");
                 Check(draft != null, "The semifinal opens the original map veto screen.");
                 draft.Find("MapSelect/Content/Map 1/btnBan").GetComponent<Button>().onClick.Invoke();
@@ -1700,6 +1703,9 @@ namespace ESportsClub.Editor
                 if (game == LegacyOpeningConfig.Game.FPS)
                 {
                     Click(home, "Btn_StartMatch");
+                    Click(home, "Btn_StartMatch");
+                    Check(ButtonByName(home, "Fps Lineup Slot 0").IsInteractable(), "Show the starting lineup before veto.");
+                    Click(home, "Btn_StartMatch");
                     var draft = canvas.transform.Cast<Transform>().Single(node =>
                         node.name == "FPS Map Draft" && node.gameObject.activeInHierarchy);
                     draft.Find("BtnPass").GetComponent<Button>().onClick.Invoke();
@@ -1852,6 +1858,9 @@ namespace ESportsClub.Editor
                 Check(!first.transform.Find("Image").gameObject.activeSelf && second.transform.Find("Image").gameObject.activeSelf &&
                     (int)Invoke(Read(league, "CupSponsors"), "Selected", semifinal) == 1,
                     "Switching cards on the cup tab selects exactly one sponsor for the edition.");
+                Click(home, "Btn_StartMatch");
+                Click(home, "Btn_StartMatch");
+                Check(ButtonByName(home, "Fps Lineup Slot 0").IsInteractable(), "Show the starting lineup before veto.");
                 Click(home, "Btn_StartMatch");
                 var draft = canvas.transform.Cast<Transform>()
                     .Single(page => page.name == "FPS Map Draft" && page.gameObject.activeInHierarchy);

@@ -937,6 +937,23 @@ namespace ESportsClub.Club
                     throw new IOException("Capture did not arrive: " + Path.GetFileName(file));
                 yield return null;
             }
+            // A successful click can still leave blank captions in the legacy font boxes.
+            // Record node paths only. Screen-specific checks decide which captions are required.
+            foreach (var label in UnityEngine.Object.FindObjectsByType<Text>(FindObjectsSortMode.None))
+            {
+                if (!label.isActiveAndEnabled || label.canvasRenderer.cull ||
+                    label.canvasRenderer.GetInheritedAlpha() < .01f || label.color.a < .01f ||
+                    string.IsNullOrWhiteSpace(label.text) || label.cachedTextGenerator.vertexCount > 0)
+                    continue;
+                var node = label.transform;
+                string address = node.name;
+                for (int i = 0; i < 4 && node.parent != null; i++)
+                {
+                    node = node.parent;
+                    address = node.name + "/" + address;
+                }
+                Debug.Log($"Standalone blank label: {Path.GetFileName(file)} {address}");
+            }
         }
 
         private IEnumerator CheckStandalone(string phase)
@@ -949,7 +966,7 @@ namespace ESportsClub.Club
                 phase is "FreeNoon" or "FreeEvening" or "PhoneVisit" or "MentorVisit" or "MentorTrain" or
                     "DormNap" or "DormPC" or "DormForum" or "Restaurant" or "BookVisit" or "SocialFeed" or "FoodUse" or "FoodReturn" or "FoodPressure" or "PlanStore" or "PlanTrain" or "PlanFans" or
                     "QuizStart" or "QuizResume" or "CityVote" or "BarVisit" or "BallotEligible" or "BallotLoss" or "WorldEntry" or "SponsorSign" or "FpsCupDecider" or "RoomReserve" or "ClubHistory" or "CupClaims" or "PlayerMarket" or "FpsMarket" or "PlayerTerms" or "FpsTerms" or "PlayerRenew" or "FpsRenew" or "ChessFX" or
-                    "Preview-draft" or "Preview-discard" or "MobaHealth" or "FpsHealth" or "MobaTable" or "FpsTable" or
+                    "Preview-draft" or "Preview-discard" or "HeroResearch" or "FpsMatch" or "MobaHealth" or "FpsHealth" or "MobaTable" or "FpsTable" or
                     "ClubCamp" or "CampRepeat" or "ClubTrade" or "ClubDecline" or "MobaTeam" or "FpsTeam" or "MobaDraw" or "FpsDraw" or "SponsorTabs" or
                     "MobaCup" or "MobaCupNext" or "MobaBenchNext" or "MobaBattle" or "MobaWorld" or "MobaWorldNext")
                 PlayerPrefs.SetInt(LegacyTitleGameSettings.LanguageKey, Environment.GetCommandLineArgs().Contains("-checkEnglish") ? 1 : 0);
@@ -1205,6 +1222,8 @@ namespace ESportsClub.Club
                 : phase is "PlayerMarket" or "FpsMarket" or "PlayerTerms" or "FpsTerms" or "PlayerRenew" or "FpsRenew" ? InspectTransferMarket(phase, Press, ButtonFor, Snapshot, Require)
                 : phase == "ClubHistory" ? InspectClubHistory(Press, ButtonFor, Snapshot, Require)
                 : phase == "RoomReserve" ? InspectReserveRoom(Press, ButtonFor, Snapshot, Require)
+                : phase == "HeroResearch" ? InspectHeroResearch(Press, ButtonFor, Snapshot, Require)
+                : phase == "FpsMatch" ? InspectFpsMatch(Press, ButtonFor, Snapshot, Require)
                 : phase == "FpsCupDecider" ? InspectFpsDecider(Press, ButtonFor, Snapshot, Require)
                 : phase is "WorldEntry" or "SponsorSign"
                 ? InspectManagerMail(phase == "WorldEntry", Press, ButtonFor, Snapshot, Require)

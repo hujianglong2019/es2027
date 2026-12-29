@@ -79,6 +79,31 @@ namespace ESportsClub.Club
 
         private void LayoutSections() => LegacyRosterPanelLayout.Arrange(scroll.content, sectionGap);
 
+        private void LocalizeSections()
+        {
+            // Shared by the draft, roster, medical center and the match-day sidebar.
+            void Caption(string path, string original, string english)
+            {
+                if (scroll.content.Find(path)?.GetComponent<Text>() is not { } label)
+                    return;
+                label.text = Localize(original, english);
+                FitIdentity(label);
+            }
+            Caption("evaluation/Title", "潜力", "Potential");
+            Caption("evaluation/content/current", "当前评分", "Current rating");
+            Caption("evaluation/content/upgrade/futureText/futureText (1)", "未来潜力", "Potential rating");
+            Caption("evaluation/content/upgrade/futureText/NoEvaluation", "无潜力", "No further growth");
+            Caption("status/Title", "状态", "Condition");
+            Caption("characteristic/Title", "特性", "Traits");
+            Caption("abilitiesandstates/Title", "能力", "Abilities");
+            Caption("abilitiesandstates/content/rating", "评分", "Rating");
+            Caption("experience/Text", "经验", "Experience");
+            Caption("heroPool/Title", "英雄池", "Hero pool");
+            Caption("heroPool/Text", "深度", "Depth");
+            Caption("heroPool/DetailBtn/Text", "更多", "More");
+            Caption("person/editBtn/Text", "编辑", "Edit");
+        }
+
         internal static void FitIdentity(Text label, bool region = false)
         {
             // The original country label uses unrestricted overflow into the game emblem.
@@ -99,6 +124,7 @@ namespace ESportsClub.Club
         internal void Show(LegacyOpeningLeague.LeagueMember member, LegacyOpeningLeague league,
             Func<string, string> positionLabel, DateTime date, bool retired = false)
         {
+            LocalizeSections();
             displayedMemberId = member.Id;
             var person = member.Draft.PlayerIdentity;
             heading.text = person.Nickname;

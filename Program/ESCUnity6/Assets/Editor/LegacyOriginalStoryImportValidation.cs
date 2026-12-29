@@ -383,6 +383,12 @@ namespace ESportsClub.Editor
                         ValidateImportedTeammates(resumed);
                         if (original == trade)
                         {
+                            string samples = Environment.GetEnvironmentVariable("ES2027_RESEARCH_SAMPLES");
+                            if (!string.IsNullOrEmpty(samples))
+                            {
+                                string file = Path.Combine(profile, (string)ReadRegionalCup(ReadRegionalCup(entry, "Store"), "FileName"));
+                                File.Copy(file, Path.Combine(Directory.CreateDirectory(samples).FullName, "HeroResearch.json"));
+                            }
                             ExerciseImportedEvening(() => Resume(entry));
                             resumed = Resume(entry);
                         }

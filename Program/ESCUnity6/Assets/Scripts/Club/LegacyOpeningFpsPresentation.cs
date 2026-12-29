@@ -132,7 +132,7 @@ namespace ESportsClub.Club
             // Match the wider original tab lead-in, including the slanted seam under TabsBg.
             ((RectTransform)frame.Find("Title")).SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 250);
             var pageTitle = Label(frame, "Title/Text");
-            pageTitle.text = Localize("比赛日", "Match day");
+            pageTitle.text = Localize("赛前准备", "Pre-match");
             pageTitle.horizontalOverflow = HorizontalWrapMode.Overflow;
             pageTitle.raycastTarget = false;
             frame.Find("Btn_Close").GetComponent<Button>().interactable = false;
@@ -149,7 +149,7 @@ namespace ESportsClub.Club
             Action<Member> startReserve = null;
             Action<int> refreshMap = null;
             var selectMap = BindTacticTabs(page.transform, overview, league, changed, viewDay, fixture, nextMap,
-                fixture == null ? null : RefreshStarters, cup, map => refreshMap?.Invoke(map), out editStarter, out startReserve);
+                fixture == null ? null : RefreshStarters, cup, map => refreshMap?.Invoke(map), out editStarter, out startReserve, out var advanceStage);
 
             void Inspect(Member member, bool own, int index)
             {
@@ -204,7 +204,11 @@ namespace ESportsClub.Club
                 sponsor.onClick.AddListener(() => cup.OpenSponsors());
             }
             if (start != null)
-                button.onClick.AddListener(() => start());
+                button.onClick.AddListener(() =>
+                {
+                    if (!advanceStage())
+                        start();
+                });
             foreach (Transform section in overview)
                 section.gameObject.SetActive(fixture == null ? section.name == "NoMatch" : section.name != "NoMatch");
             if (fixture == null)
@@ -228,9 +232,10 @@ namespace ESportsClub.Club
             var matchDate = Label(title, "timeDay");
             FitCaption(matchDate, FormatDate(fixture.Date), matchDate.fontSize);
             Label(title, "timeHour").text = fixture.Date.ToString("HH:mm", CultureInfo.InvariantCulture);
-            Label(title, "MatchCount").text = $"BO{fixture.BestOf}";
             var (blue, red) = league.GetFpsSeriesScore(fixture);
-            Label(title, "score").text = blue + red > 0 ? $"{blue} : {red}" : "";
+            string gameNumber = $"{blue + red + 1}/{fixture.BestOf}";
+            FitCaption(Label(title, "MatchCount"), Localize($"第{gameNumber}场", $"Game {gameNumber}"), 19);
+            Label(title, "score").text = $"{blue} : {red}";
             title.Find("cupScore1").gameObject.SetActive(false);
             title.Find("cupScore2").gameObject.SetActive(false);
             if (fixture.IsPromotionPlayoff)
@@ -250,7 +255,7 @@ namespace ESportsClub.Club
                 league.GetAiRosterOn(second, fixture.Date).Members, (member, slot) => Inspect(member, false, slot));
             Label(overview, "Map/title").text = Localize("地图", "Maps");
             Label(overview, "MediaPrediction/title").text = Localize("媒体预测", "Media prediction");
-            Label(overview, "PastRecords/pastRecords").text = Localize("历史战绩", "Head-to-head");
+            Label(overview, "PastRecords/pastRecords").text = Localize("交手记录", "Head-to-head");
             BindMedia(overview.Find("MediaPrediction/MediaPrediction"), league.GetFpsMediaPrediction(fixture), first.Name, second.Name);
             BindHistory(overview.Find("PastRecords/PastRecord"), league, fixture, reviewMap);
             var content = overview.Find("Map/maps/Scroll View/Viewport/Content");
@@ -280,7 +285,10 @@ namespace ESportsClub.Club
                     : Localize($"继续选图 · {veto.Turn}/{veto.Turns}", $"Resume veto · {veto.Turn}/{veto.Turns}"), 21);
             }
             else
+            {
+                FitCaption(starter, Localize("开始比赛", "Start match"), 21);
                 refreshMap = BindMaps(content, Label(overview, "Map/title"), league, selectMap);
+            }
             return page;
         }
 
@@ -483,7 +491,8 @@ namespace ESportsClub.Club
 
         private static Action<int> BindTacticTabs(Transform page, Transform overview, LegacyOpeningLeague league, Action changed,
             DateTime viewDay, LegacyOpeningLeague.PlayerFixture fixture, int? nextMap, Action lineupChanged,
-            LegacyOpeningFpsCupView cup, Action<int> refreshMap, out Action<int> editStarter, out Action<Member> startReserve)
+            LegacyOpeningFpsCupView cup, Action<int> refreshMap, out Action<int> editStarter, out Action<Member> startReserve,
+            out Func<bool> advanceStage)
         {
             var tabs = (RectTransform)Load("fps_pregame_tabs", page).transform;
             var selected = (RectTransform)tabs.Find("Btn_Select");
@@ -504,7 +513,7 @@ namespace ESportsClub.Club
             FitCaption(Label(bonuses.transform, "Text"), Localize("胜场奖金", "Win bonuses"), 21);
             overviewButton.name = "FPS Overview Tab";
             tacticsButton.name = "FPS Tactic Tab";
-            Label(overviewButton.transform, "Text").text = Localize("总览", "Overview");
+            Label(overviewButton.transform, "Text").text = Localize("概况", "Overview");
             Label(tacticsButton.transform, "Text").text = Localize("战术", "Tactics");
             if (selected.GetComponent<LayoutElement>() is not { } layout)
                 layout = selected.gameObject.AddComponent<LayoutElement>();
@@ -517,9 +526,17 @@ namespace ESportsClub.Club
             overviewButton.onClick.AddListener(() => ShowTab(overviewButton));
             tacticsButton.onClick.AddListener(() => ShowTab(tacticsButton, nextMap));
             bonuses.onClick.AddListener(() => ShowTab(bonuses));
-            // Resume a veto or a series on the map list, even if the sponsor is still editable.
-            ShowTab(cup != null && !nextMap.HasValue && league.PendingFpsVeto(fixture) == null
-                ? cupTab : overviewButton);
+            // UIPerGame.StartMatch advances the new-match tabs before loading the veto.
+            // A resumed veto or a confirmed map already passed those steps.
+            bool fresh = fixture != null && !nextMap.HasValue && league.PendingFpsVeto(fixture) == null;
+            ShowTab(fresh && cup != null ? cupTab : overviewButton);
+            advanceStage = () =>
+            {
+                if (!fresh || manager?.Root.activeSelf == true)
+                    return false;
+                ShowTab(cup?.Root.activeSelf == true ? overviewButton : tacticsButton);
+                return true;
+            };
             editStarter = EditStarter;
             startReserve = member => ShowTab(bonuses, reserve: member);
             void EditStarter(int slot)

@@ -21,6 +21,7 @@ namespace ESportsClub.Club
         private readonly Button next, start, forget, select;
         private readonly Button inspect;
         private readonly ScrollRect heroScroll;
+        private readonly Dropdown masteryFilter, heroSort;
         private readonly RectTransform roleSelection;
         private readonly RectTransform[] roleFilters;
         private readonly List<int> visibleHeroes = new();
@@ -80,13 +81,13 @@ namespace ESportsClub.Club
                 Bind(filters, OriginalRoleNames[filter], $"Filter Player Career Research Role {filter}", null, () =>
                 {
                     category = filter;
-                    RefreshHeroes();
-                    heroScroll.StopMovement();
-                    heroScroll.verticalNormalizedPosition = 1;
+                    RefreshHeroOrder();
                 });
             }
-            foreach (var node in new[] { "Filter", "Sort", "Buttons/BtnFilter", "Buttons/BtnSort" })
-                Set(panels[0].Find("Pool"), node, false);
+            masteryFilter = panels[0].Find("Pool/Filter").GetComponent<Dropdown>();
+            heroSort = panels[0].Find("Pool/Sort").GetComponent<Dropdown>();
+            masteryFilter.onValueChanged.AddListener(_ => RefreshHeroOrder());
+            heroSort.onValueChanged.AddListener(_ => RefreshHeroOrder());
             inspect = Bind(panels[0], "BtnDetail", "Inspect Player Career Research Hero", "查看详情",
                 () => InspectHero(previewHero));
             // The original shortcut would overlap the migrated Back and Manage buttons.
@@ -166,6 +167,7 @@ namespace ESportsClub.Club
                 return;
             }
             Activate(research);
+            ResetHeroFilters();
             Label(panels[0], "Selected/Title", Localize("研究对象", "Research target"));
             Label(panels[1], "Text", Localize("选择要研发的技巧等级", "Choose a skill level"));
             Label(panels[2], "Text", Localize("选择要研发的技巧类型", "Choose a skill type"));
@@ -208,7 +210,9 @@ namespace ESportsClub.Club
             if (!research.gameObject.activeInHierarchy)
                 return false;
             if (Input.GetKeyDown(KeyCode.Return) && (Time.frameCount == returnedFrame ||
-                LegacyPlayerCareerTrainingHeroes.HasButtonFocus(research)))
+                LegacyPlayerCareerTrainingHeroes.HasButtonFocus(research) || (stage == Stage.Hero &&
+                    (LegacyPlayerCareerTrainingHeroes.UsingDropdown(masteryFilter) ||
+                     LegacyPlayerCareerTrainingHeroes.UsingDropdown(heroSort)))))
                 return true;
             var control = stage == Stage.Preview ? start : next;
             if (control.gameObject.activeInHierarchy && control.IsInteractable())
@@ -235,6 +239,13 @@ namespace ESportsClub.Club
         {
             if (details?.TryBack() == true)
                 return true;
+            if (panels[0].gameObject.activeInHierarchy)
+                foreach (var menu in new[] { masteryFilter, heroSort })
+                    if (menu.transform.Find("Dropdown List") != null)
+                    {
+                        menu.Hide();
+                        return true;
+                    }
             if (confirmation.gameObject.activeSelf)
                 CancelConfirmation();
             else if (manage.gameObject.activeSelf)
@@ -312,6 +323,34 @@ namespace ESportsClub.Club
                     $"Ladder reward · {ladderReward.Description}");
         }
 
+        private void ResetHeroFilters()
+        {
+            Configure(masteryFilter, Localize("筛选", "Filter"), new[] { Localize("全部", "All") }
+                .Concat(LegacyMobaEnglish.LevelNames(MasteryNames).Reverse()).ToList());
+            Configure(heroSort, Localize("排序", "Sort"), new List<string>
+            {
+                Localize("默认排序", "Default"), Localize("按熟练度排序", "By mastery"),
+                Localize("按理解排序", "By knowledge")
+            });
+
+            static void Configure(Dropdown menu, string title, List<string> labels)
+            {
+                menu.ClearOptions();
+                menu.AddOptions(labels);
+                menu.SetValueWithoutNotify(0);
+                menu.captionText.text = title;
+                LegacyPlayerCareerHeroCatalogView.Fit(menu.captionText);
+                LegacyPlayerCareerHeroCatalogView.Fit(menu.itemText);
+            }
+        }
+
+        private void RefreshHeroOrder()
+        {
+            RefreshHeroes();
+            heroScroll.StopMovement();
+            heroes.Parent.anchoredPosition = Vector2.zero;
+        }
+
         private void RefreshHeroes()
         {
             roleSelection.gameObject.SetActive(true);
@@ -320,9 +359,20 @@ namespace ESportsClub.Club
             visibleHeroes.Clear();
             foreach (var role in ResearchRules.roles.Where(row => category == 0 || row.character == category))
                 AddTarget(0, role.character);
-            foreach (var option in Training.heroes.Where(option => category == 0 ||
-                Champion(option.id).characters.Contains(category)))
-                AddTarget(option.id, 0);
+            // UICareerChampionScroll keeps class-wide research above the filtered hero list.
+            var options = Training.heroes.Where(option => category == 0 ||
+                Champion(option.id).characters.Contains(category)).Select(option => option.id);
+            int tier = 6 - masteryFilter.value;
+            if (masteryFilter.value > 0)
+                options = options.Where(id => career.ResearchHeroSkillLevel(id) == tier);
+            var ordered = heroSort.value switch
+            {
+                1 => options.OrderByDescending(career.ResearchHeroSkillLevel).ThenBy(id => id),
+                2 => options.OrderByDescending(career.HeroUnderstanding).ThenBy(id => id),
+                _ => options.OrderBy(id => id)
+            };
+            foreach (int id in ordered)
+                AddTarget(id, 0);
 
             var card = Child(chosenTargetSlot, "Item");
             bool hasTarget = hero > 0 || character > 0;

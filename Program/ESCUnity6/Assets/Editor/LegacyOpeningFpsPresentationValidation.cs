@@ -208,7 +208,12 @@ namespace ESportsClub.Editor
                 Require(league.GetFpsLineups(fixture).Player[0].Id == originalStarter.Id,
                     "The open lineup selector must allow a second mouse selection.");
                 PointerClick(PregameButton("FPS Overview Tab"));
-                Click(prep.Find("Btn_StartMatch").GetComponent<Button>());
+                PointerClick(prep.Find("Btn_StartMatch").GetComponent<Button>());
+                yield return null;
+                Require(PregameButton("Fps Lineup Slot 0").IsInteractable() && View("FPS Map Draft") == null &&
+                    InvokeRegionalCup(league, "PendingFpsVeto", fixture) == null,
+                    "A fresh FPS fixture must show tactics before starting the veto.");
+                PointerClick(prep.Find("Btn_StartMatch").GetComponent<Button>());
                 yield return null;
 
                 var draft = View("FPS Map Draft");

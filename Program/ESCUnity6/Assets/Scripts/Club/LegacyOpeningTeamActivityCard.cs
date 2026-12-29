@@ -89,8 +89,7 @@ namespace ESportsClub.Club
             if (compact)
                 return;
 
-            Text(card, "Request", activity.Scope.Count == Relations.Length ? LegacyTitleGameSettings.Localize("全部", "All") :
-                string.Join(",", activity.Scope.Select(RelationName)));
+            Text(card, "Request", RelationshipRequirement(activity.Scope));
             Text(card, "Number", activity.MinMembers == activity.MaxMembers
                 ? activity.MinMembers.ToString()
                 : $"{activity.MinMembers}-{activity.MaxMembers}");
@@ -100,8 +99,34 @@ namespace ESportsClub.Club
             SetRating(card.Find("Risk"), activity.Risk);
         }
 
-        internal static void Text(Transform row, string path, string value) =>
-            row.Find(path).GetComponent<Text>().text = value;
+        private static string RelationshipRequirement(IReadOnlyList<int> scope)
+        {
+            if (scope.Count == Relations.Length)
+                return LegacyTitleGameSettings.Localize("全部", "All");
+            if (LegacyTitleGameSettings.English && scope.Count > 1 && scope.Max() - scope.Min() + 1 == scope.Count)
+            {
+                if (scope.Max() == 2)
+                    return RelationName(scope.Min()) + " or better";
+                if (scope.Min() == -2)
+                    return RelationName(scope.Max()) + " or worse";
+            }
+            return string.Join(",", scope.Select(RelationName));
+        }
+
+        internal static void Text(Transform row, string path, string value)
+        {
+            var label = row.Find(path).GetComponent<Text>();
+            if (path == "head/nickname" || path == "Request")
+            {
+                label.horizontalOverflow = HorizontalWrapMode.Wrap;
+                label.resizeTextMinSize = 10;
+                label.resizeTextMaxSize = label.fontSize;
+                label.resizeTextForBestFit = true;
+                label.lineSpacing = .9f;
+                label.supportRichText = false;
+            }
+            label.text = value;
+        }
 
         private static void SetRating(Transform container, float rating)
         {

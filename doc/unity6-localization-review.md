@@ -2037,3 +2037,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L066　生涯战术暂停与分路（12 月 29 日）
 
 英文原版的常规分路说明误写为随局势自动购买武器和装备，原设置实际控制的是位置分配。赛前和赛中统一解释为选手根据比赛进展自动换线。原文截短的 Mid/Lat… 和 Focus o… 沿用 L064 的短标签，放弃确认改用 Discard 和 Keep editing，明确保留编辑与撤销的区别。见[比赛底栏](unity6-career-live.md)。
+
+## L067　FPS 赛前准备与选手资料（12 月 29 日）
+
+原控件宽度不足以显示“提升”和 Upgrade，恢复原版 +1。英文换人窗的潜力、当前评分、未来潜力、状态及特性误留中文，改由共用资料组件按当前语言显示。团建关系范围在连续覆盖至最好或最差时使用 or better 或 or worse，不连续时保留逐项名称。实测见[赛前准备](unity6-fps-match-day.md)。
