@@ -299,7 +299,9 @@ namespace ESportsClub.Club
             log.Find("Viewport").gameObject.AddComponent<LegacyFpsLogViewport>().Markers = markers;
             logUpperEdge = ((RectTransform)log).offsetMax;
             logger = log.Find("Viewport/Content/TextMeshPro Text").GetComponent<TMP_Text>();
-            logger.richText = false;
+            logger.spriteAsset = Resources.Load<TMP_SpriteAsset>("UI/Club/fps_log_icons");
+            logger.richText = true;
+            logger.parseCtrlCharacters = false;
             play.onClick.AddListener(() =>
             {
                 if (clip != null && clipIndex == clip.Frames.Count - 1)
@@ -2122,20 +2124,38 @@ namespace ESportsClub.Club
                 if (input.Rules is LegacyFpsRulesVersion.V2 or LegacyFpsRulesVersion.V3)
                     audio.PlayBombAction(frame.BombAction);
             }
+            // Record the resolved route once, including automatically chosen tactics.
+            // Clips and rewound replays also start at tick 1, with no live simulation.
+            if (frame.RoundTick == 1)
+            {
+                for (int side = 0; side < 2; side++)
+                {
+                    string route = side == 0 ? frame.FirstTactic : frame.SecondTactic;
+                    if (string.IsNullOrEmpty(route) || frame.Events.Any(e =>
+                            e.Kind == LegacyFpsMatchEventKind.TacticApplied && e.Side == side))
+                        continue;
+                    string team = FeedName(frame, side, teamNames[side]);
+                    string verb = Localize(" 使用了战术 ", " used tactic ");
+                    RichLog(frame.Round, $"<color=#00ff00>00'00''</color>   {team}{verb}<color=#00ff00>{EscapeLog(route)}</color>");
+                }
+            }
             foreach (var entry in frame.Events)
             {
                 if (presentEffects)
                     audio.PlayEvent(entry);
                 if (entry.Kind == LegacyFpsMatchEventKind.Kill)
                 {
-                    string headshot = entry.HeadshotKill ? Localize(" · 爆头", " · Headshot") : "";
-                    Log(frame.Round, $"{EventClock(frame.RoundTick)}  {Name(frame, entry.Side, entry.Slot)}" +
-                        $"  [{entry.WeaponName}{headshot}] → {Name(frame, entry.TargetSide, entry.TargetSlot)}");
+                    string headshot = entry.HeadshotKill ? " " + FeedIcon("HeadBoom", Localize("爆头", "Headshot")) : "";
+                    RichLog(frame.Round, FeedClock(frame.RoundTick) + FeedPlayer(frame, entry.Side, entry.Slot) +
+                        $"   {FeedIcon(entry.WeaponName)}{headshot}   " + FeedPlayer(frame, entry.TargetSide, entry.TargetSlot));
                 }
                 else if (entry.Kind == LegacyFpsMatchEventKind.WeaponPickedUp)
-                    Log(frame.Round, $"{EventClock(frame.RoundTick)}  {Name(frame, entry.Side, entry.Slot)}{Localize(" 捡起 ", " picked up ")}{entry.WeaponName}");
+                    RichLog(frame.Round, FeedClock(frame.RoundTick) + FeedPlayer(frame, entry.Side, entry.Slot) +
+                        Localize(" 捡起 ", " picked up ") + FeedIcon(entry.WeaponName));
                 else if (entry.Kind == LegacyFpsMatchEventKind.WeaponTransferred)
-                    Log(frame.Round, $"{EventClock(frame.RoundTick)}  {Name(frame, entry.Side, entry.Slot)}{Localize(" 把 ", " gave ")}{entry.WeaponName}{Localize(" 给了 ", " to ")}{Name(frame, entry.TargetSide, entry.TargetSlot)}");
+                    RichLog(frame.Round, FeedClock(frame.RoundTick) + FeedPlayer(frame, entry.Side, entry.Slot) +
+                        Localize(" 把 ", " gave ") + FeedIcon(entry.WeaponName) + Localize(" 给了 ", " to ") +
+                        FeedPlayer(frame, entry.TargetSide, entry.TargetSlot));
                 else if (entry.IsBombEvent)
                 {
                     string actor = entry.Kind == LegacyFpsMatchEventKind.BombExploded ? "" : Name(frame, entry.Side, entry.Slot) + " · ";
@@ -2157,7 +2177,8 @@ namespace ESportsClub.Club
                     string tactic = entry.Side == 0 ? frame.FirstTactic : frame.SecondTactic;
                     string buy = LegacyOpeningFpsRoundTacticsView.BuyPlanLabel(entry.Plan.BuyMode);
                     string route = LegacyOpeningFpsRoundTacticsView.TacticLabel(tactic, !entry.Plan.TacticId.HasValue);
-                    Log(frame.Round, $"{teamNames[entry.Side]} · {route} · {buy}");
+                    RichLog(frame.Round, FeedClock(frame.RoundTick) + FeedName(frame, entry.Side, teamNames[entry.Side]) +
+                        $" · <color=#00ff00>{EscapeLog(route)}</color> · {EscapeLog(buy)}");
                     if (frame.RoundReceipt(entry.Side) is { } receipt)
                     {
                         // CustomGet logs gifts too. Use the actual source and recipient, including utility.
@@ -2190,7 +2211,33 @@ namespace ESportsClub.Club
         private static string Name(LegacyFpsMatchFrame frame, int side, int slot) =>
             frame.Players.Where(player => player.Side == side && player.Slot == slot).Select(player => player.Nickname).FirstOrDefault() ?? "";
 
-        private void Log(int round, string message) => messages.Add($"[{round:00}]  {message}");
+        // Only trusted labels and known atlas names may generate TMP tags. Team and
+        // player names may come from imported saves or the club editor.
+        private static string EscapeLog(string text) => (text ?? "").Replace('<', '＜').Replace('>', '＞');
+
+        private static string FeedName(LegacyFpsMatchFrame frame, int side, string name)
+        {
+            bool ct = (side == 0) == frame.FirstOnDefense;
+            return $"<color={(ct ? "#22a9ff" : "#ff4b2d")}><i>{EscapeLog(name)}</i></color>";
+        }
+
+        private static string FeedPlayer(LegacyFpsMatchFrame frame, int side, int slot) =>
+            FeedName(frame, side, Name(frame, side, slot));
+
+        private static string FeedClock(int tick) => $"<color=#c6c6c6>{tick / 120:00}'{tick / 2 % 60:00}''</color>   ";
+
+        private string FeedIcon(string name, string fallback = null)
+        {
+            var sprites = logger.spriteAsset;
+            int index = string.IsNullOrEmpty(name) || sprites == null ? -1 : sprites.GetSpriteIndexFromName(name);
+            if (index < 0 || !string.Equals(sprites.spriteCharacterTable[index].name, name, StringComparison.Ordinal))
+                return EscapeLog(fallback ?? name);
+            return $"<sprite name=\"{name}\">";
+        }
+
+        private void Log(int round, string message) => RichLog(round, EscapeLog(message));
+        private void RichLog(int round, string message) =>
+            messages.Add($"<color=#bcbcbc>[{round:00}]</color>  {message}");
 
         private void RefreshPlanHint()
         {

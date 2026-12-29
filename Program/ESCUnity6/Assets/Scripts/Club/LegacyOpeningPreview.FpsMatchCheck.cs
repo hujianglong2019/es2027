@@ -163,7 +163,27 @@ namespace ESportsClub.Club
                         Quaternion.Angle(digit.transform.localRotation, Quaternion.identity) < .01f)),
                     "Facing, shadow, digit or heading layer is wrong for " + slot.name);
             }
+            var feed = live.Find("GameLogger/Scroll View/Viewport/Content/TextMeshPro Text").GetComponent<TMPro.TMP_Text>();
             foreach (var step in Capture("Headings")) yield return step;
+            string verb = LegacyTitleGameSettings.Localize(" 使用了战术 ", " used tactic ");
+            require(feed.richText && feed.spriteAsset != null && feed.spriteAsset.spriteCharacterTable.Count == 42 &&
+                feed.text.Split(new[] { verb }, StringSplitOptions.None).Length == 3 &&
+                feed.text.Contains("<color=#22a9ff>") && feed.text.Contains("<color=#ff4b2d>"),
+                "The opening feed must report each automatic tactic once, using the current CT and T colors.");
+            // TMP overwrites its parsed sprite count with a zero field after layout.
+            // Check the actual atlas quad emitted by the opening transfer instead.
+            bool DrawnWeapon(TMPro.TMP_CharacterInfo entry)
+            {
+                if (entry.elementType != TMPro.TMP_TextElementType.Sprite || !entry.isVisible)
+                    return false;
+                var mesh = feed.textInfo.meshInfo[entry.materialReferenceIndex];
+                int vertex = entry.vertexIndex;
+                return mesh.material.mainTexture == feed.spriteAsset.spriteSheet && vertex + 3 < mesh.vertexCount &&
+                    mesh.colors32[vertex].a > 0 && mesh.vertices[vertex + 2].x > mesh.vertices[vertex].x &&
+                    mesh.vertices[vertex + 2].y > mesh.vertices[vertex].y;
+            }
+            require(feed.textInfo.characterInfo.Take(feed.textInfo.characterCount).Any(DrawnWeapon),
+                "The opening transfer in this match must show a visible weapon sprite.");
             var call = live.Find("Btn_Setting").GetComponent<Button>();
             var hint = call.transform.Find("SettingDesc").GetComponent<Text>();
             require(!hint.gameObject.activeSelf, "No pending instruction on a new map.");

@@ -758,6 +758,11 @@ namespace ESportsClub.Editor
                 yield return null;
 
                 var mapEffects = spectator.Find("Battlefield/FPS Map Effects");
+                var openingEventText = spectator.Find("GameLogger/Scroll View/Viewport/Content/TextMeshPro Text").GetComponent<TMP_Text>();
+                Require(openingEventText.richText && openingEventText.spriteAsset != null &&
+                    openingEventText.spriteAsset.GetSpriteIndexFromName("HeadBoom") >= 0 &&
+                    openingEventText.spriteAsset.GetSpriteIndexFromName("AK47") >= 0,
+                    "The original gun and headshot resources must be present.");
                 bool sawFacing = false;
                 bool sawDefense = false, sawAttack = false, sawHit = false, sawMiss = false;
                 for (int step = 0; step < 300 && spectator.Find("FPS Round Review") == null; step++)
