@@ -1969,3 +1969,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ### L049　转会名单范围和身价单位
 
 原版英文 “Add player to favorite” 实际是切换收藏名单，按钮改用“收藏选手 / Favourites”，每行的眼睛负责关注或取消。挂牌和未挂牌合并后仍不含自由选手，标题写为“所有在约选手 / All contracted players”。“Nation”与“Negotiate”在 720p 不再像原版长标题那样出现省略号。行内身价条件显示该条规则的币种，沿用已保存的币种，新规则使用当前设置。简英桌面已实点调序与返回，未穷举所有币种组合。
+
+### L050　自由选手意向与考察信息
+
+尚未收到过选手反馈时显示“未表态 / No feedback yet”。中性表情及 Indifferent 只在选手已评价相同条款时出现。身价未知时显示“身价 待考察 / Value Unknown”。拒价提示说明尚未扣费，避免玩家把签字费预览当成支出。两种语言均复核了拒价、关闭、重开和成交，未改薪资、奖励、意向和耐心计算。

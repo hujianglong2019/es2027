@@ -1,6 +1,7 @@
 # ES2027 Unity 6 后续验收交接
 2026-12-29 更新　[阶段预览包与同源 Win64 实点记录](unity6-dec29-preview.md) · [验收清单](unity6-offline-checklist.md)。
 [12:22 常规 Win64](unity6-dec29-preview.md)（源码 `271e7c5`）包含餐厅、书店和[转会中心、自由市场](unity6-transfer-screens.md)，协商合同页仍为简化版。
+12:49 隔离版已补[自由选手合同、考察侧栏与拒价反馈](unity6-transfer-screens.md#1249-自由选手合同与侧栏)（`60bc8eb`）。简英双分辨率通过，未计入 12:22 常规包。
 [11:27 常规 Win64 和实点](unity6-dec29-preview.md)（源码 `f9d7a2c`）已含[导师、城市票选、酒吧和问答](unity6-city-activities.md)、宿舍床和电脑、人物立绘。待全量回归和最终验收。
 [美食街和书店](unity6-city-shops.md)在 11:27 常规版后完成，隔离版已实点。
 
