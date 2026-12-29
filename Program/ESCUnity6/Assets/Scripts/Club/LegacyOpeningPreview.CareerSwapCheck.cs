@@ -140,6 +140,39 @@ namespace ESportsClub.Club
                 !Control("Player Career Preparation Tab Tactic").GetComponent<Button>().enabled,
                 "The BP tab is selected and only the unlocked setup stages should be accessible.");
             foreach (var frame in WaitForScreen(snapshot("DraftPicks"))) yield return frame;
+            // Compare the actual selection rectangle and coach column for every blue player.
+            var rows = Enumerable.Range(0, 5).Select(i => Control($"Change Player Career Draft Skill {i}")).ToArray();
+            var heading = GetComponentsInChildren<Text>().Single(text => text.name == "Draft Skill Heading");
+            var empty = GetComponentsInChildren<Text>(true).Single(text => text.name == "Draft Skill Empty");
+            for (int coachSlot = 0; coachSlot < rows.Length; coachSlot++)
+            {
+                press(rows[coachSlot].name);
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                var marker = (RectTransform)rows[coachSlot].Find("Select");
+                var player = (RectTransform)rows[coachSlot].parent;
+                var image = marker.GetComponent<Image>();
+                var card = new Vector3[4];
+                var frameBounds = new Vector3[4];
+                ((RectTransform)rows[coachSlot]).GetWorldCorners(card);
+                marker.GetWorldCorners(frameBounds);
+                float inset = (card[2].x - card[0].x) * .02f;
+                require(rows.Count(row => row.Find("Select").gameObject.activeInHierarchy) == 1 &&
+                    marker.gameObject.activeInHierarchy && image.sprite != null && !image.raycastTarget &&
+                    !marker.GetComponent<Button>().enabled && !player.Find("Hero/Select").gameObject.activeSelf &&
+                    Vector3.Distance(frameBounds[0], card[0]) <= inset && Vector3.Distance(frameBounds[2], card[2]) <= inset,
+                    $"The skill selector must outline the full blue player row {coachSlot} without intercepting clicks.");
+                bool offers = GetComponentsInChildren<Button>().Any(b => b.name.StartsWith("Choose Player Career Draft Skill "));
+                require(heading.text.StartsWith(LegacyPlayerCareerPreparationView.Positions[coachSlot]) &&
+                    empty.gameObject.activeInHierarchy != offers,
+                    "The coach must show this player's role and either the applicable skills or the empty state.");
+                foreach (var frame in WaitForScreen(snapshot($"DraftSkill{coachSlot}"))) yield return frame;
+            }
+            press("Close Player Career Draft Skills");
+            yield return null;
+            require(rows.All(row => !row.Find("Select").gameObject.activeInHierarchy) &&
+                !heading.gameObject.activeInHierarchy && Saved() == checkpoint && Picks(career).SequenceEqual(before),
+                "Closing the coach must clear the highlight without modifying the draft or save.");
             var legend = Resources.Load<LegacyOpeningMobaPickSelector>("UI/Club/moba_pick_preferences");
             foreach (int source in new[] { 0, 4 })
             {

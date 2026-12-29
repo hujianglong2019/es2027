@@ -1047,7 +1047,8 @@ namespace ESportsClub.Editor
                 var coach = Control<RectTransform>("Original Player Career Draft Board").Find("Suggestion");
                 Require(coach.gameObject.activeInHierarchy && coach.Find("Coach").GetComponent<Image>().sprite != null &&
                     coach.Find("Skill/Scroll View/Viewport/Skills/Item/Button") != null &&
-                    Control<RectTransform>("Player Career Draft 0 Pick 0").Find("Hero/Select").gameObject.activeInHierarchy &&
+                    Control<RectTransform>("Change Player Career Draft Skill 0").Find("Select").gameObject.activeInHierarchy &&
+                    !Control<RectTransform>("Player Career Draft 0 Pick 0").Find("Hero/Select").gameObject.activeSelf &&
                     !string.IsNullOrEmpty(openingSkillHeading) &&
                     (InvokeRegionalCup(CurrentCareer(), "PracticeMatchSkill", 0, 0) == null
                         ? Control<Text>("Draft Skill Empty").text.Contains("交换英雄")
@@ -1779,6 +1780,9 @@ namespace ESportsClub.Editor
                         SlotLabel(1, "Mod").gameObject.activeSelf && SlotLabel(1, "Mod").text == "天梯待选指挥",
                         "The list must retain chronological order and identify the saved ladder stage.");
                     Click("Cancel Player Career Title Load");
+                    Require(Control<Button>("Continue Player Career").GetComponentInChildren<Text>().text == "继续 · 天梯待选指挥" &&
+                        File.ReadAllText(playerFile) == offer,
+                        "Returning from the list must preserve the pending ladder slot without touching the file.");
                     PlayerPrefs.SetInt(languageKey, 1);
                     Click("Continue Player Career");
                     Require(Control<Button>("Return From Saved Ladder").GetComponentInChildren<Text>().text == "Saved · Career menu" &&
@@ -2033,6 +2037,22 @@ namespace ESportsClub.Editor
                     }
 
                     var defense = ShowGank(1);
+                    if (host.GetComponentsInChildren<Button>().Any(b => b.name == "Confirm Chess Tutorial"))
+                    {
+                        // Let the newly enabled overlay enter the canvas raycast order.
+                        yield return null;
+                        for (int page = 1; page <= 3; page++)
+                        {
+                            var tutorial = Control<RectTransform>("Original Chess Tutorial");
+                            Require(tutorial.Find("UICareerTutorialBattle/Panel" + page).gameObject.activeInHierarchy,
+                                $"Expected the original combat guide page {page} before issuing commands.");
+                            PointerClick("Confirm Chess Tutorial");
+                            yield return null;
+                        }
+                        Require(!host.GetComponentsInChildren<Button>().Any(b => b.name == "Confirm Chess Tutorial") &&
+                            defense.Outcome == null && defense.Capture().ActiveIndex == 0,
+                            "The guide must close without spending the opening action.");
+                    }
                     const string retreat = "Player Career Chess Retreat";
                     Require(!Control<Button>(retreat).IsInteractable() &&
                         Control<Text>("Player Career Chess Danger Hint").text.Contains("Orange: allied safe zone.") &&
@@ -2050,13 +2070,17 @@ namespace ESportsClub.Editor
                     Require(Control<Button>(retreat).GetComponentInChildren<Text>().text == "Retreat" &&
                         Control<Text>("Player Career Chess Danger Hint").text.Contains("Orange: enemy safe zone.") &&
                         Control<Text>(retreat + " Hint").text == "Allies in combat: +20 stress\nEnemies in combat: +20 spirit" &&
-                        Control<Text>("Player Career Chess Detail").text.Contains("Spirit"),
+                        Control<RectTransform>("Original Chess Actor").Find("spirit").GetComponent<Text>().text == "Spirit",
                         "The manual gank must identify both sides of the retreat cost.");
                     Vector2 target = (Vector2)InvokeRegionalCup(ReadRegionalCup(chessView, "stage"), "Viewport",
                         gank.Capture().Pieces[1].Location, .58f);
                     InvokeRegionalCup(chessView, "OnCellHover", target);
-                    string detail = Control<Text>("Player Career Chess Detail").text;
-                    Require(detail.StartsWith("Red · ") && detail.Contains("Magic resist") && detail.Count(c => c == '%') == 2 &&
+                    var targetCard = Control<RectTransform>("Original Chess Target");
+                    var stats = targetCard.Find("Champion/Ability");
+                    Require(targetCard.Find("Position").GetComponent<Image>().sprite.name == "bg_7" &&
+                        stats.Find("spirit (4)").GetComponent<Text>().text == "Magic resist" &&
+                        stats.Find("spirit (5)/value").GetComponent<Text>().text.EndsWith("%") &&
+                        stats.Find("spirit (6)/value").GetComponent<Text>().text.EndsWith("%") &&
                         gank.Capture().ActiveIndex == 0,
                         "Inspecting the rival must not change the active player.");
                     yield return null;
@@ -2171,6 +2195,10 @@ namespace ESportsClub.Editor
                         const string step = "Player Career Chess Exit Move";
                         var duel = LegacyCareerChessTalentValidation.TowerTurn();
                         InvokeRegionalCup(chessView, "Show", duel, "Blue", "Red", null, null, null);
+                        var head = Control<RectTransform>("Original Chess Actor").Find("Head").GetComponent<Image>();
+                        Require(head.enabled && head.sprite != null &&
+                            head.sprite == Resources.Load<Sprite>("PlayerCareer/Training/blackRoleHead"),
+                            "An unlisted tournament participant must retain a visible fallback portrait.");
                         Require(Control<Button>(target).GetComponentInChildren<Text>().text.StartsWith("Enemy tower · 0% charged\nView likely target · ") &&
                             Control<Button>(step).GetComponentInChildren<Text>().text == "Leave tower range",
                             "The tower preview must distinguish a combat move from clearing the board or retreating.");
@@ -2253,9 +2281,12 @@ namespace ESportsClub.Editor
                         var pointer = new PointerEventData(EventSystem.current);
                         var button = Control<Button>(talent);
                         ExecuteEvents.Execute(button.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
-                        string liveTalentHint = Control<Text>("Player Career Chess Detail").text;
-                        Require(liveTalentHint.Contains("Spirit cost 50") &&
-                            (liveTalentHint.Contains("Target · ") || liveTalentHint.Contains("Caster · ")),
+                        var skill = Control<RectTransform>("Original Chess Skill");
+                        var cost = skill.Find("ContentDesc/Desc").GetComponent<Text>();
+                        var effects = skill.Find("ContentEffectDesc/Desc").GetComponent<Text>();
+                        Require(cost.isActiveAndEnabled && cost.text.Contains("Spirit cost 50") &&
+                            effects.isActiveAndEnabled &&
+                            (effects.text.Contains("Target · ") || effects.text.Contains("Caster · ")),
                             "The talent tooltip must report the live cost and preview the effect before casting.");
                         ExecuteEvents.Execute(button.gameObject, pointer, ExecuteEvents.pointerExitHandler);
                         yield return null;
@@ -2316,17 +2347,24 @@ namespace ESportsClub.Editor
                             var stage = ReadRegionalCup(chessView, "stage");
                             var lens = (Camera)ReadRegionalCup(stage, "camera");
                             var initial = lens.transform.rotation;
-                            var initialPosition = lens.transform.position;
+                            // Full board returns to the board centre, not the opening action close-up.
+                            var centre = (Vector3)ReadRegionalCup(stage, "center");
+                            float fullDistance = (float)ReadRegionalCup(stage, "overviewDistance");
                             var bars = (RectTransform[])ReadRegionalCup(chessView, "healthBars");
-                            Require(Control<Button>(rotate).GetComponentInChildren<Text>().text == "Rotate 90°" &&
-                                Control<Button>(reset).GetComponentInChildren<Text>().text == "Reset view" &&
-                                Control<Text>("Player Career Chess Camera Hint").text.StartsWith("Right-click a unit to inspect\nRight-drag"),
+                            var spin = Control<Button>(rotate);
+                            ExecuteEvents.Execute(spin.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+                            var command = Control<RectTransform>("Original Chess Skill");
+                            Require(spin.transform.Find("icon").GetComponent<Image>().sprite != null &&
+                                command.Find("ContentName/Name").GetComponent<Text>().text == "Rotate 90°" &&
+                                command.Find("ContentDesc/Desc").GetComponent<Text>().text.StartsWith("Right-click a unit to inspect\nRight-drag") &&
+                                Control<Button>(reset).GetComponentInChildren<Text>().text == "Full board",
                                 "The controls must distinguish inspection, dragging, rotation and reset.");
+                            ExecuteEvents.Execute(spin.gameObject, pointer, ExecuteEvents.pointerExitHandler);
                             for (int step = 1; step <= 4; step++)
                             {
                                 yield return null;
                                 PointerClick(rotate);
-                                Vector2 bar = (Vector2)InvokeRegionalCup(stage, "Viewport", enemy.Location, 1.19f);
+                                Vector2 bar = (Vector2)InvokeRegionalCup(stage, "PortraitViewport", 1, .65f);
                                 Require(Quaternion.Angle(lens.transform.rotation, Quaternion.AngleAxis(-90 * step, Vector3.up) * initial) < .1f &&
                                     Vector2.Distance(bars[1].anchorMin, bar) < .001f,
                                     "Each quarter turn must reproject the rival's health bar.");
@@ -2358,7 +2396,8 @@ namespace ESportsClub.Editor
                             yield return null;
                             PointerClick(reset);
                             Require(Quaternion.Angle(initial, lens.transform.rotation) < .1f &&
-                                Vector3.Distance(initialPosition, lens.transform.position) < .001f &&
+                                !(bool)ReadRegionalCup(stage, "frameAction") &&
+                                Vector3.Distance(centre, lens.transform.position + lens.transform.forward * fullDistance) < .001f &&
                                 Control<Text>(hint).text == "Loud Cheer · Self · Select a target" &&
                                 battle.LastTalent == null && battle.Capture().Pieces[0].Spirit == 50,
                                 "Reset must clear hover but preserve the pending talent and its spirit.");

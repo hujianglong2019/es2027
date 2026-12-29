@@ -207,11 +207,17 @@ namespace ESportsClub.Club
                 card.gameObject.SetActive(true);
                 Tick(0);
                 var member = piece.Participant;
-                // All fifteen evening ladder opponents point to the same silhouette.
-                string portrait = member.MemberId == 0 ? "PlayerCareer/Practice/player_0" :
-                    view.career == null || view.ladder ? "PlayerCareer/Training/blackRoleHead" :
-                    view.career.PracticeMember(member.MemberId).portrait;
-                head.sprite = Resources.Load<Sprite>(portrait);
+                // A replay or ladder participant need not be in the current practice roster.
+                // Resolve the portrait independently of the strict roster lookup used for game rules.
+                string portrait = member.MemberId == 0 ? "PlayerCareer/Practice/player_0" : null;
+                if (member.MemberId != 0 && view.career != null && !view.ladder)
+                {
+                    var roster = member.MemberId < 0
+                        ? view.career.ActivePracticeOpponent?.opponents : LegacyPlayerCareer.Practice.squad;
+                    portrait = roster?.FirstOrDefault(player => player.id == member.MemberId)?.portrait;
+                }
+                var image = string.IsNullOrEmpty(portrait) ? null : Resources.Load<Sprite>(portrait);
+                head.sprite = image != null ? image : Resources.Load<Sprite>("PlayerCareer/Training/blackRoleHead");
                 head.enabled = head.sprite != null;
                 position.sprite = piece.Side == 0 ? blue : red;
                 lane.text = Positions[member.Position];

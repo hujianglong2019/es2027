@@ -41,6 +41,7 @@ namespace ESportsClub.Club
         private LegacyPlayerCareerTitleSaves chapterSaves;
         private IReadOnlyList<LegacyPlayerCareerStore.Entry> entries;
         private LegacyPlayerCareerStore.Entry resumeEntry;
+        private string pendingLadderSlot;
         private LegacyPlayerCareer career;
         private LegacyPlayerCareerTrainingView training;
         private LegacyPlayerCareerPracticeView practice;
@@ -214,6 +215,7 @@ namespace ESportsClub.Club
 
         private void ShowCareerMenu(string ladderSlot)
         {
+            pendingLadderSlot = ladderSlot;
             refreshCaptions();
             playerPosition.ClearOptions();
             playerPosition.AddOptions(Positions.ToList());
@@ -307,7 +309,8 @@ namespace ESportsClub.Club
         {
             chapterSaves ??= new LegacyPlayerCareerTitleSaves(root, font);
             chapter.gameObject.SetActive(false);
-            chapterSaves.Show(entries, OpenSlot, Show);
+            // Browsing saves can change the list. Keep the ladder return target until a fresh menu opens.
+            chapterSaves.Show(entries, OpenSlot, () => ShowCareerMenu(pendingLadderSlot));
         }
 
         private void OpenSlot(LegacyPlayerCareerStore.Entry entry)

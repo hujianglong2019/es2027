@@ -116,7 +116,12 @@ namespace ESportsClub.Club
                     () => OpenSkillPicker(slot));
                 exchanges[slot] = Bind(picks[0, slot].Find("Exchange"), $"Exchange Player Career Hero {slot}",
                     () => OpenExchange(slot));
-                // SelectSkill spans the row. Keep the original exchange icon above its hit area.
+                // The scroll selection belongs to SelectSkill, not to the hero portrait.
+                var marker = skillButtons[slot].transform.Find("Select");
+                marker.GetComponent<Button>().enabled = false;
+                marker.GetComponent<Image>().raycastTarget = false;
+                marker.gameObject.SetActive(false);
+                // Keep the original exchange icon above the row's hit area.
                 skillButtons[slot].transform.SetAsLastSibling();
                 exchanges[slot].transform.SetAsLastSibling();
             }
@@ -318,7 +323,9 @@ namespace ESportsClub.Club
                     TextAt(row, "Role/Name").text = Name(id);
                     TextAt(row, "Role/Name").supportRichText = false;
                     int level = career.IsFollowUpMatch && id >= 0 ? career.SettledMemberLevel(id) : member.level;
-                    TextAt(row, "Role/Level").text = $"Lv. {level}";
+                    var levelLabel = TextAt(row, "Role/Level");
+                    levelLabel.text = $"Lv. {level}";
+                    levelLabel.color = new Color32(255, 211, 45, 255);
                     var lane = TextAt(row, "Role/Position/Text");
                     FitCaption(lane);
                     lane.text = Positions[slot];
@@ -645,17 +652,14 @@ namespace ESportsClub.Club
         private void CloseSuggestions()
         {
             suggestions.Hide();
-            picks[0, inspectedSlot].Find("Hero/Select").gameObject.SetActive(false);
+            skillButtons[inspectedSlot].transform.Find("Select").gameObject.SetActive(false);
         }
 
         private void OpenSkillPicker(int slot)
         {
             CloseSuggestions();
             inspectedSlot = slot;
-            var marker = picks[0, slot].Find("Hero/Select");
-            marker.GetComponent<Button>().enabled = false;
-            marker.GetComponent<Image>().raycastTarget = false;
-            marker.gameObject.SetActive(true);
+            skillButtons[slot].transform.Find("Select").gameObject.SetActive(true);
             var pick = career.PracticePick(0, slot);
             bool player = career.IsFollowUpMatch && career.TeamMembers()[slot] == 0;
             var skills = player ? career.CompatibleResearchSkills(pick.HeroId).OrderByDescending(skill => skill.level).ToArray()
@@ -773,15 +777,11 @@ namespace ESportsClub.Club
             var label = club.GetComponentsInChildren<Text>(true).Single(text => text.name == "name");
             label.gameObject.SetActive(true);
             label.supportRichText = false;
-            // Keep the coach portrait clear of the blue badge and both team names clear of Tips.
-            int direction = side == 0 ? 1 : -1;
-            ((RectTransform)club).anchoredPosition = new Vector2(-548 * direction, 399.5f);
-            label.rectTransform.anchoredPosition = new Vector2(260 * direction, 0);
-            label.rectTransform.sizeDelta = new Vector2(340, 106);
-            label.alignment = TextAnchor.MiddleCenter;
+            // Preserve the original outer team names, with room in the middle for the draft prompt.
+            label.alignment = side == 0 ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft;
             label.resizeTextForBestFit = true;
-            label.resizeTextMinSize = 22;
-            label.resizeTextMaxSize = 42;
+            label.resizeTextMinSize = 18;
+            label.resizeTextMaxSize = 30;
             label.text = name;
             club.Find("logo").GetComponent<Image>().sprite = Resources.Load<Sprite>(logo);
         }
