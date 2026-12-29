@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 using static ESportsClub.Club.LegacyTitleGameSettings;
 using static ESportsClub.Club.LegacyOpeningScheduleView;
 using static ESportsClub.Club.LegacyOpeningBusinessView;
@@ -84,6 +85,9 @@ namespace ESportsClub.Club
                 PrepareCards(card);
                 contracts[i].onClick.RemoveAllListeners();
                 contracts[i].onClick.AddListener(() => Select(index));
+                var wheel = new EventTrigger.Entry { eventID = EventTriggerType.Scroll };
+                wheel.callback.AddListener(data => ScrollOffers((PointerEventData)data));
+                card.gameObject.AddComponent<EventTrigger>().triggers.Add(wheel);
                 amounts[i] = Label("League Quote Amount " + i, card, font, "", 18,
                     new Vector2(0, -0.19f), new Vector2(1, -0.01f));
             }
@@ -352,6 +356,17 @@ namespace ESportsClub.Club
             string renewal = FormatMoney(Future(candidate) - Future(baseline), true);
             return Localize($"与所选报价相比\n签约款 {signing}\n续季款合计 {renewal}",
                 $"Compared with your selection\nOn signing {signing}\nSeason payments total {renewal}");
+        }
+
+        private void ScrollOffers(PointerEventData pointer)
+        {
+            // Scrolling over a quote only browses the other row. A second notch in
+            // the same direction must not wrap back or confirm the draft.
+            float delta = pointer.scrollDelta.y;
+            if (!page.isActiveAndEnabled || delta == 0 || (delta < 0) != (firstCard == 0))
+                return;
+            pointer.Use();
+            FlipPage();
         }
 
         private void FlipPage()

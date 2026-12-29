@@ -627,8 +627,9 @@ namespace ESportsClub.Club
             long signing = sponsors.QuoteSigningAmount(offer, signedDay);
             // Show the actual difference after rounding. Only signing includes the bonus.
             string extra = Money(signing - basis);
-            title.text = Localize("每赛季基础款", "Season base") + (signing > basis ? " (+)" : "");
-            row.Find("money/moneyValue").GetComponent<Text>().text = Money(basis);
+            title.text = Localize("每赛季基础款", "Season base");
+            row.Find("money/moneyValue").GetComponent<Text>().text =
+                signing > basis ? $"{Money(basis)} (+{extra})" : Money(basis);
             if (!row.TryGetComponent<LegacySponsorSigningHint>(out var hint))
                 hint = row.gameObject.AddComponent<LegacySponsorSigningHint>();
             hint.Bind(card, title.font, Localize(

@@ -1763,7 +1763,9 @@ namespace ESportsClub.Editor
                 var tooltip = last.transform.Find("Sponsor Signing Hint");
                 var breakdown = tooltip.Find("content/content").GetComponent<Text>();
                 hover.OnPointerEnter(null);
+                string expectedPrice = $"{PublicityTestMoney(basis)} (+{PublicityTestMoney(sixthAmount - basis)})";
                 Require(sixthAmount > basis && tooltip.gameObject.activeInHierarchy &&
+                    last.transform.Find("Image1/money/moneyValue").GetComponent<Text>().text == expectedPrice &&
                     tooltip.Find("content/kuang").GetComponent<Image>().sprite.name == "kuang_white" &&
                     tooltip.GetComponentsInChildren<Graphic>(true).All(item => !item.raycastTarget) &&
                     breakdown.text.Contains("One-time relations bonus +" + PublicityTestMoney(sixthAmount - basis)) &&
@@ -1781,6 +1783,7 @@ namespace ESportsClub.Editor
                 InvokeRegionalCup(contracts, "Show", six, six.OpeningDate);
                 hover.OnPointerEnter(null);
                 Require(tooltip.gameObject.activeInHierarchy &&
+                    last.transform.Find("Image1/money/moneyValue").GetComponent<Text>().text == expectedPrice &&
                     breakdown.text.Contains("好感加成（仅签约时） +" + PublicityTestMoney(sixthAmount - basis)) &&
                     breakdown.text.Contains("签约报价 " + PublicityTestMoney(sixthAmount)) &&
                     last.transform.Find("select").GetChild(0).gameObject.activeInHierarchy &&

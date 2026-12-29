@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 
 namespace ESportsClub.Club
 {
@@ -25,6 +26,15 @@ namespace ESportsClub.Club
                 source.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.LeagueSponsorGet, false);
                 source.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.CupSponsorRemind, true);
             }
+            void SetSponsorRelations(LegacyOpeningLeague session)
+            {
+                // The opening tier is generated from the club seed, not stored in a save.
+                if (phase != "LeagueQuotes") return;
+                var values = (int[])typeof(LegacyOpeningPublicity).GetField("opening",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(session.Publicity);
+                values[(int)LegacyOpeningPublicity.Audience.Sponsor] = 100;
+            }
+            SetSponsorRelations(source);
             var day = source.OpeningDate.AddDays(1);
             source.AdvanceManagementDay(day);
             require(source.CupSponsors.AvailableOfferCount == 6 &&
@@ -52,6 +62,7 @@ namespace ESportsClub.Club
             while (loadingProfile) yield return null;
             require(home != null && league?.GameType == game && home.CurrentDate == day, "Load the test roster.");
             if (phase != "SponsorBrands" && button("Close Mailbox") != null) press("Close Mailbox");
+            SetSponsorRelations(league);
             yield return null;
             IEnumerable Capture(string stage)
             {
@@ -67,6 +78,11 @@ namespace ESportsClub.Club
             var nav = home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n => n.name == "business");
             ClickStandalone(nav.GetComponentInChildren<Button>());
             foreach (var step in Capture("Offers")) yield return step;
+            if (phase == "LeagueQuotes")
+            {
+                foreach (var step in InspectLeagueQuotes(press, button, Capture, require)) yield return step;
+                yield break;
+            }
             if (phase is "BusinessDetails" or "BusinessEndorser")
             {
                 foreach (var step in InspectBusinessDetails(press, button, Capture, require, phase == "BusinessEndorser")) yield return step;
@@ -94,6 +110,94 @@ namespace ESportsClub.Club
             Debug.Log("Standalone sponsor navigation complete: both directions, fourteen steps.");
         }
 
+        private IEnumerable InspectLeagueQuotes(Action<string> press, Func<string, Button> button,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var sponsor = league.LeagueSponsors;
+            var day = home.CurrentDate;
+            var quotes = sponsor.OffersOn(day);
+            long before = league.Balance;
+            require(quotes.Count == 6 && quotes.Select(q => q.Key).Distinct().Count() == 6,
+                "The high-impression sponsor letter must contain six distinct contracts.");
+            const string card = "Sign League Sponsor ", mail = "Sign Sponsor Mail Offer ";
+            const string compare = "Compare League Offers In Mail", sign = "Confirm League Sponsor";
+            const string locate = "Locate League Mail Offer", accept = "Confirm League Sponsor Mail";
+            bool Selected(string id) => button(id).transform.Find("select").gameObject.activeInHierarchy;
+            string Price(string name) =>
+                button(name).transform.Find("Image1/money/moneyValue").GetComponent<Text>().text;
+            void Wheel(string name, float amount)
+            {
+                var pointer = new PointerEventData(EventSystem.current) { scrollDelta = new Vector2(0, amount) };
+                ExecuteEvents.ExecuteHierarchy(button(name).gameObject, pointer, ExecuteEvents.scrollHandler);
+            }
+
+            press("Open League Sponsors");
+            foreach (var step in capture("First")) yield return step;
+            require(button(card + 0) != null && button(card + 5) == null && !button(sign).IsInteractable(),
+                "Offer browsing starts at the first three cards with no signature.");
+            Wheel(card + 1, -1);
+            yield return null;
+            Wheel(card + 4, -1);
+            foreach (var step in capture("Second")) yield return step;
+            string quote = Price(card + 5);
+            require(sponsor.SigningAmount(quotes[5]) > sponsor.RenewalAmount(quotes[5]) && quote.Contains(" (+"),
+                "Show the one-time relations bonus next to the season amount.");
+            press(card + 5);
+            yield return new WaitForSecondsRealtime(.2f);
+            foreach (var step in capture("Draft")) yield return step;
+            require(Selected(card + 5) && button(sign).IsInteractable(), "Keep the sixth offer selected.");
+            Wheel(card + 5, 1);
+            foreach (var step in capture("Compare")) yield return step;
+            require(!button(sign).IsInteractable() && button(card + 0) != null && league.Balance == before,
+                "Comparison must not sign or replace a hidden offer.");
+            press("More League Offers");
+            yield return null;
+            require(Selected(card + 5), "Restore the compared offer.");
+            press(compare);
+            foreach (var step in capture("MailBottom")) yield return step;
+            require(Selected(mail + 5) && !Selected(mail + 0) && league.Balance == before,
+                "The original mail must track the chosen contract, not the first matching sponsor.");
+            var scroll = button(mail + 5).GetComponentInParent<ScrollRect>();
+            bool AtRow(bool first) => scroll.content.rect.height <= scroll.viewport.rect.height ||
+                Mathf.Abs(scroll.verticalNormalizedPosition - (first ? 1 : 0)) < .02f;
+            require(AtRow(false) && Price(mail + 5) == quote,
+                "Show the selected second-row offer with the same base amount and one-time bonus.");
+            Wheel(mail + 5, 30);
+            yield return new WaitForSecondsRealtime(.25f);
+            require(AtRow(true), "Scroll back to the first row.");
+            press(mail + 1);
+            press(locate);
+            foreach (var step in capture("MailTop")) yield return step;
+            require(Selected(mail + 1) && !Selected(mail + 5) && AtRow(true), "Relocate the revised choice.");
+            press("Close Mailbox");
+            foreach (var step in capture("Return")) yield return step;
+            require(Selected(card + 1) && button(sign).IsInteractable() && sponsor.PaymentsOn(day).Length == 0,
+                "Closing an unsigned letter must return the edited draft without a payment.");
+            press(compare);
+            yield return null;
+            Wheel(mail + 1, -30);
+            yield return new WaitForSecondsRealtime(.25f);
+            require(AtRow(false), "Scroll to the last three offers.");
+            press(mail + 5);
+            yield return null;
+            long amount = sponsor.SigningAmount(quotes[5]);
+            press(accept);
+            foreach (var step in capture("Receipt")) yield return step;
+            require(league.Balance == before + amount && sponsor.ContractOn(day).Offer.Key == quotes[5].Key &&
+                !button(accept).IsInteractable(), "The signed letter must pay exactly once.");
+            press("Sponsor Mail Contract Details");
+            foreach (var step in capture("Payments")) yield return step;
+            press("Sponsor Mail Contract Details");
+            yield return null;
+            press(locate);
+            foreach (var step in capture("Signed")) yield return step;
+            require(AtRow(false) && Selected(mail + 5) && Price(mail + 5) == quote && league.Balance == before + amount,
+                "Return from payments to the signed row without a duplicate payout.");
+            press("Close Mailbox");
+            foreach (var step in capture("Business")) yield return step;
+            require(Selected(card + 5) && !button(card + 5).IsInteractable() && button(sign) == null &&
+                league.Balance == before + amount, "Business view must return to the signed contract.");
+        }
         private IEnumerable InspectBusinessDetails(Action<string> press, Func<string, Button> button,
             Func<string, IEnumerable> capture, Action<bool, string> require, bool endorsement)
         {
