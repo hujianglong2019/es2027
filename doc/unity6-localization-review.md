@@ -1965,3 +1965,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ### L048　餐厅和书店
 
 原版英文界面在部分餐厅沿用中文选项。补上 Special dishes、Special lunch boxes、Takeout 和 Cancel。面馆保留吃面提示，读书会在选择时继续显示提问。修正“这辣刺激的你食欲大开”和“非常的和你的口味”两处病句，只改显示，保留导入键和脚本编号。
+
+### L049　转会名单范围和身价单位
+
+原版英文 “Add player to favorite” 实际是切换收藏名单，按钮改用“收藏选手 / Favourites”，每行的眼睛负责关注或取消。挂牌和未挂牌合并后仍不含自由选手，标题写为“所有在约选手 / All contracted players”。“Nation”与“Negotiate”在 720p 不再像原版长标题那样出现省略号。行内身价条件显示该条规则的币种，沿用已保存的币种，新规则使用当前设置。简英桌面已实点调序与返回，未穷举所有币种组合。

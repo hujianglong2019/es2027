@@ -1,4 +1,11 @@
 # 12 月 29 日 Win64 阶段试玩
+## 12:22 版
+
+[直接启动](../Program/ESCUnity6/Builds/Preview-20261229-1222/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261229-1222/ESportsClub-Preview-20261229-1222-Win64.zip) · [原版对照与验证](unity6-transfer-screens.md)
+
+- 源码 `271e7c5`，输入 `1cd7e2cdb3ffbc74`，覆盖前版、[餐厅和书店](unity6-city-shops.md)和转会主页两张表。进入方法为经理模式 → 主页球探图标 → 自由市场或转会市场。
+- 常规包大小 141,976,393 字节，SHA-256 `0128ab930db87c549745d750a0dc443874eaf467119c7ef465683c3ec48f72ba`。ZIP 自测通过，干净解压逐文件 SHA-256 比对 149 项相同。包旁有 `Win64.sha256`，压缩包须整个解压。
+- 同源独立版实点 13 进程、426 次点击、164 图。普通版未使用玩家档启动。合同详情、原图逐项还原、正式音频与全量回归仍待完成，未打标签。
 
 ## 11:27 版
 
