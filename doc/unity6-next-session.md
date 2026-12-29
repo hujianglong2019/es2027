@@ -1,5 +1,6 @@
 # ES2027 Unity 6 后续验收交接
 2026-12-29 更新　[阶段预览包与同源 Win64 实点记录](unity6-dec29-preview.md) · [验收清单](unity6-offline-checklist.md)。
+19:11 [阶段包](unity6-dec29-preview.md)带[生涯比赛地图、战报和战术暂停](unity6-career-live.md)。同源六条桌面路线通过，另复验晚间训练赛后的升级和未升级。
 18:47 [阶段包](unity6-dec29-preview.md)已合入[生涯首战与换英雄](unity6-career-swap.md)、[地图和剧情社交手机](unity6-career-social.md)。简英 720p / 1080p 同源实点通过。
 18:08 [阶段包](unity6-dec29-preview.md)已合入[联赛四页和个人榜](unity6-league-competition.md)。简英 720p / 1080p 两项目通过，升级后的春季和附加赛已在单独快照复验。
 17:43 [阶段包](unity6-dec29-preview.md)已合入医疗中心与交锋评级，同源简英双分辨率三条路线通过。

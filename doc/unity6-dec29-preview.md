@@ -1,4 +1,11 @@
 # 12 月 29 日 Win64 阶段试玩
+## 19:11 版
+
+[直接启动](../Program/ESCUnity6/Builds/Preview-20261229-1911/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261229-1911/ESportsClub-Preview-20261229-1911-Win64.zip) · [验收证据](unity6-dec29-1911.sha256)
+
+- 本版加入[生涯比赛地图、战报和战术暂停](unity6-career-live.md)。输入 `fe0802d39547c63d` 共 4170 项。提交 `b67da3c` 包含之后修正的编辑器结算检查，运行时代码、预制体和美术与包一致。
+- 同源隔离 Win64 简英 720p、1080p 走确认路线，简中 720p 和英文 1080p 另走放弃路线。含前置共 7 次启动、731 次点击和 144 张截图。常规 ZIP 145,984,724 字节，149 项解压后逐文件核验，SHA-256 `88819e3fb1995e2a45f46aaf74421b8349b604628a56b1a8be585abc2f44fdaf`。
+- 结算检查首次未处理赛后升级，测试修正后二次运行分别覆盖有、无升级。常规包未启动用户目录，本版未重跑完整 B6、F2，未打试玩标签。
 ## 18:47 版
 
 [直接启动](../Program/ESCUnity6/Builds/Preview-20261229-1847/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261229-1847/ESportsClub-Preview-20261229-1847-Win64.zip) · [验收证据](unity6-dec29-1847.sha256)
