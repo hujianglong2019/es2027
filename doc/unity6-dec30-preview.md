@@ -1,4 +1,11 @@
 # 12 月 30 日 Win64 阶段试玩
+## 05:30 版
+
+[直接启动](../Program/ESCUnity6/Builds/Preview-20261230-0530/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261230-0530/ESportsClub-Preview-20261230-0530-Win64.zip) · [验收证据](unity6-dec30-0530.sha256)
+
+- 代码 `68a3b59`，输入 `db0a1c11e89d5630`。新增[经理存档预览](unity6-manager-save-card.md)、[选手生涯确认和删档保护](unity6-story-save-prompts.md)，以及[从自由市场直接考察](unity6-free-agent-scout.md)。
+- 同源隔离 Win64 共 39 段，1,139 次指针操作、355 张实屏。B6、F2 共 15 段，市场及合同 12 段，经理存档卡片 8 段，生涯存档 4 段。编辑器 MarketRoster、TitleCards、ManagerPause、AutoSlots、Practice 五项通过。三份构建输入清单一致。
+- 常规包 ZIP 解压核对 149 个文件，SHA-256 为 `e894b020c3ea45102b557dc6775d15cb315347c23be8ad1ef1099e0f132f1ff1`。测试使用单独产品目录，首次 B6 启动检查发现该测试目录已有市场记录，保留原记录另存后用干净目录跑完。未在真实存档目录试删。此包未包含后续生涯禁选选中框调整。保留实机听音、普通产品环境实操和最终同版综合回归。
 ## 04:49 版
 
 [直接启动](../Program/ESCUnity6/Builds/Preview-20261230-0449/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261230-0449/ESportsClub-Preview-20261230-0449-Win64.zip) · [验收证据](unity6-dec30-0449.sha256)
