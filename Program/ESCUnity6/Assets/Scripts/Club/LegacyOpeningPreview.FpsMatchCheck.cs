@@ -144,6 +144,45 @@ namespace ESportsClub.Club
             var map = LegacyFpsBattlefield.AvailableMaps.Single(m => m.MapId == picked.Value);
             require(transform.Find("FPS Spectator/Battlefield").GetComponent<Image>().sprite ==
                 Resources.Load<Sprite>(map.TextureResourcePath), "The observer must run the confirmed map.");
+            var live = transform.Find("FPS Spectator");
+            var call = live.Find("Btn_Setting").GetComponent<Button>();
+            var hint = call.transform.Find("SettingDesc").GetComponent<Text>();
+            require(!hint.gameObject.activeSelf, "No pending instruction on a new map.");
+            ClickStandalone(call);
+            yield return null;
+            var tacticsPanel = live.Find("FPS Round Tactics");
+            void Plan(string path) => ClickStandalone(tacticsPanel.Find(path).GetComponent<Button>());
+            Plan("BuyTendency_Setting/HalfForceBuy");
+            Plan("BuyTendency_Setting/Custom");
+            foreach (var step in Capture("Queue")) yield return step;
+            Plan("Btn_Finish");
+            foreach (var step in Capture("Queued")) yield return step;
+            require(hint.gameObject.activeInHierarchy && hint.text.Contains(LegacyTitleGameSettings.Localize("第 2 回合", "Round 2")) &&
+                hint.text.Contains(LegacyOpeningFpsRoundTacticsView.BuyPlanLabel(LegacyFpsBuyMode.HalfForceBuy)) &&
+                hint.text.Contains(LegacyTitleGameSettings.Localize("打开商店", "Shop")), "The confirmed plan and reservation must coexist.");
+            var beforeCancel = hint.text;
+            ClickStandalone(call);
+            yield return null;
+            tacticsPanel = live.Find("FPS Round Tactics");
+            Plan("BuyTendency_Setting/Custom");
+            Plan("Btn_Back");
+            yield return null;
+            require(hint.text == beforeCancel && hint.gameObject.activeInHierarchy, "Cancel must keep the existing order.");
+            var speed = live.Find("GameController/Btn_PlaySpeed").GetComponent<Button>();
+            for (int i = 0; i < 3; i++) ClickStandalone(speed);
+            deadline = Time.realtimeSinceStartup + 50;
+            while (live.Find("FPS Custom Equipment") == null && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            foreach (var step in Capture("Shop")) yield return step;
+            var shop = live.Find("FPS Custom Equipment");
+            require(shop != null && shop.gameObject.activeInHierarchy && !speed.IsInteractable() &&
+                !call.transform.Find("Text").GetComponent<Text>().text.Contains(LegacyTitleGameSettings.Localize("已预约", "queued")),
+                "A confirmed reservation must open the shop once the first round settles.");
+            ClickStandalone(shop.Find("Panel/Back to tactics").GetComponent<Button>());
+            foreach (var step in Capture("Settled")) yield return step;
+            tacticsPanel = live.Find("FPS Round Tactics");
+            require(tacticsPanel.gameObject.activeInHierarchy && !tacticsPanel.Find("BuyTendency_Setting/HalfForceBuy")
+                .GetComponent<Button>().interactable, "Keep the pending economy order on return from the shop.");
             Debug.Log($"Standalone FPS fixture passed: {day:yyyy-MM-dd}, {banned} banned, veto resumed after {turns}, {map.Name} live.");
         }
     }

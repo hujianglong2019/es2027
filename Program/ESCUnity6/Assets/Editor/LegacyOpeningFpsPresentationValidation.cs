@@ -672,6 +672,8 @@ namespace ESportsClub.Editor
                 ValidateFpsRosterFocus(spectator, firstFrame, false, PointerClick);
                 ValidateGearHover(spectator, firstFrame.Players[0], false);
                 var tacticButton = spectator.Find("Btn_Setting").GetComponent<Button>();
+                var queuedHint = tacticButton.transform.Find("SettingDesc").GetComponent<Text>();
+                Require(!queuedHint.gameObject.activeSelf, "No live plan before the first instruction.");
                 int pausedTick = simulation.ElapsedTicks;
                 PlayerPrefs.SetInt(languageKey, 1);
                 PointerClick(tacticButton);
@@ -736,7 +738,7 @@ namespace ESportsClub.Editor
                 PointerClick(tactics.Find("Btn_Back").GetComponent<Button>());
                 PlayerPrefs.SetInt(languageKey, 0);
                 Require(simulation.ElapsedTicks == pausedTick && simulation.TacticCommands.Single().Round == 1 &&
-                    tacticButton.transform.Find("Text").GetComponent<Text>().text != "Buy queued",
+                    !queuedHint.gameObject.activeSelf && tacticButton.transform.Find("Text").GetComponent<Text>().text != "Buy queued",
                     "Cancelling the translated panel must not advance the match or add a replay command.");
                 yield return null;
                 PointerClick(tacticButton);
@@ -747,6 +749,7 @@ namespace ESportsClub.Editor
                 PointerClick(tactics.Find("Btn_Finish").GetComponent<Button>());
                 Require(simulation.ElapsedTicks == pausedTick && simulation.GetPendingNextRoundPlan(0)?.BuyMode == LegacyFpsBuyMode.HalfForceBuy &&
                     simulation.GetPendingNextRoundPlan(0).TacticId == null &&
+                    queuedHint.gameObject.activeSelf && queuedHint.text.Contains("第 2 回合") &&
                     spectator.Find("GameLogger/Scroll View/Viewport/Content/TextMeshPro Text").GetComponent<TMP_Text>().text.Contains("已安排第 2 回合"),
                     "A live instruction must acknowledge its target round and leave paused playback untouched.");
                 Click(play);
@@ -1230,6 +1233,7 @@ namespace ESportsClub.Editor
                     yield return null;
                     PointerClick(tactics.Find("Btn_Finish").GetComponent<Button>());
                     Require(queueLabel.text == (queue ? "已预约采购" : "战术暂停") &&
+                        queuedHint.gameObject.activeSelf == queue && (!queue || queuedHint.text.Contains("第 4 回合")) &&
                         simulation.TacticCommands.Count == beforeQueue && simulation.GetPendingNextRoundPlan(0) == null,
                         "A shop reservation alone must not force a tactic or change the replay.");
                     yield return null;
@@ -1241,6 +1245,7 @@ namespace ESportsClub.Editor
                 int settledTick = simulation.ElapsedTicks;
                 AdvanceSpectator(6f);
                 Require(queuedShop != null && queuedShop.gameObject.activeInHierarchy && queueLabel.text == "战术暂停" &&
+                    !queuedHint.gameObject.activeSelf &&
                     simulation.ElapsedTicks == settledTick && simulation.Rounds.Count == 3 && !play.IsInteractable(),
                     "The settled shop must consume the reservation and suspend the review countdown.");
                 var settledBuyer = simulation.Capture().Players.Single(player => player.Side == 0 && player.Slot == 0);

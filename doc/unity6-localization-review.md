@@ -2087,3 +2087,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L075　历史赛果和回放（12 月 29 日）
 
 分两行列对手及本局结果，英文不再把冒号和两队数字拆到不同的行。详情用 Kills 标识 MOBA 击杀，用 Rounds won 标识 FPS 回合数，另列本局结束时的系列赛比分。空筛选说明和仅有赛果状态双语可见。见[历史比赛](unity6-match-archive.md)。
+
+## L076　FPS 下一回合预约（12 月 29 日）
+
+把按钮状态与具体回合分开显示。例如 Round 2 · CT · Half buy，另行说明预约商店。短经济条的浅色数字置于深色区域，避免尾数或首位落在背景外。[实机证据](unity6-fps-match-day.md)。

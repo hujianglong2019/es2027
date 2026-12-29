@@ -57,6 +57,8 @@ namespace ESportsClub.Club
             this.openingRound = openingRound;
             root = LegacyOpeningFpsPresentation.Load("fps_round_tactics", parent);
             root.name = "FPS Round Tactics";
+            var shade = root.GetComponent<Image>();
+            shade.color = new Color(shade.color.r, shade.color.g, shade.color.b, 1f);
             root.SetActive(true);
             root.transform.SetAsLastSibling();
             var panel = root.transform;
@@ -318,8 +320,17 @@ namespace ESportsClub.Club
 
         private static void ShowValue(Transform group, int number, float amount, float limit)
         {
-            group.Find($"team{number}").localScale = new Vector3(Mathf.Clamp01(amount / limit), 1, 1);
-            LegacyOpeningFpsPresentation.Label(group, $"team{number}_value").text = amount.ToString("F0", CultureInfo.InvariantCulture);
+            var bar = (RectTransform)group.Find($"team{number}");
+            bar.localScale = new Vector3(Mathf.Clamp01(amount / limit), 1, 1);
+            var value = LegacyOpeningFpsPresentation.Label(group, $"team{number}_value");
+            value.text = amount.ToString("F0", CultureInfo.InvariantCulture);
+            // A short bar cannot back the whole number. Keep its true scale and move the value outside.
+            float length = bar.rect.width * bar.localScale.x;
+            if (length < value.preferredWidth + 14)
+            {
+                value.color = Color.white;
+                value.rectTransform.anchoredPosition += new Vector2((number == 1 ? -1 : 1) * (length + 6), 0);
+            }
         }
 
         private void SelectTactic(int index, bool useAuto = false)

@@ -65,6 +65,10 @@ namespace ESportsClub.Club
         private readonly Image[,] numbers = new Image[2, TeamSize];
         private LegacyFpsMatchFrame displayedFrame;
         private readonly Button play, speed, finish, tacticButton, previousRound, nextRound;
+        private readonly Text nextPlan;
+        private bool shopQueued, lastQueued;
+        private int lastPlanRound;
+        private LegacyFpsTacticCommand lastPlan;
         private readonly ScrollRect scroll;
         private readonly Vector2 logUpperEdge;
         private readonly TMP_Text logger;
@@ -416,7 +420,11 @@ namespace ESportsClub.Club
             else
             {
                 // Reserve the shop for this map only. Only confirmed orders enter the replay.
-                bool shopQueued = false;
+                nextPlan = LegacyOpeningFpsPresentation.Label(tacticButton.transform, "SettingDesc");
+                nextPlan.raycastTarget = false;
+                nextPlan.alignment = TextAnchor.MiddleCenter;
+                nextPlan.color = new Color32(255, 219, 143, 255);
+                nextPlan.gameObject.SetActive(false);
                 watchRound = (round, tick, side, slot, landing) => PrepareClip(round, tick, side, slot, landing, ready =>
                 {
                     void Return()
@@ -451,6 +459,7 @@ namespace ESportsClub.Club
                 void ShowQueue()
                 {
                     settingLabel.text = shopQueued ? Localize("已预约采购", "Buy queued") : Localize("战术暂停", "Tactical pause");
+                    RefreshPlanHint();
                 }
 
                 void SetControls(bool enabled)
@@ -2191,6 +2200,35 @@ namespace ESportsClub.Club
 
         private void Log(int round, string message) => messages.Add($"[{round:00}]  {message}");
 
+        private void RefreshPlanHint()
+        {
+            // SettingDesc belongs to live play. A shop reservation is independent of a confirmed order.
+            if (nextPlan == null)
+                return;
+            var pending = simulation.GetPendingNextRoundPlan(0);
+            int round = simulation.NextRound;
+            if (skipping || round == 0 || pending == null && !shopQueued)
+            {
+                if (nextPlan.gameObject.activeSelf)
+                    nextPlan.gameObject.SetActive(false);
+                return;
+            }
+            if (nextPlan.gameObject.activeSelf && pending == lastPlan && shopQueued == lastQueued && round == lastPlanRound)
+                return;
+            lastPlan = pending;
+            lastQueued = shopQueued;
+            lastPlanRound = round;
+            string side = LegacyOpeningFpsPresentation.SideName(simulation.IsNextRoundDefense(0));
+            string header = Localize($"第 {round} 回合 · {side}", $"Round {round} · {side}");
+            string buy = pending == null ? "" : " · " + LegacyOpeningFpsRoundTacticsView.BuyPlanLabel(pending.BuyMode);
+            string tactic = pending?.TacticId != null ? simulation.GetNextRoundTactic(0).Name :
+                Localize("自动战术", "Auto tactic");
+            string detail = shopQueued ? Localize("结算后打开商店", "Shop after the round") : "";
+            if (pending != null)
+                detail = tactic + (shopQueued ? " · " + detail : "");
+            nextPlan.gameObject.SetActive(true);
+            LegacyOpeningFpsPresentation.FitCaption(nextPlan, $"{header}{buy}\n{detail}", 21);
+        }
         private void Render(LegacyFpsMatchFrame frame)
         {
             if (landingMarker != null)
@@ -2209,7 +2247,10 @@ namespace ESportsClub.Club
                     nextRound.interactable = !frame.WinnerSide.HasValue;
             }
             else
+            {
                 tacticButton.interactable = !skipping && tacticsPanel == null && roundReview == null && simulation.CanSetNextRoundPlan;
+                RefreshPlanHint();
+            }
             scores[0].text = frame.FirstScore.ToString();
             scores[1].text = frame.SecondScore.ToString();
             roundMessage.transform.parent.gameObject.SetActive(frame.LastRound?.Round == frame.Round);
