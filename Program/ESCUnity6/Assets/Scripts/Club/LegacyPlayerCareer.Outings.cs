@@ -85,6 +85,10 @@ namespace ESportsClub.Club
                     node.Site = site;
                     node.IsRandom = random;
                     node.Evening = evening;
+                    // The original options keep the question visible. Resolve it here so reloads do too.
+                    if (node.choices is { Length: > 0 } && string.IsNullOrEmpty(node.text))
+                        node.text = Array.Find(graph.nodes, step => step.next is { Length: 1 } &&
+                            step.next[0] == node.id && !string.IsNullOrEmpty(step.text))?.text;
                     nodes.Add(node.id, node);
                 }
             }

@@ -81,8 +81,15 @@ namespace ESportsClub.Club
 
         internal static string MealCopy(string node, string original)
         {
-            if (!LegacyTitleGameSettings.English || !IsMealReceipt(node))
+            if (!IsMealReceipt(node))
                 return original;
+            if (!LegacyTitleGameSettings.English)
+                return original switch
+                {
+                    "这辣刺激的你食欲大开，好像吃的有平常的三倍多……" => "辣味让你食欲大开，吃下的东西足有平时的三倍……",
+                    "今天的菜色非常的和你的口味，不知不觉就吃完了一大碗饭……" => "今天的菜很合你的口味，不知不觉就吃完了一大碗饭……",
+                    _ => original
+                };
             foreach (var menu in FreeTime.meals)
             {
                 if (node != menu.ReceiptId)
@@ -147,6 +154,11 @@ namespace ESportsClub.Club
 
         private static bool IsMealReceipt(string node) => node.StartsWith("calendar:noon:meal:", StringComparison.Ordinal) ||
             node.StartsWith("calendar:noon:hotpot:receipt", StringComparison.Ordinal);
+
+        internal FreeTimeMeal ActiveMeal => IsMealReceipt(current.node)
+            ? Array.Find(FreeTime.meals, meal => current.node == meal.ReceiptId ||
+                current.node.StartsWith(meal.ReceiptId + ":", StringComparison.Ordinal))
+            : null;
 
         private static int MealSpending(Checkpoint save) =>
             (save.calendar.noonRests ?? Array.Empty<NoonRest>()).Count(rest => rest.kind != MealKind.None) * MealPrice;

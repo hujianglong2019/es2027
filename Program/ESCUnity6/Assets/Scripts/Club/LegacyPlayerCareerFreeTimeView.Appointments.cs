@@ -18,7 +18,6 @@ namespace ESportsClub.Club
         {
             inSceneConversation = true;
             HideSceneControls();
-            paper.gameObject.SetActive(false);
             Conversation.Ask(text, answer, choices);
         }
 
@@ -129,7 +128,6 @@ namespace ESportsClub.Club
                     int index = i;
                     Transform item = i == 0 ? original : UnityEngine.Object.Instantiate(original, options, false);
                     var button = replies[i] = item.GetComponent<Button>();
-                    button.name = "Career Outing Choice " + index;
                     button.onClick.AddListener(() => respond(index));
                 }
                 foreach (var graphic in layer.GetComponentsInChildren<Graphic>(true))
@@ -167,12 +165,12 @@ namespace ESportsClub.Club
                     Speaker(state, state.NpcDialoguePrompt.speaker);
             }
 
-            internal void Ask(string text, Action<int> onAnswer, string[] choices)
+            internal void Ask(string text, Action<int> onAnswer, string[] choices, bool besidePhone = false)
             {
                 layer.SetAsLastSibling();
                 layer.gameObject.SetActive(true);
                 phone.SetActive(false);
-                Display(text, onAnswer, choices);
+                Display(text, onAnswer, choices, besidePhone);
             }
 
             internal void Speaker(LegacyPlayerCareer state, int id)
@@ -185,8 +183,15 @@ namespace ESportsClub.Club
                     LegacyPlayerCareerRelationView.SetPortrait(portrait, id);
             }
 
-            private void Display(string text, Action<int> onAnswer, string[] choices)
+            internal void ConfigureChoice(int index, string title, bool enabled = true)
             {
+                replies[index].name = title;
+                replies[index].interactable = enabled;
+            }
+
+            private void Display(string text, Action<int> onAnswer, string[] choices, bool besidePhone = false)
+            {
+                layer.anchorMin = besidePhone ? new Vector2(.26f, 0f) : Vector2.zero;
                 nameBlock.gameObject.SetActive(false);
                 portrait.gameObject.SetActive(false);
                 respond = onAnswer;
@@ -197,6 +202,7 @@ namespace ESportsClub.Club
                 options.parent.gameObject.SetActive(count > 0);
                 for (int i = 0; i < replies.Length; i++)
                 {
+                    ConfigureChoice(i, "Career Outing Choice " + i);
                     var button = replies[i];
                     button.gameObject.SetActive(i < count);
                     if (i < count)

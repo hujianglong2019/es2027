@@ -1961,3 +1961,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ### L047　宿舍电脑与人物姓名条
 
 简英都从电脑进入论坛。原版五月 20 日的电脑菜单有逛论坛、放松和离开三项。为兼容现有手动存档，另保留“保存游戏 / Save game”，离开仍在末项。英文 Unwind until evening 明示占用午间。人物对话取当前语言的昵称，旁白和不具名选项不显示虚构姓名。
+
+### L048　餐厅和书店
+
+原版英文界面在部分餐厅沿用中文选项。补上 Special dishes、Special lunch boxes、Takeout 和 Cancel。面馆保留吃面提示，读书会在选择时继续显示提问。修正“这辣刺激的你食欲大开”和“非常的和你的口味”两处病句，只改显示，保留导入键和脚本编号。

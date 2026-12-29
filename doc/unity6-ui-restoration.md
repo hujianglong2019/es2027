@@ -81,6 +81,7 @@
 | UI58 | 生涯 | 自由活动 → 训练室、网吧等 → 领取方案 → 晨训 | UICareerMain,UICareerDialogue | LegacyPlayerCareerFreeTimeView.Scene、LegacyPlayerCareer.Mentors、LegacyPlayerCareerTrainingView | Visit Career Mentor + TryLearnMentorLesson + NextMentorLesson | 局部 | 2026-12-29 [人物卡和领取实屏](unity6-city-activities.md)。已验战士连续领取和次日训练。[赵峰三题问答及跨进程续答](unity6-city-activities.md)已验，其他导师阶段待走查。 |
 | UI59 | 生涯 | 城市赛场 → 报名和查榜、深夜酒吧 → 酒保 | UICareerMain,UICareerDialogue | LegacyPlayerCareerFreeTimeView.CityActivities、LegacyPlayerCareer.CityActivities、LegacyPlayerCareerFreeTimeView.Scene | Career City Ballot + Career Bar Special + TryCheckVoteResult + TryOrderBarSpecial | 局部 | [五月票选与酒吧](unity6-city-activities.md)。待查四月结果和其他组合。 |
 | UI60 | 生涯 | 宿舍 → 床铺、电脑 → 论坛、放松和保存 | UICareerMain,UICareerDialogue | LegacyPlayerCareerFreeTimeView、LegacyPlayerCareerFreeTimeView.Dorm、LegacyPlayerCareerFreeTimeView.Scene、LegacyPlayerCareerFreeTimeView.Appointments | Use Original Player Career Bed + Use Original Player Career Computer + TryBrowseForum | 局部 | [午睡、论坛和保存](unity6-dec29-preview.md)。保留手动保存，待核对更多日期的房间状态。 |
+| UI61 | 生涯 | 美食街 → 餐厅点餐、购物广场 → 读书会 | UICareerDialogue,UICareerMain | LegacyPlayerCareerFreeTimeView、LegacyPlayerCareerFreeTimeView.Appointments、LegacyPlayerCareer.Outings | Cancel Career Lunch + Order Career Lunch + ShowMeal + OpenSceneStory | 局部 | [简英实点](unity6-city-shops.md)。其余日期和随机分支待查。 |
 
 ### 23 时专项反馈
 

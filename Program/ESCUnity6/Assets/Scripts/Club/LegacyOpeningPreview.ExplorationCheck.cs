@@ -10,6 +10,111 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningPreview
     {
+        private static IEnumerable InspectShops(LegacyPlayerCareer career, string phase, string path,
+            Action<string> press, Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            const string next = "Advance Free Time Dialogue", enter = "Enter Free Time Activity",
+                first = "Career Outing Choice 0", second = "Career Outing Choice 1";
+            bool books = phase == "BookVisit";
+            string before = File.ReadAllText(path);
+            int funds = career.Money, knowledge = career.OutingTrait(1);
+            LegacyPlayerCareer Reopen()
+            {
+                var entry = LegacyPlayerCareerStore.Discover(Application.persistentDataPath)
+                    .Single(item => item.Store.FileName == Path.GetFileName(path));
+                return new LegacyPlayerCareer(entry.Store, entry.Store.Load());
+            }
+
+            press("Open Player Career Free Time");
+            yield return null;
+            press("Back to Free Time Map");
+            yield return null;
+            press("Back to Free Time Map");
+            yield return null;
+            press("Career Map Site " + (books ? 8 : 9));
+            yield return null;
+            press("Career Map Site " + (books ? 14 : 11));
+            foreach (var step in capture("Site")) yield return step;
+            for (int visit = 0; visit < 2; visit++)
+            {
+                press(enter);
+                foreach (var step in capture(visit == 0 ? "Intro" : "Return")) yield return step;
+                for (int line = 0; line < 5; line++)
+                {
+                    press(next);
+                    yield return null;
+                }
+                foreach (var step in capture("Options" + visit)) yield return step;
+                if (books)
+                {
+                    var reopened = Reopen();
+                    require(reopened.Node is LegacyPlayerCareer.OutingNode prompt && reopened.OutingCopy(prompt) ==
+                        LegacyTitleGameSettings.Localize("要参加读书交流会吗？", "Join the book club meeting?"),
+                        "The book club prompt must be readable after a reload.");
+                    if (visit == 0)
+                    {
+                        press(second);
+                        yield return null;
+                        press(next);
+                    }
+                    else
+                        press(first);
+                }
+                else if (visit == 0)
+                {
+                    press("Open Career Restaurant Shop");
+                    foreach (var step in capture("Shop")) yield return step;
+                    press("Close Career Goods");
+                    yield return null;
+                    press("Cancel Career Lunch");
+                }
+                else
+                    press("Order Career Lunch");
+                yield return null;
+                if (visit == 0)
+                {
+                    require(button(enter) != null && career.Money == funds && career.IsNoonFreeTime &&
+                        (books || before == File.ReadAllText(path)), "Cancel without spending money or time.");
+                    if (!books)
+                    {
+                        press("Back to Free Time Map");
+                        yield return null;
+                        press("Career Map Site 12");
+                        yield return null;
+                    }
+                }
+            }
+
+            foreach (var step in capture("Paid")) yield return step;
+            require(Reopen().Money == funds - 50, "Reopen after a single payment.");
+            if (books)
+            {
+                for (int i = 0; i < 3; i++)
+                {
+                    press(next);
+                    yield return null;
+                }
+                foreach (var step in capture("Discussion")) yield return step;
+                press(first);
+                yield return null;
+                press(next);
+                foreach (var step in capture("Reward")) yield return step;
+                require(Reopen().OutingTrait(1) == knowledge + 10, "The book club must grant its trait reward once.");
+            }
+            else
+                require(Reopen().ActiveMeal?.kind == LegacyPlayerCareer.MealKind.Noodles, "Restore the noodle scene.");
+            for (int i = 0; i < 8 && (career.InOuting || career.ActiveMeal != null); i++)
+            {
+                if (career.Node.id == career.ActiveMeal?.ReceiptId)
+                    foreach (var step in capture("Receipt")) yield return step;
+                press(next);
+                yield return null;
+            }
+            foreach (var step in capture("End")) yield return step;
+            var loaded = Reopen();
+            require(loaded.Money == funds - 50 && !loaded.InOuting && loaded.ActiveMeal == null && !loaded.IsNoonFreeTime,
+                "One activity must consume exactly one free slot.");
+        }
         private static IEnumerable InspectDorm(LegacyPlayerCareer career, string phase, string path,
             Action<string> press, Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
         {
@@ -119,7 +224,8 @@ namespace ESportsClub.Club
             bool vote = results || phase == "CityVote";
             bool bar = phase == "BarVisit";
             bool dorm = phase is "DormNap" or "DormPC" or "DormForum";
-            bool noon = dorm || mentor || incoming || vote || phase is "FreeNoon" or "QuizStart";
+            bool shopping = phase is "Restaurant" or "BookVisit";
+            bool noon = shopping || dorm || mentor || incoming || vote || phase is "FreeNoon" or "QuizStart";
             bool quizStart = phase == "QuizStart", quizResume = phase == "QuizResume";
             string save;
             if (quizResume)
@@ -170,6 +276,12 @@ namespace ESportsClub.Club
                 foreach (var step in WaitForScreen(file)) yield return step;
             }
 
+            if (shopping)
+            {
+                foreach (var step in InspectShops(career, phase, save, press, button, Capture, require))
+                    yield return step;
+                yield break;
+            }
             if (dorm)
             {
                 foreach (var step in InspectDorm(career, phase, save, press, button, Capture, require))

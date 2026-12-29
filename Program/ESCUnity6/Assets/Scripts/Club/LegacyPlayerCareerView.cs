@@ -479,6 +479,14 @@ namespace ESportsClub.Club
                 return;
             }
 
+            if (career.ActiveMeal is { } meal)
+            {
+                SetPanel(null);
+                FreeTimeView.ShowMeal(career, meal);
+                notice.transform.SetAsLastSibling();
+                return;
+            }
+
             if (node is LegacyPlayerCareer.OutingNode outing)
             {
                 SetPanel(null);

@@ -13,7 +13,7 @@ namespace ESportsClub.Club
     internal sealed partial class LegacyPlayerCareerFreeTimeView
     {
         private readonly System.Action refreshCaptions;
-        private readonly RectTransform root, paper;
+        private readonly RectTransform root;
         private readonly Font phoneFont;
         private readonly Transform matchCard;
         private RectTransform scoutLayer;
@@ -24,11 +24,10 @@ namespace ESportsClub.Club
         private LegacyPlayerCareerRelationResult relationshipResult;
         private readonly Text socialTitle, socialLevel;
         private readonly RawImage background;
-        private readonly Text caption, dialogue;
-        private readonly Button dormBed, dormComputer, visit, nextLine, order, up, exit, encounter, shop, plans;
+        private readonly Text caption;
+        private readonly Button dormBed, dormComputer, visit, up, exit, encounter, plans;
         private readonly LegacyPlayerCareerFoodView foodView;
         private readonly LegacyPlayerCareerTrainingShopView trainingShop;
-        private readonly Button[] answers = new Button[5];
         private readonly Dictionary<int, LegacyPlayerCareerMapSite> mapSites = new();
         private readonly Action openCoach;
         private readonly Action<int> orderMeal;
@@ -104,26 +103,6 @@ namespace ESportsClub.Club
                 if (NavigateMap())
                     LegacyTitleSettingsView.PlayClick();
             });
-            paper = Rect("Free Time Interaction", root, new Vector2(.044f, .082f), new Vector2(.956f, .266f));
-            paper.gameObject.AddComponent<Image>().color = new Color(.032f, .05f, .069f, .94f);
-            dialogue = Label("Free Time Dialogue", paper, font, "", 22, new Vector2(.026f, .46f), new Vector2(.97f, .95f), TextAnchor.MiddleLeft);
-            nextLine = AddButton("Advance Free Time Dialogue", paper, font, "继续", new Vector2(.78f, .10f), new Vector2(.96f, .43f), () =>
-            {
-                if (career.InOuting || career.InNpcDialogue)
-                    advanceOuting(0);
-                else
-                    NextLine();
-            });
-            order = AddButton("Order Career Lunch", paper, font, "", new Vector2(.56f, .10f), new Vector2(.96f, .43f), () => orderMeal((int)menu.kind));
-            shop = AddButton("Open Career Restaurant Shop", paper, font, "购买特制商品", new Vector2(.06f, .10f), new Vector2(.52f, .43f),
-                () => foodView.Show(career, selected.id));
-            for (int index = 0; index < answers.Length; index++)
-            {
-                int choice = index;
-                float left = .04f + .47f * index;
-                answers[index] = AddButton("Career Outing Choice " + index, paper, font, "", new Vector2(left, .08f),
-                    new Vector2(left + .45f, .42f), () => advanceOuting(choice));
-            }
             refreshCaptions = BindCaptions(root.gameObject);
             foodView = new LegacyPlayerCareerFoodView(root, font, RefreshProfile);
             trainingShop = new LegacyPlayerCareerTrainingShopView(root, font, foodView.ShowTrainingShop);
@@ -226,23 +205,36 @@ namespace ESportsClub.Club
             scoutLayer.gameObject.SetActive(true);
         }
 
+        internal void ShowMeal(LegacyPlayerCareer state, LegacyPlayerCareer.FreeTimeMeal meal)
+        {
+            OpenSceneStory(state, meal.scene);
+            var step = state.Node;
+            Conversation.Ask(state.Substitute(LegacyPlayerCareer.MealCopy(step.id, step.text)), advanceOuting, null);
+        }
+
         internal void ShowOuting(LegacyPlayerCareer state, LegacyPlayerCareer.OutingNode node)
+        {
+            OpenSceneStory(state, node.Site);
+            background.color = state.OutingBlackout ? Color.black : Color.white;
+            Conversation.Ask(state.OutingCopy(node), advanceOuting,
+                node.choices?.Select(choice => state.OutingCopy(LegacyPlayerCareer.OutingLine(choice))).ToArray(),
+                state.OutingPhone);
+            ShowPhone(state.OutingPhone);
+        }
+
+        private void OpenSceneStory(LegacyPlayerCareer state, int siteId)
         {
             relationshipResult?.Hide();
             career = state;
             refreshCaptions();
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);
-            var scene = LegacyPlayerCareer.FreeTime.locations.Single(site => site.id == node.Site);
+            var scene = LegacyPlayerCareer.FreeTime.locations.Single(site => site.id == siteId);
             Select(scene);
             HideSceneControls();
             foodView.Hide();
             trainingShop.Hide();
-            background.color = state.OutingBlackout ? Color.black : Color.white;
-            paper.gameObject.SetActive(true);
-            dialogue.text = career.OutingCopy(node);
-            SetChoices(node.choices, line => career.OutingCopy(LegacyPlayerCareer.OutingLine(line)));
-            ShowPhone(state.OutingPhone);
+            background.color = Color.white;
         }
 
         internal void ShowNpc(LegacyPlayerCareer state)
@@ -256,14 +248,12 @@ namespace ESportsClub.Club
             background.color = career.NpcDialogueBlackout ? Color.black : Color.white;
             if (career.PendingRelationshipActor is { } actor)
             {
-                paper.gameObject.SetActive(false);
                 ShowPhone(false);
                 relationshipResult ??= new LegacyPlayerCareerRelationResult(root, phoneFont, () => advanceOuting(0));
                 relationshipResult.Show(career, actor);
                 return;
             }
             relationshipResult?.Hide();
-            paper.gameObject.SetActive(false);
             Conversation.Show(career);
         }
 
@@ -279,8 +269,6 @@ namespace ESportsClub.Club
         {
             bool exploring = !career.InOuting && !career.InNpcDialogue && career.CanVisitFreeTime;
             clock.gameObject.SetActive(exploring);
-            // Leave the dialogue and choices to the right of the original phone.
-            paper.anchorMin = new Vector2(visible ? .32f : .044f, paper.anchorMin.y);
             if (visible)
             {
                 phone ??= new LegacyPlayerCareerSocialView(root, phoneFont);
@@ -288,24 +276,6 @@ namespace ESportsClub.Club
             }
             else
                 phone?.Hide();
-        }
-
-        private void SetChoices(string[] options, Func<string, string> copy)
-        {
-            int count = options?.Length ?? 0;
-            nextLine.gameObject.SetActive(count == 0);
-            for (int index = 0; index < answers.Length; index++)
-            {
-                var button = answers[index];
-                button.gameObject.SetActive(index < count);
-                if (index >= count)
-                    continue;
-                float width = .94f / Math.Max(count, 2);
-                var rect = (RectTransform)button.transform;
-                rect.anchorMin = new Vector2(.04f + index * width, .08f);
-                rect.anchorMax = new Vector2(.02f + (index + 1) * width, .42f);
-                button.GetComponentInChildren<Text>().text = copy(options[index]);
-            }
         }
 
         internal void Hide()
@@ -369,9 +339,9 @@ namespace ESportsClub.Club
                 relationshipResult.Continue();
                 return true;
             }
-            if (!root.gameObject.activeInHierarchy || career.InOuting || career.InNpcDialogue)
+            if (!root.gameObject.activeInHierarchy || career.InOuting || career.InNpcDialogue || career.ActiveMeal != null)
                 return false;
-            if (career.InQuiz || dormSaves?.TryBack() == true)
+            if (career.InQuiz || dormSaves?.TryBack() == true || inSceneConversation && foodView.TryClose())
                 return true;
             if (inSceneConversation)
             {
@@ -453,7 +423,6 @@ namespace ESportsClub.Club
 
             browsingMap = true;
             menu = null;
-            paper.gameObject.SetActive(false);
             HideActions();
             caption.text = parent == 0 ? Localize("城市地图", "City map") :
                 LegacyPlayerCareer.FreeTime.locations.Single(scene => scene.id == parent).DisplayName;
@@ -491,10 +460,9 @@ namespace ESportsClub.Club
             string image = scene.image.StartsWith("PlayerCareer/", StringComparison.Ordinal)
                 ? scene.image : "PlayerCareer/FreeTime/" + scene.image;
             ShowArtwork(image);
-            dialogue.text = "";
             line = -1;
             menu = LegacyPlayerCareer.FreeTime.meals.FirstOrDefault(item => item.scene == scene.id);
-            bool inDialogue = career.InOuting || career.InNpcDialogue;
+            bool inDialogue = career.InOuting || career.InNpcDialogue || career.ActiveMeal != null;
             var merchant = inDialogue ? null : career.TrainingShopAt(scene.id);
             plans.gameObject.SetActive(merchant != null);
             if (merchant != null)
@@ -507,17 +475,11 @@ namespace ESportsClub.Club
             visit.gameObject.SetActive(!inDialogue && (scene.id == 2 && !career.IsNoonFreeTime && career.CanVisitEveningCoach ||
                 menu != null || career.CanStartOuting(scene.id, false)));
             encounter.gameObject.SetActive(!inDialogue && career.CanStartOuting(scene.id, true));
-            paper.gameObject.SetActive(false);
             encounter.GetComponentInChildren<Text>(true).text = Localize("附近见闻", "Nearby events");
             visit.GetComponentInChildren<Text>().text = menu != null ? Localize("与店员交谈", "Talk to staff") :
                 scene.id != 2 ? scene.id == 1 ? Localize("推广合作", "Promotion") : career.IsNoonFreeTime ? Localize("开始活动", "Start activity") : Localize("与店员交谈", "Talk to staff") :
                 career.CoachAppointmentAvailable ? Localize("查看教练预约", "Coach appointment") : Localize("拜访教练", "Visit coach");
-            order.gameObject.SetActive(false);
-            shop.gameObject.SetActive(false);
-            nextLine.gameObject.SetActive(false);
             ShowPhone(false);
-            foreach (var answer in answers)
-                answer.gameObject.SetActive(false);
             var npcs = inDialogue || startNpc == null ? Array.Empty<LegacyPlayerCareer.NpcActor>() : career.NpcsAt(scene.id).Where(actor => scene.id != 5 || actor.id != 15).ToArray();
             ShowContacts(npcs, scene);
             ArrangeActions(scene);
@@ -536,31 +498,51 @@ namespace ESportsClub.Club
                 startOuting(selected.id, false);
                 return;
             }
-            HideActions();
-            paper.gameObject.SetActive(true);
             NextLine();
         }
 
         private void NextLine()
         {
             line++;
-            bool more = line < menu.greeting.Length;
-            dialogue.text = more ? career.Substitute(LegacyPlayerCareer.FreeTimeCopy(menu.greeting[line])) : Localize("要怎么做呢？", "What would you like to do?");
-            nextLine.gameObject.SetActive(more);
-            order.gameObject.SetActive(!more);
-            shop.gameObject.SetActive(!more && career.CanOpenRestaurant(menu.scene));
-            order.interactable = career.Money >= LegacyPlayerCareer.MealPrice;
-            order.GetComponentInChildren<Text>().text = $"{menu.DisplayName} · {LegacyPlayerCareer.MealPrice}G";
+            string prompt = career.Substitute(LegacyPlayerCareer.FreeTimeCopy(menu.greeting[Math.Min(line, menu.greeting.Length - 1)]));
+            if (line < menu.greeting.Length)
+            {
+                Ask(prompt, _ => NextLine());
+                return;
+            }
+
+            bool specials = career.CanOpenRestaurant(menu.scene);
+            string special = menu.kind switch
+            {
+                LegacyPlayerCareer.MealKind.HotPot => Localize("特殊菜品", "Special dishes"),
+                LegacyPlayerCareer.MealKind.FastFood => Localize("特殊盒饭", "Special lunch boxes"),
+                _ => Localize("打包", "Takeout")
+            };
+            string cancel = Localize("算了", "Cancel");
+            Ask(prompt, choice =>
+            {
+                if (choice == 0)
+                    orderMeal((int)menu.kind);
+                else if (specials && choice == 1)
+                    foodView.Show(career, selected.id);
+                else
+                    LeaveConversation();
+            }, specials ? new[] { menu.DisplayName, special, cancel } : new[] { menu.DisplayName, cancel });
+            if (specials)
+                Conversation.ConfigureChoice(1, "Open Career Restaurant Shop");
+            Conversation.ConfigureChoice(specials ? 2 : 1, "Cancel Career Lunch");
+            RefreshOrder();
         }
 
         private void RefreshProfile()
         {
             RefreshClock();
             scout?.RefreshCondition();
-            if (order.gameObject.activeSelf)
-                order.interactable = career.Money >= LegacyPlayerCareer.MealPrice;
-            if (menu != null && line >= menu.greeting.Length)
-                shop.gameObject.SetActive(career.CanOpenRestaurant(menu.scene));
+            if (inSceneConversation && menu != null && line >= menu.greeting.Length)
+                RefreshOrder();
         }
+
+        private void RefreshOrder() =>
+            Conversation.ConfigureChoice(0, "Order Career Lunch", career.Money >= LegacyPlayerCareer.MealPrice);
     }
 }
