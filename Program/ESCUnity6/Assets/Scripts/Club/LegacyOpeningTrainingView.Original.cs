@@ -76,6 +76,11 @@ namespace ESportsClub.Club
             sidebar = new LegacyOpeningTrainingSidebar(original, contract, emotion, () =>
             {
                 RefreshRoster();
+                if (planWindow != null && planWindow.gameObject.activeSelf)
+                {
+                    DrawPerson(sections[0].Find("Player/person"), members[memberIndex]);
+                    DrawChoice();
+                }
                 changed();
             });
             CreateStopDialog();

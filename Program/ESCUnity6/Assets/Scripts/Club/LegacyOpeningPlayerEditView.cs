@@ -93,6 +93,9 @@ namespace ESportsClub.Club
         {
             refreshCaptions ??= LegacyTitleGameSettings.BindCaptions(gameObject);
             refreshCaptions();
+            transform.Find("panel/editpanel/Text").GetComponent<Text>().text =
+                LegacyTitleGameSettings.Localize("昵称", "Nickname");
+            apply.GetComponentInChildren<Text>(true).text = LegacyTitleGameSettings.Localize("确定", "Confirm");
             league = state;
             members = current;
             managing = management;

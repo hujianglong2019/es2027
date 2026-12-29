@@ -82,12 +82,16 @@ namespace ESportsClub.Club
             yield return null;
             Field("FirstNameInput").text = "Kai";
             Field("LastNameInput").text = "Lin";
+            var nationality = home.GetComponentInChildren<LegacyOpeningPlayerEditView>()
+                .GetComponentsInChildren<Dropdown>().Single(item => item.name == "NationDropdown");
+            nationality.value = (nationality.value + 1) % nationality.options.Count;
             press("Edit Player Slot 0");
             foreach (var step in Capture("Return")) yield return step;
             require(Field("NickNameInput").text == "ACE721", "Keep the draft while switching people.");
             press("Apply Player Identity");
             foreach (var step in Capture("Applied")) yield return step;
             require(Player(0).Nickname == "ACE721" && Player(0).CustomFigure == "11.png" && Player(1).Name == "Lin Kai" &&
+                Player(1).Nation != before[1].Draft.PlayerIdentity.Nation &&
                 home.GetComponentsInChildren<Text>().Single(item => item.name == "Training Member Name").text == "ACE721",
                 "Refresh the selected profile and applied edits.");
             press(fps ? "Open FPS Map Research" : "Open MOBA Skill Research");
@@ -108,6 +112,48 @@ namespace ESportsClub.Club
                 "Reload identities by player ID without changing starters or reserves.");
             press(fps ? "Leave FPS Research" : "Close MOBA Research");
             foreach (var step in Capture("Back")) yield return step;
+
+            // The same sidebar is usable while the training plan remains open.
+            var course = league.Training.PlansOn(day)[0];
+            var coach = league.CoachesOn(day).First().Staff;
+            var roster = league.AllPlayerMembers.ToArray();
+            int slot = Array.FindIndex(roster, m => league.Training.StartBlockWithCoach(m.Id, course.Id, coach.Id, day).Length == 0);
+            require(slot >= 0, "Expected a player with enough stamina and XP for the first training plan.");
+            var trainee = roster[slot];
+            var control = button("Add Training Plan " + slot);
+            var list = control.GetComponentInParent<ScrollRect>();
+            if (slot >= 3) list.verticalNormalizedPosition = 0;
+            yield return null;
+            press("Add Training Plan " + slot);
+            foreach (var step in Capture("Plan")) yield return step;
+            press("Choose Training Card 0");
+            foreach (var step in Capture("Choice")) yield return step;
+            var scroll = button("Choose Training Card 0").GetComponentInParent<ScrollRect>();
+            scroll.verticalNormalizedPosition = 0;
+            yield return null;
+            press("Choose Training Coach 0");
+            foreach (var step in Capture("Coach")) yield return step;
+            Edit();
+            yield return new WaitForSecondsRealtime(.25f);
+            Field("NickNameInput").text = "Rook88";
+            press("Apply Player Identity");
+            yield return new WaitForSecondsRealtime(.2f);
+            foreach (var step in Capture("Summary")) yield return step;
+            var planner = home.GetComponentsInChildren<Transform>().Single(t => t.name == "Original Training Planner");
+            var captions = planner.GetComponentsInChildren<Text>();
+            require(captions.Any(t => t.name == "nickName" && t.text == "Rook88") &&
+                captions.Any(t => t.text.Contains("Rook88") && t.text.Contains(coach.Name)) &&
+                button("Confirm Training Selection").IsInteractable() && scroll.verticalNormalizedPosition < .03f,
+                "Keep the selected coach and plan, refresh both the heading and the summary.");
+            press("Confirm Training Selection");
+            foreach (var step in Capture("Progress")) yield return step;
+            var continuing = recoverySave.Load().Restore().League;
+            var active = continuing.Training.GetActive(trainee.Id);
+            var current = continuing.AllPlayerMembers.Single(m => m.Id == trainee.Id);
+            require(active?.PlanId == course.Id && active.CoachId == coach.Id &&
+                current.Draft.PlayerIdentity.Nickname == "Rook88" && current.Draft.Endurance ==
+                    trainee.Draft.Endurance - course.EnduranceCost && current.Experience == trainee.Experience - course.ExperienceCost,
+                "Training and renamed player must reload together, with the cost deducted once.");
         }
     }
 }
