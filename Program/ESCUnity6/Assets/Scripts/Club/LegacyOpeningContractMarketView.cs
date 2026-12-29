@@ -25,6 +25,7 @@ namespace ESportsClub.Club
         private readonly Font font;
         private readonly Action changed, returned, refreshCaptions;
         private readonly RectTransform root, panel, entries, clauses;
+        internal bool IsOpen => root.gameObject.activeInHierarchy;
         private readonly Text heading, details, costs, feedback, pages, backLabel;
         private readonly Text[] selections = new Text[6];
         private readonly LegacyPlayerOfferReactions reactions = new();

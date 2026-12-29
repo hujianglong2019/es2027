@@ -40,41 +40,58 @@ namespace ESportsClub.Club
             ShowMarketSide(quote, panel, false);
         }
 
-        private void ShowMarketSide(Listing quote, RectTransform parent, bool reviewing)
+        internal static Transform RivalProfile(RectTransform parent, Font font, LegacyOpeningLeague league,
+            System.DateTime date, LegacyOpeningLeague.LeagueTeam team, LegacyOpeningLeague.LeagueMember player,
+            LegacyOpeningScouting.Report report, Listing quote, string competition, bool reviewing,
+            System.Action investigate, out Transform contract)
         {
-            var player = quote.Player;
             var draft = league.ContractMarket.PlayerAfterAgingOn(player, date).Draft;
-            var report = league.Scouting.GetSpectatorReport(player.Id, date);
-            var side = playerSide = LegacyOpeningCareerMenu.Instantiate("UI/Club/player_side", parent,
+            var side = LegacyOpeningCareerMenu.Instantiate("UI/Club/player_side", parent,
                 "Transfer Player Side", font).transform;
             ((RectTransform)side).anchoredPosition += new Vector2(76, 8);
-            var body = PrepareProfile(side, font, league, date, draft, PositionLabel(draft.Positions[0]),
-                quote.Division.LeagueAbbreviation, out var scroll);
+            var body = PrepareProfile(side, font, league, date, draft, LegacyOpeningCoachView.TrainingPositionName(draft.Positions[0]),
+                competition, out var scroll);
             side.Find("Title/Text").name = "Listed Name";
             var person = body.Find("person");
             person.Find("nation/img_nation/nationName").name = "Listed Origin";
-            bool onTeam = league.GetAiRosterOn(quote.Seller, date).Members.Take(LegacyOpeningMobaTactics.StarterCount).Any(m => m.Id == player.Id);
+            bool onTeam = league.GetAiRosterOn(team, date).Members.Take(LegacyOpeningMobaTactics.StarterCount).Any(m => m.Id == player.Id);
             person.Find("start").gameObject.SetActive(true);
             ContractText(person, "start/Text", onTeam ? Localize("首发", "Starter") : Localize("替补", "Reserve"));
             var deal = body.Find("contract");
             deal.Find("contractSelf").gameObject.SetActive(false);
-            var contract = deal.Find("contract");
+            contract = deal.Find("contract");
             contract.gameObject.SetActive(true);
             contract.Find("freeAgent").gameObject.SetActive(false);
             contract.Find("btnNegotiateContract").gameObject.SetActive(false);
             var club = contract.Find("clubicon");
-            LegacyClubBadgeView.BindOriginal(club).ShowNamedBadge(quote.Seller.Name,
-                quote.Seller.BadgeFigure, league.IdentityEditConfig.Colors);
-            ContractText(club, "Name", quote.Seller.Name);
-            ContractText(contract, "listingTip", quote.Direct ? Localize("未挂牌", "Unlisted") : Localize("待售选手", "Listed"));
-            contract.Find("listingTip").gameObject.SetActive(true);
-            string value = report.FullKnowledge ? Money(league.ContractMarket.ListedPlayerValue(quote, date)) : Localize("未知", "Unknown");
-            ContractText(contract, "value", Localize("身价 ", "Value ") + value);
-            string expiry = FormatDate(quote.Contract.EndDate);
+            LegacyClubBadgeView.BindOriginal(club).ShowNamedBadge(team.Name,
+                team.BadgeFigure, league.IdentityEditConfig.Colors);
+            ContractText(club, "Name", team.Name);
+            contract.Find("listingTip").gameObject.SetActive(quote != null);
+            if (quote != null)
+                ContractText(contract, "listingTip", quote.Direct ? Localize("未挂牌", "Unlisted") : Localize("待售选手", "Listed"));
+            var terms = quote?.Contract ?? player.Contract;
+            long price = quote != null ? league.ContractMarket.ListedPlayerValue(quote, date) :
+                league.PlayerValuation(player, date, terms.PlayerValue);
+            string value = report.FullKnowledge ? FormatMoney(price) : Localize("未知", "Unknown");
+            ContractText(contract, "value", Localize("身价 ", "Value ") + value).fontStyle = FontStyle.Normal;
+            string expiry = FormatDate(terms.EndDate);
             ContractText(contract, "salaryUnitl", report.FullKnowledge || reviewing
-                ? Money(quote.Contract.MonthlySalary) + Localize(" / 月\n到期 ", " / month\nExpires ") + expiry
+                ? FormatMoney(terms.MonthlySalary) + Localize(" / 月\n到期 ", " / month\nExpires ") + expiry
                 : Localize("合同未知", "Unknown contract"));
-
+            string condition = report.FullKnowledge ? Localize($"体力　{draft.Endurance}", $"Stamina    {draft.Endurance}")
+                : Localize("完成考察后可查看体力", "Complete scouting to view stamina");
+            MarketProfile.BindScoutingSide(parent, font, league, body, scroll, draft, player.Id, report, player,
+                condition, investigate);
+            return side;
+        }
+        private void ShowMarketSide(Listing quote, RectTransform parent, bool reviewing)
+        {
+            var player = quote.Player;
+            Transform side = null;
+            side = playerSide = RivalProfile(parent, font, league, date, quote.Seller, player,
+                league.Scouting.GetSpectatorReport(player.Id, date), quote, quote.Division.LeagueAbbreviation, reviewing,
+                () => { if (Choose()) ScoutSelected(); }, out var contract);
             bool Choose()
             {
                 if (side == null || side != playerSide || !side.gameObject.activeInHierarchy)
@@ -109,13 +126,6 @@ namespace ESportsClub.Club
                 });
             }
 
-            string condition = report.FullKnowledge ? Localize($"体力　{draft.Endurance}", $"Stamina    {draft.Endurance}")
-                : Localize("完成考察后可查看体力", "Complete scouting to view stamina");
-            MarketProfile.BindScoutingSide(parent, font, league, body, scroll, draft, player.Id, report, player,
-                condition, () =>
-                {
-                    if (Choose()) ScoutSelected();
-                });
             LegacyOpeningCareerMenu.Bind(side, "Btn_Close", "Close Listed Profile", CloseMarketSide);
         }
     }

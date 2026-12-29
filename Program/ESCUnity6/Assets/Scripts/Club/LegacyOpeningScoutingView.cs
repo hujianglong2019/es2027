@@ -10,7 +10,7 @@ using Sequence = ESportsClub.Club.LegacyManagerTutorial.Sequence;
 
 namespace ESportsClub.Club
 {
-    internal sealed class LegacyOpeningScoutingView
+    internal sealed partial class LegacyOpeningScoutingView
     {
         private static readonly Color ButtonColor = new(0.16f, 0.23f, 0.34f);
         private static readonly Color Muted = new(0.69f, 0.77f, 0.86f);
@@ -96,9 +96,7 @@ namespace ESportsClub.Club
             date = currentDate.Date;
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);
-            var size = root.rect.size;
-            if (size.x > 0 && size.y > 0)
-                scoutingControls.transform.localScale = Vector3.one * Mathf.Min(1, size.x / 1120f, size.y / 728f);
+            LegacyOpeningTransferWindow.Resize(root, (RectTransform)scoutingControls.transform, true);
             ReloadRoster();
             ShowTutorial();
         }
@@ -303,8 +301,9 @@ namespace ESportsClub.Club
             for (int i = 0; i < opponents.Length; i++)
             {
                 int selection = i;
-                MakeListButton(clubs, "Rival Club", opponents[i].Name, i, opponents.Length,
+                var club = MakeListButton(clubs, "Rival Club", opponents[i].Name, i, opponents.Length,
                     i == index, () => SelectTeam(selection, 0));
+                DecorateClub(club, opponents[i]);
             }
             RefreshPlayers();
         }
@@ -342,12 +341,13 @@ namespace ESportsClub.Club
                     onChanged();
                 });
                 LegacyOpeningHomeView.StyleMarketFollow(follow, league.ContractMarket.IsFollowed(id));
-                MakeListButton(players, "Rival Player", members[i].Draft.PlayerIdentity.Nickname, i, members.Count,
+                var player = MakeListButton(players, "Rival Player", members[i].Draft.PlayerIdentity.Nickname, i, members.Count,
                     i == memberIndex, () =>
                     {
                         memberIndex = selection;
                         RefreshPlayers();
                     });
+                DecoratePlayer(player, members[i]);
             }
             Refresh();
         }
@@ -365,6 +365,7 @@ namespace ESportsClub.Club
             profileButton.interactable = opponents.Length > 0;
             if (opponents.Length == 0)
             {
+                CloseRivalCard();
                 candidate.text = knowledge.text = status.text = assignmentBlock.text = "";
                 assign.interactable = cancel.interactable = checkListing.interactable = false;
                 listingStatus.text = Localize("本赛季对手尚未确定。", "This season's opponents are not yet confirmed.");
@@ -391,6 +392,7 @@ namespace ESportsClub.Club
                 report.FullKnowledge ? Localize("已完全了解", "Fully scouted") :
                 !hasAnalyst ? Localize("请先聘用分析师", "Hire an analyst first") :
                 Localize("该分析师任务已满", "Analyst at capacity");
+            ShowRivalCard(team, member, report);
         }
 
         private void Refresh()

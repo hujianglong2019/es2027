@@ -633,6 +633,27 @@ namespace ESportsClub.Club
                 home.CurrentDate == day, "Close without advancing or paying for an unconfirmed offer.");
             press("Browse Rival Clubs");
             foreach (var step in Capture("Rivals")) yield return step;
+            string RivalName() => home.GetComponentsInChildren<Text>().Single(t => t.name == "Rival Name").text;
+            var rival = league.Scouting.OpponentsOn(day).First().Members[0];
+            require(RivalName() == rival.Draft.PlayerIdentity.Nickname && button("Review Rival Offer") != null,
+                "The opponent pane must show the selected player and team.");
+            press("Contract Profile Ability");
+            foreach (var step in Capture("RivalSkills")) yield return step;
+            press("Contract Profile Overview");
+            yield return null;
+            press("Scout Listed Profile");
+            foreach (var step in Capture("Assign")) yield return step;
+            press("Confirm Scout Search");
+            foreach (var step in Capture("Assigned")) yield return step;
+            require(league.Scouting.GetReport(rival.Id, day).Remaining > 0 && RivalName() == rival.Draft.PlayerIdentity.Nickname &&
+                recoverySave.Load().Restore().League.Scouting.GetReport(rival.Id, day).Remaining > 0,
+                "An investigation must follow its player and survive recovery.");
+            press("Close Rival Player Side");
+            yield return null;
+            ClickStandalone(home.GetComponentsInChildren<Button>().Where(b => b.name == "Rival Player").ElementAt(1));
+            foreach (var step in Capture("AnotherRival")) yield return step;
+            require(RivalName() == league.Scouting.OpponentsOn(day).First().Members[1].Draft.PlayerIdentity.Nickname,
+                "After closing, selecting another row must not reopen the previous profile.");
             press("Open Free Market");
             yield return null;
             press("Dismiss Free Market");

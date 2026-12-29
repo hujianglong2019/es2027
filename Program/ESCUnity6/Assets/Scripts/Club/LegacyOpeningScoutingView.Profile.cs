@@ -1,0 +1,81 @@
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UI;
+using static ESportsClub.Club.LegacyTitleGameSettings;
+
+namespace ESportsClub.Club
+{
+    internal sealed partial class LegacyOpeningScoutingView
+    {
+        private Transform rivalCard;
+
+        private void CloseRivalCard()
+        {
+            if (rivalCard == null) return;
+            rivalCard.gameObject.SetActive(false);
+            Object.Destroy(rivalCard.gameObject);
+            rivalCard = null;
+        }
+
+        private void ShowRivalCard(LegacyOpeningLeague.LeagueTeam team, LegacyOpeningLeague.LeagueMember player,
+            LegacyOpeningScouting.Report report)
+        {
+            CloseRivalCard();
+            var offer = checkListing.interactable ? league.ContractMarket.FindOffer(team.Id, player.Id, date) : null;
+            var parent = (RectTransform)scoutingControls.transform;
+            var side = rivalCard = LegacyOpeningContractMarketView.RivalProfile(parent, font, league, date,
+                team, player, report, offer, division.text, false, Investigate, out var contract);
+            side.name = "Rival Player Side";
+            side.Find("Title/Listed Name").name = "Rival Name";
+            LegacyOpeningCareerMenu.Bind(side, "Btn_Close", "Close Rival Player Side", CloseRivalCard);
+            var button = contract.Find("btnNegotiateTransfer");
+            button.gameObject.SetActive(true);
+            LegacyOpeningPlayerContractSheet.ContractText(button, "Text", Localize("查看报价", "View quote"));
+            var inspect = LegacyOpeningCareerMenu.Bind(contract, "btnNegotiateTransfer", "Review Rival Offer", CheckListing);
+            inspect.interactable = offer != null;
+
+            void Investigate()
+            {
+                if (!IsOpen || !scoutingControls.interactable || player != opponents[teamIndex].Members[memberIndex])
+                    return;
+                searchPicker = new LegacyOpeningScoutSearchView(root, scoutingControls, font, league, date,
+                    SelectedObserverId(), id =>
+                    {
+                        selectedObserver = System.Math.Max(0, System.Array.FindIndex(league.ObserversOn(date).ToArray(), slot => slot.Staff.Id == id));
+                        UpdateTask(true);
+                    }, rival: player);
+            }
+        }
+
+        private void DecorateClub(Button button, LegacyOpeningLeague.LeagueTeam team)
+        {
+            var source = Resources.Load<GameObject>("UI/Club/player_market").transform.Find("TeamMember/Item/clubicon");
+            var badge = (RectTransform)Object.Instantiate(source, button.transform, false);
+            LegacyClubBadgeView.BindOriginal(badge).ShowFigure(team.BadgeFigure, league.IdentityEditConfig.Colors);
+            badge.Find("name").gameObject.SetActive(false);
+            badge.anchorMin = badge.anchorMax = new Vector2(0, .5f);
+            badge.anchoredPosition = new Vector2(28, 0);
+            float size = Mathf.Min(38, clubs.rect.height / opponents.Length - 8);
+            badge.localScale = Vector3.one * Mathf.Max(10, size) / badge.sizeDelta.x;
+            foreach (var image in badge.GetComponentsInChildren<Image>(true))
+                image.raycastTarget = false;
+            var title = button.transform.Find("Label").GetComponent<Text>();
+            title.rectTransform.offsetMin = new Vector2(54, 0);
+            title.alignment = TextAnchor.MiddleLeft;
+        }
+
+        private static void DecoratePlayer(Button button, LegacyOpeningLeague.LeagueMember member)
+        {
+            var label = button.transform.Find("Label").GetComponent<Text>();
+            label.rectTransform.anchorMin = new Vector2(.21f, 0);
+            label.rectTransform.anchorMax = new Vector2(.98f, 1);
+            var nation = new GameObject("Rival Nation", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            nation.transform.SetParent(button.transform, false);
+            nation.gameObject.layer = button.gameObject.layer;
+            nation.rectTransform.anchorMin = nation.rectTransform.anchorMax = new Vector2(.12f, .5f);
+            nation.rectTransform.sizeDelta = new Vector2(31, 19);
+            nation.raycastTarget = false;
+            LegacyRosterPortraits.ShowNationFlag(nation, member.Draft.PlayerIdentity.Nation);
+        }
+    }
+}

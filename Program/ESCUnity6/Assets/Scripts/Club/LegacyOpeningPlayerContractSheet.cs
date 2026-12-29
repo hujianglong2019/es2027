@@ -26,7 +26,7 @@ namespace ESportsClub.Club
         internal RectTransform Form => (RectTransform)playerForm;
         internal bool CanSend => sendTerms.IsInteractable();
         private Transform playerForm;
-        private Button sendTerms;
+        private Button sendTerms, confirmTerms;
         private Text offerMessage, roleHeading;
         private readonly Dropdown[] playerTerms = new Dropdown[7];
         private readonly Text[] opinions = new Text[7];
@@ -112,6 +112,10 @@ namespace ESportsClub.Club
 
         internal void Close()
         {
+            // Destroy runs at the end of the frame. A queued click must not reach the next offer.
+            sendTerms.interactable = confirmTerms.interactable = false;
+            sendTerms.onClick.RemoveAllListeners();
+            confirmTerms.onClick.RemoveAllListeners();
             Root.gameObject.SetActive(false);
             Object.Destroy(Root.gameObject);
         }
@@ -276,7 +280,7 @@ namespace ESportsClub.Club
             var refuse = result.Find("RefusePanel");
             ContractText(agree, "Button/Text", ConfirmLabel);
             ContractText(refuse, "Button/Text", Localize("知道了", "OK"));
-            LegacyOpeningCareerMenu.Bind(agree, "Button", "Confirm Player Terms", confirm.Invoke);
+            confirmTerms = LegacyOpeningCareerMenu.Bind(agree, "Button", "Confirm Player Terms", confirm.Invoke);
             LegacyOpeningCareerMenu.Bind(refuse, "Button", "Review Player Refusal", () => result.gameObject.SetActive(false));
         }
 
@@ -340,7 +344,8 @@ namespace ESportsClub.Club
             LegacyRosterPortraits.ShowNationFlag(person.Find("nation/img_nation").GetComponent<Image>(), identity.Nation);
             ContractText(person, "nation/img_nation/nationName", LegacyRegionLabels.Origin(
                 league.IdentityEditConfig.DisplayNation(identity.Nation, identity.Nation), identity.Nation, identity.Region));
-            ContractText(person, "name/name", identity.Name);
+            LegacyOpeningPlayerDetail.FitIdentity(person.Find("nation/img_nation/nationName").GetComponent<Text>(), true);
+            LegacyOpeningPlayerDetail.FitIdentity(ContractText(person, "name/name", identity.Name));
             ContractText(person, "age/age", (date.Year - identity.BirthDate.Year).ToString());
             ContractText(person, "age/birth", FormatDate(identity.BirthDate));
             ContractText(person, "fans/value", Localize($"{draft.Fans:N0} 粉丝", $"{draft.Fans:N0} fans"));

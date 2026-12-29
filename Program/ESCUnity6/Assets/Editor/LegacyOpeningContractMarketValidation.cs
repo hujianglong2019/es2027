@@ -42,6 +42,8 @@ namespace ESportsClub.Editor
                     var club = new LegacyOpeningLeague.ClubIdentity("Market Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
                     if (renewalsOnly)
                     {
+                        ValidateSquadListings(home, CreateClub(config, club, 1729), true);
+                        ValidateSquadListings(home, CreateClub(config, club, 1729), false);
                         var renew = ValidateRenewalLineup(home, config, club);
                         while (renew.MoveNext())
                             yield return renew.Current;
@@ -92,7 +94,7 @@ namespace ESportsClub.Editor
                         yield return renewals.Current;
                     Object.DestroyImmediate(home.gameObject);
                 }
-                if (!screensOnly && !renewalsOnly)
+                if (!screensOnly)
                     Run(canvas);
             }
             finally
@@ -3312,7 +3314,6 @@ namespace ESportsClub.Editor
                     Click(home, "Next Contract Page");
                 home.GetComponentsInChildren<Button>().Where(b => b.name == "Contract Candidate").ElementAt(index % 10).onClick.Invoke();
                 Check(Control<Text>(home, "Listed Name").text == target.Draft.PlayerIdentity.Nickname, "Open the selected profile.");
-                Click(home, "Compare Market Player");
                 var profile = Control<RectTransform>(home, "Listed Player Profile");
                 profile.Find("TabsBg/1 (1)").GetComponent<Button>().onClick.Invoke();
                 Click(home, planStart ? "Use Listed Slot" : "Close Listed Profile");
@@ -4319,9 +4320,11 @@ namespace ESportsClub.Editor
             long settled = league.Balance;
             confirm.onClick.Invoke();
             var next = (Terms)Invoke(market, "PendingContract", recruit, date);
-            Check(next.StartDate == new DateTime(2017, 7, 1) && next.MonthlySalary != old.MonthlySalary &&
-                settled < league.InitialFunds && settled == league.Balance && !confirm.IsInteractable(),
-                "Accepted renewal charges the signing fee once and schedules the authentic next-season date.");
+            Check(next.StartDate == new DateTime(2017, 7, 1) && next.MonthlySalary != old.MonthlySalary,
+                "Accepted renewal schedules the negotiated salary for the next season.");
+            Check(settled < league.InitialFunds && settled == league.Balance,
+                "Replaying the confirmation must not charge the signing fee again.");
+            Check(!confirm.IsInteractable(), "The submitted confirmation must be disabled before end-of-frame cleanup.");
             Check((long)Invoke(league, "SalaryOn", recruit, old.EndDate) == old.MonthlySalary &&
                 (long)Invoke(league, "SalaryOn", recruit, next.StartDate) == next.MonthlySalary,
                 "Payroll retains the old rate through expiry and adopts the new rate on its effective date.");
@@ -4356,9 +4359,12 @@ namespace ESportsClub.Editor
                 "The reserve can open negotiations from the original player contract.");
             renew.onClick.Invoke();
             Check(Read(Read(home, "contractMarketView"), "member") == reserve, "Retain the reserve's identity.");
-            Click(home, "Next Renewal Clause 1");
-            Click(home, "Next Renewal Clause 4");
-            Click(home, "Submit Renewal Offer");
+            var pay = Control<Dropdown>(home, "Player Clause 1");
+            var fee = Control<Dropdown>(home, "Player Clause 4");
+            Check(pay.IsInteractable() && fee.IsInteractable(),
+                "The endorsement profile opens the original negotiation form directly.");
+            pay.value++;
+            fee.value++;
             Click(home, "Send Player Terms");
             Click(home, "Confirm Player Terms");
             ButtonByName(home, "Confirm Contract Transaction").onClick.Invoke();

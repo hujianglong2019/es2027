@@ -79,6 +79,21 @@ namespace ESportsClub.Club
 
         private void LayoutSections() => LegacyRosterPanelLayout.Arrange(scroll.content, sectionGap);
 
+        internal static void FitIdentity(Text label, bool region = false)
+        {
+            // The original country label uses unrestricted overflow into the game emblem.
+            // Two lines fit between the name and the date even on the narrow 720p sidebar.
+            label.supportRichText = false;
+            label.horizontalOverflow = HorizontalWrapMode.Wrap;
+            label.verticalOverflow = VerticalWrapMode.Truncate;
+            label.resizeTextMinSize = 11;
+            label.resizeTextMaxSize = Math.Max(12, label.fontSize);
+            label.resizeTextForBestFit = true;
+            label.lineSpacing = .92f;
+            if (region)
+                label.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 125);
+        }
+
         internal void SetVisible(bool visible) => scroll.gameObject.SetActive(visible);
 
         internal void Show(LegacyOpeningLeague.LeagueMember member, LegacyOpeningLeague league,
@@ -87,6 +102,8 @@ namespace ESportsClub.Club
             displayedMemberId = member.Id;
             var person = member.Draft.PlayerIdentity;
             heading.text = person.Nickname;
+            FitIdentity(fullName);
+            FitIdentity(nationRegion, true);
             fullName.text = person.Name;
             age.text = (date.Year - person.BirthDate.Year).ToString(CultureInfo.InvariantCulture);
             birth.text = FormatDate(person.BirthDate);
