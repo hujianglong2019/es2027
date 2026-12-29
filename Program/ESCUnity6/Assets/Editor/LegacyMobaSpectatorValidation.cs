@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
@@ -350,6 +351,26 @@ namespace ESportsClub.Editor
                     card.Find("Champion/Item/Type").gameObject.activeSelf == (player.SelectedSkillEffectId != 0) &&
                     Enumerable.Range(1, 5).All(i => CardText(owner, $"Player/attribute/ability/txt_abilityName{i}/txt_ability{i}").Length > 0),
                     "Inspect this game's actual player, hero, skill and scouted stats without blocking the portrait.");
+                var rating = card.Find("Player/overall");
+                object Property(object obj, string name) => obj.GetType().GetProperty(name, Fields).GetValue(obj);
+                var scouting = Property(league, "Scouting");
+                var report = scouting.GetType().GetMethod("GetSpectatorReport", Fields).Invoke(scouting,
+                    new object[] { player.MemberId, input.Fixture.Date });
+                float Knowledge(string key) => (float)report.GetType().GetField(key, Fields).GetValue(report);
+                bool known = input.Player.Starters.Contains(player) || Knowledge("Current") + Knowledge("Potential") > 0;
+                Require(rating.gameObject.activeInHierarchy == known && card.Find("Player/Unknown").gameObject.activeInHierarchy != known,
+                    "An unscouted opponent must not inherit the last participant's rating.");
+                if (!known)
+                    return;
+                var abilities = (IReadOnlyList<float>)Property(player, "BaseAbilities");
+                var scale = (float)Property(league, "RatingMagnification");
+                var potential = (int)Property(player, "Potential");
+                float Width(float total) => Mathf.Min(100, total / abilities.Count * scale) * .8f;
+                float current = abilities.Sum();
+                Require(rating.Find("starMask").childCount == 5 && rating.Find("bg").childCount == 5 &&
+                    Mathf.Abs(((RectTransform)rating.Find("starMask")).sizeDelta.x - Width(current)) < .01f &&
+                    Mathf.Abs(((RectTransform)rating.Find("bg")).sizeDelta.x - Width(potential > 0 ? potential : current)) < .01f,
+                    "Display the participant's original ability and potential on both order and replay cards.");
             }
             var blue = prompt.Find("Champions/Self/Champion/HeroIcon");
             var red = prompt.Find("Champions/Op/Champion/HeroIcon");
@@ -370,6 +391,28 @@ namespace ESportsClub.Editor
                 "Use each side's own opener. A pending portrait is not a pinned strike effect.");
             Require(rival is >= 6 and <= 10, "Use the opponent's lineup slot, not the compact row number.");
             CheckParticipant(prompt, red, input.Opponent.Starters[rival - 6]);
+            // This cup can start with every rival known. Exercise a completely blank report on
+            // the same pinned icon, restoring the actual dated report before continuing play.
+            var viewer = typeof(LegacyOpeningHomeView).GetField("mobaSpectator", Fields).GetValue(home);
+            var hud = viewer.GetType().GetField("details", Fields).GetValue(viewer);
+            var applyReport = hud.GetType().GetMethod("SetRivalKnowledge", Fields);
+            var blank = Activator.CreateInstance(applyReport.GetParameters()[1].ParameterType);
+            try
+            {
+                applyReport.Invoke(hud, new object[] { rival - 1, blank });
+                Hover(blue, true);
+                Hover(blue, false);
+                Require(!prompt.Find("Detail/Player/overall").gameObject.activeInHierarchy &&
+                    prompt.Find("Detail/Player/Unknown").gameObject.activeInHierarchy &&
+                    CardText(prompt, "Player/Unknown") == (english ? "Unknown" : "未知") &&
+                    Enumerable.Range(1, 5).All(i => CardText(prompt, $"Player/attribute/ability/txt_abilityName{i}/txt_ability{i}") ==
+                        (english ? "Unknown" : "未知")), "No rating or ability may leak across a change to an unknown rival.");
+                Debug.Log("Battle card hides stars and all five abilities on a blank scouting report.");
+            }
+            finally
+            {
+                hud.GetType().GetMethod("SetKnowledge", Fields).Invoke(hud, new object[] { rival - 1, input.Fixture.Date });
+            }
             Hover(blue, true);
             Hover(blue, false);
             CheckParticipant(prompt, red, input.Opponent.Starters[rival - 6]);

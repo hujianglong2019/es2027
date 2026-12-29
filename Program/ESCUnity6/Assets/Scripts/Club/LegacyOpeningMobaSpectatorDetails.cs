@@ -35,7 +35,7 @@ namespace ESportsClub.Club
         private readonly Transform parent;
         private readonly Font font;
         private readonly string[][] scoutedValues;
-        private readonly bool[] fullyKnown;
+        private readonly bool[] fullyKnown, ratingKnown;
         private readonly RectTransform attributes, player, hero;
         private readonly Toggle heroToggle, playerToggle;
         internal event Action TabChanged;
@@ -84,6 +84,7 @@ namespace ESportsClub.Club
             }
             scoutedValues = new string[starters.Length][];
             fullyKnown = new bool[starters.Length];
+            ratingKnown = new bool[starters.Length];
             for (int i = 0; i < starters.Length; i++)
                 SetKnowledge(i, input.Fixture.Date);
             attributes = Load("spectator_details");
@@ -621,6 +622,8 @@ namespace ESportsClub.Club
             private readonly Text[] attributes;
             private readonly LegacyOpeningMobaPlot plot;
             private readonly float offset;
+            private readonly LegacyRosterStars overall;
+            private readonly Text unknown;
 
             internal BattleCard(LegacyOpeningMobaSpectatorDetails hud, Transform parent, float offset)
             {
@@ -651,6 +654,24 @@ namespace ESportsClub.Club
                 }
                 plot = At(ability, "abilityValue").gameObject.AddComponent<LegacyOpeningMobaPlot>();
                 plot.raycastTarget = false;
+                var player = At(root, "Player");
+                At(player, "Head").sizeDelta = new Vector2(69, 92);
+                At(player, "Head").anchoredPosition = new Vector2(79, -51);
+                At(player, "name").anchoredPosition = new Vector2(79, -121);
+                At(player, "name/name").sizeDelta = new Vector2(144, 31);
+                var strip = UnityEngine.Object.Instantiate(Resources.Load<RectTransform>("UI/Club/moba_battle_overall"), player, false);
+                strip.name = "overall";
+                strip.anchorMin = strip.anchorMax = Vector2.up;
+                strip.anchoredPosition = new Vector2(79, -141);
+                strip.localScale = new Vector3(1.25f, 1.25f, 1);
+                foreach (var asset in strip.GetComponentsInChildren<Graphic>(true))
+                    asset.raycastTarget = false;
+                overall = LegacyRosterStars.Bind(strip);
+                unknown = LegacyOpeningScheduleView.Label("Unknown", player, hud.font, Localize("未知", "Unknown"),
+                    18, Vector2.up, Vector2.up, TextAnchor.MiddleCenter);
+                unknown.raycastTarget = false;
+                unknown.rectTransform.sizeDelta = new Vector2(144, 26);
+                unknown.rectTransform.anchoredPosition = strip.anchoredPosition;
                 At(root, "Player/Position").sizeDelta = new Vector2(144, 50);
                 At(root, "Player/Position").anchoredPosition = new Vector2(79, -179);
                 At(root, "Champion/Item/Name").sizeDelta = new Vector2(145, 40);
@@ -716,6 +737,17 @@ namespace ESportsClub.Club
                     ? Localize("士气较差，技巧未生效", "Low morale disables this skill.")
                     : Localize("士气低落，能力下降", "Low morale reduces player stats."));
                 hud.BindHead(At(root, "Player/Head"), slot);
+                bool known = hud.ratingKnown[slot];
+                overall.gameObject.SetActive(known);
+                unknown.gameObject.SetActive(!known);
+                if (known)
+                {
+                    float scale = hud.league.RatingMagnification;
+                    int count = starter.BaseAbilities.Count;
+                    float current = starter.BaseAbilities.Sum() / count * scale;
+                    float potential = starter.Potential > 0 ? (float)starter.Potential / count * scale : current;
+                    overall.Show(potential, current);
+                }
                 string assigned = Positions[(int)starter.Lane];
                 string main = PositionName(starter.MainPosition);
                 Caption(root, "Player/name/name", string.IsNullOrWhiteSpace(starter.Nickname) ? assigned : starter.Nickname);
@@ -746,19 +778,24 @@ namespace ESportsClub.Club
 
         private void SetKnowledge(int index, DateTime date)
         {
-            var starter = starters[index];
-            scoutedValues[index] = new string[starter.BaseAbilities.Count];
-            bool own = index < perSide;
-            if (own)
+            if (index < perSide)
             {
-                fullyKnown[index] = true;
+                scoutedValues[index] = new string[starters[index].BaseAbilities.Count];
+                fullyKnown[index] = ratingKnown[index] = true;
                 return;
             }
 
-            var report = league.Scouting.GetSpectatorReport(starter.MemberId, date);
+            SetRivalKnowledge(index, league.Scouting.GetSpectatorReport(starters[index].MemberId, date));
+        }
+
+        private void SetRivalKnowledge(int index, LegacyOpeningScouting.Report report)
+        {
+            var starter = starters[index];
             int count = starter.BaseAbilities.Count;
+            scoutedValues[index] = new string[count];
             int exactCount = (int)(report.Current * count);
             fullyKnown[index] = exactCount == count;
+            ratingKnown[index] = report.Current + report.Potential > 0;
             var exact = new HashSet<int>();
             var selection = new System.Random(starter.MemberId);
             while (exact.Count < exactCount)
@@ -773,7 +810,7 @@ namespace ESportsClub.Club
                     continue;
                 int min = Mathf.Max(1, (int)(basis - 25 + offset % 15));
                 int max = Mathf.Min(100, (int)(basis + 5 + offset % 10));
-                scoutedValues[index][i] = report.Current + report.Potential > 0 ? $"{min}–{max}" : Localize("未知", "Unknown");
+                scoutedValues[index][i] = ratingKnown[index] ? $"{min}–{max}" : Localize("未知", "Unknown");
             }
         }
 

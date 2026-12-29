@@ -29,6 +29,7 @@ namespace ESportsClub.Club
             public int HeroSkillLevel { get; }
             public IReadOnlyList<float> Abilities { get; }
             internal IReadOnlyList<float> BaseAbilities { get; }
+            internal int Potential { get; }
             internal IReadOnlyList<float> MoraleBonuses { get; }
             internal string MainPosition { get; }
             internal string Figure { get; }
@@ -41,6 +42,7 @@ namespace ESportsClub.Club
                     (saved.id, saved.hero, saved.skill, saved.selectedEffect, saved.activeEffect, saved.mastery);
                 (Nickname, MainPosition, Figure, CustomFigure, Lane, RecallHealthFraction) =
                     (saved.name, saved.position, saved.figure, saved.customFigure, lane, saved.recall);
+                Potential = saved.potential;
                 (Abilities, BaseAbilities, MoraleBonuses) =
                     (Array.AsReadOnly(saved.abilities), Array.AsReadOnly(saved.original), Array.AsReadOnly(saved.morale));
             }
@@ -69,6 +71,7 @@ namespace ESportsClub.Club
                     StringComparison.OrdinalIgnoreCase) ? 1f : rules.PositionDebuff;
                 MainPosition = member.Draft.Positions[0];
                 BaseAbilities = member.Draft.Abilities;
+                Potential = member.Draft.Potential;
                 MoraleBonuses = Array.AsReadOnly(BaseAbilities.Select((ability, index) =>
                     LegacyOpeningTeamRelations.AbilityMoraleModifier(ability, index, morale)).ToArray());
                 Abilities = Array.AsReadOnly(BaseAbilities.Select((ability, index) =>

@@ -28,6 +28,23 @@ namespace ESportsClub.Club
             // Wait for the newly activated order canvas to take part in raycasts.
             yield return null;
             foreach (var step in capture("Prompt")) yield return step;
+            var prompt = home.GetComponentsInChildren<RectTransform>().Single(t => t.name == "BeginPanel" && t.parent.name == "Battle Orders");
+            Button Portrait(string side) => prompt.Find("Champions/" + side + "/Champion/HeroIcon").GetComponent<Button>();
+            var rating = prompt.Find("Detail/Player/overall");
+            var unknown = prompt.Find("Detail/Player/Unknown");
+            ClickStandalone(Portrait("Self"));
+            yield return null;
+            require(rating.gameObject.activeInHierarchy && !unknown.gameObject.activeInHierarchy &&
+                rating.Find("starMask").childCount == 5 && ((RectTransform)rating.Find("starMask")).sizeDelta.x > 0,
+                "The first pinned portrait must show the actual home player's overall rating.");
+            foreach (var step in capture("HomeStars")) yield return step;
+            ClickStandalone(Portrait("Op"));
+            yield return null;
+            require(rating.gameObject.activeInHierarchy != unknown.gameObject.activeInHierarchy,
+                "A pinned opponent must show either scouted stars or the unknown caption.");
+            foreach (var step in capture("RivalStars")) yield return step;
+            ClickStandalone(Portrait("Op"));
+            yield return null;
             press("Fight");
             foreach (var step in capture("Orders")) yield return step;
             require(button("Confirm")?.IsInteractable() == true, "Review the selected order before confirming.");

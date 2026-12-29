@@ -19,6 +19,7 @@ namespace ESportsClub.Club
             public string name, position, figure, customFigure;
             public float recall;
             public float[] abilities, original, morale;
+            public int potential; // Absent in older recordings. Never substitute a later roster value.
 
             internal Starter(Input.Starter starter)
             {
@@ -27,13 +28,14 @@ namespace ESportsClub.Club
                      starter.ActiveSkillEffectId, starter.HeroSkillLevel);
                 (name, position, figure, customFigure, recall) =
                     (starter.Nickname, starter.MainPosition, starter.Figure, starter.CustomFigure, starter.RecallHealthFraction);
+                potential = starter.Potential;
                 (abilities, original, morale) = (starter.Abilities.ToArray(), starter.BaseAbilities.ToArray(), starter.MoraleBonuses.ToArray());
             }
 
             // Native morale can suppress the selected effect but never substitute another one.
             // Draft skills are one-based. An empty suggestion list yields the default
             // (0, 0) pair. Do not resolve old selections against today's player skills.
-            internal bool IsValid => hero > 0 && mastery >= 0 && skill >= 0 && (skill != 0 || selectedEffect == 0) &&
+            internal bool IsValid => hero > 0 && potential >= 0 && mastery >= 0 && skill >= 0 && (skill != 0 || selectedEffect == 0) &&
                 (activeEffect == 0 || activeEffect == selectedEffect) &&
                 float.IsFinite(recall) && recall is > 0 and <= 1 &&
                 ValidAbilities(abilities) && ValidAbilities(original) && ValidAbilities(morale);

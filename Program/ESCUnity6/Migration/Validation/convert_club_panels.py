@@ -185,6 +185,7 @@ def main():
     group.add_argument("--negotiation", action="store_true", help="Extract player negotiation and the side profile")
     group.add_argument("--cup-schedule", action="store_true", help="Extract the original group and knockout pages")
     group.add_argument("--moba-score", action="store_true", help="Extract the original MOBA score and MVP board")
+    group.add_argument("--moba-battle-stars", action="store_true", help="Extract the original battle rating strip")
     group.add_argument("--cup-mail", action="store_true", help="Only extract original cup mail screens")
     args = parser.parse_args()
     app = Path(__file__).resolve().parents[2]
@@ -192,7 +193,8 @@ def main():
     with (app / "Migration/ArtAssetIndex.csv").open(encoding="utf-8-sig", newline="") as fp:
         index = {row["file_name"]: row for row in csv.DictReader(fp) if row["kind"] == "prefab"}
     converted = cup_mail(args.assets, index, dest) if args.cup_mail else {}
-    panels = ({"UIMobaGameEndResult": "moba_scoreboard"} if args.moba_score else
+    panels = ({"UIMobaSimBattle": "moba_battle_overall"} if args.moba_battle_stars else
+              {"UIMobaGameEndResult": "moba_scoreboard"} if args.moba_score else
               {"UICup": "cup_schedule"} if args.cup_schedule else {} if args.cup_mail else {"UITransfers": ""} if args.markets
               else NEGOTIATION if args.negotiation else PANELS)
     for name, target in panels.items():
@@ -202,6 +204,9 @@ def main():
         if sha256(data).hexdigest() != row["sha256"].lower():
             raise ValueError(f"Unexpected original revision of {name}")
         source_text = data.decode("utf-8-sig").replace("\r\n", "\n")
+        if args.moba_battle_stars:
+            converted[dest / (target + ".prefab")] = convert(source_text, "Default/Detail/Player/overall")
+            continue
         if args.cup_schedule:
             # The offline cup catalogue uses group and single-elimination rounds.
             converted[dest / "cup_ratings.prefab"] = convert(source_text, "OverView/CupDetail/Mid")
