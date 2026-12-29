@@ -41,6 +41,52 @@ namespace ESportsClub.Editor
             }
         }
 
+        // Optional original-player fixture, generated in a disposable Unity 5 profile:
+        // May 19 evening, one custom skill, two foods, partially sold stock and one ladder reward.
+        private static void ExerciseImportedEvening(Func<object> resume)
+        {
+            int Number(string name, params object[] args) => (int)InvokeRegionalCup(resume(), name, args);
+            bool Try(string name, params object[] args) => (bool)InvokeRegionalCup(resume(), name, args);
+            int Count(string property) => RegionalCupItems(ReadRegionalCup(resume(), property)).Count();
+            var plans = RegionalCupItems(ReadRegionalCup(resume(), "AvailableCareerTrainingPlans"))
+                .Select(plan => (int)ReadRegionalCup(plan, "id")).OrderBy(id => id);
+            Require(plans.SequenceEqual(new[] { 10001, 10101, 20103 }) && Try("IsTrainingOfferSold", 12001) &&
+                Number("FoodCount", 1) == 2 && Number("FoodCount", 3) == 1 && Number("FoodStock", 1) == 1 &&
+                Number("ResearchUnderstanding", 0, 1) == 24 && Number("ResearchUnderstanding", 5, 0) == 65 &&
+                (int)ReadRegionalCup(resume(), "LadderScore") == 2290 && Count("EarnedLadderGoals") == 1 &&
+                (float)InvokeRegionalCup(resume(), "CareerBattleAbility", 1) == 6,
+                "Original inventory, paid plans, talents, score and training must survive import.");
+            Require(Try("TryGiftFood", 1, 0) && Number("FoodCount", 1) == 1 &&
+                Count("ResearchDraftSkills") == 1 && Try("TryForgetResearchSkill", 2) &&
+                Count("ResearchDraftSkills") == 0 && !Try("TryForgetResearchSkill", 2) &&
+                Try("TryStartResearch", 5, 0, 1, 301, 40409013) && Try("TryConfirmResearch") &&
+                !Try("TryConfirmResearch") && Count("ResearchDraftSkills") == 1 &&
+                Number("ResearchUnderstanding", 5, 0) == 55,
+                "Forgetting the last technique and learning another must charge exactly once after reload.");
+        }
+
+        private static void ExerciseImportedWeekend(Func<object> resume)
+        {
+            bool Try(string name, params object[] args) => (bool)InvokeRegionalCup(resume(), name, args);
+            int Money() => (int)ReadRegionalCup(resume(), "Money");
+            int Count(string name) => (int)InvokeRegionalCup(resume(), name, 1);
+            void Check(bool value, string action)
+            {
+                if (value)
+                    return;
+                var id = ReadRegionalCup(ReadRegionalCup(resume(), "Node"), "id");
+                throw new InvalidOperationException($"Imported Saturday {action} failed at {id}, money {Money()}, " +
+                    $"owned {Count("FoodCount")}, stock {Count("FoodStock")}.");
+            }
+            Check(Try("Advance", 0) && Try("Advance", 0) && Try("TryContinueCareerCalendarTransition"), "noon");
+            Check(Money() == 2000 && Count("FoodCount") == 1 && Count("FoodStock") == 1, "Friday balance");
+            Check(Try("TryBuyFood", 10, 1, 1) && !Try("TryBuyFood", 10, 1, 1) &&
+                Money() == 1900 && Count("FoodStock") == 0 && Count("FoodCount") == 2, "last portion");
+            Check(Try("TrySellFood", 10, 1, 1) && Money() == 1950 && Count("FoodCount") == 1 &&
+                Count("FoodStock") == 0, "half-price sale");
+            Debug.Log("Imported free evening passed: inventory, research, reward, weekend purchases and sale.");
+        }
+
         internal static void ValidateOriginalStoryImport()
         {
             string fixtures = Environment.GetEnvironmentVariable("ES2027_STORY_COPIES");
@@ -70,7 +116,12 @@ namespace ESportsClub.Editor
                 int converted = 0, unsupported = 0, total = 0, matchCount = 0;
                 var readPreview = assembly.GetType("ESportsClub.Club.LegacyOriginalSavePreview", true).GetMethod("Read", hidden);
                 bool advanced = false;
-                foreach (string original in Directory.EnumerateFiles(fixtures, "*.savCareer").OrderBy(path => path))
+                var official = careerType.GetMethod("IsOfficialDay", hidden);
+                string trade = Environment.GetEnvironmentVariable("ES2027_STORY_GOODS_COPY");
+                var originals = Directory.EnumerateFiles(fixtures, "*.savCareer").OrderBy(path => path).AsEnumerable();
+                if (!string.IsNullOrEmpty(trade))
+                    originals = originals.Append(trade);
+                foreach (string original in originals)
                 {
                     int count = Slots().Length;
                     string path = Path.Combine(copies, $"Story{++total}.savCareer");
@@ -89,6 +140,7 @@ namespace ESportsClub.Editor
                         Slots().Length == count, "Preview may not create, overwrite or delete a game.");
                     if (ReadRegionalCup(slot, "Open") is not UnityAction selected)
                     {
+                        Require(original != trade, "The supplied free evening must be playable.");
                         unsupported++;
                         Require(before.SequenceEqual(File.ReadAllBytes(path)), "Unsupported story copies must remain unchanged.");
                         continue;
@@ -116,13 +168,24 @@ namespace ESportsClub.Editor
                             (int)InvokeRegionalCup(resumed, "SettledMemberLevel", 0) == (int)ReadRegionalCup(preview, "Level"),
                             "The original money, stamina, ladder, unspent points and level must match the new slot.");
                         ValidateImportedTeammates(resumed);
+                        if (original == trade)
+                        {
+                            ExerciseImportedEvening(() => Resume(entry));
+                            resumed = Resume(entry);
+                        }
                         Require((bool)InvokeRegionalCup(resumed, "TryAdvanceEveningCalendar") &&
                             (bool)InvokeRegionalCup(Resume(entry), "TryContinueCareerCalendarTransition"),
-                            "A saved evening must reopen and advance to match day.");
+                            "A saved evening must reopen and advance to the next day.");
                         date = date.AddDays(1);
-                        string file = Path.Combine(profile, (string)ReadRegionalCup(ReadRegionalCup(entry, "Store"), "FileName"));
-                        LegacyPlayerCareerLiveValidation.VerifyImportedMatch(file, date);
-                        matchCount++;
+                        int day = (int)ReadRegionalCup(Resume(entry), "CareerDayOffset");
+                        if ((bool)official.Invoke(null, new object[] { day }))
+                        {
+                            string file = Path.Combine(profile, (string)ReadRegionalCup(ReadRegionalCup(entry, "Store"), "FileName"));
+                            LegacyPlayerCareerLiveValidation.VerifyImportedMatch(file, date);
+                            matchCount++;
+                        }
+                        else if (original == trade)
+                            ExerciseImportedWeekend(() => Resume(entry));
                     }
                     string fileName = (string)ReadRegionalCup(ReadRegionalCup(entry, "Store"), "FileName");
                     byte[] progress = File.ReadAllBytes(Path.Combine(profile, fileName));

@@ -151,8 +151,11 @@ namespace ESportsClub.Club
         internal bool CanOpenResearch => HasPlayer && IsThirdDay(Node.id) && Node.action == "ThirdEveningFree" && !HasPendingLadder;
         internal int ResearchCapacity => ResearchCapacityFor(current);
         private static int ResearchCapacityFor(Checkpoint save) => ResearchRules.capacity + (int)NpcRewardTotal(save, 22);
-        internal bool HasResearchChanges => current.research.history is { Length: > 0 } ||
-            current.research.forgottenStartingSkills is { Length: > 0 };
+        internal bool HasResearchChanges => HasResearchChangesFor(current);
+
+        private static bool HasResearchChangesFor(Checkpoint save) =>
+            save.imported?.customPlayerSkills == true || save.research.history is { Length: > 0 } ||
+            save.research.forgottenStartingSkills is { Length: > 0 };
 
         internal IReadOnlyList<LegacyPlayerCareerDraftRules.DraftSkill> ResearchDraftSkills =>
             ResearchDraftSkillsFor(current).ToArray();
@@ -326,7 +329,7 @@ namespace ESportsClub.Club
                 return false;
 
             int roleId = Original.roles[save.position].id;
-            var starting = LegacyPlayerCareerDraftRules.GetRole(roleId).skills;
+            var starting = StartingResearchSkills(save, roleId);
             if (forgotten.Distinct().Count() != forgotten.Length || !forgotten.All(index => starting.Any(skill => skill.index == index)))
                 return false;
             foreach (var entry in history)
@@ -352,10 +355,14 @@ namespace ESportsClub.Club
                     active.Any(skill => skill.index == selected.index && ResearchSkillFits(skill, selectedHero))));
         }
 
+        // The original already deducted understanding. Only new research belongs in the spending journal.
+        private static LegacyPlayerCareerDraftRules.DraftSkill[] StartingResearchSkills(Checkpoint save, int roleId) =>
+            save.imported?.SkillsFor(0) ?? LegacyPlayerCareerDraftRules.GetRole(roleId).skills;
+
         private static IEnumerable<LegacyPlayerCareerDraftRules.DraftSkill> ActiveResearchSkills(Checkpoint save, int roleId)
         {
             var forgotten = save.research.forgottenStartingSkills ?? Array.Empty<int>();
-            return LegacyPlayerCareerDraftRules.GetRole(roleId).skills.Where(skill => !forgotten.Contains(skill.index))
+            return StartingResearchSkills(save, roleId).Where(skill => !forgotten.Contains(skill.index))
                 .Concat((save.research.history ?? Array.Empty<ResearchEntry>()).Where(entry => !entry.forgotten).Select(Describe));
         }
 
@@ -376,7 +383,9 @@ namespace ESportsClub.Club
                 .Where(entry => entry.hero == hero && entry.character == character).Sum(entry => ResearchSkillCost(entry.level));
 
         private static int GrossCommonResearchUnderstanding(Checkpoint save, int character) =>
-            RewardsFromFlags(save.thirdEvening.claimedGoals).Where(reward => reward.kind == ThirdEveningRewardKind.HeroUnderstanding &&
+            (ImportDay(save) > 0 && save.imported.commonKnowledge is { Length: 7 } knowledge && (uint)character < knowledge.Length
+                ? knowledge[character] : 0) +
+            RewardsFromFlags(save.thirdEvening.claimedGoals & ~ImportedGoals(save)).Where(reward => reward.kind == ThirdEveningRewardKind.HeroUnderstanding &&
                 reward.common && reward.character == character).Sum(reward => reward.amount);
 
         private static LegacyPlayerCareerDraftRules.Champion ResearchChampion(int hero) =>

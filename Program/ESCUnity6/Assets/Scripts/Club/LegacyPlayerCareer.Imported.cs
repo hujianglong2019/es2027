@@ -14,13 +14,21 @@ namespace ESportsClub.Club
         {
             public int day, money, stamina, fans, points, defeatedTeams;
             public int[] lineup, understanding;
+            public ImportedFood[] foods;
+            public int[] trainingGoods, commonKnowledge;
+            public bool hasLadderScore;
+            public int ladderScore, claimedGoals;
             public ImportedMember[] members;
+            // Older imported slots left the player list empty to use the original role.
+            // A custom list can legitimately be empty after the last skill was forgotten.
+            public bool customPlayerSkills;
 
             internal LegacyPlayerCareerDraftRules.DraftSkill[] SkillsFor(int member)
             {
-                if (day == 0 || member <= 0)
+                if (day == 0 || member < 0 || member == 0 && !customPlayerSkills)
                     return null;
-                return members.First(item => item.id == member).skills.Select(Describe).ToArray();
+                var skills = members.First(item => item.id == member).skills;
+                return (skills ?? Array.Empty<ResearchEntry>()).Select(Describe).ToArray();
             }
         }
 
@@ -49,10 +57,10 @@ namespace ESportsClub.Club
             return experience;
         }
 
-        private static ResearchEntry ReadTeammateSkill(object item)
+        private static ResearchEntry ReadMemberSkill(object item)
         {
             if (item is not Row skill || skill.Type != "EMTeamMember+MemberSkill" || skill.Integer("hideTimes") != 0)
-                throw new System.IO.InvalidDataException("Unsupported teammate skill in story copy.");
+                throw new System.IO.InvalidDataException("Unsupported member skill in story copy.");
             return new ResearchEntry
             {
                 index = skill.Integer("index"), hero = skill.Integer("hero"), character = skill.Integer("character"),
@@ -60,10 +68,11 @@ namespace ESportsClub.Club
             };
         }
 
-        private static ImportedMember ReadMember(int id, Row member) => new()
+        private static ImportedMember ReadMember(int id, Row member, bool customPlayerSkills) => new()
         {
             abilities = member.ArrayOf("_gamerAbility", 5).OfType<float>().ToArray(),
-            skills = id == 0 ? null : member.List("_skills", 64).Select(ReadTeammateSkill).ToArray(),
+            skills = id != 0 || customPlayerSkills
+                ? member.List("_skills", 64).Select(ReadMemberSkill).ToArray() : null,
             id = id, level = member.Integer("_level"), experience = member.Real("EMCareerRole+_gamerExp"),
             stress = member.Real("_stressCurrent"), stressLimit = member.Real("_stressLimit"),
             spirit = member.Real("_spiritCurrent"), spiritLimit = member.Real("_spiritLimit")
@@ -74,22 +83,19 @@ namespace ESportsClub.Club
         {
             int day = (source.Day - Original.Starts).Days - 2;
             if (source.SceneId != 2 || source.ScheduleIndex != 2 || source.EventIndex != 1 ||
-                source.StoryDayIndex < 2 || day < AprilPrelimDay - 1 || !IsOfficialDay(day + 1) ||
-                source.StaminaLimit != Original.startingStamina || source.LadderScore != Original.ladderScore ||
+                source.StoryDayIndex < 2 || !CanImportEvening(day) ||
+                source.StaminaLimit != Original.startingStamina || source.LadderScore < 0 || player.Integer("_ladderBattleIndex") != 0 ||
                 source.Salary != Original.salary || source.CharacterPoints != 0 || player.Real("_characterExp") != 0 ||
                 player.Integer("_cocahID") != Original.startingCoach ||
                 !player.ArrayOf("_characterAbility", 5).Select(Number).SequenceEqual(new int[5]) ||
-                player.List("EMCareerRole+_buffs", 128).Length != 0 || game.Pairs("_bagItems", 256).Any() ||
+                player.List("EMCareerRole+_buffs", 128).Length != 0 ||
                 game.List("_npcAppointmentWait", 256).Length != 0 ||
                 game.Pairs("_npcAppointments", 256).Any(entry => entry.Integer("value") != 0) ||
-                !game.ArrayOf("_teamInstruction", 10).Select(Number).SequenceEqual(DefaultTactics.Take(9)) ||
-                !game.List("_trainPlans", 256).Select(Number).SequenceEqual(new[] { Training.plan.id }))
+                !game.ArrayOf("_teamInstruction", 10).Select(Number).SequenceEqual(DefaultTactics.Take(9)))
                 return false;
 
             var role = Original.roles[next.position];
-            if (!player.ArrayOf("_gamerAbility", 5).OfType<float>().SequenceEqual(role.baseAbility) ||
-                !StartingSkillsMatch(player, role))
-                return false;
+            bool customSkills = !StartingSkillsMatch(player, role);
             var contacts = new Dictionary<int, Row>();
             foreach (var entry in game.Pairs("_npcs", 256))
             {
@@ -158,33 +164,64 @@ namespace ESportsClub.Club
                 });
             }
             next.calendar.socialNotices = notices.ToArray();
-            int[] knowledge = Enumerable.Repeat(-1, Training.heroes.Length + 1).ToArray();
+            var goals = LadderGoals(next.thirdEvening);
+            var claimed = player.List("_ladderRewardedGoalScores", 128).Select(Number).OrderBy(score => score).ToArray();
+            if (!goals.Take(claimed.Length).Select(goal => goal.score).SequenceEqual(claimed))
+                return false;
+            next.thirdEvening.claimedGoals = (1 << claimed.Length) - 1;
+
+            int[] common = new int[7];
+            int[] knowledge = new int[Training.heroes.Length + 1];
+            var seen = new HashSet<int>();
+            var classes = new[] { "NONE", "Fighters", "Master", "Assassin", "Tank", "Shooter", "Support" };
             foreach (var entry in player.Pairs("_heroUnderstands", 512))
             {
                 string key = entry.Text("key", 16);
-                int id = 0;
-                if (key != "NONE" && (!int.TryParse(key, out id) || id <= 0) ||
-                    (uint)id >= knowledge.Length || knowledge[id] != -1)
+                int roleKey = Array.IndexOf(classes, key);
+                if (roleKey >= 0)
+                    common[roleKey] = entry.Integer("value");
+                else if (int.TryParse(key, out int id) && id > 0 && id < knowledge.Length && seen.Add(id))
+                    knowledge[id] = entry.Integer("value");
+                else
                     return false;
-                knowledge[id] = entry.Integer("value");
             }
             next.imported = new ImportedStory
             {
                 day = day, money = player.Integer("_money"), stamina = source.Stamina,
                 fans = player.Integer("EMCareerRole+<Fans>k__BackingField"), points = source.GamerPoints,
                 defeatedTeams = next.thirdEvening.defeatedTeams, lineup = lineup, understanding = knowledge,
-                members = lineup.Select(id => ReadMember(id, id == 0 ? player : contacts[id])).ToArray()
+                commonKnowledge = common, hasLadderScore = true, ladderScore = source.LadderScore,
+                claimedGoals = next.thirdEvening.claimedGoals, customPlayerSkills = customSkills,
+                members = lineup.Select(id => ReadMember(id, id == 0 ? player : contacts[id], customSkills)).ToArray()
             };
-            return true;
+            return ReadImportedGoods(game, next.imported);
         }
 
-        private static bool ValidImportedSkills(ImportedMember member)
+        private static bool CanImportEvening(int day) => day >= AprilPrelimDay - 1 &&
+            day < FinalDay && !IsOfficialDay(day);
+
+        private static bool ValidImportedSkills(Checkpoint save, ImportedMember member)
         {
+            var skills = member.skills ?? Array.Empty<ResearchEntry>();
             if (member.id == 0)
-                return (member.skills?.Length ?? 0) == 0;
-            return member.skills is { Length: > 0 and <= 64 } &&
-                member.skills.Select(item => item.index).Distinct().Count() == member.skills.Length &&
-                member.skills.All(skill => skill.index > 0 && !skill.forgotten && skill.level is >= 1 and <= 5 &&
+            {
+                if (!save.imported.customPlayerSkills)
+                    return skills.Length == 0;
+                if (skills.Length > ResearchCapacityFor(save))
+                    return false;
+            }
+            else if (skills.Length == 0)
+                return false;
+            // EMCareerPlayer.AddSkill appends after the last index. Gaps are left by RemoveSkill.
+            int last = 0;
+            foreach (var skill in skills)
+            {
+                if (skill.index <= last || skill.index == int.MaxValue)
+                    return false;
+                last = skill.index;
+            }
+            return skills.Length <= 64 &&
+                skills.All(skill => !skill.forgotten && skill.level is >= 1 and <= 5 &&
                     skill.character is >= 0 and <= 6 && (skill.hero == 0
                         ? skill.character > 0 : LegacyPlayerCareerDraftRules.IsChampion(skill.hero)) &&
                     ResearchRules.attacks.Any(item => item.id == skill.attack) &&
@@ -196,7 +233,7 @@ namespace ESportsClub.Club
             var initial = save.imported;
             if (initial == null || initial.day == 0)
                 return true;
-            if (initial.day < AprilPrelimDay - 1 || initial.day >= FinalDay || !IsOfficialDay(initial.day + 1) ||
+            if (!CanImportEvening(initial.day) ||
                 initial.day > save.calendar.dayOffset || save.originalCopyId?.Length != 64 ||
                 !save.originalCopyId.All(Uri.IsHexDigit) || initial.money < 0 || initial.stamina < 0 ||
                 initial.stamina > Original.startingStamina || initial.points < 0 || initial.fans < 0 ||
@@ -205,12 +242,17 @@ namespace ESportsClub.Club
                 !initial.members.Select(item => item.id).SequenceEqual(initial.lineup) ||
                 initial.understanding?.Length != Training.heroes.Length + 1 ||
                 initial.understanding[0] != 0 || initial.understanding.Any(value => value is < 0 or > 10000) ||
+                initial.commonKnowledge is { Length: > 0 } common &&
+                    (common.Length != 7 || common[0] != 0 || common.Any(value => value is < 0 or > 10000)) ||
+                !ValidImportedGoods(save) || initial.ladderScore is < 0 or > 1000000 ||
+                (initial.claimedGoals & save.thirdEvening.claimedGoals) != initial.claimedGoals ||
+                (initial.claimedGoals & (initial.claimedGoals + 1)) != 0 ||
                 (initial.defeatedTeams & save.thirdEvening.defeatedTeams) != initial.defeatedTeams)
                 return false;
             foreach (var member in initial.members)
                 if (member.level < OriginalMemberLevel(save, member.id) || member.level > 50 ||
                     member.abilities is not { Length: 5 } || member.abilities.Any(value =>
-                        !float.IsFinite(value) || value is < 0 or > 100) || !ValidImportedSkills(member) ||
+                        !float.IsFinite(value) || value is < 0 or > 100) || !ValidImportedSkills(save, member) ||
                     !float.IsFinite(member.experience) || member.experience < 0 ||
                     member.experience >= ExperienceForLevel(member.level) ||
                     !float.IsFinite(member.stress) || !float.IsFinite(member.stressLimit) ||

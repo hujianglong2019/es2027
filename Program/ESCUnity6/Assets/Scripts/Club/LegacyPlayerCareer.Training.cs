@@ -121,12 +121,13 @@ namespace ESportsClub.Club
                 return false;
             // Today's evening ladder cannot unlock this morning's training retroactively.
             int flags = (save.ladder.history ?? Array.Empty<LadderReceipt>()).Take(save.calendar.ladderBaseline)
-                .Aggregate(0, (mask, result) => mask | result.goalFlags);
+                .Aggregate(ImportedGoals(save), (mask, result) => mask | result.goalFlags);
             return RewardsFromFlags(flags & save.thirdEvening.claimedGoals).Any(reward =>
                 reward.kind == ThirdEveningRewardKind.TrainingPlan && reward.itemId == id);
         }
 
         internal IReadOnlyList<TrainingPlan> AvailableCareerTrainingPlans => Training.ladderPlans
+            .Concat(ImportedTrainingGoods(current).Select(id => TrainingOffers.Value[id].Offer.plan))
             .Concat(ShopPurchases(current).Select(purchase => TrainingOffers.Value[purchase.good].Offer.plan))
             .Where(plan => TrainingPlanAvailable(current, plan.id)).Append(Training.plan)
             .OrderByDescending(plan => plan.level).ThenByDescending(plan => plan.id).ToArray();

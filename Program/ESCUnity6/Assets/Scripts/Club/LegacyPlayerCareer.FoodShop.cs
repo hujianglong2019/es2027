@@ -62,8 +62,8 @@ namespace ESportsClub.Club
 
         internal bool CanOpenRestaurant(int scene) => RestaurantFor(scene) is { } food && CanTradeAt(food) && FoodStock(food.id) > 0;
         internal int FoodStock(int id) => FoodFor(id) is { } food
-            ? AvailableStock(food, CareerDayOffset, FoodReceipts(current)) : 0;
-        internal int FoodCount(int id) => FoodReceipts(current)
+            ? AvailableStock(food, current) : 0;
+        internal int FoodCount(int id) => ImportedFoods(current).FirstOrDefault(food => food.id == id).owned + FoodReceipts(current)
             .Where(receipt => receipt.id == id).Sum(receipt => receipt.trade == FoodTrade.Buy ? receipt.count : -receipt.count);
         internal int BuyableFoodCount(int id) => FoodFor(id) is { } food && CanTradeAt(food)
             // The original purchase confirmation appears only when cost is strictly below cash on hand.
@@ -148,10 +148,12 @@ namespace ESportsClub.Club
         private static int StockPeriod(RestaurantFood food, int day) =>
             day - ((int)CalendarWeekday(day) + 7 - food.refreshDay) % 7;
 
-        private static int AvailableStock(RestaurantFood food, int day, IEnumerable<FoodReceipt> receipts)
+        private static int AvailableStock(RestaurantFood food, Checkpoint save)
         {
+            int day = save.calendar.dayOffset;
             int period = StockPeriod(food, day);
-            return food.stock - receipts.Where(receipt => receipt.id == food.id && receipt.trade == FoodTrade.Buy &&
+            int previous = ImportDay(save) >= period ? ImportedFoods(save).FirstOrDefault(item => item.id == food.id).sold : 0;
+            return food.stock - previous - FoodReceipts(save).Where(receipt => receipt.id == food.id && receipt.trade == FoodTrade.Buy &&
                 receipt.day >= period && receipt.day <= day).Sum(receipt => receipt.count);
         }
 
@@ -205,8 +207,13 @@ namespace ESportsClub.Club
                 return true;
             var stock = new Dictionary<(int Food, int Period), int>();
             var bag = new Dictionary<int, int>();
-            int lastDay = 0, lastLadder = 0;
-            FoodMoment lastMoment = FoodMoment.Noon;
+            int lastDay = ImportDay(save), lastLadder = 0;
+            foreach (var item in ImportedFoods(save))
+            {
+                bag[item.id] = item.owned;
+                stock[(item.id, StockPeriod(FoodFor(item.id), lastDay))] = item.sold;
+            }
+            FoodMoment lastMoment = lastDay > 0 ? FoodMoment.EveningBeforeMatch : FoodMoment.Noon;
             foreach (var receipt in receipts)
             {
                 if (receipt.day < 1 || receipt.day > save.calendar.dayOffset || receipt.day > FinalDay ||

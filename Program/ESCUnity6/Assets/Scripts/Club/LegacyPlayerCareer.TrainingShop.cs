@@ -85,7 +85,8 @@ namespace ESportsClub.Club
             ? TrainingShops.Value.FirstOrDefault(shop => shop.scene == scene && shop.month == Date.Month) : null;
         internal bool CanTradeForTraining(TrainingShop shop) => shop.CostsFans ||
             TraitValue(current, shop.requiredTrait) >= TraitLevels[shop.requiredLevel - 1];
-        internal bool IsTrainingOfferSold(int good) => ShopPurchases(current).Any(purchase => purchase.good == good);
+        internal bool IsTrainingOfferSold(int good) => ImportedTrainingGoods(current).Contains(good) ||
+            ShopPurchases(current).Any(purchase => purchase.good == good);
         internal bool CanBuyTraining(TrainingShop shop, TrainingOffer offer) => TrainingShopAt(shop.scene) == shop &&
             CanTradeForTraining(shop) && !IsTrainingOfferSold(offer.id) &&
             (shop.CostsFans ? CareerFans : Money) > offer.price;
@@ -154,13 +155,14 @@ namespace ESportsClub.Club
             .Where(plan => plan.roleCharacter == attribute).Sum(plan => plan.roleCharacterAbility);
 
         private static bool PurchasedBeforeTraining(Checkpoint save, TrainingOffer offer, int? historyIndex) =>
+            ImportedTrainingGoods(save).Contains(offer.id) ||
             ShopPurchases(save).Any(purchase => purchase.good == offer.id && purchase.day < save.calendar.dayOffset &&
                 (!historyIndex.HasValue || historyIndex.Value >= TrainingHistoryCount(save, purchase.day + 1)));
 
         private static bool ValidTrainingPurchases(Checkpoint save)
         {
-            int lastDay = 0;
-            var bought = new HashSet<int>();
+            int lastDay = ImportDay(save);
+            var bought = new HashSet<int>(ImportedTrainingGoods(save));
             foreach (var purchase in ShopPurchases(save))
             {
                 if (purchase.day < 1 || purchase.day < lastDay || purchase.day > save.calendar.dayOffset ||
@@ -184,6 +186,7 @@ namespace ESportsClub.Club
             {
                 if (use.day <= lastDay || use.day > save.calendar.dayOffset || use.day > FinalDay ||
                     TrainingOfferForPlan(use.plan) is not { } offer ||
+                    !(ImportedTrainingGoods(save).Contains(offer.id) && use.day > ImportDay(save)) &&
                     !ShopPurchases(save).Any(purchase => purchase.good == offer.id && purchase.day < use.day))
                     return false;
                 int index = TrainingHistoryCount(save, use.day);

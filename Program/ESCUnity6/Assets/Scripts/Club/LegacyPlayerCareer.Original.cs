@@ -126,7 +126,7 @@ namespace ESportsClub.Club
             {
                 var spec = role.skills[i];
                 if (skills[i] is not Row skill || skill.Type != "EMTeamMember+MemberSkill" ||
-                    skill.Integer("hero") != spec.hero || skill.Integer("attack") != spec.skill ||
+                    skill.Integer("index") != i + 1 || skill.Integer("hero") != spec.hero || skill.Integer("attack") != spec.skill ||
                     skill.Integer("effect") != spec.effect || skill.Integer("star") != spec.level ||
                     skill.Integer("character") != spec.character || skill.Integer("hideTimes") != 0)
                     return false;

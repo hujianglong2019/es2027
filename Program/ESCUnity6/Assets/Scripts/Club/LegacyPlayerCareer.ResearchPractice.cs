@@ -7,14 +7,23 @@ namespace ESportsClub.Club
     {
         static partial void CollectResearchDraftSkills(Checkpoint save, List<LegacyPlayerCareerDraftRules.DraftSkill> skills)
         {
-            if (save.research.history is not { Length: > 0 } && save.research.forgottenStartingSkills is not { Length: > 0 })
+            if (!HasResearchChangesFor(save))
                 return;
             skills.Clear();
             skills.AddRange(ResearchDraftSkillsFor(save));
         }
 
-        private bool IsLearnedTechnique(int index) =>
-            current.research.history?.Any(entry => entry.index == index && !entry.forgotten) == true;
+        private bool IsLearnedTechnique(int index)
+        {
+            if (current.research.history?.Any(entry => entry.index == index && !entry.forgotten) == true)
+                return true;
+            if (current.imported?.customPlayerSkills != true)
+                return false;
+            var skill = ImportedPlayer(current, 0).skills.FirstOrDefault(item => item.index == index);
+            return skill.index > 0 && !LegacyPlayerCareerDraftRules.GetRole(PlayerRole.id).skills.Any(item =>
+                item.index == index && item.id == skill.attack && item.level == skill.level &&
+                item.hero == skill.hero && item.character == skill.character && item.effect == skill.effect);
+        }
 
         internal LegacyPlayerCareerDraftRules.DraftSkill PracticeMatchSkill(int side, int slot)
         {

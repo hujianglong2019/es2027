@@ -1,6 +1,6 @@
 # ES2027 Unity 6 后续验收交接
 
-**2026-12-29 已恢复离线迁移。** 先看[本轮离线清单](unity6-offline-checklist.md)和[主界面导航及退役表](unity6-home-history.md)。[12 月 28 日断点](unity6-dec28-checkpoint.md)保留历史，不再表示当前暂停。按可操作的功能连续交付，23 时集中回归，完整验收后再打试玩标签。
+**2026-12-29 已恢复离线迁移。** 先看[本轮离线清单](unity6-offline-checklist.md)、[故事存档的自由活动](unity6-story-free-time.md)和[主界面导航及退役表](unity6-home-history.md)。[12 月 28 日断点](unity6-dec28-checkpoint.md)保留历史，不再表示当前暂停。按可操作的功能连续交付，23 时集中回归，完整验收后再打试玩标签。
 
 2026-12-28 更新　[Win64 阶段预览与证据](unity6-dec28-preview.md) · [本轮离线迁移清单](unity6-offline-checklist.md)。下文历次候选包、验收结果与标签仅适用于各自版本。
 

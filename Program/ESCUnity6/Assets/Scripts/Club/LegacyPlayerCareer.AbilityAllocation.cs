@@ -60,7 +60,10 @@ namespace ESportsClub.Club
 
         internal float CareerBattleAbility(int index) => CareerBattleAbilityFor(current, index);
 
-        private static float CareerBattleAbilityFor(Checkpoint save, int index) => Original.roles[save.position].baseAbility[index] +
+        private static float StartingBattleAbility(Checkpoint save, int index) => ImportDay(save) > 0
+            ? ImportedPlayer(save, 0).abilities[index] : Original.roles[save.position].baseAbility[index];
+
+        private static float CareerBattleAbilityFor(Checkpoint save, int index) => StartingBattleAbility(save, index) +
             InvestedIn(save.qualifier.allocatedAbility, index) + InvestedIn(save.abilityAllocation.invested, index) +
             OutingTotal(save, OutingEffect.BattleAbility, index);
 
@@ -161,7 +164,7 @@ namespace ESportsClub.Club
                 return false;
             int[] older = save.qualifier.allocatedAbility;
             if (Enumerable.Range(0, 5).Any(index => InvestedIn(older, index) + InvestedIn(invested, index) >
-                100 - (int)Original.roles[save.position].baseAbility[index]))
+                100 - (int)StartingBattleAbility(save, index)))
                 return false;
             if ((older?.Sum() ?? 0) + (invested?.Sum() ?? 0) > PointsEarned(save))
                 return false;

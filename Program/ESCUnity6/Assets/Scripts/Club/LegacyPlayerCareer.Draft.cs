@@ -348,8 +348,7 @@ namespace ESportsClub.Club
 
         private static IReadOnlyList<LegacyPlayerCareerDraftRules.DraftSkill> DraftResearch(Checkpoint save)
         {
-            if (!IsFollowUpMatchNode(save.node) ||
-                save.research.history is not { Length: > 0 } && save.research.forgottenStartingSkills is not { Length: > 0 })
+            if (!IsFollowUpMatchNode(save.node) || !HasResearchChangesFor(save))
                 return null;
 
             var skills = new List<LegacyPlayerCareerDraftRules.DraftSkill>();

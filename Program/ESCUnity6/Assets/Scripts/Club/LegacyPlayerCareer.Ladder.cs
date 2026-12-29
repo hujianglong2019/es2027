@@ -53,7 +53,7 @@ namespace ESportsClub.Club
         internal bool HasPendingLadder => ActiveLadderAttempt.hero != 0;
         internal LadderReceipt? PendingLadderResult => current.ladder.result.hero == 0 ? null : current.ladder.result;
         internal bool PendingLadderRetreat => current.ladder.pendingRetreat;
-        internal int LadderScore => Score(current.ladder.history);
+        internal int LadderScore => Score(current);
         internal IReadOnlyList<LadderReceipt> LadderHistory => current.ladder.history ?? Array.Empty<LadderReceipt>();
         internal int LadderSpentStamina => (LadderHistory.Count - CalendarLadderBaseline +
             (PendingLadderResult.HasValue ? 1 : 0)) * LadderStaminaCost;
@@ -236,8 +236,12 @@ namespace ESportsClub.Club
         }
 
         private static LadderBattleKind BattleKind(int seed) => (LadderBattleKind)Roll(new LegacyMobaRandom(seed), 1, 5);
-        private static int Score(IEnumerable<LadderReceipt> results) => (results ?? Enumerable.Empty<LadderReceipt>())
-            .Aggregate(Original.ladderScore, (score, result) => Math.Max(0, score + result.points));
+        private static int ImportedGoals(Checkpoint save) => ImportDay(save) > 0 ? save.imported.claimedGoals : 0;
+        private static int InitialLadderScore(Checkpoint save) => ImportDay(save) > 0 && save.imported.hasLadderScore
+            ? save.imported.ladderScore : Original.ladderScore;
+
+        private static int Score(Checkpoint save) => (save.ladder.history ?? Enumerable.Empty<LadderReceipt>())
+            .Aggregate(InitialLadderScore(save), (score, result) => Math.Max(0, score + result.points));
 
         // Utility.Random does a modulo even for descending bounds. The original asset's (-5,-10)
         // therefore yields -5 through -1. GetLadderOutput loops downward without breaking at a match,
@@ -297,8 +301,8 @@ namespace ESportsClub.Club
                 playedToday > dailyStamina / LadderStaminaCost)
                 return false;
             var phase = save.thirdEvening;
-            phase.claimedGoals = 0;
-            int score = Original.ladderScore;
+            phase.claimedGoals = ImportedGoals(save);
+            int score = InitialLadderScore(save);
             for (int index = 0; index < history.Length; index++)
             {
                 phase.mayUnlocked = save.thirdEvening.mayUnlocked && index >= save.may.ladderHistoryBeforeUnlock;
