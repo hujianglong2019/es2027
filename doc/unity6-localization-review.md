@@ -2103,3 +2103,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L079　天梯目标（12 月 29 日）
 
 原标题在简英两个分辨率上均出现有文本但不绘制的问题，已修正标题行字高。返回键恢复 Esc，开始键保留 Enter。奖励说明改为移入显示、移开收起。[天梯画面及回归](unity6-ladder-goals.md)。
+
+## L080　工资月数与维护费（12 月 29 日）
+
+原版英文提示声称可同时支付工资和维护费。原版月数只用工资，月度明细又列设施费用。恢复 Good、Fair、Tight 三档资金判断，月数明确排除维护费和奖金。保留额外的工资和维护费合计并标为月度估算。英文 1 month 单独处理。[原例及简英画面](unity6-dec29-finance.md)。

@@ -12,9 +12,30 @@ namespace ESportsClub.Editor
 {
     public static class LegacyOpeningFinanceLedgerValidation
     {
+        private static void ValidatePayrollOutlook()
+        {
+            var view = typeof(LegacyOpeningLeague).Assembly.GetType("ESportsClub.Club.LegacyOpeningFinanceView", true);
+            var assess = view.GetMethod("AssessPayroll", BindingFlags.Static | BindingFlags.NonPublic);
+            Check(-200, 100, 0, "Tight");
+            Check(599, 100, 5, "Tight");
+            Check(600, 100, 6, "Fair");
+            Check(1199, 100, 11, "Fair");
+            Check(1200, 100, 12, "Good");
+            Check(1200, 0, 0, "NoPayroll");
+
+            void Check(long funds, long salary, long months, string expected)
+            {
+                var args = new object[] { funds, salary, 0L };
+                var result = assess.Invoke(null, args).ToString();
+                if ((long)args[2] != months || result != expected)
+                    throw new InvalidOperationException($"Wrong payroll outlook at {funds} / {salary}: {result} ({args[2]}).");
+            }
+        }
+
         [MenuItem("Tools/ESports Club/Validate Season Finances")]
         public static void Run()
         {
+            ValidatePayrollOutlook();
             LegacyOpeningRegularSeasonValidation.ValidateFinanceLedger();
             LegacyOpeningRegularSeasonValidation.ValidateTransferReceipts();
             LegacyOpeningFinanceRiskValidation.Run();

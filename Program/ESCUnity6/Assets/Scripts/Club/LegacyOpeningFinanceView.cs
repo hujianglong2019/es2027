@@ -46,7 +46,7 @@ namespace ESportsClub.Club
             overlay.anchorMin = Vector2.zero;
             overlay.anchorMax = Vector2.one;
             overlay.offsetMin = overlay.offsetMax = Vector2.zero;
-            root.GetComponent<Image>().color = new Color(0.035f, 0.05f, 0.08f, 0.74f);
+            root.GetComponent<Image>().color = Color.clear;
             LegacyOpeningHomeView.FitPageBackdrop(root.GetComponent<Image>());
 
             season = new LegacyOpeningSeasonFinanceView(overlay, font, () => season.ShowCurrent(), Exit);
@@ -79,9 +79,9 @@ namespace ESportsClub.Club
             Fit(totalTitle.rectTransform, 0, 0, .67f, 1);
             Fit(total.rectTransform, .67f, 0, 1, 1);
             total.alignment = TextAnchor.MiddleRight;
-            Fit((RectTransform)template.Find("Player Name Text"), .015f, 0, .49f, 1);
+            Fit((RectTransform)template.Find("Player Name Text"), .015f, 0, .45f, 1);
             var amount = template.Find("Cost").GetComponent<Text>();
-            Fit(amount.rectTransform, .77f, 0, .985f, 1);
+            Fit(amount.rectTransform, .46f, 0, .59f, 1);
             amount.alignment = TextAnchor.MiddleRight;
             var bar = (RectTransform)template.Find("Image");
             bar.pivot = new Vector2(0, .5f);
@@ -105,6 +105,8 @@ namespace ESportsClub.Club
                 label.resizeTextMaxSize = 19;
                 label.alignment = TextAnchor.MiddleCenter;
                 label.raycastTarget = false;
+                label.color = Color.white;
+                button.targetGraphic.color = new Color(.25f, .35f, .46f, .9f);
                 button.targetGraphic.raycastTarget = true;
                 button.onClick.RemoveAllListeners();
                 button.onClick.AddListener(() =>
@@ -197,6 +199,17 @@ namespace ESportsClub.Club
             resume?.Invoke();
         }
 
+        internal enum PayrollOutlook { NoPayroll, Tight, Fair, Good }
+
+        // UIGameMain and UICurrentFinance both use whole months of payroll, excluding upkeep.
+        internal static PayrollOutlook AssessPayroll(long funds, long wages, out long months)
+        {
+            months = wages > 0 ? Math.Max(0, funds / wages) : 0;
+            if (wages <= 0)
+                return PayrollOutlook.NoPayroll;
+            return months >= 12 ? PayrollOutlook.Good : months >= 6 ? PayrollOutlook.Fair : PayrollOutlook.Tight;
+        }
+
         internal void UpdateFunds(LegacyOpeningLeague league, Color affordability, DateTime day)
         {
             balance.text = FormatMoney(league.Balance);
@@ -204,11 +217,18 @@ namespace ESportsClub.Club
             long wages = league.MonthlyPayrollOn(day);
             var upkeep = league.FacilityMaintenance.EstimateOn(day);
             long monthly = wages + upkeep.Amount;
-            // UIGameMain and UICurrentFinance use payroll alone for the 6/12-month thresholds.
-            long months = wages == 0 ? 0 : Math.Max(0, league.Balance / wages);
-            string coverage = wages == 0 ? Localize("暂无固定工资支出", "No payroll") :
-                Localize($"按当前月薪可支付 {months} 个月", months == 1 ? "1 month of payroll covered" : $"{months} months of payroll covered");
-            status.text = coverage + Localize(" · 不含设施维护费和奖金", " · Excludes upkeep and bonuses");
+            var outlook = AssessPayroll(league.Balance, wages, out long months);
+            string rating = outlook switch
+            {
+                PayrollOutlook.Good => Localize("资金状况良好", "Good"),
+                PayrollOutlook.Fair => Localize("资金状况一般", "Fair"),
+                PayrollOutlook.Tight => Localize("资金紧张", "Tight"),
+                _ => Localize("暂无固定工资支出", "No payroll")
+            };
+            status.text = outlook == PayrollOutlook.NoPayroll ? rating :
+                rating + Localize($" · 可支付 {months} 个月工资，不含维护费和奖金",
+                    months == 1 ? " · 1 month of payroll, excluding upkeep and bonuses" :
+                    $" · {months} months of payroll, excluding upkeep and bonuses");
             breakdown.text = Localize("每月工资 ", "Monthly salaries ") + FormatMoney(-wages);
             if (league.Reserves.Count > 0)
             {
@@ -270,7 +290,7 @@ namespace ESportsClub.Club
                 row.Find("Player Name Text").GetComponent<Text>().text = name;
                 row.Find("Cost").GetComponent<Text>().text = FormatMoney(-cost);
                 float share = monthly > 0 ? (float)cost / monthly : 0;
-                Fit((RectTransform)row.Find("Image"), .50f, .24f, .50f + .26f * share, .76f);
+                Fit((RectTransform)row.Find("Image"), .61f, .21f, .61f + .38f * share, .79f);
             }
 
             void BindBill(Button button, string title, Email type, DateTime? issued, long amount, bool paid)

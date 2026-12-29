@@ -107,7 +107,8 @@ namespace ESportsClub.Club
         internal bool BlurFacility => (fpsPregame != null && fpsPregame.activeInHierarchy) || fpsResult != null ||
             (pregame != null && pregame.gameObject.activeInHierarchy) || ResearchOpen || training?.IsOpen == true || facility?.IsOpen == true || business?.IsOpen == true || leagueBusiness?.IsOpen == true ||
             publicityView?.IsOpen == true || endorsementView?.IsOpen == true || recruitment?.IsOpen == true ||
-            scouting?.IsOpen == true || contractMarketView?.IsOpen == true || cupView?.IsOpen == true || SocialPanelOpen ||
+            finance?.IsOpen == true || scouting?.IsOpen == true || contractMarketView?.IsOpen == true ||
+            cupView?.IsOpen == true || SocialPanelOpen ||
             (mailbox != null && mailbox.gameObject.activeInHierarchy);
         internal bool DraftAtHome => draftBoard != null && !draftBoard.gameObject.activeSelf;
         private bool DraftOpen => draftBoard != null && draftBoard.gameObject.activeSelf;
@@ -778,9 +779,13 @@ namespace ESportsClub.Club
 
         private Color FundsColor(LegacyOpeningLeague state)
         {
-            long monthlyCost = state.MonthlyPayrollOn(currentDate);
-            long remainingMonths = monthlyCost == 0 ? long.MaxValue : state.Balance / monthlyCost;
-            return remainingMonths >= 12 ? green : remainingMonths >= 6 ? yellow : red;
+            var outlook = LegacyOpeningFinanceView.AssessPayroll(state.Balance, state.MonthlyPayrollOn(currentDate), out _);
+            return outlook switch
+            {
+                LegacyOpeningFinanceView.PayrollOutlook.Tight => red,
+                LegacyOpeningFinanceView.PayrollOutlook.Fair => yellow,
+                _ => green
+            };
         }
 
         private void RefreshGlobalPresentation()

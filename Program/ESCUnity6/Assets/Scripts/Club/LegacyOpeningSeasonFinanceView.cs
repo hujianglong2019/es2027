@@ -86,7 +86,6 @@ namespace ESportsClub.Club
             campaignRows = new Campaign[transactions.Length];
             shell = (RectTransform)LegacyOpeningCareerMenu.Instantiate("UI/Club/business_publicity_shell",
                 parent, "Finance Center", font).transform;
-            shell.anchoredPosition = Vector2.zero;
             shell.Find("Time").gameObject.SetActive(false);
             LegacyOpeningCareerMenu.Bind(shell, "Btn_Close", "Close Finance", () => close());
             tabs = (RectTransform)shell.Find("TabsBg");
@@ -393,8 +392,11 @@ namespace ESportsClub.Club
             var size = shell.parent is RectTransform parent ? parent.rect.size : Vector2.zero;
             float scale = size.x > 0 && size.y > 0 ? Mathf.Min(1, size.x / 1120f, size.y / 900f) : 1;
             shell.localScale = new Vector3(scale, scale, 1);
+            // UIFinance keeps the offset of the original UICenter in the 1920 x 1080 canvas.
+            float margin = Mathf.Max(0, (size.x - shell.rect.width * scale) * .5f);
+            shell.anchoredPosition = new Vector2(-Mathf.Min(76 * scale, margin), -8 * scale);
             shell.Find("Title/Text").GetComponent<Text>().text = Localize("财务", "Finances");
-            tabs.Find("Open Current Finance/Text").GetComponent<Text>().text = Localize("当前财务", "Current finances");
+            tabs.Find("Open Current Finance/Text").GetComponent<Text>().text = Localize("资金状况", "Status");
             var currentTab = tabs.Find("Open Current Finance").GetComponent<Button>();
             var seasonTab = tabs.Find("Open Season Finance").GetComponent<Button>();
             seasonTab.transform.Find("Text").GetComponent<Text>().text = Localize("赛季财务", "Season finances");

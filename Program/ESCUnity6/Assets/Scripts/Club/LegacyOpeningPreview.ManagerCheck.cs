@@ -665,7 +665,7 @@ namespace ESportsClub.Club
                 "The rival club route must release both windows.");
         }
 
-        private IEnumerator InspectMatchArchive(string phase, Action<string> press, Func<string, Button> button,
+        private IEnumerator InspectClubRecords(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
             string sample = Path.Combine(Application.dataPath, "..", "Samples", phase + ".json");
@@ -683,16 +683,12 @@ namespace ESportsClub.Club
             yield return null;
             while (loadingProfile) yield return null;
             require(home != null && league != null && save != null && save.FileName == Path.GetFileName(path),
-                "The saved match archive did not load through the title.");
+                "The saved club records did not load through the title.");
             if (button("Close Mailbox") != null)
                 press("Close Mailbox");
             yield return null;
-            bool fps = phase == "FpsArchive";
             var day = home.CurrentDate;
             long funds = league.Balance;
-            var games = league.GetMatchArchive(day);
-            require(games.Count > 1 && games.Any(game => game.HasReplay) && games.Any(game => !game.HasReplay),
-                "The sample must contain both recorded games and results without a recording.");
             string saved = File.ReadAllText(path);
             IEnumerable Capture(string page)
             {
@@ -700,6 +696,71 @@ namespace ESportsClub.Club
                 Canvas.ForceUpdateCanvases();
                 foreach (var frame in WaitForScreen(snapshot(phase + page))) yield return frame;
             }
+            if (phase is "MobaFinance" or "FpsFinance")
+            {
+                ClickStandalone(home.transform.Find("Money").GetComponent<Button>());
+                foreach (var frame in Capture("Current")) yield return frame;
+                var report = home.transform.Find("Current Finance/Finance Center/Current Report");
+                string advice = report.Find("Status Text/Status Text").GetComponent<Text>().text;
+                long wages = league.MonthlyPayrollOn(day);
+                long months = wages > 0 ? Math.Max(0, funds / wages) : 0;
+                string outlook = months >= 12 ? LegacyTitleGameSettings.Localize("良好", "Good") :
+                    months >= 6 ? LegacyTitleGameSettings.Localize("一般", "Fair") :
+                    LegacyTitleGameSettings.Localize("紧张", "Tight");
+                require(home.BlurFacility && wages > 0 && advice.Contains(months.ToString()) && advice.Contains(outlook) &&
+                    button("Open Payroll Bill") != null && button("Open Upkeep Bill") != null &&
+                    !button("Open Current Finance").interactable, "Wrong payroll advice, bills or selected tab.");
+                bool payroll = phase == "MobaFinance";
+                if (payroll)
+                {
+                    require(button("Open Payroll Bill").interactable &&
+                        league.Payroll.VisibleStatements(day).All(item => item.IsPaid), "Use a settled payroll sample.");
+                    press("Open Payroll Bill");
+                    foreach (var frame in Capture("Payroll")) yield return frame;
+                    require(button("Confirm Payroll") == null && button("Close Mailbox") != null &&
+                        home.GetComponentsInChildren<Text>().Single(item => item.name == "Payroll Status").text ==
+                            LegacyTitleGameSettings.Localize("已支付", "Paid"), "A paid bill should not be payable twice.");
+                    press("Close Mailbox");
+                    yield return null;
+                    require(report.gameObject.activeInHierarchy && home.BlurFacility && league.Balance == funds &&
+                        home.CurrentDate == day, "The payroll letter did not return to the same report.");
+                    saved = File.ReadAllText(path); // Reading a letter may persist its read bit.
+                }
+                press("Open Season Finance");
+                foreach (var frame in Capture("Season")) yield return frame;
+                require(!report.gameObject.activeInHierarchy && !button("Open Season Finance").interactable &&
+                    button("Open Finance Transactions") != null, "Missing season view.");
+                if (payroll)
+                {
+                    press("Finance Expense Payroll");
+                    foreach (var frame in Capture("Wages")) yield return frame;
+                    press("Finance Transaction 0 2");
+                    foreach (var frame in Capture("Receipt")) yield return frame;
+                    press("Back To Season Report");
+                    yield return null;
+                    press("Back To Finance Overview");
+                    yield return null;
+                }
+                press("Open Finance Transactions");
+                foreach (var frame in Capture("Entries")) yield return frame;
+                press("Back To Finance Overview");
+                yield return null;
+                press("Open Current Finance");
+                foreach (var frame in Capture("Returned")) yield return frame;
+                require(report.gameObject.activeInHierarchy &&
+                    report.Find("Status Text/Status Text").GetComponent<Text>().text == advice,
+                    "Changed payroll assessment on tab return.");
+                press("Close Finance");
+                yield return null;
+                require(home.CurrentDate == day && league.Balance == funds && File.ReadAllText(path) == saved &&
+                    !home.BlurFacility && button("Open Season Finance") == null, "Viewing finances changed the club or left a hidden modal.");
+                yield break;
+            }
+
+            bool fps = phase == "FpsArchive";
+            var games = league.GetMatchArchive(day);
+            require(games.Count > 1 && games.Any(game => game.HasReplay) && games.Any(game => !game.HasReplay),
+                "The sample must contain both recorded games and results without a recording.");
             ClickStandalone(home.transform.Find("Btn_Date/bg").GetComponent<Button>());
             yield return null;
             bool sawMeeting = false;
