@@ -29,7 +29,7 @@ namespace ESportsClub.Editor
         private const string Running = "ESportsClub.ValidateLegacyLeaguePreview";
         private const string Failed = Running + ".Failed";
         private const string ValidationScope = Running + ".Scope";
-        private enum Scope { All, SuperLeague2018, WorldCup2018, Spring2019, WorldCup2019, Summer2019, WorldCup2020, Spring2020, Summer2020, CupSponsorBusiness, WorldCup2021, Spring2021, LeagueSponsorBusiness, Summer2021, LeagueSponsorMail, Spring2022, WorldCup2022, Summer2022, Spring2023, WorldCup2023, Summer2023, PlayerTraining, Potential, ClubSocial, CareerMenu, Career2024, MobaResearch, MobaSpectator, MatchMail, FpsPresentation, FpsMatchMail, OriginalFrontend, FacilityUpgrade, PracticeSettlement, PromotedSummer2017, PromotedSpring2018, ListedTransferFilters, CityCupRegistration, CupMail, PromotionCalendar, TransferScreens }
+        private enum Scope { All, SuperLeague2018, WorldCup2018, Spring2019, WorldCup2019, Summer2019, WorldCup2020, Spring2020, Summer2020, CupSponsorBusiness, WorldCup2021, Spring2021, LeagueSponsorBusiness, Summer2021, LeagueSponsorMail, Spring2022, WorldCup2022, Summer2022, Spring2023, WorldCup2023, Summer2023, PlayerTraining, Potential, ClubSocial, CareerMenu, Career2024, MobaResearch, MobaSpectator, MatchMail, FpsPresentation, FpsMatchMail, OriginalFrontend, FacilityUpgrade, PracticeSettlement, PromotedSummer2017, PromotedSpring2018, ListedTransferFilters, CityCupRegistration, CupMail, PromotionCalendar, TransferScreens, RenewalContracts }
         private static IEnumerator matchLaunchProbe;
 
         static LegacyLeaguePreviewValidation() => EditorApplication.playModeStateChanged += OnPlayModeChanged;
@@ -139,6 +139,7 @@ namespace ESportsClub.Editor
         public static void RunOriginalFrontend() => EnterValidation(Scope.OriginalFrontend);
 
         public static void RunTransferScreens() => EnterValidation(Scope.TransferScreens);
+        public static void RunRenewalContracts() => EnterValidation(Scope.RenewalContracts);
         public static void RunListedTransferFilters() => EnterValidation(Scope.ListedTransferFilters);
 
         [MenuItem("Tools/ESports Club/Validate Original Career Settlement")]
@@ -308,6 +309,7 @@ namespace ESportsClub.Editor
                         Scope.PracticeSettlement => LegacyOpeningRegularSeasonValidation.ValidatePracticeSettlement(),
                         Scope.OriginalFrontend => LegacyOpeningRegularSeasonValidation.ValidateOriginalFrontend(),
                         Scope.TransferScreens => LegacyOpeningContractMarketValidation.ValidateListedTransferFilters(screensOnly: true),
+                        Scope.RenewalContracts => LegacyOpeningContractMarketValidation.ValidateListedTransferFilters(renewalsOnly: true),
                         Scope.ListedTransferFilters => LegacyOpeningContractMarketValidation.ValidateListedTransferFilters(),
                         Scope.FacilityUpgrade => LegacyOpeningRegularSeasonValidation.ValidateFacilityUpgradeInHome(),
                         _ => ValidateMatchesAndSeason()
@@ -364,6 +366,7 @@ namespace ESportsClub.Editor
                     Scope.PracticeSettlement => "Original player career settlement Play Mode validation passed.",
                     Scope.OriginalFrontend => "Original startup, title settings and profile loading Play Mode validation passed.",
                     Scope.TransferScreens => "Original market interface Play Mode validation passed.",
+                    Scope.RenewalContracts => "Renewal contracts and lineup Play Mode validation passed.",
                     Scope.ListedTransferFilters => "MOBA and FPS listed transfer filters, purchase and reload Play Mode validation passed.",
                     _ => "Legacy league preview validation passed, including the BO1 match runner lifecycle."
                 });

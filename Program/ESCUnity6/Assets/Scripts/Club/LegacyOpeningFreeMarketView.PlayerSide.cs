@@ -1,6 +1,7 @@
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
+using static ESportsClub.Club.LegacyOpeningPlayerContractSheet;
 using Candidate = ESportsClub.Club.LegacyOpeningRecruitment.Candidate;
 using static ESportsClub.Club.LegacyTitleGameSettings;
 
@@ -30,7 +31,6 @@ namespace ESportsClub.Club
         {
             bool browsing = screen == shell;
             var draft = candidate.Player;
-            var identity = draft.PlayerIdentity;
             var report = league.Scouting.ProspectReport(candidate, date);
             var side = LegacyOpeningCareerMenu.Instantiate("UI/Club/player_side", screen,
                 "Player Contract Profile", font).transform;
@@ -39,39 +39,8 @@ namespace ESportsClub.Club
                 agentCard = side;
                 ((RectTransform)side).anchoredPosition += new Vector2(76, 8);
             }
-            ContractText(side, "Title/Text", identity.Nickname);
-            var sheet = (RectTransform)LegacyOpeningCareerMenu.Instantiate("UI/Club/player_information",
-                side, "Free Agent Information", font).transform;
-            sheet.anchorMin = sheet.anchorMax = new Vector2(.5f, .5f);
-            sheet.anchoredPosition = Vector2.zero;
-            var scroll = sheet.Find("Scroll View").GetComponent<ScrollRect>();
-            scroll.horizontal = false;
-            scroll.vertical = true;
-            scroll.movementType = ScrollRect.MovementType.Clamped;
-            var body = scroll.content;
-            if (body.TryGetComponent(out LayoutGroup group)) group.enabled = false;
-            if (body.TryGetComponent(out ContentSizeFitter fitter)) fitter.enabled = false;
-            foreach (Transform child in body)
-                child.gameObject.SetActive(false);
-
-            var person = body.Find("person");
-            LegacyOpeningContractPortrait.Show(person.Find("Image/Head"), identity);
-            LegacyRosterPortraits.ShowNationFlag(person.Find("nation/img_nation").GetComponent<Image>(), identity.Nation);
-            ContractText(person, "nation/img_nation/nationName", LegacyRegionLabels.Origin(
-                league.IdentityEditConfig.DisplayNation(identity.Nation, identity.Nation), identity.Nation, identity.Region));
-            ContractText(person, "name/name", identity.Name);
-            ContractText(person, "age/age", (date.Year - identity.BirthDate.Year).ToString());
-            ContractText(person, "age/birth", FormatDate(identity.BirthDate));
-            ContractText(person, "fans/value", Localize($"{draft.Fans:N0} 粉丝", $"{draft.Fans:N0} fans"));
-            ContractText(person, "competition/Name", Localize("自由选手", "Free agent"));
-            ContractText(person, "Position");
-            person.Find("Position/Position/Position2").gameObject.SetActive(false);
-            person.Find("Position/Position/Position3").gameObject.SetActive(false);
-            ContractText(person, "Position/Position/Position1/Text", Role(draft));
-            person.Find("start").gameObject.SetActive(false);
-            person.Find("editBtn").gameObject.SetActive(false);
-            person.Find("gameType").gameObject.SetActive(false);
-            Label("Contract Game", person, league.GameType.ToString(), 18, .755f, .45f, .99f, .77f, TextAnchor.MiddleCenter);
+            var body = PrepareProfile(side, font, league, date, draft, Role(draft),
+                Localize("自由选手", "Free agent"), out var scroll);
 
             var scout = body.Find("investigate/Investigate");
             ContractText(scout, "Text", Localize("了解程度", "Knowledge"));
@@ -82,7 +51,7 @@ namespace ESportsClub.Club
             progress.rectTransform.offsetMax = Vector2.zero;
             ContractText(scout, "ViewText", Localize("人际关系预测", "Team relationships"));
             var see = scout.Find("BtnView").GetComponent<Button>();
-            ConnectRelationships(browsing ? shell : (RectTransform)playerForm, font, league, draft,
+            ConnectRelationships(browsing ? shell : contractSheet.Form, font, league, draft,
                 league.RecruitedMemberId(candidate.Sequence), report, null, see);
             ContractText(scout, "BtnView/Text", report.CanViewRelations ? Localize("查看", "View") :
                 Localize("需了解 50%", "Need 50%"));
@@ -201,11 +170,7 @@ namespace ESportsClub.Club
                 LegacyOpeningCareerMenu.Bind(side, "Btn_Close", "Close Free Player Side", CloseAgentCard);
                 return;
             }
-            LegacyOpeningCareerMenu.Bind(side, "Btn_Close", "Hide Contract Profile", () => side.gameObject.SetActive(false));
-            var portrait = playerForm.Find("Player/head");
-            var restore = portrait.GetComponent<Button>();
-            restore.name = "Show Contract Profile";
-            restore.onClick.AddListener(() => side.gameObject.SetActive(true));
+            contractSheet.BindProfile(side);
         }
     }
 }

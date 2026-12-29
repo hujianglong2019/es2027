@@ -109,6 +109,127 @@ namespace ESportsClub.Club
             Debug.Log("Standalone consecutive cup claims passed: paid twice, 58000 cash and 20 points after reload.");
         }
 
+        private static LegacyOpeningLeague CreateRenewalClub(LegacyOpeningConfig config,
+            LegacyOpeningLeague.ClubIdentity club, out DateTime day)
+        {
+            for (int seed = 1729; seed < 1745; seed++)
+            {
+                var state = new LegacyOpeningLeague(config, club, gameSeed: seed, unitySeed: 1729);
+                state.SelectLeague(config.LeagueId);
+                state.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
+                state.ConfirmTeam();
+                DateTime start = state.OpeningDate;
+                if (!state.Scouting.TrySeek(0, start)) continue;
+                var due = start.AddDays(state.Scouting.SeekDays);
+                while (start < due)
+                {
+                    start = start.AddDays(1);
+                    state.AdvanceManagementDay(start);
+                }
+                var recruitment = state.Recruitment;
+                var initial = new LegacyOpeningRecruitment.Choice(3, 0, 0, 1, 1, false);
+                var basic = new LegacyOpeningRecruitment.Choice(0, 0, 0, 0, 0, false);
+                var candidate = recruitment.Market(start).FirstOrDefault(c =>
+                    !recruitment.Quote(c, start, basic).Accepted && recruitment.Quote(c, start, initial).Accepted);
+                if (candidate == null || !recruitment.TrySign(candidate, start, initial))
+                    continue;
+                var reserve = state.Reserves.Single();
+                day = reserve.Contract.RenewalWindowStart;
+                // Deliver the bids posted on the scout report day before jumping to the renewal window.
+                state.SettleDueAiReserveDeals(day);
+                var market = state.ContractMarket;
+                if (market.RenewalBlock(reserve, day).Length != 0 || market.PatienceRemaining(reserve, day) < 2)
+                    continue;
+                var improved = market.QuoteRenewal(reserve, day, new LegacyOpeningRecruitment.Choice(3, 0, 0, 1, 1, true), true);
+                var low = market.QuoteRenewal(reserve, day, new LegacyOpeningRecruitment.Choice(0, 0, 0, 0, 0, false), false);
+                if (improved.Accepted && improved.SigningFee > 0 && state.Recruitment.CanAfford(improved) && !low.Accepted)
+                    return state;
+            }
+            throw new InvalidOperationException("No negotiable reserve found.");
+        }
+
+        private IEnumerator InspectRenewalTerms(string phase, Action<string> press, Func<string, Button> button,
+            Action<bool, string> require, Func<string, IEnumerable> capture, Func<int, Dropdown> menu, Func<int, int, IEnumerable> set)
+        {
+            var reserve = league.Reserves.Single();
+            var day = home.CurrentDate;
+            long cash = league.Balance;
+            var market = league.ContractMarket;
+            int attempts = market.PatienceRemaining(reserve, day);
+            var previous = league.ContractAt(reserve, day);
+            foreach (string step in new[] { "Browse Rival Clubs", "Open Free Market", "Open Contract Renewals", "Next Expiring Contract" })
+            {
+                press(step);
+                yield return null;
+            }
+            foreach (var step in capture("Reserve")) yield return step;
+            press("Submit Renewal Offer");
+            foreach (var step in capture("Opened")) yield return step;
+            var claims = home.GetComponentsInChildren<RectTransform>()
+                .Where(r => r.name.StartsWith("Player Claim ")).ToArray();
+            for (int i = 0; i < claims.Length; i++)
+                for (int j = 0; j < i; j++)
+                    require(!RectTransformUtility.CalculateRelativeRectTransformBounds(claims[i].parent, claims[i])
+                        .Intersects(RectTransformUtility.CalculateRelativeRectTransformBounds(claims[i].parent, claims[j])),
+                        "Translated renewal requirements overlap.");
+            press("Renewal Player Ability");
+            foreach (var step in capture("Ability")) yield return step;
+            press("Renewal Player Overview");
+            yield return null;
+            press("Hide Contract Profile");
+            yield return null;
+            press("Show Contract Profile");
+            yield return null;
+            press("Toggle Player Claims");
+            yield return null;
+            var low = new LegacyOpeningRecruitment.Choice(0, 0, 0, 0, 0, false);
+            for (int i = 0; i < 7; i++)
+                foreach (var step in set(i, low.Option(i))) yield return step;
+            press("Send Player Terms");
+            foreach (var step in capture("Refused")) yield return step;
+            require(market.PatienceRemaining(reserve, day) == attempts - 1 && league.Balance == cash &&
+                !market.PendingContract(reserve, day).HasValue, "Renewal refusal must only use one attempt.");
+            press("Review Player Refusal");
+            foreach (var step in capture("Opinions")) yield return step;
+            press("Cancel Player Contract");
+            yield return null;
+            var rejected = recoverySave.Load().Restore().League;
+            var other = rejected.Reserves.Single();
+            require(rejected.ContractMarket.PatienceRemaining(other, day) == attempts - 1 &&
+                rejected.ContractMarket.LastRefusal(other, day).HasValue && rejected.Balance == cash,
+                "Recovery lost a renewal refusal.");
+            press("Submit Renewal Offer");
+            yield return null;
+            press("Toggle Player Claims");
+            yield return null;
+            require(Enumerable.Range(0, 7).All(i => menu(i).value == low.Option(i)), "Reopening lost the refused renewal.");
+            var improved = new LegacyOpeningRecruitment.Choice(3, 0, 0, 1, 1, true);
+            var quote = market.QuoteRenewal(reserve, day, improved, true);
+            for (int i = 0; i < 7; i++)
+                foreach (var step in set(i, improved.Option(i))) yield return step;
+            foreach (var step in capture("Terms")) yield return step;
+            press("Send Player Terms");
+            foreach (var step in capture("Accepted")) yield return step;
+            require(button("Confirm Player Terms")?.IsInteractable() == true && league.Balance == cash &&
+                !market.PendingContract(reserve, day).HasValue, "An accepted renewal needs a final signature.");
+            press("Confirm Player Terms");
+            foreach (var step in capture("Signed")) yield return step;
+            bool Valid(LegacyOpeningLeague state)
+            {
+                var player = state.Reserves.Single();
+                var active = state.ContractAt(player, day);
+                var deal = state.ContractMarket.PendingContract(player, day);
+                return player.Id == reserve.Id && state.Balance == cash - quote.SigningFee && deal.HasValue &&
+                    !active.IsStarting && active.EndDate == previous.EndDate && active.MonthlySalary == previous.MonthlySalary &&
+                    deal.Value.IsStarting && deal.Value.StartDate == quote.Terms.StartDate &&
+                    deal.Value.EndDate == quote.Terms.EndDate && deal.Value.MonthlySalary == quote.Terms.MonthlySalary &&
+                    deal.Value.MatchBonus == quote.Terms.MatchBonus && deal.Value.SeasonBonus == quote.Terms.SeasonBonus;
+            }
+            var (restored, savedDay) = recoverySave.Load().Restore();
+            require(savedDay == day && Valid(league) && Valid(restored),
+                "Renewal must retain the current bench and contract, charge once and save the next starter deal.");
+            Debug.Log($"Standalone renewal passed: {phase}, {reserve.Draft.PlayerIdentity.Nickname}, patience {attempts}, fee {quote.SigningFee}.");
+        }
         private IEnumerator InspectPlayerTerms(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
@@ -116,8 +237,6 @@ namespace ESportsClub.Club
             long cash = league.Balance;
             var day = home.CurrentDate;
             int roster = league.AllPlayerMembers.Count();
-            press("Toggle Scout Candidates");
-            yield return null;
             LegacyOpeningRecruitment.Candidate candidate = null;
             string nickname = "";
             Button OfferButton() => home.GetComponentsInChildren<Button>().Single(b =>
@@ -141,6 +260,14 @@ namespace ESportsClub.Club
                 require(field.value == value, $"Clause {index} should be at {value}.");
             }
 
+            if (phase is "PlayerRenew" or "FpsRenew")
+            {
+                var renewal = InspectRenewalTerms(phase, press, button, require, Capture, Menu, Set);
+                while (renewal.MoveNext()) yield return renewal.Current;
+                yield break;
+            }
+            press("Toggle Scout Candidates");
+            yield return null;
             var sizes = market.Rules.Choices;
             var options = new int[7];
             LegacyOpeningRecruitment.Choice? refused = null, accepted = null;
@@ -249,7 +376,7 @@ namespace ESportsClub.Club
         private IEnumerator InspectTransferMarket(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
-            var game = phase is "FpsMarket" or "FpsTerms" ? LegacyOpeningConfig.Game.FPS : LegacyOpeningConfig.Game.MOBA;
+            var game = phase is "FpsMarket" or "FpsTerms" or "FpsRenew" ? LegacyOpeningConfig.Game.FPS : LegacyOpeningConfig.Game.MOBA;
             var config = LegacyOpeningConfig.Load("CHN", game, 2, LegacyOpeningConfig.Finance.Normal);
             var club = new LegacyOpeningLeague.ClubIdentity("Season Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
             var source = new LegacyOpeningLeague(config, club, gameSeed: 1729, unitySeed: 1729);
@@ -259,6 +386,9 @@ namespace ESportsClub.Club
             string path = Path.Combine(Application.persistentDataPath, $"legacy-opening.{Guid.NewGuid():N}.json");
             bool testTerms = phase is "PlayerTerms" or "FpsTerms";
             var fixtureDay = source.OpeningDate;
+            bool renewal = phase is "PlayerRenew" or "FpsRenew";
+            if (renewal)
+                source = CreateRenewalClub(config, club, out fixtureDay);
             if (testTerms)
             {
                 require(source.Scouting.TrySeek(0, fixtureDay), "A starting analyst must be able to find free agents.");
@@ -300,6 +430,12 @@ namespace ESportsClub.Club
             yield return null;
             require(button("Close Scouting") == null && button("Browse Rival Clubs") != null,
                 "The scouting icon must enter the original free market directly.");
+            if (renewal)
+            {
+                var check = InspectPlayerTerms(phase, press, button, snapshot, require);
+                while (check.MoveNext()) yield return check.Current;
+                yield break;
+            }
             foreach (var step in Capture("Free")) yield return step;
             require(button("Market Scout Search") != null &&
                 home.GetComponentsInChildren<Button>().Count(b => b.name == "Free Agent") ==

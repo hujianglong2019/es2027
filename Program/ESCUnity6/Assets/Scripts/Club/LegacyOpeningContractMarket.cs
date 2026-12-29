@@ -682,14 +682,16 @@ namespace ESportsClub.Club
         internal int?[] KnownReactions(Member member, DateTime day, Choice choice) =>
             config.Contracts.FreeAgentOffers.KnownReactions(member.Draft, choice, RefusedTerms(member, day));
 
-        internal int PatienceRemaining(Member member, DateTime day)
+        internal int PatienceRemaining(Member member, DateTime day) =>
+            Math.Max(0, InitialPatience(member, day) - RenewalRefusals(member, day).Count());
+
+        internal int InitialPatience(Member member, DateTime day)
         {
-            int refused = RenewalRefusals(member, day).Count();
             // The original lifts a player-owned member's initial patience of one to two or three.
             int initial = member.Draft.Growth.Patience;
             if (initial == 1 && day.Date > league.OpeningDate)
                 initial = LegacyStarterRoster.Next(new Random(unchecked(gameSeed ^ member.Id)), 2, 4);
-            return Math.Max(0, initial - refused);
+            return initial;
         }
 
         internal string RenewalBlock(Member member, DateTime day) => RenewalBlock(member, day, restoring: false);

@@ -17,7 +17,7 @@ namespace ESportsClub.Editor
     {
         private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
-        internal static IEnumerator ValidateListedTransferFilters(bool screensOnly = false)
+        internal static IEnumerator ValidateListedTransferFilters(bool screensOnly = false, bool renewalsOnly = false)
         {
             var canvas = new GameObject("Listed transfer validation", typeof(Canvas), typeof(GraphicRaycaster)).GetComponent<Canvas>();
             const string key = "ESC2027.Language";
@@ -40,6 +40,15 @@ namespace ESportsClub.Editor
                     var home = Object.Instantiate(Resources.Load<LegacyOpeningHomeView>("UI/Club/game_main"), canvas.transform, false);
                     var config = LegacyOpeningConfig.Load("CHN", game, 2, LegacyOpeningConfig.Finance.Normal);
                     var club = new LegacyOpeningLeague.ClubIdentity("Market Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+                    if (renewalsOnly)
+                    {
+                        var renew = ValidateRenewalLineup(home, config, club);
+                        while (renew.MoveNext())
+                            yield return renew.Current;
+                        Object.DestroyImmediate(home.gameObject);
+                        yield return null;
+                        continue;
+                    }
                     if (screensOnly)
                     {
                         ValidateFreeAgentFilters(home, CreateClub(config, club, 1729));
@@ -83,7 +92,7 @@ namespace ESportsClub.Editor
                         yield return renewals.Current;
                     Object.DestroyImmediate(home.gameObject);
                 }
-                if (!screensOnly)
+                if (!screensOnly && !renewalsOnly)
                     Run(canvas);
             }
             finally
@@ -3469,7 +3478,8 @@ namespace ESportsClub.Editor
                 ButtonByName(home, "Close Contract Market").GetComponentInChildren<Text>().text == "返回邮箱",
                 "Resume the original renewal with the updated squad and mail destination.");
             Click(home, "Submit Renewal Offer");
-            Click(home, "Confirm Contract Transaction");
+            Click(home, "Send Player Terms");
+            Click(home, "Confirm Player Terms");
             Check(league.Balance == before - fee - renewalFee && Invoke(market, "PendingContract", requester, date) != null,
                 "The original terms survive the search and only the two confirmed fees are paid.");
         }
@@ -3503,6 +3513,8 @@ namespace ESportsClub.Editor
             int left = (int)Invoke(market, "PatienceRemaining", member, date);
             long cash = league.Balance;
             Click(home, "Submit Renewal Offer");
+            Click(home, "Send Player Terms");
+            Click(home, "Dismiss Player Contract");
             Check(ButtonByName(home, "Confirm Contract Transaction").IsInteractable(), "Prepare an accepted paid quote.");
             typeof(Member).GetField(nameof(Member.TeamClaims)).SetValue(member, new[] { 140003 });
             Invoke(model, "AdvanceThrough", date);
@@ -3703,7 +3715,8 @@ namespace ESportsClub.Editor
             Click(home, "Next Renewal Clause 4");
             Click(home, "Next Renewal Clause 5");
             Click(home, "Submit Renewal Offer");
-            Click(home, "Confirm Contract Transaction");
+            Click(home, "Send Player Terms");
+            Click(home, "Confirm Player Terms");
             Click(home, "Adjust Renewed Lineup");
             Click(home, "Renewal Swap 2");
             Check(league.Balance == balance - fee, "Only the confirmed renewal charges a signing fee.");
@@ -3923,6 +3936,8 @@ namespace ESportsClub.Editor
             string fee = Control<Text>(home, "Renewal Value 4").text;
             long before = league.Balance;
             Click(home, "Submit Renewal Offer");
+            Click(home, "Send Player Terms");
+            Click(home, "Dismiss Player Contract");
             Click(home, "Sort Squad Follow");
             Check(ButtonByName(home, "Contract Candidate") == FindRecruit(home, recruit) &&
                 Read(Read(home, "contractMarketView"), "member") == recruit &&
@@ -4290,8 +4305,9 @@ namespace ESportsClub.Editor
             Check(Control<Text>(home, "Contract Costs").text.Contains(due + Control<Text>(home, "Renewal Value 4").text),
                 "The renewal quote must show the same immediate charge as the signing fee clause.");
             Click(home, "Submit Renewal Offer");
-            var confirm = ButtonByName(home, "Confirm Contract Transaction");
-            Click(home, "Confirm Contract Transaction");
+            Click(home, "Send Player Terms");
+            var confirm = ButtonByName(home, "Confirm Player Terms");
+            Click(home, "Confirm Player Terms");
             long settled = league.Balance;
             confirm.onClick.Invoke();
             var next = (Terms)Invoke(market, "PendingContract", recruit, date);
@@ -4335,7 +4351,8 @@ namespace ESportsClub.Editor
             Click(home, "Next Renewal Clause 1");
             Click(home, "Next Renewal Clause 4");
             Click(home, "Submit Renewal Offer");
-            Click(home, "Confirm Contract Transaction");
+            Click(home, "Send Player Terms");
+            Click(home, "Confirm Player Terms");
             ButtonByName(home, "Confirm Contract Transaction").onClick.Invoke();
             Click(home, "Dismiss Contract Market");
             bool english = PlayerPrefs.GetInt("ESC2027.Language", 0) == 1;

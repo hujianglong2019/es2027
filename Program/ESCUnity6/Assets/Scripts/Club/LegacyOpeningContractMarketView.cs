@@ -174,7 +174,7 @@ namespace ESportsClub.Club
             startPurchase = Button("Choose Purchased Slot", body, "", ChoosePurchasedSlot, 0.44f, 0.415f, 0.975f, 0.50f);
             costs = Label("Contract Costs", body, "", 17, 0.44f, 0.265f, 0.975f, 0.39f);
             feedback = Label("Contract Status", body, "", 17, 0.44f, 0.055f, 0.975f, 0.18f);
-            offer = Button("Submit Renewal Offer", body, "提交续约报价", Submit, 0.44f, 0.18f, 0.68f, 0.255f);
+            offer = Button("Submit Renewal Offer", body, "续约谈判", OpenRenewalContract, 0.44f, 0.18f, 0.68f, 0.255f);
             reviewPurchase = Button("Review Transfer Terms", body, "", OpenTransferReview, .44f, .18f, .68f, .255f);
             confirm = Button("Confirm Contract Transaction", body, "确认", Confirm, 0.705f, 0.18f, 0.975f, 0.255f);
 
@@ -279,6 +279,7 @@ namespace ESportsClub.Club
 
         internal void Show(LegacyOpeningLeague state, DateTime today, bool renew)
         {
+            CloseRenewalContract();
             reactions.CloseRefusal();
             CloseTransferReview();
             CloseListedProfile();
@@ -423,6 +424,7 @@ namespace ESportsClub.Club
 
         internal void Close()
         {
+            CloseRenewalContract();
             reactions.CloseRefusal();
             CloseTransferReview();
             CloseLineupComparison();
@@ -1315,6 +1317,7 @@ namespace ESportsClub.Club
 
         private void Select(Member player, Listing row, Member signing = null)
         {
+            CloseRenewalContract();
             purchasedPlayer = signing;
             member = player;
             listing = row;
@@ -1869,6 +1872,7 @@ namespace ESportsClub.Club
                     $"\nPrimary role: {position} · Minimum stars: {progress.Stars} · Players: {progress.Have}/{progress.Required}");
             }
             bool canNegotiate = !viewingCurrent && pending == null && reason.Length == 0;
+            offer.GetComponentInChildren<Text>(true).text = Localize("续约谈判", "Negotiate renewal");
             offer.interactable = !accepted && canNegotiate;
             confirm.interactable = accepted && canNegotiate;
             if (reason.Length != 0)
@@ -1944,7 +1948,7 @@ namespace ESportsClub.Club
 
         private void Submit()
         {
-            if (member == null || !renewing || !offer.isActiveAndEnabled || !offer.IsInteractable())
+            if (member == null || !renewing || renewalSheet == null || member != renewalPlayer || !offer.interactable)
                 return;
             int before = league.ContractMarket.PatienceRemaining(member, date);
             accepted = league.ContractMarket.TryOfferRenewal(member, date, CurrentChoice(), starter);
@@ -1956,7 +1960,6 @@ namespace ESportsClub.Club
                 ? Localize("选手拒绝了报价，未扣费。本期协商机会已用完。", "Offer rejected. No fee charged. No offers left this window.")
                 : Localize("选手拒绝了报价，未扣费。可根据条款旁的表情调整报价。",
                     "Offer rejected. No fee charged. Use the faces beside the terms to revise your offer.");
-            reactions.ShowRefusal(root, offerControls, font, member.Draft.PlayerIdentity.Nickname, left);
             changed();
         }
 
