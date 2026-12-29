@@ -1,4 +1,12 @@
 # 12 月 29 日 Win64 阶段试玩
+## 20:31 版
+
+[直接启动](../Program/ESCUnity6/Builds/Preview-20261229-2031/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261229-2031/ESportsClub-Preview-20261229-2031-Win64.zip) · [验收证据](unity6-dec29-2031.sha256)
+
+- [直接进入自由活动](unity6-career-exploration.md)、[剧情旧档地点](unity6-career-scene-resume.md)、[研发和英雄池](unity6-career-research-pool.md)、[FPS 赛前](unity6-fps-match-day.md)及[杯赛赞助品牌](unity6-sponsor-brands.md)已包含在本版。常规包输入 `62685a69002fb542`，4176 项，ZIP 145,989,053 字节。解压至新目录后逐项核对 149 个文件，SHA-256 `5236ae7826395ac05f116f74319cbb2069a713928ab35c73da3aa2ea885fae8c`。
+- 20:41 独立测试包 `91a497f2a6d30ac7` 与常规包对照源清单。仅有两项编辑器测试和两个仅供检查的 Preview 脚本不同，提交 `f66772f`。第一次脚本沿用旧入口，无法完成转会或晚间休息。补上对手俱乐部、页面加载和跨时段点击后全程重跑。清单包含常规包与两次隔离构建、Review-29-2041 的 15 条通过记录和截图。失败运行未收入通过清单。
+- 1280×720，15 个全新或重启进程，共 596 次点击、71 张图。英语经理赞助、球队、转会和助理建议，中文 FPS 的 Train V3 40–36、4973 tick 及 Mirage V4 16–13、1681 tick。故事从 6 月 11 日晚间进入次日采访，复读、发薪、直播、败局、重试、冠军、退回、建新角色、重读和退出均通过。
+- 重点实屏复核发现英雄经验、职员合同、考察窗口标题等缺字线索，需另行修正。常规发行目录未启动，未将隔离档写进用户档。B6、F2 这些操作的通过记录不覆盖所有待验分支、听感和全 UI，未打试玩标签。
 ## 19:11 版
 
 [直接启动](../Program/ESCUnity6/Builds/Preview-20261229-1911/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261229-1911/ESportsClub-Preview-20261229-1911-Win64.zip) · [验收证据](unity6-dec29-1911.sha256)
