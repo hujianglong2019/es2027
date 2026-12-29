@@ -77,8 +77,7 @@ namespace ESportsClub.Editor
                                     InvokeRegionalCup(ReadRegionalCup(league, "MatchMail"), "RecordResult", fixture);
                             }
                             else
-                                Require(league.TryRecordFpsMatch(fixture, 17729, win ? 16 : 10, win ? 10 : 16),
-                                    $"Could not record {game} fixture on {day:yyyy-MM-dd}.");
+                                PlayLongRunFpsFixture(league, fixture, win);
                             if (!fixture.IsFriendly && (game == Game.FPS || league.GetMobaResult(fixture) != null))
                                 played++;
                         }
@@ -153,6 +152,27 @@ namespace ESportsClub.Editor
             var matchMail = ReadRegionalCup(league, "MatchMail");
             foreach (var receipt in RegionalCupItems(InvokeRegionalCup(matchMail, "Visible", day)))
                 InvokeRegionalCup(matchMail, "TryAcknowledgeOn", receipt, day);
+        }
+
+        private static void PlayLongRunFpsFixture(LegacyOpeningLeague league, LegacyOpeningLeague.PlayerFixture fixture, bool win)
+        {
+            // A best-of-three must commit its maps first. Use a split start to exercise the
+            // decider while keeping one result per fixture in the annual reconciliation.
+            int[] maps = fixture.BestOf == 3 ? new[] { 4, 2, 1 } : new[] { 4 };
+            string context = $"FPS {fixture.Date:yyyy-MM-dd} BO{fixture.BestOf}";
+            Require(fixture.BestOf == maps.Length && (bool)InvokeRegionalCup(league, "TrySetFpsSeriesMaps", fixture, maps),
+                $"Could not confirm maps for {context}.");
+            for (int index = 0; index < maps.Length; index++)
+            {
+                bool mapWin = index == 1 ? !win : win;
+                Require((int?)InvokeRegionalCup(league, "NextFpsSeriesMap", fixture) == maps[index] &&
+                    league.TryRecordFpsMatch(fixture, 17729 + index, mapWin ? 16 : 10, mapWin ? 10 : 16, maps[index]),
+                    $"Could not record map {index + 1} of {context}.");
+                var settled = league.GetFpsMatchResult(fixture);
+                Require(index + 1 == maps.Length
+                    ? settled != null && (settled.WinnerTeamId == fixture.Team1Id) == win
+                    : settled == null, $"Incorrect series settlement after map {index + 1} of {context}.");
+            }
         }
 
         private static void CompleteRegistration(LegacyOpeningLeague league, DateTime day)

@@ -111,7 +111,7 @@ namespace ESportsClub.Editor
             {
                 var viewType = typeof(LegacyOpeningLeague).Assembly.GetType("ESportsClub.Club.LegacyOpeningScheduleView", true);
                 var view = Activator.CreateInstance(viewType, BindingFlags.Instance | BindingFlags.NonPublic, null,
-                    new object[] { root.transform, Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"), null, null, null }, null);
+                    new object[] { root.transform, Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"), null, null, null, null }, null);
                 InvokeRetirement(view, "Show", league, day);
                 var summary = root.GetComponentsInChildren<Text>().SingleOrDefault(label => label.name == "Regular Season Result");
                 if (summary != null)

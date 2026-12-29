@@ -15,8 +15,10 @@ namespace ESportsClub.Editor
         private static string directory;
         private static readonly string[] Teams = { "CrazyPink", "KingBilil", "ACGame", "IBOX", "LG" };
         private static readonly int[] ReleaseBans = { 8, 12, 9 };
+        // The fixed route uses the released 30-point nap and roster limits. Keep the original
+        // draws, draft choices, training targets and finish checks when comparing results.
         private static readonly (string Team, int Trial, int Seed, int Tick, int Target, int DaysOff) ReleaseApril =
-            ("CrazyPink", 2, 1720500717, 604, 0, 0);
+            ("CrazyPink", 2, 1720500717, 542, 0, 0);
 
         internal static void Capture(string key, string path)
         {
@@ -230,10 +232,10 @@ namespace ESportsClub.Editor
                 foreach (var (team, trial, seed, tick, target, daysOff) in new[]
                 {
                     ReleaseApril,
-                    ("KingBilil", 2, 237274705, 760, 2250, 0),
+                    ("KingBilil", 2, 237274705, 686, 2250, 0),
                     ("ACGame", 1, 138080317, 879, 2500, 0),
                     ("IBOX", 2, 1621695414, 606, 2750, 0),
-                    ("LG", 2, 1744128715, 662, 2750, 3)
+                    ("LG", 2, 1744128715, 872, 2750, 3)
                 })
                 {
                     string input = Train(winner, team, true, research: true, rest: true, daysOff: daysOff, ladderTarget: target);
