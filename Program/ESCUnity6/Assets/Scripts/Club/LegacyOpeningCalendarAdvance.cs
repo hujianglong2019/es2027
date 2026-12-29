@@ -176,7 +176,9 @@ namespace ESportsClub.Club
 
         internal bool Ready()
         {
-            elapsed += Mathf.Min(.05f, Time.unscaledDeltaTime);
+            // A paused editor or the first frame after a scene load may have a zero frame delta.
+            float delta = Time.unscaledDeltaTime;
+            elapsed += Mathf.Min(.05f, delta > 0 ? delta : Time.fixedUnscaledDeltaTime);
             Animate();
             if (!PauseRequested && elapsed < DaySeconds)
                 return false;

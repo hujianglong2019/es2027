@@ -433,13 +433,12 @@ namespace ESportsClub.Club
                 continueButton.interactable = true;
                 return;
             }
-            calendarAdvance = new LegacyOpeningCalendarAdvance(transform.parent, funds.font, league);
             advancing = StartCoroutine(AdvanceToMatchDay(target));
         }
 
         private IEnumerator AdvanceToMatchDay(DateTime matchDay)
         {
-            var strip = calendarAdvance;
+            var strip = calendarAdvance = new LegacyOpeningCalendarAdvance(transform.parent, funds.font, league);
             while (currentDate < matchDay)
             {
                 strip.BeginDay(currentDate.AddDays(1));
