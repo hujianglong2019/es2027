@@ -1985,3 +1985,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ### L053　考察与合同地区
 
 英文 United Arab Emirates · Dubai 在签后侧栏碰到俱乐部图标。地区文字改为在国旗和队徽之间换行，必要时缩小，底下保留年龄和出生日期。复看英文 720p 签后画面与对手地区，简英 720p、1080p 均走过市场、签约和续约。相关画面见[14:11 证据](unity6-dec29-1411.sha256)。
+
+### L054　交流与合作集训
+
+外交 / Club relations 仅用于列表，进入单项后分为合作集训 / Joint training、商谈详情 / Trade details。沿用上次方案 / Use last plan 只复用目标，不改变所选天数。表明跳过忙碌和耐力不足的球员，剩余 1 天使用单数。商谈分开显示双方付出，接收人列表改回实际位置。复查简英双尺寸筛选、练习卡片、资源接收人、接受及拒绝回执，见[交流专项](unity6-club-communication.md)。
