@@ -521,6 +521,7 @@ namespace ESportsClub.Editor
             packedMail.GetComponentsInChildren<Button>().Single(button => button.name == "emailItem" &&
                 button.transform.Find("title").GetComponent<Text>().text == "地图理解研发完成").onClick.Invoke();
             Click("View FPS Research From Mail");
+            Click("Inspect FPS Project 1");
             Require(CareerButton(home, "Claim FPS Map Research").GetComponentInChildren<Text>().text == "腾出容量",
                 "A full map inventory must lead to an actionable replacement.");
             Click("Discard FPS Map Research");
@@ -544,6 +545,7 @@ namespace ESportsClub.Editor
                 !(bool)InvokeRegionalCup(ReadRegionalCup(packedLeague, "FpsResearch"), "TryClaim", 1),
                 "A replacement must only spend the chosen map and credit the correct player once after reload.");
             Click("Close FPS Map Research");
+            Click("Close Mailbox");
             var (discardLeague, _) = Reload(league, due);
             InvokeRegionalCup(home, "Show", discardLeague, due);
             OpenResearch();

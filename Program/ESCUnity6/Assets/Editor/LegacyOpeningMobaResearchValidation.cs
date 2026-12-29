@@ -324,6 +324,7 @@ namespace ESportsClub.Editor
                 Field<UnityEngine.UI.Dropdown>(mailbox, "category").value = playerCategory;
                 yield return null;
                 Click("View MOBA Research From Mail");
+                Click("Review Research Project " + Read<int>(project, "Id"));
                 string ResearchText(string name) => home.GetComponentsInChildren<UnityEngine.UI.Text>()
                     .Single(item => item.name == name).text;
                 var settings = typeof(LegacyOpeningLeague).Assembly.GetType("ESportsClub.Club.LegacyTitleGameSettings");
@@ -345,6 +346,7 @@ namespace ESportsClub.Editor
                     !home.GetComponentsInChildren<UnityEngine.UI.Button>().Any(item => item.name == "Equip Research Skill"),
                     "The mail opens its completed project and learning clears the date gate.");
                 Click("Close MOBA Research");
+                Click("Close Mailbox");
                 Debug.Log("Original MOBA research Home and completion mail UI passed.");
             }
             finally

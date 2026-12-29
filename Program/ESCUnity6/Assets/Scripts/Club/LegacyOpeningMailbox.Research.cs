@@ -93,10 +93,12 @@ namespace ESportsClub.Club
                 fpsResult.gameObject.SetActive(false);
             bool fps = league.GameType == LegacyOpeningConfig.Game.FPS;
             bool ready, replace;
+            int memberId;
             string blocker;
             if (fps)
             {
                 var project = league.FpsResearch.Find(id);
+                memberId = project.memberId;
                 ready = project.state == Fps.State.Ready;
                 replace = league.FpsResearch.CanMakeRoom(project);
                 blocker = ready ? league.FpsResearch.ClaimBlocker(project) : "";
@@ -105,12 +107,14 @@ namespace ESportsClub.Club
             else
             {
                 var project = league.MobaResearch.Projects.Single(p => p.Id == id);
+                memberId = project.MemberId;
                 ready = project.Status == Moba.State.Ready;
                 replace = league.MobaResearch.CanMakeRoom(project);
                 blocker = ready ? league.MobaResearch.LearnBlocker(id) : "";
                 RenderMobaResult(ResearchContent(ref mobaResult, "moba"), project, blocker);
             }
             bool action = ready && (blocker.Length == 0 || replace);
+            viewProject.interactable = league.AllPlayerMembers.Any(member => member.Id == memberId);
             viewProject.name = fps ? "View FPS Research From Mail" : "View MOBA Research From Mail";
             ((RectTransform)viewProject.transform).anchoredPosition = new Vector2(action ? -178 : -5, 0);
             ResearchLabel(viewProject.GetComponentInChildren<Text>(true), Localize("查看研发", "Research"));

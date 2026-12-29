@@ -137,10 +137,9 @@ namespace ESportsClub.Club
             confirmingForget = false;
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);
-            if (project == null)
-                ShowOverview();
-            else
-                ShowDetail();
+            if (project != null)
+                viewingSkills = project.IsSkill;
+            ShowOverviewFor(project?.id);
         }
 
         internal void Close()

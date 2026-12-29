@@ -927,7 +927,7 @@ namespace ESportsClub.Club
                 mailbox.SocialOfferRequested += id => OpenCommunication(id);
                 mailbox.ScoutReportRequested += OpenScoutReportFromMail;
                 mailbox.ResearchArt = draftBoardPrefab;
-                mailbox.SocialResearchRequested += id => OpenPlayerResearch(id);
+                mailbox.SocialResearchRequested += OpenResearchFromMail;
                 mailbox.ResearchSpaceRequested += OpenResearchRemoval;
                 mailbox.WinterMarketRequested += OpenWinterMarket;
                 mailbox.FacilityReportRead += () =>

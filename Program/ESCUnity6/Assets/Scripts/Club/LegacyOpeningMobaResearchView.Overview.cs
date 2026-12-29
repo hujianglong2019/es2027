@@ -126,7 +126,9 @@ namespace ESportsClub.Club
             guide.Show();
         }
 
-        private void ShowOverview()
+        private void ShowOverview() => ShowOverviewFor(null);
+
+        private void ShowOverviewFor(int? focus)
         {
             members = league.AllPlayerMembers.ToArray();
             memberIndex = Math.Clamp(memberIndex, 0, Math.Max(0, members.Length - 1));
@@ -163,7 +165,7 @@ namespace ESportsClub.Club
             ranking = -1;
             ShowRanking();
             RenderLeagueSkills();
-            RenderProjects();
+            RenderProjects(focus);
             var template = development.Find("Detail/PanelPlayer/Item");
             while (portraits.Count < members.Length)
             {
@@ -310,7 +312,7 @@ namespace ESportsClub.Club
             item.Find("Hint").gameObject.SetActive(false);
         }
 
-        private void RenderProjects()
+        private void RenderProjects(int? focus)
         {
             var active = league.MobaResearch.Projects.Where(project => project.Status is State.Running or State.Ready &&
                 members.Any(player => player.Id == project.MemberId)).OrderBy(project => project.DueOn).ToArray();
@@ -359,7 +361,8 @@ namespace ESportsClub.Club
             ((RectTransform)blank).anchoredPosition = new Vector2(6.5f, -184 * active.Length);
             SetHeight(ongoing.content, (active.Length + 1) * 184);
             ongoing.StopMovement();
-            ongoing.verticalNormalizedPosition = 1;
+            int target = focus.HasValue ? Array.FindIndex(active, project => project.Id == focus.Value) : -1;
+            ongoing.verticalNormalizedPosition = target <= 0 ? 1 : 1f - (float)target / (active.Length - 1);
         }
 
         private Sprite TargetIcon(int id) => id < 0 ? assets.SkillClassIcon(RoleKeys[-id])

@@ -123,6 +123,20 @@ namespace ESportsClub.Club
             }
             bool Pending(int id) => fps ? league.FpsResearch.Find(id).state == Fps.State.Ready
                 : league.MobaResearch.Projects[id - 1].Status == Moba.State.Ready;
+            IEnumerable InspectOwner(int id, bool pending)
+            {
+                int owner = fps ? league.FpsResearch.Find(id).memberId : league.MobaResearch.Projects[id - 1].MemberId;
+                int index = Array.FindIndex(league.AllPlayerMembers.ToArray(), m => m.Id == owner);
+                var face = button((fps ? "FPS Research Player " : "Skill Player ") + index);
+                var row = button((fps ? "Inspect FPS Project " : "Review Research Project ") + id);
+                require(button("Close Mailbox") == null && face != null && face.transform.Find("Image").gameObject.activeInHierarchy &&
+                    (row != null) == pending, "Focus the report owner in the original research window.");
+                foreach (var step in Capture((pending ? "Pending" : "Overview") + id)) yield return step;
+                press(fps ? "Leave FPS Research" : "Close MOBA Research");
+                yield return null;
+                require(button("Close Mailbox") != null && mail.ResultRow(fps, id).gameObject.activeInHierarchy &&
+                    Pending(id) == pending, "Restore the mailbox without changing the reward.");
+            }
             for (int id = 1; id <= 3; id++)
             {
                 var row = mail.ResultRow(fps, id);
@@ -148,6 +162,14 @@ namespace ESportsClub.Club
                 scroll.verticalNormalizedPosition = 0;
                 foreach (var step in Capture("Materials" + id)) yield return step;
                 require(Pending(id), "Viewing a letter cannot collect a result.");
+                if (id == 2)
+                {
+                    press(review);
+                    yield return null;
+                    foreach (var step in InspectOwner(id, true)) yield return step;
+                    require(paper.gameObject.activeInHierarchy && button("Make Room From Research Mail") != null,
+                        "Reopen the same pending report.");
+                }
                 if (id == 1 || !fps && id == 3)
                     press("Acknowledge Social Mail");
                 else
@@ -174,6 +196,11 @@ namespace ESportsClub.Club
                 require(!Pending(id) && button("Make Room From Research Mail") == null &&
                     button("Acknowledge Social Mail") == null && button(review) != null && paper.gameObject.activeInHierarchy,
                     "Claim once and return to the same result letter.");
+                press(review);
+                yield return null;
+                foreach (var step in InspectOwner(id, false)) yield return step;
+                require(paper.gameObject.activeInHierarchy && button(review) != null,
+                    "Reopen the collected report.");
             }
             var reload = recoverySave.Load().Restore().League;
             if (fps)

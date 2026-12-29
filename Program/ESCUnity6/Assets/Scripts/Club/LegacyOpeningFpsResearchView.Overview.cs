@@ -106,7 +106,9 @@ namespace ESportsClub.Club
             ShowDetail();
         }
 
-        private void ShowOverview()
+        private void ShowOverview() => ShowOverviewFor(null);
+
+        private void ShowOverviewFor(int? focus)
         {
             center.gameObject.SetActive(false);
             root.GetComponent<Image>().color = Color.clear;
@@ -147,8 +149,10 @@ namespace ESportsClub.Club
                 DrawPlayer(item.Find("Member"), roster[i]);
             }
             SetHeight(portraitList.content, 104 * roster.Length);
+            portraitList.StopMovement();
+            portraitList.verticalNormalizedPosition = roster.Length <= 5 ? 1 : 1 - Mathf.Clamp01(memberIndex / (roster.Length - 4.9f));
             ShowProficiency();
-            RenderProjects();
+            RenderProjects(focus);
             SelectPlayer(memberIndex);
         }
 
@@ -324,7 +328,7 @@ namespace ESportsClub.Club
 
         private readonly List<RectTransform> projectCards = new();
 
-        private void RenderProjects()
+        private void RenderProjects(int? focus)
         {
             var roster = league.AllPlayerMembers.ToDictionary(member => member.Id);
             var projects = Model.CurrentProjects.Where(p => roster.ContainsKey(p.memberId)).OrderBy(p => p.DueOn).ToArray();
@@ -371,7 +375,9 @@ namespace ESportsClub.Club
             projectTemplate.SetAsLastSibling();
             ((RectTransform)projectTemplate).anchoredPosition = new Vector2(0, -165 * projects.Length);
             SetHeight(timeline.content, 165 * (projects.Length + 1));
-            timeline.verticalNormalizedPosition = 1;
+            timeline.StopMovement();
+            int target = focus.HasValue ? Array.FindIndex(projects, project => project.id == focus.Value) : -1;
+            timeline.verticalNormalizedPosition = target <= 0 ? 1 : 1f - (float)target / (projects.Length - 1);
         }
     }
 }

@@ -10,6 +10,14 @@
 
         private void OpenMobaResearch() => OpenMobaResearch(null);
 
+        private void OpenResearchFromMail(int id)
+        {
+            if (advancing != null || DraftOpen || FpsPanelOpen || ResearchOpen)
+                return;
+            OpenPlayerResearch(id);
+            returnToResearchLetter = ResearchOpen;
+        }
+
         private void OpenResearchRemoval(int id)
         {
             if (advancing != null || DraftOpen || FpsPanelOpen || ResearchOpen)

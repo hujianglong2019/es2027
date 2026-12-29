@@ -203,19 +203,13 @@ namespace ESportsClub.Club
             coachId = null;
             typeIndex = selectedSkill = -1;
             level = 1;
-            showingResults = projectId.HasValue;
+            showingResults = false;
             ResetConfirmation();
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);
             if (root.rect.width > 0 && root.rect.height > 0)
                 panel.localScale = Vector3.one * Mathf.Min(1, root.rect.width / 1110f, root.rect.height / 890f);
-            if (projectId.HasValue && members.Length > 0)
-            {
-                SetValue(Caption(viewsButton), Localize("技巧总览", "Skill overview"));
-                Review(true, project: result);
-            }
-            else
-                ShowOverview();
+            ShowOverviewFor(result?.Id);
         }
 
         internal void FocusPlayer(int memberId, int heroId, int stars)
