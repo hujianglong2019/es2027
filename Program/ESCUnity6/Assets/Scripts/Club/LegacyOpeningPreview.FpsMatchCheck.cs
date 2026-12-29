@@ -265,11 +265,13 @@ namespace ESportsClub.Club
             require(shop != null && shop.gameObject.activeInHierarchy && !speed.IsInteractable() &&
                 !call.transform.Find("Text").GetComponent<Text>().text.Contains(LegacyTitleGameSettings.Localize("已预约", "queued")),
                 "A confirmed reservation must open the shop once the first round settles.");
+            foreach (var step in InspectEquipmentShop(shop, Capture, require)) yield return step;
             ClickStandalone(shop.Find("Panel/Back to tactics").GetComponent<Button>());
             foreach (var step in Capture("Settled")) yield return step;
             tacticsPanel = live.Find("FPS Round Tactics");
             require(tacticsPanel.gameObject.activeInHierarchy && !tacticsPanel.Find("BuyTendency_Setting/HalfForceBuy")
                 .GetComponent<Button>().interactable, "Keep the pending economy order on return from the shop.");
+            foreach (var step in ConfirmEquipmentOrder(live, tacticsPanel, Capture, require)) yield return step;
             Debug.Log($"Standalone FPS fixture passed: {day:yyyy-MM-dd}, {banned} banned, veto resumed after {turns}, {map.Name} live.");
         }
     }

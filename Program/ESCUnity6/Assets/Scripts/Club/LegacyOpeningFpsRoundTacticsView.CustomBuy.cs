@@ -85,6 +85,21 @@ namespace ESportsClub.Club
     internal sealed class LegacyOpeningFpsBuyWeaponView
     {
         private static readonly string[] StoreCategories = { "Sniper", "Rifle", "SMG", "Pistol", "ShotGun", "LMG", "Item", "Grenade" };
+        // CSUIBuyWeapon enumerates CSWeapon.GetAllWeaponData, not numeric weapon IDs.
+        // Keep this display order out of simulation and inventory serialization.
+        private static readonly int[] StoreOrder =
+        {
+            103, 102, 101, 104, 202, 206, 204, 203, 201, 205,
+            303, 304, 306, 305, 301, 302, 402, 407, 401, 408, 409, 404, 406, 410, 405, 403,
+            504, 502, 501, 503, 602, 601, 1003, 1001, 1002, 10002, 10003, 10001
+        };
+
+        private static int StorePosition(LegacyFpsEquipmentItem item)
+        {
+            int index = Array.IndexOf(StoreOrder, item.id);
+            return index >= 0 ? index : StoreOrder.Length;
+        }
+
         private readonly string[] storeLabels = English
             ? new[] { "Snipers", "Rifles", "SMGs", "Pistols", "Shotguns", "Machine guns", "Gear", "Utility" }
             : new[] { "狙击枪", "步枪", "冲锋枪", "手枪", "霰弹枪", "机枪", "装备", "投掷物" };
@@ -232,7 +247,7 @@ namespace ESportsClub.Club
             }
             inventoryTabs[0] = Bind(inventory, "Toggles/TogglePrimary", Localize("主武器", "Primary"), () => SelectCategory(0));
             inventoryTabs[1] = Bind(inventory, "Toggles/ToggleSecondary", Localize("副武器", "Secondary"), () => SelectCategory(1));
-            inventoryTabs[2] = Bind(inventory, "Toggles/ToggleItem", Localize("装备", "Gear"), () => SelectCategory(2));
+            inventoryTabs[2] = Bind(inventory, "Toggles/ToggleItem", Localize("投掷物与工具", "Grenades & kit"), () => SelectCategory(2));
             if (previousBuy != null)
                 OrderButton(panel, "Previous purchases", Localize("上局采购", "Last round's orders"),
                     .778f, .587f, .973f, .631f, ReviewPrevious);
@@ -1274,18 +1289,27 @@ namespace ESportsClub.Club
             int balance = draft.Wallets[buyer].Money;
             int start = draft.StartingMoney(buyer);
             var budget = LegacyOpeningFpsPresentation.Label(store, "Title");
-            budget.supportRichText = false;
+            budget.supportRichText = true;
             budget.resizeTextForBestFit = true;
             budget.resizeTextMinSize = 14;
             budget.resizeTextMaxSize = 22;
+            // Only the amounts carry markup. Nicknames can contain custom angle brackets.
+            string buyerLabel = names[buyer]?.Replace('<', '＜').Replace('>', '＞');
+            string funds = $"<color=#FDCE39>${start}</color>";
+            string spent = $"<color=#E96667>${start - balance}</color>";
+            string left = $"<color=#91C76B>${balance}</color>";
             budget.text = Localize(
-                $"{names[buyer]}    预算 ${start}    花费 ${start - balance}    余额 ${balance}",
-                $"{names[buyer]}    Budget ${start}    Spent ${start - balance}    Left ${balance}");
-            var items = LegacyFpsEquipmentDraft.Store.Where(item => item.category == StoreCategories[storeCategory] && item.CanBuy(draft.Defense)).ToArray();
+                $"{buyerLabel}    预算 {funds}    花费 {spent}    余额 {left}",
+                $"{buyerLabel}    Budget {funds}    Spent {spent}    Left {left}");
+            var items = LegacyFpsEquipmentDraft.Store
+                .Where(item => item.category == StoreCategories[storeCategory] && item.CanBuy(draft.Defense))
+                .OrderBy(StorePosition).ToArray();
             if (items.Any(item => item.IsArmor && draft.CanEquipArmor(item, buyer) && draft.StorePrice(item, buyer) > balance))
                 budget.text += Localize("    买不起护甲？点护甲查看哪笔订单可换人付", "    Short on armor funds? Click armor to see who can cover another order.");
-            else if (items.Any(item => !item.IsArmor))
-                budget.text += Localize("    右键代购（护甲除外）", "    Right-click for team purchase (except armor)");
+            else if (items.Any(item => item.IsArmor))
+                budget.text += Localize("    护甲仅限自购，其余装备可拖给队友", "    Buy your own armor. Drag other items to teammates.");
+            else
+                budget.text += Localize("    点击自购，拖给队友，右键代购", "    Click to buy, drag to give, right-click for team purchase.");
             PrepareRows(store, items.Length);
             for (int i = 0; i < items.Length; i++)
             {
@@ -1295,9 +1319,12 @@ namespace ESportsClub.Club
                 ShowListItem(row, item);
                 var price = LegacyOpeningFpsPresentation.Label(row, "Text");
                 int cost = draft.StorePrice(item, buyer);
-                row.GetComponent<Image>().color = balance >= cost ? LegacyOpeningFpsRoundTacticsView.RowNormal : Unaffordable;
-                price.text = $"${cost}";
-                price.color = balance >= cost ? Color.white : new Color32(233, 102, 103, 255);
+                bool equipped = item.IsArmor && !draft.CanEquipArmor(item, buyer);
+                row.GetComponent<Image>().color = equipped || balance >= cost
+                    ? LegacyOpeningFpsRoundTacticsView.RowNormal : Unaffordable;
+                price.text = equipped ? Localize("已穿戴", "Equipped") : $"${cost}";
+                price.color = equipped ? new Color32(145, 199, 107, 255) :
+                    balance >= cost ? new Color32(253, 206, 57, 255) : new Color32(233, 102, 103, 255);
                 BindItem(row, item.id, slot => draft.TryBuy(item.id, buyer, slot), ItemSource.Store);
             }
         }
@@ -1534,7 +1561,9 @@ namespace ESportsClub.Club
             trigger.enabled = true;
             var item = LegacyFpsEquipmentDraft.Item(itemId);
             var listIcon = origin == ItemSource.Equipment ? null : source.Find("Image").GetComponent<Image>();
-            int Shortfall() => origin == ItemSource.Store ? draft.StorePrice(item, buyer) - draft.Wallets[buyer].Money : 0;
+            bool AlreadyEquipped() => origin == ItemSource.Store && item.IsArmor && !draft.CanEquipArmor(item, buyer);
+            int Shortfall() => origin == ItemSource.Store && !AlreadyEquipped()
+                ? draft.StorePrice(item, buyer) - draft.Wallets[buyer].Money : 0;
             var background = origin == ItemSource.Equipment ? source.Find("Bg").GetComponent<Image>() : null;
             if (background != null)
             {
@@ -1595,7 +1624,9 @@ namespace ESportsClub.Club
                         ? Localize("松开移回库存 · 仍计费", "Release to unassign · You still pay for this item")
                         : Localize("松开移回库存", "Release to unassign");
                 else if (target is int slot && slot != wearer)
-                    title.text = Localize($"目标 · {names[slot]}", $"Target · {names[slot]}");
+                    title.text = item.IsArmor && slot != buyer
+                        ? Localize("护甲只能为自己购买", "Armor must be bought by the wearer.")
+                        : Localize($"目标 · {names[slot]}", $"Target · {names[slot]}");
                 else
                     title.text = origin == ItemSource.Equipment
                         ? Localize("拖给队友，或拖到下方列表移回库存", "Drag to a teammate or to the list below to unassign")
@@ -1615,7 +1646,7 @@ namespace ESportsClub.Club
                 }
                 if (origin == ItemSource.Store && item.IsArmor && target != buyer)
                     title.text = Localize("护甲只能为自己购买", "Armor must be bought by the wearer.");
-                else if (origin == ItemSource.Store && draft.StorePrice(item, buyer) > draft.Wallets[buyer].Money)
+                else if (Shortfall() > 0)
                     title.text = Localize("付款人余额不足", "The buyer has insufficient funds.");
                 else if (item.IsArmor)
                     title.text = Localize("已有同级或更好的满值护甲", "Already wearing full armor of this tier or better.");
@@ -1663,6 +1694,11 @@ namespace ESportsClub.Club
             {
                 if (pointer.dragging)
                     return;
+                if (AlreadyEquipped())
+                {
+                    title.text = Localize("已有同级或更好的满值护甲", "Already wearing full armor of this tier or better.");
+                    return;
+                }
                 if (pointer.button == PointerEventData.InputButton.Right)
                 {
                     if (origin == ItemSource.Store)
