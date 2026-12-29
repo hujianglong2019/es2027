@@ -70,6 +70,7 @@ namespace ESportsClub.Club
         private string ContinueCaption => LegacyTitleGameSettings.Localize(continueText, "Continue");
         private static string DraftCaption => LegacyTitleGameSettings.Localize("返回选禁", "Back to draft");
         internal event Action<DateTime> CheckpointChanged;
+        internal event Action ManagerMatchCompleted;
         internal event Action<DateTime, DateTime> CalendarDayAdvanced;
         public bool IsMobaMatchRunning => matchRun != null;
         internal DateTime CurrentDate => currentDate;
@@ -613,6 +614,8 @@ namespace ESportsClub.Club
             var game = league.GetLatestMobaGame(input.Fixture);
             if (mobaPlayback?.Recording is { } replay && replay.MatchesResult(game))
                 game.Replay = replay;
+            if (league.GetMobaResult(input.Fixture) != null)
+                ManagerMatchCompleted?.Invoke();
             league.MatchMail.RecordResult(input.Fixture);
             CommitLiveMobaTactics();
             CloseDraft();

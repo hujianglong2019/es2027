@@ -185,7 +185,7 @@ namespace ESportsClub.Club
             playerCareer?.AdvancePracticeMatch(Time.unscaledDeltaTime);
             if (playerCareer != null && Input.GetKeyDown(KeyCode.Return))
                 playerCareer.ConfirmPreparationFromKeyboard();
-            if (playerCareer != null && Input.GetKeyDown(KeyCode.Escape))
+            if (!loadingProfile && playerCareer != null && Input.GetKeyDown(KeyCode.Escape))
                 playerCareer.ExitPracticeMatch();
         }
 
@@ -232,7 +232,7 @@ namespace ESportsClub.Club
         {
             try
             {
-                return careerLibrary.Entries().Any(item => item.Available);
+                return careerLibrary.CanStartStory();
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
@@ -613,6 +613,8 @@ namespace ESportsClub.Club
             RefreshFacilityRooms();
             league.Construction.LevelsChanged += RefreshFacilityRooms;
             home.CheckpointChanged += SaveCheckpoint;
+            if (careerLibrary != null)
+                home.ManagerMatchCompleted += careerLibrary.UnlockStory;
             if (useOriginalEntry)
             {
                 autoSaveSchedule = new LegacyAutoSaveSchedule();

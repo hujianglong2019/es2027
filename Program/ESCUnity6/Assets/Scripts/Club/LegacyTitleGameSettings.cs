@@ -376,7 +376,7 @@ namespace ESportsClub.Club
                     "自定义自动" => "Customized Auto",
                     "最近没有比赛" => "No recent games",
                     "选择" => "Select",
-                    "新选手要先体验一下经理模式，完成一场MOBA比赛才能进行故事模式。" => "Complete a MOBA match in Career Mode to unlock Story Mode.",
+                    "请先在经理模式中存档或完成一场比赛，即可解锁故事模式。" => "Save a game or finish a match in Career Mode to unlock Story Mode.",
                     "故事模式-第一章" => "Story Mode - Chapter 1",
                     "故事模式-第二章" => "Story Mode - Chapter 2",
                     "故事模式-第三章" => "Story Mode - Chapter 3",

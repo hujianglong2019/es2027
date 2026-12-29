@@ -968,7 +968,7 @@ namespace ESportsClub.Club
             bool inspectSponsors = phase == "MOBA-reload" && Environment.GetCommandLineArgs().Contains("-checkCupSponsors");
             bool inspectManagement = phase == "MOBA-reload" && Environment.GetCommandLineArgs().Contains("-checkManagement");
             bool inspectAdvice = phase == "MOBA-reload" && Environment.GetCommandLineArgs().Contains("-checkHomeAdvice");
-            if (inspectSponsors || inspectManagement || inspectAdvice ||
+            if (inspectSponsors || inspectManagement || inspectAdvice || phase.StartsWith("Chapter", StringComparison.Ordinal) ||
                 phase is "FreeNoon" or "FreeEvening" or "PhoneVisit" or "MentorVisit" or "MentorTrain" or
                     "DormNap" or "DormPC" or "DormForum" or "Restaurant" or "BookVisit" or "SocialFeed" or "FoodUse" or "FoodReturn" or "FoodPressure" or "PlanStore" or "PlanTrain" or "PlanFans" or
                     "QuizStart" or "QuizResume" or "CityVote" or "BarVisit" or "BallotEligible" or "BallotLoss" or "WorldEntry" or "SponsorSign" or "FpsCupDecider" or "RoomReserve" or "ClubHistory" or "CupClaims" or "PlayerMarket" or "FpsMarket" or "PlayerTerms" or "FpsTerms" or "PlayerRenew" or "FpsRenew" or "ChessFX" or
@@ -1219,6 +1219,8 @@ namespace ESportsClub.Club
             }
 
             var run = phase == "CupClaims" ? InspectCupClaims(Press, ButtonFor, Snapshot, Require)
+                : phase is "ChapterLocked" or "ChapterGrant" or "ChapterKeep" or "ChapterSlots"
+                ? InspectChapter(phase, Press, ButtonFor, Snapshot, Require)
                 : phase == "ChessFX" ? InspectChessFeedback(Press, ButtonFor, Snapshot, Require)
                 : phase is "MobaTable" or "FpsTable" ? InspectLeagueTable(phase, Press, ButtonFor, Snapshot, Require)
                 : phase is "MobaHealth" or "FpsHealth" ? InspectHealth(phase, Press, ButtonFor, Snapshot, Require)

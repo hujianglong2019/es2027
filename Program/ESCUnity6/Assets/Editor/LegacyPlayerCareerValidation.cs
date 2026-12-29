@@ -638,15 +638,17 @@ namespace ESportsClub.Editor
                     "Registration must retain the English invite and the selected role.");
                 Click("Return to Player Career Chapters");
                 Click("Open Player Career Saves");
-                string SlotCaption() => Control<Button>("Player Career Save Slot 0").GetComponentInChildren<Text>(true).text;
-                Require(SlotCaption().Contains("2017/04/08") && SlotCaption().EndsWith("Evening", StringComparison.Ordinal),
+                Text SlotLabel(int index, string field) => Control<Button>("Player Career Title Save Slot " + index)
+                    .transform.Find("Panel/" + field).GetComponent<Text>();
+                Require(SlotLabel(0, "Text").text == "04/08" && SlotLabel(0, "Text (2)").text == "Evening",
                     "The chapter list must show the English period of the actual checkpoint.");
                 PlayerPrefs.SetInt(languageKey, 0);
-                Click("Close Player Career Saves");
+                Click("Cancel Player Career Title Load");
                 Click("Open Player Career Saves");
-                Require(SlotCaption().EndsWith("晚上", StringComparison.Ordinal) && File.ReadAllText(playerFile) == slot,
+                Require(SlotLabel(0, "Text (2)").text == "晚上" && File.ReadAllText(playerFile) == slot,
                     "Reopening the translated chapter list must not rewrite the player's checkpoint.");
-                Click("Player Career Save Slot 0");
+                Click("Confirm Player Career Title Load");
+                Click("Load Selected Player Career");
                 Require(Control<Text>("Player Career Line").text.Contains("\u660e\u5929\u51c6\u65f6") && File.ReadAllText(playerFile) == slot,
                     "Loading the independent slot must resume the exact authored line.");
                 for (int i = 0; i < 5; i++) Click("Advance Player Career Story");
@@ -1730,10 +1732,10 @@ namespace ESportsClub.Editor
                     Require(Control<Button>("Continue Player Career").GetComponentInChildren<Text>().text == "继续 · 天梯待选指挥",
                         "Continue must stay on the offer even when another slot is newer.");
                     Click("Open Player Career Saves");
-                    Require(!SlotCaption().Contains("天梯") &&
-                        Control<Button>("Player Career Save Slot 1").GetComponentInChildren<Text>().text.EndsWith("天梯待选指挥"),
+                    Require(!SlotLabel(0, "Mod").gameObject.activeSelf &&
+                        SlotLabel(1, "Mod").gameObject.activeSelf && SlotLabel(1, "Mod").text == "天梯待选指挥",
                         "The list must retain chronological order and identify the saved ladder stage.");
-                    Click("Close Player Career Saves");
+                    Click("Cancel Player Career Title Load");
                     PlayerPrefs.SetInt(languageKey, 1);
                     Click("Continue Player Career");
                     Require(Control<Button>("Return From Saved Ladder").GetComponentInChildren<Text>().text == "Saved · Career menu" &&

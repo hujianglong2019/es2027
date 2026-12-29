@@ -27,7 +27,7 @@ namespace ESportsClub.Club
         private readonly bool saving;
         private readonly Text prompt;
         private string activeFile;
-        private Action returnToComputer;
+        private Action cancelled;
 
         internal LegacyPlayerCareerTitleSaves(Transform parent, Font font, bool saving = false)
         {
@@ -78,10 +78,9 @@ namespace ESportsClub.Club
         internal void ShowDestinations(IReadOnlyList<Entry> slots, string current, Action<Entry> write, Action cancel)
         {
             activeFile = current;
-            returnToComputer = cancel;
             var destinations = new List<Entry> { null };
             destinations.AddRange(slots);
-            Show(destinations, write);
+            Show(destinations, write, cancel);
         }
 
         internal bool TryBack()
@@ -97,13 +96,14 @@ namespace ESportsClub.Club
 
         private void Cancel()
         {
-            var callback = returnToComputer;
+            var callback = cancelled;
             Hide();
             callback?.Invoke();
         }
 
-        internal void Show(IReadOnlyList<Entry> slots, Action<Entry> openSlot)
+        internal void Show(IReadOnlyList<Entry> slots, Action<Entry> openSlot, Action cancel = null)
         {
+            cancelled = cancel;
             refreshCaptions();
             entries = slots;
             open = openSlot;
@@ -135,7 +135,7 @@ namespace ESportsClub.Club
             confirmation.SetActive(false);
             root.SetActive(false);
             open = null;
-            returnToComputer = null;
+            cancelled = null;
         }
 
         private void AddRow(int index)
@@ -188,12 +188,24 @@ namespace ESportsClub.Club
             Set("Text (3)", save.nickname);
             Set("Text (4)", $"LV {LegacyPlayerCareer.CheckpointMemberLevel(save, 0)}");
             Set("Text (5)/Text (6)", entry.Modified.ToLocalTime().ToString("yyyy-MM-dd HH:mm"));
-            card.Find("Mod").gameObject.SetActive(false);
+            // Preserve the original two-line card and use its spare annotation for the saved activity.
+            string node = save.node ?? "";
+            bool dorm = node is "noon3:room" or "calendar:noon:room" ||
+                node.StartsWith("noon3:rest-", StringComparison.Ordinal) ||
+                node.StartsWith("calendar:noon:rest-", StringComparison.Ordinal);
+            var activity = card.Find("Mod").GetComponent<Text>();
+            activity.raycastTarget = false;
+            activity.text = save.ladder.attempt.hero != 0 ? LegacyPlayerCareerView.LadderStage(save) :
+                dorm ? Localize("宿舍", "Dorm") + " · " + entry.Modified.ToLocalTime().ToString("HH:mm:ss") : "";
+            activity.gameObject.SetActive(activity.text.Length > 0);
 
             void Set(string path, string text)
             {
                 var label = card.Find(path).GetComponent<Text>();
                 label.supportRichText = false;
+                label.resizeTextMinSize = 14;
+                label.resizeTextMaxSize = Mathf.Max(18, label.fontSize);
+                label.resizeTextForBestFit = true;
                 label.text = text;
             }
         }

@@ -239,9 +239,10 @@ namespace ESportsClub.Editor
                 yield return null;
                 InvokeRegionalCup(view, "Show");
                 Click("Open Player Career Saves");
-                Require(Button("Player Career Save Slot 0").GetComponentInChildren<Text>().text.StartsWith("宿舍 · "),
+                Require(Button("Player Career Title Save Slot 0").transform.Find("Panel/Mod").GetComponent<Text>().text.StartsWith("宿舍 · "),
                     "Room snapshots must be distinguishable in the career list.");
-                Click("Player Career Save Slot 0");
+                Click("Confirm Player Career Title Load");
+                Click("Load Selected Player Career");
                 career = ReadRegionalCup(view, "career");
                 yield return null;
                 Require((string)ReadRegionalCup(career, "SaveFileName") == Path.GetFileName(path) &&

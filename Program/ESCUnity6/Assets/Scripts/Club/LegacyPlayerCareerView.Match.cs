@@ -171,10 +171,17 @@ namespace ESportsClub.Club
 
         internal void ExitPracticeMatch()
         {
-            if (social?.TryClose() == true || draft?.TryBack() == true ||
+            if (chapterSaves?.TryBack() == true || titleSaves?.TryBack() == true ||
+                social?.TryClose() == true || draft?.TryBack() == true ||
                 practiceEncounter?.TryCloseDetails() == true || practiceChess?.TryCloseRoster() == true ||
                 practiceSpectator?.TryClosePanel() == true)
                 return;
+            if (chapter.gameObject.activeInHierarchy)
+            {
+                Hide();
+                returnToMenu();
+                return;
+            }
             if (practiceBoard?.Outcome != null)
             {
                 ReturnFromPracticeEncounter();

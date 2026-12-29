@@ -23,11 +23,11 @@ namespace ESportsClub.Club
         private readonly Font font;
         private readonly Func<bool> unlocked;
         private readonly Action returnToMenu;
-        private readonly RectTransform root, chapter, story, playerForm, teamForm, saves;
+        private readonly RectTransform root, chapter, story, playerForm, teamForm;
         private readonly Button selectChapter, resume, openSaves, advance, createPlayer, createTeam;
         private readonly Button eveningCoachButton;
         private readonly Button noonRoomButton, freeTimeButton, socialButton, chaptersButton;
-        private readonly Button[] choices, slotButtons = new Button[6];
+        private readonly Button[] choices;
         private readonly Text notice, date, speaker, dialogue, profile, advanceCaption;
         private readonly Text[] abilityLabels;
         private readonly Text chapterWarning;
@@ -38,7 +38,7 @@ namespace ESportsClub.Club
         private readonly Image[] logoImages;
         private readonly Button[] teamLogos;
         private readonly Dictionary<string, Sprite> logos;
-        private readonly Button previous, next;
+        private LegacyPlayerCareerTitleSaves chapterSaves;
         private IReadOnlyList<LegacyPlayerCareerStore.Entry> entries;
         private LegacyPlayerCareerStore.Entry resumeEntry;
         private LegacyPlayerCareer career;
@@ -59,7 +59,7 @@ namespace ESportsClub.Club
         private LegacyPlayerCareerQualifierView qualifierStory;
         private LegacyPlayerCareerQualifierPointView qualifierPoints;
         private Action<Action> loadProfile;
-        private int page, logoIndex;
+        private int logoIndex;
 
         internal LegacyPlayerCareerView(Transform parent, Font font, string directory, Func<bool> unlocked, Action returnToMenu)
         {
@@ -82,7 +82,10 @@ namespace ESportsClub.Club
             selectChapter.GetComponentInChildren<Text>(true).text = "选择";
             selectChapter.onClick.AddListener(StartChapter);
             chapterWarning = selectChapter.transform.Find("Warning").GetComponent<Text>();
-            chapterWarning.text = "新选手要先体验一下经理模式，完成一场MOBA比赛才能进行故事模式。";
+            chapterWarning.text = "请先在经理模式中存档或完成一场比赛，即可解锁故事模式。";
+            chapterWarning.resizeTextMinSize = 16;
+            chapterWarning.resizeTextMaxSize = 22;
+            chapterWarning.resizeTextForBestFit = true;
             for (int index = 2; index <= 3; index++)
             {
                 var later = chapter.Find("Chapter" + index);
@@ -96,10 +99,8 @@ namespace ESportsClub.Club
             var chapterBack = chapter.Find("BtnBack").GetComponent<Button>();
             chapterBack.gameObject.name = "Return from Player Career";
             chapterBack.onClick.AddListener(() => { Hide(); returnToMenu(); });
-            resume = AddButton("Continue Player Career", chapter, font, "继续选手生涯", new Vector2(0.28f, .06f), new Vector2(.48f, .12f),
-                () => OpenSlot(resumeEntry));
-            openSaves = AddButton("Open Player Career Saves", chapter, font, "读取选手存档", new Vector2(.52f, .06f),
-                new Vector2(.72f, .12f), () => { page = 0; ShowSlots(); });
+            resume = SlotButton("Continue Player Career", "继续选手生涯", -406, () => OpenSlot(resumeEntry));
+            openSaves = SlotButton("Open Player Career Saves", "读取选手存档", 406, ShowSlots);
 
             story = Rect("Player Career Story", root, Vector2.zero, Vector2.one);
             date = Label("Player Career Date", story, font, "", 28, new Vector2(.08f, .85f), new Vector2(.52f, .92f), TextAnchor.MiddleLeft);
@@ -181,26 +182,31 @@ namespace ESportsClub.Club
             teamName.onValueChanged.AddListener(_ => ValidateTeam());
             AddButton("Close Player Career Team Registration", teamForm, font, "主菜单", new Vector2(.82f, .86f), new Vector2(.92f, .92f), Show);
 
-            saves = Rect("Player Career Save Slots", root, new Vector2(.19f, .13f), new Vector2(.81f, .86f));
-            saves.gameObject.AddComponent<Image>().color = new Color(.089f, .15f, .23f);
-            for (int index = 0; index < slotButtons.Length; index++)
-            {
-                int slot = index;
-                float top = .96f - .125f * index;
-                slotButtons[index] = AddButton("Player Career Save Slot " + index, saves, font, "",
-                    new Vector2(.06f, top - .11f), new Vector2(.94f, top), () => OpenSlot(entries[page * slotButtons.Length + slot]));
-            }
-            previous = AddButton("Previous Player Career Saves", saves, font, "上一页", new Vector2(.06f, .04f), new Vector2(.29f, .14f),
-                () => { page--; ShowSlots(); });
-            next = AddButton("Next Player Career Saves", saves, font, "下一页", new Vector2(.32f, .04f), new Vector2(.55f, .14f),
-                () => { page++; ShowSlots(); });
-            AddButton("Close Player Career Saves", saves, font, "返回", new Vector2(.71f, .04f), new Vector2(.94f, .14f),
-                () => ShowCareerMenu(resumeEntry?.Checkpoint is { } selected && selected.ladder.attempt.hero != 0
-                    ? resumeEntry.Store.FileName : null));
             notice = Label("Player Career Notice", root, font, "", 20, new Vector2(.08f, .021f), new Vector2(.94f, .068f), TextAnchor.MiddleLeft);
             refreshCaptions = LegacyTitleGameSettings.BindCaptions(root.gameObject);
             Hide();
 
+            Button SlotButton(string name, string title, float x, Action click)
+            {
+                var button = Object.Instantiate(selectChapter, chapter, false);
+                button.name = name;
+                button.transform.Find("Warning").gameObject.SetActive(false);
+                var rect = (RectTransform)button.transform;
+                rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one * .5f;
+                rect.anchoredPosition = new Vector2(x, -485);
+                var label = button.transform.Find("Text").GetComponent<Text>();
+                label.text = title;
+                label.resizeTextMinSize = 16;
+                label.resizeTextMaxSize = 26;
+                label.resizeTextForBestFit = true;
+                button.onClick = new Button.ButtonClickedEvent();
+                button.onClick.AddListener(() =>
+                {
+                    LegacyTitleSettingsView.PlayClick();
+                    click();
+                });
+                return button;
+            }
             Button AddChoice(int index, float min, float max) => AddButton("Player Career Dialogue Choice " + index,
                 paper, font, "", new Vector2(min, .065f), new Vector2(max, .28f), () => Progress(() => career.Advance(index)));
         }
@@ -233,16 +239,18 @@ namespace ESportsClub.Club
             // A saved offer or receipt can be older than another slot. Do not rewrite it to change the sort order.
             resumeEntry = entries.FirstOrDefault(entry => entry.Checkpoint.HasValue &&
                 (ladderSlot == null || entry.Store.FileName == ladderSlot));
+            resume.gameObject.SetActive(resumeEntry != null);
             resume.interactable = resumeEntry != null;
             if (resumeEntry?.Checkpoint is { } checkpoint && checkpoint.ladder.attempt.hero != 0)
                 resume.GetComponentInChildren<Text>(true).text = LegacyTitleGameSettings.Localize("继续 · ", "Continue · ") +
                     LadderStage(checkpoint);
             else if (ladderSlot != null && resumeEntry == null && notice.text.Length == 0)
                 notice.text = LegacyTitleGameSettings.Localize("无法读取刚才的天梯存档。", "Could not read the previous ladder save.");
+            openSaves.gameObject.SetActive(entries.Count != 0);
             openSaves.interactable = entries.Count != 0;
         }
 
-        private static string LadderStage(LegacyPlayerCareer.Checkpoint save) =>
+        internal static string LadderStage(LegacyPlayerCareer.Checkpoint save) =>
             save.ladder.result.hero != 0 ? LegacyTitleGameSettings.Localize("天梯待结算", "Ladder results") :
             save.ladder.attempt.control == LegacyPlayerCareer.LadderControl.None
                 ? LegacyTitleGameSettings.Localize("天梯待选指挥", "Ladder controls")
@@ -251,6 +259,7 @@ namespace ESportsClub.Club
         internal void Hide()
         {
             ClosePracticeMatch();
+            chapterSaves?.Hide();
             titleSaves?.Hide();
             root.gameObject.SetActive(false);
         }
@@ -292,29 +301,9 @@ namespace ESportsClub.Club
 
         private void ShowSlots()
         {
-            SetPanel(saves);
-            previous.interactable = page > 0;
-            next.interactable = (page + 1) * slotButtons.Length < entries.Count;
-            for (int index = 0; index < slotButtons.Length; index++)
-            {
-                var entry = entries.ElementAtOrDefault(page * slotButtons.Length + index);
-                var button = slotButtons[index];
-                button.gameObject.SetActive(entry != null);
-                if (entry == null)
-                    continue;
-                button.interactable = entry.Checkpoint.HasValue;
-                string nodeId = entry.Checkpoint?.node ?? "";
-                string roomLabel = (nodeId is "noon3:room" or "calendar:noon:room" ||
-                    nodeId.StartsWith("noon3:rest-", StringComparison.Ordinal) ||
-                    nodeId.StartsWith("calendar:noon:rest-", StringComparison.Ordinal))
-                    ? LegacyTitleGameSettings.Localize("宿舍", "Dorm") + " · " +
-                      entry.Modified.ToLocalTime().ToString("MM/dd HH:mm:ss", CultureInfo.InvariantCulture) + "    "
-                    : "";
-                button.GetComponentInChildren<Text>(true).text = entry.Checkpoint is { } checkpoint ?
-                    roomLabel + SaveCaption(checkpoint, "yyyy/MM/dd") +
-                    (checkpoint.ladder.attempt.hero == 0 ? "" : " · " + LadderStage(checkpoint)) :
-                    LegacyTitleGameSettings.Localize("选手生涯存档无法读取", "Unreadable career");
-            }
+            chapterSaves ??= new LegacyPlayerCareerTitleSaves(root, font);
+            chapter.gameObject.SetActive(false);
+            chapterSaves.Show(entries, OpenSlot, () => chapter.gameObject.SetActive(true));
         }
 
         private void OpenSlot(LegacyPlayerCareerStore.Entry entry)
@@ -1082,7 +1071,7 @@ namespace ESportsClub.Club
             story.gameObject.SetActive(panel == story);
             playerForm.gameObject.SetActive(panel == playerForm);
             teamForm.gameObject.SetActive(panel == teamForm);
-            saves.gameObject.SetActive(panel == saves);
+            chapterSaves?.Hide();
             training?.Hide();
             practice?.Hide();
             draft?.Hide();

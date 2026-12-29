@@ -36,6 +36,43 @@ namespace ESportsClub.Club
 
         internal LegacyOpeningCareerLibrary(string directory) => this.directory = directory;
 
+        // Unity 5's GameConst.CareerUnlock is sticky. Keep it local to this save library
+        // so an editor fixture or a separate profile cannot unlock another player's chapter.
+        private string StoryFlag => Path.Combine(directory, "legacy-story-unlocked");
+        private bool storyUnlocked;
+
+        internal bool CanStartStory()
+        {
+            if (storyUnlocked || File.Exists(StoryFlag))
+                return true;
+            if (!Entries().Any(item => item.Available))
+                return false;
+            UnlockStory();
+            return true;
+        }
+
+        internal void UnlockStory()
+        {
+            if (storyUnlocked)
+                return;
+            storyUnlocked = true;
+            try
+            {
+                if (!File.Exists(StoryFlag))
+                {
+                    Directory.CreateDirectory(directory);
+                    using var marker = new FileStream(StoryFlag, FileMode.CreateNew, FileAccess.Write);
+                    marker.WriteByte(1);
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // Read-only media must not interrupt settlement or block a valid save this session.
+                if (!File.Exists(StoryFlag))
+                    UnityEngine.Debug.LogWarning("Chapter unlock is only available this session.");
+            }
+        }
+
         internal string[] OriginalCopies() => LegacyOriginalSavePreview.Copies(directory);
 
         internal string ImportManager(string path, string fingerprint)

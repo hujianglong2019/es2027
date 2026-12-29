@@ -207,6 +207,8 @@ namespace ESportsClub.Club
                         continueButton.interactable = true;
                         UpdateUnread();
                         CheckpointChanged?.Invoke(currentDate);
+                        if (league.GetFpsMatchResult(fixture) != null)
+                            ManagerMatchCompleted?.Invoke();
                         var result = league.GetFpsGames(fixture).Last();
                         ShowFpsMapResult(result, live: true);
                     },
