@@ -304,7 +304,8 @@ namespace ESportsClub.Club
 
             if (calendar.dayOffset == ImportDay(save))
                 return calendar.training.Equals(default(TrainingProgress)) &&
-                    (save.node == "evening3:free" || CalendarEveningState(save.node) || IsEveningPracticeNode(save.node));
+                    (save.node == "evening3:free" || CalendarEveningState(save.node) || IsEveningPracticeNode(save.node) ||
+                     save.imported.startAtNoon && save.node is "calendar:noon:free" or "calendar:evening:transition");
             if (calendar.dayOffset == QualifierDayOffset)
                 return calendar.training.Equals(default(TrainingProgress)) && (save.node == "calendar:day:transition" ||
                     IsQualifierStory(save.node) && !save.node.StartsWith("qualifier:next-", StringComparison.Ordinal));

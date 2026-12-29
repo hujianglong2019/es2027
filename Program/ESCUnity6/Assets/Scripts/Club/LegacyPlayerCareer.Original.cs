@@ -68,7 +68,7 @@ namespace ESportsClub.Club
                     }
                     next.node = "rest";
                 }
-                else if (!TryImportEvening(game, player, source, lineup, talents, ref next))
+                else if (!TryImportFreeTime(game, player, source, lineup, talents, ref next))
                 {
                     reason = Localize($"尚未支持 {source.Day:yyyy-MM-dd} 的剧情进度（时段 {source.ScheduleIndex}，事件 {source.EventIndex}）。",
                         $"Story progress on {source.Day:yyyy-MM-dd} is unsupported (period {source.ScheduleIndex}, event {source.EventIndex}).");

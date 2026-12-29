@@ -36,7 +36,9 @@ namespace ESportsClub.Club
                 string file = snapshot(phase + page);
                 foreach (var step in WaitForScreen(file)) yield return step;
             }
-            int scene = int.Parse(phase.Substring(5));
+            bool noon = phase.StartsWith("Noon", StringComparison.Ordinal);
+            int scene = int.Parse(phase.Substring(noon ? 4 : 5));
+            require(career.IsNoonFreeTime == noon, "The restored free-time period must match the original save.");
             bool OnSite()
             {
                 var current = career.SavedFreeTimeLocation;
@@ -56,7 +58,42 @@ namespace ESportsClub.Club
             foreach (var step in Capture("Return")) yield return step;
             require(OnSite() && File.ReadAllText(save) == original,
                 "Browsing the map should restore the site without rewriting the slot.");
-            if (scene == 2)
+            if (noon && scene is 10 or 11 or 12)
+            {
+                int money = career.Money;
+                int stamina = career.Stamina;
+                var store = LegacyPlayerCareerStore.Discover(Application.persistentDataPath)
+                    .Single(item => item.Store.FileName == Path.GetFileName(save)).Store;
+                LegacyPlayerCareer Reopen() => new LegacyPlayerCareer(store, store.Load());
+                press("Enter Free Time Activity");
+                yield return null;
+                var meal = LegacyPlayerCareer.FreeTime.meals.Single(item => item.scene == scene);
+                for (int i = 0; i < meal.greeting.Length; i++)
+                {
+                    press("Advance Free Time Dialogue");
+                    yield return null;
+                }
+                foreach (var step in Capture("Order")) yield return step;
+                press("Order Career Lunch");
+                foreach (var step in Capture("Paid")) yield return step;
+                var receipt = Reopen();
+                int recovered = Math.Min(LegacyPlayerCareer.Original.startingStamina, stamina + LegacyPlayerCareer.MealRecovery);
+                require(receipt.Money == money - LegacyPlayerCareer.MealPrice && receipt.Stamina == recovered &&
+                    recovered > stamina && receipt.ActiveMeal?.scene == scene, "Reload the purchase and stamina gain.");
+                for (int i = 0; i < 10 && career.ActiveMeal != null; i++)
+                {
+                    if (career.Node.id == meal.ReceiptId)
+                        foreach (var step in Capture("Receipt")) yield return step;
+                    press("Advance Free Time Dialogue");
+                    yield return null;
+                }
+                var evening = Reopen();
+                require(evening.Money == receipt.Money && evening.Stamina == recovered &&
+                    evening.ActiveMeal == null && !evening.IsNoonFreeTime && evening.SavedFreeTimeLocation == null,
+                    "The evening transition cannot pay for lunch twice or keep the old location.");
+                foreach (var step in Capture("Evening")) yield return step;
+            }
+            if (scene == 2 && !noon)
             {
                 var coach = button("Enter Free Time Activity");
                 require(coach.transform.parent.name.StartsWith("Career Scene Visitor ", StringComparison.Ordinal) &&

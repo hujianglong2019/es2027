@@ -21,7 +21,7 @@ namespace ESportsClub.Club
             public ImportedMember[] members;
             // Older imported slots left the player list empty to use the original role.
             // A custom list can legitimately be empty after the last skill was forgotten.
-            public bool customPlayerSkills;
+            public bool customPlayerSkills, startAtNoon;
 
             internal LegacyPlayerCareerDraftRules.DraftSkill[] SkillsFor(int member)
             {
@@ -78,13 +78,14 @@ namespace ESportsClub.Club
             spirit = member.Real("_spiritCurrent"), spiritLimit = member.Real("_spiritLimit")
         };
 
-        private static bool TryImportEvening(Row game, Row player, LegacyOriginalSavePreview source,
+        private static bool TryImportFreeTime(Row game, Row player, LegacyOriginalSavePreview source,
             int[] lineup, int[] talents, ref Checkpoint next)
         {
             int day = (source.Day - Original.Starts).Days - 2;
-            if (source.ScheduleIndex != 2 || source.EventIndex != 1 || source.SceneId > int.MaxValue ||
-                FreeTimeSite((int)source.SceneId, 2) == null ||
-                source.StoryDayIndex < 2 || !CanImportEvening(day) ||
+            bool noon = source.ScheduleIndex == 1;
+            if (source.ScheduleIndex is not (1 or 2) || source.EventIndex != 1 || source.SceneId > int.MaxValue ||
+                FreeTimeSite((int)source.SceneId, source.ScheduleIndex) == null ||
+                source.StoryDayIndex < 2 || !CanImportFreeTime(day, noon) ||
                 source.StaminaLimit != Original.startingStamina || source.LadderScore < 0 || player.Integer("_ladderBattleIndex") != 0 ||
                 source.Salary != Original.salary || source.CharacterPoints != 0 || player.Real("_characterExp") != 0 ||
                 player.Integer("_cocahID") != Original.startingCoach ||
@@ -107,7 +108,7 @@ namespace ESportsClub.Club
                 return false;
             next.team = game.Text("_playerTeamName");
             next.logo = player.Text("_teamIconName");
-            next.node = "evening3:free";
+            next.node = noon ? "calendar:noon:free" : "evening3:free";
             next.freeTimeScene = (int)source.SceneId;
             next.calendar.dayOffset = day;
             next.practice.lineup = lineup.ToArray();
@@ -223,7 +224,7 @@ namespace ESportsClub.Club
             }
             next.imported = new ImportedStory
             {
-                day = day, money = player.Integer("_money"), stamina = source.Stamina, coachInviteThrough = coachInviteThrough,
+                startAtNoon = noon, day = day, money = player.Integer("_money"), stamina = source.Stamina, coachInviteThrough = coachInviteThrough,
                 fans = player.Integer("EMCareerRole+<Fans>k__BackingField"), points = source.GamerPoints,
                 defeatedTeams = next.thirdEvening.defeatedTeams, lineup = lineup, understanding = knowledge,
                 commonKnowledge = common, hasLadderScore = true, ladderScore = source.LadderScore,
@@ -266,8 +267,9 @@ namespace ESportsClub.Club
             return ValidTeamInstructions(orders, save.teamLanes);
         }
 
-        private static bool CanImportEvening(int day) => day >= AprilPrelimDay - 1 &&
-            day < FinalDay && !IsOfficialDay(day);
+        // Replay neither the morning award nor the special evening unlock on a free-time import.
+        private static bool CanImportFreeTime(int day, bool noon) => day >= AprilPrelimDay - 1 &&
+            day < FinalDay && !IsOfficialDay(day) && (!noon || day != MayInterviewDay && day != JuneLadderDay);
 
         private static bool ValidImportedSkills(Checkpoint save, ImportedMember member)
         {
@@ -303,8 +305,8 @@ namespace ESportsClub.Club
             if (initial == null)
                 return true;
             if (initial.day == 0)
-                return !initial.customPlayerSkills && !initial.hasLadderScore && initial.coachInviteThrough == 0;
-            if (!CanImportEvening(initial.day) ||
+                return !initial.startAtNoon && !initial.customPlayerSkills && !initial.hasLadderScore && initial.coachInviteThrough == 0;
+            if (!CanImportFreeTime(initial.day, initial.startAtNoon) ||
                 initial.day > save.calendar.dayOffset || save.originalCopyId?.Length != 64 ||
                 !save.originalCopyId.All(Uri.IsHexDigit) || initial.money < 0 || initial.stamina < 0 ||
                 initial.stamina > Original.startingStamina || initial.points < 0 || initial.fans < 0 ||

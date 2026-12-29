@@ -335,8 +335,11 @@ namespace ESportsClub.Editor
                 string nights = Environment.GetEnvironmentVariable("ES2027_STORY_LOCATIONS");
                 var places = string.IsNullOrEmpty(nights) ? Array.Empty<string>() :
                     new[] { 1, 2, 7, 14, 15, 16 }.Select(id => Path.Combine(nights, $"Night{id}.savCareer")).ToArray();
+                string afternoons = Environment.GetEnvironmentVariable("ES2027_STORY_AFTERNOONS");
+                var noonPlaces = string.IsNullOrEmpty(afternoons) ? Array.Empty<string>() :
+                    new[] { 2, 4, 5, 6, 7, 10, 11, 12, 14, 15, 16 }.Select(id => Path.Combine(afternoons, $"Noon{id}.savCareer")).ToArray();
                 var extra = new[] { trade, orders, invite, phone, queue, mentor, high, low }
-                    .Where(file => !string.IsNullOrEmpty(file)).Concat(places).ToArray();
+                    .Where(file => !string.IsNullOrEmpty(file)).Concat(places).Concat(noonPlaces).ToArray();
                 var originals = Directory.EnumerateFiles(fixtures, "*.savCareer").OrderBy(path => path).Concat(extra);
                 foreach (string original in originals)
                 {
@@ -385,20 +388,23 @@ namespace ESportsClub.Editor
                             (int)InvokeRegionalCup(resumed, "SettledMemberLevel", 0) == (int)ReadRegionalCup(preview, "Level"),
                             "The original money, stamina, ladder, unspent points and level must match the new slot.");
                         ValidateImportedTeammates(resumed);
-                        if (places.Contains(original))
+                        bool noon = noonPlaces.Contains(original);
+                        if (places.Contains(original) || noon)
                         {
-                            int expected = int.Parse(Path.GetFileNameWithoutExtension(original).Substring(5));
+                            string period = noon ? "Noon" : "Night";
+                            int expected = int.Parse(Path.GetFileNameWithoutExtension(original).Substring(period.Length));
                             int Site(object state) => (int)ReadRegionalCup(ReadRegionalCup(state, "SavedFreeTimeLocation"), "id");
-                            Require(Site(resumed) == expected && (bool)ReadRegionalCup(resumed, "CanVisitFreeTime"),
-                                "Restore the exact evening room, not its district.");
-                            string samples = Environment.GetEnvironmentVariable("ES2027_STORY_LOCATION_SAMPLES");
+                            Require(Site(resumed) == expected && (bool)ReadRegionalCup(resumed, "CanVisitFreeTime") &&
+                                (bool)ReadRegionalCup(resumed, "IsNoonFreeTime") == noon,
+                                "Restore the original free-time period and exact room.");
+                            string samples = Environment.GetEnvironmentVariable(noon ? "ES2027_STORY_NOON_SAMPLES" : "ES2027_STORY_LOCATION_SAMPLES");
                             if (!string.IsNullOrEmpty(samples))
                             {
                                 string file = Path.Combine(profile, (string)ReadRegionalCup(ReadRegionalCup(entry, "Store"), "FileName"));
-                                File.Copy(file, Path.Combine(Directory.CreateDirectory(samples).FullName, $"Night{expected}.json"));
+                                File.Copy(file, Path.Combine(Directory.CreateDirectory(samples).FullName, $"{period}{expected}.json"));
                             }
-                            InvokeRegionalCup(resumed, "RememberFreeTimeLocation", 6);
-                            Require(Site(resumed) == expected, "The internet café is closed at night.");
+                            InvokeRegionalCup(resumed, "RememberFreeTimeLocation", noon ? 1 : 6);
+                            Require(Site(resumed) == expected, "A closed scene cannot replace the current one.");
                             int destination = expected == 2 ? 7 : 2;
                             InvokeRegionalCup(resumed, "RememberFreeTimeLocation", destination);
                             Require(Site(Resume(entry)) == expected && Site(resumed) == destination &&
@@ -406,6 +412,30 @@ namespace ESportsClub.Editor
                                 "Browsing must not write, but the next transaction must save the new room.");
                             resumed = Resume(entry);
                             Debug.Log($"Imported free-time location {expected} -> {destination} saved and reloaded.");
+                            if (noon)
+                            {
+                                int stamina = (int)ReadRegionalCup(resumed, "Stamina");
+                                if (expected is 10 or 11 or 12)
+                                {
+                                    int balance = (int)ReadRegionalCup(resumed, "Money");
+                                    InvokeRegionalCup(resumed, "RememberFreeTimeLocation", expected);
+                                    var kind = resumed.GetType().GetNestedType("MealKind", BindingFlags.NonPublic);
+                                    Require((bool)InvokeRegionalCup(resumed, "TryDine", Enum.ToObject(kind, expected - 9)),
+                                        "The original meal should be available at noon.");
+                                    stamina = Math.Min(90, stamina + 40);
+                                    resumed = Resume(entry);
+                                    Require((int)ReadRegionalCup(resumed, "Money") == balance - 50 &&
+                                        (int)ReadRegionalCup(resumed, "Stamina") == stamina,
+                                        "Apply the meal recovery to the imported stamina once.");
+                                }
+                                AdvanceToActivity(() => Resume(entry), "ThirdEveningFree");
+                                resumed = Resume(entry);
+                                Require((DateTime)ReadRegionalCup(resumed, "Date") == date &&
+                                    (int)ReadRegionalCup(resumed, "Stamina") == stamina &&
+                                    ReadRegionalCup(resumed, "SavedFreeTimeLocation") == null &&
+                                    (bool)ReadRegionalCup(resumed, "CanAdvanceEveningCalendar"),
+                                    "An imported afternoon cannot grant a second training session.");
+                            }
                         }
                         if (original == trade)
                         {
