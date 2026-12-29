@@ -48,7 +48,7 @@ namespace ESportsClub.Club
             this.localize = localize;
             this.changed = changed;
             root = Rect("Club Communication", parent, Vector2.zero, Vector2.one);
-            root.gameObject.AddComponent<Image>().color = new Color(0.025f, 0.04f, 0.07f, 0.89f);
+            root.gameObject.AddComponent<Image>().color = Color.clear;
             LegacyOpeningHomeView.FitPageBackdrop(root.GetComponent<Image>());
             panel = LoadPanel("communication", root, "UICommunicationNew", font);
             tabs = Shell(panel, font, "外交", "Communication Heading", "Close Club Communication", close);
@@ -75,6 +75,7 @@ namespace ESportsClub.Club
             var offer = state.Communication.Offers.FirstOrDefault(item => item.Id == offerId && item.OfferedOn <= day);
             tab = offer?.Kind ?? Kind.Trade;
             page = offer == null ? 0 : Math.Max(0, Array.IndexOf(Visible(), offer) / PageSize);
+            tradeResult.SetActive(false);
             refreshCaptions();
             Copy(tabs, "Communication Trades/Text").text = Localize("商谈", "Trade");
             Copy(tabs, "Communication Training/Text").text = Localize("集训", "Training");
@@ -105,6 +106,7 @@ namespace ESportsClub.Club
             participants.Clear();
             chosenHeroes.Clear();
             targetPicker.Hide();
+            panel.gameObject.SetActive(true);
             durationIndex = 0;
             selection = id;
             if (Selected is { IsRead: false } offer)
@@ -126,6 +128,9 @@ namespace ESportsClub.Club
         {
             var current = Selected;
             bool training = tab == Kind.Training;
+            Copy(tabs.parent, "Title/Communication Heading").text = current == null
+                ? Localize("外交", "Club relations")
+                : training ? Localize("合作集训", "Joint training") : Localize("商谈详情", "Trade details");
             tabs.gameObject.SetActive(current == null);
             trainingPage.gameObject.SetActive(current == null && training);
             tradePage.gameObject.SetActive(current == null && !training);
@@ -400,10 +405,11 @@ namespace ESportsClub.Club
         {
             if (applied)
             {
-                participants.Clear();
-                chosenHeroes.Clear();
+                var answer = Selected;
                 changed();
-                Refresh();
+                SelectOffer(null);
+                if (answer?.Kind == Kind.Trade)
+                    ShowTradeResult(answer.Status == Status.Accepted);
             }
             else
                 feedback.text = error;

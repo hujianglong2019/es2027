@@ -13,11 +13,14 @@ namespace ESportsClub.Club
         private void OpenHeroSelection(int id, int slot)
         {
             var member = System.Array.Find(Roster(), item => item.Id == id);
+            if (member == null || !participants.Contains(id) || Blocked(id).Length != 0) return;
+            panel.gameObject.SetActive(false);
             targetPicker.Open(league, member, chosenHeroes.GetValueOrDefault(id), slot, -Selected.TargetHeroRole, result =>
             {
                 chosenHeroes[id] = result;
+                panel.gameObject.SetActive(true);
                 Refresh();
-            });
+            }, () => panel.gameObject.SetActive(true));
         }
 
         // Duration, level and role choices are authored ToggleGroups. A Selectable
@@ -26,6 +29,14 @@ namespace ESportsClub.Club
         {
             var toggle = node.GetComponent<Toggle>();
             toggle.name = name;
+            // The original label spans the choice but runtime captions ignore raycasts.
+            // Keep the full toggle rect clickable, including the area beside the checkmark.
+            if (!node.TryGetComponent<Image>(out var area))
+            {
+                area = node.gameObject.AddComponent<Image>();
+                area.color = Color.clear;
+            }
+            area.raycastTarget = true;
             toggle.targetGraphic.raycastTarget = true;
             foreach (var inner in node.GetComponentsInChildren<Button>(true))
                 inner.enabled = false;

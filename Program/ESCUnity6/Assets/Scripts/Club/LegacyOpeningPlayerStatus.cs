@@ -83,9 +83,12 @@ namespace ESportsClub.Club
             return adjustment;
         }
 
-        internal void ShowMorale(LegacyStarterRoster.Starter member, float adjustment = 0f)
+        internal void ShowMorale(LegacyStarterRoster.Starter member, float adjustment = 0f) =>
+            ApplyMorale(moraleIcon, GetMorale(member, adjustment));
+
+        internal static void ApplyMorale(Image icon, float morale)
         {
-            (Color tint, float rotation) = GetMorale(member, adjustment) switch
+            (Color tint, float rotation) = morale switch
             {
                 >= 7 => (Color.green, 0f),
                 >= 3 => (new Color(0.5f, 1, 0), -45f),
@@ -93,8 +96,8 @@ namespace ESportsClub.Club
                 > -5 => (new Color(1, 0.5f, 0), -135f),
                 _ => (Color.red, -180f)
             };
-            moraleIcon.color = tint;
-            moraleIcon.rectTransform.localEulerAngles = new Vector3(0, 0, rotation);
+            icon.color = tint;
+            icon.rectTransform.localEulerAngles = new Vector3(0, 0, rotation);
         }
 
     }

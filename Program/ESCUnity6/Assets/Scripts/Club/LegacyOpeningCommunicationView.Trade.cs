@@ -22,6 +22,38 @@ namespace ESportsClub.Club
         private Button acceptTrade, refuseTrade, backTrade;
         private Text tradeFeedback, tradeTerms;
 
+        private GameObject tradeResult;
+        private Text tradeResultText;
+        private Button acknowledgeTrade;
+
+        private void SetupTradeResult()
+        {
+            tradeResult = LegacyOpeningCareerMenu.Instantiate("Title/dialog", root, "Communication Result", font);
+            var shade = tradeResult.GetComponent<Image>();
+            shade.enabled = shade.raycastTarget = true;
+            shade.color = new Color(0, 0, 0, .15f);
+            var box = tradeResult.transform.Find("Animation");
+            box.Find("title").gameObject.SetActive(false);
+            box.Find("Image (1)").gameObject.SetActive(false);
+            box.Find("btn/btnCancel").gameObject.SetActive(false);
+            tradeResultText = Copy(box, "content");
+            tradeResultText.name = "Communication Result Text";
+            tradeResultText.alignment = TextAnchor.MiddleLeft;
+            acknowledgeTrade = LegacyOpeningCareerMenu.Bind(box, "btn/btnConfirm", "Acknowledge Trade Result",
+                () => tradeResult.SetActive(false));
+            ((RectTransform)acknowledgeTrade.transform).anchoredPosition = Vector2.zero;
+            tradeResult.SetActive(false);
+        }
+
+        private void ShowTradeResult(bool agreed)
+        {
+            tradeResultText.text = agreed ? Localize("交易成功", "Trade completed.") : Localize("已拒绝交易", "Trade declined.");
+            Caption(acknowledgeTrade).text = Localize("确定", "OK");
+            tradeResult.transform.SetAsLastSibling();
+            tradeResult.SetActive(true);
+            LegacyOpeningModalBackdrop.Show(tradeResult.transform, .88f);
+        }
+
         private void SetupTrade()
         {
             tradeContent = tradePanel.Find("ScrollView").GetComponent<ScrollRect>().content;
@@ -38,7 +70,8 @@ namespace ESportsClub.Club
                 TextAnchor.MiddleLeft);
             Place(tradeFeedback.transform, 25, 810, 470, 48);
             picker = Rect("Trade Recipients", tradePanel, new Vector2(0, 0), new Vector2(1, 0.934f));
-            Wire(picker, picker.name, () => picker.gameObject.SetActive(false)).image.color = new Color(0, 0, 0, 0.62f);
+            Wire(picker, picker.name, () => picker.gameObject.SetActive(false)).image.color = Color.clear;
+            SetupTradeResult();
             picker.gameObject.SetActive(false);
         }
 
@@ -92,16 +125,18 @@ namespace ESportsClub.Club
                     {
                         LegacyOpeningTeamBuildingView.ShowPortrait(person, member);
                         Copy(person, "name").text = MemberName(member);
-                        person.Find("position").gameObject.SetActive(false);
-                        person.Find("overall").gameObject.SetActive(false);
-                        person.Find("Morale").gameObject.SetActive(false);
+                        Copy(person, "position").text = LegacyOpeningCoachView.TrainingPositionName(member.Draft.Positions[0]);
+                        LegacyOpeningScoutSearchView.Stars(person.Find("overall"),
+                            member.Draft.GetOverallRating(league.RatingMagnification));
+                        LegacyOpeningPlayerStatus.ApplyMorale(person.Find("Morale").GetComponent<Image>(),
+                            league.TeamRelations.GetMorale(member.Id));
                     }
                     var change = player.Find("BtnChange");
                     change.gameObject.SetActive(!outgoing && waiting && item.MemberId > 0);
                     if (change.gameObject.activeSelf)
                     {
                         int index = i;
-                        Wire(change, $"Change Trade Recipient {index}", () => ChooseRecipient(offer, index));
+                        Wire(change, $"Change Trade Recipient {index}", () => ChooseRecipient(offer, index, change));
                     }
                     var detail = row.Find("Detail");
                     detail.Find("To").localEulerAngles = new Vector3(0, 0, outgoing ? 90 : 270);
@@ -130,12 +165,12 @@ namespace ESportsClub.Club
                 }
                 top += 64 + items.Count * 128;
             }
-            Group(true, offer.Requested);
             Group(false, offer.Offered);
+            Group(true, offer.Requested);
             SetHeight(tradeContent, top + 10);
         }
 
-        private void ChooseRecipient(Offer offer, int index)
+        private void ChooseRecipient(Offer offer, int index, Transform change)
         {
             foreach (Transform child in picker)
             {
@@ -148,19 +183,25 @@ namespace ESportsClub.Club
             list.GetComponent<ContentSizeFitter>().enabled = false;
             int rows = Math.Min(12, roster.Length);
             int columns = Mathf.CeilToInt(roster.Length / (float)Math.Max(1, rows));
-            Place(list, (1095 - columns * 255) / 2f, (810 - rows * 46) / 2f, columns * 255, rows * 46);
+            picker.gameObject.SetActive(true);
+            Vector2 point = picker.InverseTransformPoint(change.position);
+            float width = columns * 255, height = rows * 38 + 8;
+            float x = Mathf.Clamp(point.x - picker.rect.xMin + 35 - width, 0, Mathf.Max(0, picker.rect.width - width));
+            float y = Mathf.Clamp(picker.rect.yMax - point.y - 15, 0, Mathf.Max(0, picker.rect.height - height));
+            Place(list, x, y, width, height);
             var template = list.Find("nickname");
             template.gameObject.SetActive(false);
             for (int i = 0; i < roster.Length; i++)
             {
                 var member = roster[i];
                 var button = Clone(template, list, $"Trade Recipient {i}");
-                Place(button, i / rows * 255 + 5, i % rows * 46, 245, 45);
+                Place(button, i / rows * 255 + 5, 5 + i % rows * 38, 245, 35);
                 Copy(button, "nickname").text = MemberName(member);
                 var item = offer.Offered[index];
-                Copy(button, "position").text = item.Kind == ResourceKind.Experience
-                    ? Localize($"经验 {member.Experience:0.#}", $"{member.Experience:0.#} XP")
-                    : $"{league.Communication.HeroUnderstanding(member.Id, item.HeroId)}/1000";
+                var position = Copy(button, "position");
+                position.text = LegacyOpeningCoachView.TrainingPositionName(member.Draft.Positions[0]);
+                if (item.MemberId == member.Id)
+                    position.color = Copy(button, "nickname").color = new Color(.64f, .9f, .27f);
                 Wire(button, button.name, () =>
                 {
                     if (league.Communication.TryChooseTradeRecipient(offer.Id, day, index, member.Id))
@@ -168,7 +209,6 @@ namespace ESportsClub.Club
                     Refresh();
                 }).interactable = item.MemberId != member.Id;
             }
-            picker.gameObject.SetActive(true);
         }
     }
 }

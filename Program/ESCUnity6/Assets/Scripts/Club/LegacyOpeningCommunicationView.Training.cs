@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using static ESportsClub.Club.LegacyTitleGameSettings;
 using UnityEngine;
 using UnityEngine.UI;
@@ -15,7 +16,7 @@ namespace ESportsClub.Club
         private RectTransform trainingContent;
         private readonly List<RectTransform> memberCards = new();
         private readonly Toggle[] duration = new Toggle[3];
-        private Button acceptTraining, refuseTraining, backTraining;
+        private Button acceptTraining, refuseTraining, backTraining, reuseTraining;
         private Text trainingFeedback, trainingTerms, trainingReport;
 
         private void SetupTraining()
@@ -42,31 +43,56 @@ namespace ESportsClub.Club
             {
                 int slot = i;
                 var node = Clone(template, selections, $"Communication Duration {i}");
-                Place(node, 19 + 331 * i, 9, 304, 38);
+                node.anchoredPosition += new Vector2(246 * i, 0);
                 duration[i] = BindChoice(node, node.name, () => ChangeDuration(slot));
                 duration[i].transition = Selectable.Transition.None;
-                node.Find("Image").gameObject.SetActive(false);
-                node.Find("enduranceBar").gameObject.SetActive(false);
-                node.Find("frontItem").gameObject.SetActive(false);
-                DrawBar(node.Find("UISizeBar"), 13, 51, 278, 16, LegacyOpeningCommunication.TrainingOptions[i].EnduranceCost / 15f);
+                int cost = LegacyOpeningCommunication.TrainingOptions[i].EnduranceCost;
+                var cell = (RectTransform)node.Find("frontItem");
+                float start = 10 - (cost - 1) * 7.5f;
+                ((RectTransform)node.Find("enduranceBar")).anchoredPosition = new Vector2(start - 17.5f, -49);
+                for (int unit = 0; unit < cost; unit++)
+                {
+                    var tick = unit == 0 ? cell : Clone(cell, node, $"Stamina {unit}");
+                    tick.anchoredPosition = new Vector2(start + unit * 15, -50);
+                    tick.GetComponent<Image>().raycastTarget = false;
+                }
             }
             trainingContent.Find("Player/Player").gameObject.SetActive(false);
             trainingContent.Find("Player/Warning2").gameObject.SetActive(false);
             trainingReport = Label("Communication Results", trainingContent, font, "", 20,
                 Vector2.zero, Vector2.one, TextAnchor.UpperLeft);
             var actions = trainingPanel.Find("Btn");
-            actions.Find("btnRecord").gameObject.SetActive(false);
+            reuseTraining = Wire(actions.Find("btnRecord"), "Reuse Communication Plan", ReusePlan);
             acceptTraining = Wire(actions.Find("btnConfirm"), "Accept Communication Offer", AcceptOffer);
             refuseTraining = Wire(actions.Find("btnRefuse"), "Decline Communication Offer", DeclineOffer);
             backTraining = Wire(actions.Find("btnCancel"), "Back To Communication Offers", () => SelectOffer(null));
-            Place(refuseTraining.transform, 67, 11, 160, 34);
-            Place(backTraining.transform, 255, 11, 160, 34);
-            Place(acceptTraining.transform, 443, 11, 207, 34);
+            // The four footer buttons retain their original positions in UITeamQuickTraining.
             trainingFeedback = Label("Communication Feedback", trainingPanel, font, "", 17, Vector2.zero, Vector2.one,
                 TextAnchor.MiddleLeft);
-            Place(trainingFeedback.transform, 24, 820, 410, 48);
+            Place(trainingFeedback.transform, 18, 819, 250, 52);
+            trainingFeedback.resizeTextForBestFit = true;
+            trainingFeedback.resizeTextMinSize = 13;
+            trainingFeedback.resizeTextMaxSize = 17;
         }
 
+        private void ReusePlan()
+        {
+            if (Selected is not { Status: Status.Waiting } || tab != LegacyOpeningCommunication.OfferKind.Training)
+                return;
+            int applied = 0;
+            var plan = league.Communication.PreviousTrainingPlan();
+            foreach (var previous in plan)
+            {
+                if (Blocked(previous.MemberId).Length != 0) continue;
+                participants.Add(previous.MemberId);
+                chosenHeroes[previous.MemberId] = new List<int>(previous.HeroIds);
+                applied++;
+            }
+            Refresh();
+            trainingFeedback.text = applied == plan.Count
+                ? Localize($"已沿用 {applied} 人的方案", $"Applied to {applied} of {plan.Count}")
+                : Localize($"沿用 {applied} 人，跳过忙碌或耐力不足的选手", $"Applied to {applied} of {plan.Count}. Busy or tired players skipped.");
+        }
         private void ShowTraining(Offer offer)
         {
             bool picking = offer.Status == Status.Waiting;
@@ -77,17 +103,16 @@ namespace ESportsClub.Club
             section.gameObject.SetActive(picking);
             acceptTraining.gameObject.SetActive(picking);
             refuseTraining.gameObject.SetActive(picking);
-            Caption(acceptTraining).text = Localize("安排集训", "Schedule training");
+            reuseTraining.gameObject.SetActive(picking);
+            reuseTraining.interactable = picking && league.Communication.PreviousTrainingPlan().Count != 0;
+            Caption(reuseTraining).text = Localize("沿用上次方案", "Use last plan");
+            Caption(acceptTraining).text = Localize("同意", "Accept");
             Caption(refuseTraining).text = Localize("拒绝", "Decline");
             Caption(backTraining).text = Localize("返回", "Back");
             trainingReport.gameObject.SetActive(!picking);
             if (!picking)
             {
-                trainingReport.text = TrainingResults(offer);
-                Place(trainingReport.transform, 32, 124, 977, 480);
-                float height = Mathf.Max(480, trainingReport.preferredHeight + 30);
-                SetHeight(trainingReport.transform, height);
-                SetHeight(trainingContent, 140 + height);
+                ShowTrainingRecord(offer, section);
                 return;
             }
 
@@ -99,25 +124,56 @@ namespace ESportsClub.Club
             for (int i = 0; i < duration.Length; i++)
             {
                 var option = LegacyOpeningCommunication.TrainingOptions[i];
-                Caption(duration[i]).text = Localize($"{option.Days} 天 · 耐力 {option.EnduranceCost}",
-                    $"{option.Days} days · {option.EnduranceCost} stamina");
+                Copy(duration[i].transform, "Time").text = Localize($"{option.Days} 天", $"{option.Days} days");
                 duration[i].SetIsOnWithoutNotify(i == durationIndex);
                 duration[i].interactable = i != durationIndex;
-                duration[i].image.color = i == durationIndex ? new Color(0.23f, 0.51f, 0.33f) : new Color(0.34f, 0.37f, 0.46f);
             }
             int cost = LegacyOpeningCommunication.TrainingOptions[durationIndex].EnduranceCost;
-            while (memberCards.Count < roster.Length)
+            SetHeight(trainingContent, DrawTrainees(section, roster, cost));
+            acceptTraining.interactable = participants.Count != 0;
+        }
+
+        private int DrawTrainees(Transform section, Member[] members, int cost, Offer report = null)
+        {
+            while (memberCards.Count < members.Length)
                 AddMemberCard(section, memberCards.Count);
             for (int i = 0; i < memberCards.Count; i++)
             {
-                memberCards[i].gameObject.SetActive(i < roster.Length);
-                if (i < roster.Length)
-                    ShowMemberCard(memberCards[i], roster[i], cost);
+                memberCards[i].gameObject.SetActive(i < members.Length);
+                if (i >= members.Length) continue;
+                var member = members[i];
+                var targets = report?.Selections.First(s => s.MemberId == member.Id).HeroIds;
+                ShowMemberCard(memberCards[i], member, cost, targets);
             }
-            int heightNeeded = 48 + (roster.Length + 2) / 3 * 198;
-            Place(section, 0, 282, 1038, heightNeeded);
-            SetHeight(trainingContent, 290 + heightNeeded);
-            acceptTraining.interactable = participants.Count != 0;
+            int height = 48 + (members.Length + 2) / 3 * 198;
+            int top = report == null ? 282 : 106;
+            Place(section, 0, top, 1038, height);
+            return top + height + 8;
+        }
+
+        private void ShowTrainingRecord(Offer offer, Transform section)
+        {
+            int top = 124;
+            if (offer.Status is Status.Active or Status.Completed)
+            {
+                var members = Roster().Where(m => offer.MemberIds.Contains(m.Id)).ToArray();
+                if (members.Length > 0)
+                {
+                    section.gameObject.SetActive(true);
+                    int days = Mathf.Max(0, (offer.CompletesOn - day).Days);
+                    string left = days == 1 ? "1 day left" : $"{days} days left";
+                    Copy(section, "Title").text = offer.Status == Status.Completed
+                        ? Localize($"已完成 {offer.TrainingDays} 天集训", $"{offer.TrainingDays} days of training completed")
+                        : Localize($"参加选手 · 共 {offer.TrainingDays} 天，剩余 {days} 天",
+                            $"Participants · {offer.TrainingDays} days · {left}");
+                    top = DrawTrainees(section, members, 0, offer);
+                }
+            }
+            trainingReport.text = TrainingResults(offer);
+            Place(trainingReport.transform, 32, top, 977, 100);
+            float height = Mathf.Max(100, trainingReport.preferredHeight + 30);
+            SetHeight(trainingReport.transform, height);
+            SetHeight(trainingContent, top + height + 16);
         }
 
         private void AddMemberCard(Transform section, int index)
@@ -148,25 +204,26 @@ namespace ESportsClub.Club
                 });
             }
             var summary = Label("Training Stamina", card, font, "", 15, Vector2.zero, Vector2.one);
-            Place(summary.transform, 45, 146, 272, 28);
+            Place(summary.transform, 228, 146, 65, 25);
             var exp = Label("Training XP", card, font, "", 15, Vector2.zero, Vector2.one);
-            Place(exp.transform, 45, 119, 272, 28);
+            Place(exp.transform, 228, 119, 72, 25);
             card.Find("Busy").SetAsLastSibling();
             card.Find("Warning").SetAsLastSibling();
         }
 
-        private void ShowMemberCard(Transform card, Member member, int cost)
+        private void ShowMemberCard(Transform card, Member member, int cost, IReadOnlyList<int> savedTargets)
         {
-            string block = Blocked(member.Id);
-            bool busy = league.Communication.IsTraining(member.Id);
-            bool selected = participants.Contains(member.Id);
-            bool enabled = block.Length == 0;
-            var targets = chosenHeroes.GetValueOrDefault(member.Id);
+            bool editing = savedTargets == null;
+            string block = editing ? Blocked(member.Id) : "";
+            bool busy = editing && league.Communication.IsTraining(member.Id);
+            bool selected = !editing || participants.Contains(member.Id);
+            bool enabled = editing && block.Length == 0;
+            var targets = savedTargets ?? chosenHeroes.GetValueOrDefault(member.Id);
             card.GetComponent<Button>().interactable = enabled;
             card.Find("Bg/Selected").gameObject.SetActive(selected);
             card.Find("Busy").gameObject.SetActive(busy);
             Copy(card, "Busy/Text").text = block;
-            card.Find("Warning").gameObject.SetActive(!busy && !enabled);
+            card.Find("Warning").gameObject.SetActive(editing && !busy && !enabled);
             Copy(card, "Warning/enduranceWarning/Text").text = block;
             var portrait = card.Find("Person");
             LegacyOpeningTeamBuildingView.ShowPortrait(portrait, member);
@@ -176,10 +233,9 @@ namespace ESportsClub.Club
             int stamina = member.Draft.Endurance;
             int capacity = member.Draft.Growth.Endurance;
             Copy(card, "Training XP").text = $"{member.Experience:0.#}/{maximum}";
-            Copy(card, "Training Stamina").text = enabled ? $"{stamina} → {stamina - cost} / {capacity}" : $"{stamina}/{capacity}";
-            DrawBar(card.Find("expBar/UISizeBar"), 34, 2, 270, 20, member.Experience / Mathf.Max(1, maximum));
-            DrawBar(card.Find("enduranceBar/UISizeBar"), 30, 1, 270, 19,
-                (stamina - (enabled ? cost : 0)) / (float)Mathf.Max(1, capacity));
+            Copy(card, "Training Stamina").text = enabled ? $"{stamina}→{stamina - cost}" : $"{stamina}/{capacity}";
+            DrawBar(card.Find("expBar/UISizeBar"), false, member.Experience, maximum);
+            DrawBar(card.Find("enduranceBar/UISizeBar"), true, stamina, capacity, enabled ? cost : 0);
             var heroes = card.Find("Heroes");
             heroes.GetComponent<Text>().text = Localize("集训目标", "Training targets");
             for (int i = 0; i < 3; i++)
@@ -189,30 +245,45 @@ namespace ESportsClub.Club
                 var icon = node.Find("Icon").GetComponent<Image>();
                 bool assigned = selected && targets != null && i < targets.Count;
                 icon.gameObject.SetActive(assigned);
-                node.Find("Add").gameObject.SetActive(selected && !assigned);
+                node.Find("Add").gameObject.SetActive(editing && !assigned);
+                node.Find("Icon/Delete").gameObject.SetActive(editing);
                 if (assigned)
                     icon.sprite = TargetIcon(targets[i]);
             }
         }
 
-        private static void DrawBar(Transform bar, float x, float y, float width, float height, float fraction)
+        private static void DrawBar(Transform bar, bool stamina, float amount, int maximum, int cost = 0)
         {
-            Place(bar, x, y, width, height);
+            int count = Mathf.Clamp(maximum, 1, 30);
+            const float width = 182f;
+            float step = width / count;
+            Place(bar, stamina ? 30 : 34, stamina ? 1 : 2, width, 17);
             bar.Find("shine").gameObject.SetActive(false);
-            foreach (string part in new[] { "UIbarBG", "UIbarFront" })
+            bar.Find("UIbarBG").gameObject.SetActive(false);
+            var front = bar.Find("UIbarFront");
+            var grid = front.GetComponent<GridLayoutGroup>();
+            grid.enabled = false;
+            var mask = front.GetComponent<Mask>();
+            if (mask != null) mask.enabled = false;
+            if (front.TryGetComponent<Image>(out var image)) image.enabled = false;
+            Place(front, 0, 0, width, 17);
+            var cell = bar.Find("frontItem");
+            var background = bar.Find("bgItem");
+            cell.gameObject.SetActive(false);
+            background.gameObject.SetActive(false);
+            while (front.childCount < count)
+                Clone(cell, front, $"Segment {front.childCount}");
+            var gain = stamina ? new Color(.65f, .94f, .40f) : cell.GetComponent<Image>().color;
+            var empty = new Color(.286f, .31f, .373f);
+            for (int i = 0; i < front.childCount; i++)
             {
-                bool foreground = part == "UIbarFront";
-                var grid = bar.Find(part).GetComponent<GridLayoutGroup>();
-                var cell = bar.Find(foreground ? "frontItem" : "bgItem");
-                cell.gameObject.SetActive(false);
-                grid.constraint = GridLayoutGroup.Constraint.FixedRowCount;
-                grid.constraintCount = 1;
-                grid.cellSize = new Vector2(width / 20 - 1, height);
-                grid.spacing = new Vector2(1, 0);
-                if (grid.transform.childCount == 0)
-                    for (int i = 0; i < 20; i++)
-                        Clone(cell, grid.transform, $"Segment {i}");
-                Place(grid.transform, 0, 0, foreground ? width * Mathf.Clamp01(fraction) : width, height);
+                var segment = front.GetChild(i);
+                segment.gameObject.SetActive(i < count);
+                if (i >= count) continue;
+                Place(segment, i * step, 0, step - 1.2f, 16);
+                float unit = (i + .5f) * maximum / count;
+                segment.GetComponent<Image>().color = unit <= amount - cost ? gain
+                    : unit <= amount ? new Color(.72f, .27f, .31f) : empty;
             }
         }
     }

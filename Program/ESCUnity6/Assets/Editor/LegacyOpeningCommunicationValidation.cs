@@ -115,12 +115,32 @@ namespace ESportsClub.Editor
                 "Training acceptance debits original endurance and prevents duplicate joint training.");
             Require((int)Invoke(communication, "HeroUnderstanding", trained, focus) == beforeUnderstanding,
                 "No early reward on acceptance.");
+            void CheckLastPlan()
+            {
+                var plan = ((IEnumerable)Invoke(communication, "PreviousTrainingPlan")).Cast<object>().Single();
+                var team = league.Teams.Single(entry => entry.Name == "Communication Validation");
+                int slot = Array.IndexOf(new[] { "Top", "Jungle", "Mid", "Adc", "Support" },
+                    Member(league, trained).Draft.Positions[0]);
+                Require(slot >= 0 && (int)Read(plan, "MemberId") == team.Members[slot].Id &&
+                    Entries(plan, "HeroIds").Cast<int>().SequenceEqual(new[] { focus }),
+                    "Quick training remembers the targets for the current starter at that position.");
+            }
+            CheckLastPlan();
+            Require((string)Invoke(communication, "TrainingMemberBlocker", trained, 3) != "",
+                "An active participant must not be enrolled again through a previous plan.");
 
             var saved = Invoke(communication, "Capture");
             string json = JsonUtility.ToJson(saved);
             var reloaded = JsonUtility.FromJson(json, saved.GetType());
             Invoke(communication, "Restore", reloaded, day);
             Require(JsonUtility.ToJson(Invoke(communication, "Capture")) == json, "Active request, credit and plans round trip.");
+            CheckLastPlan();
+            var oldPlan = JsonUtility.FromJson(json, saved.GetType());
+            oldPlan.GetType().GetField("plans", Instance).SetValue(oldPlan, null);
+            Invoke(communication, "Restore", oldPlan, day);
+            CheckLastPlan();
+            Require(JsonUtility.ToJson(Invoke(communication, "Capture")) == json,
+                "Existing saves recover the training plan from the accepted offer.");
             var completion = day.AddDays(7);
             Invoke(communication, "AdvanceThrough", completion.AddDays(-1));
             Require((bool)Invoke(communication, "IsTraining", trained), "Training stays in progress before its due date.");
@@ -141,6 +161,7 @@ namespace ESportsClub.Editor
             Require((int)Invoke(communication, "HeroUnderstanding", trained, focus) == afterUnderstanding,
                 "Reload and repeated date tick do not pay training twice.");
 
+            CheckLastPlan();
             var pending = Entries(communication, "Offers").First(entry => Name(entry, "Status") == "Waiting");
             var expiry = Date(pending, "ExpiresOn");
             Invoke(communication, "AdvanceThrough", expiry);

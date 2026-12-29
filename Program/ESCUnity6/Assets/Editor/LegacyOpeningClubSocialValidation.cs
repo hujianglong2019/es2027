@@ -106,7 +106,7 @@ namespace ESportsClub.Editor
                 var offer = TrainingInvites(league).Single();
                 int id = (int)ReadRegionalCup(offer, "Id");
                 Click("View Communication Offer From Mail");
-                Require(Copy("Communication Terms").Contains("经验重点") && Copy("Communication Heading") == "外交",
+                Require(Copy("Communication Terms").Contains("经验重点") && Copy("Communication Heading") == "合作集训",
                     "The Chinese invitation must show its actual training focus.");
                 Click("Close Club Communication");
                 advance.onClick.Invoke();
@@ -129,10 +129,10 @@ namespace ESportsClub.Editor
                     inviteCard.transform.parent.parent.Find("Bg/Image (3)/Text"),
                     "The invitation must use the original club badge and training focus card.");
                 Click("Communication Offer 0");
-                Require(Copy("Communication Heading") == "Club relations" &&
+                Require(Copy("Communication Heading") == "Joint training" &&
                     Copy("Communication Terms").Contains("XP focus: ") &&
                     Copy("Communication Terms").Contains($"Expires {(DateTime)ReadRegionalCup(offer, "ExpiresOn"):yyyy-MM-dd}") &&
-                    CareerButton(home, "Accept Communication Offer").GetComponentInChildren<Text>().text == "Schedule training",
+                    CareerButton(home, "Accept Communication Offer").GetComponentInChildren<Text>().text == "Accept",
                     "The deferred invitation must reopen with its original deadline and English actions.");
                 Require(CareerButton(home, "Communication Member 0").transform.Find("Person/head") &&
                     CareerButton(home, "Communication Member 0").transform.Find("Heroes").childCount == 3,

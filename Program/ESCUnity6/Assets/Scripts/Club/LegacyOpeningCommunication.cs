@@ -84,6 +84,8 @@ namespace ESportsClub.Club
         private readonly int seed;
         private readonly List<Offer> offers = new();
         private readonly Dictionary<(int MemberId, int Target), int> understanding = new();
+        // EMTrainingManager keeps the last set of targets per primary position, independent of duration.
+        private readonly Dictionary<int, int[]> trainingPlans = new();
         private DateTime latestDay;
         private int week, tradeWeekday, trainingWeekday, spentCredit;
 
@@ -213,6 +215,51 @@ namespace ESportsClub.Club
             return generated.AsReadOnly();
         }
 
+        private void RememberTargets(IReadOnlyList<TrainingSelection> selections)
+        {
+            foreach (var selection in selections)
+            {
+                var member = FindMember(selection.MemberId);
+                if (member == null) continue;
+                int position = Array.IndexOf(PositionKeys, member.Draft.Positions.FirstOrDefault());
+                if (position >= 0)
+                    trainingPlans[position] = selection.HeroIds.ToArray();
+            }
+        }
+
+        internal IReadOnlyList<TrainingSelection> PreviousTrainingPlan()
+        {
+            var result = new List<TrainingSelection>();
+            var starters = league.PlayerTeam.Members;
+            for (int slot = 0; slot < Math.Min(starters.Count, PositionKeys.Length); slot++)
+                if (trainingPlans.TryGetValue(slot, out var targets))
+                    result.Add(new TrainingSelection(starters[slot].Id, targets));
+            return result;
+        }
+
+        private void RestoreTrainingPlans(SavedPlan[] plans)
+        {
+            if (plans == null || plans.Length == 0)
+            {
+                // Older local saves only have the individual invitations. Never infer targets for a departed player.
+                foreach (var offer in offers.Where(o => o.Kind == OfferKind.Training &&
+                             o.Status is OfferStatus.Active or OfferStatus.Completed)
+                         .OrderBy(o => o.CompletesOn.AddDays(-o.TrainingDays)).ThenBy(o => o.Id))
+                    RememberTargets(offer.Selections);
+                return;
+            }
+            foreach (var plan in plans)
+            {
+                if (plan == null || plan.position < 0 || plan.position >= PositionKeys.Length ||
+                    !ValidTargets(plan.heroes) || !trainingPlans.TryAdd(plan.position, plan.heroes.ToArray()))
+                    throw new InvalidDataException("Invalid club communication training plan.");
+            }
+        }
+
+        private bool ValidTargets(IReadOnlyList<int> targets) =>
+            targets != null && targets.Count <= MaxTrainingHeroTargets && targets.All(IsTarget) &&
+            targets.Distinct().Count() == targets.Count;
+
         internal string TrainingMemberBlocker(int memberId, int durationDays)
         {
             var option = TrainingOptions.FirstOrDefault(row => row.Days == durationDays);
@@ -242,9 +289,7 @@ namespace ESportsClub.Club
                 error = TrainingMemberBlocker(selection.MemberId, durationDays);
                 if (error.Length > 0)
                     return false;
-                var targets = selection.HeroIds;
-                if (targets == null || targets.Count > MaxTrainingHeroTargets || targets.Any(target => !IsTarget(target)) ||
-                    targets.Distinct().Count() != targets.Count)
+                if (!ValidTargets(selection.HeroIds))
                     return Fail(Localize("每位选手最多可选择三个不同的英雄或定位。", "Choose up to three distinct heroes or roles per player."), out error);
             }
 
@@ -255,6 +300,7 @@ namespace ESportsClub.Club
                 UpdateMember(member, member.Experience, member.Draft.Endurance - cost);
             }
 
+            RememberTargets(members);
             offer.Selections = Array.AsReadOnly(members.ToArray());
             offer.MemberIds = Array.AsReadOnly(members.Select(member => member.MemberId).ToArray());
             offer.TrainingDays = durationDays;
@@ -330,6 +376,7 @@ namespace ESportsClub.Club
             public int week, tradeWeekday, trainingWeekday, spentCredit;
             public SavedOffer[] offers;
             public SavedUnderstanding[] understanding;
+            public SavedPlan[] plans;
         }
 
         [Serializable]
@@ -361,6 +408,12 @@ namespace ESportsClub.Club
         }
 
         [Serializable]
+        internal sealed class SavedPlan
+        {
+            public int position;
+            public int[] heroes;
+        }
+        [Serializable]
         internal sealed class SavedUnderstanding
         {
             public int member, hero, amount;
@@ -384,6 +437,8 @@ namespace ESportsClub.Club
                 selections = offer.Selections.Select(selection => new SavedSelection
                     { member = selection.MemberId, heroes = selection.HeroIds.ToArray() }).ToArray()
             }).ToArray(),
+            plans = trainingPlans.OrderBy(entry => entry.Key)
+                .Select(entry => new SavedPlan { position = entry.Key, heroes = entry.Value.ToArray() }).ToArray(),
             understanding = understanding.OrderBy(entry => entry.Key.MemberId).ThenBy(entry => entry.Key.Target)
                 .Select(entry => new SavedUnderstanding { member = entry.Key.MemberId, hero = entry.Key.Target, amount = entry.Value }).ToArray()
         };
@@ -393,6 +448,7 @@ namespace ESportsClub.Club
             day = day.Date;
             int previousCupCost = AcceptedTradeCupCost();
             offers.Clear();
+            trainingPlans.Clear();
             understanding.Clear();
             latestDay = day;
             week = tradeWeekday = trainingWeekday = spentCredit = 0;
@@ -468,6 +524,7 @@ namespace ESportsClub.Club
                     Rewards = rewards, Selections = selections, MemberIds = Array.AsReadOnly(selections.Select(selection => selection.MemberId).ToArray())
                 });
             }
+            RestoreTrainingPlans(saved.plans);
 
             int cupCost = AcceptedTradeCupCost() - previousCupCost;
             if (cupCost > league.CupPoints)
@@ -539,9 +596,7 @@ namespace ESportsClub.Club
             var members = new HashSet<int>();
             foreach (var row in rows ?? Array.Empty<SavedSelection>())
             {
-                if (row == null || row.member <= 0 || !members.Add(row.member) || row.heroes == null ||
-                    row.heroes.Length > MaxTrainingHeroTargets || row.heroes.Any(id => !IsTarget(id)) ||
-                    row.heroes.Distinct().Count() != row.heroes.Length)
+                if (row == null || row.member <= 0 || !members.Add(row.member) || !ValidTargets(row.heroes))
                     throw new InvalidDataException("Invalid club communication training selection.");
                 selections.Add(new TrainingSelection(row.member, row.heroes));
             }

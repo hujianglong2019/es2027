@@ -104,6 +104,7 @@ namespace ESportsClub.Club
                 Wire(card, card.name, () => ToggleHero(index));
             }
             heroPanel.gameObject.SetActive(true);
+            if (!single) LegacyOpeningModalBackdrop.Show(heroPanel, .82f);
             FilterHeroes();
             details.ShowTrainingDetail(league, member, replaceSlot < 0 ? initial : pendingTargets[replaceSlot]);
         }
@@ -139,8 +140,11 @@ namespace ESportsClub.Club
         private void FilterHeroes()
         {
             ResetScroll(heroPanel.Find("Heros/Scroll View"));
-            levels[levelFilter].SetIsOnWithoutNotify(true);
-            roles[roleFilter].SetIsOnWithoutNotify(true);
+            for (int i = 0; i < levels.Length; i++)
+            {
+                levels[i].SetIsOnWithoutNotify(i == levelFilter);
+                roles[i].SetIsOnWithoutNotify(i == roleFilter);
+            }
             var member = trainee;
             var pool = league.DevelopmentRules.GetHeroPool(member.Draft.Development).ToDictionary(item => item.Hero.Id);
             int visible = 0;
@@ -158,7 +162,7 @@ namespace ESportsClub.Club
                     (roleFilter > 0 && !pool[target].Hero.Roles.Contains(LegacyOpeningCommunication.TrainingRole(roleFilter)))))
                     continue;
                 card.gameObject.SetActive(true);
-                card.anchoredPosition = new Vector2(71 + visible % 10 * 127, -83 - visible / 10 * 178);
+                card.anchoredPosition = new Vector2(93 + visible % 10 * 120, -95 - visible / 10 * 180);
                 visible++;
                 card.Find("HeroIcon").gameObject.SetActive(!role);
                 card.Find("CharacterIcon").gameObject.SetActive(role);
@@ -171,19 +175,19 @@ namespace ESportsClub.Club
                     if (face.Find("Knowledge") == null)
                     {
                         var caption = Clone(card.Find("HeroIcon/Exp"), face, "Knowledge");
-                        caption.anchoredPosition = new Vector2(0, -80);
+                        caption.anchoredPosition = new Vector2(14, -80);
                     }
-                    Copy(face, "Knowledge").text = $"{amount}/1000";
+                    Copy(face, "Knowledge").text = amount.ToString();
                 }
                 else
                 {
                     int level = pool[target].Level;
                     Copy(face, "TextLevel").text = details.MasteryName(level);
                     face.Find("Bg").GetComponent<Image>().color = LegacyOpeningMobaPickSelector.MasteryColor(level);
-                    Copy(face, "Exp").text = $"{amount}/1000";
+                    Copy(face, "Exp").text = amount.ToString();
                 }
             }
-            SetHeight(heroContent, (visible + 9) / 10 * 178 + 10);
+            SetHeight(heroContent, (visible + 9) / 10 * 180 + 10);
             RefreshHeroSelection();
         }
 
