@@ -346,10 +346,35 @@ namespace ESportsClub.Club
 
         private void ShowTable()
         {
+            bool draws = table.Rows.Any(row => row.Draws > 0);
             string[] headings = English ? new[] { "Standings", "Team", "W", "L", "Pts", "Win %" } :
                 new[] { "联赛排名", "战队", "胜", "负", "积分", "胜率" };
             for (int i = 0; i < headings.Length; i++)
                 Copy(page, i == 0 ? "League/Title" : $"League/Title ({i})").text = headings[i];
+            // The original "no" cell has a zero-sized rect and no heading. Add the column only when used.
+            var header = page.Find("League");
+            var tieHeader = header.Find("Draws");
+            if (tieHeader == null && draws)
+            {
+                tieHeader = UnityEngine.Object.Instantiate(header.Find("Title (2)"), header, false);
+                tieHeader.name = "Draws";
+            }
+            if (tieHeader != null)
+            {
+                tieHeader.gameObject.SetActive(draws);
+                tieHeader.GetComponent<Text>().text = English ? "D" : "平";
+                Column(tieHeader, 240, 29);
+                Column(header.Find("Title (2)"), draws ? 211 : 213, draws ? 29 : 43);
+                Column(header.Find("Title (3)"), draws ? 269 : 250, draws ? 29 : 42);
+                Column(header.Find("Title (4)"), draws ? 299 : 288, draws ? 31 : 42);
+                Column(header.Find("Title (5)"), draws ? 337 : 331, 42);
+            }
+            static void Column(Transform cell, float x, float width)
+            {
+                var rect = (RectTransform)cell;
+                rect.anchoredPosition = new Vector2(x, rect.anchoredPosition.y);
+                rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width);
+            }
             Rows("League/Scroll View", table.Rows.Count, 39, (row, i) =>
             {
                 var result = table.Rows[i];
@@ -357,7 +382,28 @@ namespace ESportsClub.Club
                 Badge(row.Find("clubicon"), team);
                 Copy(row, "Text").text = result.Rank.ToString();
                 Copy(row, "w").text = result.Wins.ToString();
-                Copy(row, "no").text = result.Draws.ToString();
+                var tie = Copy(row, "no");
+                tie.gameObject.SetActive(draws);
+                if (tieHeader != null)
+                {
+                    var win = Copy(row, "w").rectTransform;
+                    if (draws)
+                    {
+                        var box = tie.rectTransform;
+                        box.anchorMin = win.anchorMin;
+                        box.anchorMax = win.anchorMax;
+                        box.pivot = win.pivot;
+                        box.sizeDelta = win.sizeDelta;
+                        box.anchoredPosition = win.anchoredPosition;
+                        tie.alignment = TextAnchor.MiddleCenter;
+                        tie.text = result.Draws.ToString();
+                        Column(box, 68, 29);
+                    }
+                    Column(win, draws ? 39 : 41, draws ? 29 : 35);
+                    Column(row.Find("l"), draws ? 97 : 80, draws ? 29 : 35);
+                    Column(row.Find("p"), draws ? 127 : 116, draws ? 31 : 35);
+                    Column(row.Find("rate"), draws ? 165 : 164, draws ? 45 : 52);
+                }
                 Copy(row, "l").text = result.Losses.ToString();
                 Copy(row, "p").text = result.Points.ToString();
                 Copy(row, "rate").text = result.Played == 0 ? "—" : $"{100 * result.Wins / result.Played}%";

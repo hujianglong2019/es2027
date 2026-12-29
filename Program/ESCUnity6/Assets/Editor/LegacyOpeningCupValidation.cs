@@ -864,8 +864,11 @@ namespace ESportsClub.Editor
             var close = (Button)Read(selector, "close");
             Require(selector.isActiveAndEnabled && !card.IsInteractable() && close.IsInteractable() &&
                 !selector.transform.Find("Select").gameObject.activeSelf && Read(selector, "tactics") == null &&
-                selector.transform.Find("Tittle").GetComponent<Text>().text.EndsWith(roster[5].Draft.PlayerIdentity.Nickname) &&
-                close.GetComponentInChildren<Text>().text == (english ? "Back" : "返回"),
+                !selector.transform.Find("Tittle").gameObject.activeSelf &&
+                selector.transform.Find("Original Member Hero Pool/Member/head").GetComponent<Image>().sprite != null &&
+                selector.transform.Find("Original Member Hero Pool/MemberText").GetComponent<Text>().text
+                    .StartsWith(roster[5].Draft.PlayerIdentity.Nickname, StringComparison.Ordinal) &&
+                close.GetComponentInChildren<Text>().text == (english ? "OK" : "确定"),
                 "Inspect the selected player without enabling the underlying tactics or pick slots.");
             var grid = (ScrollRect)Read(selector, "grid");
             LegacyOpeningMobaPickCard[] VisibleCards() => grid.content.GetComponentsInChildren<LegacyOpeningMobaPickCard>();
@@ -877,7 +880,8 @@ namespace ESportsClub.Editor
             {
                 var amount = (int)Invoke(Read(league, "Communication"), "HeroUnderstanding", roster[5].Id, target);
                 var exp = (Text)Read(item, "knowledge");
-                Require(exp.isActiveAndEnabled && !exp.raycastTarget && exp.text == $"{amount}/1000",
+                Require(exp.isActiveAndEnabled && !exp.raycastTarget && exp.text == amount.ToString() &&
+                    item.transform.Find("Knowledge Book").GetComponent<Image>().sprite != null,
                     "Show the inspected reserve's knowledge independently of mastery.");
             }
             CheckKnowledge(heroes.Last(), (int)Read(heroes.Last(), "HeroId"));
@@ -894,7 +898,7 @@ namespace ESportsClub.Editor
                 CheckKnowledge(category, -1 - i);
                 Require(all.Length == heroes.Length + classes.Length && (string)Read(category, "category") == classes[i] &&
                     ((Text)Read(category, "heroName")).text == captions[i] &&
-                    ((Text)Read(category, "levelLabel")).text == (english ? "Class" : "类别"),
+                    !((Text)Read(category, "levelLabel")).isActiveAndEnabled,
                     "Keep all six localized class cards ahead of the hero grid.");
                 var sprite = ((Image)Read(category, "portrait")).sprite;
                 ((Button)Read(category, "button")).onClick.Invoke();

@@ -59,7 +59,9 @@ namespace ESportsClub.Club
                 panel.localScale = Vector3.one * Mathf.Min(1, size.x / 1110, size.y / 890);
             foreach (var label in panel.GetComponentsInChildren<Text>(true))
                 Fit(label);
-            panel.Find("UICenter/Title/Text").GetComponent<Text>().text = rival != null ?
+            var title = panel.Find("UICenter/Title/Text").GetComponent<Text>();
+            title.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 228f);
+            title.text = rival != null ?
                 Localize("考察其他俱乐部选手", "Investigate rival player") : Searching
                 ? Localize("搜寻自由选手", "Scout free agents") : Localize("考察自由选手", "Investigate free agent");
             LegacyOpeningCareerMenu.Bind(panel.Find("UICenter"), "Btn_Close", "Close Scout Search", Close);

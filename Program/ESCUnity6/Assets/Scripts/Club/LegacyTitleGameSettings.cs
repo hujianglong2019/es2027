@@ -41,6 +41,14 @@ namespace ESportsClub.Club
                 $"队内至少有{count}名评级不低于{stars}星的{position}选手";
         }
 
+        // Several original 30 px headings clip a whole line at 1080p with the replacement font.
+        internal static void FitCaption(Text label)
+        {
+            label.horizontalOverflow = HorizontalWrapMode.Wrap;
+            label.resizeTextMinSize = Math.Min(12, label.fontSize);
+            label.resizeTextMaxSize = label.fontSize;
+            label.resizeTextForBestFit = true;
+        }
         // Capture only prefab captions, before save names and other player text are bound.
         internal static Action BindCaptions(GameObject root)
         {
@@ -50,6 +58,7 @@ namespace ESportsClub.Club
                 // Some imported prefabs still carry the original lookup token, including a trailing CR.
                 string chinese = label.text switch
                 {
+                    "游戏组模" => "游戏模组",
                     "word.determaintodo:" => "招聘目标",
                     "staff.selectrecruitway:" => "招聘方式",
                     "word.name:" => "姓名",
@@ -129,7 +138,8 @@ namespace ESportsClub.Club
                     "窗口模式" => "Display mode",
                     "语言" => "Language",
                     "进入游戏" => "Enter Game",
-                    "游戏组模" => "Mods",
+                    "游戏模组" => "Mods",
+                    "本版本未开放" => "Unavailable in this build",
                     "敬请期待" => "Coming Soon",
                     "选手注册" => "Player Register",
                     "退出" => "Quit Game",
@@ -253,7 +263,7 @@ namespace ESportsClub.Club
                     "选用优先级" => "Pick Priority",
                     "请拖动相应数量英雄到选择框中" => "Please drag corresponding number of heroes into the slots",
                     "强势期" => "Powerspike",
-                    "装备需求" => "Gold Requirement",
+                    "装备需求" => "Item needs",
                     "输出能力" => "Damage",
                     "生存能力" => "Defense",
                     "所有" => "All",
@@ -531,12 +541,7 @@ namespace ESportsClub.Club
                     // The original fixed boxes clip longer captions with the fallback font.
                     if (chinese is "赛前准备" or "射手和辅助" || (chinese == "状态" && label.name == "Title") ||
                         (chinese == "杯赛积分" && label.name == "name"))
-                    {
-                        label.horizontalOverflow = HorizontalWrapMode.Wrap;
-                        label.resizeTextMinSize = Math.Min(12, label.fontSize);
-                        label.resizeTextMaxSize = label.fontSize;
-                        label.resizeTextForBestFit = true;
-                    }
+                        FitCaption(label);
                     captions.Add((label, chinese, translated));
                 }
             }

@@ -128,7 +128,7 @@ namespace ESportsClub.Club
                 fill.fillOrigin = 0;
                 healthFill[index] = fill;
                 healthLabels[index] = Label($"Career Chess Health Value {index}", health, font, "", 13,
-                    new Vector2(-.18f, .92f), new Vector2(1.18f, 1.70f));
+                    new Vector2(-.18f, .92f), new Vector2(1.18f, 2.30f));
                 speedMarkers[index].Find("attack").gameObject.SetActive(false);
             }
             towerMarker = Object.Instantiate(actionTemplate, progress, false);

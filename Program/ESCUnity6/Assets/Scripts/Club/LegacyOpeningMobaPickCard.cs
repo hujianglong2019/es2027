@@ -16,12 +16,15 @@ namespace ESportsClub.Club
         private GameObject selection;
         private bool draggingHero;
         private string category;
+        private Image book;
+        private float pickerY;
         private Text knowledge;
         internal int HeroId { get; private set; }
 
         internal void Bind(LegacyOpeningMobaPickSelector owner, ScrollRect list)
         {
             selector = owner;
+            pickerY = ((RectTransform)transform).anchoredPosition.y;
             scroll = list;
             selection = transform.Find("select").gameObject;
             button.onClick.AddListener(() =>
@@ -36,7 +39,14 @@ namespace ESportsClub.Club
         internal void Show(int heroId, Sprite sprite, string displayName, string levelName, Color32 levelColor)
         {
             if (knowledge != null)
+            {
                 knowledge.gameObject.SetActive(false);
+                book.gameObject.SetActive(false);
+            }
+            levelLabel.gameObject.SetActive(true);
+            levelBackground.gameObject.SetActive(true);
+            var rect = (RectTransform)transform;
+            rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, pickerY);
             category = null;
             HeroId = heroId;
             portrait.sprite = sprite;
@@ -50,19 +60,24 @@ namespace ESportsClub.Club
         {
             if (knowledge == null)
             {
-                // UIMemberHeroPool/Exp, below the taller preference card's mastery caption.
-                knowledge = new GameObject("Exp", typeof(RectTransform), typeof(Text)).GetComponent<Text>();
-                knowledge.rectTransform.SetParent(transform, false);
-                knowledge.rectTransform.sizeDelta = new Vector2(110f, 22f);
-                knowledge.rectTransform.anchoredPosition = new Vector2(0f, -89f);
-                knowledge.font = levelLabel.font;
-                knowledge.fontSize = 16;
-                knowledge.alignment = TextAnchor.MiddleCenter;
-                knowledge.color = new Color32(130, 186, 88, 255);
-                knowledge.raycastTarget = false;
+                knowledge = LegacyOpeningCareerMenu.Instantiate("UI/Club/moba_pool_exp", transform, "Exp",
+                    levelLabel.font).GetComponent<Text>();
+                book = LegacyOpeningCareerMenu.Instantiate("UI/Club/moba_pool_book", transform, "Knowledge Book",
+                    levelLabel.font).GetComponent<Image>();
+                knowledge.resizeTextMinSize = 13;
+                knowledge.resizeTextMaxSize = 16;
+                knowledge.resizeTextForBestFit = true;
+                knowledge.raycastTarget = book.raycastTarget = false;
+                heroName.rectTransform.sizeDelta = new Vector2(116, 21);
+                heroName.resizeTextMinSize = 11;
+                heroName.resizeTextMaxSize = heroName.fontSize;
+                heroName.resizeTextForBestFit = true;
             }
-            knowledge.text = $"{amount}/1000";
+            var rect = (RectTransform)transform;
+            rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, -85f);
+            knowledge.text = amount.ToString(System.Globalization.CultureInfo.InvariantCulture);
             knowledge.gameObject.SetActive(true);
+            book.gameObject.SetActive(true);
         }
 
         internal void ShowCategory(string role, Sprite sprite, string displayName)
@@ -70,6 +85,8 @@ namespace ESportsClub.Club
             Show(0, sprite, displayName, LegacyTitleGameSettings.Localize("类别", "Class"),
                 new Color32(79, 85, 113, 255));
             category = role;
+            levelLabel.gameObject.SetActive(false);
+            levelBackground.gameObject.SetActive(false);
         }
 
         internal void MarkPicked(bool picked)

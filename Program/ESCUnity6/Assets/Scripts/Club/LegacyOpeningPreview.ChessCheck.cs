@@ -89,6 +89,11 @@ namespace ESportsClub.Club
             Show(board);
             while (board.Capture().ActivePiece == null) yield return null;
             yield return null;
+            Canvas.ForceUpdateCanvases();
+            var health = GetComponentsInChildren<Text>()
+                .Where(t => t.name.StartsWith("Career Chess Health Value", StringComparison.Ordinal)).ToArray();
+            require(health.Length == 5 && health.All(t => t.cachedTextGenerator.vertexCount > 0 &&
+                t.cachedTextGenerator.lineCount == 1), "Five visible health counters in the first encounter.");
             var effects = GameObject.Find("Original Chess Effects");
             var sound = effects.GetComponent<AudioSource>();
             bool Has(string name) => effects.GetComponentsInChildren<ParticleSystem>()

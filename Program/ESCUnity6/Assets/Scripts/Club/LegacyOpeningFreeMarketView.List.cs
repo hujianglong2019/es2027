@@ -77,7 +77,7 @@ namespace ESportsClub.Club
                 .627f, .69f, .787f, .733f);
             rivalClubs.gameObject.SetActive(false);
             resultCount = team.Find("FilterResult/FindResult").GetComponent<Text>();
-            resultCount.rectTransform.sizeDelta = new Vector2(405, 30);
+            resultCount.rectTransform.sizeDelta = new Vector2(405, 36);
             resultCount.rectTransform.anchoredPosition = new Vector2(-320, 1);
             void Column(string id, string zh, string en)
             {

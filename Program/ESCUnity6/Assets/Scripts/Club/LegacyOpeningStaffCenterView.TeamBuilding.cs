@@ -31,6 +31,7 @@ namespace ESportsClub.Club
                 "Original Coach Specialties", font).transform;
             specialties.anchorMin = specialties.anchorMax = specialties.pivot = new Vector2(0, 1);
             specialties.anchoredPosition = Vector2.zero;
+            LegacyTitleGameSettings.FitCaption(specialties.Find("Title").GetComponent<Text>());
             specialtyRows = specialties.Find("content");
             specialtyScroll = viewport.GetComponent<ScrollRect>();
             specialtyScroll.viewport = bounds;

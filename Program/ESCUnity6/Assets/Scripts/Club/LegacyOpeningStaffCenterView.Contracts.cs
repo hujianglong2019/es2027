@@ -52,6 +52,21 @@ namespace ESportsClub.Club
             PlaceProfileRow((RectTransform)contractPanel, -236);
             summary = contractPanel.Find("contractSelf");
             summary.Find("btnSignUp").gameObject.SetActive(false);
+            // Keep the salary, expiry and any pending renewal above the contract actions.
+            void FitTerms(string key, float top, float height, int max)
+            {
+                var label = summary.Find(key).GetComponent<Text>();
+                var rect = label.rectTransform;
+                rect.anchoredPosition = new Vector2(273, -top);
+                rect.sizeDelta = new Vector2(294, height);
+                label.alignment = TextAnchor.MiddleLeft;
+                label.resizeTextMinSize = 12;
+                label.resizeTextMaxSize = max;
+                label.resizeTextForBestFit = true;
+                label.lineSpacing = .86f;
+            }
+            FitTerms("value", 21, 26, 20);
+            FitTerms("salaryUnitl", 62, 58, 18);
             profileRenew = Bind(summary, "btnRenewal", "Open Staff Renewal Offer",
                 () => ShowOffer(league, day, null, profileStaffId, true));
             profileRenew.GetComponentInChildren<Text>(true).text = "续约";
@@ -84,6 +99,9 @@ namespace ESportsClub.Club
             profilePerson.Find("nation/img_nation/nationName").GetComponent<Text>().text =
                 league.IdentityEditConfig.DisplayNation(person.Nation, person.Nation);
             profilePerson.Find("observer").gameObject.SetActive(false);
+            var iconSource = Resources.Load<GameObject>("UI/Club/create_club").transform
+                .Find("Info/Foucs/Toggle" + league.GameType + "/Background").GetComponent<Image>();
+            profilePerson.Find("gameType").GetComponent<Image>().sprite = iconSource.sprite;
             ShowStaffSpecialties(person, coach);
             var current = model.TermsFor(person.Id, day);
             var pending = model.PendingTerms(person.Id, day);

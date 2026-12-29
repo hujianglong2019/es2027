@@ -216,6 +216,13 @@ namespace ESportsClub.Club
             press("Team Coach 0");
             var coach = Capture("RosterCoach");
             while (coach.MoveNext()) yield return coach.Current;
+            var contract = GetComponentsInChildren<Transform>().Single(t => t.name == "Original Staff Contract Summary");
+            var game = contract.parent.Find("Original Staff Profile Header/gameType").GetComponent<Image>();
+            var contractValue = contract.Find("contractSelf/value").GetComponent<Text>();
+            var salary = contract.Find("contractSelf/salaryUnitl").GetComponent<Text>();
+            Expect(game.sprite != null && game.sprite.name == league.GameType.ToString() &&
+                contractValue.cachedTextGenerator.vertexCount > 0 && salary.cachedTextGenerator.lineCount >= 2,
+                "coach game badge, value and terms must render");
             press("Close Staff Contract Profile");
             yield return null;
             press("Team Member 0");
@@ -240,6 +247,36 @@ namespace ESportsClub.Club
                 while (heroes.MoveNext()) yield return heroes.Current;
                 var pool = roster.GetComponentInChildren<LegacyOpeningMobaPickSelector>();
                 Expect(pool != null && !pool.transform.Find("Select").gameObject.activeSelf, "read-only hero pool");
+                var poolHeader = pool.transform.Find("Original Member Hero Pool");
+                Expect(poolHeader != null && poolHeader.Find("Member/head").GetComponent<Image>().sprite != null &&
+                    poolHeader.Find("MemberText").GetComponent<Text>().cachedTextGenerator.vertexCount > 0, "member identity");
+                var levels = (RectTransform)pool.transform.Find("ToggleLevel");
+                var all = (RectTransform)levels.Find("ALL/Background");
+                Expect(levels.rect.Contains(levels.InverseTransformPoint(all.TransformPoint(all.rect.center))),
+                    "mastery filters stay to the right of the portrait");
+                var cards = pool.GetComponentsInChildren<LegacyOpeningMobaPickCard>();
+                var viewport = cards[0].GetComponentInParent<ScrollRect>().viewport;
+                Expect(cards.Length == 36 && cards.All(item =>
+                {
+                    var value = item.transform.Find("Exp").GetComponent<Text>();
+                    var book = item.transform.Find("Knowledge Book").GetComponent<Image>();
+                    var center = value.rectTransform.TransformPoint(value.rectTransform.rect.center);
+                    var heroName = item.transform.Find("Name").GetComponent<Text>().cachedTextGenerator;
+                    return heroName.vertexCount > 0 && heroName.lineCount == 1 &&
+                        value.cachedTextGenerator.vertexCount > 0 && int.TryParse(value.text, out _) &&
+                        book.isActiveAndEnabled && book.sprite != null &&
+                        viewport.rect.Contains(viewport.InverseTransformPoint(center));
+                }), "four fully visible rows of hero and class knowledge");
+                ClickStandalone(cards[0].GetComponent<Button>());
+                var fighter = Capture("RosterHeroClass");
+                while (fighter.MoveNext()) yield return fighter.Current;
+                Expect(pool.GetComponentsInChildren<LegacyOpeningMobaPickCard>().Length < cards.Length,
+                    "class selection filters the hero grid");
+                ClickStandalone(pool.transform.Find("TouggleType").GetComponentsInChildren<Toggle>()[0]);
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                Expect(pool.GetComponentsInChildren<LegacyOpeningMobaPickCard>().Length == cards.Length,
+                    "return to all heroes");
                 ClickStandalone(pool.transform.Find("btnOK").GetComponent<Button>());
                 yield return null;
                 Expect(!pool.gameObject.activeSelf && !detail.TutorialAbilityTab.interactable, "return to abilities");

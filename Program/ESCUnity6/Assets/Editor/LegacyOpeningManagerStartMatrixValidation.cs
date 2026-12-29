@@ -1082,6 +1082,8 @@ namespace ESportsClub.Editor
                         "Combined spectator events must preserve every positive counter in the current language.");
                     InvokeRegionalCup(view, "Show", league, result, null, null);
                     score ??= Label("score");
+                    var panel = parent.transform.Find("MOBA Result/Result Panel");
+                    var scoreboard = panel.Find("MOBA Scoreboard/Common/Statistics");
                     Require(Label("score") == score && (bool)InvokeRegionalCup(view, "Displays", result) &&
                         Caption("previousGame") == (english ? "Previous report" : "上一局战报") &&
                         Caption("nextGame") == (english ? "Next report" : "下一局战报") &&
@@ -1090,10 +1092,13 @@ namespace ESportsClub.Editor
                         Caption("damage") == (english ? "Damage" : "伤害") &&
                         Caption("reportTab") == (english ? "Game result" : "比赛结果") &&
                         Label("oldSave").Contains(english ? "team totals" : "队伍统计") &&
-                        parent.GetComponentsInChildren<UnityEngine.UI.Text>(true).Count(text =>
-                            text.name == "Last Hits" && text.text == (english ? "CS" : "补刀")) == 2,
-                        "Both scorecard tables and navigation must follow the language without changing the result.");
-                    var panel = parent.transform.Find("MOBA Result/Result Panel");
+                        Enumerable.Range(1, 2).All(side =>
+                        {
+                            var title = scoreboard.Find($"team{side}/title");
+                            var hits = title.Find("LastHit").GetComponent<UnityEngine.UI.Text>();
+                            return hits.isActiveAndEnabled && hits.text == (english ? "CS" : "补刀") &&
+                                title.Find("Kill").GetComponent<UnityEngine.UI.Text>().text == (english ? "Kills" : "击杀");
+                        }), "Both original scorecard tables and navigation must follow the language without changing the result.");
                     var toggle = panel.Find("Show Game Performance").GetComponent<UnityEngine.UI.Button>();
                     Require(Caption("performanceToggle") == (english ? "Detailed stats" : "详细数据"),
                         "The detailed report entry must follow the current language.");

@@ -34,7 +34,10 @@ namespace ESportsClub.Club
             {
                 values[i].text = ((int)draft.Abilities[i]).ToString(CultureInfo.InvariantCulture);
                 if (values[i].transform.parent.TryGetComponent<Text>(out var label))
+                {
+                    LegacyTitleGameSettings.FitCaption(label);
                     label.text = !hasHeroes ? FpsLabels[i] : LegacyTitleGameSettings.English ? EnglishMoba[i] : mobaLabels[i];
+                }
             }
 
             // Opening morale is normal: the original ability display has no morale modifier.

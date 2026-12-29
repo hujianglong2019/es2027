@@ -145,11 +145,23 @@ namespace ESportsClub.Club
                         press(choose + choice);
                         yield return null;
                         while (loadingProfile) yield return null;
+                        if (choice == 2) yield return new WaitForSecondsRealtime(.55f);
                         foreach (var step in Capture("Return")) yield return step;
                         require(choice == 0 ? playerCareer.StandaloneCareer?.Date == new DateTime(2017, 6, 11) &&
                                 button("Finish Career Free Time") != null : choice == 1 ?
                                 playerCareer.StandaloneCareer?.Node.id == "invite:2" : button("Enter Career Game") != null,
                             "Reload, restart or quit to the title.");
+                        if (choice == 2)
+                        {
+                            var workshop = button("Open Career Workshop");
+                            require(workshop != null && !workshop.IsInteractable() && workshop.transform.Find("Newgame1")
+                                .GetComponent<Text>().text == "游戏模组" && workshop.transform.Find("Newgame1 (1)")
+                                .GetComponent<Text>().cachedTextGenerator.vertexCount > 0, "Visible offline notice in Chinese.");
+                            press("Enter Career Game");
+                            yield return new WaitForSecondsRealtime(.55f);
+                            foreach (var step in Capture("Reopen")) yield return step;
+                            require(button("Open Career Story Mode") != null, "Reopen the mode list from the title.");
+                        }
                         require(File.ReadAllText(copy) == original, "Declining must not replace an old story.");
                     }
                     else

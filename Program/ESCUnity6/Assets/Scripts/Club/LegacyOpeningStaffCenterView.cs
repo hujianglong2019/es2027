@@ -161,9 +161,15 @@ namespace ESportsClub.Club
             recruitCoach = Bind(coach, "RecruitBtn", "Open Coach Recruitment", () => OpenRecruitment(Role.Coach));
             recruitCoach.GetComponentInChildren<Text>(true).text = "招聘教练";
             coach.Find("Coach2/Lock/Text").GetComponent<Text>().text = "获得一个城市级杯赛冠军";
-            panel.transform.Find("List/Secretary/Text").GetComponent<Text>().text = "秘书";
-            coach.Find("Text").GetComponent<Text>().text = "教练";
-            panel.transform.Find("List/Observer/Text").GetComponent<Text>().text = "分析师";
+            void Heading(string path, string text)
+            {
+                var label = panel.transform.Find(path).GetComponent<Text>();
+                LegacyTitleGameSettings.FitCaption(label);
+                label.text = text;
+            }
+            Heading("List/Secretary/Text", "秘书");
+            Heading("List/Coach/Text", "教练");
+            Heading("List/Observer/Text", "分析师");
             return panel;
         }
 

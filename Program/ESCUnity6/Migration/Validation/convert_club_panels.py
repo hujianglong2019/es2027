@@ -181,6 +181,7 @@ def main():
     parser.add_argument("assets", type=Path)
     parser.add_argument("--write", action="store_true")
     group = parser.add_mutually_exclusive_group()
+    group.add_argument("--hero-pool", action="store_true", help="Extract the original member portrait, title and knowledge row")
     group.add_argument("--markets", action="store_true", help="Only extract the two original transfer market views")
     group.add_argument("--negotiation", action="store_true", help="Extract player negotiation and the side profile")
     group.add_argument("--cup-schedule", action="store_true", help="Extract the original group and knockout pages")
@@ -194,7 +195,8 @@ def main():
     with (app / "Migration/ArtAssetIndex.csv").open(encoding="utf-8-sig", newline="") as fp:
         index = {row["file_name"]: row for row in csv.DictReader(fp) if row["kind"] == "prefab"}
     converted = cup_mail(args.assets, index, dest) if args.cup_mail else {}
-    panels = ({"UICompetitionDetail": "league_competition"} if args.league else
+    panels = ({"UIMemberHeroPool": "moba_pool_header"} if args.hero_pool else
+              {"UICompetitionDetail": "league_competition"} if args.league else
               {"UIMobaSimBattle": "moba_battle_overall"} if args.moba_battle_stars else
               {"UIMobaGameEndResult": "moba_scoreboard"} if args.moba_score else
               {"UICup": "cup_schedule"} if args.cup_schedule else {} if args.cup_mail else {"UITransfers": ""} if args.markets
@@ -206,6 +208,14 @@ def main():
         if sha256(data).hexdigest() != row["sha256"].lower():
             raise ValueError(f"Unexpected original revision of {name}")
         source_text = data.decode("utf-8-sig").replace("\r\n", "\n")
+        if args.hero_pool:
+            # The common picker already supplies the filter, grid and skill components.
+            converted[dest / "moba_pool_header.prefab"] = convert(source_text, omit=(
+                "BPPanel", "HeroMember", "ToggleLevel", "TouggleType", "CharacterDetail", "Heros", "btnOK", "btnOK (1)"))
+            icon = "Heros/Scroll View/Viewport/Content/BigItem/HeroIcon/"
+            converted[dest / "moba_pool_exp.prefab"] = convert(source_text, icon + "Exp")
+            converted[dest / "moba_pool_book.prefab"] = convert(source_text, icon + "Image")
+            continue
         if args.moba_battle_stars:
             converted[dest / (target + ".prefab")] = convert(source_text, "Default/Detail/Player/overall")
             continue

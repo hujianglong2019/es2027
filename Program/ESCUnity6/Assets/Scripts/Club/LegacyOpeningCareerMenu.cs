@@ -197,7 +197,18 @@ namespace ESportsClub.Club
         {
             var button = Bind(parent, path, name, action);
             var caption = button.transform.Find("Newgame1").GetComponent<Text>();
-            button.transform.Find("Newgame1 (1)")?.gameObject.SetActive(keepUnavailableText);
+            var subtitle = button.transform.Find("Newgame1 (1)");
+            if (subtitle != null)
+            {
+                subtitle.gameObject.SetActive(keepUnavailableText);
+                if (keepUnavailableText)
+                {
+                    var hint = subtitle.GetComponent<Text>();
+                    hint.text = "本版本未开放";
+                    hint.color = new Color32(183, 194, 213, 255);
+                    LegacyTitleGameSettings.FitCaption(hint);
+                }
+            }
             var restColor = new Color32(129, 192, 255, 255);
             caption.color = restColor;
             var trigger = button.gameObject.AddComponent<EventTrigger>();

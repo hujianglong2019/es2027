@@ -116,7 +116,9 @@ namespace ESportsClub.Club
         internal static void Text(Transform row, string path, string value)
         {
             var label = row.Find(path).GetComponent<Text>();
-            if (path == "head/nickname" || path == "Request")
+            if (path == "desc")
+                label.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 46f);
+            if (path is "head/nickname" or "Request" or "desc" or "Desc" or "name")
             {
                 label.horizontalOverflow = HorizontalWrapMode.Wrap;
                 label.resizeTextMinSize = 10;

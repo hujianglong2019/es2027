@@ -76,7 +76,9 @@ namespace ESportsClub.Club
         private Text priorityLabel;
         private int memberId;
         private string memberName;
-        private float RowHeight => rowTemplate.rect.height + (tactics == null ? 24f : 0f);
+        private float RowHeight => rowTemplate.rect.height;
+        private Transform poolHeader;
+        private readonly List<(RectTransform Rect, Vector2 Position, Vector2 Size)> pickerLayout = new();
         private LegacyOpeningMobaTactics tactics;
         private LegacyStarterRoster.Specialization development;
         private LegacyOpeningMobaHeroDrag drag;
@@ -161,16 +163,7 @@ namespace ESportsClub.Club
             tactics = position < 0 ? null : state.PlayerTeam.MobaTactics;
             development = member.Draft.Development;
             transform.Find("Select").gameObject.SetActive(tactics != null);
-            if (tactics == null)
-            {
-                var heading = transform.Find("Tittle").GetComponent<Text>();
-                heading.supportRichText = false;
-                heading.resizeTextForBestFit = true;
-                heading.resizeTextMinSize = 14;
-                heading.resizeTextMaxSize = heading.fontSize;
-                heading.text = LegacyTitleGameSettings.Localize("英雄池 · ", "Hero pool · ") + member.Draft.PlayerIdentity.Nickname;
-                close.GetComponentInChildren<Text>(true).text = LegacyTitleGameSettings.Localize("返回", "Back");
-            }
+            LayoutPool(member);
             pool = league.DevelopmentRules.GetHeroPool(development);
             int capacity = pool.Count + (tactics == null ? roles.Length - 1 : 0);
             CreateRows((capacity + columns - 1) / columns);
@@ -179,6 +172,68 @@ namespace ESportsClub.Club
             focusedHero = 0;
             RefreshGrid();
             transform.SetAsLastSibling();
+        }
+
+        private void LayoutPool(LegacyOpeningLeague.LeagueMember member)
+        {
+            bool viewing = tactics == null;
+            var title = transform.Find("Tittle").GetComponent<Text>();
+            var tip = transform.Find("TipText").GetComponent<Text>();
+            title.gameObject.SetActive(!viewing);
+            tip.gameObject.SetActive(!viewing);
+            transform.Find("bg").gameObject.SetActive(!viewing);
+            if (poolHeader != null)
+                poolHeader.gameObject.SetActive(viewing);
+            foreach (var value in pickerLayout)
+            {
+                value.Rect.anchoredPosition = value.Position;
+                value.Rect.sizeDelta = value.Size;
+            }
+            pickerLayout.Clear();
+            if (!viewing)
+                return;
+
+            if (poolHeader == null)
+            {
+                poolHeader = LegacyOpeningCareerMenu.Instantiate("UI/Club/moba_pool_header", transform,
+                    "Original Member Hero Pool", title.font).transform;
+                poolHeader.SetAsFirstSibling();
+                // The original uses a blurred background. Keep the roster below it from bleeding through.
+                poolHeader.Find("bg").GetComponent<Image>().color = new Color32(34, 39, 56, 255);
+                poolHeader.Find("Member/id").gameObject.SetActive(false);
+                foreach (var art in poolHeader.GetComponentsInChildren<Graphic>(true))
+                    art.raycastTarget = art.transform.name == "bg";
+            }
+            var head = poolHeader.Find("Member");
+            head.gameObject.SetActive(true);
+            LegacyOpeningContractPortrait.Show(head, member.Draft.PlayerIdentity);
+            var heading = poolHeader.Find("MemberText").GetComponent<Text>();
+            heading.gameObject.SetActive(true);
+            heading.supportRichText = false;
+            heading.resizeTextForBestFit = true;
+            heading.resizeTextMinSize = 14;
+            heading.resizeTextMaxSize = heading.fontSize;
+            heading.text = LegacyTitleGameSettings.Localize(memberName + "的英雄池", memberName + "'s hero pool");
+            close.GetComponentInChildren<Text>(true).text = LegacyTitleGameSettings.Localize("确定", "OK");
+
+            // Authored UIMemberHeroPool dimensions at 1920 x 1080. The BP picker has an extra row of slots.
+            void Position(Transform target, float x, float y, float width, float height)
+            {
+                var rect = (RectTransform)target;
+                pickerLayout.Add((rect, rect.anchoredPosition, rect.sizeDelta));
+                rect.anchoredPosition = new Vector2(x, y);
+                rect.sizeDelta = new Vector2(width, height);
+            }
+            var levels = transform.Find("ToggleLevel");
+            Position(levels, -134, 388, 1185, 45);
+            Position(levels.Find("ALL"), -497, 0, 158, 30);
+            for (int i = 0; i < levelSwatches.Length; ++i)
+                Position(levels.Find(i.ToString()), 500 - i * 162.5f, 0, 140, 30);
+            Position(transform.Find("TouggleType"), -190, 320, 1302, 46);
+            Position(grid.transform, -190, -80, 1304, 729);
+            Position(detailScroll.transform, 665, 15, 359, 790);
+            Position(close.transform, 1631, -960, 328, 26);
+            Position(tip.transform, -190, -100, 1200, 46);
         }
 
         private Sprite SkillTarget(LegacyStarterRoster.HeroSkill skill) =>
@@ -336,12 +391,8 @@ namespace ESportsClub.Club
                 foreach (var card in cards)
                     card.MarkPicked(false);
                 var tip = transform.Find("TipText").GetComponent<Text>();
-                tip.resizeTextForBestFit = true;
-                tip.resizeTextMinSize = 16;
-                tip.resizeTextMaxSize = tip.fontSize;
-                tip.text = visible.Count == 0
-                    ? LegacyTitleGameSettings.Localize("无匹配英雄。绿色数字为理解值，点类别查看通用技巧。", "No matching heroes. Green numbers show knowledge. Select a class for shared skills.")
-                    : LegacyTitleGameSettings.Localize("绿色数字为理解值。点类别查看通用技巧，点英雄后悬停技巧查看效果。", "Green numbers show knowledge. Select a class for shared skills. Select a hero, then hover over a skill to see its effects.");
+                tip.gameObject.SetActive(visible.Count == 0);
+                tip.text = LegacyTitleGameSettings.Localize("无匹配英雄。", "No matching heroes.");
                 if (string.IsNullOrEmpty(role))
                     ShowFirstHero(visible);
                 else
