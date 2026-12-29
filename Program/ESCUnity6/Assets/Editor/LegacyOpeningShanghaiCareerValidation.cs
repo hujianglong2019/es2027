@@ -145,7 +145,7 @@ namespace ESportsClub.Editor
             var opponent = (LegacyOpeningLeague.LeagueTeam)typeof(LegacyOpeningLeague)
                 .GetMethod("GetMatchTeam", Internal).Invoke(restored, new object[] { reopened[1].Team2Id });
             Require(scorecard.gameObject.activeInHierarchy &&
-                scorecard.Find("Red Team").GetComponent<Text>().text == opponent.Name &&
+                scorecard.Find("MOBA Scoreboard/GameScoreBoard/clubicon2/name").GetComponent<Text>().text == opponent.Name &&
                 scorecard.Find("Upcoming MOBA Game").GetComponent<Text>().text.EndsWith("11:00\n先处理邮件") &&
                 Find(home, "Close MOBA Result").GetComponentInChildren<Text>().text == "下一场",
                 "Selecting the second row must open that opponent's archived scorecard.");
