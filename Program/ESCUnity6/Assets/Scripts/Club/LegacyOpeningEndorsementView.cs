@@ -129,9 +129,16 @@ namespace ESportsClub.Club
             creditTemplate.gameObject.SetActive(false);
             creditEntry.gameObject.SetActive(true);
             var row = (RectTransform)creditEntry;
-            row.anchorMin = row.anchorMax = new Vector2(0.5f, 1f);
-            row.pivot = new Vector2(0.5f, 1f);
+            row.anchorMin = row.anchorMax = row.pivot = new Vector2(0, 1);
             row.anchoredPosition = Vector2.zero;
+            var description = (RectTransform)row.Find("name");
+            description.pivot = new Vector2(0, .5f);
+            description.anchoredPosition = new Vector2(11, 0);
+            description.sizeDelta = new Vector2(350, 32);
+            var amount = (RectTransform)row.Find("cost");
+            amount.pivot = new Vector2(1, .5f);
+            amount.anchoredPosition = new Vector2(-6, 0);
+            amount.sizeDelta = new Vector2(76, 32);
             creditScroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, row.rect.height);
             creditBack.GetComponentInChildren<Text>(true).text = "取消";
             payments = Rect("Business Payments", overviewShell, Vector2.zero, new Vector2(1, .93f));
@@ -443,9 +450,28 @@ namespace ESportsClub.Club
             RefreshUnlock();
         }
 
+        // UIFacilityPeripheralBuy and Add enumerate the shipped Lua dictionary in this order.
+        // Use it only for display. Prices, claims and saved contracts remain keyed by product ID.
+        private static readonly int[] ProductOrder =
+        {
+            11005, 12001, 3102, 1101, 1104, 12002, 2102, 2104, 11007, 12003,
+            3202, 13007, 12004, 13006, 2201, 13005, 13004, 3105, 13003, 11001,
+            12005, 13002, 13001, 1103, 3101, 1203, 11006, 11002, 12006, 3103,
+            3205, 3204, 3203, 2101, 2105, 11003, 12007, 3201, 2205, 2204,
+            2203, 1204, 1201, 11004, 2103, 1205, 2202, 1202, 1105, 3104,
+            1102
+        };
+
+        private static IEnumerable<Product> Catalog(IEnumerable<Product> products) =>
+            products.OrderBy(product =>
+            {
+                int index = Array.IndexOf(ProductOrder, product.Id);
+                return index >= 0 ? index : int.MaxValue;
+            });
+
         private void RefreshUnlock()
         {
-            unlockProducts.Show(LegacyOpeningEndorsements.Products, (row, product) =>
+            unlockProducts.Show(Catalog(LegacyOpeningEndorsements.Products), (row, product) =>
             {
                 var buy = row.Find("Active/Buy");
                 buy.gameObject.SetActive(true);
@@ -470,13 +496,12 @@ namespace ESportsClub.Club
             toUnlock = product;
             var pane = spend.transform.parent;
             TextLabel(creditEntry, "name", product.DisplayName);
+            LegacyOpeningExpenseDialog.FitLine(creditEntry.Find("name").GetComponent<Text>(), 14, 24);
             TextLabel(creditEntry, "cost", $"-{product.Credit}");
             TextLabel(pane, "total/cost", $"-{product.Credit}");
             TextLabel(pane, "title", Copy("确认支出信用币", "Confirm credit cost"));
-            TextLabel(pane, "current/text", Copy("当前信用币", "Available credits"));
             TextLabel(pane, "current/finance", league.Communication.AvailableCredit.ToString());
-            credit.SetAsLastSibling();
-            credit.gameObject.SetActive(true);
+            LegacyOpeningExpenseDialog.Show(pane, credits: true);
         }
 
         private void SpendCredit()
@@ -526,7 +551,7 @@ namespace ESportsClub.Club
 
         private void RefreshAssign()
         {
-            var catalog = league.Endorsements.ReadyProducts;
+            var catalog = Catalog(league.Endorsements.ReadyProducts);
             if (selected != null && (!catalog.Contains(selected) || !assignedProducts.Matches(selected)))
                 selected = null;
             if (fromPayments && selected != null)
@@ -534,7 +559,10 @@ namespace ESportsClub.Club
             assignedProducts.Show(catalog, (row, product) =>
             {
                 row.Find("Active/Buy").gameObject.SetActive(false);
-                row.Find("Active/select").gameObject.SetActive(selected == product);
+                bool chosen = selected == product;
+                row.Find("Active/select").gameObject.SetActive(chosen);
+                row.GetComponent<Image>().color = chosen
+                    ? new Color(.15f, .45f, .51f, .38f) : new Color(.31f, .33f, .44f, .18f);
                 row.name = $"Assign Product {product.Id}";
                 SetClick(row.GetComponent<Button>(), () => { selected = product; RefreshAssign(); });
             });
@@ -601,7 +629,7 @@ namespace ESportsClub.Club
                 if (i >= roster.Length)
                     continue;
                 var player = roster[i];
-                FillPlayer(row.Find("head"), player, font);
+                FillPlayer(row.Find("head"), player, font, compact: true);
                 row.Find("Bg/select").gameObject.SetActive(member == player.Id);
                 row.name = $"Endorser {player.Id}";
                 SetClick(row.GetComponent<Button>(), () =>
@@ -634,11 +662,19 @@ namespace ESportsClub.Club
         internal static void PaintProduct(Transform card, Product product, bool showCostHint = false)
         {
             TextLabel(card, "type", product.RequiresPlayer ? Copy("产品代言", "Endorsement") : Copy("投资", "Investment"));
+            if (card.Find("type")?.GetComponent<Text>() is Text type)
+            {
+                type.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 30);
+                LegacyOpeningExpenseDialog.FitLine(type, 14, 20);
+            }
             TextLabel(card, "product", product.DisplayName);
+            var productName = card.Find("product").GetComponent<Text>();
+            productName.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 44);
+            LegacyOpeningExpenseDialog.FitLine(productName, 14, 18);
             card.Find("product/Icon").GetComponent<Image>().sprite = ProductIcon(product);
             TextLabel(card, "level", Copy($"等级{product.Level}", $"Level {product.Level}"));
             TextLabel(card, "require", Copy("要求", "Requires"));
-            TextLabel(card, "require/text", product.MinFans == 0 ? "-" : Copy($"至少{product.MinFans}名粉丝", $"{product.MinFans}+ fans"));
+            TextLabel(card, "require/text", product.MinFans == 0 ? "-" : Copy($"至少 {product.MinFans:N0}\n名粉丝", $"{product.MinFans:N0}+ fans"));
             TextLabel(card, "returncycle", Copy("回报期数", "Payments"));
             TextLabel(card, "returncycle/Panel/Text", product.Periods.ToString());
             TextLabel(card, "days", product.RequiresPlayer ? Copy("代言时间", "Term") : Copy("投资时间", "Duration"));
@@ -664,11 +700,13 @@ namespace ESportsClub.Club
                 hint.BindCost(card, costRoot.GetComponent<Text>().font, CostHint(product));
             }
             var costText = field.Find("value")?.GetComponent<Text>();
-            if (product.CostType == LegacyOpeningEndorsements.Input.CostEndurance && costText == null)
+            if (product.CostType == LegacyOpeningEndorsements.Input.CostEndurance)
             {
-                field.Find("UISizeBar").gameObject.SetActive(false);
-                costText = Label("value", field, costRoot.GetComponent<Text>().font, "", 18,
-                    new Vector2(.34f, 0), Vector2.one, TextAnchor.MiddleLeft);
+                ShowStaminaCost(field.Find("UISizeBar"), product.Cost);
+                // Keep a readable amount below the bar even at 720p, where gaps can be subpixel.
+                if (costText == null)
+                    costText = Label("value", field, costRoot.GetComponent<Text>().font, "", 16,
+                        new Vector2(.1f, -1f), new Vector2(.9f, 0), TextAnchor.MiddleCenter);
             }
             if (costText != null)
             {
@@ -685,6 +723,39 @@ namespace ESportsClub.Club
                     LegacyOpeningEndorsements.Input.CostLowEmotion => Copy($"可能低落{product.Cost}天", $"Possible low mood · {Days(product.Cost)}"),
                     _ => product.Cost.ToString()
                 };
+            }
+        }
+
+        // The original product card shows one filled green segment per point (ShowBar(cost, cost)).
+        private static void ShowStaminaCost(Transform bar, int cost)
+        {
+            var cell = bar.Find("frontItem");
+            cell.gameObject.SetActive(false);
+            bar.Find("bgItem").gameObject.SetActive(false);
+            bar.Find("UIbarBG").gameObject.SetActive(false);
+            bar.Find("shine").gameObject.SetActive(false);
+            var front = (RectTransform)bar.Find("UIbarFront");
+            if (front.TryGetComponent<Mask>(out var mask)) mask.enabled = false;
+            if (front.TryGetComponent<Image>(out var image)) image.enabled = false;
+            front.pivot = new Vector2(0, .5f);
+            front.anchorMin = front.anchorMax = new Vector2(.5f, .5f);
+            front.anchoredPosition = new Vector2(13, 0);
+            front.sizeDelta = new Vector2(93, 16);
+            var grid = front.GetComponent<GridLayoutGroup>();
+            grid.childAlignment = TextAnchor.MiddleLeft;
+            grid.startAxis = GridLayoutGroup.Axis.Horizontal;
+            grid.constraint = GridLayoutGroup.Constraint.FixedRowCount;
+            grid.constraintCount = 1;
+            grid.spacing = new Vector2(1.5f, 0);
+            grid.cellSize = new Vector2(Mathf.Min(12, 94.5f / Mathf.Max(cost, 1) - 1.5f), 15);
+            while (front.childCount < cost)
+                UnityEngine.Object.Instantiate(cell, front, false);
+            for (int i = 0; i < front.childCount; i++)
+            {
+                var segment = front.GetChild(i).GetComponent<Image>();
+                segment.gameObject.SetActive(i < cost);
+                segment.color = new Color(.65f, .94f, .40f);
+                segment.raycastTarget = false;
             }
         }
 
@@ -710,7 +781,7 @@ namespace ESportsClub.Club
             };
         }
 
-        internal static void FillPlayer(Transform portrait, Member player, Font font)
+        internal static void FillPlayer(Transform portrait, Member player, Font font, bool compact = false)
         {
             if (portrait == null)
                 return;
@@ -724,18 +795,19 @@ namespace ESportsClub.Club
             FillPart("hair", bespoke != null ? null : face.Hair);
             FillPart("bread", bespoke != null ? null : face.Beard);
             FillPart("glass", bespoke != null ? null : face.Glasses);
-            var name = portrait.GetComponentsInChildren<Text>(true).FirstOrDefault(label => label.name == "name");
-            if (name == null)
-            {
-                var anchor = (RectTransform)portrait.Find("name");
-                name = anchor.gameObject.AddComponent<Text>();
-                name.font = font;
-                name.fontSize = 18;
-                name.color = Color.white;
-                name.alignment = TextAnchor.MiddleCenter;
-                name.verticalOverflow = VerticalWrapMode.Overflow;
-                name.raycastTarget = false;
-            }
+            // There are two children called "name". Only the inactive legacy one still has
+            // a Text component after import. Give it the position of the visible TMP caption.
+            var name = portrait.GetComponentsInChildren<Text>(true).FirstOrDefault(label => label.name == "name")
+                ?? portrait.Find("name").gameObject.AddComponent<Text>();
+            name.gameObject.SetActive(true);
+            name.rectTransform.anchoredPosition = new Vector2(0, -54);
+            name.rectTransform.sizeDelta = new Vector2(compact ? 96 : 138, 30);
+            name.font = font;
+            name.alignment = TextAnchor.MiddleCenter;
+            name.raycastTarget = false;
+            name.supportRichText = false;
+            name.color = Color.white;
+            LegacyOpeningExpenseDialog.FitLine(name, 12, 17);
             name.text = person.Nickname;
             void FillPart(string name, Sprite sprite)
             {

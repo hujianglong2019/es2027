@@ -75,8 +75,7 @@ namespace ESportsClub.Club
                 : Localize($"资金不足 · 还差 {shortfall}", $"Insufficient funds · Short by {shortfall}")) +
                 Localize("\n同一次伤病只收费一次，不额外加快恢复。",
                     "\nOne payment per injury. Treatment does not speed up recovery.");
-            expense.transform.SetAsLastSibling();
-            expense.SetActive(true);
+            LegacyOpeningExpenseDialog.Show(expense.transform.Find("Panel"));
         }
 
         private void CreateExpense()

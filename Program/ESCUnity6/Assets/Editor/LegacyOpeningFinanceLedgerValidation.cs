@@ -1636,6 +1636,10 @@ namespace ESportsClub.Editor
                         if (ReadRegionalCup(product, "CostType").ToString() == "CostEndurance")
                         {
                             int staminaCost = (int)ReadRegionalCup(product, "Cost");
+                            var bar = rows["Unlock Product " + id].Find("Active/cost/CostEndurance/UISizeBar/UIbarFront");
+                            Require(bar.gameObject.activeInHierarchy && bar.Cast<Transform>()
+                                    .Count(segment => segment.gameObject.activeSelf) == staminaCost,
+                                "Each stamina point must be represented on the original bar.");
                             Require(rows["Unlock Product " + id].Find("Active/cost/CostEndurance/value")
                                 .GetComponent<Text>().text == (english ? $"{staminaCost} stamina" : $"{staminaCost} 点耐力"),
                                 "Every stamina plan must state its actual cost when changing language.");

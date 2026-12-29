@@ -241,8 +241,7 @@ namespace ESportsClub.Club
             payTermination.GetComponentInChildren<Text>(true).text = Localize("确认解约", "Confirm termination");
             payTermination.gameObject.SetActive(true);
             payTermination.interactable = blocked.Length == 0;
-            terminationExpense.transform.SetAsLastSibling();
-            terminationExpense.SetActive(true);
+            LegacyOpeningExpenseDialog.Show(pane);
         }
 
         private void ConfirmTermination()

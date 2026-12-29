@@ -67,6 +67,11 @@ namespace ESportsClub.Club
             var nav = home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n => n.name == "business");
             ClickStandalone(nav.GetComponentInChildren<Button>());
             foreach (var step in Capture("Offers")) yield return step;
+            if (phase is "BusinessDetails" or "BusinessEndorser")
+            {
+                foreach (var step in InspectBusinessDetails(press, button, Capture, require, phase == "BusinessEndorser")) yield return step;
+                yield break;
+            }
             long before = league.Balance;
             string[] route = { "Open Business Endorsements", "Endorsement Publicity Tab",
                 "Open Endorsements from Publicity", "Endorsement Sponsors Tab", "Open Business Publicity",
@@ -87,6 +92,165 @@ namespace ESportsClub.Club
             press("Close Business");
             yield return null;
             Debug.Log("Standalone sponsor navigation complete: both directions, fourteen steps.");
+        }
+
+        private IEnumerable InspectBusinessDetails(Action<string> press, Func<string, Button> button,
+            Func<string, IEnumerable> capture, Action<bool, string> require, bool endorsement)
+        {
+            var day = home.CurrentDate;
+            var sponsor = league.LeagueSponsors;
+            void CheckExpense(string action, string expected, string remaining)
+            {
+                var pane = button(action).transform.parent;
+                Text Field(string path) => pane.Find(path).GetComponent<Text>();
+                require(Field("total/cost").text == expected && Field("current/finance").text == remaining,
+                    "Expense must show the quoted amount and the balance in the right currency.");
+                var item = pane.Find("detailMultiple/Scroll View/Viewport/Content").GetChild(0);
+                require(item.Find("cost").GetComponent<Text>().text == expected, "Debit row and total must match.");
+                foreach (var label in new[] { Field("title"), Field("current/text"), item.Find("name").GetComponent<Text>() })
+                    require(!string.IsNullOrWhiteSpace(label.text) && label.cachedTextGenerator.lineCount == 1 &&
+                        label.cachedTextGenerator.characterCountVisible >= label.text.Length,
+                        $"Expense label must fit on one line: {label.text}");
+            }
+            var offer = sponsor.OffersOn(day).First();
+            long cash = league.Balance;
+            int credits = league.Communication.AvailableCredit;
+            press("Open League Sponsors");
+            foreach (var step in capture("League")) yield return step;
+            press("Sign League Sponsor 0");
+            foreach (var step in capture("Offer")) yield return step;
+            require(league.Balance == cash && sponsor.ContractOn(day).Offer == null, "Review must not collect a payment.");
+            long amount = sponsor.SigningAmount(offer);
+            press("Confirm League Sponsor");
+            foreach (var step in capture("Payment")) yield return step;
+            require(league.Balance == cash + amount && sponsor.ContractOn(day).Offer.Key == offer.Key,
+                "A signed contract must post exactly one payment.");
+            cash = league.Balance;
+            press("Open Cup Sponsors");
+            foreach (var step in capture("Signed")) yield return step;
+            press("Open Business Publicity");
+            foreach (var step in capture("Publicity")) yield return step;
+            press("Set Publicity Plan");
+            foreach (var step in capture("Media")) yield return step;
+            var outlet = LegacyOpeningPublicity.Platforms.First(p => button($"Publicity Platform {p.Id}").IsInteractable());
+            press($"Publicity Platform {outlet.Id}");
+            foreach (var step in capture("Selected")) yield return step;
+            press("Publicity 2 Weeks");
+            foreach (var step in capture("Weeks")) yield return step;
+            press("Review Publicity Expense");
+            foreach (var step in capture("Cost")) yield return step;
+            CheckExpense("Confirm Publicity Expense",
+                LegacyTitleGameSettings.FormatMoney(-LegacyOpeningPublicity.Quote(outlet, 2, .1f)),
+                LegacyTitleGameSettings.FormatMoney(cash));
+            press("Cancel Publicity Expense");
+            yield return null;
+            require(league.Publicity.Active == null && league.Balance == cash &&
+                !button("Publicity 2 Weeks").IsInteractable(), "Cancelling keeps the selected duration and funds.");
+            press("Review Publicity Expense");
+            yield return null;
+            press("Confirm Publicity Expense");
+            foreach (var step in capture("Active")) yield return step;
+            var campaign = league.Publicity.Active;
+            long expense = LegacyOpeningPublicity.Quote(outlet, 2, .1f);
+            require(campaign != null && campaign.Platform.Id == outlet.Id && campaign.End == day.AddDays(13) &&
+                campaign.Expense == expense && league.Balance == cash - expense && !button("Set Publicity Plan").IsInteractable(),
+                "Campaign is active for 14 days and charges the confirmed quote only once.");
+            cash = league.Balance;
+            press("Publicity History");
+            foreach (var step in capture("History")) yield return step;
+            press("Close Campaign History");
+            yield return null;
+            press("Open Endorsements from Publicity");
+            foreach (var step in capture("Endorsements")) yield return step;
+            press("Open Business Plan Unlock");
+            foreach (var step in capture("Unlock")) yield return step;
+            var business = league.Endorsements;
+            var offers = home.GetComponentsInChildren<Transform>()
+                .Where(t => t.name.StartsWith("Unlock Product ", StringComparison.Ordinal)).ToArray();
+            require(offers.Length == 51 && offers[0].name == "Unlock Product 11005" && offers[2].name == "Unlock Product 3102",
+                "Display the original catalog with investment and endorsement offers in order.");
+            var product = LegacyOpeningEndorsements.Products.Single(p => p.Id == (endorsement ? 3102 : 11005));
+            var stamina = LegacyOpeningEndorsements.Products.Single(p => p.Id == 3102);
+            var segments = offers[2].Find("Active/cost/CostEndurance/UISizeBar/UIbarFront");
+            require(segments.GetComponentsInChildren<Image>().Count(image => image.transform.parent == segments) == stamina.Cost,
+                "One segment per point of stamina.");
+            Button Unlock() => home.GetComponentsInChildren<Transform>().Single(t => t.name == $"Unlock Product {product.Id}")
+                .Find("Active/Buy/BtnBuy").GetComponent<Button>();
+            ClickStandalone(Unlock());
+            foreach (var step in capture("Credit")) yield return step;
+            CheckExpense("Confirm Business Plan Unlock", $"-{product.Credit}", credits.ToString());
+            press("Cancel Business Plan Unlock");
+            yield return null;
+            require(league.Communication.AvailableCredit == credits && !business.IsUnlocked(product), "Cancel keeps credits.");
+            ClickStandalone(Unlock());
+            yield return null;
+            press("Confirm Business Plan Unlock");
+            foreach (var step in capture("Unlocked")) yield return step;
+            require(league.Communication.AvailableCredit == credits - product.Credit && business.IsUnlocked(product) &&
+                !Unlock().IsInteractable(), "Unlocking spends the displayed credits once.");
+            press("Close Business Plan Unlock");
+            foreach (var step in capture("Slots")) yield return step;
+            require(business.UnlockedSlot(0, day), "First opening business slot is available.");
+            press("Business Slot 0");
+            yield return null;
+            press($"Assign Product {product.Id}");
+            foreach (var step in capture("Assign")) yield return step;
+            press("Cancel Business Plan");
+            yield return null;
+            require(business.ActiveIn(0) == null && cash == league.Balance, "Cancelling preserves funds and the slot.");
+            press("Business Slot 0");
+            yield return null;
+            press($"Assign Product {product.Id}");
+            yield return null;
+            int playerId = 0;
+            int energy = 0;
+            if (endorsement)
+            {
+                require(!button("Start Business Plan").IsInteractable(), "An endorsement requires a player.");
+                var player = league.AllPlayerMembers.First(m => business.StartBlock(0, product, m.Id, day).Length == 0);
+                playerId = player.Id;
+                energy = player.Draft.Endurance;
+                var portrait = button($"Endorser {playerId}");
+                require(portrait.GetComponentsInChildren<Text>().Any(t => t.name == "name" &&
+                    t.text == player.Draft.PlayerIdentity.Nickname && t.cachedTextGenerator.characterCountVisible > 0),
+                    "The name under a selectable portrait must be visible.");
+                press($"Endorser {playerId}");
+                foreach (var step in capture("Profile")) yield return step;
+                press("Close Team Member");
+                yield return null;
+                require(button($"Endorser {playerId}").transform.Find("Bg/select").gameObject.activeInHierarchy,
+                    "The selected player survives visiting the profile.");
+            }
+            foreach (var step in capture("Quote")) yield return step;
+            require(button("Start Business Plan").IsInteractable() && cash == league.Balance, "Review charges nothing.");
+            press("Start Business Plan");
+            foreach (var step in capture("Started")) yield return step;
+            if (!endorsement) cash -= product.Cost;
+            var plan = business.ActiveIn(0);
+            require(plan?.Product == product && plan.member == playerId && plan.Start == day && league.Balance == cash &&
+                (!endorsement || league.AllPlayerMembers.Single(p => p.Id == playerId).Draft.Endurance == energy - product.Cost),
+                "Confirm exactly one investment cost or stamina deduction.");
+            if (endorsement)
+                require(home.GetComponentsInChildren<Text>().Any(label => label.name == "name" &&
+                    label.text == plan.nickname && label.cachedTextGenerator.characterCountVisible > 0),
+                    "Active endorsement must show the selected player.");
+            press("Open Business Payments");
+            foreach (var step in capture("Installments")) yield return step;
+            press("Back To Business Plans");
+            yield return null;
+            press("Endorsement Sponsors Tab");
+            foreach (var step in capture("Return")) yield return step;
+            var restored = recoverySave.Load().Restore().League;
+            require(league.Balance == cash && day == home.CurrentDate && restored.Balance == cash &&
+                restored.LeagueSponsors.ContractOn(day).Offer.Key == offer.Key && restored.Publicity.Active.Expense == expense &&
+                restored.Endorsements.IsUnlocked(product) && restored.Communication.AvailableCredit == credits - product.Credit,
+                "Recovery must contain the current league sponsor, campaign and credit purchase.");
+            require(restored.Endorsements.ActiveIn(0)?.Product == product &&
+                restored.Endorsements.ActiveIn(0).member == playerId &&
+                (!endorsement || restored.AllPlayerMembers.Single(p => p.Id == playerId).Draft.Endurance == energy - product.Cost),
+                "Restored plan keeps the selected player and the actual cost.");
+            press("Close Business");
+            yield return null;
         }
 
         private IEnumerable InspectSponsorBrands(Action<string> press, Func<string, Button> button,

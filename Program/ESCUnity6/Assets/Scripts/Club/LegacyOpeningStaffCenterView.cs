@@ -397,8 +397,7 @@ namespace ESportsClub.Club
             pane.Find("total/cost").GetComponent<Text>().text = fee;
             pane.Find("current/finance").GetComponent<Text>().text = Money(league.Balance);
             confirm.interactable = allowed;
-            panel.transform.SetAsLastSibling();
-            panel.SetActive(true);
+            LegacyOpeningExpenseDialog.Show(pane);
         }
 
         private void ConfirmRecruitment()

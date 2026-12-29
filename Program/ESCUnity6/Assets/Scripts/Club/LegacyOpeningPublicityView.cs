@@ -118,6 +118,8 @@ namespace ESportsClub.Club
         private readonly Transform signedPlatform, progress, status, noPlan;
         private readonly Button openPlan, submit, confirm;
         private readonly Button[] weeks = new Button[3];
+        // UIFacilityShowMedias in build 3483620 displays this order. Keep ID-based card lookups.
+        private static readonly int[] MediaOrder = { 2, 5, 4, 10, 9, 8, 3, 7, 1, 6 };
         private readonly Transform[] cards = new Transform[LegacyOpeningPublicity.Platforms.Count];
         private readonly Slider intensity;
         private readonly ScrollRect platformScroll;
@@ -162,7 +164,7 @@ namespace ESportsClub.Club
             Bind(shell, "Btn_Close", "Close Business Publicity", () =>
             {
                 if (expense.parent.gameObject.activeSelf)
-                    expense.parent.gameObject.SetActive(false);
+                    CancelExpense();
                 else if (plan.gameObject.activeSelf)
                     CancelPlan();
                 else if (history.gameObject.activeSelf)
@@ -226,7 +228,7 @@ namespace ESportsClub.Club
 
             plan = Instantiate(Ui + "business_publicity_plan", root, "UISetPublicity", font).transform;
             // The original panel only catches clicks inside its frame. Block the record controls behind it.
-            plan.gameObject.AddComponent<Image>().color = new Color(.025f, .038f, .06f, .75f);
+            plan.gameObject.AddComponent<Image>().color = Color.clear;
             preview = Layout.Label("Publicity Preview", plan, font, "", 20, Vector2.one * .5f, Vector2.one * .5f,
                 TextAnchor.MiddleLeft);
             preview.rectTransform.sizeDelta = new Vector2(780, 82);
@@ -267,8 +269,8 @@ namespace ESportsClub.Club
                 row.anchoredPosition = new Vector2(0f, -height * (offset / rowTemplate.childCount));
                 for (int col = 0; col < row.childCount; col++)
                 {
-                    var platform = LegacyOpeningPublicity.Platforms[offset + col];
-                    Transform card = cards[offset + col] = row.GetChild(col);
+                    var platform = LegacyOpeningPublicity.Platforms[MediaOrder[offset + col] - 1];
+                    Transform card = cards[platform.Id - 1] = row.GetChild(col);
                     Card(card, platform);
                     card.name = $"Publicity Platform {platform.Id}";
                     card.GetComponent<Button>().onClick.AddListener(() =>
@@ -289,7 +291,7 @@ namespace ESportsClub.Club
             platformScroll.viewport.offsetMin = platformScroll.viewport.offsetMax = Vector2.zero;
 
             expense = Instantiate(Ui + "health_treatment_expense", root, "Publicity Expense", font).transform.Find("Panel");
-            Bind(expense, "btnCancel", "Cancel Publicity Expense", () => expense.parent.gameObject.SetActive(false));
+            Bind(expense, "btnCancel", "Cancel Publicity Expense", CancelExpense);
             confirm = Bind(expense, "btnConfirm", "Confirm Publicity Expense", ConfirmExpense);
             history = Layout.Rect("Campaign History", root, Vector2.zero, Vector2.one);
             recordInput = history.gameObject.AddComponent<CanvasGroup>();
@@ -547,10 +549,24 @@ namespace ESportsClub.Club
             }
             detail.gameObject.SetActive(false);
             recordInput.interactable = false;
+            ShowPlan();
+            platformScroll.StopMovement();
+            platformScroll.verticalNormalizedPosition =
+                selected != null && Array.IndexOf(MediaOrder, selected.Id) >= MediaOrder.Length / 2 ? 0f : 1f;
+            RefreshPlan();
+        }
+
+        private void ShowPlan()
+        {
             plan.SetAsLastSibling();
             plan.gameObject.SetActive(true);
-            platformScroll.verticalNormalizedPosition = selected != null && selected.Id > cards.Length / 2 ? 0f : 1f;
-            RefreshPlan();
+            LegacyOpeningModalBackdrop.Show(plan, .49f);
+        }
+
+        private void CancelExpense()
+        {
+            expense.parent.gameObject.SetActive(false);
+            ShowPlan();
         }
 
         private void CancelPlan()
@@ -580,7 +596,14 @@ namespace ESportsClub.Club
         {
             intensity.interactable = selected != null;
             for (int i = 0; i < weeks.Length; i++)
-                weeks[i].interactable = selected != null && i + 1 != duration;
+            {
+                bool chosen = i + 1 == duration;
+                weeks[i].interactable = selected != null && !chosen;
+                // Button tint fades after a pointer click. Keep the paid duration unambiguous.
+                weeks[i].transition = Selectable.Transition.None;
+                weeks[i].targetGraphic.CrossFadeColor(Color.white, 0, true, true);
+                weeks[i].targetGraphic.color = chosen ? new Color(.34f, .39f, .49f) : new Color(.20f, .22f, .28f);
+            }
             foreach (var card in cards)
                 card.Find("select").gameObject.SetActive(selected != null && cards[selected.Id - 1] == card);
             Label(plan, "Strength/num", Percent(strength));
@@ -660,8 +683,10 @@ namespace ESportsClub.Club
             Label(expense, "current/finance", LegacyTitleGameSettings.FormatMoney(league.Balance));
             confirm.GetComponentInChildren<Text>(true).text = Localize("确认投放", "Pay & start");
             confirm.interactable = true;
-            expense.parent.SetAsLastSibling();
-            expense.parent.gameObject.SetActive(true);
+            // Original UICenter shows only the top dialog above the frozen business page.
+            detail.gameObject.SetActive(false);
+            plan.gameObject.SetActive(false);
+            LegacyOpeningExpenseDialog.Show(expense);
         }
 
         private void ConfirmExpense()
@@ -671,6 +696,7 @@ namespace ESportsClub.Club
             expense.parent.gameObject.SetActive(false);
             if (!league.Publicity.TryStart(selected, duration, strength, day))
             {
+                ShowPlan();
                 RefreshPlan();
                 preview.text += Localize("\n未投放，请重新核对条件。", "\nCampaign not started. Check the requirements.");
                 return;
@@ -716,7 +742,8 @@ namespace ESportsClub.Club
             else
                 face.GetChild(0).localPosition = facePosition;
             caption.GetComponent<Text>().text = Audiences[index];
-            caption.pivot = new Vector2(0.5f, value > 0f ? 1f : 0f);
+            // UIBusinessPublicity keeps the neutral marker above its label at zero.
+            caption.pivot = new Vector2(0.5f, value >= 0f ? 1f : 0f);
             caption.localPosition = bar.localPosition;
             if (!receipt)
                 return;
