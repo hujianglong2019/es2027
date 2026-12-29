@@ -107,6 +107,8 @@ namespace ESportsClub.Club
 
         internal readonly string Name;
         internal readonly bool IsCityCup;
+        internal readonly string Tier;
+        internal readonly float BonusLevel, ChallengeLevel, FansLevel;
         internal readonly int[] Days, Systems;
         internal readonly bool ReseedSemifinals;
         internal readonly Invitation[] Invitations;
@@ -122,7 +124,11 @@ namespace ESportsClub.Club
             string context = $"CfgCup[{id}]";
             using var cup = Table(cups, id, "CfgCup");
             Name = cup.Get<string>("nameCN");
-            IsCityCup = cup.Get<string>("type") == "MINI";
+            Tier = cup.Get<string>("type");
+            IsCityCup = Tier == "MINI";
+            BonusLevel = cup.Get<float>("bonusLevel");
+            ChallengeLevel = cup.Get<float>("challengeLevel");
+            FansLevel = cup.Get<float>("fansLevel");
             BaseDay = Integer(cup, "date", context);
             var cycle = Integers(cup, "cycle", context);
             if (string.IsNullOrWhiteSpace(Name) || cycle.Length != 2 || cycle[1] < 1 ||

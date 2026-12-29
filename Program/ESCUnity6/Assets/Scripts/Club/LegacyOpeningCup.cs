@@ -248,6 +248,7 @@ namespace ESportsClub.Club
             private int[] originalEntrants;
             private bool datedForeignInvitations, spectator;
 
+            internal LegacyOpeningCupDefinition Definition => definition;
             internal int Id => definition.Id;
             internal int Year { get; }
             internal int SeasonId => checked(Year * 1000000 + Id);

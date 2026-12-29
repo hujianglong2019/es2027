@@ -343,10 +343,6 @@ namespace ESportsClub.Club
             Button Tab(int index, string name, Action action)
             {
                 var button = LegacyOpeningCareerMenu.Bind(tabs, $"1 ({index})", name, () => action());
-                // UICenter tints the caption. Keep its full tab rect clickable as well.
-                var hitArea = button.GetComponent<Image>();
-                hitArea.enabled = true;
-                hitArea.color = Color.clear;
                 var label = button.GetComponentInChildren<Text>(true);
                 label.resizeTextForBestFit = true;
                 label.resizeTextMinSize = 13;

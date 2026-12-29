@@ -64,15 +64,16 @@ namespace ESportsClub.Editor
                 Require(home.GetComponentsInChildren<Transform>().Count(item => item.name.StartsWith("Cup Record ")) == 8,
                     "All fixtures must page through the actual group games.");
                 Click(home, "Cup Group B");
-                Require(home.GetComponentsInChildren<Text>().Count(text => text.name == "Match Details") == 8 &&
-                    home.GetComponentsInChildren<Text>().Any(text => text.name == "Match Details" && text.text.Contains("本队")),
-                    "The club cup view must show all eight members of Shanghai group B.");
-                Click(home, "Cup Group Fixtures");
+                var table = home.GetComponentsInChildren<Transform>().Where(item => item.name.StartsWith("Cup Standing ")).ToArray();
+                Require(table.Length == 8 && table.Count(item => item.Find("IsPlayer").gameObject.activeInHierarchy) == 1 &&
+                    home.GetComponentsInChildren<Transform>().Count(item => item.name.StartsWith("Cup Pool Match ")) == 28,
+                    "Shanghai group B must show our team, all eight standings and its 28 games.");
+                Click(home, "Cup Schedule Records");
                 Require(home.GetComponentsInChildren<Transform>().Where(item => item.name.StartsWith("Cup Record "))
                     .Count(item => item.Find("System").GetComponent<Text>().text.Contains("B 组")) == 8,
                     "The group B table opens only group B fixtures.");
                 Click(home, "Cup Group Fixtures");
-                Require(home.GetComponentsInChildren<Text>().Count(text => text.name == "Match Details") == 8,
+                Require(home.GetComponentsInChildren<Transform>().Count(item => item.name.StartsWith("Cup Standing ")) == 8,
                     "Returning to the table restores the standings.");
                 Click(home, "Close Club Cup");
 

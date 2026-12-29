@@ -1,0 +1,88 @@
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UI;
+using static ESportsClub.Club.LegacyTitleGameSettings;
+using Cup = ESportsClub.Club.LegacyOpeningLeague.OpeningCup;
+
+namespace ESportsClub.Club
+{
+    internal sealed partial class LegacyOpeningCupView
+    {
+        private readonly Transform ratings;
+
+        private void PrepareRatings()
+        {
+            foreach (var text in ratings.GetComponentsInChildren<Text>(true))
+            {
+                text.raycastTarget = false;
+                text.resizeTextForBestFit = true;
+                text.resizeTextMinSize = 13;
+                text.resizeTextMaxSize = Mathf.Clamp(text.fontSize, 18, 22);
+            }
+            foreach (var image in ratings.GetComponentsInChildren<Image>(true))
+                image.raycastTarget = false;
+            foreach (string metric in new[] { "Bonus", "Challenge", "Fans" })
+            {
+                var stars = ratings.Find(metric + "/Star");
+                foreach (string path in new[] { "bg/bgStar", "starMask/star" })
+                {
+                    var first = (RectTransform)stars.Find(path);
+                    for (int i = 1; i < 5; i++)
+                    {
+                        var copy = Object.Instantiate(first, first.parent, false);
+                        copy.anchoredPosition += new Vector2(first.sizeDelta.x * i, 0);
+                    }
+                }
+            }
+        }
+
+        private void BindRatings(LegacyOpeningCupDefinition cup)
+        {
+            var value = ratings.Find("Value");
+            value.GetComponent<Text>().text = Localize("等级", "Tier");
+            value.Find("Text").GetComponent<Text>().text = cup.Tier switch
+            {
+                "AREA" => Localize("地区级", "Regional"),
+                "IC" => Localize("洲际级", "Intercontinental"),
+                "WORLD" => Localize("世界级", "World"),
+                _ => Localize("城市级", "City")
+            };
+            var icon = value.Find("Icon").GetComponent<Image>();
+            string spriteName = "cup_" + cup.Tier.ToLowerInvariant();
+            icon.sprite = Resources.LoadAll<Sprite>("UI/cup").FirstOrDefault(sprite => sprite.name == spriteName);
+            icon.enabled = icon.sprite != null;
+
+            void Meter(string name, string caption, float level)
+            {
+                var row = ratings.Find(name);
+                row.GetComponent<Text>().text = caption;
+                // The original UIOverallStar reveals a continuous fraction of the five sprites.
+                var mask = (RectTransform)row.Find("Star/starMask");
+                float width = ((RectTransform)mask.GetChild(0)).sizeDelta.x;
+                mask.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width * Mathf.Clamp(level, 0, 5));
+            }
+            Meter("Bonus", Localize("奖金", "Prize money"), cup.BonusLevel);
+            Meter("Challenge", Localize("挑战性", "Difficulty"), cup.ChallengeLevel);
+            Meter("Fans", Localize("影响力", "Prestige"), cup.FansLevel);
+        }
+
+        private static string CompetitionRules(Cup cup)
+        {
+            // The two games share several text keys. Use the actual draw, even before registration.
+            var setup = cup.Definition;
+            if (setup.ReseedSemifinals)
+                return Localize("8 支队伍单败淘汰。资格赛胜者按评分重新排定半决赛对阵。",
+                    "Eight teams play single elimination. Qualifying winners are reseeded by rating for the semifinals.");
+            if (setup.GroupStage == null)
+                return Localize($"{cup.DrawSize} 支队伍单败淘汰，决赛胜者夺冠。",
+                    $"{cup.DrawSize} teams play single elimination. The winner of the final takes the title.");
+            var groups = setup.GroupStage.Groups;
+            if (groups.Length == 1)
+                return Localize($"{cup.DrawSize} 支队伍进行单循环赛，每胜一场得 1 分。积分第一的队伍夺冠。",
+                    $"{cup.DrawSize} teams play each other once. Each win earns one point. The team that finishes first wins the cup.");
+            int advance = groups[0].Promotion;
+            return Localize($"{cup.DrawSize} 支队伍分为 {groups.Length} 组，组内单循环，每胜一场得 1 分。各组前 {advance} 名晋级淘汰赛。",
+                $"{groups.Length} groups of {groups[0].Count} play a single round robin. One point per win. The top {advance} in each group advance to the knockout stage.");
+        }
+    }
+}

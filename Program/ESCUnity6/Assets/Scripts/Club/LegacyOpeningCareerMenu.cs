@@ -234,6 +234,36 @@ namespace ESportsClub.Club
             return instance;
         }
 
+        internal static void PrepareTab(Button button)
+        {
+            Transform tabs = button.transform.parent;
+            if (tabs == null || tabs.name != "TabsBg" || !button.TryGetComponent(out Image tab)) return;
+            // The original slanted tabs overlap by -spacing. The visible boundary at
+            // mid-height is halfway through that overlap, independent of caption width.
+            if (!tab.enabled)
+            {
+                tab.color = Color.clear;
+                tab.enabled = true;
+            }
+            if (tabs.TryGetComponent(out HorizontalLayoutGroup layout))
+            {
+                float inset = Mathf.Max(0, -layout.spacing * .5f);
+                tab.raycastPadding = new Vector4(inset, 0, inset, 0);
+            }
+            tab.raycastTarget = true;
+            button.targetGraphic = tab;
+            foreach (var label in button.GetComponentsInChildren<Text>(true))
+                label.raycastTarget = false;
+            // A decorative title overlaps the first tab on some business pages.
+            var title = tabs.parent?.Find("Title");
+            if (title != null && !title.TryGetComponent<Button>(out _))
+                foreach (var graphic in title.GetComponentsInChildren<Graphic>(true))
+                    graphic.raycastTarget = false;
+            var marker = tabs.Find("Btn_Select");
+            if (marker != null && marker.TryGetComponent(out Image highlight))
+                highlight.raycastTarget = false;
+        }
+
         internal static Button Bind(Transform panel, string path, string name, UnityAction action)
         {
             var button = panel.Find(path).GetComponent<Button>();
@@ -245,6 +275,7 @@ namespace ESportsClub.Club
                 hit.localScale = new Vector3(-1, 1, 1);
                 hit.gameObject.AddComponent<Image>().color = Color.clear;
             }
+            PrepareTab(button);
             button.name = name;
             button.onClick.RemoveAllListeners();
             button.interactable = action != null;

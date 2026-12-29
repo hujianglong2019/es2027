@@ -167,16 +167,33 @@ namespace ESportsClub.Editor
                 ButtonByName("Confirm Payroll").onClick.Invoke();
                 advance.onClick.Invoke();
                 deadline = Time.realtimeSinceStartupAsDouble + 75;
+                bool invitationRead = false;
                 while ((CurrentDate() != groupStart || home.GetComponentInChildren<LegacyOpeningMobaOverview>() == null) &&
                     Time.realtimeSinceStartupAsDouble < deadline)
+                {
+                    if (!invitationRead && CurrentDate() == juneQualification &&
+                        ButtonByName($"Cup Details {MidSeason}") != null &&
+                        ButtonByName("Skip Cup Registration") is { } acknowledge && acknowledge.IsInteractable())
+                    {
+                        Require(ButtonByName("Confirm Cup Registration") == null &&
+                            league.GetWorldCupStatus(MidSeason, juneQualification).Entry == LegacyOpeningLeague.WorldCupEntry.PlayerQualified,
+                            "A qualified world cup entry is already reserved before acknowledging its letter.");
+                        acknowledge.onClick.Invoke();
+                        invitationRead = true;
+                        yield return null;
+                        advance.onClick.Invoke();
+                    }
                     yield return null;
+                }
                 var opening = league.GetDuePlayerFixture(groupStart, _ => false);
                 var entry = league.GetWorldCupStatus(MidSeason, juneQualification);
                 Require(CurrentDate() == groupStart && opening is { IsWorldCup: true, CompetitionId: MidSeason, BestOf: 1 } &&
                     opening.Date == groupStart.AddHours(11) && entry.Entry == LegacyOpeningLeague.WorldCupEntry.PlayerQualified &&
                     entry.QualificationStandings.Count == 5 && entry.QualificationStandings[211].Rows[0].IsPlayer &&
                     entry.Groups.Single().Count == 10,
-                    "The real top Super League club must enter the June draw and open its first match through Continue.");
+                    $"June draw {year}: {CurrentDate():yyyy-MM-dd}, {entry.Entry}, " +
+                    $"first match={opening?.CompetitionId} {opening?.Date:yyyy-MM-dd HH:mm}, " +
+                    $"standings={entry.QualificationStandings.Count}, groups={entry.Groups.Count()}. " + CalendarStop(home));
 
                 StartNativeMatch(home, year * 10000 + 609);
                 deadline = Time.realtimeSinceStartupAsDouble + 30;
@@ -206,7 +223,9 @@ namespace ESportsClub.Editor
                 league.AdvanceAiMatchesThrough(semifinalDate);
                 var semifinal = league.GetDuePlayerFixture(semifinalDate, _ => false);
                 Require(semifinal is { IsWorldCup: true, BestOf: 5 }, "The real group qualifiers must enter the original June BO5 semifinal.");
+                if (year == 2018) LegacyOpeningCupValidation.ExportSeriesSample(league, semifinalDate, "MobaWorld");
                 var nativeOpening = RunNativeWorldGame(league, semifinalDate, year * 10000 + 614);
+                if (year == 2018) LegacyOpeningCupValidation.ExportSeriesSample(league, semifinalDate, "MobaWorldNext");
                 PlayControlledWorldGame(league, semifinalDate, nativeOpening.WinnerSide != 0, withStats: year == 2018);
                 Require(league.GetMobaGames(semifinal).Count == 2 && league.GetMobaResult(semifinal) == null,
                     "A semifinal at one win each must remain in progress.");

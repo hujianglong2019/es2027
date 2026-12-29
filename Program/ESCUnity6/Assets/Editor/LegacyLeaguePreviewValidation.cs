@@ -928,8 +928,14 @@ namespace ESportsClub.Editor
                 var show = typeof(LegacyOpeningHomeView).GetMethod("Show", BindingFlags.Instance | BindingFlags.NonPublic);
                 show.Invoke(home, new object[] { league, date });
                 var nav = home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(entry => entry.name == "scouting");
-                Click(Bound<Button>(nav, "button"));
-                Click(home.GetComponentsInChildren<Button>().Single(button => button.name == "Browse Rival Clubs"));
+                void OpenRivals()
+                {
+                    Click(Bound<Button>(nav, "button"));
+                    Click(home.GetComponentsInChildren<Button>().Single(button => button.name == "Browse Rival Clubs"));
+                    Require(home.transform.Find("Club Scouting/Scouting Panel").gameObject.activeInHierarchy,
+                        "The transfer market must open the live rival roster.");
+                }
+                OpenRivals();
                 var scouting = home.transform.Find("Club Scouting/Scouting Panel");
                 Button Control(string key) => scouting.Find(key).GetComponent<Button>();
                 Text Label(string key) => scouting.Find(key).GetComponent<Text>();
@@ -980,17 +986,19 @@ namespace ESportsClub.Editor
                 var (resumed, resumeDate) = ((LegacyOpeningLeague League, DateTime Day))restore.Invoke(
                     JsonUtility.FromJson(JsonUtility.ToJson(state), state.GetType()), null);
                 show.Invoke(home, new object[] { resumed, resumeDate });
-                Click(Bound<Button>(nav, "button"));
+                OpenRivals();
                 Click(tasks.GetComponentsInChildren<Button>().First(button => button.name == "Active Investigation"));
                 var taskProfile = scouting.parent.Find("Scouting Player Profile");
                 Require(taskProfile != null && taskProfile.gameObject.activeInHierarchy &&
                     taskProfile.Find("Scouting Profile Progress").GetComponent<Text>().text == "考察中 · 剩余 4 天" &&
                     Label("Investigation Status").text == "考察中 · 剩余 4 天" &&
                     Label("Task Capacity").text == "进行中 3 / 3",
-                    "Restoring an opening save must preserve the remaining days and all investigation slots.");
+                    $"Scouting on {resumeDate:yyyy-MM-dd}: profile={taskProfile?.gameObject.activeInHierarchy}, " +
+                    $"detail={taskProfile?.Find("Scouting Profile Progress")?.GetComponent<Text>()?.text}, " +
+                    $"status={Label("Investigation Status").text}, slots={Label("Task Capacity").text}.");
                 Click(taskProfile.Find("Close Scouting Profile").GetComponent<Button>());
                 show.Invoke(home, new object[] { resumed, date.AddDays(7) });
-                Click(Bound<Button>(nav, "button"));
+                OpenRivals();
                 var resumedActor = typeof(LegacyOpeningLeague).GetProperty("Scouting", BindingFlags.Instance | BindingFlags.NonPublic)
                     .GetValue(resumed);
                 float expected = Mathf.Min(1f, initialPotential + league.Observer.Value.Staff.Abilities[1] / 100f);

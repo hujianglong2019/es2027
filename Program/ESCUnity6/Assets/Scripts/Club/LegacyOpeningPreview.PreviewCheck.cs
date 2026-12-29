@@ -105,6 +105,19 @@ namespace ESportsClub.Club
             var input = new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left };
             var hits = new List<RaycastResult>();
             string blocker = "off screen";
+            if (rect.parent.name == "TabsBg")
+            {
+                foreach (float edge in new[] { .16f, .84f })
+                {
+                    var point = Rect.NormalizedToPoint(rect.rect, new Vector2(edge, .5f));
+                    input.position = RectTransformUtility.WorldToScreenPoint(camera, rect.TransformPoint(point));
+                    EventSystem.current.RaycastAll(input, hits);
+                    if (hits.Count == 0 || ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject) != button.gameObject)
+                        throw new InvalidOperationException($"Tab edge blocked: {button.name} at {edge}, hit " +
+                            (hits.Count == 0 ? "none" : hits[0].gameObject.name));
+                }
+                Debug.Log($"Standalone tab edges verified: {button.name}");
+            }
             foreach (float u in new[] { .5f, .25f, .75f })
             foreach (float v in new[] { .5f, .25f, .75f })
             {

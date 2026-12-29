@@ -9,7 +9,7 @@ using static ESportsClub.Club.LegacyOpeningScheduleView;
 
 namespace ESportsClub.Club
 {
-    internal sealed class LegacyOpeningCupView
+    internal sealed partial class LegacyOpeningCupView
     {
         private readonly RectTransform shell, schedule, overview;
         private readonly Button overviewTab, scheduleTab, overviewRegister, overviewPrizes;
@@ -46,10 +46,10 @@ namespace ESportsClub.Club
             this.onRegistered = onRegistered;
             var overlay = Rect("Club Cup", parent, Vector2.zero, Vector2.one);
             root = overlay.gameObject;
-            root.AddComponent<Image>().color = new Color(0.035f, 0.05f, 0.08f, 0.81f);
+            root.AddComponent<Image>().color = Color.clear;
             shell = (RectTransform)LegacyOpeningCareerMenu.Instantiate("UI/Club/business_publicity_shell",
                 overlay, "UICenter", font).transform;
-            shell.anchoredPosition = Vector2.zero;
+            shell.anchoredPosition = new Vector2(-76, -8);
             shell.Find("Time").gameObject.SetActive(false);
             LegacyOpeningCareerMenu.Bind(shell, "Btn_Close", "Close Club Cup", Close);
             var tabs = shell.Find("TabsBg");
@@ -59,7 +59,7 @@ namespace ESportsClub.Club
             scheduleTab = LegacyOpeningCareerMenu.Bind(tabs, "1 (1)", "Cup Schedule Tab", () =>
             {
                 showingPrizes = false;
-                ShowOverview(false);
+                OpenDraw(cups[selection]);
             });
             overview = (RectTransform)LegacyOpeningCareerMenu.Instantiate("UI/Club/cup_overview", shell, "OverView", font).transform;
             foreach (var label in shell.GetComponentsInChildren<Text>(true))
@@ -76,23 +76,27 @@ namespace ESportsClub.Club
             template.gameObject.SetActive(false);
             Label("Fixtures", template.Find("RankItem"), font, "", 18, new Vector2(.54f, 0), new Vector2(.99f, 1));
             overviewRules = Label("Cup Format", teams, font, "", 20, new Vector2(.04f, .78f), new Vector2(.96f, .92f));
-            overviewStatus = Label("Draw Status", detail, font, "", 19, new Vector2(.09f, .625f), new Vector2(.96f, .677f));
-            overviewDates = Label("Draw Dates", detail, font, "", 18, new Vector2(.085f, .5f), new Vector2(.96f, .61f));
-            overviewRegister = AddButton("Cup Overview Register", detail, font, "", .52f, .94f, Register, .045f, .115f);
+            ratings = LegacyOpeningCareerMenu.Instantiate("UI/Club/cup_ratings", detail, "Ratings", font).transform;
+            detail.Find("Mid").gameObject.SetActive(false);
+            ((RectTransform)detail.Find("Bottom")).anchoredPosition += new Vector2(0, 55);
+            overviewStatus = Label("Draw Status", detail, font, "", 18, new Vector2(.08f, .291f), new Vector2(.96f, .331f));
+            overviewDates = Label("Draw Dates", detail, font, "", 17, new Vector2(.08f, .332f), new Vector2(.96f, .412f));
+            PrepareRatings();
+            overviewRegister = AddButton("Cup Overview Register", detail, font, "", .52f, .97f, Register, .025f, .088f);
             overviewPrizes = AddButton("Cup Overview Prizes", detail, font, "", .08f, .49f, () =>
             {
                 showingPrizes = true;
                 ShowOverview(false);
-            }, .045f, .115f);
+            }, .025f, .088f);
             var panel = schedule = Rect("Cup Panel", shell, Vector2.zero, new Vector2(1, .93f));
             title = Label("Cup Title", panel, font, "", 29, new Vector2(0.15f, 0.90f), new Vector2(0.85f, 0.98f));
             dates = AddText("Cup Dates", panel, font, "", 18, 0.83f, 0.90f);
             registrationStatus = AddText("Cup Status", panel, font, "", 19, 0.73f, 0.81f);
             ((RectTransform)registrationStatus.transform).anchorMax = new Vector2(0.66f, 0.81f);
             groupFixtures = AddButton("Cup Group Fixtures", panel, font, "", .37f, .51f,
-                () => SelectSchedule(mode == ScheduleMode.Table ? ScheduleMode.GroupFixtures : ScheduleMode.Table, group), .73f, .81f);
+                () => SelectSchedule(ScheduleMode.Table, group), .73f, .81f);
             knockout = AddButton("Cup Knockout", panel, font, "", .52f, .66f,
-                () => SelectSchedule(ScheduleMode.Knockout), .73f, .81f);
+                () => SelectSchedule(ScheduleMode.Knockout, group), .73f, .81f);
             prizes = AddButton("Cup Prizes", panel, font, "", 0.68f, 0.81f, () =>
             {
                 showingPrizes = !showingPrizes;
@@ -122,6 +126,7 @@ namespace ESportsClub.Club
             nextPage = AddButton("Cup Next Page", panel, font, "下一页", 0.58f, 0.67f, () => ChangePage(1));
             register = AddButton("Register Cup", panel, font, "确认报名", 0.68f, 0.81f, Register);
             AddButton("Back From Cup Schedule", panel, font, "返回", 0.82f, 0.96f, Close);
+            PrepareSchedule(font);
             refreshCaptions = BindCaptions(root);
             Close();
         }
@@ -255,7 +260,7 @@ namespace ESportsClub.Club
         private void ShowOverview(bool visible)
         {
             overview.gameObject.SetActive(visible);
-            schedule.gameObject.SetActive(!visible);
+            SetScheduleVisible(!visible);
             var tabs = (RectTransform)overviewTab.transform.parent;
             LayoutRebuilder.ForceRebuildLayoutImmediate(tabs);
             var highlight = (RectTransform)tabs.Find("Btn_Select");
@@ -287,12 +292,14 @@ namespace ESportsClub.Club
             BindCupLogo(detail.Find("Top"), rewards?.Icon);
             overviewStatus.text = registrationStatus.text;
             string registration = $"{FormatDate(cup.RegistrationOpen)} – {FormatDate(cup.FirstDay.AddDays(-1))}";
-            overviewDates.text = Localize($"报名日期\n{registration}", $"Registration dates\n{registration}");
+            overviewDates.text = Localize($"通过杯赛邀请邮件报名\n报名日期  {registration}",
+                $"Register via the cup invitation in your inbox.\nRegistration dates   {registration}");
+            BindRatings(cup.Definition);
             overviewRegister.gameObject.SetActive(register.gameObject.activeSelf);
             overviewRegister.GetComponentInChildren<Text>(true).text = register.GetComponentInChildren<Text>(true).text;
             overviewPrizes.gameObject.SetActive(rewards != null);
             overviewPrizes.GetComponentInChildren<Text>(true).text = Localize("名次奖励", "Prizes");
-            detail.Find("Mid2/Text").GetComponent<Text>().text = Localize("每队奖金", "Prize per team");
+            detail.Find("Mid2/Text").GetComponent<Text>().text = Localize("参赛资格", "Eligibility");
             detail.Find("Mid2").gameObject.SetActive(rewards != null);
             void Prize(int rank, string key, string place)
             {
@@ -306,10 +313,10 @@ namespace ESportsClub.Club
             Prize(2, "Second", Localize("亚军", "2nd"));
             Prize(3, "Third", rewards?.Prize(4) > 0 ? Localize("3–4 名", "3rd–4th") : Localize("季军", "3rd"));
 
-            teams.Find("CupRule/Title").GetComponent<Text>().text = Localize("赛制", "Format");
+            teams.Find("CupRule/Title").GetComponent<Text>().text = Localize("赛程规则", "Competition rules");
             var stages = Enumerable.Range(0, cup.RoundCount)
                 .Select(i => $"{LegacyOpeningCupDefinition.DisplayRound(cup.RoundName(i))} BO{cup.SeriesFormat(i)}").Distinct();
-            overviewRules.text = string.Join("  ·  ", stages);
+            overviewRules.text = CompetitionRules(cup) + "\n" + string.Join("  ·  ", stages);
             int drawSize = cup.DrawSize;
             teams.Find("Title").GetComponent<Text>().text = Localize($"参赛队伍（{drawSize}）", $"Teams ({drawSize})");
             teams.Find("ClubHeader").GetComponent<Text>().text = Localize("俱乐部", "Club");
@@ -384,6 +391,7 @@ namespace ESportsClub.Club
 
         private void Refresh()
         {
+            SetScheduleVisible(!overview.gameObject.activeSelf);
             foreach (var record in records)
                 record.gameObject.SetActive(false);
             var cup = cups[selection];
@@ -424,14 +432,18 @@ namespace ESportsClub.Club
                 RefreshOverview(cup);
                 return;
             }
-            bool groupSelected = mode is ScheduleMode.Table or ScheduleMode.GroupFixtures;
-            bool hasKnockout = cup.GroupCount > 0 && cup.Matches.Any(match => match.GroupIndex < 0);
+            if (draw.gameObject.activeSelf)
+            {
+                ShowDraw(cup);
+                return;
+            }
+            bool groupSelected = mode == ScheduleMode.GroupFixtures;
+            bool hasKnockout = cup.Definition.PlayoffRoundCount > 0;
             groupFixtures.gameObject.SetActive(!showingPrizes && groupSelected);
-            groupFixtures.GetComponentInChildren<Text>(true).text = mode == ScheduleMode.Table
-                ? Localize("小组赛程", "Group fixtures") : Localize("积分榜", "Table");
+            groupFixtures.GetComponentInChildren<Text>(true).text = Localize("积分榜", "Table");
             knockout.gameObject.SetActive(!showingPrizes && hasKnockout);
-            knockout.GetComponentInChildren<Text>(true).text = Localize("淘汰赛", "Knockout");
-            knockout.interactable = mode != ScheduleMode.Knockout;
+            knockout.GetComponentInChildren<Text>(true).text = Localize("对阵图", "Bracket");
+            knockout.interactable = true;
             float statusRight = showingPrizes ? .66f : groupSelected ? .36f : hasKnockout ? .51f : .66f;
             ((RectTransform)registrationStatus.transform).anchorMax = new Vector2(statusRight, .81f);
             if (!showingPrizes)
@@ -440,11 +452,8 @@ namespace ESportsClub.Club
                 registrationStatus.text = mode switch
                 {
                     ScheduleMode.Club => Localize($"赛程 · {filteredTeam.Name}", $"Fixtures · {filteredTeam.Name}"),
-                    ScheduleMode.Table => cup.GroupCount == 1 ? Localize("积分榜", "Table") :
-                        Localize($"{letter} 组积分榜", $"Group {letter} table"),
                     ScheduleMode.GroupFixtures => cup.GroupCount == 1 ? Localize("循环赛", "Round robin") :
                         Localize($"{letter} 组赛程", $"Group {letter} fixtures"),
-                    ScheduleMode.Knockout => Localize("淘汰赛", "Knockout"),
                     _ => registrationStatus.text
                 };
             }
@@ -453,9 +462,9 @@ namespace ESportsClub.Club
             for (int index = 0; index < groupButtons.Length; index++)
             {
                 char letter = (char)('A' + index);
-                groupButtons[index].GetComponentInChildren<Text>(true).text = cup.GroupCount == 1 && index == 0
+                groupButtons[index].GetComponentInChildren<Text>(true).text = cup.Definition.GroupStage?.Groups.Length == 1 && index == 0
                     ? Localize("积分榜", "Table") : Localize($"{letter} 组", $"Group {letter}");
-                groupButtons[index].gameObject.SetActive(!showingPrizes && index < cup.GroupCount);
+                groupButtons[index].gameObject.SetActive(!showingPrizes && index < (cup.Definition.GroupStage?.Groups.Length ?? 0));
                 groupButtons[index].interactable = index != group;
             }
             playerMatches.interactable = mode != ScheduleMode.All;
@@ -464,17 +473,11 @@ namespace ESportsClub.Club
                 ShowPrizes(cup, rewards);
                 return;
             }
-            if (mode == ScheduleMode.Table)
-            {
-                ShowStandings(cup);
-                return;
-            }
 
             var matches = cup.Matches.Where(match => mode switch
             {
                 ScheduleMode.Club => match.First.Id == filteredTeam.Id || match.Second.Id == filteredTeam.Id,
                 ScheduleMode.GroupFixtures => match.GroupIndex == group,
-                ScheduleMode.Knockout => match.GroupIndex < 0,
                 _ => true
             }).OrderBy(match => match.Fixture.Date).ThenBy(match => match.Fixture.MatchId).ToArray();
             int previewCount = matches.Length == 0 ? cup.RoundCount : 0;
@@ -494,24 +497,8 @@ namespace ESportsClub.Club
                 if (index < count)
                 {
                     var match = matches[index];
-                    LegacyOpeningFpsMatchResult report = null;
-                    string score = Localize("待赛", "Upcoming");
-                    if (match.AiResult is { } ai)
-                    {
-                        int wins = match.Fixture.MatchType / 2 + 1;
-                        score = ai.WinnerSide == 0 ? $"{wins} - {ai.LosingWins}" : $"{ai.LosingWins} - {wins}";
-                    }
-                    if (match.Player is { } player)
-                    {
-                        var fpsGames = league.GetFpsGames(player);
-                        report = fpsGames.LastOrDefault();
-                        if (fpsGames.Count > 0 || league.GetMobaGames(player).Count > 0)
-                        {
-                            var (blue, red) = fpsGames.Count == 0 ? league.GetMobaSeriesScore(player) :
-                                player.BestOf == 1 ? (fpsGames[0].PlayerRounds, fpsGames[0].OpponentRounds) : league.GetFpsSeriesScore(player);
-                            score = match.First.Id == player.Team1Id ? $"{blue} - {red}" : $"{red} - {blue}";
-                        }
-                    }
+                    var (first, second) = Score(match, out var report);
+                    string score = first == 0 && second == 0 ? Localize("待赛", "Upcoming") : $"{first} - {second}";
                     string phase = LegacyOpeningCupDefinition.DisplayRound(cup.RoundName(match.Fixture.RoundIndex));
                     if (match.GroupIndex >= 0 && cup.GroupCount > 1)
                         phase = Localize($"{(char)('A' + match.GroupIndex)} 组", $"Group {(char)('A' + match.GroupIndex)}");
@@ -631,25 +618,6 @@ namespace ESportsClub.Club
         {
             page += direction;
             Refresh();
-        }
-
-        private void ShowStandings(LegacyOpeningLeague.OpeningCup cup)
-        {
-            previousPage.gameObject.SetActive(false);
-            nextPage.gameObject.SetActive(false);
-            var standings = cup.GetGroupStandings(group);
-            for (int index = 0; index < rows.Length; index++)
-            {
-                var row = rows[index];
-                row.transform.parent.gameObject.SetActive(index < standings.Count);
-                if (index >= standings.Count)
-                    continue;
-                var entry = standings[index];
-                string ownTeam = entry.Team.Id == league.PlayerTeam.Id ? Localize(" · 本队", " · Your team") : "";
-                row.text = English ? FormattableString.Invariant(
-                    $"{index + 1,2}    {entry.Team.Name}{ownTeam}    {entry.Wins} W {entry.Losses} L    Avg rating {entry.AverageRating:0.00}") :
-                    FormattableString.Invariant($"{index + 1,2}    {entry.Team.Name}{ownTeam}    {entry.Wins} 胜 {entry.Losses} 负    场均评分 {entry.AverageRating:0.00}");
-            }
         }
 
         private static Text AddText(string name, Transform parent, Font font, string text, int size, float bottom, float top) =>

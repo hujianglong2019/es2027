@@ -1809,10 +1809,16 @@ namespace ESportsClub.Editor
                     "Clearing the club filter restores both semifinals.");
                 Click(home, "Cup Overview Tab");
                 Click(home, "Cup Schedule Tab");
-                Check(home.GetComponentsInChildren<Text>().Single(t => t.name == "Cup Title").text == "月牙杯" &&
-                    !ButtonByName(home, "Next Cup").interactable,
-                    "Pregame details must show the upcoming edition, not another registered cup.");
-                Click(home, "Cup Prizes");
+                Check(home.GetComponentsInChildren<Text>().Single(t => t.name == "Cup Schedule Name").text == "月牙杯" &&
+                    home.GetComponentsInChildren<Transform>().Count(t => t.name.StartsWith("Cup Pair ")) == 3 &&
+                    home.GetComponentsInChildren<Transform>().Single(t => t.name == "Cup Winner 1")
+                        .Find("Team/No").gameObject.activeInHierarchy,
+                    "The Moon Cup draw must have two semifinals, a final and an undecided winner.");
+                Click(home, "Cup Schedule All");
+                Check(!ButtonByName(home, "Next Cup").interactable,
+                    "Pregame details stay on the upcoming edition.");
+                Click(home, "Cup Schedule Tab");
+                Click(home, "Cup Schedule Prizes");
                 Click(home, "Close Club Cup");
                 Check(FpsCupPage(home) == page, "Closing prizes returns to the same preparation page.");
                 Click(home, "Open Match Cup Sponsors");

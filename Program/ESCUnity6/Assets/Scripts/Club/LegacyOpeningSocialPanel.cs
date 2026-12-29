@@ -59,6 +59,7 @@ namespace ESportsClub.Club
             }
             button.targetGraphic = surface;
             surface.raycastTarget = true;
+            LegacyOpeningCareerMenu.PrepareTab(button);
             button.name = name;
             button.onClick.RemoveAllListeners();
             button.onClick.AddListener(() =>

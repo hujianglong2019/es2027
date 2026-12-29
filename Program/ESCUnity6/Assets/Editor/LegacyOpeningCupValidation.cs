@@ -166,7 +166,9 @@ namespace ESportsClub.Editor
                 Advance(league, Semi);
                 var semifinal = league.GetDuePlayerFixture(Semi, _ => false);
                 Require(semifinal is { IsCup: true, BestOf: 3, CupRound: 1 }, "The qualifier winner must enter the original BO3 semifinal.");
+                ExportSeriesSample(league, Semi, "MobaCup");
                 Play(league, Semi);
+                ExportSeriesSample(league, Semi, "MobaCupNext");
                 int semifinalOpponent = semifinal.Team2Id;
                 Require(league.GetMobaGames(semifinal).Count == 1 && league.GetMobaResult(semifinal) == null,
                     "A cup BO3 must wait for the second win.");
@@ -2698,7 +2700,8 @@ namespace ESportsClub.Editor
                 !FindButton(home, "Cup Group B").gameObject.activeSelf,
                 "An entered one-group cup must show an actionable standings button for only that group.");
             group.onClick.Invoke();
-            Require(home.GetComponentsInChildren<Text>().Count(label => label.name == "Match Details") == 4,
+            Require(home.GetComponentsInChildren<Transform>().Count(item => item.name.StartsWith("Cup Standing ")) == 4 &&
+                home.GetComponentsInChildren<Transform>().Count(item => item.name.StartsWith("Cup Pool Match ")) == 6,
                 "The cup browser must show standings for all four original teams.");
             FindButton(home, "Close Club Cup").onClick.Invoke();
         }
@@ -2815,6 +2818,19 @@ namespace ESportsClub.Editor
         private static Button FindVisibleRegistrationOption(Component home, int id) =>
             home.GetComponentsInChildren<Button>().Single(button => button.name == "Toggle Cup Registration " + id);
 
+        internal static void ExportSeriesSample(LegacyOpeningLeague league, DateTime day, string name)
+        {
+            var folder = Environment.GetEnvironmentVariable("ES2027_MOBA_SERIES_SAMPLES");
+            if (string.IsNullOrEmpty(folder)) return;
+            if (name is not ("MobaCup" or "MobaCupNext" or "MobaWorld" or "MobaWorldNext"))
+                throw new ArgumentException("Unknown desktop series sample.", nameof(name));
+            System.IO.Directory.CreateDirectory(folder);
+            string path = System.IO.Path.Combine(folder, name + ".json");
+            using var file = new System.IO.FileStream(path, System.IO.FileMode.CreateNew, System.IO.FileAccess.Write);
+            using var writer = new System.IO.StreamWriter(file, new System.Text.UTF8Encoding(false));
+            writer.Write(JsonUtility.ToJson(Invoke(league, "CaptureCheckpoint", day)));
+            Debug.Log($"MOBA desktop sample prepared: {name}.");
+        }
         private static void Require(bool condition, string message)
         {
             if (!condition)
