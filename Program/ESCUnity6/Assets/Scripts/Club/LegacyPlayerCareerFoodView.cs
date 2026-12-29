@@ -55,6 +55,7 @@ namespace ESportsClub.Club
             bagName = At(bagPanel, "Text");
             storeName.name = bagName.name = "Career Food Name";
             storeDetail.name = bagDetail.name = "Career Food Details";
+            At(storePanel, "detail/CantBuy").color = new Color32(255, 133, 116, 255);
             count = At(storePanel, "detail/BuyItemPanel/Text (1)");
             count.name = "Career Goods Quantity";
             buy = Bind(store, "Btn/BtnBuy", "Career Goods Buy Tab", () => ChangePage(Trade.Buy));
@@ -277,7 +278,7 @@ namespace ESportsClub.Club
             // Clicking empty space can clear the EventSystem selection while the dialogue is still open.
             if (trade == Trade.Gift && EventSystem.current != null && EventSystem.current.currentSelectedGameObject == null)
                 FocusConfirm();
-            if (!store.gameObject.activeInHierarchy || confirming)
+            if (!store.gameObject.activeInHierarchy || confirming || acknowledge.gameObject.activeSelf)
                 return;
             if (Input.GetKeyDown(KeyCode.U))
                 StoreShortcut(KeyCode.U);
@@ -289,6 +290,8 @@ namespace ESportsClub.Club
 
         internal void StoreShortcut(KeyCode key)
         {
+            if (confirming || acknowledge.gameObject.activeSelf)
+                return;
             var action = key switch
             {
                 KeyCode.U => openBag,
@@ -304,11 +307,11 @@ namespace ESportsClub.Club
         {
             // StandaloneInputModule submits Return to the selected button. Do not submit it again in Update.
             var target = confirming ? approve : confirm;
-            if (trade == Trade.Gift && !confirming)
+            if (acknowledge.gameObject.activeSelf)
+                target = acknowledge;
+            else if (trade == Trade.Gift && !confirming)
             {
-                if (acknowledge.gameObject.activeSelf)
-                    target = acknowledge;
-                else if (picker.gameObject.activeSelf)
+                if (picker.gameObject.activeSelf)
                     target = recipients[0];
                 else
                     target = selected != null ? use : tools ? foodTab : back;
@@ -411,9 +414,12 @@ namespace ESportsClub.Club
                 LegacyPlayerCareer.FreeTime.locations.Single(location => location.id == scene).DisplayName;
             At(gifting ? bag : store, "Bg/Career Goods Title").text = title;
             funds.text = career.Money.ToString("N0", CultureInfo.InvariantCulture);
-            date.text = FormatDate(career.Date) + "    " + Localize("自由时间", "Free time");
+            date.text = FormatDate(career.Date) + "    " + (career.IsNoonFreeTime
+                ? Localize("自由时间", "Free time") : Localize("晚上", "Evening"));
             bool result = acknowledge.gameObject.activeSelf;
             bool modal = confirming || result;
+            question.supportRichText = storeDetail.supportRichText = BrowsingPlans;
+            acknowledge.name = BrowsingPlans ? "Continue Career Plan Result" : "Continue Career Food Result";
             bag.GetComponent<CanvasGroup>().interactable = !modal && !picker.gameObject.activeSelf;
             feedback.enabled = !modal;
             transaction.SetActive(modal);
@@ -432,8 +438,8 @@ namespace ESportsClub.Club
             Caption(back, cancel ? Localize("取消", "Cancel") : Localize("返回", "Back"));
             storePanel.name = BrowsingPlans ? "Career Training Plan Stock" : "UICareerStorePanel";
             confirm.name = BrowsingPlans ? "Buy Career Training Plan" : "Confirm Career Goods";
-            less.gameObject.SetActive(!BrowsingPlans);
-            more.gameObject.SetActive(!BrowsingPlans);
+            less.gameObject.SetActive(true);
+            more.gameObject.SetActive(true);
             if (!gifting)
             {
                 back.navigation = Navigation.defaultNavigation;
@@ -589,7 +595,7 @@ namespace ESportsClub.Club
             if (merchant.CostsFans)
                 At(store, "Bg/Career Goods Title").text = Localize($"{merchant.DisplayName}　粉丝 {career.CareerFans}",
                     $"{merchant.DisplayName}    Fans {career.CareerFans}");
-            At(storePanel, "Title/Text").text = Localize("训练计划", "Training plans");
+            At(storePanel, "Title/Text").text = Localize("想要买点什么？", "What will you buy?");
             if (offer == null || career.IsTrainingOfferSold(offer.id))
                 offer = merchant.goods.FirstOrDefault(item => !career.IsTrainingOfferSold(item.id));
             for (int i = 0; i < planRows.Length; i++)
@@ -603,33 +609,40 @@ namespace ESportsClub.Club
                 row.interactable = !confirming;
                 row.transform.Find("Selected").gameObject.SetActive(item == offer);
                 var icon = row.transform.Find("Image").GetComponent<Image>();
-                icon.sprite = Resources.Load<Sprite>(item.plan.icon);
+                icon.sprite = Resources.Load<Sprite>("PlayerCareer/FreeTime/training-shop-good");
                 icon.preserveAspect = true;
                 At(row.transform, "Text").text = item.plan.DisplayName;
                 At(row.transform, "Text_cost").text = PlanPrice(item.price);
             }
 
             var warning = At(storePanel, "detail/CantBuy");
-            confirm.gameObject.SetActive(!confirming && offer != null);
-            At(storePanel, "detail/CurrentHave/Text (1)").text = Localize("解锁费用", "Unlock cost");
-            At(storePanel, "detail/BuyItemPanel/Text").text = Localize("剩余计划", "Plans left");
-            count.text = merchant.goods.Count(item => !career.IsTrainingOfferSold(item.id)).ToString();
+            confirm.gameObject.SetActive(!confirming && !acknowledge.gameObject.activeSelf && offer != null);
+            At(storePanel, "detail/CurrentHave/Text (1)").text = Localize("已拥有", "Owned");
+            At(storePanel, "detail/BuyItemPanel/Text").text = Localize("数量 / 库存", "Quantity / Stock");
+            At(storePanel, "detail/CurrentHave/Text").text = offer == null ? "—" : "0";
+            count.text = offer == null ? "—" : "1/1";
+            less.interactable = more.interactable = false;
             if (offer == null)
             {
                 storeName.text = "";
                 storeDetail.text = Localize("本店本月的计划已全部解锁。", "You've unlocked all of this month's plans here.");
-                At(storePanel, "detail/CurrentHave/Text").text = "—";
                 warning.gameObject.SetActive(false);
                 return;
             }
             var plan = offer.plan;
             bool available = career.CanBuyTraining(merchant, offer);
             string cost = career.TrainingUseCost(offer);
+            string role = career.TrainingPlanClass(plan);
             storeName.text = plan.DisplayName;
-            storeDetail.text = $"Lv. {plan.level}    {career.TrainingPlanClass(plan)}\n" +
-                Localize($"每次训练一名英雄：经验 +{plan.exp}，英雄理解 +{plan.understand}\n每次消耗：{plan.stamina} 体力、{cost}\n次日起可在晨练中反复使用。",
-                    $"Train one hero per session: +{plan.exp} XP, +{plan.understand} hero knowledge\nPer session: {plan.stamina} stamina and {cost}\nReusable in morning training from the day after purchase.");
-            At(storePanel, "detail/CurrentHave/Text").text = PlanPrice(offer.price);
+            storeDetail.text = Localize(
+                $"解锁 <color=#ffc600>{plan.DisplayName}</color> 训练计划\n" +
+                $"选手经验    <color=#64df74>+{plan.exp}</color>\n最多训练英雄数量    {plan.heroCount}\n" +
+                $"专用{role}英雄理解    <color=#64df74>+{plan.understand}</color>\n" +
+                $"行动力    <color=#ff6e68>-{plan.stamina}</color>\n每次训练    <color=#ff6e68>-{cost}</color>\n次日起可在晨练中反复使用。",
+                $"Unlock <color=#ffc600>{plan.DisplayName}</color>\n" +
+                $"Player XP    <color=#64df74>+{plan.exp}</color>\nHeroes per session    {plan.heroCount}\n" +
+                $"{role} knowledge    <color=#64df74>+{plan.understand}</color>\n" +
+                $"Stamina    <color=#ff6e68>-{plan.stamina}</color>\nPer session    <color=#ff6e68>-{cost}</color>\nReusable in morning training from tomorrow.");
             warning.gameObject.SetActive(!available);
             warning.text = merchant.CostsFans
                 ? Localize("兑换后须至少剩余 1 名粉丝。", "You must have at least 1 fan left after the exchange.")
@@ -640,6 +653,8 @@ namespace ESportsClub.Club
 
         private void ConfirmPlan()
         {
+            if (offer == null)
+                return;
             if (!confirming)
             {
                 confirming = true;
@@ -651,9 +666,11 @@ namespace ESportsClub.Club
             string purchased = offer.plan.DisplayName;
             bool applied = career.TryBuyTraining(scene, offer.id);
             confirming = false;
-            Refresh();
-            feedback.text = applied ? Localize($"已解锁{purchased}。", $"Unlocked {purchased}.") :
+            feedback.text = applied ? Localize($"解锁 <color=#ffc600>{purchased}</color> 训练计划",
+                $"Unlocked <color=#ffc600>{purchased}</color>.") :
                 Localize("商品或余额已变化。", "The offer or balance has changed.");
+            acknowledge.gameObject.SetActive(true);
+            Refresh();
             if (applied)
                 refreshProfile();
         }
@@ -695,6 +712,8 @@ namespace ESportsClub.Club
         {
             try
             {
+                if (acknowledge.gameObject.activeSelf)
+                    return;
                 if (BrowsingPlans)
                     ConfirmPlan();
                 else

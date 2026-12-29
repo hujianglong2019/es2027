@@ -18,6 +18,8 @@ namespace ESportsClub.Club
             const int target = 20, meal = 1;
             int money = career.Money;
             var mine = career.FoodRecipientStats(0);
+            var others = career.TeamMembers().Where(member => member != target)
+                .ToDictionary(member => member, career.FoodRecipientStats);
             var before = career.FoodRecipientStats(target);
             require(before == (75f, 50f) && career.FoodCount(meal) == 2, "Expected the pressured teammate and two packed noodles.");
             string unchanged = File.ReadAllText(path);
@@ -46,7 +48,8 @@ namespace ESportsClub.Club
                 .Single(item => item.Store.FileName == Path.GetFileName(path));
             var loaded = new LegacyPlayerCareer(file.Store, file.Store.Load());
             require(loaded.FoodCount(meal) == 1 && loaded.Money == money && loaded.FoodRecipientStats(target) == (15f, 30f) &&
-                loaded.FoodRecipientStats(0) == mine && loaded.IsNoonFreeTime && loaded.Date == career.Date,
+                loaded.FoodRecipientStats(0) == mine && others.Count > 0 &&
+                others.All(pair => loaded.FoodRecipientStats(pair.Key) == pair.Value) && loaded.IsNoonFreeTime && loaded.Date == career.Date,
                 "Apply both effects once to the selected teammate only.");
             press("Continue Career Food Result");
             yield return null;

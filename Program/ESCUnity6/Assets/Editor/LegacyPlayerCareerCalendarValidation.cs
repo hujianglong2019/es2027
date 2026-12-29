@@ -1445,7 +1445,9 @@ namespace ESportsClub.Editor
                     Require(ShopText("Career Training Merchant Copy").Contains("智力提升到3级再来找我吧"),
                         "The refusal must resolve the trait placeholder and June level before leaving.");
                     yield return null;
-                    Click("Close Career Training Shop");
+                    Click("Advance Career Training Merchant");
+                    Require(Shown("Open Career Training Merchant") && Shown("Back to Free Time Map"),
+                        "The last refusal must restore the same location and map control.");
                     Invoke(travel, "Hide");
 
                     // Seed only the visitor's trait and fan prerequisites. Purchases, training, and
@@ -1567,9 +1569,15 @@ namespace ESportsClub.Editor
                         !Pass("IsTrainingOfferSold", 12018), "A blocked write must leave the purchase pending and retryable.");
                     yield return null;
                     Click("Buy Career Training Plan");
-                    Require(ShopText("Career Goods Feedback") == $"Unlocked {support}." && !Shown("Select Career Training Offer 1") &&
-                        ShopText("Career Goods Quantity") == "1" && ShopText("Career Food Name") == "Tank XP training 9",
+                    Require(ShopText("Career Store Question") == $"Unlocked <color=#ffc600>{support}</color>." &&
+                        !Shown("Select Career Training Offer 1") && ShopText("Career Goods Quantity") == "1/1" &&
+                        ShopText("Career Food Name") == "Tank XP training 9",
                         "One retry must unlock the support plan and select only the remaining tank plan.");
+                    yield return null;
+                    Invoke(counter, "StoreShortcut", KeyCode.S);
+                    Require(Shown("Continue Career Plan Result") && Shown("Career Training Plan Stock"),
+                        "The unlock receipt must block store shortcuts.");
+                    SubmitFoodButton("Continue Career Plan Result");
                     yield return null;
                     Click("Close Career Training Shop");
                     PlayerPrefs.SetInt(languageKey, 0);
@@ -1606,7 +1614,8 @@ namespace ESportsClub.Editor
                     yield return null;
                     Click("Career Goods Buy Tab");
                     Require(ShopText("Career Food Name") == "粉丝驱动辅助训练3" &&
-                        ShopText("Career Goods Quantity") == "6", "The bar must restore the sixth plan after selling.");
+                        ShopText("Career Goods Quantity") == "1/1" && Shown("Select Career Training Offer 5"),
+                        "The bar must restore the sixth plan after selling, with one unlock per offer.");
                     yield return null;
                     Click("Select Career Training Offer 0");
                     yield return null;
@@ -1615,6 +1624,10 @@ namespace ESportsClub.Editor
                         Read<int>(career, "CareerFans") == fans, "The bar must quote fans before charging them.");
                     yield return null;
                     Click("Buy Career Training Plan");
+                    yield return null;
+                    Require(Shown("Continue Career Plan Result") && Read<int>(career, "CareerFans") == fans - 4000,
+                        "A fan plan must have its own receipt, charged in fans.");
+                    SubmitFoodButton("Continue Career Plan Result");
                     yield return null;
                     Click("Close Career Training Shop");
                     Invoke(travel, "Hide");

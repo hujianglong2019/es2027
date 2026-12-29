@@ -13,8 +13,9 @@ namespace ESportsClub.Club
     {
         private readonly RectTransform root, options;
         private readonly GameObject arrow;
-        private readonly Text title, copy;
-        private readonly Button close, forward, accept, decline;
+        private readonly Text copy;
+        private readonly Button forward, accept, decline;
+        private readonly Action restoreScene;
         private readonly Action<LegacyPlayerCareer, LegacyPlayerCareer.TrainingShop> openShop;
         private LegacyPlayerCareer career;
         private LegacyPlayerCareer.TrainingShop shop;
@@ -23,15 +24,17 @@ namespace ESportsClub.Club
         private int line;
 
         internal LegacyPlayerCareerTrainingShopView(Transform parent, Font font,
-            Action<LegacyPlayerCareer, LegacyPlayerCareer.TrainingShop> openShop)
+            Action<LegacyPlayerCareer, LegacyPlayerCareer.TrainingShop> openShop, Action restoreScene)
         {
             this.openShop = openShop;
             root = Rect("Career Training Plan Merchant", parent, Vector2.zero, Vector2.one);
-            root.gameObject.AddComponent<Image>().color = new Color(.015f, .025f, .036f, .68f);
+            this.restoreScene = restoreScene;
+            root.gameObject.AddComponent<Image>().color = Color.clear;
             var dialogue = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/Room/dialogue", root,
                 "Career Training Merchant Dialogue", font);
             var subtitles = dialogue.transform.Find("SubtitlesGroup");
-            title = subtitles.Find("NameBG/Name").GetComponent<Text>();
+            subtitles.Find("NameBG").gameObject.SetActive(false);
+            subtitles.Find("Portrait").gameObject.SetActive(false);
             copy = subtitles.Find("Speech").GetComponent<Text>();
             copy.name = "Career Training Merchant Copy";
             copy.supportRichText = false;
@@ -41,7 +44,7 @@ namespace ESportsClub.Club
             var option = options.Find("Option");
             var alternate = Object.Instantiate(option, options, false);
             accept = Choice(option, "Accept Career Training Merchant", VisitShop);
-            decline = Choice(alternate, "Decline Career Training Merchant", () => StartDialogue(new[] { shop.decline }, Hide));
+            decline = Choice(alternate, "Decline Career Training Merchant", () => StartDialogue(new[] { shop.decline }, Dismiss));
             foreach (var graphic in dialogue.GetComponentsInChildren<Graphic>(true))
                 graphic.raycastTarget = graphic == accept.targetGraphic || graphic == decline.targetGraphic;
 
@@ -52,16 +55,6 @@ namespace ESportsClub.Club
             forward = input.gameObject.AddComponent<Button>();
             forward.targetGraphic = hit;
             forward.onClick.AddListener(ShowDialogueLine);
-
-            var original = Resources.Load<GameObject>("PlayerCareer/FreeTime/UICareerStore");
-            var back = (RectTransform)Object.Instantiate(original.transform.Find("Btn/BtnBack"), root, false);
-            back.anchorMin = back.anchorMax = back.pivot = Vector2.one;
-            back.anchoredPosition = new Vector2(-12, -12);
-            back.gameObject.SetActive(true);
-            close = back.GetComponent<Button>();
-            close.name = "Close Career Training Shop";
-            close.GetComponentInChildren<Text>(true).font = font;
-            close.onClick.AddListener(Hide);
             Hide();
         }
 
@@ -103,7 +96,6 @@ namespace ESportsClub.Club
         {
             career = state;
             shop = merchant;
-            close.GetComponentInChildren<Text>(true).text = Localize("关闭", "Close");
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);
             StartDialogue(shop.greeting, ShowChoices);
@@ -113,11 +105,17 @@ namespace ESportsClub.Club
 
         internal void Hide() => root.gameObject.SetActive(false);
 
+        private void Dismiss()
+        {
+            Hide();
+            restoreScene();
+        }
+
         internal bool TryClose()
         {
             if (!root.gameObject.activeSelf)
                 return false;
-            Hide();
+            Dismiss();
             return true;
         }
 
@@ -128,7 +126,6 @@ namespace ESportsClub.Club
             line = 0;
             arrow.SetActive(true);
             options.parent.gameObject.SetActive(false);
-            title.text = shop.MerchantName;
             forward.gameObject.SetActive(true);
             ShowDialogueLine();
         }
@@ -156,7 +153,7 @@ namespace ESportsClub.Club
         private void VisitShop()
         {
             if (!career.CanTradeForTraining(shop))
-                StartDialogue(shop.refused, Hide);
+                StartDialogue(shop.refused, Dismiss);
             else
                 StartDialogue(shop.approved, OpenStock);
         }
@@ -166,10 +163,10 @@ namespace ESportsClub.Club
             if (shop.goods.All(item => career.IsTrainingOfferSold(item.id)))
             {
                 copy.text = Localize("这个月的计划你都拿到了，呵呵……", "You've got all my plans for this month. Heh heh…");
-                afterDialogue = Hide;
+                afterDialogue = Dismiss;
                 return;
             }
-            Hide();
+            Dismiss();
             openShop(career, shop);
         }
     }

@@ -231,7 +231,7 @@ namespace ESportsClub.Club
             bool bar = phase == "BarVisit";
             bool dorm = phase is "DormNap" or "DormPC" or "DormForum";
             bool shopping = phase is "Restaurant" or "BookVisit" or "FoodUse" or "FoodReturn";
-            bool noon = shopping || phase == "FoodPressure" || dorm || mentor || incoming || vote || phase is "FreeNoon" or "QuizStart";
+            bool noon = shopping || phase is "FoodPressure" or "PlanStore" || dorm || mentor || incoming || vote || phase is "FreeNoon" or "QuizStart";
             bool quizStart = phase == "QuizStart", quizResume = phase == "QuizResume";
             string save;
             if (quizResume || phase == "FoodReturn")
@@ -258,21 +258,73 @@ namespace ESportsClub.Club
             yield return null;
 
             var career = playerCareer.StandaloneCareer;
-            if (phase == "MentorTrain")
+            if (phase is "MentorTrain" or "PlanTrain")
             {
+                int plan = phase == "PlanTrain" ? 20106 : 20105;
                 require(career.Node.action == "TrainingPlan", "Expected a Monday training session.");
-                press("Select Player Career Training Plan 20105");
+                press("Select Player Career Training Plan " + plan);
                 foreach (var step in Capture("Plan")) yield return step;
                 require(button("Confirm Player Career Training Plan").interactable, "Cannot select the earned plan.");
                 press("Confirm Player Career Training Plan");
                 foreach (var step in Capture("Heroes")) yield return step;
-                require(career.Node.action == "TrainingHero" && career.ActiveCareerTrainingPlan.id == 20105 &&
+                require(career.Node.action == "TrainingHero" && career.ActiveCareerTrainingPlan.id == plan &&
                     career.CanTrainHero(1), "The awarded fighter plan must reach compatible hero selection.");
+                if (phase == "PlanTrain")
+                {
+                    const string hero = "Select Player Career Training Hero 1";
+                    int before = career.HeroUnderstanding(1), trait = career.OutingTrait(0);
+                    float xp = career.AccumulatedExperience(0);
+                    string pending = File.ReadAllText(save);
+                    press(hero);
+                    foreach (var step in Capture("Pick")) yield return step;
+                    press("Remove Player Career Training Hero");
+                    yield return null;
+                    require(File.ReadAllText(save) == pending && button("Confirm Player Career Training Hero") == null,
+                        "Previewing a fighter must not spend stamina, trait points or XP.");
+                    press(hero);
+                    yield return null;
+                    press("Confirm Player Career Training Hero");
+                    yield return null;
+                    for (int i = 0; i < 48 && career.Node.action != "TrainingResult"; i++)
+                    {
+                        string advance = career.Node.action == LegacyPlayerCareer.SettlementLevelUpAction
+                            ? "Advance Player Career Settlement Level Up" : career.IsAprilNarrative
+                            ? "Advance Player Career April Story" : career.IsQualifierNarrative
+                            ? "Advance Player Career Qualifier Story" : "Advance Player Career Story";
+                        if (career.Node.choices is { Length: > 0 })
+                        {
+                            advance = career.IsAprilNarrative && career.Node.action != "QualifierEndingOptions"
+                                ? "Player Career April Choice 0" : "Player Career Qualifier Ending Choice 0";
+                            foreach (var step in Capture("Choice" + i)) yield return step;
+                        }
+                        else if (i == 0)
+                            foreach (var step in Capture("Start")) yield return step;
+                        require(button(advance) != null, "Expected " + advance + " at " + career.Node.id +
+                            " with buttons " + string.Join(", ", GetComponentsInChildren<Button>()
+                                .Where(item => item.IsInteractable()).Select(item => item.name).Take(15)));
+                        press(advance);
+                        yield return null;
+                    }
+                    foreach (var step in Capture("Reward")) yield return step;
+                    require(career.Node.action == "TrainingResult" && career.Stamina == 0 && career.OutingTrait(0) == trait - 12,
+                        "Charge the displayed 90 stamina and 12 trait points only when training.");
+                    float reward = career.AprilTrainingReward(0);
+                    press("Confirm Player Career Training Result");
+                    yield return null;
+                    var file = LegacyPlayerCareerStore.Discover(Application.persistentDataPath)
+                        .Single(entry => entry.Store.FileName == Path.GetFileName(save));
+                    var loaded = new LegacyPlayerCareer(file.Store, file.Store.Load());
+                    require(loaded.HeroUnderstanding(1) == before + 16 && reward > 0 &&
+                        Mathf.Approximately(loaded.AccumulatedExperience(0), xp + reward) &&
+                        loaded.OutingTrait(0) == trait - 12 && loaded.Stamina == 0 && !loaded.SettleTraining(),
+                        "The next morning's reward must survive reloading without a second payment or claim.");
+                    Debug.Log($"Standalone May paid training passed: XP {xp} to {loaded.AccumulatedExperience(0)}, hero +16.");
+                }
                 yield break;
             }
             require(career != null && (quizResume ? career.InQuiz : career.CanVisitFreeTime && career.IsNoonFreeTime == noon) &&
                 career.Date == (results ? new DateTime(2017, 5, 29) :
-                    incoming || mentor || vote || quizStart || quizResume || phase == "FoodPressure" ? new DateTime(2017, 5, 20) : new DateTime(2017, 4, 14)), "Incorrect free-time slot.");
+                    incoming || mentor || vote || quizStart || quizResume || phase is "FoodPressure" or "PlanStore" or "PlanFans" ? new DateTime(2017, 5, 20) : new DateTime(2017, 4, 14)), "Incorrect free-time slot.");
             string Location() => GetComponentsInChildren<Text>().Single(t => t.name == "Free Time Location").text;
             IEnumerable Capture(string page)
             {
@@ -282,6 +334,12 @@ namespace ESportsClub.Club
                 foreach (var step in WaitForScreen(file)) yield return step;
             }
 
+            if (phase is "PlanStore" or "PlanFans")
+            {
+                foreach (var step in InspectPlanStore(career, save, press, button, Capture, require))
+                    yield return step;
+                yield break;
+            }
             if (phase == "FoodPressure")
             {
                 foreach (var step in InspectTeamMeal(career, save, press, button, Capture, require))

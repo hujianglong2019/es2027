@@ -83,7 +83,10 @@ namespace ESportsClub.Club
             plans = SceneAction(action, "Open Career Training Merchant", () =>
             {
                 if (career.TrainingShopAt(selected.id) is { } merchant)
+                {
+                    HideSceneControls();
                     trainingShop.Show(career, merchant);
+                }
             });
             action.gameObject.SetActive(false);
             exit = SceneAction(action, "Exit Career Free Time", Hide);
@@ -105,7 +108,8 @@ namespace ESportsClub.Club
             });
             refreshCaptions = BindCaptions(root.gameObject);
             foodView = new LegacyPlayerCareerFoodView(root, font, RefreshProfile);
-            trainingShop = new LegacyPlayerCareerTrainingShopView(root, font, foodView.ShowTrainingShop);
+            trainingShop = new LegacyPlayerCareerTrainingShopView(root, font, foodView.ShowTrainingShop,
+                () => ShowAt(career, selected));
             Hide();
         }
 

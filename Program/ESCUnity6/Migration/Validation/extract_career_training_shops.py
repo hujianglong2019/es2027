@@ -50,7 +50,7 @@ def offers(store, resolve, strings):
                 "roleCharacter": item["_roleCharacter"], "roleCharacterAbility": item["_roleCharacterAbility"],
                 "icon": "PlayerCareer/FreeTime/training-shop-plan",
             },
-        }, item["_icon"]["m_PathID"], good["_costType"]
+        }, (item["_icon"]["m_PathID"], good["_icon"]["m_PathID"]), good["_costType"]
 
 
 def read_stores(scene, root, stores, resolve, strings):
@@ -119,7 +119,8 @@ def main():
     (args.output / "training-shops.json").write_text(
         json.dumps({"shops": sorted(catalog, key=lambda store: (store["scene"], store["month"]))},
                    ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    icon, = icon_ids
+    (icon, goods_icon), = icon_ids
+    assets[goods_icon].read().image.save(args.output / "training-shop-good.png")
     assets[icon].read().image.save(args.output / "training-shop-plan.png")
 
 
