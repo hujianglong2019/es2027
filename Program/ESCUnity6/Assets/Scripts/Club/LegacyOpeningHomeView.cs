@@ -1042,13 +1042,14 @@ namespace ESportsClub.Club
                 mailbox.gameObject.SetActive(false);
             email.SetSelected(false);
             teamHome ??= new LegacyOpeningTeamHomeView(transform, funds.font, InspectTeamMember,
-                id => GetStaffCenter().OpenProfile(league, currentDate, id),
+                id => GetStaffCenter().OpenProfile(league, currentDate, id, teamPage: teamHome),
                 OpenTeamRecruitment, OpenTeamSchedule, CloseRoster, () =>
                 {
                     var club = league.PlayerClub;
                     clubBadge.ShowNamedBadge(club.Name, club.BadgeFigure, league.IdentityEditConfig.Colors);
                     CheckpointChanged?.Invoke(currentDate);
                 });
+            teamHome.OpenMood = OpenTeamRelationsForPlayer;
             teamHome.Show(league, currentDate, league.PlayerTeam.Id);
             teamHome.ShowTutorial(() => CheckpointChanged?.Invoke(currentDate));
         }
@@ -1067,8 +1068,17 @@ namespace ESportsClub.Club
                 teamHome.ShowRival(member, OpenRivalListing, () => CheckpointChanged?.Invoke(currentDate));
                 return;
             }
+            if (returnToTeamHome && roster != null && roster.ProfileOnly)
+            {
+                if (rosterContractMember.HasValue || !roster.GetComponent<CanvasGroup>().interactable) return;
+                roster.ShowProfileOverview(member);
+                teamHome.SelectMember(member.Id);
+                return;
+            }
             teamHome.PositionForProfile(true);
             OpenRosterPanel(() => roster.ShowMailMemberDetail(member));
+            roster.AllowTeamSelection(teamHome.MemberViewport);
+            teamHome.SelectMember(member.Id);
             returnToRetirementMail = false;
             returnToTeamHome = true;
             roster.ShowProfileTutorial(funds.font, () => CheckpointChanged?.Invoke(currentDate));
@@ -1119,6 +1129,8 @@ namespace ESportsClub.Club
                     {
                         teamHome.RefreshAfterProfile();
                         teamHome.PositionForProfile(true);
+                        roster.AllowTeamSelection(teamHome.MemberViewport);
+                        if (roster.ProfileMemberId is int selected) teamHome.SelectMember(selected);
                     }
                     CheckpointChanged?.Invoke(currentDate);
                 });

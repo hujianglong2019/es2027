@@ -17,9 +17,14 @@ namespace ESportsClub.Club
         private RectTransform memberLayer;
         private LegacyOpeningScoutSearchView rivalSearch;
         private LegacyOpeningRosterEditor memberEditor;
-        private Image rivalRow;
+        private Image selectedRow;
         private Color rowColor;
-        private float originalScale;
+
+        private void ClearSelection()
+        {
+            if (selectedRow != null) selectedRow.color = rowColor;
+            selectedRow = null;
+        }
 
         internal void SetRivalMarketOpen(bool open)
         {
@@ -36,18 +41,16 @@ namespace ESportsClub.Club
             memberEditor = null;
             rivalSearch?.Close();
             rivalSearch = null;
-            if (rivalRow != null) rivalRow.color = rowColor;
-            rivalRow = null;
+            ClearSelection();
             memberLayer.gameObject.SetActive(false);
             Object.Destroy(memberLayer.gameObject);
             memberLayer = null;
-            frame.localScale = Vector3.one * originalScale;
             PositionForProfile(false);
         }
 
         private void FitMemberSide(RectTransform side)
         {
-            originalScale = frame.localScale.x;
+            float originalScale = frame.localScale.x;
             float gap = 8;
             float total = frame.rect.width + gap + side.rect.width;
             float scale = Mathf.Min(originalScale, (Mathf.Max(32, root.rect.width) - 16) / total);
@@ -140,9 +143,9 @@ namespace ESportsClub.Club
             side.name = "Rival Team Member";
             LegacyOpeningCareerMenu.Bind(side, "Btn_Close", "Close Rival Member", CloseMemberSide);
             FitMemberSide(side);
-            rivalRow = page.Find("TeamMembers/Scroll View/Viewport/Content/Team Member " + slot).GetComponent<Image>();
-            rowColor = rivalRow.color;
-            rivalRow.color = new Color(.12f, .33f, .4f, .7f);
+            selectedRow = MemberViewport.Find("Content/Team Member " + slot).GetComponent<Image>();
+            rowColor = selectedRow.color;
+            selectedRow.color = new Color(.12f, .33f, .4f, .7f);
 
             BindMemberEditor(side, overlay, member, "Edit Rival Member", id =>
             {

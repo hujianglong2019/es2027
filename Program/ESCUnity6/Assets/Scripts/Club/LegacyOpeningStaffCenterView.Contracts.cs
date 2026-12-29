@@ -26,12 +26,20 @@ namespace ESportsClub.Club
             button.onClick.AddListener(() => OpenProfile(league, day, id, true));
         }
 
-        internal void OpenProfile(LegacyOpeningLeague state, DateTime date, int id, bool fromCenter = false)
+        private LegacyOpeningTeamHomeView profileTeamPage;
+
+        internal void OpenProfile(LegacyOpeningLeague state, DateTime date, int id, bool fromCenter = false,
+            LegacyOpeningTeamHomeView teamPage = null)
         {
             league = state;
             day = date.Date;
             if (league.StaffRecruitment.ContractStaff(id) is not { } person)
                 return;
+            if (teamPage != null)
+            {
+                profileTeamPage = teamPage;
+                teamPage.PositionForProfile(true);
+            }
             ShowProfile(person, fromCenter);
         }
 

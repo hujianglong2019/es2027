@@ -195,6 +195,7 @@ def main():
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--calendar-meeting", action="store_true", help="Extract the original calendar head-to-head row")
     group.add_argument("--calendar-advance", action="store_true", help="Extract the original calendar pause and event strip")
+    group.add_argument("--team-hints", action="store_true", help="Extract the original team mood and morale details")
     group.add_argument("--manager-draft-detail", action="store_true", help="Extract UIBanPickDetail for the manager MOBA draft")
     group.add_argument("--match-loading", action="store_true", help="Extract the manager match intro and progress bar")
     group.add_argument("--match-records", action="store_true", help="Extract the original match recording list and details")
@@ -219,6 +220,7 @@ def main():
               {"UIMemberHeroPool": "moba_pool_header"} if args.hero_pool else
               {"UICalendar": "calendar_meeting"} if args.calendar_meeting else
               {"UINextDay": "calendar_advance"} if args.calendar_advance else
+              {"UIEmotionDetail": "team_emotion_hint", "UIMoraleDetail": "team_morale_hint"} if args.team_hints else
               {"UIBanPickDetail": "manager_draft_detail"} if args.manager_draft_detail else
               {"UILoadingMatch": "match_loading"} if args.match_loading else
               {"UIMobaRecords": "match_records"} if args.match_records else
@@ -291,6 +293,12 @@ def main():
                                   "m_Sprite: {fileID: 0}", data)
             if count != 1:
                 raise ValueError("Unexpected team mood placeholder")
+        if name == "UITeam":
+            # UITeamMemberItemBaseinfo swaps the designer placeholder for UI/common/morale.
+            arrow = "m_Sprite: {fileID: 21300046, guid: c4c4b768cebae8a45ac20a8a5cce0a23, type: 3}"
+            if data.count(arrow) != 1:
+                raise ValueError("Unexpected team morale placeholder")
+            data = data.replace(arrow, "m_Sprite: {fileID: 21300304, guid: 5d99c83fc9d14064d88177273bbeb0cd, type: 3}")
         if name == "UITransfers":
             # The authored task backgrounds have a dangling sprite in the source project
             # itself. Preserve each Image's flat tint, alpha and raycast behavior explicitly.

@@ -6,6 +6,7 @@ using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 
 namespace ESportsClub.Club
 {
@@ -165,6 +166,62 @@ namespace ESportsClub.Club
             yield return null;
             ClickStandalone(home.transform.Find("Team/Button").GetComponent<Button>());
             yield return null;
+            var teamPage = home.transform.Find("Club Team Home/UITeam");
+            var teamList = button("Team Member 0").GetComponentInParent<ScrollRect>();
+            float beforeCoach = teamList.verticalNormalizedPosition;
+            press("Team Coach 0");
+            foreach (var step in Capture("CoachSide")) yield return step;
+            var profile = button("Close Staff Contract Profile").transform.parent;
+            var rosterCorners = new Vector3[4];
+            var sideCorners = new Vector3[4];
+            ((RectTransform)teamPage).GetWorldCorners(rosterCorners);
+            ((RectTransform)profile).GetWorldCorners(sideCorners);
+            require(rosterCorners[2].x < sideCorners[0].x, "Coach profile obscures the standings or calendar.");
+            press("Close Staff Contract Profile");
+            yield return null;
+            teamList = button("Team Member 0").GetComponentInParent<ScrollRect>();
+            require(Mathf.Abs(((RectTransform)teamPage).anchoredPosition.x) < .01f &&
+                Mathf.Abs(beforeCoach - teamList.verticalNormalizedPosition) < .01f, "Restore roster after coach.");
+            var second = button("Team Member 1").transform.Find("person");
+            var mood = second.Find("Emotion").GetComponent<Button>();
+            var morale = second.Find("Morale").GetComponent<Image>();
+            var teamLayer = teamPage.parent;
+            foreach (var target in new[] { mood.transform, morale.transform })
+            {
+                Canvas.ForceUpdateCanvases();
+                var camera = target.GetComponentInParent<Canvas>().worldCamera;
+                var cursor = new PointerEventData(EventSystem.current)
+                {
+                    position = RectTransformUtility.WorldToScreenPoint(camera, target.position)
+                };
+                var hits = new System.Collections.Generic.List<RaycastResult>();
+                EventSystem.current.RaycastAll(cursor, hits);
+                require(hits.Count > 0 && hits[0].gameObject.transform.IsChildOf(target), "Blocked " + target.name);
+                ExecuteEvents.Execute(target.gameObject, cursor, ExecuteEvents.pointerEnterHandler);
+                bool isMood = target == mood.transform;
+                foreach (var step in Capture(isMood ? "Mood" : "Morale")) yield return step;
+                var tip = teamLayer.Find(isMood ? "Team Mood Hint" : "Team Morale Hint");
+                require(tip.gameObject.activeInHierarchy &&
+                    tip.GetComponentsInChildren<Graphic>().All(graphic => !graphic.raycastTarget) &&
+                    tip.GetComponentsInChildren<Text>().All(label => string.IsNullOrEmpty(label.text) ||
+                        label.cachedTextGenerator.characterCountVisible > 0), "Readable non-blocking " + target.name);
+                if (isMood)
+                    require(tip.Find("Title/Image").GetComponent<Image>().sprite == mood.image.sprite,
+                        "Show the actual mood icon.");
+                else
+                    require(tip.Find("Self/CurrentMoraleValue/Value").GetComponent<Text>().text ==
+                        league.TeamRelations.GetMorale(roster[1].Id).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture),
+                        "Show actual morale including endurance.");
+                ExecuteEvents.Execute(target.gameObject, cursor, ExecuteEvents.pointerExitHandler);
+                require(!tip.gameObject.activeSelf, "Hide the hint on pointer exit.");
+            }
+            ClickStandalone(mood);
+            foreach (var step in Capture("MoodMember")) yield return step;
+            require(button("Team Relation Member 1").transform.Find("Relation Portrait/select").gameObject.activeInHierarchy,
+                "Focus the second player directly from the roster mood icon.");
+            press("Close Team Relations");
+            foreach (var step in Capture("MoodBack")) yield return step;
+            require(button("Team Member 1") != null && button("Close Team Member") == null, "Return to the roster.");
             press("Team Member " + slot);
             foreach (var step in Capture("Lineup")) yield return step;
             Edit();
@@ -178,6 +235,17 @@ namespace ESportsClub.Club
             var sheet = home.GetComponentInChildren<LegacyTeamInitView>();
             require(sheet.transform.Find("Team Member Profile/Title/Text").GetComponent<Text>().text == "Star99" &&
                 button("Close Team Member").IsInteractable(), "Update the selected member after editing.");
+            int alternate = slot == 0 ? 1 : 0;
+            ClickStandalone(button("Team Member " + alternate));
+            foreach (var step in Capture("LineupSwitch")) yield return step;
+            require(sheet.ProfileMemberId == roster[alternate].Id &&
+                sheet.transform.Find("Team Member Profile/Title/Text").GetComponent<Text>().text == Player(alternate).Nickname,
+                "Switch the open profile by clicking the active roster.");
+            ClickStandalone(button("Team Member " + slot));
+            yield return null;
+            require(sheet.ProfileMemberId == trainee.Id &&
+                sheet.transform.Find("Team Member Profile/Title/Text").GetComponent<Text>().text == "Star99",
+                "Return to the edited player without closing the sidebar.");
             press("Close Team Member");
             foreach (var step in Capture("LineupBack")) yield return step;
             var after = recoverySave.Load().Restore().League;

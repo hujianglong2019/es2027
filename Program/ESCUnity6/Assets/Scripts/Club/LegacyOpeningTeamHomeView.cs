@@ -22,6 +22,7 @@ namespace ESportsClub.Club
         private readonly RectTransform root, frame;
         private readonly Action<Member> inspect;
         private readonly Action<int> coach;
+        internal Action<int> OpenMood { get; set; }
         private readonly Action recruit, calendar, clubChanged;
         private readonly Text heading;
         private readonly Sprite[] leagueIcons;
@@ -71,7 +72,7 @@ namespace ESportsClub.Club
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);
             Canvas.ForceUpdateCanvases();
-            frame.localScale = Vector3.one * Mathf.Clamp(Mathf.Min(root.rect.width / 1120, root.rect.height / 895), .1f, 1f);
+            PositionForProfile(false);
             ShowPage();
         }
 
@@ -106,12 +107,41 @@ namespace ESportsClub.Club
             tutorial = null;
         }
 
+        internal RectTransform MemberViewport =>
+            (RectTransform)page.Find("TeamMembers/Scroll View/Viewport");
+
         internal void PositionForProfile(bool open)
         {
             if (open) CloseMemberSide();
-            float available = (root.rect.width - frame.rect.width * frame.localScale.x) * .5f;
+            // Both right-hand sheets reserve 470 units, plus their margin and a gap.
+            float scale = Mathf.Clamp(Mathf.Min(root.rect.width / 1120, root.rect.height / 895), .1f, 1f);
+            if (open)
+                scale = Mathf.Min(scale, Mathf.Max(.1f, (root.rect.width - 498f) / frame.rect.width));
+            frame.localScale = Vector3.one * scale;
+            float available = (root.rect.width - frame.rect.width * scale) * .5f;
             float shift = Mathf.Clamp(490f - available, 0f, Mathf.Max(0, available - 8f));
             frame.anchoredPosition = open ? Vector2.left * shift : Vector2.zero;
+        }
+
+        internal void SelectMember(int id)
+        {
+            var players = league.AllPlayerMembers.ToArray();
+            var list = MemberViewport.Find("Content");
+            for (int i = 0; i < players.Length; i++)
+            {
+                var row = list.Find("Team Member " + i);
+                if (row == null) continue;
+                var background = row.GetComponent<Image>();
+                if (players[i].Id == id)
+                {
+                    if (selectedRow == background) return;
+                    ClearSelection();
+                    selectedRow = background;
+                    rowColor = background.color;
+                    background.color = new Color(.12f, .33f, .4f, .7f);
+                    return;
+                }
+            }
         }
 
         internal void RefreshAfterProfile()
@@ -131,11 +161,14 @@ namespace ESportsClub.Club
             PositionForProfile(false);
             CancelTutorial();
             CloseEditor();
+            HideConditionHint();
             root.gameObject.SetActive(false);
         }
 
         private void ShowPage()
         {
+            HideConditionHint();
+            ClearSelection();
             CloseMemberSide();
             if (page != null)
             {
@@ -271,6 +304,7 @@ namespace ESportsClub.Club
                     if (source == page && IsOpen)
                         inspect(member);
                 });
+                if (Own) BindConditionHints(card, member);
             });
         }
 
@@ -308,16 +342,7 @@ namespace ESportsClub.Club
             card.Find("Emotion").GetComponent<Image>().sprite =
                 LegacyOpeningPlayerCardArt.EmotionIcon(mood.Mood, mood.Discontent, mood.Angry);
             var morale = card.Find("Morale").GetComponent<Image>();
-            var tier = (int)league.TeamRelations.GetMoraleState(member.Id);
-            morale.color = tier switch
-            {
-                2 => Color.green,
-                1 => new Color(.5f, 1, 0),
-                0 => Color.yellow,
-                -1 => new Color(1, .5f, 0),
-                _ => Color.red
-            };
-            morale.rectTransform.localEulerAngles = new Vector3(0, 0, 45 * (tier - 2));
+            LegacyOpeningPlayerStatus.ApplyMorale(morale, league.TeamRelations.GetMorale(member.Id));
         }
 
         private void ShowCoaches()

@@ -20,7 +20,7 @@ namespace ESportsClub.Club
             if (memberId == 0)
                 PrepareSocialPanel();
             lineupBeforeRelations = roster != null && roster.gameObject.activeInHierarchy ? league.PlayerTeam : null;
-            rosterProfileId = memberId;
+            rosterProfileId = returnToTeamHome && roster != null ? roster.ProfileMemberId ?? memberId : memberId;
             teamRelations ??= new LegacyOpeningTeamRelationsView(transform, funds.font, OnClubMailSettlement,
                 CloseTeamRelations, OpenSalaryDialogue, OpenLineupDialogue);
             teamRelations.ShowFocused(league, currentDate, memberId);
@@ -31,6 +31,16 @@ namespace ESportsClub.Club
         {
             CloseSocialPanels();
             contractMarketView?.RefreshAfterConcern();
+            if (teamHome?.IsOpen == true)
+            {
+                teamHome.RefreshAfterProfile();
+                if (returnToTeamHome && roster != null && roster.ProfileOnly)
+                {
+                    teamHome.PositionForProfile(true);
+                    teamHome.SelectMember(rosterProfileId);
+                    roster.AllowTeamSelection(teamHome.MemberViewport);
+                }
+            }
             if (roster == null || !roster.gameObject.activeInHierarchy)
                 return;
             if (lineupBeforeRelations == league.PlayerTeam)

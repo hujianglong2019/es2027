@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 namespace ESportsClub.Club
 {
-    public sealed partial class LegacyTeamInitView : MonoBehaviour
+    public sealed partial class LegacyTeamInitView : MonoBehaviour, ICanvasRaycastFilter
     {
         private const int MembersPerRow = 5;
         private enum Detail { Player, Coach, Observer }
@@ -268,6 +268,19 @@ namespace ESportsClub.Club
 
         private Text profileHeading;
         internal bool ProfileOnly => profileHeading != null;
+        private RectTransform teamList;
+        internal int? ProfileMemberId => editablePlayer;
+
+        internal void AllowTeamSelection(RectTransform viewport)
+        {
+            teamList = viewport;
+            transform.Find("Bg").GetComponent<Image>().color = Color.clear;
+        }
+
+        // Keep the underlying roster usable, but leave all other home controls behind the sheet.
+        public bool IsRaycastLocationValid(Vector2 point, Camera camera) =>
+            teamList == null || !input.interactable || !teamList.gameObject.activeInHierarchy ||
+            !RectTransformUtility.RectangleContainsScreenPoint(teamList, point, camera);
 
         internal void UseProfileSidebar()
         {

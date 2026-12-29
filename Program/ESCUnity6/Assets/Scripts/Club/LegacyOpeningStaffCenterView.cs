@@ -117,6 +117,10 @@ namespace ESportsClub.Club
                 expense.SetActive(false);
             if (dismissal != null)
                 dismissal.SetActive(false);
+            var teamPage = profileTeamPage;
+            profileTeamPage = null;
+            if (teamPage?.IsOpen == true)
+                teamPage.RefreshAfterProfile();
         }
 
         private void Activate(GameObject panel)
