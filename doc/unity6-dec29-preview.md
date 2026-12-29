@@ -1,5 +1,14 @@
 # 12 月 29 日 Win64 阶段试玩
 
+## 11:27 版
+
+[直接启动](../Program/ESCUnity6/Builds/Preview-20261229-1127/Win64/ESportsClub.exe) 或下载本机[完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261229-1127/ESportsClub-Preview-20261229-1127-Win64.zip) 后解压运行。源码 `f9d7a2c`，含 10:38 的功能、[导师、城市票选、酒吧和问答](unity6-city-activities.md)，以及宿舍床铺、电脑、角色立绘和姓名条。四月自由午间进宿舍，在右侧点床或电脑。第三天教学仍走原有引导。
+
+- 原发行版同场核对了宿舍、电脑和赵峰对话。床铺午睡减 30 压力，电脑放松减 10 压力并随机加 3 点单项素质，按发行版取值。论坛由电脑进入，旧存档可以从原停留点继续。电脑保留手动存档，详见 L047。
+- 正常包、隔离包、主测试和独立快照输入均为 `0c882466a48cca9c`。复查正常包和独立解压目录 149 个文件，ZIP SHA-256 为 `e9e9151d353ef019552d38fba510fa9ab414d6d2ff6aa49295a8084b49103c8f`。
+- 日历和采访编辑器专项通过。隔离 Win64 在简英、1280×720 和 1920×1080 四组中跑午睡、电脑保存与放松、论坛、答题、答题重启、手机赴约，24 个进程、260 次指针、132 张图。核对了赵峰及 IceSword 的立绘、姓名条和台词。隔离包右下角可见 trial version 字样。
+- [归档校验清单](unity6-dec29-1127.sha256) 相对本机 `Program/ESCUnity6/Builds`。含原版对照、隔离实点、测试和构建日志的摘要。未提交日志、个人存档或二进制。未复测本版全部 B6/F2、常规档案下交互及系统声音，暂不打试玩标签。
+
 ## 10:38 版
 
 [常规 Win64 压缩包](../Program/ESCUnity6/Builds/Preview-20261229-1038/ESportsClub-Preview-20261229-1038-Win64.zip) 解压后运行 `Win64/ESportsClub.exe`。源码 `85fd110`。包含[导航](unity6-home-history.md)、[故事档战术](unity6-story-free-time.md)、[杯赛结算](unity6-cup-mail-decider.md)和[手机赴约](unity6-story-appointments.md)，不含后续训练方案。保留 12 月 28 日版。

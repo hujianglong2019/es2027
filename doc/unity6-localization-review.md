@@ -1957,3 +1957,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ### L046　赵峰的 100 道判断题
 
 以发行版 Languages/PO/english.po 的题号和两种语言的答案标记为准。复核 100 对答案，54 题选“是”，46 题选“否”。答题界面去掉答案标记。英文用游戏内的 Spirit、Melee、Burst、Ranged、Support 和 Normal。第 5、6 题明确问最后报名日，第 9 题补足“无论哪种方案”的条件。第 34 至 36 题的精力沿用实际食物面板的精神，第 45 至 58 题的支援系和界面的辅助系统一。所有判断结果保持原值。
+
+### L047　宿舍电脑与人物姓名条
+
+简英都从电脑进入论坛。原版五月 20 日的电脑菜单有逛论坛、放松和离开三项。为兼容现有手动存档，另保留“保存游戏 / Save game”，离开仍在末项。英文 Unwind until evening 明示占用午间。人物对话取当前语言的昵称，旁白和不具名选项不显示虚构姓名。
