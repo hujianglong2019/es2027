@@ -758,7 +758,6 @@ namespace ESportsClub.Editor
                 yield return null;
 
                 var mapEffects = spectator.Find("Battlefield/FPS Map Effects");
-                var directions = (Image[,])ReadRegionalCup(liveSpectator, "facingIndicators");
                 bool sawFacing = false;
                 bool sawDefense = false, sawAttack = false, sawHit = false, sawMiss = false;
                 for (int step = 0; step < 300 && spectator.Find("FPS Round Review") == null; step++)
@@ -768,7 +767,9 @@ namespace ESportsClub.Editor
                     foreach (var observed in live.Players)
                     {
                         var direction = new Vector2(observed.FacingX, observed.FacingY);
-                        var indicator = directions[observed.Side, observed.Slot];
+                        var anchor = spectator.Find($"Battlefield/Player {observed.Side + 1}-{observed.Slot + 1}");
+                        var indicator = anchor.Find("Facing").GetComponent<Image>();
+                        var body = anchor.Find("Body").GetComponent<Image>();
                         bool visible = observed.IsAlive && direction != Vector2.zero;
                         Require(indicator.gameObject.activeSelf == visible &&
                             (!visible || Vector2.Dot(indicator.rectTransform.anchoredPosition.normalized, direction.normalized) > .99f),
@@ -777,6 +778,13 @@ namespace ESportsClub.Editor
                         Require(token.GetComponent<Image>().raycastTarget == observed.IsAlive &&
                             token.Find("Number").gameObject.activeSelf == observed.IsAlive,
                             "Dead markers must hide their number and allow clicks through to living players.");
+                        Require(indicator.sprite.name == "fps_player_view" && !indicator.raycastTarget &&
+                            !body.raycastTarget && anchor.Find("Shadow").gameObject.activeSelf == observed.IsAlive &&
+                            Mathf.Abs(Quaternion.Angle(token.Find("Number").localRotation, Quaternion.identity)) < .01f &&
+                            (!visible || (Vector2.Dot(body.rectTransform.up, direction.normalized) > .99f &&
+                                Mathf.Abs(body.rectTransform.rect.width - 41.32f) < .1f &&
+                                Mathf.Abs(indicator.rectTransform.anchoredPosition.magnitude - 50.89f) < .1f)),
+                            "CSGame must rotate the sprite and light together without turning the number or intercepting clicks.");
                         sawFacing |= visible;
                     }
                     Require(actionLabel.gameObject.activeSelf == live.BombAction.HasValue &&
@@ -1399,7 +1407,7 @@ namespace ESportsClub.Editor
                 var replaySpectator = ReadRegionalCup(home, "fpsSpectator");
                 Click(replay.Find("Player 2-1").GetComponent<Button>());
                 ValidateFpsRosterFocus(replay, ReplayFrame(), true, PointerClick);
-                Require(sawFacing && ((Image[,])ReadRegionalCup(replaySpectator, "facingIndicators"))[0, 0] != null,
+                Require(sawFacing && replay.Find("Battlefield/Player 1-1/Facing").GetComponent<Image>().sprite.name == "fps_player_view",
                     "Both the completed live match and its replay must present the V7 facing indicators.");
                 LegacyFpsMatchFrame ReplayFrame() =>
                     (LegacyFpsMatchFrame)InvokeRegionalCup(replaySpectator, "CaptureFrame");

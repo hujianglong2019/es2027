@@ -56,13 +56,12 @@ namespace ESportsClub.Club
         private readonly IReadOnlyList<LegacyOpeningLeague.LeagueMember>[] liveMembers;
         private readonly RosterRow[,] rows = new RosterRow[2, TeamSize];
         private readonly Image[,] markers = new Image[2, TeamSize];
-        private readonly Image[,] facingIndicators = new Image[2, TeamSize];
+        private readonly PlayerToken[,] tokens = new PlayerToken[2, TeamSize];
         private readonly Text mainClock, playbackClock, speedLabel, roundMessage, bombAction;
         private readonly Image bombOnScoreboard, bombOnMap, selection;
         private readonly RectTransform map;
         private readonly Text focusName, focusStats, stackHint;
         private int mapAnchor = -1;
-        private readonly Image[,] numbers = new Image[2, TeamSize];
         private LegacyFpsMatchFrame displayedFrame;
         private readonly Button play, speed, finish, tacticButton, previousRound, nextRound;
         private readonly Text nextPlan;
@@ -170,7 +169,7 @@ namespace ESportsClub.Club
             map.SetSiblingIndex(1);
             mapEffects = new LegacyOpeningFpsMapEffects(map, Battlefield);
             // CSGame uses the same green selection sprite behind both CT and T.
-            selection = Token("Player Selection", map, Vector2.one * 30);
+            selection = Token("Player Selection", map, Vector2.one * (PlayerToken.Diameter * 1.2f));
             selection.sprite = FpsSprite("fps_player_ct_effect");
             selection.color = new Color32(147, 255, 75, 255);
             selection.gameObject.SetActive(false);
@@ -262,19 +261,12 @@ namespace ESportsClub.Club
                     pick.transition = Selectable.Transition.None;
                     pick.navigation = new Navigation { mode = Navigation.Mode.None };
                     pick.onClick.AddListener(() => PickMarker(teamSide, playerSlot));
-                    if (input.Rules >= LegacyFpsRulesVersion.V7)
-                    {
-                        var indicator = Token("Facing", markers[side, slot].transform, new Vector2(3, 8));
-                        indicator.gameObject.SetActive(false);
-                        facingIndicators[side, slot] = indicator;
-                    }
-                    // CSPlayerRender uses the shared atlas digit for the starting slot on either side.
-                    var number = side == 0
+                    marker.color = Color.clear;
+                    // Both teams use the same upright slot digits from UI/common.
+                    var digit = side == 0
                         ? hud.Find($"Map Number {slot + 1}").GetComponent<Image>()
-                        : UnityEngine.Object.Instantiate(numbers[0, slot]);
-                    number.name = "Number";
-                    number.transform.SetParent(marker.transform, false);
-                    numbers[side, slot] = number;
+                        : UnityEngine.Object.Instantiate(tokens[0, slot].Number);
+                    tokens[side, slot] = new PlayerToken(marker.transform, digit, input.Rules >= LegacyFpsRulesVersion.V7);
                 }
             }
 
@@ -2275,22 +2267,9 @@ namespace ESportsClub.Club
                 bool defense = player.Side == 0 ? frame.FirstOnDefense : !frame.FirstOnDefense;
                 rows[player.Side, player.Slot].Show(player, defense, frame.RoundReceipt(player.Side) != null);
                 var marker = markers[player.Side, player.Slot];
-                marker.sprite = FpsSprite(player.IsAlive ? (defense ? "fps_player_ct" : "fps_player_t") : "fps_player_dead");
                 Position(marker, player.X, player.Y);
                 marker.raycastTarget = player.IsAlive;
-                numbers[player.Side, player.Slot].gameObject.SetActive(player.IsAlive);
-                if (facingIndicators[player.Side, player.Slot] is { } indicator)
-                {
-                    var direction = new Vector2(player.FacingX, player.FacingY);
-                    bool visible = player.IsAlive && direction != Vector2.zero;
-                    indicator.gameObject.SetActive(visible);
-                    if (visible)
-                    {
-                        indicator.color = marker.color;
-                        indicator.rectTransform.anchoredPosition = direction.normalized * 16f;
-                        indicator.rectTransform.localEulerAngles = new Vector3(0f, 0f, Vector2.SignedAngle(Vector2.up, direction));
-                    }
-                }
+                tokens[player.Side, player.Slot].Show(player, defense);
             }
 
             if (mapAnchor >= 0 && (displayedFrame == null || displayedFrame.Round != frame.Round ||
@@ -2460,10 +2439,7 @@ namespace ESportsClub.Club
                 {
                     bool focus = team == side && i == slot;
                     rows[team, i].Select(focus);
-                    var marker = markers[team, i];
-                    marker.color = focus || slot < 0 ? Color.white : new Color(1, 1, 1, .7f);
-                    if (facingIndicators[team, i] is { } indicator)
-                        indicator.color = marker.color;
+                    tokens[team, i].Dim(!focus && slot >= 0);
                 }
         }
 
@@ -2509,6 +2485,72 @@ namespace ESportsClub.Club
             image.raycastTarget = false;
             image.preserveAspect = true;
             return image;
+        }
+
+        // CSGame/Player is scaled to 0.7 and CT/T to 10. The original atlas uses 100 pixels per unit.
+        // Keep the clickable area upright and separate from the rotating artwork and line of sight.
+        private sealed class PlayerToken
+        {
+            private const float Scale = .7f * 10 * 1080 / (2 * 23.1f);
+            private const float LightAlpha = 200f / 255;
+            private readonly Image shadow, facing, body;
+            internal readonly Image Number;
+            private float opacity = 1;
+            private Color tint = Color.white;
+
+            internal static float Diameter => 1.01f * .25f * Scale;
+
+            internal PlayerToken(Transform anchor, Image digit, bool hasDirection)
+            {
+                if (hasDirection)
+                {
+                    facing = Token("Facing", anchor, Vector2.one * (.83f * .5f * Scale));
+                    facing.sprite = FpsSprite("fps_player_view");
+                    facing.color = new Color(1, 1, 1, LightAlpha);
+                    facing.gameObject.SetActive(false);
+                }
+                shadow = Token("Shadow", anchor, Vector2.one * (1.01f * .2f * Scale));
+                shadow.sprite = FpsSprite("fps_player_shadow");
+                shadow.rectTransform.anchoredPosition = new Vector2(.02f, -.03f) * Scale;
+                body = Token("Body", anchor, Vector2.one * Diameter);
+                Number = digit;
+                Number.name = "Number";
+                Number.transform.SetParent(anchor, false);
+            }
+
+            internal void Show(LegacyFpsPlayerFrame player, bool defense)
+            {
+                bool alive = player.IsAlive;
+                shadow.gameObject.SetActive(alive);
+                Number.gameObject.SetActive(alive);
+                var direction = new Vector2(player.FacingX, player.FacingY);
+                bool aimed = facing != null && alive && direction != Vector2.zero;
+                float angle = aimed ? Vector2.SignedAngle(Vector2.up, direction) : 0;
+                if (facing != null)
+                {
+                    facing.gameObject.SetActive(aimed);
+                    if (aimed)
+                    {
+                        facing.rectTransform.anchoredPosition = direction.normalized * (.311f * Scale);
+                        facing.rectTransform.localEulerAngles = new Vector3(0, 0, angle);
+                    }
+                }
+                body.sprite = FpsSprite(alive ? (defense ? "fps_player_ct" : "fps_player_t") : "fps_player_dead");
+                body.rectTransform.sizeDelta = alive ? Vector2.one * Diameter : new Vector2(.8f, .9f) * (.5f * Scale);
+                body.rectTransform.localEulerAngles = new Vector3(0, 0, angle);
+                tint = alive ? Color.white : defense ? new Color(0, .04827571f, 1) : new Color(1, .5808823f, .5808823f);
+                tint.a = opacity;
+                body.color = tint;
+            }
+
+            internal void Dim(bool dim)
+            {
+                opacity = dim ? .7f : 1;
+                tint.a = opacity;
+                body.color = tint;
+                if (facing != null)
+                    facing.color = new Color(1, 1, 1, opacity * LightAlpha);
+            }
         }
 
         private sealed class SkillStrip

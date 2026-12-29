@@ -145,6 +145,25 @@ namespace ESportsClub.Club
             require(transform.Find("FPS Spectator/Battlefield").GetComponent<Image>().sprite ==
                 Resources.Load<Sprite>(map.TextureResourcePath), "The observer must run the confirmed map.");
             var live = transform.Find("FPS Spectator");
+            var field = live.Find("Battlefield");
+            var slots = Enumerable.Range(0, 10).Select(i => field.Find($"Player {i / 5 + 1}-{i % 5 + 1}")).ToArray();
+            bool Aiming(Transform slot) => slot.Find("Facing").gameObject.activeInHierarchy;
+            deadline = Time.realtimeSinceStartup + 6f;
+            while (!slots.Any(Aiming) && Time.realtimeSinceStartup < deadline) yield return null;
+            require(slots.Any(Aiming), "The live round must show player headings.");
+            foreach (var slot in slots)
+            {
+                var body = slot.Find("Body").GetComponent<Image>();
+                var light = slot.Find("Facing").GetComponent<Image>();
+                var digit = slot.Find("Number").GetComponent<Image>();
+                require(!light.raycastTarget && !body.raycastTarget && !digit.raycastTarget &&
+                    light.sprite.name == "fps_player_view" && slot.Find("Shadow").GetComponent<Image>().sprite.name == "fps_player_shadow" &&
+                    (!Aiming(slot) || (body.rectTransform.rect.width > 41 && body.rectTransform.rect.width < 42 &&
+                        Vector2.Dot(light.rectTransform.anchoredPosition.normalized, body.rectTransform.up) > .99f &&
+                        Quaternion.Angle(digit.transform.localRotation, Quaternion.identity) < .01f)),
+                    "Facing, shadow, digit or heading layer is wrong for " + slot.name);
+            }
+            foreach (var step in Capture("Headings")) yield return step;
             var call = live.Find("Btn_Setting").GetComponent<Button>();
             var hint = call.transform.Find("SettingDesc").GetComponent<Text>();
             require(!hint.gameObject.activeSelf, "No pending instruction on a new map.");
