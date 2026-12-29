@@ -1,5 +1,6 @@
 # ES2027 Unity 6 后续验收交接
 2026-12-29 更新　[阶段预览包与同源 Win64 实点记录](unity6-dec29-preview.md) · [验收清单](unity6-offline-checklist.md)。
+17:43 [阶段包](unity6-dec29-preview.md)已合入医疗中心与交锋评级，同源简英双分辨率三条路线通过。
 17:27 [选手状态与资料侧窗](unity6-health-center.md)简英两档实测通过，尚未并入 17:14 包。
 17:14 [最新阶段包](unity6-dec29-preview.md)带餐厅、背包与训练商人。[晨练与读盘实测](unity6-training-merchant.md)涵盖五条路线。
 16:47 [生涯原版商店与背包](unity6-city-shops.md)简英两档通过，尚未并入 16:36 包。

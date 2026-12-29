@@ -1,4 +1,11 @@
 # 12 月 29 日 Win64 阶段试玩
+## 17:43 版
+
+[直接启动](../Program/ESCUnity6/Builds/Preview-20261229-1743/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261229-1743/ESportsClub-Preview-20261229-1743-Win64.zip) · [验收证据](unity6-dec29-1743.sha256)
+
+- 源码 `891175d`，输入 `98502b2a414c9bdb` 共 4080 个文件。合入[医疗中心与选手资料](unity6-health-center.md)及[交锋星级、录像和侦察隐藏](unity6-moba-series.md)。
+- 同源隔离 Win64 的 MobaHealth、FpsHealth、MobaBattle 共 12 次启动，简英各 720p、1080p，260 次点击、156 张图。MobaSpectate 编辑器另验空白报告、固定头像切换、回看与重开。
+- 常规 ZIP 142,966,114 字节，SHA-256 `064036573b37412e9ee6bce031baf0020149ff1701aed81927a68f920dfd45ca`，干净解压逐文件比对 149 份通过。未在玩家目录试跑，夜间回归和最终验收另计。
 ## 17:14 版
 
 [直接启动](../Program/ESCUnity6/Builds/Preview-20261229-1714/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261229-1714/ESportsClub-Preview-20261229-1714-Win64.zip) · [验收证据](unity6-dec29-1714.sha256)
