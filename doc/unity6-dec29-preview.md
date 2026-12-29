@@ -1,4 +1,5 @@
 # 12 月 29 日 Win64 阶段试玩
+[更新的 12 月 30 日阶段包](unity6-dec30-preview.md)
 ## 23:39 版
 
 [直接启动](../Program/ESCUnity6/Builds/Preview-20261229-2339/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261229-2339/ESportsClub-Preview-20261229-2339-Win64.zip) · [验收证据](unity6-dec29-2339.sha256)
