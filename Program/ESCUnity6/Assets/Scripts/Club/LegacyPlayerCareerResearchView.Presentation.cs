@@ -34,23 +34,25 @@ namespace ESportsClub.Club
                     .Select(skill => skill.level).DefaultIfEmpty().Max();
             }
             Label(card, "Name", displayName);
-            if (understanding.HasValue && !stars.HasValue)
+            int tier = Mathf.Clamp(stars ?? mastered, 0, MasteryNames.Length - 1);
+            Label(card, levelPath, LegacyMobaEnglish.LevelNames(MasteryNames)[tier]);
+            var frame = card.Find("Bg");
+            if (frame != null)
+                foreach (var image in frame.GetComponentsInChildren<Image>(true))
+                    if (image.sprite != knowledgeIcon)
+                        TintTier(image, tier);
+            if (stars.HasValue && understanding.HasValue)
+                TintTier(card.GetComponent<Image>(), tier);
+            foreach (string field in new[] { "Name", levelPath })
             {
-                int tier = Mathf.Clamp(mastered, 0, MasteryNames.Length - 1);
-                Label(card, levelPath, LegacyMobaEnglish.LevelNames(MasteryNames)[tier]);
-                var background = Child(card, "Bg").GetComponent<Image>();
-                Color color = LegacyOpeningMobaPickSelector.MasteryColor(tier);
-                color.a = background.color.a;
-                background.color = color;
-                foreach (string field in new[] { "Name", levelPath })
-                {
-                    var caption = Child(card, field).GetComponent<Text>();
+                var caption = card.Find(field)?.GetComponent<Text>();
+                if (caption == null)
+                    continue;
+                if (understanding.HasValue && !stars.HasValue)
                     caption.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 114);
-                    LegacyPlayerCareerHeroCatalogView.Fit(caption);
-                }
+                LegacyPlayerCareerHeroCatalogView.Fit(caption);
+                caption.resizeTextMinSize = 10;
             }
-            else
-                Label(card, levelPath, $"{stars ?? mastered} ★");
             if (understanding.HasValue)
                 Label(card, "UnderstandCount", understanding.Value.ToString());
             var icon = Child(card, "Icon").GetComponent<Image>();
@@ -67,7 +69,14 @@ namespace ESportsClub.Club
             string name = type?.DisplayName ?? fallback;
             Label(card, "Name", FullName(name, bonus?.DisplayName));
             Label(card, "Level", $"{stars} ★");
-            Set(card, "Effect", false);
+            // UIHeroSkillItem uses five original segments and clips the colored strip at the current tier.
+            if (card.Find("Effect/value/valuemask") is RectTransform strength)
+            {
+                Set(card, "Effect", true);
+                strength.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 113.2f * Mathf.Clamp(stars, 0, 5) / 5f);
+            }
+            if (card.Find("Bg") is { } border)
+                TintTier(border.GetComponent<Image>(), stars);
             Set(card, "Hint", false);
             Icon(card, "Type", type?.icon);
             if (heroId > 0)
@@ -79,6 +88,34 @@ namespace ESportsClub.Club
                 icon.enabled = icon.sprite != null;
                 icon.raycastTarget = false;
             }
+        }
+
+        private LegacyCareerTalentWindow CreateLearnedHint()
+        {
+            var hint = new LegacyCareerTalentWindow(manage, notice.font, "Career Learned Skill Details");
+            var rect = hint.Root;
+            rect.anchorMin = rect.anchorMax = new Vector2(.5f, .5f);
+            rect.sizeDelta = new Vector2(472, 340);
+            rect.anchoredPosition = new Vector2(516, 50);
+            foreach (var graphic in rect.GetComponentsInChildren<Graphic>(true))
+                graphic.raycastTarget = false;
+            rect.Find("ContentDesc/Desc").GetComponent<Text>().supportRichText = true;
+            return hint;
+        }
+
+        private void ShowLearnedSkill(LegacyPlayerCareerDraftRules.DraftSkill skill)
+        {
+            var action = Array.Find(ResearchRules.attacks, item => item.id == skill.id);
+            var bonus = Array.Find(ResearchRules.effects, item => item.id == skill.effect);
+            string target = skill.hero > 0
+                ? Array.Find(Training.heroes, item => item.id == skill.hero)?.DisplayName
+                : Array.Find(ResearchRules.roles, item => item.character == skill.character)?.DisplayName;
+            string mastery = LegacyMobaEnglish.LevelNames(MasteryNames)[Mathf.Clamp(skill.level, 0, MasteryNames.Length - 1)];
+            string detail = $"{target} · {mastery}\n{action?.DisplayDescription}";
+            if (bonus != null)
+                detail += $"\n\n<color=#FFCF39>{bonus.DisplayName}</color>\n{EffectDescription(bonus, action?.type ?? 0)}";
+            learnedHint.Root.gameObject.SetActive(true);
+            learnedHint.ShowSkillEffect(FullName(action?.DisplayName ?? skill.DisplayName, bonus?.DisplayName), detail);
         }
 
         private static LegacyPlayerCareerDraftRules.Champion Champion(int id) =>
@@ -128,6 +165,35 @@ namespace ESportsClub.Club
 
         private static string FullName(string name, string effect) =>
             string.IsNullOrWhiteSpace(effect) ? name : $"{name}·{effect}";
+
+        private static void TintTier(Image image, int tier)
+        {
+            if (image == null)
+                return;
+            Color color = LegacyOpeningMobaPickSelector.MasteryColor(Mathf.Clamp(tier, 0, 5));
+            color.a = image.color.a;
+            image.color = color;
+        }
+
+        private static void AddFooter(Transform panel, Font font, string name, UnityAction back)
+        {
+            var footer = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/Practice/receipt_bottom", panel,
+                "Research Status Bar", font).transform;
+            foreach (var graphic in footer.GetComponentsInChildren<Graphic>(true))
+                graphic.raycastTarget = false;
+            if (back == null)
+                Set(footer, "Content/BtnBack", false);
+            else
+                Bind(footer, "Content/BtnBack", name, "返回", back);
+        }
+
+        private void RefreshFooter(Transform panel)
+        {
+            var footer = Child(panel, "Research Status Bar/Content");
+            Label(footer, "Money", career.Money.ToString("N0", System.Globalization.CultureInfo.InvariantCulture));
+            Label(footer, "Date", LegacyTitleGameSettings.FormatDate(career.Date) + "    " + TimeLabel(career.Date, career.Node.id));
+            LegacyPlayerCareerHeroCatalogView.Fit(footer.Find("Date").GetComponent<Text>());
+        }
 
         private static Transform Load(string name, string objectName, Transform parent, Font font)
         {
@@ -217,8 +283,8 @@ namespace ESportsClub.Club
             rect.anchorMin = Vector2.one;
             rect.anchorMax = Vector2.one;
             rect.pivot = Vector2.one;
-            rect.sizeDelta = new Vector2(460, 30);
-            rect.anchoredPosition = new Vector2(-16, 4);
+            rect.sizeDelta = new Vector2(334, 88);
+            rect.anchoredPosition = new Vector2(-26, -17);
             var label = item.GetComponent<Text>();
             label.font = font;
             label.fontSize = 17;

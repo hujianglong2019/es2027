@@ -2041,3 +2041,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L067　FPS 赛前准备与选手资料（12 月 29 日）
 
 原控件宽度不足以显示“提升”和 Upgrade，恢复原版 +1。英文换人窗的潜力、当前评分、未来潜力、状态及特性误留中文，改由共用资料组件按当前语言显示。团建关系范围在连续覆盖至最好或最差时使用 or better 或 or worse，不连续时保留逐项名称。实测见[赛前准备](unity6-fps-match-day.md)。
+
+## L068　英雄理解、研发与遗忘（12 月 29 日）
+
+五档熟练度用原版路人、普通职业等名称与对应英文。等级卡保留费用数字，分行说明余额、选手等级和友谊赛条件。英文管理提示缩为 Select a skill to forget.，避免盖住右侧容量。说明窗按语言显示攻击、加成和类型约束。详见[研发与管理](unity6-career-research-pool.md)。
