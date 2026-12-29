@@ -1989,3 +1989,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ### L054　交流与合作集训
 
 外交 / Club relations 仅用于列表，进入单项后分为合作集训 / Joint training、商谈详情 / Trade details。沿用上次方案 / Use last plan 只复用目标，不改变所选天数。表明跳过忙碌和耐力不足的球员，剩余 1 天使用单数。商谈分开显示双方付出，接收人列表改回实际位置。复查简英双尺寸筛选、练习卡片、资源接收人、接受及拒绝回执，见[交流专项](unity6-club-communication.md)。
+
+### L055　队内情绪与薪资再谈
+
+简体中文和英文的左侧状态摘要只留士气及待处理项目，情绪放回右侧独立表情栏。暂缓时显示剩余天数，允许点开再谈。原先英文 720p 的摘要会裁掉最后一项，合并后复核 FpsTeamWaiting。见[队内专项](unity6-team-building.md)。

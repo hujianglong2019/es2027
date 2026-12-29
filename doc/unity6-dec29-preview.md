@@ -1,4 +1,10 @@
 # 12 月 29 日 Win64 阶段试玩
+## 14:46 版
+
+[直接启动](../Program/ESCUnity6/Builds/Preview-20261229-1446/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261229-1446/ESportsClub-Preview-20261229-1446-Win64.zip) · [实机记录](unity6-team-building.md) · [证据清单](unity6-dec29-1446.sha256)
+
+- 源码 `14fc358`，含交流集训、队内关系、薪资再谈和团建。本版实点覆盖队内与团建，交流的独立实点在[14:33 版](unity6-club-communication.md)。
+- ZIP 共 142,896,359 字节，SHA-256 `cddb615e5dac23d86ad6487edbd41a54ce45b3f6dd80105fa38bf1debcdead8e`。干净解压后 149 个文件逐一核对通过。输入 `6d5b386d23aa699d` 共 4,023 个文件，普通与隔离版一致。未使用玩家目录，B6、F2 和系统声音仍需最终同版复验。
 ## 14:11 版
 
 [直接启动](../Program/ESCUnity6/Builds/Preview-20261229-1411/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261229-1411/ESportsClub-Preview-20261229-1411-Win64.zip) · [实机记录](unity6-transfer-screens.md) · [证据清单](unity6-dec29-1411.sha256)
