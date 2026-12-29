@@ -26,7 +26,7 @@ namespace ESportsClub.Club
             var item = shop.goods.Single(entry => entry.id == good);
             require(item.plan.id == plan && career.CanBuyTraining(shop, item) && cash == 12000 &&
                 !career.AvailableCareerTrainingPlans.Any(entry => entry.id == plan), "Unexpected May merchant fixture.");
-            press("Open Player Career Free Time");
+            require(button("Finish Career Free Time") != null, "Open the original scene directly from the schedule.");
             yield return null;
             press("Back to Free Time Map");
             yield return null;

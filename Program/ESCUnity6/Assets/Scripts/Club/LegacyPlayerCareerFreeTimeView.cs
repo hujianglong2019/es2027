@@ -25,7 +25,7 @@ namespace ESportsClub.Club
         private readonly Text socialTitle, socialLevel;
         private readonly RawImage background;
         private readonly Text caption;
-        private readonly Button dormBed, dormComputer, visit, up, exit, encounter, plans;
+        private readonly Button dormBed, dormComputer, visit, up, exit, finish, encounter, plans;
         private readonly LegacyPlayerCareerFoodView foodView;
         private readonly LegacyPlayerCareerTrainingShopView trainingShop;
         private readonly Dictionary<int, LegacyPlayerCareerMapSite> mapSites = new();
@@ -34,6 +34,7 @@ namespace ESportsClub.Club
         private readonly Action<int, bool> startOuting;
         private readonly Action<int> advanceOuting;
         private Action<int, int> startNpc;
+        private Action endPeriod;
         private LegacyPlayerCareer career;
         private Scene selected;
         private LegacyPlayerCareer.FreeTimeMeal menu;
@@ -92,6 +93,15 @@ namespace ESportsClub.Club
             exit = SceneAction(action, "Exit Career Free Time", Hide);
             exit.transform.SetParent(root, false);
             PlaceExit();
+            finish = SceneAction(action, "Finish Career Free Time", () =>
+            {
+                if (CanNavigate && !inSceneConversation)
+                    endPeriod?.Invoke();
+            });
+            var finishRect = (RectTransform)finish.transform;
+            finishRect.SetParent(root, false);
+            finishRect.anchorMin = finishRect.anchorMax = new Vector2(1, 0);
+            finishRect.anchoredPosition = new Vector2(-688, 27);
             matchCard = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/FreeTime/next_match", root,
                 "Open Career Next Match", font).transform;
             matchCard.GetComponent<Button>().onClick.AddListener(OpenNextOpponent);
@@ -113,6 +123,8 @@ namespace ESportsClub.Club
             Hide();
         }
 
+        internal void BindEndPeriod(Action action) => endPeriod = action;
+
         internal void BindNpcVisits(Action<int, int> start) => startNpc = start;
 
         internal void Show(LegacyPlayerCareer state) => ShowAt(state, state.SavedFreeTimeLocation);
@@ -130,6 +142,10 @@ namespace ESportsClub.Club
             CloseNavigation();
             clock.gameObject.SetActive(true);
             exit.gameObject.SetActive(true);
+            finish.gameObject.SetActive(endPeriod != null && career.CanVisitFreeTime);
+            SetSymbol(finish, career.IsNoonFreeTime ? "icon_moon" : "icon_bed");
+            finish.GetComponentInChildren<Text>(true).text = career.IsNoonFreeTime
+                ? Localize("结束自由时间", "End free time") : Localize("休息", "Rest");
             exit.GetComponentInChildren<Text>(true).text = Localize("返回日程", "Schedule");
             RefreshNextMatch();
             destination ??= LegacyPlayerCareer.FreeTime.locations.Single(site => site.id == 2);

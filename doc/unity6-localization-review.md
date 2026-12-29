@@ -2046,3 +2046,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L068　英雄理解、研发与遗忘（12 月 29 日）
 
 五档熟练度用原版路人、普通职业等名称与对应英文。等级卡保留费用数字，分行说明余额、选手等级和友谊赛条件。英文管理提示缩为 Select a skill to forget.，避免盖住右侧容量。说明窗按语言显示攻击、加成和类型约束。详见[研发与管理](unity6-career-research-pool.md)。
+
+## L069　生涯时段和队员资料（12 月 29 日）
+
+“结束自由时间 / End free time”推进到晚间，“休息 / Rest”过夜，“返回日程 / Schedule”保留当前时段。英文资料页恢复 Match abilities 和 Use food，简英 1080p 也显示精神和压力的当前值及上限。见[自由活动实屏](unity6-career-exploration.md)。

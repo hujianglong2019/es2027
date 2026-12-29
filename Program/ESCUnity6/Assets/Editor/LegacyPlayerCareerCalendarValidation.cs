@@ -648,7 +648,7 @@ namespace ESportsClub.Editor
                         Read<string>(Read<object>(entry, "Store"), "FileName") == name);
                     Invoke(view, "OpenSlot", slot);
                     yield return null;
-                    Click("Open Player Career Free Time");
+                    Require(Shown("Career Free Time"), "Loading an evening opens the original training room.");
                     yield return null;
                     foreach (var frame in CityMap())
                         yield return frame;
@@ -1036,12 +1036,21 @@ namespace ESportsClub.Editor
                             item.Find("Notice/Text").GetComponent<Text>().text == Read<string>(career, "OutingPost") &&
                             item.Find("Notice/Fans").GetComponent<Text>().text == $"+{added} 粉丝"),
                         "Reloaded bookstore dialogue must show the saved post and rolled fans in the story phone.");
-                    yield return null;
+                    // A single editor frame can exceed the whole slide while a player is building.
+                    // Check the blocked click during entry and the next click once the phone is ready.
+                    var dialoguePhone = Read<object>(travel, "phone");
+                    Require(!Read<bool>(dialoguePhone, "CanAdvance"), "The phone must start off screen.");
+                    yield return null; // The original dialogue needs a frame to lay out its raycast target.
+                    if (Read<bool>(dialoguePhone, "CanAdvance"))
+                        Invoke(dialoguePhone, "ShowInDialogue", career);
+                    Require(!Read<bool>(dialoguePhone, "CanAdvance"), "The test click must occur during entry.");
                     string beforeSlide = File.ReadAllText(path);
                     Click(HasOutingChoice() ? "Career Outing Choice 0" : "Advance Free Time Dialogue");
                     Require(File.ReadAllText(path) == beforeSlide, "Do not consume an answer before the phone slides in.");
                     double started = EditorApplication.timeSinceStartup;
-                    while (EditorApplication.timeSinceStartup - started < 1.1) yield return null;
+                    while (!Read<bool>(dialoguePhone, "CanAdvance") && EditorApplication.timeSinceStartup - started < 8)
+                        yield return null;
+                    Require(Read<bool>(dialoguePhone, "CanAdvance"), "The dialogue phone did not finish opening.");
                     Click(HasOutingChoice() ? "Career Outing Choice 0" : "Advance Free Time Dialogue");
                     career = Reload();
                     Require(Read<IEnumerable>(career, "CareerSocialHistory").Cast<object>().Count() == count,

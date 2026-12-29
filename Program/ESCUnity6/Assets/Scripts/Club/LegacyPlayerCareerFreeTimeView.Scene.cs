@@ -114,6 +114,7 @@ namespace ESportsClub.Club
             clock.gameObject.SetActive(false);
             up.gameObject.SetActive(false);
             exit.gameObject.SetActive(false);
+            finish.gameObject.SetActive(false);
             matchCard.gameObject.SetActive(false);
         }
 

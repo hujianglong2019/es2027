@@ -25,7 +25,7 @@ namespace ESportsClub.Club
                 return new LegacyPlayerCareer(entry.Store, entry.Store.Load());
             }
 
-            press("Open Player Career Free Time");
+            require(button("Finish Career Free Time") != null, "Open the original scene directly from the schedule.");
             yield return null;
             press("Back to Free Time Map");
             yield return null;
@@ -185,10 +185,14 @@ namespace ESportsClub.Club
             float stress = career.Stress;
             int[] traits = Enumerable.Range(0, 5).Select(career.OutingTrait).ToArray();
             if (phase == "DormNap")
+            {
+                press("Exit Career Free Time");
+                yield return null;
                 press("Open Player Career Noon Bedroom");
+            }
             else
             {
-                press("Open Player Career Free Time");
+                require(button("Finish Career Free Time") != null, "Open the original scene directly from the schedule.");
                 yield return null;
                 press("Back to Free Time Map");
                 yield return null;
@@ -404,7 +408,7 @@ namespace ESportsClub.Club
             {
                 require(career.FoodCount(2) == 1 && career.FoodStock(2) == 0 && career.Money == 1950,
                     "Resume the previous shop session with its saved stock, bag and funds.");
-                press("Open Player Career Free Time");
+                require(button("Finish Career Free Time") != null, "Open the original scene directly from the schedule.");
                 yield return null;
                 press("Open Career Menu");
                 yield return null;
@@ -434,7 +438,7 @@ namespace ESportsClub.Club
                 if (quizStart)
                 {
                     require(career.IsNoonFreeTime && !career.InQuiz, "Start in a fresh lunch break.");
-                    press("Open Player Career Free Time");
+                    require(button("Finish Career Free Time") != null, "Open the original scene directly from the schedule.");
                     yield return null;
                     press("Visit Career Mentor 2");
                     foreach (var step in Capture("Coach")) yield return step;
@@ -523,7 +527,7 @@ namespace ESportsClub.Club
                 yield break;
             }
 
-            press("Open Player Career Free Time");
+            require(button("Finish Career Free Time") != null, "Open the original scene directly from the schedule.");
             if (vote || bar)
             {
                 LegacyPlayerCareer Reload()
@@ -655,6 +659,13 @@ namespace ESportsClub.Club
             require(place == (noon ? LegacyTitleGameSettings.Localize("网吧", "Internet café") :
                 LegacyTitleGameSettings.Localize("深夜酒吧", "Late-night bar")), "Wrong place after map travel: " + place);
             press("Open Free Time Social");
+            yield return null;
+            var social = GetComponentsInChildren<LegacyPlayerCareerSocialSlide>().Single();
+            float untilReady = Time.realtimeSinceStartup + 4f;
+            while (!social.Ready && Time.realtimeSinceStartup < untilReady)
+                yield return null;
+            require(social.Ready && Mathf.Abs(((RectTransform)button("Close Player Career Social").transform)
+                .anchoredPosition.x) < .1f, "The social feed did not finish sliding in.");
             foreach (var step in Capture("Social")) yield return step;
             press("Close Player Career Social");
             yield return null;
@@ -665,6 +676,17 @@ namespace ESportsClub.Club
             require(level.cachedTextGenerator.characterCountVisible > 0, "Career level is not visible.");
             press("Open Career Status Details");
             foreach (var step in Capture("Member")) yield return step;
+            var abilityTitle = GetComponentsInChildren<Text>().Single(t => t.name == "PlayerAbility");
+            require(abilityTitle.cachedTextGenerator.characterCountVisible > 0, "Missing ability chart title.");
+            var abilityPanel = abilityTitle.transform.parent.parent.Find("AbilityPanel");
+            foreach (string meter in new[] { "Spirit", "Stress" })
+            {
+                var current = abilityPanel.Find(meter + "Limit/" + meter + "Limit").GetComponent<Text>();
+                var limit = current.transform.Find(meter + "Current").GetComponent<Text>();
+                require(current.text.EndsWith("/", StringComparison.Ordinal) &&
+                    current.cachedTextGenerator.characterCountVisible >= current.text.Length &&
+                    limit.cachedTextGenerator.characterCountVisible > 0, "Hidden current or maximum " + meter);
+            }
             var slot = GetComponentsInChildren<Transform>().First(t =>
                 t.name.StartsWith("Player Career Coach Scout Hero ", StringComparison.Ordinal));
             foreach (string field in new[] { "HeroIcon/Name", "Skill/Name", "Skill/Level" })
@@ -707,6 +729,22 @@ namespace ESportsClub.Club
             yield return null;
             require(button("Open Player Career Free Time") != null && File.ReadAllText(save) == original,
                 "Browsing changed the save or did not return to the schedule.");
+            press("Open Player Career Free Time");
+            yield return null;
+            DateTime dateBefore = career.Date;
+            if (noon)
+            {
+                press("Finish Career Free Time");
+                foreach (var step in Capture("EveningTransition")) yield return step;
+                for (int i = 0; i < 900 && career.Node.action == "CareerCalendarTransition"; i++) yield return null;
+                foreach (var step in Capture("Evening")) yield return step;
+                require(career.CanVisitEveningCoach && career.Date == dateBefore &&
+                    button("Enter Free Time Activity") != null && Location() == start,
+                    "Afternoon must advance to the training room on the same evening.");
+            }
+            press("Finish Career Free Time");
+            foreach (var step in Capture("DayTransition")) yield return step;
+            require(career.Date == dateBefore.AddDays(1), "Rest must advance exactly one date.");
             Debug.Log("Standalone career exploration passed: " + phase);
         }
     }

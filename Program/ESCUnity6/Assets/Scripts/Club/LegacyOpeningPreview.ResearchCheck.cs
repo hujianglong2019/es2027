@@ -41,7 +41,7 @@ namespace ESportsClub.Club
                 career.HeroUnderstanding(6) == 63 && career.ResearchHeroSkillLevel(5) == 0 &&
                 career.ResearchHeroSkillLevel(6) == 1, "Expected the imported May research state.");
             foreach (var step in Capture("Evening")) yield return step;
-            press("Open Player Career Evening Coach");
+            press("Enter Free Time Activity");
             foreach (var step in Capture("Coach")) yield return step;
             press("Player Career Coach Choice 4");
             foreach (var step in Capture("Heroes")) yield return step;

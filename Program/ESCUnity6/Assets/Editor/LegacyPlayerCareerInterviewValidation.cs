@@ -123,6 +123,8 @@ namespace ESportsClub.Editor
                         Require(steps < 12, "The April 16 original rest day must reach its real evening.");
                         if (Node("action") == "CareerCalendarTransition")
                             TickDay();
+                        else if (Read<bool>(Career(), "CanVisitFreeTime"))
+                            PointerClick("Finish Career Free Time");
                         else
                             PointerClick(Node("id").StartsWith("qualifier:", StringComparison.Ordinal) ? QualifierAdvance : StoryAdvance);
                         yield return null;
@@ -145,7 +147,7 @@ namespace ESportsClub.Editor
                         yield return null;
                     }
                     float startingStress = Read<float>(Career(), "Stress");
-                    PointerClick(StoryAdvance);
+                    PointerClick("Finish Career Free Time");
                     Require(Read<DateTime>(Career(), "Date") == InterviewDay && Node("id") == "calendar:day:transition",
                         "Continuing after the real rest day must save April 17.");
                     UnityEngine.Random.InitState(rollSeed);
@@ -228,6 +230,8 @@ namespace ESportsClub.Editor
                         Require(steps < 12, "The April 17 afternoon and evening must lead to the April 18 salary story.");
                         if (Node("action") == "CareerCalendarTransition")
                             TickDay();
+                        else if (Read<bool>(Career(), "CanVisitFreeTime"))
+                            PointerClick("Finish Career Free Time");
                         else
                             PointerClick(StoryAdvance);
                         yield return null;
@@ -417,6 +421,8 @@ namespace ESportsClub.Editor
                 OpenSlot();
                 yield return null;
                 float pressure = Read<float>(Career(), "Stress");
+                PointerClick("Exit Career Free Time");
+                yield return null;
                 PointerClick("Open Player Career Noon Bedroom");
                 yield return null;
                 PointerClick("Use Original Player Career Bed");
@@ -440,6 +446,8 @@ namespace ESportsClub.Editor
                 yield return null;
                 int beforeRelax = Read<int>(Career(), "Stamina");
                 var noonDate = Read<DateTime>(Career(), "Date");
+                PointerClick("Exit Career Free Time");
+                yield return null;
                 PointerClick("Open Player Career Noon Bedroom");
                 yield return null;
                 PointerClick("Use Original Player Career Computer");

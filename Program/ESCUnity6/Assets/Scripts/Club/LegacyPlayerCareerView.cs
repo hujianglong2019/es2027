@@ -338,9 +338,6 @@ namespace ESportsClub.Club
             {
                 career = new LegacyPlayerCareer(entry.Store, entry.Store.Load());
                 RenderStory();
-                // Reload the original location only after pending calls, matches and receipts take precedence.
-                if (story.gameObject.activeInHierarchy && career.SavedFreeTimeLocation != null)
-                    OpenFreeTime();
             }
             catch (Exception error) when (error is ArgumentException or IOException or InvalidDataException or UnauthorizedAccessException)
             {
@@ -590,6 +587,10 @@ namespace ESportsClub.Club
                     choices[index].gameObject.SetActive(true);
                     choices[index].GetComponentInChildren<Text>().text = career.Substitute(StoryChoice(node.id, index, node.choices[index]));
                 }
+
+            // Keep Schedule available behind the scene, after calls, matches and receipts take precedence.
+            if (career.CanVisitFreeTime)
+                OpenFreeTime();
         }
 
         internal static string CompetitionTitle(string original) => !LegacyTitleGameSettings.English ? original : original switch
@@ -970,6 +971,8 @@ namespace ESportsClub.Club
             RenderStory();
             if (returnToBase)
                 freeTime.ReturnToLocation(career);
+            else if (story.gameObject.activeSelf)
+                freeTime?.Hide();
         }
 
         private void OpenCoachRoster()
@@ -1066,6 +1069,7 @@ namespace ESportsClub.Club
                             freeTime.ReturnToLocation(career);
                     });
                 freeTime.BindStoryRefresh(RenderStory);
+                freeTime.BindEndPeriod(() => Progress(() => career.Advance()));
                 freeTime.BindNpcVisits((scene, npc) => Progress(() => career.TryStartNpc(scene, npc)));
                 return freeTime;
             }

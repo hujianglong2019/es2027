@@ -23,7 +23,7 @@ namespace ESportsClub.Club
             var before = career.FoodRecipientStats(target);
             require(before == (75f, 50f) && career.FoodCount(meal) == 2, "Expected the pressured teammate and two packed noodles.");
             string unchanged = File.ReadAllText(path);
-            press("Open Player Career Free Time");
+            require(button("Finish Career Free Time") != null, "Open the original scene directly from the schedule.");
             yield return null;
             press("Open Career Menu");
             yield return null;

@@ -84,6 +84,13 @@ namespace ESportsClub.Club
             spiritLimit = Read(abilityPanel, "SpiritLimit/SpiritLimit/SpiritCurrent");
             stress = Read(abilityPanel, "StressLimit/StressLimit");
             stressLimit = Read(abilityPanel, "StressLimit/StressLimit/StressCurrent");
+            // The current values fit their preferred width. On a 1:1 canvas Unity can round
+            // that width down and wrap the slash below the visible line.
+            foreach (var value in new[] { spirit, stress })
+            {
+                value.horizontalOverflow = HorizontalWrapMode.Overflow;
+                value.verticalOverflow = VerticalWrapMode.Overflow;
+            }
             abilities = Enumerable.Range(1, 5).Select(index => Read(abilityPanel, $"Ability/txt_abilityName{index}")).ToArray();
             radar = abilityPanel.Find("Ability/abilityValue").gameObject.AddComponent<LegacyRosterAbilityPolygon>();
             radar.color = new Color32(95, 188, 183, 168);
@@ -96,7 +103,9 @@ namespace ESportsClub.Club
             nextLevel.resizeTextMinSize = 12;
             nextLevel.resizeTextMaxSize = 22;
             Read(panel, "Bg/Title").text = "选手资料";
-            Read(panel, "Bg/PlayerAbility").text = "比赛能力";
+            var abilityTitle = Read(panel, "Bg/PlayerAbility");
+            abilityTitle.text = "比赛能力";
+            FitRow(abilityTitle, 26);
             Read(abilityPanel, "SpiritLimit").text = "当前精神 / 精神上限";
             Read(abilityPanel, "StressLimit").text = "当前压力 / 压力上限";
             Read(heroPanel, "HeroPoolText").text = "英雄池";
@@ -114,8 +123,26 @@ namespace ESportsClub.Club
             talentsButton = Bind(bar, "BtnTalent", "Open Player Career Coach Scout Talents", "比赛天赋", () => ShowTab(true));
             bar.Find("BtnChangeTeam").gameObject.SetActive(false);
             bar.Find("BtnChangeToHero").gameObject.SetActive(false);
-            food = LegacyOpeningBusinessView.AddButton("Open Career Member Bag", panel, font, "",
-                new Vector2(.81f, .91f), new Vector2(.96f, .97f), () => openFood?.Invoke(CurrentMemberId));
+            var scene = Resources.Load<GameObject>("PlayerCareer/FreeTime/scene_actions");
+            food = UnityEngine.Object.Instantiate(scene.transform.Find("Item").GetComponent<Button>(), panel, false);
+            food.name = "Open Career Member Bag";
+            var foodRect = (RectTransform)food.transform;
+            foodRect.anchorMin = foodRect.anchorMax = new Vector2(1, 1);
+            foodRect.pivot = new Vector2(.5f, .5f);
+            foodRect.anchoredPosition = new Vector2(-220, -65);
+            var foodIcon = food.transform.Find("Image").GetComponent<Image>();
+            foodIcon.sprite = Resources.LoadAll<Sprite>("PlayerCareer/CareerUI2").First(icon => icon.name == "icon_kuaican");
+            foodIcon.preserveAspect = true;
+            foodIcon.rectTransform.sizeDelta = new Vector2(36, 36);
+            foodIcon.rectTransform.anchoredPosition = new Vector2(-75, 0);
+            var foodLabel = Read(food.transform, "Text");
+            foodLabel.font = font;
+            FitRow(foodLabel, 23);
+            food.onClick.AddListener(() =>
+            {
+                LegacyTitleSettingsView.PlayClick();
+                openFood?.Invoke(CurrentMemberId);
+            });
             refreshCaptions = LegacyTitleGameSettings.BindCaptions(root);
             Hide();
         }
