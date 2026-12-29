@@ -39,7 +39,7 @@ namespace ESportsClub.Editor
                 Check(!home.TryShowMatchDay(Delivery, _ => false), "The mandatory cup letter blocks the same-day league match.");
                 var report = home.GetComponentsInChildren<Text>().Single(label => label.name == "Cup Reward Prize");
                 var pointsLabel = home.GetComponentsInChildren<Text>().Single(label => label.name == "Cup Reward Points");
-                Check(report.text == "$30,000" && pointsLabel.text == "+10" &&
+                Check(report.text == "+$30,000" && pointsLabel.text == "+10" &&
                     pointsLabel.transform.parent.name == "CupPoints" &&
                     pointsLabel.transform.parent.parent.name == "Content_CupSecretaryEnd" &&
                     pointsLabel.transform.parent.parent.Find("title_points/Cup Reward Points Heading").GetComponent<Text>().text == "杯赛积分",
@@ -163,7 +163,7 @@ namespace ESportsClub.Editor
                     liveClaim?.onClick.Invoke();
                     Check(ActionButton(claim) == null && ActionButton(next) == null &&
                         ActionButton("Previous Cup Reward") == null &&
-                        home.GetComponentsInChildren<Text>().Single(t => t.name == "Cup Reward Prize").text == "$30,000" &&
+                        home.GetComponentsInChildren<Text>().Single(t => t.name == "Cup Reward Prize").text == "+$30,000" &&
                         home.GetComponentsInChildren<Image>().Single(i => i.name == "Cup Points Icon").sprite.name == "icon_cupexp" &&
                         restored.Balance == beforeHistory && restored.CupPoints == beforePoints &&
                         (bool)Read(current, "IsClaimed") == automatic,

@@ -65,7 +65,9 @@ namespace ESportsClub.Club
 
         // Dialogs, payment returns and live matches own their close actions. The arrows
         // must never bypass a modal or start a match as a side effect of browsing.
-        private bool CanBrowsePages => league != null && CanLeaveCareer && !DraftAtHome && mobaReplay == null &&
+        // A parked MOBA draft is resumed from today's calendar. CanLeaveCareer already
+        // blocks the visible draft board, as well as the live runner and FPS intermissions.
+        private bool CanBrowsePages => league != null && CanLeaveCareer && mobaReplay == null &&
             !returnToRenewalMail && !rosterContractMember.HasValue && clubPause?.activeInHierarchy != true &&
             managerTutorial?.BlocksInput != true && appearanceDialogue?.IsOpen != true &&
             businessFixture == null && business?.ComparingOffers != true && returnToCampaign == null &&

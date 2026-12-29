@@ -18,9 +18,9 @@ namespace ESportsClub.Club
         private Award showingCupReward, historicalCupReward;
         private RectTransform cupRewardPanel;
         private Text cupRewardHeading, cupRank, cupPrize, cupSponsorResult, cupPointsAward, cupRewardStatus;
-        private Text cupSponsorCash, cupTotal, cupPrevious, cupCashHeading, cupPointsHeading;
+        private Text cupSponsorCash, secondSponsorCash, cupTotal, cupPrevious, cupCashHeading, cupPointsHeading;
         private Button confirmCupReward, nextCupReward, previousCupReward, returnCupReward;
-        private Button prizeLedger, bonusLedger;
+        private Button prizeLedger, bonusLedger, secondBonusLedger;
         private bool allowCupLedger;
 
         internal event Action CupRewardsChanged;
@@ -123,7 +123,11 @@ namespace ESportsClub.Club
             // Keep the inbox selection on the live letter, even for editions outside its 30-day window.
             bool history = historicalCupReward != null;
             cupRewardPanel.gameObject.SetActive(true);
-            cupRewardHeading.text = RewardSubject(award) + (history ? " · " + FormatDate(award.Day) : "");
+            string cupName = LegacyOpeningCupDefinition.DisplayName(award.CupName);
+            // The original secretary comments on the result instead of repeating the mail subject.
+            cupRewardHeading.text = history ? RewardSubject(award) + " · " + FormatDate(award.Day) :
+                award.Rank == 1 ? Localize($"我们拿下了{cupName}的冠军！", $"We won the {cupName}!") :
+                Localize($"本届{cupName}已经结束。", $"Our run in the {cupName} has ended.");
             cupRank.text = string.Format(CultureInfo.InvariantCulture, Localize("最终名次  第 {0} 名", "Final rank  {0}"), award.Rank);
             var previous = league.CupRewards.PreviousResult(award);
             previousCupReward.gameObject.SetActive(previous != null);
@@ -135,19 +139,16 @@ namespace ESportsClub.Club
                 cupPrevious.text = Localize(
                     $"上次参赛（{previous.Day.Year}）  第 {previous.Rank} 名 · 奖金合计 {Money(previous.Cash)} · 杯赛积分 +{previous.Points}",
                     $"Last entry ({previous.Day.Year})  Rank {previous.Rank} · Total prize {Money(previous.Cash)} · Cup points +{previous.Points}");
-            SetFinanceAmount(cupPrize, award.Cash - award.SponsorCash);
-            SetFinanceAmount(cupSponsorCash, award.SponsorCash);
-            SetFinanceAmount(cupTotal, award.Cash);
+            SetRewardAmount(cupPrize, award.Cash - award.SponsorCash);
+            SetRewardAmount(cupTotal, award.Cash);
             var receipt = league.CupSponsors.Receipt(award.CupId, award.Rank, award.Day);
             cupSponsorResult.gameObject.SetActive(receipt.Sponsor != null);
-            bool sponsored = receipt.Sponsor != null || award.SponsorCash > 0;
-            cupSponsorCash.transform.parent.gameObject.SetActive(sponsored);
             cupCashHeading.text = Localize("奖金明细", "Prize breakdown");
             bool canCheck = !history && award.IsClaimed && allowCupLedger && CupLedgerRequested != null &&
                 LegacyOpeningCupRewards.InMailbox(award, currentDate);
-            SetCupLink(prizeLedger, Localize("杯赛奖金", "Cup prize"), canCheck && award.Cash > award.SponsorCash);
-            SetCupLink(bonusLedger, Localize("赞助奖金", "Sponsor bonus") +
-                (receipt.Sponsor == null ? "" : " · " + receipt.Sponsor.DisplayName), canCheck && award.SponsorCash > 0);
+            SetCupLink(prizeLedger, Localize("杯赛奖金 · ", "Cup prize · ") + cupName,
+                canCheck && award.Cash > award.SponsorCash);
+            UpdateSponsorAmounts(award, receipt.Sponsor?.DisplayName, canCheck);
             cupTotal.transform.parent.Find("title").GetComponent<Text>().text = Localize("现金合计", "Total cash");
             if (receipt.Sponsor != null)
             {
@@ -173,6 +174,44 @@ namespace ESportsClub.Club
                 return;
             cupRewardGroups[award].SetReadState(award.IsRead, selected: true);
             RefreshUnreadCount();
+        }
+
+        private static void SetRewardAmount(Text label, long cash)
+        {
+            SetFinanceAmount(label, cash);
+            if (cash > 0)
+                label.text = "+" + label.text;
+        }
+
+        private void UpdateSponsorAmounts(Award award, string currentBrand, bool canCheck)
+        {
+            // A converted letter can have two separate bonuses even when the contracts have
+            // expired. Both lines link to the same posted transaction. Never post extra cash.
+            var source = league.OriginalPrize(award.CupId, award.Day);
+            bool detailed = source?.bonuses is { Length: > 0 and <= LegacyOpeningCupSponsors.SlotCount };
+            bool two = detailed && source.bonuses.Length == 2;
+            bool show = detailed || currentBrand != null || award.SponsorCash > 0;
+            bonusLedger.gameObject.SetActive(show);
+            secondBonusLedger.gameObject.SetActive(two);
+            if (!show)
+                return;
+
+            Show(bonusLedger, cupSponsorCash, 0);
+            if (two)
+                Show(secondBonusLedger, secondSponsorCash, 1);
+
+            void Show(Button link, Text amount, int index)
+            {
+                long cash = detailed ? source.bonuses[index] : award.SponsorCash;
+                string brand = detailed ? LegacyOpeningCupSponsors.OriginalRewardBrand(source.sponsorIds[index]) : currentBrand;
+                string caption = Localize("赞助奖金", "Sponsor bonus");
+                if (!string.IsNullOrWhiteSpace(brand))
+                    caption += " · " + brand;
+                else if (two)
+                    caption += " " + (index + 1);
+                SetRewardAmount(amount, cash);
+                SetCupLink(link, caption, canCheck && cash > 0);
+            }
         }
 
         internal static Button BindCupLink(Transform row, Action open)
@@ -236,6 +275,7 @@ namespace ESportsClub.Club
             cupRewardHeading.name = "Cup Reward Heading";
             cupRewardHeading.color = Color.white;
             SetLine(cupRewardHeading, 26, 38);
+            LegacyOpeningMailGroup.FitLabel(cupRewardHeading, 17);
             cupRank = Detail("Cup Reward Rank", 22, 1);
             cupPrevious = Detail("Cup Reward Previous", 20, 2);
             cupSponsorResult = Detail("Cup Sponsor Result", 19, 3);
@@ -258,6 +298,9 @@ namespace ESportsClub.Club
             bonusLedger = BindCupLink(cupSponsorCash.transform.parent, () => OpenCupLedger(Kind.Sponsorship));
             prizeLedger.name = "Cup Reward Prize Ledger";
             bonusLedger.name = "Cup Reward Bonus Ledger";
+            secondSponsorCash = AmountRow("Cup Reward Second Sponsor");
+            secondBonusLedger = BindCupLink(secondSponsorCash.transform.parent, () => OpenCupLedger(Kind.Sponsorship));
+            secondBonusLedger.name = "Cup Reward Second Bonus Ledger";
             cupTotal = AmountRow("Cup Reward Total");
             var footer = LoadSponsorPart("SponsorMailControls", cupRewardPanel);
             footer.anchorMin = Vector2.zero;
@@ -337,7 +380,11 @@ namespace ESportsClub.Club
             {
                 var row = Instantiate(template, template.parent, false);
                 row.gameObject.SetActive(true);
-                ((RectTransform)row.Find("title")).SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 650);
+                var title = row.Find("title").GetComponent<Text>();
+                title.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 650);
+                title.resizeTextMaxSize = title.fontSize;
+                title.resizeTextMinSize = 14;
+                title.resizeTextForBestFit = true;
                 var value = row.Find("value").GetComponent<Text>();
                 value.name = name;
                 return value;

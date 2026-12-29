@@ -123,11 +123,19 @@ namespace ESportsClub.Club
         {
             var page = Load("fps_pregame", parent);
             page.name = "FPS Match Preparation";
-            // In the original UI stack the match pages sit over a subdued club scene.
-            // Keep the navigation strip outside this backdrop and preserve the tab hit targets.
-            var shade = page.AddComponent<Image>();
-            shade.color = new Color32(13, 23, 38, 174);
-            shade.raycastTarget = false;
+            // UIPerGame shares the 1095 x 875 UICenter. The exported content and tabs
+            // are separate children, so only bring back the frame behind them.
+            var source = Resources.Load<GameObject>("UI/Club/staff_center").transform.Find("UICenter");
+            var frame = UnityEngine.Object.Instantiate(source, page.transform, false);
+            frame.name = "UICenter";
+            frame.SetAsFirstSibling();
+            // Match the wider original tab lead-in, including the slanted seam under TabsBg.
+            ((RectTransform)frame.Find("Title")).SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 250);
+            var pageTitle = Label(frame, "Title/Text");
+            pageTitle.text = Localize("比赛日", "Match day");
+            pageTitle.horizontalOverflow = HorizontalWrapMode.Overflow;
+            pageTitle.raycastTarget = false;
+            frame.Find("Btn_Close").GetComponent<Button>().interactable = false;
             var overview = Load("fps_overview", page.transform.Find("content")).transform;
             overview.name = "FPS Overview";
             overview.localPosition = Vector3.zero;

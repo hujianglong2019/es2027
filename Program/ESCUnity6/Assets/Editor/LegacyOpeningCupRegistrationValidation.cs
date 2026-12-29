@@ -539,10 +539,10 @@ namespace ESportsClub.Editor
             PlayerPrefs.SetInt("ESC2027.Language", 1);
             Invoke(home, "Show", league, awardDay);
             string Report(string field) => home.GetComponentsInChildren<Text>().Single(label => label.name == "Cup Reward " + field).text;
-            Check(Report("Heading") == "Moon Cup prize statement" && Report("Rank") == "Final rank  1" &&
+            Check(Report("Heading") == "We won the Moon Cup!" && Report("Rank") == "Final rank  1" &&
                 Report("Points Heading") == "Cup points" && Report("Points") == "+5" &&
                 Report("Prize").Length > 0 && Report("Prize") == Report("Total") &&
-                home.GetComponentsInChildren<Text>().Any(label => label.text == "Cup prize") &&
+                home.GetComponentsInChildren<Text>().Any(label => label.text == "Cup prize · Moon Cup") &&
                 Report("Status") == "Pending" && league.Balance == balance && league.CupPoints == points,
                 "The English cup report must not claim the championship before confirmation.");
             ValidateCupSettlementLink(home, league, awardDay);
@@ -604,7 +604,7 @@ namespace ESportsClub.Editor
             Check(home.GetComponentsInChildren<Text>().Any(row => row.name == "Match Details" &&
                 row.text.Contains("Pending") && row.text.Contains("5 cup points")), "Pending prize breakdown.");
             Click(home, "Cup Settlement");
-            Check(CupLabel(home, "Cup Reward Heading") == "Moon Cup prize statement" && league.Balance == balance,
+            Check(CupLabel(home, "Cup Reward Heading") == "We won the Moon Cup!" && league.Balance == balance,
                 "A previous cup receipt cannot replace the pending reward.");
             var claim = ButtonByName(home, "Confirm Cup Reward");
             var ledger = ButtonByName(home, "Cup Reward Prize Ledger");
@@ -628,7 +628,7 @@ namespace ESportsClub.Editor
             Click(home, "Back From Cup Statements");
             Check(selected.GetComponent<Text>().text == "> Moon Cup", "Keep the highlighted prize after closing its receipt.");
             Click(home, "Close Finance");
-            Check(CupLabel(home, "Cup Reward Heading") == "Moon Cup prize statement" &&
+            Check(CupLabel(home, "Cup Reward Heading") == "We won the Moon Cup!" &&
                 CupLabel(home, "Cup Reward Status") == "Reward credited", "Return to the exact paid letter.");
             var inbox = home.GetComponentInChildren<LegacyOpeningMailbox>();
             ((Button)typeof(LegacyOpeningMailbox).GetField("close", Members).GetValue(inbox)).onClick.Invoke();

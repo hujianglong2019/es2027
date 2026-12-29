@@ -784,9 +784,9 @@ namespace ESportsClub.Editor
                 long balance = league.Balance;
                 int points = league.CupPoints;
                 Require(Uses(0) == firstUses && Uses(1) == secondUses - 1 &&
-                    home.GetComponentsInChildren<Text>().Any(label => label.name == "Cup Reward Prize" && label.text == PublicityTestMoney(14000)) &&
-                    home.GetComponentsInChildren<Text>().Any(label => label.name == "Cup Reward Sponsor" && label.text == PublicityTestMoney(bonus)) &&
-                    home.GetComponentsInChildren<Text>().Any(label => label.name == "Cup Reward Total" && label.text == PublicityTestMoney(14000 + bonus)) &&
+                    home.GetComponentsInChildren<Text>().Any(label => label.name == "Cup Reward Prize" && label.text == "+" + PublicityTestMoney(14000)) &&
+                    home.GetComponentsInChildren<Text>().Any(label => label.name == "Cup Reward Sponsor" && label.text == "+" + PublicityTestMoney(bonus)) &&
+                    home.GetComponentsInChildren<Text>().Any(label => label.name == "Cup Reward Total" && label.text == "+" + PublicityTestMoney(14000 + bonus)) &&
                     home.GetComponentsInChildren<Text>().Any(label => label.name == "Cup Sponsor Result" &&
                         label.text.StartsWith((string)ReadRegionalCup(desired.Offer, "DisplayName")) && label.text.Contains("· 达标 · 已用 1 次")),
                     "The actual finish must consume only the selected contract and display its cash in the prize letter.");

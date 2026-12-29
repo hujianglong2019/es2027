@@ -64,6 +64,11 @@ namespace ESportsClub.Club
             fpsPregame = LegacyOpeningFpsPresentation.ShowPregame(transform, league, fixture, start,
                 () => CheckpointChanged?.Invoke(currentDate), currentDate,
                 fpsCup, game => ShowSavedFpsResult(game));
+            LegacyOpeningCareerMenu.Bind(fpsPregame.transform.Find("UICenter"), "Btn_Close", "Close FPS Pregame", () =>
+            {
+                if (CanBrowsePages && VisiblePage() == ClubPage.Pregame)
+                    CloseFpsPregame();
+            });
             if (fixture is { IsPromotionPlayoff: true, IsRelegationPlayoff: false })
                 refreshPlayoffSponsors = LegacyOpeningFpsPresentation.BindPlayoffSponsors(
                     fpsPregame.transform, league, fixture, currentDate, OpenSponsors);

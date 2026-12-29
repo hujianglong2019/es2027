@@ -94,6 +94,11 @@ namespace ESportsClub.Club
                 gameObject.SetActive(false);
                 resume?.Invoke();
             });
+            var filterTitle = category.transform.Find("title").GetComponent<Text>();
+            filterTitle.resizeTextMaxSize = filterTitle.fontSize;
+            filterTitle.resizeTextMinSize = 12;
+            filterTitle.resizeTextForBestFit = true;
+            filterTitle.raycastTarget = false;
             category.onValueChanged.AddListener(_ => Refresh());
             InitializeMailShell();
             groups = new LegacyOpeningMailGroup[groupLabels.Length];
@@ -121,6 +126,7 @@ namespace ESportsClub.Club
                 daysAgoFormat = Localize(ago, "{0:D}d ago");
                 for (int i = 0; i < options.Length && i < translated.Length; i++)
                     category.options[i].text = Localize(options[i], translated[i]);
+                filterTitle.text = Localize("邮件类型", "Mail type");
                 category.RefreshShownValue();
             };
         }

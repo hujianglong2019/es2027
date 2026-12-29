@@ -416,6 +416,10 @@ namespace ESportsClub.Club
             outcome.sponsor != 0 && cups.TryFind(outcome.edition % 1000000, outcome.rank, out var cup)
                 ? Rules.Value.Offers[outcome.sponsor].Prize(Tier(cup.Type), outcome.rank) : 0;
 
+        // CupPersonalEnd.SponsorID stores the offer id, not the brand or the active contract slot.
+        internal static string OriginalRewardBrand(int offerId) =>
+            Rules.Value.Offers.TryGetValue(offerId, out var offer) ? offer.DisplayName : null;
+
         internal (Offer Sponsor, int Target, int Bonus) Receipt(int cupId, int rank, DateTime day)
         {
             if (!outcomes.TryGetValue(Edition(cupId, day), out var outcome) || outcome.rank != rank ||

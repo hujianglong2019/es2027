@@ -51,6 +51,64 @@ namespace ESportsClub.Club
                 (local.y - viewport.rect.center.y) / range);
         }
 
+        private IEnumerator InspectCupClaims(Action<string> press, Func<string, Button> button,
+            Func<string, string> snapshot, Action<bool, string> require)
+        {
+            var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.MOBA, 2, LegacyOpeningConfig.Finance.Normal);
+            var club = new LegacyOpeningLeague.ClubIdentity("Cup Reward Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+            var source = new LegacyOpeningLeague(config, club, gameSeed: 1729, unitySeed: 1729);
+            source.SelectLeague(config.LeagueId);
+            source.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
+            source.Settings.SetEmailAutoConfirmed(LegacyOpeningSettings.EmailType.CupSecretaryEnd, false);
+            source.ConfirmTeam();
+            var day = new DateTime(2017, 2, 17);
+            require(source.QueueCupRewards(501, 1, day) && source.QueueCupRewards(14, 1, day),
+                "Expected two independent settlements on the same day.");
+            string path = Path.Combine(Application.persistentDataPath, $"legacy-opening.{Guid.NewGuid():N}.json");
+            File.WriteAllText(path, JsonUtility.ToJson(source.CaptureCheckpoint(day)));
+            while (button("Enter Career Game") == null) yield return null;
+            yield return null;
+            press("Enter Career Game");
+            yield return null;
+            press("Open Career Manager Mode");
+            yield return null;
+            press("Continue Latest Career");
+            yield return null;
+            while (loadingProfile) yield return null;
+            yield return null;
+            const string claim = "Confirm Cup Reward", next = "Next Unclaimed Cup Reward";
+            require(league != null && home != null && league.CupPoints == 0 && button(claim) != null && button(next) == null,
+                "The first manual settlement must open without crediting either award.");
+            long balance = league.Balance;
+            foreach (var wait in WaitForScreen(snapshot("FirstCupPending"))) yield return wait;
+            press(claim);
+            yield return null;
+            require(league.CupPoints == 10 && button(claim) == null && button(next) != null,
+                "Only one settled cup should expose the next letter.");
+            long first = league.Balance;
+            foreach (var wait in WaitForScreen(snapshot("FirstCupClaimed"))) yield return wait;
+            press(next);
+            yield return null;
+            require(league.CupPoints == 10 && league.Balance == first && button(claim) != null && button(next) == null,
+                "Opening the next statement must not pay a manual award.");
+            foreach (var wait in WaitForScreen(snapshot("SecondCupPending"))) yield return wait;
+            press(claim);
+            yield return null;
+            require(league.CupPoints == 20 && league.Balance == balance + 58000 &&
+                button(claim) == null && button(next) == null, "The two statements must settle once each.");
+            foreach (var wait in WaitForScreen(snapshot("BothCupsClaimed"))) yield return wait;
+            press("Close Mailbox");
+            yield return null;
+            // Continue reads the recovery file. Only the explicit Save action may replace the manual slot.
+            var latest = ReadLatestRecovery();
+            require(recoverySave != null && latest?.FileName == recoverySave.FileName &&
+                save.Load().Restore().League.CupPoints == 0, "Expected recovery progress beside an unchanged manual slot.");
+            var (restored, savedDay) = recoverySave.Load().Restore();
+            require(savedDay == day && restored.CupPoints == league.CupPoints && restored.Balance == league.Balance,
+                "Both settlements must persist in the Continue slot.");
+            Debug.Log("Standalone consecutive cup claims passed: paid twice, 58000 cash and 20 points after reload.");
+        }
+
         private IEnumerator InspectClubHistory(Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
@@ -330,6 +388,13 @@ namespace ESportsClub.Club
             if (button("FPS Cup Tab") == null)
                 ClickStandalone(home.CheckContinueButton);
             yield return null;
+            press("Close FPS Pregame");
+            yield return null;
+            require(button("FPS Cup Tab") == null && league.NextFpsSeriesMap(fixture) == map &&
+                league.GetFpsSeriesScore(fixture) == (1, 1) && league.CupSponsors.Active(0).Remaining == uses,
+                "Closing the original match header changed the BO3 or the sponsor.");
+            ClickStandalone(home.CheckContinueButton);
+            yield return null;
             press("FPS Cup Tab");
             yield return null;
             var page = home.GetComponentsInChildren<Transform>().Single(item => item.name == "FPS Cup");
@@ -506,6 +571,19 @@ namespace ESportsClub.Club
             yield return null;
             require(button("Cup Details 37") != null, "Return did not restore the original registration.");
             foreach (var step in OpenLetter("Cup Reward Mail")) yield return step;
+            var reward = league.CupRewards.Visible(home.CurrentDate).First(item => item.CupId == 18);
+            var originalPrize = league.OriginalPrize(reward.CupId, reward.Day);
+            require(originalPrize?.sponsorIds is { Length: 1 or 2 } &&
+                originalPrize.bonuses.Sum() == reward.SponsorCash, "Missing the original Shanghai sponsor amounts.");
+            for (int i = 0; i < originalPrize.sponsorIds.Length; i++)
+            {
+                string brand = LegacyOpeningCupSponsors.OriginalRewardBrand(originalPrize.sponsorIds[i]);
+                string name = i == 0 ? "Cup Reward Bonus Ledger" : "Cup Reward Second Bonus Ledger";
+                var row = button(name);
+                require(!string.IsNullOrWhiteSpace(brand) && row != null &&
+                    ((Text)row.targetGraphic).text.Contains(brand), "Cup statement lost a sponsor name.");
+            }
+            Debug.Log("Standalone original statement: " + originalPrize.sponsorIds.Length + " sponsor lines.");
             foreach (var step in Capture("OriginalCupReward")) yield return step;
             press("Previous Cup Reward");
             yield return null;
