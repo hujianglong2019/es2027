@@ -1,4 +1,11 @@
 # 12 月 30 日 Win64 阶段试玩
+## 04:49 版
+
+[直接启动](../Program/ESCUnity6/Builds/Preview-20261230-0449/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261230-0449/ESportsClub-Preview-20261230-0449-Win64.zip) · [验收证据](unity6-dec30-0449.sha256)
+
+- 代码 `aea8fe9`，构建输入 `e0fbd7506ec75779`。可从训练、研发、队徽和伤员资料[编辑队员](unity6-player-editor.md)。修正高好感的联赛赞助报价、战棋 901 攻击倍率与说明、FPS 战术标记及交火日志。
+- 同源隔离 Win64 共 41 段，1,198 次指针操作、461 张实屏。B6 和 F2 共 15 段，队员资料及伤病 16 段，联赛报价 4 段，战棋、FPS 实况和商务 6 段。另有 Training、LeagueSponsorBusiness、CupSponsorBusiness、ChessView、ChessCombat、FpsPresentation 六项通过。四份输入清单逐字节相同。
+- 常规包 ZIP 通过 CRC 及全新解压后 149 个文件逐项校验。SHA-256 为 `252d3853e7f3dacfc4cdaaf0ef96a5a1be16091acc115d4c8be554aefc70f595`。经理存档卡片尚未包含。未验常规产品目录实操、实机听音、最终同版综合回归。
 ## 03:40 版
 
 [直接启动](../Program/ESCUnity6/Builds/Preview-20261230-0340/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261230-0340/ESportsClub-Preview-20261230-0340-Win64.zip) · [验收证据](unity6-dec30-0340.sha256)
