@@ -24,12 +24,16 @@ namespace ESportsClub.Club
             internal readonly bool Automatic, ManagerCopy;
             internal readonly string Preview;
             internal readonly int PendingTacticsGame;
+            internal readonly LegacyOpeningCareerLibrary.Entry Card;
 
             internal Slot(string name, DateTime? day, DateTime modifiedAtUtc, UnityAction open,
                 Func<bool> delete = null, Func<bool> overwrite = null, bool automatic = false, string preview = null,
-                int pendingTacticsGame = 0, bool managerCopy = false) =>
+                int pendingTacticsGame = 0, bool managerCopy = false, LegacyOpeningCareerLibrary.Entry card = null)
+            {
                 (Name, Day, ModifiedAtUtc, Open, Delete, Overwrite, Automatic, Preview, PendingTacticsGame, ManagerCopy) =
-                (name, day, modifiedAtUtc, open, delete, overwrite, automatic, preview, pendingTacticsGame, managerCopy);
+                    (name, day, modifiedAtUtc, open, delete, overwrite, automatic, preview, pendingTacticsGame, managerCopy);
+                Card = card;
+            }
         }
 
         internal static Slot PreviewCopy(string path) => OriginalSlot(path, null);
@@ -630,6 +634,7 @@ namespace ESportsClub.Club
         private readonly GameObject root, dialog;
         private readonly RectTransform content;
         private readonly ScrollRect scroll, previewScroll;
+        private readonly LegacyOpeningSaveCard card;
         private readonly Button prototype, confirm, save, delete, openDirectory;
         private readonly InputField nameInput;
         private readonly Text preview, heading, dialogTitle, dialogContent;
@@ -652,13 +657,13 @@ namespace ESportsClub.Club
             var panel = root.transform.Find("Animation");
             panel.localScale = Vector3.one;
             heading = panel.Find("Title/Text_Name").GetComponent<Text>();
-            panel.Find("Info/title").GetComponent<Text>().text = "\u5b58\u6863\u9884\u89c8";
+            card = new LegacyOpeningSaveCard(panel.Find("Info"), font);
             Bind(panel, "Buttons/Button_Cloud", "Unavailable Career Cloud Saves", null);
             openDirectory = Bind(panel, "Buttons/Button_LocalOpen", "Open Manager Local Save Folder", null);
             panel.Find("Info/cloud").gameObject.SetActive(false);
             nameInput = panel.Find("InputFieldName").GetComponent<InputField>();
             nameInput.gameObject.name = "Manager Save Name";
-            nameInput.textComponent = InputLabel("Text Area/Text", Color.white);
+            nameInput.textComponent = InputLabel("Text Area/Text", new Color32(181, 249, 82, 255));
             var placeholder = InputLabel("Text Area/Placeholder", new Color(1f, 1f, 1f, .45f));
             placeholder.text = "\u5b58\u6863\u540d\u79f0";
             nameInput.placeholder = placeholder;
@@ -670,8 +675,6 @@ namespace ESportsClub.Club
             delete = Bind(panel, "Button_Delete", "Delete Manager Save", () => DeleteSlot(selected));
 
             var info = panel.Find("Info/info");
-            foreach (Transform child in info)
-                child.gameObject.SetActive(false);
             var area = LegacyOpeningScheduleView.Rect("Career Save Details", info, new Vector2(.06f, .06f), new Vector2(.94f, .94f));
             previewScroll = area.gameObject.AddComponent<ScrollRect>();
             var viewport = LegacyOpeningScheduleView.Rect("Viewport", area, Vector2.zero, Vector2.one);
@@ -742,8 +745,9 @@ namespace ESportsClub.Club
             heading.text = saving ? Localize("\u4fdd\u5b58\u6e38\u620f", "Save game") : Localize("\u8f7d\u5165\u6e38\u620f", "Load Game");
             confirm.gameObject.SetActive(!saving);
             save.gameObject.SetActive(saving);
-            nameInput.gameObject.SetActive(saving);
-            nameInput.SetTextWithoutNotify(suggestedName);
+            nameInput.interactable = saving;
+            nameInput.placeholder.gameObject.SetActive(saving);
+            nameInput.SetTextWithoutNotify(saving ? suggestedName : "");
             openDirectory.gameObject.SetActive(browse != null);
             openDirectory.onClick.RemoveAllListeners();
             openDirectory.interactable = browse != null;
@@ -753,6 +757,7 @@ namespace ESportsClub.Club
             root.transform.SetAsLastSibling();
             root.SetActive(true);
             Populate(slots);
+            LegacyOpeningModalBackdrop.Show(root.transform, .94f);
         }
 
         internal void Hide()
@@ -764,6 +769,8 @@ namespace ESportsClub.Club
         private void Populate(IReadOnlyList<Slot> slots)
         {
             entries = slots;
+            if (create == null)
+                nameInput.SetTextWithoutNotify("");
             bool allowManagement = refresh != null;
             delete.gameObject.SetActive(allowManagement);
             for (int index = 0; index < slots.Count; index++)
@@ -843,6 +850,9 @@ namespace ESportsClub.Club
             confirm.interactable = selected >= 0 && entries[selected].Open != null;
             delete.interactable = selected >= 0 && entries[selected].Delete != null;
             previewScroll.StopMovement();
+            bool hasCard = card.Select(selected >= 0 ? entries[selected].Card : null, selected >= 0);
+            previewScroll.gameObject.SetActive(!hasCard || entries[selected].PendingTacticsGame != 0);
+            ((RectTransform)previewScroll.transform).anchorMax = new Vector2(.94f, hasCard ? .29f : .94f);
             preview.rectTransform.anchoredPosition = Vector2.zero;
             preview.fontSize = selected >= 0 && entries[selected].Preview != null ? 18 : 22;
             if (selected < 0)
@@ -857,6 +867,11 @@ namespace ESportsClub.Club
             int game = entry.PendingTacticsGame;
             string tactics = game == 0 ? "" : Localize($"第{game}局 · 战术草稿尚未应用\n\n",
                 $"Game {game} · Tactics draft not applied\n\n");
+            if (hasCard)
+            {
+                preview.text = tactics.TrimEnd();
+                return;
+            }
             preview.text = entry.Preview ?? $"{entry.Name}\n\n{tactics}{Localize("游戏日期", "Game date")}  {gameDate}\n" +
                            $"{Localize("修改时间", "Modified")}  {FormatDate(entry.ModifiedAtUtc.ToLocalTime(), true)}";
         }

@@ -435,7 +435,7 @@ namespace ESportsClub.Club
                 entry.Day, entry.ModifiedAtUtc, entry.Available ? () => LoadManagerSlot(entry) : null,
                 save?.FileName != entry.FileName ? () => DeleteCareerSlot(entry) : null,
                 entry.Automatic ? null : () => SaveManagerSlot(entry, entry.DisplayName), entry.Automatic,
-                pendingTacticsGame: entry.PendingTacticsGame)).ToArray();
+                pendingTacticsGame: entry.PendingTacticsGame, card: entry)).ToArray();
 
         private IReadOnlyList<LegacyOpeningCareerLibrary.Entry> ReadCareerEntries()
         {

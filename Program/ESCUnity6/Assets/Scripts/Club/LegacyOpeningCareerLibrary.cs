@@ -27,6 +27,10 @@ namespace ESportsClub.Club
             internal bool Available => Day.HasValue;
             internal bool Automatic => IsAutomaticFile(FileName);
             internal int PendingTacticsGame { get; set; }
+            internal string Figure, Region, Nation;
+            internal int LeagueId;
+            internal long Balance, FileBytes;
+            internal DateTime CreatedAtUtc;
 
             internal Entry(string fileName, string club, DateTime? day, DateTime modifiedAtUtc) =>
                 (FileName, Club, Day, ModifiedAtUtc) = (fileName, club, day, modifiedAtUtc);
@@ -191,9 +195,13 @@ namespace ESportsClub.Club
                     bool editing = (string.IsNullOrEmpty(checkpoint.game) || checkpoint.game == nameof(LegacyOpeningConfig.Game.MOBA)) &&
                         preparation.fixtureTicks / TimeSpan.TicksPerDay == day.Ticks / TimeSpan.TicksPerDay &&
                         preparation.MatchesTacticsLineup(checkpoint.lineup);
+                    var file = new FileInfo(path);
                     return new Entry(name, club, day, modified)
                     {
                         DisplayName = checkpoint.saveName,
+                        Figure = checkpoint.badge, Region = checkpoint.region, Nation = checkpoint.nation,
+                        LeagueId = checkpoint.previewLeagueId, Balance = checkpoint.previewBalance,
+                        CreatedAtUtc = file.CreationTimeUtc, FileBytes = file.Length,
                         PendingTacticsGame = editing ? preparation.gameNumber : 0
                     };
                 }

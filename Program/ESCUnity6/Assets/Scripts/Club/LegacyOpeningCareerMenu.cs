@@ -163,7 +163,7 @@ namespace ESportsClub.Club
             return entries.Select(entry => new LegacyOpeningTitleSaves.Slot(entry.DisplayName, entry.Day,
                 entry.ModifiedAtUtc, entry.Available ? (UnityAction)(() => open(entry.FileName)) : null,
                 deleteEntry == null ? null : () => deleteEntry(entry), automatic: entry.Automatic,
-                pendingTacticsGame: entry.PendingTacticsGame))
+                pendingTacticsGame: entry.PendingTacticsGame, card: entry))
                 .Concat(originalCopies().Select(path => LegacyOpeningTitleSaves.ReadOriginalSlot(path, importStory, importManager))).ToArray();
         }
 

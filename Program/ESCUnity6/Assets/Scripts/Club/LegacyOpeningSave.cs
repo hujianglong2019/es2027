@@ -258,6 +258,9 @@ namespace ESportsClub.Club
             public int version = 1;
             public bool releaseSave;
             public string clubName, manager, badge, nation, region, saveName;
+            // Only for the slot list. Old checkpoints have no previewLeagueId and no reliable balance here.
+            public int previewLeagueId;
+            public long previewBalance;
             public LegacyOpeningLeague.ClubEdit[] rivalClubs;
             public LegacyOpeningLeague.RosterIdentity[] rosterIdentities;
             public int leagueId, gameSeed, unitySeed, days;
@@ -879,6 +882,7 @@ namespace ESportsClub.Club
                     originalManager = league.OriginalManager,
                     game = nameof(Game.FPS), financeLevel = (int)league.FinanceLevel,
                     clubName = identity.Name, manager = identity.ManagerNickname, badge = identity.BadgeFigure,
+                    previewLeagueId = league.GetEnrolledLeagueId(day), previewBalance = league.Balance,
                     rivalClubs = league.CaptureClubEdits(),
                     rosterIdentities = league.CaptureRosterIdentities(),
                     nation = identity.Nation, region = identity.Region, leagueId = league.StartingLeagueId,
@@ -957,6 +961,7 @@ namespace ESportsClub.Club
                 originalManager = league.OriginalManager,
                 financeLevel = (int)league.FinanceLevel, hasMobaFinanceLevel = true,
                 clubName = identity.Name, manager = identity.ManagerNickname, badge = identity.BadgeFigure,
+                previewLeagueId = league.GetEnrolledLeagueId(day), previewBalance = league.Balance,
                 rivalClubs = league.CaptureClubEdits(),
                 rosterIdentities = league.CaptureRosterIdentities(),
                 nation = identity.Nation, region = identity.Region, leagueId = league.StartingLeagueId,

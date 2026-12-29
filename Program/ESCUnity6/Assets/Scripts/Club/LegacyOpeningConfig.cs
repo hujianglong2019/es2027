@@ -97,19 +97,19 @@ namespace ESportsClub.Club
 
         private const string ResourcePath = "Configuration/LegacyOpening/";
         private const string LeagueKeyPrefix = "STRINGS.CONFIG.LEAGUE.LEAGUE_NAME.NAME";
-        private static readonly Lazy<Dictionary<string, string>> SavedLeagueNames = new(() =>
+        private static readonly Lazy<Dictionary<int, (string Key, string Chinese, string Icon)>> SavedLeagues = new(() =>
         {
-            var names = new Dictionary<string, string>(StringComparer.Ordinal);
+            var names = new Dictionary<int, (string, string, string)>();
             using var lua = new LuaEnv();
             using var scope = LuaConfigLoader.LoadScope(lua, Asset(ResourcePath + "CfgCompetition.lua"));
             using var leagues = Table(scope, "CfgCompetition", "CfgCompetition.lua");
-            leagues.ForEach<int, LuaTable>((_, row) =>
+            leagues.ForEach<int, LuaTable>((id, row) =>
             {
                 using (row)
                 {
                     var key = row.Get<string>("name");
                     if (key != null && key.StartsWith(LeagueKeyPrefix, StringComparison.Ordinal))
-                        names[key] = row.Get<string>("nameCN");
+                        names[id] = (key, row.Get<string>("nameCN"), row.Get<string>("icon"));
                 }
             });
             return names;
@@ -124,10 +124,17 @@ namespace ESportsClub.Club
                 ? LeagueKeyPrefix + name.Substring(early.Length) : name;
             if (!key.StartsWith(LeagueKeyPrefix, StringComparison.Ordinal))
                 return name;
-            return SavedLeagueNames.Value.TryGetValue(key, out string chinese)
-                ? LegacyMobaEnglish.Resolve(key, chinese)
-                : LegacyTitleGameSettings.Localize("未识别的联赛", "Unknown league");
+            foreach (var league in SavedLeagues.Value.Values)
+                if (league.Key == key)
+                    return LegacyMobaEnglish.Resolve(key, league.Chinese);
+            return LegacyTitleGameSettings.Localize("未识别的联赛", "Unknown league");
         }
+
+        internal static (string Name, string Icon) SavedLeague(int id) =>
+            id > 0 && SavedLeagues.Value.TryGetValue(id, out var league)
+                ? (LegacyMobaEnglish.Resolve(league.Key, league.Chinese), league.Icon)
+                : ("—", null);
+
         public static readonly DateTime StartDate = new(2017, 1, 19);
 
         public readonly int LeagueId, Level, PlayerSlotIndex, RegularLoops, MatchType;
