@@ -1,6 +1,6 @@
 # ES2027 Unity 6 后续验收交接
 2026-12-29 更新　[阶段预览包与同源 Win64 实点记录](unity6-dec29-preview.md) · [验收清单](unity6-offline-checklist.md)。
-15:19 [杯赛赛程与系列赛](unity6-cup-schedule.md) 已测。世界赛邮件旧截图过小，详情视觉验收需重做。
+15:19 [杯赛赛程与系列赛](unity6-cup-schedule.md) 已测。15:43 世界赛邀请邮件复验通过。原先过小的截图只作问题记录。
 [14:46 常规包](unity6-dec29-preview.md)已含交流、队内关系、薪资再谈和团建。[同源验证](unity6-team-building.md)通过，未打试玩标签。
 [14:33 俱乐部交流](unity6-club-communication.md)完成集训沿用、商谈接收人和回执，隔离版 16 次通过。14:11 普通版未含。
 [14:11 常规包](unity6-dec29-preview.md)已含续约、挂牌、签后阵容、球探派单。隔离 Win64 的中英文双分辨率 24 项通过。完整长测单列。

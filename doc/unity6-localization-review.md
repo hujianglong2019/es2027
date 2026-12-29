@@ -1997,3 +1997,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ### L056　赛事阶段、成绩与资格
 
 赛前的 In contention / At risk 表示晋级区和淘汰区。赛毕才显示 Qualified / Eliminated。分开翻译 Qualifiers（资格赛）、Round robin（循环赛）、Group stage（小组赛）与 Knockout（淘汰赛）。待定位置用 TBD。中英文双尺寸覆盖，见[杯赛实测](unity6-cup-schedule.md)。
+
+### L057　赛前裁字与世界赛资格
+
+英文 Match Preparation 在原始标题框换行，第二行被下方选项卡遮挡，改为 Pregame。战术页的 ADC and Support 在窄栏仅显示前半句，改用 ADC & Support 并启用字号适配。检查渲染行数及可见字符，复看 720p 英文战术页。世界赛分别说明每赛区名额、外卡、单循环或双循环和晋级数。见[赛程专项](unity6-cup-schedule.md)。

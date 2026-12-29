@@ -16,3 +16,7 @@
 
 - Visual 与 ProbeQA 的输入为 `9a454a74c1bdaee4`。Review-29-1007/Standalone 有 18 次独立进程、309 次指针操作和 76 张截图。CupMail、CupSponsorBusiness、Claims、FpsMatchMail 通过。
 - 首次 CityCupRegistration 在上海同日四场暂存选禁时无法再进日历，失败日志也列入清单。修正为允许在首页重新进入暂存场次，仍禁止在选禁界面上叠开页面。合入故事档指令后 Teams 输入 `7522f24678c66608` 重跑 CityCupRegistration 和 Tutorial 均通过。上述 Win64 截图早于最后这处修正，不能替代新包冒烟和全量回归。
+
+## 2026-12-29 世界赛详情复验修正
+
+此前 Review-29-1007 的 WorldGroups 画面被缩进邮箱左侧列。原脚本只检验打开、返回和数据，撤回该图的视觉通过结论。改为从俱乐部全屏杯赛窗口查看原版概况及赛程。以 [Review-29-1543 双语双尺寸实测](unity6-cup-schedule.md) 的 WorldOverview、WorldTeam、WorldGroups、WorldBracket 为准。
