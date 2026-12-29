@@ -92,6 +92,7 @@ namespace ESportsClub.Club
             public Campaign[] campaigns;
             public Offer[] offers;
             public SavedContracts contracts;
+            public LegacyOpeningSave.StaffEdit[] identities;
             public long unlockBaselineTicks;
             public Unlock[] unlocks;
         }
@@ -219,6 +220,8 @@ namespace ESportsClub.Club
             {
                 staff = (RoleFor(id) == Role.Coach ? league.GetOriginalStaff(id) : null) ??
                     config.Staff.GenerateRecruit(id, unchecked(seed * 397 ^ id));
+                if (identityChanges.TryGetValue(id, out var identity))
+                    staff.ApplyIdentity(identity);
                 candidates.Add(id, staff);
             }
             return staff;
@@ -318,6 +321,7 @@ namespace ESportsClub.Club
         internal Saved Capture() => new()
         {
             campaigns = campaigns.ToArray(), offers = offers.ToArray(), contracts = CaptureContracts(),
+            identities = CaptureIdentities(),
             unlockBaselineTicks = (unlockBaseline ?? league.OpeningDate).Ticks, unlocks = unlocks.ToArray()
         };
 
@@ -376,6 +380,7 @@ namespace ESportsClub.Club
             while (changeIndex < changes.Length)
                 RestoreContractChange(changes[changeIndex++], day);
             RestoreContractNotices(saved.contracts, day);
+            RestoreIdentities(saved.identities);
         }
     }
 

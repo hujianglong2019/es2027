@@ -42,6 +42,7 @@ namespace ESportsClub.Club
         private Role recruitmentRole;
         private Dropdown[] terms;
         private LegacyManagerTutorialOverlay tutorial;
+        private LegacyOpeningStaffEditView editor;
 
         internal bool IsOpen => root.gameObject.activeInHierarchy;
 
@@ -55,7 +56,7 @@ namespace ESportsClub.Club
             root.anchorMin = Vector2.zero;
             root.anchorMax = Vector2.one;
             root.offsetMin = root.offsetMax = Vector2.zero;
-            root.GetComponent<Image>().color = new Color(0.02f, 0.035f, 0.06f, 0.92f);
+            root.GetComponent<Image>().color = Color.clear;
             LegacyOpeningHomeView.FitPageBackdrop(root.GetComponent<Image>());
             Close();
         }
@@ -111,6 +112,8 @@ namespace ESportsClub.Club
         {
             CancelTutorial();
             root.gameObject.SetActive(false);
+            if (editor != null)
+                editor.gameObject.SetActive(false);
             if (expense != null)
                 expense.SetActive(false);
             if (dismissal != null)
@@ -135,8 +138,10 @@ namespace ESportsClub.Club
             panel.SetActive(true);
             Canvas.ForceUpdateCanvases();
             var view = (RectTransform)panel.transform;
-            float scale = Mathf.Clamp(Mathf.Min(root.rect.width / 1120, root.rect.height / 895), 0.1f, 1f);
+            bool mainPage = panel == center || panel == recruitment;
+            float scale = Mathf.Clamp(Mathf.Min(root.rect.width / (mainPage ? 1271 : 1120), root.rect.height / 895), 0.1f, 1f);
             view.localScale = new Vector3(scale, scale, 1);
+            if (mainPage) view.anchoredPosition = new Vector2(-76, -8) * scale;
         }
 
         private GameObject LoadPane(string resource, string name)
@@ -152,6 +157,7 @@ namespace ESportsClub.Club
         {
             var panel = LoadPane("staff_center", "Original Staff Center");
             Bind(panel.transform, "UICenter/Btn_Close", "Close Staff Center", Close);
+            Bind(panel.transform, "List/Secretary/Bg/EditBtn", "Edit Current Staff", EditCurrentStaff);
             recruit = Bind(panel.transform, "List/Observer/RecruitBtn", "Open City Observer Recruitment",
                 () => OpenRecruitment(Role.Observer));
             recruit.GetComponentInChildren<Text>(true).text = "招聘分析师";
@@ -173,12 +179,35 @@ namespace ESportsClub.Club
             return panel;
         }
 
+        private void EditCurrentStaff()
+        {
+            if (!center.activeInHierarchy || editor != null && editor.gameObject.activeSelf)
+                return;
+            if (editor == null)
+            {
+                var prefab = Resources.Load<LegacyOpeningStaffEditView>("UI/Club/staff_member_edit");
+                editor = UnityEngine.Object.Instantiate(prefab, root, false);
+                editor.name = "Current Staff Editor";
+                editor.Applied += () =>
+                {
+                    ShowCenter();
+                    changed();
+                };
+            }
+            editor.ShowCurrentTeam(league, day);
+        }
+
         private void ShowCenter()
         {
             var list = center.transform.Find("List");
             var secretary = list.Find("Secretary/Bg/Head");
-            secretary.Find("name").GetComponent<Text>().text = league.Secretary.Name == LegacyOpeningLeague.DefaultSecretaryName
-                ? Localize("幻月", "Huanyue") : league.Secretary.Name;
+            // The secretary has no nationality picker. Do not display the prefab's placeholder flag.
+            secretary.Find("nation").gameObject.SetActive(false);
+            var secretaryLabel = secretary.Find("name").GetComponent<Text>();
+            secretaryLabel.supportRichText = false;
+            LegacyTitleGameSettings.FitCaption(secretaryLabel);
+            secretaryLabel.text = league.Secretary.Name == LegacyOpeningLeague.DefaultSecretaryName
+                ? Localize("俱乐部秘书", "Club Secretary") : league.Secretary.Name;
             secretary.Find("Head").GetComponent<Image>().sprite = LegacyRosterPortraits.ResolveStaff(league.Secretary.Portrait);
             var coachPanel = list.Find("Coach");
             var observerPanel = list.Find("Observer");
@@ -290,6 +319,16 @@ namespace ESportsClub.Club
             Activate(recruitment);
             string roleName = role == Role.Coach ? Localize("教练", "Coach") : Localize("分析师", "Analyst");
             var view = recruitment.transform.Find("Recruit");
+            const LegacyOpeningSettings.EmailType result = LegacyOpeningSettings.EmailType.StaffRecruitResult;
+            view.Find("Recruitment Result Notice").GetComponent<Text>().text =
+                !league.Settings.IsEmailEnabled(result)
+                    ? Localize("招聘结果邮件已关闭，仍会扣费。请先到设置中开启邮件，才能与候选人谈判。",
+                        "Recruitment emails are off. You will still be charged. Enable these emails in Settings to negotiate with candidates.")
+                    : league.Settings.IsEmailAutoConfirmed(result)
+                        ? Localize("招聘结果邮件会自动确认，无法与候选人谈判。请先到设置中关闭自动确认。",
+                            "Recruitment emails are confirmed automatically. Turn off auto-confirm in Settings to negotiate with candidates.")
+                        : Localize("招聘结果将通过邮件发送。收到邮件后，可与候选人谈判签约。",
+                            "You will receive the recruitment results by email. Open the message to negotiate a contract with a candidate.");
             view.Find("Target").GetComponent<Text>().text = roleName;
             view.Find("TargetTitle").GetComponent<Text>().text = roleName;
             postRecruitment.name = role == Role.Coach ? "Post Coach Recruitment" : "Post City Observer Recruitment";
@@ -325,6 +364,8 @@ namespace ESportsClub.Club
                 pick.name = "Select " + (method.Icon == "icon_city" ? "City" : method.Icon == "icon_region" ? "Regional" : "Global") +
                     (role == Role.Coach ? " Coach Recruitment" : " Observer Recruitment");
                 pick.targetGraphic = row.Find("Bg").GetComponent<Image>();
+                pick.transition = Selectable.Transition.None;
+                SetRecruitmentMark(pick, false);
                 pick.targetGraphic.GetComponent<CanvasGroup>().alpha = unlocked ? 1f : 0.5f;
                 pick.interactable = unlocked;
                 pick.onClick.AddListener(() => SelectMethod(method, pick));
@@ -333,13 +374,24 @@ namespace ESportsClub.Club
             recruitRows.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, rowIndex * (recruitTemplate.sizeDelta.y + 10));
         }
 
+        private static void SetRecruitmentMark(Button button, bool selected)
+        {
+            // Two children are named Image. The transparent hit area must remain active.
+            foreach (Transform child in button.transform)
+                if (child.TryGetComponent<Image>(out var mark) && mark.sprite != null)
+                    mark.gameObject.SetActive(selected);
+        }
+
         private void SelectMethod(Method method, Button button)
         {
             if (method.Role != recruitmentRole || !league.StaffRecruitment.IsAvailable(method, day))
                 return;
             var normal = new Color(0.3254902f, 0.5921569f, 0.85882354f, 0.19607843f);
             foreach (var row in recruitRows.GetComponentsInChildren<Button>())
+            {
+                SetRecruitmentMark(row, row == button);
                 row.targetGraphic.color = normal;
+            }
             button.targetGraphic.color = new Color(0.15686275f, 0.49019608f, 0.6039216f, 0.3019608f);
             selectedMethod = method;
             postRecruitment.interactable = true;
@@ -353,7 +405,13 @@ namespace ESportsClub.Club
             var view = panel.transform.Find("Recruit");
             Bind(view, "CancelBtn", "Cancel Staff Recruitment", Back);
             postRecruitment = Bind(view, "OKButton", "Post City Observer Recruitment", OpenExpense);
-            postRecruitment.GetComponentInChildren<Text>(true).text = "确认";
+            postRecruitment.GetComponentInChildren<Text>(true).text = Localize("确认", "Confirm");
+            var notice = LegacyOpeningScheduleView.Label("Recruitment Result Notice", view, font, "", 18,
+                new Vector2(.5f, .5f), new Vector2(.5f, .5f), TextAnchor.MiddleLeft);
+            notice.rectTransform.sizeDelta = new Vector2(631, 66);
+            notice.rectTransform.anchoredPosition = new Vector2(-218, -398);
+            notice.resizeTextMinSize = 14;
+            notice.color = new Color(1f, .65f, .19f);
             recruitTemplate = (RectTransform)view.Find("Item");
             recruitTemplate.gameObject.SetActive(false);
             recruitRows = view.Find("Scroll View").GetComponent<ScrollRect>().content;
@@ -473,7 +531,12 @@ namespace ESportsClub.Club
                 return;
             var name = head.Find("Name") ?? head.Find("name");
             if (name != null)
-                name.GetComponent<Text>().text = staff.Name;
+            {
+                var caption = name.GetComponent<Text>();
+                caption.supportRichText = false;
+                LegacyTitleGameSettings.FitCaption(caption);
+                caption.text = staff.Name;
+            }
             var portrait = (head.Find("Head") ?? head.Find("head") ?? head).GetComponent<Image>();
             if (portrait != null)
                 portrait.sprite = LegacyRosterPortraits.ResolveStaff(staff.Portrait);

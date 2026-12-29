@@ -38,6 +38,9 @@ namespace ESportsClub.Club
         private int selectedMember;
         private Action refreshCaptions;
         private string defaultSecretaryLabel;
+        private DateTime? managementDay;
+        private string displayedNation;
+        internal event Action Applied;
         private static readonly string[][] Portraits =
         {
             PortraitNames("secretary", 5), PortraitNames("coach", 15), PortraitNames("observers", 15),
@@ -65,12 +68,25 @@ namespace ESportsClub.Club
             cancel.onClick.AddListener(Close);
         }
 
-        internal void Show(LegacyOpeningLeague state, Role role)
+        internal void Show(LegacyOpeningLeague state, Role role) => Open(state, role, null);
+
+        internal void ShowCurrentTeam(LegacyOpeningLeague state, DateTime day)
+        {
+            Open(state, Role.Secretary, day.Date);
+            apply.name = "Apply Staff Identity";
+            cancel.name = "Cancel Staff Identity";
+            for (int i = 0; i < edits.Length; i++)
+                roster[i].button.name = $"Edit Staff Slot {i}";
+            LegacyOpeningModalBackdrop.Show(transform, .49f);
+        }
+
+        private void Open(LegacyOpeningLeague state, Role role, DateTime? day)
         {
             refreshCaptions ??= LegacyTitleGameSettings.BindCaptions(gameObject);
             refreshCaptions();
             league = state;
-            edits = league.CaptureStaffEdits();
+            managementDay = day;
+            edits = day.HasValue ? league.StaffRecruitment.CurrentIdentities(day.Value) : league.CaptureStaffEdits();
             if (edits.Length > roster.Length)
                 throw new InvalidOperationException("The staff edit prefab has too few roster slots.");
             config ??= state.IdentityEditConfig;
@@ -84,7 +100,7 @@ namespace ESportsClub.Club
                     continue; // No nationality dropdown for this slot. Preserve the saved sentinel.
                 if (nations.Contains(edit.Nation))
                     lastNation = edit.Nation;
-                else
+                else if (!managementDay.HasValue)
                     edits[i] = new IdentityEdit(edit.StaffId, edit.StaffRole, edit.Name, lastNation, edit.Portrait);
             }
             gameObject.SetActive(true);
@@ -114,8 +130,12 @@ namespace ESportsClub.Club
             continentLocation.SetActive(!isSecretary);
             nationLocation.SetActive(!isSecretary);
             if (!isSecretary)
-                nations.Show(edit.Nation);
-            gallery.Show(Portraits[index], LegacyRosterPortraits.ResolveStaff);
+            {
+                displayedNation = nations.Contains(edit.Nation) ? edit.Nation : nations.FirstCode;
+                nations.Show(displayedNation);
+            }
+            // The roster can have multiple coaches and analysts, or a vacancy.
+            gallery.Show(Portraits[(int)edit.StaffRole], LegacyRosterPortraits.ResolveStaff);
         }
 
         private void StoreSelected()
@@ -123,8 +143,9 @@ namespace ESportsClub.Club
             var edit = edits[selectedMember];
             // A portrait change alone must not turn a localized default label into a custom name.
             string name = defaultSecretaryLabel != null && staffName.text == defaultSecretaryLabel ? edit.Name : staffName.text;
-            edits[selectedMember] = new IdentityEdit(edit.StaffId, edit.StaffRole, name,
-                edit.StaffRole == Role.Secretary ? edit.Nation : nations.Code, edit.Portrait);
+            // Unlisted countries in an imported career must survive a name or portrait change.
+            string code = edit.StaffRole == Role.Secretary || nations.Code == displayedNation ? edit.Nation : nations.Code;
+            edits[selectedMember] = new IdentityEdit(edit.StaffId, edit.StaffRole, name, code, edit.Portrait);
         }
 
         private void RenderPortrait(int index) =>
@@ -141,10 +162,16 @@ namespace ESportsClub.Club
         private void Apply()
         {
             StoreSelected();
-            if (league.ApplyStaffEdits(edits))
-                Close();
-            else
+            bool accepted = managementDay.HasValue
+                ? league.StaffRecruitment.ApplyIdentities(managementDay.Value, edits)
+                : league.ApplyStaffEdits(edits);
+            if (!accepted)
+            {
                 staffName.SetTextWithoutNotify(config.SensitiveName);
+                return;
+            }
+            Close();
+            Applied?.Invoke();
         }
 
         private void Close()

@@ -99,6 +99,7 @@ namespace ESportsClub.Club
             yield return null;
             press("Treat From Profile");
             foreach (var step in Capture("Quote")) yield return step;
+            CheckVisibleCharge(button("Confirm Health Treatment"), quote.cost, require);
             press("Cancel Health Treatment");
             yield return null;
             require(source.Balance == funds && !source.Injuries.GetHealth(ids[2]).Treated,

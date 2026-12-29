@@ -34,6 +34,7 @@ namespace ESportsClub.Club
             public long dayTicks, startTicks;
             public int staffId, order, salary, seasons, penalty;
             public bool dismissed, accepted;
+            public string nameAtDismissal;
             internal Date Day => new(dayTicks);
         }
 
@@ -195,10 +196,10 @@ namespace ESportsClub.Club
         {
             if (!CanDismiss(id, day) || OpenTenure(id, day) is not { } tenure ||
                 CurrentTerms(tenure, day) is not { } current ||
-                !league.TrySpend(current.Penalty, day.Date, LegacyOpeningFinanceLedger.Kind.Transfer, DismissalLabel(tenure.Staff)))
+                !league.TrySpend(current.Penalty, day.Date, LegacyOpeningFinanceLedger.Kind.Transfer, DismissalLabel(tenure.Staff.Name)))
                 return false;
             contractChanges.Add(new ContractChange { dayTicks = day.Date.Ticks, startTicks = tenure.StartDate.Ticks,
-                staffId = id, order = ++mutationOrder, dismissed = true });
+                staffId = id, order = ++mutationOrder, dismissed = true, nameAtDismissal = tenure.Staff.Name });
             if (RoleFor(id) == Role.Coach)
                 league.Training.DetachCoach(id);
             else
@@ -206,7 +207,7 @@ namespace ESportsClub.Club
             return true;
         }
 
-        private static string DismissalLabel(Staff person) => person.Name + " 终止合同赔偿违约金";
+        private static string DismissalLabel(string name) => name + " 终止合同赔偿违约金";
 
         private void AddContractNotice(int id, Date day, NoticeKind kind)
         {
@@ -277,7 +278,9 @@ namespace ESportsClub.Club
             if (change.dismissed)
             {
                 contractChanges.Add(change);
-                league.PostCash(change.Day, LegacyOpeningFinanceLedger.Kind.Transfer, -current.Penalty, DismissalLabel(tenure.Staff));
+                // Rebuild the original ledger label even if the person has since returned under a new name.
+                var name = string.IsNullOrEmpty(change.nameAtDismissal) ? tenure.Staff.Name : change.nameAtDismissal;
+                league.PostCash(change.Day, LegacyOpeningFinanceLedger.Kind.Transfer, -current.Penalty, DismissalLabel(name));
             }
             else
             {

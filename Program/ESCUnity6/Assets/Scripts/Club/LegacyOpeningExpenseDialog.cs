@@ -22,6 +22,14 @@ namespace ESportsClub.Club
                 caption.text = caption.name == "detail" ? Localize("详情", "Details") : Localize("总计", "Total");
                 caption.verticalOverflow = VerticalWrapMode.Overflow;
             }
+            // These amounts have different runtime names on treatment receipts.
+            // The 30/48 px prefab boxes clip every glyph with the replacement font at fixed size.
+            var row = (RectTransform)pane.Find("detailMultiple/Scroll View/Viewport/Content").GetChild(0);
+            row.anchorMin = row.anchorMax = row.pivot = new Vector2(0, 1);
+            row.anchoredPosition = Vector2.zero;
+            foreach (var value in row.GetComponentsInChildren<Text>(true))
+                FitLine(value, 14, 24);
+            FitLine(pane.Find("total").GetComponentInChildren<Text>(true), 18, 36);
             var current = pane.Find("current/text").GetComponent<Text>();
             current.text = credits ? Localize("当前信用币", "Credits") : Localize("当前资金", "Balance");
             FitLine(current, 17, 24);
