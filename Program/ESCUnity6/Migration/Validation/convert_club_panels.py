@@ -49,6 +49,7 @@ PANELS = {
 }
 # Unity 5 stored uGUI as file ids in UnityEngine.UI.dll. Unity 6 references each script.
 SCRIPTS = {
+    -113659843: "67db9e8f0e2ae9c40bc1e2b64352a6b4",  # Slider
     -900027084: "e19747de3f5aca642ab2be37e372fb86",  # Text outline
     -765806418: "fe87c0e1cc204ed48ad3b37840f39efc",  # Image
     708705254: "5f7201a12d95ffc409449d95f23cf332",  # Text
@@ -193,6 +194,8 @@ def main():
     parser.add_argument("--write", action="store_true")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--calendar-meeting", action="store_true", help="Extract the original calendar head-to-head row")
+    group.add_argument("--calendar-advance", action="store_true", help="Extract the original calendar pause and event strip")
+    group.add_argument("--match-loading", action="store_true", help="Extract the manager match intro and progress bar")
     group.add_argument("--match-records", action="store_true", help="Extract the original match recording list and details")
     group.add_argument("--career-prematch", action="store_true", help="Restore the first friendly frame and player selector")
     group.add_argument("--hero-pool", action="store_true", help="Extract the original member portrait, title and knowledge row")
@@ -214,6 +217,8 @@ def main():
     panels = ({"UICareerPreMatch": "pre_match", "UICareerPlayerSelect": "player_select"} if args.career_prematch else
               {"UIMemberHeroPool": "moba_pool_header"} if args.hero_pool else
               {"UICalendar": "calendar_meeting"} if args.calendar_meeting else
+              {"UINextDay": "calendar_advance"} if args.calendar_advance else
+              {"UILoadingMatch": "match_loading"} if args.match_loading else
               {"UIMobaRecords": "match_records"} if args.match_records else
               {"UICompetitionDetail": "league_competition"} if args.league else
               {"UIMobaSimBattle": "moba_battle_overall"} if args.moba_battle_stars else
@@ -227,8 +232,8 @@ def main():
         if sha256(data).hexdigest() != row["sha256"].lower():
             raise ValueError(f"Unexpected original revision of {name}")
         source_text = data.decode("utf-8-sig").replace("\r\n", "\n")
-        if args.career_prematch:
-            # The original career prefabs mix two Unity UI assembly references.
+        if args.career_prematch or args.match_loading:
+            # Both sets of player rows mix Unity UI assemblies, including their layout groups.
             source_text = source_text.replace("f70555f144d8491a825f0804e09c671c", "f5f67c52d1564df4a8936ccd202a3bd8")
         if args.hero_pool:
             # The common picker already supplies the filter, grid and skill components.

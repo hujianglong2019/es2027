@@ -60,6 +60,13 @@ namespace ESportsClub.Club
         private LegacyOpeningHomeNav businessNav;
         private CanvasGroup draftInputLock;
         private Coroutine advancing, matchCoroutine;
+        private LegacyOpeningMatchLoading matchLoading;
+
+        private void CloseMatchLoading()
+        {
+            matchLoading?.Close();
+            matchLoading = null;
+        }
         private LegacyOpeningMobaMatchRunner matchRunner;
         private LegacyOpeningMobaMatchRun matchRun;
         private DateTime currentDate;
@@ -148,6 +155,7 @@ namespace ESportsClub.Club
 
         private void OnDisable()
         {
+            CloseMatchLoading();
             ClearPageHistory();
             HideAdvice();
             if (panelTutorial is { } sequence)
@@ -546,7 +554,14 @@ namespace ESportsClub.Club
         private IEnumerator RunMobaMatch(LegacyOpeningMobaMatchRun run, LegacyOpeningMobaMatchRunner runner,
             LegacyOpeningMobaMatchInput input)
         {
-            yield return null;
+            if (runner == WatchNativeMobaMatch && run.Draft.LiveTick == 0)
+                matchLoading = LegacyOpeningMatchLoading.Moba(transform.parent, funds.font, league, input);
+            do
+            {
+                yield return null;
+            } while (matchLoading != null && matchRun == run);
+            if (matchRun != run)
+                yield break;
             yield return run.Execute(runner, input);
             if (matchRun != run)
                 yield break;
@@ -574,6 +589,7 @@ namespace ESportsClub.Club
 
         private void ReleaseMatchRun(LegacyOpeningMobaMatchRun run)
         {
+            CloseMatchLoading();
             mobaSpectator?.Close();
             mobaSpectator = null;
             mobaPlayback = null;

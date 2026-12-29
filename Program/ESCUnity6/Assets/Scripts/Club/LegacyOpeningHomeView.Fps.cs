@@ -19,6 +19,12 @@ namespace ESportsClub.Club
 
         private void Update()
         {
+            if (matchLoading != null)
+            {
+                if (matchLoading.Advance(Time.unscaledDeltaTime))
+                    CloseMatchLoading();
+                return;
+            }
             fpsMapDraft?.Advance(Time.unscaledDeltaTime);
             fpsKnife?.Advance(Time.unscaledDeltaTime);
             fpsSpectator?.Advance(Time.unscaledDeltaTime);
@@ -165,10 +171,13 @@ namespace ESportsClub.Club
             if (fixture.IsCup)
                 league.CupSponsors.Lock(fixture);
             CloseFpsMapDraft();
+            matchLoading = LegacyOpeningMatchLoading.Fps(transform.parent, funds.font, league, fixture, seed);
         }
 
         private void CloseFpsKnifeRound()
         {
+            if (fpsKnife != null)
+                CloseMatchLoading();
             fpsKnife?.Dispose();
             fpsKnife = null;
         }

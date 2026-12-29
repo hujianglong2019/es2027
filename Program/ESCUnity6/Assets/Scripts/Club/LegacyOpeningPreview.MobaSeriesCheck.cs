@@ -142,6 +142,7 @@ namespace ESportsClub.Club
             if (phase == "MobaSkills")
                 foreach (var step in InspectParkedResearch(press, button, Capture, require)) yield return step;
             press("BtnPass");
+            foreach (var step in InspectManagerMatchLoading(fixture, false, Capture, require)) yield return step;
             limit = Time.realtimeSinceStartup + 40;
             while (button("Btn_Finish") == null && Time.realtimeSinceStartup < limit) yield return null;
             foreach (var step in Capture("Live")) yield return step;

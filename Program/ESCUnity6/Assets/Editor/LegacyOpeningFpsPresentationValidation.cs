@@ -471,6 +471,17 @@ namespace ESportsClub.Editor
                     Object.FindObjectsByType<AudioListener>(FindObjectsSortMode.None).Any(listener => listener.isActiveAndEnabled),
                     "The original knife audio must have a clip and an active listener.");
                 var liveKnife = ReadRegionalCup(home, "fpsKnife");
+                var loading = View("UILoadingMatch");
+                Require(loading != null, "The locked map must show both lineups before the first knife exchange.");
+                float introRemaining = (float)ReadRegionalCup(liveKnife, "remaining");
+                float introDeadline = Time.realtimeSinceStartup + 5;
+                while (loading != null && loading.gameObject.activeInHierarchy && Time.realtimeSinceStartup < introDeadline)
+                {
+                    Require(Mathf.Approximately((float)ReadRegionalCup(liveKnife, "remaining"), introRemaining),
+                        "The knife round cannot advance behind loading.");
+                    yield return null;
+                }
+                Require(loading == null || !loading.gameObject.activeInHierarchy, "Loading did not finish.");
                 AdvanceToSideChoice(liveKnife, knife);
                 yield return null;
                 var sidePanel = knife.Find("ChooseSidePanel");

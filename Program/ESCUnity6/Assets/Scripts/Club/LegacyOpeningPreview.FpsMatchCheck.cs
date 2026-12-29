@@ -10,6 +10,53 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningPreview
     {
+        private IEnumerable InspectManagerMatchLoading(LegacyOpeningLeague.PlayerFixture fixture, bool fps,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var screen = home.transform.parent.Find("UILoadingMatch");
+            require(screen != null && screen.gameObject.activeInHierarchy, "Missing original match loading panel.");
+            var board = screen.Find("GameBoard");
+            var slider = board.Find("progress").GetComponent<Slider>();
+            float first = Time.realtimeSinceStartup;
+            while (slider != null && slider.value < .8f && Time.realtimeSinceStartup - first < 5)
+                yield return null;
+            Canvas.ForceUpdateCanvases();
+            Text Read(string path) => board.Find(path).GetComponent<Text>();
+            require(slider != null && slider.value >= .8f && !slider.IsInteractable() &&
+                Read("txt_loading").text.Contains(LegacyTitleGameSettings.English ? "Loading" : "载入") &&
+                Read("txt_hintInfo").cachedTextGenerator.characterCountVisible > 0 &&
+                screen.Find("img_bg").GetComponent<Image>().raycastTarget,
+                "The loading tip and progress must be visible with input blocked.");
+            var rivals = league.GetMatchTeam(fixture.Team2Id);
+            var corners = new Vector3[4];
+            float right = float.NegativeInfinity;
+            var lineups = fps ? league.GetFpsLineups(fixture) : default;
+            for (int side = 1; side <= 2; side++)
+            {
+                var team = side == 1 ? league.PlayerTeam : rivals;
+                require(Read($"txt_team{side}").text == team.Name &&
+                    board.Find($"clubicon{side}").GetComponent<LegacyClubBadgeView>() != null,
+                    "Load the active clubs in player-first order.");
+                for (int i = 0; i < 5; i++)
+                {
+                    var player = (RectTransform)board.Find($"players_team{side}").GetChild(i);
+                    player.GetWorldCorners(corners);
+                    require(corners[0].x > right && corners[2].x > corners[0].x,
+                        "Both rows need five separate, left-to-right player portraits.");
+                    right = corners[2].x;
+                    var head = player.Find("Head");
+                    var name = head.Find("name").GetComponent<Text>();
+                    var identity = (fps ? side == 1 ? lineups.Player[i] : lineups.Opponent[i] : team.Members[i]).Draft.PlayerIdentity;
+                    require(name.text == (string.IsNullOrWhiteSpace(identity.Nickname) ? identity.Name : identity.Nickname) &&
+                        name.cachedTextGenerator.characterCountVisible > 0 && head.Find("head").GetComponent<Image>().sprite != null,
+                        $"Loading lineup mismatch for team {side}, slot {i}.");
+                }
+            }
+            foreach (var step in capture("Loading")) yield return step;
+            while (screen != null && screen.gameObject.activeInHierarchy && Time.realtimeSinceStartup - first < 5)
+                yield return null;
+            require(screen == null || !screen.gameObject.activeInHierarchy, "Loading must give input back to the match.");
+        }
         private IEnumerator InspectFpsMatch(Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
@@ -129,6 +176,7 @@ namespace ESportsClub.Club
             require(picked.HasValue, "Confirming a map must lock its order before entering the knife round.");
             press("Btn_StartMatch");
             yield return null;
+            foreach (var step in InspectManagerMatchLoading(fixture, true, Capture, require)) yield return step;
             var knife = transform.Find("FPS Knife Round");
             require(knife != null, "A locked map must go directly to the knife round.");
             yield return new WaitForSecondsRealtime(2.8f);
