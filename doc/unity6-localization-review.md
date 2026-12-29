@@ -2169,3 +2169,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L094　联赛赞助好感加成（12 月 30 日）
 
 原版每赛季金额后另加括号显示好感奖励。迁移版只标记加号，容易误以为每个赛季都有加成。中英文卡面均恢复[具体金额](unity6-league-quotes.md)，按实际币种显示。悬停保留只发一次的说明，续季款和成绩奖金继续各自列出。
+
+## L095　队员编辑（12 月 30 日）
+
+原版将昵称字段显示为 ID，内部的选手编号不能在这里更改。简中改为“昵称”，英文改为 Nickname，提交按钮用 Confirm。姓与名分栏保留，头像和选手分别标记。简英两档共八次[桌面流程](unity6-player-editor.md)已重测。
