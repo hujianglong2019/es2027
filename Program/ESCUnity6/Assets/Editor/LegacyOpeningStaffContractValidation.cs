@@ -235,7 +235,8 @@ namespace ESportsClub.Editor
                 InvokeRetirement(center, "OpenProfile", league, day, analyst.Staff.Id, false);
                 var scouting = canvas.GetComponentInChildren<LegacyOpeningObserverArea>();
                 Require(scouting != null && scouting.GetComponentsInChildren<LegacyOpeningObserverAreaRow>().Length ==
-                    analyst.Staff.ScoutingAreas.Count && scouting.GetComponentInParent<ScrollRect>().content == scouting.transform,
+                    analyst.Staff.ScoutingAreas.Count && scouting.GetComponentInParent<ScrollRect>().content.Find("area") == scouting.transform &&
+                    scouting.GetComponentInParent<ScrollRect>().content.Find("Original Staff Contract Summary").gameObject.activeInHierarchy,
                     "An analyst must show all assigned scouting leagues in the contract panel.");
                 SaleButton(canvas.transform, "Open Staff Dismissal Expense").onClick.Invoke();
                 long before = league.Balance;

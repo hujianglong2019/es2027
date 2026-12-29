@@ -53,6 +53,7 @@ namespace ESportsClub.Club
                 }
             }
             private readonly Dictionary<int, int[][]> attitudes = new();
+            private readonly Dictionary<int, string[]> preferences = new();
 
             internal Method(int id, LuaTable row, LuaTable responses)
             {
@@ -77,10 +78,24 @@ namespace ESportsClub.Club
                 responses.ForEach<int, LuaTable>((key, staff) =>
                 {
                     using (staff)
+                    {
                         attitudes.Add(key, Enumerable.Range(1, 3).Select(clause =>
                             Integers(staff, $"clause{clause}Satisfaction", "CfgStaffContractAttitude")).ToArray());
+                        preferences.Add(key, Enumerable.Range(1, 3).Select(clause =>
+                            staff.Get<string>($"clause{clause}Attitude")).ToArray());
+                    }
                 });
             }
+
+            internal string Preference(Staff candidate, int clause) =>
+                preferences[candidate.ContractAttitude][clause] switch
+                {
+                    "STRINGS.CONFIG.CONTRACT_TERMS_ATTITUDE.ATTITUDE2" => Localize("越高越好", "The higher the better"),
+                    "STRINGS.CONFIG.CONTRACT_TERMS_ATTITUDE.ATTITUDE3" => Localize("这个很重要", "This is important"),
+                    "STRINGS.CONFIG.CONTRACT_TERMS_ATTITUDE.ATTITUDE5" => Localize("我喜欢短一点的合同", "I prefer a shorter contract"),
+                    "STRINGS.CONFIG.CONTRACT_TERMS_ATTITUDE.ATTITUDE6" => Localize("我喜欢长一些的合同", "I prefer a longer contract"),
+                    _ => Localize("没有特殊偏好", "No preference")
+                };
 
             internal int Satisfaction(Staff candidate, int clause, int option) =>
                 attitudes[candidate.ContractAttitude][clause][option];
@@ -263,16 +278,35 @@ namespace ESportsClub.Club
             return Patience(staff, day) <= 0 ? Localize("谈判耐心已用尽。", "Negotiations have ended.") : "";
         }
 
-        private bool MeetsTeamClaims(Staff staff, Date day)
+        internal (string Caption, bool Met) StaffRequirement(int claim, Date day)
         {
-            int level = league.StaffLeagueLevel(day);
-            foreach (int requirement in staff.TeamClaims)
+            var (type, values) = config.ContractMarketRules.Claim(claim);
+            if (type != "LeagueIn")
+                return (Localize("未达到球队要求", "Club requirement not met"), false);
+            int level = int.Parse(values[0], CultureInfo.InvariantCulture);
+            string caption = level switch
             {
-                var (type, values) = config.ContractMarketRules.Claim(requirement);
-                if (type != "LeagueIn" || level < int.Parse(values[0], CultureInfo.InvariantCulture))
-                    return false;
-            }
-            return true;
+                2 => Localize("战队进入乙级联赛", "Reach Division 2"),
+                3 => Localize("战队进入甲级联赛", "Reach Division 1"),
+                4 => Localize("战队进入超级联赛", "Reach the Super League"),
+                _ => Localize($"战队达到联赛等级 {level}", $"Reach league level {level}")
+            };
+            return (caption, league.StaffLeagueLevel(day) >= level);
+        }
+
+        private bool MeetsTeamClaims(Staff staff, Date day) =>
+            staff.TeamClaims.All(claim => StaffRequirement(claim, day).Met);
+
+        // The original reveals a reaction only after the employee rejects that particular term.
+        // Derive previous selections from the saved offers and renewals instead of storing UI state.
+        internal int[] PreviousChoices(Staff staff, int clause, Date day)
+        {
+            int Choice(int salary, int seasons, int penalty) => clause == 0 ? salary : clause == 1 ? seasons : penalty;
+            var hires = offers.Where(o => o.staff == staff.Id && !o.accepted && o.Day <= day.Date)
+                .Select(o => (o.order, o.Day, Value: Choice(o.salary, o.seasons, o.penalty)));
+            var renewals = contractChanges.Where(c => c.staffId == staff.Id && !c.dismissed && !c.accepted && c.Day <= day.Date)
+                .Select(c => (c.order, c.Day, Value: Choice(c.salary, c.seasons, c.penalty)));
+            return hires.Concat(renewals).OrderBy(row => row.Day).ThenBy(row => row.order).Select(row => row.Value).ToArray();
         }
 
         internal bool TryOffer(Campaign report, int id, int salary, int seasons, int penalty, Date day)

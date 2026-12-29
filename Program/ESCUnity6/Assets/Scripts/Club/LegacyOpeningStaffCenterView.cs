@@ -43,6 +43,7 @@ namespace ESportsClub.Club
         private Dropdown[] terms;
         private LegacyManagerTutorialOverlay tutorial;
         private LegacyOpeningStaffEditView editor;
+        internal Action<bool> OfferVisibilityChanged { get; set; }
 
         internal bool IsOpen => root.gameObject.activeInHierarchy;
 
@@ -73,7 +74,8 @@ namespace ESportsClub.Club
 
         internal void OpenOffer(LegacyOpeningLeague state, DateTime date, Campaign from, int id)
         {
-            ShowOffer(state, date, from, id, false);
+            if (OpenCandidateProfile(state, date, from, id))
+                ShowOffer(state, date, from, id, false);
         }
 
         private void ShowOffer(LegacyOpeningLeague state, DateTime date, Campaign from, int id, bool renew)
@@ -89,10 +91,6 @@ namespace ESportsClub.Club
             var tr = contract.transform;
             ShowStaffHead(tr.Find("Player/head"), candidate);
             tr.Find("Player/contract/value").GetComponent<Text>().text = Localize("身价 ", "Value ") + Money(candidate.Value);
-            tr.Find("Player/contract").GetComponentsInChildren<Text>(true)
-                .Where(label => label.name is "salary" or "salaryUnitl").ToList().ForEach(label => label.text = "");
-            if (renew && league.StaffRecruitment.TermsFor(id, day) is { } current)
-                tr.Find("Player/contract/salaryUnitl").GetComponent<Text>().text = SalaryLine(current);
             ResetOfferResult();
             for (int clause = 0; clause < terms.Length; clause++)
             {
@@ -103,15 +101,15 @@ namespace ESportsClub.Club
                     long value = league.StaffRecruitment.Amount(candidate, index, option);
                     return index == 1 ? value + Localize(" 赛季", value == 1 ? " season" : " seasons") : Money(value);
                 }).ToList());
-                terms[clause].SetValueWithoutNotify(0);
             }
-            RefreshOffer();
+            ShowNegotiation();
         }
 
         internal void Close()
         {
             CancelTutorial();
             CloseTaskOverlays();
+            OfferVisibilityChanged?.Invoke(false);
             root.gameObject.SetActive(false);
             if (editor != null)
                 editor.gameObject.SetActive(false);
@@ -124,6 +122,7 @@ namespace ESportsClub.Club
         private void Activate(GameObject panel)
         {
             RefreshPanelCaptions(panel);
+            OfferVisibilityChanged?.Invoke(panel == contract);
             if (panel != center)
                 CancelTutorial();
             if (center != null)
@@ -133,14 +132,18 @@ namespace ESportsClub.Club
             if (contract != null)
                 contract.SetActive(contract == panel);
             if (staffProfile != null)
-                staffProfile.SetActive(staffProfile == panel);
+            {
+                // Keep the employee visible alongside the proposed terms, as in UIContractStaff.
+                staffProfile.SetActive(staffProfile == panel || panel == contract);
+                profileControls.interactable = panel == staffProfile;
+            }
             panel.transform.SetAsLastSibling();
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);
             panel.SetActive(true);
             Canvas.ForceUpdateCanvases();
             var view = (RectTransform)panel.transform;
-            bool mainPage = panel == center || panel == recruitment;
+            bool mainPage = panel == center || panel == recruitment || panel == contract;
             float scale = Mathf.Clamp(Mathf.Min(root.rect.width / (mainPage ? 1271 : 1120), root.rect.height / 895), 0.1f, 1f);
             view.localScale = new Vector3(scale, scale, 1);
             if (mainPage) view.anchoredPosition = new Vector2(-76, -8) * scale;
@@ -488,13 +491,19 @@ namespace ESportsClub.Club
             terms[0].name = "Staff Contract Salary";
             terms[1].name = "Staff Contract Duration";
             terms[2].name = "Staff Contract Penalty";
+            BindNegotiation(panel.transform);
             offer = Bind(panel.transform, "BtnOffer", "Submit Staff Contract", SubmitOffer);
             Bind(panel.transform, "BtnCancel", "Close Staff Contract", CloseOffer);
             Bind(panel.transform, "ResultPanel/AgreePanel/Button", "Acknowledge Staff Signing", CloseOffer);
             Bind(panel.transform, "ResultPanel/RefusePanel/Button", "Acknowledge Staff Offer Refusal", () =>
             {
                 ResetOfferResult();
-                RefreshOffer();
+                if (league.StaffRecruitment.Patience(candidate, day) <= 0)
+                {
+                    CloseOffer();
+                    return;
+                }
+                ShowNegotiation();
             });
             return panel;
         }
@@ -510,7 +519,7 @@ namespace ESportsClub.Club
         {
             string block = renewing ? league.StaffRecruitment.RenewalBlock(candidate.Id, day) :
                 league.StaffRecruitment.SignBlock(report, candidate.Id, day);
-            contract.transform.Find("Warning").GetComponent<Text>().text = block;
+            ShowNegotiationResponse(block);
             offer.interactable = block.Length == 0;
             foreach (var choice in terms)
                 choice.interactable = offer.interactable;
@@ -523,6 +532,8 @@ namespace ESportsClub.Club
             bool signed = renewing
                 ? league.StaffRecruitment.TryRenew(candidate.Id, terms[0].value, terms[1].value, terms[2].value, day)
                 : league.StaffRecruitment.TryOffer(report, candidate.Id, terms[0].value, terms[1].value, terms[2].value, day);
+            foreach (var choice in terms)
+                choice.interactable = false;
             var result = contract.transform.Find(signed ? "ResultPanel/AgreePanel" : "ResultPanel/RefusePanel");
             result.parent.gameObject.SetActive(true);
             result.gameObject.SetActive(true);
@@ -550,10 +561,9 @@ namespace ESportsClub.Club
             var flag = head.Find("nation")?.GetComponent<Image>();
             if (flag != null)
                 LegacyRosterPortraits.ShowNationFlag(flag, staff.Nation);
-            var mask = (RectTransform)(head.Find("overall/starMask") ?? head.Find("Overall/starMask"));
-            if (mask != null && mask.parent is RectTransform track)
-                mask.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,
-                    track.sizeDelta.x * Mathf.Clamp01(staff.Abilities.DefaultIfEmpty(0).Average() / 100f));
+            var stars = head.Find("overall") ?? head.Find("Overall");
+            if (stars != null)
+                LegacyOpeningScoutSearchView.Stars(stars, staff.Abilities.DefaultIfEmpty(0).Average());
         }
 
         private static string Money(long amount) => LegacyTitleGameSettings.FormatMoney(amount);

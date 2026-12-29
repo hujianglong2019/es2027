@@ -66,6 +66,8 @@ namespace ESportsClub.Club
         private Predicate<LegacyOpeningLeague.PlayerFixture> isFixtureFinished;
         private Text continueLabel;
         private string continueText;
+        private Image continueBackground;
+        private Color normalContinueColor;
         private Action refreshHomeCaptions;
         private string ContinueCaption => LegacyTitleGameSettings.Localize(continueText, "Continue");
         private static string DraftCaption => LegacyTitleGameSettings.Localize("返回选禁", "Back to draft");
@@ -123,6 +125,8 @@ namespace ESportsClub.Club
         {
             continueLabel = continueButton.GetComponentInChildren<Text>(true);
             continueText = continueLabel.text;
+            continueBackground = continueButton.transform.Find("bg").GetComponent<Image>();
+            normalContinueColor = continueBackground.color;
             refreshHomeCaptions = LegacyTitleGameSettings.BindCaptions(gameObject);
             ReserveCounterSpace(funds, 49);
             ReserveCounterSpace(cupPoints, 73);
@@ -623,7 +627,6 @@ namespace ESportsClub.Club
             UpdateUnread();
             continueButton.gameObject.SetActive(true);
             continueButton.interactable = true;
-            continueLabel.text = ContinueCaption;
             CheckpointChanged?.Invoke(currentDate);
             return true;
         }
@@ -765,7 +768,16 @@ namespace ESportsClub.Club
             date.text = LegacyTitleGameSettings.FormatDate(currentDate);
             weekday.text = LegacyTitleGameSettings.English ? currentDate.ToString("ddd", CultureInfo.InvariantCulture) :
                 weekdayLabels[(int)currentDate.DayOfWeek];
-            if (DraftAtHome)
+            RefreshContinueAction();
+        }
+
+        private void RefreshContinueAction()
+        {
+            bool pending = league.MandatoryClubMailPending;
+            continueBackground.color = pending ? new Color32(183, 35, 62, 134) : normalContinueColor;
+            if (pending)
+                continueLabel.text = LegacyTitleGameSettings.Localize("必须回复", "Must respond");
+            else if (DraftAtHome)
                 continueLabel.text = DraftCaption;
             else if (currentDate < league.GetCalendarEndDate(currentDate))
                 continueLabel.text = ContinueCaption;
@@ -886,6 +898,7 @@ namespace ESportsClub.Club
                 mailbox.TrainingResultRequested += OpenTrainingResult;
                 mailbox.StaffRecruitmentChanged += OnClubMailSettlement;
                 mailbox.StaffCandidateRequested += OpenStaffCandidateContract;
+            mailbox.StaffCandidateDetailsRequested += OpenStaffCandidateDetails;
                 mailbox.StaffContractProfileRequested += OpenStaffContractProfile;
                 mailbox.MemberEventChanged += OnClubMailSettlement;
                 mailbox.RetirementMailChanged += OnClubMailSettlement;
@@ -1867,6 +1880,7 @@ namespace ESportsClub.Club
 
         private void UpdateUnread()
         {
+            RefreshContinueAction();
             email.SetUnreadCount(league.UnreadMailCount);
             RefreshSponsorCount();
             RefreshAppearanceDialogue();

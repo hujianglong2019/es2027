@@ -76,9 +76,6 @@ namespace ESportsClub.Club
 
         internal Staff ContractStaff(int id) => Tenures().FirstOrDefault(item => item.Staff.Id == id).Staff;
 
-        internal Staff.Appointment ProfileTerms(int id, Date day) =>
-            TermsFor(id, day) ?? Tenures().Last(item => item.Staff.Id == id);
-
         internal IEnumerable<Staff.Appointment> AppointmentsOn(Role role, Date day, bool beforeDismissal = false,
             bool beforeRetirement = false) =>
             Tenures().Where(item => RoleFor(item.Staff.Id) == role)

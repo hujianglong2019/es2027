@@ -338,17 +338,24 @@ namespace ESportsClub.Editor
                     "Only the replied coach mail should close, leaving the independent analyst result pending.");
                 typeof(LegacyOpeningHomeView).GetMethod("OpenMobaResearch", Internal, null, Type.EmptyTypes, null)
                     .Invoke(home, null);
-                var firstCoach = SaleButton(home, "MOBA Research Coach 0");
-                var secondCoach = SaleButton(home, "MOBA Research Coach 1");
+                SaleButton(home, "New Original Research").onClick.Invoke();
+                SaleButton(home, "Original Research Application Player 0").onClick.Invoke();
+                SaleButton(home, "Choose Research Subject").onClick.Invoke();
+                SaleButton(home, "Research Hero 0").onClick.Invoke();
+                SaleButton(home, "Close Research Heroes").onClick.Invoke();
+                SaleButton(home, "Research Category 0").onClick.Invoke();
+                var firstCoach = SaleButton(home, "Research Guide 0");
+                var secondCoach = SaleButton(home, "Research Guide 1");
                 firstCoach.onClick.Invoke();
                 secondCoach.onClick.Invoke();
-                SaleButton(home, "Research Outcomes Tab").onClick.Invoke();
-                Require(!secondCoach.gameObject.activeInHierarchy, "The project history hides coach selection.");
-                SaleButton(home, "Research New Project Tab").onClick.Invoke();
+                SaleButton(home, "Research Mastery 2").onClick.Invoke();
                 Require(!firstCoach.transform.Find("Select").gameObject.activeSelf &&
                     secondCoach.transform.Find("Select").gameObject.activeInHierarchy &&
-                    home.GetComponentsInChildren<Text>().Single(label => label.name == "Research Cost And Duration")
-                        .text.EndsWith(coaches[1].Staff.Name), "Only the new coach stays selected on returning to research.");
+                    secondCoach.transform.Find("Head/Name").GetComponent<Text>().text == coaches[1].Staff.Name &&
+                    home.GetComponentsInChildren<Text>().Any(label => label.name == "Content" && label.text.Contains(coaches[1].Staff.Name)),
+                    "The new coach stays selected in the application and its summary when mastery changes.");
+                SaleButton(home, "Original Research Application Cancel").onClick.Invoke();
+                Require(!secondCoach.gameObject.activeInHierarchy, "Returning to skill history hides coach selection.");
                 SaleButton(home, "Close MOBA Research").onClick.Invoke();
                 var training = RetireProperty(league, "Training");
                 var plans = ((IEnumerable)InvokeRetirement(training, "PlansOn", delivery)).Cast<object>().ToArray();

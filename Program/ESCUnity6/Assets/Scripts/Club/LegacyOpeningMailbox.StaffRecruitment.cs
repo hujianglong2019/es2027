@@ -22,6 +22,7 @@ namespace ESportsClub.Club
         private Button finishStaffRecruitment;
         private Campaign shownStaffRecruitment;
         internal event Action<Campaign, int> StaffCandidateRequested;
+        internal event Action<Campaign, int> StaffCandidateDetailsRequested;
         internal event Action StaffRecruitmentChanged;
 
         private void RefreshStaffRecruitmentGroups()
@@ -118,8 +119,8 @@ namespace ESportsClub.Club
         private void BindStaffCandidates(Campaign campaign)
         {
             refreshRecruitmentDialog();
-            recruitmentIntro.text = Localize("经过许久的招聘，我们获得了以下一些职员的信息，请挑选适合的职员进行进一步谈判",
-                "After recruiting, we've found the following potential staff. Please select those you find fit to negotiate a Contract.");
+            recruitmentIntro.text = Localize("点击头像查看候选人的能力与专长。选择“招聘”可协商合同，结束招聘后将无法继续报价。",
+                "Select a portrait to review skills. Choose Recruit to negotiate. Ending recruitment closes all remaining offers.");
             recruitmentPrompt.text = Localize("确定结束这次招聘吗？", "End this recruitment campaign?");
             for (int index = staffRecruitmentRows.childCount - 1; index >= 0; index--)
             {
@@ -147,7 +148,7 @@ namespace ESportsClub.Club
                 sign.GetComponentInChildren<Text>(true).text = hired ? Localize("已招聘", "Recruited") : Localize("招聘", "Recruit");
                 sign.interactable = !hired && !campaign.finished;
                 LegacyOpeningCareerMenu.Bind(row, "Details", "Inspect Staff Candidate",
-                    () => StaffCandidateRequested?.Invoke(campaign, id));
+                    () => StaffCandidateDetailsRequested?.Invoke(campaign, id));
                 row.Find("Finished").gameObject.SetActive(campaign.finished);
                 row.gameObject.SetActive(true);
             }

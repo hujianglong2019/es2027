@@ -174,11 +174,12 @@ namespace ESportsClub.Club
             foreach (string path in new[] { "bg/bgStar", "starMask/star" })
             {
                 var star = (RectTransform)strip.Find(path);
-                for (int i = 1; i < 5; i++)
+                for (int i = star.parent.childCount; i < 5; i++)
                     Object.Instantiate(star, star.parent, false).anchoredPosition += Vector2.right * (i * star.sizeDelta.x);
             }
             var mask = (RectTransform)strip.Find("starMask");
-            mask.sizeDelta = new Vector2(mask.sizeDelta.x * Mathf.Clamp01(rating / 100), mask.sizeDelta.y);
+            float width = 5 * ((RectTransform)mask.Find("star")).sizeDelta.x;
+            mask.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width * Mathf.Clamp01(rating / 100));
         }
 
         private static void Fit(Text label)

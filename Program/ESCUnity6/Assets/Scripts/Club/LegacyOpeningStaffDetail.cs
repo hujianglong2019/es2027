@@ -83,10 +83,13 @@ namespace ESportsClub.Club
         }
 
         internal void Show(LegacyOpeningStaff.Appointment appointment, DateTime date, bool isCoach, bool isFps,
-            DateTime? birthDate = null, LegacyCreateClubConfig config = null)
+            DateTime? birthDate = null, LegacyCreateClubConfig config = null) =>
+            ShowPerson(appointment.Staff, appointment, date, isCoach, isFps, birthDate, config);
+
+        internal void ShowPerson(LegacyOpeningStaff staff, LegacyOpeningStaff.Appointment? terms, DateTime date,
+            bool isCoach, bool isFps, DateTime? birthDate, LegacyCreateClubConfig config)
         {
             var view = isCoach ? coach : observer;
-            var staff = appointment.Staff;
             if (staff.Abilities.Count != view.abilityValues.Length || staff.Abilities.Count != view.abilitySliders.Length)
                 throw new InvalidOperationException($"Staff {staff.Id} does not match the detail panel's ability slots.");
 
@@ -110,9 +113,9 @@ namespace ESportsClub.Club
             LegacyRosterPortraits.ShowNationFlag(view.flag, staff.Nation);
 
             view.value.text = LegacyTitleGameSettings.Localize(valueLabel, "Value") + " " + LegacyTitleGameSettings.FormatMoney(staff.Value);
-            view.salary.text = string.Format(CultureInfo.InvariantCulture, LegacyTitleGameSettings.Localize(salaryFormat, "{0} per month\nExpires {1}"),
-                LegacyTitleGameSettings.FormatMoney(appointment.MonthlySalary), LegacyTitleGameSettings.FormatDate(appointment.EndDate));
-            view.expiringSoon.SetActive((appointment.EndDate - date).Days <= 90);
+            view.salary.text = terms is { } appointment ? string.Format(CultureInfo.InvariantCulture, LegacyTitleGameSettings.Localize(salaryFormat, "{0} per month\nExpires {1}"),
+                LegacyTitleGameSettings.FormatMoney(appointment.MonthlySalary), LegacyTitleGameSettings.FormatDate(appointment.EndDate)) : "";
+            view.expiringSoon.SetActive(terms.HasValue && (terms.Value.EndDate - date).Days <= 90);
 
             float rating = staff.Abilities.Average();
             view.rating.Show(rating, rating);

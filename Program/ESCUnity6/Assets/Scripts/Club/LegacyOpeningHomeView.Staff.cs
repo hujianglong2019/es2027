@@ -1,3 +1,4 @@
+using UnityEngine;
 using Campaign = ESportsClub.Club.LegacyOpeningStaffRecruitment.Campaign;
 
 namespace ESportsClub.Club
@@ -5,6 +6,8 @@ namespace ESportsClub.Club
     public sealed partial class LegacyOpeningHomeView
     {
         private LegacyOpeningStaffCenterView staffCenter;
+        private CanvasGroup staffOfferMailbox;
+        private float mailboxOpacity;
 
         private LegacyOpeningStaffCenterView GetStaffCenter() => staffCenter ??=
             new LegacyOpeningStaffCenterView(transform, funds.font, () =>
@@ -13,6 +16,20 @@ namespace ESportsClub.Club
                 mailbox?.RefreshStaffCandidates();
             }, OpenScouting)
             {
+                OfferVisibilityChanged = visible =>
+                {
+                    if (visible && staffOfferMailbox == null && mailbox != null && mailbox.gameObject.activeInHierarchy)
+                    {
+                        staffOfferMailbox = mailbox.GetComponent<CanvasGroup>() ?? mailbox.gameObject.AddComponent<CanvasGroup>();
+                        mailboxOpacity = staffOfferMailbox.alpha;
+                        staffOfferMailbox.alpha = 0;
+                    }
+                    else if (!visible && staffOfferMailbox != null)
+                    {
+                        staffOfferMailbox.alpha = mailboxOpacity;
+                        staffOfferMailbox = null;
+                    }
+                },
                 InvestigationRequested = (analyst, id) =>
                 {
                     if (advancing != null || DraftOpen || recruitment?.IsOpen == true)
@@ -41,6 +58,12 @@ namespace ESportsClub.Club
                 mailbox.gameObject.SetActive(false);
             email.SetSelected(false);
             GetStaffCenter().Show(league, currentDate);
+        }
+
+        private void OpenStaffCandidateDetails(Campaign recruitment, int staffId)
+        {
+            if (advancing == null && !DraftOpen)
+                GetStaffCenter().OpenCandidateProfile(league, currentDate, recruitment, staffId);
         }
 
         private void OpenStaffCandidateContract(Campaign recruitment, int staffId)

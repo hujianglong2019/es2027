@@ -1,4 +1,6 @@
 using System;
+using System.Linq;
+using Campaign = ESportsClub.Club.LegacyOpeningStaffRecruitment.Campaign;
 using UnityEngine;
 using static ESportsClub.Club.LegacyTitleGameSettings;
 using UnityEngine.UI;
@@ -30,7 +32,23 @@ namespace ESportsClub.Club
             day = date.Date;
             if (league.StaffRecruitment.ContractStaff(id) is not { } person)
                 return;
-            profileStaffId = id;
+            ShowProfile(person, fromCenter);
+        }
+
+        internal bool OpenCandidateProfile(LegacyOpeningLeague state, DateTime date, Campaign campaign, int id)
+        {
+            var model = state.StaffRecruitment;
+            if (!model.Visible(date).Contains(campaign) || !campaign.candidates.Contains(id))
+                return false;
+            league = state;
+            day = date.Date;
+            ShowProfile(model.TermsFor(id, day)?.Staff ?? model.Candidate(id), false);
+            return true;
+        }
+
+        private void ShowProfile(Staff person, bool fromCenter)
+        {
+            profileStaffId = person.Id;
             profileFromCenter = fromCenter;
             staffProfile ??= CreateProfile();
             Activate(staffProfile);
@@ -65,6 +83,11 @@ namespace ESportsClub.Club
                 view.anchoredPosition = new Vector2(264, -457);
                 scroll.scrollSensitivity = 36;
                 var content = scroll.content;
+                foreach (var toggle in content.GetComponentsInChildren<LegacyRosterFoldout>(true))
+                {
+                    if (toggle.transform.Find("Title/Button/Image (1)") is RectTransform arrow)
+                        arrow.anchoredPosition = new Vector2(194, arrow.anchoredPosition.y);
+                }
                 var person = content.Find("person");
                 person.name = "Original Staff Profile Header";
                 person.Find("editBtn").name = "Edit Profile Staff";
@@ -98,13 +121,15 @@ namespace ESportsClub.Club
             var config = league.IdentityEditConfig;
             staffDetail.SetClub(league.PlayerClub, config.Colors);
             staffDetail.SetEditVisible(current.HasValue);
-            staffDetail.Show(model.ProfileTerms(person.Id, day), day, coach, league.GameType == LegacyOpeningConfig.Game.FPS,
+            staffDetail.ShowPerson(person, current, day, coach, league.GameType == LegacyOpeningConfig.Game.FPS,
                 model.BirthDateOn(person, day), config);
             var scroll = staffDetail.transform.Find(coach ? "Coach" : "Observer").GetComponent<ScrollRect>();
             if (!coach)
             {
+                scroll.content.Find("select").gameObject.SetActive(current.HasValue);
                 staffDetail.SelectObserverTab(false);
-                ShowAnalystTasks(current.HasValue);
+                if (current.HasValue)
+                    ShowAnalystTasks(true);
             }
             scroll.content.Find("abilitiesandstates/Title").GetComponent<Text>().text = coach
                 ? Localize("训练能力", "Training ability") : Localize("考察能力", "Scouting ability");

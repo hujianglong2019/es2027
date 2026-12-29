@@ -24,11 +24,140 @@ namespace ESportsClub.Club
                         field.cachedTextGenerator.characterCountVisible >= debit.Length,
                     $"The quoted fee and total must both render in full: {debit}");
         }
+        private IEnumerable InspectStaffCandidates(string phase, Role role, DateTime day, Action<string> press,
+            Func<string, Button> button, Func<string, string> snapshot, Action<bool, string> require)
+        {
+            IEnumerable Capture(string stage)
+            {
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                foreach (var step in WaitForScreen(snapshot(phase + stage))) yield return step;
+            }
+            var model = league.StaffRecruitment;
+            var campaign = model.Visible(day).Single();
+            int[] pool = campaign.candidates;
+            require(pool.Length == 2 && !campaign.finished, "Two staff candidates after the two-day search.");
+            long funds = league.Balance;
+            if (button("Close Mailbox") == null)
+            {
+                var nav = home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(item => item.name == "email");
+                ClickStandalone(nav.GetComponentInChildren<Button>());
+                yield return null;
+            }
+            foreach (var step in Capture("Inbox")) yield return step;
+            // Mail rows are reparented to their date group. The owning template may be hidden.
+            var letter = home.GetComponentsInChildren<LegacyOpeningMailGroup>(true).Single(g =>
+                g.name == (role == Role.Coach ? "Coach Recruitment Mail" : "Staff Recruitment Mail") &&
+                g.Row != null && g.Row.gameObject.activeInHierarchy);
+            ScrollTo(letter.Row);
+            yield return null;
+            ClickStandalone(letter.Row.GetComponent<Button>());
+            foreach (var step in Capture("Mail")) yield return step;
+            Button Row(int index, string key) => home.GetComponentsInChildren<Button>().Where(t => t.name == key).ElementAt(index);
+            var advance = home.transform.Find("Btn_Next").GetComponent<Button>();
+            string pending = LegacyTitleGameSettings.Localize("必须回复", "Must respond");
+            require(advance.GetComponentInChildren<Text>().text == pending, "Show the pending reply on the calendar button.");
+            press("Close Mailbox");
+            yield return null;
+            ClickStandalone(advance);
+            foreach (var step in Capture("Required")) yield return step;
+            require(home.CurrentDate == day && button("Finish Staff Recruitment") != null,
+                "Trying to advance must reopen the mandatory recruitment without changing the day.");
+            var stars = Row(0, "Open Staff Candidate Contract").transform.parent.Find("Icon/Overall/starMask");
+            require(stars.childCount == 5 && ((RectTransform)stars).rect.width > 0, "Use all five original star segments.");
+            foreach (int i in new[] { 0, 1 })
+            {
+                var inspect = Row(i, "Inspect Staff Candidate");
+                ClickStandalone(inspect);
+                foreach (var step in Capture("Candidate" + i)) yield return step;
+                var head = home.GetComponentsInChildren<Transform>().Single(t => t.name == "Original Staff Profile Header");
+                require(head.Find("name/name").GetComponent<Text>().text == model.Candidate(pool[i]).Name &&
+                    button("Submit Staff Contract") == null && button("Edit Profile Staff") == null &&
+                    button("Open Staff Renewal Offer") == null && button("Open Staff Dismissal Expense") == null &&
+                    button("Staff Analyst Tasks") == null, "Inspect must show the selected applicant without an incumbent's actions.");
+                press("Close Staff Contract Profile");
+                yield return null;
+            }
+            int index = Enumerable.Range(0, pool.Length).Where(i => model.SignBlock(campaign, pool[i], day).Length == 0)
+                .OrderByDescending(i => model.Candidate(pool[i]).Patience).First();
+            int id = pool[index];
+            var staff = model.Candidate(id);
+            ClickStandalone(Row(index, "Open Staff Candidate Contract"));
+            foreach (var step in Capture("Offer")) yield return step;
+            var form = button("Submit Staff Contract").transform.parent;
+            var mailbox = home.GetComponentInChildren<LegacyOpeningMailbox>();
+            require(mailbox.GetComponent<CanvasGroup>().alpha == 0, "The mail must not show through the contract.");
+            require(button("Submit Staff Contract").IsInteractable() &&
+                !form.Find("Player/contract/clubicon").gameObject.activeInHierarchy, "Vacant position accepts a free staff offer.");
+            var terms = new[] { "Staff Contract Salary", "Staff Contract Duration", "Staff Contract Penalty" }
+                .Select(key => form.GetComponentsInChildren<Dropdown>().Single(t => t.name == key)).ToArray();
+            void Choose(bool positive)
+            {
+                for (int i = 0; i < terms.Length; i++)
+                {
+                    int clause = i;
+                    var byScore = Enumerable.Range(0, terms[i].options.Count)
+                        .OrderBy(n => model.City.Satisfaction(staff, clause, n));
+                    terms[i].value = positive ? byScore.Last() : byScore.First();
+                }
+            }
+            if (staff.Patience > 1)
+            {
+                Choose(false);
+                press("Submit Staff Contract");
+                foreach (var step in Capture("Refused")) yield return step;
+                press("Acknowledge Staff Offer Refusal");
+                foreach (var step in Capture("Reaction")) yield return step;
+                require(model.Patience(staff, day) == staff.Patience - 1 && league.Balance == funds &&
+                    terms.All(t => t.transform.Find("Image (1)").gameObject.activeInHierarchy),
+                    "Only the rejected terms reveal reactions and consume one point of patience.");
+                var restored = recoverySave.Load().Restore().League.StaffRecruitment;
+                require(restored.PreviousChoices(restored.Candidate(id), 0, day).SequenceEqual(new[] { terms[0].value }),
+                    "Remember previously rejected terms after reload.");
+                press("Close Staff Contract");
+                yield return null;
+                ClickStandalone(Row(index, "Open Staff Candidate Contract"));
+                yield return null;
+                require(terms.All(t => t.transform.Find("Image (1)").gameObject.activeInHierarchy),
+                    "Reopening restores the previous offer.");
+            }
+            Choose(true);
+            foreach (var step in Capture("Revised")) yield return step;
+            require(terms.All(t => !t.transform.Find("Image (1)").gameObject.activeInHierarchy),
+                "Do not reveal reactions to untried terms.");
+            press("Submit Staff Contract");
+            foreach (var step in Capture("Accepted")) yield return step;
+            press("Acknowledge Staff Signing");
+            foreach (var step in Capture("Signed")) yield return step;
+            require(mailbox.GetComponent<CanvasGroup>().alpha > 0 && model.IsHired(id, day) &&
+                !Row(index, "Open Staff Candidate Contract").IsInteractable() &&
+                league.Balance == funds, "Acknowledge a single new appointment without a duplicate fee.");
+            ClickStandalone(Row(index, "Inspect Staff Candidate"));
+            foreach (var step in Capture("Incumbent")) yield return step;
+            require(button("Open Staff Renewal Offer") != null && button("Edit Profile Staff") != null,
+                "A signed employee's profile must have their contract actions.");
+            press("Close Staff Contract Profile");
+            yield return null;
+            press("Finish Staff Recruitment");
+            foreach (var step in Capture("End")) yield return step;
+            press("Cancel Finish Staff Recruitment");
+            yield return null;
+            require(!campaign.finished, "Keep the results open when the user cancels.");
+            press("Finish Staff Recruitment");
+            yield return null;
+            press("Confirm Finish Staff Recruitment");
+            foreach (var step in Capture("Finished")) yield return step;
+            var reload = recoverySave.Load().Restore().League;
+            require(advance.GetComponentInChildren<Text>().text != pending &&
+                campaign.finished && reload.StaffRecruitment.IsHired(id, day) && !reload.StaffRecruitment.HasPending &&
+                reload.Balance == funds, "A replied mail, appointment and funds must survive reload.");
+        }
 
         private IEnumerator InspectStaffCenter(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
-            var game = phase == "FpsStaff" ? LegacyOpeningConfig.Game.FPS : LegacyOpeningConfig.Game.MOBA;
+            bool hiring = phase is "MobaHire" or "FpsHire";
+            var game = phase is "FpsStaff" or "FpsHire" ? LegacyOpeningConfig.Game.FPS : LegacyOpeningConfig.Game.MOBA;
             var config = LegacyOpeningConfig.Load("CHN", game, 2, LegacyOpeningConfig.Finance.Normal);
             var club = new LegacyOpeningLeague.ClubIdentity("Season Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
             var source = new LegacyOpeningLeague(config, club, 17729, 38467);
@@ -37,6 +166,17 @@ namespace ESportsClub.Club
             source.ManagerTutorial.SetEnabled(false);
             source.ConfirmTeam();
             var day = source.OpeningDate;
+            Role vacancy = game == LegacyOpeningConfig.Game.MOBA ? Role.Coach : Role.Observer;
+            if (hiring)
+            {
+                var employee = source.StaffOn(vacancy, day).Single();
+                var hiringModel = source.StaffRecruitment;
+                var method = hiringModel.Methods.Single(m => m.Role == vacancy && m.Icon == "icon_city");
+                require(hiringModel.TryDismiss(employee.Staff.Id, day) && hiringModel.TryStartMethod(method, day),
+                    "Create a vacancy and post a city advertisement.");
+                day = day.AddDays(method.Days);
+                hiringModel.AdvanceThrough(day);
+            }
             var checkpoint = source.CaptureCheckpoint(day);
             checkpoint.staffRecruitment.identities = null; // Pre-editor checkpoint.
             string path = Path.Combine(Application.persistentDataPath, $"legacy-opening.{Guid.NewGuid():N}.json");
@@ -51,6 +191,12 @@ namespace ESportsClub.Club
             yield return null;
             while (loadingProfile) yield return null;
             require(home != null && league?.GameType == game && home.CurrentDate == day, "Load an opening staff roster.");
+            if (hiring)
+            {
+                foreach (var step in InspectStaffCandidates(phase, vacancy, day, press, button, snapshot, require))
+                    yield return step;
+                yield break;
+            }
             if (button("Close Mailbox") != null) press("Close Mailbox");
             yield return null;
 
@@ -142,7 +288,28 @@ namespace ESportsClub.Club
                     "Dismissal preview must not change funds or employment.");
                 press("Open Staff Renewal Offer");
                 foreach (var step in Capture(prefix + "Renewal")) yield return step;
-                press("Close Staff Contract");
+                var negotiation = button("Submit Staff Contract").transform.parent;
+                var controls = negotiation.Find("Player/contract");
+                require(detail.gameObject.activeInHierarchy && !button("Submit Staff Contract").IsInteractable() &&
+                    controls.Find("clubicon/clubName").GetComponent<Text>().text == league.PlayerClub.Name &&
+                    controls.Find("salaryUnitl").GetComponent<Text>().cachedTextGenerator.lineCount >= 2 &&
+                    negotiation.Find("Player/attitude/communicate/msg").GetComponent<Text>().text == model.RenewalBlock(terms.Staff.Id, day) &&
+                    negotiation.Find("Player/chance/Position").Cast<Transform>().Count(t => t.gameObject.activeInHierarchy) == terms.Staff.Patience,
+                    "Early renewal must show the blocker, club, salary, expiry and employee patience.");
+                var claims = negotiation.Find("PlayerRequire/Mask");
+                require(claims.Cast<Transform>().Count(t => t.gameObject.activeInHierarchy) == terms.Staff.TeamClaims.Count &&
+                    !negotiation.GetComponentsInChildren<Text>().Any(t => t.text.Contains("main force")),
+                    "Use employee requirements and preferences, not template captions.");
+                press("Toggle Staff Requirements");
+                yield return null;
+                require(!claims.gameObject.activeInHierarchy, "Collapse negotiation requirements.");
+                press("Toggle Staff Requirements");
+                yield return null;
+                press("Explain Staff Contract");
+                foreach (var step in Capture(prefix + "Terms")) yield return step;
+                require(claims.gameObject.activeInHierarchy && negotiation.Find("Warning").GetComponent<Text>().cachedTextGenerator.characterCountVisible > 0,
+                    "Reopen negotiation requirements and display the patience rules.");
+                press(coach ? "Close Staff Contract" : "Close Staff Offer Window");
                 yield return null;
                 if (coach)
                 {
