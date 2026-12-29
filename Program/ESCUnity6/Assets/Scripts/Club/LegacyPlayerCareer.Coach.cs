@@ -91,7 +91,8 @@ namespace ESportsClub.Club
             get
             {
                 var coach = current.calendar.coach;
-                if (!CanVisitEveningCoach || coach.relationLevel < 1 || coach.relationLevel <= coach.notifiedLevel || coach.relationValue < 100)
+                int notified = Math.Max(coach.notifiedLevel, current.imported?.coachInviteThrough ?? 0);
+                if (!CanVisitEveningCoach || coach.relationLevel < 1 || coach.relationLevel <= notified || coach.relationValue < 100)
                     return null;
                 // The shipped level-two branch references Lu Ming's Netbar appointment, not a coach meeting.
                 int level = Mathf.Min(6, coach.relationLevel);

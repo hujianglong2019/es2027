@@ -17,7 +17,7 @@ namespace ESportsClub.Club
             public ImportedFood[] foods;
             public int[] trainingGoods, commonKnowledge;
             public bool hasLadderScore;
-            public int ladderScore, claimedGoals;
+            public int ladderScore, claimedGoals, coachInviteThrough;
             public ImportedMember[] members;
             // Older imported slots left the player list empty to use the original role.
             // A custom list can legitimately be empty after the last skill was forgotten.
@@ -90,8 +90,7 @@ namespace ESportsClub.Club
                 !player.ArrayOf("_characterAbility", 5).Select(Number).SequenceEqual(new int[5]) ||
                 player.List("EMCareerRole+_buffs", 128).Length != 0 ||
                 game.List("_npcAppointmentWait", 256).Length != 0 ||
-                game.Pairs("_npcAppointments", 256).Any(entry => entry.Integer("value") != 0) ||
-                !game.ArrayOf("_teamInstruction", 10).Select(Number).SequenceEqual(DefaultTactics.Take(9)))
+                !ReadTeamInstructions(game, ref next))
                 return false;
 
             var role = Original.roles[next.position];
@@ -143,6 +142,23 @@ namespace ESportsClub.Club
                 relation.level = entry.Integer("value");
                 relations[id] = relation;
             }
+            // The coach is stored separately by the Unity 6 calendar, including rewards.
+            if (relations.Remove(16, out var coach))
+            {
+                next.calendar.coach.relationLevel = coach.level;
+                next.calendar.coach.relationValue = coach.points;
+            }
+            int coachInviteThrough = 0;
+            foreach (var entry in game.Pairs("_npcAppointments", 256))
+            {
+                int threshold = entry.Integer("value");
+                if (threshold == 0)
+                    continue;
+                if (entry.Integer("key") != 16 || threshold < 1 || threshold > next.calendar.coach.relationLevel + 1)
+                    return false;
+                // FinishNPCAppointment stores the next eligible level, not the player's answer.
+                coachInviteThrough = threshold - 1;
+            }
             next.calendar.npcRelations = relations.Values.ToArray();
             if (!ValidNpcStories(next))
                 return false;
@@ -187,7 +203,7 @@ namespace ESportsClub.Club
             }
             next.imported = new ImportedStory
             {
-                day = day, money = player.Integer("_money"), stamina = source.Stamina,
+                day = day, money = player.Integer("_money"), stamina = source.Stamina, coachInviteThrough = coachInviteThrough,
                 fans = player.Integer("EMCareerRole+<Fans>k__BackingField"), points = source.GamerPoints,
                 defeatedTeams = next.thirdEvening.defeatedTeams, lineup = lineup, understanding = knowledge,
                 commonKnowledge = common, hasLadderScore = true, ladderScore = source.LadderScore,
@@ -195,6 +211,38 @@ namespace ESportsClub.Club
                 members = lineup.Select(id => ReadMember(id, id == 0 ? player : contacts[id], customSkills)).ToArray()
             };
             return ReadImportedGoods(game, next.imported);
+        }
+
+        private static bool ReadTeamInstructions(Row game, ref Checkpoint save)
+        {
+            // TeamData grows older arrays when the defence, period or control settings
+            // are first opened. Mid roam 0 is the shipped sentinel for option 3.
+            var stored = game.ArrayOf("_teamInstruction", DefaultTactics.Length).Select(Number).ToArray();
+            if (stored.Length < 7 || stored.Length > DefaultTactics.Length)
+                return false;
+            var orders = (int[])DefaultTactics.Clone();
+            Array.Copy(stored, orders, stored.Length);
+            if (orders[(int)PracticeTactic.MidRoam] == 0)
+                orders[(int)PracticeTactic.MidRoam] = 3;
+            int mask = orders[(int)PracticeTactic.LaneMask];
+            if (mask != 0)
+            {
+                if (!ValidTactic(PracticeTactic.LaneMask, mask))
+                    return false;
+                var lanes = (int[])DefaultLanes.Clone();
+                for (int slot = 0; slot < lanes.Length; slot++)
+                    for (int lane = 0; lane < 3; lane++)
+                        if ((mask & (1 << (lane * 5 + slot))) != 0)
+                        {
+                            lanes[slot] = lane;
+                            break;
+                        }
+                // TeamData.CustomLane falls back to each slot's default when its bit is absent.
+                save.teamLanes = lanes;
+                orders[(int)PracticeTactic.LaneMask] = LaneMask(lanes);
+            }
+            save.teamInstructions = orders;
+            return ValidTeamInstructions(orders, save.teamLanes);
         }
 
         private static bool CanImportEvening(int day) => day >= AprilPrelimDay - 1 &&
@@ -231,8 +279,10 @@ namespace ESportsClub.Club
         private static bool ValidImportedStory(Checkpoint save)
         {
             var initial = save.imported;
-            if (initial == null || initial.day == 0)
+            if (initial == null)
                 return true;
+            if (initial.day == 0)
+                return !initial.customPlayerSkills && !initial.hasLadderScore && initial.coachInviteThrough == 0;
             if (!CanImportEvening(initial.day) ||
                 initial.day > save.calendar.dayOffset || save.originalCopyId?.Length != 64 ||
                 !save.originalCopyId.All(Uri.IsHexDigit) || initial.money < 0 || initial.stamina < 0 ||
@@ -244,6 +294,7 @@ namespace ESportsClub.Club
                 initial.understanding[0] != 0 || initial.understanding.Any(value => value is < 0 or > 10000) ||
                 initial.commonKnowledge is { Length: > 0 } common &&
                     (common.Length != 7 || common[0] != 0 || common.Any(value => value is < 0 or > 10000)) ||
+                initial.coachInviteThrough < 0 || initial.coachInviteThrough > save.calendar.coach.relationLevel ||
                 !ValidImportedGoods(save) || initial.ladderScore is < 0 or > 1000000 ||
                 (initial.claimedGoals & save.thirdEvening.claimedGoals) != initial.claimedGoals ||
                 (initial.claimedGoals & (initial.claimedGoals + 1)) != 0 ||

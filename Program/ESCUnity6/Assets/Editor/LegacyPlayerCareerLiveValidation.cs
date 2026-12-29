@@ -293,7 +293,10 @@ namespace ESportsClub.Editor
                 if (!morning.EndsWith(suffix, StringComparison.Ordinal) || (DateTime)Property(career, "Date") != date)
                     throw new InvalidOperationException("The imported evening did not reach its scheduled match.");
                 string prefix = morning.Substring(0, morning.Length - suffix.Length);
+                var orders = (System.Collections.Generic.IReadOnlyList<int>)Property(career, "PracticeTactics");
                 LegacyPlayerCareerJuneValidation.Reach(path, ref career, date, prefix + "lineup");
+                if (!orders.SequenceEqual((System.Collections.Generic.IReadOnlyList<int>)Property(Load(path), "PracticeTactics")))
+                    throw new InvalidOperationException("Entering a new match dropped the imported instructions.");
                 VerifyReleaseLoss(path, date.ToString("MM-dd"));
             }
             finally { UnityEngine.Random.state = random; }

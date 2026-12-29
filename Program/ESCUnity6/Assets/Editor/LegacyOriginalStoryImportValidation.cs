@@ -87,6 +87,15 @@ namespace ESportsClub.Editor
             Debug.Log("Imported free evening passed: inventory, research, reward, weekend purchases and sale.");
         }
 
+        private static void CheckImportedPlan(object career)
+        {
+            int[] Values(string name) => ((IEnumerable)ReadRegionalCup(career, name)).Cast<int>().ToArray();
+            Require(Values("PracticeTactics").SequenceEqual(new[] { 4, 3, 1, 2, 1, 1, 9300, 2, 1, 0 }) &&
+                Values("PracticeCustomLanes").SequenceEqual(new[] { 2, 1, 0, 2, 0 }) &&
+                (int)ReadRegionalCup(career, "CoachRelationLevel") == 1,
+                "The original team orders, lane assignments and coach relationship must survive.");
+        }
+
         internal static void ValidateOriginalStoryImport()
         {
             string fixtures = Environment.GetEnvironmentVariable("ES2027_STORY_COPIES");
@@ -118,9 +127,10 @@ namespace ESportsClub.Editor
                 bool advanced = false;
                 var official = careerType.GetMethod("IsOfficialDay", hidden);
                 string trade = Environment.GetEnvironmentVariable("ES2027_STORY_GOODS_COPY");
-                var originals = Directory.EnumerateFiles(fixtures, "*.savCareer").OrderBy(path => path).AsEnumerable();
-                if (!string.IsNullOrEmpty(trade))
-                    originals = originals.Append(trade);
+                string orders = Environment.GetEnvironmentVariable("ES2027_STORY_ORDERS_COPY");
+                string invite = Environment.GetEnvironmentVariable("ES2027_STORY_INVITE_COPY");
+                var extra = new[] { trade, orders, invite }.Where(file => !string.IsNullOrEmpty(file)).ToArray();
+                var originals = Directory.EnumerateFiles(fixtures, "*.savCareer").OrderBy(path => path).Concat(extra);
                 foreach (string original in originals)
                 {
                     int count = Slots().Length;
@@ -140,7 +150,7 @@ namespace ESportsClub.Editor
                         Slots().Length == count, "Preview may not create, overwrite or delete a game.");
                     if (ReadRegionalCup(slot, "Open") is not UnityAction selected)
                     {
-                        Require(original != trade, "The supplied free evening must be playable.");
+                        Require(!extra.Contains(original), "The supplied story fixture must be playable.");
                         unsupported++;
                         Require(before.SequenceEqual(File.ReadAllBytes(path)), "Unsupported story copies must remain unchanged.");
                         continue;
@@ -173,10 +183,27 @@ namespace ESportsClub.Editor
                             ExerciseImportedEvening(() => Resume(entry));
                             resumed = Resume(entry);
                         }
+                        if (original == orders || original == invite)
+                        {
+                            CheckImportedPlan(resumed);
+                            Require((bool)ReadRegionalCup(resumed, "CoachAppointmentAvailable") == (original == invite),
+                                "An invitation must appear only if the original coach had not already asked.");
+                            if (original == invite)
+                            {
+                                Require((bool)InvokeRegionalCup(resumed, "TryAnswerCoachAppointment", true),
+                                    "The pending appointment must accept a reply.");
+                                resumed = Resume(entry);
+                                Require(!(bool)ReadRegionalCup(resumed, "CoachAppointmentAvailable") &&
+                                    !(bool)InvokeRegionalCup(resumed, "TryAnswerCoachAppointment", false),
+                                    "A reply may not repeat when reopening.");
+                            }
+                        }
                         Require((bool)InvokeRegionalCup(resumed, "TryAdvanceEveningCalendar") &&
                             (bool)InvokeRegionalCup(Resume(entry), "TryContinueCareerCalendarTransition"),
                             "A saved evening must reopen and advance to the next day.");
                         date = date.AddDays(1);
+                        if (original == orders || original == invite)
+                            CheckImportedPlan(Resume(entry));
                         int day = (int)ReadRegionalCup(Resume(entry), "CareerDayOffset");
                         if ((bool)official.Invoke(null, new object[] { day }))
                         {

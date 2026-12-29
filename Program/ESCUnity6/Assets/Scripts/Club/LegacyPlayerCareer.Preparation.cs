@@ -67,9 +67,9 @@ namespace ESportsClub.Club
         internal IReadOnlyList<int> PracticeDuties => Array.AsReadOnly(current.practice.duties is { Length: > 0 }
             ? current.practice.duties : LegacyPlayerCareerDraftRules.Original.slotDuties);
         internal IReadOnlyList<int> PracticeCustomLanes => Array.AsReadOnly(current.practice.customLanes is { Length: > 0 }
-            ? current.practice.customLanes : DefaultLanes);
+            ? current.practice.customLanes : current.teamLanes is { Length: > 0 } ? current.teamLanes : DefaultLanes);
         internal IReadOnlyList<int> PracticeTactics => Array.AsReadOnly(current.practice.tactics is { Length: > 0 }
-            ? current.practice.tactics : DefaultTactics);
+            ? current.practice.tactics : current.teamInstructions is { Length: > 0 } ? current.teamInstructions : DefaultTactics);
         internal int PracticeSetupUnlocked => Math.Max(current.practice.setupUnlocked, SetupStage(Node.id));
 
         internal bool SetPracticeDuty(int position, int duty)
@@ -202,7 +202,9 @@ namespace ESportsClub.Club
             var next = current;
             next.practice.tactics = PracticeTactics.ToArray();
             next.practice.tactics[(int)field] = value;
-            Commit(next, Node.id);
+            if (current.practice.tactics is not { Length: > 0 })
+                next.practice.customLanes = current.teamLanes;
+            CommitTeamInstructions(next);
             return true;
         }
 
@@ -216,8 +218,16 @@ namespace ESportsClub.Club
             next.practice.customLanes[position] = lane;
             next.practice.tactics = PracticeTactics.ToArray();
             next.practice.tactics[(int)PracticeTactic.LaneMask] = LaneMask(next.practice.customLanes);
-            Commit(next, Node.id);
+            CommitTeamInstructions(next);
             return true;
+        }
+
+        private void CommitTeamInstructions(Checkpoint next)
+        {
+            // SetPracticeTactic / SetPracticeLane copy the affected arrays before editing.
+            next.teamInstructions = next.practice.tactics;
+            next.teamLanes = next.practice.customLanes;
+            Commit(next, Node.id);
         }
 
         internal bool OpenPracticeSetupStage(int stage)
@@ -365,13 +375,8 @@ namespace ESportsClub.Club
                 state.duties is { Length: > 0 } duties &&
                     (duties.Length != 5 || duties.Any(value => (uint)value >= 5) || duties.Count(value => value == 0) > 2))
                 return false;
-            bool custom = state.customLanes is { Length: > 0 };
-            if (custom && (state.customLanes.Length != 5 || state.customLanes.Any(value => value < -1 || value > 2)) ||
-                state.tactics is { Length: > 0 } tactics && (state.setupUnlocked < LastSetupStage ||
-                    tactics.Length != DefaultTactics.Length ||
-                    tactics.Where((value, index) => !ValidTactic((PracticeTactic)index, value)).Any() ||
-                    tactics[(int)PracticeTactic.LaneMask] != (custom ? LaneMask(state.customLanes) : 0)) ||
-                custom && (state.tactics?.Length ?? 0) == 0)
+            if (state.tactics is { Length: > 0 } && state.setupUnlocked < LastSetupStage ||
+                !ValidTeamInstructions(state.tactics, state.customLanes))
                 return false;
             if (!state.talentChanged)
                 return state.talent == 0;
@@ -386,6 +391,17 @@ namespace ESportsClub.Club
                 .Single(pick => !pick.IsBan && pick.Side == 0 && pick.Slot == slot).HeroId;
             return PlayerTalents(save, StarterTalents(save, LegacyPlayerCareerDraftRules.GetRole(role)))
                 .Any(talent => talent.id == state.talent && MeetsHeroRequirement(talent, hero));
+        }
+
+        private static bool ValidTeamInstructions(int[] instructions, int[] lanes)
+        {
+            bool custom = lanes is { Length: > 0 };
+            if (instructions is not { Length: > 0 })
+                return !custom;
+            return instructions.Length == DefaultTactics.Length &&
+                (!custom || lanes.Length == 5 && lanes.All(value => value is >= -1 and <= 2)) &&
+                instructions.Select((value, index) => ValidTactic((PracticeTactic)index, value)).All(valid => valid) &&
+                instructions[(int)PracticeTactic.LaneMask] == (custom ? LaneMask(lanes) : 0);
         }
 
         private static bool ValidTactic(PracticeTactic tactic, int value) => tactic switch
