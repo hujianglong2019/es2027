@@ -2228,6 +2228,7 @@ namespace ESportsClub.Club
             {
                 MarketTabRequested = tasks => recruitment.ShowTasks(tasks),
                 FreeAgentSearchRequested = followed => recruitment.ApplyFreeAgentSearch(followed),
+                FreeAgentRequested = (agent, action, resume) => recruitment.OpenMarketAgent(agent, action, resume),
                 DiscussConcernRequested = (id, resume) =>
                 {
                     appearanceDialogue ??= CreatePlayerDialogueView();

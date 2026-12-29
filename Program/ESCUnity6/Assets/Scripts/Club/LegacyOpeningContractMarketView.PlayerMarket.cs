@@ -7,6 +7,7 @@ using UnityEngine.UI;
 using Object = UnityEngine.Object;
 using Listing = ESportsClub.Club.LegacyOpeningContractMarket.Listing;
 using FilterKind = ESportsClub.Club.LegacyOpeningContractMarket.FilterKind;
+using Candidate = ESportsClub.Club.LegacyOpeningRecruitment.Candidate;
 using Member = ESportsClub.Club.LegacyOpeningLeague.LeagueMember;
 using MarketProfile = ESportsClub.Club.LegacyOpeningFreeMarketView;
 
@@ -17,6 +18,12 @@ namespace ESportsClub.Club
         private readonly RectTransform marketBody;
         private RectTransform originalMarket, results, rules, openMarketMenu;
         private bool includeUnlisted;
+        private const float RowHeight = 60;
+        private ScrollRect marketScroll;
+        private RectTransform rowTemplate;
+        private MarketRow[] marketRows;
+        private float marketOffset;
+        private readonly Dictionary<int, RectTransform> visibleRows = new();
         private Button marketPrevious, marketNext, allMembers, listedMembers, favouriteMembers;
         private Text marketCount, marketPage, marketEmpty;
         private readonly List<(Text Label, ListingOrder Kind, RectTransform Arrow)> columns = new();
@@ -24,6 +31,48 @@ namespace ESportsClub.Club
 
         private bool HasMarketList => !renewing && squadRequester == null && scoutedListing == null && !outsideMarket;
         private bool InMarketList => HasMarketList && member == null && purchasedPlayer == null;
+
+        private bool CombinedList => includeUnlisted || followedOnly;
+
+        private readonly struct MarketRow
+        {
+            internal readonly Member Player;
+            internal readonly Listing Listing;
+            internal readonly Candidate Agent;
+            internal readonly int Id;
+            internal readonly LegacyOpeningLeague.LeagueTeam Rival;
+            internal readonly LegacyOpeningConfig Division;
+
+            internal MarketRow(Member player, Listing quote = null) : this(player, quote?.Seller, quote?.Division) =>
+                Listing = quote;
+
+            internal MarketRow(Member player, LegacyOpeningLeague.LeagueTeam rival, LegacyOpeningConfig division) : this() =>
+                (Player, Rival, Division, Id) = (player, rival, division, player.Id);
+
+            internal MarketRow(Candidate agent, int id) : this() =>
+                (Agent, Id) = (agent, id);
+
+            internal LegacyStarterRoster.Starter Draft => Agent?.Player ?? Player.Draft;
+        }
+
+        private LegacyOpeningLeague.LeagueTeam MarketClub(MarketRow row) =>
+            row.Agent == null ? row.Rival ?? league.PlayerTeam : null;
+
+        private LegacyStarterRoster.Starter MarketDraft(MarketRow row) => row.Rival == null ? row.Draft :
+            league.ContractMarket.PlayerAfterAgingOn(row.Player, date).Draft;
+
+        private float MarketRating(MarketRow row) =>
+            row.Division?.Contracts.RatingMagnification ?? league.RatingMagnification;
+
+        private LegacyOpeningScouting.Report MarketKnowledge(MarketRow row) =>
+            row.Agent != null ? league.Scouting.ProspectReport(row.Agent, date) :
+            row.Rival != null ? league.Scouting.GetSpectatorReport(row.Id, date) :
+            new LegacyOpeningScouting.Report(1, 1, 0, 0);
+
+        private long? MarketValue(MarketRow row) =>
+            row.Agent != null ? league.ContractMarket.KnownFreeAgentValue(row.Agent, date) :
+            row.Rival != null ? league.ContractMarket.RivalValue(row.Player, date) :
+            league.ContractMarket.SquadPlayerValue(row.Player);
 
         private static Button Connect(Transform target, string name, Action click)
         {
@@ -50,7 +99,10 @@ namespace ESportsClub.Club
                 "UI/Club/player_market", panel, "Original Transfer Player Market", font).transform;
             var team = originalMarket.Find("TeamMember");
             var bar = team.Find("FilterResult");
-            var view = team.Find("Scroll View").GetComponent<ScrollRect>();
+            var view = marketScroll = team.Find("Scroll View").GetComponent<ScrollRect>();
+            rowTemplate = (RectTransform)team.Find("Item");
+            view.scrollSensitivity = RowHeight;
+            view.onValueChanged.AddListener(_ => ScrollMarket());
             results = view.content;
             results.pivot = new Vector2(.5f, 1);
             view.horizontal = false;
@@ -85,7 +137,7 @@ namespace ESportsClub.Club
 
             listedMembers = Tab("transfer", "Only Listed Players", "转会中心", "Listed players",
                 () => ShowOffers(false, false));
-            allMembers = Tab("all", "All Transfer Players", "所有在约选手", "All contracted players",
+            allMembers = Tab("all", "All Transfer Players", "所有选手", "All players",
                 () => ShowOffers(false, false, true));
             favouriteMembers = Tab("favourites", "Toggle Followed Listings", "收藏选手", "Favourites",
                 () => ShowOffers(directOffers, !followedOnly, includeUnlisted));
@@ -130,7 +182,7 @@ namespace ESportsClub.Club
                 HideMarketMenu();
                 pendingRules = null;
                 league.ContractMarket.RestoreFilters(Array.Empty<LegacyOpeningContractMarket.MarketCondition>());
-                page = 0;
+                ResetMarketPage();
                 Select(null, null);
                 changed();
             });
@@ -194,7 +246,7 @@ namespace ESportsClub.Club
         {
             descending = field != ListingOrder.Default && order == field && !descending;
             order = field;
-            page = 0;
+            ResetMarketPage();
             RefreshCandidates(Array.Empty<Member>(), listing != null);
         }
 
@@ -224,6 +276,7 @@ namespace ESportsClub.Club
             {
                 directTab.gameObject.SetActive(!renewing);
                 listedTab.GetComponentInChildren<Text>(true).text = Localize("挂牌转会", "Listed players");
+                if (!renewing) HighlightOffers();
             }
             ResizeMarket(show);
         }
@@ -231,7 +284,7 @@ namespace ESportsClub.Club
         private void ResizeMarket(bool original) =>
             LegacyOpeningTransferWindow.Resize(root, panel, original);
 
-        private void DrawMarket((Member Player, Listing Listing)[] rows)
+        private void DrawMarket(MarketRow[] rows)
         {
             foreach (var pair in marketCaptions)
                 pair.Title.text = pair.Caption();
@@ -248,12 +301,9 @@ namespace ESportsClub.Club
             Mark(listedMembers, !includeUnlisted && !directOffers && !followedOnly);
             Mark(allMembers, includeUnlisted && !followedOnly);
             Mark(favouriteMembers, followedOnly);
-            marketPrevious.interactable = previous.interactable;
-            marketNext.interactable = next.interactable;
-            marketPage.text = pages.text;
             marketCount.text = filterStatus.text;
             marketEmpty.gameObject.SetActive(rows.Length == 0);
-            marketEmpty.text = !league.ContractMarket.WindowOpen(date) ? Localize("转会窗口尚未开放", "The transfer window is closed")
+            marketEmpty.text = !CombinedList && !league.ContractMarket.WindowOpen(date) ? Localize("转会窗口尚未开放", "The transfer window is closed")
                 : followedOnly ? Localize("没有符合条件的收藏选手。再点收藏选手可清除关注筛选。",
                     "No favourites match. Select Favourites again to clear this filter.")
                 : Localize("没有符合条件的选手", "No matching players");
@@ -261,23 +311,70 @@ namespace ESportsClub.Club
             filterDivisions = league.TransferDivisions().ToDictionary(division => division.LeagueId);
             DrawRules();
             Clear(results);
-            var source = (RectTransform)originalMarket.Find("TeamMember/Item");
-            int start = page * PageSize, count = Math.Min(PageSize, rows.Length - start);
-            results.sizeDelta = new Vector2(0, 60 * count);
-            results.anchoredPosition = Vector2.zero;
-            for (int i = 0; i < count; i++)
-                AddOfferRow(source, rows[start + i].Listing, i);
+            visibleRows.Clear();
+            marketRows = rows;
+            // Pad only the last short page so the page shortcuts and wheel share one origin.
+            float last = Mathf.Max(0, (rows.Length - 1) / PageSize) * PageSize * RowHeight;
+            float height = rows.Length == 0 ? 0 : Mathf.Max(rows.Length * RowHeight, last + marketScroll.viewport.rect.height);
+            results.sizeDelta = new Vector2(0, height);
+            SetMarketOffset(marketOffset);
         }
 
-        private void AddOfferRow(RectTransform source, Listing quote, int index)
+        private void ResetMarketPage()
         {
-            var row = Object.Instantiate(source, results, false);
-            row.anchoredPosition = new Vector2(0, -60 * index);
+            page = 0;
+            marketOffset = 0;
+        }
+
+        private void SetMarketOffset(float position)
+        {
+            marketScroll.StopMovement();
+            float limit = Mathf.Max(0, results.rect.height - marketScroll.viewport.rect.height);
+            results.anchoredPosition = new Vector2(0, Mathf.Clamp(position, 0, limit));
+            ScrollMarket();
+        }
+
+        // The full roster contains thousands of players. Only create rows entering the viewport.
+        private void ScrollMarket()
+        {
+            if (marketRows == null || !InMarketList || !originalMarket.gameObject.activeSelf) return;
+            marketOffset = Mathf.Max(0, results.anchoredPosition.y);
+            int total = Mathf.Max(1, (marketRows.Length + PageSize - 1) / PageSize);
+            // Keep the final group loaded. The viewport can pan within it even at the bottom.
+            int start = Mathf.Min((total - 1) * PageSize, Mathf.FloorToInt((marketOffset + .01f) / RowHeight));
+            int end = Mathf.Min(start + PageSize, marketRows.Length);
+            if (visibleRows.Count > 0 && visibleRows.Count == end - start &&
+                visibleRows.ContainsKey(start) && visibleRows.ContainsKey(end - 1)) return;
+            page = start / PageSize;
+            marketPrevious.interactable = page > 0;
+            marketNext.interactable = page + 1 < total;
+            marketPage.text = $"{page + 1} / {total}";
+            foreach (int old in visibleRows.Keys.Where(i => i < start || i >= end).ToArray())
+            {
+                var expired = visibleRows[old].gameObject;
+                expired.SetActive(false);
+                Object.Destroy(expired);
+                visibleRows.Remove(old);
+            }
+            for (int i = start; i < end; ++i)
+            {
+                if (visibleRows.ContainsKey(i)) continue;
+                var item = AddOfferRow(marketRows[i], i);
+                visibleRows.Add(i, item);
+                item.SetSiblingIndex(i - start);
+            }
+        }
+
+        private RectTransform AddOfferRow(MarketRow entry, int index)
+        {
+            var row = Object.Instantiate(rowTemplate, results, false);
+            row.anchoredPosition = new Vector2(0, -RowHeight * index);
             var market = league.ContractMarket;
-            var player = quote.Player;
-            var draft = market.PlayerAfterAgingOn(player, date).Draft;
+            var quote = entry.Listing;
+            var player = entry.Player;
+            var draft = MarketDraft(entry);
             var identity = draft.PlayerIdentity;
-            var knowledge = league.Scouting.GetSpectatorReport(player.Id, date);
+            var knowledge = MarketKnowledge(entry);
             Text Cell(string path)
             {
                 var text = row.Find(path).GetComponent<Text>();
@@ -295,19 +392,25 @@ namespace ESportsClub.Club
                 note.rectTransform.pivot = new Vector2(.5f, .5f);
                 note.rectTransform.anchoredPosition = new Vector2(190, -44);
                 note.rectTransform.sizeDelta = new Vector2(194, 20);
-                note.text = order is ListingOrder.Ability or ListingOrder.Styles ? SortDetail(quote) :
+                note.text = entry.Agent != null ? Localize("自由选手", "Free agent") :
+                    quote == null && entry.Rival != null ? Localize("在约", "Under contract") :
+                    quote == null ? Localize("本队", "My squad") :
+                    order is ListingOrder.Ability or ListingOrder.Styles ? SortDetail(quote) :
                     quote.Direct ? Localize("未挂牌", "Unlisted") : Localize("挂牌", "Listed");
             }
             Cell("Age").text = (date.Year - identity.BirthDate.Year).ToString();
-            var rating = quote.Division.Contracts.RatingMagnification;
+            var rating = MarketRating(entry);
             LegacyRosterStars.Bind(row.Find("potential/potential")).Show(
                 knowledge.Potential > 0 ? draft.GetPotentialRating(rating) : 0,
                 knowledge.Current > 0 ? draft.GetOverallRating(rating) : 0);
-            LegacyClubBadgeView.BindOriginal(row.Find("clubicon"))
-                .ShowNamedBadge(quote.Seller.Name, quote.Seller.BadgeFigure, league.IdentityEditConfig.Colors);
+            var club = MarketClub(entry);
+            var badge = row.Find("clubicon");
+            badge.gameObject.SetActive(club != null);
+            if (club != null)
+                LegacyClubBadgeView.BindOriginal(badge).ShowNamedBadge(club.Name, club.BadgeFigure, league.IdentityEditConfig.Colors);
             var clubName = row.Find("clubicon/name").GetComponent<Text>();
             clubName.gameObject.SetActive(true);
-            clubName.text = quote.Seller.Name;
+            clubName.text = club?.Name ?? "";
             clubName.font = font;
             clubName.fontSize = 16;
             clubName.lineSpacing = 1;
@@ -324,10 +427,50 @@ namespace ESportsClub.Club
             row.Find("Position").GetComponent<Button>().enabled = false;
             row.Find("Position/Position1").GetComponent<Button>().enabled = false;
             var eye = row.Find("follow/Image");
-            eye.gameObject.SetActive(market.IsFollowed(player.Id));
+            eye.gameObject.SetActive(market.IsFollowed(entry.Id));
+            var inspect = row.Find("value/BtnInvestigate");
+            if (quote == null && entry.Rival != null)
+            {
+                Connect(row.Find("follow"), "Follow Registered Rival", () => ToggleMarketFollow(entry.Id));
+                Cell("value").text = knowledge.FullKnowledge ? Money(market.RivalValue(player, date)) : "";
+                inspect.gameObject.SetActive(!knowledge.FullKnowledge);
+                Cell("value/BtnInvestigate/Text").text = Localize("考察", "Scout");
+                Connect(inspect, "Investigate Registered Rival", () => ScoutMarketPlayer(entry));
+                Cell("signbtn/Text").text = Localize("转会窗关闭", "Window closed");
+                var disabled = row.Find("signbtn");
+                disabled.Find("gray").gameObject.SetActive(true);
+                disabled.Find("yellow").gameObject.SetActive(false);
+                disabled.Find("green").gameObject.SetActive(false);
+                disabled.GetComponent<Button>().interactable = false;
+                disabled.name = "Closed Transfer";
+                var rival = Connect(row, "Registered Rival", () => InspectRival(entry, row.GetComponent<Image>()));
+                rival.image.color = ListingRowColor(index, false);
+                row.gameObject.SetActive(true);
+                return row;
+            }
+            if (quote == null)
+            {
+                inspect.gameObject.SetActive(false);
+                Cell("value").text = MarketValue(entry) is long value ? Money(value) : Localize("待考察", "Unknown");
+                bool free = entry.Agent != null;
+                Connect(row.Find("follow"), free ? "Follow Market Agent" : "Follow Market Teammate",
+                    () => ToggleMarketFollow(entry.Id));
+                bool canSign = free && FreeAgentRequested != null && league.Recruitment.OffersLeft(entry.Agent, date) > 0;
+                Cell("signbtn/Text").text = !free ? Localize("本队选手", "My player") :
+                    canSign ? Localize("协商合同", "Negotiate") : Localize("机会用完", "No offers");
+                row.Find("signbtn/gray").gameObject.SetActive(!canSign);
+                row.Find("signbtn/yellow").gameObject.SetActive(false);
+                row.Find("signbtn/green").gameObject.SetActive(canSign);
+                Connect(row.Find("signbtn"), free ? "Negotiate Market Agent" : "Own Player Transfer",
+                    () => RequestAgent(entry.Agent, AgentAction.Contract)).interactable = canSign;
+                var inspectOther = Connect(row, free ? "Market Free Agent" : "Market Teammate",
+                    () => InspectOtherPlayer(entry, row.GetComponent<Image>()));
+                inspectOther.image.color = ListingRowColor(index, false);
+                row.gameObject.SetActive(true);
+                return row;
+            }
             Connect(row.Find("follow"), "Follow Listed Player", () => ToggleListedFollow(quote));
             Cell("value").text = knowledge.FullKnowledge ? Money(market.ListedPlayerValue(quote, date)) : "";
-            var inspect = row.Find("value/BtnInvestigate");
             inspect.gameObject.SetActive(!knowledge.FullKnowledge);
             Cell("value/BtnInvestigate/Text").text = Localize("考察", "Scout");
             Connect(inspect, "Investigate Transfer Player", () =>
@@ -356,6 +499,7 @@ namespace ESportsClub.Club
             var candidate = Connect(row, "Contract Candidate", () => InspectMarketPlayer(quote, row.GetComponent<Image>()));
             candidate.image.color = ListingRowColor(index, false);
             row.gameObject.SetActive(true);
+            return row;
         }
     }
 }

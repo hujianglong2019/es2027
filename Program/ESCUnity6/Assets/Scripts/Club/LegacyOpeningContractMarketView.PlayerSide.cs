@@ -2,6 +2,7 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 using MarketProfile = ESportsClub.Club.LegacyOpeningFreeMarketView;
+using Candidate = ESportsClub.Club.LegacyOpeningRecruitment.Candidate;
 using Listing = ESportsClub.Club.LegacyOpeningContractMarket.Listing;
 using static ESportsClub.Club.LegacyOpeningPlayerContractSheet;
 using static ESportsClub.Club.LegacyTitleGameSettings;
@@ -23,6 +24,85 @@ namespace ESportsClub.Club
             playerSide.gameObject.SetActive(false);
             Object.Destroy(playerSide.gameObject);
             playerSide = null;
+        }
+
+        internal enum AgentAction { Contract, Scout }
+        internal System.Action<Candidate, AgentAction, System.Action> FreeAgentRequested { get; set; }
+
+        private void RequestAgent(Candidate agent, AgentAction action)
+        {
+            if (agent == null || !InMarketList || !IsOpen || FreeAgentRequested == null) return;
+            if (!league.Recruitment.Market(date).Contains(agent) ||
+                action == AgentAction.Contract && league.Recruitment.OffersLeft(agent, date) <= 0)
+            {
+                Refresh();
+                return;
+            }
+            Close();
+            FreeAgentRequested(agent, action, () =>
+            {
+                root.SetAsLastSibling();
+                root.gameObject.SetActive(true);
+                Refresh();
+            });
+        }
+
+        private void InspectOtherPlayer(MarketRow entry, Image row)
+        {
+            if (!InMarketList || !panel.gameObject.activeInHierarchy) return;
+            CloseMarketSide();
+            if (entry.Agent is { } agent)
+            {
+                playerSide = MarketProfile.AgentProfile(panel, panel, font, league, date, agent,
+                    PositionLabel(agent.Player.Positions[0]), () => RequestAgent(agent, AgentAction.Scout), out var other);
+                var offer = other.Find("btnNegotiateContract");
+                offer.gameObject.SetActive(true);
+                ContractText(offer, "Text", Localize("协商合同", "Negotiate"));
+                Connect(offer, "Open Market Agent Contract", () => RequestAgent(agent, AgentAction.Contract))
+                    .interactable = FreeAgentRequested != null && league.Recruitment.OffersLeft(agent, date) > 0;
+                playerSide.name = "Market Agent Profile";
+            }
+            else
+            {
+                var profile = OwnedProfile(panel, league, entry.Player, date, player =>
+                {
+                    Show(league, date, true);
+                    SelectRenewalMember(player);
+                }, out playerSide, out var scroll);
+                profile.ShowOverview();
+                scroll.verticalNormalizedPosition = 1;
+                playerSide.name = "Market Teammate Profile";
+            }
+            selectedResult = row;
+            previousColor = row.color;
+            row.color = ListingRowColor(0, true);
+            ((RectTransform)playerSide).anchoredPosition += new Vector2(76, 8);
+            LegacyOpeningCareerMenu.Bind(playerSide, "Btn_Close", "Close Market Player Profile", CloseMarketSide);
+        }
+
+        private void ScoutMarketPlayer(MarketRow entry)
+        {
+            if (!InMarketList || !IsOpen || !offerControls.interactable) return;
+            CloseMarketSide();
+            listedInvestigation = new LegacyOpeningScoutSearchView(root, offerControls, font, league, date, 0, _ =>
+            {
+                Refresh();
+                changed();
+            }, rival: entry.Player);
+        }
+
+        private void InspectRival(MarketRow entry, Image row)
+        {
+            if (!InMarketList || !panel.gameObject.activeInHierarchy) return;
+            CloseMarketSide();
+            selectedResult = row;
+            previousColor = row.color;
+            row.color = ListingRowColor(0, true);
+            playerSide = RivalProfile(panel, font, league, date, entry.Rival, entry.Player,
+                MarketKnowledge(entry), null, entry.Division.LeagueAbbreviation, false,
+                () => ScoutMarketPlayer(entry), out var contract);
+            contract.Find("btnNegotiateTransfer").gameObject.SetActive(false);
+            LegacyOpeningCareerMenu.Bind(playerSide, "Btn_Close", "Close Listed Profile", CloseMarketSide);
         }
 
         private void InspectMarketPlayer(Listing quote, Image row)
@@ -70,9 +150,9 @@ namespace ESportsClub.Club
             contract.Find("listingTip").gameObject.SetActive(quote != null);
             if (quote != null)
                 ContractText(contract, "listingTip", quote.Direct ? Localize("未挂牌", "Unlisted") : Localize("待售选手", "Listed"));
-            var terms = quote?.Contract ?? player.Contract;
-            long price = quote != null ? league.ContractMarket.ListedPlayerValue(quote, date) :
-                league.PlayerValuation(player, date, terms.PlayerValue);
+            var terms = quote?.Contract ?? league.ContractMarket.ResolveAiContract(player, date,
+                league.GetTransferSellerConfig(team.Id).Contracts);
+            long price = league.ContractMarket.RivalValue(player, date);
             string value = report.FullKnowledge ? FormatMoney(price) : Localize("未知", "Unknown");
             ContractText(contract, "value", Localize("身价 ", "Value ") + value).fontStyle = FontStyle.Normal;
             string expiry = FormatDate(terms.EndDate);

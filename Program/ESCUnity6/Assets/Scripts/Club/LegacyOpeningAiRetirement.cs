@@ -43,8 +43,8 @@ namespace ESportsClub.Club
             var domestic = DomesticRetirementLeagues().ToArray();
             foreach (var league in domestic)
                 yield return (league, null);
-            if (GameType == LegacyOpeningConfig.Game.FPS)
-                yield break;
+            // The FPS market also has four regions and four levels. Keep the three local
+            // divisions first, then resolve other registrations through the same world rosters as cups.
             foreach (var entry in WorldLeagueDefinitions())
             {
                 if (domestic.Any(league => league.LeagueId == entry.Id))

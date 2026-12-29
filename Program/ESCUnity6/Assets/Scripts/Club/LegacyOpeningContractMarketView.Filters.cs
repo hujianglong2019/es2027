@@ -107,7 +107,8 @@ namespace ESportsClub.Club
             filterHeading.text = renewing ? Localize("筛选本队选手", "Filter squad members") : FreeAgentEditor
                 ? Localize("筛选自由选手", "Filter free agents")
                 : followedOnly
-                ? Localize("筛选已关注的在约选手", "Filter followed players under contract") : directOffers
+                ? Localize("筛选已关注的选手", "Filter followed players") : includeUnlisted
+                ? Localize("筛选所有选手", "Filter all players") : directOffers
                 ? Localize("未挂牌转会筛选", "Filter unlisted players") : Localize("挂牌转会筛选", "Filter listed players");
             filterStrip.Find("title").GetComponent<Text>().text = Localize("条件", "Conditions");
             filterStrip.Find("title2").GetComponent<Text>().text = Localize("选手能力", "Player abilities");
@@ -359,7 +360,11 @@ namespace ESportsClub.Club
             if (renewing)
                 return league.AllPlayerMembers.Select(member => member.Draft.PlayerIdentity);
             var free = league.Recruitment.Market(date).Select(candidate => candidate.Player.PlayerIdentity);
-            return FreeAgentEditor ? free : MarketOffers().Select(row => row.Player.Draft.PlayerIdentity).Concat(free);
+            if (FreeAgentEditor) return free;
+            if (CombinedList)
+                return league.DirectTransferSellers(date).SelectMany(entry => entry.Team.Members)
+                    .Concat(league.AllPlayerMembers).Select(member => member.Draft.PlayerIdentity).Concat(free);
+            return MarketOffers().Select(row => row.Player.Draft.PlayerIdentity).Concat(free);
         }
 
         private (string Key, string Label)[] Options(FilterKind kind) => kind switch
@@ -370,7 +375,7 @@ namespace ESportsClub.Club
                     .Select(code => (code, code))).GroupBy(entry => entry.Item1).Select(group => group.First()).ToArray(),
             FilterKind.Ability => (IsFps ? FpsAbilityLabels : MobaAbilityLabels)
                 .Select((label, index) => (index.ToString(CultureInfo.InvariantCulture), label)).ToArray(),
-            FilterKind.League => (FreeAgentEditor || renewing ? filterDivisions.Keys.AsEnumerable() : MarketOffers().Select(row => row.Division.LeagueId))
+            FilterKind.League => (FreeAgentEditor || renewing || CombinedList ? filterDivisions.Keys.AsEnumerable() : MarketOffers().Select(row => row.Division.LeagueId))
                 .Concat(league.LeagueOptions.Select(option => option.Id)).Distinct()
                 .Select(id => (id.ToString(CultureInfo.InvariantCulture), filterDivisions[id].LeagueAbbreviation)).ToArray(),
             FilterKind.Contract => new[] { ("NoFreeAgent", "在约未挂牌"), ("FreeAgent", "自由选手"), ("Listing", "挂牌中") },
@@ -586,7 +591,9 @@ namespace ESportsClub.Club
                 changed();
                 return;
             }
-            if (FreeAgentSearchRequested != null && (FreeAgentEditor || findFreeAgents || market.FreeAgentsOnly))
+            // A free-only search from a dedicated seller tab hands off to the free market,
+            // including its favourites. The all-player tab can display those results in place.
+            if (FreeAgentSearchRequested != null && (FreeAgentEditor || findFreeAgents || !includeUnlisted && market.FreeAgentsOnly))
             {
                 bool followed = draftFollowed;
                 Close();
@@ -595,7 +602,7 @@ namespace ESportsClub.Club
                 return;
             }
             CloseFilters();
-            page = 0;
+            ResetMarketPage();
             Select(null, null);
             changed();
         }

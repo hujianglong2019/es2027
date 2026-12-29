@@ -76,32 +76,47 @@ namespace ESportsClub.Club
             ShowFreeAgentSide(shell, candidate);
         }
 
-        private void ShowFreeAgentSide(Transform screen, Candidate candidate)
+        internal static Transform AgentProfile(Transform screen, RectTransform panel, Font font,
+            LegacyOpeningLeague league, System.DateTime date, Candidate candidate, string role,
+            System.Action investigate, out Transform other)
         {
-            bool browsing = screen == shell;
             var draft = candidate.Player;
             var report = league.Scouting.ProspectReport(candidate, date);
             var side = LegacyOpeningCareerMenu.Instantiate("UI/Club/player_side", screen,
                 "Player Contract Profile", font).transform;
-            if (browsing)
-            {
-                agentCard = side;
-                ((RectTransform)side).anchoredPosition += new Vector2(76, 8);
-            }
-            var body = PrepareProfile(side, font, league, date, draft, Role(draft),
+            var body = PrepareProfile(side, font, league, date, draft, role,
                 Localize("自由选手", "Free agent"), out var scroll);
 
             var deal = body.Find("contract");
             deal.Find("contractSelf").gameObject.SetActive(false);
-            var other = deal.Find("contract");
+            other = deal.Find("contract");
             other.gameObject.SetActive(true);
             foreach (Transform child in other)
                 child.gameObject.SetActive(child.name == "freeAgent");
-            var value = KnownValue(candidate) is long fee ? Dollars(fee) : Localize("待考察", "Unknown");
+            var value = league.ContractMarket.KnownFreeAgentValue(candidate, date) is long fee ? Dollars(fee) : Localize("待考察", "Unknown");
             ContractText(other, "freeAgent", Localize("自由选手", "Free agent"));
             ContractText(other, "freeAgent/value", Localize("身价 ", "Value ") + value).fontStyle = FontStyle.Normal;
+            string until = FormatDate(candidate.Expires.AddDays(-1));
+            BindScoutingSide(panel, font, league, body, scroll, draft,
+                league.RecruitedMemberId(candidate.Sequence), report, null,
+                Localize($"体力　{draft.Endurance}\n可签约至 {until}", $"Stamina    {draft.Endurance}\nAvailable through {until}"), investigate);
+            return side;
+        }
+
+        private void ShowFreeAgentSide(Transform screen, Candidate candidate)
+        {
+            bool browsing = screen == shell;
+            var side = AgentProfile(screen, browsing ? shell : contractSheet.Form, font, league, date, candidate,
+                Role(candidate.Player), () =>
+                {
+                    if (browsing) CloseAgentCard();
+                    else ClosePlayerContract();
+                    ShowProspect(candidate);
+                }, out var other);
             if (browsing)
             {
+                agentCard = side;
+                ((RectTransform)side).anchoredPosition += new Vector2(76, 8);
                 var offer = other.Find("btnNegotiateContract");
                 offer.gameObject.SetActive(true);
                 ContractText(offer, "Text", Localize("协商合同", "Negotiate"));
@@ -111,15 +126,6 @@ namespace ESportsClub.Club
                 Button("Free Agent Squad Options", other, Localize("阵容与合同", "Squad & contract"),
                     () => ShowAgentTerms(candidate), .06f, .075f, .59f, .25f);
             }
-            string until = FormatDate(candidate.Expires.AddDays(-1));
-            BindScoutingSide(browsing ? shell : contractSheet.Form, font, league, body, scroll, draft,
-                league.RecruitedMemberId(candidate.Sequence), report, null,
-                Localize($"体力　{draft.Endurance}\n可签约至 {until}", $"Stamina    {draft.Endurance}\nAvailable through {until}"), () =>
-                {
-                    if (browsing) CloseAgentCard();
-                    else ClosePlayerContract();
-                    ShowProspect(candidate);
-                });
             if (browsing)
             {
                 LegacyOpeningCareerMenu.Bind(side, "Btn_Close", "Close Free Player Side", CloseAgentCard);

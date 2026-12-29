@@ -288,7 +288,7 @@ namespace ESportsClub.Club
             refreshCaptions();
             league = state;
             date = today.Date;
-            page = 0;
+            ResetMarketPage();
             renewing = renew;
             useRenewalFilters = followedSquad = false;
             squadOrder = SquadOrder.Default;
@@ -328,15 +328,18 @@ namespace ESportsClub.Club
 
         private void HighlightOffers()
         {
+            // In the original list Favourites is a filter inside Transfer Market.
+            // The comparison panel has a separate cross-tab favourites toggle.
+            bool showSource = InMarketList || !followedOnly;
             foreach (var tab in new[] { listedTab, directTab })
             {
                 var hit = tab.GetComponent<Image>();
                 hit.enabled = true;
-                hit.color = !followedOnly && tab == (directOffers ? directTab : listedTab) ? new Color(1, 1, 1, .2f) : Color.clear;
+                hit.color = showSource && tab == (directOffers && !CombinedList ? directTab : listedTab) ? new Color(1, 1, 1, .2f) : Color.clear;
             }
-            marketTabs.Find("Btn_Select").gameObject.SetActive(!followedOnly);
-            if (!followedOnly)
-                MarketProfile.HighlightMarketTab(marketTabs, directOffers ? directTab : listedTab);
+            marketTabs.Find("Btn_Select").gameObject.SetActive(showSource);
+            if (showSource)
+                MarketProfile.HighlightMarketTab(marketTabs, directOffers && !CombinedList ? directTab : listedTab);
         }
 
         private void ToggleFollowedOffers()
@@ -360,11 +363,12 @@ namespace ESportsClub.Club
             includeUnlisted = all;
             var market = league.ContractMarket;
             var quote = listing;
-            bool locate = quote != null && (followed ? market.IsFollowed(quote.Player.Id) : quote.Direct == direct);
+            bool locate = quote != null && (followed ? market.IsFollowed(quote.Player.Id) :
+                all || (direct ? quote.Direct : !quote.Direct && market.Listings(date).Contains(quote)));
             followedOnly = followed;
             directOffers = direct;
             scoutedListing = null;
-            page = 0;
+            ResetMarketPage();
             if (!locate)
                 Select(null, null);
             else if (!market.CurrentOffer(quote, date))
@@ -455,7 +459,7 @@ namespace ESportsClub.Club
             followedOnly = false;
             scoutedListing = row;
             directOffers = row.Direct;
-            page = 0;
+            ResetMarketPage();
             Select(row.Player, row);
             HighlightOffers();
         }
@@ -1066,6 +1070,11 @@ namespace ESportsClub.Club
 
         private void ChangePage(int direction)
         {
+            if (InMarketList && marketRows != null)
+            {
+                SetMarketOffset((page + direction) * PageSize * RowHeight);
+                return;
+            }
             page += direction;
             if (renewing)
                 Refresh();
@@ -1354,7 +1363,12 @@ namespace ESportsClub.Club
                 feedback.text = OfferUnavailable(row);
                 return;
             }
-            bool followed = market.ToggleFollow(row.Player.Id);
+            ToggleMarketFollow(row.Player.Id, row);
+        }
+
+        private void ToggleMarketFollow(int id, Listing row = null)
+        {
+            bool followed = league.ContractMarket.ToggleFollow(id);
             // Keep the quote, planned position and receipt unless the selected row disappears.
             if (followedOnly && !followed && (listing == row || (listing == null && purchasedPlayer == null)))
                 Select(null, null);
@@ -1427,11 +1441,11 @@ namespace ESportsClub.Club
             var market = league.ContractMarket;
             // DirectOffers excludes every live listing. Keep both quote objects intact for CurrentOffer.
             if (followedOnly || includeUnlisted)
-                return market.Listings(date).Concat(market.DirectOffers(date));
+                return market.AllListings(date).Concat(market.DirectOffers(date));
             return directOffers ? market.DirectOffers(date) : market.Listings(date);
         }
 
-        private IEnumerable<Listing> SortedListings()
+        private IEnumerable<Listing> FilteredListings()
         {
             var market = league.ContractMarket;
             if (scoutedListing != null)
@@ -1458,25 +1472,56 @@ namespace ESportsClub.Club
             else
                 filtered = available.Where(row => (!followedOnly || market.IsFollowed(row.Player.Id)) &&
                     market.MatchesFilters(row, date));
-            IEnumerable<Listing> Sort<T>(Func<Listing, T> key) =>
-                descending ? filtered.OrderByDescending(key) : filtered.OrderBy(key);
+            return filtered;
+        }
+
+        // Own players and free agents share the original list, but neither has a seller quote.
+        private IEnumerable<MarketRow> MarketRows()
+        {
+            foreach (var offer in FilteredListings())
+                yield return new MarketRow(offer.Player, offer);
+            if (!InMarketList || !CombinedList)
+                yield break;
+
+            var market = league.ContractMarket;
+            // A closed window removes offers, not registered players or their scouting reports.
+            if (!market.WindowOpen(date))
+                foreach (var (team, division) in league.DirectTransferSellers(date))
+                    foreach (var player in team.Members)
+                        if ((!followedOnly || market.IsFollowed(player.Id)) && market.MatchesRivalFilters(player, division, date))
+                            yield return new MarketRow(player, team, division);
+            foreach (var player in league.AllPlayerMembers)
+                if ((!followedOnly || market.IsFollowed(player.Id)) && market.MatchesSquadFilters(player, date))
+                    yield return new MarketRow(player);
+            foreach (var agent in league.Recruitment.Market(date))
+            {
+                int id = league.RecruitedMemberId(agent.Sequence);
+                if ((!followedOnly || market.IsFollowed(id)) && market.MatchesFreeAgentFilters(agent, date))
+                    yield return new MarketRow(agent, id);
+            }
+        }
+
+        private IEnumerable<MarketRow> SortedRows()
+        {
+            var rows = MarketRows();
+            IEnumerable<MarketRow> Sort<T>(Func<MarketRow, T> key) =>
+                descending ? rows.OrderByDescending(key) : rows.OrderBy(key);
             // UITransferMarket's potential header compares known current ability, not potential.
-            float Ability(Listing row) => league.Scouting.GetSpectatorReport(row.Player.Id, date).Current > 0
-                ? market.PlayerAfterAgingOn(row.Player, date).Draft.GetOverallRating(row.Division.Contracts.RatingMagnification)
-                : float.NegativeInfinity;
+            float Ability(MarketRow row) => MarketKnowledge(row).Current <= 0 ? float.NegativeInfinity :
+                MarketDraft(row).GetOverallRating(MarketRating(row));
             return order switch
             {
-                ListingOrder.Name => Sort(row => row.Player.Draft.PlayerIdentity.Nickname),
-                ListingOrder.Age => Sort(row => date.Year - row.Player.Draft.PlayerIdentity.BirthDate.Year),
-                ListingOrder.Position when IsFps => Sort(row => row.Player.Draft.Positions[0]),
-                ListingOrder.Position => Sort(row => Array.IndexOf(MobaPositions, row.Player.Draft.Positions[0])),
-                ListingOrder.Club => Sort(row => row.Seller.Name),
-                ListingOrder.Nation => Sort(row => row.Player.Draft.PlayerIdentity.Nation),
-                ListingOrder.Styles => Sort(row => row.Player.Draft.Development.Styles.Count),
+                ListingOrder.Name => Sort(row => row.Draft.PlayerIdentity.Nickname),
+                ListingOrder.Age => Sort(row => date.Year - row.Draft.PlayerIdentity.BirthDate.Year),
+                ListingOrder.Position when IsFps => Sort(row => row.Draft.Positions[0]),
+                ListingOrder.Position => Sort(row => Array.IndexOf(MobaPositions, row.Draft.Positions[0])),
+                ListingOrder.Club => Sort(row => MarketClub(row)?.Name ?? ""),
+                ListingOrder.Nation => Sort(row => row.Draft.PlayerIdentity.Nation),
+                ListingOrder.Styles => Sort(row => row.Draft.Development.Styles.Count),
                 ListingOrder.Ability => Sort(Ability),
-                ListingOrder.Value => Sort(row => market.ListedPlayerValue(row, date)),
-                ListingOrder.Follow => Sort(row => market.IsFollowed(row.Player.Id)),
-                _ => filtered
+                ListingOrder.Value => Sort(row => MarketValue(row) ?? 0L),
+                ListingOrder.Follow => Sort(row => league.ContractMarket.IsFollowed(row.Id)),
+                _ => rows
             };
         }
 
@@ -1502,8 +1547,8 @@ namespace ESportsClub.Club
         {
             var market = league.ContractMarket;
             var rows = renewing
-                ? SquadResults().Select(player => (Player: player, Listing: (Listing)null)).ToArray()
-                : SortedListings().Select(row => (Player: row.Player, Listing: row)).ToArray();
+                ? SquadResults().Select(player => new MarketRow(player)).ToArray()
+                : SortedRows().ToArray();
             renewalSearch.gameObject.SetActive(renewing);
             renewalReset.gameObject.SetActive(renewing);
             if (renewing)
@@ -1517,13 +1562,13 @@ namespace ESportsClub.Club
             }
             RefreshSortHeader();
             if (locateSelection)
-                page = Math.Max(0, Array.FindIndex(rows, row => renewing ? row.Player == member : row.Listing == listing)) / PageSize;
+                page = Math.Max(0, Array.FindIndex(rows, row => renewing ? row.Player == member : listing != null && row.Listing == listing)) / PageSize;
             int totalPages = Math.Max(1, (rows.Length + PageSize - 1) / PageSize);
             page = Math.Clamp(page, 0, totalPages - 1);
             previous.interactable = page > 0;
             next.interactable = page + 1 < totalPages;
             pages.text = $"{page + 1} / {totalPages}";
-            filterStatus.text = market.WindowOpen(date) ? Localize($"符合条件 {rows.Length} 人", $"Players found: {rows.Length}") : "";
+            filterStatus.text = market.WindowOpen(date) || InMarketList && CombinedList ? Localize($"符合条件 {rows.Length} 人", $"Players found: {rows.Length}") : "";
             filterButton.gameObject.SetActive(!renewing && scoutedListing == null && squadRequester == null);
             followFilter.gameObject.SetActive(!renewing && scoutedListing == null && squadRequester == null);
             followFilter.GetComponentInChildren<Text>(true).text = followedOnly
@@ -1632,8 +1677,8 @@ namespace ESportsClub.Club
                     : Localize("转会中心 · 挂牌转会", "Listed transfers");
             if (followedOnly)
                 heading.text = market.WindowCloses(date) is { } until
-                    ? Localize($"已关注的在约选手 · {FormatDate(until)} 截止", $"Followed players under contract · Closes {FormatDate(until)}")
-                    : Localize("已关注的在约选手", "Followed players under contract");
+                    ? Localize($"已关注的选手 · {FormatDate(until)} 截止", $"Followed players · Closes {FormatDate(until)}")
+                    : Localize("已关注的选手", "Followed players");
             else if (directOffers)
                 heading.text = market.WindowCloses(date) is { } end
                     ? Localize($"未挂牌转会 · {FormatDate(end)} 截止", $"Unlisted players · Closes {FormatDate(end)}")
@@ -1683,14 +1728,14 @@ namespace ESportsClub.Club
                             $"Cup points: {league.CupPoints}\nFilter starters and reserves by league. The base fee is 20% of market value, plus cup points. Check the league requirement before signing.");
                 if (followedOnly)
                     details.text = !market.WindowOpen(date)
-                        ? Localize("转会窗口已关闭。仍可在球探页查看本联赛关注选手。",
-                            "The window is closed. You can still find followed league rivals in Scouting.")
+                        ? Localize("转会窗口已关闭。仍可查看资料、考察选手或协商自由选手的合同。",
+                            "The window is closed. You can still view profiles, scout players and negotiate with free agents.")
                         : resultCount == 0
                             ? Localize("暂无符合条件的关注报价。可点击「清除关注筛选」或调整其他筛选。",
                                 "No matching offers for followed players. Select Clear follow filter or change the other filters.")
                             : Localize($"可用杯赛积分 {league.CupPoints}\n包含挂牌和未挂牌选手。请选择选手核对合同与费用。",
                                 $"Cup points: {league.CupPoints}\nIncludes listed and unlisted players. Select a player to review terms and fees.");
-                if (!renewing && squadRequester == null && scoutedListing == null && market.FreeAgentsOnly)
+                if (!renewing && squadRequester == null && scoutedListing == null && !CombinedList && market.FreeAgentsOnly)
                     details.text = Localize("筛选已限定为自由选手。请前往自由市场查看，或重置条件后查找在约选手。",
                         "Only free agents match the contract filter. Go to Free agents or reset filters to find players under contract.");
                 if (squadRequester != null && market.WindowOpen(date))

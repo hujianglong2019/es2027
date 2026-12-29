@@ -12,6 +12,27 @@ namespace ESportsClub.Club
         private LegacyOpeningPlayerContractSheet contractSheet;
         private Candidate offeredAgent;
 
+        private System.Action returnToMarketList;
+
+        internal void OpenMarketAgent(Candidate agent, LegacyOpeningContractMarketView.AgentAction action, System.Action resume)
+        {
+            ShowTasks(false);
+            if (!CanBrowseAgents || !league.Recruitment.Market(date).Contains(agent))
+            {
+                SetContractOpen(true);
+                resume();
+                return;
+            }
+            if (action == LegacyOpeningContractMarketView.AgentAction.Scout)
+            {
+                ShowProspect(agent);
+                return;
+            }
+            RevealProspect(agent);
+            OpenPlayerContract(agent);
+            returnToMarketList = resume;
+        }
+
         private void OpenPlayerContract(Candidate candidate)
         {
             if (contractSheet != null || !CanBrowseAgents || !Available().Contains(candidate))
@@ -96,10 +117,14 @@ namespace ESportsClub.Club
 
         private void CancelPlayerContract()
         {
+            var resume = returnToMarketList;
             ClosePlayerContract();
             negotiated = false;
             status.text = "";
             ShowAgentList();
+            if (resume == null) return;
+            SetContractOpen(true);
+            resume();
         }
 
         private void ClosePlayerContract()
@@ -107,6 +132,7 @@ namespace ESportsClub.Club
             if (contractSheet == null) return;
             contractSheet.Close();
             contractSheet = null;
+            returnToMarketList = null;
             offeredAgent = null;
             marketControls.interactable = true;
             marketControls.alpha = 1;

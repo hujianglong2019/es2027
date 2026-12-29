@@ -126,6 +126,57 @@ namespace ESportsClub.Editor
             Debug.Log("Original listed transfers and in-season MOBA contract renewal validated.");
         }
 
+        public static void RunMarketRoster()
+        {
+            foreach (var game in new[] { LegacyOpeningConfig.Game.MOBA, LegacyOpeningConfig.Game.FPS })
+            {
+                var config = LegacyOpeningConfig.Load("CHN", game, 2, LegacyOpeningConfig.Finance.Normal);
+                var club = new LegacyOpeningLeague.ClubIdentity("Season Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+                var league = CreateClub(config, club, 1729);
+                var day = league.OpeningDate;
+                var market = Read(league, "ContractMarket");
+                object[] Pool(string method) => ((IEnumerable)Invoke(market, method, day)).Cast<object>().ToArray();
+                int Id(object offer) => ((Member)Read(offer, "Player")).Id;
+                var local = Pool("Listings");
+                var direct = Pool("DirectOffers");
+                var auctions = (System.Collections.Generic.HashSet<int>)Invoke(market, "ListedAiReserves", day);
+                var listed = Pool("AllListings");
+                Check(auctions.SetEquals(listed.Select(Id)) && auctions.Count == listed.Length &&
+                    local.Length < listed.Length && local.All(row => listed.Contains(row)),
+                    "All players must include other tiers without changing local quotes.");
+                var ownIds = ((IEnumerable)Read(league, "AllPlayerMembers")).Cast<Member>().Select(p => p.Id).ToArray();
+                var freeIds = ((IEnumerable)Invoke(Read(league, "Recruitment"), "Market", day)).Cast<object>()
+                    .Select(agent => (int)Invoke(league, "RecruitedMemberId", Read(agent, "Sequence"))).ToArray();
+                int own = ownIds.Length, free = freeIds.Length;
+                int expected = game == LegacyOpeningConfig.Game.MOBA ? 2400 : 1920;
+                Debug.Log($"Market roster {game}: tier={local.Length} auctions={auctions.Count} direct={direct.Length} squad={own} free={free}");
+                Check(local.All(offer => auctions.Contains(Id(offer))) && direct.All(offer => !auctions.Contains(Id(offer))) &&
+                    direct.Length + auctions.Count + own + free == expected &&
+                    direct.Select(Id).Concat(auctions).Concat(ownIds).Concat(freeIds).Distinct().Count() == expected,
+                    "Opening market membership differs from the original pool.");
+
+                var lower = listed.First(row => (int)Read(row, "SellerLevel") == 1 && (long)Read(row, "Cash") < league.Balance);
+                var upper = listed.First(row => (int)Read(row, "SellerLevel") == 4);
+                int Cost(object row) => (int)Invoke(market, "CupPointsFor", row, day);
+                Invoke(league, "EarnCupPoints", Math.Max(Cost(lower), Cost(upper)));
+                long before = league.Balance, fee = (long)Read(Invoke(market, "FeeFor", lower, day), "Cash");
+                int points = league.CupPoints, cost = Cost(lower), id = Id(lower);
+                Check(!(bool)Invoke(market, "MeetsTransferRequirement", upper, day) &&
+                    !(bool)Invoke(market, "TryBuy", upper, day) && before == league.Balance && points == league.CupPoints,
+                    "All players must not bypass the seller's league requirement.");
+                Check(Invoke(market, "FindOffer", ((Member)Read(lower, "Player")).TeamId, id, day) == lower &&
+                    !local.Contains(lower) && !(bool)Read(lower, "Direct") && (bool)Invoke(market, "TryBuy", lower, day) &&
+                    !(bool)Invoke(market, "TryBuy", lower, day), "A lower-tier auction must be quoted and settled exactly once.");
+                var restored = Restore(league, day);
+                foreach (var state in new[] { league, restored })
+                    Check(state.Balance == before - fee && state.CupPoints == points - cost &&
+                        ((IEnumerable)Read(state, "AllPlayerMembers")).Cast<Member>().Count(player => player.Id == id) == 1 &&
+                        !((IEnumerable)Invoke(Read(state, "ContractMarket"), "AllListings", day)).Cast<object>().Any(row => Id(row) == id),
+                        "An off-tier auction must retain its fee, points and signed player after restore.");
+            }
+            Debug.Log("Opening market membership passed.");
+        }
+
         private static LegacyOpeningLeague CreateClub(LegacyOpeningConfig config, LegacyOpeningLeague.ClubIdentity club, int seed)
         {
             var league = new LegacyOpeningLeague(config, club, gameSeed: seed, unitySeed: 1729);
@@ -865,7 +916,7 @@ namespace ESportsClub.Editor
             Check(mark.gameObject.activeInHierarchy && !highlight.gameObject.activeSelf && Rows().Length == 1,
                 "The original favourites check replaces the two source highlights.");
             Click(home, "Open Listed Transfer Filters");
-            Check(Control<Text>(home, "Filter Heading").text == "筛选已关注的在约选手",
+            Check(Control<Text>(home, "Filter Heading").text == "筛选已关注的选手",
                 "The filters apply to both kinds of followed offer.");
             Click(home, "Clear Listed Transfer Filters");
             Click(home, "Listed Players Tab");
@@ -987,7 +1038,7 @@ namespace ESportsClub.Editor
             Click(home, "Unlisted Players Tab");
             Click(home, "Toggle Followed Listings");
             Check(Read(Read(home, "contractMarketView"), "listing") == quote &&
-                Control<Text>(home, "Contract Market Heading").text.Contains("Followed players under contract") &&
+                Control<Text>(home, "Contract Market Heading").text.Contains("Followed players") &&
                 Control<Text>(home, "Listed Transfer Filter Result").text == "Players found: 1",
                 "From a report, resume the live offer through the English favourites list after a day change.");
             long fee = (long)Read(Invoke(live, "FeeFor", quote, later), "Cash");
@@ -1086,7 +1137,7 @@ namespace ESportsClub.Editor
                 Check(selected >= 0, "Each current selling league must be selectable by name.");
                 options.value = selected;
                 Click(home, "Apply Listed Transfer Filters");
-                var rows = ((IEnumerable)Invoke(Read(home, "contractMarketView"), "SortedListings")).Cast<object>().ToArray();
+                var rows = ((IEnumerable)Invoke(Read(home, "contractMarketView"), "FilteredListings")).Cast<object>().ToArray();
                 Check(rows.Length > 0 && rows.All(row => Division(row).LeagueId == Division(target).LeagueId),
                     "The selected league filters current registrations only.");
                 int index = Array.IndexOf(rows, target);
@@ -3272,7 +3323,7 @@ namespace ESportsClub.Editor
                     "An unopened renewal has no signing fee quote.");
                 embedded.GetComponentsInChildren<Button>().Single(b => b.name == "Open Unlisted Transfers").onClick.Invoke();
                 var directPicker = Read(Read(Read(home, "contractMarketView"), "teammateMarket"), "squadListings");
-                var direct = ((IEnumerable)Invoke(directPicker, "SortedListings")).Cast<object>().ToArray();
+                var direct = ((IEnumerable)Invoke(directPicker, "FilteredListings")).Cast<object>().ToArray();
                 Check((bool)Read(directPicker, "directOffers") && direct.All(row => (bool)Read(row, "Direct") &&
                     Claim(row) == claim && (bool)Invoke(market, "MeetsTransferRequirement", row, date)) &&
                     league.Balance == before && league.CupPoints == points,
@@ -3309,7 +3360,7 @@ namespace ESportsClub.Editor
                 Click(home, "Dismiss Contract Market");
                 Click(home, "Open Listed Transfers");
                 var picker = Read(Read(Read(home, "teamRelations"), "squadSearch"), "squadListings");
-                var filtered = ((IEnumerable)Invoke(picker, "SortedListings")).Cast<object>().ToArray();
+                var filtered = ((IEnumerable)Invoke(picker, "FilteredListings")).Cast<object>().ToArray();
                 int index = Array.IndexOf(filtered, quote);
                 Check(index >= 0 && filtered.All(row => Claim(row) == claim), "Only primary roles match. Keep unconfirmed candidates.");
                 for (int i = 0; i < index / 10; i++)

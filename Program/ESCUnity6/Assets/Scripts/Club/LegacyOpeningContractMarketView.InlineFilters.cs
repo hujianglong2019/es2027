@@ -83,14 +83,14 @@ namespace ESportsClub.Club
             var market = league.ContractMarket;
             market.RestoreFilters(pendingRules.Select(row => row.Data));
             pendingRules = null;
-            if (market.FreeAgentsOnly && FreeAgentSearchRequested != null)
+            if (!includeUnlisted && market.FreeAgentsOnly && FreeAgentSearchRequested != null)
             {
                 Close();
                 FreeAgentSearchRequested(followedOnly);
             }
             else
             {
-                page = 0;
+                ResetMarketPage();
                 Select(null, null);
             }
             changed();

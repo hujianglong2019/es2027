@@ -288,19 +288,25 @@ namespace ESportsClub.Club
             return league.GameType == Game.FPS ? new HashSet<int>() : Listings(day).Select(item => item.Player.Id).ToHashSet();
         }
 
-        internal IReadOnlyList<Listing> Listings(DateTime day)
+        internal IReadOnlyList<Listing> Listings(DateTime day) => ListedOffers(day, allTiers: false);
+
+        // UITransferMarket restricts only the transfer-centre tab to the enrolled level.
+        // The all-player and favourites tabs retain the actual auction, including its original fee.
+        internal IReadOnlyList<Listing> AllListings(DateTime day) => ListedOffers(day, allTiers: true);
+
+        private IReadOnlyList<Listing> ListedOffers(DateTime day, bool allTiers)
         {
             if (WindowStart(day.Date) is not { } window)
                 return Array.Empty<Listing>();
             bool shared = UsesSharedListings(window);
             if (listings.TryGetValue(window, out var existing))
-                return AvailableListings(existing, day, shared);
+                return AvailableListings(existing, day, shared, allTiers);
 
             var pool = shared ? league.GetAiReserveListings(window).Select(entry =>
                 QuoteListing(entry.Team, entry.Division, entry.Player, window, league.GetTransferSellerConfig(entry.Team.Id))).ToList()
                 : CreateLegacyListings(window);
             listings.Add(window, pool);
-            return AvailableListings(pool, day, shared);
+            return AvailableListings(pool, day, shared, allTiers);
         }
 
         // Keep the day's quote identity for selection and confirmation. Re-read the rosters
@@ -350,12 +356,12 @@ namespace ESportsClub.Club
         internal Listing FindOffer(int teamId, int playerId, DateTime day)
         {
             bool Matches(Listing row) => row.Seller.Id == teamId && row.Player.Id == playerId;
-            return Listings(day).FirstOrDefault(Matches) ?? EnumerateDirectOffers(day, playerId, teamId).FirstOrDefault();
+            return AllListings(day).FirstOrDefault(Matches) ?? EnumerateDirectOffers(day, playerId, teamId).FirstOrDefault();
         }
 
         internal bool CurrentOffer(Listing row, DateTime day) => row != null && (row.Direct
             ? EnumerateDirectOffers(day, row.Player.Id, row.Seller.Id).FirstOrDefault() == row
-            : Listings(day).Contains(row) && IsAvailableReserve(row.Seller, row.Player.Id, day));
+            : AllListings(day).Contains(row) && IsAvailableReserve(row.Seller, row.Player.Id, day));
 
         internal bool HasDirectOffer(int playerId, DateTime day) => EnumerateDirectOffers(day, playerId).Any();
 
@@ -366,8 +372,8 @@ namespace ESportsClub.Club
             if (league.IsAiPendingRetirement(playerId, day))
                 return LegacyTitleGameSettings.Localize("选手即将退役，无法转会。", "This player is retiring and cannot transfer.");
             if (ListedAiReserves(day).Contains(playerId))
-                return LegacyTitleGameSettings.Localize("该选手已在其他级别挂牌，当前无法报价。",
-                    "Listed in a different tier. You cannot make an offer.");
+                return LegacyTitleGameSettings.Localize("这名选手已挂牌，请在所有选手中查看最新报价。",
+                    "This player is listed. Check All players for the current offer.");
             return LegacyTitleGameSettings.Localize("当前没有这名选手的转会报价。", "No transfer offer is available for this player.");
         }
 
@@ -399,14 +405,14 @@ namespace ESportsClub.Club
                 value, listed.Draft.GetOverallRating(sellerConfig.Contracts.RatingMagnification), league.Publicity.TransferCost(window));
         }
 
-        private IReadOnlyList<Listing> AvailableListings(List<Listing> pool, DateTime day, bool shared)
+        private IReadOnlyList<Listing> AvailableListings(List<Listing> pool, DateTime day, bool shared, bool allTiers)
         {
             if (!shared)
                 return league.HasAiReserveDeals ? pool.Where(item => !league.HasAiTradeSold(item.Seller.Id, item.Player.Id, day)).ToArray() : pool;
 
             int enrolled = league.GetEnrolledLeagueId(day);
             int level = league.LeagueOptions.Single(option => option.Id == enrolled).Level;
-            return pool.Where(item => item.SellerLevel == level && IsAvailableReserve(item.Seller, item.Player.Id, day)).ToArray();
+            return pool.Where(item => (allTiers || item.SellerLevel == level) && IsAvailableReserve(item.Seller, item.Player.Id, day)).ToArray();
         }
 
         private bool IsAvailableReserve(Team seller, int memberId, DateTime day) =>
@@ -474,9 +480,11 @@ namespace ESportsClub.Club
         internal bool ListedTeammateQualifies(Listing listing, DateTime day, int claim) =>
             MatchesTeammateClaim(PlayerAfterAgingOn(listing.Player, day).Draft, claim);
 
-        internal long ListedPlayerValue(Listing listing, DateTime day) =>
-            league.Scouting.GetSpectatorReport(listing.Player.Id, day).FullKnowledge
-                ? league.GetTransferSellerConfig(listing.Seller.Id).Contracts.PlayerValue(PlayerAfterAgingOn(listing.Player, day).Draft)
+        internal long ListedPlayerValue(Listing listing, DateTime day) => RivalValue(listing.Player, day);
+
+        internal long RivalValue(Member player, DateTime day) =>
+            league.Scouting.GetSpectatorReport(player.Id, day).FullKnowledge
+                ? league.GetTransferSellerConfig(player.TeamId).Contracts.PlayerValue(PlayerAfterAgingOn(player, day).Draft)
                 : 0;
 
         internal bool HasActiveFilters => listingFilters.Any(condition => !condition.Disabled);
@@ -512,23 +520,29 @@ namespace ESportsClub.Club
 
         internal long SquadPlayerValue(Member member) => config.Contracts.PlayerValue(member.Draft);
 
-        private bool MatchesMarketFilters(Listing listing, Candidate candidate, DateTime date, Member own = null)
+        internal bool MatchesRivalFilters(Member player, LegacyOpeningConfig division, DateTime date) =>
+            MatchesMarketFilters(null, null, date, player, division);
+
+        private bool MatchesMarketFilters(Listing listing, Candidate candidate, DateTime date,
+            Member unquoted = null, LegacyOpeningConfig rivalDivision = null)
         {
             bool first = true, matches = true;
             foreach (var condition in listingFilters)
             {
                 if (condition.Disabled)
                     continue;
-                bool match = MatchesCondition(listing, candidate, own, date, condition);
+                bool match = MatchesCondition(listing, candidate, unquoted, rivalDivision, date, condition);
                 matches = first ? match : condition.Or ? matches || match : matches && match;
                 first = false;
             }
             return matches;
         }
 
-        private bool MatchesCondition(Listing listing, Candidate candidate, Member own, DateTime date, MarketCondition condition)
+        private bool MatchesCondition(Listing listing, Candidate candidate, Member unquoted,
+            LegacyOpeningConfig rivalDivision, DateTime date, MarketCondition condition)
         {
-            var player = candidate?.Player ?? own?.Draft ?? listing.Player.Draft;
+            var own = rivalDivision == null ? unquoted : null;
+            var player = candidate?.Player ?? unquoted?.Draft ?? listing.Player.Draft;
             var identity = player.PlayerIdentity;
             bool equal = condition.Compare == Comparison.Equal;
             switch (condition.Kind)
@@ -544,21 +558,22 @@ namespace ESportsClub.Club
                     return equal ? sameNation && sameRegion : sameNation || !sameRegion;
                 case FilterKind.League:
                     // UITransferMarket.GetLeagueFilter requires a team for both Is and IsNot.
-                    int? division = own != null ? league.SupportedLeagueId : listing?.Division.LeagueId;
+                    int? division = own != null ? league.GetEnrolledLeagueId(date) : (listing?.Division ?? rivalDivision)?.LeagueId;
                     return division.HasValue && (division.Value.ToString(CultureInfo.InvariantCulture) == condition.Option) == equal;
                 case FilterKind.Contract:
                     if (candidate != null)
                         return condition.MatchesContract("FreeAgent");
-                    bool listed = own != null ? league.ActiveListing(own.Id) != null : !listing.Direct;
+                    bool listed = own != null ? league.ActiveListing(own.Id) != null : listing?.Direct == false;
                     return condition.MatchesContract(listed ? "Listing" : "NoFreeAgent");
                 case FilterKind.Value:
                     long value = own != null ? SquadPlayerValue(own) :
-                        candidate == null ? ListedPlayerValue(listing, date) : KnownFreeAgentValue(candidate, date) ?? 0;
+                        candidate == null ? RivalValue(listing?.Player ?? unquoted, date) : KnownFreeAgentValue(candidate, date) ?? 0;
                     return Compare(value, condition.Compare,
                         LegacyTitleGameSettings.DollarsFor(condition.First, condition.Currency),
                         LegacyTitleGameSettings.DollarsFor(condition.Last, condition.Currency));
                 case FilterKind.Ability:
-                    var draft = listing == null ? player : PlayerAfterAgingOn(listing.Player, date).Draft;
+                    var draft = listing == null && rivalDivision == null ? player :
+                        PlayerAfterAgingOn(listing?.Player ?? unquoted, date).Draft;
                     int index = int.Parse(condition.Option, CultureInfo.InvariantCulture);
                     return Compare((decimal)draft.Abilities[index], condition.Compare, condition.First, condition.Last);
                 default:
@@ -1018,7 +1033,7 @@ namespace ESportsClub.Club
                 {
                     bool direct = entry.operation == Operation.DirectTransfer;
                     var listing = direct ? EnumerateDirectOffers(changed, entry.memberId).FirstOrDefault() :
-                        Listings(changed).FirstOrDefault(row => row.Player.Id == entry.memberId);
+                        AllListings(changed).FirstOrDefault(row => row.Player.Id == entry.memberId);
                     applied = entry.seasonBonus == 0 && ApplyPurchase(listing, changed, entry.useDailyTransferCost);
                 }
                 else

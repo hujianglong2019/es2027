@@ -437,7 +437,7 @@ namespace ESportsClub.Club
         private IEnumerator InspectTransferMarket(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
-            var game = phase is "FpsMarket" or "FpsTerms" or "FpsRenew" ? LegacyOpeningConfig.Game.FPS : LegacyOpeningConfig.Game.MOBA;
+            var game = phase is "FpsMarket" or "FpsTerms" or "FpsRenew" or "FpsClosed" ? LegacyOpeningConfig.Game.FPS : LegacyOpeningConfig.Game.MOBA;
             var config = LegacyOpeningConfig.Load("CHN", game, 2, LegacyOpeningConfig.Finance.Normal);
             var club = new LegacyOpeningLeague.ClubIdentity("Season Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
             var source = new LegacyOpeningLeague(config, club, gameSeed: 1729, unitySeed: 1729);
@@ -445,6 +445,7 @@ namespace ESportsClub.Club
             source.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
             source.ConfirmTeam();
             string path = Path.Combine(Application.persistentDataPath, $"legacy-opening.{Guid.NewGuid():N}.json");
+            bool closed = phase is "MobaClosed" or "FpsClosed";
             bool testTerms = phase is "PlayerTerms" or "FpsTerms";
             var fixtureDay = source.OpeningDate;
             bool renewal = phase is "PlayerRenew" or "FpsRenew";
@@ -452,6 +453,12 @@ namespace ESportsClub.Club
                 source = CreateRenewalClub(config, club, out fixtureDay);
             if (phase == "PlayerRenew")
                 source.CheckRenewalMail(fixtureDay);
+            if (closed)
+                while (source.ContractMarket.WindowOpen(fixtureDay))
+                {
+                    fixtureDay = fixtureDay.AddDays(1);
+                    source.AdvanceManagementDay(fixtureDay);
+                }
             if (testTerms)
             {
                 require(source.Scouting.TrySeek(0, fixtureDay), "A starting analyst must be able to find free agents.");
@@ -500,6 +507,51 @@ namespace ESportsClub.Club
             {
                 var check = InspectPlayerTerms(phase, press, button, snapshot, require);
                 while (check.MoveNext()) yield return check.Current;
+                yield break;
+            }
+            if (closed)
+            {
+                require(!market.WindowOpen(day) && market.AllListings(day).Count == 0 &&
+                    market.DirectOffers(day).Count == 0, "No seller quotes outside a window.");
+                press("Open Listed Transfers");
+                foreach (var step in Capture("NoOffers")) yield return step;
+                require(button("Contract Candidate") == null, "The closed transfer centre has no offers.");
+                press("All Transfer Players");
+                foreach (var step in Capture("Roster")) yield return step;
+                var rivals = league.DirectTransferSellers(day).SelectMany(t => t.Team.Members).ToArray();
+                int total = rivals.Length + league.AllPlayerMembers.Count() + league.Recruitment.Market(day).Count;
+                require(rivals.Length > 1500 && rivals.Select(player => player.Id).Distinct().Count() == rivals.Length &&
+                    home.GetComponentsInChildren<Text>().Single(t => t.name == "Listed Transfer Filter Result").text.Contains(total.ToString()) &&
+                    home.GetComponentsInChildren<Button>().Where(b => b.name == "Closed Transfer").Count(b => !b.IsInteractable()) == 10 &&
+                    button("Negotiate Transfer") == null, "Browse the whole roster without opening an offer.");
+                var target = rivals[0];
+                ClickStandalone(Row("Follow Registered Rival"));
+                yield return null;
+                press("Toggle Followed Listings");
+                foreach (var step in Capture("Followed")) yield return step;
+                require(market.IsFollowed(target.Id) && !button("Closed Transfer").IsInteractable() &&
+                    market.FindOffer(target.TeamId, target.Id, day) == null, "Following a rival does not create a quote.");
+                press("Registered Rival");
+                foreach (var step in Capture("Side")) yield return step;
+                require(home.GetComponentsInChildren<Text>().Single(t => t.name == "Listed Name").text ==
+                    target.Draft.PlayerIdentity.Nickname && button("Back To Listing") == null, "A read-only player profile.");
+                press("Scout Listed Profile");
+                foreach (var step in Capture("Research")) yield return step;
+                press("Close Scout Search");
+                yield return null;
+                press("Toggle Followed Listings");
+                yield return null;
+                press("Sort Listings Club");
+                foreach (var step in Capture("Club")) yield return step;
+                require(Row("Market Free Agent") != null && Row("Negotiate Market Agent").IsInteractable(),
+                    "Free agents remain available in the combined list.");
+                ClickStandalone(Row("Negotiate Market Agent"));
+                foreach (var step in Capture("Terms")) yield return step;
+                press("Cancel Player Contract");
+                foreach (var step in Capture("Return")) yield return step;
+                require(home.CurrentDate == day && league.Balance == cash && league.CupPoints == points &&
+                    Row("Market Free Agent") != null && button("Contract Candidate") == null,
+                    "Contract cancellation must keep the sorted roster, date, funds and cup points.");
                 yield break;
             }
             foreach (var step in Capture("Free")) yield return step;
@@ -577,15 +629,73 @@ namespace ESportsClub.Club
             require(market.CaptureFilters().Length == 0 && PlayerName() == name, "Reset must restore the original player order.");
             ClickStandalone(Row("Follow Listed Player"));
             yield return null;
+            var own = league.AllPlayerMembers.First();
+            var agent = league.Recruitment.Market(day).First();
+            var agentId = league.RecruitedMemberId(agent.Sequence);
+            market.ToggleFollow(own.Id);
+            market.ToggleFollow(agentId);
             press("Toggle Followed Listings");
             foreach (var step in Capture("Favourite")) yield return step;
-            require(market.IsFollowed(first.Id) && PlayerName() == name, "The favourite must match the first offer.");
+            require(market.IsFollowed(first.Id) && PlayerName() == name &&
+                !button("Own Player Transfer").IsInteractable() && button("Negotiate Market Agent").IsInteractable(),
+                "Favourites must include the listed player, a non-purchasable teammate and a free agent.");
+            press("Market Teammate");
+            foreach (var step in Capture("Teammate")) yield return step;
+            string ProfileName(string side) => home.GetComponentsInChildren<Transform>().Single(t => t.name == side)
+                .Find("Title/Text").GetComponent<Text>().text;
+            require(ProfileName("Market Teammate Profile") == own.Draft.PlayerIdentity.Nickname, "Own profile in the list.");
+            press("Close Market Player Profile");
+            yield return null;
+            press("Market Free Agent");
+            foreach (var step in Capture("Agent")) yield return step;
+            require(ProfileName("Market Agent Profile") == agent.Player.PlayerIdentity.Nickname, "Free agent in the list.");
+            press("Open Market Agent Contract");
+            foreach (var step in Capture("DirectContract")) yield return step;
+            require(button("Send Player Terms") != null && button("Accept Listed Transfer") == null &&
+                ProfileName("Player Contract Profile") == agent.Player.PlayerIdentity.Nickname,
+                "A free agent goes directly to player terms, without a selling club.");
+            press("Cancel Player Contract");
+            yield return null;
+            require(button("Market Free Agent") != null && button("Market Teammate") != null && PlayerName() == name,
+                "Cancelling player terms must return to the combined favourites.");
+            press("Follow Market Teammate");
+            yield return null;
+            press("Follow Market Agent");
+            yield return null;
+            require(!market.IsFollowed(own.Id) && !market.IsFollowed(agentId) && market.IsFollowed(first.Id) &&
+                button("Market Free Agent") == null && button("Market Teammate") == null,
+                "Removing favourites affects only the selected rows.");
             press("All Transfer Players");
             foreach (var step in Capture("All")) yield return step;
-            var all = market.Listings(day).Concat(market.DirectOffers(day)).ToArray();
-            require(all.Select(q => q.Player.Id).Distinct().Count() == all.Length &&
-                home.GetComponentsInChildren<Text>().Single(t => t.name == "Listed Transfer Filter Result").text.Contains(all.Length.ToString()),
-                "Each available player must appear once in the combined market.");
+            var ids = market.AllListings(day).Concat(market.DirectOffers(day)).Select(q => q.Player.Id)
+                .Concat(league.AllPlayerMembers.Select(p => p.Id))
+                .Concat(league.Recruitment.Market(day).Select(a => league.RecruitedMemberId(a.Sequence))).ToArray();
+            int expected = game == LegacyOpeningConfig.Game.FPS ? 1920 : 2400;
+            require(ids.Length == expected && ids.Distinct().Count() == expected &&
+                home.GetComponentsInChildren<Text>().Single(t => t.name == "Listed Transfer Filter Result").text.Contains(expected.ToString()),
+                "Each player must appear once in the original global market.");
+            var scroll = Row("Contract Candidate").GetComponentInParent<ScrollRect>();
+            var wheel = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current)
+                { scrollDelta = new Vector2(0, -12) };
+            scroll.OnScroll(wheel);
+            yield return null;
+            foreach (var step in Capture("Wheel")) yield return step;
+            require(PlayerName() == market.AllListings(day)[12].Player.Draft.PlayerIdentity.Nickname &&
+                home.GetComponentsInChildren<Button>().Count(b => b.name == "Contract Candidate") == 10,
+                "The wheel crosses page boundaries without duplicating the loaded rows.");
+            scroll.verticalNormalizedPosition = 0;
+            yield return null;
+            foreach (var step in Capture("End")) yield return step;
+            require(home.GetComponentsInChildren<Button>().Count(b => b.name == "Market Free Agent") == 5 &&
+                home.GetComponentsInChildren<Button>().Count(b => b.name == "Market Teammate") == 5 &&
+                home.GetComponentsInChildren<Button>().Last(b => b.name == "Market Free Agent")
+                    .transform.Find("nickName").GetComponent<Text>().text == league.Recruitment.Market(day).Last().Player.PlayerIdentity.Nickname &&
+                !button("Next Contract Page").IsInteractable(), "Scroll to both groups at the end of the roster.");
+            scroll.verticalNormalizedPosition = 1;
+            yield return null;
+            yield return null;
+            require(PlayerName() == market.AllListings(day)[0].Player.Draft.PlayerIdentity.Nickname,
+                "The top of the roster must be restored after a full scroll.");
             press("Sort Listings Age");
             foreach (var step in Capture("Age")) yield return step;
             press("Next Contract Page");
