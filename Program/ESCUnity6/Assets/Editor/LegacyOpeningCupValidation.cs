@@ -277,6 +277,7 @@ namespace ESportsClub.Editor
             var fixture = league.GetDuePlayerFixture(Semi, _ => false);
             Require(fixture is { BestOf: 3, CompetitionId: 501 }, "Use the scheduled BO3 semifinal.");
             bool firstWin = Play(league, Semi);
+            ExportSeriesSample(league, Semi, "MobaBenchNext");
             const string language = "ESC2027.Language";
             bool wasSet = PlayerPrefs.HasKey(language);
             int prior = PlayerPrefs.GetInt(language);
@@ -508,11 +509,19 @@ namespace ESportsClub.Editor
                     "Reload the parked second game with the same five players, heroes and skills.");
                 home.EnableNativeMobaMatchRunner();
                 Invoke(home, "OpenRecruitment");
-                Require((bool)Read(home, "DraftAtHome") && !FindButton(home, "Start Reserve").IsInteractable() &&
-                    !FindButton(home, "Choose Reserve Slot").IsInteractable() &&
+                // UITransfer opens the free-agent list. Player details contain the bench actions.
+                home.GetComponentsInChildren<Button>().First(row => row.name == "Free Agent" && row.IsInteractable())
+                    .onClick.Invoke();
+                home.GetComponentsInChildren<Button>().Single(row => row.name == "Free Agent Squad Options")
+                    .onClick.Invoke();
+                Require((bool)Read(home, "DraftAtHome") &&
                     home.GetComponentsInChildren<Text>().Any(label => label.name == "Reserve Heading" &&
-                        label.text.Contains("阵容已锁定")) &&
-                    !(bool)Invoke(league, "TryStartReserve", ((IEnumerable)Read(league, "Reserves")).Cast<object>().Single(), 0),
+                        label.text.Contains("阵容已锁定")),
+                    "Squad & contract must explain the lock for the parked draft.");
+                foreach (var action in new[] { "Start Reserve", "Choose Reserve Slot" })
+                    Require(!home.GetComponentsInChildren<Button>().Single(b => b.name == action).IsInteractable(),
+                        action + " cannot change starters after completing the picks.");
+                Require(!(bool)Invoke(league, "TryStartReserve", ((IEnumerable)Read(league, "Reserves")).Cast<object>().Single(), 0),
                     "Returning to the club cannot detach completed picks from the incoming starter.");
                 Invoke(home, "CloseRecruitment");
                 ValidateParkedReport(home, league, draft, false);
@@ -601,8 +610,10 @@ namespace ESportsClub.Editor
                 root.Find("SponsorInfo/Cover").gameObject.activeSelf,
                 "Open the cup tab with this series score and locked sponsors between games.");
             root.Find("CupInfo/BtnDetail").GetComponent<Button>().onClick.Invoke();
-            string back = fixture.IsWorldCup ? "Back To MOBA Cup" : "Close Club Cup";
-            home.GetComponentsInChildren<Button>().Single(button => button.name == back).onClick.Invoke();
+            var details = home.GetComponentsInChildren<Button>().Single(button => button.name == "Close Club Cup");
+            Require(details.transform.parent.Find("OverView").gameObject.activeInHierarchy,
+                "Cup details must open on the original overview.");
+            details.onClick.Invoke();
             Require(root.gameObject.activeInHierarchy && league.Balance == balance,
                 "Closing this edition must keep the original cup tab and balance.");
             foreach (var game in games)
@@ -2822,7 +2833,7 @@ namespace ESportsClub.Editor
         {
             var folder = Environment.GetEnvironmentVariable("ES2027_MOBA_SERIES_SAMPLES");
             if (string.IsNullOrEmpty(folder)) return;
-            if (name is not ("MobaCup" or "MobaCupNext" or "MobaWorld" or "MobaWorldNext"))
+            if (name is not ("MobaCup" or "MobaCupNext" or "MobaBenchNext" or "MobaWorld" or "MobaWorldNext"))
                 throw new ArgumentException("Unknown desktop series sample.", nameof(name));
             System.IO.Directory.CreateDirectory(folder);
             string path = System.IO.Path.Combine(folder, name + ".json");

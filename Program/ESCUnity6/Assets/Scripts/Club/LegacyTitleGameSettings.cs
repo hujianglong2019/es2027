@@ -119,7 +119,7 @@ namespace ESportsClub.Club
                     "取消" => "Cancel",
                     "常规" => "Common", "自定义" => "Customize",
                     "上路" => "Toplane", "中路" => "Midlane", "下路" => "Botlane",
-                    "射手和辅助" => "ADC and Support",
+                    "射手和辅助" => "ADC & Support",
                     "对线期" => "Laning Phase", "中后期" => "Mid/Late Game", "线上态度" => "Laning Attitude",
                     "防御" => "Defense", "防御策略" => "Defense Strategy", "游走和进攻" => "Ganking and Pushing",
                     "进攻分路" => "Lane Push Arrangements", "由系统根据场上局势自动分派路线。" => "Assign lanes automatically as play develops.",
@@ -364,7 +364,7 @@ namespace ESportsClub.Club
                     "开始比赛" => "Start Game",
                     "媒体预测" => "Media Prediction",
                     "全自动" => "Full Auto",
-                    "赛前准备" => "Match Preparation",
+                    "赛前准备" => "Pregame",
                     "上单" => "Top",
                     "射手" => "ADC",
                     "手动" => "Manual",
@@ -528,8 +528,8 @@ namespace ESportsClub.Club
                 };
                 if (translated != null)
                 {
-                    // These two original labels truncate vertically with the fallback font.
-                    if ((chinese == "状态" && label.name == "Title") ||
+                    // The original fixed boxes clip longer captions with the fallback font.
+                    if (chinese is "赛前准备" or "射手和辅助" || (chinese == "状态" && label.name == "Title") ||
                         (chinese == "杯赛积分" && label.name == "name"))
                     {
                         label.horizontalOverflow = HorizontalWrapMode.Wrap;

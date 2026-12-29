@@ -50,18 +50,80 @@ namespace ESportsClub.Club
             while (button("Btn_StartMatch") == null && Time.realtimeSinceStartup < limit) yield return null;
             foreach (var step in Capture("Pregame")) yield return step;
             require(button("Btn_StartMatch")?.IsInteractable() == true, "Open the live pregame via Continue.");
+            void SingleLine(Text label)
+            {
+                var layout = label.cachedTextGenerator;
+                require(layout.lineCount == 1 && layout.characterCountVisible >= label.text.Length,
+                    $"Clipped pregame caption {label.text} ({layout.lineCount} lines, {layout.characterCountVisible} visible).");
+            }
+            var pregame = home.GetComponentInChildren<LegacyOpeningMobaOverview>();
+            SingleLine(pregame.transform.Find("UICenter/Title/Text").GetComponent<Text>());
+            if (fixture.IsWorldCup)
+            {
+                press("BtnDetail");
+                foreach (var step in Capture("Cup")) yield return step;
+                press("Cup Schedule Tab");
+                foreach (var step in Capture("Tree")) yield return step;
+                var tree = button("Close Club Cup").transform.parent.Find("Schedule/KnockOut");
+                var pair = tree.GetComponentsInChildren<RectTransform>()
+                    .Single(row => row.name.StartsWith("Cup Pair ", StringComparison.Ordinal) &&
+                        (row.Find("Team1/IsPlayer").gameObject.activeInHierarchy ||
+                         row.Find("Team2/IsPlayer").gameObject.activeInHierarchy));
+                bool first = pair.Find("Team1/IsPlayer").gameObject.activeInHierarchy;
+                var (ours, theirs) = league.GetMobaSeriesScore(fixture);
+                require(pair.Find("Team1/Score").GetComponent<Text>().text == (first ? ours : theirs).ToString() &&
+                    pair.Find("Team2/Score").GetComponent<Text>().text == (first ? theirs : ours).ToString(),
+                    "Semifinal scores must follow the draw, including a partial series.");
+                press("Close Club Cup");
+                yield return null;
+                require(button("Btn_StartMatch")?.IsInteractable() == true && league.GetMobaGames(fixture).Count == previous,
+                    "Return to the same pregame without advancing.");
+            }
             press("Btn_StartMatch");
             foreach (var step in Capture("Tactics")) yield return step;
+            var tactics = home.GetComponentInChildren<LegacyOpeningMobaTacticsPanel>();
+            bool rotate = phase == "MobaBenchNext";
+            int formerStarter = league.PlayerTeam.Members[0].Id;
+            int newStarter = formerStarter;
+            if (rotate)
+            {
+                var before = league.Balance;
+                newStarter = league.Reserves.Single().Id;
+                var row = tactics.GetComponentsInChildren<LegacyOpeningMobaTacticsRow>().First();
+                ClickStandalone(row.Change);
+                yield return null;
+                var substitute = tactics.GetComponentsInChildren<Button>().Single(b =>
+                    b.GetComponentsInChildren<Text>().Any(text => text.text.StartsWith("Bench · ", StringComparison.Ordinal) ||
+                        text.text.StartsWith("替补 · ", StringComparison.Ordinal)));
+                var pointer = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
+                UnityEngine.EventSystems.ExecuteEvents.Execute(substitute.gameObject, pointer,
+                    UnityEngine.EventSystems.ExecuteEvents.pointerEnterHandler);
+                foreach (var step in Capture("Compare")) yield return step;
+                require(tactics.transform.Find("MOBA Swap Comparison").gameObject.activeInHierarchy &&
+                    league.PlayerTeam.Members[0].Id == formerStarter && league.Balance == before,
+                    "Inspecting the replacement must not change the starter or the balance.");
+                ClickStandalone(substitute);
+                foreach (var step in Capture("Substitute")) yield return step;
+                require(league.PlayerTeam.Members[0].Id == newStarter && league.Reserves.Single().Id == formerStarter &&
+                    league.GetMobaGames(fixture).Single().Statistics.Player[0].MemberId == formerStarter,
+                    "Changing the second lineup must not overwrite the first game's top laner.");
+                ClickStandalone(tactics.transform.Find("MOBA Lineup Profile/Btn_Close").GetComponent<Button>());
+                yield return null;
+            }
+            SingleLine(tactics.GetComponentsInChildren<Text>().First(label => label.text is "射手和辅助" or "ADC & Support"));
             press("Btn_StartMatch");
             foreach (var step in Capture("Settings")) yield return step;
             press("Btn_StartMatch");
             foreach (var step in Capture("Draft")) yield return step;
             var board = home.GetComponentInChildren<LegacyOpeningMobaDraftBoard>();
             require(board != null && board.Fixture == fixture, "Expected the same competition and opponent.");
-            if (!board.IsComplete && previous > 0 && button("BtnHand")?.IsInteractable() == true)
+            if (!board.IsComplete && previous > 0)
             {
-                press("BtnHand");
-                yield return null;
+                if (button("BtnHand")?.IsInteractable() == true)
+                {
+                    press("BtnHand");
+                    yield return null;
+                }
                 float until = Time.realtimeSinceStartup + 12;
                 Button Choice() => board.GetComponentsInChildren<LegacyOpeningMobaDraftHero>()
                     .SelectMany(item => item.GetComponentsInChildren<Button>())
@@ -97,6 +159,10 @@ namespace ESportsClub.Club
             var games = league.GetMobaGames(fixture);
             require(!home.IsMobaMatchRunning && games.Count == previous + 1 && games[^1].Statistics != null &&
                 games[^1].CanReplay, "A native game must save its statistics and replay.");
+            if (rotate)
+                require(games[0].Statistics.Player[0].MemberId == formerStarter &&
+                    games[1].Statistics.Player[0].MemberId == newStarter,
+                    "Game reports must keep both starting lineups after the substitution.");
             var score = league.GetMobaSeriesScore(fixture);
             require(score.Blue + score.Red == games.Count && (league.GetMobaResult(fixture) != null) ==
                 (Math.Max(score.Blue, score.Red) > bestOf / 2), "End a series only at the winning threshold.");

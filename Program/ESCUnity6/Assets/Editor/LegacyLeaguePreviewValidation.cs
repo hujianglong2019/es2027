@@ -412,6 +412,7 @@ namespace ESportsClub.Editor
         {
             var host = Object.FindFirstObjectByType<LegacyOpeningPreview>();
             Require(host != null, "The preview host must be active.");
+            host.ValidationSeed = 1729;
             foreach (Transform child in host.GetComponentsInChildren<Transform>(true))
                 Require(GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(child.gameObject) == 0,
                     $"Missing script on {child.name}.");
@@ -2323,7 +2324,8 @@ namespace ESportsClub.Editor
 
             var players = league.ResolveFixtureClub(1043).Members;
             Require(!editor.gameObject.activeSelf && Bound<Text>(cards[1], "displayName").text == "SecondSlot",
-                "Applying staged players must close the editor and update the second roster card.");
+                $"Applying staged players must close the editor and update the second roster card. " +
+                $"Editor active {editor.gameObject.activeSelf}, card matches {Bound<Text>(cards[1], "displayName").text == "SecondSlot"}.");
             Require(players[1].Draft.PlayerIdentity.Name == "Field Robin" && players[3].Draft.PlayerIdentity.Nation == "CAN" &&
                 players[3].Draft.PlayerIdentity.CustomFigure == "23.png",
                 "Names, nation and portraits must be saved on the correct roster members.");

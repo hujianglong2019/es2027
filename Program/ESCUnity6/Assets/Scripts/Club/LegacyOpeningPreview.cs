@@ -531,6 +531,10 @@ namespace ESportsClub.Club
                 InitializeLeague(request, null);
         }
 
+#if UNITY_EDITOR
+        // Keep the full opening flow reproducible, including the randomly generated roster.
+        public int? ValidationSeed { private get; set; }
+#endif
         private bool InitializeLeague(LegacyCreateClubForm.Request request, Action<float> progress)
         {
             SetTitleAudio(false);
@@ -538,7 +542,14 @@ namespace ESportsClub.Club
             progress?.Invoke(.45f);
             var club = new LegacyOpeningLeague.ClubIdentity(request.Name, request.Nickname,
                 request.BadgeFigure, request.Nation, request.Region);
-            league = new LegacyOpeningLeague(config, club, Guid.NewGuid().GetHashCode(), Guid.NewGuid().GetHashCode());
+            int NewSeed()
+            {
+#if UNITY_EDITOR
+                if (ValidationSeed is int seed) return seed;
+#endif
+                return Guid.NewGuid().GetHashCode();
+            }
+            league = new LegacyOpeningLeague(config, club, NewSeed(), NewSeed());
             league.ManagerTutorial.SetEnabled(useOriginalEntry && request.Tutorial);
             progress?.Invoke(.85f);
             form.gameObject.SetActive(false);
