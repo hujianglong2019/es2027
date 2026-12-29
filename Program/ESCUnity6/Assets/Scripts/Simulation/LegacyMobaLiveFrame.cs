@@ -283,6 +283,17 @@ namespace ESportsClub.Simulation
                 };
             }
 
+            internal enum Impact { Normal, AttackerCountered, DefenderCountered }
+            internal (float Health, float Max, int Level)[] Opening;
+
+            internal static (float Health, float Max, int Level)[] CapturePlayers(LegacyMobaHeroActor[][] teams)
+            {
+                var players = new (float, float, int)[10];
+                foreach (var team in teams)
+                    foreach (var hero in team)
+                        players[Slot(hero)] = (hero.CurrentHealth, hero.MaximumHealth, hero.ChampionLevel);
+                return players;
+            }
             // Copy values after the kill rewards. A level-up can heal every surviving ally.
             // These frames are rebuilt from the decision stream, never serialized as match input.
             internal readonly struct Strike
@@ -293,7 +304,10 @@ namespace ESportsClub.Simulation
                 internal readonly LegacyMobaDefenseModifiers Defense;
                 internal readonly (float Health, float Max, int Level)[] Players;
 
-                internal Strike(LegacyMobaBattleHit hit, int completed, LegacyMobaHeroActor[][] teams)
+                internal readonly Impact Contact;
+
+                internal Strike(LegacyMobaBattleHit hit, int completed, LegacyMobaHeroActor[][] teams,
+                    LegacyMobaOriginalBattleRules rules)
                 {
                     Round = hit.GankInitiative ? 0 : completed + 1;
                     Attacker = Slot(hit.Attacker);
@@ -302,10 +316,11 @@ namespace ESportsClub.Simulation
                     Killed = hit.Target.IsDead;
                     Attack = hit.Attack;
                     Defense = hit.Defense;
-                    Players = new (float, float, int)[10];
-                    foreach (var team in teams)
-                        foreach (var hero in team)
-                            Players[Slot(hero)] = (hero.CurrentHealth, hero.MaximumHealth, hero.ChampionLevel);
+                    Players = CapturePlayers(teams);
+                    // UIMobaSimBattle tests the attacker's disadvantage first. Damage also
+                    // includes equipment and traits and cannot identify a skill counter.
+                    Contact = rules.IsSkillRestrained(hit.Attacker, hit.Target) ? Impact.AttackerCountered :
+                        rules.IsSkillRestrained(hit.Target, hit.Attacker) ? Impact.DefenderCountered : Impact.Normal;
                 }
             }
 

@@ -149,7 +149,11 @@ namespace ESportsClub.Club
             press("Btn_Play");
             foreach (var step in Capture("Pause")) yield return step;
             require(home.IsMobaMatchRunning && league.GetMobaGames(fixture).Count == previous, "Pause cannot settle a partial game.");
-            press("Btn_Play");
+            if (phase == "MobaBattle")
+            {
+                foreach (var step in InspectManualBattle(press, button, Capture, require)) yield return step;
+            }
+            else press("Btn_Play");
             yield return null;
             press("Btn_Finish");
             foreach (var step in Capture("Finish")) yield return step;

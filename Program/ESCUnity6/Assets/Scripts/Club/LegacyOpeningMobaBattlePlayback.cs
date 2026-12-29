@@ -14,20 +14,20 @@ using BuffKind = ESportsClub.Simulation.LegacyMobaOriginalBattleRules.BuffKind;
 namespace ESportsClub.Club
 {
     // Visual playback of an already committed decision. Never advance the match or issue another order here.
-    internal sealed class LegacyOpeningMobaBattlePlayback : MonoBehaviour
+    internal sealed partial class LegacyOpeningMobaBattlePlayback : MonoBehaviour
     {
         private sealed class Row
         {
-            internal RectTransform Root;
+            internal RectTransform Champion;
             internal Vector2 Origin;
             internal Text Name, Level;
             internal GameObject Dead, Attack, Target, Reward;
             internal Transform Health;
             internal readonly Image[] Icons = new Image[(int)Effect.SecondTrait + 1];
 
+            internal void Rest() => Champion.anchoredPosition = Origin;
             internal void Show(string name, int level, float hp, bool attacking, bool hit, bool summary)
             {
-                Root.anchoredPosition = Origin;
                 Name.text = name + (hp <= 0 ? Localize(" · 阵亡", " · Dead") : "");
                 Name.color = hit ? new Color32(255, 165, 135, 255) : Color.white;
                 Level.text = $"Lv.{level}";
@@ -93,6 +93,7 @@ namespace ESportsClub.Club
             caption.raycastTarget = false;
 
             var sprites = Resources.LoadAll<Sprite>("UI/common2");
+            motion = new Motion(sprites);
             Sprite Icon(string key) => sprites.First(sprite => sprite.name == "icon_buff_" + key);
             other = Icon("other");
             var order = frame.BattleOrder.Value;
@@ -262,9 +263,10 @@ namespace ESportsClub.Club
             {
                 SetPaused(true, pinned == slot && pinnedEffect == Effect.None ? -1 : slot);
             });
+            var champion = (RectTransform)root.Find("Champion");
             rows[slot] = new Row
             {
-                Root = root, Origin = root.anchoredPosition, Name = root.Find("Player").GetComponent<Text>(),
+                Champion = champion, Origin = champion.anchoredPosition, Name = root.Find("Player").GetComponent<Text>(),
                 Level = icon.Find("TextLevel").GetComponent<Text>(), Dead = icon.Find("Image").gameObject,
                 Attack = icon.Find("select").gameObject, Target = root.Find("Champion/Select").gameObject,
                 Reward = root.Find("Result")?.gameObject, Health = root.Find("HPRect/Kuang/HP")
@@ -395,8 +397,9 @@ namespace ESportsClub.Club
             SetLabel(pause, paused ? Localize("继续播放", "Resume playback") : Localize("暂停交锋", "Pause battle"));
             if (paused)
             {
-                var source = rows[frame.Battle.Hits[current - 1].Attacker];
-                source.Root.anchoredPosition = source.Origin;
+                // A pinned strike and a restored strike both show the resolved health.
+                motion.Reset();
+                DisplayHealth(frame.Battle.Hits[current - 1], true);
             }
             playback.SaveBattlePosition(paused ? current : 0, pinned + 1, effect);
         }
@@ -440,14 +443,10 @@ namespace ESportsClub.Club
                 if (counterLabel != null)
                     counterLabel.text = (frame.Battle.RetreatRounds - Mathf.Max(0, hit.Round - 1)).ToString();
             title.text = Localize($"第 {current}/{frame.Battle.Hits.Count} 击", $"Hit {current}/{frame.Battle.Hits.Count}");
+            motion.Begin(rows, hit);
+            DisplayHealth(hit, false);
             for (int i = 0; i < rows.Length; i++)
-            {
-                if (rows[i] == null)
-                    continue;
-                var (health, max, level) = hit.Players[i];
-                rows[i].Show(names[i], level, health / max, i == hit.Attacker, i == hit.Target, false);
-                DrawEffects(i);
-            }
+                if (rows[i] != null) DrawEffects(i);
             rows[hit.Attacker].Icons[(int)Effect.Hit].sprite = ability;
             rows[hit.Target].Icons[(int)Effect.Hit].sprite = other;
             var target = hit.Players[hit.Target];
@@ -576,10 +575,8 @@ namespace ESportsClub.Club
             if (current == 0 || paused || hover >= 0)
                 return;
             elapsed += Time.unscaledDeltaTime;
-            var hit = frame.Battle.Hits[current - 1];
-            var source = rows[hit.Attacker];
-            float pulse = Mathf.Sin(Mathf.PI * Mathf.Clamp01(elapsed / .32f));
-            source.Root.anchoredPosition = source.Origin + Vector2.right * ((hit.Attacker < 5 ? 20 : -20) * pulse);
+            if (motion.Sample(elapsed))
+                DisplayHealth(frame.Battle.Hits[current - 1], true);
             if (elapsed < HitDuration)
                 return;
             if (current < frame.Battle.Hits.Count)
@@ -590,6 +587,7 @@ namespace ESportsClub.Club
 
         private void ShowSummary(bool restoring = false)
         {
+            motion.Reset();
             current = 0;
             hover = -1;
             orders.SetActive(false);

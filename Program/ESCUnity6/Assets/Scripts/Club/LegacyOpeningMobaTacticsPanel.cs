@@ -546,6 +546,11 @@ namespace ESportsClub.Club
                 comparison.name = "MOBA Swap Comparison";
                 // The 1095-wide tactics page must also fit the 252-wide menu at its center.
                 comparison.sizeDelta = new Vector2(400, 310);
+                // This tooltip overlays the active starters, including bright stamina bars.
+                var backdrop = comparison.Find("Bg").GetComponent<Image>();
+                var tint = backdrop.color;
+                tint.a = 1;
+                backdrop.color = tint;
                 comparison.Find("Btn_Close").gameObject.SetActive(false);
                 comparison.gameObject.AddComponent<CanvasGroup>().blocksRaycasts = false;
                 assignments = LegacyOpeningScheduleView.Label("Assignments", comparison, settingsTitle.font, "", 21,

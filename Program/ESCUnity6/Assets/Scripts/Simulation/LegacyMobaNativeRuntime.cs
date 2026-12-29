@@ -429,8 +429,10 @@ namespace ESportsClub.Simulation
             var battle = new LegacyMobaQuickBattle(encounter, blue, red, random, battleRules, retreats ? escapeRounds : -1);
             if (manual)
             {
+                LastBattle.Opening = LegacyMobaLiveFrame.BattleResult.CapturePlayers(participants);
                 battle.Reward += LastBattle.RecordReward;
-                battle.Hit += hit => LastBattle.Hits.Add(new LegacyMobaLiveFrame.BattleResult.Strike(hit, battle.CompletedRounds, participants));
+                battle.Hit += hit => LastBattle.Hits.Add(new LegacyMobaLiveFrame.BattleResult.Strike(
+                    hit, battle.CompletedRounds, participants, battleRules));
             }
             for (int i = 0; i <= MaxBattleRounds && !battle.Outcome.HasValue; i++)
                 battle.AdvanceRound();
