@@ -1993,3 +1993,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ### L055　队内情绪与薪资再谈
 
 简体中文和英文的左侧状态摘要只留士气及待处理项目，情绪放回右侧独立表情栏。暂缓时显示剩余天数，允许点开再谈。原先英文 720p 的摘要会裁掉最后一项，合并后复核 FpsTeamWaiting。见[队内专项](unity6-team-building.md)。
+
+### L056　赛事阶段、成绩与资格
+
+赛前的 In contention / At risk 表示晋级区和淘汰区。赛毕才显示 Qualified / Eliminated。分开翻译 Qualifiers（资格赛）、Round robin（循环赛）、Group stage（小组赛）与 Knockout（淘汰赛）。待定位置用 TBD。中英文双尺寸覆盖，见[杯赛实测](unity6-cup-schedule.md)。
