@@ -500,7 +500,7 @@ namespace ESportsClub.Club
         private void ShowBoard()
         {
             chess ??= new LegacyCareerChessView(host, font, OpenReceipt, ladder: true);
-            chess.SetCareer(career);
+            chess.SetCareer(career, reviewingBattle);
             chess.SetSaveAction(reviewingBattle ? null : SaveAndReturn);
             var pieces = board.Capture().Pieces;
             chess.Show(board, Localize("蓝方", "Blue"), Localize("红方", "Red"), (side, id) => id == 0 ? career.PlayerNickname :

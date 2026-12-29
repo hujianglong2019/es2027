@@ -136,6 +136,19 @@ def convert(assets):
         generated[path] = source_bg.read_bytes()
         generated[meta(path)] = norm(meta(source_bg).read_text(encoding="utf-8-sig"))
 
+    lesson = verified("Assets/Resources/UIPrefabs/Career/Tutorial/UICareerTutorialBattle.prefab")
+    tutorial = panel(lesson.read_text(encoding="utf-8-sig"), ui_library="f70555f144d8491a825f0804e09c671c")
+    if tutorial.count("  m_Text:") != 8 or tutorial.count("  m_Name: Panel") != 4:
+        raise ValueError("Expected three tutorial pages and the original confirm button")
+    path = DEST.parent / "tutorial.prefab"
+    generated[path] = norm(tutorial)
+    generated[meta(path)] = generated_meta(path.name)
+    for index in range(1, 5):
+        slide = verified(f"Assets/Resources/UI/Career/{index}.png")
+        path = DEST.parent / f"tutorial_{index}.png"
+        generated[path] = slide.read_bytes()
+        generated[meta(path)] = norm(meta(slide).read_text(encoding="utf-8-sig"))
+
     for name in EFFECTS:
         path = DEST / (name + '.prefab')
         generated[path] = prefab(blocks, name)

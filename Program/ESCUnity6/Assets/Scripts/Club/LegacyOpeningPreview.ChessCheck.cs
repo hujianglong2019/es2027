@@ -126,6 +126,22 @@ namespace ESportsClub.Club
                         .cachedTextGenerator.vertexCount > 0), name + " has missing values.");
             }
             yield return new WaitForSecondsRealtime(.55f);
+            press("Open Chess Tutorial");
+            for (int page = 1; page <= 3; page++)
+            {
+                yield return null;
+                var overlay = GameObject.Find("Original Chess Tutorial").transform;
+                var slide = overlay.Find("UICareerTutorialBattle/Panel" + page);
+                foreach (var item in WaitForScreen(snapshot("ChessGuide" + page))) yield return item;
+                require(slide.gameObject.activeInHierarchy &&
+                    slide.GetComponentsInChildren<Text>().All(label => label.cachedTextGenerator.vertexCount > 0) &&
+                    slide.GetComponentsInChildren<Image>().Count(image => image.sprite != null) == (page == 2 ? 2 : 1) &&
+                    board.Capture().ActivePiece.Location == active.Location && !board.CanUndoMove,
+                    "Missing illustrated guide or action committed during lesson " + page);
+                press("Confirm Chess Tutorial");
+            }
+            yield return null;
+            require(GameObject.Find("Original Chess Tutorial") == null, "The guide must return to the live match.");
             var inspectedRival = board.Capture().Pieces.First(piece => piece.Side != active.Side);
             var field = GetComponentInChildren<LegacyCareerChessViewDriver>();
             var viewportRect = (RectTransform)field.transform;

@@ -294,6 +294,17 @@ namespace ESportsClub.Editor
                     .SequenceEqual(pieces.Select(piece => (piece.Participant.HeroId, piece.Location))) &&
                     Value<int>("Stamina") == initialStamina - 10,
                     "Reloading a live board must reconstruct the same offer, starting positions and uncharged cost.");
+                Require(Visible("Original Chess Tutorial") && Visible("Confirm Chess Tutorial"),
+                    "The first manual ladder match needs its guide even if closed before confirming.");
+                for (int page = 1; page <= 3; page++)
+                {
+                    yield return null;
+                    Require(Visible("Original Chess Tutorial") &&
+                        restarted.Capture().Pieces.Select(piece => piece.Location).SequenceEqual(pieces.Select(piece => piece.Location)),
+                        "Teaching must freeze the original board.");
+                    Click("Confirm Chess Tutorial");
+                }
+                Require(!Visible("Original Chess Tutorial"), "Third confirmation must resume the board.");
                 // Save an actual action phase rather than a freshly created encounter.
                 for (int step = 0; step < 1000 && (restarted.Capture().ActivePiece?.Participant.IsManual != true ||
                     restarted.GetLegalMoves().Count == 0); step++)
@@ -319,18 +330,26 @@ namespace ESportsClub.Editor
                 yield return null;
                 Click("Retry Player Career Ladder Save");
                 string duringBattle = File.ReadAllText(file);
+                Require(duringBattle.Contains("\"seenChessTutorial\":true"),
+                    "The manual save should remember all three tutorial pages.");
                 Require(duringBattle.Contains("\"replayVersion\":1") && !Visible("Original Player Career Chess") &&
                     Visible("Continue Player Career") && !Visible("Open Player Career Evening Coach"),
                     "The board save action must write the in-progress journal and return to the career.");
                 PlayerPrefs.SetInt(languageKey, 0);
                 Open();
                 EnsureOpen();
+                Require(!Visible("Original Chess Tutorial"), "A resumed match must not repeat completed lessons.");
                 var resumed = (LegacyCareerChessBoard)ReadRegionalCup(ReadRegionalCup(view, "eveningLadder"), "board");
                 var resumedFrame = resumed.Capture();
+                var rotate = host.GetComponentsInChildren<Button>().Single(item => item.name == "Player Career Chess Rotate");
+                var focusRotate = new PointerEventData(EventSystem.current);
+                ExecuteEvents.Execute(rotate.gameObject, focusRotate, ExecuteEvents.pointerEnterHandler);
                 Require(Quaternion.Angle(originalView, BoardCamera().transform.rotation) < .1f &&
+                    rotate.transform.Find("icon").GetComponent<Image>().sprite != null &&
                     host.GetComponentsInChildren<Text>().Any(item => item.text == "转动 90°") &&
-                    host.GetComponentsInChildren<Text>().Any(item => item.text == "视角复位"),
-                    "Reload must restore the overview in Chinese without replaying a camera gesture.");
+                    host.GetComponentsInChildren<Text>().Any(item => item.text == "查看全盘"),
+                    "Reload must restore the default view, Chinese rotation tip and board button without replaying a gesture.");
+                ExecuteEvents.Execute(rotate.gameObject, focusRotate, ExecuteEvents.pointerExitHandler);
                 Require(resumedFrame.Map == storedFrame.Map && resumedFrame.Formation == storedFrame.Formation &&
                     resumedFrame.Turn == storedFrame.Turn && resumedFrame.ActiveIndex == storedFrame.ActiveIndex &&
                     resumedFrame.Tiles.SequenceEqual(storedFrame.Tiles) &&
@@ -585,6 +604,14 @@ namespace ESportsClub.Editor
                 EnsureOpen();
                 yield return null;
                 Click("Player Career Ladder Control Team");
+                Require(Visible("Original Chess Tutorial"),
+                    "A restored checkpoint from before the lessons must offer the guide when controlling the team.");
+                for (int page = 1; page <= 3; page++)
+                {
+                    yield return null;
+                    Click("Confirm Chess Tutorial");
+                }
+                Require(!Visible("Original Chess Tutorial"), "Team play should start after the third page.");
                 const string retreat = "Player Career Chess Retreat";
                 deadline = Time.realtimeSinceStartupAsDouble + 15;
                 while (!Visible(retreat) && Time.realtimeSinceStartupAsDouble < deadline)

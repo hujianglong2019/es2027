@@ -60,6 +60,7 @@ namespace ESportsClub.Club
             // Zero keeps the extra tutorial and its receipts in saves made by earlier previews.
             public int openingSchedule;
             public bool releaseSave;
+            public bool seenChessTutorial;
             public string node, name, nickname, team, logo, originalCopyId;
             public ImportedStory imported;
             public int freeTimeScene;
@@ -105,6 +106,9 @@ namespace ESportsClub.Club
         internal string PlayerName => current.name;
         internal string PlayerNickname => current.nickname;
         internal string SaveFileName => store.FileName;
+        internal bool SeenChessTutorial => current.seenChessTutorial;
+        // Save at the next regular checkpoint, without touching a pending battle or receipt.
+        internal void MarkChessTutorialSeen() => current.seenChessTutorial = true;
 
         internal void SaveBedroomCopy(string directory, LegacyPlayerCareerStore.Entry target)
         {

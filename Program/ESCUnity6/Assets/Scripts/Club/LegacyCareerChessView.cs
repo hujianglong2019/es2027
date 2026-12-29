@@ -64,7 +64,12 @@ namespace ESportsClub.Club
         private readonly LegacyCareerChessPopText popText;
         private readonly Roster roster;
         private LegacyPlayerCareer career;
-        internal void SetCareer(LegacyPlayerCareer source) => career = source;
+        private bool replay;
+        internal void SetCareer(LegacyPlayerCareer source, bool replay = false)
+        {
+            career = source;
+            this.replay = replay;
+        }
         private readonly Results results;
         private float pausedAt;
         private readonly RectTransform[] healthBars = new RectTransform[10], speedMarkers = new RectTransform[10];
@@ -183,7 +188,7 @@ namespace ESportsClub.Club
             Place(retreat.transform.Find("Text"), .3f, 0, 1, 1);
             retreatCaption = retreat.GetComponentInChildren<Text>(true);
             exitMove = AddButton("Player Career Chess Exit Move", root, font, "",
-                new Vector2(.025f, .824f), new Vector2(.20f, .875f), MoveToSafety);
+                new Vector2(.084f, .824f), new Vector2(.205f, .875f), MoveToSafety);
             exitCaption = exitMove.GetComponentInChildren<Text>(true);
             dangerHint = PanelText("Player Career Chess Danger Hint",
                 new Vector2(.211f, .802f), new Vector2(.819f, .881f));
@@ -246,7 +251,12 @@ namespace ESportsClub.Club
                     close();
             }
 
+            help = LoadCommand("change_view", "Open Chess Tutorial", font, OpenTutorial);
+            help.transform.Find("icon").gameObject.SetActive(false);
+            Place(help.transform, .029f, .829f, .077f, .869f);
+            Place(help.transform.Find("Text"), 0, 0, 1, 1);
             roster = new Roster(this, font);
+            tutorial = CreateTutorial(font);
             refreshCaptions = BindCaptions(root.gameObject);
             foreach (var element in root.GetComponentsInChildren<Transform>(true))
                 element.gameObject.layer = parent.gameObject.layer;
@@ -434,6 +444,9 @@ namespace ESportsClub.Club
             stage.SetVisible(true);
             teams.text = $"{blueName}    vs    {redName}";
             RenderFrame(false);
+            if (changedBoard && !replay && career is { SeenChessTutorial: false } &&
+                frame.Pieces.Any(piece => piece.Participant.IsManual))
+                OpenTutorial();
         }
 
         internal void SetMatchLogos(string blue, string red) => results.SetLogos(blue, red);
@@ -447,6 +460,7 @@ namespace ESportsClub.Club
         internal void Hide()
         {
             CloseRoster();
+            tutorial.gameObject.SetActive(false);
             root.gameObject.SetActive(false);
             stage.SetVisible(false);
             popText.Clear();
@@ -454,6 +468,12 @@ namespace ESportsClub.Club
 
         private void Tick(float seconds)
         {
+            if (Teaching)
+            {
+                if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
+                    AdvanceTutorial();
+                return;
+            }
             popText.Tick(seconds);
             TickCards(seconds);
             if (stage.Animate(seconds) && frame != null)
@@ -639,7 +659,7 @@ namespace ESportsClub.Club
 
         private bool Run(Func<bool> change)
         {
-            if (roster.Open || !change())
+            if (Teaching || roster.Open || !change())
                 return false;
             frame = board.Capture();
             selection = DefaultSelection();
@@ -962,7 +982,7 @@ namespace ESportsClub.Club
             save.interactable = retreat.interactable = exitMove.interactable = towerTarget.interactable = false;
         }
 
-        internal bool TryCloseRoster() => roster.TryCloseProfile() || CloseRoster();
+        internal bool TryCloseRoster() => Teaching || roster.TryCloseProfile() || CloseRoster();
 
         private bool CloseRoster()
         {
@@ -2228,6 +2248,8 @@ namespace ESportsClub.Club
             roster.UpdateEntry(!complete);
             rotateView.gameObject.SetActive(!complete);
             resetView.gameObject.SetActive(!complete);
+            help.gameObject.SetActive(!complete && !board.QuickPass && !replay);
+            help.GetComponentInChildren<Text>(true).text = Localize("教学", "Help");
             cameraHint.transform.parent.gameObject.SetActive(!complete);
             save.interactable = !complete;
             bool manual = !complete && active?.Participant.IsManual == true;
