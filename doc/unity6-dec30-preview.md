@@ -1,4 +1,11 @@
 # 12 月 30 日 Win64 阶段试玩
+## 03:40 版
+
+[直接启动](../Program/ESCUnity6/Builds/Preview-20261230-0340/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261230-0340/ESportsClub-Preview-20261230-0340-Win64.zip) · [验收证据](unity6-dec30-0340.sha256)
+
+- 代码 `ae6467c`，输入清单 `2c397fa4542138ce`。包括[已学技巧直接装备](unity6-equipped-skills.md)、[战棋双侧资料、技能、状态和定位](unity6-chess-feedback.md)、手动教学与重看。
+- 同源隔离 Win64 共 35 个流程，1,279 次指针操作、494 张实屏。包括 B6、F2 共 15 段，战棋双语两档 4 段，研发信和 MOBA 技巧 4 段，转会 4 段，职员、健康及经营 8 段。另有战棋、生涯和经理 MOBA 的 10 项编辑器专项，三份构建输入清单一致。
+- 常规包 ZIP 通过 CRC 及解压后 149 个文件逐项比对。SHA-256 为 `3693d1c435f00f202e040f474ebcedc82b87fffb7190665be7d76a84e4a9dc63`。此版战棋 901 仍按早期资源使用总攻击 × 5，发行版实测为 × 4.8，修正另计。常规产品目录实操、实机听音、最终同版综合回归未完成。
 ## 02:32 版
 
 [直接启动](../Program/ESCUnity6/Builds/Preview-20261230-0232/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261230-0232/ESportsClub-Preview-20261230-0232-Win64.zip) · [验收证据](unity6-dec30-0232.sha256)
