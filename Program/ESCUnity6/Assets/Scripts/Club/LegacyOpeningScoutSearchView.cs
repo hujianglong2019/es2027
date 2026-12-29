@@ -325,6 +325,15 @@ namespace ESportsClub.Club
             ConfirmStop(overlay, pickerControls, panel.localScale, font, Searching, Searching ? staff.Name : TargetName, Apply);
         }
 
+        internal static void TaskProgress(Transform task, float percent)
+        {
+            var track = task.Find("ProgressBg");
+            var bar = (RectTransform)track.Find("Progress");
+            bar.anchorMin = Vector2.zero;
+            bar.anchorMax = new Vector2(Mathf.Clamp01(percent), 1);
+            bar.offsetMin = bar.offsetMax = Vector2.zero;
+            bar.GetComponent<Image>().raycastTarget = false;
+        }
         internal static GameObject ConfirmStop(RectTransform parent, CanvasGroup controls, Vector3 scale, Font font,
             bool searching, string target, Action apply, string analyst = null)
         {

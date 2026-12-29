@@ -133,6 +133,13 @@ namespace ESportsClub.Editor
                 ClickButton(coachSlot, eventSystem, pointer);
                 yield return null;
                 var profile = canvas.GetComponentsInChildren<RectTransform>().Single(item => item.name == "Original Coach Specialties");
+                var staffScroll = profile.GetComponentInParent<ScrollRect>();
+                if (staffScroll != null)
+                {
+                    Canvas.ForceUpdateCanvases();
+                    staffScroll.verticalNormalizedPosition = 0;
+                    yield return null;
+                }
                 var items = profile.Find("content").Cast<Transform>().Skip(1).Where(item => item.gameObject.activeInHierarchy).ToArray();
                 Require(items.Select(item => item.name).SequenceEqual(coach.TeamActivities.Select(item => "Coach Specialty " + item.Id)),
                     "The signed coach's profile must list only their original specialty pool, in source order.");

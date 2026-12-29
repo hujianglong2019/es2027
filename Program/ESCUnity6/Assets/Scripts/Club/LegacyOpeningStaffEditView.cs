@@ -70,9 +70,9 @@ namespace ESportsClub.Club
 
         internal void Show(LegacyOpeningLeague state, Role role) => Open(state, role, null);
 
-        internal void ShowCurrentTeam(LegacyOpeningLeague state, DateTime day)
+        internal void ShowCurrentTeam(LegacyOpeningLeague state, DateTime day, int? focus = null)
         {
-            Open(state, Role.Secretary, day.Date);
+            Open(state, Role.Secretary, day.Date, focus);
             apply.name = "Apply Staff Identity";
             cancel.name = "Cancel Staff Identity";
             for (int i = 0; i < edits.Length; i++)
@@ -80,7 +80,7 @@ namespace ESportsClub.Club
             LegacyOpeningModalBackdrop.Show(transform, .49f);
         }
 
-        private void Open(LegacyOpeningLeague state, Role role, DateTime? day)
+        private void Open(LegacyOpeningLeague state, Role role, DateTime? day, int? focus = null)
         {
             refreshCaptions ??= LegacyTitleGameSettings.BindCaptions(gameObject);
             refreshCaptions();
@@ -114,7 +114,8 @@ namespace ESportsClub.Club
                 if (show)
                     RenderPortrait(i);
             }
-            SelectMember((int)role);
+            int selected = focus.HasValue ? Array.FindIndex(edits, edit => edit.StaffId == focus.Value) : (int)role;
+            SelectMember(Math.Max(0, selected));
         }
 
         private void SelectMember(int index)

@@ -10,8 +10,9 @@ namespace ESportsClub.Club
     internal sealed partial class LegacyOpeningStaffCenterView
     {
         private GameObject staffProfile, dismissal;
-        private Transform profilePerson, summary;
-        private Button profileRenew, profileDismiss, confirmDismissal;
+        private LegacyOpeningStaffDetail staffDetail;
+        private Button confirmDismissal;
+        private CanvasGroup profileControls;
         private int profileStaffId;
         private bool profileFromCenter, renewing;
 
@@ -36,7 +37,7 @@ namespace ESportsClub.Club
             var rect = (RectTransform)staffProfile.transform;
             rect.anchorMin = rect.anchorMax = new Vector2(1, 0.5f);
             rect.pivot = new Vector2(1, 0.5f);
-            rect.anchoredPosition = new Vector2(-15, 0);
+            rect.anchoredPosition = new Vector2(-12, -8) * rect.localScale.x;
             RefreshProfile(person);
         }
 
@@ -44,79 +45,108 @@ namespace ESportsClub.Club
         {
             var panel = LoadPane("staff_contract_center", "Original Staff Contract Profile");
             Bind(panel.transform, "Btn_Close", "Close Staff Contract Profile", CloseProfile);
-            profilePerson = Instantiate("UI/Club/staff_contract_person", panel.transform,
-                "Original Staff Profile Header", font).transform;
-            var contractPanel = Instantiate("UI/Club/staff_contract_summary", panel.transform,
-                "Original Staff Contract Summary", font).transform;
-            PlaceProfileRow((RectTransform)profilePerson, -70);
-            PlaceProfileRow((RectTransform)contractPanel, -236);
-            summary = contractPanel.Find("contractSelf");
-            summary.Find("btnSignUp").gameObject.SetActive(false);
-            // Keep the salary, expiry and any pending renewal above the contract actions.
-            void FitTerms(string key, float top, float height, int max)
+            profileControls = panel.AddComponent<CanvasGroup>();
+            // The original career panel uses the same two scroll views as team setup.
+            var prefab = Resources.Load<GameObject>("UI/Club/team_init").GetComponentInChildren<LegacyOpeningStaffDetail>(true);
+            staffDetail = UnityEngine.Object.Instantiate(prefab, panel.transform, false);
+            var bounds = (RectTransform)staffDetail.transform;
+            bounds.anchorMin = Vector2.zero;
+            bounds.anchorMax = Vector2.one;
+            bounds.offsetMin = bounds.offsetMax = Vector2.zero;
+            bounds.localScale = Vector3.one;
+            foreach (var label in bounds.GetComponentsInChildren<Text>(true))
+                label.font = font;
+            staffDetail.BindEdit(_ => EditCurrentStaff(profileStaffId));
+            foreach (string role in new[] { "Coach", "Observer" })
             {
-                var label = summary.Find(key).GetComponent<Text>();
-                var rect = label.rectTransform;
-                rect.anchoredPosition = new Vector2(273, -top);
-                rect.sizeDelta = new Vector2(294, height);
-                label.alignment = TextAnchor.MiddleLeft;
-                label.resizeTextMinSize = 12;
-                label.resizeTextMaxSize = max;
-                label.resizeTextForBestFit = true;
-                label.lineSpacing = .86f;
+                var scroll = bounds.Find(role).GetComponent<ScrollRect>();
+                var view = (RectTransform)scroll.transform;
+                view.sizeDelta = new Vector2(505, 789);
+                view.anchoredPosition = new Vector2(264, -457);
+                scroll.scrollSensitivity = 36;
+                var content = scroll.content;
+                var person = content.Find("person");
+                person.name = "Original Staff Profile Header";
+                person.Find("editBtn").name = "Edit Profile Staff";
+                var contractPanel = content.Find("contract");
+                contractPanel.name = "Original Staff Contract Summary";
+                // The team setup overlay deliberately absorbs clicks before a career begins.
+                contractPanel.Find("Cover").gameObject.SetActive(false);
+                var summary = contractPanel.Find("contractSelf");
+                Bind(summary, "btnRenewal", "Open Staff Renewal Offer",
+                    () => ShowOffer(league, day, null, profileStaffId, true));
+                Bind(summary, "btnTerminate", "Open Staff Dismissal Expense", OpenDismissal);
+                if (role == "Coach")
+                {
+                    content.Find("teambuilding").name = "Original Coach Specialties";
+                    bounds.Find("Coach/TeamBuildingPanel").name = "Original Coach Specialty Details";
+                }
+                else
+                    BindAnalystTasks(content);
             }
-            FitTerms("value", 21, 26, 20);
-            FitTerms("salaryUnitl", 62, 58, 18);
-            profileRenew = Bind(summary, "btnRenewal", "Open Staff Renewal Offer",
-                () => ShowOffer(league, day, null, profileStaffId, true));
-            profileRenew.GetComponentInChildren<Text>(true).text = "续约";
-            profileDismiss = Bind(summary, "btnTerminate", "Open Staff Dismissal Expense", OpenDismissal);
-            profileDismiss.GetComponentInChildren<Text>(true).text = "解约";
-            CreateCoachSpecialties(panel.transform);
             return panel;
-        }
-
-        private static void PlaceProfileRow(RectTransform row, float y)
-        {
-            row.anchorMin = row.anchorMax = new Vector2(0.5f, 1);
-            row.pivot = new Vector2(0.5f, 1);
-            row.anchoredPosition = new Vector2(0, y);
         }
 
         private void RefreshProfile(Staff person)
         {
             var model = league.StaffRecruitment;
             bool coach = model.RoleFor(person.Id) == Staff.Role.Coach;
-            staffProfile.transform.Find("Title/Text").GetComponent<Text>().text = coach ? Localize("教练", "Coach") : Localize("分析师", "Analyst");
-            profilePerson.Find("Head").GetComponent<Image>().sprite = LegacyRosterPortraits.ResolveStaff(person.Portrait);
-            profilePerson.Find("Head/id").GetComponent<Text>().text = "ID " + person.Id;
-            profilePerson.Find("name/name").GetComponent<Text>().text = person.Name;
-            DateTime birth = model.BirthDateOn(person, day);
-            profilePerson.Find("age/age").GetComponent<Text>().text = (day.Year - birth.Year).ToString();
-            profilePerson.Find("age/birth").GetComponent<Text>().text = LegacyTitleGameSettings.FormatDate(birth);
-            var flag = profilePerson.Find("nation/img_nation").GetComponent<Image>();
-            LegacyRosterPortraits.ShowNationFlag(flag, person.Nation);
-            profilePerson.Find("nation/img_nation/nationName").GetComponent<Text>().text =
-                league.IdentityEditConfig.DisplayNation(person.Nation, person.Nation);
-            profilePerson.Find("observer").gameObject.SetActive(false);
-            var iconSource = Resources.Load<GameObject>("UI/Club/create_club").transform
-                .Find("Info/Foucs/Toggle" + league.GameType + "/Background").GetComponent<Image>();
-            profilePerson.Find("gameType").GetComponent<Image>().sprite = iconSource.sprite;
-            ShowStaffSpecialties(person, coach);
+            string role = coach ? Localize("教练", "Coach") : Localize("分析师", "Analyst");
+            staffProfile.transform.Find("Title/Text").GetComponent<Text>().text = role;
             var current = model.TermsFor(person.Id, day);
             var pending = model.PendingTerms(person.Id, day);
-            var icon = summary.Find("clubicon");
-            icon.gameObject.SetActive(current.HasValue);
-            if (current.HasValue)
-                LegacyClubBadgeView.BindOriginal(icon).ShowFigure(league.PlayerTeam.BadgeFigure, league.IdentityEditConfig.Colors);
-            summary.Find("value").GetComponent<Text>().text = Localize("身价 ", "Value ") + Money(person.Value);
-            summary.Find("salaryUnitl").GetComponent<Text>().text = current is { } term
-                ? SalaryLine(term) + (pending is { } next ? Localize("（已续约至 ", " (renewed until ") + LegacyTitleGameSettings.FormatDate(next.EndDate) + Localize("）", ")") : "")
+            var config = league.IdentityEditConfig;
+            staffDetail.SetClub(league.PlayerClub, config.Colors);
+            staffDetail.SetEditVisible(current.HasValue);
+            staffDetail.Show(model.ProfileTerms(person.Id, day), day, coach, league.GameType == LegacyOpeningConfig.Game.FPS,
+                model.BirthDateOn(person, day), config);
+            var scroll = staffDetail.transform.Find(coach ? "Coach" : "Observer").GetComponent<ScrollRect>();
+            if (!coach)
+            {
+                staffDetail.SelectObserverTab(false);
+                ShowAnalystTasks(current.HasValue);
+            }
+            scroll.content.Find("abilitiesandstates/Title").GetComponent<Text>().text = coach
+                ? Localize("训练能力", "Training ability") : Localize("考察能力", "Scouting ability");
+            scroll.StopMovement();
+            scroll.content.anchoredPosition = Vector2.zero;
+            var header = scroll.content.Find("Original Staff Profile Header");
+            var iconSource = Resources.Load<GameObject>("UI/Club/create_club").transform
+                .Find("Info/Foucs/Toggle" + league.GameType + "/Background").GetComponent<Image>();
+            header.Find("gameType").GetComponent<Image>().sprite = iconSource.sprite;
+            var roleLabel = header.Find("observer/observer").GetComponent<Text>();
+            roleLabel.text = role;
+            roleLabel.alignment = TextAnchor.MiddleCenter;
+            var roleBackground = (RectTransform)roleLabel.transform.parent;
+            roleBackground.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 76);
+            header.Find("Edit Profile Staff/Text").GetComponent<Text>().text = Localize("编辑", "Edit");
+            var summary = scroll.content.Find("Original Staff Contract Summary/contractSelf");
+            summary.Find("clubicon").gameObject.SetActive(current.HasValue);
+            var salary = summary.Find("salaryUnitl").GetComponent<Text>();
+            salary.text = current is { } term
+                ? SalaryLine(term) + (pending is { } next ? Localize("\n续约至 ", "\nRenewed until ") + LegacyTitleGameSettings.FormatDate(next.EndDate) : "")
                 : "";
+            void FitTerms(Text label, float x, float top, float width, float height, int max)
+            {
+                var rect = label.rectTransform;
+                rect.anchoredPosition = new Vector2(x, -top);
+                rect.sizeDelta = new Vector2(width, height);
+                label.alignment = TextAnchor.MiddleLeft;
+                LegacyOpeningExpenseDialog.FitLine(label, 12, max);
+                label.lineSpacing = .86f;
+            }
+            FitTerms(summary.Find("value").GetComponent<Text>(), 278, 35, 280, 22, 19);
+            FitTerms(salary, 278, 68, 280, 50, 17);
             summary.Find("shineBg").gameObject.SetActive(current is { } contractTerm && pending == null &&
                 (contractTerm.EndDate.Date - day).Days <= 90);
-            profileRenew.gameObject.SetActive(current.HasValue);
-            profileDismiss.gameObject.SetActive(current.HasValue);
+            foreach (bool renew in new[] { true, false })
+            {
+                var action = summary.Find(renew ? "Open Staff Renewal Offer" : "Open Staff Dismissal Expense");
+                action.gameObject.SetActive(current.HasValue);
+                var label = action.GetComponentInChildren<Text>(true);
+                label.text = renew ? Localize("续约", "Renew") : Localize("解约", "Dismiss");
+                LegacyOpeningExpenseDialog.FitLine(label, 12, 18);
+            }
         }
 
         private static string SalaryLine(Staff.Appointment terms) =>

@@ -111,6 +111,7 @@ namespace ESportsClub.Club
         internal void Close()
         {
             CancelTutorial();
+            CloseTaskOverlays();
             root.gameObject.SetActive(false);
             if (editor != null)
                 editor.gameObject.SetActive(false);
@@ -126,13 +127,14 @@ namespace ESportsClub.Club
             if (panel != center)
                 CancelTutorial();
             if (center != null)
-                center.SetActive(center == panel);
+                center.SetActive(center == panel || panel == staffProfile && profileFromCenter);
             if (recruitment != null)
                 recruitment.SetActive(recruitment == panel);
             if (contract != null)
                 contract.SetActive(contract == panel);
             if (staffProfile != null)
                 staffProfile.SetActive(staffProfile == panel);
+            panel.transform.SetAsLastSibling();
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);
             panel.SetActive(true);
@@ -157,7 +159,7 @@ namespace ESportsClub.Club
         {
             var panel = LoadPane("staff_center", "Original Staff Center");
             Bind(panel.transform, "UICenter/Btn_Close", "Close Staff Center", Close);
-            Bind(panel.transform, "List/Secretary/Bg/EditBtn", "Edit Current Staff", EditCurrentStaff);
+            Bind(panel.transform, "List/Secretary/Bg/EditBtn", "Edit Current Staff", () => EditCurrentStaff());
             recruit = Bind(panel.transform, "List/Observer/RecruitBtn", "Open City Observer Recruitment",
                 () => OpenRecruitment(Role.Observer));
             recruit.GetComponentInChildren<Text>(true).text = "招聘分析师";
@@ -179,9 +181,11 @@ namespace ESportsClub.Club
             return panel;
         }
 
-        private void EditCurrentStaff()
+        private void EditCurrentStaff(int? focus = null)
         {
-            if (!center.activeInHierarchy || editor != null && editor.gameObject.activeSelf)
+            if ((focus.HasValue ? staffProfile?.activeInHierarchy != true ||
+                    league.StaffRecruitment.TermsFor(focus.Value, day) == null : center?.activeInHierarchy != true) ||
+                editor != null && editor.gameObject.activeSelf)
                 return;
             if (editor == null)
             {
@@ -190,11 +194,14 @@ namespace ESportsClub.Club
                 editor.name = "Current Staff Editor";
                 editor.Applied += () =>
                 {
-                    ShowCenter();
+                    if (center != null && center.activeInHierarchy)
+                        ShowCenter();
+                    if (staffProfile != null && staffProfile.activeInHierarchy)
+                        RefreshProfile(league.StaffRecruitment.ContractStaff(profileStaffId));
                     changed();
                 };
             }
-            editor.ShowCurrentTeam(league, day);
+            editor.ShowCurrentTeam(league, day, focus);
         }
 
         private void ShowCenter()

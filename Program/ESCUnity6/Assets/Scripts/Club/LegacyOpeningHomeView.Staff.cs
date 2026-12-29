@@ -11,7 +11,19 @@ namespace ESportsClub.Club
             {
                 OnClubMailSettlement();
                 mailbox?.RefreshStaffCandidates();
-            }, OpenScouting);
+            }, OpenScouting)
+            {
+                InvestigationRequested = (analyst, id) =>
+                {
+                    if (advancing != null || DraftOpen || recruitment?.IsOpen == true)
+                        return;
+                    OpenRecruitment();
+                    if (league.Scouting.Prospect(id) is { } prospect)
+                        recruitment.ShowProspect(prospect);
+                    else
+                        recruitment.ShowRivalReport(analyst, id);
+                }
+            };
 
         private void OpenStaffCenter()
         {

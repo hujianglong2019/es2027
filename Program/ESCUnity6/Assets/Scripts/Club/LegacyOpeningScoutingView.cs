@@ -582,7 +582,7 @@ namespace ESportsClub.Club
                 status.text = Localize("考察任务已变化，请重新选择。", "Scouting tasks have changed. Select again.");
         }
 
-        private static string Days(int count) => count == 1 ? "1 day" : $"{count} days";
+        internal static string Days(int count) => count == 1 ? "1 day" : $"{count} days";
         private static string RemainingDays(int count) => Localize($" · 剩余 {count} 天", $" · {Days(count)} left");
 
         internal static string InvestigationStatus(int remaining, int completed, int duration) =>

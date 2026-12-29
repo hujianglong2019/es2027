@@ -103,6 +103,120 @@ namespace ESportsClub.Club
             require(recoverySave.Load().Restore().League.StaffRecruitment.CurrentIdentities(day).SequenceEqual(edited),
                 "Reload edited staff immediately, without requiring a later expense.");
 
+            GameObject Center() => home.GetComponentsInChildren<Transform>()
+                .Single(t => t.name == "Original Staff Center").gameObject;
+            void OpenCard(bool coach)
+            {
+                string path = coach ? "List/Coach/Coach1/Coach" : "List/Observer/O1/ObserverHead";
+                ClickStandalone(Center().transform.Find(path).GetComponent<Button>());
+            }
+            for (int index = 1; index <= 2; index++)
+            {
+                bool coach = index == 1;
+                string prefix = coach ? "Coach" : "Observer";
+                OpenCard(coach);
+                foreach (var step in Capture(prefix + "Profile")) yield return step;
+                var detail = home.GetComponentsInChildren<LegacyOpeningStaffDetail>().Single();
+                var scroll = detail.GetComponentsInChildren<ScrollRect>().First();
+                var content = scroll.content;
+                var header = content.Find("Original Staff Profile Header");
+                var summary = content.Find("Original Staff Contract Summary/contractSelf");
+                var terms = model.TermsFor(edited[index].StaffId, day).Value;
+                require(Center().activeInHierarchy && header.Find("name/name").GetComponent<Text>().text == names[index] &&
+                    header.Find("gameType").GetComponent<Image>().sprite.name == league.GameType.ToString() &&
+                    summary.Find("salaryUnitl").GetComponent<Text>().cachedTextGenerator.lineCount >= 2,
+                    "Staff sidebar must preserve the roster and show the current name, game and terms.");
+                press("Edit Profile Staff");
+                foreach (var step in Capture(prefix + "Direct")) yield return step;
+                require(EditorName().text == names[index], "Opening a profile must select that employee.");
+                EditorName().text = "Discard";
+                press("Cancel Staff Identity");
+                yield return null;
+                require(model.CurrentIdentities(day).SequenceEqual(edited), "Profile edit cancelled.");
+                press("Open Staff Dismissal Expense");
+                foreach (var step in Capture(prefix + "Dismissal")) yield return step;
+                CheckVisibleCharge(button("Confirm Staff Dismissal"), terms.Penalty, require);
+                press("Cancel Staff Dismissal");
+                yield return null;
+                require(league.Balance == funds && model.TermsFor(edited[index].StaffId, day).HasValue,
+                    "Dismissal preview must not change funds or employment.");
+                press("Open Staff Renewal Offer");
+                foreach (var step in Capture(prefix + "Renewal")) yield return step;
+                press("Close Staff Contract");
+                yield return null;
+                if (coach)
+                {
+                    scroll.verticalNormalizedPosition = 0;
+                    foreach (var step in Capture("CoachPrograms")) yield return step;
+                    var programs = content.Find("Original Coach Specialties/content");
+                    require(programs.Cast<Transform>().Skip(1).Where(row => row.gameObject.activeInHierarchy)
+                        .Select(row => row.name).SequenceEqual(terms.Staff.TeamActivities.Select(program => "Coach Specialty " + program.Id)),
+                        "Original coach programs must follow the selected coach.");
+                }
+                else
+                {
+                    press("Staff Analyst Tasks");
+                    foreach (var step in Capture("ObserverTasks")) yield return step;
+                    int analyst = terms.Staff.Id;
+                    var scouting = league.Scouting;
+                    require(button("Start Staff Search").IsInteractable() && !summary.gameObject.activeInHierarchy,
+                        "The analyst's task tab must replace their employment terms.");
+                    press("Start Staff Search");
+                    foreach (var step in Capture("Seek")) yield return step;
+                    press("Confirm Scout Search");
+                    foreach (var step in Capture("Seeking")) yield return step;
+                    require(scouting.CurrentSeek(analyst) != null &&
+                        recoverySave.Load().Restore().League.Scouting.CurrentSeek(analyst) != null,
+                        "Starting a search from the profile must save the selected analyst.");
+                    press("Stop Staff Search");
+                    foreach (var step in Capture("StopSeek")) yield return step;
+                    press("Keep Scout Search");
+                    yield return null;
+                    require(scouting.CurrentSeek(analyst) != null, "Keep searching must leave the task active.");
+                    press("Stop Staff Search");
+                    yield return null;
+                    press("Stop Scout Search");
+                    yield return null;
+                    require(scouting.CurrentSeek(analyst) == null && button("Start Staff Search").IsInteractable(),
+                        "Stopping a search returns its original action.");
+                    press("Staff Analyst Ability");
+                    yield return null;
+                    require(summary.gameObject.activeInHierarchy && button("Start Staff Search") == null, "Restore the ability tab.");
+                    scroll.verticalNormalizedPosition = 0;
+                    foreach (var step in Capture("ObserverAreas")) yield return step;
+                    press("Close Staff Contract Profile");
+                    yield return null;
+                    int[] players = scouting.OpponentsOn(day).SelectMany(team => team.Members).Select(p => p.Id)
+                        .Where(id => scouting.InvestigateRival(id, day, analyst)).Take(LegacyOpeningScouting.Capacity).ToArray();
+                    require(players.Length == 3, "Seed three real investigations for the profile.");
+                    OpenCard(false);
+                    yield return null;
+                    press("Staff Analyst Tasks");
+                    foreach (var step in Capture("Investigations")) yield return step;
+                    for (int slot = 2; slot >= 0; slot--)
+                    {
+                        press("Stop Staff Investigation " + slot);
+                        yield return null;
+                        if (slot == 2)
+                        {
+                            foreach (var step in Capture("StopInvestigation")) yield return step;
+                            press("Keep Scout Search");
+                            yield return null;
+                            require(scouting.TasksFor(day, analyst).Count() == 3, "Keep all investigations on cancel.");
+                            press("Stop Staff Investigation " + slot);
+                            yield return null;
+                        }
+                        press("Stop Scout Search");
+                        yield return null;
+                        require(scouting.TasksFor(day, analyst).Count() == slot &&
+                            recoverySave.Load().Restore().League.Scouting.TasksFor(day, analyst).Count() == slot,
+                            "Confirmed task cancellation must free one slot and persist.");
+                    }
+                    require(league.Balance == funds, "Scouting previews and cancellations must preserve funds.");
+                }
+                press("Close Staff Contract Profile");
+                yield return null;
+            }
             const LegacyOpeningSettings.EmailType result = LegacyOpeningSettings.EmailType.StaffRecruitResult;
             Text Notice() => home.GetComponentsInChildren<Text>().Single(label => label.name == "Recruitment Result Notice");
             foreach (bool blocked in new[] { true, false })
@@ -156,6 +270,37 @@ namespace ESportsClub.Club
                 restored.StaffRecruitment.ActiveFor(Role.Observer) != null &&
                 restored.StaffRecruitment.CurrentIdentities(day).SequenceEqual(edited),
                 "Both campaigns and all edits must survive a recovery save.");
+            int coachId = edited[1].StaffId;
+            var dismissed = model.TermsFor(coachId, day).Value;
+            OpenCard(true);
+            yield return null;
+            press("Open Staff Dismissal Expense");
+            yield return null;
+            press("Confirm Staff Dismissal");
+            foreach (var step in Capture("CoachVacant")) yield return step;
+            funds -= dismissed.Penalty;
+            require(league.Balance == funds && !model.TermsFor(coachId, day).HasValue &&
+                model.CurrentIdentities(day).Length == 2, "Dismiss one coach and pay the quoted penalty once.");
+            OpenCard(false);
+            yield return null;
+            press("Edit Profile Staff");
+            foreach (var step in Capture("ObserverAfterVacancy")) yield return step;
+            require(EditorName().text == names[2] &&
+                home.GetComponentsInChildren<LegacyOpeningEditPortrait>().Length == 15,
+                "A vacant coach slot must not move the analyst into the coach portrait gallery.");
+            ClickStandalone(home.GetComponentsInChildren<LegacyOpeningEditPortrait>()[0].GetComponent<Button>());
+            yield return null;
+            EditorName().text = "Riley";
+            press("Apply Staff Identity");
+            foreach (var step in Capture("EditedProfile")) yield return step;
+            var current = home.GetComponentsInChildren<Transform>().Single(t => t.name == "Original Staff Profile Header");
+            var after = recoverySave.Load().Restore().League;
+            require(current.Find("name/name").GetComponent<Text>().text == "Riley" &&
+                after.StaffRecruitment.CurrentIdentities(day)[1].Name == "Riley" && after.Balance == funds &&
+                after.StaffRecruitment.CurrentIdentities(day)[1].Portrait.StartsWith("observers_", StringComparison.Ordinal) &&
+                !after.StaffRecruitment.TermsFor(coachId, day).HasValue, "Apply to the selected analyst and reload after dismissal.");
+            press("Close Staff Contract Profile");
+            yield return null;
             press("Close Staff Center");
             yield return null;
         }

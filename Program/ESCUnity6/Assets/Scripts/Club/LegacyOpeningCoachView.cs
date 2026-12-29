@@ -93,6 +93,7 @@ namespace ESportsClub.Club
 
         private void ShowActivityRow(LegacyOpeningCoachRow row, LegacyOpeningCoachOptions.TeamActivity activity)
         {
+            row.name = "Coach Specialty " + activity.Id;
             var logo = Logo(activityLogos, activity.Icon);
             string name = TeamActivityLabel(activity.NameKey), summary = TeamActivityLabel(activity.DescriptionKey);
             row.ShowActivity(logo, name, summary);

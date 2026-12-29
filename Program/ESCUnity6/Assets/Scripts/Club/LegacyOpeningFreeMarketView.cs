@@ -661,7 +661,7 @@ namespace ESportsClub.Club
                     LegacyOpeningSocialPanel.Copy(edit, "cancel").text = Localize("管理", "Manage");
                     LegacyOpeningSocialPanel.Wire(edit, $"Edit Market Search {i}", () => OpenSearchFor(staff.Id));
                 }
-                TaskProgress(seek, search == null ? 0 : (float)(date - search.Start).TotalDays / scouting.SeekDays);
+                LegacyOpeningScoutSearchView.TaskProgress(seek, search == null ? 0 : (float)(date - search.Start).TotalDays / scouting.SeekDays);
                 var investigation = Card(investigating, $"Analyst Investigations {i}");
                 var tasks = scouting.TasksFor(date, staff.Id).ToArray();
                 for (int slot = 0; slot < LegacyOpeningScouting.Capacity; slot++)
@@ -694,7 +694,7 @@ namespace ESportsClub.Club
                     LegacyOpeningSocialPanel.Place(flag.transform, 35, 13, 42, 25);
                     flag.gameObject.SetActive(available);
                     item.Find("Left").gameObject.SetActive(false);
-                    TaskProgress(item, 1f - (float)task.Remaining / scouting.Duration);
+                    LegacyOpeningScoutSearchView.TaskProgress(item, 1f - (float)task.Remaining / scouting.Duration);
                     LegacyOpeningSocialPanel.Place(line.transform, 82, 4, active ? 226 : 298, 43);
                     if (!available)
                     {
@@ -737,16 +737,6 @@ namespace ESportsClub.Club
             taskFeedback = Label("Market Task Feedback", taskBody, "", 17, .04f, .025f, .64f, .105f);
             Button("Return to Market Offer", taskBody, Localize("返回自由市场", "Back to free agents"),
                 () => ShowTasks(false), .66f, .025f, .96f, .105f);
-        }
-
-        private static void TaskProgress(Transform task, float percent)
-        {
-            var track = task.Find("ProgressBg");
-            var bar = (RectTransform)track.Find("Progress");
-            bar.anchorMin = Vector2.zero;
-            bar.anchorMax = new Vector2(Mathf.Clamp01(percent), 1);
-            bar.offsetMin = bar.offsetMax = Vector2.zero;
-            bar.GetComponent<Image>().raycastTarget = false;
         }
 
         private GameObject investigationDialog;

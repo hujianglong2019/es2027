@@ -53,7 +53,7 @@ namespace ESportsClub.Club
             observerTaskTab.onClick.AddListener(() => SelectObserverTab(true));
         }
 
-        private void SelectObserverTab(bool tasks)
+        internal void SelectObserverTab(bool tasks)
         {
             observerAbilityTab.interactable = tasks;
             observerTaskTab.interactable = !tasks;
@@ -97,7 +97,11 @@ namespace ESportsClub.Club
             gameObject.SetActive(true);
             coach.scroll.gameObject.SetActive(isCoach);
             observer.scroll.gameObject.SetActive(!isCoach);
-            heading.text = view.displayName.text = staff.Name;
+            // The career sidebar uses the original staff subtree without the team setup heading.
+            if (heading != null && heading.transform.IsChildOf(transform.root))
+                heading.text = staff.Name;
+            view.displayName.supportRichText = false;
+            view.displayName.text = staff.Name;
             DateTime birth = birthDate ?? staff.BirthDate;
             view.age.text = (date.Year - birth.Year).ToString(CultureInfo.InvariantCulture);
             view.birth.text = LegacyTitleGameSettings.FormatDate(birth);
@@ -124,7 +128,14 @@ namespace ESportsClub.Club
                 var names = LegacyTitleGameSettings.English ? (isFps ? EnglishFpsCoachLabels : EnglishMobaCoachLabels) :
                     isFps ? FpsCoachAbilityLabels : mobaCoachAbilityLabels;
                 for (int i = 0; i < coachAbilityLabels.Length; i++)
-                    coachAbilityLabels[i].text = names[i];
+                {
+                    var label = coachAbilityLabels[i];
+                    label.text = names[i];
+                    label.resizeTextForBestFit = true;
+                    label.resizeTextMinSize = 12;
+                    label.resizeTextMaxSize = 18;
+                    label.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 25);
+                }
                 coachOptions.Show(staff, isFps);
             }
             else
