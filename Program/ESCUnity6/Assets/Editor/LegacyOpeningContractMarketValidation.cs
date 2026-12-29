@@ -400,7 +400,9 @@ namespace ESportsClub.Editor
             CheckRows(row => Player(row).Draft.PlayerIdentity.Nation == nation && InRegion(row),
                 "Both country and region must match.");
             Click(home, "Contract Candidate");
-            Check(Control<Text>(home, "Listed Origin").text.EndsWith(regionLabel, StringComparison.Ordinal),
+            var listedSide = Control<RectTransform>(home, "Transfer Player Side");
+            Check(listedSide.GetComponentsInChildren<Text>().Single(t => t.name == "Listed Origin")
+                    .text.EndsWith(regionLabel, StringComparison.Ordinal),
                 "The profile shows the player's region.");
             Click(home, "Back To Listing");
             Check(Control<Text>(home, "Contract Details").text.Contains(regionLabel), "The quote retains the region.");
