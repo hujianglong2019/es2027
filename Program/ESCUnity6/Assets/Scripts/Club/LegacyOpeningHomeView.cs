@@ -60,6 +60,7 @@ namespace ESportsClub.Club
         private LegacyOpeningHomeNav businessNav;
         private CanvasGroup draftInputLock;
         private Coroutine advancing, matchCoroutine;
+        private LegacyOpeningCalendarAdvance calendarAdvance;
         private LegacyOpeningMatchLoading matchLoading;
 
         private void CloseMatchLoading()
@@ -427,38 +428,55 @@ namespace ESportsClub.Club
                 milestone = finalsEnd;
             var target = needsPlayers && currentDate < milestone ? currentDate.AddDays(1) :
                 nextFixture != null && nextFixture.Date.Date < milestone ? nextFixture.Date.Date : milestone;
+            if (target <= currentDate)
+            {
+                continueButton.interactable = true;
+                return;
+            }
+            calendarAdvance = new LegacyOpeningCalendarAdvance(transform.parent, funds.font, league);
             advancing = StartCoroutine(AdvanceToMatchDay(target));
         }
 
         private IEnumerator AdvanceToMatchDay(DateTime matchDay)
         {
-            var delay = new WaitForSecondsRealtime(0.26f);
+            var strip = calendarAdvance;
             while (currentDate < matchDay)
             {
-                yield return delay;
+                strip.BeginDay(currentDate.AddDays(1));
+                do { yield return null; } while (!strip.Ready());
                 DateTime previousDay = currentDate;
+                int unread = league.UnreadMailCount;
                 SetDate(previousDay.AddDays(1));
                 league.AdvanceManagementDay(currentDate);
+                strip.OnNewMail(currentDate, league.UnreadMailCount - unread);
                 UpdateUnread();
                 CheckpointChanged?.Invoke(currentDate);
                 CalendarDayAdvanced?.Invoke(previousDay, currentDate);
-                if (league.MandatoryClubMailPending || league.NeedsStartingPlayers ||
+                if (strip.PauseRequested || league.MandatoryClubMailPending || league.NeedsStartingPlayers ||
                     league.GetDuePlayerFixture(currentDate, isFixtureFinished) != null)
                     break;
             }
-            advancing = null;
-            continueButton.interactable = true;
+            FinishCalendar();
             if (league.MandatoryClubMailPending)
                 OpenRequiredMail();
+            else if (strip.PauseRequested && league.UnreadMailCount > 0)
+                OpenEmail();
             else
                 TryShowMatchDay(currentDate, isFixtureFinished);
         }
 
         private void StopCalendar()
         {
-            if (advancing == null)
-                return;
-            StopCoroutine(advancing);
+            if (advancing != null)
+                StopCoroutine(advancing);
+            if (calendarAdvance != null)
+                FinishCalendar();
+        }
+
+        private void FinishCalendar()
+        {
+            calendarAdvance.Close();
+            calendarAdvance = null;
             advancing = null;
             continueButton.interactable = true;
         }
