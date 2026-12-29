@@ -162,7 +162,7 @@ namespace ESportsClub.Club
             ContractText(scout, "BtnInvestigate/Text", report.FullKnowledge ? Localize("考察完成", "Complete") :
                 report.Remaining > 0 ? Localize("查看进度", "Progress") : Localize("考察", "Scout"));
             investigate.name = rival == null ? "Contract Scout Player" : "Scout Listed Profile";
-            investigate.onClick.AddListener(() => openSearch());
+            investigate.onClick.AddListener(() => openSearch?.Invoke());
 
             var evaluation = body.Find("evaluation");
             ContractText(evaluation, "Title", Localize("潜力", "Potential"));

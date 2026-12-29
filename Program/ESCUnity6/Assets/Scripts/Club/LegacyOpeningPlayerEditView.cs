@@ -25,10 +25,11 @@ namespace ESportsClub.Club
             this.applied = applied;
         }
 
-        internal void Open(LegacyOpeningLeague league, int memberId)
+        internal void Open(LegacyOpeningLeague league, int memberId, int? rivalId = null,
+            LegacyOpeningLeague.ContractDeparture released = null)
         {
             if (!inputs.gameObject.activeInHierarchy || !inputs.interactable ||
-                !league.AllPlayerMembers.Any(member => member.Id == memberId))
+                !league.EditableRoster(rivalId, released).Any(member => member.Id == memberId))
                 return;
             if (editor == null)
             {
@@ -39,7 +40,7 @@ namespace ESportsClub.Club
                 editor.Applied += () => applied(focus);
             }
             focus = memberId;
-            editor.ShowCurrentTeam(league, memberId);
+            editor.ShowCurrentTeam(league, memberId, rivalId, released);
             inputs.interactable = inputs.blocksRaycasts = false;
         }
 
@@ -92,6 +93,8 @@ namespace ESportsClub.Club
         private LegacyOpeningLeague league;
         private LegacyOpeningLeague.LeagueMember[] members;
         private bool managing;
+        private int? rivalTeamId;
+        private LegacyOpeningLeague.ContractDeparture departure;
         private int selectedMember, firstMember;
         private Action refreshCaptions;
         private static readonly string[] Portraits = Enumerable.Range(1, LegacyRosterPortraits.PlayerPortraitCount)
@@ -122,12 +125,15 @@ namespace ESportsClub.Club
         internal void Show(LegacyOpeningLeague state, int index) =>
             Open(state, state.PlayerTeam.Members.ToArray(), index, false);
 
-        internal void ShowCurrentTeam(LegacyOpeningLeague state, int memberId)
+        internal void ShowCurrentTeam(LegacyOpeningLeague state, int memberId, int? rivalId = null,
+            LegacyOpeningLeague.ContractDeparture released = null)
         {
-            var current = state.AllPlayerMembers.ToArray();
+            var current = state.EditableRoster(rivalId, released).ToArray();
             int index = Array.FindIndex(current, member => member.Id == memberId);
             if (index < 0)
                 return;
+            rivalTeamId = rivalId;
+            departure = released;
             Open(state, current, index, true);
             apply.name = "Apply Player Identity";
             cancel.name = "Cancel Player Identity";
@@ -223,7 +229,7 @@ namespace ESportsClub.Club
         {
             StoreSelected();
             int rejectedIndex = -1;
-            var rejected = managing ? league.ApplyCurrentPlayerEdits(members, edits, out rejectedIndex) :
+            var rejected = managing ? league.ApplyCurrentPlayerEdits(members, edits, out rejectedIndex, rivalTeamId, departure) :
                 league.ApplyPlayerEdits(edits);
             if (rejected == Rejection.None)
             {
@@ -247,6 +253,8 @@ namespace ESportsClub.Club
             gameObject.SetActive(false);
             edits = null;
             members = null;
+            rivalTeamId = null;
+            departure = null;
             league = null;
             Closed?.Invoke();
         }

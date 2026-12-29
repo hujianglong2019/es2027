@@ -425,6 +425,7 @@ namespace ESportsClub.Club
         internal void ShowProfileReturn()
         {
             outsideMarket = true;
+            marketTabs.gameObject.SetActive(false);
             backLabel.text = Localize("返回资料", "Back to profile");
         }
 

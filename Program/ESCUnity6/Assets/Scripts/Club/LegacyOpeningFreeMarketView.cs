@@ -2079,7 +2079,7 @@ namespace ESportsClub.Club
         private LegacyOpeningFreeMarketView recruitment;
         private LegacyOpeningContractMarketView contractMarketView;
         private bool returnToRenewalMail, returnToScoutMail, returnToSaleMail, returnToPayments;
-        private int? rosterContractMember;
+        private int? rosterContractMember, rivalContractMember;
 
         private void OpenRecruitment() => ShowRecruitment(null);
         private bool marketFromHome;
@@ -2203,6 +2203,18 @@ namespace ESportsClub.Club
                 scouting.ReloadRoster(memberId);
         }
 
+        private void OpenRivalListing(LegacyOpeningContractMarket.Listing row)
+        {
+            if (teamHome?.IsOpen != true || teamHome.TeamId != row.Seller.Id ||
+                advancing != null || DraftOpen || recruitment?.IsOpen == true)
+                return;
+            OpenScoutedListing(row);
+            if (contractMarketView?.IsOpen != true) return;
+            rivalContractMember = row.Player.Id;
+            teamHome.SetRivalMarketOpen(true);
+            contractMarketView.ShowProfileReturn();
+        }
+
         private void OpenScoutedListing(LegacyOpeningContractMarket.Listing row)
         {
             OpenRecruitment();
@@ -2287,6 +2299,18 @@ namespace ESportsClub.Club
         private void ReturnFromContractMarket()
         {
             recruitment?.SetContractOpen(false);
+            if (rivalContractMember is int rivalId)
+            {
+                if (!league.AllPlayerMembers.Any(member => member.Id == rivalId))
+                {
+                    CloseRecruitment();
+                    return;
+                }
+                // Keep the market available for assigning the new signing. Refresh the seller behind it.
+                rivalContractMember = null;
+                teamHome.RefreshAfterProfile();
+                recruitment.ShowTeamReturn();
+            }
             if (returnToPayments)
             {
                 returnToPayments = false;
@@ -2296,6 +2320,16 @@ namespace ESportsClub.Club
             if (rosterContractMember is int playerId)
             {
                 rosterContractMember = null;
+                if (returnToTeamHome && !league.AllPlayerMembers.Any(member => member.Id == playerId))
+                {
+                    var released = league.ContractDepartures.LastOrDefault(item =>
+                        item.Day == currentDate && item.Member.Id == playerId && item.Record.terminated);
+                    CloseRosterPanel();
+                    teamHome.RefreshAfterProfile();
+                    if (released != null)
+                        teamHome.ShowReleased(released, () => CheckpointChanged?.Invoke(currentDate));
+                    return;
+                }
                 roster.ReturnToContract(playerId);
                 return;
             }
@@ -2311,6 +2345,11 @@ namespace ESportsClub.Club
 
         private void CloseRecruitment()
         {
+            if (rivalContractMember.HasValue)
+            {
+                rivalContractMember = null;
+                teamHome.SetRivalMarketOpen(false);
+            }
             if (marketFromHome)
             {
                 marketFromHome = false;

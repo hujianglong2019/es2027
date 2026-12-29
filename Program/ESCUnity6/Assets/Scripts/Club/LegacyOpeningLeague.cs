@@ -55,7 +55,7 @@ namespace ESportsClub.Club
         {
             public readonly int Id, TeamId;
             public readonly float Experience;
-            public readonly LegacyStarterRoster.Starter Draft;
+            public LegacyStarterRoster.Starter Draft { get; private set; }
             public readonly LegacyOpeningContracts.Terms Contract;
             public readonly float Personality;
             public readonly IReadOnlyList<int> TeamClaims;
@@ -73,6 +73,10 @@ namespace ESportsClub.Club
                 TeamClaims = claims;
                 Relations = relations;
             }
+
+            // Auctions and active quotes retain this member. Appearance edits must keep those references.
+            internal void SetExternalAppearance(LegacyStarterRoster.Identity identity) =>
+                Draft = Draft.WithIdentity(identity);
 
             internal LeagueMember WithDraft(LegacyStarterRoster.Starter draft) =>
                 new(Id, TeamId, draft, Contract, Experience, Personality, TeamClaims, Relations);

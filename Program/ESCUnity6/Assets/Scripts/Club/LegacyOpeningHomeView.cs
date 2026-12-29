@@ -1064,9 +1064,7 @@ namespace ESportsClub.Club
         {
             if (member.TeamId != league.PlayerTeam.Id)
             {
-                // Opponent profiles must respect scouting knowledge, including after a promotion.
-                OpenScouting();
-                scouting?.InspectRival(member.Id);
+                teamHome.ShowRival(member, OpenRivalListing, () => CheckpointChanged?.Invoke(currentDate));
                 return;
             }
             teamHome.PositionForProfile(true);
@@ -1115,7 +1113,15 @@ namespace ESportsClub.Club
             {
                 roster = Instantiate(rosterPrefab, transform, false);
                 roster.Back += CloseRosterFromBack;
-                roster.BindRosterEditor(() => CheckpointChanged?.Invoke(currentDate));
+                roster.BindRosterEditor(() =>
+                {
+                    if (returnToTeamHome)
+                    {
+                        teamHome.RefreshAfterProfile();
+                        teamHome.PositionForProfile(true);
+                    }
+                    CheckpointChanged?.Invoke(currentDate);
+                });
                 roster.BindContracts(player => OpenRosterContract(player, true), player => OpenRosterContract(player, false),
                     player => OpenRosterContract(player, false, terminate: true));
                 roster.BindPlayerEmotion(OpenTeamRelationsForPlayer);

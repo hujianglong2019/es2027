@@ -16,6 +16,9 @@ namespace ESportsClub.Club
             public bool read, special;
             public bool terminated;
             public long terminationFee;
+            public bool hasAppearance;
+            public string receiptName;
+            public LegacyOpeningSave.PlayerEdit appearance;
             public float experience;
             public float[] abilities;
 
@@ -29,7 +32,7 @@ namespace ESportsClub.Club
             internal readonly DateTime Day;
             internal readonly DateTime RecyclesOn;
             internal readonly SavedContractDeparture Record;
-            internal bool Read;
+            internal bool Read, Edited;
 
             internal ContractDeparture(LeagueMember member, SavedContractDeparture record, int fallbackLifetime)
             {
@@ -86,8 +89,7 @@ namespace ESportsClub.Club
             return Localize($"资金不足，违约金还差 {shortfall}。", $"Insufficient funds. You need another {shortfall}.");
         }
 
-        private static string TerminationTitle(LeagueMember member) =>
-            member.Draft.PlayerIdentity.Nickname + " 终止合同赔偿违约金";
+        private static string TerminationTitle(string name) => name + " 终止合同赔偿违约金";
 
         private bool RemoveContractPlayer(LeagueMember member, DateTime day)
         {
@@ -112,7 +114,7 @@ namespace ESportsClub.Club
             contractMarket?.CancelPendingContract(member, day);
             if (ActiveListing(member.Id) is { } listing)
                 listing.closedTicks = day.Ticks;
-            PostCash(day, LegacyOpeningFinanceLedger.Kind.Transfer, -quotedFee, TerminationTitle(member));
+            PostCash(day, LegacyOpeningFinanceLedger.Kind.Transfer, -quotedFee, TerminationTitle(member.Draft.PlayerIdentity.Nickname));
             AddContractDeparture(member, record);
             return true;
         }
@@ -140,9 +142,16 @@ namespace ESportsClub.Club
                 throw new InvalidDataException("Invalid saved development for a departing free agent.");
             var draft = member.Draft.WithTraining(record.recycleDays == 0 ? member.Draft.Abilities : Array.AsReadOnly(abilities),
                 member.Draft.Growth.Endurance);
+            // The former player can be edited again while viewing the free-agent sheet.
+            // Preserve the name used for the original charge independently.
+            if (!record.hasAppearance)
+                record.receiptName = member.Draft.PlayerIdentity.Nickname;
             var agent = new LeagueMember(member.Id, 0, draft, member.Contract,
                 record.recycleDays == 0 ? member.Experience : record.experience, member.Personality, member.TeamClaims, NoRelations);
-            contractDepartures.Add(new ContractDeparture(agent, record, FreeAgentLifetime(member.Id)));
+            contractDepartures.Add(new ContractDeparture(agent, record, FreeAgentLifetime(member.Id))
+            {
+                Edited = record.hasAppearance || editedPlayers.Contains(member.Id)
+            });
         }
 
         internal IEnumerable<ContractDeparture> ReleasedFreeAgents(DateTime day) =>
@@ -167,6 +176,11 @@ namespace ESportsClub.Club
         {
             var record = item.Record;
             record.read = item.Read;
+            if (item.Edited)
+            {
+                record.hasAppearance = true;
+                record.appearance = new LegacyOpeningSave.PlayerEdit(new PlayerEdit(item.Member.Draft.PlayerIdentity));
+            }
             return record;
         }).ToArray();
 
@@ -216,11 +230,19 @@ namespace ESportsClub.Club
                     outgoingSales.Concat(outgoingSalesReplay).Any(row => row.memberId == member.Id &&
                         row.postedTicks <= item.dayTicks && (row.closedTicks == 0 || row.closedTicks > item.dayTicks)))
                     throw new InvalidDataException("Invalid saved player termination or fee.");
-                PostCash(item.Day, LegacyOpeningFinanceLedger.Kind.Transfer, -terms.Penalty, TerminationTitle(member));
+                PostCash(item.Day, LegacyOpeningFinanceLedger.Kind.Transfer, -terms.Penalty,
+                    TerminationTitle(item.hasAppearance ? item.receiptName : member.Draft.PlayerIdentity.Nickname));
                 contractMarket?.CancelPendingContract(member, item.Day);
             }
             else if (!IsContractEnding(member, item.Day))
                 throw new InvalidDataException("The saved player departure does not match an expired club contract.");
+            if (item.hasAppearance)
+            {
+                var edit = item.appearance.Restore();
+                if (!ValidPlayerIdentity(member.Draft.PlayerIdentity, edit))
+                    throw new InvalidDataException("Invalid appearance on a departed player.");
+                member = member.WithDraft(member.Draft.WithIdentity(member.Draft.PlayerIdentity.WithEdits(edit)));
+            }
             AddContractDeparture(member, item);
             DiscardReplayedPlayerRegistration(item.memberId);
         }

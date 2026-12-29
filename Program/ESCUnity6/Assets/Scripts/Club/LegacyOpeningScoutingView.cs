@@ -148,13 +148,6 @@ namespace ESportsClub.Club
             scoutingControls.interactable = true;
         }
 
-        internal void InspectRival(int memberId)
-        {
-            ReloadRoster(memberId);
-            if (FindPlayer(memberId, out int club, out int player) && club == teamIndex && player == memberIndex)
-                OpenProfile();
-        }
-
         private void OpenProfile()
         {
             if (!IsOpen || !profileButton.IsInteractable() || profile != null)

@@ -16,9 +16,7 @@ namespace ESportsClub.Club
 
         private readonly Dictionary<int, AiRosterTimeline> aiRosterTimelines = new();
 
-        // Listings load their divisions before assignment or replay. Follow the player, not
-        // the original seller, when an AI club wins the auction while a report is pending.
-        internal LeagueMember FindScoutingRival(int memberId, DateTime day)
+        private IEnumerable<LeagueTeam> LoadedRivals()
         {
             var clubs = slots.AsEnumerable();
             if (promotionLeague != null)
@@ -26,10 +24,14 @@ namespace ESportsClub.Club
             if (topLeague != null)
                 clubs = clubs.Concat(topLeague.Teams);
             return clubs.Concat(worldAiDivisions.Values.SelectMany(division => division.Teams))
-                .Where(team => team.Id != PlayerTeam.Id)
-                .SelectMany(team => GetAiRosterOn(team, day).Members)
-                .FirstOrDefault(player => player.Id == memberId);
+                .Where(team => team.Id != PlayerTeam.Id);
         }
+
+        // Listings load their divisions before assignment or replay. Follow the player, not
+        // the original seller, when an AI club wins the auction while a report is pending.
+        internal LeagueMember FindScoutingRival(int memberId, DateTime day) =>
+            LoadedRivals().SelectMany(team => GetAiRosterOn(team, day).Members)
+                .FirstOrDefault(player => player.Id == memberId);
 
         internal LeagueTeam GetAiRosterOn(LeagueTeam team, DateTime day)
         {

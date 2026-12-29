@@ -49,6 +49,10 @@ namespace ESportsClub.Club
             public int memberId, wage, length, penalty, signingFee, matchBonus, seasonBonus;
             public bool starter;
             public bool useDailyTransferCost;
+            // The player's current identity is restored after the financial journals. Keep the
+            // name used on the actual receipt even if the manager edits the player again.
+            public string receiptName;
+            public bool hasReceiptName;
             // Rosters continue to develop after signing. Replay the quote with the signing-day ratings.
             public float[] renewalAbilities;
             public long dayTicks;
@@ -594,7 +598,10 @@ namespace ESportsClub.Club
 
         internal bool TryBuy(Listing listing, DateTime day) => ApplyPurchase(listing, day, true);
 
-        private bool ApplyPurchase(Listing listing, DateTime day, bool useDailyTransferCost)
+        private bool ApplyPurchase(Listing listing, DateTime day, bool useDailyTransferCost) =>
+            PurchaseAtQuote(listing, day, useDailyTransferCost, null);
+
+        private bool PurchaseAtQuote(Listing listing, DateTime day, bool useDailyTransferCost, string receiptName)
         {
             if (listing == null || listing.Direct && !useDailyTransferCost)
                 return false;
@@ -612,15 +619,16 @@ namespace ESportsClub.Club
             var incoming = PlayerAfterAgingOn(listing.Player, day);
             bool replacesStarter = listing.Direct && league.GetAiRosterOn(listing.Seller, day).Members
                 .Take(MinimumMatchStarters).Any(member => member.Id == incoming.Id);
+            receiptName ??= listing.Player.Draft.PlayerIdentity.Nickname;
             if (fee.Cash > 0 && !league.TrySpend(fee.Cash, day, LegacyOpeningFinanceLedger.Kind.Transfer,
-                    "购买选手 · " + listing.Player.Draft.PlayerIdentity.Nickname))
+                    "购买选手 · " + receiptName))
                 return false;
             var signedMember = league.MoveTransfer(incoming, listing.Contract, replacement, CupPointsFor(listing, day), day, replacesStarter);
             if (!listing.Direct)
                 listings[WindowStart(day.Date).Value].Remove(listing);
             records.Add(new Record { operation = listing.Direct ? Operation.DirectTransfer : Operation.Transfer,
                 memberId = listing.Player.Id, dayTicks = day.Date.Ticks,
-                useDailyTransferCost = useDailyTransferCost });
+                useDailyTransferCost = useDailyTransferCost, hasReceiptName = true, receiptName = receiptName });
             completedTransfers.Add(new LegacyOpeningTransferHistory.Entry(signedMember, day.Date, listing.Seller, fee.Cash));
             if (!replacesStarter)
                 reserveReplacements.Add((day.Date, listing.Seller.Id, replacement.Id));
@@ -766,7 +774,7 @@ namespace ESportsClub.Club
             TryRenew(member, day, choice, starter, restoring: false, null);
 
         private bool TryRenew(Member member, DateTime day, Choice choice, bool starter, bool restoring,
-            float[] renewalAbilities)
+            float[] renewalAbilities, string receiptName = null)
         {
             if (RenewalBlock(member, day, restoring).Length != 0 || !config.Contracts.FreeAgentOffers.Contains(choice))
                 return false;
@@ -779,21 +787,23 @@ namespace ESportsClub.Club
                 draft = draft.WithTraining(renewalAbilities, draft.Endurance);
             }
             var offer = QuoteAtSigning(member, day, choice, starter, draft);
+            receiptName ??= member.Draft.PlayerIdentity.Nickname;
             if (!offer.Accepted || (offer.SigningFee > 0 && !league.TrySpend(offer.SigningFee, day,
-                    LegacyOpeningFinanceLedger.Kind.Transfer, "续约 · " + member.Draft.PlayerIdentity.Nickname)))
+                    LegacyOpeningFinanceLedger.Kind.Transfer, "续约 · " + receiptName)))
                 return false;
             if (!renewals.TryGetValue(member.Id, out var list))
                 renewals.Add(member.Id, list = new List<Terms>());
             list.Add(offer.Terms);
-            RecordOffer(Operation.Renew, member, day, choice, starter, draft.Abilities.ToArray());
+            RecordOffer(Operation.Renew, member, day, choice, starter, draft.Abilities.ToArray(), receiptName);
             return true;
         }
 
         private void RecordOffer(Operation type, Member member, DateTime day, Choice choice, bool starter,
-            float[] abilities = null) =>
+            float[] abilities = null, string receiptName = null) =>
             records.Add(new Record
             {
                 operation = type, memberId = member.Id, dayTicks = day.Date.Ticks, renewalAbilities = abilities,
+                hasReceiptName = receiptName != null, receiptName = receiptName,
                 wage = choice.Wage, length = choice.Length, penalty = choice.Penalty, signingFee = choice.Fee,
                 starter = starter, matchBonus = choice.MatchBonus, seasonBonus = choice.SeasonBonus
             });
@@ -1028,13 +1038,14 @@ namespace ESportsClub.Club
                     throw new InvalidDataException("Invalid transfer or renewal date in checkpoint.");
                 previous = changed;
                 league.ApplyAiRosterReplayThrough(changed);
+                string receiptName = entry.hasReceiptName ? entry.receiptName : null;
                 bool applied;
                 if (entry.operation is Operation.Transfer or Operation.DirectTransfer)
                 {
                     bool direct = entry.operation == Operation.DirectTransfer;
                     var listing = direct ? EnumerateDirectOffers(changed, entry.memberId).FirstOrDefault() :
                         AllListings(changed).FirstOrDefault(row => row.Player.Id == entry.memberId);
-                    applied = entry.seasonBonus == 0 && ApplyPurchase(listing, changed, entry.useDailyTransferCost);
+                    applied = entry.seasonBonus == 0 && PurchaseAtQuote(listing, changed, entry.useDailyTransferCost, receiptName);
                 }
                 else
                 {
@@ -1043,7 +1054,7 @@ namespace ESportsClub.Club
                         entry.starter, entry.seasonBonus);
                     applied = !entry.useDailyTransferCost && player != null && (entry.operation switch
                     {
-                        Operation.Renew => TryRenew(player, changed, choice, entry.starter, restoring: true, entry.renewalAbilities),
+                        Operation.Renew => TryRenew(player, changed, choice, entry.starter, restoring: true, entry.renewalAbilities, receiptName),
                         Operation.Refusal => RestoreRefusal(player, changed, choice, entry.starter),
                         _ => false
                     });

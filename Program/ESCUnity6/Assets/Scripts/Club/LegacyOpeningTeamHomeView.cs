@@ -108,6 +108,7 @@ namespace ESportsClub.Club
 
         internal void PositionForProfile(bool open)
         {
+            if (open) CloseMemberSide();
             float available = (root.rect.width - frame.rect.width * frame.localScale.x) * .5f;
             float shift = Mathf.Clamp(490f - available, 0f, Mathf.Max(0, available - 8f));
             frame.anchoredPosition = open ? Vector2.left * shift : Vector2.zero;
@@ -126,6 +127,7 @@ namespace ESportsClub.Club
 
         internal void Close()
         {
+            CloseMemberSide();
             PositionForProfile(false);
             CancelTutorial();
             CloseEditor();
@@ -134,6 +136,7 @@ namespace ESportsClub.Club
 
         private void ShowPage()
         {
+            CloseMemberSide();
             if (page != null)
             {
                 page.gameObject.SetActive(false);
@@ -240,7 +243,8 @@ namespace ESportsClub.Club
                 Copy(card, "nickname").text = person.Nickname;
                 Copy(card, "Age").text = (day.Year - person.BirthDate.Year).ToString(CultureInfo.InvariantCulture);
                 LegacyRosterPortraits.ShowNationFlag(card.Find("Nation").GetComponent<Image>(), person.Nation);
-                bool known = Own || league.Scouting.GetSpectatorReport(member.Id, day).Current >= 1;
+                var report = Own ? default : league.Scouting.GetSpectatorReport(member.Id, day);
+                bool known = Own || report.Current >= 1;
                 Copy(card, "Overall/title").text = known ? Localize("评分", "Rating") : Localize("未知", "Unknown");
                 var stars = card.Find("Overall/Overall");
                 stars.gameObject.SetActive(known);
@@ -257,7 +261,7 @@ namespace ESportsClub.Club
                             ? LegacyOpeningFpsPresentation.RoleLabel(pos) : LegacyOpeningCoachView.TrainingPositionName(pos);
                     }
                 }
-                ShowCondition(card, member);
+                ShowCondition(card, member, Own || report.CanViewEndurance);
                 // Decorative position badges in the Unity 5 list must not steal row clicks.
                 foreach (var graphic in row.GetComponentsInChildren<Graphic>(true))
                     graphic.raycastTarget = false;
@@ -270,30 +274,18 @@ namespace ESportsClub.Club
             });
         }
 
-        private void ShowCondition(Transform card, Member member)
+        private void ShowCondition(Transform card, Member member, bool showEndurance)
         {
             var condition = card.Find("Endurance");
-            condition.Find("endurance").gameObject.SetActive(Own);
-            condition.Find("enduranceUnknown").gameObject.SetActive(!Own);
+            condition.Find("endurance").gameObject.SetActive(showEndurance);
+            condition.Find("enduranceUnknown").gameObject.SetActive(!showEndurance);
             Copy(condition, "enduranceUnknown").text = Localize("体力未知", "Stamina unknown");
             card.Find("Morale").gameObject.SetActive(Own);
             card.Find("Emotion").gameObject.SetActive(Own);
-            if (!Own)
+            if (Own)
+                ShowMood(card, member);
+            if (!showEndurance)
                 return;
-            var mood = league.GetPlayerCardEmotion(member.Id);
-            card.Find("Emotion").GetComponent<Image>().sprite =
-                LegacyOpeningPlayerCardArt.EmotionIcon(mood.Mood, mood.Discontent, mood.Angry);
-            var morale = card.Find("Morale").GetComponent<Image>();
-            var tier = (int)league.TeamRelations.GetMoraleState(member.Id);
-            morale.color = tier switch
-            {
-                2 => Color.green,
-                1 => new Color(.5f, 1, 0),
-                0 => Color.yellow,
-                -1 => new Color(1, .5f, 0),
-                _ => Color.red
-            };
-            morale.rectTransform.localEulerAngles = new Vector3(0, 0, 45 * (tier - 2));
             var cell = (RectTransform)condition.Find("endurance/1");
             int capacity = member.Draft.Growth.Endurance;
             float width = Mathf.Min(16, 320f / Mathf.Max(1, capacity));
@@ -308,6 +300,24 @@ namespace ESportsClub.Club
                 fill.color = member.Draft.Endurance * 4 < capacity ? new Color32(245, 109, 86, 255) :
                     new Color32(102, 195, 117, 255);
             }
+        }
+
+        private void ShowMood(Transform card, Member member)
+        {
+            var mood = league.GetPlayerCardEmotion(member.Id);
+            card.Find("Emotion").GetComponent<Image>().sprite =
+                LegacyOpeningPlayerCardArt.EmotionIcon(mood.Mood, mood.Discontent, mood.Angry);
+            var morale = card.Find("Morale").GetComponent<Image>();
+            var tier = (int)league.TeamRelations.GetMoraleState(member.Id);
+            morale.color = tier switch
+            {
+                2 => Color.green,
+                1 => new Color(.5f, 1, 0),
+                0 => Color.yellow,
+                -1 => new Color(1, .5f, 0),
+                _ => Color.red
+            };
+            morale.rectTransform.localEulerAngles = new Vector3(0, 0, 45 * (tier - 2));
         }
 
         private void ShowCoaches()

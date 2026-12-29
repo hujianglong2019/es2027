@@ -61,6 +61,7 @@ namespace ESportsClub.Club
             internal bool FullKnowledge => Current >= 1f && Potential >= 1f;
             // EMTeamMember.Knowledge and UITeamMemberInvestigate.BtnView use the unrounded mean.
             internal float Knowledge => (Current + Potential) * .5f;
+            internal bool CanViewEndurance => Knowledge >= .3f;
             internal bool CanViewRelations => Knowledge >= .5f;
         }
 

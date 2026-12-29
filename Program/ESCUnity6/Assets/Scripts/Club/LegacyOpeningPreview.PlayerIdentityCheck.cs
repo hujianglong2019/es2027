@@ -14,7 +14,7 @@ namespace ESportsClub.Club
         private IEnumerator InspectPlayerEditor(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
-            bool fps = phase == "FpsIdentity";
+            bool fps = phase is "FpsIdentity" or "FpsDeparture";
             var game = fps ? LegacyOpeningConfig.Game.FPS : LegacyOpeningConfig.Game.MOBA;
             var config = LegacyOpeningConfig.Load("CHN", game, 2, LegacyOpeningConfig.Finance.Normal);
             var club = new LegacyOpeningLeague.ClubIdentity("Season Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
@@ -52,6 +52,12 @@ namespace ESportsClub.Club
             void Edit() => ClickStandalone(home.GetComponentInChildren<LegacyOpeningPlayerDetail>()
                 .GetComponentsInChildren<Button>().Single(item => item.name == "editBtn"));
             LegacyStarterRoster.Identity Player(int slot) => league.AllPlayerMembers.ElementAt(slot).Draft.PlayerIdentity;
+            if (phase is "MobaDeparture" or "FpsDeparture")
+            {
+                var release = InspectPlayerDeparture(press, button, Capture, require);
+                while (release.MoveNext()) yield return release.Current;
+                yield break;
+            }
             var before = league.AllPlayerMembers.ToArray();
             long funds = league.Balance;
             var nav = home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n => n.name == "training");
@@ -179,6 +185,171 @@ namespace ESportsClub.Club
                 after.Training.GetActive(trainee.Id)?.PlanId == course.Id &&
                 after.AllPlayerMembers.Single(m => m.Id == trainee.Id).Draft.PlayerIdentity.Nickname == "Star99" &&
                 after.Balance == funds, "Return to the same club with the updated name and ongoing plan.");
+
+            string move = button("Next Club Team").IsInteractable() ? "Next Club Team" : "Previous Club Team";
+            string back = move == "Next Club Team" ? "Previous Club Team" : "Next Club Team";
+            press(move);
+            foreach (var step in Capture("RivalTeam")) yield return step;
+            var firstRow = button("Team Member 0");
+            var rivalList = firstRow.GetComponentInParent<ScrollRect>();
+            string Nick(int i) => button("Team Member " + i).transform.Find("person/nickname").GetComponent<Text>().text;
+            string rivalName = Nick(0);
+            var opponent = league.Teams.Where(t => t.Id != league.PlayerTeam.Id)
+                .SelectMany(t => t.Members).Single(m => m.Draft.PlayerIdentity.Nickname == rivalName);
+            var knowledge = league.Scouting.GetSpectatorReport(opponent.Id, day);
+            var hidden = new LegacyOpeningScouting.Report(.3f, .299f, 0, 0);
+            var threshold = new LegacyOpeningScouting.Report(.5f, .1f, 0, 0);
+            var condition = firstRow.transform.Find("person/Endurance");
+            require(!hidden.CanViewEndurance && threshold.CanViewEndurance && !threshold.CanViewRelations &&
+                condition.Find("endurance").gameObject.activeInHierarchy == knowledge.CanViewEndurance &&
+                condition.Find("enduranceUnknown").gameObject.activeInHierarchy != knowledge.CanViewEndurance &&
+                !knowledge.FullKnowledge, "The stamina threshold is 30% of total knowledge, before rounding.");
+            var market = league.ContractMarket;
+            bool followed = market.IsFollowed(opponent.Id);
+            press("Team Member 0");
+            foreach (var step in Capture("RivalProfile")) yield return step;
+            Transform Side() => home.transform.Find("Club Team Home/Team Rival Profile/Rival Team Member");
+            var side = Side();
+            require(firstRow == button("Team Member 0") && side != null &&
+                side.Find("Title/Listed Name").GetComponent<Text>().text == rivalName &&
+                button("Close Scouting") == null && button("Edit Rival Member").IsInteractable() &&
+                side.GetComponentsInChildren<Text>().Any(t => t.text == LegacyTitleGameSettings.Localize("合同未知", "Unknown contract")) &&
+                button("Open Listed Player Relationships").IsInteractable() == knowledge.CanViewRelations,
+                "Keep the rival roster and mask the contract according to the scouting report.");
+            require(button("Review Rival Offer").IsInteractable(), "The fixture includes a direct offer.");
+            press("Review Rival Offer");
+            foreach (var step in Capture("RivalQuote")) yield return step;
+            require(!button("Close Rival Member").IsInteractable() &&
+                button("Dismiss Contract Market").IsInteractable(), "Open the quote over the team's current member.");
+            press("Dismiss Contract Market");
+            yield return null;
+            require(Side() == side && button("Edit Rival Member").IsInteractable() &&
+                button("Close Free Market") == null && league.Balance == funds,
+                "Dismissing a quote must return to this same rival without charges.");
+            press("Follow Rival Member");
+            yield return null;
+            require(market.IsFollowed(opponent.Id) != followed &&
+                recoverySave.Load().Restore().League.ContractMarket.IsFollowed(opponent.Id) != followed,
+                "Follow this opponent and save it immediately.");
+            press("Follow Rival Member");
+            yield return null;
+            if (knowledge.CanViewRelations)
+            {
+                press("Open Listed Player Relationships");
+                foreach (var step in Capture("RivalRelations")) yield return step;
+                press("Close Candidate Relationships");
+                yield return null;
+            }
+            press("Scout Listed Profile");
+            foreach (var step in Capture("RivalScout")) yield return step;
+            require(!button("Close Rival Member").IsInteractable(), "Block the side panel while assigning an analyst.");
+            press("Close Scout Search");
+            yield return null;
+            var rivalScroll = side.Find("Free Agent Information/Scroll View").GetComponent<ScrollRect>();
+            rivalScroll.verticalNormalizedPosition = 0;
+            foreach (var step in Capture("RivalBottom")) yield return step;
+            press("Close Rival Member");
+            foreach (var step in Capture("RivalBack")) yield return step;
+            require(firstRow == button("Team Member 0") && Nick(0) == rivalName && button("Close Rival Member") == null &&
+                button("Team Open Transfers") == null && market.IsFollowed(opponent.Id) == followed,
+                "Return to the same rival without opening a scouting list.");
+            rivalList.verticalNormalizedPosition = 0;
+            yield return null;
+            int bottom = rivalList.content.childCount - 1;
+            string lastName = Nick(bottom);
+            press("Team Member " + bottom);
+            foreach (var step in Capture("RivalReserve")) yield return step;
+            require(Side().Find("Title/Listed Name").GetComponent<Text>().text == lastName &&
+                rivalList.verticalNormalizedPosition < .01f, "Inspect a reserve at the bottom without resetting the list.");
+            var reserve = league.GetMatchTeam(opponent.TeamId).Members[bottom];
+            press("Edit Rival Member");
+            foreach (var step in Capture("RivalEditor")) yield return step;
+            require(Field("NickNameInput").text == lastName && !button("Close Rival Member").IsInteractable(),
+                "Start on the selected rival reserve.");
+            Field("NickNameInput").text = "CancelMe";
+            press("Cancel Player Identity");
+            yield return null;
+            require(Nick(bottom) == lastName && button("Close Rival Member").IsInteractable(),
+                "Cancellation must not affect the opponent.");
+            press("Edit Rival Member");
+            yield return new WaitForSecondsRealtime(.25f);
+            Field("NickNameInput").text = "Away711";
+            var rivalFaces = home.GetComponentsInChildren<LegacyOpeningEditPortrait>();
+            ClickStandalone(rivalFaces[3].GetComponent<Button>());
+            foreach (var step in Capture("RivalPortrait")) yield return step;
+            press("Apply Player Identity");
+            foreach (var step in Capture("RivalEdited")) yield return step;
+            var restored = recoverySave.Load().Restore().League;
+            var renamed = restored.GetMatchTeam(opponent.TeamId).Members[bottom];
+            require(Nick(bottom) == "Away711" && Side().Find("Title/Listed Name").GetComponent<Text>().text == "Away711" &&
+                button("Team Member " + bottom).GetComponentInParent<ScrollRect>().verticalNormalizedPosition < .01f &&
+                renamed.Id == reserve.Id && renamed.Draft.PlayerIdentity.Nickname == "Away711" &&
+                !string.IsNullOrEmpty(renamed.Draft.PlayerIdentity.CustomFigure) &&
+                restored.AllPlayerMembers.Single(m => m.Id == trainee.Id).Draft.PlayerIdentity.Nickname == "Star99" &&
+                restored.Scouting.GetSpectatorReport(opponent.Id, day).Knowledge == knowledge.Knowledge,
+                "Persist rival identity and focus without changing scouting or the managed team.");
+            press(back);
+            yield return null;
+            require(button("Team Open Transfers") != null && button("Close Rival Member") == null &&
+                recoverySave.Load().Restore().League.Balance == funds,
+                "Switch clubs and dismiss the rival without changing funds.");
+            CheckEditedTransfer(source, require);
+        }
+
+        private static void CheckEditedTransfer(LegacyOpeningLeague source, Action<bool, string> require)
+        {
+            // Keep the original auction open during the edit. Use a fresh league, away from the player's save.
+            var day = source.OpeningDate;
+            var market = source.ContractMarket;
+            var listing = market.Listings(day).First(row => market.FeeFor(row, day).Cash <= source.Balance);
+            var roster = listing.Seller.Members;
+            int index = Array.FindIndex(roster.ToArray(), m => m.Id == listing.Player.Id);
+            var edits = roster.Select(m => new LegacyOpeningLeague.PlayerEdit(m.Draft.PlayerIdentity)).ToArray();
+            var old = edits[index];
+            edits[index] = new LegacyOpeningLeague.PlayerEdit("Move522", old.FirstName, old.LastName, old.Nation, old.CustomFigure);
+            long cash = source.Balance;
+            long price = market.FeeFor(listing, day).Cash;
+            int points = market.CupPointsFor(listing, day);
+            require(source.ApplyCurrentPlayerEdits(roster, edits, out _, listing.Seller.Id) ==
+                LegacyOpeningLeague.PlayerEditRejection.None, "Edit a listed reserve.");
+            var quote = market.FindOffer(listing.Seller.Id, listing.Player.Id, day);
+            require(quote != null && quote.Player.Draft.PlayerIdentity.Nickname == "Move522" &&
+                market.FeeFor(quote, day).Cash == price && market.CupPointsFor(quote, day) == points,
+                "Editing a listed player must refresh the existing quote without repricing.");
+            source.EarnCupPoints(points);
+            require(market.TryBuy(quote, day) && !market.TryBuy(quote, day), "Charge the edited player only once.");
+            var saved = JsonUtility.FromJson<LegacyOpeningSave.Checkpoint>(JsonUtility.ToJson(source.CaptureCheckpoint(day)));
+            var loaded = saved.Restore().League;
+            foreach (var state in new[] { source, loaded })
+                require(state.AllPlayerMembers.Single(m => m.Id == listing.Player.Id).Draft.PlayerIdentity.Nickname == "Move522" &&
+                    state.GetMatchTeam(listing.Seller.Id).Members.All(m => m.Id != listing.Player.Id &&
+                        m.Draft.PlayerIdentity.Nickname != "Move522") &&
+                    state.Balance == cash - price && state.CupPoints == 0,
+                    "The edit follows a transferred member, not the replacement, before and after reload.");
+
+            var signed = loaded.AllPlayerMembers.ToArray();
+            int slot = Array.FindIndex(signed, m => m.Id == listing.Player.Id);
+            var next = signed.Select(m => new LegacyOpeningLeague.PlayerEdit(m.Draft.PlayerIdentity)).ToArray();
+            next[slot] = new LegacyOpeningLeague.PlayerEdit("Home522", old.FirstName, old.LastName, old.Nation, old.CustomFigure);
+            require(loaded.ApplyCurrentPlayerEdits(signed, next, out _) == LegacyOpeningLeague.PlayerEditRejection.None,
+                "Edit the same signing a second time.");
+            var second = loaded.CaptureCheckpoint(day);
+            require(second.Restore().League.AllPlayerMembers.Single(m => m.Id == listing.Player.Id)
+                .Draft.PlayerIdentity.Nickname == "Home522" &&
+                second.financeLedger.entries.Any(row => row.title == "购买选手 · Move522"),
+                "A later rename cannot rewrite the old receipt.");
+            int rowIndex = Array.FindIndex(saved.financeLedger.entries, row => row.title == "购买选手 · Move522");
+            saved.financeLedger.entries[rowIndex].title = "购买选手 · Incorrect";
+            bool rejected = false;
+            try { saved.Restore(); }
+            catch (InvalidDataException) { rejected = true; }
+            require(rejected, "A mismatched receipt must still fail ledger validation.");
+
+            // Before the receipt field existed, purchases were always logged under the original name.
+            saved.contractMarket[0].receiptName = null;
+            saved.contractMarket[0].hasReceiptName = false;
+            saved.financeLedger.entries[rowIndex].title = "购买选手 · " + old.Nickname;
+            require(saved.Restore().League.Balance == cash - price, "Load the original purchase journal format.");
         }
     }
 }
