@@ -1,5 +1,6 @@
 # ES2027 Unity 6 后续验收交接
 2026-12-29 更新　[阶段预览包与同源 Win64 实点记录](unity6-dec29-preview.md) · [验收清单](unity6-offline-checklist.md)。
+[14:11 常规包](unity6-dec29-preview.md)已含续约、挂牌、签后阵容、球探派单。隔离 Win64 的中英文双分辨率 24 项通过。完整长测单列。
 [13:59 续约、挂牌资料和新签阵容](unity6-transfer-screens.md)已在隔离 Win64 实点并核对恢复档，13:16 常规包尚未包含。
 [13:16 常规 Win64](unity6-dec29-preview.md)（源码 `7d4a467`）已含[七项合同与侧栏](unity6-transfer-screens.md)、[战棋走位、音效、塔弹、飘字和原版英雄入口](unity6-chess-feedback.md)。隔离包简英双分辨率已测，常规包仍待最终同版验收，无新试玩标签。
 [12:22 常规 Win64](unity6-dec29-preview.md)（源码 `271e7c5`）包含餐厅、书店和[转会中心、自由市场](unity6-transfer-screens.md)，协商合同页仍为简化版。

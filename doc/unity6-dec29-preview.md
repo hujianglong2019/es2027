@@ -1,4 +1,11 @@
 # 12 月 29 日 Win64 阶段试玩
+## 14:11 版
+
+[直接启动](../Program/ESCUnity6/Builds/Preview-20261229-1411/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261229-1411/ESportsClub-Preview-20261229-1411-Win64.zip) · [实机记录](unity6-transfer-screens.md) · [证据清单](unity6-dec29-1411.sha256)
+
+- 源码 `35cc55a`。从球探页浏览对手，打开队员侧栏、派单、看合同和报价。从续约邮件或转会页修改七项条款，接受后确认签字。新签自由选手后可以直接比较并调整首发。
+- ZIP 共 142,894,567 字节，SHA-256 `0d8c5144b6ce4ce9ebbf4a22ef212be7a4ccf37e0941c9aba244773816056ca9`。压缩自检、干净解压、149 个文件逐一比对通过。正式启动目录与隔离测试版使用不同产品名，未使用玩家存档启动。
+- 构建输入 `b256cbceac868992`，4,019 个文件，隔离版和常规版一致。隔离版通过中英文、720p／1080p 的 6 组市场测试。完整编辑器回归另记。尚未在此版重做最终 B6、F2，不打标签。
 ## 13:16 版
 
 [直接启动](../Program/ESCUnity6/Builds/Preview-20261229-1316/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261229-1316/ESportsClub-Preview-20261229-1316-Win64.zip) · [战棋验证](unity6-chess-feedback.md)
