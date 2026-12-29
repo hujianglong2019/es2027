@@ -2185,3 +2185,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L098　自由选手考察入口（12 月 30 日）
 
 原来“待考察”只描述身价未知，点不到考察。可操作时使用“考察 / Scout”，已有任务时禁用并改为“考察中 / Scouting”。分配任务页说明改放在返回键左侧，英文可换行，避免被按钮遮挡。见[自由选手考察](unity6-free-agent-scout.md)。
+
+## L099　经理比赛载入提示（12 月 30 日）
+
+[比赛加载页](unity6-manager-match-loading.md)恢复双语。原文 `FPS_TIP.TIPS10` 说集中训练一个战术可以保证赢下手枪局，实际还受对手和交火影响。简中改为“有助于开局”，英文改为“Specializing can help in the opener.”。装备和换边提示避免套用单一价格与固定轮次。MOBA 复用本地化提示库。
