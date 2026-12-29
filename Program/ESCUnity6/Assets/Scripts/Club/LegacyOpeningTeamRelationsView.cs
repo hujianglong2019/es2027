@@ -49,6 +49,7 @@ namespace ESportsClub.Club
             this.changed = changed;
             root = Rect("Team Relations", parent, Vector2.zero, Vector2.one);
             root.gameObject.AddComponent<Image>().color = new Color(0.025f, 0.04f, 0.07f, 0.89f);
+            LegacyOpeningHomeView.FitPageBackdrop(root.GetComponent<Image>());
             panel = LoadPanel("team_relations", root, "UITeamRelation", font);
             tabs = Shell(panel, font, "队内关系", "Team Relations Heading", "Close Team Relations", close);
             relationsTab = Wire(tabs.Find("1 (0)"), "Show Team Relations", () => SwitchPage(Page.Relations));

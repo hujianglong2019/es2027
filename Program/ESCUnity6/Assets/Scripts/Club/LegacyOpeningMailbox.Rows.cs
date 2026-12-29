@@ -58,13 +58,16 @@ namespace ESportsClub.Club
             close.name = "Close Mailbox";
             var original = (RectTransform)message.transform;
             sharedMailFrame = CopyFrame(original, original.parent, "Shared Email Content");
-            var surface = CopyFrame(nativeMailFrame, sharedMailFrame, "Email Content Surface");
-            var originalPaper = nativeMailFrame.GetComponent<Image>();
-            var paper = surface.gameObject.AddComponent<Image>();
+            // EmailContentShow also has a disabled, opaque mask. Copy the visible sibling
+            // background, independent of the sender and body offsets on EmailContentShow.
+            var background = (RectTransform)original.Find("Bg");
+            var originalPaper = background.GetComponent<Image>();
+            var paper = CopyFrame(background, sharedMailFrame, "Email Content Backdrop").gameObject.AddComponent<Image>();
             paper.sprite = originalPaper.sprite;
             paper.color = originalPaper.color;
             paper.type = originalPaper.type;
             paper.raycastTarget = false;
+            var surface = CopyFrame(nativeMailFrame, sharedMailFrame, "Email Content Surface");
             sharedMailBody = CopyFrame((RectTransform)messageScroll.transform, surface, "Email Content Body");
             sharedMailFrame.gameObject.SetActive(false);
         }

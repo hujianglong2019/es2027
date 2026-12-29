@@ -66,6 +66,7 @@ namespace ESportsClub.Club
             this.changed = changed;
             root = Rect("Club Training", parent, Vector2.zero, Vector2.one);
             root.gameObject.AddComponent<Image>().color = new Color(0.025f, 0.04f, 0.07f, 0.89f);
+            LegacyOpeningHomeView.FitPageBackdrop(root.GetComponent<Image>());
             var panel = ColorPanel("Training Panel", root, PanelColor, 0.09f, 0.11f, 0.91f, 0.9f);
             trainingControls = panel.gameObject.AddComponent<CanvasGroup>();
             Text Heading(string name, RectTransform container, string caption, float left, float right) =>

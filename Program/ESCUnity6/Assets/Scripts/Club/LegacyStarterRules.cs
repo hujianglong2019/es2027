@@ -9,6 +9,14 @@ namespace ESportsClub.Club
 {
     internal sealed class LegacyStarterRules
     {
+        // Merge the original LuaManager.GetNations lists without changing the order
+        // within any of the 5 MOBA or 4 FPS divisions. Iterating XLua string keys
+        // directly gives a different country for the same saved seed on every launch.
+        private static readonly string[] NationDrawOrder =
+            ("CAN CRO MGL USA SVK RSA ESP JPN ROU HKG UK IDN UKR URU FIN KAZ CZE VIE ITA UAE " +
+             "GER AUS BEL CHN TUN GRE TPE AFG NED BRA NOR THA FRA KOR IRE SIN SWE CHI SUI COL " +
+             "RUS PRK AUT JOR ISR IND BIH NZL DEN ARG HUN PER TUR MEX BLR KSA POL PHI POR EGY").Split(' ');
+
         internal sealed class Position
         {
             public string[] Roles;
@@ -132,29 +140,27 @@ namespace ESportsClub.Club
             var divisionNations = new List<FreeAgentNation>();
             var regionsByNation = new Dictionary<string, string[]>(StringComparer.Ordinal);
             string[] playerRegions = null;
-            nations.ForEach<string, LuaTable>((key, row) =>
+            foreach (string key in NationDrawOrder)
             {
-                using (row)
-                {
-                    string division = row.Get<string>(config.GameType == Game.FPS ? "divisionFps" : "divisionMoba");
-                    string[] entries = row.Get<string>("region")?.Split(',');
-                    int free = Array.IndexOf(freeDivisions, division);
-                    if (entries == null || entries.Length == 0 || entries.Any(string.IsNullOrWhiteSpace))
-                        return;
-                    regionsByNation.Add(key, entries);
-                    if (free < 0 && division != config.Division)
-                        return;
-                    var (first, last) = ReadNationalNames(names, key);
-                    var pool = new FreeAgentNation(key, entries, first, last);
-                    if (free >= 0)
-                        freeNations[free].Add(pool);
-                    if (division != config.Division)
-                        return;
-                    divisionNations.Add(pool);
-                    if (key == config.Nation)
-                        playerRegions = entries;
-                }
-            });
+                using var row = nations.Get<LuaTable>(key) ?? throw new InvalidDataException($"Missing CfgNation[{key}].");
+                string division = row.Get<string>(config.GameType == Game.FPS ? "divisionFps" : "divisionMoba");
+                string[] entries = row.Get<string>("region")?.Split(',');
+                int free = Array.IndexOf(freeDivisions, division);
+                if (entries == null || entries.Length == 0 || entries.Any(string.IsNullOrWhiteSpace))
+                    continue;
+                regionsByNation.Add(key, entries);
+                if (free < 0 && division != config.Division)
+                    continue;
+                var (first, last) = ReadNationalNames(names, key);
+                var pool = new FreeAgentNation(key, entries, first, last);
+                if (free >= 0)
+                    freeNations[free].Add(pool);
+                if (division != config.Division)
+                    continue;
+                divisionNations.Add(pool);
+                if (key == config.Nation)
+                    playerRegions = entries;
+            }
             if (freeNations.Any(div => div.Count == 0))
                 throw new InvalidDataException($"An original {config.GameType} free-agent division has no countries.");
             FreeAgentDivisions = freeNations.Select(div => div.ToArray()).ToArray();

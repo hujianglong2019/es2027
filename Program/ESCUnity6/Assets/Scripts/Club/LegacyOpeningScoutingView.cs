@@ -43,6 +43,7 @@ namespace ESportsClub.Club
             this.onChanged = onChanged;
             root = Rect("Club Scouting", parent, Vector2.zero, Vector2.one);
             root.gameObject.AddComponent<Image>().color = new Color(0.04f, 0.055f, 0.08f, 0.76f);
+            LegacyOpeningHomeView.FitPageBackdrop(root.GetComponent<Image>());
             var panel = LegacyOpeningFreeMarketView.ComparisonShell("Scouting Panel", root, root, font);
             panel.Find("TabsBg").gameObject.SetActive(false);
             var title = panel.Find("Title/Text").GetComponent<Text>();

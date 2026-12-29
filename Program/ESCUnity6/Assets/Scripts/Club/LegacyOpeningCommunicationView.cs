@@ -49,6 +49,7 @@ namespace ESportsClub.Club
             this.changed = changed;
             root = Rect("Club Communication", parent, Vector2.zero, Vector2.one);
             root.gameObject.AddComponent<Image>().color = new Color(0.025f, 0.04f, 0.07f, 0.89f);
+            LegacyOpeningHomeView.FitPageBackdrop(root.GetComponent<Image>());
             panel = LoadPanel("communication", root, "UICommunicationNew", font);
             tabs = Shell(panel, font, "外交", "Communication Heading", "Close Club Communication", close);
             Wire(tabs.Find("1 (0)"), "Communication Trades", () => ChangeTab(Kind.Trade));

@@ -75,6 +75,8 @@
 | UI52 | 经营 | 经理首页 → 训练室队员 → 基地及训练室升级 → 读档 | UIGameMain | LegacyOpeningPreview、Club/Facility/LegacyOpeningFacility、Club/Facility/LegacyFacilityPlayers | RefreshFacilityRooms + RefreshPlayers + ClubPlayers + PlayComputer | 已验 | 2026-12-28 原版三级基地、二级训练室、六人上机及换位对照。读档后逐个核对座位和动作。Win64 简中、英文 720 和 1080 [本轮对照与边界](unity6-dec28-club.md)。 |
 | UI53 | 人员 | 经理首页 → 突破对话 → 接受 → 建议 → 选手资料 → 未来潜力 | UIGameAdvise,UITeamMember | LegacyOpeningHomeView.Advice、LegacyOpeningAppearanceDialogueView、LegacyOpeningPlayerOverview | player_concerns_dialog + ShowPotential + PotentialScript | 局部 | [简英双分辨率分支及进度](unity6-potential.md)。待核多人同时达标、长目标和原版同期截图。 |
 | UI54 | 经营 | 建设建议或工具按钮 → 基地 → 房间详情 → 报价、取消或确认 → 施工 → 康复中心 | UIFacility,UIHome,UITrainingRoom,UIRestRoom,UIEnterainmentRoom,UIGym,UIDiningRoom,UIHealthCenter,UIMediaRoom,UIPeripheralRoom | Club/Facility/LegacyOpeningFacilityView、Club/Facility/LegacyOpeningFacilityView.Rooms | facility_navigation + RefreshNavigation + RefreshRoom + ShowSummary | 局部 | [旧版 36 张及新版 168 张实屏](unity6-facility-rooms.md)。已核三档基地与九页开局，待核全部房间最高级及施工组合。 |
+| UI55 | 经营 | 主页 → 赞助信 → 商业经营 → 后退、前进、关闭和换页 | UIGameMain | LegacyOpeningHomeView.Navigation、LegacyOpeningHomeView | @UI/Club/game_main#Btn_UILast + @UI/Club/game_main#Btn_UINext + MoveInHistory + UpdatePageHistory | 已验 | 2026-12-29 原版与 Win64 简中、英文 720 和 1080 [主界面导航、暂停与分支](unity6-home-history.md)。 |
+| UI56 | 经营 | 赛季邮件 → 退役表 → 位置、风格、国旗和排序 | Content_RetiredAfterSeason | LegacyOpeningRetirementMailTable、LegacyOpeningRoleTags、LegacyOpeningMailbox.Rows | @UI/Club/mail_content_retired_after_season + AlignHeading + Sort | 局部 | [Win64 双语言双分辨率和跨进程复核](unity6-home-history.md)。仍需原版同期名单对照。 |
 
 ### 23 时专项反馈
 

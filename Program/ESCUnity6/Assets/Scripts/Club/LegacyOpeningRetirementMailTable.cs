@@ -13,7 +13,7 @@ namespace ESportsClub.Club
         private static readonly (string Key, string Label, string English)[] Columns =
         {
             ("potential", "潜力", "Potential"), ("id", "ID", "ID"), ("age", "年龄", "Age"), ("position", "位置", "Position"),
-            ("style", "风格", "Style"), ("club", "俱乐部", "Club"), ("nation", "国籍", "Nation"), ("value", "身价", "Value")
+            ("style", "风格数", "Styles"), ("club", "俱乐部", "Club"), ("nation", "国籍", "Nation"), ("value", "身价", "Value")
         };
 
         private readonly LegacyOpeningLeague league;
@@ -42,10 +42,19 @@ namespace ESportsClub.Club
             foreach (var (key, _, _) in Columns)
             {
                 var field = headings.Find(key);
+                var label = field.GetComponent<Text>();
+                label.resizeTextMaxSize = label.fontSize;
+                label.resizeTextMinSize = 13;
+                label.resizeTextForBestFit = true;
                 field.GetChild(0).gameObject.SetActive(false);
                 field.GetComponent<Button>().onClick.AddListener(() => Sort(key));
             }
 
+            // The original disabled the data cell but left its old heading over the club
+            // crest. Use the narrow free column between position and crest for the count.
+            AlignHeading("position", -103f);
+            AlignHeading("style", -12f);
+            AlignHeading("club", 111f);
             list = (RectTransform)content.Find("TeamMember");
             source = (RectTransform)list.Find("Item");
             rowHeight = source.sizeDelta.y;
@@ -55,6 +64,12 @@ namespace ESportsClub.Club
             scroll.content = content;
             scroll.horizontal = false;
             scroll.movementType = ScrollRect.MovementType.Clamped;
+        }
+
+        private void AlignHeading(string key, float x)
+        {
+            var rect = (RectTransform)headings.Find(key);
+            rect.anchoredPosition = new Vector2(x, rect.anchoredPosition.y);
         }
 
         internal void SetDescription(string description) => content.Find("description").GetComponent<Text>().text = description;
@@ -76,6 +91,8 @@ namespace ESportsClub.Club
                 "potential" => item => item.Member.Draft.Potential,
                 "id" => item => item.Member.Draft.PlayerIdentity.Nickname,
                 "age" => item => item.Age,
+                "position" => item => PositionName(item.Member.Draft.Positions.FirstOrDefault() ?? ""),
+                "style" => item => item.Member.Draft.Development.Styles.Count,
                 "club" => item => league.GetMatchTeam(item.Member.TeamId).Name,
                 "nation" => item => item.Member.Draft.PlayerIdentity.Nation,
                 "value" => item => league.RetiredMarketValue(item.Member),
@@ -129,8 +146,12 @@ namespace ESportsClub.Club
                 team.Name, team.BadgeFigure, league.IdentityEditConfig.Colors);
             row.GetComponentInChildren<LegacyRosterStars>(true).Show(player.GetPotentialRating(league.RatingMagnification),
                 player.GetOverallRating(league.RatingMagnification));
-            BindTags(row.Find("Position"), player.Positions, LegacyOpeningCoachView.TrainingPositionName);
-            BindTags(row.Find("Style"), Array.Empty<string>(), key => key);
+            BindTags(row.Find("Position"), player.Positions, PositionName);
+            var styles = (RectTransform)row.Find("Style");
+            styles.gameObject.SetActive(true);
+            styles.anchoredPosition = new Vector2(458, 0);
+            ((RectTransform)styles.Find("Position1")).SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 48);
+            BindTags(styles, new[] { player.Development.Styles.Count.ToString(CultureInfo.InvariantCulture) }, key => key);
             row.Find("follow").gameObject.SetActive(false);
             row.Find("Dropdown").gameObject.SetActive(false);
             row.GetComponent<Image>().color = index % 2 == 0 ? new Color(0.4117647f, 0.62352943f, 0.67058825f, 0.2509804f)
@@ -142,15 +163,27 @@ namespace ESportsClub.Club
             void SetText(string key, string text) => row.Find(key).GetComponent<Text>().text = text;
         }
 
+        private string PositionName(string key) => league.GameType == LegacyOpeningConfig.Game.FPS
+            ? LegacyOpeningFpsPresentation.RoleLabel(key) : LegacyOpeningCoachView.TrainingPositionName(key);
+
         private static void BindTags(Transform root, IReadOnlyList<string> list, Func<string, string> label)
         {
+            // The original stacked tags must not take the retirement row's profile click.
+            if (!root.TryGetComponent<LegacyOpeningRoleTags>(out var tags))
+                tags = root.gameObject.AddComponent<LegacyOpeningRoleTags>();
+            tags.Collapse();
             for (int index = 0; index < root.childCount; index++)
             {
                 var tag = root.Find("Position" + (index + 1));
                 bool active = index < list.Count;
                 tag.gameObject.SetActive(active);
-                if (active)
-                    tag.Find("Text").GetComponent<Text>().text = label(list[index]);
+                if (!active)
+                    continue;
+                var text = tag.Find("Text").GetComponent<Text>();
+                text.resizeTextMaxSize = text.fontSize;
+                text.resizeTextMinSize = 12;
+                text.resizeTextForBestFit = true;
+                text.text = label(list[index]);
             }
         }
     }

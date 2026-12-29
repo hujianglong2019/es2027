@@ -48,6 +48,7 @@ namespace ESportsClub.Club
             leagueIcons = Resources.LoadAll<Sprite>("UI/league_logos");
             root = Rect("Club Team Home", parent, Vector2.zero, Vector2.one);
             root.gameObject.AddComponent<Image>().color = new Color(.025f, .04f, .07f, .89f);
+            LegacyOpeningHomeView.FitPageBackdrop(root.GetComponent<Image>());
             frame = Rect("UITeam", root, Vector2.one * .5f, Vector2.one * .5f);
             frame.sizeDelta = new Vector2(1095, 875);
             Shell(frame, font, "", "Team Home Title", "Close Team Home", close).gameObject.SetActive(false);

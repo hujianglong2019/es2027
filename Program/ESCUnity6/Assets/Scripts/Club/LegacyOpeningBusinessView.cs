@@ -43,6 +43,7 @@ namespace ESportsClub.Club
         private DateTime day;
 
         internal bool IsOpen => root.gameObject.activeInHierarchy;
+        internal bool ComparingOffers => comparison.gameObject.activeInHierarchy;
         internal RectTransform TutorialSponsors => sponsorPanel;
         internal RectTransform TutorialLeagueSponsorTab => (RectTransform)leagueSponsorTab.transform;
         internal RectTransform TutorialCupContract => (RectTransform)cards[0];
@@ -52,6 +53,7 @@ namespace ESportsClub.Club
             this.changed = changed;
             root = Rect("Business Sponsors", parent, Vector2.zero, Vector2.one);
             root.gameObject.AddComponent<Image>().color = Color.clear;
+            LegacyOpeningHomeView.FitPageBackdrop(root.GetComponent<Image>());
             sponsorPanel = Load("UIBusiness", font);
             var page = sponsorPanel.Find("UITeamSponser");
             var shell = (RectTransform)LegacyOpeningCareerMenu.Instantiate("UI/Club/business_publicity_shell",

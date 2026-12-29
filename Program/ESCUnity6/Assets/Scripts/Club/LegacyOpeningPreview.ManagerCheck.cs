@@ -11,6 +11,7 @@ namespace ESportsClub.Club
     public sealed partial class LegacyOpeningHomeView
     {
         internal Button CheckContinueButton => continueButton;
+        internal string CheckCurrentPage => VisiblePage().ToString();
 
         internal void CheckHomeCounters()
         {
@@ -34,6 +35,186 @@ namespace ESportsClub.Club
 
     public sealed partial class LegacyOpeningPreview
     {
+        private static void ScrollTo(RectTransform item)
+        {
+            var scroll = item.GetComponentInParent<ScrollRect>();
+            if (scroll == null || !scroll.vertical)
+                return;
+            Canvas.ForceUpdateCanvases();
+            scroll.StopMovement();
+            var viewport = scroll.viewport != null ? scroll.viewport : (RectTransform)scroll.transform;
+            float range = scroll.content.rect.height - viewport.rect.height;
+            if (range <= 0)
+                return;
+            var local = viewport.InverseTransformPoint(item.TransformPoint(item.rect.center));
+            scroll.verticalNormalizedPosition = Mathf.Clamp01(scroll.verticalNormalizedPosition +
+                (local.y - viewport.rect.center.y) / range);
+        }
+
+        private IEnumerator InspectClubHistory(Action<string> press, Func<string, Button> button,
+            Func<string, string> snapshot, Action<bool, string> require)
+        {
+            while (button("Enter Career Game") == null) yield return null;
+            yield return null;
+            press("Enter Career Game");
+            yield return null;
+            press("Open Career Manager Mode");
+            yield return null;
+            press("Continue Latest Career");
+            yield return null;
+            while (loadingProfile) yield return null;
+            require(home != null && league != null && save != null, "Cannot load the test club.");
+            if (button("Close Mailbox") != null)
+                press("Close Mailbox");
+            yield return null;
+            var previous = home.transform.Find("Btn_UILast").GetComponent<Button>();
+            var next = home.transform.Find("Btn_UINext").GetComponent<Button>();
+            var date = home.CurrentDate;
+            long cash = league.Balance;
+            void Navigate(string id)
+            {
+                var nav = home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n => n.name == id);
+                ClickStandalone(nav.GetComponentInChildren<Button>());
+            }
+            void State(string page, bool back, bool forward)
+            {
+                require(home.CheckCurrentPage == page && previous.IsInteractable() == back && next.IsInteractable() == forward,
+                    $"Navigation {page}: {home.CheckCurrentPage}, back {previous.IsInteractable()}, next {next.IsInteractable()}.");
+                require(date == home.CurrentDate && cash == league.Balance, "Browsing advanced a day or changed the balance.");
+            }
+            State("Home", false, false);
+            Navigate("email");
+            yield return null;
+            State("Inbox", true, false);
+            bool lateSeason = league.GameType == LegacyOpeningConfig.Game.FPS;
+            string child = lateSeason ? "Team" : "Business";
+            if (lateSeason)
+            {
+                // The 2026 FPS slot has retirement reports, not the opening sponsor reminder.
+                if (!home.GetComponentsInChildren<LegacyOpeningRoleTags>().Any())
+                {
+                    // Reopening a slot may select the next unread row. Choose the latest report explicitly.
+                    Canvas.ForceUpdateCanvases();
+                    var letter = home.GetComponentsInChildren<LegacyOpeningMailGroup>(true)
+                        .Where(item => item.name == "Retirement Mail" && item.Row != null && item.Row.gameObject.activeInHierarchy)
+                        .OrderByDescending(item => item.Row.position.y).FirstOrDefault();
+                    require(letter != null, "No retirement report in the FPS slot.");
+                    ScrollTo(letter.Row);
+                    yield return null;
+                    ClickStandalone(letter.Row.GetComponent<Button>());
+                    yield return null;
+                }
+                var tags = home.GetComponentsInChildren<LegacyOpeningRoleTags>();
+                var roles = tags.Where(item => item.name == "Position").ToArray();
+                require(roles.Length > 0 && tags.Count(item => item.name == "Style") == roles.Length,
+                    "Missing retirement roles or style counts.");
+                foreach (var step in WaitForScreen(snapshot("HistoryRetirements"))) yield return step;
+                foreach (var tag in tags)
+                {
+                    var label = tag.transform.Find("Position1/Text").GetComponent<Text>();
+                    require(!string.IsNullOrWhiteSpace(label.text) && label.cachedTextGenerator.characterCountVisible >= label.text.Length &&
+                        (tag.name == "Position" || int.TryParse(label.text, out _)), "Missing or clipped retirement detail.");
+                }
+                Debug.Log("Standalone retirement nations " + string.Join(" ", league.RetirementReports
+                    .OrderBy(report => report.Day).SelectMany(report => report.Members).Select(m => m.Member.Draft.PlayerIdentity.Nation)));
+                Top("Team/Button");
+            }
+            else
+            {
+                if (button("Choose Cup Sponsor") == null)
+                {
+                    var row = home.GetComponentsInChildren<LegacyOpeningMailGroup>(true).First(item =>
+                        item.name == "Cup Sponsor Mail Row" && item.Row != null && item.Row.gameObject.activeInHierarchy);
+                    ClickStandalone(row.Row.GetComponent<Button>());
+                    yield return null;
+                }
+                press("Choose Cup Sponsor");
+            }
+            yield return null;
+            State(child, true, false);
+            foreach (var step in WaitForScreen(snapshot("History" + child))) yield return step;
+            press("Open Club Pause Menu");
+            yield return null;
+            State(child, false, false);
+            press("Resume");
+            yield return null;
+            State(child, true, false);
+            ClickStandalone(previous);
+            yield return null;
+            State("Inbox", true, true);
+            require(lateSeason ? button("Close Mailbox") != null : button("Choose Cup Sponsor") != null,
+                "The history arrow lost the original letter.");
+            foreach (var step in WaitForScreen(snapshot("HistoryInbox"))) yield return step;
+            ClickStandalone(previous);
+            yield return null;
+            State("Home", false, true);
+            ClickStandalone(next);
+            yield return null;
+            State("Inbox", true, true);
+            ClickStandalone(next);
+            yield return null;
+            State(child, true, false);
+            press(lateSeason ? "Close Team Home" : "Close Business");
+            yield return null;
+            State("Inbox", true, false);
+            // Switching modules with a bottom button starts a fresh stack, unlike a link in mail.
+            Navigate("business");
+            yield return null;
+            State("Business", true, false);
+            ClickStandalone(previous);
+            yield return null;
+            State("Home", false, true);
+            // A new branch drops the forward tail. The same route twice never duplicates a page.
+            Navigate("scouting");
+            yield return null;
+            State("Scouting", true, false);
+            Navigate("scouting");
+            yield return null;
+            State("Scouting", true, false);
+            ClickStandalone(previous);
+            yield return null;
+            State("Home", false, true);
+            ClickStandalone(next);
+            yield return null;
+            press("Close Scouting");
+            yield return null;
+            State("Home", false, false);
+            void Top(string name) => ClickStandalone(home.transform.Find(name).GetComponent<Button>());
+            Top("Btn_Date/bg");
+            yield return null;
+            State("Calendar", true, false);
+            ClickStandalone(previous);
+            yield return null;
+            State("Home", false, true);
+            Top("Money");
+            yield return null;
+            State("Finance", true, false);
+            ClickStandalone(previous);
+            yield return null;
+            State("Home", false, true);
+            Top("Team/Button");
+            yield return null;
+            State("Team", true, false);
+            ClickStandalone(previous);
+            yield return null;
+            State("Home", false, true);
+            foreach (var pair in new[] { ("construction", "Facility"), ("staff", "Staff"),
+                         ("teamrelationmanager", "Relations"), ("training", "Training"),
+                         ("communication", "Communication"), ("pergame", "Pregame") })
+            {
+                if (pair.Item2 == "Communication" && league.GameType == LegacyOpeningConfig.Game.FPS)
+                    continue;
+                Navigate(pair.Item1);
+                yield return null;
+                State(pair.Item2, true, false);
+                ClickStandalone(previous);
+                yield return null;
+                State("Home", false, true);
+            }
+            foreach (var step in WaitForScreen(snapshot("HistoryHome"))) yield return step;
+            Debug.Log("Standalone club navigation passed: previous, next, close, new branch, no extra day or payment.");
+        }
+
         private IEnumerator InspectReserveRoom(Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
@@ -217,22 +398,6 @@ namespace ESportsClub.Club
                     yield return wait;
             }
 
-            void ScrollTo(RectTransform item)
-            {
-                var scroll = item.GetComponentInParent<ScrollRect>();
-                if (scroll == null || !scroll.vertical)
-                    return;
-                Canvas.ForceUpdateCanvases();
-                scroll.StopMovement();
-                var viewport = scroll.viewport != null ? scroll.viewport : (RectTransform)scroll.transform;
-                float range = scroll.content.rect.height - viewport.rect.height;
-                if (range <= 0)
-                    return;
-                var local = viewport.InverseTransformPoint(item.TransformPoint(item.rect.center));
-                scroll.verticalNormalizedPosition = Mathf.Clamp01(scroll.verticalNormalizedPosition +
-                    (local.y - viewport.rect.center.y) / range);
-            }
-
             IEnumerable OpenLetter(string name)
             {
                 if (button("Close Mailbox") == null)
@@ -300,7 +465,10 @@ namespace ESportsClub.Club
                 press("Choose Cup Sponsor");
                 yield return null;
                 press("Sign Cup Sponsor 0 0");
-                foreach (var step in Capture("SponsorComparison")) yield return step;
+            foreach (var step in Capture("SponsorComparison")) yield return step;
+                require(!home.transform.Find("Btn_UILast").GetComponent<Button>().IsInteractable() &&
+                    !home.transform.Find("Btn_UINext").GetComponent<Button>().IsInteractable(),
+                    "Comparison must keep the page arrows locked.");
                 press("Confirm Cup Sponsor Contract");
                 yield return null;
                 var contract = league.CupSponsors.Active(0);

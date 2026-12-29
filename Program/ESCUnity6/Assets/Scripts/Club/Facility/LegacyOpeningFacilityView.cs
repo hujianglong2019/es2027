@@ -41,6 +41,7 @@ namespace ESportsClub.Club
             overlay.anchorMax = Vector2.one;
             overlay.offsetMin = overlay.offsetMax = Vector2.zero;
             root.AddComponent<Image>().color = Color.clear;
+            LegacyOpeningHomeView.FitPageBackdrop(root.GetComponent<Image>());
 
             card = Menu.Instantiate("UI/Club/facility_navigation", overlay, "Facility Details", font).transform;
             card.Find("Tutorial").gameObject.SetActive(false);

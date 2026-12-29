@@ -128,11 +128,12 @@ namespace ESportsClub.Club
             // UIGameMain binds OpenTeam to the transparent button covering the whole badge.
             var teamButton = clubBadge.transform.parent.Find("Button").GetComponent<Button>();
             teamButton.interactable = true;
-            teamButton.onClick.AddListener(OpenTeamHome);
+            BindPageHistory();
+            teamButton.onClick.AddListener(() => FromClubBar(ClubPage.Team, OpenTeamHome));
             financeButton.interactable = true;
-            financeButton.onClick.AddListener(() => { CloseSocialPanels(); OpenFinance(); });
+            financeButton.onClick.AddListener(() => FromClubBar(ClubPage.Finance, OpenFinance));
             dateButton.interactable = true;
-            dateButton.onClick.AddListener(() => { CloseSocialPanels(); OpenSchedule(); });
+            dateButton.onClick.AddListener(() => FromClubBar(ClubPage.Calendar, OpenSchedule));
             LegacyTitleGameSettings.PresentationChanged += RefreshGlobalPresentation;
         }
 
@@ -140,6 +141,7 @@ namespace ESportsClub.Club
 
         private void OnDisable()
         {
+            ClearPageHistory();
             HideAdvice();
             if (panelTutorial is { } sequence)
                 CancelPanelTutorial(sequence);
@@ -257,51 +259,56 @@ namespace ESportsClub.Club
                 var button = Instantiate(navTemplate, navTemplate.transform.parent, false);
                 button.name = item.name;
                 Action open = null;
+                var destination = ClubPage.Home;
                 switch (item.name)
                 {
                     case "email":
+                        destination = ClubPage.Inbox;
                         email = button;
                         open = OpenEmail;
                         break;
                     case "pergame":
+                        destination = ClubPage.Pregame;
                         pregameNav = button;
                         open = OpenPregame;
                         break;
                     case "staff":
+                        destination = ClubPage.Staff;
                         staffNav = button;
                         open = OpenStaffCenter;
                         break;
                     case "construction":
+                        destination = ClubPage.Facility;
                         constructionNav = button;
                         open = OpenFacility;
                         break;
                     case "business":
+                        destination = ClubPage.Business;
                         businessNav = button;
                         open = () => OpenBusiness(null);
                         break;
                     case "scouting":
+                        destination = ClubPage.Scouting;
                         scoutingNav = button;
                         open = OpenScouting;
                         break;
                     case "training":
+                        destination = ClubPage.Training;
                         trainingNav = button;
                         open = OpenTraining;
                         break;
                     case "teamrelationmanager":
+                        destination = ClubPage.Relations;
                         teamRelationsNav = button;
                         open = OpenTeamRelations;
                         break;
                     case "communication":
+                        destination = ClubPage.Communication;
                         communicationNav = button;
                         open = OpenCommunication;
                         break;
                 }
-                if (open != null && item.name is not ("teamrelationmanager" or "communication"))
-                {
-                    Action openExisting = open;
-                    open = () => { CloseSocialPanels(); openExisting(); };
-                }
-                button.Bind(item.icon, open);
+                button.Bind(item.icon, open == null ? null : () => FromClubBar(destination, open));
                 button.gameObject.SetActive(true);
             }
         }
@@ -330,6 +337,7 @@ namespace ESportsClub.Club
             cupView?.Close();
             CloseTraining();
             staffCenter?.Close();
+            ClearPageHistory();
             league = state;
             CloseDraft();
             if (email == null)
@@ -746,6 +754,8 @@ namespace ESportsClub.Club
         private void SetDate(DateTime day)
         {
             HideAdvice();
+            if (day.Date != currentDate)
+                ClearPageHistory();
             currentDate = day.Date;
             date.text = LegacyTitleGameSettings.FormatDate(currentDate);
             weekday.text = LegacyTitleGameSettings.English ? currentDate.ToString("ddd", CultureInfo.InvariantCulture) :

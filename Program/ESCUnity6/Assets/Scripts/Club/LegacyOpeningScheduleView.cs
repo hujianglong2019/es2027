@@ -70,6 +70,7 @@ namespace ESportsClub.Club
             var overlay = Rect("Club Schedule", parent, Vector2.zero, Vector2.one);
             root = overlay.gameObject;
             root.AddComponent<Image>().color = new Color(0.035f, 0.05f, 0.08f, 0.74f);
+            LegacyOpeningHomeView.FitPageBackdrop(root.GetComponent<Image>());
 
             // UICalendar owns the six-row month. UICenter supplies the title, month arrows and close control.
             panel = LegacyOpeningSocialPanel.LoadPanel("club_calendar", overlay, "Schedule Panel", font);

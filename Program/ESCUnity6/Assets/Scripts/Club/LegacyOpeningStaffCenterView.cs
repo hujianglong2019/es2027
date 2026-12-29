@@ -56,6 +56,7 @@ namespace ESportsClub.Club
             root.anchorMax = Vector2.one;
             root.offsetMin = root.offsetMax = Vector2.zero;
             root.GetComponent<Image>().color = new Color(0.02f, 0.035f, 0.06f, 0.92f);
+            LegacyOpeningHomeView.FitPageBackdrop(root.GetComponent<Image>());
             Close();
         }
 

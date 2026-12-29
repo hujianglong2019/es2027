@@ -47,6 +47,7 @@ namespace ESportsClub.Club
             overlay.anchorMax = Vector2.one;
             overlay.offsetMin = overlay.offsetMax = Vector2.zero;
             root.GetComponent<Image>().color = new Color(0.035f, 0.05f, 0.08f, 0.74f);
+            LegacyOpeningHomeView.FitPageBackdrop(root.GetComponent<Image>());
 
             season = new LegacyOpeningSeasonFinanceView(overlay, font, () => season.ShowCurrent(), Exit);
             season.SponsorCollected += () => SponsorCollected?.Invoke();
