@@ -10,11 +10,12 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningPreview
     {
-        // The export comes from CalendarValidation. Only CheckStandalone may reach this routine.
+        // Calendar and original-import fixtures are only reachable through CheckStandalone.
         private IEnumerator InspectExploration(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
-            bool noon = phase == "FreeNoon";
+            bool incoming = phase == "PhoneVisit";
+            bool noon = incoming || phase == "FreeNoon";
             string source = Path.Combine(Application.dataPath, "..", "Samples", phase + ".json");
             string save = Path.Combine(Application.persistentDataPath, "legacy-player-career." + Guid.NewGuid().ToString("N") + ".json");
             File.Copy(source, save);
@@ -32,7 +33,7 @@ namespace ESportsClub.Club
 
             var career = playerCareer.StandaloneCareer;
             require(career != null && career.CanVisitFreeTime && career.IsNoonFreeTime == noon &&
-                career.Date == new DateTime(2017, 4, 14), "Incorrect free-time slot.");
+                career.Date == (incoming ? new DateTime(2017, 5, 20) : new DateTime(2017, 4, 14)), "Incorrect free-time slot.");
             string Location() => GetComponentsInChildren<Text>().Single(t => t.name == "Free Time Location").text;
             IEnumerable Capture(string page)
             {
@@ -40,6 +41,41 @@ namespace ESportsClub.Club
                 Canvas.ForceUpdateCanvases();
                 string file = snapshot(phase + page);
                 foreach (var step in WaitForScreen(file)) yield return step;
+            }
+
+            if (incoming)
+            {
+                require(career.InNpcDialogue && !career.NpcDialoguePhone,
+                    "The missed appointment should appear before the lunch menu.");
+                foreach (var step in Capture("Notice")) yield return step;
+                press("Advance Free Time Dialogue");
+                foreach (var step in Capture("Message")) yield return step;
+                string text = GetComponentsInChildren<Text>().Single(t => t.name == "Free Time Dialogue").text;
+                var messages = GetComponentsInChildren<Image>()
+                    .Where(i => i.name == "Icon" && i.transform.parent.name.StartsWith("Career Contact Message "))
+                    .Select(i => i.transform.parent).ToArray();
+                require(career.NpcDialoguePhone && text.Contains("IceSword") && !text.Contains("{") &&
+                    messages.Length == 2 && messages.All(m => m.Find("Icon").GetComponent<Image>().sprite != null) &&
+                    messages.Any(m => m.Find("Text").GetComponent<Text>().text.Contains(career.PlayerNickname)) &&
+                    messages.Select(m => m.Find("Text").GetComponent<Text>()).All(label =>
+                        !label.text.Contains("{") && label.cachedTextGenerator.characterCountVisible >= label.text.Length),
+                    "The original chat must show two messages, the portrait and the player's nickname.");
+                press("Advance Free Time Dialogue");
+                foreach (var step in Capture("Reply")) yield return step;
+                require(button("Career Outing Choice 1") != null, "The player should also be able to decline.");
+                press("Career Outing Choice 0");
+                foreach (var step in Capture("Arrival")) yield return step;
+                require(!career.InNpcDialogue && career.NpcArrival == 6 &&
+                    Location() == LegacyPlayerCareer.FreeTimeCopy("网吧") && File.ReadAllText(save) != original,
+                    "Accepting should open the internet café and record delivery.");
+                var visitor = GetComponentsInChildren<Button>().Single(b => b.name.StartsWith("Talk to Career NPC ") &&
+                    b.GetComponentInChildren<Text>().text == career.NpcName(18));
+                press(visitor.name);
+                foreach (var step in Capture("Meeting")) yield return step;
+                require(career.InNpcDialogue && career.NpcDialogueScene == 6 && !career.NpcDialoguePhone,
+                    "The appointment must lead to a real conversation.");
+                Debug.Log("Standalone invitation passed: new message, reply, arrival and conversation.");
+                yield break;
             }
 
             press("Open Player Career Free Time");

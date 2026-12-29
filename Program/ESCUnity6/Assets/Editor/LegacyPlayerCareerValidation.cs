@@ -352,8 +352,15 @@ namespace ESportsClub.Editor
                 group.SelectMany(Lines).SelectMany(line =>
                     ((string[])ReadRegionalCup(line, "choices") ?? Array.Empty<string>()).Append(Label(line, "text")))
                     .Where(raw => !string.IsNullOrEmpty(raw)).Distinct().ToArray();
-            var catalogLines = VisitLines(new System.Collections.Generic.HashSet<string>(dialogues.Keys));
-            Require(dialogues.Count == 149 && catalogLines.Length == 3869 &&
+            var calls = dialogues.Keys.SelectMany(Lines).Where(n => Label(n, "kind") == "OpenPhone").ToArray();
+            var messages = calls.SelectMany(n => (string[])ReadRegionalCup(n, "messages")).ToArray();
+            Require(calls.Length == 45 && messages.Length == 97 &&
+                actors.Count(actor => !string.IsNullOrEmpty(Label(actor, "appointment"))) == 10 &&
+                calls.All(n => Translated((string)InvokeRegionalCup(career, "NpcName", ReadRegionalCup(n, "attribute")))),
+                "Check every appointment contact and phone transcript, including the one mid-conversation.");
+            var catalogLines = VisitLines(new System.Collections.Generic.HashSet<string>(dialogues.Keys))
+                .Concat(messages).Distinct().ToArray();
+            Require(dialogues.Count == 203 && catalogLines.Length == 4004 &&
                 catalogLines.All(raw => !string.IsNullOrWhiteSpace(MeetingText(raw)) &&
                     !Regex.IsMatch(MeetingText(raw), @"[\u4e00-\u9fff]") &&
                     Tokens(raw).SequenceEqual(Tokens(MeetingText(raw)))),

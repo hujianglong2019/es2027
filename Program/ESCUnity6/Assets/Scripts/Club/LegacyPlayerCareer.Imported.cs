@@ -149,15 +149,34 @@ namespace ESportsClub.Club
                 next.calendar.coach.relationValue = coach.points;
             }
             int coachInviteThrough = 0;
+            var appointments = new HashSet<int>();
             foreach (var entry in game.Pairs("_npcAppointments", 256))
             {
+                int id = entry.Integer("key");
                 int threshold = entry.Integer("value");
+                if (!appointments.Add(id) || threshold < 0)
+                    return false;
+                // Reading the schedule creates zeros even for contacts without a rank.
                 if (threshold == 0)
                     continue;
-                if (entry.Integer("key") != 16 || threshold < 1 || threshold > next.calendar.coach.relationLevel + 1)
+                if (!NpcActors.Value.TryGetValue(id, out var actor) || string.IsNullOrEmpty(actor.appointment))
                     return false;
                 // FinishNPCAppointment stores the next eligible level, not the player's answer.
-                coachInviteThrough = threshold - 1;
+                if (id == 16)
+                {
+                    if (threshold > next.calendar.coach.relationLevel + 1)
+                        return false;
+                    coachInviteThrough = threshold - 1;
+                    continue;
+                }
+                var relation = relations.GetValueOrDefault(id);
+                if (threshold > relation.level + 1)
+                    return false;
+                if (threshold > 1)
+                {
+                    relation.invitedThrough = threshold - 1;
+                    relations[id] = relation;
+                }
             }
             next.calendar.npcRelations = relations.Values.ToArray();
             if (!ValidNpcStories(next))

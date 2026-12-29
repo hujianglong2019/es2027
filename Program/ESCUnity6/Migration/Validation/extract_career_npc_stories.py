@@ -64,7 +64,7 @@ def compile_action(raw, references):
     }[kind]}
 
 
-def compile_dialogue(path, source, strings):
+def compile_dialogue(path, source, strings, objects):
     graph = json.loads(source["_serializedGraph"])
     raw_nodes = graph["nodes"]
     ids = {node["$id"]: f"{path}:{node['$id']}" for node in raw_nodes}
@@ -97,6 +97,16 @@ def compile_dialogue(path, source, strings):
         else:
             assert kind == "ActionNode"
             node.update(compile_action(raw["_action"], references))
+            if node["kind"] == "OpenPhone":
+                # UICareerNPCAppointmentSingle reads the separate conversation in
+                # serialized order, without executing it as another dialogue tree.
+                effect = raw["_action"]["_effect"]
+                words = objects[references[effect["_phoneDialog"]]].read_typetree()
+                node["attribute"] = effect["_phoneNpcID"]
+                node["messages"] = [localize(line["statement"]["_text"])
+                                    for line in json.loads(words["_serializedGraph"])["nodes"]
+                                    if line["$type"].endswith(".StatementNode")]
+                assert node["messages"]
         nodes.append(node)
     return {"key": str(path), "entry": ids[graph["primeNode"]["$ref"]] if raw_nodes else "", "nodes": nodes}
 
@@ -155,7 +165,7 @@ def main():
     def add_dialogue(path):
         if path == 0 or path in dialogues:
             return
-        dialogue = compile_dialogue(path, objects[path].read_typetree(), strings)
+        dialogue = compile_dialogue(path, objects[path].read_typetree(), strings, objects)
         dialogues[path] = dialogue
         for node in dialogue["nodes"]:
             if node["kind"] == "Jump":
@@ -173,6 +183,10 @@ def main():
                  "nickname": strings.get(role.get("_nickName"), role.get("_nickName", "")),
                  "maxLevel": npc["_relationMax"], "visits": [], "rewards": []}
         actors.append(actor)
+        invitation = npc["_appointmentDialog"]["m_PathID"]
+        if invitation:
+            actor["appointment"] = str(invitation)
+            add_dialogue(invitation)
         for reward in npc["_relationTalent"]:
             talent = resolve(reward["_talent"]) if reward["_talent"]["m_PathID"] else {}
             item = reward["_item"]["_item"]

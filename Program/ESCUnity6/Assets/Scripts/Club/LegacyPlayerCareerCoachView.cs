@@ -111,7 +111,7 @@ namespace ESportsClub.Club
                 bool shown = i < invitation.messages.Length;
                 messages[i].gameObject.SetActive(shown);
                 if (shown)
-                    At(messages[i], "Text").text = Format(invitation.messages[i]);
+                    SetPhoneMessage(messages[i], Format(invitation.messages[i]));
             }
             LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)phoneMessages);
             ShowChoices(Format(invitation.invitation), LegacyPlayerCareer.OriginalCoach.appointmentChoices);
@@ -240,6 +240,26 @@ namespace ESportsClub.Club
         {
             Hide();
             close();
+        }
+
+        // Unity 6 fonts can need more than the original 50.5 px for two lines.
+        // Grow inside the 122 px row, then shrink only unusually long messages.
+        internal static void SetPhoneMessage(Transform row, string value)
+        {
+            var label = At(row, "Text");
+            label.supportRichText = false;
+            label.text = value;
+            label.resizeTextForBestFit = false;
+            label.horizontalOverflow = HorizontalWrapMode.Wrap;
+            label.verticalOverflow = VerticalWrapMode.Truncate;
+            float height = Mathf.Clamp(Mathf.Ceil(label.preferredHeight) + 2, 50.5f, 86);
+            label.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
+            var bubble = row.Find("Bg (1)") as RectTransform;
+            if (bubble != null)
+                bubble.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height + 14.5f);
+            label.resizeTextMaxSize = label.fontSize;
+            label.resizeTextMinSize = 14;
+            label.resizeTextForBestFit = true;
         }
 
         private string Format(string text) => career.Substitute(LegacyPlayerCareer.CoachCopy(text));

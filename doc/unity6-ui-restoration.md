@@ -77,6 +77,7 @@
 | UI54 | 经营 | 建设建议或工具按钮 → 基地 → 房间详情 → 报价、取消或确认 → 施工 → 康复中心 | UIFacility,UIHome,UITrainingRoom,UIRestRoom,UIEnterainmentRoom,UIGym,UIDiningRoom,UIHealthCenter,UIMediaRoom,UIPeripheralRoom | Club/Facility/LegacyOpeningFacilityView、Club/Facility/LegacyOpeningFacilityView.Rooms | facility_navigation + RefreshNavigation + RefreshRoom + ShowSummary | 局部 | [旧版 36 张及新版 168 张实屏](unity6-facility-rooms.md)。已核三档基地与九页开局，待核全部房间最高级及施工组合。 |
 | UI55 | 经营 | 主页 → 赞助信 → 商业经营 → 后退、前进、关闭和换页 | UIGameMain | LegacyOpeningHomeView.Navigation、LegacyOpeningHomeView | @UI/Club/game_main#Btn_UILast + @UI/Club/game_main#Btn_UINext + MoveInHistory + UpdatePageHistory | 已验 | 2026-12-29 原版与 Win64 简中、英文 720 和 1080 [主界面导航、暂停与分支](unity6-home-history.md)。 |
 | UI56 | 经营 | 赛季邮件 → 退役表 → 位置、风格、国旗和排序 | Content_RetiredAfterSeason | LegacyOpeningRetirementMailTable、LegacyOpeningRoleTags、LegacyOpeningMailbox.Rows | @UI/Club/mail_content_retired_after_season + AlignHeading + Sort | 已验 | 2026-12-29 [原版和 Win64 简中、英文 720p、1080p](unity6-cup-mail-decider.md)。FPS 原版五人样本对照位置、风格、国旗，Win64 四次打开 111 人名单复核稳定排序与返回。 |
+| UI57 | 生涯 | 自由活动 → 来信 → 查看消息 → 应邀 → 到场交谈 | UICareerNPCAppointmentSingle,UICareerDialogue | LegacyPlayerCareerFreeTimeView.Appointments、LegacyPlayerCareer.NpcStories、LegacyPlayerCareerFreeTimeView | @PlayerCareer/Coach/appointment#Appointment/Content/Talk/Item + @PlayerCareer/Room/dialogue#SubtitlesGroup/Speech + TryStartNpcAppointment + Career Contact Message | 局部 | 2026-12-29 [简英 720p 和 1080p](unity6-story-appointments.md)核对 IceSword 邀约。到场的其他人物卡待还原，其他来电待覆盖。 |
 
 ### 23 时专项反馈
 

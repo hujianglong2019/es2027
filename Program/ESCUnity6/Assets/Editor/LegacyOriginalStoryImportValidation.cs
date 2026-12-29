@@ -87,6 +87,39 @@ namespace ESportsClub.Editor
             Debug.Log("Imported free evening passed: inventory, research, reward, weekend purchases and sale.");
         }
 
+        private static void ExerciseImportedPhone(Func<object> resume, bool twoCalls, string file)
+        {
+            bool Try(string name, params object[] args) => (bool)InvokeRegionalCup(resume(), name, args);
+            bool Has(string name) => (bool)ReadRegionalCup(resume(), name);
+            string Line() => (string)ReadRegionalCup(ReadRegionalCup(resume(), "ActiveNpcLine"), "text");
+            Require(Try("Advance", 0) && Try("Advance", 0) && Try("TryContinueCareerCalendarTransition") &&
+                Has("IsNoonFreeTime"), "Reach the Saturday lunch break before the invitation.");
+            string folder = Environment.GetEnvironmentVariable("ES2027_STORY_PHONE_SAMPLES");
+            if (!twoCalls && !string.IsNullOrEmpty(folder))
+            {
+                Directory.CreateDirectory(folder);
+                File.Copy(file, Path.Combine(folder, "PhoneVisit.json"));
+            }
+
+            Require(Try("TryStartNpcAppointment") && Has("InNpcDialogue") && !Has("NpcDialoguePhone") &&
+                !Try("TryStartNpcAppointment") && Try("Advance", 0) && Has("NpcDialoguePhone") &&
+                Line().Contains("{npc:18:nickname}") && Try("Advance", 0) && !Try("Advance", 2),
+                "IceSword must send one message with two options, surviving a reload at each step.");
+            object response = resume();
+            Require((bool)InvokeRegionalCup(response, "Advance", twoCalls ? 1 : 0) &&
+                (int)ReadRegionalCup(response, "NpcArrival") == (twoCalls ? 2 : 6) && !Has("InNpcDialogue"),
+                "Accepting should open the internet café. Declining should leave the training room in view.");
+            if (twoCalls)
+            {
+                Require(Try("TryStartNpcAppointment") && Try("Advance", 0) && Line().Contains("{npc:12:name}") &&
+                    Try("Advance", 0) && Try("Advance", 0) && Try("Advance", 1),
+                    "The second eligible message must follow the first.");
+            }
+            Require(!Has("InNpcDialogue") && !Try("TryStartNpcAppointment") && Try("TryStartNpc", 6, 18),
+                "Do not repeat a delivered invitation or hide the visitor after a reply.");
+            Debug.Log("Imported phone invitations passed: " + (twoCalls ? "queue" : "prior notice"));
+        }
+
         private static void CheckImportedPlan(object career)
         {
             int[] Values(string name) => ((IEnumerable)ReadRegionalCup(career, name)).Cast<int>().ToArray();
@@ -129,7 +162,9 @@ namespace ESportsClub.Editor
                 string trade = Environment.GetEnvironmentVariable("ES2027_STORY_GOODS_COPY");
                 string orders = Environment.GetEnvironmentVariable("ES2027_STORY_ORDERS_COPY");
                 string invite = Environment.GetEnvironmentVariable("ES2027_STORY_INVITE_COPY");
-                var extra = new[] { trade, orders, invite }.Where(file => !string.IsNullOrEmpty(file)).ToArray();
+                string phone = Environment.GetEnvironmentVariable("ES2027_STORY_PHONE_COPY");
+                string queue = Environment.GetEnvironmentVariable("ES2027_STORY_QUEUE_COPY");
+                var extra = new[] { trade, orders, invite, phone, queue }.Where(file => !string.IsNullOrEmpty(file)).ToArray();
                 var originals = Directory.EnumerateFiles(fixtures, "*.savCareer").OrderBy(path => path).Concat(extra);
                 foreach (string original in originals)
                 {
@@ -213,6 +248,11 @@ namespace ESportsClub.Editor
                         }
                         else if (original == trade)
                             ExerciseImportedWeekend(() => Resume(entry));
+                        else if (original == phone || original == queue)
+                        {
+                            string file = Path.Combine(profile, (string)ReadRegionalCup(ReadRegionalCup(entry, "Store"), "FileName"));
+                            ExerciseImportedPhone(() => Resume(entry), original == queue, file);
+                        }
                     }
                     string fileName = (string)ReadRegionalCup(ReadRegionalCup(entry, "Store"), "FileName");
                     byte[] progress = File.ReadAllBytes(Path.Combine(profile, fileName));

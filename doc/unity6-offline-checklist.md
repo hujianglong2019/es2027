@@ -200,6 +200,7 @@
 | 12 月 29 日 09:53 | A02、A08、A16 | 0ebec0173a5485e2 的 Import、PResearch、PAbilityAllocation、PMayAcGame 和 PCalendar 通过。6 份故事副本可继续，包含原版构造的周五晚间到周六商店。 | [故事档自由活动](unity6-story-free-time.md)，早期、途中状态和常规包另验。 |
 | 12 月 29 日 10:13 | A02、A07、A08 | 教练关系与邀约、团队指令及自定义分路接续。6ddc7a79f153112f 通过五项，9 份故事样本 8 份续玩、5 份实战。 | [条件、证据及限制](unity6-story-free-time.md)，不含模组。 |
 | 12 月 29 日 10:17 | A01、A05、A09、A15、UI28、UI33、UI56、L042 | FPS 赛前关闭、杯赛信赞助与退役表对照。18 进程 309 次点击。修正上海杯暂存选禁后日历入口，重跑四场及教程通过。 | [对照与快照边界](unity6-cup-mail-decider.md) |
+| 12 月 29 日 10:37 | A02、A08、A17、UI57、L043 | 新接 9 位角色的日程邀约，10 份旧档可续玩。Career、Import 通过。IceSword 赴约路径简英两档 Win64 实点通过。 | [原版对照及在场卡片缺口](unity6-story-appointments.md) |
 
 ## 其他专项和验收口径
 

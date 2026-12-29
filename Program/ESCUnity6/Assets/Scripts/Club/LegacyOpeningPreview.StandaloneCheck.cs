@@ -946,7 +946,7 @@ namespace ESportsClub.Club
             bool inspectManagement = phase == "MOBA-reload" && Environment.GetCommandLineArgs().Contains("-checkManagement");
             bool inspectAdvice = phase == "MOBA-reload" && Environment.GetCommandLineArgs().Contains("-checkHomeAdvice");
             if (inspectSponsors || inspectManagement || inspectAdvice ||
-                phase is "FreeNoon" or "FreeEvening" or "WorldEntry" or "SponsorSign" or "FpsCupDecider" or "RoomReserve" or "ClubHistory" or "CupClaims")
+                phase is "FreeNoon" or "FreeEvening" or "PhoneVisit" or "WorldEntry" or "SponsorSign" or "FpsCupDecider" or "RoomReserve" or "ClubHistory" or "CupClaims")
                 PlayerPrefs.SetInt(LegacyTitleGameSettings.LanguageKey, Environment.GetCommandLineArgs().Contains("-checkEnglish") ? 1 : 0);
 
             string Snapshot(string page)
@@ -1193,7 +1193,7 @@ namespace ESportsClub.Club
                 : phase == "FpsCupDecider" ? InspectFpsDecider(Press, ButtonFor, Snapshot, Require)
                 : phase is "WorldEntry" or "SponsorSign"
                 ? InspectManagerMail(phase == "WorldEntry", Press, ButtonFor, Snapshot, Require)
-                : phase is "FreeNoon" or "FreeEvening"
+                : phase is "FreeNoon" or "FreeEvening" or "PhoneVisit"
                 ? InspectExploration(phase, Press, ButtonFor, Snapshot, Require)
                 : phase.StartsWith("Preview-", StringComparison.Ordinal)
                 ? CheckPreview(phase, Press, Require) : Run();

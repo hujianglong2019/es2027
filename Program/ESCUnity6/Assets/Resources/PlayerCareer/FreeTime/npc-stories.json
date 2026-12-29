@@ -1,21 +1,48 @@
 {
   "actors": [
     {"id":10,"name":"互联网创业CEO","nickname":"互联网创业CEO","maxLevel":0,"visits":[],"rewards":[]},
-    {"id":12,"name":"罗涵","nickname":"罗涵","maxLevel":10,"visits":[{"earliest":20170416,"weekday":1,"slot":1,"scene":4,"dialogue":"5115108249500877046"},{"earliest":20170416,"weekday":2,"slot":1,"scene":4,"dialogue":"5115108249500877046"},{"earliest":20170416,"weekday":6,"slot":1,"scene":4,"dialogue":"5115108249500877046"}],"rewards":[{"level":1,"talent":30009,"item":0,"amount":1.0},{"level":2,"talent":0,"item":81,"amount":2.0},{"level":3,"talent":40403011,"item":0,"amount":0.0},{"level":4,"talent":0,"item":22,"amount":1.0},{"level":5,"talent":40006,"item":0,"amount":1.0},{"level":6,"talent":0,"item":71,"amount":2.0},{"level":7,"talent":40401016,"item":0,"amount":1.0},{"level":8,"talent":0,"item":81,"amount":2.0},{"level":9,"talent":0,"item":71,"amount":2.0},{"level":10,"talent":20008,"item":0,"amount":1.0}]},
-    {"id":13,"name":"卢明","nickname":"卢明","maxLevel":7,"visits":[{"earliest":20170620,"weekday":1,"slot":2,"scene":6,"dialogue":"-2534903435167121390"},{"earliest":20170620,"weekday":3,"slot":2,"scene":6,"dialogue":"-2534903435167121390"},{"earliest":20170620,"weekday":5,"slot":2,"scene":6,"dialogue":"-2534903435167121390"}],"rewards":[{"level":1,"talent":30002,"item":0,"amount":1.0},{"level":2,"talent":0,"item":81,"amount":2.0},{"level":3,"talent":40404011,"item":0,"amount":0.0},{"level":4,"talent":0,"item":22,"amount":1.0},{"level":5,"talent":30004,"item":0,"amount":1.0},{"level":6,"talent":0,"item":71,"amount":2.0},{"level":7,"talent":40401017,"item":0,"amount":1.0},{"level":8,"talent":0,"item":81,"amount":2.0},{"level":9,"talent":0,"item":71,"amount":2.0},{"level":10,"talent":50007,"item":0,"amount":1.0}]},
+    {"id":12,"name":"罗涵","nickname":"罗涵","maxLevel":10,"visits":[{"earliest":20170416,"weekday":1,"slot":1,"scene":4,"dialogue":"5115108249500877046"},{"earliest":20170416,"weekday":2,"slot":1,"scene":4,"dialogue":"5115108249500877046"},{"earliest":20170416,"weekday":6,"slot":1,"scene":4,"dialogue":"5115108249500877046"}],"rewards":[{"level":1,"talent":30009,"item":0,"amount":1.0},{"level":2,"talent":0,"item":81,"amount":2.0},{"level":3,"talent":40403011,"item":0,"amount":0.0},{"level":4,"talent":0,"item":22,"amount":1.0},{"level":5,"talent":40006,"item":0,"amount":1.0},{"level":6,"talent":0,"item":71,"amount":2.0},{"level":7,"talent":40401016,"item":0,"amount":1.0},{"level":8,"talent":0,"item":81,"amount":2.0},{"level":9,"talent":0,"item":71,"amount":2.0},{"level":10,"talent":20008,"item":0,"amount":1.0}],"appointment":"99065121144704825"},
+    {"id":13,"name":"卢明","nickname":"卢明","maxLevel":7,"visits":[{"earliest":20170620,"weekday":1,"slot":2,"scene":6,"dialogue":"-2534903435167121390"},{"earliest":20170620,"weekday":3,"slot":2,"scene":6,"dialogue":"-2534903435167121390"},{"earliest":20170620,"weekday":5,"slot":2,"scene":6,"dialogue":"-2534903435167121390"}],"rewards":[{"level":1,"talent":30002,"item":0,"amount":1.0},{"level":2,"talent":0,"item":81,"amount":2.0},{"level":3,"talent":40404011,"item":0,"amount":0.0},{"level":4,"talent":0,"item":22,"amount":1.0},{"level":5,"talent":30004,"item":0,"amount":1.0},{"level":6,"talent":0,"item":71,"amount":2.0},{"level":7,"talent":40401017,"item":0,"amount":1.0},{"level":8,"talent":0,"item":81,"amount":2.0},{"level":9,"talent":0,"item":71,"amount":2.0},{"level":10,"talent":50007,"item":0,"amount":1.0}],"appointment":"-5129433970069705023"},
     {"id":14,"name":"电竞博彩经理人","nickname":"电竞博彩经理人","maxLevel":0,"visits":[],"rewards":[]},
     {"id":15,"name":"网络喷子","nickname":"网络喷子","maxLevel":10,"visits":[{"earliest":20170415,"weekday":1,"slot":1,"scene":5,"dialogue":"-1595482524956834108"},{"earliest":20170415,"weekday":3,"slot":1,"scene":5,"dialogue":"-1595482524956834108"},{"earliest":20170415,"weekday":4,"slot":1,"scene":5,"dialogue":"-1595482524956834108"},{"earliest":20170415,"weekday":5,"slot":1,"scene":5,"dialogue":"-1595482524956834108"},{"earliest":20170415,"weekday":6,"slot":1,"scene":5,"dialogue":"-1595482524956834108"}],"rewards":[{"level":1,"talent":10003,"item":0,"amount":1.0},{"level":2,"talent":0,"item":81,"amount":2.0},{"level":3,"talent":40402011,"item":0,"amount":0.0},{"level":4,"talent":0,"item":22,"amount":1.0},{"level":5,"talent":50005,"item":0,"amount":1.0},{"level":6,"talent":0,"item":71,"amount":2.0},{"level":7,"talent":40404016,"item":0,"amount":1.0},{"level":8,"talent":0,"item":81,"amount":2.0},{"level":9,"talent":0,"item":71,"amount":2.0},{"level":10,"talent":10002,"item":0,"amount":1.0}]},
-    {"id":16,"name":"赵峰","nickname":"赵峰","maxLevel":7,"visits":[{"earliest":20170610,"weekday":2,"slot":1,"scene":4,"dialogue":"6118118298783192551"},{"earliest":20170610,"weekday":4,"slot":1,"scene":4,"dialogue":"6118118298783192551"},{"earliest":20170610,"weekday":5,"slot":1,"scene":4,"dialogue":"6118118298783192551"},{"earliest":20170610,"weekday":6,"slot":1,"scene":4,"dialogue":"6118118298783192551"}],"rewards":[{"level":1,"talent":30003,"item":0,"amount":1.0},{"level":2,"talent":0,"item":81,"amount":2.0},{"level":3,"talent":40401011,"item":0,"amount":0.0},{"level":4,"talent":0,"item":22,"amount":1.0},{"level":5,"talent":20009,"item":0,"amount":1.0},{"level":6,"talent":0,"item":71,"amount":2.0},{"level":7,"talent":40403017,"item":0,"amount":1.0},{"level":8,"talent":0,"item":81,"amount":2.0},{"level":9,"talent":0,"item":71,"amount":2.0},{"level":10,"talent":10009,"item":0,"amount":1.0}]},
-    {"id":17,"name":"王豪成","nickname":"FFFFire","maxLevel":10,"visits":[{"earliest":20170409,"weekday":1,"slot":1,"scene":2,"dialogue":"-4233133683832176756"},{"earliest":20170409,"weekday":2,"slot":1,"scene":2,"dialogue":"-4233133683832176756"},{"earliest":20170409,"weekday":3,"slot":1,"scene":2,"dialogue":"-4233133683832176756"},{"earliest":20170409,"weekday":4,"slot":1,"scene":2,"dialogue":"-4233133683832176756"}],"rewards":[{"level":1,"talent":20007,"item":0,"amount":1.0},{"level":2,"talent":0,"item":81,"amount":2.0},{"level":3,"talent":40401012,"item":0,"amount":0.0},{"level":4,"talent":0,"item":22,"amount":1.0},{"level":5,"talent":30005,"item":0,"amount":1.0},{"level":6,"talent":0,"item":71,"amount":2.0},{"level":7,"talent":40401014,"item":0,"amount":1.0},{"level":8,"talent":0,"item":81,"amount":2.0},{"level":9,"talent":0,"item":71,"amount":2.0},{"level":10,"talent":20006,"item":0,"amount":1.0}]},
-    {"id":18,"name":"苏凌云","nickname":"IceSword","maxLevel":7,"visits":[{"earliest":20170509,"weekday":0,"slot":1,"scene":6,"dialogue":"2651532323469310601"},{"earliest":20170509,"weekday":5,"slot":1,"scene":6,"dialogue":"2651532323469310601"},{"earliest":20170509,"weekday":6,"slot":1,"scene":6,"dialogue":"2651532323469310601"}],"rewards":[{"level":1,"talent":10010,"item":0,"amount":1.0},{"level":2,"talent":0,"item":81,"amount":2.0},{"level":3,"talent":40402012,"item":0,"amount":0.0},{"level":4,"talent":0,"item":22,"amount":1.0},{"level":5,"talent":10005,"item":0,"amount":1.0},{"level":6,"talent":0,"item":71,"amount":2.0},{"level":7,"talent":40402016,"item":0,"amount":1.0},{"level":8,"talent":0,"item":81,"amount":2.0},{"level":9,"talent":0,"item":71,"amount":2.0},{"level":10,"talent":40008,"item":0,"amount":1.0}]},
-    {"id":19,"name":"陈然","nickname":"Get","maxLevel":10,"visits":[{"earliest":20170520,"weekday":2,"slot":1,"scene":2,"dialogue":"-7958260614014813242"},{"earliest":20170520,"weekday":4,"slot":1,"scene":2,"dialogue":"-7958260614014813242"},{"earliest":20170520,"weekday":5,"slot":1,"scene":2,"dialogue":"-7958260614014813242"}],"rewards":[{"level":1,"talent":50001,"item":0,"amount":1.0},{"level":2,"talent":0,"item":81,"amount":2.0},{"level":3,"talent":40404012,"item":0,"amount":0.0},{"level":4,"talent":0,"item":22,"amount":1.0},{"level":5,"talent":30006,"item":0,"amount":1.0},{"level":6,"talent":0,"item":71,"amount":2.0},{"level":7,"talent":40404015,"item":0,"amount":1.0},{"level":8,"talent":0,"item":81,"amount":2.0},{"level":9,"talent":0,"item":71,"amount":2.0},{"level":10,"talent":50007,"item":0,"amount":1.0}]},
-    {"id":20,"name":"周望","nickname":"Watch","maxLevel":10,"visits":[{"earliest":20170514,"weekday":1,"slot":1,"scene":2,"dialogue":"4001631605191399317"},{"earliest":20170514,"weekday":3,"slot":1,"scene":2,"dialogue":"4001631605191399317"},{"earliest":20170514,"weekday":4,"slot":1,"scene":2,"dialogue":"4001631605191399317"}],"rewards":[{"level":1,"talent":20003,"item":0,"amount":1.0},{"level":2,"talent":0,"item":81,"amount":2.0},{"level":3,"talent":40401013,"item":0,"amount":0.0},{"level":4,"talent":0,"item":22,"amount":1.0},{"level":5,"talent":20002,"item":0,"amount":1.0},{"level":6,"talent":0,"item":71,"amount":2.0},{"level":7,"talent":40402015,"item":0,"amount":1.0},{"level":8,"talent":0,"item":81,"amount":2.0},{"level":9,"talent":0,"item":71,"amount":2.0},{"level":10,"talent":20006,"item":0,"amount":1.0}]},
-    {"id":21,"name":"杨小石","nickname":"Anword","maxLevel":10,"visits":[{"earliest":20170411,"weekday":2,"slot":1,"scene":2,"dialogue":"5118354975781232058"},{"earliest":20170411,"weekday":3,"slot":1,"scene":2,"dialogue":"5118354975781232058"},{"earliest":20170411,"weekday":5,"slot":1,"scene":2,"dialogue":"5118354975781232058"}],"rewards":[{"level":1,"talent":40002,"item":0,"amount":1.0},{"level":2,"talent":0,"item":81,"amount":2.0},{"level":3,"talent":40403013,"item":0,"amount":0.0},{"level":4,"talent":0,"item":22,"amount":1.0},{"level":5,"talent":40010,"item":0,"amount":1.0},{"level":6,"talent":0,"item":71,"amount":2.0},{"level":7,"talent":40403016,"item":0,"amount":1.0},{"level":8,"talent":0,"item":81,"amount":2.0},{"level":9,"talent":0,"item":71,"amount":2.0},{"level":10,"talent":40009,"item":0,"amount":1.0}]},
-    {"id":22,"name":"柳莹莹","nickname":"柳莹莹","maxLevel":6,"visits":[{"earliest":20170422,"weekday":0,"slot":1,"scene":4,"dialogue":"-5672000178710356115"},{"earliest":20170422,"weekday":3,"slot":1,"scene":4,"dialogue":"-5672000178710356115"}],"rewards":[{"level":1,"talent":40004,"item":0,"amount":1.0},{"level":2,"talent":0,"item":81,"amount":2.0},{"level":3,"talent":40403014,"item":0,"amount":0.0},{"level":4,"talent":0,"item":22,"amount":1.0},{"level":5,"talent":10004,"item":0,"amount":1.0},{"level":6,"talent":0,"item":71,"amount":2.0},{"level":7,"talent":40402014,"item":0,"amount":1.0},{"level":8,"talent":0,"item":81,"amount":2.0},{"level":9,"talent":0,"item":71,"amount":2.0},{"level":10,"talent":10007,"item":0,"amount":1.0}]},
+    {"id":16,"name":"赵峰","nickname":"赵峰","maxLevel":7,"visits":[{"earliest":20170610,"weekday":2,"slot":1,"scene":4,"dialogue":"6118118298783192551"},{"earliest":20170610,"weekday":4,"slot":1,"scene":4,"dialogue":"6118118298783192551"},{"earliest":20170610,"weekday":5,"slot":1,"scene":4,"dialogue":"6118118298783192551"},{"earliest":20170610,"weekday":6,"slot":1,"scene":4,"dialogue":"6118118298783192551"}],"rewards":[{"level":1,"talent":30003,"item":0,"amount":1.0},{"level":2,"talent":0,"item":81,"amount":2.0},{"level":3,"talent":40401011,"item":0,"amount":0.0},{"level":4,"talent":0,"item":22,"amount":1.0},{"level":5,"talent":20009,"item":0,"amount":1.0},{"level":6,"talent":0,"item":71,"amount":2.0},{"level":7,"talent":40403017,"item":0,"amount":1.0},{"level":8,"talent":0,"item":81,"amount":2.0},{"level":9,"talent":0,"item":71,"amount":2.0},{"level":10,"talent":10009,"item":0,"amount":1.0}],"appointment":"8130766495508341612"},
+    {"id":17,"name":"王豪成","nickname":"FFFFire","maxLevel":10,"visits":[{"earliest":20170409,"weekday":1,"slot":1,"scene":2,"dialogue":"-4233133683832176756"},{"earliest":20170409,"weekday":2,"slot":1,"scene":2,"dialogue":"-4233133683832176756"},{"earliest":20170409,"weekday":3,"slot":1,"scene":2,"dialogue":"-4233133683832176756"},{"earliest":20170409,"weekday":4,"slot":1,"scene":2,"dialogue":"-4233133683832176756"}],"rewards":[{"level":1,"talent":20007,"item":0,"amount":1.0},{"level":2,"talent":0,"item":81,"amount":2.0},{"level":3,"talent":40401012,"item":0,"amount":0.0},{"level":4,"talent":0,"item":22,"amount":1.0},{"level":5,"talent":30005,"item":0,"amount":1.0},{"level":6,"talent":0,"item":71,"amount":2.0},{"level":7,"talent":40401014,"item":0,"amount":1.0},{"level":8,"talent":0,"item":81,"amount":2.0},{"level":9,"talent":0,"item":71,"amount":2.0},{"level":10,"talent":20006,"item":0,"amount":1.0}],"appointment":"6243111185191689085"},
+    {"id":18,"name":"苏凌云","nickname":"IceSword","maxLevel":7,"visits":[{"earliest":20170509,"weekday":0,"slot":1,"scene":6,"dialogue":"2651532323469310601"},{"earliest":20170509,"weekday":5,"slot":1,"scene":6,"dialogue":"2651532323469310601"},{"earliest":20170509,"weekday":6,"slot":1,"scene":6,"dialogue":"2651532323469310601"}],"rewards":[{"level":1,"talent":10010,"item":0,"amount":1.0},{"level":2,"talent":0,"item":81,"amount":2.0},{"level":3,"talent":40402012,"item":0,"amount":0.0},{"level":4,"talent":0,"item":22,"amount":1.0},{"level":5,"talent":10005,"item":0,"amount":1.0},{"level":6,"talent":0,"item":71,"amount":2.0},{"level":7,"talent":40402016,"item":0,"amount":1.0},{"level":8,"talent":0,"item":81,"amount":2.0},{"level":9,"talent":0,"item":71,"amount":2.0},{"level":10,"talent":40008,"item":0,"amount":1.0}],"appointment":"5006705744744838627"},
+    {"id":19,"name":"陈然","nickname":"Get","maxLevel":10,"visits":[{"earliest":20170520,"weekday":2,"slot":1,"scene":2,"dialogue":"-7958260614014813242"},{"earliest":20170520,"weekday":4,"slot":1,"scene":2,"dialogue":"-7958260614014813242"},{"earliest":20170520,"weekday":5,"slot":1,"scene":2,"dialogue":"-7958260614014813242"}],"rewards":[{"level":1,"talent":50001,"item":0,"amount":1.0},{"level":2,"talent":0,"item":81,"amount":2.0},{"level":3,"talent":40404012,"item":0,"amount":0.0},{"level":4,"talent":0,"item":22,"amount":1.0},{"level":5,"talent":30006,"item":0,"amount":1.0},{"level":6,"talent":0,"item":71,"amount":2.0},{"level":7,"talent":40404015,"item":0,"amount":1.0},{"level":8,"talent":0,"item":81,"amount":2.0},{"level":9,"talent":0,"item":71,"amount":2.0},{"level":10,"talent":50007,"item":0,"amount":1.0}],"appointment":"689151585017512253"},
+    {"id":20,"name":"周望","nickname":"Watch","maxLevel":10,"visits":[{"earliest":20170514,"weekday":1,"slot":1,"scene":2,"dialogue":"4001631605191399317"},{"earliest":20170514,"weekday":3,"slot":1,"scene":2,"dialogue":"4001631605191399317"},{"earliest":20170514,"weekday":4,"slot":1,"scene":2,"dialogue":"4001631605191399317"}],"rewards":[{"level":1,"talent":20003,"item":0,"amount":1.0},{"level":2,"talent":0,"item":81,"amount":2.0},{"level":3,"talent":40401013,"item":0,"amount":0.0},{"level":4,"talent":0,"item":22,"amount":1.0},{"level":5,"talent":20002,"item":0,"amount":1.0},{"level":6,"talent":0,"item":71,"amount":2.0},{"level":7,"talent":40402015,"item":0,"amount":1.0},{"level":8,"talent":0,"item":81,"amount":2.0},{"level":9,"talent":0,"item":71,"amount":2.0},{"level":10,"talent":20006,"item":0,"amount":1.0}],"appointment":"5588664722810880792"},
+    {"id":21,"name":"杨小石","nickname":"Anword","maxLevel":10,"visits":[{"earliest":20170411,"weekday":2,"slot":1,"scene":2,"dialogue":"5118354975781232058"},{"earliest":20170411,"weekday":3,"slot":1,"scene":2,"dialogue":"5118354975781232058"},{"earliest":20170411,"weekday":5,"slot":1,"scene":2,"dialogue":"5118354975781232058"}],"rewards":[{"level":1,"talent":40002,"item":0,"amount":1.0},{"level":2,"talent":0,"item":81,"amount":2.0},{"level":3,"talent":40403013,"item":0,"amount":0.0},{"level":4,"talent":0,"item":22,"amount":1.0},{"level":5,"talent":40010,"item":0,"amount":1.0},{"level":6,"talent":0,"item":71,"amount":2.0},{"level":7,"talent":40403016,"item":0,"amount":1.0},{"level":8,"talent":0,"item":81,"amount":2.0},{"level":9,"talent":0,"item":71,"amount":2.0},{"level":10,"talent":40009,"item":0,"amount":1.0}],"appointment":"2843204211561951767"},
+    {"id":22,"name":"柳莹莹","nickname":"柳莹莹","maxLevel":6,"visits":[{"earliest":20170422,"weekday":0,"slot":1,"scene":4,"dialogue":"-5672000178710356115"},{"earliest":20170422,"weekday":3,"slot":1,"scene":4,"dialogue":"-5672000178710356115"}],"rewards":[{"level":1,"talent":40004,"item":0,"amount":1.0},{"level":2,"talent":0,"item":81,"amount":2.0},{"level":3,"talent":40403014,"item":0,"amount":0.0},{"level":4,"talent":0,"item":22,"amount":1.0},{"level":5,"talent":10004,"item":0,"amount":1.0},{"level":6,"talent":0,"item":71,"amount":2.0},{"level":7,"talent":40402014,"item":0,"amount":1.0},{"level":8,"talent":0,"item":81,"amount":2.0},{"level":9,"talent":0,"item":71,"amount":2.0},{"level":10,"talent":10007,"item":0,"amount":1.0}],"appointment":"2935440888213169412"},
     {"id":25,"name":"莫静","nickname":"莫静","maxLevel":0,"visits":[],"rewards":[]},
-    {"id":26,"name":"韩珂","nickname":"韩珂","maxLevel":4,"visits":[{"earliest":20170525,"weekday":0,"slot":1,"scene":14,"dialogue":"-6318133749847688801"},{"earliest":20170525,"weekday":4,"slot":1,"scene":14,"dialogue":"-6318133749847688801"}],"rewards":[{"level":1,"talent":20005,"item":0,"amount":1.0},{"level":2,"talent":0,"item":81,"amount":2.0},{"level":3,"talent":40402013,"item":0,"amount":0.0},{"level":4,"talent":0,"item":22,"amount":1.0},{"level":5,"talent":50003,"item":0,"amount":1.0},{"level":6,"talent":0,"item":71,"amount":2.0},{"level":7,"talent":40404014,"item":0,"amount":1.0},{"level":8,"talent":0,"item":81,"amount":2.0},{"level":9,"talent":0,"item":71,"amount":2.0},{"level":10,"talent":50008,"item":0,"amount":1.0}]}
+    {"id":26,"name":"韩珂","nickname":"韩珂","maxLevel":4,"visits":[{"earliest":20170525,"weekday":0,"slot":1,"scene":14,"dialogue":"-6318133749847688801"},{"earliest":20170525,"weekday":4,"slot":1,"scene":14,"dialogue":"-6318133749847688801"}],"rewards":[{"level":1,"talent":20005,"item":0,"amount":1.0},{"level":2,"talent":0,"item":81,"amount":2.0},{"level":3,"talent":40402013,"item":0,"amount":0.0},{"level":4,"talent":0,"item":22,"amount":1.0},{"level":5,"talent":50003,"item":0,"amount":1.0},{"level":6,"talent":0,"item":71,"amount":2.0},{"level":7,"talent":40404014,"item":0,"amount":1.0},{"level":8,"talent":0,"item":81,"amount":2.0},{"level":9,"talent":0,"item":71,"amount":2.0},{"level":10,"talent":50008,"item":0,"amount":1.0}],"appointment":"2149122845736477201"}
   ],
   "dialogues": [
+    {"key":"-9215520080746658038","entry":"-9215520080746658038:2","nodes":[
+      {"id":"-9215520080746658038:2","next":["-9215520080746658038:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"-9215520080746658038:4","next":["-9215520080746658038:8"],"kind":"OpenPhone","attribute":26,"messages":["{player:nickname}，最近有时间吗？","想要谢谢你之前的帮忙……"]},
+      {"id":"-9215520080746658038:8","next":["-9215520080746658038:10"],"kind":"Line","text":"被{npc:26:name}答谢了，有时间的话，去咖啡厅找她看看吧。","speaker":0},
+      {"id":"-9215520080746658038:10","next":["-9215520080746658038:16","-9215520080746658038:24"],"kind":"Line","choices":["好的，我马上过来！","我现在有事，下次来找你！"]},
+      {"id":"-9215520080746658038:16","next":["-9215520080746658038:20"],"kind":"ClosePhone"},
+      {"id":"-9215520080746658038:20","next":[],"kind":"Scene","attribute":14},
+      {"id":"-9215520080746658038:24","next":[],"kind":"ClosePhone"}
+    ]},
+    {"key":"-9215233438009448599","entry":"-9215233438009448599:2","nodes":[
+      {"id":"-9215233438009448599:2","next":["-9215233438009448599:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"-9215233438009448599:4","next":["-9215233438009448599:8"],"kind":"OpenPhone","attribute":21,"messages":["{player:nickname}有时间吗？","要不要一起吃个午饭？","有些训练上的事情想和你指教一下。"]},
+      {"id":"-9215233438009448599:8","next":["-9215233438009448599:10"],"kind":"Line","text":"{npc:21:nickname}好像有事情和你谈，有时间的话去{base}找他吧。","speaker":0},
+      {"id":"-9215233438009448599:10","next":["-9215233438009448599:16","-9215233438009448599:24"],"kind":"Line","choices":["好的。我马上来！","不行，我今天又别的事情！下次找你！"]},
+      {"id":"-9215233438009448599:16","next":["-9215233438009448599:20"],"kind":"ClosePhone"},
+      {"id":"-9215233438009448599:20","next":[],"kind":"Scene","attribute":2},
+      {"id":"-9215233438009448599:24","next":[],"kind":"ClosePhone"}
+    ]},
+    {"key":"-9143595350090646586","entry":"-9143595350090646586:2","nodes":[
+      {"id":"-9143595350090646586:2","next":["-9143595350090646586:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"-9143595350090646586:4","next":["-9143595350090646586:8"],"kind":"OpenPhone","attribute":20,"messages":["{player:nickname}最近有时间吗？","有时间的话陪我这个老年电竞人聊聊天吧？"]},
+      {"id":"-9143595350090646586:8","next":["-9143595350090646586:10"],"kind":"Line","text":"{npc:20:nickname}似乎想要找你聊聊天，有时间的话，去{base}找他聊聊吧。","speaker":0},
+      {"id":"-9143595350090646586:10","next":["-9143595350090646586:16","-9143595350090646586:24"],"kind":"Line","choices":["好的。我马上来！","不行，我今天又别的事情！下次找你！"]},
+      {"id":"-9143595350090646586:16","next":["-9143595350090646586:20"],"kind":"ClosePhone"},
+      {"id":"-9143595350090646586:20","next":[],"kind":"Scene","attribute":2},
+      {"id":"-9143595350090646586:24","next":[],"kind":"ClosePhone"}
+    ]},
     {"key":"-9133228159741979732","entry":"-9133228159741979732:2","nodes":[
       {"id":"-9133228159741979732:2","next":["-9133228159741979732:6"],"kind":"Scene","attribute":14},
       {"id":"-9133228159741979732:6","next":["-9133228159741979732:8"],"kind":"Line","text":"呼~","speaker":17},
@@ -130,6 +157,15 @@
       {"id":"-8961418521102228025:138","next":["-8961418521102228025:40"],"kind":"AddSum","amount":25},
       {"id":"-8961418521102228025:142","next":[],"kind":"Line","text":"行，那等你忙完的。","speaker":19}
     ]},
+    {"key":"-8904562986008260211","entry":"-8904562986008260211:2","nodes":[
+      {"id":"-8904562986008260211:2","next":["-8904562986008260211:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"-8904562986008260211:4","next":["-8904562986008260211:8"],"kind":"OpenPhone","attribute":13,"messages":["最近网吧这边出了点事…","想听听{player:nickname}你们年轻人的想法…","有时间过来聊聊吧。"]},
+      {"id":"-8904562986008260211:8","next":["-8904562986008260211:10"],"kind":"Line","text":"是什么事情让{npc:13:name}这个中年人显得难堪？有时间的话，去网吧找他吧。","speaker":0},
+      {"id":"-8904562986008260211:10","next":["-8904562986008260211:16","-8904562986008260211:24"],"kind":"Line","choices":["好的，我马上过来！","我现在有事，下次来找你！"]},
+      {"id":"-8904562986008260211:16","next":["-8904562986008260211:20"],"kind":"ClosePhone"},
+      {"id":"-8904562986008260211:20","next":[],"kind":"Scene","attribute":6},
+      {"id":"-8904562986008260211:24","next":[],"kind":"ClosePhone"}
+    ]},
     {"key":"-8834974366373484418","entry":"-8834974366373484418:2","nodes":[
       {"id":"-8834974366373484418:2","next":["-8834974366373484418:4"],"kind":"Line","text":"啊，你来了。","speaker":13},
       {"id":"-8834974366373484418:4","next":["-8834974366373484418:6"],"kind":"Line","text":"和我聊聊怎么样？还是说你是有点别的事情？","speaker":13},
@@ -190,6 +226,15 @@
       {"id":"-8834974366373484418:152","next":["-8834974366373484418:72"],"kind":"Line","text":"他早就回家了，你当然看不到他了。","speaker":13},
       {"id":"-8834974366373484418:154","next":[],"kind":"Line","text":"没事，你先忙你的去吧。","speaker":13}
     ]},
+    {"key":"-8788310088911365588","entry":"-8788310088911365588:2","nodes":[
+      {"id":"-8788310088911365588:2","next":["-8788310088911365588:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"-8788310088911365588:4","next":["-8788310088911365588:8"],"kind":"OpenPhone","attribute":18,"messages":["{player:nickname}！你来吧，我这边先把钱还给你。","然后还有点事情想要和你商量一下。"]},
+      {"id":"-8788310088911365588:8","next":["-8788310088911365588:10"],"kind":"Line","text":"{npc:18:nickname}要还钱给你，有时间的话，去网吧找他吧","speaker":0},
+      {"id":"-8788310088911365588:10","next":["-8788310088911365588:16","-8788310088911365588:24"],"kind":"Line","choices":["应邀","算了"]},
+      {"id":"-8788310088911365588:16","next":["-8788310088911365588:20"],"kind":"ClosePhone"},
+      {"id":"-8788310088911365588:20","next":[],"kind":"Scene","attribute":6},
+      {"id":"-8788310088911365588:24","next":[],"kind":"ClosePhone"}
+    ]},
     {"key":"-8680730797240311543","entry":"-8680730797240311543:2","nodes":[
       {"id":"-8680730797240311543:2","next":["-8680730797240311543:4"],"kind":"Line","text":"有人发来私信，是否查看？","speaker":15},
       {"id":"-8680730797240311543:4","next":["-8680730797240311543:10"],"kind":"Line","choices":["是","否"]},
@@ -243,6 +288,15 @@
       {"id":"-8680730797240311543:124","next":[],"kind":"AdvanceTime"},
       {"id":"-8680730797240311543:128","next":["-8680730797240311543:74"],"kind":"Line","text":"当然是放弃继续和你solo了啊。","speaker":15},
       {"id":"-8680730797240311543:130","next":["-8680730797240311543:38"],"kind":"Line","text":"大神！大神！","speaker":15}
+    ]},
+    {"key":"-8545506362669227324","entry":"-8545506362669227324:2","nodes":[
+      {"id":"-8545506362669227324:2","next":["-8545506362669227324:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"-8545506362669227324:4","next":["-8545506362669227324:8"],"kind":"OpenPhone","attribute":16,"messages":["{player:nickname}要吃饭了，一起吗？"]},
+      {"id":"-8545506362669227324:8","next":["-8545506362669227324:10"],"kind":"Line","text":"似乎被{npc:16:name}邀请吃饭了，有时间的话，去{base}找他吧。","speaker":0},
+      {"id":"-8545506362669227324:10","next":["-8545506362669227324:16","-8545506362669227324:24"],"kind":"Line","choices":["好的，我马上过来！","我现在有事，下次来找你！"]},
+      {"id":"-8545506362669227324:16","next":["-8545506362669227324:20"],"kind":"ClosePhone"},
+      {"id":"-8545506362669227324:20","next":[],"kind":"Scene","attribute":2},
+      {"id":"-8545506362669227324:24","next":[],"kind":"ClosePhone"}
     ]},
     {"key":"-8522951242742880884","entry":"-8522951242742880884:2","nodes":[
       {"id":"-8522951242742880884:2","next":["-8522951242742880884:4"],"kind":"ChooseBranch","conditions":[{"kind":"Always"}]},
@@ -493,6 +547,25 @@
       {"id":"-7958260614014813242:70","next":[],"kind":"Jump","target":"6762235071509229835"},
       {"id":"-7958260614014813242:72","next":[],"kind":"Jump","target":"8562525831516394679"}
     ]},
+    {"key":"-7939221671180089433","entry":"-7939221671180089433:2","nodes":[
+      {"id":"-7939221671180089433:2","next":["-7939221671180089433:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"-7939221671180089433:4","next":["-7939221671180089433:8"],"kind":"OpenPhone","attribute":12,"messages":["{player:nickname}最近有时间吗？","我最近还算有时间，一起聊聊吧。"]},
+      {"id":"-7939221671180089433:8","next":["-7939221671180089433:10"],"kind":"Line","text":"{npc:12:name}好像在找你。","speaker":0},
+      {"id":"-7939221671180089433:10","next":["-7939221671180089433:12"],"kind":"Line","text":"有时间的话去找他把。","speaker":0},
+      {"id":"-7939221671180089433:12","next":["-7939221671180089433:18","-7939221671180089433:26"],"kind":"Line","choices":["应邀","算了"]},
+      {"id":"-7939221671180089433:18","next":["-7939221671180089433:22"],"kind":"ClosePhone"},
+      {"id":"-7939221671180089433:22","next":[],"kind":"Scene","attribute":2},
+      {"id":"-7939221671180089433:26","next":[],"kind":"ClosePhone"}
+    ]},
+    {"key":"-7932665607556474147","entry":"-7932665607556474147:2","nodes":[
+      {"id":"-7932665607556474147:2","next":["-7932665607556474147:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"-7932665607556474147:4","next":["-7932665607556474147:8"],"kind":"OpenPhone","attribute":19,"messages":["唉，感觉自己最近训练达到瓶颈期了…","能和我切磋一下帮忙找找突破口吗？"]},
+      {"id":"-7932665607556474147:8","next":["-7932665607556474147:10"],"kind":"Line","text":"{npc:19:nickname}想要一起切磋，有时间的话去{base}找他吧。","speaker":0},
+      {"id":"-7932665607556474147:10","next":["-7932665607556474147:16","-7932665607556474147:24"],"kind":"Line","choices":["应邀","算了"]},
+      {"id":"-7932665607556474147:16","next":["-7932665607556474147:20"],"kind":"ClosePhone"},
+      {"id":"-7932665607556474147:20","next":[],"kind":"Scene","attribute":2},
+      {"id":"-7932665607556474147:24","next":[],"kind":"ClosePhone"}
+    ]},
     {"key":"-7930229614214300269","entry":"-7930229614214300269:2","nodes":[
       {"id":"-7930229614214300269:2","next":["-7930229614214300269:6"],"kind":"Scene","attribute":16},
       {"id":"-7930229614214300269:6","next":["-7930229614214300269:8"],"kind":"Line","text":"恩……","speaker":17},
@@ -615,6 +688,15 @@
       {"id":"-7803315809585903007:182","next":["-7803315809585903007:48"],"kind":"AddSum","amount":25},
       {"id":"-7803315809585903007:186","next":["-7803315809585903007:48"],"kind":"Line","text":"……","speaker":21}
     ]},
+    {"key":"-7775269739993183104","entry":"-7775269739993183104:2","nodes":[
+      {"id":"-7775269739993183104:2","next":["-7775269739993183104:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"-7775269739993183104:4","next":["-7775269739993183104:8"],"kind":"OpenPhone","attribute":16,"messages":["有时间要不要出来放松一下？","毕竟训练还是挺累的，不是吗？"]},
+      {"id":"-7775269739993183104:8","next":["-7775269739993183104:10"],"kind":"Line","text":"{npc:16:name}好像找你有什么事情要谈，有时间的话去{base}找他吧。","speaker":0},
+      {"id":"-7775269739993183104:10","next":["-7775269739993183104:16","-7775269739993183104:24"],"kind":"Line","choices":["好的，我马上过来！","我现在有事，下次来找你！"]},
+      {"id":"-7775269739993183104:16","next":["-7775269739993183104:20"],"kind":"ClosePhone"},
+      {"id":"-7775269739993183104:20","next":[],"kind":"Scene","attribute":2},
+      {"id":"-7775269739993183104:24","next":[],"kind":"ClosePhone"}
+    ]},
     {"key":"-7690879348439314569","entry":"-7690879348439314569:2","nodes":[
       {"id":"-7690879348439314569:2","next":["-7690879348439314569:4"],"kind":"Line","text":"有人发来私信，是否查看？","speaker":0},
       {"id":"-7690879348439314569:4","next":["-7690879348439314569:10"],"kind":"Line","choices":["是","否"]},
@@ -668,6 +750,15 @@
       {"id":"-7690879348439314569:132","next":["-7690879348439314569:90"],"kind":"Line","text":"嗯——我还是自己想想吧。","speaker":15},
       {"id":"-7690879348439314569:134","next":["-7690879348439314569:54"],"kind":"Line","text":"我也想啊。但是……","speaker":15}
     ]},
+    {"key":"-7634054635661763428","entry":"-7634054635661763428:2","nodes":[
+      {"id":"-7634054635661763428:2","next":["-7634054635661763428:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"-7634054635661763428:4","next":["-7634054635661763428:8"],"kind":"OpenPhone","attribute":21,"messages":["呃，{player:nickname}，你现在有没有时间？","我……我在基地等你。"]},
+      {"id":"-7634054635661763428:8","next":["-7634054635661763428:10"],"kind":"Line","text":"{npc:21:nickname}似乎遇上了什么麻烦，有时间的话去{base}找他吧。","speaker":0},
+      {"id":"-7634054635661763428:10","next":["-7634054635661763428:16","-7634054635661763428:24"],"kind":"Line","choices":["好的。我马上来！","不行，我今天又别的事情！下次找你！"]},
+      {"id":"-7634054635661763428:16","next":["-7634054635661763428:20"],"kind":"ClosePhone"},
+      {"id":"-7634054635661763428:20","next":[],"kind":"Scene","attribute":2},
+      {"id":"-7634054635661763428:24","next":[],"kind":"ClosePhone"}
+    ]},
     {"key":"-7616536273624822564","entry":"-7616536273624822564:2","nodes":[
       {"id":"-7616536273624822564:2","next":["-7616536273624822564:4"],"kind":"Line","text":"{player:nickname}你来了。","speaker":13},
       {"id":"-7616536273624822564:4","next":["-7616536273624822564:6"],"kind":"Line","text":"今天有时间吗？就上次在电话里跟你说的那件事情。","speaker":13},
@@ -719,6 +810,15 @@
       {"id":"-7616536273624822564:132","next":["-7616536273624822564:62"],"kind":"AddSum","amount":25},
       {"id":"-7616536273624822564:136","next":["-7616536273624822564:62"],"kind":"Line","text":"呃——应该……算是吧？","speaker":13},
       {"id":"-7616536273624822564:138","next":[],"kind":"Line","text":"没事，你先忙，我这倒不是很着急。","speaker":13}
+    ]},
+    {"key":"-7573812071855279544","entry":"-7573812071855279544:2","nodes":[
+      {"id":"-7573812071855279544:2","next":["-7573812071855279544:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"-7573812071855279544:4","next":["-7573812071855279544:8"],"kind":"OpenPhone","attribute":19,"messages":["我遇到点麻烦……","有时间和你讲讲吧？"]},
+      {"id":"-7573812071855279544:8","next":["-7573812071855279544:10"],"kind":"Line","text":"{npc:19:nickname}最近似乎遇到了困惑，有时间的话去{base}倾听他的烦恼吧。","speaker":0},
+      {"id":"-7573812071855279544:10","next":["-7573812071855279544:16","-7573812071855279544:24"],"kind":"Line","choices":["应邀","算了"]},
+      {"id":"-7573812071855279544:16","next":["-7573812071855279544:20"],"kind":"ClosePhone"},
+      {"id":"-7573812071855279544:20","next":[],"kind":"Scene","attribute":2},
+      {"id":"-7573812071855279544:24","next":[],"kind":"ClosePhone"}
     ]},
     {"key":"-7474969925231924002","entry":"-7474969925231924002:2","nodes":[
       {"id":"-7474969925231924002:2","next":["-7474969925231924002:4"],"kind":"Line","text":"{npc:16:name}脸色红润，步子也迈得不是很稳，感觉好像中午才喝过酒一样……","speaker":0},
@@ -860,6 +960,15 @@
       {"id":"-7199675874544799320:157","next":["-7199675874544799320:159"],"kind":"Line","text":"唉，不跟你扯淡了，你自己去查，看看这个主播是不是一个彻头彻尾的骗子！","speaker":0},
       {"id":"-7199675874544799320:159","next":["-7199675874544799320:41"],"kind":"AddSum","amount":40}
     ]},
+    {"key":"-7193112644027685773","entry":"-7193112644027685773:2","nodes":[
+      {"id":"-7193112644027685773:2","next":["-7193112644027685773:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"-7193112644027685773:4","next":["-7193112644027685773:8"],"kind":"OpenPhone","attribute":19,"messages":["有些事情想要找你说…","不知道，你有时间吗？"]},
+      {"id":"-7193112644027685773:8","next":["-7193112644027685773:10"],"kind":"Line","text":"{npc:19:nickname}好像有事情要说，有时间的话，去{base}找他吧。","speaker":0},
+      {"id":"-7193112644027685773:10","next":["-7193112644027685773:16","-7193112644027685773:24"],"kind":"Line","choices":["应邀","算了"]},
+      {"id":"-7193112644027685773:16","next":["-7193112644027685773:20"],"kind":"ClosePhone"},
+      {"id":"-7193112644027685773:20","next":[],"kind":"Scene","attribute":2},
+      {"id":"-7193112644027685773:24","next":[],"kind":"ClosePhone"}
+    ]},
     {"key":"-6921292641706240421","entry":"-6921292641706240421:2","nodes":[
       {"id":"-6921292641706240421:2","next":["-6921292641706240421:4"],"kind":"Line","text":"啊，是{player:nickname}……","speaker":18},
       {"id":"-6921292641706240421:4","next":["-6921292641706240421:6"],"kind":"Line","text":"我现在有点忙……要不一会再说吧。","speaker":18},
@@ -874,6 +983,15 @@
       {"id":"-6896352546937168011:14","next":[],"kind":"Jump","target":"336150943425111472"},
       {"id":"-6896352546937168011:16","next":["-6896352546937168011:18"],"kind":"Line","text":"哦，好的，你先忙。","speaker":21},
       {"id":"-6896352546937168011:18","next":[],"kind":"Line","text":"{npc:21:nickname}挥了挥手，率先走出了{base}。。","speaker":0}
+    ]},
+    {"key":"-6853043957913000682","entry":"-6853043957913000682:2","nodes":[
+      {"id":"-6853043957913000682:2","next":["-6853043957913000682:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"-6853043957913000682:4","next":["-6853043957913000682:8"],"kind":"OpenPhone","attribute":21,"messages":["一会有时间吗？","要不要一起去吃饭？"]},
+      {"id":"-6853043957913000682:8","next":["-6853043957913000682:10"],"kind":"Line","text":"{npc:21:nickname}邀请你和他共进晚餐，有时间的话，去{base}找他吧。","speaker":0},
+      {"id":"-6853043957913000682:10","next":["-6853043957913000682:16","-6853043957913000682:24"],"kind":"Line","choices":["好的。我马上来！","不行，我今天又别的事情！下次找你！"]},
+      {"id":"-6853043957913000682:16","next":["-6853043957913000682:20"],"kind":"ClosePhone"},
+      {"id":"-6853043957913000682:20","next":[],"kind":"Scene","attribute":2},
+      {"id":"-6853043957913000682:24","next":[],"kind":"ClosePhone"}
     ]},
     {"key":"-6737529553618406660","entry":"-6737529553618406660:2","nodes":[
       {"id":"-6737529553618406660:2","next":["-6737529553618406660:4"],"kind":"Line","text":"今天的训练结束了……","speaker":19},
@@ -996,6 +1114,15 @@
       {"id":"-6534605233192324494:136","next":["-6534605233192324494:52"],"kind":"AddSum","amount":25},
       {"id":"-6534605233192324494:140","next":["-6534605233192324494:52"],"kind":"Line","text":"不……我是真的有些原因所以决定短时间内至少不再碰酒了。","speaker":16},
       {"id":"-6534605233192324494:142","next":[],"kind":"Line","text":"嗯，没事，那我们以后再说。","speaker":16}
+    ]},
+    {"key":"-6501069020435835418","entry":"-6501069020435835418:2","nodes":[
+      {"id":"-6501069020435835418:2","next":["-6501069020435835418:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"-6501069020435835418:4","next":["-6501069020435835418:8"],"kind":"OpenPhone","attribute":21,"messages":["{player:nickname}！","今天刚看了一场比赛，能听我说说吗？"]},
+      {"id":"-6501069020435835418:8","next":["-6501069020435835418:10"],"kind":"Line","text":"{npc:21:nickname}今天看了一场比赛，似乎想分享一下观赛心得，有时间的话，去{base}找他吧。","speaker":0},
+      {"id":"-6501069020435835418:10","next":["-6501069020435835418:16","-6501069020435835418:24"],"kind":"Line","choices":["好的。我马上来！","不行，我今天又别的事情！下次找你！"]},
+      {"id":"-6501069020435835418:16","next":["-6501069020435835418:20"],"kind":"ClosePhone"},
+      {"id":"-6501069020435835418:20","next":[],"kind":"Scene","attribute":2},
+      {"id":"-6501069020435835418:24","next":[],"kind":"ClosePhone"}
     ]},
     {"key":"-6378332569421773686","entry":"-6378332569421773686:2","nodes":[
       {"id":"-6378332569421773686:2","next":["-6378332569421773686:4"],"kind":"Line","text":"……","speaker":19},
@@ -1405,6 +1532,22 @@
       {"id":"-5171989827806683943:178","next":["-5171989827806683943:58"],"kind":"AddSum","amount":25},
       {"id":"-5171989827806683943:182","next":[],"kind":"Line","text":"那还不训练去！","speaker":16}
     ]},
+    {"key":"-5129433970069705023","entry":"-5129433970069705023:2","nodes":[
+      {"id":"-5129433970069705023:2","next":["-5129433970069705023:4"],"kind":"ChooseBranch","conditions":[{"kind":"Always"}]},
+      {"id":"-5129433970069705023:4","next":["-5129433970069705023:8"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationValue","amount":100.0,"attribute":13}]},
+      {"id":"-5129433970069705023:8","next":["-5129433970069705023:12","-5129433970069705023:14"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":6.0,"attribute":13}]},
+      {"id":"-5129433970069705023:12","next":[],"kind":"Jump","target":"1889794550892208948"},
+      {"id":"-5129433970069705023:14","next":["-5129433970069705023:18","-5129433970069705023:20"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":5.0,"attribute":13}]},
+      {"id":"-5129433970069705023:18","next":[],"kind":"Jump","target":"6611591903662281533"},
+      {"id":"-5129433970069705023:20","next":["-5129433970069705023:24","-5129433970069705023:26"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":4.0,"attribute":13}]},
+      {"id":"-5129433970069705023:24","next":[],"kind":"Jump","target":"6611591903662281533"},
+      {"id":"-5129433970069705023:26","next":["-5129433970069705023:30","-5129433970069705023:32"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":3.0,"attribute":13}]},
+      {"id":"-5129433970069705023:30","next":[],"kind":"Jump","target":"6611591903662281533"},
+      {"id":"-5129433970069705023:32","next":["-5129433970069705023:36","-5129433970069705023:38"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":2.0,"attribute":13}]},
+      {"id":"-5129433970069705023:36","next":[],"kind":"Jump","target":"-8904562986008260211"},
+      {"id":"-5129433970069705023:38","next":["-5129433970069705023:42"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":1.0,"attribute":13}]},
+      {"id":"-5129433970069705023:42","next":[],"kind":"Jump","target":"5789924232185056156"}
+    ]},
     {"key":"-4948627160463945958","entry":"-4948627160463945958:2","nodes":[
       {"id":"-4948627160463945958:2","next":["-4948627160463945958:4"],"kind":"Line","text":"今天的训练……唉，我最近脑袋有点乱。","speaker":16},
       {"id":"-4948627160463945958:4","next":["-4948627160463945958:6"],"kind":"Line","text":"让我自己静一静吧。","speaker":16},
@@ -1671,6 +1814,15 @@
       {"id":"-4071195968316988021:130","next":["-4071195968316988021:46"],"kind":"AddSum","amount":40},
       {"id":"-4071195968316988021:134","next":["-4071195968316988021:46"],"kind":"Line","text":"唉……怎样才能做的更好呢？","speaker":21}
     ]},
+    {"key":"-4042170907376775065","entry":"-4042170907376775065:2","nodes":[
+      {"id":"-4042170907376775065:2","next":["-4042170907376775065:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"-4042170907376775065:4","next":["-4042170907376775065:8"],"kind":"OpenPhone","attribute":18,"messages":["{player:nickname},最近发现一款新游戏，挺好玩的。","要不要一起玩？"]},
+      {"id":"-4042170907376775065:8","next":["-4042170907376775065:10"],"kind":"Line","text":"{npc:18:nickname}邀请你玩一款新游戏，有兴趣的话，去网吧找他吧。","speaker":0},
+      {"id":"-4042170907376775065:10","next":["-4042170907376775065:16","-4042170907376775065:24"],"kind":"Line","choices":["应邀","算了"]},
+      {"id":"-4042170907376775065:16","next":["-4042170907376775065:20"],"kind":"ClosePhone"},
+      {"id":"-4042170907376775065:20","next":[],"kind":"Scene","attribute":6},
+      {"id":"-4042170907376775065:24","next":[],"kind":"ClosePhone"}
+    ]},
     {"key":"-4040141998468877132","entry":"-4040141998468877132:2","nodes":[
       {"id":"-4040141998468877132:2","next":["-4040141998468877132:6"],"kind":"Scene","attribute":1},
       {"id":"-4040141998468877132:6","next":["-4040141998468877132:8"],"kind":"Line","text":"最近没比赛没训练的时候总是有各种杂乱的想法……","speaker":17},
@@ -1829,6 +1981,15 @@
       {"id":"-3965201878420917659:22","next":[],"kind":"Jump","target":"-3293574220974833793"},
       {"id":"-3965201878420917659:24","next":[],"kind":"Line","text":"嘿嘿~那等你有时间再说。","speaker":17}
     ]},
+    {"key":"-3829473583413374918","entry":"-3829473583413374918:2","nodes":[
+      {"id":"-3829473583413374918:2","next":["-3829473583413374918:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"-3829473583413374918:4","next":["-3829473583413374918:8"],"kind":"OpenPhone","attribute":22,"messages":["{player:nickname}~最近有时间吗~","要不要出来放松放松~","感觉你好像很长时间没有联系我了呢~"]},
+      {"id":"-3829473583413374918:8","next":["-3829473583413374918:10"],"kind":"Line","text":"{npc:22:name}想要被主动联系，有时间的话就去城市赛场找她吧。","speaker":0},
+      {"id":"-3829473583413374918:10","next":["-3829473583413374918:16","-3829473583413374918:24"],"kind":"Line","choices":["好的，我马上过来！","我现在有事，下次来找你！"]},
+      {"id":"-3829473583413374918:16","next":["-3829473583413374918:20"],"kind":"ClosePhone"},
+      {"id":"-3829473583413374918:20","next":[],"kind":"Scene","attribute":4},
+      {"id":"-3829473583413374918:24","next":[],"kind":"ClosePhone"}
+    ]},
     {"key":"-3812173502617177495","entry":"-3812173502617177495:2","nodes":[
       {"id":"-3812173502617177495:2","next":["-3812173502617177495:4"],"kind":"Line","text":"{player:nickname}你来了。","speaker":19},
       {"id":"-3812173502617177495:4","next":["-3812173502617177495:6"],"kind":"Line","text":"有关于之前的那个战术……有了些结果，要不要聊一聊？","speaker":19},
@@ -1961,6 +2122,15 @@
       {"id":"-3727129367774248299:172","next":["-3727129367774248299:56"],"kind":"Line","text":"显而易见嘛，我当然是来给你讲故事的，听不听？","speaker":22},
       {"id":"-3727129367774248299:174","next":[],"kind":"Line","text":"嗯……没事，你要是有事的话，就先忙呗。","speaker":22}
     ]},
+    {"key":"-3635119430835738659","entry":"-3635119430835738659:2","nodes":[
+      {"id":"-3635119430835738659:2","next":["-3635119430835738659:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"-3635119430835738659:4","next":["-3635119430835738659:8"],"kind":"OpenPhone","attribute":26,"messages":["紧急消息！{player:nickname}，你得帮帮我！","怎么说你也算是一名职业运动员吧？"]},
+      {"id":"-3635119430835738659:8","next":["-3635119430835738659:10"],"kind":"Line","text":"虽然被{npc:26:name}误会了什么，但她好像需要帮助，有时间的话，去咖啡厅找她吧。","speaker":0},
+      {"id":"-3635119430835738659:10","next":["-3635119430835738659:16","-3635119430835738659:24"],"kind":"Line","choices":["好的，我马上过来！","我现在有事，下次来找你！"]},
+      {"id":"-3635119430835738659:16","next":["-3635119430835738659:20"],"kind":"ClosePhone"},
+      {"id":"-3635119430835738659:20","next":[],"kind":"Scene","attribute":14},
+      {"id":"-3635119430835738659:24","next":[],"kind":"ClosePhone"}
+    ]},
     {"key":"-3416852025136514861","entry":"-3416852025136514861:2","nodes":[
       {"id":"-3416852025136514861:2","next":["-3416852025136514861:6"],"kind":"Scene","attribute":11},
       {"id":"-3416852025136514861:6","next":["-3416852025136514861:8"],"kind":"Line","text":"{player:nickname}！","speaker":21},
@@ -1983,7 +2153,7 @@
       {"id":"-3416852025136514861:50","next":["-3416852025136514861:52"],"kind":"Line","text":"这碗饭里究竟都是什么东西……","speaker":21},
       {"id":"-3416852025136514861:52","next":["-3416852025136514861:54"],"kind":"Line","text":"{npc:21:nickname}吐得身体虚脱，把他带回{base}休息。","speaker":0},
       {"id":"-3416852025136514861:54","next":["-3416852025136514861:58"],"kind":"Scene","attribute":2},
-      {"id":"-3416852025136514861:58","next":["-3416852025136514861:62"],"kind":"OpenPhone"},
+      {"id":"-3416852025136514861:58","next":["-3416852025136514861:62"],"kind":"OpenPhone","attribute":21,"messages":["{player:nickname}麻烦帮我拿一包纸巾……我这边没有纸了。"]},
       {"id":"-3416852025136514861:62","next":["-3416852025136514861:64"],"kind":"Line","text":"你去给{npc:21:nickname}送去了纸巾。","speaker":0},
       {"id":"-3416852025136514861:64","next":["-3416852025136514861:68"],"kind":"ClosePhone"},
       {"id":"-3416852025136514861:68","next":["-3416852025136514861:74","-3416852025136514861:108"],"kind":"Line","choices":["你最好还是去医院看看吧……","以后就不要点那些看起来奇怪的东西来吃了"]},
@@ -2041,6 +2211,24 @@
       {"id":"-3293574220974833793:102","next":["-3293574220974833793:104"],"kind":"Line","text":"啊~是吗？哈、哈哈~","speaker":17},
       {"id":"-3293574220974833793:104","next":["-3293574220974833793:28"],"kind":"AddSum","amount":25},
       {"id":"-3293574220974833793:108","next":["-3293574220974833793:28"],"kind":"Line","text":"对，不能让她失望。","speaker":17}
+    ]},
+    {"key":"-3202181199835148257","entry":"-3202181199835148257:2","nodes":[
+      {"id":"-3202181199835148257:2","next":["-3202181199835148257:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"-3202181199835148257:4","next":["-3202181199835148257:8"],"kind":"OpenPhone","attribute":26,"messages":["{player:nickname}……我们……应该算是朋友吧？","最近遇到些难题…","你要是有时间的话能不能帮我出出主意？"]},
+      {"id":"-3202181199835148257:8","next":["-3202181199835148257:10"],"kind":"Line","text":"{npc:26:name}好像遇到了些难题，有时间的话，可以去咖啡厅找她看看如何帮助她。","speaker":0},
+      {"id":"-3202181199835148257:10","next":["-3202181199835148257:16","-3202181199835148257:24"],"kind":"Line","choices":["好的，我马上过来！","我现在有事，下次来找你！"]},
+      {"id":"-3202181199835148257:16","next":["-3202181199835148257:20"],"kind":"ClosePhone"},
+      {"id":"-3202181199835148257:20","next":[],"kind":"Scene","attribute":14},
+      {"id":"-3202181199835148257:24","next":[],"kind":"ClosePhone"}
+    ]},
+    {"key":"-3067895323766207350","entry":"-3067895323766207350:2","nodes":[
+      {"id":"-3067895323766207350:2","next":["-3067895323766207350:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"-3067895323766207350:4","next":["-3067895323766207350:8"],"kind":"OpenPhone","attribute":22,"messages":["{player:nickname}！","最近有时间吗？"]},
+      {"id":"-3067895323766207350:8","next":["-3067895323766207350:10"],"kind":"Line","text":"{npc:22:name}似乎有事情，有时间的话就去城市赛场找她吧。","speaker":0},
+      {"id":"-3067895323766207350:10","next":["-3067895323766207350:16","-3067895323766207350:24"],"kind":"Line","choices":["好的，我马上过来！","我现在有事，下次来找你！"]},
+      {"id":"-3067895323766207350:16","next":["-3067895323766207350:20"],"kind":"ClosePhone"},
+      {"id":"-3067895323766207350:20","next":[],"kind":"Scene","attribute":4},
+      {"id":"-3067895323766207350:24","next":[],"kind":"ClosePhone"}
     ]},
     {"key":"-3026086954639076038","entry":"-3026086954639076038:2","nodes":[
       {"id":"-3026086954639076038:2","next":["-3026086954639076038:4"],"kind":"Line","text":"{npc:21:nicknmae}看起来很失落。","speaker":21},
@@ -2161,6 +2349,24 @@
       {"id":"-2534903435167121390:48","next":["-2534903435167121390:52"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":1.0,"attribute":13}]},
       {"id":"-2534903435167121390:52","next":[],"kind":"Jump","target":"-7616536273624822564"},
       {"id":"-2534903435167121390:54","next":[],"kind":"Jump","target":"-8376764206581733674"}
+    ]},
+    {"key":"-2420692230763350555","entry":"-2420692230763350555:2","nodes":[
+      {"id":"-2420692230763350555:2","next":["-2420692230763350555:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"-2420692230763350555:4","next":["-2420692230763350555:8"],"kind":"OpenPhone","attribute":26,"messages":["{player:nickname}，有点事想和你聊聊。","最近你有时间吗？"]},
+      {"id":"-2420692230763350555:8","next":["-2420692230763350555:10"],"kind":"Line","text":"{npc:26:name}好像有点事情想和你聊，有时间的话就去咖啡厅找她吧。","speaker":0},
+      {"id":"-2420692230763350555:10","next":["-2420692230763350555:16","-2420692230763350555:24"],"kind":"Line","choices":["好的，我马上过来！","我现在有事，下次来找你！"]},
+      {"id":"-2420692230763350555:16","next":["-2420692230763350555:20"],"kind":"ClosePhone"},
+      {"id":"-2420692230763350555:20","next":[],"kind":"Scene","attribute":14},
+      {"id":"-2420692230763350555:24","next":[],"kind":"ClosePhone"}
+    ]},
+    {"key":"-2383423041889910919","entry":"-2383423041889910919:2","nodes":[
+      {"id":"-2383423041889910919:2","next":["-2383423041889910919:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"-2383423041889910919:4","next":["-2383423041889910919:8"],"kind":"OpenPhone","attribute":19,"messages":["{player:nickname}帮我带个饭吧…","最近还得加紧下训练，感觉自己还是追不上你们的水平。"]},
+      {"id":"-2383423041889910919:8","next":["-2383423041889910919:10"],"kind":"Line","text":"{npc:19:nickname}想要帮忙带饭，吃饭的时候去美食街顺便帮忙带份饭给他吧。","speaker":0},
+      {"id":"-2383423041889910919:10","next":["-2383423041889910919:16","-2383423041889910919:24"],"kind":"Line","choices":["应邀","算了"]},
+      {"id":"-2383423041889910919:16","next":["-2383423041889910919:20"],"kind":"ClosePhone"},
+      {"id":"-2383423041889910919:20","next":[],"kind":"Scene","attribute":2},
+      {"id":"-2383423041889910919:24","next":[],"kind":"ClosePhone"}
     ]},
     {"key":"-2295651638253731092","entry":"-2295651638253731092:2","nodes":[
       {"id":"-2295651638253731092:2","next":["-2295651638253731092:4"],"kind":"Line","text":"GUK的情况我们还在跟进当中。","speaker":12},
@@ -2414,6 +2620,24 @@
       {"id":"-1463900724141717406:102","next":["-1463900724141717406:104"],"kind":"Line","text":"……当然没有，怎么可能是平局呢？","speaker":21},
       {"id":"-1463900724141717406:104","next":["-1463900724141717406:30"],"kind":"AddSum","amount":40}
     ]},
+    {"key":"-1368602634813351858","entry":"-1368602634813351858:2","nodes":[
+      {"id":"-1368602634813351858:2","next":["-1368602634813351858:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"-1368602634813351858:4","next":["-1368602634813351858:8"],"kind":"OpenPhone","attribute":19,"messages":["最近状态不是很好……","心情也不是很好，能找你聊一聊吗？"]},
+      {"id":"-1368602634813351858:8","next":["-1368602634813351858:10"],"kind":"Line","text":"{npc:19:nickname}似乎有些烦恼，有时间的话去{base}找他吧。","speaker":0},
+      {"id":"-1368602634813351858:10","next":["-1368602634813351858:16","-1368602634813351858:24"],"kind":"Line","choices":["应邀","算了"]},
+      {"id":"-1368602634813351858:16","next":["-1368602634813351858:20"],"kind":"ClosePhone"},
+      {"id":"-1368602634813351858:20","next":[],"kind":"Scene","attribute":2},
+      {"id":"-1368602634813351858:24","next":[],"kind":"ClosePhone"}
+    ]},
+    {"key":"-1223679566662227470","entry":"-1223679566662227470:2","nodes":[
+      {"id":"-1223679566662227470:2","next":["-1223679566662227470:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"-1223679566662227470:4","next":["-1223679566662227470:8"],"kind":"OpenPhone","attribute":16,"messages":["喝酒吗，{npc:16:name}？","或许……还能聊一聊，稍微放松一下。"]},
+      {"id":"-1223679566662227470:8","next":["-1223679566662227470:10"],"kind":"Line","text":"{npc:16:name}似乎心事重重，有时间的话去{base}找他吧。","speaker":0},
+      {"id":"-1223679566662227470:10","next":["-1223679566662227470:16","-1223679566662227470:24"],"kind":"Line","choices":["好的，我马上过来！","我现在有事，下次来找你！"]},
+      {"id":"-1223679566662227470:16","next":["-1223679566662227470:20"],"kind":"ClosePhone"},
+      {"id":"-1223679566662227470:20","next":[],"kind":"Scene","attribute":2},
+      {"id":"-1223679566662227470:24","next":[],"kind":"ClosePhone"}
+    ]},
     {"key":"-1217017732919862183","entry":"-1217017732919862183:2","nodes":[
       {"id":"-1217017732919862183:2","next":["-1217017732919862183:4"],"kind":"Line","text":"有人发来私信，是否查看？","speaker":15},
       {"id":"-1217017732919862183:4","next":["-1217017732919862183:10"],"kind":"Line","choices":["是","否"]},
@@ -2497,6 +2721,15 @@
       {"id":"-1002747109619671546:94","next":["-1002747109619671546:96"],"kind":"Line","text":"哈哈，我个人也更喜欢努力的战队。","speaker":12},
       {"id":"-1002747109619671546:96","next":["-1002747109619671546:20"],"kind":"AddSum","amount":40}
     ]},
+    {"key":"-817773244305374489","entry":"-817773244305374489:2","nodes":[
+      {"id":"-817773244305374489:2","next":["-817773244305374489:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"-817773244305374489:4","next":["-817773244305374489:8"],"kind":"OpenPhone","attribute":21,"messages":["要不要一起去吃饭？","我请客。"]},
+      {"id":"-817773244305374489:8","next":["-817773244305374489:10"],"kind":"Line","text":"{npc:21:nickname}邀请和他共进晚餐，有时间的话，去{base}找他吧。","speaker":0},
+      {"id":"-817773244305374489:10","next":["-817773244305374489:16","-817773244305374489:24"],"kind":"Line","choices":["好的。我马上来！","不行，我今天又别的事情！下次找你！"]},
+      {"id":"-817773244305374489:16","next":["-817773244305374489:20"],"kind":"ClosePhone"},
+      {"id":"-817773244305374489:20","next":[],"kind":"Scene","attribute":2},
+      {"id":"-817773244305374489:24","next":[],"kind":"ClosePhone"}
+    ]},
     {"key":"-731734730460387666","entry":"-731734730460387666:2","nodes":[
       {"id":"-731734730460387666:2","next":["-731734730460387666:4"],"kind":"Line","text":"啊，{player:nickname}，之前不是说好要一起去吃饭吗？要不要今天去？","speaker":21},
       {"id":"-731734730460387666:4","next":["-731734730460387666:6"],"kind":"Line","text":"之前好像被约了要去美食街一起吃饭的，要答应他吗？","speaker":0},
@@ -2578,6 +2811,15 @@
       {"id":"-698151973721085532:174","next":["-698151973721085532:56"],"kind":"AddSum","amount":25},
       {"id":"-698151973721085532:178","next":["-698151973721085532:56"],"kind":"Line","text":"唉，你看不出来吗？","speaker":26},
       {"id":"-698151973721085532:180","next":[],"kind":"Line","text":"……","speaker":26}
+    ]},
+    {"key":"-622442617107724245","entry":"-622442617107724245:2","nodes":[
+      {"id":"-622442617107724245:2","next":["-622442617107724245:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"-622442617107724245:4","next":["-622442617107724245:8"],"kind":"OpenPhone","attribute":20,"messages":["最近想了很多事情，也做出了决定！","{player:nickname}，能跟你聊聊吗？"]},
+      {"id":"-622442617107724245:8","next":["-622442617107724245:10"],"kind":"Line","text":"{npc:20:nickname}好像对他职业生涯的未来做出了规划，有时间的话，去{base}找他聊聊吧。","speaker":0},
+      {"id":"-622442617107724245:10","next":["-622442617107724245:16","-622442617107724245:24"],"kind":"Line","choices":["好的。我马上来！","不行，我今天又别的事情！下次找你！"]},
+      {"id":"-622442617107724245:16","next":["-622442617107724245:20"],"kind":"ClosePhone"},
+      {"id":"-622442617107724245:20","next":[],"kind":"Scene","attribute":2},
+      {"id":"-622442617107724245:24","next":[],"kind":"ClosePhone"}
     ]},
     {"key":"-544364780895952615","entry":"-544364780895952615:2","nodes":[
       {"id":"-544364780895952615:2","next":["-544364780895952615:4"],"kind":"Line","text":"今天有没有时间一起多练一会？","speaker":20},
@@ -2921,6 +3163,30 @@
       {"id":"-87415449821021018:162","next":["-87415449821021018:50"],"kind":"AddSum","amount":40},
       {"id":"-87415449821021018:166","next":[],"kind":"Line","text":"……","speaker":20}
     ]},
+    {"key":"99065121144704825","entry":"99065121144704825:2","nodes":[
+      {"id":"99065121144704825:2","next":["99065121144704825:4"],"kind":"ChooseBranch","conditions":[{"kind":"Always"}]},
+      {"id":"99065121144704825:4","next":["99065121144704825:8"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationValue","amount":100.0,"attribute":12}]},
+      {"id":"99065121144704825:8","next":["99065121144704825:12","99065121144704825:14"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":10.0,"attribute":12}]},
+      {"id":"99065121144704825:12","next":[],"kind":"Jump","target":"-7939221671180089433"},
+      {"id":"99065121144704825:14","next":["99065121144704825:18","99065121144704825:20"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":9.0,"attribute":12}]},
+      {"id":"99065121144704825:18","next":[],"kind":"Jump","target":"-7939221671180089433"},
+      {"id":"99065121144704825:20","next":["99065121144704825:24","99065121144704825:26"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":8.0,"attribute":12}]},
+      {"id":"99065121144704825:24","next":[],"kind":"Jump","target":"-7939221671180089433"},
+      {"id":"99065121144704825:26","next":["99065121144704825:30","99065121144704825:32"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":7.0,"attribute":12}]},
+      {"id":"99065121144704825:30","next":[],"kind":"Jump","target":"-7939221671180089433"},
+      {"id":"99065121144704825:32","next":["99065121144704825:36","99065121144704825:38"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":6.0,"attribute":12}]},
+      {"id":"99065121144704825:36","next":[],"kind":"Jump","target":"-7939221671180089433"},
+      {"id":"99065121144704825:38","next":["99065121144704825:42","99065121144704825:44"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":5.0,"attribute":12}]},
+      {"id":"99065121144704825:42","next":[],"kind":"Jump","target":"-7939221671180089433"},
+      {"id":"99065121144704825:44","next":["99065121144704825:48","99065121144704825:50"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":4.0,"attribute":12}]},
+      {"id":"99065121144704825:48","next":[],"kind":"Jump","target":"-7939221671180089433"},
+      {"id":"99065121144704825:50","next":["99065121144704825:54","99065121144704825:56"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":3.0,"attribute":12}]},
+      {"id":"99065121144704825:54","next":[],"kind":"Jump","target":"-7939221671180089433"},
+      {"id":"99065121144704825:56","next":["99065121144704825:60","99065121144704825:62"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":2.0,"attribute":12}]},
+      {"id":"99065121144704825:60","next":[],"kind":"Jump","target":"-7939221671180089433"},
+      {"id":"99065121144704825:62","next":["99065121144704825:66"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":1.0,"attribute":12}]},
+      {"id":"99065121144704825:66","next":[],"kind":"Jump","target":"-7939221671180089433"}
+    ]},
     {"key":"105491684729263148","entry":"105491684729263148:2","nodes":[
       {"id":"105491684729263148:2","next":["105491684729263148:4"],"kind":"Line","text":"呼~","speaker":12},
       {"id":"105491684729263148:4","next":["105491684729263148:6"],"kind":"Line","text":"难得可以放松一会。","speaker":12},
@@ -3080,6 +3346,15 @@
       {"id":"336150943425111472:84","next":["336150943425111472:56"],"kind":"Line","text":"所以我决定帮他一把……","speaker":21},
       {"id":"336150943425111472:86","next":["336150943425111472:24"],"kind":"Line","text":"因为我最近要减肥……","speaker":21}
     ]},
+    {"key":"388378205396374030","entry":"388378205396374030:2","nodes":[
+      {"id":"388378205396374030:2","next":["388378205396374030:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"388378205396374030:4","next":["388378205396374030:8"],"kind":"OpenPhone","attribute":21,"messages":["{player:nickname}有时间吗？","嗯……是这样的。今天那些孩子和隔壁班打比赛了，要来和我聊聊吗？"]},
+      {"id":"388378205396374030:8","next":["388378205396374030:10"],"kind":"Line","text":"{npc:21:nickname}似乎颇有心事，有时间的话，去{base}找他吧。","speaker":0},
+      {"id":"388378205396374030:10","next":["388378205396374030:16","388378205396374030:24"],"kind":"Line","choices":["好的。我马上来！","不行，我今天又别的事情！下次找你！"]},
+      {"id":"388378205396374030:16","next":["388378205396374030:20"],"kind":"ClosePhone"},
+      {"id":"388378205396374030:20","next":[],"kind":"Scene","attribute":2},
+      {"id":"388378205396374030:24","next":[],"kind":"ClosePhone"}
+    ]},
     {"key":"500883807629831319","entry":"500883807629831319:2","nodes":[
       {"id":"500883807629831319:2","next":["500883807629831319:4"],"kind":"Line","text":"别老待在屋里，走，出去透透气去。","speaker":16},
       {"id":"500883807629831319:4","next":["500883807629831319:6"],"kind":"Line","text":"{npc:16:name}想要出去透透气，要跟着一起去吗？","speaker":0},
@@ -3142,6 +3417,28 @@
       {"id":"505859452581286332:20","next":["505859452581286332:22"],"kind":"Line","text":"陪我聊一会吧。","speaker":12},
       {"id":"505859452581286332:22","next":[],"kind":"Jump","target":"8099577952099109097"},
       {"id":"505859452581286332:24","next":[],"kind":"Line","text":"哦，那你先忙吧。","speaker":12}
+    ]},
+    {"key":"689151585017512253","entry":"689151585017512253:2","nodes":[
+      {"id":"689151585017512253:2","next":["689151585017512253:4"],"kind":"ChooseBranch","conditions":[{"kind":"Always"}]},
+      {"id":"689151585017512253:4","next":["689151585017512253:8"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationValue","amount":100.0,"attribute":19}]},
+      {"id":"689151585017512253:8","next":["689151585017512253:12","689151585017512253:14"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":9.0,"attribute":19}]},
+      {"id":"689151585017512253:12","next":[],"kind":"Jump","target":"-7193112644027685773"},
+      {"id":"689151585017512253:14","next":["689151585017512253:18","689151585017512253:20"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":8.0,"attribute":19}]},
+      {"id":"689151585017512253:18","next":[],"kind":"Jump","target":"-7573812071855279544"},
+      {"id":"689151585017512253:20","next":["689151585017512253:24","689151585017512253:26"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":7.0,"attribute":19}]},
+      {"id":"689151585017512253:24","next":[],"kind":"Jump","target":"-7193112644027685773"},
+      {"id":"689151585017512253:26","next":["689151585017512253:30","689151585017512253:32"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":6.0,"attribute":19}]},
+      {"id":"689151585017512253:30","next":[],"kind":"Jump","target":"6429852019585443496"},
+      {"id":"689151585017512253:32","next":["689151585017512253:36","689151585017512253:38"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":5.0,"attribute":19}]},
+      {"id":"689151585017512253:36","next":[],"kind":"Jump","target":"-1368602634813351858"},
+      {"id":"689151585017512253:38","next":["689151585017512253:42","689151585017512253:44"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":4.0,"attribute":19}]},
+      {"id":"689151585017512253:42","next":[],"kind":"Jump","target":"-7932665607556474147"},
+      {"id":"689151585017512253:44","next":["689151585017512253:48","689151585017512253:50"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":3.0,"attribute":19}]},
+      {"id":"689151585017512253:48","next":[],"kind":"Jump","target":"-7193112644027685773"},
+      {"id":"689151585017512253:50","next":["689151585017512253:54","689151585017512253:56"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":2.0,"attribute":19}]},
+      {"id":"689151585017512253:54","next":[],"kind":"Jump","target":"-7193112644027685773"},
+      {"id":"689151585017512253:56","next":["689151585017512253:60"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":1.0,"attribute":19}]},
+      {"id":"689151585017512253:60","next":[],"kind":"Jump","target":"-2383423041889910919"}
     ]},
     {"key":"757686555265886525","entry":"757686555265886525:2","nodes":[
       {"id":"757686555265886525:2","next":["757686555265886525:4"],"kind":"Line","text":"{player:nickname}你来了，呃教练的事……算了，要一起吃饭吗？","speaker":21},
@@ -3398,6 +3695,15 @@
       {"id":"1580441050308965453:108","next":["1580441050308965453:110"],"kind":"Line","text":"小份的怎么够我们两个吃，肯定要大份的。","speaker":17},
       {"id":"1580441050308965453:110","next":["1580441050308965453:22"],"kind":"AddSum","amount":25}
     ]},
+    {"key":"1652072455198549820","entry":"1652072455198549820:2","nodes":[
+      {"id":"1652072455198549820:2","next":["1652072455198549820:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"1652072455198549820:4","next":["1652072455198549820:8"],"kind":"OpenPhone","attribute":18,"messages":["最近有时间吗？","一起吃个饭呗~我请客！"]},
+      {"id":"1652072455198549820:8","next":["1652072455198549820:10"],"kind":"Line","text":"{npc:18:nickname}似乎想请你吃饭，有时间的话，去网吧找他吧。","speaker":0},
+      {"id":"1652072455198549820:10","next":["1652072455198549820:16","1652072455198549820:24"],"kind":"Line","choices":["应邀","算了"]},
+      {"id":"1652072455198549820:16","next":["1652072455198549820:20"],"kind":"ClosePhone"},
+      {"id":"1652072455198549820:20","next":[],"kind":"Scene","attribute":6},
+      {"id":"1652072455198549820:24","next":[],"kind":"ClosePhone"}
+    ]},
     {"key":"1726870695755905893","entry":"1726870695755905893:2","nodes":[
       {"id":"1726870695755905893:2","next":["1726870695755905893:4"],"kind":"Line","text":"{player:nickname}之前不是说好要一起吃饭吗？一起去吗？","speaker":21},
       {"id":"1726870695755905893:4","next":["1726870695755905893:6"],"kind":"Line","text":"要和{npc:21:nickname}一起去吃饭吗？","speaker":0},
@@ -3510,6 +3816,37 @@
       {"id":"1856778871196070498:134","next":["1856778871196070498:56"],"kind":"AddSum","amount":25},
       {"id":"1856778871196070498:138","next":[],"kind":"Line","text":"也……不是什么重要的事情，你先忙。","speaker":18}
     ]},
+    {"key":"1889794550892208948","entry":"1889794550892208948:2","nodes":[
+      {"id":"1889794550892208948:2","next":["1889794550892208948:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"1889794550892208948:4","next":["1889794550892208948:8"],"kind":"OpenPhone","attribute":13,"messages":["{player:nickname}！","你还记得之前我跟你说过的那个孩子的事情吗？","后来他们家长来了……","唉，事情稍微有些复杂……","要不等你来了之后再说吧，正好还可以问问你的意见。"]},
+      {"id":"1889794550892208948:8","next":["1889794550892208948:10"],"kind":"Line","text":"{npc:13:name}看来对这件事情很犯愁，有时间的话，去网吧找他了解一下情况吧。","speaker":0},
+      {"id":"1889794550892208948:10","next":["1889794550892208948:16","1889794550892208948:24"],"kind":"Line","choices":["好的，我马上过来！","我现在有事，下次来找你！"]},
+      {"id":"1889794550892208948:16","next":["1889794550892208948:20"],"kind":"ClosePhone"},
+      {"id":"1889794550892208948:20","next":[],"kind":"Scene","attribute":6},
+      {"id":"1889794550892208948:24","next":[],"kind":"ClosePhone"}
+    ]},
+    {"key":"2149122845736477201","entry":"2149122845736477201:2","nodes":[
+      {"id":"2149122845736477201:2","next":["2149122845736477201:4"],"kind":"ChooseBranch","conditions":[{"kind":"Always"}]},
+      {"id":"2149122845736477201:4","next":["2149122845736477201:8"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationValue","amount":100.0,"attribute":26}]},
+      {"id":"2149122845736477201:8","next":["2149122845736477201:12","2149122845736477201:14"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":9.0,"attribute":26}]},
+      {"id":"2149122845736477201:12","next":[],"kind":"Jump","target":"4748871105239131385"},
+      {"id":"2149122845736477201:14","next":["2149122845736477201:18","2149122845736477201:20"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":8.0,"attribute":26}]},
+      {"id":"2149122845736477201:18","next":[],"kind":"Jump","target":"-2420692230763350555"},
+      {"id":"2149122845736477201:20","next":["2149122845736477201:24","2149122845736477201:26"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":7.0,"attribute":26}]},
+      {"id":"2149122845736477201:24","next":[],"kind":"Jump","target":"4910910411428647097"},
+      {"id":"2149122845736477201:26","next":["2149122845736477201:30","2149122845736477201:32"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":6.0,"attribute":26}]},
+      {"id":"2149122845736477201:30","next":[],"kind":"Jump","target":"-2420692230763350555"},
+      {"id":"2149122845736477201:32","next":["2149122845736477201:36","2149122845736477201:38"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":5.0,"attribute":26}]},
+      {"id":"2149122845736477201:36","next":[],"kind":"Jump","target":"-3635119430835738659"},
+      {"id":"2149122845736477201:38","next":["2149122845736477201:42","2149122845736477201:44"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":4.0,"attribute":26}]},
+      {"id":"2149122845736477201:42","next":[],"kind":"Jump","target":"-9215520080746658038"},
+      {"id":"2149122845736477201:44","next":["2149122845736477201:48","2149122845736477201:50"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":3.0,"attribute":26}]},
+      {"id":"2149122845736477201:48","next":[],"kind":"Jump","target":"-3202181199835148257"},
+      {"id":"2149122845736477201:50","next":["2149122845736477201:54","2149122845736477201:56"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":2.0,"attribute":26}]},
+      {"id":"2149122845736477201:54","next":[],"kind":"Jump","target":"-2420692230763350555"},
+      {"id":"2149122845736477201:56","next":["2149122845736477201:60"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":1.0,"attribute":26}]},
+      {"id":"2149122845736477201:60","next":[],"kind":"Jump","target":"-2420692230763350555"}
+    ]},
     {"key":"2219270582529320630","entry":"2219270582529320630:2","nodes":[
       {"id":"2219270582529320630:2","next":["2219270582529320630:4"],"kind":"Line","text":"啊，是{player:nickname}！今天有好好在练习嘛？","speaker":22},
       {"id":"2219270582529320630:4","next":["2219270582529320630:6"],"kind":"Line","text":"总感觉最近比赛状态很不顺啊，是不是又在偷懒了？要好好练习啊！","speaker":22},
@@ -3574,6 +3911,15 @@
       {"id":"2239315763280064543:148","next":["2239315763280064543:150"],"kind":"Line","text":"感觉对{npc:15:name}的了解更进一步了。","speaker":0},
       {"id":"2239315763280064543:150","next":["2239315763280064543:152"],"kind":"Line","text":"休息时间过了，已经晚上了，回到{base}吧。","speaker":0},
       {"id":"2239315763280064543:152","next":[],"kind":"AdvanceTime"}
+    ]},
+    {"key":"2423259343049294221","entry":"2423259343049294221:2","nodes":[
+      {"id":"2423259343049294221:2","next":["2423259343049294221:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"2423259343049294221:4","next":["2423259343049294221:8"],"kind":"OpenPhone","attribute":16,"messages":["有时间吗？","请你吃烧烤，有时间就来找我吧。"]},
+      {"id":"2423259343049294221:8","next":["2423259343049294221:10"],"kind":"Line","text":"被{npc:16:name}请吃饭了，有时间的话就去{base}找他吧。","speaker":0},
+      {"id":"2423259343049294221:10","next":["2423259343049294221:16","2423259343049294221:24"],"kind":"Line","choices":["好的，我马上过来！","我现在有事，下次来找你！"]},
+      {"id":"2423259343049294221:16","next":["2423259343049294221:20"],"kind":"ClosePhone"},
+      {"id":"2423259343049294221:20","next":[],"kind":"Scene","attribute":2},
+      {"id":"2423259343049294221:24","next":[],"kind":"ClosePhone"}
     ]},
     {"key":"2463401374175658938","entry":"2463401374175658938:2","nodes":[
       {"id":"2463401374175658938:2","next":["2463401374175658938:4"],"kind":"Line","text":"啊……不知不觉已经练这么长时间了，休息一会吧。","speaker":19},
@@ -3658,6 +4004,15 @@
       {"id":"2651532323469310601:52","next":[],"kind":"Jump","target":"4355797946629543515"},
       {"id":"2651532323469310601:54","next":[],"kind":"Jump","target":"8505856701169995408"}
     ]},
+    {"key":"2680490351034229766","entry":"2680490351034229766:2","nodes":[
+      {"id":"2680490351034229766:2","next":["2680490351034229766:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"2680490351034229766:4","next":["2680490351034229766:8"],"kind":"OpenPhone","attribute":18,"messages":["{player:nickname}我又没钱了……","唉，可能需要你的帮助。"]},
+      {"id":"2680490351034229766:8","next":["2680490351034229766:10"],"kind":"Line","text":"{npc:18:nickname}似乎因为经济问题又进入了窘境，有时间的话去电玩城找他吧。","speaker":0},
+      {"id":"2680490351034229766:10","next":["2680490351034229766:16","2680490351034229766:24"],"kind":"Line","choices":["应邀","算了"]},
+      {"id":"2680490351034229766:16","next":["2680490351034229766:20"],"kind":"ClosePhone"},
+      {"id":"2680490351034229766:20","next":[],"kind":"Scene","attribute":6},
+      {"id":"2680490351034229766:24","next":[],"kind":"ClosePhone"}
+    ]},
     {"key":"2695360421677353597","entry":"2695360421677353597:2","nodes":[
       {"id":"2695360421677353597:2","next":["2695360421677353597:4"],"kind":"Line","text":"{npc:20:nickname}特地站在门口，好像在等人。","speaker":0},
       {"id":"2695360421677353597:4","next":["2695360421677353597:6"],"kind":"Line","text":"哎。{player:nickname}，一会要一起去吃饭吗？","speaker":20},
@@ -3705,6 +4060,28 @@
       {"id":"2695360421677353597:114","next":["2695360421677353597:78"],"kind":"Line","text":"应该……不会吧，又不是一直都要这么吃下去，等身体差不多好了我再改回来嘛。","speaker":20},
       {"id":"2695360421677353597:116","next":[],"kind":"Line","text":"哦这样，那改天好了，我今天先自己去。","speaker":20}
     ]},
+    {"key":"2843204211561951767","entry":"2843204211561951767:2","nodes":[
+      {"id":"2843204211561951767:2","next":["2843204211561951767:4"],"kind":"ChooseBranch","conditions":[{"kind":"Always"}]},
+      {"id":"2843204211561951767:4","next":["2843204211561951767:8"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationValue","amount":100.0,"attribute":21}]},
+      {"id":"2843204211561951767:8","next":["2843204211561951767:12","2843204211561951767:14"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":9.0,"attribute":21}]},
+      {"id":"2843204211561951767:12","next":[],"kind":"Jump","target":"-817773244305374489"},
+      {"id":"2843204211561951767:14","next":["2843204211561951767:18","2843204211561951767:20"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":8.0,"attribute":21}]},
+      {"id":"2843204211561951767:18","next":[],"kind":"Jump","target":"388378205396374030"},
+      {"id":"2843204211561951767:20","next":["2843204211561951767:24","2843204211561951767:26"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":7.0,"attribute":21}]},
+      {"id":"2843204211561951767:24","next":[],"kind":"Jump","target":"-7634054635661763428"},
+      {"id":"2843204211561951767:26","next":["2843204211561951767:30","2843204211561951767:32"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":6.0,"attribute":21}]},
+      {"id":"2843204211561951767:30","next":[],"kind":"Jump","target":"-6853043957913000682"},
+      {"id":"2843204211561951767:32","next":["2843204211561951767:36","2843204211561951767:38"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":5.0,"attribute":21}]},
+      {"id":"2843204211561951767:36","next":[],"kind":"Jump","target":"6898356553075051543"},
+      {"id":"2843204211561951767:38","next":["2843204211561951767:42","2843204211561951767:44"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":4.0,"attribute":21}]},
+      {"id":"2843204211561951767:42","next":[],"kind":"Jump","target":"-6501069020435835418"},
+      {"id":"2843204211561951767:44","next":["2843204211561951767:48","2843204211561951767:50"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":3.0,"attribute":21}]},
+      {"id":"2843204211561951767:48","next":[],"kind":"Jump","target":"3609692487397330381"},
+      {"id":"2843204211561951767:50","next":["2843204211561951767:54","2843204211561951767:56"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":2.0,"attribute":21}]},
+      {"id":"2843204211561951767:54","next":[],"kind":"Jump","target":"7000463819596450039"},
+      {"id":"2843204211561951767:56","next":["2843204211561951767:60"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":1.0,"attribute":21}]},
+      {"id":"2843204211561951767:60","next":[],"kind":"Jump","target":"-9215233438009448599"}
+    ]},
     {"key":"2870486209719929015","entry":"2870486209719929015:2","nodes":[
       {"id":"2870486209719929015:2","next":["2870486209719929015:4"],"kind":"Line","text":"恩~还想再多练习一下。","speaker":17},
       {"id":"2870486209719929015:4","next":["2870486209719929015:6"],"kind":"Line","text":"{player:nickname},陪我再训练一会怎么样？","speaker":17},
@@ -3716,6 +4093,20 @@
       {"id":"2870486209719929015:20","next":["2870486209719929015:22"],"kind":"Line","text":"我们来打一场训练赛！","speaker":17},
       {"id":"2870486209719929015:22","next":[],"kind":"Jump","target":"-2029947267080920714"},
       {"id":"2870486209719929015:24","next":[],"kind":"Line","text":"恩，如果想训练了就找我啊。","speaker":17}
+    ]},
+    {"key":"2935440888213169412","entry":"2935440888213169412:2","nodes":[
+      {"id":"2935440888213169412:2","next":["2935440888213169412:4"],"kind":"ChooseBranch","conditions":[{"kind":"Always"}]},
+      {"id":"2935440888213169412:4","next":["2935440888213169412:8"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationValue","amount":100.0,"attribute":22}]},
+      {"id":"2935440888213169412:8","next":["2935440888213169412:12","2935440888213169412:14"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":5.0,"attribute":22}]},
+      {"id":"2935440888213169412:12","next":[],"kind":"Jump","target":"-3829473583413374918"},
+      {"id":"2935440888213169412:14","next":["2935440888213169412:18","2935440888213169412:20"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":4.0,"attribute":22}]},
+      {"id":"2935440888213169412:18","next":[],"kind":"Jump","target":"3797178761220236157"},
+      {"id":"2935440888213169412:20","next":["2935440888213169412:24","2935440888213169412:26"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":3.0,"attribute":22}]},
+      {"id":"2935440888213169412:24","next":[],"kind":"Jump","target":"-3067895323766207350"},
+      {"id":"2935440888213169412:26","next":["2935440888213169412:30","2935440888213169412:32"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":2.0,"attribute":22}]},
+      {"id":"2935440888213169412:30","next":[],"kind":"Jump","target":"-3067895323766207350"},
+      {"id":"2935440888213169412:32","next":["2935440888213169412:36"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":1.0,"attribute":22}]},
+      {"id":"2935440888213169412:36","next":[],"kind":"Jump","target":"-3067895323766207350"}
     ]},
     {"key":"3447239736834327435","entry":"3447239736834327435:2","nodes":[
       {"id":"3447239736834327435:2","next":["3447239736834327435:4"],"kind":"Line","text":"这里的咖啡厅人一直很多，尤其今天显得格外拥挤。","speaker":0},
@@ -3807,6 +4198,24 @@
       {"id":"3461813489483674946:33","next":["3461813489483674946:35"],"kind":"Line","text":"那我们快走吧，其实我有点事想……咨询一下。","speaker":17},
       {"id":"3461813489483674946:35","next":[],"kind":"Jump","target":"-7930229614214300269"},
       {"id":"3461813489483674946:37","next":[],"kind":"Line","text":"恩……","speaker":17}
+    ]},
+    {"key":"3609692487397330381","entry":"3609692487397330381:2","nodes":[
+      {"id":"3609692487397330381:2","next":["3609692487397330381:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"3609692487397330381:4","next":["3609692487397330381:8"],"kind":"OpenPhone","attribute":21,"messages":["最近有时间吗？","要不要一起去吃饭？","听说美食街又有一家店推出了大胃王套餐！"]},
+      {"id":"3609692487397330381:8","next":["3609692487397330381:10"],"kind":"Line","text":"{npc:21:nickname}邀请你和他共进晚餐，有时间的话，去{base}找他吧。","speaker":0},
+      {"id":"3609692487397330381:10","next":["3609692487397330381:16","3609692487397330381:24"],"kind":"Line","choices":["好的。我马上来！","不行，我今天又别的事情！下次找你！"]},
+      {"id":"3609692487397330381:16","next":["3609692487397330381:20"],"kind":"ClosePhone"},
+      {"id":"3609692487397330381:20","next":[],"kind":"Scene","attribute":2},
+      {"id":"3609692487397330381:24","next":[],"kind":"ClosePhone"}
+    ]},
+    {"key":"3797178761220236157","entry":"3797178761220236157:2","nodes":[
+      {"id":"3797178761220236157:2","next":["3797178761220236157:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"3797178761220236157:4","next":["3797178761220236157:8"],"kind":"OpenPhone","attribute":22,"messages":["你好啊{player:nickname}！","那个……最近有些事情很困扰。","诶——不知道能跟你倾诉一下吗？"]},
+      {"id":"3797178761220236157:8","next":["3797178761220236157:10"],"kind":"Line","text":"{npc:22:name}似乎有什么心事，有时间的话就去城市赛场找她吧。","speaker":0},
+      {"id":"3797178761220236157:10","next":["3797178761220236157:16","3797178761220236157:24"],"kind":"Line","choices":["好的，我马上过来！","我现在有事，下次来找你！"]},
+      {"id":"3797178761220236157:16","next":["3797178761220236157:20"],"kind":"ClosePhone"},
+      {"id":"3797178761220236157:20","next":[],"kind":"Scene","attribute":4},
+      {"id":"3797178761220236157:24","next":[],"kind":"ClosePhone"}
     ]},
     {"key":"3842047347300011080","entry":"3842047347300011080:2","nodes":[
       {"id":"3842047347300011080:2","next":["3842047347300011080:4"],"kind":"Line","text":"{player:nickname}来了？","speaker":13},
@@ -3900,12 +4309,30 @@
       {"id":"4001631605191399317:70","next":[],"kind":"Jump","target":"4801211861538376846"},
       {"id":"4001631605191399317:72","next":[],"kind":"Jump","target":"1816674353785130454"}
     ]},
+    {"key":"4178392683164345003","entry":"4178392683164345003:2","nodes":[
+      {"id":"4178392683164345003:2","next":["4178392683164345003:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"4178392683164345003:4","next":["4178392683164345003:8"],"kind":"OpenPhone","attribute":16,"messages":["心情不好。","来喝酒吧，尽快。"]},
+      {"id":"4178392683164345003:8","next":["4178392683164345003:10"],"kind":"Line","text":"{npc:16:name}心情不是很好，有时间的话就去{base}找他吧。","speaker":0},
+      {"id":"4178392683164345003:10","next":["4178392683164345003:16","4178392683164345003:24"],"kind":"Line","choices":["好的，我马上过来！","我现在有事，下次来找你！"]},
+      {"id":"4178392683164345003:16","next":["4178392683164345003:20"],"kind":"ClosePhone"},
+      {"id":"4178392683164345003:20","next":[],"kind":"Scene","attribute":2},
+      {"id":"4178392683164345003:24","next":[],"kind":"ClosePhone"}
+    ]},
     {"key":"4254558054554847884","entry":"4254558054554847884:2","nodes":[
       {"id":"4254558054554847884:2","next":["4254558054554847884:4"],"kind":"Line","text":"{player:nickname}……现在有空聊会吗？","speaker":21},
       {"id":"4254558054554847884:4","next":["4254558054554847884:10","4254558054554847884:14"],"kind":"Line","choices":["聊一会吧。","还有点别的事情。"]},
       {"id":"4254558054554847884:10","next":["4254558054554847884:12"],"kind":"Line","text":"{npc:21:nickname}看起来心情不错。","speaker":0},
       {"id":"4254558054554847884:12","next":[],"kind":"Jump","target":"6433439698335448342"},
       {"id":"4254558054554847884:14","next":[],"kind":"Line","text":"嗯……那我再等一会，你先忙。","speaker":21}
+    ]},
+    {"key":"4276608846485470169","entry":"4276608846485470169:2","nodes":[
+      {"id":"4276608846485470169:2","next":["4276608846485470169:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"4276608846485470169:4","next":["4276608846485470169:8"],"kind":"OpenPhone","attribute":20,"messages":["{player:nickname}，我感觉最近状态挺不错的！","有时间来把SOLO不？"]},
+      {"id":"4276608846485470169:8","next":["4276608846485470169:10"],"kind":"Line","text":"{npc:20:nickname}似乎找回了手感，有时间的话，去{base}找他SOLO吧。","speaker":0},
+      {"id":"4276608846485470169:10","next":["4276608846485470169:16","4276608846485470169:24"],"kind":"Line","choices":["好的。我马上来！","不行，我今天又别的事情！下次找你！"]},
+      {"id":"4276608846485470169:16","next":["4276608846485470169:20"],"kind":"ClosePhone"},
+      {"id":"4276608846485470169:20","next":[],"kind":"Scene","attribute":2},
+      {"id":"4276608846485470169:24","next":[],"kind":"ClosePhone"}
     ]},
     {"key":"4355797946629543515","entry":"4355797946629543515:2","nodes":[
       {"id":"4355797946629543515:2","next":["4355797946629543515:4"],"kind":"Line","text":"{player:nickname}队长你来啦~！","speaker":18},
@@ -4113,6 +4540,15 @@
       {"id":"4740433444427877664:84","next":["4740433444427877664:86"],"kind":"Line","text":"恩，如何解决是问题的难点。","speaker":12},
       {"id":"4740433444427877664:86","next":["4740433444427877664:16"],"kind":"AddSum","amount":40}
     ]},
+    {"key":"4748871105239131385","entry":"4748871105239131385:2","nodes":[
+      {"id":"4748871105239131385:2","next":["4748871105239131385:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"4748871105239131385:4","next":["4748871105239131385:8"],"kind":"OpenPhone","attribute":26,"messages":["事情终于告一段落了…","{player:nickname}，有时间的话，能见一面吗？"]},
+      {"id":"4748871105239131385:8","next":["4748871105239131385:10"],"kind":"Line","text":"{npc:26:name}想要见面，有时间的话，去咖啡厅找她吧。","speaker":0},
+      {"id":"4748871105239131385:10","next":["4748871105239131385:16","4748871105239131385:24"],"kind":"Line","choices":["好的，我马上过来！","我现在有事，下次来找你！"]},
+      {"id":"4748871105239131385:16","next":["4748871105239131385:20"],"kind":"ClosePhone"},
+      {"id":"4748871105239131385:20","next":[],"kind":"Scene","attribute":14},
+      {"id":"4748871105239131385:24","next":[],"kind":"ClosePhone"}
+    ]},
     {"key":"4778304241099075742","entry":"4778304241099075742:2","nodes":[
       {"id":"4778304241099075742:2","next":["4778304241099075742:4"],"kind":"Line","text":"前段时间太忙。","speaker":12},
       {"id":"4778304241099075742:4","next":["4778304241099075742:6"],"kind":"Line","text":"有段时间没来场馆了。","speaker":12},
@@ -4198,6 +4634,24 @@
       {"id":"4801211861538376846:140","next":["4801211861538376846:48"],"kind":"Line","text":"呃。是啊……","speaker":20},
       {"id":"4801211861538376846:142","next":[],"kind":"Line","text":"看你的样子，好像不是很顺利……不过，继续努力吧。","speaker":20}
     ]},
+    {"key":"4910910411428647097","entry":"4910910411428647097:2","nodes":[
+      {"id":"4910910411428647097:2","next":["4910910411428647097:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"4910910411428647097:4","next":["4910910411428647097:8"],"kind":"OpenPhone","attribute":26,"messages":["{player:nickname}……","我好像有麻烦了。"]},
+      {"id":"4910910411428647097:8","next":["4910910411428647097:10"],"kind":"Line","text":"{npc:26:name}好像遭遇到了什么事，有时间的话，去咖啡厅找她吧。","speaker":0},
+      {"id":"4910910411428647097:10","next":["4910910411428647097:16","4910910411428647097:24"],"kind":"Line","choices":["好的，我马上过来！","我现在有事，下次来找你！"]},
+      {"id":"4910910411428647097:16","next":["4910910411428647097:20"],"kind":"ClosePhone"},
+      {"id":"4910910411428647097:20","next":[],"kind":"Scene","attribute":14},
+      {"id":"4910910411428647097:24","next":[],"kind":"ClosePhone"}
+    ]},
+    {"key":"4938139644344031935","entry":"4938139644344031935:2","nodes":[
+      {"id":"4938139644344031935:2","next":["4938139644344031935:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"4938139644344031935:4","next":["4938139644344031935:8"],"kind":"OpenPhone","attribute":18,"messages":["{player:nickname}，我有点事情想和你聊聊。","有时间吗？"]},
+      {"id":"4938139644344031935:8","next":["4938139644344031935:10"],"kind":"Line","text":"{npc:18:nickname}好像有什么心事，有时间的话，去网吧找他吧。","speaker":0},
+      {"id":"4938139644344031935:10","next":["4938139644344031935:16","4938139644344031935:24"],"kind":"Line","choices":["应邀","算了"]},
+      {"id":"4938139644344031935:16","next":["4938139644344031935:20"],"kind":"ClosePhone"},
+      {"id":"4938139644344031935:20","next":[],"kind":"Scene","attribute":6},
+      {"id":"4938139644344031935:24","next":[],"kind":"ClosePhone"}
+    ]},
     {"key":"4944110756755004918","entry":"4944110756755004918:2","nodes":[
       {"id":"4944110756755004918:2","next":["4944110756755004918:4"],"kind":"Line","text":"哦，{player:nickname}啊。","speaker":12},
       {"id":"4944110756755004918:4","next":["4944110756755004918:6"],"kind":"Line","text":"今天不怎么忙吗？","speaker":12},
@@ -4229,6 +4683,22 @@
     ]},
     {"key":"4997332922330874278","entry":"","nodes":[
 
+    ]},
+    {"key":"5006705744744838627","entry":"5006705744744838627:2","nodes":[
+      {"id":"5006705744744838627:2","next":["5006705744744838627:4"],"kind":"ChooseBranch","conditions":[{"kind":"Always"}]},
+      {"id":"5006705744744838627:4","next":["5006705744744838627:8"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationValue","amount":100.0,"attribute":18}]},
+      {"id":"5006705744744838627:8","next":["5006705744744838627:12","5006705744744838627:14"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":6.0,"attribute":18}]},
+      {"id":"5006705744744838627:12","next":[],"kind":"Jump","target":"2680490351034229766"},
+      {"id":"5006705744744838627:14","next":["5006705744744838627:18","5006705744744838627:20"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":5.0,"attribute":18}]},
+      {"id":"5006705744744838627:18","next":[],"kind":"Jump","target":"-8788310088911365588"},
+      {"id":"5006705744744838627:20","next":["5006705744744838627:24","5006705744744838627:26"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":4.0,"attribute":18}]},
+      {"id":"5006705744744838627:24","next":[],"kind":"Jump","target":"4938139644344031935"},
+      {"id":"5006705744744838627:26","next":["5006705744744838627:30","5006705744744838627:32"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":3.0,"attribute":18}]},
+      {"id":"5006705744744838627:30","next":[],"kind":"Jump","target":"7740757661541151859"},
+      {"id":"5006705744744838627:32","next":["5006705744744838627:36","5006705744744838627:38"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":2.0,"attribute":18}]},
+      {"id":"5006705744744838627:36","next":[],"kind":"Jump","target":"1652072455198549820"},
+      {"id":"5006705744744838627:38","next":["5006705744744838627:42"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":1.0,"attribute":18}]},
+      {"id":"5006705744744838627:42","next":[],"kind":"Jump","target":"-4042170907376775065"}
     ]},
     {"key":"5115108249500877046","entry":"5115108249500877046:2","nodes":[
       {"id":"5115108249500877046:2","next":["5115108249500877046:10","5115108249500877046:12","5115108249500877046:14"],"kind":"ChooseBranch","conditions":[{"invert":true,"kind":"RelationLevel","amount":1.0,"attribute":12},{"invert":false,"kind":"RelationLevel","amount":10.0,"attribute":12},{"kind":"Always"}]},
@@ -4423,6 +4893,28 @@
       {"id":"5547087401785626090:6","next":["5547087401785626090:12"],"kind":"Line","choices":["你没事吧？","还是不要理他。"]},
       {"id":"5547087401785626090:12","next":[],"kind":"Jump","target":"-3026086954639076038"}
     ]},
+    {"key":"5588664722810880792","entry":"5588664722810880792:2","nodes":[
+      {"id":"5588664722810880792:2","next":["5588664722810880792:4"],"kind":"ChooseBranch","conditions":[{"kind":"Always"}]},
+      {"id":"5588664722810880792:4","next":["5588664722810880792:8"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationValue","amount":100.0,"attribute":20}]},
+      {"id":"5588664722810880792:8","next":["5588664722810880792:12","5588664722810880792:14"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":9.0,"attribute":20}]},
+      {"id":"5588664722810880792:12","next":[],"kind":"Jump","target":"-622442617107724245"},
+      {"id":"5588664722810880792:14","next":["5588664722810880792:18","5588664722810880792:20"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":8.0,"attribute":20}]},
+      {"id":"5588664722810880792:18","next":[],"kind":"Jump","target":"-9143595350090646586"},
+      {"id":"5588664722810880792:20","next":["5588664722810880792:24","5588664722810880792:26"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":7.0,"attribute":20}]},
+      {"id":"5588664722810880792:24","next":[],"kind":"Jump","target":"-9143595350090646586"},
+      {"id":"5588664722810880792:26","next":["5588664722810880792:30","5588664722810880792:32"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":6.0,"attribute":20}]},
+      {"id":"5588664722810880792:30","next":[],"kind":"Jump","target":"-9143595350090646586"},
+      {"id":"5588664722810880792:32","next":["5588664722810880792:36","5588664722810880792:38"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":5.0,"attribute":20}]},
+      {"id":"5588664722810880792:36","next":[],"kind":"Jump","target":"-9143595350090646586"},
+      {"id":"5588664722810880792:38","next":["5588664722810880792:42","5588664722810880792:44"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":4.0,"attribute":20}]},
+      {"id":"5588664722810880792:42","next":[],"kind":"Jump","target":"4276608846485470169"},
+      {"id":"5588664722810880792:44","next":["5588664722810880792:48","5588664722810880792:50"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":3.0,"attribute":20}]},
+      {"id":"5588664722810880792:48","next":[],"kind":"Jump","target":"-9143595350090646586"},
+      {"id":"5588664722810880792:50","next":["5588664722810880792:54","5588664722810880792:56"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":2.0,"attribute":20}]},
+      {"id":"5588664722810880792:54","next":[],"kind":"Jump","target":"-9143595350090646586"},
+      {"id":"5588664722810880792:56","next":["5588664722810880792:60"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":1.0,"attribute":20}]},
+      {"id":"5588664722810880792:60","next":[],"kind":"Jump","target":"-9143595350090646586"}
+    ]},
     {"key":"5725567203379646486","entry":"5725567203379646486:2","nodes":[
       {"id":"5725567203379646486:2","next":["5725567203379646486:4"],"kind":"Line","text":"{npc:19:nickname}出神地看着电脑屏幕，并没有在训练。","speaker":0},
       {"id":"5725567203379646486:4","next":["5725567203379646486:6"],"kind":"Line","text":"这新闻，还真是不得了……","speaker":19},
@@ -4483,6 +4975,15 @@
       {"id":"5725567203379646486:150","next":["5725567203379646486:36"],"kind":"AddSum","amount":40},
       {"id":"5725567203379646486:154","next":["5725567203379646486:156"],"kind":"Line","text":"哈哈，我也得休息休息啊……不说了，你忙吧。","speaker":19},
       {"id":"5725567203379646486:156","next":[],"kind":"Line","text":"说完{npc:19:nickname}就又浏览起新闻来。","speaker":0}
+    ]},
+    {"key":"5789924232185056156","entry":"5789924232185056156:2","nodes":[
+      {"id":"5789924232185056156:2","next":["5789924232185056156:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"5789924232185056156:4","next":["5789924232185056156:8"],"kind":"OpenPhone","attribute":13,"messages":["{player:nickname}啊，我这边有点东西要搬。","不知道你那边有时间吗？过来帮下忙？"]},
+      {"id":"5789924232185056156:8","next":["5789924232185056156:10"],"kind":"Line","text":"{npc:13:name}有事情想拜托帮忙，有时间的话，去网吧找他吧。","speaker":0},
+      {"id":"5789924232185056156:10","next":["5789924232185056156:16","5789924232185056156:24"],"kind":"Line","choices":["好的，我马上过来！","我现在有事，下次来找你！"]},
+      {"id":"5789924232185056156:16","next":["5789924232185056156:20"],"kind":"ClosePhone"},
+      {"id":"5789924232185056156:20","next":[],"kind":"Scene","attribute":6},
+      {"id":"5789924232185056156:24","next":[],"kind":"ClosePhone"}
     ]},
     {"key":"5898718030791630009","entry":"5898718030791630009:2","nodes":[
       {"id":"5898718030791630009:2","next":["5898718030791630009:4"],"kind":"Line","text":"嘿，{player:nickname}。","speaker":17},
@@ -4728,6 +5229,39 @@
       {"id":"6140942725300115345:22","next":[],"kind":"Jump","target":"-1002747109619671546"},
       {"id":"6140942725300115345:24","next":[],"kind":"Line","text":"哦，那你先忙吧。","speaker":12}
     ]},
+    {"key":"6243111185191689085","entry":"6243111185191689085:2","nodes":[
+      {"id":"6243111185191689085:2","next":["6243111185191689085:4"],"kind":"ChooseBranch","conditions":[{"kind":"Always"}]},
+      {"id":"6243111185191689085:4","next":["6243111185191689085:8"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationValue","amount":100.0,"attribute":17}]},
+      {"id":"6243111185191689085:8","next":["6243111185191689085:12","6243111185191689085:14"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":10.0,"attribute":17}]},
+      {"id":"6243111185191689085:12","next":[],"kind":"Jump","target":"9150191458612758671"},
+      {"id":"6243111185191689085:14","next":["6243111185191689085:18","6243111185191689085:20"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":9.0,"attribute":17}]},
+      {"id":"6243111185191689085:18","next":[],"kind":"Jump","target":"9150191458612758671"},
+      {"id":"6243111185191689085:20","next":["6243111185191689085:24","6243111185191689085:26"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":8.0,"attribute":17}]},
+      {"id":"6243111185191689085:24","next":[],"kind":"Jump","target":"9150191458612758671"},
+      {"id":"6243111185191689085:26","next":["6243111185191689085:30","6243111185191689085:32"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":7.0,"attribute":17}]},
+      {"id":"6243111185191689085:30","next":[],"kind":"Jump","target":"9150191458612758671"},
+      {"id":"6243111185191689085:32","next":["6243111185191689085:36","6243111185191689085:38"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":6.0,"attribute":17}]},
+      {"id":"6243111185191689085:36","next":[],"kind":"Jump","target":"9150191458612758671"},
+      {"id":"6243111185191689085:38","next":["6243111185191689085:42","6243111185191689085:44"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":5.0,"attribute":17}]},
+      {"id":"6243111185191689085:42","next":[],"kind":"Jump","target":"9150191458612758671"},
+      {"id":"6243111185191689085:44","next":["6243111185191689085:48","6243111185191689085:50"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":4.0,"attribute":17}]},
+      {"id":"6243111185191689085:48","next":[],"kind":"Jump","target":"9150191458612758671"},
+      {"id":"6243111185191689085:50","next":["6243111185191689085:54","6243111185191689085:56"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":3.0,"attribute":17}]},
+      {"id":"6243111185191689085:54","next":[],"kind":"Jump","target":"9150191458612758671"},
+      {"id":"6243111185191689085:56","next":["6243111185191689085:60","6243111185191689085:62"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":2.0,"attribute":17}]},
+      {"id":"6243111185191689085:60","next":[],"kind":"Jump","target":"9150191458612758671"},
+      {"id":"6243111185191689085:62","next":["6243111185191689085:66"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":1.0,"attribute":17}]},
+      {"id":"6243111185191689085:66","next":[],"kind":"Jump","target":"9150191458612758671"}
+    ]},
+    {"key":"6429852019585443496","entry":"6429852019585443496:2","nodes":[
+      {"id":"6429852019585443496:2","next":["6429852019585443496:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"6429852019585443496:4","next":["6429852019585443496:8"],"kind":"OpenPhone","attribute":19,"messages":["{player:nickname}你最近身体还好吧。","我感觉也好一些了，要不要一起去撸串？"]},
+      {"id":"6429852019585443496:8","next":["6429852019585443496:10"],"kind":"Line","text":"{npc:19:nickname}想要请你吃饭，有时间的话去{base}找他吧。","speaker":0},
+      {"id":"6429852019585443496:10","next":["6429852019585443496:16","6429852019585443496:24"],"kind":"Line","choices":["应邀","算了"]},
+      {"id":"6429852019585443496:16","next":["6429852019585443496:20"],"kind":"ClosePhone"},
+      {"id":"6429852019585443496:20","next":[],"kind":"Scene","attribute":2},
+      {"id":"6429852019585443496:24","next":[],"kind":"ClosePhone"}
+    ]},
     {"key":"6433439698335448342","entry":"6433439698335448342:2","nodes":[
       {"id":"6433439698335448342:2","next":["6433439698335448342:4"],"kind":"Line","text":"今天好好庆祝一下吧。","speaker":21},
       {"id":"6433439698335448342:4","next":["6433439698335448342:6"],"kind":"Line","text":"{npc:21:nickname}端着一杯牛奶，杯子里甚至还冒着热气。","speaker":0},
@@ -4773,6 +5307,15 @@
       {"id":"6433439698335448342:116","next":["6433439698335448342:118"],"kind":"Line","text":"好，那我再拿一份牛奶来……","speaker":21},
       {"id":"6433439698335448342:118","next":["6433439698335448342:32"],"kind":"AddSum","amount":40},
       {"id":"6433439698335448342:122","next":["6433439698335448342:32"],"kind":"Line","text":"呃，庆祝的日子就要喝点什么不是吗……","speaker":21}
+    ]},
+    {"key":"6611591903662281533","entry":"6611591903662281533:2","nodes":[
+      {"id":"6611591903662281533:2","next":["6611591903662281533:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"6611591903662281533:4","next":["6611591903662281533:8"],"kind":"OpenPhone","attribute":13,"messages":["{player:nickname}有时间的话，麻烦来一下吧！","有些事情要和你说。"]},
+      {"id":"6611591903662281533:8","next":["6611591903662281533:10"],"kind":"Line","text":"{npc:13:name}似乎有事情要说，有时间就去网吧找他吧。","speaker":0},
+      {"id":"6611591903662281533:10","next":["6611591903662281533:16","6611591903662281533:24"],"kind":"Line","choices":["好的，我马上过来！","我现在有事，下次来找你！"]},
+      {"id":"6611591903662281533:16","next":["6611591903662281533:20"],"kind":"ClosePhone"},
+      {"id":"6611591903662281533:20","next":[],"kind":"Scene","attribute":6},
+      {"id":"6611591903662281533:24","next":[],"kind":"ClosePhone"}
     ]},
     {"key":"6762235071509229835","entry":"6762235071509229835:2","nodes":[
       {"id":"6762235071509229835:2","next":["6762235071509229835:4"],"kind":"Line","text":"嘿嘿，这次又要麻烦你了。","speaker":19},
@@ -4922,6 +5465,15 @@
       {"id":"6873091006260059709:190","next":["6873091006260059709:66"],"kind":"AddSum","amount":25},
       {"id":"6873091006260059709:194","next":["6873091006260059709:66"],"kind":"Line","text":"切，小气鬼，跟我来，有你瞧的。","speaker":22}
     ]},
+    {"key":"6898356553075051543","entry":"6898356553075051543:2","nodes":[
+      {"id":"6898356553075051543:2","next":["6898356553075051543:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"6898356553075051543:4","next":["6898356553075051543:8"],"kind":"OpenPhone","attribute":21,"messages":["{player:nickname}…","你能帮我问问教练，教练这个职业是怎么当的吗？"]},
+      {"id":"6898356553075051543:8","next":["6898356553075051543:10"],"kind":"Line","text":"{npc:21:nickname}似乎想了解教练的相关工作，有时间的话，去{base}找他吧。","speaker":0},
+      {"id":"6898356553075051543:10","next":["6898356553075051543:16","6898356553075051543:24"],"kind":"Line","choices":["好的。我马上来！","不行，我今天又别的事情！下次找你！"]},
+      {"id":"6898356553075051543:16","next":["6898356553075051543:20"],"kind":"ClosePhone"},
+      {"id":"6898356553075051543:20","next":[],"kind":"Scene","attribute":2},
+      {"id":"6898356553075051543:24","next":[],"kind":"ClosePhone"}
+    ]},
     {"key":"6986876036839261766","entry":"6986876036839261766:2","nodes":[
       {"id":"6986876036839261766:2","next":["6986876036839261766:4"],"kind":"Line","text":"嗯？今天又有时间过来玩了？","speaker":13},
       {"id":"6986876036839261766:4","next":["6986876036839261766:6"],"kind":"Line","text":"{npc:13:name}打了声招呼，要和他聊一会还是就直接去上网呢？","speaker":0},
@@ -4979,6 +5531,15 @@
       {"id":"6986876036839261766:144","next":["6986876036839261766:32"],"kind":"AddSum","amount":25},
       {"id":"6986876036839261766:148","next":[],"kind":"Line","text":"嗯，去好好玩吧。","speaker":13}
     ]},
+    {"key":"7000463819596450039","entry":"7000463819596450039:2","nodes":[
+      {"id":"7000463819596450039:2","next":["7000463819596450039:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"7000463819596450039:4","next":["7000463819596450039:8"],"kind":"OpenPhone","attribute":21,"messages":["{player:nickname}…","最近肠胃不是很舒服……"]},
+      {"id":"7000463819596450039:8","next":["7000463819596450039:10"],"kind":"Line","text":"{npc:21:nickname}似乎肠胃不适很舒服，有时间去{base}看看他吧。","speaker":0},
+      {"id":"7000463819596450039:10","next":["7000463819596450039:16","7000463819596450039:24"],"kind":"Line","choices":["好的。我马上来！","不行，我今天又别的事情！下次找你！"]},
+      {"id":"7000463819596450039:16","next":["7000463819596450039:20"],"kind":"ClosePhone"},
+      {"id":"7000463819596450039:20","next":[],"kind":"Scene","attribute":2},
+      {"id":"7000463819596450039:24","next":[],"kind":"ClosePhone"}
+    ]},
     {"key":"7608757770055384360","entry":"7608757770055384360:2","nodes":[
       {"id":"7608757770055384360:2","next":["7608757770055384360:4"],"kind":"Line","text":"嘿，{player:nickname}。","speaker":17},
       {"id":"7608757770055384360:4","next":["7608757770055384360:6"],"kind":"Line","text":"我们一起去赛场看看这么样啊？","speaker":17},
@@ -5015,6 +5576,15 @@
       {"id":"7608757770055384360:90","next":["7608757770055384360:50"],"kind":"AddSum","amount":40},
       {"id":"7608757770055384360:94","next":["7608757770055384360:50"],"kind":"Line","text":"恩……确实很难。但我还是有信心的！","speaker":17},
       {"id":"7608757770055384360:96","next":["7608757770055384360:14"],"kind":"Line","text":"我们已经是职业选手了，不熟悉赛场怎么行？","speaker":17}
+    ]},
+    {"key":"7740757661541151859","entry":"7740757661541151859:2","nodes":[
+      {"id":"7740757661541151859:2","next":["7740757661541151859:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"7740757661541151859:4","next":["7740757661541151859:8"],"kind":"OpenPhone","attribute":18,"messages":["嗨，{player:nickname}！","要一起打游戏吗？"]},
+      {"id":"7740757661541151859:8","next":["7740757661541151859:10"],"kind":"Line","text":"{npc:18:nickname}邀请你打游戏，有时间的话，去网吧找他吧。","speaker":0},
+      {"id":"7740757661541151859:10","next":["7740757661541151859:16","7740757661541151859:24"],"kind":"Line","choices":["应邀","算了"]},
+      {"id":"7740757661541151859:16","next":["7740757661541151859:20"],"kind":"ClosePhone"},
+      {"id":"7740757661541151859:20","next":[],"kind":"Scene","attribute":6},
+      {"id":"7740757661541151859:24","next":[],"kind":"ClosePhone"}
     ]},
     {"key":"7958845059655098705","entry":"7958845059655098705:2","nodes":[
       {"id":"7958845059655098705:2","next":["7958845059655098705:4"],"kind":"Line","text":"哈~训练结束了。","speaker":17},
@@ -5121,6 +5691,22 @@
       {"id":"8099577952099109097:54","next":["8099577952099109097:58"],"kind":"AddRelation","attribute":12,"amount":40,"useSum":false},
       {"id":"8099577952099109097:58","next":["8099577952099109097:60"],"kind":"Line","text":"确实，成长永远是挑战带来的。","speaker":12},
       {"id":"8099577952099109097:60","next":["8099577952099109097:16"],"kind":"AddSum","amount":40}
+    ]},
+    {"key":"8130766495508341612","entry":"8130766495508341612:2","nodes":[
+      {"id":"8130766495508341612:2","next":["8130766495508341612:4"],"kind":"ChooseBranch","conditions":[{"kind":"Always"}]},
+      {"id":"8130766495508341612:4","next":["8130766495508341612:8"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationValue","amount":100.0,"attribute":16}]},
+      {"id":"8130766495508341612:8","next":["8130766495508341612:12","8130766495508341612:14"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":6.0,"attribute":16}]},
+      {"id":"8130766495508341612:12","next":[],"kind":"Jump","target":"4178392683164345003"},
+      {"id":"8130766495508341612:14","next":["8130766495508341612:18","8130766495508341612:20"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":5.0,"attribute":16}]},
+      {"id":"8130766495508341612:18","next":[],"kind":"Jump","target":"6611591903662281533"},
+      {"id":"8130766495508341612:20","next":["8130766495508341612:24","8130766495508341612:26"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":4.0,"attribute":16}]},
+      {"id":"8130766495508341612:24","next":[],"kind":"Jump","target":"2423259343049294221"},
+      {"id":"8130766495508341612:26","next":["8130766495508341612:30","8130766495508341612:32"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":3.0,"attribute":16}]},
+      {"id":"8130766495508341612:30","next":[],"kind":"Jump","target":"-1223679566662227470"},
+      {"id":"8130766495508341612:32","next":["8130766495508341612:36","8130766495508341612:38"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":2.0,"attribute":16}]},
+      {"id":"8130766495508341612:36","next":[],"kind":"Jump","target":"-7775269739993183104"},
+      {"id":"8130766495508341612:38","next":["8130766495508341612:42"],"kind":"Test","conditions":[{"invert":false,"kind":"RelationLevel","amount":1.0,"attribute":16}]},
+      {"id":"8130766495508341612:42","next":[],"kind":"Jump","target":"-8545506362669227324"}
     ]},
     {"key":"8267600110342054945","entry":"8267600110342054945:2","nodes":[
       {"id":"8267600110342054945:2","next":["8267600110342054945:4"],"kind":"Line","text":"休息了。{player:nickname}……要一起去吃饭吗？","speaker":21},
@@ -5590,6 +6176,16 @@
       {"id":"9148616640636426672:54","next":["9148616640636426672:58"],"kind":"AddRelation","attribute":12,"amount":40,"useSum":false},
       {"id":"9148616640636426672:58","next":["9148616640636426672:60"],"kind":"Line","text":"没错。","speaker":12},
       {"id":"9148616640636426672:60","next":["9148616640636426672:16"],"kind":"AddSum","amount":40}
+    ]},
+    {"key":"9150191458612758671","entry":"9150191458612758671:2","nodes":[
+      {"id":"9150191458612758671:2","next":["9150191458612758671:4"],"kind":"Line","text":"滴滴滴，你有新信息","speaker":0},
+      {"id":"9150191458612758671:4","next":["9150191458612758671:8"],"kind":"OpenPhone","attribute":17,"messages":["最近有时间吗？","训练结束后来{base}找我吧。"]},
+      {"id":"9150191458612758671:8","next":["9150191458612758671:10"],"kind":"Line","text":"{npc:17:nickname}好像有事情找你。","speaker":0},
+      {"id":"9150191458612758671:10","next":["9150191458612758671:12"],"kind":"Line","text":"有时间的话去找他把。","speaker":0},
+      {"id":"9150191458612758671:12","next":["9150191458612758671:18","9150191458612758671:26"],"kind":"Line","choices":["应邀","算了"]},
+      {"id":"9150191458612758671:18","next":["9150191458612758671:22"],"kind":"ClosePhone"},
+      {"id":"9150191458612758671:22","next":[],"kind":"Scene","attribute":2},
+      {"id":"9150191458612758671:26","next":[],"kind":"ClosePhone"}
     ]}
   ]
 }

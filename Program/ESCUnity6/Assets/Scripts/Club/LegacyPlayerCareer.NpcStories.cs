@@ -13,14 +13,14 @@ namespace ESportsClub.Club
         {
             public string line;
             public int npc, scene, sum, rewardLevel;
-            public bool blackout, phone;
+            public bool blackout, phone, appointment;
         }
 
         [Serializable]
         internal struct NpcRelation
         {
             public int npc, level;
-            public int points;
+            public int points, invitedThrough;
         }
 
         [Serializable]
@@ -33,7 +33,7 @@ namespace ESportsClub.Club
         internal sealed class NpcActor
         {
             public int id, maxLevel;
-            public string name, nickname;
+            public string name, nickname, appointment;
             public NpcVisit[] visits;
             public NpcReward[] rewards;
         }
@@ -56,7 +56,7 @@ namespace ESportsClub.Club
         internal sealed class NpcLine
         {
             public string id, kind, text, target;
-            public string[] choices, next;
+            public string[] choices, next, messages;
             public NpcCondition[] conditions;
             public int speaker, attribute, amount;
             public bool useSum;
@@ -114,6 +114,12 @@ namespace ESportsClub.Club
             ? NpcActors.Value[NpcLines.Value[current.calendar.npcDialogue.line].attribute] : null;
         internal bool NpcDialogueBlackout => current.calendar.npcDialogue.blackout;
         internal bool NpcDialoguePhone => current.calendar.npcDialogue.phone;
+        internal bool InNpcAppointment => current.calendar.npcDialogue.appointment;
+        private NpcLine[] CurrentNpcLines => NpcDialogues.Value[ActiveNpcLine.id.Split(':')[0]].nodes;
+        internal NpcLine ActiveNpcPhone => NpcDialoguePhone
+            ? CurrentNpcLines.Single(node => node.kind == "OpenPhone") : null;
+        internal string NpcAppointmentCaption => ActiveNpcLine.text ?? CurrentNpcLines
+            .FirstOrDefault(node => node.kind == "Line" && node.next.Contains(ActiveNpcLine.id))?.text;
         internal string NpcName(int id) => NpcActors.Value.TryGetValue(id, out var actor) ? DisplayActor(actor.name) :
             actors.TryGetValue(id, out var known) ? DisplayActor(known.name) : "";
 
@@ -147,6 +153,40 @@ namespace ESportsClub.Club
         private NpcVisit VisitFor(NpcActor actor, int scene) =>
             actor.visits.FirstOrDefault(visit => visit.scene == scene && visit.weekday == (int)Date.DayOfWeek &&
                 visit.slot == (IsNoonFreeTime ? 1 : 2) && visit.earliest <= NpcDateKey(Date));
+
+        internal int NpcArrival { get; private set; }
+
+        // The original pops the last eligible visitor before displaying the phone.
+        // Persist the notification with the first line so a reload continues the same call.
+        internal bool TryStartNpcAppointment()
+        {
+            if (!CanVisitFreeTime || InNpcDialogue || InOuting || PendingResearch.HasValue ||
+                HasPendingLadder || HasPendingSettlementAllocation)
+                return false;
+            var actors = OriginalNpcCatalog.Value.actors;
+            for (int i = actors.Length - 1; i >= 0; i--)
+            {
+                var actor = actors[i];
+                // The coach also has a separate response and scouting flow.
+                if (actor.id == 16 || string.IsNullOrEmpty(actor.appointment))
+                    continue;
+                var relation = NpcRelationFor(current, actor.id);
+                if (relation.level <= relation.invitedThrough || relation.points < 100 ||
+                    !actor.visits.Any(visit => VisitFor(actor, visit.scene) != null))
+                    continue;
+
+                var next = current;
+                relation.invitedThrough = relation.level;
+                next.calendar.npcRelations = NpcRelations(next)
+                    .Select(item => item.npc == actor.id ? relation : item).ToArray();
+                next.calendar.npcDialogue = new NpcDialogueProgress
+                {
+                    npc = actor.id, scene = NpcArrival > 0 ? NpcArrival : 2, appointment = true
+                };
+                return RunNpcDialogue(next, NpcDialogues.Value[actor.appointment].entry);
+            }
+            return false;
+        }
 
         internal bool TryStartNpc(int scene, int id)
         {
@@ -252,14 +292,166 @@ namespace ESportsClub.Club
                 }
                 destination = NpcDestination(node, 0);
             }
+            int arrival = next.calendar.npcDialogue.appointment ? next.calendar.npcDialogue.scene : 0;
             next.calendar.npcDialogue = default;
             Commit(next, Node.id);
+            NpcArrival = arrival;
         }
 
         // First meetings, including both follow-up dialogues. Match the source text before
         // substituting names, so choices and serialized dialogue node IDs remain unchanged.
+        private static string NpcChineseText(string original) => original switch
+        {
+            "{npc:18:nickname}似乎因为经济问题又进入了窘境，有时间的话去电玩城找他吧。" => "{npc:18:nickname}似乎因为经济问题又进入了窘境，有时间的话去网吧找他吧。",
+            "{npc:21:nickname}似乎肠胃不适很舒服，有时间去{base}看看他吧。" => "{npc:21:nickname}似乎肠胃不太舒服，有时间去{base}看看他吧。",
+            "不行，我今天又别的事情！下次找你！" => "不行，我今天有别的事情！下次找你！",
+            "有时间的话去找他把。" => "有时间的话去找他吧。",
+            "{npc:26:name}好像有点事情想和你聊，有时间的话就去咖啡厅找她吧。" => "{npc:26:name}好像有点事情想和你聊，有时间的话就去闲适书馆找她吧。",
+            "{npc:26:name}好像遇到了些难题，有时间的话，可以去咖啡厅找她看看如何帮助她。" => "{npc:26:name}好像遇到了些难题，有时间的话，可以去闲适书馆找她看看如何帮助她。",
+            "{npc:26:name}好像遭遇到了什么事，有时间的话，去咖啡厅找她吧。" => "{npc:26:name}好像遭遇到了什么事，有时间的话，去闲适书馆找她吧。",
+            "{npc:26:name}想要见面，有时间的话，去咖啡厅找她吧。" => "{npc:26:name}想要见面，有时间的话，去闲适书馆找她吧。",
+            "虽然被{npc:26:name}误会了什么，但她好像需要帮助，有时间的话，去咖啡厅找她吧。" => "虽然被{npc:26:name}误会了什么，但她好像需要帮助，有时间的话，去闲适书馆找她吧。",
+            "被{npc:26:name}答谢了，有时间的话，去咖啡厅找她看看吧。" => "被{npc:26:name}答谢了，有时间的话，去闲适书馆找她看看吧。",
+            _ => original
+        };
+
         internal static string NpcDialogueText(string original) => !LegacyTitleGameSettings.English ? original : original switch
         {
+            "{player:nickname}，最近有时间吗？" => "{player:nickname}, are you free sometime soon?",
+            "想要谢谢你之前的帮忙……" => "I wanted to thank you for helping me out...",
+            "{player:nickname}有时间吗？" => "Got a minute, {player:nickname}?",
+            "要不要一起吃个午饭？" => "Want to have lunch together?",
+            "有些训练上的事情想和你指教一下。" => "I'd like your advice on training.",
+            "{player:nickname}最近有时间吗？" => "Have any time this week, {player:nickname}?",
+            "有时间的话陪我这个老年电竞人聊聊天吧？" => "Care to chat with an old esports player?",
+            "最近网吧这边出了点事…" => "Something happened at the internet café...",
+            "想听听{player:nickname}你们年轻人的想法…" => "{player:nickname}, I'd like to hear what you younger folks think.",
+            "有时间过来聊聊吧。" => "Come by for a chat when you can.",
+            "{player:nickname}！你来吧，我这边先把钱还给你。" => "{player:nickname}! Come over. I'll pay you back first.",
+            "然后还有点事情想要和你商量一下。" => "There's something else I want to run by you.",
+            "{player:nickname}要吃饭了，一起吗？" => "{player:nickname}, I'm about to eat. Want to join me?",
+            "我最近还算有时间，一起聊聊吧。" => "I've got some time these days. Let's catch up.",
+            "唉，感觉自己最近训练达到瓶颈期了…" => "I feel like I've hit a wall in training...",
+            "能和我切磋一下帮忙找找突破口吗？" => "Could we practice together and see how to get past it?",
+            "有时间要不要出来放松一下？" => "Want to go unwind sometime?",
+            "毕竟训练还是挺累的，不是吗？" => "Training takes it out of you, doesn't it?",
+            "呃，{player:nickname}，你现在有没有时间？" => "Um, {player:nickname}, are you free right now?",
+            "我……我在基地等你。" => "I'll... I'll wait for you at the base.",
+            "我遇到点麻烦……" => "I'm in a bit of trouble...",
+            "有时间和你讲讲吧？" => "Can we talk about it sometime?",
+            "有些事情想要找你说…" => "I need to talk to you about something...",
+            "不知道，你有时间吗？" => "Do you have a minute?",
+            "一会有时间吗？" => "Are you free in a bit?",
+            "要不要一起去吃饭？" => "Want to grab a bite?",
+            "今天刚看了一场比赛，能听我说说吗？" => "I just watched a match. Can I tell you about it?",
+            "{player:nickname},最近发现一款新游戏，挺好玩的。" => "{player:nickname}, I found a really fun new game.",
+            "要不要一起玩？" => "Want to play together?",
+            "{player:nickname}~最近有时间吗~" => "Hey, {player:nickname}~ Are you free sometime?",
+            "要不要出来放松放松~" => "Let's go out and unwind~",
+            "感觉你好像很长时间没有联系我了呢~" => "It's been ages since I heard from you~",
+            "紧急消息！{player:nickname}，你得帮帮我！" => "Urgent! {player:nickname}, I need your help!",
+            "怎么说你也算是一名职业运动员吧？" => "You're a professional athlete, right?",
+            "{player:nickname}麻烦帮我拿一包纸巾……我这边没有纸了。" => "{player:nickname}, could you bring me some tissues? There's no paper in here...",
+            "{player:nickname}……我们……应该算是朋友吧？" => "{player:nickname}... We're friends, right?",
+            "最近遇到些难题…" => "I'm having a bit of trouble...",
+            "你要是有时间的话能不能帮我出出主意？" => "Could you give me some advice when you have time?",
+            "最近有时间吗？" => "Free sometime soon?",
+            "{player:nickname}，有点事想和你聊聊。" => "{player:nickname}, I'd like to talk something over with you.",
+            "最近你有时间吗？" => "Are you free these days?",
+            "{player:nickname}帮我带个饭吧…" => "{player:nickname}, could you bring me some lunch?",
+            "最近还得加紧下训练，感觉自己还是追不上你们的水平。" => "I need to train harder. I still can't keep up with you.",
+            "最近状态不是很好……" => "I haven't been playing well lately...",
+            "心情也不是很好，能找你聊一聊吗？" => "I'm feeling pretty low, too. Can we talk?",
+            "喝酒吗，{npc:16:name}？" => "Want a drink, {npc:16:name}?",
+            "或许……还能聊一聊，稍微放松一下。" => "Maybe we could talk and unwind a little.",
+            "我请客。" => "My treat.",
+            "最近想了很多事情，也做出了决定！" => "I've thought it over and made up my mind!",
+            "{player:nickname}，能跟你聊聊吗？" => "{player:nickname}, can we talk?",
+            "嗯……是这样的。今天那些孩子和隔壁班打比赛了，要来和我聊聊吗？" => "Those kids played the class next door today. Want to hear how it went?",
+            "一起吃个饭呗~我请客！" => "Let's grab a bite. My treat!",
+            "你还记得之前我跟你说过的那个孩子的事情吗？" => "Remember that kid I told you about?",
+            "后来他们家长来了……" => "The parents came in afterward...",
+            "唉，事情稍微有些复杂……" => "It's a little complicated...",
+            "要不等你来了之后再说吧，正好还可以问问你的意见。" => "I'll explain when you get here. I'd like your advice, too.",
+            "有时间吗？" => "Got a minute?",
+            "请你吃烧烤，有时间就来找我吧。" => "Barbecue's on me. Come find me when you're free.",
+            "{player:nickname}我又没钱了……" => "{player:nickname}, I'm broke again...",
+            "唉，可能需要你的帮助。" => "I may need your help.",
+            "听说美食街又有一家店推出了大胃王套餐！" => "Another place on Food street has a giant meal challenge!",
+            "你好啊{player:nickname}！" => "Hey there, {player:nickname}!",
+            "那个……最近有些事情很困扰。" => "Um... Something's been bothering me.",
+            "诶——不知道能跟你倾诉一下吗？" => "Mind if I get it off my chest?",
+            "心情不好。" => "I'm in a bad mood.",
+            "来喝酒吧，尽快。" => "Come have a drink with me. Soon.",
+            "{player:nickname}，我感觉最近状态挺不错的！" => "{player:nickname}, I'm feeling pretty sharp lately!",
+            "有时间来把SOLO不？" => "Got time for a one-on-one?",
+            "事情终于告一段落了…" => "That's finally settled...",
+            "{player:nickname}，有时间的话，能见一面吗？" => "{player:nickname}, can we meet when you're free?",
+            "我好像有麻烦了。" => "I think I'm in trouble.",
+            "{player:nickname}，我有点事情想和你聊聊。" => "{player:nickname}, there's something I'd like to discuss.",
+            "{player:nickname}啊，我这边有点东西要搬。" => "{player:nickname}, I have a few things to move.",
+            "不知道你那边有时间吗？过来帮下忙？" => "Any chance you could come lend a hand?",
+            "{player:nickname}你最近身体还好吧。" => "How are you feeling these days, {player:nickname}?",
+            "我感觉也好一些了，要不要一起去撸串？" => "I'm feeling a bit better. Want to grab some skewers?",
+            "{player:nickname}有时间的话，麻烦来一下吧！" => "{player:nickname}, please come by when you can!",
+            "有些事情要和你说。" => "There's something I have to tell you.",
+            "{player:nickname}…" => "{player:nickname}...",
+            "你能帮我问问教练，教练这个职业是怎么当的吗？" => "Could you ask the coach how to get into coaching?",
+            "最近肠胃不是很舒服……" => "My stomach's been acting up lately...",
+            "嗨，{player:nickname}！" => "Hey, {player:nickname}!",
+            "要一起打游戏吗？" => "Want to play a game?",
+            "训练结束后来{base}找我吧。" => "Come see me at {base} after training.",
+            "{npc:12:name}好像在找你。" => "{npc:12:name} is looking for you.",
+            "{npc:13:name}似乎有事情要说，有时间就去网吧找他吧。" => "{npc:13:name} has something to tell you. Stop by the internet café when you can.",
+            "{npc:13:name}有事情想拜托帮忙，有时间的话，去网吧找他吧。" => "{npc:13:name} needs a favor. Meet him at the internet café.",
+            "{npc:13:name}看来对这件事情很犯愁，有时间的话，去网吧找他了解一下情况吧。" => "Something's bothering {npc:13:name}. Drop by the internet café and ask him about it.",
+            "{npc:16:name}似乎心事重重，有时间的话去{base}找他吧。" => "Something's weighing on {npc:16:name}. Visit him at {base} when you can.",
+            "{npc:16:name}好像找你有什么事情要谈，有时间的话去{base}找他吧。" => "{npc:16:name} wants to talk. Meet him at {base} when you're free.",
+            "{npc:16:name}心情不是很好，有时间的话就去{base}找他吧。" => "{npc:16:name} is feeling down. Check in on him at {base}.",
+            "{npc:17:nickname}好像有事情找你。" => "{npc:17:nickname} wants to see you.",
+            "{npc:18:nickname}似乎因为经济问题又进入了窘境，有时间的话去电玩城找他吧。" => "{npc:18:nickname} is short on cash again. Check in on him at the internet café.",
+            "{npc:18:nickname}似乎想请你吃饭，有时间的话，去网吧找他吧。" => "{npc:18:nickname} wants to take you out for a meal. Meet him at the internet café.",
+            "{npc:18:nickname}好像有什么心事，有时间的话，去网吧找他吧。" => "Something's on {npc:18:nickname}'s mind. Go see him at the internet café.",
+            "{npc:18:nickname}要还钱给你，有时间的话，去网吧找他吧" => "{npc:18:nickname} wants to pay you back. Meet him at the internet café.",
+            "{npc:18:nickname}邀请你打游戏，有时间的话，去网吧找他吧。" => "{npc:18:nickname} wants to play a game. Join him at the internet café.",
+            "{npc:18:nickname}邀请你玩一款新游戏，有兴趣的话，去网吧找他吧。" => "{npc:18:nickname} wants to try a new game with you. Interested? Meet him at the internet café.",
+            "{npc:19:nickname}似乎有些烦恼，有时间的话去{base}找他吧。" => "{npc:19:nickname} seems worried. Check in on him at {base}.",
+            "{npc:19:nickname}好像有事情要说，有时间的话，去{base}找他吧。" => "{npc:19:nickname} has something to say. Meet him at {base}.",
+            "{npc:19:nickname}想要一起切磋，有时间的话去{base}找他吧。" => "{npc:19:nickname} wants to practice with you. Meet him at {base}.",
+            "{npc:19:nickname}想要帮忙带饭，吃饭的时候去美食街顺便帮忙带份饭给他吧。" => "{npc:19:nickname} asked you to bring him lunch. Pick something up at Food street when you eat.",
+            "{npc:19:nickname}想要请你吃饭，有时间的话去{base}找他吧。" => "{npc:19:nickname} wants to buy you a meal. Meet him at {base}.",
+            "{npc:19:nickname}最近似乎遇到了困惑，有时间的话去{base}倾听他的烦恼吧。" => "{npc:19:nickname} could use someone to talk to. Hear him out at {base}.",
+            "{npc:20:nickname}似乎想要找你聊聊天，有时间的话，去{base}找他聊聊吧。" => "{npc:20:nickname} feels like a chat. Drop by {base} when you're free.",
+            "{npc:20:nickname}似乎找回了手感，有时间的话，去{base}找他SOLO吧。" => "{npc:20:nickname} seems to be back on form. Challenge him to a one-on-one at {base}.",
+            "{npc:20:nickname}好像对他职业生涯的未来做出了规划，有时间的话，去{base}找他聊聊吧。" => "{npc:20:nickname} has made plans for his career. Talk to him at {base}.",
+            "{npc:21:nickname}今天看了一场比赛，似乎想分享一下观赛心得，有时间的话，去{base}找他吧。" => "{npc:21:nickname} wants to talk about a match he watched today. Meet him at {base}.",
+            "{npc:21:nickname}似乎想了解教练的相关工作，有时间的话，去{base}找他吧。" => "{npc:21:nickname} wants to learn about coaching. Meet him at {base}.",
+            "{npc:21:nickname}似乎肠胃不适很舒服，有时间去{base}看看他吧。" => "{npc:21:nickname} has an upset stomach. Check in on him at {base}.",
+            "{npc:21:nickname}似乎遇上了什么麻烦，有时间的话去{base}找他吧。" => "{npc:21:nickname} seems to be in trouble. Go see him at {base}.",
+            "{npc:21:nickname}似乎颇有心事，有时间的话，去{base}找他吧。" => "Something's weighing on {npc:21:nickname}. Check in on him at {base}.",
+            "{npc:21:nickname}好像有事情和你谈，有时间的话去{base}找他吧。" => "{npc:21:nickname} wants to talk to you. Meet him at {base}.",
+            "{npc:21:nickname}邀请你和他共进晚餐，有时间的话，去{base}找他吧。" => "{npc:21:nickname} invited you to dinner. Meet him at {base}.",
+            "{npc:21:nickname}邀请和他共进晚餐，有时间的话，去{base}找他吧。" => "{npc:21:nickname} wants to have dinner with you. Meet him at {base}.",
+            "{npc:22:name}似乎有事情，有时间的话就去城市赛场找她吧。" => "{npc:22:name} needs you for something. Meet her at the city arena.",
+            "{npc:22:name}似乎有什么心事，有时间的话就去城市赛场找她吧。" => "Something's bothering {npc:22:name}. Check in on her at the city arena.",
+            "{npc:22:name}想要被主动联系，有时间的话就去城市赛场找她吧。" => "{npc:22:name} is waiting to hear from you. Go find her at the city arena.",
+            "{npc:26:name}好像有点事情想和你聊，有时间的话就去咖啡厅找她吧。" => "{npc:26:name} wants to talk to you. Meet her at Leisure Books.",
+            "{npc:26:name}好像遇到了些难题，有时间的话，可以去咖啡厅找她看看如何帮助她。" => "{npc:26:name} has run into trouble. Stop by Leisure Books and see how you can help.",
+            "{npc:26:name}好像遭遇到了什么事，有时间的话，去咖啡厅找她吧。" => "Something may have happened to {npc:26:name}. Go see her at Leisure Books.",
+            "{npc:26:name}想要见面，有时间的话，去咖啡厅找她吧。" => "{npc:26:name} wants to meet up. Stop by Leisure Books when you can.",
+            "不行，我今天又别的事情！下次找你！" => "I have plans today. Maybe next time!",
+            "似乎被{npc:16:name}邀请吃饭了，有时间的话，去{base}找他吧。" => "{npc:16:name} invited you to dinner. Meet him at {base} when you're free.",
+            "好的。我马上来！" => "Sure. I'm on my way!",
+            "好的，我马上过来！" => "OK, I'll be right there!",
+            "应邀" => "Accept",
+            "我现在有事，下次来找你！" => "I'm busy right now. Another time!",
+            "是什么事情让{npc:13:name}这个中年人显得难堪？有时间的话，去网吧找他吧。" => "What could have embarrassed {npc:13:name} so much? Go see him at the internet café.",
+            "有时间的话去找他把。" => "Go see him when you can.",
+            "滴滴滴，你有新信息" => "Beep! New message.",
+            "算了" => "Decline",
+            "虽然被{npc:26:name}误会了什么，但她好像需要帮助，有时间的话，去咖啡厅找她吧。" => "{npc:26:name} got the wrong idea, but she seems to need your help. Go to Leisure Books.",
+            "被{npc:16:name}请吃饭了，有时间的话就去{base}找他吧。" => "{npc:16:name} offered to buy you dinner. Meet him at {base} when you can.",
+            "被{npc:26:name}答谢了，有时间的话，去咖啡厅找她看看吧。" => "{npc:26:name} sent her thanks. Stop by Leisure Books to see her when you can.",
             "啊，是{player:nickname}啊。" => "Oh, it's you, {player:nickname}.",
             "你们之前的比赛打的不错，我还挺看好你们战队的。" => "Nice work in your last match. I think your team has real potential.",
             "对了，有时间一起吃个饭不？正好和你聊聊比赛的事情。" => "Got time for a bite? We could talk about the match.",
@@ -4171,7 +4363,7 @@ namespace ESportsClub.Club
         {
             // Some original lines misspell player or nickname. Normalize the placeholders before
             // player text is inserted, leaving the archived dialogue untouched.
-            string copy = NpcDialogueText(value) ?? "";
+            string copy = (LegacyTitleGameSettings.English ? NpcDialogueText(value) : NpcChineseText(value)) ?? "";
             if (!copy.Contains("{"))
                 return copy;
             // This story refers to the preliminary opponent even after the fixture changes.
@@ -4295,7 +4487,9 @@ namespace ESportsClub.Club
             var relations = NpcRelations(save);
             if (relations.Select(item => item.npc).Distinct().Count() != relations.Length ||
                 relations.Any(item => item.npc == 16 || !NpcActors.Value.TryGetValue(item.npc, out var actor) ||
-                    item.level < 0 || item.level > actor.maxLevel || item.points is < 0 or > 100))
+                    item.level < 0 || item.level > actor.maxLevel || item.points is < 0 or > 100 ||
+                    item.invitedThrough < 0 || item.invitedThrough > item.level ||
+                    item.invitedThrough > 0 && string.IsNullOrEmpty(actor.appointment)))
                 return false;
             var ranks = NpcRanks(save);
             int lastDay = 0;
@@ -4312,9 +4506,23 @@ namespace ESportsClub.Club
             var progress = save.calendar.npcDialogue;
             if (string.IsNullOrEmpty(progress.line))
                 return progress.npc == 0 && progress.scene == 0 && progress.sum == 0 && progress.rewardLevel == 0 &&
-                    !progress.blackout && !progress.phone;
+                    !progress.blackout && !progress.phone && !progress.appointment;
             if (save.calendar.dayOffset < 1 || save.node is not ("calendar:noon:free" or "evening3:free" or FriendlyCloseNode))
                 return false;
+            if (progress.appointment || progress.phone)
+            {
+                if (!NpcDialogues.Value.TryGetValue(progress.line.Split(':')[0], out var graph) ||
+                    !graph.nodes.Any(node => node.kind == "OpenPhone" && node.messages is { Length: > 0 } &&
+                        (!progress.appointment || node.attribute == progress.npc)))
+                    return false;
+            }
+            if (progress.appointment)
+            {
+                var relation = NpcRelationFor(save, progress.npc);
+                if (relation.invitedThrough == 0 || relation.invitedThrough != relation.level ||
+                    relation.points != 100 || progress.rewardLevel != 0 || progress.blackout)
+                    return false;
+            }
             var date = CareerDateFor(save);
             int slot = save.node == "calendar:noon:free" ? 1 : 2;
             return NpcActors.Value.TryGetValue(progress.npc, out var npc) &&

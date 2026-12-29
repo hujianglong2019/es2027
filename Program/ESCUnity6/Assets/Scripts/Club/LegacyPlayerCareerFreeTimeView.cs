@@ -130,7 +130,8 @@ namespace ESportsClub.Club
 
         internal void Show(LegacyPlayerCareer state) => ShowAt(state, null);
 
-        internal void ReturnToLocation(LegacyPlayerCareer state) => ShowAt(state, selected);
+        internal void ReturnToLocation(LegacyPlayerCareer state) => ShowAt(state, state.NpcArrival == 0
+            ? selected : LegacyPlayerCareer.FreeTime.locations.Single(scene => scene.id == state.NpcArrival));
 
         private void ShowAt(LegacyPlayerCareer state, Scene destination)
         {
@@ -258,6 +259,13 @@ namespace ESportsClub.Club
                 return;
             }
             relationshipResult?.Hide();
+            if (career.InNpcAppointment || career.NpcDialoguePhone)
+            {
+                paper.gameObject.SetActive(false);
+                appointment ??= new AppointmentView(root, phoneFont, advanceOuting);
+                appointment.Show(career);
+                return;
+            }
             paper.gameObject.SetActive(true);
             var node = career.ActiveNpcLine;
             string speaker = node.speaker == 0 ? "" : career.NpcName(node.speaker);
@@ -465,6 +473,7 @@ namespace ESportsClub.Club
 
         private void Select(Scene scene)
         {
+            appointment?.Hide();
             selected = scene;
             browsingMap = false;
             HideMapSites();

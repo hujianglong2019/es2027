@@ -295,6 +295,7 @@ namespace ESportsClub.Club
             if (!string.IsNullOrEmpty(next.name))
                 store.Write(next);
             current = next;
+            NpcArrival = 0;
         }
     }
 

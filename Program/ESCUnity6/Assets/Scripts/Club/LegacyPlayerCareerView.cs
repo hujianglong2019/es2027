@@ -380,6 +380,8 @@ namespace ESportsClub.Club
             }
             notice.text = "";
             var node = career.Node;
+            if (career.CanVisitFreeTime && !career.InNpcDialogue && Progress(career.TryStartNpcAppointment))
+                return;
             if (career.InNpcDialogue)
             {
                 SetPanel(null);

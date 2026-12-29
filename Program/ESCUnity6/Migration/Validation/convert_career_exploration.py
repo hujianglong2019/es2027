@@ -59,6 +59,18 @@ def main():
         files[dest / f"visit_{actor}.png"] = image.read_bytes()
         files[dest / f"visit_{actor}.png.meta"] = re.sub(rb"[ \t]+(?=\r?$)", b"", meta, flags=re.M)
 
+    # NPC appointment bubbles use Role._imageHead. The coach and five
+    # teammates already have their originals in Coach and Practice.
+    heads = {12: "电竞主办方", 13: "网吧老板", 22: "LOLI外企女白领-", 26: "女主播"}
+    for actor, role in heads.items():
+        key = f"Career/Roles/Image/head_{role}"
+        image = checked(key)
+        meta = Path(str(image) + ".meta").read_bytes()
+        if sha256(meta).hexdigest() != index[key]["meta_sha256"].lower():
+            raise ValueError(f"Unexpected portrait metadata for {key}")
+        files[dest / f"contact_{actor}.png"] = image.read_bytes()
+        files[dest / f"contact_{actor}.png.meta"] = re.sub(rb"[ \t]+(?=\r?$)", b"", meta, flags=re.M)
+
     for target, data in files.items():
         if target.is_file() and target.read_bytes() == data:
             continue
@@ -70,7 +82,7 @@ def main():
             meta.write_text(f"fileFormatVersion: 2\nguid: {uuid.uuid4().hex}\nPrefabImporter:\n"
                             "  externalObjects: {}\n  userData:\n  assetBundleName:\n  assetBundleVariant:\n",
                             encoding="utf-8", newline="\n")
-    print(f"Verified {len(output)} panels and {len(icons)} interaction portraits.")
+    print(f"Verified {len(output)} panels, {len(icons)} visitor and {len(heads)} phone portraits.")
 
 
 if __name__ == "__main__":
