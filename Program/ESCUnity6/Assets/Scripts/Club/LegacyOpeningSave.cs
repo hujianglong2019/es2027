@@ -259,6 +259,7 @@ namespace ESportsClub.Club
             public bool releaseSave;
             public string clubName, manager, badge, nation, region, saveName;
             public LegacyOpeningLeague.ClubEdit[] rivalClubs;
+            public LegacyOpeningLeague.RosterIdentity[] rosterIdentities;
             public int leagueId, gameSeed, unitySeed, days;
             public string game;
             public LegacyOriginalManager originalManager;
@@ -660,6 +661,7 @@ namespace ESportsClub.Club
                 league.RestoreFinanceLedger(financeLedger, day);
                 league.ContractMarket.ValidateRestoredClaims();
                 league.RestoreClubEdits(rivalClubs);
+                league.RestoreRosterIdentities(rosterIdentities);
                 return (league, day);
             }
 
@@ -789,6 +791,7 @@ namespace ESportsClub.Club
                 league.RestoreFinanceLedger(financeLedger, day);
                 league.ContractMarket.ValidateRestoredClaims();
                 league.RestoreClubEdits(rivalClubs);
+                league.RestoreRosterIdentities(rosterIdentities);
                 return (league, day);
             }
 
@@ -877,6 +880,7 @@ namespace ESportsClub.Club
                     game = nameof(Game.FPS), financeLevel = (int)league.FinanceLevel,
                     clubName = identity.Name, manager = identity.ManagerNickname, badge = identity.BadgeFigure,
                     rivalClubs = league.CaptureClubEdits(),
+                    rosterIdentities = league.CaptureRosterIdentities(),
                     nation = identity.Nation, region = identity.Region, leagueId = league.StartingLeagueId,
                     gameSeed = gameSeed, unitySeed = unitySeed, days = (day.Date - league.OpeningDate).Days,
                     setup = setup.ToArray(),
@@ -954,6 +958,7 @@ namespace ESportsClub.Club
                 financeLevel = (int)league.FinanceLevel, hasMobaFinanceLevel = true,
                 clubName = identity.Name, manager = identity.ManagerNickname, badge = identity.BadgeFigure,
                 rivalClubs = league.CaptureClubEdits(),
+                rosterIdentities = league.CaptureRosterIdentities(),
                 nation = identity.Nation, region = identity.Region, leagueId = league.StartingLeagueId,
                 gameSeed = gameSeed, unitySeed = unitySeed, days = (day.Date - league.OpeningDate).Days,
                 openingCups = league.CaptureOpeningCups(day),

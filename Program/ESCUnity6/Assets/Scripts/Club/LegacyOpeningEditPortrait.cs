@@ -67,6 +67,15 @@ namespace ESportsClub.Club
             }
         }
 
+        internal void Highlight(string filename)
+        {
+            if (selected >= 0)
+                choices[selected].SetSelected(false);
+            selected = Array.IndexOf(filenames, filename);
+            if (selected >= 0)
+                choices[selected].SetSelected(true);
+        }
+
         internal void Show(string[] filenames, Func<string, Sprite> resolve)
         {
             this.filenames = filenames;

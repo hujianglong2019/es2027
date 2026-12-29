@@ -16,6 +16,8 @@ namespace ESportsClub.Editor
             const string languageKey = "ESC2027.Language";
             bool hadLanguage = PlayerPrefs.HasKey(languageKey);
             int previousLanguage = PlayerPrefs.GetInt(languageKey);
+            LegacyOpeningRecruitmentValidation.VerifyEditedRoster(LegacyOpeningConfig.Game.MOBA);
+            LegacyOpeningRecruitmentValidation.VerifyEditedRoster(LegacyOpeningConfig.Game.FPS);
             var league = CreateLeague();
             var host = Object.FindFirstObjectByType<LegacyOpeningPreview>();
             var home = Object.Instantiate(Resources.Load<LegacyOpeningHomeView>("UI/Club/game_main"), host.transform, false);

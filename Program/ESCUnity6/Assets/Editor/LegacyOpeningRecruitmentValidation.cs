@@ -152,6 +152,51 @@ namespace ESportsClub.Editor
             Debug.Log("Original MOBA special free-agent recruitment, reserve promotion, checkpoints and payroll validated.");
         }
 
+        internal static void VerifyEditedRoster(LegacyOpeningConfig.Game game)
+        {
+            var config = LegacyOpeningConfig.Load("CHN", game, 2, LegacyOpeningConfig.Finance.Normal);
+            var club = new LegacyOpeningLeague.ClubIdentity("Roster", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+            var league = new LegacyOpeningLeague(config, club, 1729, 1729);
+            league.SelectLeague(config.LeagueId);
+            league.Settings.SetEmailEnabled(Email.Welcome, false);
+            league.ConfirmTeam();
+            var day = league.OpeningDate;
+            var market = Read(league, "Recruitment");
+            for (int slot = 0; slot < 5; slot++)
+            {
+                var candidate = ((IEnumerable)Invoke(market, "Market", day)).Cast<object>().First();
+                Check((bool)Invoke(market, "TrySign", candidate, day, Choice(market, 0, 0, 0, 0)),
+                    "Recruit a reserve for the identity check.");
+            }
+            var funds = league.Balance;
+            var roster = ((IEnumerable)Read(league, "AllPlayerMembers")).Cast<LegacyOpeningLeague.LeagueMember>().ToArray();
+            var edits = roster.Select(member =>
+            {
+                var person = member.Draft.PlayerIdentity;
+                return new LegacyOpeningLeague.PlayerEdit(person.Nickname, person.FirstName, person.LastName,
+                    person.Nation, person.CustomFigure);
+            }).ToArray();
+            Check(roster.Length == 10, "Five starters and five reserves fit the original editor.");
+            edits[0] = new LegacyOpeningLeague.PlayerEdit("Bench721", "Lee", "Kai", "CHN", "3.png");
+            edits[9] = new LegacyOpeningLeague.PlayerEdit("Lead721", "Lin", "Ye", "USA", "23.png");
+            var apply = league.GetType().GetMethod("ApplyCurrentPlayerEdits", Members);
+            object[] arguments = { roster, edits, -1 };
+            Check((LegacyOpeningLeague.PlayerEditRejection)apply.Invoke(league, arguments) ==
+                    LegacyOpeningLeague.PlayerEditRejection.None &&
+                (bool)Invoke(league, "TryStartReserve", Reserves(league).Last(), 0),
+                "Promote the edited reserve after the two-player edit.");
+            var loaded = Restore(league, day);
+            var current = ((IEnumerable)Read(loaded, "AllPlayerMembers")).Cast<LegacyOpeningLeague.LeagueMember>().ToArray();
+            Check(current[0].Id == roster[9].Id && current[9].Id == roster[0].Id && loaded.Balance == funds &&
+                current[0].Draft.PlayerIdentity.Nickname == "Lead721" && current[0].Draft.PlayerIdentity.CustomFigure == "23.png" &&
+                current[0].Draft.PlayerIdentity.Nation == "USA" && current[9].Draft.PlayerIdentity.Nickname == "Bench721" &&
+                current[9].Draft.PlayerIdentity.Name == "Kai Lee" && current[9].Draft.PlayerIdentity.CustomFigure == "3.png" &&
+                current[0].Draft.Abilities.SequenceEqual(roster[9].Draft.Abilities) &&
+                current[0].Contract.MonthlySalary == roster[9].Contract.MonthlySalary,
+                "Names and portraits must follow player IDs, leaving salary, skill and balance intact.");
+            Debug.Log($"Edited {game} roster validated: ten players, reserve promotion and checkpoint.");
+        }
+
         private static object Choice(object market, params object[] values) =>
             Activator.CreateInstance(market.GetType().GetNestedType("Choice", BindingFlags.NonPublic),
                 BindingFlags.Instance | BindingFlags.NonPublic, null, values, CultureInfo.InvariantCulture);

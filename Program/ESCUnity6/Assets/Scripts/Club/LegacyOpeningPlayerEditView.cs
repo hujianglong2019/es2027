@@ -42,12 +42,15 @@ namespace ESportsClub.Club
         private LegacyOpeningPortraitGrid gallery;
         private PlayerEdit[] edits;
         private LegacyOpeningLeague league;
-        private int selectedMember;
+        private LegacyOpeningLeague.LeagueMember[] members;
+        private bool managing;
+        private int selectedMember, firstMember;
         private Action refreshCaptions;
         private static readonly string[] Portraits = Enumerable.Range(1, LegacyRosterPortraits.PlayerPortraitCount)
             .Select(LegacyRosterPortraits.PlayerPortraitFilename).OrderBy(filename => filename, StringComparer.Ordinal).ToArray();
 
         internal event Action Closed;
+        internal event Action Applied;
 
         private void Awake()
         {
@@ -59,22 +62,42 @@ namespace ESportsClub.Club
                 roster[i].button.onClick.AddListener(() =>
                 {
                     StoreSelected();
-                    SelectMember(index);
+                    SelectMember(firstMember + index);
                 });
             }
-            next.interactable = previous.interactable = false;
+            previous.onClick.AddListener(() => TurnPage(-1));
+            next.onClick.AddListener(() => TurnPage(1));
             apply.onClick.AddListener(Apply);
             cancel.onClick.AddListener(Close);
         }
 
-        internal void Show(LegacyOpeningLeague state, int index)
+        internal void Show(LegacyOpeningLeague state, int index) =>
+            Open(state, state.PlayerTeam.Members.ToArray(), index, false);
+
+        internal void ShowCurrentTeam(LegacyOpeningLeague state, int memberId)
+        {
+            var current = state.AllPlayerMembers.ToArray();
+            int index = Array.FindIndex(current, member => member.Id == memberId);
+            if (index < 0)
+                return;
+            Open(state, current, index, true);
+            apply.name = "Apply Player Identity";
+            cancel.name = "Cancel Player Identity";
+            previous.name = "Previous Player Identities";
+            next.name = "Next Player Identities";
+            LegacyOpeningModalBackdrop.Show(transform, .49f);
+        }
+
+        private void Open(LegacyOpeningLeague state, LegacyOpeningLeague.LeagueMember[] current, int index,
+            bool management)
         {
             refreshCaptions ??= LegacyTitleGameSettings.BindCaptions(gameObject);
             refreshCaptions();
             league = state;
-            edits = league.CapturePlayerEdits();
-            if (edits.Length > roster.Length)
-                throw new InvalidOperationException("The original opening editor can only show one page of players.");
+            members = current;
+            managing = management;
+            edits = managing ? members.Select(member => new PlayerEdit(member.Draft.PlayerIdentity)).ToArray() :
+                league.CapturePlayerEdits();
             config ??= league.IdentityEditConfig;
             nations ??= new LegacyOpeningEditNations(config, nationLabels, continent, nation);
             gameObject.SetActive(true);
@@ -82,14 +105,15 @@ namespace ESportsClub.Club
             gallery ??= new LegacyOpeningPortraitGrid(portraits, rowTemplate, portraitsPerRow, portraitStep, rowGap,
                 Portraits.Length, SelectPortrait);
             gallery.Show(Portraits, LegacyRosterPortraits.ResolvePlayer);
-            page.text = "1/1";
-            for (int i = 0; i < roster.Length; i++)
-            {
-                bool show = i < edits.Length;
-                roster[i].face.gameObject.SetActive(show);
-                if (show)
-                    ShowPortrait(i);
-            }
+            SelectMember(index);
+        }
+
+        private void TurnPage(int direction)
+        {
+            int index = firstMember + direction * roster.Length;
+            if (edits == null || index < 0 || index >= edits.Length)
+                return;
+            StoreSelected();
             SelectMember(index);
         }
 
@@ -97,24 +121,43 @@ namespace ESportsClub.Club
         {
             selectedMember = index;
             var edit = edits[index];
-            for (int i = 0; i < edits.Length; i++)
-                roster[i].selected.SetActive(i == index);
+            firstMember = index / roster.Length * roster.Length;
+            page.text = $"{index / roster.Length + 1}/{(edits.Length - 1) / roster.Length + 1}";
+            previous.interactable = firstMember > 0;
+            next.interactable = firstMember + roster.Length < edits.Length;
+            for (int i = 0; i < roster.Length; i++)
+            {
+                int position = firstMember + i;
+                bool show = position < edits.Length;
+                var slot = roster[i];
+                slot.button.gameObject.SetActive(show);
+                slot.face.gameObject.SetActive(show);
+                slot.selected.SetActive(show && position == index);
+                if (!show) continue;
+                if (managing)
+                    slot.button.name = "Edit Player Slot " + position;
+                ShowPortrait(position);
+            }
+            gallery.Highlight(edit.CustomFigure);
             nickname.SetTextWithoutNotify(edit.Nickname);
             firstName.SetTextWithoutNotify(edit.FirstName);
             lastName.SetTextWithoutNotify(edit.LastName);
-            nations.Show(edit.Nation);
+            nations.Show(managing && !nations.Contains(edit.Nation) ? nations.FirstCode : edit.Nation);
         }
 
         private void StoreSelected()
         {
-            edits[selectedMember] = new PlayerEdit(nickname.text, firstName.text, lastName.text,
-                nations.Code, edits[selectedMember].CustomFigure);
+            var edit = edits[selectedMember];
+            // A name or portrait change must preserve an imported country outside the dropdown.
+            string code = managing && !nations.Contains(edit.Nation) && nations.Code == nations.FirstCode
+                ? edit.Nation : nations.Code;
+            edits[selectedMember] = new PlayerEdit(nickname.text, firstName.text, lastName.text, code, edit.CustomFigure);
         }
 
         private void ShowPortrait(int index)
         {
-            var identity = league.PlayerTeam.Members[index].Draft.PlayerIdentity;
-            roster[index].face.Show(identity.Figure, edits[index].CustomFigure);
+            var identity = members[index].Draft.PlayerIdentity;
+            roster[index - firstMember].face.Show(identity.Figure, edits[index].CustomFigure);
         }
 
         private void SelectPortrait(string filename)
@@ -128,12 +171,17 @@ namespace ESportsClub.Club
         private void Apply()
         {
             StoreSelected();
-            var rejected = league.ApplyPlayerEdits(edits);
+            int rejectedIndex = -1;
+            var rejected = managing ? league.ApplyCurrentPlayerEdits(members, edits, out rejectedIndex) :
+                league.ApplyPlayerEdits(edits);
             if (rejected == Rejection.None)
             {
                 Close();
+                Applied?.Invoke();
                 return;
             }
+            if (rejectedIndex >= 0)
+                SelectMember(rejectedIndex);
             if ((rejected & Rejection.Nickname) != 0)
                 nickname.SetTextWithoutNotify(config.SensitiveName);
             if ((rejected & Rejection.FirstName) != 0)
@@ -142,10 +190,12 @@ namespace ESportsClub.Club
                 lastName.SetTextWithoutNotify(config.SensitiveName);
         }
 
-        private void Close()
+        internal void Close()
         {
+            if (edits == null) return;
             gameObject.SetActive(false);
             edits = null;
+            members = null;
             league = null;
             Closed?.Invoke();
         }

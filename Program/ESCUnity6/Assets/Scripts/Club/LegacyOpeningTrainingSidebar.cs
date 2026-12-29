@@ -18,9 +18,13 @@ namespace ESportsClub.Club
         private LegacyOpeningLeague league;
         private Member member;
         private LegacyOpeningMobaPickSelector profileHeroes;
+        private LegacyOpeningPlayerEditView editor;
+        private readonly Action edited;
 
-        internal LegacyOpeningTrainingSidebar(RectTransform parent, Action<Member, bool, bool> contract, Action<int> emotion)
+        internal LegacyOpeningTrainingSidebar(RectTransform parent, Action<Member, bool, bool> contract,
+            Action<int> emotion, Action edited)
         {
+            this.edited = edited;
             inputs = parent.gameObject.AddComponent<CanvasGroup>();
             profile = LegacyOpeningFpsTacticManagerView.CreateProfile(parent, out var window);
             playerWindow = (RectTransform)window.transform;
@@ -37,6 +41,8 @@ namespace ESportsClub.Club
             profile.BindRenewal(player => contract(player, false, false));
             profile.BindTermination(player => contract(player, false, true));
             profile.BindEmotion(emotion);
+            profile.SetEditVisible(true);
+            profile.BindEdit(EditPlayer);
             var more = profile.GetComponentInChildren<LegacyOpeningHeroPool>(true).transform.Find("DetailBtn").GetComponent<Button>();
             more.interactable = true;
             more.onClick.AddListener(InspectTraineeHeroes);
@@ -61,8 +67,26 @@ namespace ESportsClub.Club
             profile.ShowOverview();
         }
 
+        private void EditPlayer()
+        {
+            if (member == null || !inputs.interactable || !playerWindow.gameObject.activeInHierarchy)
+                return;
+            if (editor == null)
+            {
+                var prefab = Resources.Load<LegacyOpeningPlayerEditView>("UI/Club/team_member_edit");
+                editor = Object.Instantiate(prefab, inputs.transform.parent, false);
+                editor.name = "Current Player Editor";
+                editor.Closed += () => inputs.interactable = inputs.blocksRaycasts = true;
+                editor.Applied += edited;
+            }
+            editor.ShowCurrentTeam(league, member.Id);
+            if (editor.gameObject.activeSelf)
+                inputs.interactable = inputs.blocksRaycasts = false;
+        }
+
         internal void ClosePool()
         {
+            editor?.Close();
             profileHeroes?.Close();
             inputs.interactable = inputs.blocksRaycasts = true;
         }

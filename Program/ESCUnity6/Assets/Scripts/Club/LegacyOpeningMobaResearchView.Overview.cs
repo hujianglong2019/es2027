@@ -70,7 +70,11 @@ namespace ESportsClub.Club
             viewsButton = AddButton("Return to Research Overview", panel, font, "",
                 new Vector2(.46f, .947f), new Vector2(.728f, .99f), ShowOverview);
 
-            sidebar = new LegacyOpeningTrainingSidebar(original, contract, emotion);
+            sidebar = new LegacyOpeningTrainingSidebar(original, contract, emotion, () =>
+            {
+                ShowOverview();
+                changed();
+            });
             leagueInfo = (RectTransform)development.Find("Info");
             learnedSkills = (RectTransform)development.Find("Detail/PanelSkill");
             players = development.Find("Detail/PanelPlayer/MemberScroll").GetComponent<ScrollRect>();

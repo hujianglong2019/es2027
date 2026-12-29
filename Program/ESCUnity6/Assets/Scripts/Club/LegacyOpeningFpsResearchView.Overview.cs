@@ -51,7 +51,11 @@ namespace ESportsClub.Club
             shell.Find("TabsBg").gameObject.SetActive(false);
             title = shell.Find("Title/Text").GetComponent<Text>();
             LegacyOpeningCareerMenu.Bind(shell, "Btn_Close", "Leave FPS Research", () => exit());
-            sidebar = new LegacyOpeningTrainingSidebar(original, contract, emotion);
+            sidebar = new LegacyOpeningTrainingSidebar(original, contract, emotion, () =>
+            {
+                ShowOverview();
+                changed();
+            });
             compare = AddButton("Compare FPS Projects", overview, font, "", new Vector2(.69f, .948f),
                 new Vector2(.879f, .991f), () => InspectProject(null));
             overviewButton = AddButton("Return to FPS Overview", center, font, "", new Vector2(.46f, .947f),

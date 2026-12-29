@@ -73,7 +73,11 @@ namespace ESportsClub.Club
             AddButton("Recent Training Results", actionBar, font, "", new Vector2(.355f, 0), new Vector2(.66f, 1), () => Compare(true));
             AddButton("Open Training Reports", actionBar, font, "", new Vector2(.675f, 0), Vector2.one, () => openReports());
 
-            sidebar = new LegacyOpeningTrainingSidebar(original, contract, emotion);
+            sidebar = new LegacyOpeningTrainingSidebar(original, contract, emotion, () =>
+            {
+                RefreshRoster();
+                changed();
+            });
             CreateStopDialog();
             original.gameObject.SetActive(false);
         }
