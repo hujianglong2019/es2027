@@ -149,7 +149,7 @@ namespace ESportsClub.Editor
                     ValidateScorecard(scorecard, played);
                     if (friendly)
                         Require(played.Statistics.Player[0].Nickname.Length == 0 &&
-                            scorecard.Find("Player Statistics/Blue Players/Player 1/Name").GetComponent<Text>().text == "上单",
+                            scorecard.Find("MOBA Scoreboard/Common/Statistics/team1/player1/name").GetComponent<Text>().text == "上单",
                             "An unnamed starter must still settle and appear under their actual lane.");
                     Click(scorecard.Find("Close MOBA Result").GetComponent<Button>());
 
@@ -252,6 +252,12 @@ namespace ESportsClub.Editor
             }
         }
 
+        internal static string DisplayedScore(Transform panel)
+        {
+            var board = panel.Find("MOBA Scoreboard");
+            string Side(int side) => board.Find($"Score{side}").GetComponent<Text>().text;
+            return Side(1) + " : " + Side(2);
+        }
         private static void ValidateScorecard(Transform panel, LegacyOpeningMobaResult result)
         {
             Canvas.ForceUpdateCanvases();
@@ -262,23 +268,25 @@ namespace ESportsClub.Editor
             Require(outcome.text == (result.WinnerSide == 0 ? "胜利" : "失败") && RendersFullLabel(outcome) &&
                 duration.text.Contains(expectedTime) && RendersFullLabel(duration),
                 "The scorecard must visibly show the terminal outcome and actual match clock.");
-            ValidateScorecardSide(panel.Find("Player Statistics/Blue Players"), result.Statistics.Player);
-            ValidateScorecardSide(panel.Find("Player Statistics/Red Players"), result.Statistics.Opponent);
+            ValidateScorecardSide(panel.Find("MOBA Scoreboard/Common/Statistics/team1"), result.Statistics.Player);
+            ValidateScorecardSide(panel.Find("MOBA Scoreboard/Common/Statistics/team2"), result.Statistics.Opponent);
         }
 
         private static void ValidateScorecardSide(Transform table, IReadOnlyList<LegacyOpeningMobaResult.PlayerStatistics> players)
         {
             for (int i = 0; i < players.Count; i++)
             {
-                var row = table.Find($"Player {i + 1}");
+                var row = table.Find($"player{i + 1}");
                 var player = players[i];
-                var name = row.Find("Name").GetComponent<Text>();
-                var kda = row.Find("KDA").GetComponent<Text>();
-                var lastHits = row.Find("Last Hits").GetComponent<Text>();
-                var gold = row.Find("Gold").GetComponent<Text>();
-                Require(row.Find("Hero Portrait").GetComponent<Image>().sprite != null &&
+                Text Column(string key) => row.Find(key).GetComponent<Text>();
+                var name = Column("name");
+                var lastHits = Column("LastHit");
+                var gold = Column("Eco");
+                Require(row.Find("HeroIcon").GetComponent<Image>().sprite != null &&
                     (string.IsNullOrWhiteSpace(player.Nickname) || name.text == player.Nickname) &&
-                    kda.text == FormattableString.Invariant($"{player.Kills}/{player.Deaths}/{player.Assists}") &&
+                    Column("k").text == player.Kills.ToString(CultureInfo.InvariantCulture) &&
+                    Column("d").text == player.Deaths.ToString(CultureInfo.InvariantCulture) &&
+                    Column("a").text == player.Assists.ToString(CultureInfo.InvariantCulture) &&
                     lastHits.text == player.LastHits.ToString(CultureInfo.InvariantCulture) &&
                     gold.text == ((int)player.Gold).ToString("N0", CultureInfo.InvariantCulture) &&
                     RendersFullLabel(name) && RendersFullLabel(lastHits) && RendersFullLabel(gold),

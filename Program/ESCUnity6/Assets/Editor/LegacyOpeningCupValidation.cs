@@ -626,7 +626,7 @@ namespace ESportsClub.Editor
                 var report = home.transform.Find("MOBA Result/Result Panel");
                 int won = games.Take(game.GameNumber).Count(item => item.WinnerSide == 0);
                 Require(report.gameObject.activeInHierarchy && !row.IsInteractable() &&
-                    report.Find("Match Score").GetComponent<Text>().text == $"{won} : {game.GameNumber - won}",
+                    LegacyMobaNativeClubValidation.DisplayedScore(report) == $"{won} : {game.GameNumber - won}",
                     "Inspect the selected game without changing the series.");
                 report.Find("Close MOBA Result").GetComponent<Button>().onClick.Invoke();
                 Require(row.isActiveAndEnabled && row.IsInteractable() && league.Balance == balance &&
@@ -656,13 +656,13 @@ namespace ESportsClub.Editor
                 buttons[i].onClick.Invoke();
                 var report = home.transform.Find("MOBA Result/Result Panel");
                 var back = report.Find("Close MOBA Result").GetComponent<Button>();
-                Require(report.gameObject.activeInHierarchy && report.Find("Match Score").GetComponent<Text>().text == score &&
+                Require(report.gameObject.activeInHierarchy && LegacyMobaNativeClubValidation.DisplayedScore(report) == score &&
                     back.IsInteractable() && back.GetComponentInChildren<Text>().text == (english ? "Back" : "返回") &&
                     !report.Find("Leave MOBA Result").gameObject.activeSelf && !buttons[i].IsInteractable(),
                     "The report cannot start the next game or accept clicks through to preparation.");
                 if (game.Statistics != null)
                     for (int slot = 0; slot < 5; slot++)
-                        Require(report.Find($"Player Statistics/Blue Players/Player {slot + 1}/Name").GetComponent<Text>().text ==
+                        Require(report.Find($"MOBA Scoreboard/Common/Statistics/team1/player{slot + 1}/name").GetComponent<Text>().text ==
                             game.Statistics.Player[slot].Nickname, "Show that game's five players, including substitutes.");
                 back.onClick.Invoke();
                 var events = UnityEngine.EventSystems.EventSystem.current;
@@ -2358,13 +2358,13 @@ namespace ESportsClub.Editor
                     $"第{draft.GameNumber}/{draft.Fixture.BestOf}局") &&
                 panel.Find("Leave MOBA Result").GetComponentInChildren<Text>().text == (english ? "Back" : "返回") &&
                 resume.GetComponentInChildren<Text>().text == (english ? "Back to draft" : "返回选禁") &&
-                panel.Find("Match Score").GetComponent<Text>().text == $"{wins} : {played - wins}",
+                LegacyMobaNativeClubValidation.DisplayedScore(panel) == $"{wins} : {played - wins}",
                 "A parked game must replace the ordinary next-game action.");
             if (played > 1)
             {
                 panel.Find("Previous Game").GetComponent<Button>().onClick.Invoke();
                 int prior = wins - (games[^1].WinnerSide == 0 ? 1 : 0);
-                Require(panel.Find("Match Score").GetComponent<Text>().text == $"{prior} : {played - 1 - prior}" &&
+                Require(LegacyMobaNativeClubValidation.DisplayedScore(panel) == $"{prior} : {played - 1 - prior}" &&
                     panel.Find("Upcoming MOBA Game").GetComponent<Text>().text == target,
                     "Earlier reports must not include the latest win.");
             }
@@ -2511,8 +2511,8 @@ namespace ESportsClub.Editor
                     MoraleAmount(final, reserve.Id).ToString("+0.00;-0.00;0", System.Globalization.CultureInfo.InvariantCulture),
                     "The receipt must identify the substitute and the actual gain after reloading.");
                 incoming.onClick.Invoke();
-                Require(panel.Find("Player Statistics").gameObject.activeInHierarchy &&
-                    panel.Find("Match Score").GetComponent<Text>().text == "1 : 1" &&
+                Require(panel.Find("MOBA Scoreboard/Common").gameObject.activeInHierarchy &&
+                    LegacyMobaNativeClubValidation.DisplayedScore(panel) == "1 : 1" &&
                     panel.Find("Match Details").GetComponent<Text>().text.Contains(language == 1 ? "Game 2" : "第 2 局"),
                     "Selecting the substitute returns to game two without changing the series.");
                 panel.Find("Close MOBA Result").GetComponent<Button>().onClick.Invoke();

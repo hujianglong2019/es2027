@@ -181,13 +181,8 @@ namespace ESportsClub.Club
                 (Math.Max(score.Blue, score.Red) > bestOf / 2), "End a series only at the winning threshold.");
             if (button("Btn_GameResult") != null) press("Btn_GameResult");
             foreach (var step in Capture("Report")) yield return step;
-            if (previous > 0)
-            {
-                press("Previous Game");
-                foreach (var step in Capture("Earlier")) yield return step;
-                press("Next Game");
-                yield return null;
-            }
+            foreach (var step in InspectMobaReport(games, press, button, Capture, require, SingleLine))
+                yield return step;
             press("Show Game MVP");
             foreach (var step in Capture("Mvp")) yield return step;
             press("Show Game MVP");

@@ -36,17 +36,18 @@ namespace ESportsClub.Club
             }
         }
 
+        internal static string TierName(string tier) => tier switch
+        {
+            "AREA" => Localize("地区级", "Regional"),
+            "IC" => Localize("洲际级", "Intercontinental"),
+            "WORLD" => Localize("世界级", "World"),
+            _ => Localize("城市级", "City")
+        };
         private void BindRatings(string tier, float bonus, float challenge, float fans)
         {
             var value = ratings.Find("Value");
             value.GetComponent<Text>().text = Localize("等级", "Tier");
-            value.Find("Text").GetComponent<Text>().text = tier switch
-            {
-                "AREA" => Localize("地区级", "Regional"),
-                "IC" => Localize("洲际级", "Intercontinental"),
-                "WORLD" => Localize("世界级", "World"),
-                _ => Localize("城市级", "City")
-            };
+            value.Find("Text").GetComponent<Text>().text = TierName(tier);
             var icon = value.Find("Icon").GetComponent<Image>();
             string spriteName = "cup_" + tier.ToLowerInvariant();
             icon.sprite = Resources.LoadAll<Sprite>("UI/cup").FirstOrDefault(sprite => sprite.name == spriteName);

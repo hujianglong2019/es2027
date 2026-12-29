@@ -69,20 +69,20 @@ namespace ESportsClub.Editor
                         "Only one result can settle per game, and league standings wait for the series winner.");
                     var panel = home.transform.Find("MOBA Result/Result Panel");
                     var close = panel.Find("Close MOBA Result").GetComponent<Button>();
-                    var score = panel.Find("Match Score").GetComponent<Text>();
+                    string Score() => LegacyMobaNativeClubValidation.DisplayedScore(panel);
                     Require(panel.gameObject.activeInHierarchy &&
-                        score.text == (game == 1 ? "1 : 0" : game == 2 ? "1 : 1" : "2 : 1") &&
+                        Score() == (game == 1 ? "1 : 0" : game == 2 ? "1 : 1" : "2 : 1") &&
                         close.GetComponentInChildren<Text>().text == (decided ? "返回" : "下一局"),
                         "Each game report must show the current series score and the appropriate action.");
                     if (game == 2)
                     {
                         panel.Find("Previous Game").GetComponent<Button>().onClick.Invoke();
-                        Require(panel.Find("Match Details").GetComponent<Text>().text.Contains("第 1 局") && score.text == "1 : 0",
+                        Require(panel.Find("Match Details").GetComponent<Text>().text.Contains("第 1 局") && Score() == "1 : 0",
                             "The report must switch back to the first game's details.");
                         PlayerPrefs.SetInt(languageKey, 1);
                         panel.Find("Next Game").GetComponent<Button>().onClick.Invoke();
                         Require(panel.Find("Match Details").GetComponent<Text>().text.Contains("Game 2") &&
-                            panel.Find("Outcome").GetComponent<Text>().text == "Game · Defeat" && score.text == "1 : 1",
+                            panel.Find("Outcome").GetComponent<Text>().text == "Game · Defeat" && Score() == "1 : 1",
                             "Reading the second game in English must preserve the tied series score.");
                         PlayerPrefs.SetInt(languageKey, 0);
                         CheckRestoredGames(config, club, league, fixture, 2);

@@ -143,7 +143,7 @@ namespace ESportsClub.Editor
                 "Only the decider may settle the resumed BO5.");
             var report = home.transform.Find("MOBA Result/Result Panel");
             Require(report.Find("Watch MOBA Replay").gameObject.activeInHierarchy &&
-                report.Find("Match Score").GetComponent<Text>().text == (games[4].WinnerSide == 0 ? "3 : 2" : "2 : 3"),
+                LegacyMobaNativeClubValidation.DisplayedScore(report) == (games[4].WinnerSide == 0 ? "3 : 2" : "2 : 3"),
                 "Offer the deciding replay with the correct final score.");
             report.Find("Close MOBA Result").GetComponent<Button>().onClick.Invoke();
             var day = input.Fixture.Date.Date;
@@ -914,7 +914,7 @@ namespace ESportsClub.Editor
             ValidatePerformance(panel, games[0], true);
             ValidateReportStarter(panel, reloaded[0], true);
             Require(!replay.gameObject.activeSelf && !panel.Find("Btn_Economic").gameObject.activeSelf &&
-                !panel.Find("Btn_Statistic").gameObject.activeSelf && panel.Find("Match Score").GetComponent<Text>().text ==
+                !panel.Find("Btn_Statistic").gameObject.activeSelf && LegacyMobaNativeClubValidation.DisplayedScore(panel) ==
                 (firstWin ? "1 : 0" : "0 : 1") && next.GetComponentInChildren<Text>().text == "Next report",
                 "An earlier result without a recording must never offer the substitute's replay.");
             Click(next);
@@ -991,7 +991,7 @@ namespace ESportsClub.Editor
                 "Natural completion must unlock the same second game without settling another game.");
             ValidatePerformance(panel, games[1], true);
             Click(panel.Find("Show Game Performance").GetComponent<Button>());
-            Require(panel.Find("Player Statistics").gameObject.activeInHierarchy &&
+            Require(panel.Find("MOBA Scoreboard/Common").gameObject.activeInHierarchy &&
                 !panel.Find("Game Performance").gameObject.activeSelf, "Return to the selected game's overview.");
             if (review != null)
             {
@@ -1010,7 +1010,7 @@ namespace ESportsClub.Editor
             var review = panel.parent.Find("Final Review");
             var source = panel.Find(startWithGold ? "Btn_Economic" : "Btn_Statistic").GetComponent<Button>();
             var proceed = panel.Find("Close MOBA Result").GetComponent<Button>();
-            string score = panel.Find("Match Score").GetComponent<Text>().text;
+            string score = LegacyMobaNativeClubValidation.DisplayedScore(panel);
             string caption = startWithGold ? (english ? "Gold" : "经济") : (english ? "Damage" : "伤害");
             Require(source.GetComponentInChildren<Text>().text == caption, "Offer the selected game's chart in the current language.");
             Click(source);
@@ -1102,7 +1102,7 @@ namespace ESportsClub.Editor
                 Require(!chart.gameObject.activeSelf, "The outgoing chart must stop accepting input immediately.");
             }
             Require(!review.gameObject.activeSelf && source.IsInteractable() && proceed.IsInteractable() &&
-                panel.Find("Match Score").GetComponent<Text>().text == score && !home.IsMobaMatchRunning,
+                LegacyMobaNativeClubValidation.DisplayedScore(panel) == score && !home.IsMobaMatchRunning,
                 "Closing a final review must restore the same report and continuation action.");
         }
 
@@ -1116,9 +1116,9 @@ namespace ESportsClub.Editor
                 : winners.OrderByDescending(p => p.Rating).ThenByDescending(p => p.Kills).First();
             string Field(string path) => card.Find(path).GetComponent<Text>().text;
             Require(card.gameObject.activeInHierarchy && !panel.Find("Game Performance").gameObject.activeSelf &&
-                !panel.Find("Player Statistics").gameObject.activeSelf &&
+                !panel.Find("MOBA Scoreboard/Common").gameObject.activeSelf &&
                 Field("dk/MVP") == (english ? $"Game {game.GameNumber} · MVP" : $"第 {game.GameNumber} 局 · MVP") &&
-                Field("Team") == panel.Find(game.WinnerSide == 0 ? "Blue Team" : "Red Team").GetComponent<Text>().text &&
+                Field("Team") == panel.Find($"MOBA Scoreboard/GameScoreBoard/clubicon{game.WinnerSide + 1}/name").GetComponent<Text>().text &&
                 (string.IsNullOrWhiteSpace(player.Nickname) || Field("nickName") == player.Nickname) &&
                 card.Find("Head").GetComponent<Image>().sprite != null && Field("Hero").Length > 0 &&
                 Field("MvpKDA/Kill") == (english ? "Kills" : "击杀") &&
@@ -1259,7 +1259,7 @@ namespace ESportsClub.Editor
             var table = panel.Find("Game Performance");
             var stats = result.Statistics;
             var players = stats.Player.Concat(stats.Opponent).ToArray();
-            Require(table.gameObject.activeInHierarchy && !panel.Find("Player Statistics").gameObject.activeSelf &&
+            Require(table.gameObject.activeInHierarchy && !panel.Find("MOBA Scoreboard/Common").gameObject.activeSelf &&
                 !panel.Find("Match Morale").gameObject.activeSelf &&
                 panel.Find("Show Game Performance/Label").GetComponent<Text>().text == (english ? "Overview" : "本局概览") &&
                 table.Find("team1/title/Output").GetComponent<Text>().text == (english ? "Damage dealt" : "伤害输出") &&
@@ -1750,7 +1750,7 @@ namespace ESportsClub.Editor
         private static void ValidateReportFollow(LegacyOpeningHomeView home, Transform report, LegacyOpeningLeague league,
             LegacyOpeningMobaResult game, bool english)
         {
-            var source = report.Find("Player Statistics/Red Players/Player 2/Name").GetComponent<Button>();
+            var source = report.Find("MOBA Scoreboard/Common/Statistics/team2/player2/name").GetComponent<Button>();
             Click(source);
             var rival = game.Statistics.Opponent[1];
             var profile = report.parent.Find("MOBA Report Player/Profiles/Scouting Profile");

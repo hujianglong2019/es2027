@@ -184,6 +184,7 @@ def main():
     group.add_argument("--markets", action="store_true", help="Only extract the two original transfer market views")
     group.add_argument("--negotiation", action="store_true", help="Extract player negotiation and the side profile")
     group.add_argument("--cup-schedule", action="store_true", help="Extract the original group and knockout pages")
+    group.add_argument("--moba-score", action="store_true", help="Extract the original MOBA score and MVP board")
     group.add_argument("--cup-mail", action="store_true", help="Only extract original cup mail screens")
     args = parser.parse_args()
     app = Path(__file__).resolve().parents[2]
@@ -191,7 +192,8 @@ def main():
     with (app / "Migration/ArtAssetIndex.csv").open(encoding="utf-8-sig", newline="") as fp:
         index = {row["file_name"]: row for row in csv.DictReader(fp) if row["kind"] == "prefab"}
     converted = cup_mail(args.assets, index, dest) if args.cup_mail else {}
-    panels = ({"UICup": "cup_schedule"} if args.cup_schedule else {} if args.cup_mail else {"UITransfers": ""} if args.markets
+    panels = ({"UIMobaGameEndResult": "moba_scoreboard"} if args.moba_score else
+              {"UICup": "cup_schedule"} if args.cup_schedule else {} if args.cup_mail else {"UITransfers": ""} if args.markets
               else NEGOTIATION if args.negotiation else PANELS)
     for name, target in panels.items():
         row = index[name + ".prefab"]
@@ -212,7 +214,8 @@ def main():
         data = convert(source_text,
                        {"UITransfers": "Task", "UITeam": "Home"}.get(name),
                        # The detail card has its own converted prefab and the guide uses live targets.
-                       {"UICalendar": ("detail", "Tutorial"), "UITeamMember": ("Tutorial",)}.get(name, ()))
+                       {"UICalendar": ("detail", "Tutorial"), "UITeamMember": ("Tutorial",),
+                        "UIMobaGameEndResult": ("Record",)}.get(name, ()))
         if target.startswith("facility_") and name != "UIFacility":
             # UIFacilityInfoBase replaces HomeImage on every refresh. Its preview GUID
             # points at a generated file outside the original source checkout.

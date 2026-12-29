@@ -10,11 +10,10 @@ using Starter = ESportsClub.Club.LegacyOpeningMobaResult.PlayerStatistics;
 
 namespace ESportsClub.Club
 {
-    internal sealed class LegacyOpeningMobaResultView
+    internal sealed partial class LegacyOpeningMobaResultView
     {
         private static readonly Color Light = new(0.94f, 0.96f, 1f);
         private static readonly Color Muted = new(0.71f, 0.79f, 0.87f);
-        private static readonly Color Panel = new(0.06f, 0.10f, 0.16f, 0.94f);
         private static readonly Color Blue = new(0.39f, 0.76f, 1f);
         private static readonly Color Red = new(1f, 0.53f, 0.47f);
         private static readonly string[] PositionNames = { "上单", "打野", "中单", "下路", "辅助" };
@@ -50,7 +49,7 @@ namespace ESportsClub.Club
         private readonly Text replayError, upcoming;
         private readonly Text[] teamNames = new Text[2];
         private readonly Text[] teamTotals = new Text[2];
-        private readonly PlayerRow[][] rows = new PlayerRow[2][];
+        private readonly Text opponentScore;
         private LegacyOpeningLeague league;
         private IReadOnlyList<LegacyOpeningMobaResult> games;
         private int selectedGame;
@@ -78,31 +77,39 @@ namespace ESportsClub.Club
             overlay.gameObject.AddComponent<Image>().color = new Color(0.02f, 0.03f, 0.06f, 0.91f);
             // Enable the page controls while the club's other controls are locked.
             overlay.gameObject.AddComponent<CanvasGroup>().ignoreParentGroups = true;
-            var content = Rect("Result Panel", overlay, 0.048f, 0.952f, 0.096f, 0.914f);
+            var content = Rect("Result Panel", overlay, 0, 1, 0, 1);
             panelInput = content.gameObject.AddComponent<CanvasGroup>();
-            content.gameObject.AddComponent<Image>().color = Panel;
             var backdrop = Rect("Match Background", content, 0, 1, 0, 1).gameObject.AddComponent<Image>();
             backdrop.sprite = Resources.Load<Sprite>("UI/BG Match");
             backdrop.color = new Color(0.54f, 0.64f, 0.83f, 0.24f);
             backdrop.raycastTarget = false;
             backdrop.enabled = backdrop.sprite != null;
 
-            outcome = Label("Outcome", content, font, "", 34, 0.33f, 0.67f, 0.85f, 0.99f);
-            details = Label("Match Details", content, font, "", 19, 0.317f, 0.717f, 0.78f, 0.855f);
+            var board = PrepareScoreboard(content, font);
+            tables = board.Find("Common").gameObject;
+            score = board.Find("Score1").GetComponent<Text>();
+            opponentScore = board.Find("Score2").GetComponent<Text>();
+            for (int side = 0; side < 2; side++)
+            {
+                teamNames[side] = board.Find($"GameScoreBoard/clubicon{side + 1}/name").GetComponent<Text>();
+                teamTotals[side] = Label(side == 0 ? "Blue Totals" : "Red Totals", content, font, "", 19,
+                    side == 0 ? .022f : .726f, side == 0 ? .274f : .978f, .785f, .822f);
+                teamTotals[side].color = side == 0 ? Blue : Red;
+            }
+            outcome = Label("Outcome", content, font, "", 24, .012f, .211f, .835f, .906f);
+            details = Label("Match Details", content, font, "", 19, .277f, .723f, .785f, .822f);
             details.color = Muted;
-            score = Label("Match Score", content, font, "", 29, 0.43f, 0.57f, 0.64f, 0.78f);
             (closeButton, closeLabel) = AddButton("Close MOBA Result", content, font, Localize("返回", "Back"),
-                0.85f, 0.978f, 0.886f, 0.964f, () => (continueSeries ?? close)());
+                .845f, .975f, .915f, .973f, () => (continueSeries ?? close)());
             (backButton, _) = AddButton("Leave MOBA Result", content, font, "返回",
-                0.025f, 0.145f, 0.886f, 0.964f, () => close());
-            upcoming = Label("Upcoming MOBA Game", content, font, "", 16, 0.675f, 0.845f, 0.862f, 0.995f);
+                .025f, .143f, .915f, .973f, () => close());
+            upcoming = Label("Upcoming MOBA Game", content, font, "", 17, .792f, .985f, .83f, .912f);
             (previousGame, _) = AddButton("Previous Game", content, font, "上一局战报",
-                0.025f, 0.145f, 0.78f, 0.855f, () => SelectGame(selectedGame - 1));
+                .028f, .14f, .022f, .083f, () => SelectGame(selectedGame - 1));
             (nextGame, _) = AddButton("Next Game", content, font, "下一局战报",
-                0.855f, 0.975f, 0.78f, 0.855f, () => SelectGame(selectedGame + 1));
-
+                .86f, .972f, .022f, .083f, () => SelectGame(selectedGame + 1));
             (replay, _) = AddButton("Watch MOBA Replay", content, font, "观看录像",
-                0.44f, 0.56f, 0.586f, 0.65f, () => openReplay(games[selectedGame], Review.Replay));
+                .555f, .665f, .022f, .083f, () => openReplay(games[selectedGame], Review.Replay));
             // MobaUIController.GameEnd keeps the chart buttons and enables Btn_GameResult.
             finalReview = Rect("Final Review", overlay, 0, 1, 0, 1);
             finalReview.gameObject.SetActive(false);
@@ -124,8 +131,8 @@ namespace ESportsClub.Club
             damageTab = bar.Find("BTN/Btn_Statistic").GetComponent<Button>();
             reportTab = bar.Find("BTN/Btn_GameResult").GetComponent<Button>();
             reportTab.gameObject.SetActive(true);
-            economy = ChartButton(goldTab, Review.Economy, 0.363f, 0.435f);
-            damage = ChartButton(damageTab, Review.Statistics, 0.565f, 0.637f);
+            economy = ChartButton(goldTab, Review.Economy, .673f, .757f);
+            damage = ChartButton(damageTab, Review.Statistics, .765f, .849f);
             goldTab.onClick.AddListener(() => SwitchChart(Review.Economy));
             damageTab.onClick.AddListener(() => SwitchChart(Review.Statistics));
             reportTab.onClick.AddListener(CloseFinalReview);
@@ -136,8 +143,8 @@ namespace ESportsClub.Club
                 var button = UnityEngine.Object.Instantiate(source, content, false);
                 button.name = source.name;
                 var rect = (RectTransform)button.transform;
-                rect.anchorMin = new Vector2(left, 0.586f);
-                rect.anchorMax = new Vector2(right, 0.65f);
+                rect.anchorMin = new Vector2(left, .022f);
+                rect.anchorMax = new Vector2(right, .083f);
                 rect.offsetMin = rect.offsetMax = Vector2.zero;
                 var text = (RectTransform)rect.Find("Text");
                 text.anchorMin = Vector2.zero;
@@ -146,39 +153,22 @@ namespace ESportsClub.Club
                 button.onClick.AddListener(() => openReplay(games[selectedGame], chart));
                 return button;
             }
-            replayError = Label("MOBA Replay Error", content, font, "", 16, 0.365f, 0.635f, 0.586f, 0.65f);
+            replayError = Label("MOBA Replay Error", content, font, "", 17, .555f, .849f, .022f, .083f);
             replayError.color = Red;
-
-            var tableRoot = Rect("Player Statistics", content, 0, 1, 0.035f, 0.58f);
-            tables = tableRoot.gameObject;
-            oldSave = Label("Team Totals Only", content, font, "旧版赛果仅含队伍统计", 20, 0.05f, 0.95f, 0.28f, 0.47f);
+            oldSave = Label("Team Totals Only", content, font, "旧版赛果仅含队伍统计", 22, .05f, .95f, .36f, .51f);
             oldSave.color = Muted;
-            for (int side = 0; side < rows.Length; side++)
-            {
-                bool isBlue = side == 0;
-                float left = isBlue ? 0.025f : 0.51f;
-                float right = isBlue ? 0.49f : 0.975f;
-                teamNames[side] = Label(isBlue ? "Blue Team" : "Red Team", content, font, "", 24,
-                    isBlue ? 0.04f : 0.58f, isBlue ? 0.42f : 0.96f, 0.665f, 0.776f);
-                teamNames[side].color = isBlue ? Blue : Red;
-                teamTotals[side] = Label(isBlue ? "Blue Totals" : "Red Totals", content, font, "", 18,
-                    isBlue ? left : 0.64f, isBlue ? 0.36f : right, 0.587f, 0.665f);
-                rows[side] = AddPlayerTable(tableRoot, font, isBlue, left, right);
-                for (int slot = 0; slot < rows[side].Length; slot++)
-                    BindPlayer(rows[side][slot].Name, side, slot);
-            }
-            performance = Rect("Game Performance", content, 0.025f, 0.975f, 0.01f, 0.58f);
+            performance = Rect("Game Performance", content, .025f, .975f, .103f, .775f);
             performanceLegend = Label("Legend", performance, font, "", 15, 0, 1, 0, 0.062f);
             heroNames = Resources.Load<LegacyOpeningMobaDraftBoard>("UI/Club/moba_active_draft");
             (performanceToggle, performanceCaption) = AddButton("Show Game Performance", content, font, "",
-                0.157f, 0.31f, 0.78f, 0.855f, () => ShowPage(page == Page.Performance ? Page.Summary : Page.Performance));
+                .151f, .29f, .022f, .083f, () => ShowPage(page == Page.Performance ? Page.Summary : Page.Performance));
             (moraleToggle, moraleCaption) = AddButton("Show Match Morale", content, font, "",
-                0.157f, 0.315f, 0.886f, 0.964f, () => ShowPage(page == Page.Morale ? Page.Summary : Page.Morale));
-            moralePanel = Rect("Match Morale", content, 0.025f, 0.975f, 0.035f, 0.58f);
+                .298f, .434f, .022f, .083f, () => ShowPage(page == Page.Morale ? Page.Summary : Page.Morale));
+            moralePanel = Rect("Match Morale", content, .025f, .975f, .103f, .775f);
             moraleHeading = Label("Rule", moralePanel, font, "", 18, 0, 1, 0.83f, 1);
             (mvpToggle, mvpCaption) = AddButton("Show Game MVP", content, font, "",
-                0.725f, 0.845f, 0.78f, 0.855f, () => ShowPage(page == Page.Mvp ? Page.Summary : Page.Mvp));
-            mvpPanel = Rect("Game MVP", content, 0.02f, 0.98f, 0.02f, 0.57f);
+                .442f, .547f, .022f, .083f, () => ShowPage(page == Page.Mvp ? Page.Summary : Page.Mvp));
+            mvpPanel = Rect("Game MVP", content, .02f, .98f, .103f, .775f);
             mvpHint = Label("Hint", mvpPanel, font, "", 16, 0, 1, 0, 0.105f);
             refreshCaptions = BindCaptions(root);
             Close();
@@ -302,10 +292,6 @@ namespace ESportsClub.Club
             upcoming.text = string.Empty;
             games = league.GetMobaGames(result.Fixture);
             closeLabel.text = continueCaption ?? Localize("返回", "Back");
-            var player = league.GetMatchTeam(result.Fixture.Team1Id);
-            var opponent = league.GetMatchTeam(result.Fixture.Team2Id);
-            teamNames[0].text = player.Name;
-            teamNames[1].text = opponent.Name;
             previousGame.gameObject.SetActive(games.Count > 1);
             nextGame.gameObject.SetActive(games.Count > 1);
             page = Page.Summary;
@@ -351,7 +337,8 @@ namespace ESportsClub.Club
             string gameOutcome = result.WinnerSide == 0 ? Localize("胜利", "Victory") : Localize("失败", "Defeat");
             bool isSeries = result.Fixture.BestOf > 1;
             var (blue, red) = league.GetMobaScoreThrough(result.Fixture, result.GameNumber);
-            score.text = FormattableString.Invariant($"{blue} : {red}");
+            score.text = blue.ToString(CultureInfo.InvariantCulture);
+            opponentScore.text = red.ToString(CultureInfo.InvariantCulture);
             outcome.text = isSeries ? Localize("本局", "Game · ") + gameOutcome : gameOutcome;
             if (isSeries && league.GetMobaResult(result.Fixture) == result)
                 outcome.text += result.WinnerSide == 0 ? Localize(" · 系列赛获胜", " · Series won")
@@ -375,12 +362,8 @@ namespace ESportsClub.Club
             moraleToggle.gameObject.SetActive(games[^1].MatchMorale.Length > 0);
             performanceToggle.gameObject.SetActive(hasPlayers);
             mvpToggle.gameObject.SetActive(games.Any(g => g.Statistics != null));
+            ShowScoreboard(result);
             ShowPage(page == Page.Mvp || hasPlayers && page == Page.Performance ? page : Page.Summary);
-            if (hasPlayers)
-            {
-                ShowRows(league, rows[0], result.Statistics.Player);
-                ShowRows(league, rows[1], result.Statistics.Opponent);
-            }
         }
 
         // UIMobaGameEndResult/Common/Statistics. The template retains the original column anchors
@@ -413,7 +396,7 @@ namespace ESportsClub.Club
             return team;
         }
 
-        private void ShowPerformance(LegacyOpeningMobaResult game)
+        private void ShowPerformance(LegacyOpeningMobaResult game, Transform summary = null)
         {
             var stats = game.Statistics;
             var players = stats.Player.Concat(stats.Opponent).ToArray();
@@ -429,19 +412,20 @@ namespace ESportsClub.Club
 
             for (int side = 0; side < 2; side++)
             {
-                var team = PerformanceTeam(side);
+                var team = summary == null ? PerformanceTeam(side) : summary.Find($"team{side + 1}");
                 var header = team.Find("title");
                 Text Heading(string key) => header.Find(key).GetComponent<Text>();
                 var club = league.GetMatchTeam(side == 0 ? game.Fixture.Team1Id : game.Fixture.Team2Id);
-                var icon = team.Find("clubicon1");
+                var icon = summary == null ? team.Find("clubicon1") : summary.Find($"clubicon{side + 1}");
                 LegacyClubBadgeView.BindOriginal(icon).ShowNamedBadge(club.Name, club.BadgeFigure, league.IdentityEditConfig.Colors);
                 icon.Find("name").GetComponent<Text>().color = side == 0 ? Blue : Red;
-                Heading("Kill").text = Localize("击杀", "K");
-                Heading("Death").text = Localize("死亡", "D");
-                Heading("A").text = Localize("助攻", "A");
+                if (summary != null) Heading("name").text = Localize("名字", "Name");
+                Heading("Kill").text = Localize("击杀", summary == null ? "K" : "Kills");
+                Heading("Death").text = Localize("死亡", summary == null ? "D" : "Deaths");
+                Heading("A").text = Localize("助攻", summary == null ? "A" : "Assists");
                 Heading("Chamption").text = Localize("英雄", "Hero");
                 Heading("Eco").text = Localize("金币", "Gold");
-                Heading("LastHit").text = Localize("补刀", "Last hits");
+                Heading("LastHit").text = Localize("补刀", summary == null ? "Last hits" : "CS");
                 Heading("Output").text = Localize("伤害输出", "Damage dealt");
                 Heading("Sufferdamage").text = Localize("承受伤害", "Damage taken");
                 Heading("Rating").text = Localize("评分", "Rating");
@@ -455,7 +439,7 @@ namespace ESportsClub.Club
                     row.Find("HeroIcon").GetComponent<Image>().sprite = LegacyRosterPortraits.ResolveHero(champion.Image);
                     string nickname = string.IsNullOrWhiteSpace(player.Nickname)
                         ? LegacyMobaEnglish.LaneNames(PositionNames)[slot] : player.Nickname;
-                    Cell("name", index == mvp ? "MVP · " + nickname : nickname);
+                    Cell("name", summary == null && index == mvp ? "MVP · " + nickname : nickname);
                     Cell("k", Number(player.Kills), player.Kills == kills ? index : -1);
                     Cell("d", Number(player.Deaths), player.Deaths == deaths ? index : -1);
                     Cell("a", Number(player.Assists), player.Assists == assists ? index : -1);
@@ -588,7 +572,7 @@ namespace ESportsClub.Club
                     SelectGame(index);
                     playerSource = page == Page.Performance
                         ? performanceTeams[side].Find($"player{lane + 1}/name").GetComponent<Button>()
-                        : rows[side][lane].Name.GetComponent<Button>();
+                        : tables.transform.Find($"Statistics/team{side + 1}/player{lane + 1}/name").GetComponent<Button>();
                 }
                 var game = games[index];
                 var player = Lineup(game)[lane];
@@ -875,61 +859,6 @@ namespace ESportsClub.Club
         private static string FormatTotals(LegacyOpeningMobaResult.TeamTotals totals) =>
             Localize($"击杀 {totals.Kills}    塔 {totals.Towers}    龙 {totals.Dragons}",
                 $"Kills {totals.Kills}    Towers {totals.Towers}    Dragons {totals.Dragons}");
-
-        private static void ShowRows(LegacyOpeningLeague league, PlayerRow[] rows, IReadOnlyList<Starter> stats)
-        {
-            for (int slot = 0; slot < rows.Length; slot++)
-            {
-                var player = stats[slot];
-                string image = league.DevelopmentRules.GetChampion(player.HeroId).Image;
-                rows[slot].Portrait.sprite = LegacyRosterPortraits.ResolveHero(image);
-                rows[slot].Name.text = string.IsNullOrWhiteSpace(player.Nickname) ? LegacyMobaEnglish.LaneNames(PositionNames)[slot] : player.Nickname;
-                rows[slot].Kda.text = FormattableString.Invariant($"{player.Kills}/{player.Deaths}/{player.Assists}");
-                rows[slot].LastHits.text = player.LastHits.ToString(CultureInfo.InvariantCulture);
-                rows[slot].Gold.text = ((int)player.Gold).ToString("N0", CultureInfo.InvariantCulture);
-            }
-        }
-
-        private static PlayerRow[] AddPlayerTable(Transform parent, Font font, bool isBlue, float left, float right)
-        {
-            var table = Rect(isBlue ? "Blue Players" : "Red Players", parent, left, right, 0, 1);
-            var header = Rect("Columns", table, 0, 1, 0.855f, 1);
-            header.gameObject.AddComponent<Image>().color = isBlue
-                ? new Color(0.12f, 0.25f, 0.38f) : new Color(0.37f, 0.17f, 0.20f);
-            Label("Hero", header, font, "英雄", 17, 0.01f, 0.17f, 0, 1);
-            Label("Player", header, font, "选手", 17, 0.18f, 0.48f, 0, 1, TextAnchor.MiddleLeft);
-            Label("KDA", header, font, "K/D/A", 17, 0.49f, 0.66f, 0, 1);
-            Label("Last Hits", header, font, "补刀", 17, 0.67f, 0.80f, 0, 1);
-            Label("Gold", header, font, "金币", 17, 0.81f, 0.98f, 0, 1);
-            var players = new PlayerRow[LegacyOpeningMobaTactics.StarterCount];
-            for (int i = 0; i < players.Length; i++)
-            {
-                const float rowHeight = 0.17f;
-                float top = 0.85f - i * rowHeight;
-                var rect = Rect($"Player {i + 1}", table, 0, 1, top - rowHeight + 0.006f, top);
-                rect.gameObject.AddComponent<Image>().color = i % 2 == 0
-                    ? new Color(0.09f, 0.15f, 0.22f) : new Color(0.13f, 0.19f, 0.27f);
-                players[i] = new PlayerRow(rect, font);
-            }
-            return players;
-        }
-
-        private readonly struct PlayerRow
-        {
-            internal readonly Image Portrait;
-            internal readonly Text Name, Kda, LastHits, Gold;
-
-            internal PlayerRow(Transform parent, Font font)
-            {
-                Portrait = Rect("Hero Portrait", parent, 0.017f, 0.164f, 0.1f, 0.9f).gameObject.AddComponent<Image>();
-                Portrait.preserveAspect = true;
-                Portrait.raycastTarget = false;
-                Name = Label("Name", parent, font, "", 18, 0.18f, 0.48f, 0, 1, TextAnchor.MiddleLeft);
-                Kda = Label("KDA", parent, font, "", 18, 0.49f, 0.66f, 0, 1);
-                LastHits = Label("Last Hits", parent, font, "", 18, 0.67f, 0.80f, 0, 1);
-                Gold = Label("Gold", parent, font, "", 18, 0.81f, 0.98f, 0, 1);
-            }
-        }
 
         private static RectTransform Rect(string name, Transform parent, float left, float right, float bottom, float top)
         {

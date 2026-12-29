@@ -570,7 +570,7 @@ namespace ESportsClub.Editor
                 league.GetMobaResult(decider)?.GameNumber == 5 && league.GetDuePlayerFixture(day, _ => false) == null &&
                 home.ShowMobaResult(league.GetMobaResult(decider)), "The third victory ends this BO5 exactly once.");
             var report = home.transform.Find("MOBA Result/Result Panel");
-            Require(report.Find("Match Score").GetComponent<Text>().text == "3 : 2" &&
+            Require(LegacyMobaNativeClubValidation.DisplayedScore(report) == "3 : 2" &&
                 report.Find("Outcome").GetComponent<Text>().text.Contains(english ? "Series won" : "系列赛获胜"),
                 "The deciding report must distinguish the series victory from one game win.");
             report.Find("Show Game Performance").GetComponent<Button>().onClick.Invoke();
