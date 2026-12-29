@@ -97,7 +97,7 @@ namespace ESportsClub.Club
 
         internal void SaveBedroomCopy(string directory, LegacyPlayerCareerStore.Entry target)
         {
-            if (Node.action != "Bedroom" || !CanResume(current) || !CanRestoreSavedLadder(current) ||
+            if ((Node.action != "Bedroom" && (!IsNoonFreeTime || InNpcDialogue)) || !CanResume(current) || !CanRestoreSavedLadder(current) ||
                 (target != null && (!target.Checkpoint.HasValue || target.Store.FileName == SaveFileName)))
                 throw new InvalidDataException("Invalid bedroom save or destination.");
 
@@ -211,6 +211,8 @@ namespace ESportsClub.Club
 
         internal bool Advance(int choice = 0)
         {
+            if (InQuiz)
+                return false;
             if (InNpcDialogue)
                 return AdvanceNpcDialogue(choice);
             var node = Node;
@@ -282,7 +284,8 @@ namespace ESportsClub.Club
                 next.morningTraining.charged = true;
             ChargeCalendarTraining(ref next, destination);
             if (destination == "calendar:noon:rest-stress")
-                RecordNoonRest(ref next);
+                RecordNoonRest(ref next, dorm: current.node == "calendar:noon:rest-computer-relaxed"
+                    ? DormActivity.Computer : DormActivity.Nap);
             if (destination == "evening3:free")
                 next.thirdEvening = UnlockThirdEvening(next.thirdEvening);
             next.node = destination;

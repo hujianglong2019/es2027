@@ -249,7 +249,7 @@ namespace ESportsClub.Club
         private static OutingReceipt[] Receipts(Checkpoint save) => save.calendar.outingReceipts ?? Array.Empty<OutingReceipt>();
 
         private static float OutingTotal(Checkpoint save, OutingEffect kind, int attribute = 0, int lastDay = int.MaxValue) =>
-            (kind == OutingEffect.Trait ? BarTrait(save, attribute, lastDay) : 0) +
+            (kind == OutingEffect.Trait ? BarTrait(save, attribute, lastDay) + ComputerTrait(save, attribute, lastDay) : 0) +
             (kind == OutingEffect.Trait && ImportDay(save) > 0 &&
                 save.imported.traits is { Length: 5 } initial && (uint)attribute < 5 ? initial[attribute] : 0) +
             Receipts(save).Where(receipt => receipt.day <= lastDay && OutingNodesById.Value[receipt.node].operation == kind &&

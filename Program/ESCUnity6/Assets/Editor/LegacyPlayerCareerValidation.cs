@@ -152,7 +152,7 @@ namespace ESportsClub.Editor
                     $"Missing choice or substitution at {branch.Id}/{branch.Index}.");
             }
             string Noon() => (string)view.GetMethod("NoonSummary", source).Invoke(null, new object[] { 3.5f, 100f });
-            Require(Noon().Contains("Stress 3.5/100") && Noon().Contains("up to 20") &&
+            Require(Noon().Contains("Stress 3.5/100") && Noon().Contains("up to 30") && Noon().Contains("up to 10") &&
                 branches.Count(branch => branch.Id.StartsWith("interview:", StringComparison.Ordinal)) == 38 &&
                 branches.Where(branch => branch.Id == "calendar:digB:12")
                     .Select(branch => Choice(branch.Id, branch.Index, branch.Raw))
@@ -513,7 +513,7 @@ namespace ESportsClub.Editor
                 storyLines.All(node => Story(Label(node, "id"), Label(node, "text")) ==
                     (Label(node, "id") == "may:training:10:exercise:29" ? "训练结束了。" : Label(node, "text"))) &&
                 branches.All(branch => Choice(branch.Id, branch.Index, branch.Raw) == branch.Raw) &&
-                Noon().Contains("压力 3.5/100") && Noon().Contains("最多可减轻 20") &&
+                Noon().Contains("压力 3.5/100") && Noon().Contains("午睡最多减压 30") && Noon().Contains("电脑放松最多减压 10") &&
                 Choice("calendar:noon:rest-question", 0, "休息一下") == "休息一下",
                 "Switching back must restore all source dialogue without changing the story data.");
             Require(venues.Concat(meals).All(entry => Label(entry, "DisplayName") == Label(entry, "label")) &&

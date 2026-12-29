@@ -235,7 +235,7 @@ namespace ESportsClub.Editor
                 travel = Activator.CreateInstance(freeTimeType, Members, null, new object[]
                 {
                     canvas.transform, Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"),
-                    (Action)(() => { }), (Action)(() => { }), (Action<int>)(kind =>
+                    Path.GetDirectoryName(path), (Action)(() => { }), (Action<int>)(kind =>
                     {
                         if (Pass("TryDine", Enum.ToObject(mealKind, kind)))
                             orders++;
@@ -1930,9 +1930,10 @@ namespace ESportsClub.Editor
                     foreach (var frame in TravelTo(5))
                         yield return frame;
                     yield return null;
-                    Click(canvas.GetComponentsInChildren<Button>().Single(button =>
-                        button.name.StartsWith("Talk to Career NPC ", StringComparison.Ordinal) &&
-                        button.GetComponentInChildren<Text>().text == "网络喷子").name);
+                    Require(!Shown("Talk to Career NPC 0"), "The forum is a PC activity, not a visitor card.");
+                    Click("Use Original Player Career Computer");
+                    yield return null;
+                    Click("Career Outing Choice 0");
                     career = Reload();
                     Require(Read<bool>(career, "InNpcDialogue") && Read<int>(career, "NpcDialogueScene") == 5,
                         "The original dormitory visitor must be reachable and reloadable at scene five.");
@@ -2228,9 +2229,9 @@ namespace ESportsClub.Editor
                     Require(ShopText("Free Time Location").Contains("Player dorm") && !Read<bool>(career, "InNpcDialogue") &&
                         File.ReadAllText(path) == before, "Travel to Monday's meeting point without starting or charging for a visit.");
                     yield return null;
-                    Click(canvas.GetComponentsInChildren<Button>().Single(button =>
-                        button.name.StartsWith("Talk to Career NPC ", StringComparison.Ordinal) &&
-                        button.GetComponentInChildren<Text>().text == "Forum troll").name);
+                    Click("Use Original Player Career Computer");
+                    yield return null;
+                    Click("Career Outing Choice 0");
                     career = Reload();
                     Require(Read<bool>(career, "InNpcDialogue") && Read<int>(career, "NpcDialogueScene") == 5 &&
                         !Pass("TryStartNpc", 5, 15), "The return visit must survive reload without a second start.");

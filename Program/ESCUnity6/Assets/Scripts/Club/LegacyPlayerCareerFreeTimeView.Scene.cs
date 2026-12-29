@@ -82,8 +82,11 @@ namespace ESportsClub.Club
             icon.sprite = artIcons[symbol];
             icon.preserveAspect = true;
             icon.raycastTarget = false;
-            icon.rectTransform.sizeDelta = new Vector2(36, 36);
-            icon.rectTransform.anchoredPosition = new Vector2(-75, 0);
+            if (button != dormBed && button != dormComputer)
+            {
+                icon.rectTransform.sizeDelta = new Vector2(36, 36);
+                icon.rectTransform.anchoredPosition = new Vector2(-75, 0);
+            }
         }
 
         private void ArrangeActions(Scene scene)
@@ -94,9 +97,11 @@ namespace ESportsClub.Club
                 if (!button.gameObject.activeSelf)
                     return;
                 SetSymbol(button, icon);
-                ((RectTransform)button.transform).anchoredPosition = Vector2.up * (slot++ * 72);
+                ((RectTransform)button.transform).anchoredPosition = Vector2.up * (slot++ * (scene.id == 5 ? 108 : 72));
             }
-            Place(visit, scene.id is 2 or 5 ? career.IsNoonFreeTime ? "icon_sushe2" : "icon_jidi2" : scene.mapIcon);
+            Place(dormBed, "icon_bed");
+            Place(dormComputer, "icon_computer");
+            Place(visit, scene.id == 2 ? "icon_jidi2" : scene.mapIcon);
             Place(encounter, "icon_gantanhao2");
             Place(plans, "icon_book");
             actions.gameObject.SetActive(slot > 0);

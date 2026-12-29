@@ -947,6 +947,7 @@ namespace ESportsClub.Club
             bool inspectAdvice = phase == "MOBA-reload" && Environment.GetCommandLineArgs().Contains("-checkHomeAdvice");
             if (inspectSponsors || inspectManagement || inspectAdvice ||
                 phase is "FreeNoon" or "FreeEvening" or "PhoneVisit" or "MentorVisit" or "MentorTrain" or
+                    "DormNap" or "DormPC" or "DormForum" or
                     "QuizStart" or "QuizResume" or "CityVote" or "BarVisit" or "BallotEligible" or "BallotLoss" or "WorldEntry" or "SponsorSign" or "FpsCupDecider" or "RoomReserve" or "ClubHistory" or "CupClaims")
                 PlayerPrefs.SetInt(LegacyTitleGameSettings.LanguageKey, Environment.GetCommandLineArgs().Contains("-checkEnglish") ? 1 : 0);
 
@@ -1195,6 +1196,7 @@ namespace ESportsClub.Club
                 : phase is "WorldEntry" or "SponsorSign"
                 ? InspectManagerMail(phase == "WorldEntry", Press, ButtonFor, Snapshot, Require)
                 : phase is "FreeNoon" or "FreeEvening" or "PhoneVisit" or "MentorVisit" or "MentorTrain" or
+                    "DormNap" or "DormPC" or "DormForum" or
                     "QuizStart" or "QuizResume" or "CityVote" or "BarVisit" or "BallotEligible" or "BallotLoss"
                 ? InspectExploration(phase, Press, ButtonFor, Snapshot, Require)
                 : phase.StartsWith("Preview-", StringComparison.Ordinal)

@@ -7,7 +7,14 @@ namespace ESportsClub.Club
     {
         private void TalkToTrainingCoach()
         {
-            Ask(LegacyPlayerCareer.MentorName(2) + "　" + Localize("有什么想法吗？", "What's on your mind?"), answer =>
+            string greeting = Localize("有什么想法吗？", "What's on your mind?");
+            Ask(greeting, _ => ChooseTrainingTopic(greeting));
+            Conversation.Speaker(career, 16);
+        }
+
+        private void ChooseTrainingTopic(string greeting)
+        {
+            Ask(greeting, answer =>
             {
                 if (answer == 0)
                     Ask(Localize("要不要让我考考你？三道题，答完就到晚上了。", "How about a quiz? Three questions will take up your lunch break."),
@@ -18,6 +25,7 @@ namespace ESportsClub.Club
                     LeaveConversation();
             }, Localize("想要更快地成长", "I want to level up faster"),
                 Localize("想要更好的训练方案", "I want better training plans"), Localize("下次再说", "Maybe later"));
+            Conversation.Speaker(career, 16);
         }
 
         private void StartQuiz(int response)
@@ -49,6 +57,7 @@ namespace ESportsClub.Club
                 if (career.InQuiz)
                 {
                     Ask(feedback, _ => AskNextQuestion());
+                    Conversation.Speaker(career, 16);
                     return;
                 }
                 var result = career.LastQuiz;
@@ -64,6 +73,7 @@ namespace ESportsClub.Club
                 if (result.Stress > 0)
                     rewards += Localize($"　压力 +{result.Stress}", $"   Stress +{result.Stress}");
                 Ask(feedback + "\n" + comment + "\n" + rewards, LeaveConversation);
+                Conversation.Speaker(career, 16);
             }, Localize("是", "Yes"), Localize("否", "No"));
         }
     }

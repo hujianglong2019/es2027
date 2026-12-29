@@ -118,8 +118,10 @@ namespace ESportsClub.Club
         private NpcLine[] CurrentNpcLines => NpcDialogues.Value[ActiveNpcLine.id.Split(':')[0]].nodes;
         internal NpcLine ActiveNpcPhone => NpcDialoguePhone
             ? CurrentNpcLines.Single(node => node.kind == "OpenPhone") : null;
-        internal string NpcAppointmentCaption => ActiveNpcLine.text ?? CurrentNpcLines
-            .FirstOrDefault(node => node.kind == "Line" && node.next.Contains(ActiveNpcLine.id))?.text;
+        internal NpcLine NpcDialoguePrompt => !string.IsNullOrEmpty(ActiveNpcLine.text) ? ActiveNpcLine :
+            CurrentNpcLines.FirstOrDefault(node => node.kind == "Line" && node.next.Contains(ActiveNpcLine.id)) ?? ActiveNpcLine;
+        internal string NpcAppointmentCaption => NpcDialoguePrompt.text;
+        internal string NpcSpeaker(int id) => NpcActors.Value.TryGetValue(id, out var actor) ? RelationshipName(actor) : NpcName(id);
         internal string NpcName(int id) => NpcActors.Value.TryGetValue(id, out var actor) ? DisplayActor(actor.name) :
             actors.TryGetValue(id, out var known) ? DisplayActor(known.name) : "";
 
@@ -188,10 +190,22 @@ namespace ESportsClub.Club
             return false;
         }
 
-        internal bool TryStartNpc(int scene, int id)
+        // DT_PlayerComputer links directly to DT_AllStory_Main. The visitor schedule
+        // controls appointments, not whether the forum is accessible from the PC.
+        internal bool TryBrowseForum()
         {
-            if (!NpcsAt(scene).Any(actor => actor.id == id) || VisitFor(NpcActors.Value[id], scene) is not { } visit)
+            if (!IsNoonFreeTime || InNpcDialogue || !NpcActors.Value.TryGetValue(15, out var actor))
                 return false;
+            var forum = actor.visits.First(visit => visit.scene == 5 && visit.slot == 1);
+            return BeginNpcVisit(5, 15, forum);
+        }
+
+        internal bool TryStartNpc(int scene, int id) =>
+            NpcsAt(scene).Any(actor => actor.id == id) && VisitFor(NpcActors.Value[id], scene) is { } visit &&
+            BeginNpcVisit(scene, id, visit);
+
+        private bool BeginNpcVisit(int scene, int id, NpcVisit visit)
+        {
             var next = current;
             next.calendar.npcDialogue = new NpcDialogueProgress { npc = id, scene = scene };
             return RunNpcDialogue(next, NpcDialogues.Value[visit.dialogue].entry);
@@ -4526,7 +4540,8 @@ namespace ESportsClub.Club
             var date = CareerDateFor(save);
             int slot = save.node == "calendar:noon:free" ? 1 : 2;
             return NpcActors.Value.TryGetValue(progress.npc, out var npc) &&
-                npc.visits.Any(visit => visit.slot == slot && visit.weekday == (int)date.DayOfWeek && visit.earliest <= NpcDateKey(date)) &&
+                (progress.npc == 15 && progress.scene == 5 && slot == 1 ||
+                    npc.visits.Any(visit => visit.slot == slot && visit.weekday == (int)date.DayOfWeek && visit.earliest <= NpcDateKey(date))) &&
                 FreeTime.locations.Any(scene => scene.id == progress.scene) &&
                 progress.sum is >= 0 and <= 1000 && NpcLines.Value.TryGetValue(progress.line, out var line) &&
                 (progress.rewardLevel == 0 ? line.kind == "Line" :

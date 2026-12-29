@@ -18,13 +18,25 @@ namespace ESportsClub.Club
         internal static IReadOnlyList<StoryNode> ThirdNoonNodes => (thirdNoon ??=
             JsonUtility.FromJson<ThirdNoonDefinition>(Resources.Load<TextAsset>("PlayerCareer/Training/third_noon").text)).story;
 
+        // Retain earlier receipts and the introductory bedroom at their recorded value.
         internal const float BedroomStressRelief = 20f;
+        internal const float BedRelief = 30f, ComputerRelief = 10f;
+        internal enum DormActivity { Legacy, Nap, Computer }
+
 
         [Serializable]
         internal struct NoonRest
         {
             public int day, priorLadderGames;
             public MealKind kind;
+            public DormActivity dorm;
+            public int trait, gain;
+            public float Relief => dorm switch
+            {
+                DormActivity.Nap => BedRelief,
+                DormActivity.Computer => ComputerRelief,
+                _ => BedroomStressRelief
+            };
         }
 
         private static bool IsCalendarBedroom(string id) => id == "calendar:noon:room" ||
@@ -49,7 +61,12 @@ namespace ESportsClub.Club
             foreach (var rest in calendar.noonRests ?? Array.Empty<NoonRest>())
             {
                 if (rest.kind is < MealKind.None or > MealKind.Noodles || rest.day <= previousDay || rest.day > calendar.dayOffset || IsOfficialDay(rest.day) ||
-                    rest.priorLadderGames < games || rest.priorLadderGames > calendar.ladderBaseline)
+                    rest.priorLadderGames < games || rest.priorLadderGames > calendar.ladderBaseline ||
+                    rest.dorm is < DormActivity.Legacy or > DormActivity.Computer ||
+                    rest.kind != MealKind.None && rest.dorm != DormActivity.Legacy ||
+                    (rest.dorm == DormActivity.Computer
+                        ? rest.trait is < 0 or >= 5 || rest.gain is < 0 or > 3
+                        : rest.trait != 0 || rest.gain != 0))
                     return false;
                 previousDay = rest.day;
                 games = rest.priorLadderGames;
@@ -69,15 +86,37 @@ namespace ESportsClub.Club
                 save.node.StartsWith("may:june:ladder:", StringComparison.Ordinal));
         }
 
-        private static void RecordNoonRest(ref Checkpoint next, MealKind kind = MealKind.None)
+        internal bool TryBeginDormActivity(bool computer)
+        {
+            if (!IsNoonFreeTime || InNpcDialogue)
+                return false;
+            Commit(current, computer ? "calendar:noon:rest-computer-game" : "calendar:noon:rest-asleep");
+            return true;
+        }
+
+        internal NoonRest LastNoonRest => current.calendar.noonRests?.LastOrDefault() ?? default;
+
+        private static int ComputerTrait(Checkpoint save, int attribute, int lastDay) =>
+            save.calendar.noonRests?.Where(rest => rest.dorm == DormActivity.Computer &&
+                rest.day <= lastDay && rest.trait == attribute).Sum(rest => rest.gain) ?? 0;
+
+        private static void RecordNoonRest(ref Checkpoint next, MealKind kind = MealKind.None,
+            DormActivity dorm = DormActivity.Legacy)
         {
             var records = next.calendar.noonRests ?? Array.Empty<NoonRest>();
             if (records.Length != 0 && records[^1].day >= next.calendar.dayOffset)
                 throw new InvalidOperationException("A noon rest was already recorded for this date.");
-            next.calendar.noonRests = records.Append(new NoonRest
+            var rest = new NoonRest
             {
-                day = next.calendar.dayOffset, priorLadderGames = next.calendar.ladderBaseline, kind = kind
-            }).ToArray();
+                day = next.calendar.dayOffset, priorLadderGames = next.calendar.ladderBaseline, kind = kind, dorm = dorm
+            };
+            if (dorm == DormActivity.Computer)
+            {
+                // DT_PlayerComputer uses the local addSocialP (3) and five equal bands.
+                rest.trait = UnityEngine.Random.Range(0, 100) / 20;
+                rest.gain = Mathf.Clamp(TraitLimit - TraitValue(next, rest.trait), 0, 3);
+            }
+            next.calendar.noonRests = records.Append(rest).ToArray();
         }
 
         // The release role manager defines 90 + 0 per level for all five player roles.
@@ -105,7 +144,7 @@ namespace ESportsClub.Club
                 // Reconstruct the pre-rest value even when loading directly into the result.
                 var before = current;
                 before.calendar.noonRests = rests.Take(rests.Length - 1).ToArray();
-                return Mathf.Clamp(ThirdEveningBaseStress(before) + LadderAccumulatedStress - Stress, 0f, BedroomStressRelief);
+                return Mathf.Clamp(ThirdEveningBaseStress(before) + LadderAccumulatedStress - Stress, 0f, rests[^1].Relief);
             }
         }
 
@@ -151,7 +190,7 @@ namespace ESportsClub.Club
                 .Select(rest => (rest.day, Phase: 1, Ladder: rest.priorLadderGames, Relief: rest.kind switch
                 {
                     MealKind.HotPot => HotPotStressRelief,
-                    MealKind.None => BedroomStressRelief,
+                    MealKind.None => rest.Relief,
                     _ => 0f
                 }));
             var night = PlayerOutingStressChanges(save).Where(dinner => dinner.day >= matchDay)

@@ -25,12 +25,12 @@ namespace ESportsClub.Club
         private readonly Text socialTitle, socialLevel;
         private readonly RawImage background;
         private readonly Text caption, dialogue;
-        private readonly Button visit, nextLine, order, up, exit, encounter, shop, plans;
+        private readonly Button dormBed, dormComputer, visit, nextLine, order, up, exit, encounter, shop, plans;
         private readonly LegacyPlayerCareerFoodView foodView;
         private readonly LegacyPlayerCareerTrainingShopView trainingShop;
         private readonly Button[] answers = new Button[5];
         private readonly Dictionary<int, LegacyPlayerCareerMapSite> mapSites = new();
-        private readonly Action openRoom, openCoach;
+        private readonly Action openCoach;
         private readonly Action<int> orderMeal;
         private readonly Action<int, bool> startOuting;
         private readonly Action<int> advanceOuting;
@@ -41,10 +41,10 @@ namespace ESportsClub.Club
         private int parent, line;
         private bool browsingMap;
 
-        internal LegacyPlayerCareerFreeTimeView(Transform owner, Font font, Action openRoom, Action openCoach,
+        internal LegacyPlayerCareerFreeTimeView(Transform owner, Font font, string directory, Action openCoach,
             Action<int> orderMeal, Action<int, bool> startOuting, Action<int> advanceOuting)
         {
-            this.openRoom = openRoom;
+            saveDirectory = directory;
             this.openCoach = openCoach;
             this.orderMeal = orderMeal;
             this.startOuting = startOuting;
@@ -75,6 +75,10 @@ namespace ESportsClub.Club
             card.gameObject.SetActive(false);
             actions = ScenePart("actions", "Original Scene Actions");
             var action = actions.Find("Item").GetComponent<Button>();
+            dormBed = SceneAction(action, "Use Original Player Career Bed", VisitBed);
+            dormComputer = SceneAction(action, "Use Original Player Career Computer", VisitComputer);
+            artIcons["icon_bed"] = Resources.Load<Sprite>("PlayerCareer/FreeTime/icon_bed");
+            artIcons["icon_computer"] = Resources.Load<Sprite>("PlayerCareer/Room/icon_computer");
             visit = SceneAction(action, "Enter Free Time Activity", Visit);
             encounter = SceneAction(action, "Enter Free Time Encounter", () => startOuting(selected.id, true));
             plans = SceneAction(action, "Open Career Training Merchant", () =>
@@ -259,18 +263,8 @@ namespace ESportsClub.Club
                 return;
             }
             relationshipResult?.Hide();
-            if (career.InNpcAppointment || career.NpcDialoguePhone)
-            {
-                paper.gameObject.SetActive(false);
-                Conversation.Show(career);
-                return;
-            }
-            paper.gameObject.SetActive(true);
-            var node = career.ActiveNpcLine;
-            string speaker = node.speaker == 0 ? "" : career.NpcName(node.speaker);
-            dialogue.text = (speaker.Length == 0 ? "" : speaker + "　") + career.NpcLineCopy(node.text);
-            SetChoices(node.choices, career.NpcLineCopy);
-            ShowPhone(career.NpcDialoguePhone);
+            paper.gameObject.SetActive(false);
+            Conversation.Show(career);
         }
 
         private void OpenSocial()
@@ -316,6 +310,7 @@ namespace ESportsClub.Club
 
         internal void Hide()
         {
+            dormSaves?.Hide();
             CloseNavigation();
             relationshipResult?.Hide();
             catalog?.Hide();
@@ -376,7 +371,7 @@ namespace ESportsClub.Club
             }
             if (!root.gameObject.activeInHierarchy || career.InOuting || career.InNpcDialogue)
                 return false;
-            if (career.InQuiz)
+            if (career.InQuiz || dormSaves?.TryBack() == true)
                 return true;
             if (inSceneConversation)
             {
@@ -473,6 +468,12 @@ namespace ESportsClub.Club
         {
             background.texture = Resources.Load<Texture2D>(image);
             background.color = Color.white;
+            if (image == "PlayerCareer/Room/bedroom_afternoon" && background.texture != null)
+            {
+                LegacyPlayerCareerRoomView.FrameDorm(background);
+                return;
+            }
+            background.uvRect = new Rect(0, 0, 1, 1);
             var fit = background.GetComponent<AspectRatioFitter>();
             fit.aspectRatio = background.texture == null ? 16f / 9f : (float)background.texture.width / background.texture.height;
         }
@@ -498,15 +499,18 @@ namespace ESportsClub.Club
             plans.gameObject.SetActive(merchant != null);
             if (merchant != null)
                 plans.GetComponentInChildren<Text>().text = merchant.MerchantName;
-            visit.gameObject.SetActive(!inDialogue && (scene.id == 5 && career.IsNoonFreeTime ||
-                scene.id == 2 && (career.IsNoonFreeTime || career.CanVisitEveningCoach) ||
+            bool inDorm = !inDialogue && scene.id == 5 && career.IsNoonFreeTime;
+            dormBed.gameObject.SetActive(inDorm);
+            dormComputer.gameObject.SetActive(inDorm);
+            dormBed.GetComponentInChildren<Text>(true).text = Localize("床", "Bed");
+            dormComputer.GetComponentInChildren<Text>(true).text = Localize("电脑", "Computer");
+            visit.gameObject.SetActive(!inDialogue && (scene.id == 2 && !career.IsNoonFreeTime && career.CanVisitEveningCoach ||
                 menu != null || career.CanStartOuting(scene.id, false)));
             encounter.gameObject.SetActive(!inDialogue && career.CanStartOuting(scene.id, true));
             paper.gameObject.SetActive(false);
             encounter.GetComponentInChildren<Text>(true).text = Localize("附近见闻", "Nearby events");
             visit.GetComponentInChildren<Text>().text = menu != null ? Localize("与店员交谈", "Talk to staff") :
-                scene.id is not (2 or 5) ? scene.id == 1 ? Localize("推广合作", "Promotion") : career.IsNoonFreeTime ? Localize("开始活动", "Start activity") : Localize("与店员交谈", "Talk to staff") :
-                career.IsNoonFreeTime ? Localize("前往选手宿舍", "Visit dorm") :
+                scene.id != 2 ? scene.id == 1 ? Localize("推广合作", "Promotion") : career.IsNoonFreeTime ? Localize("开始活动", "Start activity") : Localize("与店员交谈", "Talk to staff") :
                 career.CoachAppointmentAvailable ? Localize("查看教练预约", "Coach appointment") : Localize("拜访教练", "Visit coach");
             order.gameObject.SetActive(false);
             shop.gameObject.SetActive(false);
@@ -514,7 +518,7 @@ namespace ESportsClub.Club
             ShowPhone(false);
             foreach (var answer in answers)
                 answer.gameObject.SetActive(false);
-            var npcs = inDialogue || startNpc == null ? Array.Empty<LegacyPlayerCareer.NpcActor>() : career.NpcsAt(scene.id).ToArray();
+            var npcs = inDialogue || startNpc == null ? Array.Empty<LegacyPlayerCareer.NpcActor>() : career.NpcsAt(scene.id).Where(actor => scene.id != 5 || actor.id != 15).ToArray();
             ShowContacts(npcs, scene);
             ArrangeActions(scene);
             RefreshProfile();
@@ -522,12 +526,9 @@ namespace ESportsClub.Club
 
         private void Visit()
         {
-            if (selected.id is 2 or 5)
+            if (selected.id == 2)
             {
-                if (career.IsNoonFreeTime)
-                    openRoom();
-                else
-                    openCoach();
+                openCoach();
                 return;
             }
             if (menu == null)

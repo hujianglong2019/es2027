@@ -480,10 +480,10 @@ namespace ESportsClub.Editor
             career = Reload(path);
             Do(career, "Advance", 0);
             career = Reload(path);
-            float expected = Mathf.Max(0, previous - 20);
+            float expected = Mathf.Max(0, previous - 30);
             Require(Node(career, "id") == "calendar:noon:rest-stress" && Read<float>(career, "Stress") == expected &&
                 Mathf.Approximately(Read<float>(career, "RestStressRelief"), previous - expected),
-                "Noon rest must deduct up to 20 stress exactly once.");
+                "A nap must deduct up to 30 stress exactly once.");
             Do(career, "Advance", 0);
             Do(career, "Advance", 0);
             career = Reload(path);

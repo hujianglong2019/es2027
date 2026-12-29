@@ -421,17 +421,17 @@ namespace ESportsClub.Editor
                 yield return null;
                 PointerClick("Use Original Player Career Bed");
                 yield return null;
-                PointerClick("Player Career Rest Choice 1");
+                PointerClick("Career Outing Choice 1");
                 yield return null;
-                Require(Node("id") == "calendar:noon:room" && Read<float>(Career(), "Stress") == pressure, "Rest cancel lost pressure.");
+                Require(Node("id") == "calendar:noon:free" && Read<float>(Career(), "Stress") == pressure, "Rest cancel lost pressure.");
                 PointerClick("Use Original Player Career Bed");
                 yield return null;
-                PointerClick("Player Career Rest Choice 0");
+                PointerClick("Career Outing Choice 0");
                 yield return null;
                 PointerClick("Advance Player Career Rest");
                 OpenSlot();
                 yield return null;
-                Require(Node("id") == "calendar:noon:rest-stress" && Read<float>(Career(), "Stress") == Mathf.Max(0, pressure - 20),
+                Require(Node("id") == "calendar:noon:rest-stress" && Read<float>(Career(), "Stress") == Mathf.Max(0, pressure - 30),
                     "Midday bedroom result must reload exactly once.");
                 Debug.Log("June 12 bedroom cancel, sleep and reload passed.");
                 File.WriteAllText(finalSlots.Path, finalSlots.Noon);
@@ -444,7 +444,7 @@ namespace ESportsClub.Editor
                 yield return null;
                 PointerClick("Use Original Player Career Computer");
                 yield return null;
-                PointerClick("Relax at Player Career Computer");
+                PointerClick("Career Outing Choice 1");
                 foreach (string step in new[] { "game", "news", "movies", "relaxed" })
                 {
                     OpenSlot();
@@ -456,7 +456,7 @@ namespace ESportsClub.Editor
                 }
                 OpenSlot();
                 yield return null;
-                float afterRelax = Mathf.Max(0f, pressure - 20f);
+                float afterRelax = Mathf.Max(0f, pressure - 10f);
                 Require(Node("id") == "calendar:noon:rest-stress" && Read<float>(Career(), "Stress") == afterRelax &&
                     Mathf.Approximately(Read<float>(Career(), "RestStressRelief"), pressure - afterRelax),
                     "The computer receipt must retain the actual stress change on reload.");

@@ -12,6 +12,13 @@ namespace ESportsClub.Club
     internal sealed class LegacyPlayerCareerRoomView
     {
         private static readonly Vector2 CameraSize = new(19.2f, 10.8f);
+
+        internal static void FrameDorm(RawImage background)
+        {
+            background.GetComponent<AspectRatioFitter>().aspectRatio = CameraSize.x / CameraSize.y;
+            background.uvRect = new Rect(0, 0, CameraSize.x * 100 / background.texture.width, 1);
+        }
+
         private const string AssetsPath = "PlayerCareer/Room/";
         private readonly RectTransform root;
         private readonly CanvasGroup subtitleGroup, optionGroup, effectGroup;
@@ -39,10 +46,9 @@ namespace ESportsClub.Club
             var viewport = Rect("Original Bedroom Camera Frame", root, Vector2.zero, Vector2.one);
             var frame = viewport.gameObject.AddComponent<AspectRatioFitter>();
             frame.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
-            frame.aspectRatio = CameraSize.x / CameraSize.y;
             var background = viewport.gameObject.AddComponent<RawImage>();
             background.texture = Resources.Load<Texture2D>(AssetsPath + "bedroom_afternoon");
-            background.uvRect = new Rect(0, 0, CameraSize.x * 100 / background.texture.width, 1);
+            FrameDorm(background);
             background.raycastTarget = false;
 
             // Scene_LivingRoom2 stores the interaction rectangles as BoxCollider2D geometry.
@@ -80,8 +86,7 @@ namespace ESportsClub.Club
             var list = options.Find("Options");
             var prototype = list.Find("Option");
             var alternate = Object.Instantiate(prototype, list, false);
-            // DT_PlayerComputer rolls random_A, but the ability amount uses the unset myInteger_A.
-            // Only the stress reward changes state. Both room routes share that receipt.
+            // The introductory bedroom and existing in-room saves still use these hotspots.
             relax = Bind(Object.Instantiate(prototype, list, false), "Relax at Player Career Computer",
                 () => progress(() => career.Advance(2)));
             relax.transform.SetAsFirstSibling();
@@ -139,7 +144,13 @@ namespace ESportsClub.Club
             bool free = state.Node.action == "Bedroom";
             bool result = state.Node.action == "BedroomRestEffect";
             if (result)
+            {
                 restAmount.text = (-state.RestStressRelief).ToString("0.#;-0.#;0", CultureInfo.InvariantCulture);
+                var receipt = state.LastNoonRest;
+                if (state.HasCalendarDay && receipt.dorm == LegacyPlayerCareer.DormActivity.Computer)
+                    restTitle.text = state.StatusTrait(receipt.trait).Name + " +" + receipt.gain +
+                        LegacyTitleGameSettings.Localize("　压力", "   Stress");
+            }
             bed.gameObject.SetActive(free);
             computer.gameObject.SetActive(free);
             door.gameObject.SetActive(free);

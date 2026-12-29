@@ -117,7 +117,7 @@ namespace ESportsClub.Club
             eveningCoachButton = AddButton("Open Player Career Evening Coach", paper, font, LegacyTitleGameSettings.Localize("前往战队基地", "Go to team base"),
                 new Vector2(.15f, .064f), new Vector2(.42f, .28f), OpenEveningCoach);
             noonRoomButton = AddButton("Open Player Career Noon Bedroom", paper, font, "选手宿舍",
-                new Vector2(.15f, .064f), new Vector2(.42f, .28f), () => Progress(() => career.Advance(1)));
+                new Vector2(.15f, .064f), new Vector2(.42f, .28f), () => FreeTimeView.ShowDorm(career));
             freeTimeButton = AddButton("Open Player Career Free Time", paper, font, "外出",
                 new Vector2(.44f, .064f), new Vector2(.63f, .28f), OpenFreeTime);
             choices = new[] { AddChoice(0, .05f, .49f), AddChoice(1, .51f, .95f) };
@@ -591,8 +591,8 @@ namespace ESportsClub.Club
         };
 
         internal static string NoonSummary(float stress, float limit) => LegacyTitleGameSettings.English
-            ? FormattableString.Invariant($"Free time · Stress {stress:0.#}/{limit:0.#} · Nap or unwind at the dorm PC to relieve up to {LegacyPlayerCareer.BedroomStressRelief:0.#} stress.")
-            : FormattableString.Invariant($"自由时间　压力 {stress:0.#}/{limit:0.#}　在宿舍午睡或用电脑放松，最多可减轻 {LegacyPlayerCareer.BedroomStressRelief:0.#} 点压力");
+            ? FormattableString.Invariant($"Free time · Stress {stress:0.#}/{limit:0.#} · A nap relieves up to {LegacyPlayerCareer.BedRelief:0.#} stress. The PC relieves up to {LegacyPlayerCareer.ComputerRelief:0.#} and improves a trait.")
+            : FormattableString.Invariant($"自由时间　压力 {stress:0.#}/{limit:0.#}　午睡最多减压 {LegacyPlayerCareer.BedRelief:0.#}，电脑放松最多减压 {LegacyPlayerCareer.ComputerRelief:0.#} 并提升一项品格");
 
         // Resolve only at display time. Calendar and tutorial rooms share the bed prompt.
         internal static string StoryChoice(string id, int index, string original) =>
@@ -1041,7 +1041,7 @@ namespace ESportsClub.Club
                 if (freeTime != null)
                     return freeTime;
                 freeTime = new LegacyPlayerCareerFreeTimeView(root, font,
-                    () => Progress(() => career.Advance(1)), () =>
+                    directory, () =>
                     {
                         coachFromFreeTime = true;
                         OpenEveningCoach();

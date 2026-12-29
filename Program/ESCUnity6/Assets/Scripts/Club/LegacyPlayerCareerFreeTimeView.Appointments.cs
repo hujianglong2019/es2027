@@ -85,12 +85,13 @@ namespace ESportsClub.Club
             private readonly RectTransform layer, rows, options;
             private readonly GameObject phone;
             private readonly Transform prototype;
-            private readonly Text name, level, speech;
+            private readonly Text name, level, speech, speakerName;
+            private readonly Transform portrait, nameBlock, arrow;
             private readonly List<Transform> bubbles = new();
             private readonly Button advance;
             private readonly Action<int> advanceStory;
             private Action<int> respond;
-            private readonly Button[] replies = new Button[3];
+            private readonly Button[] replies = new Button[4];
 
             internal AppointmentView(Transform parent, Font font, Action<int> choose)
             {
@@ -108,9 +109,13 @@ namespace ESportsClub.Club
                 var dialogue = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/Room/dialogue", layer,
                     "Original Career Appointment Dialogue", font);
                 var titles = dialogue.transform.Find("SubtitlesGroup");
-                titles.Find("Portrait").gameObject.SetActive(false);
-                titles.Find("NameBG").gameObject.SetActive(false);
-                titles.Find("WaitInput").gameObject.SetActive(true);
+                portrait = titles.Find("Portrait");
+                nameBlock = titles.Find("NameBG");
+                speakerName = At(nameBlock, "Name");
+                speakerName.resizeTextMaxSize = speakerName.fontSize;
+                speakerName.resizeTextMinSize = 14;
+                speakerName.resizeTextForBestFit = true;
+                arrow = titles.Find("WaitInput");
                 speech = At(titles, "Speech");
                 speech.name = "Free Time Dialogue";
                 speech.resizeTextForBestFit = true;
@@ -158,6 +163,8 @@ namespace ESportsClub.Club
                     ShowMessages(state, contact);
                 }
                 Display(text, advanceStory, current.choices?.Select(state.NpcLineCopy).ToArray());
+                if (contact == null)
+                    Speaker(state, state.NpcDialoguePrompt.speaker);
             }
 
             internal void Ask(string text, Action<int> onAnswer, string[] choices)
@@ -168,11 +175,24 @@ namespace ESportsClub.Club
                 Display(text, onAnswer, choices);
             }
 
+            internal void Speaker(LegacyPlayerCareer state, int id)
+            {
+                nameBlock.gameObject.SetActive(id != 0);
+                speakerName.text = id == 0 ? "" : state.NpcSpeaker(id);
+                bool show = id != 0 && advance.gameObject.activeSelf;
+                portrait.gameObject.SetActive(show);
+                if (show)
+                    LegacyPlayerCareerRelationView.SetPortrait(portrait, id);
+            }
+
             private void Display(string text, Action<int> onAnswer, string[] choices)
             {
+                nameBlock.gameObject.SetActive(false);
+                portrait.gameObject.SetActive(false);
                 respond = onAnswer;
                 speech.text = text;
                 int count = choices?.Length ?? 0;
+                arrow.gameObject.SetActive(count == 0);
                 advance.gameObject.SetActive(count == 0);
                 options.parent.gameObject.SetActive(count > 0);
                 for (int i = 0; i < replies.Length; i++)
@@ -180,7 +200,13 @@ namespace ESportsClub.Club
                     var button = replies[i];
                     button.gameObject.SetActive(i < count);
                     if (i < count)
-                        button.GetComponentInChildren<Text>(true).text = choices[i];
+                    {
+                        var caption = button.GetComponentInChildren<Text>(true);
+                        caption.text = choices[i];
+                        caption.resizeTextMaxSize = caption.fontSize;
+                        caption.resizeTextMinSize = 18;
+                        caption.resizeTextForBestFit = true;
+                    }
                 }
                 if (count > 0)
                     LayoutRebuilder.ForceRebuildLayoutImmediate(options);

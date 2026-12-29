@@ -10,6 +10,105 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningPreview
     {
+        private static IEnumerable InspectDorm(LegacyPlayerCareer career, string phase, string path,
+            Action<string> press, Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            const string bed = "Use Original Player Career Bed", pc = "Use Original Player Career Computer";
+            var before = File.ReadAllText(path);
+            bool computer = phase == "DormPC";
+            int day = career.CareerDayOffset;
+            float stress = career.Stress;
+            int[] traits = Enumerable.Range(0, 5).Select(career.OutingTrait).ToArray();
+            if (phase == "DormNap")
+                press("Open Player Career Noon Bedroom");
+            else
+            {
+                press("Open Player Career Free Time");
+                yield return null;
+                press("Back to Free Time Map");
+                yield return null;
+                press("Career Map Site 5");
+            }
+            foreach (var step in capture("Room")) yield return step;
+            require(button(bed).transform.Find("Image").GetComponent<Image>().sprite.name == "icon_bed" &&
+                button(pc).transform.Find("Image").GetComponent<Image>().sprite.name == "icon_computer" &&
+                button("Talk to Career NPC 0") == null, "The dorm must have its two original item buttons.");
+            if (phase == "DormForum")
+            {
+                press(pc);
+                foreach (var step in capture("Menu")) yield return step;
+                press("Career Outing Choice 0");
+                foreach (var step in capture("Post")) yield return step;
+                require(career.InNpcDialogue && career.NpcDialogueScene == 5 &&
+                    !string.IsNullOrEmpty(career.ActiveNpcLine.text) && File.ReadAllText(path) != before,
+                    "The computer must open the original forum story, including before the visitor arrives.");
+                press("Advance Free Time Dialogue");
+                foreach (var step in capture("Thread")) yield return step;
+                yield break;
+            }
+            if (computer)
+            {
+                press(pc);
+                foreach (var step in capture("Menu")) yield return step;
+                press("Career Outing Choice 2");
+                foreach (var step in capture("Slots")) yield return step;
+                press("Close Player Career Computer Saves");
+                yield return null;
+                press("Career Outing Choice 2");
+                yield return null;
+                var prior = LegacyPlayerCareerStore.Discover(Application.persistentDataPath);
+                press("Confirm Player Career Computer Save");
+                foreach (var step in capture("Confirm")) yield return step;
+                press("Write Player Career Computer Save");
+                foreach (var step in capture("Saved")) yield return step;
+                var slots = LegacyPlayerCareerStore.Discover(Application.persistentDataPath);
+                require(slots.Count == prior.Count + 1 && slots[0].Store.FileName != career.SaveFileName &&
+                    slots[0].Store.Load().node == "calendar:noon:free" && File.ReadAllText(path) == before,
+                    "A manual copy must not replace the active save or spend noon.");
+                press("Advance Free Time Dialogue");
+                yield return null;
+                press("Career Outing Choice 1");
+                foreach (string stepName in new[] { "game", "news", "movies", "relaxed" })
+                {
+                    yield return null;
+                    require(career.Node.id == "calendar:noon:rest-computer-" + stepName,
+                        "Computer relaxation must preserve the original order of events.");
+                    press("Advance Player Career Rest");
+                }
+            }
+            else
+            {
+                press(bed);
+                foreach (var step in capture("Offer")) yield return step;
+                press("Career Outing Choice 1");
+                yield return null;
+                require(File.ReadAllText(path) == before, "Cancelling a nap must not spend lunch.");
+                press(bed);
+                yield return null;
+                press("Career Outing Choice 0");
+                foreach (var step in capture("Nap")) yield return step;
+                press("Advance Player Career Rest");
+            }
+            foreach (var step in capture("Effect")) yield return step;
+            var entry = LegacyPlayerCareerStore.Discover(Application.persistentDataPath)
+                .Single(item => item.Store.FileName == Path.GetFileName(path));
+            var loaded = new LegacyPlayerCareer(entry.Store, entry.Store.Load());
+            var receipt = loaded.LastNoonRest;
+            require(receipt.day == day && Mathf.Approximately(loaded.Stress, Mathf.Max(0f, stress - (computer ? 10 : 30))) &&
+                (computer ? receipt.dorm == LegacyPlayerCareer.DormActivity.Computer && receipt.gain == 3 &&
+                    loaded.OutingTrait(receipt.trait) == traits[receipt.trait] + 3 :
+                    receipt.dorm == LegacyPlayerCareer.DormActivity.Nap && receipt.gain == 0),
+                "Check original bed and computer effects after reopening the slot.");
+            for (int i = 0; i < 600 && career.Node.id == "calendar:noon:rest-stress"; i++)
+                yield return null;
+            require(career.Node.id == "calendar:noon:rest-time", "Missing passage of time after resting.");
+            foreach (var step in capture("Time")) yield return step;
+            press("Advance Player Career Rest");
+            foreach (var step in capture("Return")) yield return step;
+            require(career.CareerDayOffset == day && !career.IsNoonFreeTime &&
+                Mathf.Approximately(career.Stress, loaded.Stress), "Move to the same evening without a second reward.");
+        }
+
         // Calendar and original-import fixtures are only reachable through CheckStandalone.
         private IEnumerator InspectExploration(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
@@ -19,7 +118,8 @@ namespace ESportsClub.Club
             bool results = phase is "BallotEligible" or "BallotLoss";
             bool vote = results || phase == "CityVote";
             bool bar = phase == "BarVisit";
-            bool noon = mentor || incoming || vote || phase is "FreeNoon" or "QuizStart";
+            bool dorm = phase is "DormNap" or "DormPC" or "DormForum";
+            bool noon = dorm || mentor || incoming || vote || phase is "FreeNoon" or "QuizStart";
             bool quizStart = phase == "QuizStart", quizResume = phase == "QuizResume";
             string save;
             if (quizResume)
@@ -70,6 +170,12 @@ namespace ESportsClub.Club
                 foreach (var step in WaitForScreen(file)) yield return step;
             }
 
+            if (dorm)
+            {
+                foreach (var step in InspectDorm(career, phase, save, press, button, Capture, require))
+                    yield return step;
+                yield break;
+            }
             if (quizStart || quizResume)
             {
                 int finalQuestion = quizStart ? 1 : 3;
@@ -80,12 +186,16 @@ namespace ESportsClub.Club
                     yield return null;
                     press("Visit Career Mentor 2");
                     foreach (var step in Capture("Coach")) yield return step;
+                    press("Advance Free Time Dialogue");
+                    foreach (var step in Capture("Topics")) yield return step;
                     press("Career Outing Choice 0");
                     foreach (var step in Capture("Invitation")) yield return step;
                     press("Career Outing Choice 1");
                     yield return null;
                     require(File.ReadAllText(save) == original, "Declining the quiz must not spend lunch.");
                     press("Visit Career Mentor 2");
+                    yield return null;
+                    press("Advance Free Time Dialogue");
                     yield return null;
                     press("Career Outing Choice 0");
                     yield return null;
@@ -232,6 +342,8 @@ namespace ESportsClub.Club
                 foreach (var step in Capture("Training")) yield return step;
                 press("Visit Career Mentor 2");
                 foreach (var step in Capture("Coach")) yield return step;
+                press("Advance Free Time Dialogue");
+                foreach (var step in Capture("Topics")) yield return step;
                 press("Career Outing Choice 1");
                 foreach (var step in Capture("CoachPlan")) yield return step;
                 press("Career Outing Choice 1");
