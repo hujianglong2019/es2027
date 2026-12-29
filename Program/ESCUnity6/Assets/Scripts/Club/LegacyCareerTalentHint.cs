@@ -8,11 +8,12 @@ using Talent = ESportsClub.Club.LegacyPlayerCareerDraftRules.Talent;
 
 namespace ESportsClub.Club
 {
-    // Do not intercept clicks or scrolling. Keep the last preview visible while moving to its controls.
-    internal sealed class LegacyCareerTalentHint : MonoBehaviour, IPointerEnterHandler
+    // Interactive previews stay open while moving to their controls. Read-only tips may close on exit.
+    internal sealed class LegacyCareerTalentHint : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
     {
-        internal Action Preview;
+        internal Action Preview, Dismiss;
         public void OnPointerEnter(PointerEventData eventData) => Preview?.Invoke();
+        public void OnPointerExit(PointerEventData eventData) => Dismiss?.Invoke();
     }
 
     // Original UICareerSkillWindow talent nodes, docked so a long description never covers the next row.

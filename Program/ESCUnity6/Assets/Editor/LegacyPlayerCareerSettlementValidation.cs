@@ -341,9 +341,16 @@ namespace ESportsClub.Editor
                     host.GetComponentsInChildren<Text>().Any(label => label.text.Contains("奥术覆体")),
                     "The original ladder page must show its first real target and its authored reward.");
                 yield return null;
+                Require(!Visible("Player Career Ladder Effect Hint") && !Visible("Player Career Ladder Item Hint"),
+                    "A newly opened goal page must not cover the portrait with an unrequested reward.");
+                var effectButton = host.GetComponentsInChildren<Button>().Single(item => item.name == "Player Career Ladder Reward 2250 0");
+                var eventData = new PointerEventData(EventSystem.current);
+                ExecuteEvents.Execute(effectButton.gameObject, eventData, ExecuteEvents.pointerEnterHandler);
                 Require(!Visible("Previous Player Career Ladder Goal") && Visible("Player Career Ladder Effect Hint") &&
                     host.GetComponentsInChildren<Text>().Any(label => label.text.Contains("物防 +10%")),
                     "The 2250 effect must be a preview only. An unranked slot has no claim history.");
+                ExecuteEvents.Execute(effectButton.gameObject, eventData, ExecuteEvents.pointerExitHandler);
+                Require(!Visible("Player Career Ladder Effect Hint"), "The reward hint must close on pointer exit.");
                 yield return null;
                 PointerClick("Player Career Ladder Reward 2250 1");
                 Require(Visible("Player Career Ladder Item Hint") && !Visible("Player Career Ladder Effect Hint") &&

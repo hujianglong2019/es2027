@@ -4,6 +4,7 @@ using System.Collections;
 using System.IO;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace ESportsClub.Club
@@ -279,6 +280,95 @@ namespace ESportsClub.Club
         }
 
         // Calendar and original-import fixtures are only reachable through CheckStandalone.
+        private IEnumerable InspectLadder(LegacyPlayerCareer career, string phase, string save,
+            Action<string> press, Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            LegacyPlayerCareer Reload()
+            {
+                var entry = LegacyPlayerCareerStore.Discover(Application.persistentDataPath)
+                    .Single(slot => slot.Store.FileName == Path.GetFileName(save));
+                return new LegacyPlayerCareer(entry.Store, entry.Store.Load());
+            }
+
+            if (phase == "LadderAuto")
+            {
+                require(career.CanVisitFreeTime && !career.IsNoonFreeTime && career.LadderStartBlock == null,
+                    "A fresh evening with enough action points must allow ladder training.");
+                int stamina = career.Stamina;
+                // This evening save resumes directly in the training room.
+                foreach (var step in capture("Training")) yield return step;
+                press("Enter Free Time Activity");
+                yield return null;
+                press("Player Career Coach Choice 2");
+                yield return null;
+                press("Advance Player Career Coach Dialogue");
+                foreach (var step in capture("Goals")) yield return step;
+                var begin = button("Start Player Career Ladder").transform;
+                var back = button("Close Player Career Ladder Goals").transform;
+                var page = begin.parent;
+                var effect = button("Player Career Ladder Reward 2250 0");
+                bool HintVisible() => page.GetComponentsInChildren<RectTransform>().Any(item =>
+                    item.name is "Player Career Ladder Effect Hint" or "Player Career Ladder Item Hint");
+                var backKey = back.Find("Image").GetComponent<Image>().sprite;
+                require(!HintVisible() && backKey != null && backKey != begin.Find("Image").GetComponent<Image>().sprite &&
+                    page.Find("Bg/Title").GetComponent<Text>().cachedTextGenerator.characterCountVisible > 0,
+                    "The ladder needs a readable heading, distinct Esc/Enter hints and an unobscured portrait.");
+                var pointer = new PointerEventData(EventSystem.current);
+                ExecuteEvents.Execute(effect.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+                foreach (var step in capture("Reward")) yield return step;
+                require(HintVisible(), "Preview the hovered ladder reward.");
+                ExecuteEvents.Execute(effect.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+                require(!HintVisible(), "Stop previewing a reward when leaving its row.");
+                press("Start Player Career Ladder");
+                yield return null;
+                press("Filter Player Career Ladder Role 1");
+                yield return null;
+                press("Filter Player Career Ladder Role 0");
+                yield return null;
+                press("Select Player Career Ladder Hero 1");
+                foreach (var step in capture("Hero")) yield return step;
+                press("Confirm Player Career Ladder Hero");
+                foreach (var step in capture("Controls")) yield return step;
+                press("Player Career Ladder Control Automatic");
+                float limit = Time.realtimeSinceStartup + 40;
+                while (button("Finish Player Career Chess Encounter") == null && Time.realtimeSinceStartup < limit)
+                    yield return null;
+                foreach (var step in capture("Battle")) yield return step;
+                require(career.PendingLadderResult is { hero: 1 } && career.Stamina < stamina,
+                    "Automatic play must finish a real battle and charge for training.");
+                press("Player Career Chess Result 0");
+                foreach (var step in capture("Member")) yield return step;
+                press("Resume Player Career Chess");
+                yield return null;
+                press("Finish Player Career Chess Encounter");
+                foreach (var step in capture("Receipt")) yield return step;
+                var saved = Reload();
+                require(saved.PendingLadderResult is { hero: 1 } &&
+                    saved.PendingLadderResult.Value.points == career.PendingLadderResult.Value.points &&
+                    saved.LadderScore == career.LadderScore, "The unclaimed score must be saved exactly once.");
+                press("Return From Saved Ladder");
+                yield break;
+            }
+
+            foreach (var step in capture("Restored")) yield return step;
+            require(career.PendingLadderResult is { hero: 1 }, "Resume directly at the original unclaimed result.");
+            var receipt = career.PendingLadderResult.Value;
+            int score = Math.Max(0, career.LadderScore + receipt.points);
+            int staminaAfterBattle = career.Stamina;
+            int mastery = career.HeroUnderstanding(1) + career.LadderReceiptUnderstanding(receipt);
+            require(GetComponentsInChildren<Text>().Single(item => item.name == "Player Career Ladder Result Points").text ==
+                receipt.points.ToString("+0;-0;0"), "The receipt must display the saved point change.");
+            press("Confirm Player Career Ladder Result");
+            foreach (var step in capture("Claimed")) yield return step;
+            var settled = Reload();
+            require(settled.LadderScore == score && settled.Stamina == staminaAfterBattle &&
+                settled.HeroUnderstanding(1) == mastery && !settled.PendingLadderResult.HasValue &&
+                !settled.TryConfirmLadderResult(), "Reloaded ladder points and understanding must be awarded only once.");
+            press("Finish Player Career Ladder Training");
+            foreach (var step in capture("Returned")) yield return step;
+            require(button("Confirm Player Career Ladder Result") == null, "Leave the ladder after claiming.");
+        }
+
         private IEnumerator InspectExploration(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
@@ -292,7 +382,7 @@ namespace ESportsClub.Club
             bool noon = shopping || phase is "FoodPressure" or "PlanStore" || dorm || mentor || incoming || vote || phase is "FreeNoon" or "QuizStart";
             bool quizStart = phase == "QuizStart", quizResume = phase == "QuizResume";
             string save;
-            if (quizResume || phase == "FoodReturn")
+            if (quizResume || phase is "FoodReturn" or "LadderResume")
             {
                 var last = LegacyPlayerCareerStore.Discover(Application.persistentDataPath).First();
                 save = Path.Combine(Application.persistentDataPath, last.Store.FileName);
@@ -378,6 +468,11 @@ namespace ESportsClub.Club
                         "The next morning's reward must survive reloading without a second payment or claim.");
                     Debug.Log($"Standalone May paid training passed: XP {xp} to {loaded.AccumulatedExperience(0)}, hero +16.");
                 }
+                yield break;
+            }
+            if (phase is "LadderAuto" or "LadderResume")
+            {
+                foreach (var step in InspectLadder(career, phase, save, press, button, Capture, require)) yield return step;
                 yield break;
             }
             require(career != null && (quizResume ? career.InQuiz : career.CanVisitFreeTime && career.IsNoonFreeTime == noon) &&

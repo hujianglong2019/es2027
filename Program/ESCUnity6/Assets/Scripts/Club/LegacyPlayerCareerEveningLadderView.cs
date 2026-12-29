@@ -58,6 +58,8 @@ namespace ESportsClub.Club
             foreach (var label in root.GetComponentsInChildren<Text>(true))
                 label.font = font;
             content = root.transform.Find("Content");
+            // The original title box is 30 px tall, narrower than the fallback font's line height.
+            root.transform.Find("Bg/Title").GetComponent<Text>().verticalOverflow = VerticalWrapMode.Overflow;
             goal = TextAt("GoalText/Goal");
             score = TextAt("LadderScoreText/LadderScore");
             score.verticalOverflow = VerticalWrapMode.Overflow;
@@ -77,6 +79,9 @@ namespace ESportsClub.Club
             var closeRect = (RectTransform)close.transform;
             closeRect.anchoredPosition += Vector2.left * Mathf.Max(270f, closeRect.rect.width + 26f);
             close.name = "Close Player Career Ladder Goals";
+            var footer = Resources.Load<GameObject>("PlayerCareer/Practice/receipt_bottom");
+            close.transform.Find("Image").GetComponent<Image>().sprite =
+                footer.transform.Find("Content/BtnBack/Image").GetComponent<Image>().sprite;
             close.gameObject.SetActive(true);
             close.GetComponentInChildren<Text>(true).text = "返回";
             close.onClick.AddListener(() => { Hide(); onClose(); });
@@ -222,7 +227,7 @@ namespace ESportsClub.Club
             return button;
         }
 
-        private void ShowGoals() => OpenGoals(null, 0);
+        private void ShowGoals() => OpenGoals(null, -1);
 
         private void OpenGoals(int? page, int slot)
         {
@@ -246,7 +251,13 @@ namespace ESportsClub.Club
             ShowGoal(page, slot);
         }
 
-        private void ShowGoal(int? index, int selected = 0)
+        private void HideRewardHint()
+        {
+            effectHint.Root.gameObject.SetActive(false);
+            itemHint.gameObject.SetActive(false);
+        }
+
+        private void ShowGoal(int? index, int selected = -1)
         {
             var earned = career.EarnedLadderGoals;
             lastGoal = earned.Length;
@@ -265,8 +276,7 @@ namespace ESportsClub.Club
                 : Localize($"天梯积分达到 {next.score}", $"Reach {next.score} points");
             TextAt("RewardEmpty").text = Localize("无", "None");
             content.Find("RewardEmpty").gameObject.SetActive(next == null);
-            effectHint.Root.gameObject.SetActive(false);
-            itemHint.gameObject.SetActive(false);
+            HideRewardHint();
             foreach (Transform item in rewardItems)
             {
                 if (item == template)
@@ -287,7 +297,9 @@ namespace ESportsClub.Club
                     LegacyPlayerCareerHeroCatalogView.Fit(label);
                     var button = item.Find("Bg").GetComponent<Button>();
                     button.name = $"Player Career Ladder Reward {next.score} {slot}";
-                    button.gameObject.AddComponent<LegacyCareerTalentHint>().Preview = () => Preview(reward);
+                    var hover = button.gameObject.AddComponent<LegacyCareerTalentHint>();
+                    hover.Preview = () => Preview(reward);
+                    hover.Dismiss = HideRewardHint;
                     button.onClick.AddListener(() =>
                     {
                         Preview(reward);

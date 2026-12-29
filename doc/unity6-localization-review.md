@@ -2099,3 +2099,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L078　历史比赛的赛事类型和账本分类（12 月 29 日）
 
 历史页此前只在详情里显示完整赛事名。列表补回友谊赛 Friendly、杯赛 Cup、联赛 League、附加赛 Playoff。两种语言在两个尺寸核对。财务专项中“其他收入”测试输入为负数，改为正数后保留账本校验，并增加 Other income、Other expenses、Contracts & releases 在分类和流水中的一致性及切回中文检查。[补测证据](unity6-dec29-archive-fix.sha256)。
+
+## L079　天梯目标（12 月 29 日）
+
+原标题在简英两个分辨率上均出现有文本但不绘制的问题，已修正标题行字高。返回键恢复 Esc，开始键保留 Enter。奖励说明改为移入显示、移开收起。[天梯画面及回归](unity6-ladder-goals.md)。

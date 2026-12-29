@@ -345,6 +345,15 @@ namespace ESportsClub.Editor
                     postMove.EndsWith(targets.Length == 0 ? "无可选目标" : "选择目标"),
                     "Reloading an already moved piece must restore attack mode, even without a target.");
                 Click("Player Career Chess Current Hero");
+                yield return null;
+                Require(Visible("Show Career Combatant Base") && !Visible("Player Career Chess Full Profile") &&
+                    !host.GetComponentsInChildren<Button>().Single(item => item.name == "Save Player Career Chess Progress").IsInteractable(),
+                    "The current hero must open its battle details directly and block saving behind the overlay.");
+                Click("Back from Career Hero Catalog");
+                yield return null;
+                Require(host.GetComponentsInChildren<Button>().Single(item => item.name == "Save Player Career Chess Progress").IsInteractable(),
+                    "Leaving the hero must return control to the restored turn.");
+                Click("Player Career Chess Overview");
                 Require(host.GetComponentsInChildren<Text>().Any(item => item.text == "遭遇战已暂停") &&
                     !host.GetComponentsInChildren<Button>().Single(item => item.name == "Save Player Career Chess Progress").IsInteractable(),
                     "Inspecting a resumed battle must block saving behind the overlay.");
