@@ -2025,3 +2025,11 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L063　联赛积分规则和个人榜（12 月 29 日）
 
 原版关于页把负场写成 1 分。对照 EMSeason 的计算规则和迁移后的积分表，简英同改为胜 3、平 1、负 0。英文统计页签由 Total 改为 Statistics，积分表用 W、L、Pts、Win %，区分赛程和返回日历。四个榜名按实际降序指标显示，缺少旧个人数据时明示。见[联赛详情](unity6-league-competition.md)。
+
+## L064　生涯备战与遭遇（12 月 29 日）
+
+英文控制模式改为 Self only 和 Full team，下路双人组改用 Duo lane，保留策略说明。720p 实屏曾把 Support 拆成两行，Attack & auto-resolve 和 Back to career 越出按钮。按原按钮内框适配字号，保留自动结算含义。见[备战实测](unity6-career-swap.md)。
+
+## L065　生涯社交手机（12 月 29 日）
+
+核对简英商业区的主动进入、返回及读书会剧情发帖。手机滑入期间保留底层对话，抢点不会跳过剧情。长帖和超长称号单列待验，见[手机实测](unity6-career-social.md)。

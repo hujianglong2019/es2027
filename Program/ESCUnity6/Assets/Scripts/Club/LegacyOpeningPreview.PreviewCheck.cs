@@ -46,6 +46,7 @@ namespace ESportsClub.Club
     internal sealed partial class LegacyPlayerCareerView
     {
         internal bool StandaloneMatchReady => practiceMatch != null && practiceLoading == null;
+        internal bool StandaloneHasBoard => practiceBoard != null;
 
         internal void PlayStandaloneFinal(bool champion)
         {
@@ -144,7 +145,8 @@ namespace ESportsClub.Club
             throw new InvalidOperationException($"Pointer cannot reach {button.name}, hit {blocker} at {Screen.width}x{Screen.height}.");
         }
 
-        private IEnumerator CheckPreview(string phase, Action<string> press, Action<bool, string> require)
+        private IEnumerator CheckPreview(string phase, Action<string> press, Action<bool, string> require,
+            Func<string, string> snapshot)
         {
             string root = Application.persistentDataPath;
             bool champion = phase is "Preview-win" or "Preview-rollback";
@@ -181,7 +183,7 @@ namespace ESportsClub.Club
             yield return null;
             press("Open Career Story Mode");
             yield return null;
-            if (phase == "Preview-new")
+            if (phase is "Preview-new" or "Preview-draft")
             {
                 press("Open Player Career");
                 yield return null;
@@ -209,9 +211,11 @@ namespace ESportsClub.Club
                 var record = LegacyPlayerCareerStore.Discover(root).First().Checkpoint.Value;
                 require(record.node == "invite:40" && record.rosterVersion == 3483620, "New chapter registration did not persist.");
                 Debug.Log("Preview registration 2017-04-08 roster=3483620.");
-                yield break;
+                if (phase == "Preview-new")
+                    yield break;
             }
-            press("Continue Latest Player Career");
+            else
+                press("Continue Latest Player Career");
             while (loadingProfile) yield return null;
             yield return null;
             var career = playerCareer.StandaloneCareer;
@@ -224,7 +228,7 @@ namespace ESportsClub.Club
                 "Preview-retry" => "may:lg:loss:options",
                 "Preview-win" => "may:lg:chess",
                 "Preview-rollback" => "may:lg:win:options",
-                "Preview-resume" => "invite:40",
+                "Preview-resume" or "Preview-draft" => "invite:40",
                 _ => throw new InvalidOperationException("Unknown preview phase.")
             };
             require(career != null && career.Node.id == expected && saved.node == expected, "Failed to resume the selected node.");
@@ -237,7 +241,7 @@ namespace ESportsClub.Club
                 require(career.Node.id != expected, "New character cannot advance.");
                 yield break;
             }
-            require(saved.rosterVersion == (champion ? 3483620 : 0), "The route changed roster version.");
+            require(saved.rosterVersion == (champion || phase == "Preview-draft" ? 3483620 : 0), "The route changed roster version.");
             if (phase is "Preview-retry" or "Preview-rollback")
             {
                 if (champion)
@@ -292,6 +296,11 @@ namespace ESportsClub.Club
                     step--;
                     continue;
                 }
+                if (phase == "Preview-draft" && node.action == "PracticeDuty")
+                {
+                    foreach (var frame in InspectCareerSwap(career, press, require, snapshot)) yield return frame;
+                    yield break;
+                }
                 if (node.action == "PracticeChess")
                 {
                     while (!playerCareer.StandaloneMatchReady) yield return null;
@@ -328,8 +337,21 @@ namespace ESportsClub.Club
                             "The June stream response button must display its localized trait.");
                     }
                 }
+                if (node.action == "OpenUICreateTeam")
+                {
+                    var team = GetComponentsInChildren<InputField>().Single(f => f.name == "Player Career Team Name");
+                    team.text = "New Five";
+                    yield return null;
+                    LegacyCareerPreviewValidation.CheckText(team, "New Five");
+                    press("Select Player Career Team Logo 3");
+                    yield return null;
+                    foreach (var frame in WaitForScreen(snapshot("DraftTeam"))) yield return frame;
+                }
                 string id = node.action switch
                 {
+                    "OpenUICreateTeam" => "Create Player Career Team",
+                    "ResearchTutorial" => "Advance Player Career Research Tutorial",
+                    "PracticeOpponent" => "Confirm Player Career Practice Opponent",
                     "TrainingPlan" => "Confirm Player Career Training Plan",
                     "TrainingHero" => heroSelected ? "Confirm Player Career Training Hero" : "Select Player Career Training Hero 1",
                     "TrainingResult" => "Confirm Player Career Training Result",

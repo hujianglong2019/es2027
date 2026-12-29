@@ -112,7 +112,13 @@ namespace ESportsClub.Club
                 toolbar.Find(button).gameObject.SetActive(false);
             back = bar.Find("Btn_Back").GetComponent<Button>();
             back.gameObject.SetActive(true);
-            back.transform.Find("Text").GetComponent<Text>().text = LegacyTitleGameSettings.Localize("返回生涯", "Back to career");
+            var backText = back.transform.Find("Text").GetComponent<Text>();
+            backText.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 204f);
+            backText.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 40f);
+            backText.resizeTextForBestFit = true;
+            backText.resizeTextMinSize = 14;
+            backText.resizeTextMaxSize = 22;
+            backText.text = LegacyTitleGameSettings.Localize("返回生涯", "Back to career");
             back.onClick.AddListener(close.Invoke);
             var playRect = (RectTransform)pause.transform;
             var speedRect = (RectTransform)speedButton.transform;

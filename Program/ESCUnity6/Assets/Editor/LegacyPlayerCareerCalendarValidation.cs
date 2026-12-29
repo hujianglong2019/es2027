@@ -323,10 +323,14 @@ namespace ESportsClub.Editor
                 CheckMapSite(14, "闲适书馆", "icon_book");
                 Click("Open Free Time Social");
                 Require(!(bool)Invoke(travel, "NavigateMap"), "Do not exit the district behind the phone.");
-                yield return null;
+                Require(!Shown("Open Free Time Social") && !Shown("Career Map Site 14"),
+                    "The standalone phone must hide the district controls while keeping its artwork.");
+                double openedMap = EditorApplication.timeSinceStartup;
+                while (EditorApplication.timeSinceStartup - openedMap < 1.1) yield return null;
                 Click("Close Player Career Social");
                 Require(Artwork() == "map_shangcheng" && File.ReadAllText(path) == beforeMap,
                     "Reading social history on the district map must preserve the route and save.");
+                yield return null;
                 Click("Back to Free Time Map");
                 yield return null;
                 foreach (var frame in TravelTo(13))
@@ -1033,6 +1037,11 @@ namespace ESportsClub.Editor
                             item.Find("Notice/Fans").GetComponent<Text>().text == $"+{added} 粉丝"),
                         "Reloaded bookstore dialogue must show the saved post and rolled fans in the story phone.");
                     yield return null;
+                    string beforeSlide = File.ReadAllText(path);
+                    Click(HasOutingChoice() ? "Career Outing Choice 0" : "Advance Free Time Dialogue");
+                    Require(File.ReadAllText(path) == beforeSlide, "Do not consume an answer before the phone slides in.");
+                    double started = EditorApplication.timeSinceStartup;
+                    while (EditorApplication.timeSinceStartup - started < 1.1) yield return null;
                     Click(HasOutingChoice() ? "Career Outing Choice 0" : "Advance Free Time Dialogue");
                     career = Reload();
                     Require(Read<IEnumerable>(career, "CareerSocialHistory").Cast<object>().Count() == count,
@@ -1871,7 +1880,8 @@ namespace ESportsClub.Editor
                         !row.Find("Notice").gameObject.activeSelf && SocialText("LevelChange/Text") == "升级到" &&
                         SocialText("LevelChange/LevelBg/Level") == "2" && SocialText("LevelChange/Title") == "社交新人",
                         "The social history must render the persisted interview upgrade at its original rank.");
-                    yield return null;
+                    double opened = EditorApplication.timeSinceStartup;
+                    while (EditorApplication.timeSinceStartup - opened < 1.1) yield return null;
                     Click("Close Player Career Social");
                     Require(!feed.gameObject.activeInHierarchy && story.gameObject.activeSelf, "Back must return to the story.");
                     PlayerPrefs.SetInt(languageKey, 1);
@@ -1898,7 +1908,8 @@ namespace ESportsClub.Editor
                     Require(savedRow.Find("Time").GetComponent<Text>().text == line &&
                         savedRow.Find("LevelChange/Title").GetComponent<Text>().text == "Newcomer",
                         "The outing phone must show the same saved promotion as the schedule.");
-                    yield return null;
+                    double reopened = EditorApplication.timeSinceStartup;
+                    while (EditorApplication.timeSinceStartup - reopened < 1.1) yield return null;
                     Click("Close Player Career Social");
                     Require(Shown("Open Free Time Social") && File.ReadAllText(path) == beforePhone,
                         "Returning to free time must not repeat the interview reward.");

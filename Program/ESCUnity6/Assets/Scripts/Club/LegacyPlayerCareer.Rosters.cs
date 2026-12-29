@@ -45,6 +45,7 @@ namespace ESportsClub.Club
         {
             internal readonly Dictionary<int, PracticeDefinition> opponents;
             private readonly ThirdEveningPracticeTeam[] friendlies;
+            internal readonly float defaultSpirit, defaultStressLimit;
 
             internal CareerRosters(int build)
             {
@@ -56,6 +57,7 @@ namespace ESportsClub.Club
                         Resources.Load<TextAsset>("PlayerCareer/Training/rosters_3483620").text);
                     if (data.build != build || data.teams.Length != 12 || data.spirit <= 0 || data.stressLimit <= 0)
                         throw new InvalidDataException($"Invalid career roster resource for build {build}.");
+                    (defaultSpirit, defaultStressLimit) = (data.spirit, data.stressLimit);
                     var teams = data.teams.ToDictionary(t => t.id);
                     // Only the new catalog owns these mutable copies. Legacy careers may be open at the same time.
                     for (int i = 0; i < friendlies.Length; i++)

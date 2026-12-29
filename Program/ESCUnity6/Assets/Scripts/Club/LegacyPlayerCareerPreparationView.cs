@@ -34,7 +34,7 @@ namespace ESportsClub.Club
                 keyOptions = new[] { "Laning", "Mid to late game" },
                 keyDetails = new[] { "Control fights you join during laning and the late game.",
                     "Control fights you join in the mid and late game." },
-                controlOptions = new[] { "Focus on yourself", "Command the team" },
+                controlOptions = new[] { "Self only", "Full team" },
                 controlDetails = new[] { "Control only your own player in fights.", "Control all teammates in fights." },
                 laneMode = new[] { "Standard", "Custom" },
                 gankOptions = new[] { "Gank mid", "Gank top", "Gank bottom", "Roam freely", "Do not roam" },
@@ -65,6 +65,7 @@ namespace ESportsClub.Club
         internal static string[] Tutorial => English ? EnglishTutorial : LegacyPlayerCareerDraftRules.Original.tutorial;
         private readonly RectTransform frame, duty, talents, tactics;
         private readonly Text tutorial, backCaption;
+        private static LegacyOpeningMobaPickSelector masteryLegend;
         private readonly Button[] tabs;
         private readonly Button next, start;
         private readonly Transform[] dutyRows, talentRows, dutyMarkers;
@@ -112,9 +113,6 @@ namespace ESportsClub.Club
                     label.text = value;
                     FitCaption(label);
                 }
-                Caption(top, "BtnDuty/Text", "Duties");
-                Caption(top, "BtnSkill/Text", "Talents");
-                Caption(top, "BtnTactic/Text", "Tactics");
                 Caption(talents, "Center/Bg/Title", "Equipped talent");
                 Caption(talents, "Center/Slots/Slot/Empty/Name", "Empty");
                 Caption(talents, "Right/Title", "Available talents");
@@ -124,7 +122,7 @@ namespace ESportsClub.Club
                 Caption(panel, "Early", "Laning phase");
                 Caption(panel, "Early/Gank/Title", "Roaming and ganks");
                 Caption(panel, "Early/Lane/Title", "Lane approach");
-                Caption(panel, "Early/Lane/AdcAndSupport", "ADC and support");
+                Caption(panel, "Early/Lane/AdcAndSupport", "Duo lane");
                 Caption(panel, "Late", "Mid to late game");
                 Caption(panel, "Late/Attack/Title", "Lane assignments");
                 Caption(panel, "Late/Attack/CommonPanel/Text", "Players switch lanes automatically as the match develops.");
@@ -134,12 +132,7 @@ namespace ESportsClub.Club
                 Caption(panel, "Late/Defense/Title", "Defense");
                 Caption(panel, "Late/Defense/Strategy", "Defensive approach");
             }
-            tabs = new[] { "BP", "Duty", "Skill", "Tactic" }.Select(name =>
-            {
-                var tab = ButtonAt(top, "Btn" + name, "Player Career Preparation Tab " + name);
-                tab.transform.SetAsLastSibling();
-                return tab;
-            }).ToArray();
+            tabs = PrepareTabs(top, font);
             tabs[0].onClick.AddListener(() => reviewDraft());
             for (int index = 1; index < tabs.Length; index++)
             {
@@ -348,8 +341,7 @@ namespace ESportsClub.Club
             duty.gameObject.SetActive(stage == 1);
             talents.gameObject.SetActive(stage == 2);
             tactics.gameObject.SetActive(stage == 3);
-            for (int index = 0; index < tabs.Length; index++)
-                tabs[index].interactable = index != stage && index <= career.PracticeSetupUnlocked;
+            ShowStage(tabs, stage, career.PracticeSetupUnlocked);
             next.gameObject.SetActive(stage < 3);
             start.gameObject.SetActive(stage == 3);
             tutorial.gameObject.SetActive(!career.IsFollowUpMatch);
@@ -553,21 +545,79 @@ namespace ESportsClub.Club
             var member = career.PracticeMember(id);
             var pick = career.PracticePick(0, position);
             var hero = LegacyPlayerCareer.Training.heroes.Single(config => config.id == pick.HeroId);
-            var name = TextAt(row, "Role/Name");
-            name.text = id == 0 ? career.PlayerNickname : member.nickname;
-            name.gameObject.SetActive(true);
-            name.supportRichText = false;
+            var stats = career.PrepareCombatant(0, position, hero.id);
+            row.Find("Role/Name").gameObject.SetActive(false);
             TextAt(row, "Role/Position/Text").text = Positions[position];
-            int level = career.IsFollowUpMatch && id >= 0 ? career.SettledMemberLevel(id) : member.level;
-            TextAt(row, "Role/Level").text = $"Lv. {level}";
+            var level = TextAt(row, "Role/Level");
+            level.text = $"Lv.{stats.Level}";
+            level.color = new Color32(255, 207, 57, 255);
             ImageAt(row, "Role/Icon").sprite = Resources.Load<Sprite>(member.portrait);
-            row.Find("Role/Spirit").gameObject.SetActive(false);
-            row.Find("Role/Stress").gameObject.SetActive(false);
+            ShowState("Spirit", Localize("精神", "Spirit"), career.MatchOpeningSpirit(id, stats.SpiritLimit), stats.SpiritLimit);
+            ShowState("Stress", Localize("压力", "Stress"), career.MatchOpeningStress(id), stats.StressLimit);
+            void ShowState(string key, string title, float current, float limit)
+            {
+                var amount = TextAt(row, "Role/" + key);
+                amount.gameObject.SetActive(true);
+                amount.text = $"{current:0.#}/{limit:0.#}";
+                FitCaption(amount);
+                TextAt(amount.transform, "Text").text = title;
+            }
+
             ImageAt(row, "HeroIcon/Icon").sprite = Resources.Load<Sprite>(hero.portrait);
-            TextAt(row, "HeroIcon/TextLevel").text = pick.Skill == null ? "" : $"Lv. {pick.Skill.level}";
+            ShowMastery(row.Find("HeroIcon"), career.PracticeHeroMastery(0, position));
             row.Find("HeroIcon/CharacterIcon").gameObject.SetActive(false);
         }
 
+        internal static void ShowMastery(Transform card, int level, Font font = null)
+        {
+            if (!masteryLegend)
+                masteryLegend = Resources.Load<LegacyOpeningMobaPickSelector>("UI/Club/moba_pick_preferences");
+            var label = (card.Find("Level") ?? card.Find("TextLevel")).GetComponent<Text>();
+            if (font != null)
+                label.font = font;
+            label.resizeTextForBestFit = true;
+            label.resizeTextMinSize = 12;
+            label.resizeTextMaxSize = 20;
+            label.text = masteryLegend.MasteryName(level);
+            // Role cards group their frames. Exchange and synergy cards use the root image.
+            Color rank = LegacyOpeningMobaPickSelector.MasteryColor(level);
+            void Tint(Image image) => image.color = new Color(rank.r, rank.g, rank.b, image.color.a);
+            var group = card.Find("Bg") ?? card.Find("Bg (1)");
+            if (group != null)
+                foreach (var image in group.GetComponentsInChildren<Image>(true))
+                    Tint(image);
+            else
+                Tint(card.GetComponent<Image>());
+        }
+        internal static Button[] PrepareTabs(Transform top, Font font)
+        {
+            return new[] { "BP", "Duty", "Skill", "Tactic" }.Select(name =>
+            {
+                var tab = ButtonAt(top, "Btn" + name, "Player Career Preparation Tab " + name);
+                var label = TextAt(tab.transform, "Text");
+                label.font = font;
+                if (English)
+                    label.text = name switch { "Duty" => "Duties", "Skill" => "Talents", "Tactic" => "Tactics", _ => "BP" };
+                FitCaption(label);
+                return tab;
+            }).ToArray();
+        }
+
+        internal static void ShowStage(Button[] tabs, int stage, int available)
+        {
+            var top = tabs[0].transform.parent;
+            for (int i = 0; i < tabs.Length; i++)
+            {
+                // The disabled sprite is gold and marks the current page only. Other locked tabs have covers.
+                tabs[i].interactable = i != stage;
+                if (i == 0)
+                    continue;
+                var cover = top.Find(i == 1 ? "CoverDuty" : i == 2 ? "CoverSkill" : "CoverTactic");
+                cover.SetAsLastSibling();
+                cover.gameObject.SetActive(i > available);
+                tabs[i].enabled = i <= available;
+            }
+        }
         private static void FitCaption(Text label)
         {
             label.resizeTextForBestFit = true;

@@ -220,7 +220,12 @@ namespace ESportsClub.Club
         {
             OpenSceneStory(state, node.Site);
             background.color = state.OutingBlackout ? Color.black : Color.white;
-            Conversation.Ask(state.OutingCopy(node), advanceOuting,
+            void Advance(int choice)
+            {
+                if (!state.OutingPhone || phone.CanAdvance)
+                    advanceOuting(choice);
+            }
+            Conversation.Ask(state.OutingCopy(node), Advance,
                 node.choices?.Select(choice => state.OutingCopy(LegacyPlayerCareer.OutingLine(choice))).ToArray(),
                 state.OutingPhone);
             ShowPhone(state.OutingPhone);
@@ -266,7 +271,7 @@ namespace ESportsClub.Club
             if (!career.CanVisitFreeTime || career.InOuting || career.InNpcDialogue)
                 return;
             phone ??= new LegacyPlayerCareerSocialView(root, phoneFont);
-            phone.Show(career);
+            phone.ShowOnScene(career, background.transform);
         }
 
         private void ShowPhone(bool visible)
@@ -288,7 +293,9 @@ namespace ESportsClub.Club
             CloseNavigation();
             relationshipResult?.Hide();
             catalog?.Hide();
-            phone?.Hide();
+            // SetPanel also runs between consecutive lines of a single phone conversation.
+            if (career?.InOuting != true || !career.OutingPhone)
+                phone?.Hide();
             foodView.Hide();
             trainingShop.Hide();
             root.gameObject.SetActive(false);

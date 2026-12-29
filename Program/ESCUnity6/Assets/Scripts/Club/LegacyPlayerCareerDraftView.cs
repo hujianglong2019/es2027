@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using ESportsClub.Simulation;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using static ESportsClub.Club.LegacyTitleGameSettings;
 using static ESportsClub.Club.LegacyOpeningBusinessView;
@@ -18,6 +19,7 @@ namespace ESportsClub.Club
         private static string Side(int side) => side == 0 ? Localize("蓝方", "Blue ") : Localize("红方", "Red ");
 
         private readonly RectTransform board;
+        private readonly Button[] preparationTabs;
         private readonly Transform combinations;
         private readonly Button showLinks, showPicks;
         private string pickTip;
@@ -34,10 +36,8 @@ namespace ESportsClub.Club
         private bool retryTurn;
         private readonly Button[] skillButtons = new Button[5];
         private readonly Button[] exchanges = new Button[5], targets = new Button[5];
-        private readonly Image[] exchangeHeroes = new Image[5];
-        private readonly Text[] exchangeCaptions = new Text[5];
+        private readonly string[] swapDescriptions = new string[5];
         private readonly RectTransform exchangePanel;
-        private readonly Text exchangeTitle;
         private readonly Action reviewDraft;
         private readonly Font font;
         private LegacyPlayerCareerDraftHeroPicker manualPicker;
@@ -64,6 +64,26 @@ namespace ESportsClub.Club
             board.anchorMax = Vector2.one;
             board.offsetMin = board.offsetMax = Vector2.zero;
 
+            var backdrop = Object.Instantiate(
+                Resources.Load<GameObject>("PlayerCareer/Practice/preparation_frame"), board, false).transform;
+            backdrop.name = "Draft Preparation Frame";
+            backdrop.SetAsFirstSibling();
+            backdrop.Find("Bottom").gameObject.SetActive(false);
+            preparationTabs = LegacyPlayerCareerPreparationView.PrepareTabs(backdrop.Find("Top"), font);
+            for (int i = 1; i < preparationTabs.Length; i++)
+            {
+                int stage = i;
+                preparationTabs[i].onClick.AddListener(() =>
+                {
+                    if (!reviewBack.gameObject.activeSelf || stage > career.PracticeSetupUnlocked)
+                        return;
+                    int current = career.Node.action == "PracticeDuty" ? 1 : career.Node.action == "PracticeTalents" ? 2 : 3;
+                    if (current == stage)
+                        returnToPreparation();
+                    else
+                        act(() => career.OpenPracticeSetupStage(stage));
+                });
+            }
             clubs = new[] { board.Find("ClubiconBlue"), board.Find("ClubiconRed") };
             var pickLists = new[] { board.Find("PickPanel/PickBlue"), board.Find("PickPanel/PickRed") };
             for (int side = 0; side < 2; side++)
@@ -94,8 +114,6 @@ namespace ESportsClub.Club
                 int slot = index;
                 skillButtons[slot] = Bind(picks[0, slot].Find("SelectSkill"), $"Change Player Career Draft Skill {slot}",
                     () => OpenSkillPicker(slot));
-                Label("Draft Skill Action", skillButtons[slot].transform, font, "", 18,
-                    new Vector2(.72f, 0), new Vector2(.98f, .23f));
                 exchanges[slot] = Bind(picks[0, slot].Find("Exchange"), $"Exchange Player Career Hero {slot}",
                     () => OpenExchange(slot));
                 // SelectSkill spans the row. Keep the original exchange icon above its hit area.
@@ -149,8 +167,12 @@ namespace ESportsClub.Club
             detailKey.anchorMin = detailKey.anchorMax = new Vector2(.674f, .5f);
             detailKey.anchoredPosition = Vector2.zero;
 
-            phase = Label("Player Career First Draft Phase", board, font, "", 24, new Vector2(.28f, .91f),
-                new Vector2(.72f, .96f));
+            phase = Label("Player Career First Draft Phase", board, font, "", 22, new Vector2(.01f, .919f),
+                new Vector2(.255f, .99f));
+            phase.resizeTextForBestFit = true;
+            phase.resizeTextMinSize = 13;
+            phase.resizeTextMaxSize = 22;
+            phase.supportRichText = false;
             tip = TextAt(board, "Tips");
             tip.raycastTarget = false;
             tip.resizeTextForBestFit = true;
@@ -166,34 +188,28 @@ namespace ESportsClub.Club
             tutorial.resizeTextForBestFit = true;
             tutorial.resizeTextMinSize = 16;
             tutorial.resizeTextMaxSize = 23;
-            exchangePanel = Rect("Player Career Hero Exchange", board, new Vector2(.335f, .18f), new Vector2(.665f, .82f));
-            exchangePanel.gameObject.AddComponent<Image>().color = tutorialPanel.color;
-            exchangeTitle = Label("Exchange Preview", exchangePanel, font, "", 20,
-                new Vector2(.02f, .82f), new Vector2(.98f, .99f));
-            var atlas = Resources.LoadAll<Sprite>("PlayerCareer/CareerUI");
-            Sprite Frame(string name) => atlas.First(sprite => sprite.name == name);
+            exchangePanel = (RectTransform)Object.Instantiate(
+                Resources.Load<GameObject>("PlayerCareer/Practice/draft_exchange"), board, false).transform;
+            exchangePanel.name = "HeroExchangePanel";
+            var templateItem = exchangePanel.Find("Content/Item");
             for (int i = 0; i < targets.Length; i++)
             {
                 int slot = i;
-                float y = .665f - i * .16f;
-                targets[i] = AddButton($"Receive Player Career Hero {i}", exchangePanel, font, "",
-                    new Vector2(.04f, y), new Vector2(.96f, y + .15f), () => ExchangeWith(slot));
-                var item = targets[i].transform;
-                var caption = exchangeCaptions[i] = targets[i].GetComponentInChildren<Text>(true);
-                caption.rectTransform.anchorMin = new Vector2(.17f, 0);
-                // HeroExchangePanel/Kuang, Item/Hero and Item/Select use the same atlas as draft_board.
-                var border = Rect("Kuang", item, Vector2.zero, Vector2.one).gameObject.AddComponent<Image>();
-                border.sprite = Frame("kuang_fangjiao3");
-                border.type = Image.Type.Sliced;
-                border.raycastTarget = false;
-                var hero = Rect("Hero", item, new Vector2(.01f, .02f), new Vector2(.16f, .98f));
-                hero.gameObject.AddComponent<Image>().sprite = Frame("kuang_14");
-                var icon = exchangeHeroes[i] = Rect("Icon", hero, new Vector2(.1f, .1f), new Vector2(.9f, .9f))
-                    .gameObject.AddComponent<Image>();
-                icon.preserveAspect = true;
-                var selected = Rect("Select", hero, Vector2.zero, Vector2.one).gameObject.AddComponent<Image>();
-                selected.sprite = Frame("kuang_fangjiao2");
-                selected.raycastTarget = false;
+                var item = Object.Instantiate(templateItem, templateItem.parent, false);
+                item.gameObject.SetActive(true);
+                targets[i] = Bind(item, $"Receive Player Career Hero {i}", () => ExchangeWith(slot));
+                item.Find("Hero/Icon").GetComponent<Image>().raycastTarget = true;
+                // Keep the icon and rank legible. The board's own Tips area previews both assignments.
+                var events = item.gameObject.AddComponent<EventTrigger>();
+                void Listen(EventTriggerType type, Action handler)
+                {
+                    var entry = new EventTrigger.Entry { eventID = type };
+                    entry.callback.AddListener(_ => { if (exchangePanel.gameObject.activeInHierarchy) handler(); });
+                    events.triggers.Add(entry);
+                }
+                Listen(EventTriggerType.PointerEnter, () => tip.text = swapDescriptions[slot]);
+                Listen(EventTriggerType.Select, () => tip.text = swapDescriptions[slot]);
+                Listen(EventTriggerType.PointerExit, () => tip.text = ExchangePrompt);
             }
             var step = (RectTransform)board.Find("Bottom/BtnStep");
             step.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
@@ -278,6 +294,7 @@ namespace ESportsClub.Club
             tutorial.rectTransform.anchorMin = new Vector2(.08f, .12f);
             tutorial.rectTransform.anchorMax = new Vector2(.92f, .88f);
             reviewBack.gameObject.SetActive(review);
+            LegacyPlayerCareerPreparationView.ShowStage(preparationTabs, 0, review ? career.PracticeSetupUnlocked : 0);
             retryTurn = false;
             skip.name = started ? "BtnStep" : "Skip Player Career Draft Tutorial";
             skipCaption.text = started ? Localize("自动完成禁选", "Auto-finish draft") :
@@ -353,10 +370,6 @@ namespace ESportsClub.Club
             {
                 bool inspect = review && career.CanExchangePracticeHeroes;
                 skillButtons[slot].gameObject.SetActive(inspect || review && CanSelectMatchSkill(slot));
-                if (skillButtons[slot].gameObject.activeSelf)
-                    TextAt(skillButtons[slot].transform, "Draft Skill Action").text =
-                        career.PracticeMatchSkill(0, slot) == null ? Localize("无技巧", "No skill") :
-                        Localize("查看技巧", "View skill");
                 exchanges[slot].gameObject.SetActive(review && career.CanExchangePracticeHeroes);
             }
             if (review && career.CanExchangePracticeHeroes)
@@ -460,7 +473,7 @@ namespace ESportsClub.Club
                     row.Find("Hero/Hint").gameObject.SetActive(false);
                     row.Find("Hero/Icon").GetComponent<Image>().sprite = heroArt[pick.HeroId];
                     int level = career.PracticeHeroMastery(side, pick.Slot);
-                    TextAt(row, "Hero/Level").text = level > 0 ? $"Lv. {level}" : "";
+                    ShowMastery(row.Find("Hero"), level);
                     string effect = LegacyCareerChessView.Bonus(link.Ability, link.Value);
                     string note = link.Ability == 0 ? Localize("（生命不变）", " (HP unchanged)") :
                         link.Ability is 1 or 2 ? Localize("（仅面板）", " (stats only)") : "";
@@ -512,6 +525,11 @@ namespace ESportsClub.Club
                 });
         }
 
+        private void ShowMastery(Transform card, int level) =>
+            LegacyPlayerCareerPreparationView.ShowMastery(card, level, font);
+
+        private static string ExchangePrompt => Localize("交换英雄 · 双方自动选择技巧\n点选当前英雄取消",
+            "Swap heroes · Skills auto-selected for both\nSelect the current hero to cancel");
         private int exchangeSource;
         private bool exchangeFromSkills;
 
@@ -522,22 +540,26 @@ namespace ESportsClub.Club
             manualChoice.gameObject.SetActive(false);
             showLinks.gameObject.SetActive(false);
             exchangeSource = source;
+            exchangePanel.position = exchanges[source].transform.position;
             exchangePanel.gameObject.SetActive(true);
             exchangePanel.SetAsLastSibling();
-            exchangeTitle.text = Localize("交换英雄 · 双方自动选择技巧", "Swap heroes · Skills auto-selected for both");
+            tip.text = ExchangePrompt;
             int offered = career.PracticePick(0, source).HeroId;
-            var pool = career.PracticeDraftPool(0, source);
             for (int i = 0; i < targets.Length; i++)
             {
                 skillButtons[i].gameObject.SetActive(false);
                 exchanges[i].gameObject.SetActive(false);
                 int hero = career.PracticePick(0, i).HeroId;
-                exchangeHeroes[i].sprite = heroArt[hero];
-                exchangeHeroes[i].transform.parent.Find("Select").gameObject.SetActive(i == source);
-                exchangeCaptions[i].text = i == source
+                var item = targets[i].transform;
+                var card = item.Find("Hero");
+                card.Find("Icon").GetComponent<Image>().sprite = heroArt[hero];
+                item.Find("Select").gameObject.SetActive(i == source);
+                // GetHeroSkillLevel uses the initiator's highest compatible skill, even for a teammate's hero.
+                var incoming = career.AutomaticPracticeSkill(source, hero);
+                ShowMastery(card, incoming?.level ?? 0);
+                swapDescriptions[i] = i == source
                     ? Positions[i] + " · " + heroNames[hero] + " · " + Localize("取消", "Cancel")
-                    : Preview(source, hero, pool[hero]) + "\n" +
-                      Preview(i, offered, career.PracticeDraftPool(0, i)[offered]);
+                    : Preview(source, hero, incoming) + "\n" + Preview(i, offered, career.AutomaticPracticeSkill(i, offered));
             }
 
             string Preview(int slot, int hero, LegacyPlayerCareerDraftRules.DraftSkill skill) =>
@@ -557,7 +579,7 @@ namespace ESportsClub.Club
             }
             if (!act(() => career.TryExchangePracticeHeroes(exchangeSource, target)))
             {
-                exchangeTitle.text = Localize("交换未保存，请重试", "Swap not saved. Try again.");
+                tip.text = Localize("交换未保存，请重试", "Swap not saved. Try again.");
                 return;
             }
             reviewDraft();
@@ -765,6 +787,7 @@ namespace ESportsClub.Club
         private void RenderBan(Transform slot, int hero)
         {
             slot.Find("add").gameObject.SetActive(false);
+            slot.Find("suo").gameObject.SetActive(true);
             slot.Find("Hero").gameObject.SetActive(true);
             var icon = slot.Find("Hero/Icon").GetComponent<Image>();
             icon.sprite = heroArt[hero];
@@ -781,13 +804,25 @@ namespace ESportsClub.Club
             icon.preserveAspect = true;
             TextAt(row, "Hero/Hero/Name").text = heroNames[move.HeroId];
             int mastery = career.PracticeHeroMastery(move.Side, move.Slot);
-            TextAt(row, "Hero/Hero/Level").text = mastery > 0 ? $"Lv. {mastery}" : "";
+            ShowMastery(row.Find("Hero/Hero"), mastery);
             var skill = career.PracticeMatchSkill(move.Side, move.Slot);
             if (skill == null)
                 return;
             row.Find("Skill").gameObject.SetActive(true);
             TextAt(row, "Skill/Level").text = $"Lv. {skill.level}";
-            TextAt(row, "Skill/Name").text = skill.DisplayName;
+            var name = TextAt(row, "Skill/Name");
+            name.text = skill.DisplayName;
+            name.resizeTextForBestFit = true;
+            name.resizeTextMinSize = 13;
+            name.resizeTextMaxSize = 20;
+            var attack = Array.Find(LegacyPlayerCareer.ResearchRules.attacks, item => item.id == skill.id);
+            var type = row.Find("Skill/Icon").GetComponent<Image>();
+            type.sprite = string.IsNullOrEmpty(attack?.icon) ? null : Resources.Load<Sprite>(attack.icon);
+            type.gameObject.SetActive(type.sprite != null);
+            var strength = row.Find("Skill/Effect");
+            strength.gameObject.SetActive(true);
+            var mask = (RectTransform)strength.Find("value/valuemask");
+            mask.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 113.2f * Mathf.Clamp(skill.level, 0, 5) / 5f);
         }
 
         private static Text TextAt(Transform root, string path) => root.Find(path).GetComponent<Text>();

@@ -293,20 +293,23 @@ namespace ESportsClub.Club
                 return new CareerPracticeChessSetup(current.practice.draftSeed, Team(0), Team(1), PracticeTactics,
                     opponent.id, opponent.bestOf);
 
-                PracticeChessMember[] Team(int side) => picks.Where(pick => pick.Side == side).OrderBy(pick => pick.Slot).Select(pick =>
-                {
-                    int memberId = MemberIdFor(side, pick.Slot);
-                    var member = PracticeMember(memberId);
-                    var skill = PracticeMatchSkill(side, pick.Slot);
-                    uint learnedEffect = memberId == 0 && skill != null && IsLearnedTechnique(skill.index) ? (uint)skill.effect : 0;
-                    int level = side == 0 && IsFollowUpMatch ? SettledMemberLevel(memberId) : memberId == 0 ? PlayerRole.level : member.level;
-                    var (ability, spirit, stress) = CareerMatchAttributes(member, level);
-                    return new PracticeChessMember(memberId, RoleFor(side, pick.Slot).id, pick.Slot, pick.HeroId, skill, learnedEffect,
-                        side == 0 ? PracticeDuties[pick.Slot] : 0, PracticeSelectedTalent(side, pick.Slot), level, ability, spirit, stress);
-                }).ToArray();
+                PracticeChessMember[] Team(int side) => picks.Where(pick => pick.Side == side).OrderBy(pick => pick.Slot)
+                    .Select(pick => PrepareCombatant(side, pick.Slot, pick.HeroId)).ToArray();
             }
         }
 
+        // The two preparation lists and the battle must use the same lineup, limits and level.
+        internal PracticeChessMember PrepareCombatant(int side, int slot, int hero)
+        {
+            int memberId = MemberIdFor(side, slot);
+            var member = PracticeMember(memberId);
+            var skill = PracticeMatchSkill(side, slot);
+            uint learnedEffect = memberId == 0 && skill != null && IsLearnedTechnique(skill.index) ? (uint)skill.effect : 0;
+            int level = side == 0 && IsFollowUpMatch ? SettledMemberLevel(memberId) : memberId == 0 ? PlayerRole.level : member.level;
+            var (ability, spirit, stress) = CareerMatchAttributes(member, level);
+            return new PracticeChessMember(memberId, RoleFor(side, slot).id, slot, hero, skill, learnedEffect,
+                side == 0 ? PracticeDuties[slot] : 0, PracticeSelectedTalent(side, slot), level, ability, spirit, stress);
+        }
         internal (float[] Ability, float SpiritLimit, float StressLimit) TeamMemberAttributes(int member) =>
             CareerMatchAttributes(PracticeMember(member), SettledMemberLevel(member));
 
@@ -320,7 +323,17 @@ namespace ESportsClub.Club
             if (member.id == 0)
                 return (ability, SpiritLimit, StressLimit);
             if (CareerDayOffset < QualifierDayOffset || member.id < 0)
+            {
+                // The first practice file predates the two limits. Release rosters use fixed caps for
+                // both teams. Version-zero slots keep their level-based defaults in PracticeChessMember.
+                if (current.rosterVersion == ReleaseRoster && (member.spirit <= 0 || member.stressLimit <= 0))
+                {
+                    var defaults = Rosters(current.rosterVersion);
+                    return (ability, member.spirit > 0 ? member.spirit : defaults.defaultSpirit,
+                        member.stressLimit > 0 ? member.stressLimit : defaults.defaultStressLimit);
+                }
                 return (ability, member.spirit, member.stressLimit);
+            }
             var growth = QualifierSquad.members.Single(role => role.id == member.id);
             if (ImportDay(current) > 0)
             {

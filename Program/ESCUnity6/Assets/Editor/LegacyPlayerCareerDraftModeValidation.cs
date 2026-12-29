@@ -405,9 +405,25 @@ namespace ESportsClub.Editor
                     "The English skill view must match the current top hero.");
                 Click("Close Player Career Draft Skills");
                 Click("Exchange Player Career Hero 4");
-                Require(Caption("Exchange Preview") == "Swap heroes · Skills auto-selected for both" &&
-                    Button("Receive Player Career Hero 4").GetComponentInChildren<Text>().text.EndsWith("Cancel"),
+                var selectedCard = Button("Receive Player Career Hero 4").transform;
+                var exchangeTip = selectedCard.parent.parent.parent.Find("Tips").GetComponent<Text>();
+                Require(selectedCard.Find("Select").gameObject.activeSelf &&
+                    exchangeTip.text.Contains("Skills auto-selected for both") && exchangeTip.text.Contains("cancel"),
                     "The English exchange must identify cancellation and automatic skill selection.");
+                var legend = Resources.Load<LegacyOpeningMobaPickSelector>("UI/Club/moba_pick_preferences");
+                var pool = (IDictionary)Call(Model(), "PracticeDraftPool", 0, 4);
+                for (int i = 0; i < 5; i++)
+                {
+                    var card = Button($"Receive Player Career Hero {i}").transform;
+                    var skill = pool[Hero(Call(Model(), "PracticePick", 0, i))];
+                    int stars = skill == null ? 0 : (int)Field(skill, "level");
+                    Require(card.Find("Hero/Level").GetComponent<Text>().text == (string)Call(legend, "MasteryName", stars) &&
+                        card.Find("Select").gameObject.activeSelf == (i == 4),
+                        "Every rank must be calculated for the initiating support, including the current hero.");
+                    ExecuteEvents.Execute(card.gameObject, new PointerEventData(EventSystem.current), ExecuteEvents.pointerEnterHandler);
+                    Require(i == 4 ? exchangeTip.text.EndsWith("Cancel") : exchangeTip.text.Split('\n').Length == 2,
+                        "Pointing at another card must preview both technique assignments.");
+                }
                 Click("Receive Player Career Hero 0");
                 var expected = custom.Select(Hero).ToArray();
                 (expected[6], expected[14]) = (expected[14], expected[6]);
@@ -880,7 +896,7 @@ namespace ESportsClub.Editor
                 click("BtnCollocationView");
                 swap.onClick.Invoke();
                 Require(host.GetComponentsInChildren<Button>().Single(b => b.name == $"Receive Player Career Hero {source}")
-                    .GetComponentInChildren<Text>().text.EndsWith(english ? "Cancel" : "取消"),
+                    .transform.Find("Select").gameObject.activeInHierarchy,
                     "The synergy arrow must offer the current owner, even after swapping and reloading.");
                 yield return null;
                 click($"Receive Player Career Hero {source}");

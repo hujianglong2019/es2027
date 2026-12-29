@@ -13,7 +13,7 @@ namespace ESportsClub.Club
 {
     internal sealed class LegacyCareerPracticeEncounterView : IDisposable
     {
-        private static readonly string[] Positions = { "上单", "打野", "中单", "ADC", "辅助" };
+        private static readonly string[] Positions = { "上单", "打野", "中单", "射手", "辅助" };
         private readonly GameObject root;
         private readonly (RectTransform Rect, Vector2 Start, Vector2 End, float Delay)[] slide;
         private readonly RectTransform warning;
@@ -49,6 +49,8 @@ namespace ESportsClub.Club
             title.text = blueAttacks ? Localize($"我方在{lane}向对方发起{kind}", $"Your team starts {kind} in {lane}") :
                 Localize($"对方在{lane}向我方发起{kind}", $"The enemy starts {kind} in {lane}");
             title.resizeTextForBestFit = true;
+            title.resizeTextMinSize = 16;
+            title.resizeTextMaxSize = 26;
             var heroes = LegacyPlayerCareer.Training.heroes.ToDictionary(hero => hero.id);
             bool canWithdraw = pending.CanRetreat;
             string enter = encounter.QuickPass ? Localize("快速结算", "Auto-resolve") :
@@ -69,7 +71,15 @@ namespace ESportsClub.Club
             back.gameObject.SetActive(canWithdraw && retreat != null);
             back.GetComponentInChildren<Text>(true).text = Localize("撤退", "Retreat");
             foreach (var caption in buttons.GetComponentsInChildren<Text>(true))
+            {
+                caption.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 273f);
+                caption.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 36f);
+                caption.horizontalOverflow = HorizontalWrapMode.Wrap;
+                caption.verticalOverflow = VerticalWrapMode.Truncate;
                 caption.resizeTextForBestFit = true;
+                caption.resizeTextMinSize = 14;
+                caption.resizeTextMaxSize = 22;
+            }
             if (retreat != null)
                 back.onClick.AddListener(retreat.Invoke);
             AddButton("Compare Career Encounter", buttons, font, Localize("对比参战选手", "Compare participants"),
@@ -104,23 +114,27 @@ namespace ESportsClub.Club
                     card.name = $"Participant {side + 1}-{actor.Position + 1}";
                     if (!useLayout)
                         card.anchoredPosition -= Vector2.up * index * (template.rect.height + 7f);
-                    var player = career.PracticeMember(actor.MemberId);
-                    var name = card.Find("txt_name").GetComponent<Text>();
-                    name.text = actor.MemberId == 0 ? career.PlayerNickname : player.nickname;
-                    name.alignment = TextAnchor.MiddleCenter;
-                    name.resizeTextForBestFit = true;
-                    name.gameObject.SetActive(true);
+                    card.Find("txt_name").gameObject.SetActive(false);
                     card.Find("Hero/Icon").GetComponent<Image>().sprite = Resources.Load<Sprite>(heroes[actor.HeroId].portrait);
-                    card.Find("Hero/Level").GetComponent<Text>().text = $"LV{state.Level}";
-                    card.Find("PositionBg/position").GetComponent<Text>().text = LegacyMobaEnglish.LaneNames(Positions)[actor.Position];
+                    LegacyPlayerCareerPreparationView.ShowMastery(card.Find("Hero"),
+                        career.PracticeHeroMastery(side, actor.Position), font);
+                    card.Find("lv/lv").GetComponent<Text>().text = state.Level.ToString();
+                    var laneLabel = card.Find("PositionBg/position").GetComponent<Text>();
+                    laneLabel.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 80f);
+                    laneLabel.resizeTextForBestFit = true;
+                    laneLabel.resizeTextMinSize = 11;
+                    laneLabel.resizeTextMaxSize = 18;
+                    laneLabel.text = LegacyMobaEnglish.LaneNames(Positions)[actor.Position];
                     card.Find("hp/img_hp").localScale = new Vector3(Mathf.Clamp01(state.Health), 1f, 1f);
-                    card.Find("hpText").GetComponent<Text>().text = Mathf.CeilToInt(actor.Health).ToString();
-                    card.Find("Statuts").gameObject.SetActive(false);
+                    card.Find("hpText").GetComponent<Text>().text = "HP";
+                    card.Find("Statuts/Spirit/Progress/SpiritValue").localScale =
+                        new Vector3(Mathf.Clamp01(actor.Spirit / actor.SpiritLimit), 1, 1);
+                    card.Find("Statuts/Stress/Progress/StressValue").localScale =
+                        new Vector3(1, Mathf.Clamp01(actor.Stress / actor.StressLimit), 1);
                     int slot = index;
                     var inspect = card.GetComponent<Button>();
                     var hit = card.GetComponent<Image>();
                     hit.enabled = hit.raycastTarget = true;
-                    hit.color = new Color(1, 1, 1, .04f);
                     inspect.targetGraphic = hit;
                     inspect.onClick.AddListener(() => ShowHero(side, slot, false));
                     card.gameObject.SetActive(true);

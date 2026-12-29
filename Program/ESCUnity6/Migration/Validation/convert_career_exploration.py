@@ -50,6 +50,8 @@ def main():
         "store_dialogue": convert(source("UICareerDialogueCustom"), "UICareerDialogueCustomItem", ("Appointment",)),
     }
     files = {dest / (name + ".prefab"): data.encode("utf-8") for name, data in output.items()}
+    files[dest.parent / "Practice/draft_exchange.prefab"] = convert(
+        source("StartMatch/UICareerStartMatchBP"), "HeroExchangePanel").encode("utf-8")
     # The names below are the role IDs, not the on-disk head numbers.
     icons = {10: 13, 12: 12, 13: 11, 14: 14, 15: 15, 16: 10, 17: 3, 18: 2, 19: 5, 20: 6, 21: 4, 22: 9, 25: 7, 26: 8}
     for actor, icon in icons.items():
@@ -97,7 +99,7 @@ def main():
             meta.write_text(f"fileFormatVersion: 2\nguid: {uuid.uuid4().hex}\nPrefabImporter:\n"
                             "  externalObjects: {}\n  userData:\n  assetBundleName:\n  assetBundleVariant:\n",
                             encoding="utf-8", newline="\n")
-    print(f"Verified {len(output)} panels, {len(icons)} visitor and {len(heads)} phone portraits, {len(portraits)} scene icons.")
+    print(f"Verified {len(output) + 1} panels, {len(icons)} visitor and {len(heads)} phone portraits, {len(portraits)} scene icons.")
 
 
 if __name__ == "__main__":

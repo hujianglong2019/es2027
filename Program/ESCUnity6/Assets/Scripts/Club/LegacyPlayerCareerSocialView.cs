@@ -15,6 +15,9 @@ namespace ESportsClub.Club
         private readonly ScrollRect scroll;
         private readonly RectTransform[] rows = new RectTransform[LegacyPlayerCareer.CareerSocialHistoryLimit];
         private RectTransform story;
+        private readonly LegacyPlayerCareerSocialSlide slide;
+        private GameObject[] covered;
+        internal bool CanAdvance => !IsOpen || slide.Ready;
 
         internal LegacyPlayerCareerSocialView(Transform parent, Font font)
         {
@@ -22,6 +25,7 @@ namespace ESportsClub.Club
             shade = root.gameObject.AddComponent<Image>();
             shade.color = new Color(.025f, .04f, .057f, .92f);
             Hide();
+            slide = root.gameObject.AddComponent<LegacyPlayerCareerSocialSlide>();
             var window = Object.Instantiate(Resources.Load<GameObject>("PlayerCareer/FreeTime/UICareerSNSPhone"),
                 root, false).transform;
             foreach (var label in window.GetComponentsInChildren<Text>(true))
@@ -54,12 +58,27 @@ namespace ESportsClub.Club
         internal void BindStory(RectTransform panel) => story = panel;
         internal bool IsOpen => root.gameObject.activeInHierarchy;
         internal void Show(LegacyPlayerCareer career) => Display(career, true);
+        internal void ShowOnScene(LegacyPlayerCareer career, Transform artwork)
+        {
+            if (IsOpen)
+                return;
+            // Keep the scene art, including the currently browsed district, under the phone.
+            covered = root.parent.Cast<Transform>().Where(t => t != root && t != artwork.parent)
+                .Concat(artwork.Cast<Transform>()).Where(t => t.gameObject.activeSelf)
+                .Select(t => t.gameObject).ToArray();
+            foreach (var view in covered)
+                view.SetActive(false);
+            shade.color = Color.clear;
+            Display(career, true);
+        }
+
         internal void ShowInDialogue(LegacyPlayerCareer career) => Display(career, false);
 
         private static Text At(Transform parent, string path) => parent.Find(path).GetComponent<Text>();
 
         private void Display(LegacyPlayerCareer career, bool standalone)
         {
+            bool continuing = !standalone && root.gameObject.activeSelf && !back.gameObject.activeSelf;
             if (standalone && story != null)
                 story.gameObject.SetActive(false);
             shade.enabled = standalone;
@@ -89,6 +108,8 @@ namespace ESportsClub.Club
             scroll.StopMovement();
             LayoutRebuilder.ForceRebuildLayoutImmediate(scroll.content);
             scroll.verticalNormalizedPosition = 1;
+            if (!continuing)
+                slide.Play((RectTransform)info.parent, (RectTransform)back.transform);
         }
 
         private static void BindNotice(RectTransform row, LegacyPlayerCareer career, LegacyPlayerCareer.CareerSocialNotice notice)
@@ -141,6 +162,14 @@ namespace ESportsClub.Club
             return true;
         }
 
-        internal void Hide() => root.gameObject.SetActive(false);
+        internal void Hide()
+        {
+            root.gameObject.SetActive(false);
+            if (covered == null)
+                return;
+            foreach (var view in covered)
+                view.SetActive(true);
+            covered = null;
+        }
     }
 }

@@ -15,7 +15,7 @@ namespace ESportsClub.Club
         {
             const string next = "Advance Free Time Dialogue", enter = "Enter Free Time Activity",
                 first = "Career Outing Choice 0", second = "Career Outing Choice 1";
-            bool books = phase == "BookVisit";
+            bool books = phase is "BookVisit" or "SocialFeed";
             string before = File.ReadAllText(path);
             int funds = career.Money, knowledge = career.OutingTrait(1);
             LegacyPlayerCareer Reopen()
@@ -33,6 +33,28 @@ namespace ESportsClub.Club
             yield return null;
             press("Career Map Site " + (books ? 8 : 9));
             yield return null;
+            if (phase == "SocialFeed")
+            {
+                foreach (var step in capture("Map")) yield return step;
+                press("Open Free Time Social");
+                yield return null;
+                var close = button("Close Player Career Social");
+                var phone = (RectTransform)close.transform.parent.Find("SNS");
+                require(phone.anchoredPosition.x < 307 && button("Career Map Site 14") == null &&
+                    button("Open Free Time Social") == null, "A district must hide its controls while sliding in.");
+                yield return new WaitForSecondsRealtime(.2f);
+                foreach (var step in capture("Opening")) yield return step;
+                yield return new WaitForSecondsRealtime(1f);
+                require(phone.anchoredPosition == new Vector2(307, -14) &&
+                    Mathf.Abs(((RectTransform)close.transform).anchoredPosition.x) < .1f,
+                    "The social phone or return control stopped moving before the original destination.");
+                foreach (var step in capture("Window")) yield return step;
+                press("Close Player Career Social");
+                yield return null;
+                require(button("Career Map Site 14") != null && before == File.ReadAllText(path),
+                    "Restore the selected mall district with no writes.");
+                foreach (var step in capture("Return")) yield return step;
+            }
             press("Career Map Site " + (books ? 14 : 11));
             foreach (var step in capture("Site")) yield return step;
             for (int visit = 0; visit < 2; visit++)
@@ -101,6 +123,38 @@ namespace ESportsClub.Club
                     yield return null;
                 }
                 foreach (var step in capture("Discussion")) yield return step;
+                if (phase == "SocialFeed")
+                {
+                    int fans = career.CareerFans;
+                    press(second);
+                    yield return null;
+                    for (int step = 0; step < 12 && !career.OutingPhone; step++)
+                    {
+                        press(next);
+                        yield return null;
+                    }
+                    int award = career.CareerFans - fans;
+                    require(career.OutingPhone && award is >= 45 and <= 54 && !string.IsNullOrEmpty(career.OutingPost) &&
+                        career.OutingTrait(1) == knowledge + 5 && button("Close Player Career Social") == null,
+                        "The actual social branch must award one post, fans and five knowledge.");
+                    var pending = File.ReadAllText(path);
+                    press(next);
+                    require(pending == File.ReadAllText(path), "Tapping before the phone arrives consumed the dialogue.");
+                    yield return new WaitForSecondsRealtime(1.1f);
+                    foreach (var step in capture("Post")) yield return step;
+                    for (int step = 0; step < 12 && career.InOuting; step++)
+                    {
+                        press(button(first) != null ? first : next);
+                        yield return null;
+                    }
+                    var restored = Reopen();
+                    require(restored.CareerFans == fans + award && restored.Money == funds - 50 &&
+                        !restored.InOuting && !restored.IsNoonFreeTime && restored.OutingTrait(1) == knowledge + 5,
+                        "Leaving the social feed must neither repeat the reward nor lose it after reload.");
+                    foreach (var step in capture("End")) yield return step;
+                    Debug.Log($"Career social post restored with +{award} fans, +5 knowledge and one 50G fee.");
+                    yield break;
+                }
                 press(first);
                 yield return null;
                 press(next);
@@ -230,7 +284,7 @@ namespace ESportsClub.Club
             bool vote = results || phase == "CityVote";
             bool bar = phase == "BarVisit";
             bool dorm = phase is "DormNap" or "DormPC" or "DormForum";
-            bool shopping = phase is "Restaurant" or "BookVisit" or "FoodUse" or "FoodReturn";
+            bool shopping = phase is "Restaurant" or "BookVisit" or "SocialFeed" or "FoodUse" or "FoodReturn";
             bool noon = shopping || phase is "FoodPressure" or "PlanStore" || dorm || mentor || incoming || vote || phase is "FreeNoon" or "QuizStart";
             bool quizStart = phase == "QuizStart", quizResume = phase == "QuizResume";
             string save;

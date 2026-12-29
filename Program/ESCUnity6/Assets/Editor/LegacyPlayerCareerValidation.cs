@@ -952,9 +952,18 @@ namespace ESportsClub.Editor
                 var originalDuty = Control<Text>("Player Career Practice Duty Assignments").transform.parent.parent;
                 var assignments = originalDuty.Find("Content").Cast<Transform>()
                     .Select(item => item.Find("Text").GetComponent<Text>().text);
-                Require(assignments.SequenceEqual(Control<Dropdown>("Player Career Duty 0").options.Select(option => option.text)) &&
-                    Control<Dropdown>("Player Career Duty 0").transform.parent.Find("Role/Name").gameObject.activeInHierarchy,
-                    "Every original duty heading and starter name must be visible with its matching data.");
+                Require(assignments.SequenceEqual(Control<Dropdown>("Player Career Duty 0").options.Select(option => option.text)),
+                    "Each original duty heading must match the available duties.");
+                for (int starterIndex = 0; starterIndex < 5; starterIndex++)
+                {
+                    var row = Control<Dropdown>($"Player Career Duty {starterIndex}").transform.parent;
+                    Require(!row.Find("Role/Name").gameObject.activeInHierarchy &&
+                        row.Find("Role/Spirit").gameObject.activeInHierarchy && row.Find("Role/Stress").gameObject.activeInHierarchy &&
+                        row.Find("Role/Spirit").GetComponent<Text>().text.Contains("/") &&
+                        row.Find("Role/Stress").GetComponent<Text>().text.Contains("/") &&
+                        row.Find("HeroIcon/TextLevel").GetComponent<Text>().text.Length > 0,
+                        "Every duty card must present live spirit, stress and hero proficiency.");
+                }
                 Control<Dropdown>("Player Career Duty 0").value = 0;
                 Control<Dropdown>("Player Career Duty 1").value = 0;
                 Require(Control<Dropdown>("Player Career Duty 1").value == 1,
@@ -976,9 +985,12 @@ namespace ESportsClub.Editor
                 var originalPicks = Decisions();
                 yield return null;
                 PointerClick("Exchange Player Career Hero 0");
-                Require(Control<Text>("Exchange Preview").text == "交换英雄 · 双方自动选择技巧" &&
-                    Control<Button>("Receive Player Career Hero 0").GetComponentInChildren<Text>().text.EndsWith("取消"),
-                    "The original exchange icon must preview both assignments and offer cancellation in Chinese.");
+                var selectedHero = Control<Button>("Receive Player Career Hero 0").transform;
+                Require(selectedHero.Find("Select").gameObject.activeSelf &&
+                    selectedHero.parent.parent.name == "HeroExchangePanel" &&
+                    selectedHero.parent.parent.parent.Find("Tips").GetComponent<Text>().text.Contains("点选当前英雄取消") &&
+                    selectedHero.Find("Hero/Level").GetComponent<Text>().text.Length > 0,
+                    "The original exchange strip must preview mastery and offer cancellation in Chinese.");
                 yield return null;
                 PointerClick("Receive Player Career Hero 0");
                 Require(File.ReadAllText(playerFile) == beforeExchange, "Cancelling a hero exchange must not write the slot.");
@@ -1122,7 +1134,7 @@ namespace ESportsClub.Editor
                 string TacticLabel(string path) => PreparationCaption("tactics", "TacticSetting/" + path);
                 Require(TacticLabel("Key") == "Match focus" && TacticLabel("Control") == "Control mode" &&
                     TacticLabel("Early/Gank/Title") == "Roaming and ganks" &&
-                    TacticLabel("Early/Lane/AdcAndSupport") == "ADC and support" &&
+                    TacticLabel("Early/Lane/AdcAndSupport") == "Duo lane" &&
                     TacticLabel("Late/Attack/CommonPanel/Text").Contains("automatically") &&
                     TacticLabel("Late/Attack/CustomPanel/Bot") == "Bottom" &&
                     TacticLabel("Late/Defense/Strategy") == "Defensive approach" &&
