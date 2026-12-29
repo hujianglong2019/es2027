@@ -57,7 +57,7 @@ namespace ESportsClub.Club
                 };
                 var red = new[]
                 {
-                    Player(4, 18, 4, 401, 0, 10, 10, 10, 20, new[] { 0, 0, 2, 100, 0, 8 }, manual, talent),
+                    Player(4, 18, 4, manual ? 901u : 401u, 0, 10, 10, 10, 20, new[] { 0, 0, 2, 100, 0, 8 }, manual, talent),
                     Player(5, 23, 3, 201, 0, 10, 10, 10, 20, new[] { 0, 0, 9, 100, 0, 1 }, manual, talent)
                 };
                 return new LegacyCareerChessEventInput(LegacyCareerChessEventKind.Gank, 0, 0, blue, red, quickPass: skip);
@@ -194,6 +194,13 @@ namespace ESportsClub.Club
                 require(window.Find("ContentName/Name").GetComponent<Text>().cachedTextGenerator.vertexCount > 0 &&
                     window.Find("ContentDesc/Desc").GetComponent<Text>().cachedTextGenerator.vertexCount > 0,
                     command + " needs a visible name and description.");
+                if (command == "Attack")
+                {
+                    var main = window.Find("ContentDesc/Desc").GetComponent<Text>();
+                    require(main.text.Contains($"× {4.8f:0.#} = 230") &&
+                        main.cachedTextGenerator.characterCountVisible >= main.text.TrimEnd().Length - 1 &&
+                        board.LastAttack == null, "Common attack must show floor((0 + 48) * 4.8) without attacking.");
+                }
                 if (command == "Talent")
                 {
                     var body = window.Find("ContentEffectDesc/Desc").GetComponent<Text>();
@@ -343,6 +350,29 @@ namespace ESportsClub.Club
             CheckMarkers(caster);
             foreach (var item in WaitForScreen(snapshot("ChessExpired"))) yield return item;
 
+            board = new LegacyCareerChessBoard(new Random(1729), Gank(true, ability: 0));
+            Show(board);
+            while (board.Capture().ActivePiece == null) yield return null;
+            yield return new WaitForSecondsRealtime(.65f);
+            CheckCard("Original Chess Actor", board.Capture().ActivePiece);
+            var empty = GameObject.Find("Player Career Chess Talent").GetComponent<Button>();
+            var none = empty.transform.Find("Text_None").GetComponent<Text>();
+            foreach (var item in WaitForScreen(snapshot("ChessNoTalent"))) yield return item;
+            require(!empty.interactable && none.isActiveAndEnabled && none.cachedTextGenerator.vertexCount > 0 &&
+                none.text == LegacyTitleGameSettings.Localize("无", "None") &&
+                !empty.transform.Find("Text_NAME").gameObject.activeSelf &&
+                !empty.transform.Find("Text_SP").gameObject.activeSelf &&
+                !empty.transform.Find("icon").gameObject.activeSelf && empty.transform.Find("icon").GetComponent<Image>().sprite == null,
+                "A combatant without a talent must keep an empty disabled slot without the previous icon or cost.");
+            ExecuteEvents.Execute(empty.gameObject, cursor, ExecuteEvents.pointerEnterHandler);
+            foreach (var item in WaitForScreen(snapshot("ChessEmptyHint"))) yield return item;
+            var blankHint = GameObject.Find("Original Chess Skill").transform;
+            require(blankHint.Find("ContentDesc/Desc").GetComponent<Text>().text ==
+                    LegacyTitleGameSettings.Localize("未装备天赋", "No talent equipped") &&
+                !blankHint.Find("ContentEffectDesc").gameObject.activeSelf && board.LastAttack == null,
+                "The empty slot must not offer a cast or repeat the previous effect.");
+            ExecuteEvents.Execute(empty.gameObject, cursor, ExecuteEvents.pointerExitHandler);
+            view.Hide();
             board = new LegacyCareerChessBoard(new Random(1729), Gank(false));
             Show(board);
             bool impact = false, death = false;

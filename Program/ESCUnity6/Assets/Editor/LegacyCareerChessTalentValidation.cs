@@ -56,8 +56,15 @@ namespace ESportsClub.Editor
                 fight.Activate(0);
                 var caster = fight.Piece(0);
                 var target = fight.Piece(1);
-                float power = attack == 901 ? 5 * (Stat(caster, 1) + Stat(caster, 2)) :
+                float power = attack == 901 ? 4.8f * (Stat(caster, 1) + Stat(caster, 2)) :
                     Stat(caster, magic ? 2 : 1) * (attack is 401 or 402 ? 2.5f : 5.5f);
+                var inspect = typeof(LegacyCareerChessBoard).GetMethod("InspectAttack", Instance);
+                (float Power, float Factor, bool Magic) Preview() =>
+                    ((float, float, bool))inspect.Invoke(fight.Board, new object[] { 0 });
+                var preview = Preview();
+                Require(preview.Magic == magic && Mathf.Abs(preview.Power - power) < .001f &&
+                    Preview() == preview && fight.Board.LastAttack == null,
+                    $"Skill {attack} should preview unmitigated power before targeting.");
                 float expected = power * factor * 100 / (100 + Stat(target, magic ? 4 : 3));
                 Require(expected > 0 && fight.Board.TryAttack(target.Location) && fight.Board.LastAttack.SkillId == attack &&
                     Mathf.Abs(fight.Board.LastAttack.Damage - expected) < .001f,

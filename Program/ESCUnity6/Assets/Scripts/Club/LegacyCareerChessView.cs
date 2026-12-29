@@ -55,7 +55,7 @@ namespace ESportsClub.Club
         private readonly Text dangerHint, exitCaption;
         private Vector2Int? suggestedExit;
         private readonly bool ladder;
-        private readonly Text talentName, talentCost;
+        private readonly Text talentName, talentCost, talentEmpty;
         private readonly Image talentIcon;
         private LegacyCareerChessTalentUse lastTalent;
         private LegacyCareerChessAttack lastAttack;
@@ -166,6 +166,7 @@ namespace ESportsClub.Club
                 "Player Career Chess Talent", font);
             originalTalent.transform.SetSiblingIndex(attack.transform.GetSiblingIndex() + 1);
             talent = originalTalent.GetComponent<Button>();
+            talentEmpty = originalTalent.transform.Find("Text_None").GetComponent<Text>();
             talentName = originalTalent.transform.Find("Text_NAME").GetComponent<Text>();
             talentName.resizeTextForBestFit = true;
             talentName.resizeTextMinSize = 12;
@@ -175,7 +176,7 @@ namespace ESportsClub.Club
             talent.targetGraphic = originalTalent.transform.Find("Image").GetComponent<Image>();
             talent.targetGraphic.raycastTarget = true;
             talent.onClick.AddListener(() => Choose(Selection.Talent));
-            HideNode(talent.transform, "Red", "Text_None", "Mark", "Lock");
+            HideNode(talent.transform, "Red", "Mark", "Lock");
             wait = Wire("Button_Wait", "Player Career Chess Wait", null, () => Run(() => board.EndTurn()));
             undo = Wire("Button_Undo", "Player Career Chess Undo", null, () => Run(() => board.TryUndoMove()));
             HideNode(move.transform, "Red", "Text_SP", "Lock");
@@ -318,8 +319,13 @@ namespace ESportsClub.Club
                 return;
             if (skill == Selection.Attack)
             {
-                var info = AttackHint(active.Participant.Combat);
+                var info = AttackHint(board, frame.ActiveIndex, active.Participant.Combat);
                 ShowActionHint(info.Description, info.Title, info.Effect, info.Notes);
+                return;
+            }
+            if (talentEmpty.gameObject.activeSelf)
+            {
+                ShowActionHint(Localize("未装备天赋", "No talent equipped"), Localize("天赋", "Talent"));
                 return;
             }
             int cost = board.ActiveTalentCost;
@@ -347,15 +353,16 @@ namespace ESportsClub.Club
             _ => Localize("仅自己", "Caster only")
         };
 
-        internal static string AttackText(LegacyCareerChessCombatStats combat)
+        internal static string AttackText(LegacyCareerChessCombatStats combat,
+            LegacyCareerChessBoard board = null, int index = 0)
         {
-            var hint = AttackHint(combat);
+            var hint = AttackHint(board, index, combat);
             return string.Join("\n", new[] { hint.Title, hint.Description, hint.Effect, hint.Notes }
                 .Where(line => !string.IsNullOrEmpty(line)));
         }
 
         private static (string Title, string Description, string Effect, string Notes) AttackHint(
-            LegacyCareerChessCombatStats combat)
+            LegacyCareerChessBoard board, int index, LegacyCareerChessCombatStats combat)
         {
             var rules = LegacyPlayerCareer.ResearchRules;
             var basic = rules.attacks.First(item => item.id == combat.AttackSkillId);
@@ -364,6 +371,16 @@ namespace ESportsClub.Club
             string text =
                 (combat.Attack.target == 1 ? Localize("单个敌方", "One enemy") :
                     Localize("可选友方，对友方不造成伤害", "Can target allies without damaging them"));
+            // The pre-encounter sheet has no live combatants yet.
+            if (board != null)
+            {
+                var formula = board.InspectAttack(index);
+                string attribute = combat.Attack.kind == 0 ? Localize("（物攻 + 魔攻）", "(AD + AP)") :
+                    formula.Magic ? Localize("魔攻", "AP") : Localize("物攻", "AD");
+                string damage = formula.Magic ? Localize("基础魔法伤害", "Base magic damage") :
+                    Localize("基础物理伤害", "Base physical damage");
+                text += $"\n{damage}\n{attribute} × {formula.Factor:0.#} = {Mathf.FloorToInt(formula.Power)}";
+            }
             if (combat.Technique != null)
             {
                 var effect = rules.effects.First(item => item.id == combat.Technique.id);
@@ -2083,7 +2100,7 @@ namespace ESportsClub.Club
                             $"Talent {skill.DisplayName} · Cost {cost} spirit")
                         : Localize("本局无法使用该天赋", "Talent unavailable in this encounter");
                 }
-                skills.text = (player.Combat == null ? "" : AttackText(player.Combat) + "\n") + talent;
+                skills.text = (player.Combat == null ? "" : AttackText(player.Combat, view.board, index) + "\n") + talent;
             }
 
             private void ShowEffects(int page)
@@ -2266,15 +2283,18 @@ namespace ESportsClub.Club
                 move.interactable = active.MovesRemaining > 0 && board.GetLegalMoves().Count > 0;
                 attack.interactable = board.CanFight;
                 var source = LegacyPlayerCareerDraftRules.QualifierTalent(board.ActiveTalentId);
-                talent.gameObject.SetActive(source != null);
-                if (source != null)
-                {
-                    talentName.text = source.DisplayName;
-                    talentCost.text = board.ActiveTalentCost.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                    talentIcon.sprite = Resources.Load<Sprite>(source.icon);
-                    talent.interactable = active.Spirit >= board.ActiveTalentCost;
-                    talentCost.color = active.Spirit >= board.ActiveTalentCost ? new Color32(255, 207, 57, 255) : Color.red;
-                }
+                bool equipped = source != null;
+                int cost = board.ActiveTalentCost;
+                talent.interactable = equipped && active.Spirit >= cost;
+                talentEmpty.gameObject.SetActive(!equipped);
+                talentEmpty.text = Localize("无", "None");
+                talentName.gameObject.SetActive(equipped);
+                talentName.text = equipped ? source.DisplayName : "";
+                talentCost.gameObject.SetActive(equipped);
+                talentCost.text = equipped && cost > 0 ? cost.ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
+                talentCost.color = active.Spirit >= cost ? new Color32(255, 207, 57, 255) : Color.red;
+                talentIcon.gameObject.SetActive(equipped);
+                talentIcon.sprite = equipped ? Resources.Load<Sprite>(source.icon) : null;
                 undo.interactable = board.CanUndoMove;
                 wait.interactable = true;
             }

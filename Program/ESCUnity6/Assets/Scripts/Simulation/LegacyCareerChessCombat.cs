@@ -265,21 +265,34 @@ namespace ESportsClub.Simulation
                 ChessPenetration(actor, 5), ChessPenetration(actor, 6));
         }
 
-        private float CalculateDamage(Actor attacker, Actor target, float? matchup = null)
-        {
-            LegacyCareerChessCombatStats from = attacker.Participant.Combat;
-            var attack = from.Attack;
-            bool common = attack.kind == 0;
-            if (!common && attacker.Side == target.Side)
-                return 0;
+        // The retail TS_Common_901 expression uses (AD + AP) * 4.8. The editable
+        // legacy asset uses 5 instead. Read current stats without rolling a hit or
+        // applying BeforeAttack triggers when the player inspects a skill.
+        internal (float Power, float Factor, bool Magic) InspectAttack(int index) => AttackFormula(actors[index]);
 
-            bool magic = common ? from.IsMagic : attack.kind % 2 == 0;
-            int offense = magic ? 2 : 1;
+        private (float Power, float Factor, bool Magic) AttackFormula(Actor attacker)
+        {
+            var from = attacker.Participant.Combat;
+            var attack = from.Attack;
+            if (attack.kind == 0)
+            {
+                const float common = 4.8f;
+                return ((ChessAttack(attacker, 1) + ChessAttack(attacker, 2)) * common, common, from.IsMagic);
+            }
+            bool magic = attack.kind % 2 == 0;
             int stars = attacker.Participant.SkillStars;
             bool protect = SkillMatchupsEnabled ? from.AttackKind == 4 : attack.tag == 4;
-            float power = common ? (ChessAttack(attacker, 1) * 5 + ChessAttack(attacker, 2) * 5)
-                : ChessAttack(attacker, offense) * (protect ? ProtectPower[stars] : AttackPower[stars]);
-            return ScaleChessDamage(attacker, target, power, magic,
+            float factor = protect ? ProtectPower[stars] : AttackPower[stars];
+            return (ChessAttack(attacker, magic ? 2 : 1) * factor, factor, magic);
+        }
+
+        private float CalculateDamage(Actor attacker, Actor target, float? matchup = null)
+        {
+            var from = attacker.Participant.Combat;
+            if (from.Attack.kind != 0 && attacker.Side == target.Side)
+                return 0;
+            var formula = AttackFormula(attacker);
+            return ScaleChessDamage(attacker, target, formula.Power, formula.Magic,
                 matchup ?? MatchupMultiplier(from, target.Participant.Combat));
         }
 
