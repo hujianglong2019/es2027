@@ -1,4 +1,11 @@
 # 12 月 29 日 Win64 阶段试玩
+## 18:47 版
+
+[直接启动](../Program/ESCUnity6/Builds/Preview-20261229-1847/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261229-1847/ESportsClub-Preview-20261229-1847-Win64.zip) · [验收证据](unity6-dec29-1847.sha256)
+
+- 源码 `151a485`，输入 `0f642ea71b273829` 共 4098 个文件。[生涯换英雄、备战及首场遭遇](unity6-career-swap.md)和[地图、剧情手机](unity6-career-social.md)已合入。训练赛内的战术暂停、经济与统计尚未并入此版。
+- 同源隔离 Win64 共 9 次启动、579 次点击、120 张画面，含 FPS-save 前置与简英 720p / 1080p 各两条路线。五项定向编辑器测试通过。常规包 143,016,562 字节，解压到空目录逐一复核 149 个文件，SHA-256 `502f6a76a58dfa802ab562b15eec2bd3d74c4c7d7aae95c655b142efd2aca3f7`。
+- 常规用户目录未启动，未操作已有存档。阶段包未打试玩标签，早期 B6 / F2 记录不代替这版的完整回归。
 ## 18:08 版
 
 [直接启动](../Program/ESCUnity6/Builds/Preview-20261229-1808/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261229-1808/ESportsClub-Preview-20261229-1808-Win64.zip) · [验收证据](unity6-dec29-1808.sha256)

@@ -11,3 +11,7 @@
 - 原版快照见 ChineseDraftB 和 EnglishDraftB1080 的 EndPick、SupportSwap、HeroExchange，另见 ChinesePracticeA 和 EnglishPracticeB1080 的 Duty、Talent、Tactic、Event。仅归档摘要，原素材与测试存档留在本机。
 - 使用独立产品目录，先通过 FPS-save 准备经理档，再由 Preview-draft 从 4 月 8 日新生涯进入首场训练赛。校验禁选完成后的四页状态、上单发起并取消、辅助换给上单、五张卡片可见且不相交、落盘后仅第 7 和第 15 个决定互换，确认四页往返、十名队员的实际状态上限、战术和地图。
 - 比赛时钟由测试加速至第一次遭遇，逐边查选手和对比，关闭后进战棋。此时备战存档须保持原样。本路线止于棋盘，未据此认定手动团战、完整训练赛、赛季或冠军结局已通过。
+
+## 12 月 29 日 18:47 复验
+
+[阶段包](unity6-dec29-preview.md)同源输入 `0f642ea71b273829`，简中、英文各测 1280×720 及 1920×1080。Preview-draft 四次共 432 次点击、68 张画面，均以五人遭遇进入棋盘。编辑器 Career、PDraftMode、PracticeStart、PracticeFull 通过。[哈希清单](unity6-dec29-1847.sha256)相对 Program/ESCUnity6/Builds，原版与隔离测试目录均在 Session-20261226 下。
