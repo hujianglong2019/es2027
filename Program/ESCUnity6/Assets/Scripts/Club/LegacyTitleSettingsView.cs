@@ -24,7 +24,9 @@ namespace ESportsClub.Club
         [SerializeField] private Text _masterSoundValue, _soundValue, _musicValue, _verson;
 
         private readonly List<Vector2Int> resolutions = new List<Vector2Int>();
-        private Action onClose;
+        private Action onClose, previewCaptions;
+        private GameObject discard;
+        private CanvasGroup pages;
         private Settings initial;
         private Settings draft;
         private bool english;
@@ -49,6 +51,7 @@ namespace ESportsClub.Club
             view.transform.SetAsLastSibling();
             view.Initialize(font, onClose);
             view.gameObject.SetActive(true);
+            LegacyOpeningModalBackdrop.Show(view.transform, .60f);
             return view.gameObject;
         }
 
@@ -88,6 +91,11 @@ namespace ESportsClub.Club
             initial = ReadSettings();
             draft = initial.Copy();
             initialized = true;
+            // Block the title shortcuts even before the modal backdrop has captured its first frame.
+            if (!TryGetComponent<Image>(out var shield))
+                shield = gameObject.AddComponent<Image>();
+            shield.color = Color.clear;
+            shield.raycastTarget = true;
             if (font != null)
                 foreach (Text label in GetComponentsInChildren<Text>(true))
                     label.font = font;
@@ -99,21 +107,21 @@ namespace ESportsClub.Club
             _btnVideo.onClick.AddListener(() => SelectPage(_video, _btnVideo));
             _btnAudio.onClick.AddListener(() => SelectPage(_audio, _btnAudio));
 
-            LegacyTitleGameSettings.BindCaptions(gameObject);
             english = LegacyTitleGameSettings.English;
-            _languageConfig.interactable = true;
-            ConfigureDropdown(_languageConfig, english ? 1 : 0, index => english = index == 1, "简体中文", "English");
+            previewCaptions = LegacyTitleGameSettings.BindCaptionsFor(gameObject, () => english);
+            var background = _game.Find("RunInBackground").GetComponent<Text>();
+            background.horizontalOverflow = HorizontalWrapMode.Wrap;
+            background.verticalOverflow = VerticalWrapMode.Overflow;
+            background.raycastTarget = false;
             currency = LegacyTitleGameSettings.Currency;
             dateOrder = LegacyTitleGameSettings.DateOrder;
             autoSaveFrequency = LegacyTitleGameSettings.AutoSaveFrequency;
             tutorialEnabled = LegacyTitleGameSettings.TutorialEnabled;
-            ConfigureDropdown(_currencyConfig, (int)currency, index => currency = (LegacyCurrency)index,
-                english ? new[] { "USD", "CNY", "EUR", "GBP" } : new[] { "美元", "人民币", "欧元", "英镑" });
-            ConfigureDropdown(_autoSavesConfig, (int)autoSaveFrequency, index => autoSaveFrequency = (LegacyAutoSaveFrequency)index,
-                english ? new[] { "Daily", "Weekly", "Every two weeks", "Monthly", "Yearly", "Never" } :
-                    new[] { "每一天", "每一周", "每两周", "每一个月", "每一年", "不自动保存" });
-            ConfigureDropdown(_timeFormatConfig, (int)dateOrder, index => dateOrder = (LegacyDateOrder)index,
-                english ? new[] { "DD/MM/YYYY", "MM/DD/YYYY", "YYYY/MM/DD" } : new[] { "日/月/年", "月/日/年", "年/月/日" });
+            _languageConfig.interactable = true;
+            ConfigureDropdown(_languageConfig, english ? 1 : 0, PreviewLanguage, "简体中文", "English");
+            _currencyConfig.onValueChanged.AddListener(index => { currency = (LegacyCurrency)index; PlayClick(); });
+            _autoSavesConfig.onValueChanged.AddListener(index => { autoSaveFrequency = (LegacyAutoSaveFrequency)index; PlayClick(); });
+            _timeFormatConfig.onValueChanged.AddListener(index => { dateOrder = (LegacyDateOrder)index; PlayClick(); });
 
             SetTutorialToggles(tutorialEnabled);
             _tutorial.onValueChanged.AddListener(ChangeTutorial);
@@ -125,10 +133,7 @@ namespace ESportsClub.Club
             _runInBackgrounds[1].onValueChanged.AddListener(on => { if (on) ChangeBackground(true); });
 
             LoadResolutions();
-            Fill(_graphicConfig, english ? new List<string> { "Low", "Medium", "High" } : new List<string> { "低", "中", "高" });
-            Fill(_fullScreen, english ? new List<string> { "Windowed", "Fullscreen" } : new List<string> { "窗口", "全屏" });
-            _graphicConfig.SetValueWithoutNotify(draft.Quality);
-            _fullScreen.SetValueWithoutNotify(draft.FullScreen ? 1 : 0);
+            PreviewLanguage(english ? 1 : 0);
             _resolutionConfig.onValueChanged.AddListener(index =>
             {
                 Vector2Int size = resolutions[index];
@@ -159,6 +164,29 @@ namespace ESportsClub.Club
             _music.onValueChanged.AddListener(value => { draft.Music = value; PreviewAudio(false); });
             _btnOK.onClick.AddListener(Confirm);
             _btnCancel.onClick.AddListener(Cancel);
+        }
+
+        // The original UISetting reopens when the language changes. Preserve all pending choices
+        // and keep other screens in the saved language until the user confirms this dialog.
+        private void PreviewLanguage(int index)
+        {
+            english = index == 1;
+            previewCaptions();
+            SetLabels(_currencyConfig, (int)currency, english ? new[] { "USD", "CNY", "EUR", "GBP" } :
+                new[] { "美元", "人民币", "欧元", "英镑" });
+            SetLabels(_autoSavesConfig, (int)autoSaveFrequency,
+                english ? new[] { "Daily", "Weekly", "Every two weeks", "Monthly", "Yearly", "Never" } :
+                new[] { "每一天", "每一周", "每两周", "每一个月", "每一年", "不自动保存" });
+            SetLabels(_timeFormatConfig, (int)dateOrder, english ? new[] { "DD/MM/YYYY", "MM/DD/YYYY", "YYYY/MM/DD" } :
+                new[] { "日/月/年", "月/日/年", "年/月/日" });
+            SetLabels(_graphicConfig, draft.Quality, english ? new[] { "Low", "Medium", "High" } : new[] { "低", "中", "高" });
+            SetLabels(_fullScreen, draft.FullScreen ? 1 : 0, english ? new[] { "Windowed", "Fullscreen" } : new[] { "窗口", "全屏" });
+        }
+
+        private static void SetLabels(Dropdown dropdown, int value, string[] labels)
+        {
+            Fill(dropdown, new List<string>(labels));
+            dropdown.SetValueWithoutNotify(value);
         }
 
         private void SelectPage(RectTransform page, Button tab)
@@ -253,6 +281,8 @@ namespace ESportsClub.Club
 
         private void Confirm()
         {
+            if (completed || discard != null)
+                return;
             useLaunchDisplay = false;
             draft.Apply();
             LegacyTitleGameSettings.Store(currency, dateOrder, autoSaveFrequency, tutorialEnabled, english);
@@ -263,16 +293,62 @@ namespace ESportsClub.Club
 
         internal void Cancel()
         {
-            initial.Apply();
-            Close();
+            if (completed)
+                return;
+            if (discard != null)
+            {
+                KeepEditing();
+                return;
+            }
+            if (english == LegacyTitleGameSettings.English && currency == LegacyTitleGameSettings.Currency &&
+                dateOrder == LegacyTitleGameSettings.DateOrder && autoSaveFrequency == LegacyTitleGameSettings.AutoSaveFrequency &&
+                tutorialEnabled == LegacyTitleGameSettings.TutorialEnabled && initial.SameAs(draft))
+            {
+                Close();
+                return;
+            }
+
+            PlayClick();
+            var panel = transform.Find("Animation");
+            if (!panel.TryGetComponent(out pages))
+                pages = panel.gameObject.AddComponent<CanvasGroup>();
+            pages.interactable = false;
+            discard = LegacyOpeningCareerMenu.Instantiate("Title/dialog", transform, "Discard Settings", _masterSoundValue.font);
+            var shade = discard.GetComponent<Image>();
+            shade.enabled = true;
+            shade.color = new Color(0, 0, 0, .22f);
+            var box = discard.transform.Find("Animation");
+            box.localScale = Vector3.one;
+            box.Find("title").gameObject.SetActive(false);
+            box.Find("content").GetComponent<Text>().text = english
+                ? "Discard your changes and close settings?" : "放弃本次修改并关闭设置？";
+            box.Find("btn/btnCancel/Text").GetComponent<Text>().text = english ? "Keep editing" : "继续修改";
+            box.Find("btn/btnConfirm/Text").GetComponent<Text>().text = english ? "Discard" : "放弃修改";
+            LegacyOpeningCareerMenu.Bind(box, "btn/btnCancel", "Keep Editing Settings", KeepEditing);
+            LegacyOpeningCareerMenu.Bind(box, "btn/btnConfirm", "Confirm Discard Settings", () =>
+            {
+                initial.Apply();
+                Close(playClick: false);
+            });
+            discard.SetActive(true);
+            LegacyOpeningModalBackdrop.Show(discard.transform, .76f);
         }
 
-        private void Close()
+        private void KeepEditing()
+        {
+            pages.interactable = true;
+            discard.SetActive(false);
+            Destroy(discard);
+            discard = null;
+        }
+
+        private void Close(bool playClick = true)
         {
             if (completed)
                 return;
             completed = true;
-            PlayClick();
+            if (playClick)
+                PlayClick();
             gameObject.SetActive(false);
             Action callback = onClose;
             onClose = null;
@@ -364,6 +440,11 @@ namespace ESportsClub.Club
             public float Sound = 0.5f;
 
             internal Settings Copy() => (Settings)MemberwiseClone();
+
+            internal bool SameAs(Settings other) => RunInBackground == other.RunInBackground &&
+                FullScreen == other.FullScreen && Width == other.Width && Height == other.Height &&
+                Quality == other.Quality && Mathf.Approximately(Master, other.Master) &&
+                Mathf.Approximately(Music, other.Music) && Mathf.Approximately(Sound, other.Sound);
 
             internal void Normalize()
             {

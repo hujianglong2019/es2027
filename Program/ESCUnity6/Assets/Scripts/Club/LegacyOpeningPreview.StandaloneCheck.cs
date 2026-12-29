@@ -999,6 +999,116 @@ namespace ESportsClub.Club
             }
         }
 
+        private IEnumerator InspectTitleSettings(string phase, Action<string> press, Func<string, Button> button,
+            Func<string, string> snapshot, Action<bool, string> require)
+        {
+            bool english = Environment.GetCommandLineArgs().Contains("-checkEnglish");
+            bool reload = phase == "SettingsReload";
+            bool startup = LegacyTitleGameSettings.English;
+            int currency = english ? 1 : 0, date = english ? 2 : 0;
+            string target = english ? "English" : "Chinese";
+
+            IEnumerable Capture(string page)
+            {
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                foreach (var step in WaitForScreen(snapshot(phase + target + page))) yield return step;
+            }
+
+            Dropdown Field(string name) =>
+                titleSettings.transform.Find("Animation/Game/" + name + "/Dropdown").GetComponent<Dropdown>();
+
+            IEnumerable Select(string field, int value)
+            {
+                var menu = Field(field);
+                ClickStandalone(menu);
+                yield return null;
+                var list = menu.transform.Find("Dropdown List");
+                require(list != null, "No settings dropdown for " + field);
+                ClickStandalone(list.GetComponentsInChildren<Toggle>()[value]);
+                while (menu.transform.Find("Dropdown List") != null) yield return null;
+                require(menu.value == value, "Settings dropdown lost selection for " + field);
+            }
+
+            void VerifyLanguage()
+            {
+                Canvas.ForceUpdateCanvases();
+                var background = titleSettings.transform.Find("Animation/Game/RunInBackground").GetComponent<Text>();
+                require(background.cachedTextGenerator.characterCountVisible >= background.text.Length &&
+                    background.cachedTextGenerator.lineCount <= 2, "Truncated run-in-background caption.");
+                require(Field("Language").value == (english ? 1 : 0) &&
+                    Field("Currency").value == currency && Field("TimeFormat").value == date &&
+                    Field("Currency").captionText.text == (english ? "CNY" : "美元") &&
+                    titleSettings.GetComponentsInChildren<Text>().Any(t => t.text == (english ? "Language" : "语言")),
+                    "Wrong settings language, currency or date.");
+            }
+
+            while (button("Open Career Title Settings") == null) yield return null;
+            yield return null;
+            require(startup == (reload ? english : !english), "Unexpected startup language. Run both settings directions in order.");
+            press("Open Career Title Settings");
+            foreach (var step in Capture("Game")) yield return step;
+            var entry = button("Open Career Title Settings");
+            var rect = (RectTransform)entry.transform;
+            var pointer = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current)
+            {
+                position = RectTransformUtility.WorldToScreenPoint(entry.GetComponentInParent<Canvas>().worldCamera,
+                    rect.TransformPoint(rect.rect.center))
+            };
+            var hits = new System.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();
+            UnityEngine.EventSystems.EventSystem.current.RaycastAll(pointer, hits);
+            require(hits.Count > 0 && hits[0].gameObject.transform.IsChildOf(titleSettings.transform),
+                "Settings failed to block the title menu.");
+            if (reload)
+            {
+                VerifyLanguage();
+                require(LegacyTitleGameSettings.FormatMoney(300000) == (english ? "2,086,746 CNY" : "$300,000") &&
+                    LegacyTitleGameSettings.FormatDate(new DateTime(2017, 1, 19)) ==
+                        (english ? "2017/01/19" : "19/01/2017"), "Reopened game lost the selected display formats.");
+                press("Button_Cancel");
+                yield return null;
+                require(titleSettings == null, "Unchanged settings require no discard confirmation.");
+                foreach (var step in Capture("Title")) yield return step;
+                yield break;
+            }
+
+            foreach (var step in Select("Currency", currency)) yield return step;
+            foreach (var step in Select("TimeFormat", date)) yield return step;
+            foreach (var step in Select("Language", english ? 1 : 0)) yield return step;
+            VerifyLanguage();
+            require(LegacyTitleGameSettings.English == startup, "Preview overwrote persisted language.");
+            foreach (var step in Capture("Preview")) yield return step;
+            press("BtnVideo");
+            foreach (var step in Capture("Video")) yield return step;
+            press("BtnAudio");
+            foreach (var step in Capture("Audio")) yield return step;
+            press("BtnGame");
+            yield return null;
+            press("Button_Cancel");
+            foreach (var step in Capture("Discard")) yield return step;
+            require(!button("Button_OK").IsInteractable(), "Discard prompt must block the settings below it.");
+            press("Keep Editing Settings");
+            yield return null;
+            VerifyLanguage();
+            press("Button_Cancel");
+            yield return null;
+            press("Confirm Discard Settings");
+            yield return null;
+            require(titleSettings == null && LegacyTitleGameSettings.English == startup,
+                "Discard persisted tentative language.");
+            press("Open Career Title Settings");
+            yield return null;
+            require(Field("Currency").value != currency && Field("TimeFormat").value != date,
+                "Discard persisted tentative currency or date.");
+            foreach (var step in Select("Language", english ? 1 : 0)) yield return step;
+            foreach (var step in Select("Currency", currency)) yield return step;
+            foreach (var step in Select("TimeFormat", date)) yield return step;
+            VerifyLanguage();
+            press("Button_OK");
+            foreach (var step in Capture("Confirmed")) yield return step;
+            require(titleSettings == null && LegacyTitleGameSettings.English == english, "Did not commit language.");
+        }
+
         private IEnumerator CheckStandalone(string phase)
         {
             string root = Application.persistentDataPath;
@@ -1256,7 +1366,9 @@ namespace ESportsClub.Club
                 }
             }
 
-            var run = phase == "CupClaims" ? InspectCupClaims(Press, ButtonFor, Snapshot, Require)
+            var run = phase is "SettingsApply" or "SettingsReload"
+                ? InspectTitleSettings(phase, Press, ButtonFor, Snapshot, Require)
+                : phase == "CupClaims" ? InspectCupClaims(Press, ButtonFor, Snapshot, Require)
                 : phase is "ChapterLocked" or "ChapterGrant" or "ChapterKeep" or "ChapterSlots" or "ChapterAccept" or "ChapterRefuse"
                 ? InspectChapter(phase, Press, ButtonFor, Snapshot, Require)
                 : phase == "ChessFX" ? InspectChessFeedback(Press, ButtonFor, Snapshot, Require)

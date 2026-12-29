@@ -140,6 +140,14 @@ namespace ESportsClub.Editor
                 Field<Dropdown>(panel, "_timeFormatConfig").value = 1;
                 Field<Toggle[]>(panel, "_tutorials")[0].isOn = true;
                 CheckGameControls(panel, 3, 5, 1, false);
+                Require(Field<Dropdown>(panel, "_autoSavesConfig").captionText.text == "Never" &&
+                    Field<Dropdown>(panel, "_currencyConfig").captionText.text == "GBP" &&
+                    !PlayerPrefs.HasKey("ESC2027.Language"), "Preview language must leave saved settings untouched.");
+                language.value = 0;
+                CheckGameControls(panel, 3, 5, 1, false);
+                Require(Field<Dropdown>(panel, "_timeFormatConfig").captionText.text == "月/日/年",
+                    "Changing languages lost the draft date format.");
+                language.value = 1;
 
                 Toggle[] background = Field<Toggle[]>(panel, "_runInBackgrounds");
                 bool originalBackground = Application.runInBackground;
@@ -160,6 +168,14 @@ namespace ESportsClub.Editor
                 Require(Mathf.Approximately(AudioListener.volume, 0.37f) && Mathf.Approximately(sources[0].volume, 0.21f)
                     && Mathf.Approximately(sources[1].volume, 0.61f), "Independent volume controls did not update the original sources.");
                 ButtonNamed(panel, "Button_Cancel").onClick.Invoke();
+                Require(closed == 0 && panel.transform.Find("Discard Settings").gameObject.activeInHierarchy &&
+                    !ButtonNamed(panel, "Button_OK").IsInteractable(), "Cancel must block the draft pending confirmation.");
+                ButtonNamed(panel, "Keep Editing Settings").onClick.Invoke();
+                yield return null;
+                Require(closed == 0 && ButtonNamed(panel, "Button_OK").IsInteractable() &&
+                    Mathf.Approximately(AudioListener.volume, 0.37f), "Keep editing must retain live previews.");
+                ButtonNamed(panel, "Button_Cancel").onClick.Invoke();
+                ButtonNamed(panel, "Confirm Discard Settings").onClick.Invoke();
                 Require(closed == 1 && !PlayerPrefs.HasKey(PrefKey) && Application.runInBackground == originalBackground
                     && QualitySettings.GetQualityLevel() == initialQuality && Mathf.Approximately(AudioListener.volume, 1)
                     && Mathf.Approximately(sources[0].volume, 0.5f) && Mathf.Approximately(sources[1].volume, 0.5f),
@@ -203,6 +219,7 @@ namespace ESportsClub.Editor
                     panel.GetComponentsInChildren<Text>(true).Any(label => label.text == "Language"),
                     "Confirmed English must restore both captions and selected options.");
                 ButtonNamed(panel, "Button_Cancel").onClick.Invoke();
+                Require(!panel.activeSelf, "Unchanged settings should close without prompting.");
                 VerifyOriginalPresentation();
                 VerifyCalendarSchedule();
 

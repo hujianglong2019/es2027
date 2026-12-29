@@ -2107,3 +2107,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L080　工资月数与维护费（12 月 29 日）
 
 原版英文提示声称可同时支付工资和维护费。原版月数只用工资，月度明细又列设施费用。恢复 Good、Fair、Tight 三档资金判断，月数明确排除维护费和奖金。保留额外的工资和维护费合计并标为月度估算。英文 1 month 单独处理。[原例及简英画面](unity6-dec29-finance.md)。
+
+## L081　语言预览与放弃修改（12 月 30 日）
+
+设置内即时预览，保留其他下拉选项，确认后写入偏好。旧版放弃询问容易被理解为清除已保存数据，现明确只放弃本次修改。Run in background 改为完整两行。日期用四位年份示例。[标题与重启](unity6-title-settings.md)。

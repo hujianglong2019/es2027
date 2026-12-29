@@ -50,7 +50,9 @@ namespace ESportsClub.Club
             label.resizeTextForBestFit = true;
         }
         // Capture only prefab captions, before save names and other player text are bound.
-        internal static Action BindCaptions(GameObject root)
+        internal static Action BindCaptions(GameObject root) => BindCaptionsFor(root, () => English);
+
+        internal static Action BindCaptionsFor(GameObject root, Func<bool> useEnglish)
         {
             var captions = new List<(Text Label, string Chinese, string English)>();
             foreach (var label in root.GetComponentsInChildren<Text>(true))
@@ -547,7 +549,7 @@ namespace ESportsClub.Club
             }
             void Refresh()
             {
-                bool english = English;
+                bool english = useEnglish();
                 foreach (var item in captions)
                     item.Label.text = english ? item.English : item.Chinese;
             }

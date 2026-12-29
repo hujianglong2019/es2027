@@ -54,7 +54,11 @@ namespace ESportsClub.Editor
                     "Unknown language preferences must fall back to Simplified Chinese.");
                 language.value = 1;
                 Click("Button_Cancel");
+                Require(FindButton("Confirm Discard Settings") != null && !FindButton("Button_Cancel").IsInteractable() &&
+                    PlayerPrefs.GetInt(languageKey) == 999, "Await explicit discard before leaving the preview.");
+                Click("Confirm Discard Settings");
                 yield return null;
+                Require(ReadRegionalCup(host, "titleSettings") == null, "Confirmed discard left the settings open.");
                 string Caption() => FindButton("Enter Career Game").transform.Find("Newgame1").GetComponent<Text>().text;
                 Require(PlayerPrefs.GetInt(languageKey) == 999 && Caption() == "进入游戏",
                     "Closing global settings must discard the draft and return to the Chinese title.");
