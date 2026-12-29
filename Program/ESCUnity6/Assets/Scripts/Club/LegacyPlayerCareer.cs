@@ -60,6 +60,7 @@ namespace ESportsClub.Club
             public bool releaseSave;
             public string node, name, nickname, team, logo, originalCopyId;
             public ImportedStory imported;
+            public int freeTimeScene;
             public TrainingProgress training, morningTraining;
             public int researchStep;
             public PracticeProgress practice;
@@ -150,7 +151,7 @@ namespace ESportsClub.Club
             if (save.version != 1 || save.rosterVersion is not (0 or ReleaseRoster) ||
                 save.starterTalentVersion is not (0 or 1) || save.teamPressureVersion is not (0 or 1 or 2) ||
                 save.chapter != Original.id || !ValidName(save.name) || !ValidName(save.nickname) ||
-                (uint)save.position >= Original.roles.Length || !ValidImportedStory(save) ||
+                (uint)save.position >= Original.roles.Length || !ValidImportedStory(save) || !ValidFreeTimeScene(save) ||
                 !ValidTeamInstructions(save.teamInstructions, save.teamLanes) || !ValidQuizzes(save) ||
                 !ValidFoodReceipts(save) || !ValidTrainingPurchases(save) ||
                 !ValidSocialNotices(save) || !ValidNpcStories(save) || !ValidateOutingProgress(ref save) ||
@@ -288,6 +289,8 @@ namespace ESportsClub.Club
                     ? DormActivity.Computer : DormActivity.Nap);
             if (destination == "evening3:free")
                 next.thirdEvening = UnlockThirdEvening(next.thirdEvening);
+            if (destination != current.node)
+                next.freeTimeScene = 0;
             next.node = destination;
             RecordCareerSocialNotices(current, ref next);
             if (destination == MayStreamTrainingReceipt && !current.may.stream.trainingPaid)

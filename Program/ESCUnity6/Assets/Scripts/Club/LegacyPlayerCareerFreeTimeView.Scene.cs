@@ -180,6 +180,13 @@ namespace ESportsClub.Club
             }
 
             void Merchant() => MoveToCard(plans, Localize("神秘人", "Stranger"), place.id == 6 ? 24 : 15);
+            // Zhao Feng is a scene character during evening free time, separate from his noon mentor events.
+            if (place.id == 2 && !career.IsNoonFreeTime && visit.gameObject.activeSelf)
+            {
+                Tile(visit.name, career.NpcName(16), "visit_16", visit.onClick.Invoke,
+                    career.CoachRelationLevel < 7, career.CoachAppointmentAvailable);
+                visit.gameObject.SetActive(false);
+            }
             if (place.id == 4 && career.IsNoonFreeTime)
                 Item("Career City Ballot", Localize("票选选手活动", "Fan vote"), 19, VisitBallot);
             if (place.id == 1 && !career.IsNoonFreeTime)

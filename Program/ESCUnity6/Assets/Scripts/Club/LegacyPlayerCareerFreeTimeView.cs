@@ -115,7 +115,7 @@ namespace ESportsClub.Club
 
         internal void BindNpcVisits(Action<int, int> start) => startNpc = start;
 
-        internal void Show(LegacyPlayerCareer state) => ShowAt(state, null);
+        internal void Show(LegacyPlayerCareer state) => ShowAt(state, state.SavedFreeTimeLocation);
 
         internal void ReturnToLocation(LegacyPlayerCareer state) => ShowAt(state, state.NpcArrival == 0
             ? selected : LegacyPlayerCareer.FreeTime.locations.Single(scene => scene.id == state.NpcArrival));
@@ -463,6 +463,7 @@ namespace ESportsClub.Club
             inSceneConversation = false;
             appointment?.Hide();
             selected = scene;
+            career.RememberFreeTimeLocation(scene.id);
             browsingMap = false;
             HideMapSites();
             up.GetComponentInChildren<Text>(true).text = scene.parent == 0 ? Localize("城市地图", "City map") :

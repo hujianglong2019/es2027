@@ -82,7 +82,8 @@ namespace ESportsClub.Club
             int[] lineup, int[] talents, ref Checkpoint next)
         {
             int day = (source.Day - Original.Starts).Days - 2;
-            if (source.SceneId != 2 || source.ScheduleIndex != 2 || source.EventIndex != 1 ||
+            if (source.ScheduleIndex != 2 || source.EventIndex != 1 || source.SceneId > int.MaxValue ||
+                FreeTimeSite((int)source.SceneId, 2) == null ||
                 source.StoryDayIndex < 2 || !CanImportEvening(day) ||
                 source.StaminaLimit != Original.startingStamina || source.LadderScore < 0 || player.Integer("_ladderBattleIndex") != 0 ||
                 source.Salary != Original.salary || source.CharacterPoints != 0 || player.Real("_characterExp") != 0 ||
@@ -107,6 +108,7 @@ namespace ESportsClub.Club
             next.team = game.Text("_playerTeamName");
             next.logo = player.Text("_teamIconName");
             next.node = "evening3:free";
+            next.freeTimeScene = (int)source.SceneId;
             next.calendar.dayOffset = day;
             next.practice.lineup = lineup.ToArray();
             next.thirdEvening = UnlockThirdEvening(default);

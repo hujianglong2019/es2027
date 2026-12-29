@@ -332,7 +332,11 @@ namespace ESportsClub.Editor
                 string mentor = Environment.GetEnvironmentVariable("ES2027_STORY_MENTOR_COPY");
                 string high = Environment.GetEnvironmentVariable("ES2027_STORY_BALLOT_HIGH_COPY");
                 string low = Environment.GetEnvironmentVariable("ES2027_STORY_BALLOT_LOW_COPY");
-                var extra = new[] { trade, orders, invite, phone, queue, mentor, high, low }.Where(file => !string.IsNullOrEmpty(file)).ToArray();
+                string nights = Environment.GetEnvironmentVariable("ES2027_STORY_LOCATIONS");
+                var places = string.IsNullOrEmpty(nights) ? Array.Empty<string>() :
+                    new[] { 1, 2, 7, 14, 15, 16 }.Select(id => Path.Combine(nights, $"Night{id}.savCareer")).ToArray();
+                var extra = new[] { trade, orders, invite, phone, queue, mentor, high, low }
+                    .Where(file => !string.IsNullOrEmpty(file)).Concat(places).ToArray();
                 var originals = Directory.EnumerateFiles(fixtures, "*.savCareer").OrderBy(path => path).Concat(extra);
                 foreach (string original in originals)
                 {
@@ -381,6 +385,28 @@ namespace ESportsClub.Editor
                             (int)InvokeRegionalCup(resumed, "SettledMemberLevel", 0) == (int)ReadRegionalCup(preview, "Level"),
                             "The original money, stamina, ladder, unspent points and level must match the new slot.");
                         ValidateImportedTeammates(resumed);
+                        if (places.Contains(original))
+                        {
+                            int expected = int.Parse(Path.GetFileNameWithoutExtension(original).Substring(5));
+                            int Site(object state) => (int)ReadRegionalCup(ReadRegionalCup(state, "SavedFreeTimeLocation"), "id");
+                            Require(Site(resumed) == expected && (bool)ReadRegionalCup(resumed, "CanVisitFreeTime"),
+                                "Restore the exact evening room, not its district.");
+                            string samples = Environment.GetEnvironmentVariable("ES2027_STORY_LOCATION_SAMPLES");
+                            if (!string.IsNullOrEmpty(samples))
+                            {
+                                string file = Path.Combine(profile, (string)ReadRegionalCup(ReadRegionalCup(entry, "Store"), "FileName"));
+                                File.Copy(file, Path.Combine(Directory.CreateDirectory(samples).FullName, $"Night{expected}.json"));
+                            }
+                            InvokeRegionalCup(resumed, "RememberFreeTimeLocation", 6);
+                            Require(Site(resumed) == expected, "The internet café is closed at night.");
+                            int destination = expected == 2 ? 7 : 2;
+                            InvokeRegionalCup(resumed, "RememberFreeTimeLocation", destination);
+                            Require(Site(Resume(entry)) == expected && Site(resumed) == destination &&
+                                (bool)InvokeRegionalCup(resumed, "TryGiftFood", 1, 0) && Site(Resume(entry)) == destination,
+                                "Browsing must not write, but the next transaction must save the new room.");
+                            resumed = Resume(entry);
+                            Debug.Log($"Imported free-time location {expected} -> {destination} saved and reloaded.");
+                        }
                         if (original == trade)
                         {
                             string samples = Environment.GetEnvironmentVariable("ES2027_RESEARCH_SAMPLES");
@@ -411,6 +437,9 @@ namespace ESportsClub.Editor
                             (bool)InvokeRegionalCup(Resume(entry), "TryContinueCareerCalendarTransition"),
                             "A saved evening must reopen and advance to the next day.");
                         date = date.AddDays(1);
+                        if (places.Contains(original))
+                            Require(ReadRegionalCup(Resume(entry), "SavedFreeTimeLocation") == null,
+                                "Yesterday's room cannot override a new day.");
                         if (original == orders || original == invite)
                             CheckImportedPlan(Resume(entry));
                         int day = (int)ReadRegionalCup(Resume(entry), "CareerDayOffset");

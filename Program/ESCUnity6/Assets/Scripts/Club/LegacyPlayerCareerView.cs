@@ -338,6 +338,9 @@ namespace ESportsClub.Club
             {
                 career = new LegacyPlayerCareer(entry.Store, entry.Store.Load());
                 RenderStory();
+                // Reload the original location only after pending calls, matches and receipts take precedence.
+                if (story.gameObject.activeInHierarchy && career.SavedFreeTimeLocation != null)
+                    OpenFreeTime();
             }
             catch (Exception error) when (error is ArgumentException or IOException or InvalidDataException or UnauthorizedAccessException)
             {

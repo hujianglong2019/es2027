@@ -14,6 +14,25 @@ namespace ESportsClub.Club
         private bool CanVisitEveningOutings => HasCalendarDay && CanAdvanceEveningCalendar;
         internal bool IsNoonFreeTime => Node.id == "calendar:noon:free" && !InQuiz;
 
+        // Match concrete locations only. Districts are map folders, not saveable rooms.
+        private static FreeTimeLocation FreeTimeSite(int scene, int slot) => scene < 1 ? null :
+            FreeTime.locations.FirstOrDefault(place => place.id == scene && !string.IsNullOrEmpty(place.image) &&
+                place.slots.Contains(slot));
+
+        private static bool ValidFreeTimeScene(Checkpoint save) => save.freeTimeScene == 0 ||
+            save.node == "calendar:noon:free" && FreeTimeSite(save.freeTimeScene, 1) != null ||
+            save.node == "evening3:free" && FreeTimeSite(save.freeTimeScene, 2) != null;
+
+        internal FreeTimeLocation SavedFreeTimeLocation => CanVisitFreeTime
+            ? FreeTimeSite(current.freeTimeScene, IsNoonFreeTime ? 1 : 2) : null;
+
+        // Navigation alone is read-only. A subsequent save in this period captures the location.
+        internal void RememberFreeTimeLocation(int scene)
+        {
+            if (CanVisitFreeTime && FreeTimeSite(scene, IsNoonFreeTime ? 1 : 2) != null)
+                current.freeTimeScene = scene;
+        }
+
         [Serializable]
         internal sealed class FreeTimeLocation
         {
