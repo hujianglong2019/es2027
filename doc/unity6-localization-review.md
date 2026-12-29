@@ -2181,3 +2181,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L097　生涯删除确认（12 月 30 日）
 
 原版英文把反斜杠连同引号一起显示，还会把玩家名字转成全大写。改成“确定删除第 2 个存档（River · 2017/04/08）吗？”和“Delete save 2 (River · 2017/04/08)?”。保留昵称原样，日期用年、月、日，后两段顺序与卡片固定的 MM/dd 一致。存档修改时间遵循游戏设置。确认与返回均用生涯字幕按钮，[原版及桌面记录](unity6-story-save-prompts.md)。
+
+## L098　自由选手考察入口（12 月 30 日）
+
+原来“待考察”只描述身价未知，点不到考察。可操作时使用“考察 / Scout”，已有任务时禁用并改为“考察中 / Scouting”。分配任务页说明改放在返回键左侧，英文可换行，避免被按钮遮挡。见[自由选手考察](unity6-free-agent-scout.md)。
