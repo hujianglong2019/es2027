@@ -294,7 +294,9 @@ namespace ESportsClub.Club
                 {
                     var marker = dutyMarkers[role].GetChild(position);
                     marker.gameObject.SetActive(career.PracticeDuties[position] == role);
-                    TextAt(marker, "Text").text = Positions[position];
+                    var dutyLane = TextAt(marker, "Text");
+                    LegacyTitleGameSettings.FitCaption(dutyLane);
+                    dutyLane.text = Positions[position];
                 }
             }
         }
@@ -435,7 +437,9 @@ namespace ESportsClub.Club
             var hero = LegacyPlayerCareer.Training.heroes.Single(config => config.id == pick.HeroId);
             var stats = career.PrepareCombatant(0, position, hero.id);
             row.Find("Role/Name").gameObject.SetActive(false);
-            TextAt(row, "Role/Position/Text").text = Positions[position];
+            var lane = TextAt(row, "Role/Position/Text");
+            LegacyTitleGameSettings.FitCaption(lane);
+            lane.text = Positions[position];
             var level = TextAt(row, "Role/Level");
             level.text = $"Lv.{stats.Level}";
             level.color = new Color32(255, 207, 57, 255);

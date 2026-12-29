@@ -319,7 +319,9 @@ namespace ESportsClub.Club
                     TextAt(row, "Role/Name").supportRichText = false;
                     int level = career.IsFollowUpMatch && id >= 0 ? career.SettledMemberLevel(id) : member.level;
                     TextAt(row, "Role/Level").text = $"Lv. {level}";
-                    TextAt(row, "Role/Position/Text").text = Positions[slot];
+                    var lane = TextAt(row, "Role/Position/Text");
+                    FitCaption(lane);
+                    lane.text = Positions[slot];
                     row.Find("Hero/Empty").gameObject.SetActive(true);
                     Hide(row, "Hero/Hero", "Skill");
                 }

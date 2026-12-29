@@ -2079,3 +2079,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 - 校对教练复盘、次晨说明和首次训练对手提示，中文用“一支战队”。英文按实际步骤引导，不沿用旧版英文中残留的中文。Free time 与日期分别按实宽排列。
 - Bans、Picks 标题适配 1080p 的英文行高。英雄熟练度按实际选手显示，Amateur、Pro 等用已有等级名称。待机和撤销改为图标悬停提示，保留无可撤销移动的说明。
 - [第一章赛前实测](unity6-career-first-scrim.md)。开局与后续正式禁选分开统计。
+
+## L074　禁选后的分路标签（12 月 29 日）
+
+英文 1080p 时原字号超过固定位置栏的高度。对禁选双方、职责左右两栏和天赋页选手使用自适应字号。简英两档分辨率已跑至战棋，分路标签未再出现空字。[范围和记录](unity6-career-first-scrim.md)
