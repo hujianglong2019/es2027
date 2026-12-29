@@ -102,6 +102,15 @@ namespace ESportsClub.Club
             var active = board.Capture().ActivePiece;
             var hero = GameObject.Find($"Career Chess Hero {active.Side} {active.Participant.Position}").transform;
             Vector3 origin = hero.position;
+            var portraits = GameObject.Find("Original Chess Hero Portraits").transform;
+            var markers = portraits.GetComponentsInChildren<SpriteRenderer>()
+                .Where(item => item.name == "Original Chess Side Pin").ToArray();
+            var pointerMesh = portraits.GetComponentsInChildren<MeshFilter>()
+                .Single(item => item.name == "Original Chess Turn Pointer");
+            require(markers.Length == board.Capture().Pieces.Count && markers.All(pin =>
+                    pin.sprite.name == (pin.transform.parent.name.StartsWith("Career Chess Hero 0 ") ? "bg_heroblue" : "bg_herored")) &&
+                pointerMesh.transform.parent == hero && pointerMesh.sharedMesh.vertexCount > 0,
+                "Missing team colors or the turn pointer does not follow the active unit.");
             require(Silent(), "A new board played an action.");
             void CheckCard(string name, LegacyCareerChessPiece piece)
             {

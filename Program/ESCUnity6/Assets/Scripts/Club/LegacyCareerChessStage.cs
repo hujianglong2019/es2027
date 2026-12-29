@@ -25,6 +25,12 @@ namespace ESportsClub.Club
         private readonly Mesh[] obstacles;
         private readonly Material grassMaterial, dirtMaterial, obstacleMaterial;
         private readonly Sprite tileOutline, shadow, targetZone, redTower, blueTower;
+        private readonly Sprite bluePin, redPin, rim;
+        private readonly Mesh turnMesh;
+        private readonly Material turnMaterial;
+        private const float PortraitWidth = .87f;
+        private SpriteRenderer[] pins, borders;
+        private GameObject[] turnPointers;
         private readonly Dictionary<int, Sprite> heroSprites = new Dictionary<int, Sprite>();
         private readonly Dictionary<Vector2Int, SpriteRenderer> marks = new Dictionary<Vector2Int, SpriteRenderer>();
         private GameObject dangerZones;
@@ -60,6 +66,11 @@ namespace ESportsClub.Club
             obstacleMaterial = Resources.Load<Material>(AssetsPath + "Terrain/Props");
             var atlas = Resources.LoadAll<Sprite>("PlayerCareer/CareerUI");
             tileOutline = atlas.Single(sprite => sprite.name == "bg_gezi");
+            bluePin = atlas.Single(sprite => sprite.name == "bg_heroblue");
+            redPin = atlas.Single(sprite => sprite.name == "bg_herored");
+            rim = Resources.LoadAll<Sprite>("PlayerCareer/CareerUI2").Single(sprite => sprite.name == "kuang_yuan3");
+            turnMesh = Resources.Load<GameObject>(AssetsPath + "turn_tip").GetComponentInChildren<MeshFilter>(true).sharedMesh;
+            turnMaterial = new Material(portraitMaterial) { color = new Color(1f, .683f, 0f) };
             targetZone = Resources.LoadAll<Sprite>("PlayerCareer/CareerUI2").Single(sprite => sprite.name == "bg_16");
             shadow = Resources.Load<Sprite>(AssetsPath + "Terrain/shadow_1");
             blueTower = Resources.Load<Sprite>(AssetsPath + "Terrain/tower_blue");
@@ -173,20 +184,54 @@ namespace ESportsClub.Club
 
             heroes = new SpriteRenderer[frame.Pieces.Count];
             rings = new SpriteRenderer[heroes.Length];
+            pins = new SpriteRenderer[heroes.Length];
+            borders = new SpriteRenderer[heroes.Length];
+            turnPointers = new GameObject[heroes.Length];
             var pieces = NewObject("Original Chess Hero Portraits", content.transform, StageOrigin).transform;
             for (int index = 0; index < frame.Pieces.Count; index++)
             {
                 var piece = frame.Pieces[index];
                 heroes[index] = Billboard($"Career Chess Hero {piece.Side} {piece.Participant.Position}", pieces,
-                    Hero(piece.Participant.HeroId), Point(piece.Location, .5f), .93f, Color.white);
+                    Hero(piece.Participant.HeroId), Point(piece.Location, LegacyCareerChessFeedback.Height), PortraitWidth, Color.white);
                 heroes[index].sharedMaterial = portraitMaterial;
                 heroes[index].sortingOrder = 1;
-                rings[index] = Surface($"Career Chess Side Marker {piece.Side} {piece.Participant.Position}", pieces, targetZone,
-                    Point(piece.Location, .029f), .78f, SideColor(piece.Side, .75f));
+                AttachMarker(index, piece.Side);
+                rings[index] = Surface($"Career Chess Side Marker {piece.Side} {piece.Participant.Position}", pieces, shadow,
+                    Point(piece.Location, .029f), 1.03f, Color.white);
             }
             ResetView();
             frameAction = true;
             distance = NearDistance;
+        }
+
+        private void AttachMarker(int index, int side)
+        {
+            // The face, side pin, frame and turn pointer move as one during a walk or lunge.
+            var parent = heroes[index].transform;
+            parent.gameObject.AddComponent<UnityEngine.Rendering.SortingGroup>().sortingOrder = 1;
+            float scale = 1f / parent.localScale.x;
+            SpriteRenderer Layer(string name, Sprite sprite, float width, float offset, int order)
+            {
+                var layer = MakeSprite(name, parent, sprite, parent.position, width * scale, Color.white);
+                layer.transform.localPosition = Vector3.up * (offset * scale);
+                layer.sharedMaterial = portraitMaterial;
+                layer.sortingOrder = order;
+                return layer;
+            }
+            pins[index] = Layer("Original Chess Side Pin", side == 0 ? bluePin : redPin, .98f, -.126f, -1);
+            borders[index] = Layer("Original Chess Rim", rim, .92f, 0, 0);
+            var tip = MeshObject("Original Chess Turn Pointer", parent, turnMesh, turnMaterial, parent.position);
+            tip.transform.localPosition = new Vector3(0, .96f, 0) * scale;
+            tip.transform.localRotation = Quaternion.Euler(-90, 0, 0);
+            tip.transform.localScale = new Vector3(.56f, .56f, .2f) * scale;
+            tip.GetComponent<MeshRenderer>().sortingOrder = 2;
+            turnPointers[index] = tip;
+            tip.SetActive(false);
+        }
+
+        private void TintHero(int index, Color color)
+        {
+            heroes[index].color = borders[index].color = pins[index].color = color;
         }
 
         // Diagonal views see past the decorative border. Batch the distant, non-playable
@@ -224,7 +269,7 @@ namespace ESportsClub.Club
                 if (piece.IsAlive)
                 {
                     visiblePoints.Add(Point(piece.Location, -.25f));
-                    visiblePoints.Add(Point(piece.Location, 1.65f));
+                    visiblePoints.Add(Point(piece.Location, 2.45f));
                 }
             foreach (var tile in targets)
                 visiblePoints.Add(Point(tile, .02f));
@@ -315,18 +360,19 @@ namespace ESportsClub.Club
                 rings[index].gameObject.SetActive(visible);
                 if (!visible)
                     continue;
-                heroes[index].transform.position = Point(piece.Location, .54f);
+                turnPointers[index].SetActive(index == frame.ActiveIndex);
+                heroes[index].transform.position = Point(piece.Location, LegacyCareerChessFeedback.Height);
                 var ring = rings[index];
                 ring.transform.position = Point(piece.Location, .029f);
-                ring.color = SideColor(piece.Side, index == frame.ActiveIndex ? .94f : .58f);
+                ring.color = new Color(1, 1, 1, index == frame.ActiveIndex ? .95f : .7f);
             }
         }
 
         internal void HighlightMoves(IReadOnlyList<Vector2Int> cells, IReadOnlyList<Vector2Int> path, bool showDanger)
         {
             dangerZones.SetActive(showDanger);
-            foreach (var hero in heroes)
-                hero.color = Color.white;
+            for (int i = 0; i < heroes.Length; i++)
+                TintHero(i, Color.white);
             foreach (var mark in marks.Values)
                 mark.gameObject.SetActive(false);
             foreach (var cell in cells)
@@ -352,8 +398,8 @@ namespace ESportsClub.Club
                 if (!piece.IsAlive)
                     continue;
                 bool selectable = targets.Contains(piece.Location);
-                heroes[i].color = selectable || recipients.Contains(piece.Location) ? Color.white :
-                    new Color(.45f, .45f, .45f);
+                TintHero(i, selectable || recipients.Contains(piece.Location) ? Color.white :
+                    new Color(.45f, .45f, .45f));
                 if (selectable)
                     ShowMark(piece.Location, piece.Side == frame.ActivePiece.Side ? MoveColor : AttackColor);
             }
@@ -421,6 +467,7 @@ namespace ESportsClub.Club
             }
             if (portraitMaterial != null)
                 Object.Destroy(portraitMaterial);
+            Object.Destroy(turnMaterial);
             if (background != null)
                 Object.Destroy(background);
             if (stage != null)
@@ -447,8 +494,6 @@ namespace ESportsClub.Club
 
         private Vector3 Point(Vector2 cell, float elevation) => gridOrigin + new Vector3(cell.x, elevation, cell.y);
         private bool InBounds(Vector2Int cell) => (uint)cell.x < width && (uint)cell.y < height;
-        private static Color SideColor(int side, float alpha) => side == 0 ?
-            new Color(.12f, .84f, .99f, alpha) : new Color(1f, .19f, .36f, alpha);
         private static Mesh MeshByName(Mesh[] meshes, string name) => meshes.Single(mesh => mesh.name == name);
 
         private static GameObject MeshObject(string name, Transform parent, Mesh mesh, Material material, Vector3 position)

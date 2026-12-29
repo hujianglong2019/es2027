@@ -47,6 +47,7 @@ namespace ESportsClub.Club
             skillPanel.gameObject.SetActive(false);
             tutorial.SetAsLastSibling();
             tutorial.gameObject.SetActive(true);
+            LegacyOpeningModalBackdrop.Show(tutorial, .9f);
             tutorial.GetComponentInChildren<Button>(true).GetComponentInChildren<Text>(true).text =
                 Localize("确认", "Confirm");
             void Page(int index, string title, string body)

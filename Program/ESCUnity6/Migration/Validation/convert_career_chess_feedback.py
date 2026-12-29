@@ -149,6 +149,11 @@ def convert(assets):
         generated[path] = slide.read_bytes()
         generated[meta(path)] = norm(meta(slide).read_text(encoding="utf-8-sig"))
 
+    tip = verified("Assets/Assets/Facility/Scene/SceneResource/FBX/tip.FBX")
+    path = DEST.parent / "turn_tip.FBX"
+    generated[path] = tip.read_bytes()
+    generated[meta(path)] = norm(meta(tip).read_text(encoding="utf-8-sig"))
+
     for name in EFFECTS:
         path = DEST / (name + '.prefab')
         generated[path] = prefab(blocks, name)

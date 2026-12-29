@@ -131,8 +131,11 @@ namespace ESportsClub.Club
                 fill.fillMethod = Image.FillMethod.Horizontal;
                 fill.fillOrigin = 0;
                 healthFill[index] = fill;
-                healthLabels[index] = Label($"Career Chess Health Value {index}", health, font, "", 13,
+                healthLabels[index] = Label($"Career Chess Health Value {index}", health, font, "", 15,
                     new Vector2(-.18f, .92f), new Vector2(1.18f, 2.30f));
+                var outline = healthLabels[index].gameObject.AddComponent<Outline>();
+                outline.effectColor = new Color(0, 0, 0, .96f);
+                outline.effectDistance = new Vector2(1.1f, -1.1f);
                 speedMarkers[index].Find("attack").gameObject.SetActive(false);
             }
             towerMarker = Object.Instantiate(actionTemplate, progress, false);

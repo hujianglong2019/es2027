@@ -11,7 +11,7 @@ namespace ESportsClub.Club
     internal sealed class LegacyCareerChessFeedback
     {
         private const string Path = "PlayerCareer/Chess/Feedback/";
-        private const float Height = .54f;
+        internal const float Height = 1.12f;
         private readonly Transform root;
         private readonly AudioSource sound;
         private readonly Func<Vector2, float, Vector3> point;
