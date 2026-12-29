@@ -1,4 +1,11 @@
 # 12 月 30 日 Win64 阶段试玩
+## 06:15 版
+
+[直接启动](../Program/ESCUnity6/Builds/Preview-20261230-0615/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261230-0615/ESportsClub-Preview-20261230-0615-Win64.zip) · [验收证据](unity6-dec30-0615.sha256)
+
+- 代码 `cdf928b`，输入 `3e331a1cf753d45d`。经理主页可[暂停日历](unity6-manager-calendar-advance.md)，两项目正式开赛前恢复[双方首发加载页](unity6-manager-match-loading.md)，选手生涯修正技能选中标记、熟练度颜色和战棋剪影。经理禁选详情版式稍后修订。
+- 同源隔离 Win64 36 段通过，1,220 次指针操作、358 张图。B6、F2 共 15 段，日历暂停 8 段，比赛加载 8 段，首章授权 1 段与选手生涯禁选 4 段。编辑器 ManagerPause、FpsPresentation、CareerLive、PDraftMode、ChessView、TitleCards 通过。Main、Release、Visual 三份输入一致。
+- 常规包 ZIP 干净解压 149 个文件比对通过，SHA-256 为 `c5cd90cfc5ace83938d786edbc79cb41caee6e8846ad450d8484d16cd4517ea8`。同一隔离目录先跑过经理开档，首次 ChapterGrant 因要求无经理档退出，原测试目录另存，换空目录后通过。证据保留 Setup 诊断，不计作通过。仍需最终同版完整回归、普通产品目录实机和听音。
 ## 05:30 版
 
 [直接启动](../Program/ESCUnity6/Builds/Preview-20261230-0530/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261230-0530/ESportsClub-Preview-20261230-0530-Win64.zip) · [验收证据](unity6-dec30-0530.sha256)
