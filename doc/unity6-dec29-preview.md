@@ -1,4 +1,12 @@
 # 12 月 29 日 Win64 阶段试玩
+## 22:54 版
+
+[直接启动](../Program/ESCUnity6/Builds/Preview-20261229-2254/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261229-2254/ESportsClub-Preview-20261229-2254-Win64.zip) · [验收证据](unity6-dec29-2254.sha256)
+
+- 源码 `3f3936c`，输入 `dca3e55e8a60763c`。五份清单各 4198 项一致。压缩包 148,058,303 字节，干净解压后逐项核对 149 个文件。SHA-256 为 `b0caab412d619701f882f0b9d6d1de4f47de98fffc76767161bd7aab9281d2b7`。
+- 修正[第一场训练赛和 4 月 9 日到 10 日日程](unity6-career-first-scrim.md)，更新战棋与 BP 提示，恢复[经理历史赛果和回放](unity6-match-archive.md)、[日历交锋行](unity6-calendar-meeting.md)和[FPS 暂停预约](unity6-fps-match-day.md)。
+- 同源隔离 Win64 通过 B6、F2 共 15 次启动、592 次点击、72 张图。覆盖经理初建和读回、赞助与人员、FPS 回放 Train V3 40-36 和 Mirage V4 16-13、故事读回与采访、工资与直播、LG 败局、重试、胜局回退和新建生涯重进。
+- 常规产品包未操作用户档。隔离测试不能证明用户设备的实际听感、所有交互和任意历史档兼容。未打试玩标签。
 ## 21:53 版
 
 [直接启动](../Program/ESCUnity6/Builds/Preview-20261229-2153/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261229-2153/ESportsClub-Preview-20261229-2153-Win64.zip) · [验收证据](unity6-dec29-2153.sha256)

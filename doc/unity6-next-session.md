@@ -1,5 +1,6 @@
 # ES2027 Unity 6 后续验收交接
 2026-12-29 更新　[阶段预览包与同源 Win64 实点记录](unity6-dec29-preview.md) · [验收清单](unity6-offline-checklist.md)。
+- [22:54 阶段包](unity6-dec29-preview.md) 源码 3f3936c。B6、F2 同源隔离 15 次启动、592 次点击、72 张图。五份清单与 ZIP 解压文件已核。
 - [历史比赛](unity6-match-archive.md)接回原版列表与详情框，MOBA 与 FPS 从日历进入，简英两档回放和只读返回通过。
 - 21:53 [阶段包](unity6-dec29-preview.md)与[战队资料](unity6-manager-roster.md)已过同源隔离测试。其后已调整[4 月 9 日日程和自定义 BP](unity6-career-first-scrim.md)，该包未包含。
 - [开局邀请、首夜和建队](unity6-chapter-opening.md) 已过 12 组 Win64，晚于 20:31 预览。
