@@ -1,4 +1,11 @@
 # 12 月 29 日 Win64 阶段试玩
+## 15:55 版
+
+[直接启动](../Program/ESCUnity6/Builds/Preview-20261229-1555/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261229-1555/ESportsClub-Preview-20261229-1555-Win64.zip) · [验收证据](unity6-dec29-1555.sha256)
+
+- 源码 `9d34f60`，正式目录、隔离验收和赛季项目输入均为 `6974297904267b9e`。ZIP 142,925,068 字节，SHA-256 `845af80f0f6c3f8caf6526057812d7f64964e7b07b31b3b38fbdfa318f03ec37`。解压后核对 149 个文件。
+- 先从主界面杯赛或世界赛看签位，再进 MOBA 系列赛试局间换人。已补回原版分组、淘汰赛树、商业和转会页签的点击范围，修复世界赛邀请信打开小窗、英文赛前标题截断等问题。[赛事验收](unity6-cup-schedule.md)。
+- 同源隔离版从 BO3 第二局换上 land1n，核对上单转入替补、非本位扣减 10%、赢球奖金从 0 到 415、两局首发互相独立。中英 720p 和 1080p 各一次，共 98 次实点、66 张图。完整赛季、后续交锋表现、正常目录桌面测试和声音听验分开记录。本包未打试玩标签。
 ## 14:46 版
 
 [直接启动](../Program/ESCUnity6/Builds/Preview-20261229-1446/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261229-1446/ESportsClub-Preview-20261229-1446-Win64.zip) · [实机记录](unity6-team-building.md) · [证据清单](unity6-dec29-1446.sha256)
