@@ -2177,3 +2177,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L096　存档地区与联赛名（12 月 30 日）
 
 原版简中卡片直接显示 Zhejiang . CHN。沿用已校对的地区表，简中显示“中国 · 浙江”，英文显示 CHN · Zhejiang。旧档中未知的联赛、资金显示“—”，避免显示错误的零或开局值。英文 China Challenger League MOBA 在初版换成两行且偏低，已对齐队徽并适配一行，[双项目两档实测](unity6-manager-save-card.md)。
+
+## L097　生涯删除确认（12 月 30 日）
+
+原版英文把反斜杠连同引号一起显示，还会把玩家名字转成全大写。改成“确定删除第 2 个存档（River · 2017/04/08）吗？”和“Delete save 2 (River · 2017/04/08)?”。保留昵称原样，日期用年、月、日，后两段顺序与卡片固定的 MM/dd 一致。存档修改时间遵循游戏设置。确认与返回均用生涯字幕按钮，[原版及桌面记录](unity6-story-save-prompts.md)。
