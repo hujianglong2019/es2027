@@ -165,15 +165,26 @@ def convert(text, subtree=None, omit=()):
 CUP_MAIL = ("Content_CupOfiicialStart", "Content_CupSecretaryStart", "Content_CupOfiicialEnd", "Content_CupSignUp")
 
 
-def cup_mail(source, index, destination):
+def email_content(source, index):
     # UIEmailContent instantiates Email_Content, whose live children differ from the loose prefabs.
     row = index["Email_Content.prefab"]
     path = source / "Resources" / (row["legacy_resources_key"] + ".prefab")
     data = path.read_bytes()
     if sha256(data).hexdigest() != row["sha256"].lower():
         raise ValueError("Unexpected original revision of Email_Content")
-    text = data.decode("utf-8-sig").replace("\r\n", "\n")
+    return data.decode("utf-8-sig").replace("\r\n", "\n")
+
+
+def cup_mail(source, index, destination):
+    text = email_content(source, index)
     return {destination / "SponsorMail" / (name + ".prefab"): convert(text, name) for name in CUP_MAIL}
+
+
+def research_mail(source, index, destination):
+    text = email_content(source, index)
+    return {destination / ("mail_content_research_" + game + ".prefab"):
+            convert(text, "Content_PlayerResearchFinished" + suffix)
+            for game, suffix in (("moba", ""), ("fps", "FPS"))}
 
 
 def main():
@@ -192,12 +203,14 @@ def main():
     group.add_argument("--moba-score", action="store_true", help="Extract the original MOBA score and MVP board")
     group.add_argument("--moba-battle-stars", action="store_true", help="Extract the original battle rating strip")
     group.add_argument("--cup-mail", action="store_true", help="Only extract original cup mail screens")
+    group.add_argument("--research-mail", action="store_true", help="Extract both skill and map research result letters")
     args = parser.parse_args()
     app = Path(__file__).resolve().parents[2]
     dest = app / ("Assets/Resources/PlayerCareer/Practice" if args.career_prematch else "Assets/Resources/UI/Club")
     with (app / "Migration/ArtAssetIndex.csv").open(encoding="utf-8-sig", newline="") as fp:
         index = {row["file_name"]: row for row in csv.DictReader(fp) if row["kind"] == "prefab"}
-    converted = cup_mail(args.assets, index, dest) if args.cup_mail else {}
+    converted = (cup_mail(args.assets, index, dest) if args.cup_mail else
+                 research_mail(args.assets, index, dest) if args.research_mail else {})
     panels = ({"UICareerPreMatch": "pre_match", "UICareerPlayerSelect": "player_select"} if args.career_prematch else
               {"UIMemberHeroPool": "moba_pool_header"} if args.hero_pool else
               {"UICalendar": "calendar_meeting"} if args.calendar_meeting else
@@ -205,7 +218,7 @@ def main():
               {"UICompetitionDetail": "league_competition"} if args.league else
               {"UIMobaSimBattle": "moba_battle_overall"} if args.moba_battle_stars else
               {"UIMobaGameEndResult": "moba_scoreboard"} if args.moba_score else
-              {"UICup": "cup_schedule"} if args.cup_schedule else {} if args.cup_mail else {"UITransfers": ""} if args.markets
+              {"UICup": "cup_schedule"} if args.cup_schedule else {} if converted else {"UITransfers": ""} if args.markets
               else NEGOTIATION if args.negotiation else PANELS)
     for name, target in panels.items():
         row = index[name + ".prefab"]
