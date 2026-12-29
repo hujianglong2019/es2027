@@ -79,7 +79,13 @@ namespace ESportsClub.Club
                         focusedMember = plan.MemberIds[slot];
                         SwitchPage(Page.Relations);
                     });
-                    Place(face, 16 + 66 * j, 36, 52, 66);
+                    Place(face, 20 + 79 * j, 36, 52, 66);
+                    var name = Copy(face, "nickname");
+                    Place(name.transform, -12, 67, 76, 31);
+                    name.alignment = TextAnchor.MiddleCenter;
+                    name.resizeTextMinSize = 11;
+                    name.resizeTextMaxSize = 18;
+                    name.resizeTextForBestFit = true;
                 }
             }
         }

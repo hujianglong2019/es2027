@@ -48,10 +48,10 @@ namespace ESportsClub.Club
             this.font = font;
             this.changed = changed;
             root = Rect("Team Relations", parent, Vector2.zero, Vector2.one);
-            root.gameObject.AddComponent<Image>().color = new Color(0.025f, 0.04f, 0.07f, 0.89f);
+            root.gameObject.AddComponent<Image>().color = Color.clear;
             LegacyOpeningHomeView.FitPageBackdrop(root.GetComponent<Image>());
             panel = LoadPanel("team_relations", root, "UITeamRelation", font);
-            tabs = Shell(panel, font, "队内关系", "Team Relations Heading", "Close Team Relations", close);
+            tabs = Shell(panel, font, "团队建设", "Team Relations Heading", "Close Team Relations", close);
             relationsTab = Wire(tabs.Find("1 (0)"), "Show Team Relations", () => SwitchPage(Page.Relations));
             Wire(tabs.Find("1 (1)"), "Show Team Activities", () => SwitchPage(Page.Arrange));
             activeTab = Wire(tabs.Find("1 (2)"), "Show Active Team Activities", () => SwitchPage(Page.Active));
@@ -98,13 +98,15 @@ namespace ESportsClub.Club
                 TextAnchor.MiddleCenter);
             relationStatus = Label("Selected Relation Status", relationshipPanel, font, "", 18, Vector2.zero, Vector2.one,
                 TextAnchor.MiddleLeft);
-            Place(relationStatus.transform, 14, 34, 710, 50);
+            Place(relationStatus.transform, 12, 34, 214, 50);
+            relationStatus.resizeTextForBestFit = true;
+            relationStatus.resizeTextMinSize = 12;
+            relationStatus.resizeTextMaxSize = 17;
             findTeammate = AddButton("Find Relation Teammate", relationshipPanel, font, "", Vector2.zero, Vector2.one, OpenSquadSearch);
             Place(findTeammate.transform, 469, 2, 249, 30);
             graph = relationshipPanel.Find("Scroll View").GetComponent<ScrollRect>();
             BuildGraph();
-            if (openSalary != null)
-                concerns = new LegacyOpeningSalaryEmotionView(relationshipPanel, font, openSalary, openLineup, RefreshRelations);
+            concerns = new LegacyOpeningSalaryEmotionView(relationshipPanel, font, openSalary, openLineup, RefreshRelations);
 
             planner = new LegacyOpeningTeamBuildingView(root, font, () =>
             {
@@ -182,6 +184,7 @@ namespace ESportsClub.Club
             }
             planner.Hide();
             date.text = FormatDate(day);
+            Copy(tabs.parent, "Title/Team Relations Heading").text = Localize("团队建设", "Team building");
             Copy(tabs, "Show Team Relations/Text").text = Localize("选手关系", "Relationships");
             Copy(tabs, "Show Team Activities/Text").text = Localize("安排团建", "Plan activity");
             int count = model.ActivePlans.Count;
@@ -195,7 +198,7 @@ namespace ESportsClub.Club
         private void RefreshRelations()
         {
             var focused = roster.FirstOrDefault(member => member.Id == focusedMember) ?? roster.FirstOrDefault();
-            Copy(relationsPage.Find("Member"), "Relationship Roster Heading").text = Localize("阵容", "Squad");
+            Copy(relationsPage.Find("Member"), "Relationship Roster Heading").text = Localize("选手", "Players");
             memberScroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 119 * roster.Length);
             for (int i = 0; i < rosterRows.Length; i++)
             {
@@ -243,14 +246,17 @@ namespace ESportsClub.Club
             Place(matchMood.transform, 190, 1, claim > 0 ? 270 : 524, 34);
             string morale = LegacyOpeningTeamRelations.MoraleName(model.GetMoraleState(focusedMember));
             string emotion = LegacyOpeningTeamRelations.MoodName(model.GetEmotion(focusedMember));
-            string concern = model.HasDiscontent(focusedMember) ? "\n" + model.RenewalConcernSummary(focusedMember) : "";
+            string concern = model.RenewalConcernSummary(focusedMember);
+            string detail = string.IsNullOrEmpty(concern) ? Localize($"情绪 {emotion}", $"Mood {emotion}")
+                : concern.Replace(" / ", "\n");
             string busy = model.IsBusy(focusedMember) ? Localize("  ·  团建中", "  ·  At an event") : "";
-            relationStatus.text = English ? FormattableString.Invariant(
-                $"Morale {morale} ({model.GetMorale(focusedMember):0.##})  ·  Mood {emotion}{busy}{concern}") :
-                FormattableString.Invariant(
-                $"士气 {morale}（{model.GetMorale(focusedMember):0.##}）  ·  情绪 {emotion}{busy}{concern}");
+            relationStatus.text = English
+                ? FormattableString.Invariant($"Morale {morale} ({model.GetMorale(focusedMember):0.##}){busy}\n{detail}")
+                : FormattableString.Invariant($"士气 {morale}（{model.GetMorale(focusedMember):0.##}）{busy}\n{detail}");
+            float height = Mathf.Clamp(relationStatus.preferredHeight + 4, 50, 145);
+            Place(relationStatus.transform, 12, 34, 214, height);
             float reserved = concerns?.Show(model, focusedMember) ?? 0;
-            ShowGraph(reserved);
+            ShowGraph(Mathf.Max(reserved, (height - 50) / 620));
         }
 
         internal void RefreshConcerns()

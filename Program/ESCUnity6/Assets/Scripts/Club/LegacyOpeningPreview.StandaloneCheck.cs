@@ -949,7 +949,7 @@ namespace ESportsClub.Club
                 phase is "FreeNoon" or "FreeEvening" or "PhoneVisit" or "MentorVisit" or "MentorTrain" or
                     "DormNap" or "DormPC" or "DormForum" or "Restaurant" or "BookVisit" or
                     "QuizStart" or "QuizResume" or "CityVote" or "BarVisit" or "BallotEligible" or "BallotLoss" or "WorldEntry" or "SponsorSign" or "FpsCupDecider" or "RoomReserve" or "ClubHistory" or "CupClaims" or "PlayerMarket" or "FpsMarket" or "PlayerTerms" or "FpsTerms" or "PlayerRenew" or "FpsRenew" or "ChessFX" or
-                    "ClubCamp" or "CampRepeat" or "ClubTrade" or "ClubDecline")
+                    "ClubCamp" or "CampRepeat" or "ClubTrade" or "ClubDecline" or "MobaTeam" or "FpsTeam")
                 PlayerPrefs.SetInt(LegacyTitleGameSettings.LanguageKey, Environment.GetCommandLineArgs().Contains("-checkEnglish") ? 1 : 0);
 
             string Snapshot(string page)
@@ -1193,6 +1193,7 @@ namespace ESportsClub.Club
             var run = phase == "CupClaims" ? InspectCupClaims(Press, ButtonFor, Snapshot, Require)
                 : phase == "ChessFX" ? InspectChessFeedback(Press, ButtonFor, Snapshot, Require)
                 : phase is "ClubCamp" or "CampRepeat" or "ClubTrade" or "ClubDecline" ? InspectCommunication(phase, Press, ButtonFor, Snapshot, Require)
+                : phase is "MobaTeam" or "FpsTeam" ? InspectTeamBuilding(phase, Press, ButtonFor, Snapshot, Require)
                 : phase is "PlayerMarket" or "FpsMarket" or "PlayerTerms" or "FpsTerms" or "PlayerRenew" or "FpsRenew" ? InspectTransferMarket(phase, Press, ButtonFor, Snapshot, Require)
                 : phase == "ClubHistory" ? InspectClubHistory(Press, ButtonFor, Snapshot, Require)
                 : phase == "RoomReserve" ? InspectReserveRoom(Press, ButtonFor, Snapshot, Require)

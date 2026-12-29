@@ -80,6 +80,10 @@ namespace ESportsClub.Club
                     portrait.localScale = Vector3.one * .61f;
                     portrait.anchoredPosition = new Vector2(0, 9);
                 }
+                var backing = head.Find("Image (1)");
+                backing.SetAsFirstSibling();
+                backing.localScale = Vector3.one * .89f;
+                backing.gameObject.SetActive(true);
                 var nickname = Copy(head, "nickname");
                 Place(nickname.transform, -5, -3, 210, 36);
                 nickname.fontSize = nickname.resizeTextMaxSize = 30;
@@ -103,7 +107,7 @@ namespace ESportsClub.Club
         private void ShowGraph(float reserved)
         {
             float height = 533 - 620 * reserved;
-            Place(graph.transform, 0, 84, 736, height);
+            Place(graph.transform, 0, 84 + 620 * reserved, 736, height);
             var offsets = new Vector2[roster.Length];
             Vector2 min = Vector2.zero, max = Vector2.zero;
             int others = 0;
@@ -118,7 +122,8 @@ namespace ESportsClub.Club
                 var head = node.Find("Head");
                 LegacyOpeningTeamBuildingView.ShowPortrait(head.Find("Image"), member);
                 Copy(head, "nickname").text = Name(member);
-                head.Find("Image (1)").gameObject.SetActive(center);
+                head.Find("Image (1)").GetComponent<Image>().color = center
+                    ? new Color(.12f, .28f, .33f, .88f) : new Color(.11f, .12f, .18f, .76f);
                 UpdateStars(head.Find("overall"), member);
                 node.GetComponent<Button>().interactable = !center;
                 if (center)

@@ -45,7 +45,7 @@ namespace ESportsClub.Club
             }
         }
 
-        private readonly RectTransform root, items;
+        private readonly RectTransform root, items, foldArrow;
         private readonly Text headerStatus;
         private readonly Image headerIcon;
         private readonly EventRow salary, lineup;
@@ -55,16 +55,16 @@ namespace ESportsClub.Club
             Action refresh)
         {
             root = (RectTransform)LegacyOpeningCareerMenu.Instantiate("UI/Club/salary_emotion", parent, "Original Salary Emotion", font).transform;
-            root.anchorMin = root.anchorMax = new Vector2(0.5f, 0f);
-            root.pivot = new Vector2(0.5f, 0f);
-            root.anchoredPosition = new Vector2(0, 12);
+            root.anchorMin = root.anchorMax = root.pivot = Vector2.one;
+            root.anchoredPosition = new Vector2(-6, -40);
+            foldArrow = (RectTransform)root.Find("Button/Image (1)");
             items = (RectTransform)root.Find("Items");
             // UITeamRelation.ResetEmotion clones the original item before binding each event.
             var row = (RectTransform)items.Find("EmotionItem");
             var other = UnityEngine.Object.Instantiate(row, items, false);
             other.name = "Lineup Emotion Item";
-            salary = new EventRow(row, "Discuss Player Salary Again", () => openSalary(current));
-            lineup = new EventRow(other, "Discuss Player Lineup Again", () => openLineup(current));
+            salary = new EventRow(row, "Discuss Player Salary Again", () => openSalary?.Invoke(current));
+            lineup = new EventRow(other, "Discuss Player Lineup Again", () => openLineup?.Invoke(current));
             var title = root.Find("Button/Title");
             headerStatus = title.Find("Text").GetComponent<Text>();
             headerIcon = title.Find("Image").GetComponent<Image>();
@@ -80,15 +80,17 @@ namespace ESportsClub.Club
 
         internal float Show(LegacyOpeningTeamRelations model, int member)
         {
+            root.gameObject.SetActive(member != 0);
+            if (member == 0)
+            {
+                current = 0;
+                return 0;
+            }
             var pay = model.SalaryConcernOn(member);
             var squad = model.LineupConcernOn(member);
-            bool hasSquad = !string.IsNullOrEmpty(squad.Caption);
-            if (current != member || !root.gameObject.activeSelf)
-                items.gameObject.SetActive(true);
+            if (current != member) items.gameObject.SetActive(true);
             current = member;
-            root.gameObject.SetActive(pay.Active || hasSquad);
-            if (!root.gameObject.activeSelf)
-                return 0;
+            foldArrow.localEulerAngles = new Vector3(0, 0, items.gameObject.activeSelf ? -90 : 0);
             // UITeamRelation shows the overall mood in the header, the state of each event below.
             // The prefab's placeholder is face_10 (angry), even when the player is calm.
             var state = model.GetPlayerCardEmotion(member);
@@ -117,7 +119,8 @@ namespace ESportsClub.Club
             float scale = Mathf.Clamp(Mathf.Min(viewport.width / 520, viewport.height / 465,
                 viewport.height * 0.34f / height), 0.1f, 1);
             root.localScale = new Vector3(scale, scale, 1);
-            return Mathf.Min(0.39f, (height * scale + 16) / Mathf.Max(1, viewport.height));
+            // The top 40 units of the graph's header are already allocated to the mood strip.
+            return Mathf.Min(0.39f, Mathf.Max(0, height * scale - 40) / Mathf.Max(1, viewport.height));
         }
     }
 }

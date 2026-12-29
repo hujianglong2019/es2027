@@ -106,7 +106,7 @@ namespace ESportsClub.Club
         internal bool BlurFacility => (fpsPregame != null && fpsPregame.activeInHierarchy) || fpsResult != null ||
             (pregame != null && pregame.gameObject.activeInHierarchy) || ResearchOpen || training?.IsOpen == true || facility?.IsOpen == true || business?.IsOpen == true || leagueBusiness?.IsOpen == true ||
             publicityView?.IsOpen == true || endorsementView?.IsOpen == true || recruitment?.IsOpen == true ||
-            scouting?.IsOpen == true || contractMarketView?.IsOpen == true || communication?.IsOpen == true ||
+            scouting?.IsOpen == true || contractMarketView?.IsOpen == true || SocialPanelOpen ||
             (mailbox != null && mailbox.gameObject.activeInHierarchy);
         internal bool DraftAtHome => draftBoard != null && !draftBoard.gameObject.activeSelf;
         private bool DraftOpen => draftBoard != null && draftBoard.gameObject.activeSelf;

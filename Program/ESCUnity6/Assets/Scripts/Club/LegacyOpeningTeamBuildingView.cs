@@ -255,12 +255,12 @@ namespace ESportsClub.Club
                 summary.text = string.Empty;
                 return;
             }
-            string names = string.Join(" , ", selected.Select(id => Name(roster.First(member => member.Id == id))));
+            string names = string.Join(Localize("、", ", "), selected.Select(id => Name(roster.First(member => member.Id == id))));
             summary.text = activity.Type switch
             {
                 ActivityType.Emotion when selected.Count > 1 => Localize($"改善{Name(roster.First(member => member.Id == selected[1]))}的情绪", $"Improve the mood of {Name(roster.First(member => member.Id == selected[1]))}"),
                 ActivityType.Morale => Localize($"提升{names}的士气", $"Boost morale for {names}"),
-                ActivityType.Normal when selected.Count > 1 => Localize($"改善{names}之间的关系.", $"Improve relationships among {names}."),
+                ActivityType.Normal when selected.Count > 1 => Localize($"改善{names}之间的关系。", $"Improve relationships among {names}."),
                 _ => string.Empty
             };
         }
