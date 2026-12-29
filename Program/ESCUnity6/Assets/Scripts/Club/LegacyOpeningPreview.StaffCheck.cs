@@ -12,6 +12,18 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningPreview
     {
+        private static void CheckStaffHeadings(Transform content, Action<bool, string> require)
+        {
+            foreach (Transform section in content)
+            {
+                var title = section.Find("Title");
+                if (title == null || !title.gameObject.activeInHierarchy || !title.TryGetComponent<Text>(out var label))
+                    continue;
+                require(label.text.Length > 0 && label.cachedTextGenerator.characterCountVisible >= label.text.Length,
+                    "Missing staff profile heading in " + section.name);
+            }
+        }
+
         private static void CheckVisibleCharge(Button confirm, long amount, Action<bool, string> require)
         {
             var panel = confirm.transform.parent;
@@ -71,6 +83,7 @@ namespace ESportsClub.Club
                 ClickStandalone(inspect);
                 foreach (var step in Capture("Candidate" + i)) yield return step;
                 var head = home.GetComponentsInChildren<Transform>().Single(t => t.name == "Original Staff Profile Header");
+                CheckStaffHeadings(head.parent, require);
                 require(head.Find("name/name").GetComponent<Text>().text == model.Candidate(pool[i]).Name &&
                     button("Submit Staff Contract") == null && button("Edit Profile Staff") == null &&
                     button("Open Staff Renewal Offer") == null && button("Open Staff Dismissal Expense") == null &&
@@ -275,6 +288,7 @@ namespace ESportsClub.Club
                 var detail = home.GetComponentsInChildren<LegacyOpeningStaffDetail>().Single();
                 var scroll = detail.GetComponentsInChildren<ScrollRect>().First();
                 var content = scroll.content;
+                CheckStaffHeadings(content, require);
                 var header = content.Find("Original Staff Profile Header");
                 var summary = content.Find("Original Staff Contract Summary/contractSelf");
                 var terms = model.TermsFor(edited[index].StaffId, day).Value;

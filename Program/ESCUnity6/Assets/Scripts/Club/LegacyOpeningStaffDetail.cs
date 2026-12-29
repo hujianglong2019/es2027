@@ -143,6 +143,13 @@ namespace ESportsClub.Club
             }
             else
                 observerArea.Show(staff.ScoutingAreas);
+            // The original 30-pixel header can be shorter than a single localized line at native scale.
+            foreach (Transform section in view.scroll.content)
+            {
+                var title = section.Find("Title");
+                if (title != null && title.TryGetComponent<Text>(out var label))
+                    LegacyOpeningExpenseDialog.FitLine(label, 14, 22);
+            }
             LegacyRosterPanelLayout.Arrange(view.scroll.content, sectionGap);
         }
 
