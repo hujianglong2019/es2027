@@ -59,7 +59,6 @@ namespace ESportsClub.Club
         private readonly Image talentIcon;
         private LegacyCareerChessTalentUse lastTalent;
         private LegacyCareerChessAttack lastAttack;
-        private LegacyCareerChessPiece displayedPiece;
         private readonly Text teams, turn, lastAction, targetHint;
         private readonly LegacyCareerChessStage stage;
         private readonly LegacyCareerChessPopText popText;
@@ -174,10 +173,14 @@ namespace ESportsClub.Club
             HideNode(move.transform, "Red", "Text_SP", "Lock");
             HideNode(attack.transform, "Red", "Text_SP", "Text_None", "Mark", "Lock");
             save = AddButton("Save Player Career Chess Progress", root, font, "保存并返回",
-                new Vector2(.035f, .05f), new Vector2(.23f, .113f), () => onSave?.Invoke());
+                new Vector2(.025f, .696f), new Vector2(.15f, .752f), () => onSave?.Invoke());
             save.gameObject.SetActive(false);
-            retreat = AddButton("Player Career Chess Retreat", root, font, "撤退",
-                new Vector2(.76f, .05f), new Vector2(.94f, .113f), Retreat);
+            actorCard = new ParticipantCard(this, font, false);
+            targetCard = new ParticipantCard(this, font, true);
+            retreat = LoadCommand("retreat", "Player Career Chess Retreat", font, Retreat);
+            Place(retreat.transform, .624f, .015f, .719f, .08f);
+            Place(retreat.transform.Find("Image"), .04f, .2f, .29f, .8f);
+            Place(retreat.transform.Find("Text"), .3f, 0, 1, 1);
             retreatCaption = retreat.GetComponentInChildren<Text>(true);
             exitMove = AddButton("Player Career Chess Exit Move", root, font, "",
                 new Vector2(.025f, .824f), new Vector2(.20f, .875f), MoveToSafety);
@@ -185,9 +188,21 @@ namespace ESportsClub.Club
             dangerHint = PanelText("Player Career Chess Danger Hint",
                 new Vector2(.211f, .802f), new Vector2(.819f, .881f));
             retreatHint = PanelText("Player Career Chess Retreat Hint",
-                new Vector2(.735f, .12f), new Vector2(.975f, .211f));
-            detail = PanelText("Player Career Chess Detail",
-                new Vector2(.012f, .12f), new Vector2(.225f, .322f));
+                new Vector2(.612f, .094f), new Vector2(.726f, .147f));
+            skillPanel = (RectTransform)LegacyOpeningCareerMenu.Instantiate("PlayerCareer/Chess/skill_window",
+                root, "Original Chess Skill", font).transform;
+            skillPanel.anchorMin = skillPanel.anchorMax = skillPanel.pivot = new Vector2(.5f, 0);
+            skillPanel.anchoredPosition = new Vector2(0, 270);
+            skillPanel.GetComponent<VerticalLayoutGroup>().enabled = false;
+            foreach (var fit in skillPanel.GetComponentsInChildren<ContentSizeFitter>(true))
+                fit.enabled = false;
+            foreach (var graphic in skillPanel.GetComponentsInChildren<Graphic>(true))
+                graphic.raycastTarget = false;
+            skillTitle = skillPanel.Find("ContentName/Name").GetComponent<Text>();
+            detail = skillPanel.Find("ContentDesc/Desc").GetComponent<Text>();
+            effectTitle = skillPanel.Find("ContentEffectName/Name").GetComponent<Text>();
+            effectDetail = skillPanel.Find("ContentEffectDesc/Desc").GetComponent<Text>();
+            skillPanel.gameObject.SetActive(false);
             BindHint(attack, () => ShowSkillHint(Selection.Attack));
             BindHint(talent, () => ShowSkillHint(Selection.Talent));
             BindHint(wait, () => ShowActionHint(Localize("待机：结束当前棋子的行动。", "Wait to end this unit's turn.")));
@@ -204,10 +219,13 @@ namespace ESportsClub.Club
             targetHint = Label("Player Career Chess Target Hint", turnBadge, font, "", 21,
                 lastAction.rectTransform.anchorMin, lastAction.rectTransform.anchorMax);
             targetHint.color = new Color32(255, 225, 123, 255);
-            rotateView = AddButton("Player Career Chess Rotate", root, font, "",
-                new Vector2(.83f, .762f), new Vector2(.9f, .813f), () => AdjustView(-90f, 0, null));
+            rotateView = LoadCommand("change_view", "Player Career Chess Rotate", font, () => AdjustView(-90f, 0, null));
+            Place(rotateView.transform, .029f, .887f, .077f, .927f);
+            Place(rotateView.transform.Find("icon"), .32f, .19f, .68f, .81f);
+            rotateView.transform.Find("Text").gameObject.SetActive(false);
+            BindHint(rotateView, () => ShowActionHint(cameraHint.text, Localize("转动 90°", "Rotate 90°")));
             resetView = AddButton("Player Career Chess Reset View", root, font, "",
-                new Vector2(.905f, .762f), new Vector2(.975f, .813f), ResetView);
+                new Vector2(.83f, .824f), new Vector2(.931f, .875f), ResetView);
             cameraHint = PanelText("Player Career Chess Camera Hint",
                 new Vector2(.83f, .697f), new Vector2(.975f, .755f));
             cameraHint.resizeTextMinSize = 10;
@@ -275,7 +293,7 @@ namespace ESportsClub.Club
             var enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
             var exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
             enter.callback.AddListener(_ => show());
-            exit.callback.AddListener(_ => ShowDetail(frame?.ActivePiece));
+            exit.callback.AddListener(_ => skillPanel.gameObject.SetActive(false));
             trigger.triggers.Add(enter);
             trigger.triggers.Add(exit);
         }
@@ -285,32 +303,24 @@ namespace ESportsClub.Club
             var active = frame?.ActivePiece;
             if (active?.Participant.IsManual != true || board.IsComplete || !board.CanFight)
                 return;
-            string text;
-            if (skill == Selection.Talent)
+            if (skill == Selection.Attack)
             {
-                int cost = board.ActiveTalentCost;
-                string scope = TalentScope(board.ActiveTalentTarget);
-                text = $"{talentName.text}\n{scope}\n{ReachText(board.ActiveTalentRange, board.ActiveTalentArea)}\n" +
-                    Localize($"精神消耗 {cost} · 当前 {Mathf.FloorToInt(active.Spirit)}",
-                        $"Spirit cost {cost} · Available {Mathf.FloorToInt(active.Spirit)}");
-                foreach (var effect in board.PreviewTalentEffects(frame.ActiveIndex, board.ActiveTalentId))
-                    text += "\n" + MemberPool.EffectLine(effect);
-                if (active.Spirit < cost)
-                    text += Localize("\n精神不足", "\nNot enough spirit");
+                var info = AttackHint(active.Participant.Combat);
+                ShowActionHint(info.Description, info.Title, info.Effect, info.Notes);
+                return;
             }
-            else
-                text = AttackText(active.Participant.Combat);
-            ShowActionHint(text, skill == Selection.Talent);
-        }
-
-        private void ShowActionHint(string text, bool talentHint = false)
-        {
-            displayedPiece = null;
-            var panel = (RectTransform)detail.transform.parent;
-            panel.anchorMax = talentHint ? new Vector2(.31f, .56f) : new Vector2(.225f, .322f);
-            panel.anchoredPosition = Vector2.zero;
-            panel.gameObject.SetActive(true);
-            detail.text = text;
+            int cost = board.ActiveTalentCost;
+            string scope = TalentScope(board.ActiveTalentTarget);
+            if (board.ActiveTalentRange != 0 || board.ActiveTalentArea != 0)
+                scope += "\n" + ReachText(board.ActiveTalentRange, board.ActiveTalentArea);
+            string text = scope + "\n" +
+                Localize($"精神消耗 {cost} · 当前 {Mathf.FloorToInt(active.Spirit)}",
+                    $"Spirit cost {cost} · Available {Mathf.FloorToInt(active.Spirit)}");
+            if (active.Spirit < cost)
+                text += Localize("\n精神不足", "\nNot enough spirit");
+            var notes = string.Join("\n", board.PreviewTalentEffects(frame.ActiveIndex, board.ActiveTalentId)
+                .Select(effect => MemberPool.EffectLine(effect)));
+            ShowActionHint(text, talentName.text, notes.Length == 0 ? null : Localize("技能效果", "Effects"), notes);
         }
 
         internal static string TalentScope(TalentTarget? target) => target switch
@@ -326,22 +336,32 @@ namespace ESportsClub.Club
 
         internal static string AttackText(LegacyCareerChessCombatStats combat)
         {
+            var hint = AttackHint(combat);
+            return string.Join("\n", new[] { hint.Title, hint.Description, hint.Effect, hint.Notes }
+                .Where(line => !string.IsNullOrEmpty(line)));
+        }
+
+        private static (string Title, string Description, string Effect, string Notes) AttackHint(
+            LegacyCareerChessCombatStats combat)
+        {
             var rules = LegacyPlayerCareer.ResearchRules;
             var basic = rules.attacks.First(item => item.id == combat.AttackSkillId);
-            string text = $"{basic.DisplayName} · {ReachText(combat.AttackRange, 0)}\n" +
+            string title = $"{basic.DisplayName} · {ReachText(combat.AttackRange, 0)}";
+            string effectName = null, notes = null;
+            string text =
                 (combat.Attack.target == 1 ? Localize("单个敌方", "One enemy") :
                     Localize("可选友方，对友方不造成伤害", "Can target allies without damaging them"));
             if (combat.Technique != null)
             {
                 var effect = rules.effects.First(item => item.id == combat.Technique.id);
-                text += "\n" + Localize($"装备效果：{effect.DisplayName}", $"Equipped effect: {effect.DisplayName}");
+                effectName = Localize($"装备效果：{effect.DisplayName}", $"Equipped effect: {effect.DisplayName}");
                 // Conditional and transfer entries need not add a live modifier on this attack.
                 if (combat.Technique.timing == LegacyCareerChessTechnique.Phase.Simulation &&
                     combat.Technique.changes.All(change => change.type is LegacyCareerChessTechnique.ChangeKind.PassiveAttribute
                         or LegacyCareerChessTechnique.ChangeKind.PassiveScale))
-                    text += "\n" + effect.DisplayDescription;
+                    notes = effect.DisplayDescription;
             }
-            return text;
+            return (title, text, effectName, notes);
         }
 
         internal static string PlayerTalentText(LegacyCareerChessBoard board, int index,
@@ -384,7 +404,7 @@ namespace ESportsClub.Club
             var initial = current.Capture();
             refreshCaptions();
             rotateView.GetComponentInChildren<Text>(true).text = Localize("转动 90°", "Rotate 90°");
-            resetView.GetComponentInChildren<Text>(true).text = Localize("视角复位", "Reset view");
+            resetView.GetComponentInChildren<Text>(true).text = Localize("查看全盘", "Full board");
             cameraHint.text = Localize("右键点击棋子查看资料\n右键拖动旋转 · 滚轮缩放\n拉近后跟随行动者",
                 "Right-click a unit to inspect\nRight-drag to rotate · Scroll to zoom\nZoom in to follow the active unit");
             if (controlsMember != null && initial.Pieces.Any(piece =>
@@ -396,6 +416,7 @@ namespace ESportsClub.Club
             bool changedBoard = board != current;
             board = current;
             frame = initial;
+            ClearCards();
             pointer = null;
             if (changedBoard)
             {
@@ -434,6 +455,7 @@ namespace ESportsClub.Club
         private void Tick(float seconds)
         {
             popText.Tick(seconds);
+            TickCards(seconds);
             if (stage.Animate(seconds) && frame != null)
                 for (int i = 0; i < frame.Pieces.Count; i++)
                     if (frame.Pieces[i].IsAlive)
@@ -537,7 +559,6 @@ namespace ESportsClub.Club
             for (int index = 0; index < frame.Pieces.Count; index++)
                 if (frame.Pieces[index].IsAlive)
                     PositionHealth(index);
-            displayedPiece = null;
             OnCellHover(view);
         }
 
@@ -581,7 +602,7 @@ namespace ESportsClub.Club
             LegacyCareerChessPiece inspected = null;
             if (view.HasValue && PickPieceCell(view.Value, out var location))
                 inspected = frame.Pieces.FirstOrDefault(piece => piece.IsAlive && piece.Location == location);
-            ShowDetail(inspected ?? frame.ActivePiece);
+            InspectTarget(inspected);
         }
 
         // A portrait can overlap the tile in the next row. Use the closest centre for
@@ -671,6 +692,13 @@ namespace ESportsClub.Club
                 Selection.Talent => board.GetLegalTalentTargets(),
                 _ => board.GetLegalMoves()
             };
+            if (!board.IsComplete)
+            {
+                stage.FitAction(frame, targets);
+                for (int index = 0; index < frame.Pieces.Count; index++)
+                    if (frame.Pieces[index].IsAlive)
+                        PositionHealth(index);
+            }
             hovered = manual && pointer.HasValue && ReadTarget(pointer.Value, out var target) ? target : (Vector2Int?)null;
             HighlightSelection();
         }
@@ -839,7 +867,16 @@ namespace ESportsClub.Club
             RenderAction(animate && (!board.QuickPass || ladder));
             RenderControls();
             RefreshTargets();
-            InspectAt(board.IsComplete ? null : pointer);
+            skillPanel.gameObject.SetActive(false);
+            if (board.IsComplete)
+                ClearCards();
+            else
+            {
+                actorCard.Show(this, frame.ActivePiece?.Participant.IsManual == true ? frame.ActivePiece : null);
+                if (targetCard.Piece is { } target)
+                    targetCard.Show(this, frame.Pieces.FirstOrDefault(piece => piece.Participant == target.Participant));
+                InspectAt(pointer);
+            }
         }
 
         private static void SetGauge(RectTransform marker, float value, int side, string label, Sprite portrait)
@@ -877,22 +914,6 @@ namespace ESportsClub.Club
 
         private string PlayerName(LegacyCareerChessPiece piece) =>
             memberName?.Invoke(piece.Side, piece.Participant.MemberId) ?? Positions[piece.Participant.Position];
-
-        private void ShowDetail(LegacyCareerChessPiece piece)
-        {
-            if (ReferenceEquals(displayedPiece, piece) && piece != null)
-                return;
-            displayedPiece = piece;
-            detail.transform.parent.gameObject.SetActive(piece != null);
-            if (piece == null)
-                return;
-            var panel = (RectTransform)detail.transform.parent;
-            panel.anchorMax = new Vector2(.225f, .322f);
-            Vector2 location = stage.Viewport(piece.Location, .58f);
-            panel.anchoredPosition = location.x < .25f && location.y < .37f
-                ? new Vector2(0, root.rect.height * .32f) : Vector2.zero;
-            detail.text = PieceText(piece);
-        }
 
         private string PieceText(LegacyCareerChessPiece piece, LegacyCareerChessParticipantResult result = null)
         {
@@ -933,6 +954,7 @@ namespace ESportsClub.Club
                 return;
             pausedAt = Time.unscaledTime;
             pointer = null;
+            skillPanel.gameObject.SetActive(false);
             roster.Show(index, page);
             actionPanel.SetActive(false);
             finish.interactable = false;
@@ -1520,7 +1542,7 @@ namespace ESportsClub.Club
                 entry = LegacyOpeningCareerMenu.Bind(sheet, "BtnOverview", "Player Career Chess Roster",
                     () => view.OpenRoster(0, RosterPage.Profile));
                 summary = AddButton("Player Career Chess Overview", view.root, font, "",
-                    new Vector2(.025f, .762f), new Vector2(.15f, .813f), () =>
+                    new Vector2(.83f, .762f), new Vector2(.975f, .813f), () =>
                     {
                         bool clearing = view.board.ClearingDanger;
                         int actor = clearing || view.frame.ActivePiece?.Participant.IsManual == true ?
@@ -1535,12 +1557,11 @@ namespace ESportsClub.Club
                     });
                 entry.transform.SetParent(view.root, false);
                 current.transform.SetParent(view.root, false);
-                Place(entry.transform, .83f, .824f, .932f, .875f);
-                Place(entry.transform.Find("icon"), 0, .1f, .24f, .9f);
-                Place(entry.transform.Find("Text"), .23f, 0, .99f, 1);
-                var overview = entry.GetComponentInChildren<Text>();
-                overview.resizeTextMinSize = 10;
-                overview.resizeTextMaxSize = 18;
+                Place(entry.transform, .029f, .944f, .077f, .984f);
+                Place(entry.transform.Find("icon"), .31f, .19f, .69f, .81f);
+                entry.transform.Find("Text").gameObject.SetActive(false);
+                view.BindHint(entry, () => view.ShowActionHint(Localize("查看双方选手和英雄资料。", "Inspect players and heroes on both teams."),
+                    Localize("参战详情", "Combatants")));
                 Place(current.transform, .936f, .819f, .975f, .88f);
                 Place(current.transform.Find("icon"), .28f, .25f, .72f, .75f);
                 overlay.SetAsLastSibling();

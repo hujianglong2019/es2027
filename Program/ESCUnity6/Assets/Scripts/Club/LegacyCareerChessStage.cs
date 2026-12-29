@@ -31,7 +31,12 @@ namespace ESportsClub.Club
         private SpriteRenderer[] heroes;
         private SpriteRenderer[] rings;
         private SpriteRenderer towerPortrait;
-        private const float DefaultYaw = -182.1f, NearDistance = 15f, FarDistance = 20f;
+        private Mesh background;
+        // CameraControl looks from (9.5, 10, 0) and rotates another -45 degrees about the board.
+        private const float DefaultYaw = -135f, NearDistance = 15f, FarDistance = 20f;
+        private static readonly float DefaultPitch = Mathf.Atan2(10f, 9.5f) * Mathf.Rad2Deg;
+        private bool frameAction;
+        private readonly List<Vector3> visiblePoints = new List<Vector3>();
         private float yaw, distance, overviewDistance;
         private Vector3 center, focus;
         private Vector3 gridOrigin;
@@ -157,6 +162,7 @@ namespace ESportsClub.Club
                     }
                 }
 
+            ExtendTerrain(board);
             if (tower.HasValue)
             {
                 var coordinate = new Vector2(tower.Value.x + .5f, tower.Value.y + .5f);
@@ -179,10 +185,56 @@ namespace ESportsClub.Club
                     Point(piece.Location, .029f), .78f, SideColor(piece.Side, .75f));
             }
             ResetView();
+            frameAction = true;
+            distance = NearDistance;
+        }
+
+        // Diagonal views see past the decorative border. Batch the distant, non-playable
+        // tiles into one mesh and keep them outside picking and movement calculations.
+        private void ExtendTerrain(Transform board)
+        {
+            if (background != null)
+                Object.Destroy(background);
+            const int margin = 13;
+            var tiles = new List<CombineInstance>();
+            for (int y = -margin; y < height + margin; y++)
+                for (int x = -margin; x < width + margin; x++)
+                {
+                    if (x >= -3 && x < width + 3 && y >= -3 && y < height + 3)
+                        continue;
+                    tiles.Add(new CombineInstance
+                    {
+                        mesh = grass,
+                        transform = Matrix4x4.Translate(Point(new Vector2(x, y), -.5f) - StageOrigin)
+                    });
+                }
+            background = new Mesh { name = "Distant Chess Terrain" };
+            if ((long)grass.vertexCount * tiles.Count > 65535)
+                background.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            background.CombineMeshes(tiles.ToArray());
+            MeshObject(background.name, board, background, grassMaterial, StageOrigin);
+        }
+
+        internal void FitAction(LegacyCareerChessFrame frame, IReadOnlyList<Vector2Int> targets)
+        {
+            if (!frameAction)
+                return;
+            visiblePoints.Clear();
+            foreach (var piece in frame.Pieces)
+                if (piece.IsAlive)
+                {
+                    visiblePoints.Add(Point(piece.Location, -.25f));
+                    visiblePoints.Add(Point(piece.Location, 1.65f));
+                }
+            foreach (var tile in targets)
+                visiblePoints.Add(Point(tile, .02f));
+            PositionCamera();
         }
 
         internal void ResetView()
         {
+            frameAction = false;
+            visiblePoints.Clear();
             yaw = DefaultYaw;
             distance = overviewDistance;
             PositionCamera();
@@ -191,16 +243,24 @@ namespace ESportsClub.Club
         internal void AdjustView(float degrees, float scroll)
         {
             yaw = (yaw + degrees) % 360f;
-            distance = Mathf.Clamp(distance - scroll * .5f, NearDistance, FarDistance);
+            if (scroll != 0)
+            {
+                if (frameAction)
+                {
+                    distance = Mathf.Lerp(NearDistance, overviewDistance, .4f);
+                    frameAction = false;
+                    visiblePoints.Clear();
+                }
+                distance = Mathf.Clamp(distance - scroll * .5f, NearDistance, FarDistance);
+            }
             PositionCamera();
         }
 
         private void PositionCamera()
         {
-            var rotation = Quaternion.Euler(33.725f, yaw, 0);
-            float follow = Mathf.InverseLerp(overviewDistance, NearDistance, distance);
+            var rotation = Quaternion.Euler(DefaultPitch, yaw, 0);
+            float follow = frameAction ? 1 : Mathf.InverseLerp(overviewDistance, NearDistance, distance);
             var target = Vector3.Lerp(center, focus, follow);
-            camera.transform.SetPositionAndRotation(target - rotation * Vector3.forward * distance, rotation);
 
             // A quarter turn puts the long side along the sight line. Fit the near
             // edge and far HP bars between the action row and the danger banner.
@@ -215,7 +275,24 @@ namespace ESportsClub.Club
                     tangent = Mathf.Max(tangent, -floor.y / (.56f * (overviewDistance + floor.z)));
                     tangent = Mathf.Max(tangent, bar.y / (.52f * (overviewDistance + bar.z)));
                 }
-            camera.fieldOfView = Mathf.Lerp(2f * Mathf.Atan(tangent) * Mathf.Rad2Deg, 30f, follow);
+            tangent = Mathf.Lerp(tangent, Mathf.Tan(15f * Mathf.Deg2Rad), follow);
+            if (frameAction && visiblePoints.Count > 0)
+            {
+                // Keep both the targets and the combatants visible when an action has a long reach.
+                var bounds = new Bounds(inverse * (visiblePoints[0] - focus), Vector3.zero);
+                foreach (var point in visiblePoints)
+                    bounds.Encapsulate(inverse * (point - focus));
+                target += rotation * new Vector3(bounds.center.x, bounds.center.y, 0);
+                foreach (var point in visiblePoints)
+                {
+                    var local = inverse * (point - target);
+                    float depth = Mathf.Max(1f, distance + local.z);
+                    tangent = Mathf.Max(tangent, Mathf.Abs(local.y) / (.52f * depth));
+                    tangent = Mathf.Max(tangent, Mathf.Abs(local.x) / (.8f * camera.aspect * depth));
+                }
+            }
+            camera.transform.SetPositionAndRotation(target - rotation * Vector3.forward * distance, rotation);
+            camera.fieldOfView = 2f * Mathf.Atan(tangent) * Mathf.Rad2Deg;
             foreach (var hero in heroes)
                 hero.transform.rotation = rotation;
             if (towerPortrait != null)
@@ -227,7 +304,7 @@ namespace ESportsClub.Club
             if (frame.ActivePiece != null)
             {
                 focus = Point(frame.ActivePiece.Location, .36f);
-                if (distance < overviewDistance)
+                if (!frameAction && distance < overviewDistance)
                     PositionCamera();
             }
             for (int index = 0; index < frame.Pieces.Count; index++)
@@ -344,6 +421,8 @@ namespace ESportsClub.Club
             }
             if (portraitMaterial != null)
                 Object.Destroy(portraitMaterial);
+            if (background != null)
+                Object.Destroy(background);
             if (stage != null)
                 Object.Destroy(stage);
         }

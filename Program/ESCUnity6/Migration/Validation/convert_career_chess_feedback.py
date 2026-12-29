@@ -1,4 +1,4 @@
-"""Convert the WarChess status strip, six particle families and their short audio cues.
+"""Convert the WarChess participant cards, skill panel, commands, status strip, six particle families and their short audio cues.
 
 Pass the source project's Assets directory. With no --write this verifies all
 generated resources byte for byte against the indexed, unmodified sources.
@@ -109,6 +109,32 @@ def convert(assets):
     strip = DEST.parent / "hero_effects.prefab"
     generated[strip] = norm(status.replace("m_RaycastTarget: 1", "m_RaycastTarget: 0"))
     generated[meta(strip)] = generated_meta(strip.name)
+
+    # WarChess mixes two UnityEngine.UI library revisions on the same cards.
+    # Normalize those script references only. The sample champion is runtime data.
+    panels = source.replace("guid: f70555f144d8491a825f0804e09c671c", "guid: f5f67c52d1564df4a8936ccd202a3bd8")
+    panels = panels.replace("m_Sprite: {fileID: 21300002, guid: c4c4b768cebae8a45ac20a8a5cce0a23, type: 3}",
+                            "m_Sprite: {fileID: 0}")
+    for name, node in (
+        ("player", "Player"), ("detail_window", "DetailWindow"),
+        ("skill_window", "SkillWindow"), ("retreat", "Operate/Buttons/BtnEscape"),
+        ("change_view", "BtnChangeView"),
+    ):
+        result = panel(panels, "Canvas/WarChessUI/" + node)
+        if name in ("player", "detail_window"):
+            for child in ("HPText", "spiritCurrent", "stressCurrent", "HeroIcon", "Level"):
+                if result.count("  m_Name: " + child + "\n") != 1:
+                    raise ValueError(f"Missing {child} on {node}")
+            if result.count("  m_Text:") != 25:
+                raise ValueError(f"Wrong label count on {node}")
+        path = DEST.parent / (name + ".prefab")
+        generated[path] = norm(result)
+        generated[meta(path)] = generated_meta(path.name)
+    for name in ("bg_1.png", "bg_1red.png"):
+        source_bg = verified("Assets/Resources/UI/Career/" + name)
+        path = DEST.parent / name
+        generated[path] = source_bg.read_bytes()
+        generated[meta(path)] = norm(meta(source_bg).read_text(encoding="utf-8-sig"))
 
     for name in EFFECTS:
         path = DEST / (name + '.prefab')

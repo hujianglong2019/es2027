@@ -103,7 +103,46 @@ namespace ESportsClub.Club
             var hero = GameObject.Find($"Career Chess Hero {active.Side} {active.Participant.Position}").transform;
             Vector3 origin = hero.position;
             require(Silent(), "A new board played an action.");
-            var hint = GameObject.Find("Player Career Chess Detail").GetComponent<Text>();
+            void CheckCard(string name, LegacyCareerChessPiece piece)
+            {
+                var panel = GameObject.Find(name).transform;
+                Text Read(string node) => panel.Find(node).GetComponent<Text>();
+                bool Order(string meter)
+                {
+                    var current = Read(meter + "/" + meter + "Current").rectTransform;
+                    var slash = Read(meter + "/Text").rectTransform;
+                    var limit = Read(meter + "/" + meter + "Limit").rectTransform;
+                    return current.position.x < slash.position.x && slash.position.x < limit.position.x;
+                }
+                require(Order("spirit") && Order("stress") &&
+                    panel.Find("Champion/HeroIcon/Bg").GetComponent<Image>().color != Color.white &&
+                    panel.Find("Head").GetComponent<Image>().sprite != null &&
+                    panel.Find("Champion/HeroIcon/Icon").GetComponent<Image>().sprite != null &&
+                    Read("Champion/LevelBg/Level").text == piece.HeroLevel.ToString() &&
+                    Read("Champion/HPText").text == $"{Mathf.CeilToInt(piece.Health)}/{Mathf.CeilToInt(piece.MaximumHealth)}" &&
+                    Read("spirit/spiritCurrent").text == $"{piece.Spirit:0}" &&
+                    Read("stress/stressCurrent").text == $"{piece.Stress:0}" &&
+                    Enumerable.Range(1, 6).All(i => Read($"Champion/Ability/spirit ({i})/value")
+                        .cachedTextGenerator.vertexCount > 0), name + " has missing values.");
+            }
+            yield return new WaitForSecondsRealtime(.55f);
+            var inspectedRival = board.Capture().Pieces.First(piece => piece.Side != active.Side);
+            var field = GetComponentInChildren<LegacyCareerChessViewDriver>();
+            var viewportRect = (RectTransform)field.transform;
+            var cursor = new PointerEventData(EventSystem.current)
+            {
+                position = RectTransformUtility.WorldToScreenPoint(viewportRect.GetComponentInParent<Canvas>().worldCamera,
+                    viewportRect.TransformPoint(Rect.NormalizedToPoint(viewportRect.rect, view.CellViewport(inspectedRival.Location))))
+            };
+            field.OnPointerMove(cursor);
+            yield return new WaitForSecondsRealtime(.55f);
+            foreach (var item in WaitForScreen(snapshot("ChessCards"))) yield return item;
+            CheckCard("Original Chess Actor", active);
+            CheckCard("Original Chess Target", inspectedRival);
+            field.OnPointerExit(cursor);
+            yield return null;
+            require(GameObject.Find("Original Chess Target") != null && board.Capture().ActivePiece.Location == active.Location,
+                "Inspecting a unit must keep the floating card without committing an action.");
             foreach (var command in new[] { "Wait", "Undo" })
             {
                 var control = GameObject.Find("Player Career Chess " + command);
@@ -115,10 +154,50 @@ namespace ESportsClub.Club
                 foreach (var item in WaitForScreen(snapshot("ChessHint" + command))) yield return item;
                 string key = command == "Wait" ? LegacyTitleGameSettings.Localize("待机", "Wait") :
                     LegacyTitleGameSettings.Localize("撤销", "undo");
+                var hint = GameObject.Find("Original Chess Skill").transform.Find("ContentDesc/Desc").GetComponent<Text>();
                 require(hint.text.Contains(key) && hint.cachedTextGenerator.vertexCount > 0,
                     command + " should explain the original icon without playing an action.");
                 ExecuteEvents.Execute(control, hover, ExecuteEvents.pointerExitHandler);
             }
+            foreach (var command in new[] { "Attack", "Talent" })
+            {
+                var control = GameObject.Find("Player Career Chess " + command);
+                ExecuteEvents.Execute(control, cursor, ExecuteEvents.pointerEnterHandler);
+                yield return null;
+                foreach (var item in WaitForScreen(snapshot("ChessHint" + command))) yield return item;
+                var window = GameObject.Find("Original Chess Skill").transform;
+                require(window.Find("ContentName/Name").GetComponent<Text>().cachedTextGenerator.vertexCount > 0 &&
+                    window.Find("ContentDesc/Desc").GetComponent<Text>().cachedTextGenerator.vertexCount > 0,
+                    command + " needs a visible name and description.");
+                if (command == "Talent")
+                {
+                    var body = window.Find("ContentEffectDesc/Desc").GetComponent<Text>();
+                    var title = window.Find("ContentEffectName/Name").GetComponent<Text>();
+                    var main = window.Find("ContentDesc/Desc").GetComponent<Text>();
+                    require(body.isActiveAndEnabled && title.isActiveAndEnabled &&
+                        title.cachedTextGenerator.vertexCount > 0 && body.cachedTextGenerator.vertexCount > 0 &&
+                        Mathf.Abs(window.InverseTransformPoint(title.transform.position).z) < .01f &&
+                        Mathf.Abs(window.InverseTransformPoint(body.transform.position).z) < .01f &&
+                        main.rectTransform.position.y > title.rectTransform.position.y &&
+                        title.rectTransform.position.y > body.rectTransform.position.y &&
+                        ((RectTransform)window).rect.height < 370f,
+                        "Talent preview has lost its effect or retained a blank content section.");
+                }
+                ExecuteEvents.Execute(control, cursor, ExecuteEvents.pointerExitHandler);
+            }
+            yield return new WaitForSecondsRealtime(3.6f);
+            require(GameObject.Find("Original Chess Target") == null && GameObject.Find("Original Chess Skill") == null &&
+                GameObject.Find("Original Chess Actor") != null && Silent(), "Target or skill card failed to close.");
+            var beforeTurn = view.CellViewport(inspectedRival.Location);
+            for (int step = 1; step <= 4; step++)
+            {
+                press("Player Career Chess Rotate");
+                yield return null;
+                float delta = Vector2.Distance(beforeTurn, view.CellViewport(inspectedRival.Location));
+                require(step == 4 ? delta < .001f : delta > .01f, "Quarter turn did not reproject the board.");
+            }
+            require(GameObject.Find("Distant Chess Terrain") != null && board.Capture().ActivePiece.Location == active.Location,
+                "The camera lost its terrain or committed an action.");
             var destination = board.GetLegalMoves().OrderByDescending(cell => board.GetMovePath(cell).Count).First();
             press("Player Career Chess Move");
             yield return null;
