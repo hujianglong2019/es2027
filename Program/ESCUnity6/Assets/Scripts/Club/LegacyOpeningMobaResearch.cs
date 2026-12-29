@@ -18,6 +18,12 @@ namespace ESportsClub.Club
     {
         internal enum State { Running, Ready, Learned, Discarded, Interrupted }
 
+        [Serializable]
+        internal struct HeroProgress
+        {
+            public int hero, previous;
+        }
+
         internal sealed class Project
         {
             internal int Id { get; }
@@ -31,6 +37,7 @@ namespace ESportsClub.Club
             internal DateTime DueOn { get; }
             internal State Status { get; set; }
             internal bool IsRead { get; set; }
+            internal HeroProgress[] Progress { get; set; } = Array.Empty<HeroProgress>();
 
             internal Project(int id, int member, string name, int coach, string coachName, int target,
                 HeroSkill skill, DateTime started, DateTime due, State status = State.Running, bool isRead = false) =>
@@ -161,7 +168,10 @@ namespace ESportsClub.Club
                         project.CoachId, project.StartedOn, latest, beforeRetirement: true))
                         project.Status = State.Interrupted;
                     else if (project.DueOn <= latest)
+                    {
+                        project.Progress = CompareMastery(FindMember(project.MemberId), project.Skill);
                         project.Status = State.Ready;
+                    }
                 }
                 if (project.Status != State.Ready)
                     continue;
@@ -170,6 +180,22 @@ namespace ESportsClub.Club
                 else if (league.Settings.IsEmailAutoConfirmed(Email.PlayerResearch))
                     TryLearn(project.Id, out _);
             }
+        }
+
+        // The original email compares the best compatible skill when research finishes.
+        // Store only the rises, so learning or forgetting later cannot rewrite the letter.
+        private HeroProgress[] CompareMastery(Member member, HeroSkill result)
+        {
+            var rules = league.DevelopmentRules;
+            var development = member.Draft.Development;
+            return rules.Champions.Where(hero => result.HeroId != 0 ? result.HeroId == hero.Id
+                    : hero.Roles.Contains(result.Character))
+                .Select(hero => new HeroProgress
+                {
+                    hero = hero.Id,
+                    previous = rules.GetHeroSkills(development, hero).Select(skill => skill.Stars).DefaultIfEmpty().Max()
+                })
+                .Where(row => row.previous < result.Stars).ToArray();
         }
 
         internal void InterruptForPlayer(int memberId)
@@ -198,8 +224,38 @@ namespace ESportsClub.Club
             if (member == null)
                 return Localize("该选手已离队。", "This player has left the club.");
             var development = member.Draft.Development;
+            if (SkillPoints(project.Skill) > development.Capacity)
+                return Localize("该技巧超过选手的容量上限，遗忘其他技巧也无法学习。",
+                    "This skill exceeds the player's total capacity, even after forgetting other skills.");
             return development.SkillCost + SkillPoints(project.Skill) > development.Capacity
                 ? Localize("技巧容量不足。可遗忘已有技巧，再领取研发成果。", "Skill capacity reached. Forget another skill first.") : "";
+        }
+
+        internal bool CanMakeRoom(Project project)
+        {
+            if (project?.Status != State.Ready || league.RunningMobaDraft != null ||
+                FindMember(project.MemberId) is not { } member)
+                return false;
+            var development = member.Draft.Development;
+            float cost = SkillPoints(project.Skill);
+            return cost <= development.Capacity && development.SkillCost + cost > development.Capacity;
+        }
+
+        // The result letter and the removal panel may have been open across a roster refresh.
+        // Verify the exact displayed inventory and remaining capacity before forgetting anything.
+        internal bool TryReplaceAndLearn(int id, HeroSkill[] snapshot, int[] selection)
+        {
+            var project = Find(id);
+            if (!CanMakeRoom(project) || snapshot == null || selection == null || selection.Length == 0)
+                return false;
+            var development = FindMember(project.MemberId).Draft.Development;
+            if (!development.Skills.SequenceEqual(snapshot) || selection.Distinct().Count() != selection.Length ||
+                selection.Any(index => index < 0 || index >= snapshot.Length))
+                return false;
+            float remaining = snapshot.Where((_, index) => !selection.Contains(index)).Sum(SkillPoints);
+            if (remaining + SkillPoints(project.Skill) > development.Capacity)
+                return false;
+            return TryForgetMany(project.MemberId, selection) && TryLearn(id, out _);
         }
 
         internal bool TryLearn(int id, out string error)
@@ -380,6 +436,7 @@ namespace ESportsClub.Club
             public int id, member, coach, target;
             public string name, coachName;
             public SavedSkill skill;
+            public HeroProgress[] progress;
             public long started;
             public State state;
             public bool read;
@@ -406,7 +463,8 @@ namespace ESportsClub.Club
             {
                 id = project.Id, member = project.MemberId, name = project.MemberName, coach = project.CoachId,
                 coachName = project.CoachName, target = project.Target, skill = Store(project.Skill),
-                started = project.StartedOn.Ticks, state = project.Status, read = project.IsRead
+                started = project.StartedOn.Ticks, state = project.Status, read = project.IsRead,
+                progress = project.Progress.ToArray()
             }).ToArray(),
             roster = league.AllPlayerMembers.Where(member => changedMembers.Contains(member.Id))
                 .OrderBy(member => member.Id).Select(member => new SavedRoster
@@ -451,8 +509,15 @@ namespace ESportsClub.Club
                     (row.state == State.Running && (!running.Add(row.member) || due <= latest)) ||
                     (row.state is State.Ready or State.Learned or State.Discarded && due > latest))
                     throw new InvalidDataException("Invalid MOBA research result state.");
+                var progress = row.progress ?? Array.Empty<HeroProgress>();
+                if (progress.Any(p => !league.DevelopmentRules.ContainsChampion(p.hero) ||
+                        p.previous < 0 || p.previous >= skill.Stars ||
+                        (skill.HeroId > 0 ? p.hero != skill.HeroId :
+                            !league.DevelopmentRules.GetChampion(p.hero).Roles.Contains(skill.Character))) ||
+                    progress.Select(p => p.hero).Distinct().Count() != progress.Length)
+                    throw new InvalidDataException("Invalid MOBA research progress.");
                 projects.Add(new Project(row.id, row.member, row.name, row.coach, row.coachName, row.target,
-                    skill, started, due, row.state, row.read));
+                    skill, started, due, row.state, row.read) { Progress = progress.ToArray() });
             }
         }
 

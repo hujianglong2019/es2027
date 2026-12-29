@@ -29,7 +29,9 @@ namespace ESportsClub.Club
         {
             public int id, memberId, mapId, level, skillId, coachId, skillDays;
             public long startedTicks;
-            public string memberName;
+            public string memberName, coachName;
+            public bool mapImproved;
+            public int previousMapLevel;
             public State state;
             public bool read;
 
@@ -120,7 +122,17 @@ namespace ESportsClub.Club
             foreach (var project in projects)
             {
                 if (project.state == State.Running && project.DueOn <= day.Date)
+                {
+                    if (project.IsSkill)
+                    {
+                        int oldLevel = Learned(project.memberId).Where(skill => skill.mapId == project.mapId)
+                            .Select(skill => SkillLevel(skill.skillId)).DefaultIfEmpty().Max();
+                        project.mapImproved = oldLevel < project.level;
+                        project.previousMapLevel = project.mapImproved ? oldLevel : 0;
+                        project.coachName = league.TrainingCoach(project.coachId)?.Name;
+                    }
                     project.state = State.Ready;
+                }
                 if (project.state == State.Ready && AutoConfirm)
                     TryClaim(project.id);
             }
@@ -148,6 +160,11 @@ namespace ESportsClub.Club
                 required == 1 ? "Map knowledge full. Forget one entry to claim." :
                 $"Map knowledge full. Forget {required} entries to claim.");
         }
+
+        internal bool CanMakeRoom(Project project) =>
+            project?.state == State.Ready && HasMember(project.memberId) &&
+            (!project.IsSkill || SkillCost(project.level) <= SkillCapacity(project.memberId)) &&
+            ClaimBlocker(project).Length != 0;
 
         internal bool TryClaim(int id)
         {
@@ -298,6 +315,8 @@ namespace ESportsClub.Club
             {
                 if (project == null || project.id != projects.Count + 1 || !ValidMap(project.mapId) ||
                     !ValidProject(project) || !Enum.IsDefined(typeof(State), project.state) ||
+                    (project.mapImproved && (!project.IsSkill || project.state == State.Running ||
+                        project.previousMapLevel < 0 || project.previousMapLevel >= project.level)) ||
                     project.startedTicks < league.OpeningDate.Ticks || project.startedTicks > day.Date.Ticks ||
                     project.startedTicks % TimeSpan.TicksPerDay != 0 ||
                     (IsResult(project) && project.DueOn > day.Date) ||

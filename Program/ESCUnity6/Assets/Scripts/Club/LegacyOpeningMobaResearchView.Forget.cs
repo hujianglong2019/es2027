@@ -16,6 +16,28 @@ namespace ESportsClub.Club
         private Toggle allSkills;
         private bool verifyingRemoval;
 
+        private LegacyOpeningMobaResearch.Project mailReward;
+        private LegacyStarterRoster.HeroSkill[] shownSkills;
+
+        internal void MakeRoom(LegacyOpeningMobaResearch.Project project)
+        {
+            if (!league.MobaResearch.CanMakeRoom(project))
+                return;
+            memberIndex = Array.FindIndex(members, entry => entry.Id == project.MemberId);
+            if (memberIndex < 0)
+                return;
+            mailReward = project;
+            OpenForget();
+        }
+
+        private void LeaveForget()
+        {
+            if (mailReward != null)
+                close();
+            else
+                ShowOverview();
+        }
+
         private void OpenForget()
         {
             if (members.Length == 0)
@@ -23,7 +45,7 @@ namespace ESportsClub.Club
             if (deletion == null)
             {
                 deletion = new LegacyOpeningResearchForm(original, font, "moba_skill_forget", "Original Skill Removal",
-                    new[] { "Player", "Skill" }, ForgetSelected, ShowOverview);
+                    new[] { "Player", "Skill" }, ForgetSelected, LeaveForget);
                 allSkills = deletion[1].Find("Toggle").GetComponent<Toggle>();
                 allSkills.transform.Find("Button").gameObject.SetActive(false);
                 allSkills.transform.SetAsLastSibling();
@@ -52,8 +74,12 @@ namespace ESportsClub.Club
             memberIndex = index;
             selectedForRemoval.Clear();
             sidebar.Show(league, day, CurrentMember);
-            deletion.ShowPlayers(members, index, ForgetPlayer, null);
+            if (mailReward != null)
+                deletion.ShowPlayers(new[] { CurrentMember }, 0, _ => { }, null);
+            else
+                deletion.ShowPlayers(members, index, ForgetPlayer, null);
             var skills = CurrentMember.Draft.Development.Skills;
+            shownSkills = skills.ToArray();
             for (int i = 0; i < skills.Count; i++)
             {
                 int selected = i;
@@ -92,6 +118,17 @@ namespace ESportsClub.Club
             allSkills.interactable = skills.Count > 0;
             allSkills.SetIsOnWithoutNotify(count > 0 && count == skills.Count);
             deletion.Confirm.interactable = count > 0 && league.RunningMobaDraft == null;
+            if (mailReward != null)
+            {
+                var model = league.MobaResearch;
+                var data = CurrentMember.Draft.Development;
+                float required = data.SkillCost + model.SkillPoints(mailReward.Skill) - data.Capacity;
+                deletion.Confirm.interactable &= model.CanMakeRoom(mailReward) && cost >= required;
+                CopyText(deletion.Confirm.transform, "Text", Localize("遗忘并学习", "Replace"));
+                SetValue(deletion.Note, Localize($"需释放 {required:0.##} 点容量，已选 {cost:0.##} 点",
+                    $"Capacity needed: {required:0.##} · Selected: {cost:0.##}"));
+                return;
+            }
             CopyText(deletion.Confirm.transform, "Text", Localize("确定", "Confirm"));
             SetValue(deletion.Note, Localize($"已选 {count} 项，释放 {cost:0.##} 点容量",
                 $"Selected {count} · Capacity freed {cost:0.##}"));
@@ -111,10 +148,27 @@ namespace ESportsClub.Club
                     ? Localize("包括本局已装备技巧。遗忘后将自动重选，无法撤销。",
                         "Includes an equipped skill. The game will reselect if possible. This cannot be undone.")
                     : Localize("遗忘后无法撤销，是否继续？", "Forgetting these skills is permanent. Continue?"));
-                CopyText(deletion.Confirm.transform, "Text", Localize("确认遗忘", "Forget skills"));
+                CopyText(deletion.Confirm.transform, "Text", mailReward == null
+                    ? Localize("确认遗忘", "Forget skills") : Localize("确认替换", "Confirm"));
+                if (mailReward != null)
+                    SetValue(deletion.Note, Localize("遗忘所选技巧并学习新成果，无法撤销。", "Forget the selected skills and learn the new one? This cannot be undone."));
                 return;
             }
             deletion.Confirm.interactable = false;
+            if (mailReward != null)
+            {
+                if (league.MobaResearch.TryReplaceAndLearn(mailReward.Id, shownSkills, selectedForRemoval.ToArray()))
+                {
+                    changed();
+                    LeaveForget();
+                }
+                else
+                {
+                    ForgetPlayer(memberIndex);
+                    SetValue(deletion.Note, Localize("技巧或容量已变化，请返回邮件重新选择。", "Skills or capacity changed. Reopen the mail."));
+                }
+                return;
+            }
             if (league.MobaResearch.TryForgetMany(id, selectedForRemoval))
                 changed();
             ShowOverview();

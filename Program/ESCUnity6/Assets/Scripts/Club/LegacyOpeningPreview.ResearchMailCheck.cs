@@ -1,0 +1,199 @@
+#if ES2027_STANDALONE_CHECK && UNITY_STANDALONE_WIN && !UNITY_EDITOR
+using System;
+using System.Collections;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UI;
+using Moba = ESportsClub.Club.LegacyOpeningMobaResearch;
+using Fps = ESportsClub.Club.LegacyOpeningFpsResearch;
+using Mail = ESportsClub.Club.LegacyOpeningSettings.EmailType;
+
+namespace ESportsClub.Club
+{
+    public sealed partial class LegacyOpeningMailbox
+    {
+        internal RectTransform ResultRow(bool fps, int id) =>
+            socialGroups[(fps ? Mail.PlayerFpsMapResearch : Mail.PlayerResearch, id)].Row;
+    }
+
+    public sealed partial class LegacyOpeningPreview
+    {
+        private static DateTime PrepareMobaResults(LegacyOpeningLeague state, Action<bool, string> require)
+        {
+            var start = state.OpeningDate;
+            var model = state.MobaResearch;
+            var players = state.PlayerTeam.Members.OrderByDescending(member => member.Draft.GetOverallAbility())
+                .Where(m => m.Draft.Development.Capacity >= 5).Take(3).ToArray();
+            int hero = state.DevelopmentRules.Champions.First(h => model.SkillTypes(h.Id).Count > 0).Id;
+            for (int i = 0; i < 3; i++)
+            {
+                int target = i == 0 ? -1 : hero;
+                state.Communication.AddMatchUnderstanding(players[i].Id, target, Moba.Cost(1) + 1);
+                require(model.TryStart(players[i].Id, target, model.SkillTypes(target)[0], 1, start, out var reason),
+                    "Start research: " + reason);
+            }
+            var day = model.Projects.Max(project => project.DueOn);
+            var saved = model.Capture();
+            int count = Mathf.FloorToInt(players[1].Draft.Development.Capacity / model.SkillPoints(model.Projects[1].Skill));
+            saved.roster = new[]
+            {
+                new Moba.SavedRoster { member = players[0].Id, skills = Array.Empty<Moba.SavedSkill>() },
+                new Moba.SavedRoster { member = players[1].Id, skills = Enumerable.Repeat(saved.projects[1].skill, count).ToArray() },
+                new Moba.SavedRoster { member = players[2].Id, skills = Array.Empty<Moba.SavedSkill>() }
+            };
+            model.Restore(saved, start);
+            model.AdvanceThrough(day);
+            require(model.Projects[0].Progress.Length > 1 && model.Projects[1].Progress.Length == 0 &&
+                model.Projects[2].Progress.Length == 1, "Capture only actual mastery improvements.");
+            require(model.LearnBlocker(1).Length == 0 && model.CanMakeRoom(model.Projects[1]) &&
+                !model.TryReplaceAndLearn(2, Array.Empty<LegacyStarterRoster.HeroSkill>(), new[] { 0 }),
+                "Keep the original results untouched on stale inventory.");
+            return day;
+        }
+
+        private static DateTime PrepareFpsResults(LegacyOpeningLeague state, Action<bool, string> require)
+        {
+            var start = state.OpeningDate;
+            var model = state.FpsResearch;
+            var people = state.AllPlayerMembers.Select(member => member.Id).Take(3).ToArray();
+            int owner = people[2];
+            model.Restore(new Fps.Saved
+            {
+                knowledge = new[]
+                {
+                    new Fps.Knowledge { memberId = people[0], level = 1, mapId = 4, count = 16 },
+                    new Fps.Knowledge { memberId = people[1], level = 1, mapId = 4, count = 15 + Fps.Capacity },
+                    new Fps.Knowledge { memberId = owner, level = 1, mapId = 4, count = 1 }
+                },
+                techniqueKnowledge = new[]
+                {
+                    new Fps.TechniqueKnowledge { memberId = owner, knowledgeId = Fps.M4Knowledge, count = 1 },
+                    new Fps.TechniqueKnowledge { memberId = owner, knowledgeId = Fps.PeekKnowledge, count = 2 }
+                },
+                learnedSkills = Enumerable.Repeat(new Fps.LearnedSkill { memberId = owner, mapId = 3, skillId = 1 },
+                    model.SkillCapacity(owner) / Fps.SkillCost(1)).ToArray()
+            }, start);
+            require(model.TryStart(people[0], 4, 2, start) && model.TryStart(people[1], 4, 2, start) &&
+                model.TryStartSkill(owner, 4, 1, state.CoachesOn(start).First().Staff.Id, start), "Start all three FPS projects.");
+            var day = model.CurrentProjects.Max(p => p.DueOn);
+            model.AdvanceThrough(day);
+            require(model.ClaimBlocker(model.Find(1)).Length == 0 && model.CanMakeRoom(model.Find(2)) &&
+                model.CanMakeRoom(model.Find(3)), "One direct map, one full inventory and one full skill list.");
+            return day;
+        }
+
+        private IEnumerator InspectResearchLetters(string phase, Action<string> press, Func<string, Button> button,
+            Func<string, string> snapshot, Action<bool, string> require)
+        {
+            bool fps = phase == "FpsResult";
+            var game = fps ? LegacyOpeningConfig.Game.FPS : LegacyOpeningConfig.Game.MOBA;
+            var config = LegacyOpeningConfig.Load("CHN", game, 2, LegacyOpeningConfig.Finance.Normal);
+            var club = new LegacyOpeningLeague.ClubIdentity("Season Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+            var source = new LegacyOpeningLeague(config, club, 17729, 38467);
+            source.SelectLeague(config.LeagueId);
+            source.Settings.SetEmailEnabled(Mail.Welcome, false);
+            source.ManagerTutorial.SetEnabled(false);
+            source.ConfirmTeam();
+            var day = fps ? PrepareFpsResults(source, require) : PrepareMobaResults(source, require);
+            string path = Path.Combine(Application.persistentDataPath, $"legacy-opening.{Guid.NewGuid():N}.json");
+            File.WriteAllText(path, JsonUtility.ToJson(source.CaptureCheckpoint(day)));
+            while (button("Enter Career Game") == null) yield return null;
+            yield return null;
+            press("Enter Career Game");
+            yield return null;
+            press("Open Career Manager Mode");
+            yield return null;
+            press("Continue Latest Career");
+            yield return null;
+            while (loadingProfile) yield return null;
+            require(home != null && league?.GameType == game && home.CurrentDate == day, "Load research mail.");
+            if (button("Close Mailbox") == null)
+            {
+                var nav = home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(item => item.name == "email");
+                ClickStandalone(nav.GetComponentInChildren<Button>());
+                yield return null;
+            }
+            var mail = home.GetComponentInChildren<LegacyOpeningMailbox>();
+            IEnumerable Capture(string title)
+            {
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                foreach (var step in WaitForScreen(snapshot(phase + title))) yield return step;
+            }
+            bool Pending(int id) => fps ? league.FpsResearch.Find(id).state == Fps.State.Ready
+                : league.MobaResearch.Projects[id - 1].Status == Moba.State.Ready;
+            for (int id = 1; id <= 3; id++)
+            {
+                var row = mail.ResultRow(fps, id);
+                ScrollTo(row);
+                yield return null;
+                ClickStandalone(row.GetComponent<Button>());
+                foreach (var step in Capture("Letter" + id)) yield return step;
+                string review = fps ? "View FPS Research From Mail" : "View MOBA Research From Mail";
+                var paper = mail.GetComponentsInChildren<Transform>().Single(t => t.name ==
+                    (fps ? "Original FPS Research Result" : "Original MOBA Research Result"));
+                var body = paper.Find(fps ? "ContentText" : "Top/ContentText").GetComponent<Text>();
+                require(button(review) != null && body.text.Length > 0 && body.cachedTextGenerator.characterCountVisible >= body.text.Length,
+                    "Full visible research report.");
+                var progress = paper.Find(fps ? "Levelup" : "Content/Skill/Levelup");
+                bool improved = fps ? id == 3 : id != 2;
+                require(progress.gameObject.activeInHierarchy == improved, "Original proficiency row follows recorded changes.");
+                var scroll = paper.GetComponentInParent<ScrollRect>();
+                if (improved)
+                {
+                    scroll.verticalNormalizedPosition = .52f;
+                    foreach (var step in Capture("Progress" + id)) yield return step;
+                }
+                scroll.verticalNormalizedPosition = 0;
+                foreach (var step in Capture("Materials" + id)) yield return step;
+                require(Pending(id), "Viewing a letter cannot collect a result.");
+                if (id == 1 || !fps && id == 3)
+                    press("Acknowledge Social Mail");
+                else
+                {
+                    string form = fps ? "FPS Skill Removal" : "Original Skill Removal";
+                    string mark = fps ? "FPS Forget Entry " + (id == 2 ? "0" : "2") + " 0" : "Mark Skill 0";
+                    press("Make Room From Research Mail");
+                    foreach (var step in Capture("Choose" + id)) yield return step;
+                    require(!button(form + " Accept").IsInteractable(), "Cannot confirm without freeing enough capacity.");
+                    press(mark);
+                    press(form + " Accept");
+                    foreach (var step in Capture("Confirm" + id)) yield return step;
+                    press(form + " Cancel");
+                    foreach (var step in Capture("Cancel" + id)) yield return step;
+                    require(Pending(id) && button("Make Room From Research Mail") != null && paper.gameObject.activeInHierarchy,
+                        "Cancel without consuming skills or mail.");
+                    press("Make Room From Research Mail");
+                    yield return null;
+                    press(mark);
+                    press(form + " Accept");
+                    press(form + " Accept");
+                }
+                foreach (var step in Capture("Collected" + id)) yield return step;
+                require(!Pending(id) && button("Make Room From Research Mail") == null &&
+                    button("Acknowledge Social Mail") == null && button(review) != null && paper.gameObject.activeInHierarchy,
+                    "Claim once and return to the same result letter.");
+            }
+            var reload = recoverySave.Load().Restore().League;
+            if (fps)
+            {
+                var model = reload.FpsResearch;
+                int map = model.Find(2).memberId, owner = model.Find(3).memberId;
+                require(!model.HasPending && !model.TryClaim(2) && !model.TryClaim(3) &&
+                    model.Count(map, 4, 2) == 1 && model.KnowledgeCount(map) == Fps.Capacity &&
+                    model.Learned(owner).Count(entry => entry.mapId == 4) == 1 && model.Find(3).mapImproved &&
+                    model.Find(3).previousMapLevel == 0 &&
+                    model.UsedSkillCapacity(owner) <= model.SkillCapacity(owner), "Persist both FPS replacements without duplicates.");
+            }
+            else
+                require(!reload.MobaResearch.HasPending && !reload.MobaResearch.TryLearn(2, out _) &&
+                    reload.MobaResearch.Projects[0].Progress.Length > 1 && reload.MobaResearch.Projects[2].Progress.Length == 1 &&
+                    reload.MobaResearch.Projects.All(project => project.Status == Moba.State.Learned),
+                    "Persist both learned MOBA skills.");
+            press("Close Mailbox");
+            foreach (var step in Capture("Home")) yield return step;
+        }
+    }
+}
+#endif

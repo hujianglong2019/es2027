@@ -107,7 +107,7 @@ namespace ESportsClub.Club
                     if (project.state == LegacyOpeningFpsResearch.State.Ready && blocker.Length != 0)
                         result += "\n" + blocker;
                     yield return new SocialMail(Email.PlayerFpsMapResearch, project.id, project.DueOn, subject,
-                        project.memberName, result, () => project.read,
+                        project.IsSkill && !string.IsNullOrWhiteSpace(project.coachName) ? project.coachName : project.memberName, result, () => project.read,
                         () => project.state == LegacyOpeningFpsResearch.State.Ready,
                         () => project.read = true, blocker.Length == 0 ? () => league.FpsResearch.TryClaim(project.id) : null,
                         acknowledgeLabel: Localize("领取", "Claim"), researchId: project.id);
@@ -197,7 +197,7 @@ namespace ESportsClub.Club
                 group.gameObject.SetActive(true);
                 string date = item.Day == currentDate.Date ? todayLabel :
                     string.Format(CultureInfo.InvariantCulture, daysAgoFormat, (currentDate.Date - item.Day).Days);
-                group.Show(true, date, item.Title, item.Sender);
+                group.Show(true, date, item.Title, item.Sender, ResearchSender(item));
                 group.SetReadState(item.IsRead(), selected: false);
             }
             return visibleSocial.FirstOrDefault(item => item.Pending()) ?? visibleSocial.FirstOrDefault();
@@ -218,6 +218,8 @@ namespace ESportsClub.Club
             if (showingSocial != null)
                 socialGroups[showingSocial.Key].SetReadState(showingSocial.IsRead(), selected: false);
             showingSocial = null;
+            if (researchPaper != null)
+                researchPaper.gameObject.SetActive(false);
             if (socialPanel != null)
                 socialPanel.gameObject.SetActive(false);
         }
@@ -241,9 +243,20 @@ namespace ESportsClub.Club
             showingSocial = item;
             bool changed = !item.IsRead();
             item.MarkRead();
-            if (socialPanel == null)
-                CreateSocialPanel();
-            UpdateSocialPanel();
+            if (item.ResearchId.HasValue)
+            {
+                if (socialPanel != null)
+                    socialPanel.gameObject.SetActive(false);
+                ShowResearchLetter();
+            }
+            else
+            {
+                if (researchPaper != null)
+                    researchPaper.gameObject.SetActive(false);
+                if (socialPanel == null)
+                    CreateSocialPanel();
+                UpdateSocialPanel();
+            }
             if (changed)
                 SocialNoticeChanged?.Invoke();
         }
@@ -275,12 +288,10 @@ namespace ESportsClub.Club
             var report = showingSocial.ScoutReport;
             socialTitle.text = showingSocial.Title;
             socialBody.text = report != null ? ScoutReportBody(report) : showingSocial.Body;
-            socialViewOffer.name = report != null ? "View Scout Report From Mail" : showingSocial.ResearchId.HasValue
-                ? league.GameType == LegacyOpeningConfig.Game.FPS ? "View FPS Research From Mail" : "View MOBA Research From Mail"
-                : "View Communication Offer From Mail";
-            socialViewOffer.gameObject.SetActive(report != null || showingSocial.OfferId.HasValue || showingSocial.ResearchId.HasValue);
-            socialViewOffer.GetComponentInChildren<Text>(true).text = report != null ? Localize("查看候选", "View candidates") : showingSocial.ResearchId.HasValue
-                ? Localize("查看研发", "Research") : Localize("查看外交", "Relations");
+            socialViewOffer.name = report != null ? "View Scout Report From Mail" : "View Communication Offer From Mail";
+            socialViewOffer.gameObject.SetActive(report != null || showingSocial.OfferId.HasValue);
+            socialViewOffer.GetComponentInChildren<Text>(true).text = report != null
+                ? Localize("查看候选", "View candidates") : Localize("查看外交", "Relations");
             socialAcknowledgeLabel.text = showingSocial.AcknowledgeLabel;
             socialAcknowledge.gameObject.SetActive(showingSocial.Acknowledge != null && showingSocial.Pending());
             socialGroups[showingSocial.Key].SetReadState(showingSocial.IsRead(), selected: true);
@@ -308,8 +319,6 @@ namespace ESportsClub.Club
                 {
                     if (showingSocial?.ScoutReport is { } report)
                         ScoutReportRequested?.Invoke(report);
-                    else if (showingSocial?.ResearchId is int researchId)
-                        SocialResearchRequested?.Invoke(researchId);
                     else if (showingSocial?.OfferId is int id)
                         SocialOfferRequested?.Invoke(id);
                 });

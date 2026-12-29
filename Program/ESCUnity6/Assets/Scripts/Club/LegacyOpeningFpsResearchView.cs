@@ -34,6 +34,7 @@ namespace ESportsClub.Club
             Action<Member, bool, bool> contract, Action<int> emotion)
         {
             this.changed = changed;
+            leaveResearch = exit;
             root = Rect("FPS Map Research", parent, Vector2.zero, Vector2.one);
             root.gameObject.AddComponent<Image>().color = new Color(0.025f, 0.04f, 0.07f, 0.9f);
             center = CreateCenter(root, font, "FPS 研发", "Close FPS Map Research", () => exit());
@@ -144,6 +145,7 @@ namespace ESportsClub.Club
 
         internal void Close()
         {
+            mailReward = null;
             Dismiss(confirmation);
             Dismiss(picker);
             sidebar.ClosePool();

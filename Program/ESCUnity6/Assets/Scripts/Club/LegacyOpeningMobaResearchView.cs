@@ -233,6 +233,7 @@ namespace ESportsClub.Club
 
         internal void Close()
         {
+            mailReward = null;
             picker?.Hide();
             sidebar.ClosePool();
             root.gameObject.SetActive(false);
@@ -553,7 +554,10 @@ namespace ESportsClub.Club
             feedback.text = "";
         }
 
-        private string TargetName(int id) => id < 0 && id >= -6 ? Localize($"{Roles[-id]}类", EnglishRoles[-id]) :
+        internal static string RoleName(int id) => id < 0 && id >= -6
+            ? Localize($"{Roles[-id]}类", EnglishRoles[-id]) : Localize("通用", "General");
+
+        private string TargetName(int id) => id < 0 && id >= -6 ? RoleName(id) :
             league.DevelopmentRules.ContainsChampion(id) ? localize(league.DevelopmentRules.GetChampion(id).NameKey) : Localize("通用", "General");
         private static string SkillTypeName(string type) => type switch
         {
