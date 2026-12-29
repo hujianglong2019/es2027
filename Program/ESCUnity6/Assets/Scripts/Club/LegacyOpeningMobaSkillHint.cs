@@ -57,6 +57,7 @@ namespace ESportsClub.Club
             private readonly Func<string, Sprite> typeIcon;
             private readonly Func<Skill, Sprite> targetIcon;
             private RectTransform root, owner;
+            private float originalHeight, originalBody, originalBodyY, originalCounters;
 
             internal Panel(RectTransform parent, Font font, Catalog rules, Func<string, string> localize,
                 Func<string, Sprite> typeIcon, Func<Skill, Sprite> targetIcon)
@@ -86,6 +87,10 @@ namespace ESportsClub.Club
                     root = UnityEngine.Object.Instantiate(Resources.Load<RectTransform>("UI/Club/moba_skill_detail"), parent, false);
                     root.name = "Skill Detail";
                     root.anchorMin = root.anchorMax = parent.pivot;
+                    originalHeight = root.rect.height;
+                    originalBody = ((RectTransform)root.Find("Content")).rect.height;
+                    originalBodyY = ((RectTransform)root.Find("Content")).anchoredPosition.y;
+                    originalCounters = ((RectTransform)root.Find("Restraint")).anchoredPosition.y;
                 }
                 owner = source;
                 root.SetAsLastSibling();
@@ -100,21 +105,29 @@ namespace ESportsClub.Club
                 target.preserveAspect = true;
                 item.GetComponentInChildren<LegacyRosterSegmentedBar>().Show(skill.Stars / 5f);
                 string stars = Localize($"{skill.Stars} 星", skill.Stars == 1 ? "1 star" : $"{skill.Stars} stars");
-                int effectLevel = Math.Clamp(level, 1, 5);
+                // UIHeroSkillItem uses the card's own star tier before a hero is selected.
+                int effectLevel = Math.Clamp(classOnly ? skill.Stars : level, 1, 5);
                 string description;
-                if (classOnly)
-                    description = Localize("选择该类别的英雄，查看其熟练度和士气对技巧的影响。",
-                        "Select a hero in this class to see how mastery and morale affect the skill.");
-                else if (!active)
+                if (!classOnly && !active)
                     description = Localize("士气较差，本局装备后也不会生效。", "Bad morale disables this skill even if equipped.");
                 else if (type == "Common")
                     description = Localize("普通系无法形成技巧克制，对线时不会触发扣减小兵收益的效果。",
                         "Normal skills cannot counter other types, so they cannot deny minion rewards in lane.");
                 else
-                    description = Localize($"对线效果 {effectLevel} 级", $"Lane effect Lv. {effectLevel}") + "\n" +
+                    description = (classOnly ? Localize("基础效果", "Base effect") :
+                        Localize($"对线效果 {effectLevel} 级", $"Lane effect Lv. {effectLevel}")) + "\n" +
                         string.Join("\n", definition.Mastery[effectLevel - 1].Select(Describe));
                 string hidden = skill.HiddenUses > 0 ? " · " + Concealment(skill) : "";
-                Label(root.Find("Content"), stars + hidden + " · " + description, 16);
+                var body = (RectTransform)root.Find("Content");
+                Label(body, stars + hidden + " · " + description, 16);
+                // The original box is too short for a concealed skill with two translated effects.
+                float extra = Mathf.Clamp(Mathf.Ceil(body.GetComponent<Text>().preferredHeight) + 4 - originalBody,
+                    0, Mathf.Max(0, parent.rect.height - originalHeight));
+                body.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, originalBody + extra);
+                body.anchoredPosition = new Vector2(body.anchoredPosition.x, originalBodyY - extra * .5f);
+                var counters = (RectTransform)root.Find("Restraint");
+                counters.anchoredPosition = new Vector2(counters.anchoredPosition.x, originalCounters - extra);
+                root.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, originalHeight + extra);
                 Relations("Kezhi", Localize("同熟练度 · 克制", "Equal mastery · Counters"), other => rules.Counters(type, other));
                 Relations("Beike", Localize("同熟练度 · 被克制", "Equal mastery · Countered by"), other => rules.Counters(other, type));
 
@@ -198,7 +211,7 @@ namespace ESportsClub.Club
                             data.Kind == Effect.LostCreepExpChance ? Localize("经验", "XP") : Localize("金币和经验", "gold and XP");
                         string minions = count == 1 ? "1 minion" : $"{count} minions";
                         return Localize($"克制时有 {chance}% 概率让对手少获 {count} 个小兵的{reward}。",
-                            $"Counters have a {chance}% chance to deny {reward} from {minions}.");
+                            $"When countering, deny {reward} from {minions} with {chance}% probability.");
                 }
             }
         }

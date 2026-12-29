@@ -132,6 +132,38 @@ namespace ESportsClub.Club
                 require(button("Close Mailbox") == null && face != null && face.transform.Find("Image").gameObject.activeInHierarchy &&
                     (row != null) == pending, "Focus the report owner in the original research window.");
                 foreach (var step in Capture((pending ? "Pending" : "Overview") + id)) yield return step;
+                if (!fps)
+                {
+                    var depth = league.AllPlayerMembers.ElementAt(index).Draft.Development;
+                    var usage = home.GetComponentsInChildren<Text>().Single(t => t.name == "Skill Capacity Usage");
+                    require(usage.text == $"{depth.SkillCost:0.##} / {depth.Capacity:0.##}" &&
+                        usage.cachedTextGenerator.characterCountVisible == usage.text.Length,
+                        "Show current skill capacity and limit for the selected player.");
+                    var group = usage.transform.parent;
+                    var countBounds = RectTransformUtility.CalculateRelativeRectTransformBounds(group, usage.transform);
+                    // The prefab's empty layout grid extends well beyond its visible cells.
+                    var ticks = group.Find("CurrentBar/UIbarBG").Cast<Transform>()
+                        .Where(cell => cell.gameObject.activeInHierarchy).ToArray();
+                    require(ticks.Length == Mathf.CeilToInt(depth.Capacity / 10f) &&
+                        ticks.All(cell => countBounds.min.x > RectTransformUtility.CalculateRelativeRectTransformBounds(
+                            group, cell).max.x), "The numeric limit must not cover any skill bar segment.");
+                    if (id != 2)
+                        foreach (var step in InspectLearnedSkill(button("Review Skill 0"), Capture, require, "Skill" + id))
+                            yield return step;
+                    if (id == 3)
+                    {
+                        press("Review Skill 0");
+                        yield return null;
+                        require(button("Selected Skill Action")?.IsInteractable() == true &&
+                            button("Equip Research Skill") == null, "Only offer comparison outside a parked game.");
+                        press("Selected Skill Action");
+                        yield return null;
+                        require(button("Return to Research Overview") != null && button("Equip Research Skill") == null,
+                            "Keep the optional comparison route without an equip action.");
+                        press("Return to Research Overview");
+                        yield return null;
+                    }
+                }
                 press(fps ? "Leave FPS Research" : "Close MOBA Research");
                 yield return null;
                 require(button("Close Mailbox") != null && mail.ResultRow(fps, id).gameObject.activeInHierarchy &&
@@ -179,6 +211,9 @@ namespace ESportsClub.Club
                     press("Make Room From Research Mail");
                     foreach (var step in Capture("Choose" + id)) yield return step;
                     require(!button(form + " Accept").IsInteractable(), "Cannot confirm without freeing enough capacity.");
+                    if (!fps)
+                        foreach (var step in InspectLearnedSkill(button(mark), Capture, require, "ForgetHint"))
+                            yield return step;
                     press(mark);
                     press(form + " Accept");
                     foreach (var step in Capture("Confirm" + id)) yield return step;

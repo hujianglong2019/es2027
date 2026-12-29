@@ -139,6 +139,8 @@ namespace ESportsClub.Club
                 foreach (var step in Capture("Complete")) yield return step;
             }
             require(board.IsComplete && button("BtnPass")?.IsInteractable() == true, "The draft must be ready to play.");
+            if (phase == "MobaSkills")
+                foreach (var step in InspectParkedResearch(press, button, Capture, require)) yield return step;
             press("BtnPass");
             limit = Time.realtimeSinceStartup + 40;
             while (button("Btn_Finish") == null && Time.realtimeSinceStartup < limit) yield return null;
@@ -165,7 +167,17 @@ namespace ESportsClub.Club
             else press("Btn_Play");
             yield return null;
             press("Btn_Finish");
+            var transition = home.GetComponentInChildren<LegacyOpeningMobaFinishView>();
+            if (transition != null)
+            {
+                var card = (RectTransform)transition.transform.Find("GameBoard");
+                limit = Time.realtimeSinceStartup + 3;
+                while (card != null && card.anchoredPosition.y > -card.rect.height / 2 &&
+                    Time.realtimeSinceStartup < limit) yield return null;
+            }
             foreach (var step in Capture("Finish")) yield return step;
+            if (transition != null)
+                SingleLine(transition.transform.Find("GameBoard/txt_vs").GetComponent<Text>());
             limit = Time.realtimeSinceStartup + 120;
             while (home.IsMobaMatchRunning && Time.realtimeSinceStartup < limit) yield return null;
             foreach (var step in Capture("Score")) yield return step;

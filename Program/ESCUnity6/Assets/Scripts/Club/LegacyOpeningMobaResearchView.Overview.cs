@@ -24,6 +24,10 @@ namespace ESportsClub.Club
         private LegacyOpeningMobaSkillGuide guide;
         private LegacyOpeningTrainingTargets picker;
         private Font font;
+        private Text skillUsage;
+        private Button skillAction;
+        private readonly Dictionary<int, Image> skillFaces = new();
+        private LegacyOpeningMobaSkillHint.Panel learnedHint;
         private Button planButton, historyButton, forgetButton, poolButton, recordsButton, viewsButton;
         private ScrollRect players, ongoing;
         private readonly ScrollRect[] skillColumns = new ScrollRect[2];
@@ -76,6 +80,17 @@ namespace ESportsClub.Club
             recordsButton = Wire(development.Find("Detail/ButtonSkill"), "Open Player Research History", () => Review(true));
             forgetButton = Wire(learnedSkills.Find("ButtonForget"), "Open Original Skill Forget", OpenForget);
             poolButton = Wire(learnedSkills.Find("ButtonHeroPool"), "Research Hero Pool", sidebar.InspectTraineeHeroes);
+            var choice = Clone(forgetButton.transform, learnedSkills, "Selected Skill Action");
+            choice.anchoredPosition = new Vector2(456, -59);
+            choice.sizeDelta = new Vector2(253, 25);
+            skillAction = Wire(choice, choice.name, ApplySkillChoice);
+            var capacity = learnedSkills.Find("HeroPoolDeep");
+            skillUsage = Object.Instantiate(capacity.Find("Current").GetComponent<Text>(), capacity, false);
+            skillUsage.name = "Skill Capacity Usage";
+            skillUsage.GetComponent<LayoutElement>().ignoreLayout = true;
+            skillUsage.alignment = TextAnchor.MiddleRight;
+            skillUsage.rectTransform.anchoredPosition = new Vector2(476, -16.6f);
+            skillUsage.rectTransform.sizeDelta = new Vector2(155, 30);
             skillColumns[0] = learnedSkills.Find("GeneralScroll").GetComponent<ScrollRect>();
             skillColumns[1] = learnedSkills.Find("SpecialScroll").GetComponent<ScrollRect>();
             for (int i = 0; i < filters.Length; i++)
@@ -84,6 +99,7 @@ namespace ESportsClub.Club
                 filters[i] = Wire(learnedSkills.Find("Buttons").GetChild(i), "Mastery Role " + i, () =>
                 {
                     roleFilter = index;
+                    selectedSkill = -1;
                     RenderSkills();
                 });
             }
@@ -130,6 +146,8 @@ namespace ESportsClub.Club
 
         private void ShowOverviewFor(int? focus)
         {
+            learnedHint ??= new LegacyOpeningMobaSkillHint.Panel(original, font, league.DevelopmentRules,
+                localize, assets.SkillTypeIcon, SkillTarget);
             members = league.AllPlayerMembers.ToArray();
             memberIndex = Math.Clamp(memberIndex, 0, Math.Max(0, members.Length - 1));
             panel.gameObject.SetActive(false);
@@ -251,6 +269,7 @@ namespace ESportsClub.Club
             for (int i = 0; i < filters.Length; i++)
                 filters[i].interactable = members.Length > 0 && i != roleFilter;
             Array.Clear(visibleCards, 0, visibleCards.Length);
+            skillFaces.Clear();
             var capacity = learnedSkills.Find("HeroPoolDeep");
             capacity.gameObject.SetActive(members.Length > 0);
             if (members.Length > 0)
@@ -258,6 +277,7 @@ namespace ESportsClub.Club
                 var depth = CurrentMember.Draft.Development;
                 CopyText(capacity, "Current", Localize("选手英雄池深度", "Hero pool depth"));
                 RenderDepth(capacity.Find("CurrentBar"), depth.SkillCost, depth.Capacity);
+                SetValue(skillUsage, $"{depth.SkillCost:0.##} / {depth.Capacity:0.##}");
                 var skills = depth.Skills;
                 for (int i = 0; i < skills.Count; i++)
                 {
@@ -275,7 +295,12 @@ namespace ESportsClub.Club
                     row.anchoredPosition = new Vector2(5, -72 * slot);
                     RenderSkill(row, skill);
                     int skillIndex = i;
-                    Wire(row, "Review Skill " + i, () => Review(false, skillIndex));
+                    var face = Wire(row, "Review Skill " + i, () =>
+                    {
+                        selectedSkill = skillIndex;
+                        UpdateSkillChoice();
+                    });
+                    skillFaces.Add(i, face.GetComponent<Image>());
                 }
             }
             for (int i = 0; i < 2; i++)
@@ -286,6 +311,53 @@ namespace ESportsClub.Club
                 skillColumns[i].StopMovement();
                 skillColumns[i].verticalNormalizedPosition = 1;
             }
+            UpdateSkillChoice();
+        }
+
+        private void UpdateSkillChoice()
+        {
+            var pick = members.Length == 0 ? null : league.PreparedMobaDraft?.PickForMember(CurrentMember.Id);
+            int equipped = (pick?.SkillIndex ?? 0) - 1;
+            bool selected = skillFaces.ContainsKey(selectedSkill);
+            foreach (var entry in skillFaces)
+            {
+                bool deployed = entry.Key == equipped;
+                entry.Value.color = deployed ? new Color(.38f, .88f, .52f, .32f) : entry.Key == selectedSkill
+                    ? new Color(1f, .65f, .28f, .32f) : Color.clear;
+            }
+
+            skillAction.gameObject.SetActive(selected || pick.HasValue);
+            if (!skillAction.gameObject.activeSelf)
+                return;
+            if (pick is not { } current)
+            {
+                skillAction.interactable = true;
+                SetValue(Caption(skillAction), Localize("技巧对比", "Compare skill"));
+                return;
+            }
+
+            bool allowed = selected && CanEquip(selectedSkill);
+            bool equippedNow = equipped >= 0 && (selected ? selectedSkill == equipped : skillFaces.ContainsKey(equipped));
+            string action = equippedNow ? Localize("已装备", "Equipped") : !selected ? Localize("选技巧", "Pick a skill") :
+                allowed ? Localize("装备", "Equip") : Localize("不适用", "Unavailable");
+            skillAction.interactable = allowed;
+            SetValue(Caption(skillAction), action + " · " + TargetName(current.HeroId));
+        }
+
+        private void ApplySkillChoice()
+        {
+            if (!IsOpen || !overview.gameObject.activeInHierarchy || !skillFaces.ContainsKey(selectedSkill))
+                return;
+            if (league.PreparedMobaDraft?.PickForMember(CurrentMember.Id) == null)
+            {
+                Review(false, selectedSkill);
+                return;
+            }
+            if (!CanEquip(selectedSkill))
+                return;
+            league.PreparedMobaDraft.SetPlayerSkill(memberIndex, selectedSkill + 1);
+            UpdateSkillChoice();
+            changed();
         }
 
         private static void RenderDepth(Transform bar, float used, float limit)
@@ -298,18 +370,30 @@ namespace ESportsClub.Club
                 units * grid.cellSize.x + Mathf.Floor(units) * grid.spacing.x);
         }
 
+        private Sprite SkillTarget(Skill skill) => skill.HeroId == 0
+            ? assets.SkillClassIcon(skill.Character)
+            : LegacyRosterPortraits.ResolveHero(league.DevelopmentRules.GetChampion(skill.HeroId).Image);
+
         private void RenderSkill(Transform item, Skill skill)
         {
             item.gameObject.SetActive(true);
             string name = localize(league.DevelopmentRules.GetSkillNameKey(skill.EffectId));
             CopyText(item, "Name", name);
             item.Find("Type").GetComponent<Image>().sprite = assets.SkillTypeIcon(skill.Type);
-            item.Find("Hero").GetComponent<Image>().sprite = skill.HeroId == 0
-                ? assets.SkillClassIcon(skill.Character) : LegacyRosterPortraits.ResolveHero(league.DevelopmentRules.GetChampion(skill.HeroId).Image);
+            item.Find("Hero").GetComponent<Image>().sprite = SkillTarget(skill);
             item.Find("Hero").GetComponent<Image>().preserveAspect = true;
             DrawSegments(item.Find("Effect/value"), skill.Stars / 5f);
             item.Find("Hide")?.gameObject.SetActive(skill.HiddenUses > 0);
             item.Find("Hint").gameObject.SetActive(false);
+
+            // A general skill has no single mastery value until an applicable hero is picked.
+            int hero = skill.HeroId;
+            if (hero == 0 && league.PreparedMobaDraft?.PickForMember(CurrentMember.Id) is { } pick &&
+                LegacyStarterDevelopmentRules.Catalog.AppliesTo(skill, league.DevelopmentRules.GetChampion(pick.HeroId)))
+                hero = pick.HeroId;
+            var preview = hero == 0 ? (0, "NONE") :
+                LegacyOpeningMobaDraft.PreviewMemberSkill(league, CurrentMember, true, hero, skill.EffectId);
+            LegacyOpeningMobaSkillHint.Bind(item, learnedHint, skill, preview, hero == 0);
         }
 
         private void RenderProjects(int? focus)

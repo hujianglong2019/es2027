@@ -117,6 +117,10 @@ namespace ESportsClub.Club
             view.transform.SetAsLastSibling();
             foreach (var label in view.GetComponentsInChildren<Text>(true))
                 label.font = font;
+            var versus = view.board.Find("txt_vs").GetComponent<Text>();
+            versus.resizeTextMaxSize = versus.fontSize;
+            versus.resizeTextMinSize = 36;
+            versus.resizeTextForBestFit = true;
             view.background.color = new Color(0, 0, 0, 0.8f);
             view.progress.value = 0;
             view.board.anchoredPosition = new Vector2(0, view.startY);

@@ -1124,7 +1124,7 @@ namespace ESportsClub.Club
                     "Preview-draft" or "Preview-discard" or "HeroResearch" or "FpsMatch" or "MobaHealth" or "FpsHealth" or "MobaStaff" or "FpsStaff" or "MobaHire" or "FpsHire" or "MobaResult" or "FpsResult" or "MobaTable" or "FpsTable" or
                     "ClubCamp" or "CampRepeat" or "ClubTrade" or "ClubDecline" or "MobaTeam" or "FpsTeam" or "MobaDraw" or "FpsDraw" or "SponsorTabs" or "SponsorBrands" or "BusinessDetails" or "BusinessEndorser" or
                     "MobaArchive" or "FpsArchive" or "MobaFinance" or "FpsFinance" or
-                    "MobaCup" or "MobaCupNext" or "MobaBenchNext" or "MobaBattle" or "MobaWorld" or "MobaWorldNext")
+                    "MobaCup" or "MobaCupNext" or "MobaBenchNext" or "MobaBattle" or "MobaSkills" or "MobaWorld" or "MobaWorldNext")
                 PlayerPrefs.SetInt(LegacyTitleGameSettings.LanguageKey, Environment.GetCommandLineArgs().Contains("-checkEnglish") ? 1 : 0);
 
             string Snapshot(string page)
@@ -1377,7 +1377,7 @@ namespace ESportsClub.Club
                 : phase is "MobaStaff" or "FpsStaff" or "MobaHire" or "FpsHire" ? InspectStaffCenter(phase, Press, ButtonFor, Snapshot, Require)
                         : phase is "MobaHealth" or "FpsHealth" ? InspectHealth(phase, Press, ButtonFor, Snapshot, Require)
                 : phase is "ClubCamp" or "CampRepeat" or "ClubTrade" or "ClubDecline" ? InspectCommunication(phase, Press, ButtonFor, Snapshot, Require)
-                : phase is "MobaCup" or "MobaCupNext" or "MobaBenchNext" or "MobaBattle" or "MobaWorld" or "MobaWorldNext"
+                : phase is "MobaCup" or "MobaCupNext" or "MobaBenchNext" or "MobaBattle" or "MobaSkills" or "MobaWorld" or "MobaWorldNext"
                     ? InspectMobaSeries(phase, Press, ButtonFor, Snapshot, Require)
                 : phase is "SponsorTabs" or "SponsorBrands" or "BusinessDetails" or "BusinessEndorser" ? InspectSponsorTabs(phase, Press, ButtonFor, Snapshot, Require)
                 : phase is "MobaDraw" or "FpsDraw" ? InspectCupSchedule(phase, Press, ButtonFor, Snapshot, Require)
