@@ -1,4 +1,12 @@
 # 12 月 29 日 Win64 阶段试玩
+## 23:39 版
+
+[直接启动](../Program/ESCUnity6/Builds/Preview-20261229-2339/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261229-2339/ESportsClub-Preview-20261229-2339-Win64.zip) · [验收证据](unity6-dec29-2339.sha256)
+
+- 源码 `9085742`，三份输入各 4198 项一致，标识为 `8ea4be8699496e7c`。ZIP 共 148,058,627 字节，解压到新目录后 149 个文件散列一致。ZIP 的 SHA-256 为 `cbf36ae6662a484e5eb79332d1633fd93a3fcd464438a90f070da1aac3b70ffa`。
+- 在 22:54 版基础上恢复历史赛果类型、[晚间天梯奖励和标题](unity6-ladder-goals.md)，续约对话逐字显示使用实际经过时间，避免低帧率或暂停阻塞回复。
+- 同源隔离 Win64 的 B6、F2 实测通过 15 次启动、592 次点击、72 张图。核对 MOBA 建队、赞助、人员与读回，FPS 读回和 Train V3、Mirage V4，生涯采访、工资、直播、LG 失败重试与胜利回退、新建和重进。另有同源编辑器[冠军和四月路线](unity6-dec29-champion.md)。
+- 未操作用户存档。转会专项、完整原版画面对照、常规产品操作和听音见[评估](unity6-dec29-assessment.md)，尚未打标签。
 ## 22:54 版
 
 [直接启动](../Program/ESCUnity6/Builds/Preview-20261229-2254/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261229-2254/ESportsClub-Preview-20261229-2254-Win64.zip) · [验收证据](unity6-dec29-2254.sha256)
