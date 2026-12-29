@@ -1,0 +1,604 @@
+{
+  "questions": [
+    {
+      "id": 1,
+      "yes": true,
+      "zh": "训练日中，日常活动一共有三个阶段？",
+      "en": "Does a training day have three phases?"
+    },
+    {
+      "id": 2,
+      "yes": true,
+      "zh": "日常自由活动一共有两个阶段？",
+      "en": "Are there two free-time periods in a day?"
+    },
+    {
+      "id": 3,
+      "yes": false,
+      "zh": "周末时，日常活动一共有两个阶段？",
+      "en": "Do weekends have two daily phases?"
+    },
+    {
+      "id": 4,
+      "yes": true,
+      "zh": "最受欢迎电竞选手票选活动是在每月1日开启报名？",
+      "en": "Does registration for the city fan vote open on the 1st?"
+    },
+    {
+      "id": 5,
+      "yes": false,
+      "zh": "每月 28 日是本市最受欢迎电竞选手票选的最后报名日吗？",
+      "en": "Is the 28th the last day to register for the city fan vote?"
+    },
+    {
+      "id": 6,
+      "yes": true,
+      "zh": "每月 27 日是本市最受欢迎电竞选手票选的最后报名日吗？",
+      "en": "Is the 27th the last day to register for the city fan vote?"
+    },
+    {
+      "id": 7,
+      "yes": false,
+      "zh": "最受欢迎电竞选手票选活动是在每月1日公布结果？",
+      "en": "Are city fan vote results announced on the 1st?"
+    },
+    {
+      "id": 8,
+      "yes": true,
+      "zh": "最受欢迎电竞选手票选活动是在每月28日公布结果？",
+      "en": "Are city fan vote results announced on the 28th?"
+    },
+    {
+      "id": 9,
+      "yes": false,
+      "zh": "无论选择哪种日常训练方案，每位选手都固定获得 4 点经验吗？",
+      "en": "Does every player always earn 4 EXP from daily training?"
+    },
+    {
+      "id": 10,
+      "yes": true,
+      "zh": "战斗中，一般情况下能够穿透一名友方向其后方的敌人进行攻击吗？",
+      "en": "Can you normally attack through an ally to hit an enemy behind them?"
+    },
+    {
+      "id": 11,
+      "yes": false,
+      "zh": "战斗中，可以穿过敌人进行移动吗？",
+      "en": "Can you move through an enemy in combat?"
+    },
+    {
+      "id": 12,
+      "yes": false,
+      "zh": "战斗中，当影响英雄搭配的英雄离场后，英雄搭配的效果还会在此次战斗中存在吗？",
+      "en": "Does a champion synergy stay in effect after the champion providing it leaves the fight?"
+    },
+    {
+      "id": 13,
+      "yes": true,
+      "zh": "影响比赛中经济的属性是发育？",
+      "en": "Does Farming affect your income during a match?"
+    },
+    {
+      "id": 14,
+      "yes": false,
+      "zh": "被 GANK 时，决定能否安全撤退的属性是判断吗？",
+      "en": "Does Judgment determine whether you escape a gank safely?"
+    },
+    {
+      "id": 15,
+      "yes": false,
+      "zh": "影响比赛中行动速度的属性是意识？",
+      "en": "Does Awareness determine your action speed in a match?"
+    },
+    {
+      "id": 16,
+      "yes": false,
+      "zh": "影响比赛中选手能力的属性是精神？",
+      "en": "Does Spirit affect a player's abilities during a match?"
+    },
+    {
+      "id": 17,
+      "yes": false,
+      "zh": "“经验强化战士训练”的训练方案在书店能够获得吗？",
+      "en": "Can you get the Fighter XP training plan at Leisure Books?"
+    },
+    {
+      "id": 18,
+      "yes": true,
+      "zh": "“经验强化刺客训练”的训练方案在电影院能够获得吗？",
+      "en": "Can you get the Assassin XP training plan at the cinema?"
+    },
+    {
+      "id": 19,
+      "yes": false,
+      "zh": "“经验强化坦克训练”的训练方案在健身房能够获得吗？",
+      "en": "Can you get the Tank XP training plan at the gym?"
+    },
+    {
+      "id": 20,
+      "yes": true,
+      "zh": "“经验强化辅助训练”的训练方案在书店能够获得吗？",
+      "en": "Can you get the Support XP training plan at Leisure Books?"
+    },
+    {
+      "id": 21,
+      "yes": false,
+      "zh": "“经验强化法师训练”的训练方案在烧烤摊能够获得吗？",
+      "en": "Can you get the Mage XP training plan at the barbecue stall?"
+    },
+    {
+      "id": 22,
+      "yes": false,
+      "zh": "“经验强化射手训练”的训练方案在健身房能够获得吗？",
+      "en": "Can you get the Marksman XP training plan at the gym?"
+    },
+    {
+      "id": 23,
+      "yes": true,
+      "zh": "“粉丝驱动”类型的训练方案在酒吧能够获得吗？",
+      "en": "Can you get fan training plans at the bar?"
+    },
+    {
+      "id": 24,
+      "yes": false,
+      "zh": "在床上休息可以恢复行动力吗？",
+      "en": "Does resting in bed restore stamina?"
+    },
+    {
+      "id": 25,
+      "yes": true,
+      "zh": "每一天过去后第二天会恢复行动力吗？",
+      "en": "Do you regain stamina at the start of each day?"
+    },
+    {
+      "id": 26,
+      "yes": true,
+      "zh": "在美食街吃东西能够恢复行动力吗？",
+      "en": "Does eating on Food Street restore stamina?"
+    },
+    {
+      "id": 27,
+      "yes": false,
+      "zh": "看一场电影能够恢复行动力吗？",
+      "en": "Does watching a movie restore stamina?"
+    },
+    {
+      "id": 28,
+      "yes": true,
+      "zh": "使用特制静心滋补牛肉面道具能够降低压力吗？",
+      "en": "Do the calming beef noodles relieve stress?"
+    },
+    {
+      "id": 29,
+      "yes": false,
+      "zh": "使用红艳艳鸡翅道具能够降低压力吗？",
+      "en": "Do the spicy chicken wings relieve stress?"
+    },
+    {
+      "id": 30,
+      "yes": true,
+      "zh": "使用销魂盒饭精英版道具能够降低压力吗？",
+      "en": "Does the deluxe lunch box relieve stress?"
+    },
+    {
+      "id": 31,
+      "yes": false,
+      "zh": "使用特制静心滋补牛肉面道具能够提升行动力吗？",
+      "en": "Do the calming beef noodles restore stamina?"
+    },
+    {
+      "id": 32,
+      "yes": false,
+      "zh": "使用红艳艳鸡翅道具能够提升行动力吗？",
+      "en": "Do the spicy chicken wings restore stamina?"
+    },
+    {
+      "id": 33,
+      "yes": false,
+      "zh": "使用销魂盒饭精英版道具能够提升行动力吗？",
+      "en": "Does the deluxe lunch box restore stamina?"
+    },
+    {
+      "id": 34,
+      "yes": false,
+      "zh": "使用特制静心滋补牛肉面道具能够增加精神吗？",
+      "en": "Do the calming beef noodles increase Spirit?"
+    },
+    {
+      "id": 35,
+      "yes": true,
+      "zh": "使用红艳艳鸡翅道具能够增加精神吗？",
+      "en": "Do the spicy chicken wings increase Spirit?"
+    },
+    {
+      "id": 36,
+      "yes": false,
+      "zh": "使用销魂盒饭精英版道具能够增加精神吗？",
+      "en": "Does the deluxe lunch box increase Spirit?"
+    },
+    {
+      "id": 37,
+      "yes": false,
+      "zh": "在牛肉面馆吃牛肉面可以降低压力吗？",
+      "en": "Does eating at the beef noodle shop relieve stress?"
+    },
+    {
+      "id": 38,
+      "yes": true,
+      "zh": "去酒吧喝酒可以降低压力吗？",
+      "en": "Does having a drink at the bar relieve stress?"
+    },
+    {
+      "id": 39,
+      "yes": false,
+      "zh": "去电影院看电影可以降低压力吗？",
+      "en": "Does going to the movies relieve stress?"
+    },
+    {
+      "id": 40,
+      "yes": true,
+      "zh": "在床上休息可以降低压力吗？",
+      "en": "Does resting in bed relieve stress?"
+    },
+    {
+      "id": 41,
+      "yes": false,
+      "zh": "在卧室的电脑逛逛论坛可以降低压力吗？",
+      "en": "Does browsing the forum on the dorm PC relieve stress?"
+    },
+    {
+      "id": 42,
+      "yes": true,
+      "zh": "在卧室的电脑上放松一下可以降低压力吗？",
+      "en": "Does relaxing at the dorm PC relieve stress?"
+    },
+    {
+      "id": 43,
+      "yes": true,
+      "zh": "社交等级提高会带来额外的薪资加成吗？",
+      "en": "Does a higher social rank give you a salary bonus?"
+    },
+    {
+      "id": 44,
+      "yes": true,
+      "zh": "天梯训练目标每个月都会更新？",
+      "en": "Do ladder goals change each month?"
+    },
+    {
+      "id": 45,
+      "yes": false,
+      "zh": "技巧分类中，近身系克制远程系是吗？",
+      "en": "Do Melee skills counter Ranged skills?"
+    },
+    {
+      "id": 46,
+      "yes": true,
+      "zh": "技巧分类中，远程系克制近身系是吗？",
+      "en": "Do Ranged skills counter Melee skills?"
+    },
+    {
+      "id": 47,
+      "yes": true,
+      "zh": "技巧分类中，近身系克制爆发系是吗？",
+      "en": "Do Melee skills counter Burst skills?"
+    },
+    {
+      "id": 48,
+      "yes": false,
+      "zh": "技巧分类中，爆发系克制近身系是吗？",
+      "en": "Do Burst skills counter Melee skills?"
+    },
+    {
+      "id": 49,
+      "yes": false,
+      "zh": "技巧分类中，远程系克制爆发系是吗？",
+      "en": "Do Ranged skills counter Burst skills?"
+    },
+    {
+      "id": 50,
+      "yes": true,
+      "zh": "技巧分类中，爆发系克制远程系是吗？",
+      "en": "Do Burst skills counter Ranged skills?"
+    },
+    {
+      "id": 51,
+      "yes": false,
+      "zh": "技巧分类中，普通系克制远程系是吗？",
+      "en": "Do Normal skills counter Ranged skills?"
+    },
+    {
+      "id": 52,
+      "yes": false,
+      "zh": "技巧分类中，普通系克制近身系是吗？",
+      "en": "Do Normal skills counter Melee skills?"
+    },
+    {
+      "id": 53,
+      "yes": false,
+      "zh": "技巧分类中，普通系克制爆发系是吗？",
+      "en": "Do Normal skills counter Burst skills?"
+    },
+    {
+      "id": 54,
+      "yes": false,
+      "zh": "技巧分类中，普通系克制辅助系是吗？",
+      "en": "Do Normal skills counter Support skills?"
+    },
+    {
+      "id": 55,
+      "yes": false,
+      "zh": "技巧分类中，辅助系克制普通系是吗？",
+      "en": "Do Support skills counter Normal skills?"
+    },
+    {
+      "id": 56,
+      "yes": false,
+      "zh": "技巧分类中，辅助系克制爆发系是吗？",
+      "en": "Do Support skills counter Burst skills?"
+    },
+    {
+      "id": 57,
+      "yes": false,
+      "zh": "技巧分类中，辅助系克制远程系是吗？",
+      "en": "Do Support skills counter Ranged skills?"
+    },
+    {
+      "id": 58,
+      "yes": false,
+      "zh": "技巧分类中，辅助系克制近身系是吗？",
+      "en": "Do Support skills counter Melee skills?"
+    },
+    {
+      "id": 59,
+      "yes": false,
+      "zh": "比赛期间，可以随时进行战术暂停吗？",
+      "en": "Can you call a tactical timeout at any time?"
+    },
+    {
+      "id": 60,
+      "yes": true,
+      "zh": "比赛最高可以加速到四倍速吗？",
+      "en": "Is 4× the highest match speed?"
+    },
+    {
+      "id": 61,
+      "yes": true,
+      "zh": "提高天梯分数能够得到新的训练方案吗？",
+      "en": "Can a higher ladder score unlock new training plans?"
+    },
+    {
+      "id": 62,
+      "yes": true,
+      "zh": "提高天梯分数能够得到英雄理解等级吗？",
+      "en": "Can a higher ladder score improve champion knowledge?"
+    },
+    {
+      "id": 63,
+      "yes": true,
+      "zh": "比赛中，发起GANK的一方能够主动放弃GANK吗？",
+      "en": "Can the team that starts a gank choose to disengage?"
+    },
+    {
+      "id": 64,
+      "yes": false,
+      "zh": "训练赛首胜能够解锁新的英雄技巧等级吗？",
+      "en": "Does a first practice win unlock new champion skill levels?"
+    },
+    {
+      "id": 65,
+      "yes": false,
+      "zh": "训练赛首胜能够得到英雄理解吗？",
+      "en": "Does a first practice win grant champion knowledge?"
+    },
+    {
+      "id": 66,
+      "yes": true,
+      "zh": "英雄的攻击类型有物理攻击和魔法攻击两类？",
+      "en": "Are physical and magic the two types of champion attacks?"
+    },
+    {
+      "id": 67,
+      "yes": true,
+      "zh": "英雄的攻击距离最短的是1？",
+      "en": "Is one tile the shortest champion attack range?"
+    },
+    {
+      "id": 68,
+      "yes": true,
+      "zh": "比赛中，进行战术暂停后的冷却时间是五分钟的比赛时间？",
+      "en": "Does a tactical timeout have a five-minute cooldown on the match clock?"
+    },
+    {
+      "id": 69,
+      "yes": false,
+      "zh": "战斗中，一般情况下能够穿透一名敌人向其后方的敌人进行攻击吗？",
+      "en": "Can you normally attack through one enemy to hit another behind them?"
+    },
+    {
+      "id": 70,
+      "yes": true,
+      "zh": "英雄的强势期分类有前期、中期、后期三类是吗？",
+      "en": "Can a champion's power spike be in the early, mid or late game?"
+    },
+    {
+      "id": 71,
+      "yes": true,
+      "zh": "每一次提升等级能够分配的点数是三点？",
+      "en": "Do you get three attribute points each time you level up?"
+    },
+    {
+      "id": 72,
+      "yes": true,
+      "zh": "比赛过程当中，精神能够随着比赛的进行逐渐恢复吗？",
+      "en": "Does Spirit gradually recover over the course of a match?"
+    },
+    {
+      "id": 73,
+      "yes": true,
+      "zh": "我方发起GANK时，击杀敌方可以获得精神值吗？",
+      "en": "Can you gain Spirit by securing a kill on your own gank?"
+    },
+    {
+      "id": 74,
+      "yes": true,
+      "zh": "敌方发起GANK时，击杀敌方可以获得精神值吗？",
+      "en": "Can you gain Spirit by getting a kill when the enemy ganks you?"
+    },
+    {
+      "id": 75,
+      "yes": true,
+      "zh": "敌方发起GANK时，成功逃跑可以获得精神值吗？",
+      "en": "Can you gain Spirit by escaping an enemy gank?"
+    },
+    {
+      "id": 76,
+      "yes": true,
+      "zh": "发生单杀时，击杀敌方可以获得精神值吗？",
+      "en": "Can a solo kill give you Spirit?"
+    },
+    {
+      "id": 77,
+      "yes": true,
+      "zh": "发生团战时，胜利会影响精神值吗？",
+      "en": "Does winning a team fight affect Spirit?"
+    },
+    {
+      "id": 78,
+      "yes": true,
+      "zh": "我方发起GANK时，敌方成功逃跑会增加压力吗？",
+      "en": "Does it increase stress when the target of your gank escapes?"
+    },
+    {
+      "id": 79,
+      "yes": true,
+      "zh": "我方发起GANK时，敌方成功击杀我方会增加压力吗？",
+      "en": "Does it increase stress if the enemy kills you during your gank?"
+    },
+    {
+      "id": 80,
+      "yes": true,
+      "zh": "发生单杀时，被敌方击杀会增加压力吗？",
+      "en": "Does losing a duel increase stress?"
+    },
+    {
+      "id": 81,
+      "yes": true,
+      "zh": "发生团战时，失败会增加压力吗？",
+      "en": "Does losing a team fight increase stress?"
+    },
+    {
+      "id": 82,
+      "yes": true,
+      "zh": "团战时，战斗属性影响站位吗？",
+      "en": "Do combat attributes affect your position in a team fight?"
+    },
+    {
+      "id": 83,
+      "yes": false,
+      "zh": "团战时，选手的压力影响站位吗？",
+      "en": "Does stress affect your position in a team fight?"
+    },
+    {
+      "id": 84,
+      "yes": false,
+      "zh": "被敌方GANK时，我方进入安全区时就完全安全了吗？",
+      "en": "Does entering the safe zone guarantee safety during an enemy gank?"
+    },
+    {
+      "id": 85,
+      "yes": true,
+      "zh": "主动发起 GANK 或单杀后，连续两回合未受伤害就能主动退出吗？",
+      "en": "If you initiate a gank or duel, can you disengage after two rounds without taking damage?"
+    },
+    {
+      "id": 86,
+      "yes": false,
+      "zh": "主动发起 GANK 或单杀后，一回合未受伤害就能主动退出吗？",
+      "en": "If you initiate a gank or duel, can you disengage after one round without taking damage?"
+    },
+    {
+      "id": 87,
+      "yes": true,
+      "zh": "战斗开始时，英雄的行动顺序会由判断进行决定吗？",
+      "en": "Does Judgment determine the initial turn order in a fight?"
+    },
+    {
+      "id": 88,
+      "yes": false,
+      "zh": "战斗中，若回合内不进行攻击，会加速自己下一回合的行动吗？",
+      "en": "Does skipping an attack let you act sooner next round?"
+    },
+    {
+      "id": 89,
+      "yes": false,
+      "zh": "社会属性可以直接影响比赛战斗吗？",
+      "en": "Do social traits directly affect combat in a match?"
+    },
+    {
+      "id": 90,
+      "yes": true,
+      "zh": "可以通过提高社会属性在不同场景内获得其他类型的训练方案吗？",
+      "en": "Can improving your traits unlock other types of training plans around town?"
+    },
+    {
+      "id": 91,
+      "yes": true,
+      "zh": "可以通过提高NPC关系解锁新的英雄技巧吗？",
+      "en": "Can stronger relationships unlock new champion skills?"
+    },
+    {
+      "id": 92,
+      "yes": true,
+      "zh": "可以通过提高NPC关系解锁新的天赋操作吗？",
+      "en": "Can stronger relationships unlock new talents?"
+    },
+    {
+      "id": 93,
+      "yes": false,
+      "zh": "可以通过提高NPC关系提升行动力上限吗？",
+      "en": "Can stronger relationships increase your maximum stamina?"
+    },
+    {
+      "id": 94,
+      "yes": true,
+      "zh": "可以通过提高NPC关系提升压力和精神上限吗？",
+      "en": "Can stronger relationships raise your stress and Spirit limits?"
+    },
+    {
+      "id": 95,
+      "yes": true,
+      "zh": "不同场景中的突发事件可以获得粉丝吗？",
+      "en": "Can chance events around town earn you fans?"
+    },
+    {
+      "id": 96,
+      "yes": false,
+      "zh": "不同场景中的突发事件可以获得战斗属性吗？",
+      "en": "Can chance events around town improve combat attributes?"
+    },
+    {
+      "id": 97,
+      "yes": true,
+      "zh": "不同场景中的突发事件可以获得社会属性吗？",
+      "en": "Can chance events around town improve social traits?"
+    },
+    {
+      "id": 98,
+      "yes": true,
+      "zh": "进入比赛后，在赛前准备阶段可以进行换人吗？",
+      "en": "Can you substitute players during pre-match preparations?"
+    },
+    {
+      "id": 99,
+      "yes": true,
+      "zh": "不同英雄相互搭配或作为敌对时能够产生不同的增益或衰减效果是吗？",
+      "en": "Can different champion pairings give bonuses or penalties as allies or opponents?"
+    },
+    {
+      "id": 100,
+      "yes": true,
+      "zh": "比赛中被敌方GANK能利用防御塔反杀吗？",
+      "en": "Can a tower help you turn the tables and get a kill during an enemy gank?"
+    }
+  ]
+}

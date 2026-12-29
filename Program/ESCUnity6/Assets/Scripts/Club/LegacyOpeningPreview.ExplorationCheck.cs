@@ -19,11 +19,21 @@ namespace ESportsClub.Club
             bool results = phase is "BallotEligible" or "BallotLoss";
             bool vote = results || phase == "CityVote";
             bool bar = phase == "BarVisit";
-            bool noon = mentor || incoming || vote || phase == "FreeNoon";
-            string source = Path.Combine(Application.dataPath, "..", "Samples", phase + ".json");
-            string save = Path.Combine(Application.persistentDataPath, "legacy-player-career." + Guid.NewGuid().ToString("N") + ".json");
-            File.Copy(source, save);
-            File.SetLastWriteTimeUtc(save, DateTime.UtcNow);
+            bool noon = mentor || incoming || vote || phase is "FreeNoon" or "QuizStart";
+            bool quizStart = phase == "QuizStart", quizResume = phase == "QuizResume";
+            string save;
+            if (quizResume)
+            {
+                var last = LegacyPlayerCareerStore.Discover(Application.persistentDataPath).First();
+                save = Path.Combine(Application.persistentDataPath, last.Store.FileName);
+            }
+            else
+            {
+                string source = Path.Combine(Application.dataPath, "..", "Samples", phase + ".json");
+                save = Path.Combine(Application.persistentDataPath, "legacy-player-career." + Guid.NewGuid().ToString("N") + ".json");
+                File.Copy(source, save);
+                File.SetLastWriteTimeUtc(save, DateTime.UtcNow);
+            }
             string original = File.ReadAllText(save);
             while (button("Enter Career Game") == null) yield return null;
             yield return null;
@@ -48,9 +58,9 @@ namespace ESportsClub.Club
                     career.CanTrainHero(1), "The awarded fighter plan must reach compatible hero selection.");
                 yield break;
             }
-            require(career != null && career.CanVisitFreeTime && career.IsNoonFreeTime == noon &&
+            require(career != null && (quizResume ? career.InQuiz : career.CanVisitFreeTime && career.IsNoonFreeTime == noon) &&
                 career.Date == (results ? new DateTime(2017, 5, 29) :
-                    incoming || mentor || vote ? new DateTime(2017, 5, 20) : new DateTime(2017, 4, 14)), "Incorrect free-time slot.");
+                    incoming || mentor || vote || quizStart || quizResume ? new DateTime(2017, 5, 20) : new DateTime(2017, 4, 14)), "Incorrect free-time slot.");
             string Location() => GetComponentsInChildren<Text>().Single(t => t.name == "Free Time Location").text;
             IEnumerable Capture(string page)
             {
@@ -58,6 +68,62 @@ namespace ESportsClub.Club
                 Canvas.ForceUpdateCanvases();
                 string file = snapshot(phase + page);
                 foreach (var step in WaitForScreen(file)) yield return step;
+            }
+
+            if (quizStart || quizResume)
+            {
+                int finalQuestion = quizStart ? 1 : 3;
+                if (quizStart)
+                {
+                    require(career.IsNoonFreeTime && !career.InQuiz, "Start in a fresh lunch break.");
+                    press("Open Player Career Free Time");
+                    yield return null;
+                    press("Visit Career Mentor 2");
+                    foreach (var step in Capture("Coach")) yield return step;
+                    press("Career Outing Choice 0");
+                    foreach (var step in Capture("Invitation")) yield return step;
+                    press("Career Outing Choice 1");
+                    yield return null;
+                    require(File.ReadAllText(save) == original, "Declining the quiz must not spend lunch.");
+                    press("Visit Career Mentor 2");
+                    yield return null;
+                    press("Career Outing Choice 0");
+                    yield return null;
+                    press("Career Outing Choice 0");
+                }
+                else
+                {
+                    require(career.InQuiz && career.LastQuiz.answered == 1 && career.LastQuiz.Correct == 1,
+                        "Reopening should bring up question two with one correct answer.");
+                }
+
+                for (int number = quizStart ? 1 : 2; number <= finalQuestion; number++)
+                {
+                    foreach (var step in Capture("Question" + number)) yield return step;
+                    var question = career.CurrentQuestion;
+                    var title = GetComponentsInChildren<Text>().Single(t => t.name == "Free Time Dialogue");
+                    require(title.text.Contains(question.Text) && !title.text.Contains("{") &&
+                        title.cachedTextGenerator.characterCountVisible >= title.text.Length &&
+                        button("Career Outing Choice 1") != null, "The question and both choices must be visible.");
+                    press(question.yes ? "Career Outing Choice 0" : "Career Outing Choice 1");
+                    foreach (var step in Capture("Answer" + number)) yield return step;
+                    require(career.LastQuiz.Correct == number && career.InQuiz == (number < 3),
+                        "The score must match the selected answers.");
+                    if (quizResume)
+                    {
+                        press("Advance Free Time Dialogue");
+                        yield return null;
+                    }
+                }
+
+                require(File.ReadAllText(save) != original, "A submitted quiz reply must persist.");
+                if (quizResume)
+                {
+                    foreach (var step in Capture("Return")) yield return step;
+                    require(!career.IsNoonFreeTime && career.LastQuiz.Experience > 0 &&
+                        career.LastQuiz.Stress == 0, "Three correct answers should award EXP and consume lunch.");
+                }
+                yield break;
             }
 
             if (incoming)
@@ -166,6 +232,8 @@ namespace ESportsClub.Club
                 foreach (var step in Capture("Training")) yield return step;
                 press("Visit Career Mentor 2");
                 foreach (var step in Capture("Coach")) yield return step;
+                press("Career Outing Choice 1");
+                foreach (var step in Capture("CoachPlan")) yield return step;
                 press("Career Outing Choice 1");
                 yield return null;
                 require(File.ReadAllText(save) == original, "Declining a lesson changed the save.");

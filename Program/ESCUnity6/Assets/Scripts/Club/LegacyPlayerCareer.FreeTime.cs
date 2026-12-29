@@ -12,7 +12,7 @@ namespace ESportsClub.Club
         internal enum MealKind { None, HotPot, FastFood, Noodles }
         internal bool CanVisitFreeTime => IsNoonFreeTime || CanVisitEveningOutings;
         private bool CanVisitEveningOutings => HasCalendarDay && CanAdvanceEveningCalendar;
-        internal bool IsNoonFreeTime => Node.id == "calendar:noon:free";
+        internal bool IsNoonFreeTime => Node.id == "calendar:noon:free" && !InQuiz;
 
         [Serializable]
         internal sealed class FreeTimeLocation

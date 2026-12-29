@@ -194,7 +194,7 @@ namespace ESportsClub.Club
             MoveToCard(encounter, Localize("突发事件", "Chance event"), 26);
             if (career.CanVisitMentor(place.id))
                 Item("Visit Career Mentor " + place.id, LegacyPlayerCareer.MentorName(place.id),
-                    place.id == 2 ? 10 : 19, VisitMentor);
+                    place.id == 2 ? 10 : 19, place.id == 2 ? TalkToTrainingCoach : VisitMentor);
 
             for (int i = 0; i < visitors.Length; i++)
             {

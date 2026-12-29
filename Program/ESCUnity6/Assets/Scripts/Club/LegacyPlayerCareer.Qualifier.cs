@@ -203,7 +203,7 @@ namespace ESportsClub.Club
             float afterLaterFriendlies = save.eveningPractice.receipts?.Where(receipt => receipt.dayOffset > QualifierDayOffset)
                 .Sum(receipt => ExperienceFor(save, receipt, 0)) ?? 0;
             float afterLaterTraining = CalendarTrainingPlanExperience(save.calendar, CareerCalendar.authoredDays.Length) +
-                AprilExperience(save, 0) + MayExperience(save, 0);
+                AprilExperience(save, 0) + MayExperience(save, 0) + QuizExperience(save, 0, QualifierDayOffset);
             float afterMatch = AccumulatedExperience(save, 0) - afterLaterLadder - afterLaterFriendlies - afterLaterTraining -
                 QualifierExperience(save.april.preliminary, 0) - QualifierExperience(save.may.knockout, 0) - QualifierExperience(save.may.acGame, 0) - QualifierExperience(save.may.june.ibox, 0) -
                 QualifierExperience(save.may.june.lg, 0);

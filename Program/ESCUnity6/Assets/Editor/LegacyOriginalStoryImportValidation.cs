@@ -212,6 +212,7 @@ namespace ESportsClub.Editor
             AdvanceToActivity(resume, "CalendarNoonFree");
             Require(Integrity() == 125 && HasPlan(20101) && !HasPlan(20104), "Keep existing traits and awards.");
             Sample("MentorVisit");
+            ExerciseImportedQuiz(resume, file);
             Require(!Try("TryLearnMentorLesson", 6, 20105) && !Try("TryLearnMentorLesson", 16, 20404) &&
                 Try("TryLearnMentorLesson", 6, 20104) && !Try("TryLearnMentorLesson", 6, 20104) &&
                 Try("TryLearnMentorLesson", 6, 20105) && !Try("TryLearnMentorLesson", 6, 20105) &&
@@ -232,6 +233,56 @@ namespace ESportsClub.Editor
             Require(date == new DateTime(2017, 5, 22), "Expected the first Monday after the Friday import.");
             Debug.Log("Mentor training passed: Friday import, Saturday lessons, Monday payment, settlement and noon.");
             return date;
+        }
+
+        private static void ExerciseImportedQuiz(Func<object> resume, string file)
+        {
+            byte[] lunch = File.ReadAllBytes(file);
+            var random = UnityEngine.Random.state;
+            object Property(string name) => ReadRegionalCup(resume(), name);
+            bool Try(string name, params object[] args) => (bool)InvokeRegionalCup(resume(), name, args);
+            float Exp(int member) => (float)InvokeRegionalCup(resume(), "AccumulatedExperience", member);
+            float baseline = Exp(0), teammate = Exp(1), stress = (float)Property("Stress");
+            int level = (int)InvokeRegionalCup(resume(), "SettledMemberLevel", 0);
+            float levelExp = Mathf.CeilToInt(18f * Mathf.Pow(1.1f, level - 1));
+            try
+            {
+                for (int score = 0; score <= 3; score++)
+                {
+                    File.WriteAllBytes(file, lunch);
+                    Require(Try("TryStartQuiz") && !Try("TryStartQuiz"), "Do not replace a quiz after reload.");
+                    var seen = new System.Collections.Generic.HashSet<int>();
+                    for (int i = 0; i < 3; i++)
+                    {
+                        var question = Property("CurrentQuestion");
+                        int id = (int)ReadRegionalCup(question, "id");
+                        bool right = (bool)ReadRegionalCup(question, "yes");
+                        Require(seen.Add(id) && (bool)Property("InQuiz") && !Try("TryRegisterForVote") &&
+                            !Try("TryAnswerQuiz", 0, right) && Mathf.Approximately(Exp(0), baseline) &&
+                            Try("TryAnswerQuiz", id, i < score ? right : !right) && !Try("TryAnswerQuiz", id, right),
+                            "Questions must be unique and a stale reply may not change the score.");
+                    }
+
+                    float gain = levelExp * .25f * new[] { 0f, .4f, .7f, 1f }[score];
+                    float penalty = new[] { 30f, 10f, 0f, 0f }[score];
+                    Require(!(bool)Property("InQuiz") && !(bool)Property("IsNoonFreeTime") &&
+                        (int)ReadRegionalCup(Property("LastQuiz"), "Correct") == score &&
+                        Mathf.Approximately(Exp(0), baseline + gain) && Mathf.Approximately(Exp(1), teammate) &&
+                        Mathf.Approximately((float)Property("Stress"), Mathf.Min(stress + penalty, (float)Property("StressLimit"))) &&
+                        !Try("TryStartQuiz"), "Incorrect quiz settlement after reopening score " + score);
+                    if ((bool)Property("HasPendingSettlementAllocation"))
+                        Require(Try("Advance", 0) && Try("TryFinishQualifierAllocation", new int[5]),
+                            "Settle the level-up earned by the quiz.");
+                    Require(Try("TryContinueCareerCalendarTransition") && Mathf.Approximately(Exp(0), baseline + gain),
+                        "Continue to the evening without duplicating rewards.");
+                }
+                Debug.Log("Career quiz passed: four grades, unique questions, stale replies, reload, EXP and stress.");
+            }
+            finally
+            {
+                File.WriteAllBytes(file, lunch);
+                UnityEngine.Random.state = random;
+            }
         }
 
         private static void CheckImportedPlan(object career)

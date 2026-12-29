@@ -164,7 +164,9 @@ namespace ESportsClub.Club
                 .Where(entry => entry.Relief != 0f);
             var drinks = BarVisits(save).Where(item => item.day >= matchDay)
                 .Select(item => (item.day, Phase: 5, Ladder: item.ladderBefore, Relief: (float)BarStressRelief));
-            var changes = morning.Concat(noon).Concat(night).Concat(gifts).Concat(drinks);
+            var quizzes = Quizzes(save).Where(round => round.day > matchDay && round.Stress > 0)
+                .Select(round => (round.day, Phase: 1, Ladder: round.ladderBefore, Relief: -(float)round.Stress));
+            var changes = morning.Concat(noon).Concat(quizzes).Concat(night).Concat(gifts).Concat(drinks);
             foreach (var rest in changes.OrderBy(rest => rest.day).ThenBy(rest => rest.Phase))
             {
                 stress = StoryStressThrough(save, stress, matchDay, rest.day);

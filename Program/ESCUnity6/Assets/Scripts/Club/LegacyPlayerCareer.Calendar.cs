@@ -26,6 +26,7 @@ namespace ESportsClub.Club
             public MentorAward[] mentorAwards;
             public CityBallot[] ballots;
             public BarVisit[] barVisits;
+            public QuizRound[] quizzes;
             public CareerSocialNotice[] socialNotices;
             public NpcRelation[] npcRelations;
             public NpcRankReceipt[] npcRanks;

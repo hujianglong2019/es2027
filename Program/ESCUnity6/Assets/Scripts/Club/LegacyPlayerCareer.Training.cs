@@ -155,7 +155,7 @@ namespace ESportsClub.Club
             return !IsThirdDay(save.node) ? training : training + SettledPracticeExperience(save, memberId) +
                 (save.ladder.history?.Sum(receipt => LadderExperienceValue(save, receipt, memberId)) ?? 0f) +
                 CalendarTrainingExperience(save.calendar, memberId) + EarlyTrainingExperience(save, memberId) +
-                AprilExperience(save, memberId) + MayExperience(save, memberId);
+                AprilExperience(save, memberId) + MayExperience(save, memberId) + QuizExperience(save, memberId);
         }
 
         internal int HeroUnderstanding(int heroId) => GrossHeroUnderstanding(current, heroId) - SpecificResearchSpent(heroId);

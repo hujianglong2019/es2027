@@ -376,6 +376,8 @@ namespace ESportsClub.Club
             }
             if (!root.gameObject.activeInHierarchy || career.InOuting || career.InNpcDialogue)
                 return false;
+            if (career.InQuiz)
+                return true;
             if (inSceneConversation)
             {
                 LeaveConversation();

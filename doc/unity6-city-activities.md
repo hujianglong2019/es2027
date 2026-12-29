@@ -21,3 +21,10 @@
 | 同一输入的隔离 Win64 | Review-29-1103 的 CityVote、BarVisit、BallotLoss、BallotEligible 各跑简英两档分辨率。16 进程 184 次点击 64 张实屏。覆盖谢绝、报名、消费、回到日程、读档和重查。例图为 Screens 下的 CityVoteOffer-en-1280x720、BarVisitConfirm-zh-1280x720、BallotLossResult-en-1280x720。 |
 
 两次构建均用隔离产品名。编辑器按分支断言和 Win64 点击覆盖相互补充。首轮实点遇到界面布局尚未完成，等待一帧后重测。未逐一走完全部导师阶段、月份和收件人，赵峰问答、宿舍物件和普通人物对话仍须还原。此记录不授予试玩标签。
+
+## 11:16 补验赵峰问答
+
+午间从训练室赵峰选择“想要更快地成长”，确认后在原版的 100 题里抽 3 题，本轮不重复。每答一题都写入当前槽，答题期间不能回到地图或另开一轮。按发行版 EMCareerActionManager 的 StartQuestion 和 EndQuestion 结算。答对 0、1、2、3 道分别获得当前升一级所需经验的 0%、10%、17.5%、25%，压力分别增加 30、10、0、0。画面显示整数经验，内部保留小数。
+
+- ab013316fb4b7670 的 PCalendar、PResearch 通过。3f80e7332f1f5bb5 的 Import 逐题重开，验证全部四档、重复答题拦截、队友经验不变和晚间接续。只对发生升级的样本检查加点。
+- 22a39048fc95e991 在 Review-29-1112 下跑 QuizStart、QuizResume、MentorVisit。简英 720p 和 1080p 各一组，第一题后关进程，再次启动自动显示第二题，三题答对后结算并回到日程。共 12 进程 148 次点击 72 张图。示例为 QuizResumeQuestion2-zh-1280x720 和 QuizResumeAnswer3-en-1280x720。见[校验表](unity6-career-quiz.sha256)。逐题数据已比对，实屏覆盖随机抽取的题目。

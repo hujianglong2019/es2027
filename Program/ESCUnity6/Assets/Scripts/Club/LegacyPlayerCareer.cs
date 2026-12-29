@@ -151,7 +151,7 @@ namespace ESportsClub.Club
                 save.starterTalentVersion is not (0 or 1) || save.teamPressureVersion is not (0 or 1 or 2) ||
                 save.chapter != Original.id || !ValidName(save.name) || !ValidName(save.nickname) ||
                 (uint)save.position >= Original.roles.Length || !ValidImportedStory(save) ||
-                !ValidTeamInstructions(save.teamInstructions, save.teamLanes) ||
+                !ValidTeamInstructions(save.teamInstructions, save.teamLanes) || !ValidQuizzes(save) ||
                 !ValidFoodReceipts(save) || !ValidTrainingPurchases(save) ||
                 !ValidSocialNotices(save) || !ValidNpcStories(save) || !ValidateOutingProgress(ref save) ||
                 !ValidMerchantSales(save) || !ValidCityActivity(save) ||
