@@ -181,6 +181,7 @@ def main():
     parser.add_argument("assets", type=Path)
     parser.add_argument("--write", action="store_true")
     group = parser.add_mutually_exclusive_group()
+    group.add_argument("--match-records", action="store_true", help="Extract the original match recording list and details")
     group.add_argument("--career-prematch", action="store_true", help="Restore the first friendly frame and player selector")
     group.add_argument("--hero-pool", action="store_true", help="Extract the original member portrait, title and knowledge row")
     group.add_argument("--markets", action="store_true", help="Only extract the two original transfer market views")
@@ -198,6 +199,7 @@ def main():
     converted = cup_mail(args.assets, index, dest) if args.cup_mail else {}
     panels = ({"UICareerPreMatch": "pre_match", "UICareerPlayerSelect": "player_select"} if args.career_prematch else
               {"UIMemberHeroPool": "moba_pool_header"} if args.hero_pool else
+              {"UIMobaRecords": "match_records"} if args.match_records else
               {"UICompetitionDetail": "league_competition"} if args.league else
               {"UIMobaSimBattle": "moba_battle_overall"} if args.moba_battle_stars else
               {"UIMobaGameEndResult": "moba_scoreboard"} if args.moba_score else

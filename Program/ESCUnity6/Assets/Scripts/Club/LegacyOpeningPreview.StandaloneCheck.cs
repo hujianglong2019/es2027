@@ -1013,6 +1013,7 @@ namespace ESportsClub.Club
                     "Night1" or "Night2" or "Night7" or "Night14" or "Night15" or "Night16" or
                     "Preview-draft" or "Preview-discard" or "HeroResearch" or "FpsMatch" or "MobaHealth" or "FpsHealth" or "MobaTable" or "FpsTable" or
                     "ClubCamp" or "CampRepeat" or "ClubTrade" or "ClubDecline" or "MobaTeam" or "FpsTeam" or "MobaDraw" or "FpsDraw" or "SponsorTabs" or "SponsorBrands" or
+                    "MobaArchive" or "FpsArchive" or
                     "MobaCup" or "MobaCupNext" or "MobaBenchNext" or "MobaBattle" or "MobaWorld" or "MobaWorldNext")
                 PlayerPrefs.SetInt(LegacyTitleGameSettings.LanguageKey, Environment.GetCommandLineArgs().Contains("-checkEnglish") ? 1 : 0);
 
@@ -1268,6 +1269,7 @@ namespace ESportsClub.Club
                 : phase is "MobaDraw" or "FpsDraw" ? InspectCupSchedule(phase, Press, ButtonFor, Snapshot, Require)
                 : phase is "MobaTeam" or "FpsTeam" ? InspectTeamBuilding(phase, Press, ButtonFor, Snapshot, Require)
                 : phase is "PlayerMarket" or "FpsMarket" or "PlayerTerms" or "FpsTerms" or "PlayerRenew" or "FpsRenew" ? InspectTransferMarket(phase, Press, ButtonFor, Snapshot, Require)
+                : phase is "MobaArchive" or "FpsArchive" ? InspectMatchArchive(phase, Press, ButtonFor, Snapshot, Require)
                 : phase == "ClubHistory" ? InspectClubHistory(Press, ButtonFor, Snapshot, Require)
                 : phase == "RoomReserve" ? InspectReserveRoom(Press, ButtonFor, Snapshot, Require)
                 : phase.StartsWith("Night", StringComparison.Ordinal) || phase.StartsWith("Noon", StringComparison.Ordinal)

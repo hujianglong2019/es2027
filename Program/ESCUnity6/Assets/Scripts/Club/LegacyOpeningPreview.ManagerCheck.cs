@@ -664,6 +664,105 @@ namespace ESportsClub.Club
                 "The rival club route must release both windows.");
         }
 
+        private IEnumerator InspectMatchArchive(string phase, Action<string> press, Func<string, Button> button,
+            Func<string, string> snapshot, Action<bool, string> require)
+        {
+            string sample = Path.Combine(Application.dataPath, "..", "Samples", phase + ".json");
+            string path = Path.Combine(Application.persistentDataPath, "legacy-opening." +
+                Guid.NewGuid().ToString("N") + ".json");
+            File.Copy(sample, path);
+            File.SetLastWriteTimeUtc(path, DateTime.UtcNow);
+            while (button("Enter Career Game") == null) yield return null;
+            yield return null;
+            press("Enter Career Game");
+            yield return null;
+            press("Open Career Manager Mode");
+            yield return null;
+            press("Continue Latest Career");
+            yield return null;
+            while (loadingProfile) yield return null;
+            require(home != null && league != null && save != null && save.FileName == Path.GetFileName(path),
+                "The saved match archive did not load through the title.");
+            if (button("Close Mailbox") != null)
+                press("Close Mailbox");
+            yield return null;
+            bool fps = phase == "FpsArchive";
+            var day = home.CurrentDate;
+            long funds = league.Balance;
+            var games = league.GetMatchArchive(day);
+            require(games.Count > 1 && games.Any(game => game.HasReplay) && games.Any(game => !game.HasReplay),
+                "The sample must contain both recorded games and results without a recording.");
+            string saved = File.ReadAllText(path);
+            IEnumerable Capture(string page)
+            {
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                foreach (var frame in WaitForScreen(snapshot(phase + page))) yield return frame;
+            }
+            ClickStandalone(home.transform.Find("Btn_Date/bg").GetComponent<Button>());
+            yield return null;
+            press("Open Match Archive");
+            foreach (var step in Capture("List")) yield return step;
+            void VerifyRow(int index, LegacyOpeningLeague.ArchivedGame game)
+            {
+                var fields = home.GetComponentsInChildren<Text>();
+                string TextOf(string id) => fields.Single(label => label.name == id).text;
+                var (blue, red) = game.ScoreAfterGame(league);
+                require(blue + red == game.Number &&
+                    TextOf("Archive Series").EndsWith($"{blue} : {red}", StringComparison.Ordinal) &&
+                    TextOf("Archive Score") == game.Score && TextOf("Archive Date") == LegacyTitleGameSettings.FormatDate(game.Match.Date) &&
+                    TextOf("Archive Game " + index).Contains(game.Score) && (button("Archive Watch " + index) != null) == game.HasReplay &&
+                    button("Watch Selected Match").IsInteractable() == game.HasReplay, "Invalid historical detail or replay availability.");
+            }
+            VerifyRow(0, games[0]);
+            int noReplay = Enumerable.Range(0, Math.Min(games.Count, 10)).First(i => !games[i].HasReplay);
+            press("Select Archive Game " + noReplay);
+            foreach (var step in Capture("ResultOnly")) yield return step;
+            VerifyRow(noReplay, games[noReplay]);
+            press("Archive Result " + noReplay);
+            foreach (var step in Capture("Report")) yield return step;
+            press(fps ? "Btn_Finish" : "Close MOBA Result");
+            yield return null;
+            VerifyRow(noReplay, games[noReplay]);
+            if (games.Count > 10)
+            {
+                press("Next Archive Page");
+                foreach (var step in Capture("Next")) yield return step;
+                VerifyRow(0, games[10]);
+                press("Previous Archive Page");
+                yield return null;
+                VerifyRow(0, games[0]);
+            }
+            press("Archive Year");
+            press("Archive Filter Replays");
+            foreach (var step in Capture("Recorded")) yield return step;
+            var recording = games.First(game => game.HasReplay);
+            VerifyRow(0, recording);
+            press("Archive Competition");
+            foreach (var step in Capture("Empty")) yield return step;
+            require(button("Select Archive Game 0") == null && button("Watch Selected Match") == null &&
+                !button("Previous Archive Page").IsInteractable() && !button("Next Archive Page").IsInteractable(),
+                "League-only filter must clear the cup selection.");
+            press("Archive Competition");
+            yield return null;
+            VerifyRow(0, recording);
+            press("Watch Selected Match");
+            float limit = Time.realtimeSinceStartup + 30;
+            while (button("Btn_Finish") == null && Time.realtimeSinceStartup < limit) yield return null;
+            foreach (var step in Capture("Replay")) yield return step;
+            press("Btn_Finish");
+            yield return null;
+            press(fps ? "Btn_Finish" : "Close MOBA Result");
+            foreach (var step in Capture("Returned")) yield return step;
+            VerifyRow(0, recording);
+            press("Close Match Archive");
+            yield return null;
+            press("Close Schedule");
+            yield return null;
+            require(home.CurrentDate == day && league.Balance == funds && File.ReadAllText(path) == saved &&
+                league.GetMatchArchive(day).Count == games.Count && home.CheckCurrentPage == "Home",
+                "Historical inspection must return home without changing the season or save.");
+        }
         private IEnumerator InspectClubHistory(Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {

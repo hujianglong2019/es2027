@@ -2083,3 +2083,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L074　禁选后的分路标签（12 月 29 日）
 
 英文 1080p 时原字号超过固定位置栏的高度。对禁选双方、职责左右两栏和天赋页选手使用自适应字号。简英两档分辨率已跑至战棋，分路标签未再出现空字。[范围和记录](unity6-career-first-scrim.md)
+
+## L075　历史赛果和回放（12 月 29 日）
+
+分两行列对手及本局结果，英文不再把冒号和两队数字拆到不同的行。详情用 Kills 标识 MOBA 击杀，用 Rounds won 标识 FPS 回合数，另列本局结束时的系列赛比分。空筛选说明和仅有赛果状态双语可见。见[历史比赛](unity6-match-archive.md)。

@@ -37,26 +37,28 @@ namespace ESportsClub.Club
                 return (wins, Number - wins);
             }
 
-            internal string Describe(LegacyOpeningLeague league)
+            internal string Competition(LegacyOpeningLeague league)
             {
                 var fixture = Match;
-                string competition = fixture.IsCup ? league.GetCupMatchLabels(fixture).Name :
+                return fixture.IsCup ? league.GetCupMatchLabels(fixture).Name :
                     fixture.IsFriendly ? Localize("友谊赛", "Friendly") :
                     fixture.IsPromotionPlayoff ? Localize(fixture.PlayoffName, fixture.IsRelegationPlayoff ? "Relegation playoff" : "Promotion playoff") :
                     English ? league.LeagueOptions.FirstOrDefault(option => option.Id == fixture.CompetitionId)?.Abbreviation ?? "League" :
                     league.GetDomesticLeagueName(fixture.CompetitionId);
+            }
+
+            internal string Score => Moba != null ? $"{Moba.Player.Kills} : {Moba.Opponent.Kills}" :
+                $"{Fps.PlayerRounds} : {Fps.OpponentRounds}";
+
+            internal string Describe(LegacyOpeningLeague league)
+            {
+                var fixture = Match;
                 string opponent = league.GetMatchTeam(fixture.Team2Id).Name;
-                string score = Moba != null ? $"{Moba.Player.Kills} : {Moba.Opponent.Kills}" :
-                    $"{LegacyOpeningFpsResearch.MapName(Fps.MapId)}   {Fps.PlayerRounds} : {Fps.OpponentRounds}";
+                string statistic = Moba != null ? Localize("击杀", "Kills") : LegacyOpeningFpsResearch.MapName(Fps.MapId);
                 string outcome = (Moba?.WinnerTeamId ?? Fps.WinnerTeamId) == league.PlayerTeam.Id ?
                     Localize("胜", "Win") : Localize("负", "Loss");
-                string series = "";
-                if (fixture.BestOf > 1)
-                {
-                    var (blue, red) = ScoreAfterGame(league);
-                    series = Localize($" 第 {Number} 局 · 大比分 {blue}-{red}", $" Game {Number} · Series {blue}-{red}");
-                }
-                return $"{FormatDate(fixture.Date)}   {competition}{series}   {opponent}   {score}   {outcome}";
+                string number = fixture.BestOf > 1 ? Localize($"第 {Number} 局   ", $"Game {Number}   ") : "";
+                return $"{FormatDate(fixture.Date)}    {opponent}\n{number}{statistic}   {Score}    {outcome}";
             }
         }
 
@@ -80,7 +82,13 @@ namespace ESportsClub.Club
         private readonly RectTransform root;
         private readonly Text yearLabel, categoryLabel, replayLabel, pageLabel;
         private readonly Button previous, next;
-        private readonly (Text Label, Button Result, Button Watch)[] rows = new (Text, Button, Button)[PageSize];
+        private readonly (Button Select, Text Label, Button Result, Button Watch)[] rows =
+            new (Button, Text, Button, Button)[PageSize];
+        private readonly Transform details;
+        private readonly Text infoTitle, competition, when, gameType, metric, score, series, playback, empty;
+        private readonly LegacyClubBadgeView leftBadge, rightBadge;
+        private readonly Button playSelected;
+        private int selected;
         private readonly Action<LegacyOpeningLeague.ArchivedGame, bool> open;
         private LegacyOpeningLeague league;
         private IReadOnlyList<LegacyOpeningLeague.ArchivedGame> games;
@@ -93,46 +101,184 @@ namespace ESportsClub.Club
         {
             this.open = open;
             root = Rect("Club Match Archive", parent, Vector2.zero, Vector2.one);
-            root.gameObject.AddComponent<Image>().color = new Color(.035f, .05f, .08f, .94f);
-            var panel = Rect("Archive Panel", root, new Vector2(.09f, .09f), new Vector2(.91f, .91f));
-            panel.gameObject.AddComponent<Image>().color = new Color(.10f, .15f, .23f);
-            heading = Label("Archive Heading", panel, font, "", 25, new Vector2(.035f, .85f), new Vector2(.23f, .97f), TextAnchor.MiddleLeft);
-            yearLabel = Control("Archive Year", "全部年份", .25f, .363f, () => { year = (year + 1) % years.Length; Refresh(); });
-            categoryLabel = Control("Archive Competition", "全部赛事", .375f, .53f,
-                () => { category = (category + 1) % CategoryNames.Length; Refresh(); });
-            replayLabel = Control("Archive Filter Replays", "仅有录像", .545f, .68f,
-                () => { replayOnly = !replayOnly; Refresh(); });
-            back = Control("Close Match Archive", "返回赛程", .82f, .965f, Close);
-            previous = AddButton("Previous Archive Page", panel, font, "上一页", new Vector2(.31f, .03f), new Vector2(.44f, .095f),
-                () => { page--; Draw(); });
-            next = AddButton("Next Archive Page", panel, font, "下一页", new Vector2(.56f, .03f), new Vector2(.69f, .095f),
-                () => { page++; Draw(); });
-            pageLabel = Label("Archive Page", panel, font, "", 17, new Vector2(.435f, .03f), new Vector2(.565f, .095f));
-            for (int index = 0; index < PageSize; index++)
+            root.gameObject.AddComponent<Image>().color = new Color(0, 0, 0, .73f);
+            var original = LegacyOpeningCareerMenu.Instantiate("UI/Club/match_records", root,
+                "Original Match Records", font).transform;
+            var list = original.Find("Save");
+            var info = original.Find("Info");
+            info.gameObject.SetActive(true);
+            foreach (var pane in new[] { list, info })
+                pane.Find("bg").GetComponent<Image>().color = new Color32(16, 18, 28, 255);
+            // Centre the two original panes together. A season result belongs to the save and cannot be deleted here.
+            Place(list, -184, 0, 592, 780);
+            Place(info, 306, 0, 350, 780);
+            heading = Caption(list.Find("Title/Text_Name"), 27);
+            infoTitle = Caption(info.Find("title"), 25);
+            var footer = list.Find("Button_Cancel").GetComponent<Button>();
+            var action = list.Find("Button_Load").GetComponent<Button>();
+            var filters = list.Find("InputFieldName");
+            filters.Find("Text Area").gameObject.SetActive(false);
+            yearLabel = Small(footer, filters, "Archive Year", -192, 0, 142, 42,
+                () => { year = (year + 1) % years.Length; Refresh(); }).GetComponentInChildren<Text>();
+            categoryLabel = Small(footer, filters, "Archive Competition", -11, 0, 208, 42,
+                () => { category = (category + 1) % CategoryNames.Length; Refresh(); }).GetComponentInChildren<Text>();
+            replayLabel = Small(footer, filters, "Archive Filter Replays", 183, 0, 158, 42,
+                () => { replayOnly = !replayOnly; Refresh(); }).GetComponentInChildren<Text>();
+            previous = Small(footer, list, "Previous Archive Page", -206, -351, 119, 40, () => { page--; Draw(); });
+            next = Small(footer, list, "Next Archive Page", 39, -351, 115, 40, () => { page++; Draw(); });
+            pageLabel = Label("Archive Page", list, font, "", 19, Vector2.zero, Vector2.one);
+            Place(pageLabel.transform, -82, -351, 124, 44);
+            FitCaption(pageLabel);
+
+            var scroll = list.Find("Scroll View").GetComponent<ScrollRect>();
+            scroll.enabled = false;
+            scroll.transform.Find("Scrollbar Vertical").gameObject.SetActive(false);
+            var template = scroll.transform.Find("Item");
+            template.gameObject.SetActive(false);
+            empty = Label("Archive Empty", scroll.viewport, font, "", 22, Vector2.zero, Vector2.one);
+            empty.raycastTarget = false;
+            template.Find("BtnDelete").gameObject.SetActive(false);
+            for (int index = 0; index < rows.Length; index++)
             {
                 int slot = index;
-                float top = .83f - index * .072f, bottom = top - .063f;
-                var label = Label("Archive Game " + slot, panel, font, "", 17, new Vector2(.04f, bottom),
-                    new Vector2(.695f, top), TextAnchor.MiddleLeft);
-                label.resizeTextForBestFit = true;
-                label.resizeTextMinSize = 12;
-                var result = AddButton("Archive Result " + slot, panel, font, "赛果", new Vector2(.715f, bottom), new Vector2(.82f, top),
-                    () => open(visible[page * PageSize + slot], false));
-                var watch = AddButton("Archive Watch " + slot, panel, font, "录像", new Vector2(.845f, bottom), new Vector2(.95f, top),
-                    () => open(visible[page * PageSize + slot], true));
-                rows[index] = (label, result, watch);
+                var item = UnityEngine.Object.Instantiate(template, scroll.viewport, false);
+                Place(item, 0, 248 - 55 * index, 529, 52);
+                var pick = item.GetComponent<Button>();
+                pick.name = "Select Archive Game " + slot;
+                var bg = item.Find("bg").GetComponent<Image>();
+                pick.targetGraphic = bg;
+                // The original file list fades the entire idle row to transparent, including the selection mark.
+                var colors = ColorBlock.defaultColorBlock;
+                colors.highlightedColor = new Color(1.16f, 1.16f, 1.16f);
+                pick.colors = colors;
+                bg.raycastTarget = true;
+                pick.onClick.AddListener(() => Select(slot));
+                var label = Caption(item.Find("Text"), 18, TextAnchor.MiddleLeft);
+                label.color = new Color32(230, 237, 244, 255);
+                label.name = "Archive Game " + slot;
+                label.supportRichText = false;
+                Place(label.transform, -83, 0, 346, 51);
+                rows[slot] = (pick, label,
+                    Small(footer, item, "Archive Result " + slot, 136, 0, 75, 37, () => Open(slot, false)),
+                    Small(action, item, "Archive Watch " + slot, 220, 0, 75, 37, () => Open(slot, true)));
             }
+            back = Setup(footer, "Close Match Archive", 188, -351, 158, 40, Close);
+            details = info.Find("info");
+            foreach (Transform child in details)
+                child.gameObject.SetActive(child.name == "clubicon");
+            var badge = details.Find("clubicon");
+            Place(badge, -95, 86, 103, 103);
+            Place(badge.Find("name"), 0, -88, 142, 59);
+            Caption(badge.Find("name"), 20).supportRichText = false;
+            leftBadge = LegacyClubBadgeView.BindOriginal(badge);
+            var away = UnityEngine.Object.Instantiate(badge, details, false);
+            Place(away, 95, 86, 103, 103);
+            rightBadge = LegacyClubBadgeView.BindOriginal(away);
+            competition = Line("Archive Event", 258, 26);
+            when = Line("Archive Date", 304, 20);
+            gameType = Line("Archive Game Type", 189, 20);
+            metric = Line("Archive Score Type", -62, 18);
+            score = Line("Archive Score", -109, 39);
+            series = Line("Archive Series", -167, 21);
+            playback = Line("Archive Replay State", -217, 18);
+            playSelected = action;
+            action.transform.SetParent(details, false);
+            Setup(action, "Watch Selected Match", 0, -278, 227, 44, () => Open(selected, true));
             Close();
 
-            Text Control(string name, string caption, float left, float right, Action callback) =>
-                AddButton(name, panel, font, caption, new Vector2(left, .875f), new Vector2(right, .95f), () => callback())
-                    .GetComponentInChildren<Text>();
+            Text Line(string name, float y, int size)
+            {
+                var text = Label(name, details, font, "", size, Vector2.zero, Vector2.one);
+                Place(text.transform, 0, y, 301, size > 20 ? 56 : 38);
+                FitCaption(text);
+                return text;
+            }
         }
 
+        private static void Place(Transform item, float x, float y, float width, float height)
+        {
+            var rect = (RectTransform)item;
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(.5f, .5f);
+            rect.anchoredPosition = new Vector2(x, y);
+            rect.sizeDelta = new Vector2(width, height);
+        }
+
+        private static Text Caption(Transform item, int size, TextAnchor alignment = TextAnchor.MiddleCenter)
+        {
+            var label = item.GetComponent<Text>();
+            label.alignment = alignment;
+            label.fontSize = size;
+            label.raycastTarget = false;
+            FitCaption(label);
+            return label;
+        }
+
+        private static Text Setup(Button button, string name, float x, float y, float width, float height, Action click)
+        {
+            button.name = name;
+            button.gameObject.SetActive(true);
+            Place(button.transform, x, y, width, height);
+            button.onClick.AddListener(() => click());
+            var label = Caption(button.transform.Find("Text"), 19);
+            label.transform.gameObject.SetActive(true);
+            return label;
+        }
+
+        private static Button Small(Button source, Transform parent, string name, float x, float y, float width,
+            float height, Action click)
+        {
+            var button = UnityEngine.Object.Instantiate(source, parent, false);
+            Setup(button, name, x, y, width, height, click);
+            return button;
+        }
+
+        private void Open(int slot, bool watch)
+        {
+            Select(slot);
+            var game = visible[page * PageSize + slot];
+            if (!watch || game.HasReplay)
+                open(game, watch);
+        }
+
+        private void Select(int slot)
+        {
+            selected = slot;
+            for (int index = 0; index < rows.Length; index++)
+                rows[index].Select.targetGraphic.color = index == slot ?
+                    new Color32(59, 83, 106, 255) : new Color32(46, 48, 57, 255);
+            empty.gameObject.SetActive(visible.Length == 0);
+            details.gameObject.SetActive(visible.Length > 0);
+            if (visible.Length == 0)
+                return;
+
+            var game = visible[page * PageSize + slot];
+            var match = game.Match;
+            competition.text = game.Competition(league);
+            when.text = FormatDate(match.Date);
+            string map = game.Moba != null ? "MOBA" : LegacyOpeningFpsResearch.MapName(game.Fps.MapId);
+            gameType.text = map + $"   ·   BO{match.BestOf}" + Localize($"   第 {game.Number} 局", $"   Game {game.Number}");
+            ShowTeam(leftBadge, match.Team1Id);
+            ShowTeam(rightBadge, match.Team2Id);
+            metric.text = game.Moba != null ? Localize("本局击杀", "Kills") : Localize("本图回合", "Rounds won");
+            score.text = game.Score;
+            var (blue, red) = game.ScoreAfterGame(league);
+            series.text = Localize($"本局后大比分   {blue} : {red}", $"Series after game   {blue} : {red}");
+            playback.text = game.HasReplay ? Localize("可回放", "Replay available") : Localize("仅有赛果", "Result only");
+            playSelected.interactable = game.HasReplay;
+
+            void ShowTeam(LegacyClubBadgeView badge, int id)
+            {
+                var team = league.GetMatchTeam(id);
+                badge.ShowNamedBadge(team.Name, team.BadgeFigure, league.IdentityEditConfig.Colors);
+            }
+        }
         internal void Show(LegacyOpeningLeague state, DateTime date)
         {
             league = state;
+            empty.text = Localize("没有符合条件的比赛", "No matching games");
             heading.text = Localize("比赛历史", "Match history");
+            infoTitle.text = Localize("本场详情", "Match details");
+            playSelected.GetComponentInChildren<Text>(true).text = Localize("观看录像", "Watch replay");
             back.text = Localize("返回赛程", "Schedule");
             previous.GetComponentInChildren<Text>(true).text = Localize("上一页", "Previous");
             next.GetComponentInChildren<Text>(true).text = Localize("下一页", "Next");
@@ -174,12 +320,13 @@ namespace ESportsClub.Club
                 var row = rows[index];
                 int offset = page * PageSize + index;
                 bool active = offset < visible.Length;
-                row.Label.gameObject.SetActive(active);
+                row.Select.gameObject.SetActive(active);
                 row.Result.gameObject.SetActive(active);
                 row.Watch.gameObject.SetActive(active && visible[offset].HasReplay);
                 if (active)
                     row.Label.text = visible[offset].Describe(league);
             }
+            Select(0);
         }
 
     }
