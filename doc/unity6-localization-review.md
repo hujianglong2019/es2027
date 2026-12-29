@@ -2119,3 +2119,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L083　商务页的单位、项目名和余额（12 月 30 日）
 
 积分确认单把扣除额显示为积分，去掉货币符号，区分当前余额和积分。英文产品类型缩短为 Investment 和 Endorsement，周数补空格并区分单复数。个人代言显示选手名、粉丝数及耐力分段和实际点数。[原版和 Win64 证据](unity6-business-actions.md)。
+
+## L084　招聘结果邮件和扣款（12 月 30 日）
+
+补回招聘页下方的邮件说明。若屏蔽结果邮件，明确提示仍会收费。若自动确认，提示将无法谈判。简英均检查提示的可见字符数。明细和合计共用控件在 720p 出现空白，修正后连同治疗费复测。[两项目、两种语言与两种尺寸](unity6-staff-roster.md)。
