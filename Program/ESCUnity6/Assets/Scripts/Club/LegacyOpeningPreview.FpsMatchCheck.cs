@@ -58,7 +58,7 @@ namespace ESportsClub.Club
             require(screen == null || !screen.gameObject.activeInHierarchy, "Loading must give input back to the match.");
         }
         private IEnumerator InspectFpsMatch(Action<string> press, Func<string, Button> button,
-            Func<string, string> snapshot, Action<bool, string> require)
+            Func<string, string> snapshot, Action<bool, string> require, bool manual)
         {
             while (button("Enter Career Game") == null) yield return null;
             yield return null;
@@ -70,6 +70,19 @@ namespace ESportsClub.Club
             source.SelectLeague(config.LeagueId);
             source.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
             source.ConfirmTeam();
+            if (!manual)
+            {
+                var roster = source.AllPlayerMembers.ToArray();
+                var edits = roster.Select(member => new LegacyOpeningLeague.PlayerEdit(member.Draft.PlayerIdentity)).ToArray();
+                for (int slot = 0; slot < 2; slot++)
+                {
+                    var old = edits[slot];
+                    edits[slot] = new LegacyOpeningLeague.PlayerEdit(slot == 0 ? "NightWatch88" : "CrossRoad99",
+                        old.FirstName, old.LastName, old.Nation, old.CustomFigure);
+                }
+                require(source.ApplyCurrentPlayerEdits(roster, edits, out _) == LegacyOpeningLeague.PlayerEditRejection.None,
+                    "Carry edited names through the role swap, knife feed and purchase receipt.");
+            }
             var fixture = source.GetNextPlayerFixture(source.OpeningDate, _ => false);
             var day = fixture.Date;
             league = source;
@@ -85,7 +98,7 @@ namespace ESportsClub.Club
             {
                 yield return null;
                 Canvas.ForceUpdateCanvases();
-                foreach (var step in WaitForScreen(snapshot("FpsMatch" + page))) yield return step;
+                foreach (var step in WaitForScreen(snapshot((manual ? "FpsOpening" : "FpsMatch") + page))) yield return step;
             }
             require(home.TryShowMatchDay(day, _ => false), "Open the regular match from the FPS calendar.");
             foreach (var step in Capture("Overview")) yield return step;
@@ -148,6 +161,7 @@ namespace ESportsClub.Club
                 .FirstOrDefault(b => b.isActiveAndEnabled && b.IsInteractable());
             float deadline = Time.realtimeSinceStartup + 10;
             while (Available() == null && Time.realtimeSinceStartup < deadline) yield return null;
+            foreach (var step in InspectVetoLineup(source, fixture, Capture, require)) yield return step;
             var ban = Available();
             require(ban != null, "The local club must be able to ban a map.");
             string banned = ban.transform.parent.name;
@@ -164,7 +178,15 @@ namespace ESportsClub.Club
                 "Resuming must go directly to the same veto.");
             ClickStandalone(Cards().GetChild(0).Find("btnVS").GetComponent<Button>());
             foreach (var step in Capture("Comparison")) yield return step;
-            ClickStandalone(transform.Find("FPS Tactic Comparison/Btn_Finish").GetComponent<Button>());
+            var comparison = transform.Find("FPS Tactic Comparison");
+            var attack = comparison.Find("Button_T").GetComponent<Button>();
+            var defend = comparison.Find("Button_CT2").GetComponent<Button>();
+            ClickStandalone(attack);
+            ClickStandalone(defend);
+            foreach (var step in Capture("VetoOtherSide")) yield return step;
+            require(!attack.interactable && !defend.interactable && source.PendingFpsVeto(fixture).Turn == turns,
+                "Review the reverse sides without advancing veto.");
+            ClickStandalone(comparison.Find("Btn_Finish").GetComponent<Button>());
             yield return null;
             press("BtnPass");
             foreach (var step in Capture("Selection")) yield return step;
@@ -178,19 +200,36 @@ namespace ESportsClub.Club
             yield return null;
             foreach (var step in InspectManagerMatchLoading(fixture, true, Capture, require)) yield return step;
             var knife = transform.Find("FPS Knife Round");
-            require(knife != null, "A locked map must go directly to the knife round.");
+            var map = LegacyFpsBattlefield.AvailableMaps.Single(m => m.MapId == picked.Value);
+            require(knife != null && transform.Find("Knife Arena/Battlefield").GetComponent<Image>().sprite ==
+                Resources.Load<Sprite>(map.TextureResourcePath), "Show the locked map during the knife round.");
             yield return new WaitForSecondsRealtime(2.8f);
             foreach (var step in Capture("Knife")) yield return step;
             var play = knife.Find("ChooseSidePanel/Start").GetComponent<Button>();
             deadline = Time.realtimeSinceStartup + 30;
             while (!(play.isActiveAndEnabled && play.IsInteractable()) && Time.realtimeSinceStartup < deadline) yield return null;
+            yield return new WaitForSecondsRealtime(.6f);
             foreach (var step in Capture("Sides")) yield return step;
+            string openingTactic = null;
+            foreach (var step in InspectDaggerComparison(knife, Capture, require, manual ? name => openingTactic = name : null))
+                yield return step;
             ClickStandalone(play);
             deadline = Time.realtimeSinceStartup + 10;
             while (transform.Find("FPS Spectator") == null && Time.realtimeSinceStartup < deadline) yield return null;
+            if (manual)
+            {
+                foreach (var step in Capture("OpeningPlan")) yield return step;
+                var opening = transform.Find("FPS Spectator/FPS Round Tactics");
+                require(opening != null && opening.GetComponentsInChildren<Button>().Any(row =>
+                    row.name == openingTactic && row.transform.Find("select").gameObject.activeInHierarchy),
+                    "Carry the specific knife-round choice through into the first-round plan.");
+                ClickStandalone(opening.Find("Btn_Finish").GetComponent<Button>());
+                yield return null;
+                require(!opening || !opening.gameObject.activeSelf, "Start round 1 with the proposed plan.");
+            }
             foreach (var step in Capture("Live")) yield return step;
-            var map = LegacyFpsBattlefield.AvailableMaps.Single(m => m.MapId == picked.Value);
-            require(transform.Find("FPS Spectator/Battlefield").GetComponent<Image>().sprite ==
+            require(transform.Find("Knife Arena") == null &&
+                transform.Find("FPS Spectator/Battlefield").GetComponent<Image>().sprite ==
                 Resources.Load<Sprite>(map.TextureResourcePath), "The observer must run the confirmed map.");
             var live = transform.Find("FPS Spectator");
             var field = live.Find("Battlefield");
@@ -214,8 +253,15 @@ namespace ESportsClub.Club
             var feed = live.Find("GameLogger/Scroll View/Viewport/Content/TextMeshPro Text").GetComponent<TMPro.TMP_Text>();
             foreach (var step in Capture("Headings")) yield return step;
             string verb = LegacyTitleGameSettings.Localize(" 使用了战术 ", " used tactic ");
+            int Occurrences(string value) => feed.text.Split(new[] { value }, StringSplitOptions.None).Length - 1;
+            if (manual)
+            {
+                var chosen = LegacyOpeningFpsTactics.ForMap(picked.Value).Single(option => $"Tactic {option.Id}" == openingTactic);
+                require(Occurrences(LegacyOpeningFpsRoundTacticsView.TacticLabel(chosen.Name, false)) == 1,
+                    "The first-round feed must name the chosen opening tactic exactly once.");
+            }
             require(feed.richText && feed.spriteAsset != null && feed.spriteAsset.spriteCharacterTable.Count == 42 &&
-                feed.text.Split(new[] { verb }, StringSplitOptions.None).Length == 3 &&
+                Occurrences(verb) == (manual ? 1 : 2) &&
                 feed.text.Contains("<color=#22a9ff>") && feed.text.Contains("<color=#ff4b2d>"),
                 "The opening feed must report each automatic tactic once, using the current CT and T colors.");
             // TMP overwrites its parsed sprite count with a zero field after layout.

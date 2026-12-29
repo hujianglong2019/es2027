@@ -25,7 +25,7 @@ namespace ESportsClub.Club
 
         private enum Phase { Intro, Strikes, Winner, RevealChoice, Choose, Closing, Done }
         private readonly GameObject root, win, lose, cover;
-        private readonly RectTransform screen, report, choices;
+        private readonly RectTransform arena, screen, report, choices;
         private readonly Button ct, t, start, compare;
         private readonly GameObject ctIcon, tIcon;
         private readonly Text scoreFirst, scoreSecond, counter;
@@ -53,6 +53,20 @@ namespace ESportsClub.Club
             second = league.GetMatchTeam(fixture.Team2Id);
             var (player, opponent) = league.GetFpsLineups(fixture);
             names = new[] { PlayerNames(player), PlayerNames(opponent) };
+
+            // The knife round is played over the selected map, before the live simulation starts.
+            arena = LegacyOpeningScheduleView.Rect("Knife Arena", parent, Vector2.zero, Vector2.one);
+            var battlefield = LegacyFpsBattlefield.AvailableMaps.Single(map => map.MapId == mapId);
+            LegacyOpeningFpsSpectatorView.CreateBattlefield(arena, battlefield.TextureResourcePath);
+            var hud = Resources.Load<GameObject>("UI/Club/fps_spectator");
+            var board = Object.Instantiate(hud.transform.Find("GameScoreBoard"), arena, false);
+            LegacyOpeningFpsPresentation.Badge(board, "clubicon1", first, league, named: false);
+            LegacyOpeningFpsPresentation.Badge(board, "clubicon2", second, league, named: false);
+            Label(board, "txt_team1").text = first.Name;
+            Label(board, "txt_team2").text = second.Name;
+            Label(board, "txt_team1Score").text = Label(board, "txt_team2Score").text = "0";
+            Label(board, "txt_team1Side").text = Label(board, "txt_team2Side").text = "";
+            Label(board, "txt_roundTime").text = Localize("刀局", "Knife round");
 
             root = LegacyOpeningFpsPresentation.Load("fps_knife_round", parent);
             root.name = "FPS Knife Round";
@@ -116,6 +130,8 @@ namespace ESportsClub.Club
                 if (phase != Phase.Choose)
                     return;
                 counterStopped = true;
+                // A comparison can open before the score panel finishes sliding off screen.
+                report.gameObject.SetActive(false);
                 counter.text = StartLabel;
                 choices.gameObject.SetActive(false);
                 LegacyOpeningFpsTacticComparison.ShowOpeningChoice(screen, league, first, second, mapId, firstOnDefense,
@@ -142,6 +158,9 @@ namespace ESportsClub.Club
         {
             if (phase == Phase.Done || (phase == Phase.Choose && counterStopped) || delta <= 0f)
                 return;
+            // The loading overlay has closed by the first call to Advance.
+            if (phase == Phase.Intro && remaining == IntroductionDuration)
+                LegacyOpeningModalBackdrop.Show(screen, .9f);
             remaining -= delta;
             while (remaining <= 0f && phase != Phase.Done)
             {
@@ -190,6 +209,8 @@ namespace ESportsClub.Club
         {
             phase = Phase.Done;
             root.SetActive(false);
+            arena.gameObject.SetActive(false);
+            Object.Destroy(arena.gameObject);
             Object.Destroy(root);
         }
 
@@ -238,8 +259,14 @@ namespace ESportsClub.Club
         {
             ct.interactable = knife.WinnerSide == 0 && !firstOnDefense;
             t.interactable = knife.WinnerSide == 0 && firstOnDefense;
-            ctIcon.SetActive(firstOnDefense);
-            tIcon.SetActive(!firstOnDefense);
+            // The original Normal images start transparent and fade in via animation.
+            var selected = firstOnDefense ? ctIcon : tIcon;
+            (firstOnDefense ? tIcon : ctIcon).SetActive(false);
+            selected.SetActive(true);
+            var image = selected.GetComponent<Image>();
+            image.color = Color.white;
+            image.canvasRenderer.SetAlpha(0f);
+            image.CrossFadeAlpha(1f, .2f, true);
         }
 
         private void BeginFinish(float duration)

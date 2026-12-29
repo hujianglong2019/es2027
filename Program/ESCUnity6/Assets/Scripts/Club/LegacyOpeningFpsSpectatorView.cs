@@ -152,21 +152,7 @@ namespace ESportsClub.Club
             root.name = clip != null ? "FPS Instant Replay" : IsReplay ? "FPS Replay" : "FPS Spectator";
             var hud = root.transform;
             audio = new LegacyOpeningFpsSpectatorAudio(hud);
-            var background = Overlay("Scene Background", hud);
-            background.color = new Color32(35, 35, 35, 255);
-            background.transform.SetAsFirstSibling();
-
-            var sheet = Overlay("Battlefield", hud);
-            map = sheet.rectTransform;
-            map.anchorMin = map.anchorMax = new Vector2(.5f, .5f);
-            // CSGame uses a 40-unit quad and a 23.1-unit orthographic camera at (19.5, 2.7).
-            float originalScale = 1080f / (2f * 23.1f);
-            map.anchoredPosition = new Vector2(-19.5f, -2.7f) * originalScale;
-            map.sizeDelta = Vector2.one * (40f * originalScale);
-            sheet.sprite = Resources.Load<Sprite>(Battlefield.TextureResourcePath);
-            sheet.preserveAspect = true;
-            sheet.raycastTarget = false;
-            map.SetSiblingIndex(1);
+            map = CreateBattlefield(hud, Battlefield.TextureResourcePath);
             mapEffects = new LegacyOpeningFpsMapEffects(map, Battlefield);
             // CSGame uses the same green selection sprite behind both CT and T.
             selection = Token("Player Selection", map, Vector2.one * (PlayerToken.Diameter * 1.2f));
@@ -2513,6 +2499,25 @@ namespace ESportsClub.Club
             return atlas[name];
         }
 
+        internal static RectTransform CreateBattlefield(Transform hud, string texturePath)
+        {
+            var background = Overlay("Scene Background", hud);
+            background.color = new Color32(35, 35, 35, 255);
+            background.transform.SetAsFirstSibling();
+
+            var sheet = Overlay("Battlefield", hud);
+            var map = sheet.rectTransform;
+            map.anchorMin = map.anchorMax = new Vector2(.5f, .5f);
+            // CSGame uses a 40-unit quad and a 23.1-unit orthographic camera at (19.5, 2.7).
+            float originalScale = 1080f / (2f * 23.1f);
+            map.anchoredPosition = new Vector2(-19.5f, -2.7f) * originalScale;
+            map.sizeDelta = Vector2.one * (40f * originalScale);
+            sheet.sprite = Resources.Load<Sprite>(texturePath);
+            sheet.preserveAspect = true;
+            sheet.raycastTarget = false;
+            map.SetSiblingIndex(1);
+            return map;
+        }
         private static Image Overlay(string name, Transform parent)
         {
             var image = new GameObject(name, typeof(RectTransform), typeof(Image)).GetComponent<Image>();

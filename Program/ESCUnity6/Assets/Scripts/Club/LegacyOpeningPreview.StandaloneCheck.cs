@@ -1121,7 +1121,7 @@ namespace ESportsClub.Club
                     "QuizStart" or "QuizResume" or "CityVote" or "BarVisit" or "BallotEligible" or "BallotLoss" or "WorldEntry" or "SponsorSign" or "FpsCupDecider" or "RoomReserve" or "ClubHistory" or "CupClaims" or "MobaFreeScout" or "FpsFreeScout" or "PlayerMarket" or "FpsMarket" or "MobaClosed" or "FpsClosed" or "PlayerTerms" or "FpsTerms" or "PlayerRenew" or "FpsRenew" or "ChessFX" or
                     "Noon2" or "Noon4" or "Noon5" or "Noon6" or "Noon7" or "Noon10" or "Noon11" or "Noon12" or "Noon14" or "Noon15" or "Noon16" or
                     "Night1" or "Night2" or "Night7" or "Night14" or "Night15" or "Night16" or
-                    "Preview-draft" or "Preview-discard" or "HeroResearch" or "FpsMatch" or "MobaAdvance" or "FpsAdvance" or "MobaHealth" or "FpsHealth" or "MobaStaff" or "FpsStaff" or "MobaHire" or "FpsHire" or "MobaResult" or "FpsResult" or "MobaTable" or "FpsTable" or
+                    "Preview-draft" or "Preview-discard" or "HeroResearch" or "FpsMatch" or "FpsOpening" or "MobaAdvance" or "FpsAdvance" or "MobaHealth" or "FpsHealth" or "MobaStaff" or "FpsStaff" or "MobaHire" or "FpsHire" or "MobaResult" or "FpsResult" or "MobaTable" or "FpsTable" or
                     "ClubCamp" or "CampRepeat" or "ClubTrade" or "ClubDecline" or "MobaTeam" or "FpsTeam" or "MobaDraw" or "FpsDraw" or "SponsorTabs" or "SponsorBrands" or "LeagueQuotes" or "BusinessDetails" or "BusinessEndorser" or
                     "MobaArchive" or "FpsArchive" or "MobaFinance" or "FpsFinance" or
                     "StorySlots" or "MobaSlots" or "FpsSlots" or "MobaIdentity" or "FpsIdentity" or
@@ -1395,7 +1395,8 @@ namespace ESportsClub.Club
                 : phase.StartsWith("Night", StringComparison.Ordinal) || phase.StartsWith("Noon", StringComparison.Ordinal)
                     ? InspectSceneResume(phase, Press, ButtonFor, Snapshot, Require)
                 : phase == "HeroResearch" ? InspectHeroResearch(Press, ButtonFor, Snapshot, Require)
-                : phase == "FpsMatch" ? InspectFpsMatch(Press, ButtonFor, Snapshot, Require)
+                : phase is "FpsMatch" or "FpsOpening" ? InspectFpsMatch(Press, ButtonFor, Snapshot, Require,
+                    phase == "FpsOpening")
                 : phase is "MobaAdvance" or "FpsAdvance" ? InspectCalendarAdvance(phase, Press, ButtonFor, Snapshot, Require)
                 : phase == "FpsCupDecider" ? InspectFpsDecider(Press, ButtonFor, Snapshot, Require)
                 : phase is "WorldEntry" or "SponsorSign"

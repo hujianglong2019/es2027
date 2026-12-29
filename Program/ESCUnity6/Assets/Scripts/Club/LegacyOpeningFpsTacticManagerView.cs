@@ -559,6 +559,7 @@ namespace ESportsClub.Club
             root.name = "FPS Tactic Comparison";
             root.transform.SetAsLastSibling();
             var panel = root.transform;
+            LegacyOpeningModalBackdrop.Show(panel, .9f);
             var options = LegacyOpeningFpsTactics.ForMap(mapId);
             var teams = new[] { first, second };
             string[] summary = { "TacticOverAll", "TacticOverAll (1)", "TacticOverAll (2)" };

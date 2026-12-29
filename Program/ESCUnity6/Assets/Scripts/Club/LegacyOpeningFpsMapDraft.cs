@@ -56,6 +56,9 @@ namespace ESportsClub.Club
 
             root = Load("fps_map_draft", parent);
             root.name = "FPS Map Draft";
+            var backdrop = root.GetComponent<Image>();
+            backdrop.color = Color.black;
+            backdrop.enabled = backdrop.raycastTarget = true;
             input = root.AddComponent<CanvasGroup>();
             input.ignoreParentGroups = true;
             var page = root.transform;
@@ -339,6 +342,8 @@ namespace ESportsClub.Club
         {
             var draft = member.Draft;
             var head = row.transform.Find("Head");
+            LegacyOpeningPlayerStatus.ApplyMorale(head.Find("Morale").GetComponent<Image>(),
+                league.TeamRelations.MatchMorale(member));
             head.GetComponent<LegacyRosterFaceView>().Show(draft.PlayerIdentity.Figure, draft.PlayerIdentity.CustomFigure);
             var label = head.GetComponentsInChildren<Text>(true)
                 .Single(text => text.name == "name" && text.gameObject.activeSelf);
