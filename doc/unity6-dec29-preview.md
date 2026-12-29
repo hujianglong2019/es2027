@@ -1,4 +1,11 @@
 # 12 月 29 日 Win64 阶段试玩
+## 13:16 版
+
+[直接启动](../Program/ESCUnity6/Builds/Preview-20261229-1316/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261229-1316/ESportsClub-Preview-20261229-1316-Win64.zip) · [战棋验证](unity6-chess-feedback.md)
+
+- 源码 `7d4a467`，输入 `cb83a2d7934cdf4d`，包含此前各项和[自由球员合同及考察侧栏](unity6-transfer-screens.md)。可从主页球探进入自由市场点击绿色协商按钮。生涯比赛点参战详情看战斗属性。
+- ZIP 为 142,888,378 字节，SHA-256 `201bdfd1f4d80be5693cdd8d3e78417ed2443690523aff85e28a02dd42dda116`。自检和干净解压后 149 个文件的 SHA-256 均通过。常规、隔离和编辑器输入清单 4,011 项一致。
+- 同源隔离版战棋 4 次、60 次点击、48 图。未让普通版读写玩家目录，未做同版最终 B6 和 F2 复核，未打标签。
 ## 12:22 版
 
 [直接启动](../Program/ESCUnity6/Builds/Preview-20261229-1222/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261229-1222/ESportsClub-Preview-20261229-1222-Win64.zip) · [原版对照与验证](unity6-transfer-screens.md)
