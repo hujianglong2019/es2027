@@ -109,10 +109,147 @@ namespace ESportsClub.Club
             Debug.Log("Standalone consecutive cup claims passed: paid twice, 58000 cash and 20 points after reload.");
         }
 
+        private IEnumerator InspectPlayerTerms(string phase, Action<string> press, Func<string, Button> button,
+            Func<string, string> snapshot, Action<bool, string> require)
+        {
+            var market = league.Recruitment;
+            long cash = league.Balance;
+            var day = home.CurrentDate;
+            int roster = league.AllPlayerMembers.Count();
+            press("Toggle Scout Candidates");
+            yield return null;
+            LegacyOpeningRecruitment.Candidate candidate = null;
+            string nickname = "";
+            Button OfferButton() => home.GetComponentsInChildren<Button>().Single(b =>
+                b.name == "Negotiate Free Agent" && b.transform.parent.Find("nickName").GetComponent<Text>().text == nickname);
+            IEnumerable Capture(string stage)
+            {
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                foreach (var step in WaitForScreen(snapshot(phase + stage))) yield return step;
+            }
+            Dropdown Menu(int index) => home.GetComponentsInChildren<Dropdown>().Single(d => d.name == "Player Clause " + index);
+            IEnumerable Set(int index, int value)
+            {
+                var field = Menu(index);
+                if (field.value == value) yield break;
+                ClickStandalone(field);
+                yield return null;
+                foreach (var step in Capture("Field" + index + "Option" + value)) yield return step;
+                ClickStandalone(field.GetComponentsInChildren<Toggle>().ElementAt(value));
+                for (int i = 0; i < 40 && field.transform.Find("Dropdown List") != null; i++) yield return null;
+                require(field.value == value, $"Clause {index} should be at {value}.");
+            }
+
+            var sizes = market.Rules.Choices;
+            var options = new int[7];
+            LegacyOpeningRecruitment.Choice? refused = null, accepted = null;
+            long fee = 0;
+            bool FindExamples(int clause)
+            {
+                if (clause < options.Length)
+                {
+                    int length = clause == 0 ? 2 : sizes[clause - 1].Length;
+                    for (int option = 0; option < length; option++)
+                    {
+                        options[clause] = option;
+                        if (FindExamples(clause + 1)) return true;
+                    }
+                    return false;
+                }
+                var choice = new LegacyOpeningRecruitment.Choice(options[1], options[2], options[3],
+                    options[4], options[5], options[0] == 0, options[6]);
+                var quote = market.Quote(candidate, day, choice);
+                if (market.CanAfford(quote))
+                {
+                    if (!quote.Accepted) refused ??= choice;
+                    else if (quote.SigningFee > 0)
+                    {
+                        accepted = choice;
+                        fee = quote.SigningFee;
+                    }
+                }
+                return accepted.HasValue && refused.HasValue;
+            }
+            foreach (var prospect in market.Market(day).Where(c => c.ScoutKnowledge.HasValue && market.OffersLeft(c, day) > 0)
+                .OrderBy(c => phase == "FpsTerms" ? market.OffersLeft(c, day) : -market.OffersLeft(c, day)))
+            {
+                candidate = prospect;
+                refused = accepted = null;
+                if (FindExamples(0)) break;
+            }
+            require(candidate != null && accepted.HasValue && refused.HasValue,
+                "The scouting report needs a player with affordable terms for both outcomes.");
+            nickname = candidate.Player.PlayerIdentity.Nickname;
+            int patience = market.OffersLeft(candidate, day);
+            ClickStandalone(OfferButton());
+            foreach (var step in Capture("Opened")) yield return step;
+            press("Toggle Player Claims");
+            yield return null;
+            for (int i = 0; i < 7; i++)
+                foreach (var step in Set(i, refused.Value.Option(i))) yield return step;
+            press("Send Player Terms");
+            foreach (var step in Capture("Refused")) yield return step;
+            require(market.OffersLeft(candidate, day) == patience - 1 && league.Balance == cash &&
+                league.AllPlayerMembers.Count() == roster, "A refusal spends exactly one chance and no money.");
+            press("Review Player Refusal");
+            foreach (var step in Capture("Opinions")) yield return step;
+            press("Cancel Player Contract");
+            yield return null;
+            bool exhausted = patience == 1;
+            if (exhausted)
+            {
+                require(!OfferButton().IsInteractable(), "An exhausted candidate must not accept a second offer.");
+                foreach (var step in Capture("NoChances")) yield return step;
+                var rejected = candidate;
+                var afterRefusal = recoverySave.Load().Restore().League;
+                var savedCandidate = afterRefusal.Recruitment.Market(day).Single(c => c.Sequence == rejected.Sequence);
+                require(afterRefusal.Recruitment.OffersLeft(savedCandidate, day) == 0 && afterRefusal.Balance == cash,
+                    "An exhausted prospect must stay exhausted after loading.");
+                press("Toggle Scout Candidates");
+                yield return null;
+                candidate = market.Market(day).First(c => !c.ScoutKnowledge.HasValue);
+                nickname = candidate.Player.PlayerIdentity.Nickname;
+                accepted = new LegacyOpeningRecruitment.Choice(0, 0, 0, 1, 0, false, 0);
+                var signing = market.Quote(candidate, day, accepted.Value);
+                fee = signing.SigningFee;
+                require(signing.Accepted && fee > 0 && market.CanAfford(signing),
+                    "The next player needs a payable signing fee.");
+            }
+            ClickStandalone(OfferButton());
+            yield return null;
+            press("Toggle Player Claims");
+            yield return null;
+            require(exhausted || Enumerable.Range(0, 7).All(i => Menu(i).value == refused.Value.Option(i)),
+                "Reopening must restore the seven last refused terms.");
+            for (int i = 0; i < 7; i++)
+                foreach (var step in Set(i, accepted.Value.Option(i))) yield return step;
+            press("Send Player Terms");
+            foreach (var step in Capture("Accepted")) yield return step;
+            require(button("Confirm Player Terms")?.IsInteractable() == true && league.Balance == cash &&
+                !market.WasSigned(candidate), "An accepted offer still requires confirmation.");
+            press("Confirm Player Terms");
+            foreach (var step in Capture("Signed")) yield return step;
+            int id = league.RecruitedMemberId(candidate.Sequence);
+            var signed = league.AllPlayerMembers.Single(m => m.Id == id);
+            var quote = market.Quote(candidate, day, accepted.Value);
+            require(market.WasSigned(candidate) && league.AllPlayerMembers.Count() == roster + 1 &&
+                signed.Contract.MonthlySalary == quote.Terms.MonthlySalary && signed.Contract.EndDate == quote.Terms.EndDate &&
+                signed.Contract.MatchBonus == quote.Terms.MatchBonus && signed.Contract.SeasonBonus == quote.Terms.SeasonBonus &&
+                signed.Contract.IsStarting == accepted.Value.Starter && signed.Contract.Penalty == quote.Terms.Penalty &&
+                league.Balance == cash - fee && button("Send Player Terms") == null,
+                "Confirm once, charge once, respect all seven clauses and close.");
+            var (restored, savedDay) = recoverySave.Load().Restore();
+            require(savedDay == day && restored.Balance == league.Balance &&
+                restored.AllPlayerMembers.Count(m => m.Id == id) == 1 && restored.Recruitment.WasSigned(candidate),
+                "Recovery must contain the paid contract exactly once.");
+            Debug.Log($"Standalone player terms passed: {phase}, {nickname}, patience {patience}, fee {fee}.");
+        }
+
         private IEnumerator InspectTransferMarket(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
-            var game = phase == "FpsMarket" ? LegacyOpeningConfig.Game.FPS : LegacyOpeningConfig.Game.MOBA;
+            var game = phase is "FpsMarket" or "FpsTerms" ? LegacyOpeningConfig.Game.FPS : LegacyOpeningConfig.Game.MOBA;
             var config = LegacyOpeningConfig.Load("CHN", game, 2, LegacyOpeningConfig.Finance.Normal);
             var club = new LegacyOpeningLeague.ClubIdentity("Season Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
             var source = new LegacyOpeningLeague(config, club, gameSeed: 1729, unitySeed: 1729);
@@ -120,7 +257,19 @@ namespace ESportsClub.Club
             source.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
             source.ConfirmTeam();
             string path = Path.Combine(Application.persistentDataPath, $"legacy-opening.{Guid.NewGuid():N}.json");
-            File.WriteAllText(path, JsonUtility.ToJson(source.CaptureCheckpoint(source.OpeningDate)));
+            bool testTerms = phase is "PlayerTerms" or "FpsTerms";
+            var fixtureDay = source.OpeningDate;
+            if (testTerms)
+            {
+                require(source.Scouting.TrySeek(0, fixtureDay), "A starting analyst must be able to find free agents.");
+                var due = fixtureDay.AddDays(source.Scouting.SeekDays);
+                while (fixtureDay < due)
+                {
+                    fixtureDay = fixtureDay.AddDays(1);
+                    source.AdvanceManagementDay(fixtureDay);
+                }
+            }
+            File.WriteAllText(path, JsonUtility.ToJson(source.CaptureCheckpoint(fixtureDay)));
             while (button("Enter Career Game") == null) yield return null;
             yield return null;
             press("Enter Career Game");
@@ -153,13 +302,42 @@ namespace ESportsClub.Club
                 "The scouting icon must enter the original free market directly.");
             foreach (var step in Capture("Free")) yield return step;
             require(button("Market Scout Search") != null &&
-                home.GetComponentsInChildren<Button>().Count(b => b.name == "Free Agent") == 5, "The initial free player pool and analyst desk.");
+                home.GetComponentsInChildren<Button>().Count(b => b.name == "Free Agent") ==
+                (testTerms ? league.Recruitment.Market(day).Count : 5), "The initial free player pool and analyst desk.");
+            if (phase is "PlayerTerms" or "FpsTerms")
+            {
+                var check = InspectPlayerTerms(phase, press, button, snapshot, require);
+                while (check.MoveNext()) yield return check.Current;
+                yield break;
+            }
             press("Sort Free Agent age");
             yield return null;
-            ClickStandalone(Row("Negotiate Free Agent"));
+            ClickStandalone(Row("Free Agent"));
+            foreach (var step in Capture("PlayerSide")) yield return step;
+            require(button("Open Side Contract") != null && button("Close Free Player Side") != null &&
+                button("Market Scout Search") != null, "Opening a profile must preserve the free agent list.");
+            press("Open Free Player Relationships");
+            foreach (var step in Capture("Relations")) yield return step;
+            press("Close Candidate Relationships");
+            yield return null;
+            press("Open Side Contract");
             foreach (var step in Capture("Terms")) yield return step;
-            require(!button("Confirm Free Agent Signing").IsInteractable(), "An unopened offer cannot be signed.");
-            press("Free Market Tab");
+            require(!button("Confirm Free Agent Signing").IsInteractable() && button("Send Player Terms") != null &&
+                home.GetComponentsInChildren<Dropdown>().Count(d => d.name.StartsWith("Player Clause ")) == 7,
+                "An unopened offer needs seven clauses and must not sign the player.");
+            require(home.GetComponentsInChildren<Image>().Count(image => image.name == "Eyes" && image.sprite != null) >= 2,
+                "The contract and side portrait must include the eye layers.");
+            press("Hide Contract Profile");
+            yield return null;
+            press("Show Contract Profile");
+            yield return null;
+            press("Contract Profile Ability");
+            foreach (var step in Capture("PlayerSkills")) yield return step;
+            press("Contract Profile Overview");
+            yield return null;
+            press("Toggle Player Claims");
+            foreach (var step in Capture("AllClauses")) yield return step;
+            press("Cancel Player Contract");
             foreach (var step in Capture("FreeAgain")) yield return step;
             press("Open Listed Transfers");
             foreach (var step in Capture("Listed")) yield return step;

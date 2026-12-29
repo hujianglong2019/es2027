@@ -9,6 +9,18 @@ namespace ESportsClub.Club
     {
         [SerializeField] private Image head, hair, beard, brows, eyes, glasses;
 
+        internal static LegacyRosterFaceView Bind(Transform root)
+        {
+            if (root.TryGetComponent(out LegacyRosterFaceView view))
+                return view;
+            view = root.gameObject.AddComponent<LegacyRosterFaceView>();
+            view.head = root.Find("head").GetComponent<Image>();
+            view.hair = root.Find("hair").GetComponent<Image>();
+            view.beard = root.Find("bread").GetComponent<Image>();
+            view.glasses = root.Find("glass").GetComponent<Image>();
+            return view;
+        }
+
         public void Show(string figure, string customFigure = "")
         {
             if (head == null || hair == null || beard == null || glasses == null)

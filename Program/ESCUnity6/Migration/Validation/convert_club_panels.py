@@ -11,6 +11,12 @@ import re
 import uuid
 
 
+NEGOTIATION = {
+    "UIContractPlayer": "player_contract",
+    "UICenterSide": "player_side",
+    "UITeamMember": "player_information",
+}
+
 PANELS = {
     "UICommunicationNew": "communication",
     "UICommunicationNewTrade": "communication_trade",
@@ -175,6 +181,7 @@ def main():
     parser.add_argument("--write", action="store_true")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--markets", action="store_true", help="Only extract the two original transfer market views")
+    group.add_argument("--negotiation", action="store_true", help="Extract player negotiation and the side profile")
     group.add_argument("--cup-mail", action="store_true", help="Only extract original cup mail screens")
     args = parser.parse_args()
     app = Path(__file__).resolve().parents[2]
@@ -182,7 +189,9 @@ def main():
     with (app / "Migration/ArtAssetIndex.csv").open(encoding="utf-8-sig", newline="") as fp:
         index = {row["file_name"]: row for row in csv.DictReader(fp) if row["kind"] == "prefab"}
     converted = cup_mail(args.assets, index, dest) if args.cup_mail else {}
-    for name, target in (() if args.cup_mail else (("UITransfers", ""),) if args.markets else PANELS.items()):
+    panels = ({} if args.cup_mail else {"UITransfers": ""} if args.markets
+              else NEGOTIATION if args.negotiation else PANELS)
+    for name, target in panels.items():
         row = index[name + ".prefab"]
         source = args.assets / "Resources" / (row["legacy_resources_key"] + ".prefab")
         data = source.read_bytes()
@@ -196,7 +205,7 @@ def main():
         data = convert(source_text,
                        {"UITransfers": "Task", "UITeam": "Home"}.get(name),
                        # The detail card has its own converted prefab and the guide uses live targets.
-                       ("detail", "Tutorial") if name == "UICalendar" else ())
+                       {"UICalendar": ("detail", "Tutorial"), "UITeamMember": ("Tutorial",)}.get(name, ()))
         if target.startswith("facility_") and name != "UIFacility":
             # UIFacilityInfoBase replaces HomeImage on every refresh. Its preview GUID
             # points at a generated file outside the original source checkout.
@@ -213,7 +222,7 @@ def main():
                                   "m_Sprite: {fileID: 0}", data)
             if count != 1:
                 raise ValueError("Unexpected team badge placeholder")
-        if name == "UITeam":
+        if name in ("UITeam", "UITeamMember"):
             # The designer preview uses an emoji from the TMP demo atlas. The game supplies
             # the real player mood icon when binding each row.
             placeholder = "5b32c2d36abe44540bed74c1f787033b"

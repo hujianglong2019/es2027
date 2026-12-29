@@ -44,6 +44,7 @@ namespace ESportsClub.Editor
                 Check(oldCandidates.SequenceEqual(Enumerable.Range(0, 5)), "old saves deterministically open the same market.");
 
                 Click(home, "Free Agent");
+                Click(home, "Free Agent Squad Options");
                 Click(home, "Next Clause 3");
                 var feeText = home.GetComponentsInChildren<Text>().Single(label => label.name == "Contract Value 3").text;
                 long fee = long.Parse(feeText.TrimStart('$'), NumberStyles.Number, CultureInfo.InvariantCulture);
@@ -91,6 +92,7 @@ namespace ESportsClub.Editor
                 Invoke(home, "Show", league, next);
                 Click(home, "scouting");
                 Click(home, "Free Agent");
+                Click(home, "Free Agent Squad Options");
                 var submit = ButtonByName(home, "Submit Free Agent Offer");
                 Check(!submit.IsInteractable() && submit.GetComponentInChildren<Text>().text.Contains("10") &&
                     !ButtonByName(home, "Confirm Free Agent Signing").IsInteractable(),

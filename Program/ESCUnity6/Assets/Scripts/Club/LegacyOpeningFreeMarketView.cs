@@ -17,6 +17,12 @@ namespace ESportsClub.Club
         private static readonly Lazy<Sprite[]> Faces = new(() => Resources.Load<GameObject>(
             "UI/Club/mail_content_publicity_result").GetComponentsInChildren<Image>(true)
             .Select(image => image.sprite).Where(sprite => sprite != null).Distinct().ToArray());
+        internal static Sprite Face(int reaction)
+        {
+            string sprite = reaction switch { 1 => "face_1", -1 => "face_3", _ => "face_2" };
+            return Faces.Value.First(face => face.name == sprite);
+        }
+
         private readonly Image[] icons = new Image[7];
         private GameObject refusal;
         private CanvasGroup form;
@@ -80,10 +86,7 @@ namespace ESportsClub.Club
                 caption.offsetMax = new Vector2(known ? -icon.rectTransform.sizeDelta.x - 5 : 0, 0);
                 icon.gameObject.SetActive(known);
                 if (known)
-                {
-                    string sprite = reactions[i] switch { 1 => "face_1", -1 => "face_3", _ => "face_2" };
-                    icon.sprite = Faces.Value.First(face => face.name == sprite);
-                }
+                    icon.sprite = Face(reactions[i].Value);
             }
         }
     }
@@ -1289,6 +1292,8 @@ namespace ESportsClub.Club
 
         internal void Close()
         {
+            ClosePlayerContract();
+            CloseAgentCard();
             SetContractOpen(false);
             squadListings?.Close();
             shell.gameObject.SetActive(true);
@@ -1691,9 +1696,12 @@ namespace ESportsClub.Club
             Refresh();
         }
 
+        private bool CanSubmitContract(Button action) => action.isActiveAndEnabled &&
+            (contractSheet == null ? action.IsInteractable() : selected == offeredAgent && action.interactable);
+
         private void Negotiate()
         {
-            if (selected == null || !negotiate.isActiveAndEnabled || !negotiate.IsInteractable())
+            if (selected == null || !CanSubmitContract(negotiate))
                 return;
             if (!league.Recruitment.TrySubmitOffer(selected, date, Choice()))
             {
@@ -1713,8 +1721,9 @@ namespace ESportsClub.Club
             Refresh();
             if (!negotiated)
             {
-                reactions.ShowRefusal(root, marketControls, font, selected.Player.PlayerIdentity.Nickname,
-                    league.Recruitment.OffersLeft(selected, date));
+                if (contractSheet == null)
+                    reactions.ShowRefusal(root, marketControls, font, selected.Player.PlayerIdentity.Nickname,
+                        league.Recruitment.OffersLeft(selected, date));
                 changed();
             }
         }
@@ -1743,7 +1752,7 @@ namespace ESportsClub.Club
 
         private void Sign()
         {
-            if (!negotiated || selected == null || !sign.isActiveAndEnabled || !sign.IsInteractable())
+            if (!negotiated || selected == null || !CanSubmitContract(sign))
                 return;
             if (!Available().Contains(selected))
             {

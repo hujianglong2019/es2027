@@ -139,6 +139,7 @@ namespace ESportsClub.Club
 
         private void ArrangeFreeMarket(bool list)
         {
+            if (!list) CloseAgentCard();
             if (list && originalList == null)
                 BuildAgentList();
             if (originalList == null) return;
@@ -233,7 +234,7 @@ namespace ESportsClub.Club
             var identity = player.PlayerIdentity;
             var button = row.GetComponent<Button>();
             button.image.color = CandidateRowColor(candidate, index);
-            button.onClick.AddListener(() => ShowAgentTerms(candidate));
+            button.onClick.AddListener(() => InspectAgent(candidate));
             row.Find("follow/Image").gameObject.SetActive(IsFollowed(candidate));
             var follow = row.Find("follow").GetComponent<Button>();
             follow.name = "Follow Free Agent";
@@ -270,7 +271,7 @@ namespace ESportsClub.Club
             Cell("signbtn/Text").text = CanOffer(candidate) ? Localize("协商合同", "Negotiate") : Localize("机会用完", "No offers");
             var offer = row.Find("signbtn").GetComponent<Button>();
             offer.interactable = CanOffer(candidate);
-            offer.onClick.AddListener(() => ShowAgentTerms(candidate));
+            offer.onClick.AddListener(() => OpenPlayerContract(candidate));
             offer.name = "Negotiate Free Agent";
             row.gameObject.SetActive(true);
         }

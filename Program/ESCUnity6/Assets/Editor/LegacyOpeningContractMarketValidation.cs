@@ -1521,6 +1521,7 @@ namespace ESportsClub.Editor
                 "An exclusive free-agent search carries the follow filter to the live free market.");
 
             Click(home, "Free Agent");
+            Click(home, "Free Agent Squad Options");
             Click(home, "Plan Free Agent Placement");
             Click(home, "Plan Free Agent Slot 2");
             Click(home, open);
@@ -1610,6 +1611,7 @@ namespace ESportsClub.Editor
             int points = league.CupPoints;
             ShowMarket(home, league, day, null);
             Click(home, "Free Agent");
+            Click(home, "Free Agent Squad Options");
             var view = Read(home, "recruitment");
             var candidate = Read(view, "selected");
             int id = (int)Invoke(league, "RecruitedMemberId", Read(candidate, "Sequence"));
@@ -2922,6 +2924,7 @@ namespace ESportsClub.Editor
                     PlayerPrefs.SetInt(language, order % 2);
                     ShowMarket(home, league, day, null);
             Click(home, "Free Agent");
+            Click(home, "Free Agent Squad Options");
                     var view = Read(home, "recruitment");
                     var quote = Invoke(Read(league, "Recruitment"), "Quote", Read(view, "selected"), day, Invoke(view, "Choice"));
                     var terms = (Terms)Read(quote, "Terms");
@@ -2965,6 +2968,7 @@ namespace ESportsClub.Editor
             }
             ShowMarket(home, league, day, null);
             Click(home, "Free Agent");
+            Click(home, "Free Agent Squad Options");
             for (int i = 0; i < 2; i++)
             {
                 for (int step = 0; step < 3; step++)
@@ -3067,6 +3071,7 @@ namespace ESportsClub.Editor
             PlayerPrefs.SetInt(language, 1);
             ShowMarket(home, league, day, null);
             Click(home, "Free Agent");
+            Click(home, "Free Agent Squad Options");
             var review = ButtonByName(home, "Review Market Reserve 0");
             Check(review.image.sprite != null && review.GetComponentInChildren<Text>().text == "Contract",
                 "The English bench action uses the market button artwork.");
@@ -3141,6 +3146,7 @@ namespace ESportsClub.Editor
             PlayerPrefs.SetInt(language, 0);
             ShowMarket(home, restored, tomorrow, null);
             Click(home, "Free Agent");
+            Click(home, "Free Agent Squad Options");
             Click(home, "Choose Reserve Slot");
             Click(home, "Replace Starter " + slot);
             Check(Starters(restored).SequenceEqual(initial) && restored.Balance == league.Balance,
@@ -4259,6 +4265,7 @@ namespace ESportsClub.Editor
         {
             ShowMarket(home, league, league.OpeningDate, null);
             Click(home, "Free Agent");
+            Click(home, "Free Agent Squad Options");
             Click(home, "Submit Free Agent Offer");
             Click(home, "Confirm Free Agent Signing");
             var recruit = Reserves(league).Single();

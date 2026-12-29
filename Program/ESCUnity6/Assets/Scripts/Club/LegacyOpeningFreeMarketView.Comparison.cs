@@ -377,6 +377,13 @@ namespace ESportsClub.Club
             rect.anchorMin = new Vector2(left, bottom);
             rect.anchorMax = new Vector2(left + .265f, bottom + .055f);
             rect.offsetMin = rect.offsetMax = Vector2.zero;
+            ConnectRelationships(profile, font, league, draft, id, report, rival, open);
+        }
+
+        private static void ConnectRelationships(RectTransform profile, Font font, LegacyOpeningLeague league,
+            LegacyStarterRoster.Starter draft, int id, LegacyOpeningScouting.Report report,
+            LegacyOpeningLeague.LeagueMember rival, Button open)
+        {
             open.gameObject.SetActive(true);
             open.targetGraphic.raycastTarget = true;
             open.interactable = report.CanViewRelations;

@@ -835,7 +835,9 @@ namespace ESportsClub.Club
             return Meets(row);
         }
 
-        internal string RenewalRequirement(Member member, int id)
+        internal string RenewalRequirement(Member member, int id) => PlayerRequirement(member.Draft, id);
+
+        internal string PlayerRequirement(LegacyStarterRoster.Starter draft, int id)
         {
             var (type, fields) = config.ContractMarketRules.Claim(id);
             int N(int field) => int.Parse(fields[field], CultureInfo.InvariantCulture);
@@ -872,20 +874,31 @@ namespace ESportsClub.Club
                 case "MemberAbility":
                     return DescribeTeammateClaim(id);
                 case "MemberNation":
-                    string code = fields[0] == "SELF" ? member.Draft.PlayerIdentity.Nation : fields[0];
+                    string code = fields[0] == "SELF" ? draft.PlayerIdentity.Nation : fields[0];
                     return L($"需有 {N(1)} 名来自{LegacyOpeningPlayerEditView.ChineseNation(code, code)}的选手。",
                         $"Have {N(1)} {(N(1) == 1 ? "player" : "players")} from {code}.");
+                case "MemberFans":
+                    return L($"选手需有 {N(0):N0} 名粉丝。", $"Reach {N(0):N0} fans.");
+                case "TeamNation":
+                    string nation = fields[0] == "SELF" ? draft.PlayerIdentity.Nation : fields[0];
+                    string place = league.IdentityEditConfig.DisplayNation(nation, nation);
+                    return L($"俱乐部需位于{place}。", $"The club must be based in {place}.");
+                case "DonotLeave":
+                    return L("留在当前俱乐部。", "Stay with the current club.");
                 default:
                     return L("俱乐部未满足选手的战队要求。", "Squad requirements not met.");
             }
         }
 
-        internal bool ClaimAchieved(Member member, int id, DateTime day)
+        internal bool ClaimAchieved(Member member, int id, DateTime day) =>
+            PlayerClaimMet(member.Draft, id, day, member.TeamId == league.PlayerTeam.Id);
+
+        internal bool PlayerClaimMet(LegacyStarterRoster.Starter draft, int id, DateTime day, bool onTeam = false)
         {
             var (type, fields) = config.ContractMarketRules.Claim(id);
             int Count(int field) => int.Parse(fields[field], CultureInfo.InvariantCulture);
             float Stars(int field) => float.Parse(fields[field], CultureInfo.InvariantCulture);
-            string Nation() => fields[0] == "SELF" ? member.Draft.PlayerIdentity.Nation : fields[0];
+            string Nation() => fields[0] == "SELF" ? draft.PlayerIdentity.Nation : fields[0];
             return type switch
             {
                 "LeagueIn" => league.LeagueOptions.Single(option => option.Id == league.GetEnrolledLeagueId(day)).Level >= Count(0),
@@ -896,10 +909,10 @@ namespace ESportsClub.Club
                 "TeamNation" => league.PlayerClub.Nation == Nation(),
                 "MemberNation" => league.AllPlayerMembers.Count(other => other.Draft.PlayerIdentity.Nation == Nation()) >= Count(1),
                 "ClubLevel" => league.Construction.GetLevel(fields[0]) >= Count(1),
-                "MemberFans" => member.Draft.Fans >= Count(0),
+                "MemberFans" => draft.Fans >= Count(0),
                 "CoachAbility" => league.CoachesOn(day).Count(item => item.Staff.Abilities.Average() >= Stars(1) * 20f) >= Count(0),
                 "MemberAbility" => CountQualifyingTeammates(Count(2), Stars(1)) >= Count(0),
-                "DonotLeave" => member.TeamId == league.PlayerTeam.Id,
+                "DonotLeave" => onTeam,
                 _ => false
             };
         }
