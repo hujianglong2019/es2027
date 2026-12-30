@@ -51,6 +51,7 @@ namespace ESportsClub.Editor
                         yield return null;
                         continue;
                     }
+                    ValidateMarketDispatch(home, CreateClub(config, club, 1729), config);
                     if (screensOnly)
                     {
                         ValidateFreeAgentFilters(home, CreateClub(config, club, 1729));
@@ -164,10 +165,21 @@ namespace ESportsClub.Editor
                 Check(!(bool)Invoke(market, "MeetsTransferRequirement", upper, day) &&
                     !(bool)Invoke(market, "TryBuy", upper, day) && before == league.Balance && points == league.CupPoints,
                     "All players must not bypass the seller's league requirement.");
+                var scouting = Read(league, "Scouting");
+                int visitor = Id(upper);
+                Check(!local.Contains(upper) && !(bool)Invoke(scouting, "IsRival", visitor) &&
+                    (bool)Invoke(scouting, "InvestigateRival", visitor, day, 0) &&
+                    !(bool)Invoke(scouting, "InvestigateRival", visitor, day, 0) &&
+                    !(bool)Invoke(scouting, "InvestigateRival", ownIds[0], day, 0) &&
+                    !(bool)Invoke(scouting, "InvestigateRival", freeIds[0], day, 0) &&
+                    (int)Invoke(scouting, "ActiveCount", day) == 1 && before == league.Balance && points == league.CupPoints,
+                    "An off-tier auction can be scouted once even when the club cannot buy the player.");
                 Check(Invoke(market, "FindOffer", ((Member)Read(lower, "Player")).TeamId, id, day) == lower &&
                     !local.Contains(lower) && !(bool)Read(lower, "Direct") && (bool)Invoke(market, "TryBuy", lower, day) &&
                     !(bool)Invoke(market, "TryBuy", lower, day), "A lower-tier auction must be quoted and settled exactly once.");
                 var restored = Restore(league, day);
+                Check(Invoke(Read(restored, "Scouting"), "ActiveInvestigator", visitor, day, false) != null,
+                    "The investigation of the other auction must survive the purchase and reload.");
                 foreach (var state in new[] { league, restored })
                     Check(state.Balance == before - fee && state.CupPoints == points - cost &&
                         ((IEnumerable)Read(state, "AllPlayerMembers")).Cast<Member>().Count(player => player.Id == id) == 1 &&
@@ -942,6 +954,121 @@ namespace ESportsClub.Editor
                 !ButtonByName(home, "Confirm Contract Transaction").IsInteractable() &&
                 league.Balance == cash && league.CupPoints == points,
                 "Removing the other favourite preserves the quote but cannot bypass the points requirement.");
+        }
+
+        private static void ValidateMarketDispatch(LegacyOpeningHomeView home, LegacyOpeningLeague league, LegacyOpeningConfig config)
+        {
+            const string language = "ESC2027.Language";
+            PlayerPrefs.SetInt(language, 0);
+            var day = league.OpeningDate;
+            var market = Read(league, "ContractMarket");
+            var scouting = Read(league, "Scouting");
+            long balance = league.Balance;
+            int points = league.CupPoints;
+            ShowMarket(home, league, day, "Open Unlisted Transfers");
+            Click(home, "Market Conditions");
+            Click(home, "Choose Market Age");
+            Click(home, "Search Market Rules");
+            Click(home, "Sort Listings Age");
+            Click(home, "Next Contract Page");
+            var view = Read(home, "contractMarketView");
+            var panel = Control<CanvasGroup>(home, "Contract Market Panel");
+            var list = ButtonByName(home, "Contract Candidate").GetComponentInParent<ScrollRect>();
+            var offset = list.content.anchoredPosition;
+            var page = Control<Text>(home, "Transfer List Page").text;
+            var target = ((IEnumerable)Invoke(market, "DirectOffers", day)).Cast<object>()
+                .Select(offer => (Member)Read(offer, "Player"))
+                .Where(player => day.Year - player.Draft.PlayerIdentity.BirthDate.Year >= 20)
+                .OrderBy(player => day.Year - player.Draft.PlayerIdentity.BirthDate.Year).ElementAt(11);
+            string name = target.Draft.PlayerIdentity.Nickname;
+            Button Row() => home.GetComponentsInChildren<Button>().Where(b => b.name == "Contract Candidate").ElementAt(1);
+            Button Scout() => Row().transform.Find("value/Investigate Transfer Player").GetComponent<Button>();
+            InputField AgeRule() => Control<RectTransform>(home, "Market Rule 0").Find("Content_Text/Content_InputField1")
+                .GetComponent<InputField>();
+            AgeRule().text = "24"; // Edit the draft without applying it to the current results.
+            bool SameList() => panel.interactable && panel.blocksRaycasts && panel.alpha == 1 &&
+                (bool)Read(view, "directOffers") && Read(view, "listing") == null &&
+                list.content.anchoredPosition == offset && Control<Text>(home, "Transfer List Page").text == page &&
+                Row().transform.Find("nickName").GetComponent<Text>().text == name &&
+                AgeRule().text == "24" && (long)Read(((Array)Invoke(market, "CaptureFilters")).GetValue(0), "First") == 20;
+            Check(page.StartsWith("2 / ") && SameList() && Scout().IsInteractable() &&
+                Scout().GetComponentInChildren<Text>().text == "考察", "Start on the second page of filtered unlisted players.");
+            Scout().onClick.Invoke();
+            Scout().onClick.Invoke();
+            var picker = Control<RectTransform>(home, "UIObserverTaskPanel");
+            Check(panel.alpha == 0 && !panel.blocksRaycasts && !Row().IsInteractable() &&
+                picker.Find("Investigate/TargetPlayer/Name").GetComponent<Text>().text == name &&
+                picker.Find("Investigate/Search Analyst 0/SelectBtn").gameObject.activeSelf,
+                "Open one original investigation picker for the clicked player and cover the list.");
+            Click(home, "View Investigation Target");
+            Check(Control<Text>(home, "Investigation Name").text == name, "Check the target before dispatch.");
+            Click(home, "Return To Analyst Selection");
+            Click(home, "Back From Scout Search");
+            Check(SameList() && (int)Invoke(scouting, "ActiveCount", day) == 0, "Back leaves the slot free.");
+            Scout().onClick.Invoke();
+            Click(home, "Confirm Scout Search");
+            Check(SameList() && !Scout().IsInteractable() && Scout().GetComponentInChildren<Text>().text == "考察中" &&
+                Invoke(Read(Restore(league, day), "Scouting"), "ActiveInvestigator", target.Id, day, false) != null,
+                "Restore the same player, page and filter with one saved assignment.");
+            Scout().onClick.Invoke();
+            Check(!home.GetComponentsInChildren<Transform>().Any(t => t.name == "Scout Search") &&
+                (int)Invoke(scouting, "ActiveCount", day) == 1, "The disabled list action cannot reopen or duplicate a task.");
+            Row().onClick.Invoke();
+            Click(home, "Scout Listed Profile");
+            Click(home, "Confirm Scout Search");
+            Click(home, "Keep Scout Search");
+            Click(home, "Confirm Scout Search");
+            Click(home, "Stop Scout Search");
+            Check(SameList() && Scout().IsInteractable() && (int)Invoke(scouting, "ActiveCount", day) == 0 &&
+                league.Balance == balance && league.CupPoints == points,
+                "Stopping from the side restores the same unlisted row without charging the club.");
+            Click(home, "Reset Market Rules");
+            Click(home, "Dismiss Contract Market");
+            Click(home, "Dismiss Free Market");
+            Click(home, "Close Scouting");
+
+            PlayerPrefs.SetInt(language, 1);
+            var closing = (DateTime)Invoke(market, "WindowCloses", day);
+            while (day <= closing)
+            {
+                day = day.AddDays(1);
+                Invoke(league, "AdvanceManagementDay", day);
+            }
+            var sellers = (System.Collections.Generic.IEnumerable<(LegacyOpeningLeague.LeagueTeam Team, LegacyOpeningConfig Division)>)
+                Invoke(league, "DirectTransferSellers", day);
+            var visitor = sellers.Where(s => s.Division.Division != config.Division)
+                .SelectMany(s => s.Team.Members).First(p => !(bool)Invoke(scouting, "IsRival", p.Id));
+            balance = league.Balance;
+            points = league.CupPoints;
+            Invoke(market, "ToggleFollow", visitor.Id);
+            ShowMarket(home, league, day, "Open Listed Transfers");
+            Click(home, "Toggle Followed Listings");
+            Check(!ButtonByName(home, "Closed Transfer").IsInteractable() &&
+                Control<Button>(home, "Investigate Registered Rival").GetComponentInChildren<Text>().text == "Scout",
+                "Scouting remains available when purchases are closed.");
+            Click(home, "Investigate Registered Rival");
+            Click(home, "Confirm Scout Search");
+            var copy = Restore(league, day);
+            Check(!Control<Button>(home, "Investigate Registered Rival").IsInteractable() &&
+                Control<Button>(home, "Investigate Registered Rival").GetComponentInChildren<Text>().text == "Scouting" &&
+                Invoke(Read(copy, "Scouting"), "ActiveInvestigator", visitor.Id, day, false) != null &&
+                Invoke(Read(copy, "ContractMarket"), "FindOffer", visitor.TeamId, visitor.Id, day) == null &&
+                copy.Balance == balance && copy.CupPoints == points,
+                "Restore the cross-region investigation outside a transfer window without creating an offer.");
+            var saved = Read(copy, "Scouting");
+            var due = day.AddDays((int)Read(saved, "Duration"));
+            Check((int)Read(Invoke(saved, "GetReport", visitor.Id, due.AddDays(-1)), "Remaining") == 1 &&
+                (int)Read(Invoke(saved, "GetReport", visitor.Id, due), "Completed") == 1,
+                "The restored assignment earns one report on its due date.");
+            Click(home, "Listed To Tasks");
+            Click(home, "Market Investigations 0");
+            Check(Control<Text>(home, "Investigation Name").text == visitor.Draft.PlayerIdentity.Nickname &&
+                Control<Text>(home, "Investigation Offer Status").text.Contains("Transfer window closed"),
+                "The analyst task resolves the same visiting player and closed window.");
+            Click(home, "Close Investigation Profile");
+            Click(home, "Dismiss Free Market");
+            Click(home, "Close Scouting");
+            PlayerPrefs.SetInt(language, 0);
         }
 
         private static void ValidateDirectTransfer(LegacyOpeningHomeView home, LegacyOpeningLeague league)

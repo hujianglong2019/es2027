@@ -105,20 +105,15 @@ namespace ESportsClub.Club
         internal LegacyOpeningLeague.LeagueMember TaskRival(int id, DateTime date) =>
             IsRival(id) ? league.FindScoutingRival(id, date) : null;
 
-        // Visiting sellers still need a live offer for the first assignment.
-        // Replaying a domestic task checks registration on its start date, even outside a window.
+        // UITransferMarket allows investigations even when a transfer is unavailable.
+        // Resolve visiting players from the same registered rosters on dispatch and replay.
         internal bool InvestigateRival(int id, DateTime date, int observerId)
         {
             if (CanScoutRival(id, date))
                 return TryAssignTo(id, date, observerId);
-            if (prospects.ContainsKey(id))
+            if (prospects.ContainsKey(id) || !HasInvestigationSlot(GetSpectatorReport(id, date), date, observerId))
                 return false;
-            var market = league.ContractMarket;
-            bool listed = market.Listings(date).Any(row => row.Player.Id == id && row.Seller.Id != league.PlayerTeam.Id &&
-                league.GetAiRosterOn(row.Seller, date).Members.Any(player => player.Id == id));
-            if (!listed && !market.HasDirectOffer(id, date))
-                return false;
-            if (!HasInvestigationSlot(GetSpectatorReport(id, date), date, observerId))
+            if (!league.DirectTransferSellers(date).Any(entry => entry.Team.Members.Any(player => player.Id == id)))
                 return false;
             assignments.Add(new Assignment(id, Day(date), observerId));
             return true;

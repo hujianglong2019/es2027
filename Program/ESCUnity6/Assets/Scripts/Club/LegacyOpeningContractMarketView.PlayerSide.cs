@@ -80,15 +80,29 @@ namespace ESportsClub.Club
             LegacyOpeningCareerMenu.Bind(playerSide, "Btn_Close", "Close Market Player Profile", CloseMarketSide);
         }
 
-        private void ScoutMarketPlayer(MarketRow entry)
+        private void ScoutMarketPlayer(MarketRow entry, Button dispatch = null)
         {
             if (!InMarketList || !IsOpen || !offerControls.interactable) return;
-            CloseMarketSide();
-            listedInvestigation = new LegacyOpeningScoutSearchView(root, offerControls, font, league, date, 0, _ =>
+            var report = MarketKnowledge(entry);
+            if (report.FullKnowledge || dispatch != null && report.Remaining > 0) return;
+            if (entry.Listing != null && !league.ContractMarket.CurrentOffer(entry.Listing, date))
             {
                 Refresh();
+                feedback.text = OfferUnavailable(entry.Listing);
+                return;
+            }
+            CloseMarketSide();
+            marketScroll.StopMovement();
+            listedInvestigation = new LegacyOpeningScoutSearchView(root, offerControls, font, league, date, 0, _ =>
+            {
+                // Keep the scroll position and draft filters intact on row dispatch.
+                // The profile can also cancel a task, so rebind its updated list state.
+                if (dispatch != null && dispatch.isActiveAndEnabled)
+                    ShowMarketInvestigation(dispatch, true);
+                else
+                    Refresh();
                 changed();
-            }, rival: entry.Player);
+            }, rival: entry.Player, replaceList: true);
         }
 
         private void InspectRival(MarketRow entry, Image row)
@@ -171,10 +185,19 @@ namespace ESportsClub.Club
             Transform side = null;
             side = playerSide = RivalProfile(parent, font, league, date, quote.Seller, player,
                 league.Scouting.GetSpectatorReport(player.Id, date), quote, quote.Division.LeagueAbbreviation, reviewing,
-                () => { if (Choose()) ScoutSelected(); }, out var contract);
+                () =>
+                {
+                    if (reviewing)
+                    {
+                        if (Choose()) ScoutSelected();
+                    }
+                    else if (CurrentSide())
+                        ScoutMarketPlayer(new MarketRow(player, quote));
+                }, out var contract);
+            bool CurrentSide() => side != null && side == playerSide && side.gameObject.activeInHierarchy;
             bool Choose()
             {
-                if (side == null || side != playerSide || !side.gameObject.activeInHierarchy)
+                if (!CurrentSide())
                     return false;
                 if (reviewing)
                     CloseTransferReview();
