@@ -82,6 +82,8 @@ namespace ESportsClub.Club
         private Func<int, int, string> memberName;
         private Action onChanged, onSave;
         private float nextAutoAt, actionClockElapsed;
+        private const float RetreatDuration = 1.5f, RetreatFade = 1f;
+        private float retreatRemaining;
         private Selection selection;
         private Vector2Int? hovered;
         private Vector2? pointer;
@@ -462,6 +464,7 @@ namespace ESportsClub.Club
                 tip.Hide();
             if (changedBoard)
             {
+                retreatRemaining = 0;
                 popText.Clear();
                 stage.Build(frame, board);
                 selection = DefaultSelection();
@@ -495,6 +498,7 @@ namespace ESportsClub.Club
             tutorial.gameObject.SetActive(false);
             root.gameObject.SetActive(false);
             stage.SetVisible(false);
+            retreatRemaining = 0;
             popText.Clear();
         }
 
@@ -534,6 +538,13 @@ namespace ESportsClub.Club
                 return;
             if (board.Outcome != null)
             {
+                if (retreatRemaining > 0)
+                {
+                    retreatRemaining = Mathf.Max(0, retreatRemaining - seconds);
+                    RenderRetreatingPieces();
+                    if (retreatRemaining <= 0)
+                        RenderControls();
+                }
                 results.Fit();
                 return;
             }
@@ -703,11 +714,37 @@ namespace ESportsClub.Club
             return true;
         }
 
+        private void RenderRetreatingPieces()
+        {
+            float opacity = Mathf.Clamp01(1 - (RetreatDuration - retreatRemaining) / RetreatFade);
+            for (int i = 0; i < frame.Pieces.Count; i++)
+            {
+                var piece = frame.Pieces[i];
+                if (piece.IsAlive && piece.Side == frame.AttackingSide)
+                {
+                    healthBars[i].gameObject.SetActive(false);
+                    speedMarkers[i].gameObject.SetActive(false);
+                    stage.FadeRetreat(i, opacity * opacity);
+                }
+            }
+        }
+
         private void RenderAction(bool animate)
         {
             var hit = board.LastAttack;
             if (board.Outcome?.AttackerEscaped == true)
+            {
                 lastAction.text = teamNames[frame.AttackingSide] + Localize(" 已撤退", " retreated");
+                // Persist immediately. A ladder save redraws the same board before the result sheet opens.
+                if (animate && !replay && retreatRemaining <= 0)
+                {
+                    retreatRemaining = RetreatDuration;
+                    stage.PlayRetreat();
+                    foreach (var piece in frame.Pieces)
+                        if (piece.IsAlive && piece.Side == frame.AttackingSide)
+                            popText.Add(piece.Location, Localize("撤退", "Retreat"), Color.white, lift: 64f);
+                }
+            }
             else if (board.LastTalent is { } used && !ReferenceEquals(lastTalent, used))
             {
                 lastTalent = used;
@@ -789,12 +826,14 @@ namespace ESportsClub.Club
             if (showHint)
                 ShowDangerHint(aiming);
             targetHint.gameObject.SetActive(aiming);
-            lastAction.gameObject.SetActive(!aiming);
+            lastAction.gameObject.SetActive(!aiming && retreatRemaining <= 0);
             IReadOnlyList<Vector2Int> recipients = Array.Empty<Vector2Int>();
             if (!aiming)
             {
                 var destination = hovered ?? suggestedExit;
                 stage.HighlightMoves(targets, destination.HasValue ? board.GetMovePath(destination.Value) : null, showDanger);
+                if (board.Outcome?.AttackerEscaped == true)
+                    RenderRetreatingPieces();
             }
             else
             {
@@ -2525,9 +2564,11 @@ namespace ESportsClub.Club
                 undo.interactable = board.CanUndoMove;
                 wait.interactable = true;
             }
-            finish.gameObject.SetActive(complete);
+            finish.gameObject.SetActive(complete && retreatRemaining <= 0);
             turnBadge.gameObject.SetActive(true);
-            if (complete)
+            if (retreatRemaining > 0)
+                turn.text = lastAction.text;
+            else if (complete)
                 turn.text = frame.WinnerSide is int victor ? teamNames[victor] + Localize(" 获胜", " wins") :
                     Localize("遭遇战结束", "Encounter over");
             else if (board.QuickPass)
@@ -2541,7 +2582,7 @@ namespace ESportsClub.Club
                     active.Participant.MemberId == 0 ? Localize("轮到你了", "Your turn") : Localize("友方回合", "Ally turn");
                 turn.text = $"{original}  ·  {player}";
             }
-            results.Show(board.Outcome);
+            results.Show(retreatRemaining > 0 ? null : board.Outcome);
         }
 
         private static void HideNode(Transform parent, params string[] nodes)

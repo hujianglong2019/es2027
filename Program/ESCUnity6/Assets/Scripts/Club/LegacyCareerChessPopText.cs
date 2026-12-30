@@ -61,7 +61,8 @@ namespace ESportsClub.Club
             Add(hit.TargetPosition, ((int)hit.Damage).ToString(), color, hit.Advantage);
         }
 
-        internal void Add(Vector2Int cell, string message, Color color, bool advantage = false, bool actionChange = false)
+        internal void Add(Vector2Int cell, string message, Color color, bool advantage = false, bool actionChange = false,
+            float lift = 0)
         {
             int pending = 0;
             Entry free = null;
@@ -81,7 +82,7 @@ namespace ESportsClub.Club
             free ??= Create();
             free.Cell = cell;
             free.Time = -.2f - Stagger * pending;
-            free.Lift = 0;
+            free.Lift = lift;
             free.Caption.gameObject.SetActive(true);
             free.Caption.text = message;
             free.Caption.color = color;

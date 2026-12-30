@@ -674,6 +674,11 @@ namespace ESportsClub.Editor
                         text.text.Contains("costs ladder points")), "The saved turn must retain the retreat choice in English.");
                 yield return null;
                 Click(retreat);
+                Require(!Visible("Player Career Chess Results") && Value<bool>("PendingLadderRetreat"),
+                    "Record the retreat immediately and wait for the departing team before showing the sheet.");
+                deadline = Time.realtimeSinceStartupAsDouble + 5;
+                while (!Visible("Player Career Chess Results") && Time.realtimeSinceStartupAsDouble < deadline)
+                    yield return null;
                 Require(Visible("Player Career Chess Results") && Value<bool>("PendingLadderRetreat") &&
                     host.GetComponentsInChildren<Button>().Single(item => item.name == "Finish Player Career Chess Encounter")
                         .GetComponentInChildren<Text>().text == "View points" &&

@@ -35,9 +35,9 @@ namespace ESportsClub.Club
                 }
             }
             var clips = Resources.LoadAll<AudioClip>(path + "Audio");
-            require(clips.Length == 10 && clips.All(c => c.samples > 0 && c.length > 0 && c.length < 10) &&
+            require(clips.Length == 11 && clips.All(c => c.samples > 0 && c.length > 0 && c.length < 10) &&
                 clips.Count(c => c.name.StartsWith("SFX_", StringComparison.Ordinal)) == 7 &&
-                new[] { "UI_战斗结束界面", "UI_战斗胜利欢呼", "UI_战斗失败倒彩" }.All(id => clips.Any(c => c.name == id)),
+                new[] { "UI_战斗结束界面", "UI_战斗胜利欢呼", "UI_战斗失败倒彩", "UI_撤退" }.All(id => clips.Any(c => c.name == id)),
                 "Original chess sound cues are incomplete.");
 
             var view = new LegacyCareerChessView(transform, status.font, () => { });
@@ -511,6 +511,40 @@ namespace ESportsClub.Club
             require(Floating() && GetComponentsInChildren<Text>().Any(t => t.name == "Career Chess Floating Result" &&
                 t.text == ((int)board.LastAttack.Damage).ToString()), "The tower caption must show its actual damage.");
             foreach (var item in WaitForScreen(snapshot("ChessTowerHit"))) yield return item;
+            view.Hide();
+            board = new LegacyCareerChessBoard(new Random(1729), Gank(true));
+            for (int step = 0; step < 1000 && board.Capture().ActivePiece?.Side != 0; step++)
+            {
+                if (board.Capture().ActivePiece != null)
+                    board.EndTurn();
+                else
+                    board.Advance(.25f);
+            }
+            Show(board);
+            yield return null;
+            float Opacity(int side, int slot) => GameObject.Find($"Career Chess Hero {side} {slot}")
+                .GetComponent<SpriteRenderer>().color.a;
+            bool Sheet() => GameObject.Find("Player Career Chess Results") != null;
+            press("Player Career Chess Retreat");
+            require(board.Outcome is { AttackerEscaped: true, WinnerSide: 1 } && !Sheet() && sound.isPlaying,
+                "Retreat must decide the battle and play the cue before the result sheet.");
+            yield return new WaitForSecondsRealtime(.55f);
+            float fading = Opacity(0, 3);
+            Show(board);
+            require(GameObject.Find("Player Career Chess Action") == null && fading > 0 && fading < 1 &&
+                Mathf.Approximately(Opacity(0, 3), fading) && Opacity(1, 3) == 1 &&
+                GetComponentsInChildren<Text>().Count(t => t.name == "Career Chess Floating Result" &&
+                    t.GetComponent<CanvasGroup>().alpha > .1f && (t.text == "撤退" || t.text == "Retreat")) == 3,
+                "Only the three departing attackers should fade and announce retreat across a ladder redraw.");
+            foreach (var item in WaitForScreen(snapshot("ChessRetreat"))) yield return item;
+            double cutoff = Time.realtimeSinceStartupAsDouble + 5;
+            while (!Sheet() && Time.realtimeSinceStartupAsDouble < cutoff) yield return null;
+            require(Sheet() && Opacity(0, 1) == 0 && Opacity(0, 3) == 0 && Opacity(0, 4) == 0 &&
+                Opacity(1, 3) == 1 && Opacity(1, 4) == 1 && !Floating(), "Retreat left the wrong combatants visible.");
+            view.Hide();
+            Show(board);
+            require(Sheet() && Opacity(0, 3) == 0 && Silent(), "A recorded retreat must not play the departure again.");
+            view.Hide();
             board = new LegacyCareerChessBoard(new Random(1729), Gank(false, true));
             Show(board);
             while (!board.IsComplete) yield return null;
@@ -526,7 +560,7 @@ namespace ESportsClub.Club
             require(crowd.timeSamples >= sample, "Redrawing the same result must not restart the crowd.");
             view.Hide();
             require(!crowd.isPlaying, "Leaving the board must stop the result cue.");
-            Debug.Log($"Standalone chess effects passed: impact, talent, both resets, tower and quick pass. AudioSource={audioPlayed}.");
+            Debug.Log($"Standalone chess effects passed: impact, talent, both resets, tower, retreat and quick pass. AudioSource={audioPlayed}.");
         }
     }
 }

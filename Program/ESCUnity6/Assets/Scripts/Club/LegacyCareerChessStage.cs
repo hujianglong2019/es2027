@@ -107,6 +107,15 @@ namespace ESportsClub.Club
         internal void Observe(LegacyCareerChessBoard battle, LegacyCareerChessFrame frame, bool skip) =>
             feedback.Observe(battle, frame, heroes, rings, skip);
 
+        internal void PlayRetreat() => feedback.Retreat();
+
+        internal void FadeRetreat(int index, float alpha)
+        {
+            rings[index].gameObject.SetActive(false);
+            turnPointers[index].SetActive(false);
+            TintHero(index, new Color(1, 1, 1, alpha));
+        }
+
         internal bool Animate(float seconds) => feedback.Animate(seconds);
 
         internal Vector2 PortraitViewport(int index, float offset = 0f) =>

@@ -100,3 +100,9 @@
 
 - 简英各 1280×720 和 1920×1080。原版取前文 ResultC31 的 ScoreFinal。对照 `Review-31-0330` 和 `Review-31-0408` 的 LadderAutoBattle、Member、BattleBack，检查场景方向、人物清晰度和关闭返回。
 - 快照 `0c0d1ded09054258`，独立 Win64 十人天梯 4 段、124 次点击、76 图。战果背景纹理存在且宽高各为屏幕一半，进入资料增加一层，返回后原层保留，卡片没有再入场。英雄池与积分回执通过。见[83 项校验清单](unity6-chess-background.sha256)。本次未覆盖无显卡或批处理模式，后两者保留遮色。
+
+## 12 月 31 日　撤退与战果衔接
+
+- 旧工程 `EMMobaWarChessManager.EscapeFromBattle / DelayToEnd`、`EMMobaWarChessRoleRender.Escape` 和 `Career_UI_BattleEscape` 对应 `UI_撤退.wav`。仅存活的进攻方立即收起底盘和血条，头像、边框与阵营标记用一秒淡出，逐人飘出“撤退”或“Retreat”。1.5 秒后展示战果。沿用原有资格、积分、回放记录和写档顺序，天梯即时保存引起的同局重绘不中断计时。读回已结束战斗直接展示结算。
+- 初测看到英文飘字压住防守方血条、底部重复提示。上移飘字并合并底部提示后，`Review-31-0455` 快照 `cbc049390509e645`，简英 1280×720 和 1920×1080 各跑 ChessFX。合计 112 次指针、116 张图。三攻两守场景核对本方 3 人淡出、对方 2 人保留、退场音效、重绘及重开不重播，快速结算仍正常。CareerLadder 从真实可撤退回合保存后切英文重开，确认战果展开前已存撤退、展开后可看积分。ChessView 同版通过。
+- 转换器按旧资源索引复算 98 文件，包含 11 段音效。这里只新增撤退短音效和对应 meta。[126 项证据](unity6-chess-retreat.sha256)路径相对 `Program/ESCUnity6/Builds/Session-20261226`。未把这次专项计作全部天赋组合或全章节验收。

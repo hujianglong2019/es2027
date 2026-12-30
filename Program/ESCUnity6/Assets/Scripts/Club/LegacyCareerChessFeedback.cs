@@ -87,11 +87,13 @@ namespace ESportsClub.Club
             return system;
         }
 
-        private void Play(string cue)
+        internal void Retreat() => Play("撤退", "UI_");
+
+        private void Play(string cue, string prefix = "SFX_")
         {
             float volume = LegacyTitleSettingsView.EffectVolume;
             if (volume > 0)
-                sound.PlayOneShot(Resources.Load<AudioClip>(Path + "Audio/SFX_" + cue), volume);
+                sound.PlayOneShot(Resources.Load<AudioClip>(Path + "Audio/" + prefix + cue), volume);
         }
 
         internal void Observe(LegacyCareerChessBoard board, LegacyCareerChessFrame frame,
