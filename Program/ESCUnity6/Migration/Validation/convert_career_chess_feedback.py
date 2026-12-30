@@ -115,6 +115,23 @@ def convert(assets):
     panels = source.replace("guid: f70555f144d8491a825f0804e09c671c", "guid: f5f67c52d1564df4a8936ccd202a3bd8")
     panels = panels.replace("m_Sprite: {fileID: 21300002, guid: c4c4b768cebae8a45ac20a8a5cce0a23, type: 3}",
                             "m_Sprite: {fileID: 0}")
+    # BattleResult's inactive Notice used a separate win banner, commented out
+    # by the original controller. Keep the real, asymmetrical team templates.
+    result = panel(panels, "Canvas_Top/BattleResult", omit=("Notice",))
+    for name in ("PlayerInfo", "PlayerInfo (1)", "Kuang", "Statuts", "TextExp", "TextEco", "champion", "Escape"):
+        count = 1 if name in ("PlayerInfo", "PlayerInfo (1)", "Kuang") else 2
+        if result.count("  m_Name: " + name + "\n") != count:
+            raise ValueError(f"Unexpected number of {name} controls on BattleResult")
+    # Hidden dead timers, selection highlights and the unused versus banner
+    # reference the old live HUD. Death on this screen uses UIGray instead.
+    result, removed = re.subn(
+        r"m_Sprite: \{fileID: \d+, guid: (?:5d99c83fc9d14064d88177273bbeb0cd|523c060fac60568408d4a6aa5893f5c5), type: 3\}",
+        "m_Sprite: {fileID: 0}", result)
+    if removed != 5:
+        raise ValueError("Unexpected live HUD references on BattleResult")
+    # Preserve battle_result.prefab.meta and its existing references.
+    generated[DEST.parent / "battle_result.prefab"] = norm(result)
+
     for name, node in (
         ("player", "Player"), ("detail_window", "DetailWindow"),
         ("skill_window", "SkillWindow"), ("retreat", "Operate/Buttons/BtnEscape"),

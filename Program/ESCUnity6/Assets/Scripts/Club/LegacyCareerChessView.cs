@@ -504,6 +504,7 @@ namespace ESportsClub.Club
                     AdvanceTutorial();
                 return;
             }
+            results.AdvanceEntrance(seconds);
             popText.Tick(seconds);
             foreach (var tip in targetTips)
                 tip.Tick(seconds);
@@ -1068,6 +1069,10 @@ namespace ESportsClub.Club
             private readonly Text title, warning, progress, reason;
             private readonly GameObject quick, content;
             private readonly Button[] rows = new Button[10];
+            private readonly Sprite silhouette = Resources.Load<Sprite>("PlayerCareer/Training/blackRoleHead");
+            private readonly Material gray = Resources.Load<Material>("UI/UIGray");
+            private LegacyCareerChessOutcome displayed;
+            private float elapsed;
             private readonly Image[] logos = new Image[2];
             internal readonly Button Back;
 
@@ -1113,27 +1118,57 @@ namespace ESportsClub.Club
                     logos[side].color = Color.white;
                     logos[side].preserveAspect = true;
                     var team = (RectTransform)panel.Find(side == 0 ? "Content/TeamBlue" : "Content/TeamRed");
-                    team.anchoredPosition = new Vector2(side == 0 ? -890 : 40, 346);
-                    team.sizeDelta = new Vector2(850, 705);
+                    // The old layout scripts sized the team to fit the occupied slots.
+                    // Leave room for all five and for a mirrored readout on the red side.
+                    var layout = team.GetComponent<VerticalLayoutGroup>();
                     var template = (RectTransform)team.Find("Player");
+                    float step = template.sizeDelta.y + layout.spacing;
+                    float height = 5 * step - layout.spacing;
+                    layout.enabled = false;
+                    team.GetComponent<ContentSizeFitter>().enabled = false;
+                    team.anchoredPosition = new Vector2(side == 0 ? -890 : 40, 346);
+                    team.sizeDelta = new Vector2(850, height);
+                    team.gameObject.AddComponent<RectMask2D>().padding = new Vector4(0, 0, 0, -15);
                     for (int slot = 0; slot < 5; slot++)
                     {
                         var card = Object.Instantiate(template, team, false);
-                        Place(card, 0, .81f - slot * .2f, 1, 1f - slot * .2f);
-                        Place(card.Find("Content"), 0, 0, 1, 1);
-                        Place(card.Find("Content/PlayerInfo"), 0, 0, 1, 1);
-                        var icon = card.Find("Content/PlayerInfo/Icon").GetComponent<Image>();
-                        Place(icon.transform, .015f, .1f, .14f, .9f);
-                        icon.preserveAspect = true;
-                        icon.color = Color.white;
-                        Place(card.Find("Content/Escape"), .925f, .35f, .99f, .65f);
+                        float top = 1f - slot * step / height;
+                        Place(card, 0, top - template.sizeDelta.y / height, 1, top);
+                        var body = (RectTransform)card.Find("Content");
+                        body.anchoredPosition = new Vector2(side == 0 ? -134 : 134, 0);
+                        // Preserve both differently authored frames, including their masks.
+                        var player = body.Find(side == 0 ? "PlayerInfo" : "PlayerInfo (1)");
+                        player.name = "PlayerInfo";
+                        foreach (var graphic in card.GetComponentsInChildren<Graphic>(true))
+                            graphic.raycastTarget = false;
                         var background = card.gameObject.AddComponent<Image>();
-                        background.color = side == 0 ? new Color32(35, 81, 116, 245) : new Color32(113, 51, 62, 245);
                         var button = card.gameObject.AddComponent<Button>();
                         button.targetGraphic = background;
-                        Label("Summary", card, font, "", 25, new Vector2(.145f, .02f), new Vector2(.61f, .98f));
-                        Label("Spirit", card, font, "", 23, new Vector2(.62f, .51f), new Vector2(.92f, .96f));
-                        Label("Stress", card, font, "", 23, new Vector2(.62f, .04f), new Vector2(.92f, .49f));
+                        var colors = button.colors;
+                        colors.fadeDuration = 0f;
+                        colors.normalColor = Color.clear;
+                        colors.highlightedColor = new Color(1, 1, 1, .12f);
+                        colors.pressedColor = new Color(1, 1, 1, .2f);
+                        colors.selectedColor = Color.clear;
+                        button.colors = colors;
+                        float left = side == 0 ? .69f : 0f, right = side == 0 ? 1f : .31f;
+                        Label("Summary", card, font, "", 23, new Vector2(left, .49f), new Vector2(right, 1));
+                        foreach (string key in new[] { "Spirit", "Stress" })
+                        {
+                            var delta = body.Find(key);
+                            if (delta == null)
+                                delta = Object.Instantiate(panel.Find("Content/TeamBlue/Player/Content/" + key), card, false);
+                            else
+                                delta.SetParent(card, false);
+                            delta.name = key;
+                            float bottom = key == "Spirit" ? .25f : 0f;
+                            Place(delta, left, bottom, right, bottom + .25f);
+                            var value = delta.GetComponent<Text>();
+                            value.raycastTarget = false;
+                            value.alignment = TextAnchor.MiddleCenter;
+                            value.resizeTextMinSize = 14;
+                            value.resizeTextMaxSize = 22;
+                        }
                         rows[side * 5 + slot] = button;
                     }
                 }
@@ -1158,8 +1193,28 @@ namespace ESportsClub.Club
                 progress.text = Localize($"行动次数 {view.frame.Turn}", $"Actions: {view.frame.Turn}");
             }
 
+            // EMMobaWarChessUIResult slides matching slots in together, from opposite sides.
+            internal void AdvanceEntrance(float seconds)
+            {
+                const float delay = .1f, duration = .2f;
+                if (displayed == null || elapsed >= 4 * delay + duration)
+                    return;
+                elapsed += seconds;
+                for (int i = 0; i < rows.Length; i++)
+                {
+                    if (!rows[i].gameObject.activeSelf)
+                        continue;
+                    float remaining = 1 - Mathf.Clamp01((elapsed - i % 5 * delay) / duration);
+                    var row = (RectTransform)rows[i].transform;
+                    row.anchoredPosition = new Vector2((i < 5 ? -700 : 700) * remaining * remaining, 0);
+                }
+            }
+
             internal void Show(LegacyCareerChessOutcome outcome)
             {
+                // Returning from a participant profile redraws the same outcome.
+                bool entering = outcome != null && !ReferenceEquals(displayed, outcome);
+                displayed = outcome;
                 bool resolving = !view.ladder && view.board.QuickPass && outcome == null;
                 panel.parent.gameObject.SetActive(resolving || outcome != null);
                 quick.SetActive(resolving);
@@ -1171,7 +1226,9 @@ namespace ESportsClub.Club
                 {
                     logos[side].transform.parent.gameObject.SetActive(!view.ladder);
                     logos[side].enabled = logos[side].sprite != null;
-                    logos[side].transform.parent.Find("name").GetComponent<Text>().text = view.teamNames[side];
+                    foreach (var name in logos[side].transform.parent.GetComponentsInChildren<Text>(true))
+                        if (name.name == "name")
+                            name.text = view.teamNames[side];
                 }
                 title.text = resolving ? view.turn.text : view.turn.text +
                     (outcome.AttackerEscaped ? " · " + view.lastAction.text : "") +
@@ -1203,20 +1260,53 @@ namespace ESportsClub.Club
                     int index = i;
                     row.onClick.RemoveAllListeners();
                     row.onClick.AddListener(() => view.OpenRoster(index));
-                    row.transform.Find("Content/PlayerInfo/Icon").GetComponent<Image>().sprite = view.stage.Hero(piece.Participant.HeroId);
-                    row.transform.Find("Content/Escape").gameObject.SetActive(
-                        result.IsAlive && outcome.AttackerEscaped && side == outcome.AttackingSide);
+                    var body = row.transform.Find("Content");
+                    var info = body.Find("PlayerInfo");
+                    var actor = piece.Participant;
+                    // NPCs in matchmaking have no assigned identity. Never substitute another club's player art.
+                    var squad = actor.MemberId >= 0 ? LegacyPlayerCareer.Practice.squad :
+                        view.ladder ? null : view.career?.ActivePracticeOpponent?.opponents;
+                    var art = squad?.FirstOrDefault(m => m.id == actor.MemberId)?.portrait;
+                    var head = string.IsNullOrEmpty(art) ? null : Resources.Load<Sprite>(art);
+                    info.Find("Icon").GetComponent<Image>().sprite = head != null ? head : silhouette;
+                    info.Find("champion").GetComponent<Image>().sprite = view.stage.Hero(actor.HeroId);
+                    foreach (var image in info.GetComponentsInChildren<Image>())
+                        image.material = result.IsAlive ? null : gray;
+                    SetText(info, "lv/lv", piece.HeroLevel.ToString(), 24);
+                    SetText(info, "eco/txt_tip", Mathf.FloorToInt((actor.Combat?.EntryGold ?? 0) + result.Gold).ToString(), 22);
+                    SetText(body, "PositionBg/position", Positions[actor.Position], 19);
+                    SetText(body, "TextExp", Localize("经验", "XP"), 23);
+                    SetText(body, "TextEco", Localize("金币", "Gold"), 23);
+                    SetText(body, "Exp", Mathf.FloorToInt(result.Experience).ToString(), 28);
+                    SetText(body, "Eco", Mathf.FloorToInt(result.Gold).ToString(), 28);
+                    body.Find("Statuts/Spirit/Progress/SpiritValue").localScale =
+                        new Vector3(Mathf.Clamp01(result.Spirit / piece.SpiritLimit), 1, 1);
+                    body.Find("Statuts/Stress/Progress/StressValue").localScale =
+                        new Vector3(1, Mathf.Clamp01(result.Stress / piece.StressLimit), 1);
+                    bool escaped = result.IsAlive && outcome.AttackerEscaped && side == outcome.AttackingSide;
+                    body.Find("Escape").gameObject.SetActive(escaped);
                     string state = !result.IsAlive ? Localize("阵亡", "Defeated") :
-                        outcome.AttackerEscaped && side == outcome.AttackingSide ? Localize("已撤退", "Retreated") :
-                        HealthText(piece);
-                    int xp = Mathf.FloorToInt(result.Experience), gold = Mathf.FloorToInt(result.Gold);
-                    row.transform.Find("Summary").GetComponent<Text>().text =
-                        $"{view.teamNames[side]} · {view.PlayerName(piece)}\n{Roster.HeroName(piece)} · {state}\n" +
-                        Localize($"英雄经验 +{xp} · 局内金币 +{gold}", $"Hero XP +{xp} · Match gold +{gold}");
+                        escaped ? Localize("已撤退", "Retreated") : HealthText(piece);
+                    var summary = row.transform.Find("Summary").GetComponent<Text>();
+                    summary.supportRichText = false;
+                    summary.text = $"{view.PlayerName(piece)} · {Roster.HeroName(piece)}\n{state}";
                     // Net changes include talent spending and caps. The map applies these final values on Back.
                     Change(row, "Spirit", Localize("精神", "Spirit"), piece.Participant.Spirit, result.Spirit, true);
                     Change(row, "Stress", Localize("压力", "Stress"), piece.Participant.Stress, result.Stress, false);
                 }
+                if (entering)
+                {
+                    elapsed = 0;
+                    AdvanceEntrance(0);
+                }
+            }
+
+            private static void SetText(Transform parent, string path, string text, int max)
+            {
+                var label = parent.Find(path).GetComponent<Text>();
+                label.text = text;
+                label.resizeTextMinSize = 13;
+                label.resizeTextMaxSize = max;
             }
 
             private static void Change(Button row, string key, string caption, float before, float after, bool higherIsBetter)

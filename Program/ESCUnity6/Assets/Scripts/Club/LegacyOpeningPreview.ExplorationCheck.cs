@@ -610,17 +610,68 @@ namespace ESportsClub.Club
                 yield return null;
                 press("Select Player Career Ladder Hero 1");
                 foreach (var step in capture("Hero")) yield return step;
-                press("Confirm Player Career Ladder Hero");
+                var randomState = UnityEngine.Random.state;
+                try
+                {
+                    UnityEngine.Random.InitState(career.FullTeamfightSample(1));
+                    press("Confirm Player Career Ladder Hero");
+                }
+                finally
+                {
+                    UnityEngine.Random.state = randomState;
+                }
                 foreach (var step in capture("Controls")) yield return step;
                 press("Player Career Ladder Control Automatic");
                 float limit = Time.realtimeSinceStartup + 40;
                 while (button("Finish Player Career Chess Encounter") == null && Time.realtimeSinceStartup < limit)
                     yield return null;
+                var finish = button("Finish Player Career Chess Encounter");
+                require(finish != null, "Wait for the ladder scorecard.");
+                var rows = finish.transform.parent.Find("Content").GetComponentsInChildren<Button>()
+                    .Where(b => b.name.StartsWith("Player Career Chess Result ", StringComparison.Ordinal))
+                    .Select(b => (RectTransform)b.transform).ToArray();
+                require(rows.Length == 10 && rows.Count(r => r.parent.name == "TeamBlue") == 5 &&
+                    rows.Count(r => r.parent.name == "TeamRed") == 5, "Expect a full teamfight in both columns.");
+                foreach (var team in rows.GroupBy(r => r.parent))
+                {
+                    var offsets = team.Select(row => row.anchoredPosition.x *
+                        (row.parent.name == "TeamBlue" ? -1 : 1)).ToArray();
+                    require(offsets.All(x => x >= 0 && x <= 700) && offsets.Last() > 0 &&
+                        offsets.SequenceEqual(offsets.OrderBy(x => x)), "Slide the two teams inward in their own order.");
+                }
+                foreach (var step in capture("Entering")) yield return step;
+                yield return new WaitForSecondsRealtime(.68f);
+                require(rows.All(r => Mathf.Abs(r.anchoredPosition.x) < .01f),
+                    "Every participant should stop at their exact final slot.");
+                foreach (var row in rows)
+                {
+                    var body = row.Find("Content");
+                    var icon = body.Find("PlayerInfo/Icon").GetComponent<Image>();
+                    var heroIcon = body.Find("PlayerInfo/champion").GetComponent<Image>();
+                    require(icon.sprite != null && heroIcon.sprite != null && icon.sprite != heroIcon.sprite &&
+                        body.Find("PositionBg/position").GetComponent<Text>().cachedTextGenerator.characterCountVisible > 0 &&
+                        body.Find("PlayerInfo/lv/lv").GetComponent<Text>().cachedTextGenerator.characterCountVisible > 0 &&
+                        body.Find("Exp").GetComponent<Text>().cachedTextGenerator.characterCountVisible > 0 &&
+                        body.Find("Eco").GetComponent<Text>().cachedTextGenerator.characterCountVisible > 0,
+                        "Every occupied slot needs a portrait, champion, position, level and both gains.");
+                    Vector3[] corners = new Vector3[4];
+                    row.GetWorldCorners(corners);
+                    require(corners.All(c => ((RectTransform)finish.transform).InverseTransformPoint(c).y >
+                            ((RectTransform)finish.transform).rect.yMax),
+                        "Even the last card should remain clear of the return button.");
+                }
                 foreach (var step in capture("Battle")) yield return step;
                 require(career.PendingLadderResult is { hero: 1 } && career.Stamina < stamina,
                     "Automatic play must finish a real battle and charge for training.");
                 press("Player Career Chess Result 0");
                 foreach (var step in capture("Member")) yield return step;
+                press("Resume Player Career Chess");
+                yield return null;
+                require(rows.All(r => Mathf.Abs(r.anchoredPosition.x) < .01f) && finish.IsInteractable(),
+                    "Returning from a player detail must not replay the entrance or block the result.");
+                foreach (var step in capture("BattleBack")) yield return step;
+                press(rows.Last(r => r.parent.name == "TeamRed").name);
+                foreach (var step in capture("Opponent")) yield return step;
                 press("Resume Player Career Chess");
                 yield return null;
                 press("Finish Player Career Chess Encounter");
@@ -1359,6 +1410,30 @@ namespace ESportsClub.Club
             foreach (var step in Capture("DayTransition")) yield return step;
             require(career.Date == dateBefore.AddDays(1), "Rest must advance exactly one date.");
             Debug.Log("Standalone career exploration passed: " + phase);
+        }
+    }
+
+    internal sealed partial class LegacyPlayerCareer
+    {
+        // Test product only. Reproduce a full layout without editing the offer, save or participants.
+        internal int FullTeamfightSample(int hero)
+        {
+            for (int i = 1; i <= 512; i++)
+            {
+                UnityEngine.Random.InitState(i);
+                int seed = UnityEngine.Random.Range(1, int.MaxValue);
+                if (BattleKind(seed) != LadderBattleKind.Teamfight)
+                    continue;
+                var sample = new LadderAttempt
+                {
+                    hero = hero, seed = seed, kind = LadderBattleKind.Teamfight,
+                    control = LadderControl.Automatic, relationRules = TalentTechniqueLadderRules
+                };
+                var board = BuildLadderBoard(sample, Array.Empty<Simulation.LegacyCareerChessBoard.Command>(), out _);
+                if (board?.Capture().Pieces.Count == 10)
+                    return i;
+            }
+            throw new InvalidOperationException("No ten-player teamfight in the test range.");
         }
     }
 }

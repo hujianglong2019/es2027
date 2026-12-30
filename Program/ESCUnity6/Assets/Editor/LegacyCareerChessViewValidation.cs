@@ -67,6 +67,21 @@ namespace ESportsClub.Editor
             EditorApplication.isPlaying = false;
         }
 
+        internal static IEnumerable WaitForResultRows(Transform root)
+        {
+            // This runner advances on EditorApplication.update, not a coroutine scheduler.
+            var scoreRows = root.GetComponentsInChildren<Button>()
+                .Where(button => button.name.StartsWith("Player Career Chess Result ", StringComparison.Ordinal))
+                .Select(button => (RectTransform)button.transform).ToArray();
+            double deadline = EditorApplication.timeSinceStartup + 5;
+            while (scoreRows.Any(row => Mathf.Abs(row.anchoredPosition.x) > .01f))
+            {
+                Require(EditorApplication.timeSinceStartup < deadline, "Result rows must finish sliding into their slots.");
+                yield return null;
+            }
+            Canvas.ForceUpdateCanvases();
+        }
+
         private static IEnumerator Validate()
         {
             var host = Object.FindFirstObjectByType<LegacyOpeningPreview>();
@@ -238,9 +253,14 @@ namespace ESportsClub.Editor
             viewType.GetMethod("Show", instance).Invoke(view, new object[] { resolved, "Blue Test", "Gaint", null, null, null });
             yield return null;
             var reward = resolved.Outcome.Participants[0];
-            Require(root.GetComponentsInChildren<Button>().Single(item => item.name == "Player Career Chess Result 0")
-                .GetComponentInChildren<Text>().text.Contains($"英雄经验 +{Mathf.FloorToInt(reward.Experience)} · 局内金币 +{Mathf.FloorToInt(reward.Gold)}"),
+            var score = root.GetComponentsInChildren<Button>().Single(item => item.name == "Player Career Chess Result 0")
+                .transform.Find("Content");
+            Require(score.Find("TextExp").GetComponent<Text>().text == "经验" &&
+                score.Find("TextEco").GetComponent<Text>().text == "金币" &&
+                score.Find("Exp").GetComponent<Text>().text == Mathf.FloorToInt(reward.Experience).ToString() &&
+                score.Find("Eco").GetComponent<Text>().text == Mathf.FloorToInt(reward.Gold).ToString(),
                 "Chinese results must distinguish match gains from career rewards.");
+            foreach (var step in WaitForResultRows(root)) yield return step;
             ClickButton("Player Career Chess Result 0");
             yield return null;
             ClickButton("Toggle Player Career Chess Hero");

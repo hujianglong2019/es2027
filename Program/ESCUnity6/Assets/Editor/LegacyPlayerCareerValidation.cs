@@ -2003,12 +2003,22 @@ namespace ESportsClub.Editor
                         var summary = card.Find("Summary").GetComponent<Text>().text;
                         var start = finalFrame.Pieces[i].Participant;
                         var end = outcome.Participants[i];
-                        Require(summary.Contains($"Hero XP +{Mathf.FloorToInt(end.Experience)} · Match gold +{Mathf.FloorToInt(end.Gold)}") &&
+                        var body = card.Find("Content");
+                        var face = body.Find("PlayerInfo/Icon").GetComponent<Image>();
+                        Require(body.Find("TextExp").GetComponent<Text>().text == "XP" &&
+                            body.Find("TextEco").GetComponent<Text>().text == "Gold" &&
+                            body.Find("Exp").GetComponent<Text>().text == Mathf.FloorToInt(end.Experience).ToString() &&
+                            body.Find("Eco").GetComponent<Text>().text == Mathf.FloorToInt(end.Gold).ToString() &&
+                            body.Find("PlayerInfo/lv/lv").GetComponent<Text>().text == finalFrame.Pieces[i].HeroLevel.ToString() &&
+                            body.Find("PlayerInfo/champion").GetComponent<Image>().sprite != null && face.sprite != null &&
+                            (face.material == Resources.Load<Material>("UI/UIGray")) == !end.IsAlive &&
                             card.Find("Spirit").GetComponent<Text>().text.StartsWith($"Spirit {start.Spirit:0.#} → {end.Spirit:0.#}") &&
                             card.Find("Stress").GetComponent<Text>().text.StartsWith($"Stress {start.Stress:0.#} → {end.Stress:0.#}") &&
                             (end.IsAlive || summary.Contains("Defeated")), "Each result must show the actual participant's capped values.");
                     }
                     yield return null;
+                    foreach (var frame in LegacyCareerChessViewValidation.WaitForResultRows(host.transform))
+                        yield return frame;
                     PointerClick($"Player Career Chess Result {eventInput.Blue.Count}");
                     Require(Control<Text>("Player Career Chess Paused").text == "Encounter details" &&
                         !Control<Button>("Finish Player Career Chess Encounter").IsInteractable(),
@@ -2139,8 +2149,8 @@ namespace ESportsClub.Editor
                         !battleResult.Find("Warning").gameObject.activeSelf &&
                         Control<Button>("Player Career Chess Result 0").transform.Find("Content/Escape").gameObject.activeInHierarchy &&
                         !Control<Button>("Player Career Chess Result 1").transform.Find("Content/Escape").gameObject.activeInHierarchy &&
-                        Control<Button>("Player Career Chess Result 0").GetComponentInChildren<Text>().text.Contains("Retreated") &&
-                        !Control<Button>("Player Career Chess Result 1").GetComponentInChildren<Text>().text.Contains("Retreated") &&
+                        Control<Button>("Player Career Chess Result 0").transform.Find("Summary").GetComponent<Text>().text.Contains("Retreated") &&
+                        !Control<Button>("Player Career Chess Result 1").transform.Find("Summary").GetComponent<Text>().text.Contains("Retreated") &&
                         Control<Button>("Finish Player Career Chess Encounter").IsInteractable() &&
                         File.ReadAllText(playerFile) == readyCheckpoint, "Retreat must end just this encounter.");
                     var stress = Control<Button>("Player Career Chess Result 0").transform.Find("Stress").GetComponent<Text>();
@@ -2290,7 +2300,7 @@ namespace ESportsClub.Editor
                         yield return null;
                         PointerClick(step);
                         Require(resumedExit.Outcome is { WinnerSide: 0, AttackerEscaped: false } &&
-                            Control<Button>("Player Career Chess Result 0").GetComponentInChildren<Text>().text.Contains("Match gold +350") &&
+                            Control<Button>("Player Career Chess Result 0").transform.Find("Content/Eco").GetComponent<Text>().text == "350" &&
                             Control<Button>("Finish Player Career Chess Encounter").IsInteractable() &&
                             !host.GetComponentsInChildren<Text>().Any(item => item.name == warning) &&
                             File.ReadAllText(playerFile) == readyCheckpoint,

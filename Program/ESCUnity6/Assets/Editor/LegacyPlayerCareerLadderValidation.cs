@@ -201,6 +201,8 @@ namespace ESportsClub.Editor
                     !battleSheet.Find("Top/clubicon1").gameObject.activeSelf && !battleSheet.Find("Top/clubicon2").gameObject.activeSelf,
                     "Retry must open the completed battle before points, without the autoplay overlay.");
                 yield return null;
+                foreach (var frame in LegacyCareerChessViewValidation.WaitForResultRows(battleSheet))
+                    yield return frame;
                 Click("Player Career Chess Result 0");
                 Require(Visible("Resume Player Career Chess") &&
                     !host.GetComponentsInChildren<Button>().Single(item => item.name == "Finish Player Career Chess Encounter").IsInteractable(),
