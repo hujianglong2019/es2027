@@ -263,11 +263,18 @@ namespace ESportsClub.Club
 
         internal (string Name, int Level, int Available, int Span) StatusTrait(int attribute)
         {
-            int total = OutingTrait(attribute);
-            int level = TraitLevels.Count(threshold => total >= threshold);
+            var bar = TraitBar(OutingTrait(attribute));
+            return ((English ? EnglishTraits : TraitNames)[attribute], bar.Level, bar.Available, bar.Span);
+        }
+
+        internal static (int Level, int Available, int Span) TraitBar(int total)
+        {
+            int level = 0;
+            while (level < TraitLevels.Length && total >= TraitLevels[level])
+                level++;
+            int floor = level == 0 ? 0 : TraitLevels[level - 1];
             int ceiling = level == TraitLevels.Length ? TraitLimit : TraitLevels[level];
-            int span = ceiling - (level == 0 ? 0 : TraitLevels[level - 1]);
-            return ((English ? EnglishTraits : TraitNames)[attribute], level, TraitProgress(current, attribute), span);
+            return (level, total - floor, ceiling - floor);
         }
         private static int OutingFans(Checkpoint save, int lastDay = int.MaxValue) =>
             (int)OutingTotal(save, OutingEffect.Fans, lastDay: lastDay);
@@ -280,8 +287,7 @@ namespace ESportsClub.Club
             (int)OutingTotal(save, OutingEffect.Trait, attribute) - TrainingShopTraits(save, attribute);
         private static int TraitProgress(Checkpoint save, int attribute)
         {
-            int amount = TraitValue(save, attribute);
-            return amount - TraitLevels.LastOrDefault(threshold => amount >= threshold);
+            return TraitBar(TraitValue(save, attribute)).Available;
         }
 
         private static readonly string[] EnglishBattleAbilities = { "Individual skill", "Teamfighting", "Last hitting", "Awareness", "Judgment" };

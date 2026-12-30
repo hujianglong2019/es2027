@@ -324,7 +324,11 @@ namespace ESportsClub.Club
                 foreach (var step in capture("Nap")) yield return step;
                 press("Advance Player Career Rest");
             }
-            foreach (var step in capture("Effect")) yield return step;
+            yield return null;
+            var bedroom = GameObject.Find("Original Player Career Bedroom").transform;
+            var effect = bedroom.Cast<Transform>().Single(t => t.Find("Ability/ProgressText") != null);
+            var ability = effect.Find("Ability");
+            var relief = effect.Find("Value");
             var entry = LegacyPlayerCareerStore.Discover(Application.persistentDataPath)
                 .Single(item => item.Store.FileName == Path.GetFileName(path));
             var loaded = new LegacyPlayerCareer(entry.Store, entry.Store.Load());
@@ -334,14 +338,50 @@ namespace ESportsClub.Club
                     loaded.OutingTrait(receipt.trait) == traits[receipt.trait] + 3 :
                     receipt.dorm == LegacyPlayerCareer.DormActivity.Nap && receipt.gain == 0),
                 "Check original bed and computer effects after reopening the slot.");
-            for (int i = 0; i < 600 && career.Node.id == "calendar:noon:rest-stress"; i++)
+            if (computer)
+            {
+                require(LegacyPlayerCareer.TraitBar(29) == (0, 29, 30) &&
+                    LegacyPlayerCareer.TraitBar(30) == (1, 0, 60) &&
+                    LegacyPlayerCareer.TraitBar(90) == (2, 0, 90) &&
+                    LegacyPlayerCareer.TraitBar(180) == (3, 0, 120) &&
+                    LegacyPlayerCareer.TraitBar(300) == (3, 120, 120),
+                    "Trait levels must roll over correctly at the cap and at each level boundary.");
+                var bar = ability.Find("ProgressBar/Progress").GetComponent<RectTransform>();
+                var count = ability.Find("ProgressText").GetComponent<Text>();
+                var status = loaded.StatusTrait(receipt.trait);
+                require(ability.gameObject.activeInHierarchy && !relief.gameObject.activeSelf &&
+                    bedroom.GetComponentsInChildren<Text>().Any(t => t.text.Contains(status.Name)),
+                    "The original trait result and localized dialogue must precede stress relief.");
+                float finish = Time.realtimeSinceStartup + 4f;
+                while (count.text != $"{status.Available}/{status.Span}" && Time.realtimeSinceStartup < finish)
+                    yield return null;
+                require(count.text == $"{status.Available}/{status.Span}" &&
+                    Mathf.Abs(bar.rect.width / ((RectTransform)bar.parent).rect.width -
+                        (float)status.Available / status.Span) < .001f,
+                    "The original progress strip must match the saved trait total.");
+                foreach (var step in capture("Attribute")) yield return step;
+                if (LegacyTitleGameSettings.English)
+                    press("Advance Player Career Rest");
+                else
+                    while (ability.gameObject.activeInHierarchy && Time.realtimeSinceStartup < finish + 2f)
+                        yield return null;
+            }
+            require(relief.gameObject.activeInHierarchy && !ability.gameObject.activeSelf &&
+                relief.Find("Title").GetComponent<Text>().text == LegacyTitleGameSettings.Localize("压力减少", "Stress relief") &&
+                relief.Find("Value").GetComponent<Text>().text == (-loaded.RestStressRelief).ToString("0.#;-0.#;0",
+                    System.Globalization.CultureInfo.InvariantCulture), "Missing separate stress result.");
+            foreach (var step in capture("Effect")) yield return step;
+            float deadline = Time.realtimeSinceStartup + 6f;
+            while (career.Node.id == "calendar:noon:rest-stress" && Time.realtimeSinceStartup < deadline)
                 yield return null;
             require(career.Node.id == "calendar:noon:rest-time", "Missing passage of time after resting.");
             foreach (var step in capture("Time")) yield return step;
             press("Advance Player Career Rest");
             foreach (var step in capture("Return")) yield return step;
             require(career.CareerDayOffset == day && !career.IsNoonFreeTime &&
-                Mathf.Approximately(career.Stress, loaded.Stress), "Move to the same evening without a second reward.");
+                Mathf.Approximately(career.Stress, loaded.Stress) &&
+                (!computer || career.OutingTrait(receipt.trait) == loaded.OutingTrait(receipt.trait)),
+                "Move to the same evening without a second reward.");
         }
 
         // Calendar and original-import fixtures are only reachable through CheckStandalone.

@@ -37,6 +37,7 @@ namespace ESportsClub.Club
         private readonly Action<Func<bool>> progress;
         private LegacyPlayerCareer career;
         private float effectTime;
+        private readonly LegacyPlayerCareerTraitResult traitResult;
         private bool effectWaiting;
 
         internal LegacyPlayerCareerRoomView(Transform parent, Font font, string directory, Action<Func<bool>> progress)
@@ -103,7 +104,13 @@ namespace ESportsClub.Club
                     choices[0].targetGraphic == graphic || choices[1].targetGraphic == graphic;
             var input = Rect("Advance Player Career Rest", root, Vector2.zero, Vector2.one);
             input.gameObject.AddComponent<Image>().color = Color.clear;
-            next = Bind(input, input.name, AdvanceRoom);
+            next = Bind(input, input.name, () =>
+            {
+                if (traitResult.Visible)
+                    ShowRelief();
+                else
+                    AdvanceRoom();
+            });
             input.SetSiblingIndex(dialogue.transform.GetSiblingIndex());
 
             restEffect = Mount(AssetsPath + "rest_effect", root, font);
@@ -112,6 +119,7 @@ namespace ESportsClub.Club
                 section.gameObject.SetActive(section == value);
             if (!value.TryGetComponent<CanvasGroup>(out effectGroup))
                 effectGroup = value.gameObject.AddComponent<CanvasGroup>();
+            traitResult = new LegacyPlayerCareerTraitResult(restEffect.transform.Find("Ability"));
             restTitle = value.Find("Title").GetComponent<Text>();
             restAmount = value.Find("Value").GetComponent<Text>();
             foreach (var art in restEffect.GetComponentsInChildren<Graphic>(true))
@@ -141,6 +149,9 @@ namespace ESportsClub.Club
             bool firstNight = state.Node.action == "Rest";
             background.texture = Resources.Load<Texture2D>(AssetsPath + (firstNight ? "bedroom_evening" : "bedroom_afternoon"));
             FrameDorm(background);
+            traitResult.Hide();
+            caption.supportRichText = false;
+            effectGroup.gameObject.SetActive(true);
             footer.SetActive(!firstNight);
             choices[1].gameObject.SetActive(true);
             if (firstNight)
@@ -158,13 +169,7 @@ namespace ESportsClub.Club
             bool free = state.Node.action == "Bedroom";
             bool result = state.Node.action == "BedroomRestEffect";
             if (result)
-            {
                 restAmount.text = (-state.RestStressRelief).ToString("0.#;-0.#;0", CultureInfo.InvariantCulture);
-                var receipt = state.LastNoonRest;
-                if (state.HasCalendarDay && receipt.dorm == LegacyPlayerCareer.DormActivity.Computer)
-                    restTitle.text = state.StatusTrait(receipt.trait).Name + " +" + receipt.gain +
-                        LegacyTitleGameSettings.Localize("　压力", "   Stress");
-            }
             bed.gameObject.SetActive(free);
             computer.gameObject.SetActive(free);
             door.gameObject.SetActive(free);
@@ -192,6 +197,16 @@ namespace ESportsClub.Club
                 LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)optionGroup.transform);
             }
             next.gameObject.SetActive(!free && !result && !choosing);
+            if (result && state.HasCalendarDay && state.LastNoonRest.dorm == LegacyPlayerCareer.DormActivity.Computer)
+            {
+                var receipt = state.LastNoonRest;
+                footer.SetActive(false);
+                effectGroup.gameObject.SetActive(false);
+                caption.supportRichText = true;
+                caption.text = traitResult.Show(state, receipt.trait, receipt.gain);
+                dialogue.SetActive(true);
+                next.gameObject.SetActive(true);
+            }
 
             void subtitlesWait(bool show) => subtitleGroup.transform.Find("WaitInput").gameObject.SetActive(show);
         }
@@ -274,10 +289,26 @@ namespace ESportsClub.Club
             }
         }
 
+        private void ShowRelief()
+        {
+            traitResult.Hide();
+            caption.supportRichText = false;
+            dialogue.SetActive(false);
+            next.gameObject.SetActive(false);
+            footer.SetActive(true);
+            effectTime = 0f;
+            effectGroup.gameObject.SetActive(true);
+        }
         internal void Tick(float delta)
         {
             if (!root.gameObject.activeInHierarchy || !effectWaiting)
                 return;
+            if (traitResult.Visible)
+            {
+                if (traitResult.Tick(delta))
+                    ShowRelief();
+                return;
+            }
             effectTime += delta;
             effectGroup.alpha = 1f - Mathf.Clamp01((effectTime - 1f) / .5f);
             if (effectTime < 1.5f)
