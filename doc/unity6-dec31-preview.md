@@ -1,5 +1,16 @@
 # 12 月 31 日 Win64 阶段试玩
 
+## 03:52 版
+
+[启动普通版](../Program/ESCUnity6/Builds/Preview-20261231-0352/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261231-0352/ESportsClub-Preview-20261231-0352-Win64.zip)
+
+版本 `815e593`，输入 `be031a4ec29bab0a`。ZIP 共 149,951,473 字节，SHA-256 为 `285a49692d128956441b46bb553982c9beddfe96c6807bb6b542d3eea078227d`。解压后逐个核对 149 个文件。
+
+- [俱乐部首页](unity6-club-reference.md)有多项观望诉求时显示首个仍在等待的项目及倒计时。[基地](unity6-facility-rooms.md)满级房间的资料展开到整页，施工时标出目标等级。
+- [天梯](unity6-chess-feedback.md)战果补回提示音和观众声，点击参战选手可查对方或自己的英雄池。修复英文返回栏。人工听音另验。
+- [杯赛](unity6-cup-schedule.md)可从金色比分进入本队 MOBA 逐局战报或回放，返回原场次，恢复规则提示。[FPS 商店](unity6-fps-shop.md)在小窗口下放大采购、收据和确认框。
+- 普通包由 Release 构建，未运行。Ledger 使用相同源码清单和隔离测试产品 `Review-31-0352`，MOBA、FPS、生涯新建重载及剧情失败重试、胜利、回退、重开、恢复和退出共 15 段，602 次点击、79 图。见[102 项清单](unity6-dec31-0352.sha256)，基准目录为本机 `Program/ESCUnity6/Builds`。各功能专项分别见链接，未在本包重复计入。未包含此后 FPS 长名修改，未做跨季长档或最终整包验收，未打试玩标签。
+
 ## 03:00 版
 
 [启动普通版](../Program/ESCUnity6/Builds/Preview-20261231-0300/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261231-0300/ESportsClub-Preview-20261231-0300-Win64.zip)
