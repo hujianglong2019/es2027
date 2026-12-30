@@ -1,5 +1,16 @@
 # 12 月 31 日 Win64 阶段试玩
 
+## 07:22 版
+
+[启动普通版](../Program/ESCUnity6/Builds/Preview-20261231-0722/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261231-0722/ESportsClub-Preview-20261231-0722-Win64.zip)
+
+源码 `7d38c078`，输入 `efe5907f3cf060fd`。149 个文件逐个核对通过。ZIP 共 150,278,470 字节，SHA-256 为 `439481de54fdba5aa92e5fb38aa43b4f9e734c3aacba933374e8069f9acb2e54`。
+
+- [第一次训练赛](unity6-career-guide.md)可看到教练的九步赛前引导、三条建议和高亮按钮。受新手引导开关控制。[后续禁选](unity6-career-draft-clock.md)显示当前回合并按三秒倒计时，手动等确认。
+- [战棋](unity6-chess-feedback.md)技能先蓄力再出击，命中和护盾反馈跟随动作。首夜手动存档的检查与自动档分开。
+- 同源隔离版 `Review-31-0722` 通过 MOBA 与 FPS 保存和读回、生涯、训练、输赢、重试、回退、新开、恢复及退出等 15 段。611 次指针，79 张图。另抽看英文 1280×720 的 Sponsors、Offers、Endorsements 和 Publicity，保留原版商业框、报价卡、星级和收益列。[102 项校验表](unity6-dec31-0722.sha256)相对本机 `Program/ESCUnity6/Builds`。
+- 普通产品只构建及校验。球探长名单调整晚于此版。普通版人工体验、听音与同版集中回归仍待完成，未打试玩标签。
+
 ## 06:31 版
 
 [启动普通版](../Program/ESCUnity6/Builds/Preview-20261231-0631/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261231-0631/ESportsClub-Preview-20261231-0631-Win64.zip)

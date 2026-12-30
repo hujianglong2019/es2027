@@ -1,5 +1,6 @@
 # ES2027 Unity 6 后续验收交接
 2026-12-31 更新　[阶段版与同源 Win64 实点记录](unity6-dec31-preview.md) · [验收清单](unity6-offline-checklist.md) · [上一日预览](unity6-dec30-preview.md)。
+- 07:22 [普通包与校验表](unity6-dec31-preview.md)对应 `7d38c078`，含[九步引导](unity6-career-guide.md)、[禁选时钟](unity6-career-draft-clock.md)和[施法反馈](unity6-chess-feedback.md)。同源隔离 15 段通过，复核英文赞助与报价页。球探滚动晚于本包。
 - 06:31 [普通包与校验表](unity6-dec31-preview.md)对应 `effd36cb`，含[三个考察位](unity6-analyst-slots.md)、[联赛阶段](unity6-league-competition.md)与[开场对白](unity6-chapter-opening.md)。同源隔离主线 15 段通过，后续禁选改动未入包。
 - 05:59 [普通包与校验表](unity6-dec31-preview.md)对应 `65cb87e8`，含[FPS 观战转向及交火](unity6-fps-observer.md)、[生涯战术确认](unity6-career-live.md)与[日历交锋滚动](unity6-calendar-meeting.md)。同源隔离主线 15 段通过，后续考察位未进此包。
 - 05:22 [普通包与校验表](unity6-dec31-preview.md)对应 `8d7af92`，同源隔离主线 15 段通过。含[关系图缩放及资料](unity6-team-building.md)、[分析师](unity6-analyst-desk.md)、[研发筛选](unity6-career-research-pool.md)、[撤退](unity6-chess-feedback.md)和[FPS 赛后资料](unity6-fps-match-day.md)。不含后续观战动效。
