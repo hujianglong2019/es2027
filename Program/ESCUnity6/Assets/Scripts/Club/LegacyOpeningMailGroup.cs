@@ -40,6 +40,7 @@ namespace ESportsClub.Club
         internal string Subject => title.text;
         internal string From { get; private set; }
         internal Sprite SenderPortrait { get; private set; }
+        internal string SenderFigure { get; private set; }
         internal bool Read => read;
         internal bool HasMail => hasMail && gameObject.activeSelf;
         internal RectTransform Row => (RectTransform)row.transform;
@@ -55,7 +56,8 @@ namespace ESportsClub.Club
 
         internal void Open() => open?.Invoke();
 
-        internal void Show(bool visible, string dateLabel, string subject = null, string from = null, Sprite portrait = null)
+        internal void Show(bool visible, string dateLabel, string subject = null, string from = null, Sprite portrait = null,
+            LegacyOpeningLeague.LeagueMember player = null)
         {
             hasMail = visible;
             if (!visible)
@@ -63,6 +65,18 @@ namespace ESportsClub.Club
             date.text = dateLabel;
             From = from ?? LegacyOpeningLeague.WelcomeLetter.Sender;
             sender.text = From == LegacyOpeningMailbox.DefaultSecretaryEnglish ? "Huanyue" : From;
+            SenderFigure = null;
+            if (player != null)
+            {
+                var identity = player.Draft.PlayerIdentity;
+                if (string.IsNullOrEmpty(identity.CustomFigure))
+                {
+                    SenderFigure = identity.Figure;
+                    portrait = LegacyRosterPortraits.ResolveFace(SenderFigure).Head;
+                }
+                else
+                    portrait = LegacyRosterPortraits.ResolvePlayer(identity.CustomFigure);
+            }
             SenderPortrait = portrait;
             if (subject != null)
                 title.text = subject;

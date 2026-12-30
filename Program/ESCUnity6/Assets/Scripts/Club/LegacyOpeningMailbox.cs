@@ -80,6 +80,7 @@ namespace ESportsClub.Club
 
         private void OnDisable()
         {
+            injurySidebar?.ClosePool();
             SetPreparationOverlay(false);
             returnToSponsor = null;
             RestoreEndorsementSource = null;

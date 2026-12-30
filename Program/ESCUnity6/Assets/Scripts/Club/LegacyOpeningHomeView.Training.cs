@@ -32,6 +32,13 @@ namespace ESportsClub.Club
             health.Show(league, currentDate);
         }
 
+        private void OpenMemberTraining(int memberId)
+        {
+            OpenTraining();
+            if (training?.IsOpen == true)
+                training.FocusPlayer(memberId);
+        }
+
         private void OpenTraining()
         {
             if (advancing != null || DraftOpen || FpsPanelOpen || training?.IsOpen == true)

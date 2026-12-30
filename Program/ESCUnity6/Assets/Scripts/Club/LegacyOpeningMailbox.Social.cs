@@ -201,11 +201,12 @@ namespace ESportsClub.Club
                 group.gameObject.SetActive(true);
                 string date = item.Day == currentDate.Date ? todayLabel :
                     string.Format(CultureInfo.InvariantCulture, daysAgoFormat, (currentDate.Date - item.Day).Days);
+                LegacyOpeningLeague.LeagueMember player = null;
                 var portrait = item.ScoutReport is { } report
                     ? LegacyRosterPortraits.ResolveStaff(league.Scouting.ScoutFor(report).Portrait)
-                    : item.ResearchId.HasValue ? ResearchSender(item)
+                    : item.ResearchId.HasValue ? ResearchSender(item, out player)
                     : !item.OfferId.HasValue || item.Key.Type == Email.QuickTrainingEnd ? SecretaryPortrait : null;
-                group.Show(true, date, item.Title, item.Sender, portrait);
+                group.Show(true, date, item.Title, item.Sender, portrait, player);
                 group.SetReadState(item.IsRead(), selected: false);
             }
             return visibleSocial.FirstOrDefault(item => item.Pending()) ?? visibleSocial.FirstOrDefault();

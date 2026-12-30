@@ -4,11 +4,10 @@ using System.Globalization;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
-using static ESportsClub.Club.LegacyOpeningBusinessView;
-using static ESportsClub.Club.LegacyOpeningScheduleView;
 using static ESportsClub.Club.LegacyTitleGameSettings;
 using Email = ESportsClub.Club.LegacyOpeningSettings.EmailType;
 using Notice = ESportsClub.Club.LegacyOpeningInjuries.Notice;
+using Member = ESportsClub.Club.LegacyOpeningLeague.LeagueMember;
 using NoticeType = ESportsClub.Club.LegacyOpeningInjuries.NoticeType;
 
 namespace ESportsClub.Club
@@ -16,12 +15,15 @@ namespace ESportsClub.Club
     public sealed partial class LegacyOpeningMailbox
     {
         private const int PlayerCategory = 3;
-        private Action refreshInjuryCaptions;
         private readonly Dictionary<(DateTime Day, int MemberId, NoticeType Type), LegacyOpeningMailGroup> injuryGroups = new();
         private Notice showingInjury;
         private RectTransform injuryPanel;
-        private Text injuryTitle, injuryBody;
-        private Button acknowledgeInjury;
+        private Text injuryBody;
+        private ScrollRect injuryScroll;
+        private LegacyOpeningTrainingSidebar injurySidebar;
+        private Button acknowledgeInjury, viewInjury, trainFromInjury, injuryPortrait;
+        internal event Action<int> InjuryTrainingRequested, InjuryMoodRequested;
+        internal event Action<Member, bool, bool> InjuryContractRequested;
         internal event Action InjuryNoticeChanged;
         internal event Action InjuryHealthRequested;
 
@@ -54,7 +56,7 @@ namespace ESportsClub.Club
                     string.Format(CultureInfo.InvariantCulture, daysAgoFormat, (currentDate.Date - notice.Day).Days);
                 group.gameObject.SetActive(true);
                 group.SetCategoryLabel(Localize("选手", "Player"));
-                group.Show(true, date, notice.Title, notice.MemberName);
+                group.Show(true, date, notice.Title, notice.MemberName, player: InjurySender(notice));
                 group.SetReadState(notice.IsRead, showingInjury == notice);
             }
             return visible.FirstOrDefault(notice => !notice.IsAcknowledged) ?? visible.FirstOrDefault();
@@ -81,7 +83,11 @@ namespace ESportsClub.Club
                 injuryGroups[showingInjury.Id].SetReadState(showingInjury.IsRead, selected: false);
             showingInjury = null;
             if (injuryPanel != null)
+            {
                 injuryPanel.gameObject.SetActive(false);
+                injuryPortrait.gameObject.SetActive(false);
+                injurySidebar.Show(league, currentDate, null);
+            }
         }
 
         private void OpenInjuryNotice(Notice notice)
@@ -113,40 +119,86 @@ namespace ESportsClub.Club
                 InjuryNoticeChanged?.Invoke();
         }
 
+        private Member InjurySender(Notice notice) => notice == null ? null :
+            league.AllPlayerMembers.FirstOrDefault(player => player.Id == notice.MemberId);
+
         private void RefreshInjuryPanel()
         {
-            refreshInjuryCaptions();
-            injuryTitle.text = showingInjury.Title;
+            var member = InjurySender(showingInjury);
             injuryBody.text = showingInjury.Body;
+            viewInjury.GetComponentInChildren<Text>(true).text = Localize("查看状态", "View condition");
+            acknowledgeInjury.GetComponentInChildren<Text>(true).text = Localize("确认", "Confirm");
+            trainFromInjury.GetComponentInChildren<Text>(true).text = Localize("调整训练", "Change training");
             acknowledgeInjury.gameObject.SetActive(!showingInjury.IsAcknowledged);
+            trainFromInjury.gameObject.SetActive(member != null && InjuryTrainingRequested != null);
+            injuryPortrait.gameObject.SetActive(member != null);
             injuryGroups[showingInjury.Id].SetReadState(showingInjury.IsRead, selected: true);
             injuryPanel.gameObject.SetActive(true);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(injuryScroll.content);
+            injuryScroll.StopMovement();
+            injuryScroll.verticalNormalizedPosition = 1f;
+            injurySidebar.Show(league, currentDate, member);
             RefreshUnreadCount();
+        }
+
+        private void AcknowledgeInjury()
+        {
+            if (!league.Injuries.TryAcknowledge(showingInjury))
+                return;
+            acknowledgeInjury.gameObject.SetActive(false);
+            RefreshUnreadCount();
+            InjuryNoticeChanged?.Invoke();
+        }
+
+        private void ChangeInjuryTraining()
+        {
+            var member = InjurySender(showingInjury);
+            if (member == null || InjuryTrainingRequested == null)
+                return;
+            AcknowledgeInjury();
+            InjuryTrainingRequested(member.Id);
         }
 
         private void CreateInjuryPanel()
         {
-            var source = (RectTransform)message.transform;
-            injuryPanel = Rect("Player Health Mail Panel", source.parent, source.anchorMin, source.anchorMax);
-            injuryPanel.pivot = source.pivot;
-            injuryPanel.sizeDelta = source.sizeDelta;
-            injuryPanel.anchoredPosition = source.anchoredPosition;
-            injuryPanel.gameObject.AddComponent<Image>().color = new Color(0.10f, 0.16f, 0.24f);
-            injuryTitle = Label("Player Health Mail Heading", injuryPanel, sender.font, "", 27,
-                new Vector2(0.06f, 0.84f), new Vector2(0.94f, 0.97f), TextAnchor.MiddleLeft);
-            injuryBody = Label("Player Health Mail Body", injuryPanel, sender.font, "", 21,
-                new Vector2(0.06f, 0.3f), new Vector2(0.94f, 0.8f), TextAnchor.UpperLeft);
-            AddButton("View Health From Mail", injuryPanel, sender.font, "查看状态",
-                new Vector2(0.41f, 0.055f), new Vector2(0.67f, 0.18f), () => InjuryHealthRequested?.Invoke());
-            acknowledgeInjury = AddButton("Acknowledge Player Health Mail", injuryPanel, sender.font, "确认",
-                new Vector2(0.70f, 0.055f), new Vector2(0.94f, 0.18f), () =>
+            injuryPanel = CreateMailPaper("Player Health Mail Panel");
+            injuryScroll = CreatePlayerLetter(injuryPanel, out injuryBody);
+            injuryBody.name = "Player Health Mail Body";
+
+            var footer = LoadSponsorPart("SponsorMailControls", injuryPanel);
+            footer.anchorMin = Vector2.zero;
+            footer.anchorMax = Vector2.right;
+            footer.sizeDelta = new Vector2(0, 50);
+            footer.anchoredPosition = new Vector2(0, -50.5f);
+            trainFromInjury = footer.GetComponentInChildren<Button>(true);
+            trainFromInjury.name = "Change Training From Mail";
+            acknowledgeInjury = Instantiate(trainFromInjury, footer, false);
+            acknowledgeInjury.name = "Acknowledge Player Health Mail";
+            ((RectTransform)acknowledgeInjury.transform).anchoredPosition -= new Vector2(166, 0);
+            viewInjury = Instantiate(trainFromInjury, footer, false);
+            viewInjury.name = "View Health From Mail";
+            ((RectTransform)viewInjury.transform).anchoredPosition -= new Vector2(332, 0);
+            trainFromInjury.onClick.AddListener(ChangeInjuryTraining);
+            acknowledgeInjury.onClick.AddListener(AcknowledgeInjury);
+            viewInjury.onClick.AddListener(() => InjuryHealthRequested?.Invoke());
+
+            // The mailbox root sits over the folder list. Align the original side panel to the club canvas.
+            var root = (RectTransform)transform;
+            injurySidebar = new LegacyOpeningTrainingSidebar(root,
+                (player, listing, terminate) => InjuryContractRequested?.Invoke(player, listing, terminate),
+                id => InjuryMoodRequested?.Invoke(id), () =>
                 {
-                    if (!league.Injuries.TryAcknowledge(showingInjury))
-                        return;
+                    RefreshInjuryGroups();
                     RefreshInjuryPanel();
+                    PresentMailHeader(injuryGroups[showingInjury.Id]);
                     InjuryNoticeChanged?.Invoke();
-                });
-            refreshInjuryCaptions = BindCaptions(injuryPanel.gameObject);
+                }, "Injury", -root.anchoredPosition);
+            var portrait = new GameObject("Open Injury Player", typeof(RectTransform), typeof(Image), typeof(Button));
+            portrait.transform.SetParent(senderPortrait.transform, false);
+            FitBody((RectTransform)portrait.transform);
+            portrait.GetComponent<Image>().color = Color.clear;
+            injuryPortrait = portrait.GetComponent<Button>();
+            injuryPortrait.onClick.AddListener(() => injurySidebar.Show(league, currentDate, InjurySender(showingInjury)));
         }
     }
 }

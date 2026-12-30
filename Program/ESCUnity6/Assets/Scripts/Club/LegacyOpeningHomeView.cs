@@ -960,6 +960,9 @@ namespace ESportsClub.Club
                 };
                 mailbox.InjuryNoticeChanged += OnClubMailSettlement;
                 mailbox.InjuryHealthRequested += OpenHealth;
+                mailbox.InjuryTrainingRequested += OpenMemberTraining;
+                mailbox.InjuryContractRequested += OpenTrainingContract;
+                mailbox.InjuryMoodRequested += OpenTeamRelationsForPlayer;
                 mailbox.SocialNoticeChanged += OnClubMailSettlement;
                 mailbox.SocialOfferRequested += id => OpenCommunication(id);
                 mailbox.ScoutReportRequested += OpenScoutReportFromMail;

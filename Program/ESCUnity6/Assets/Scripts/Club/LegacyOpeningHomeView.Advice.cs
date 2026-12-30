@@ -129,7 +129,7 @@ namespace ESportsClub.Club
                 {
                     card = AdviceCard(rows, index++, "Train " + memberId, AdviceIcon("training"),
                         Localize("我的基础能力很久没有提高了，请帮我安排训练。", "My abilities haven't improved in a while. Could I get some training?"),
-                        () => { OpenTraining(); training?.FocusPlayer(memberId); });
+                        () => OpenMemberTraining(memberId));
                 }
                 else if (league.GameType == LegacyOpeningConfig.Game.MOBA &&
                     league.MobaResearch.NextSkill(player) is { } skill)

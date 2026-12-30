@@ -36,9 +36,19 @@ namespace ESportsClub.Club
             require(source.Injuries.HasTreatmentRoom, "Rehab construction did not finish.");
             // Only this in-memory club gets two conditions. Never touch an existing save.
             var ids = source.AllPlayerMembers.Take(3).Select(p => p.Id).ToArray();
+            var sender = source.AllPlayerMembers.Single(p => p.Id == ids[2]);
+            string senderName = LegacyOpeningCommunicationView.MemberName(sender);
             source.Injuries.Restore(new Injuries.Saved
             {
                 openDayTicks = day.Ticks,
+                notices = new[]
+                {
+                    new Injuries.NoticeState
+                    {
+                        dayTicks = day.Ticks, memberId = sender.Id, memberName = senderName, injuryId = 1,
+                        type = Injuries.NoticeType.Injured, channel = Injuries.InjuryChannel.Mental
+                    }
+                },
                 players = new[]
                 {
                     new Injuries.PlayerState(ids[0]) { physical = 14, channel = Injuries.InjuryChannel.Physical, injuryId = 1 },
@@ -63,6 +73,63 @@ namespace ESportsClub.Club
                 foreach (var step in WaitForScreen(snapshot(phase + page))) yield return step;
             }
             Button[] Entries(string id) => home.GetComponentsInChildren<Button>().Where(b => b.name == id).ToArray();
+            var notice = source.Injuries.Visible(day).Single();
+            if (button("Close Mailbox") != null) press("Close Mailbox");
+            yield return null;
+            ClickStandalone(home.CheckContinueButton);
+            foreach (var step in Capture("InjuryMail")) yield return step;
+            string Caption(string id) => home.GetComponentsInChildren<Text>().Single(t => t.name == id).text;
+            var letter = home.GetComponentsInChildren<LegacyOpeningMailGroup>(true)
+                .Single(g => g.name == "Player Health Mail" && g.Row.gameObject.activeInHierarchy);
+            require(home.CurrentDate == day && notice.IsRead && !notice.IsAcknowledged &&
+                letter.SenderPortrait != null && Caption("Injury Member Name") == senderName &&
+                Caption("Player Health Mail Body") == notice.Body && !notice.Body.Contains("WORD."),
+                "Pending health mail must open the sender's original profile without confirming.");
+            var portrait = home.GetComponentsInChildren<LegacyRosterFaceView>().Single(face => face.name == "Mail Sender Face");
+            var layers = LegacyRosterPortraits.ResolveFace(sender.Draft.PlayerIdentity.Figure);
+            require(portrait.transform.Find("hair").GetComponent<Image>().sprite == layers.Hair &&
+                portrait.transform.Find("Eyes").GetComponent<Image>().sprite == layers.Eyes &&
+                portrait.transform.Find("Eyebrow").GetComponent<Image>().sprite == layers.Brows,
+                "Generated senders must not display just the base head.");
+            press("Close Injury Sidebar");
+            yield return null;
+            require(button("Close Injury Sidebar") == null, "Leaving the profile must keep the letter open.");
+            press("Open Injury Player");
+            foreach (var step in Capture("InjuryReopen")) yield return step;
+            require(Caption("Injury Member Name") == senderName, "Reopen the same sender from the portrait.");
+            press("View Health From Mail");
+            foreach (var step in Capture("InjuryList")) yield return step;
+            require(!notice.IsAcknowledged && button("Close Mailbox") == null && source.Balance == funds,
+                "Viewing health must neither confirm the letter nor start treatment.");
+            press("Close Club Health");
+            yield return null;
+            ClickStandalone(home.CheckContinueButton);
+            yield return null;
+            require(button("Acknowledge Player Health Mail") != null && home.CurrentDate == day,
+                "An unread or unconfirmed player injury must still block the date.");
+            press("Change Training From Mail");
+            foreach (var step in Capture("InjuryTraining")) yield return step;
+            require(notice.IsAcknowledged && Caption("Training Member Name") == senderName &&
+                button("Close Mailbox") == null && source.Balance == funds,
+                "Changing training must acknowledge this letter and select its sender.");
+            press("Close Club Training");
+            yield return null;
+            ClickStandalone(home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n => n.name == "email")
+                .GetComponentInChildren<Button>());
+            yield return null;
+            ClickStandalone(letter.Row.GetComponent<Button>());
+            foreach (var step in Capture("InjuryRead")) yield return step;
+            require(notice.IsAcknowledged && button("Acknowledge Player Health Mail") == null &&
+                button("Change Training From Mail") != null && Caption("Injury Member Name") == senderName,
+                "The sender's training must remain accessible after confirmation.");
+            var other = home.GetComponentsInChildren<LegacyOpeningMailGroup>(true)
+                .FirstOrDefault(g => g != letter && g.HasMail && g.Row.gameObject.activeInHierarchy);
+            require(other != null, "Need an unrelated message to verify the sender reset.");
+            ClickStandalone(other.Row.GetComponent<Button>());
+            foreach (var step in Capture("InjurySwitch")) yield return step;
+            require(!portrait.gameObject.activeInHierarchy && button("Close Injury Sidebar") == null &&
+                button("Open Injury Player") == null, "The next letter inherited the previous sender.");
+            press("Close Mailbox");
             foreach (var step in Capture("Home")) yield return step;
             var nav = home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n => n.name == "construction");
             ClickStandalone(nav.GetComponentInChildren<Button>());

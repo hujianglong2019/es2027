@@ -21,20 +21,21 @@ namespace ESportsClub.Club
         private readonly LegacyOpeningRosterEditor editor;
 
         internal LegacyOpeningTrainingSidebar(RectTransform parent, Action<Member, bool, bool> contract,
-            Action<int> emotion, Action edited)
+            Action<int> emotion, Action edited, string context = "Training", Vector2 offset = default)
         {
             inputs = parent.gameObject.AddComponent<CanvasGroup>();
             editor = new LegacyOpeningRosterEditor(parent.parent, inputs, _ => edited());
             profile = LegacyOpeningFpsTacticManagerView.CreateProfile(parent, out var window);
             playerWindow = (RectTransform)window.transform;
-            playerWindow.name = "Training Sidebar";
+            playerWindow.name = context + " Sidebar";
+            playerWindow.anchoredPosition += offset;
             var profileScroll = (RectTransform)profile.GetComponentInParent<ScrollRect>(true).transform;
             profileScroll.anchoredPosition = new Vector2(232.5f, -460);
             profileScroll.sizeDelta = new Vector2(435, 803);
-            LegacyOpeningCareerMenu.Bind(playerWindow, "Btn_Close", "Close Training Sidebar",
+            LegacyOpeningCareerMenu.Bind(playerWindow, "Btn_Close", "Close " + context + " Sidebar",
                 () => playerWindow.gameObject.SetActive(false)).transform.SetAsLastSibling();
             profileName = playerWindow.Find("Title/Text").GetComponent<Text>();
-            profileName.name = "Training Member Name";
+            profileName.name = context + " Member Name";
             updateProfile = BindCaptions(window);
             profile.BindListing(player => contract(player, true, false));
             profile.BindRenewal(player => contract(player, false, false));

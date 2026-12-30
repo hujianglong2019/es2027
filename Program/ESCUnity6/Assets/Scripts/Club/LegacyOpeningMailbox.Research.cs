@@ -16,19 +16,16 @@ namespace ESportsClub.Club
         private ScrollRect researchScroll;
         private Button viewProject, collectResult;
 
-        private Sprite ResearchSender(SocialMail item)
+        private Sprite ResearchSender(SocialMail item, out LegacyOpeningLeague.LeagueMember player)
         {
+            player = null;
             if (item.ResearchId is not int id)
                 return null;
             var fps = league.GameType == LegacyOpeningConfig.Game.FPS ? league.FpsResearch.Find(id) : null;
             if (fps != null && (!fps.IsSkill || string.IsNullOrWhiteSpace(fps.coachName)))
             {
-                var member = league.AllPlayerMembers.FirstOrDefault(candidate => candidate.Id == fps.memberId);
-                if (member == null)
-                    return SecretaryPortrait;
-                var identity = member.Draft.PlayerIdentity;
-                return string.IsNullOrEmpty(identity.CustomFigure)
-                    ? LegacyRosterPortraits.ResolveFace(identity.Figure).Head : LegacyRosterPortraits.ResolvePlayer(identity.CustomFigure);
+                player = league.AllPlayerMembers.FirstOrDefault(candidate => candidate.Id == fps.memberId);
+                return player == null ? SecretaryPortrait : null;
             }
             int coachId = fps?.coachId ?? league.MobaResearch.Projects.Single(p => p.Id == id).CoachId;
             return league.TrainingCoach(coachId) is { } coach

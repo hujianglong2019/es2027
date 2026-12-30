@@ -36,6 +36,7 @@ namespace ESportsClub.Club
         private RectTransform mailRecords, sharedMailFrame, sharedMailBody, nativeMailFrame, senderFrame;
         [SerializeField] private Text sharedSubject;
         private Image senderPortrait;
+        private LegacyRosterFaceView senderFace;
         private Sprite welcomeSenderPortrait;
 
         internal const string DefaultSecretaryEnglish = "Club secretary · Huanyue";
@@ -123,6 +124,32 @@ namespace ESportsClub.Club
                 background.enabled = false;
         }
 
+        private void ShowSenderPortrait(LegacyOpeningMailGroup source)
+        {
+            senderPortrait.sprite = source.SenderPortrait ?? welcomeSenderPortrait;
+            senderPortrait.enabled = requestBadge == null && source.SenderFigure == null;
+            if (senderFace != null)
+                senderFace.gameObject.SetActive(source.SenderFigure != null);
+            if (source.SenderFigure == null)
+                return;
+
+            if (senderFace == null)
+            {
+                var root = new GameObject("Mail Sender Face", typeof(RectTransform)).GetComponent<RectTransform>();
+                root.SetParent(senderPortrait.transform, false);
+                FitBody(root);
+                foreach (string layer in new[] { "head", "hair", "glass", "bread" })
+                {
+                    var image = new GameObject(layer, typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+                    image.transform.SetParent(root, false);
+                    FitBody(image.rectTransform);
+                    image.raycastTarget = false;
+                }
+                senderFace = LegacyRosterFaceView.Bind(root);
+            }
+            senderFace.Show(source.SenderFigure);
+        }
+
         private void PresentMailHeader(LegacyOpeningMailGroup source)
         {
             if (!mailRows.Any(entry => entry.Group == source))
@@ -131,7 +158,7 @@ namespace ESportsClub.Club
             senderFrame.SetParent(welcome ? nativeMailFrame : sharedMailBody.parent, false);
             sharedSubject.text = source.Subject;
             sender.text = addressLabel + LegacyTitleGameSettings.Localize("：", ": ") + source.From;
-            senderPortrait.sprite = source.SenderPortrait ?? welcomeSenderPortrait;
+            ShowSenderPortrait(source);
             sharedMailFrame.gameObject.SetActive(!welcome);
             // The source X is part of the welcome paper. Keep it on the visible letter after changing rows.
             close.transform.SetParent(welcome ? message.transform : sharedMailFrame, false);

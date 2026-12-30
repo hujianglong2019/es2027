@@ -180,7 +180,7 @@ namespace ESportsClub.Editor
             edits[0] = new LegacyOpeningLeague.PlayerEdit("Bench721", "Lee", "Kai", "CHN", "3.png");
             edits[9] = new LegacyOpeningLeague.PlayerEdit("Lead721", "Lin", "Ye", "USA", "23.png");
             var apply = league.GetType().GetMethod("ApplyCurrentPlayerEdits", Members);
-            object[] arguments = { roster, edits, -1 };
+            object[] arguments = { roster, edits, -1, null, null };
             Check((LegacyOpeningLeague.PlayerEditRejection)apply.Invoke(league, arguments) ==
                     LegacyOpeningLeague.PlayerEditRejection.None &&
                 (bool)Invoke(league, "TryStartReserve", Reserves(league).Last(), 0),

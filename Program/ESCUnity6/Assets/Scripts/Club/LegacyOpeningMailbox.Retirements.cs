@@ -110,13 +110,11 @@ namespace ESportsClub.Club
                     contractDepartureGroups.Add(key, group);
                 }
                 var identity = notice.Member.Draft.PlayerIdentity;
-                var portrait = string.IsNullOrEmpty(identity.CustomFigure)
-                    ? LegacyRosterPortraits.ResolveFace(identity.Figure).Head : LegacyRosterPortraits.ResolvePlayer(identity.CustomFigure);
                 string date = notice.Day == currentDate.Date ? todayLabel :
                     string.Format(CultureInfo.InvariantCulture, daysAgoFormat, (currentDate.Date - notice.Day).Days);
                 group.gameObject.SetActive(true);
                 group.SetCategoryLabel(Localize("转会", "Transfer"));
-                group.Show(true, date, Localize("选手合同已结束", "Player contract expired"), identity.Name, portrait);
+                group.Show(true, date, Localize("选手合同已结束", "Player contract expired"), identity.Name, player: notice.Member);
                 group.SetReadState(notice.Read, selected: false);
             }
         }
@@ -168,18 +166,24 @@ namespace ESportsClub.Club
         private void CreateRetirementPaper()
         {
             retirementPaper = CreateMailPaper("Retirement Mail Content");
+            retirementScroll = CreatePlayerLetter(retirementPaper, out retirementText);
+        }
+
+        private ScrollRect CreatePlayerLetter(RectTransform paper, out Text body)
+        {
             var viewport = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D)).GetComponent<RectTransform>();
-            viewport.SetParent(retirementPaper, false);
+            viewport.SetParent(paper, false);
             FitBody(viewport);
             var prefab = Resources.Load<GameObject>("UI/Club/mail_content_player_text");
             var content = (RectTransform)Instantiate(prefab, viewport, false).transform;
-            retirementText = content.Find("Text").GetComponent<Text>();
-            retirementText.font = sender.font;
-            retirementScroll = retirementPaper.gameObject.AddComponent<ScrollRect>();
-            retirementScroll.viewport = viewport;
-            retirementScroll.content = content;
-            retirementScroll.horizontal = false;
-            retirementScroll.movementType = ScrollRect.MovementType.Clamped;
+            body = content.Find("Text").GetComponent<Text>();
+            body.font = sender.font;
+            var scroll = paper.gameObject.AddComponent<ScrollRect>();
+            scroll.viewport = viewport;
+            scroll.content = content;
+            scroll.horizontal = false;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            return scroll;
         }
 
         private void HideRetirementMail()
