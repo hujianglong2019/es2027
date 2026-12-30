@@ -15,6 +15,9 @@ namespace ESportsClub.Club
         private enum Stage { Hero, Level, Type, Effect, Preview }
 
         private readonly Transform research, result, manage, confirmation, chosenTargetSlot;
+        private readonly RectTransform layer;
+        private readonly Sprite[] activeTabArt;
+        private RawImage office;
         private readonly Transform[] panels;
         private readonly Button[] tabs;
         private readonly Sprite[] roleIcons;
@@ -44,6 +47,8 @@ namespace ESportsClub.Club
         internal LegacyPlayerCareerResearchView(Transform parent, Font font, Action closed)
         {
             this.closed = closed;
+            layer = LegacyOpeningScheduleView.Rect("Player Career Research Layer", parent, Vector2.zero, Vector2.one);
+            parent = layer;
             research = Load("research", "Original Player Career Research", parent, font);
             result = Load("result", "Original Player Career Research Result", parent, font);
             manage = Load("manage", "Original Player Career Skill Manage", parent, font);
@@ -57,6 +62,7 @@ namespace ESportsClub.Club
             string[] labels = { "研究对象", "熟练度", "技巧类型", "技巧效果", "总览" };
             tabs = names.Select((name, index) => Bind(research, "Top/Btn" + name, $"Open Player Career Research {name}", labels[index],
                 () => ShowStage((Stage)index))).ToArray();
+            activeTabArt = tabs.Select(tab => tab.spriteState.disabledSprite).ToArray();
             next = Bind(research, "Bottom/BtnNext", "Next Player Career Research Step", "下一步",
                 () => ShowStage(stage + 1));
             start = Bind(research, "Bottom/BtnStart", "Start Player Career Research", "开始研发", StartResearch);
@@ -289,6 +295,14 @@ namespace ESportsClub.Club
 
         internal void Hide()
         {
+            HidePanels();
+            layer.gameObject.SetActive(false);
+            if (office != null)
+                office.gameObject.SetActive(false);
+        }
+
+        private void HidePanels()
+        {
             details?.Hide();
             foreach (var panel in new[] { research, result, manage, confirmation })
                 panel.gameObject.SetActive(false);
@@ -337,7 +351,15 @@ namespace ESportsClub.Club
         private void RefreshNavigation()
         {
             for (int index = 0; index < tabs.Length; index++)
-                tabs[index].interactable = (Stage)index != stage && StageAvailable((Stage)index);
+            {
+                // The original disabled sprite means "current", not "locked". Locked tabs keep the grey art under their covers.
+                var tab = tabs[index];
+                bool current = (Stage)index == stage;
+                var art = tab.spriteState;
+                art.disabledSprite = current ? activeTabArt[index] : null;
+                tab.spriteState = art;
+                tab.interactable = !current && StageAvailable((Stage)index);
+            }
             foreach (var (cover, index) in new[] { ("Level", 1), ("Type", 2), ("Effect", 3), ("Preview", 4) })
                 Set(research, "Top/Cover" + cover, !StageAvailable((Stage)index));
             next.gameObject.SetActive(stage != Stage.Preview);
@@ -385,6 +407,9 @@ namespace ESportsClub.Club
         {
             roleSelection.gameObject.SetActive(true);
             roleSelection.anchoredPosition = roleFilters[category].anchoredPosition;
+            // UICareerChampionScroll disables only the current role. The prefab starts with All disabled.
+            for (int i = 0; i < roleFilters.Length; i++)
+                roleFilters[i].GetComponent<Button>().interactable = i != category;
             heroes.Clear();
             visibleHeroes.Clear();
             foreach (var role in ResearchRules.roles.Where(row => category == 0 || row.character == category))
@@ -885,7 +910,26 @@ namespace ESportsClub.Club
 
         private void Activate(Transform panel)
         {
-            Hide();
+            HidePanels();
+            // Evening research is set on the first floor. Equipment and roster pickers keep their own backdrop.
+            bool inOffice = panel == research || panel == result || manageFromResearch;
+            if (inOffice && office == null)
+            {
+                office = LegacyOpeningScheduleView.Rect("Research Office", layer.parent, Vector2.zero, Vector2.one)
+                    .gameObject.AddComponent<RawImage>();
+                office.texture = Resources.Load<Texture2D>("PlayerCareer/Coach/base");
+                office.raycastTarget = false;
+            }
+            if (office != null)
+            {
+                office.gameObject.SetActive(inOffice);
+                if (inOffice && !layer.gameObject.activeSelf)
+                    office.transform.SetAsLastSibling();
+            }
+            layer.SetAsLastSibling();
+            layer.gameObject.SetActive(true);
+            if (inOffice)
+                LegacyOpeningModalBackdrop.Show(layer, .90f);
             refreshCaptions();
             RefreshFooter(panel);
             panel.SetAsLastSibling();

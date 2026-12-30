@@ -44,8 +44,79 @@ namespace ESportsClub.Club
             foreach (var step in Capture("Evening")) yield return step;
             press("Enter Free Time Activity");
             foreach (var step in Capture("Coach")) yield return step;
+            // This imported evening already earned the first ladder goal. Return to that exact reward, without another claim.
+            press("Player Career Coach Choice 2");
+            yield return null;
+            press("Advance Player Career Coach Dialogue");
+            yield return null;
+            press("Previous Player Career Ladder Goal");
+            foreach (var step in Capture("Earned")) yield return step;
+            const string reward = "Player Career Ladder Reward 2250 0";
+            require(button(reward) != null, "Find the original earned technique.");
+            press(reward);
+            foreach (var step in Capture("Direct")) yield return step;
+            require(button("Close Player Career Research") != null && GetComponentsInChildren<Text>().Any(t =>
+                t.text.Contains(LegacyTitleGameSettings.English ? "Ladder reward" : "天梯奖励")),
+                "An earned effect can enter research with the reward visible.");
+            press("Close Player Career Research");
+            foreach (var step in Capture("GoalBack")) yield return step;
+            require(button(reward) != null && button("Next Player Career Ladder Goal") != null &&
+                GetComponentsInChildren<RectTransform>().Any(t => t.name == "Player Career Ladder Effect Hint") &&
+                File.ReadAllText(save) == original, "Restore the earned reward without writing or collecting again.");
+            press("Close Player Career Ladder Goals");
+            yield return null;
             press("Player Career Coach Choice 4");
             foreach (var step in Capture("Heroes")) yield return step;
+
+            RawImage Background()
+            {
+                var room = GetComponentsInChildren<RawImage>().Single(image => image.name == "Research Office");
+                var frozen = GetComponentsInChildren<RawImage>().Single(image => image.name == "Modal Background" &&
+                    image.transform.parent == room.transform.parent && image.texture != null);
+                require(room.texture != null && frozen.texture is RenderTexture && !room.raycastTarget,
+                    "The office must remain behind one blurred sheet.");
+                return frozen;
+            }
+            var sheet = Background();
+            var texture = sheet.texture;
+            void CheckStage(string current)
+            {
+                foreach (string name in new[] { "Hero", "Level", "Type", "Effect", "Preview" })
+                {
+                    var tab = button("Open Player Career Research " + name);
+                    require((tab.image.overrideSprite != tab.image.sprite) == (name == current),
+                        $"Only the current research step may use selected art: {name} on {current}.");
+                }
+                require(Background() == sheet && sheet.texture == texture, "Do not replace the scene between pages.");
+            }
+            CheckStage("Hero");
+            press("Filter Player Career Research Role 1");
+            foreach (var step in Capture("Role")) yield return step;
+            var targets = GetComponentsInChildren<Button>().Where(item =>
+                item.name.StartsWith("Select Player Career Research Hero ", StringComparison.Ordinal)).ToArray();
+            require(targets.Length > 1 && button("Select Player Career Research Class 1") != null &&
+                button("Select Player Career Research Class 2") == null, "Show only the selected class.");
+            ClickStandalone(targets[0], PointerEventData.InputButton.Right);
+            foreach (var step in Capture("HeroDetail")) yield return step;
+            require(!button("Previous Career Catalog Hero").IsInteractable() && button("Next Career Catalog Hero").IsInteractable(),
+                "The first filtered hero must not have a prior class card.");
+            press("Next Career Catalog Hero");
+            foreach (var step in Capture("HeroNext")) yield return step;
+            press("Previous Career Catalog Hero");
+            yield return null;
+            press("Back from Career Hero Catalog");
+            foreach (var step in Capture("RoleBack")) yield return step;
+            CheckStage("Hero");
+            require(button(targets[0].name) == targets[0] && button("Select Player Career Research Class 2") == null &&
+                !button("Next Player Career Research Step").IsInteractable() && File.ReadAllText(save) == original,
+                "Inspection cannot select a research target, clear a filter, or spend knowledge.");
+            require(!button("Filter Player Career Research Role 1").IsInteractable() &&
+                button("Filter Player Career Research Role 0").IsInteractable(), "Only the active class is disabled.");
+            press("Filter Player Career Research Role 0");
+            foreach (var step in Capture("AllRoles")) yield return step;
+            require(!button("Filter Player Career Research Role 0").IsInteractable() &&
+                button("Filter Player Career Research Role 1").IsInteractable() &&
+                button("Select Player Career Research Class 2") != null, "Reactivate all classes and reset the marker.");
 
             Dropdown Menu(string id) => GetComponentsInChildren<Dropdown>().Single(menu => menu.name == id);
             IEnumerable Pick(string id, int value)
@@ -75,6 +146,7 @@ namespace ESportsClub.Club
             yield return null;
             press("Select Player Career Research Level 1");
             foreach (var step in Capture("Level")) yield return step;
+            CheckStage("Level");
             for (int tier = 1; tier <= 5; tier++)
             {
                 var row = button("Select Player Career Research Level " + tier).transform;
@@ -88,12 +160,15 @@ namespace ESportsClub.Club
             yield return null;
             press("Select Player Career Research Attack 301");
             foreach (var step in Capture("Attack")) yield return step;
+            CheckStage("Type");
             press(next);
             yield return null;
             press("Select Player Career Research Effect 40409014");
             foreach (var step in Capture("Effect")) yield return step;
+            CheckStage("Effect");
             press(next);
             foreach (var step in Capture("Preview")) yield return step;
+            CheckStage("Preview");
             require(File.ReadAllText(save) == original && career.HeroUnderstanding(5) == 65,
                 "Viewing the preview must not spend hero knowledge.");
             press("Start Player Career Research");
@@ -107,6 +182,7 @@ namespace ESportsClub.Club
                 "The pending receipt must preserve the new skill and one payment.");
             press("Manage Player Career Research Result");
             foreach (var step in Capture("Skills")) yield return step;
+            require(Background() == sheet && sheet.texture == texture, "Retain the office through receipt and management.");
             press("Select Player Career Learned Skill " + entry.Value.index);
             foreach (var step in Capture("Inspect")) yield return step;
             var details = GetComponentsInChildren<RectTransform>().Single(node => node.name == "Career Learned Skill Details");
