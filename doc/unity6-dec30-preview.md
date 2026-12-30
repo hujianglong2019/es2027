@@ -1,4 +1,19 @@
 # 12 月 30 日 Win64 阶段试玩
+## 11:54 版
+
+[启动普通版](../Program/ESCUnity6/Builds/Preview-20261230-1154/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261230-1154/ESportsClub-Preview-20261230-1154-Win64.zip) · [379 项校验](unity6-dec30-1154.sha256)。程序及档案在构建机本地，校验表相对 Program/ESCUnity6/Builds。建议使用新档体验。
+
+版本 `199d44a`，源码清单 `569f05ca8924c164`。包含[杯赛备战和赞助](unity6-cup-preparation.md)、[撤牌与代言期款定位](unity6-endorsement-return.md)、[职业卡与局间换人](unity6-manager-tactics.md)和 903 战队赛季信的秘书头像、领奖底栏。后续流水高亮和 904/905 已领取按钮尚未收入本包。
+
+ZIP 共 149,284,185 字节，SHA-256 为 `73c86e7242c7852a268870cba1e2bd4cdb4a78a6f1a9a3d4949a449b18eaac1d`。全新目录解压后逐文件核对 149 项。普通包与 1154、1154s 的输入清单完全一致。
+
+| 隔离 Win64 | 核验范围 | 通过段数 | 指针操作 | 图 |
+| --- | --- | ---: | ---: | ---: |
+| Review-30-1154s | 中英两档报价、战队和赞助款、续季与分笔回查 | 20 | 376 | 224 |
+| Review-30-1159 | B6、F2 关键路径，含 MOBA、FPS 和选手生涯读写与结局 | 15 | 593 | 73 |
+
+**首次回归中断**　1154 的 MOBA 资料页检查仍要求点职业卡时隐藏其他职业。按原版修正测试后，实点职业卡保留 36 格与全部筛选，再点角色仅保留一个职业卡和该类英雄，切回全部后逐个编号核对原顺序。第一次失败的日志和 34 张图单独归档，未计入通过数。1159 清单 `1ea3670590747415` 对比 1154 差一份编辑器脚本、三份仅隔离测试编译的脚本，发行路径未变。上述测试保留独立产品目录。普通产品下的实操、真机听音和全范围同版验收尚未完成，未打标签。
+
 ## 10:35 版
 
 [启动普通版](../Program/ESCUnity6/Builds/Preview-20261230-1035/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261230-1035/ESportsClub-Preview-20261230-1035-Win64.zip) · [1,134 项校验](unity6-dec30-1035.sha256)。程序和 ZIP 在构建机本地，校验路径以 Program/ESCUnity6/Builds 为根。
