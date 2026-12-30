@@ -1230,7 +1230,7 @@ namespace ESportsClub.Club
                     "ClubCamp" or "CampRepeat" or "ClubTrade" or "ClubDecline" or "TradeMail" or "TrainMail" or "CampEndMail" or "MobaActivity" or "FpsActivity" or "MobaTeam" or "FpsTeam" or "MobaDraw" or "FpsDraw" or "SponsorTabs" or "SponsorBrands" or "LeagueQuotes" or "BusinessDetails" or "FpsPublicity" or "MobaPublicity" or "FpsCampaignResult" or "MobaCampaignResult" or "BusinessEndorser" or "MobaEndorsementResult" or "FpsEndorsementResult" or "EndorserListing" or "EndorserRenewal" or
                     "FpsPrizeFromBusiness" or "FpsBonusFromMail" or "MobaRenewalMail" or "MobaRenewalPair" or "MobaTitlePay" or "FpsTitlePay" or
                     "MobaArchive" or "FpsArchive" or "MobaBills" or "MobaFinance" or "FpsFinance" or
-                    "StorySlots" or "MobaSlots" or "FpsSlots" or "TwoCoaches" or "MobaTraining" or "FpsTraining" or "MobaIdentity" or "FpsIdentity" or
+                    "StorySlots" or "MobaSlots" or "FpsSlots" or "AdvicePriority" or "TwoCoaches" or "MobaTraining" or "FpsTraining" or "MobaIdentity" or "FpsIdentity" or
                     "MobaDeparture" or "FpsDeparture" or
                     "MobaCup" or "MobaCupNext" or "MobaSponsorNext" or "MobaSponsorStart" or "MobaBenchNext" or "MobaStatsResume" or "MobaGoldResume" or "MobaOrdersResume" or "MobaChartsNext" or "MobaTacticResumeNext" or "MobaBattle" or "MobaSkills" or "MobaWorld" or "MobaWorldNext" or "MobaWorldDecider")
                 PlayerPrefs.SetInt(LegacyTitleGameSettings.LanguageKey, Environment.GetCommandLineArgs().Contains("-checkEnglish") ? 1 : 0);
@@ -1491,7 +1491,7 @@ namespace ESportsClub.Club
                 : phase is "MobaStaff" or "FpsStaff" or "MobaHire" or "FpsHire" ? InspectStaffCenter(phase, Press, ButtonFor, Snapshot, Require)
                 : phase == "StorySlots" ? InspectStorySlots(Press, ButtonFor, Snapshot, Require)
                 : phase is "MobaSlots" or "FpsSlots" ? InspectSaveCards(phase, Press, ButtonFor, Snapshot, Require)
-                : phase is "TwoCoaches" or "MobaTraining" or "FpsTraining" or "MobaIdentity" or "FpsIdentity" or "MobaDeparture" or "FpsDeparture"
+                : phase is "AdvicePriority" or "TwoCoaches" or "MobaTraining" or "FpsTraining" or "MobaIdentity" or "FpsIdentity" or "MobaDeparture" or "FpsDeparture"
                         ? InspectPlayerEditor(phase, Press, ButtonFor, Snapshot, Require)
                 : phase is "MobaHealth" or "FpsHealth" ? InspectHealth(phase, Press, ButtonFor, Snapshot, Require)
                 : phase is "ClubCamp" or "CampRepeat" or "ClubTrade" or "ClubDecline" or "TradeMail" or "TrainMail" or "CampEndMail" ? InspectCommunication(phase, Press, ButtonFor, Snapshot, Require)

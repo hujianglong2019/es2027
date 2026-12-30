@@ -110,17 +110,21 @@ namespace ESportsClub.Club
                             appearanceDialogue.OpenAdvice(league, memberId);
                         });
                 }
-                else if (league.TeamRelations.HasWaitingEmotion(memberId))
+                else if (league.TeamRelations.WaitingAdvice(memberId) is { } waiting)
                 {
-                    card = AdviceCard(rows, index++, "Concern " + memberId, null,
-                        Localize("查看这名选手的诉求和观望进度。", "Review this player's concern and the time left."),
+                    string prompt = waiting.Kind switch
+                    {
+                        LegacyOpeningTeamRelations.Concern.Salary => Localize("查看这名选手的加薪诉求。", "Review this player's pay request."),
+                        LegacyOpeningTeamRelations.Concern.Teammate => Localize("查看这名选手的补强诉求。", "Review this player's squad request."),
+                        _ => Localize("查看这名选手的出场诉求。", "Review this player's playing time request.")
+                    };
+                    card = AdviceCard(rows, index++, "Concern " + memberId, null, prompt,
                         () => OpenTeamRelationsForPlayer(memberId));
                     var face = card.Find("Anim/Icon").GetComponent<Image>();
                     face.gameObject.SetActive(true);
                     face.color = Color.white;
                     LegacyOpeningPublicityView.ApplySprite(face, "face_2");
-                    int days = Math.Max(league.TeamRelations.LineupConcernOn(memberId).Days,
-                        league.TeamRelations.SalaryConcernOn(memberId).Days);
+                    int days = waiting.Days;
                     var tip = card.Find("Anim/bg/Tip");
                     tip.gameObject.SetActive(days > 0);
                     tip.Find("Msg").GetComponent<Text>().text = Localize($"{days}天", days == 1 ? "1 day" : $"{days} days");

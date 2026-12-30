@@ -418,6 +418,18 @@ namespace ESportsClub.Club
             (players.TryGetValue(memberId, out var player) && LegacyWaiting(player)) ||
             (salaryConcerns.TryGetValue(memberId, out var salary) && salary.Active && salary.Waiting(through));
 
+        // UIGameAdvisePlayer shows the first waiting event, in the same order as mediation.
+        internal (Concern Kind, int Days)? WaitingAdvice(int memberId)
+        {
+            if (FirstWaitingSalary(memberId) is { } salary)
+                return (Concern.Salary, Remaining(salary.waitingTicks));
+            if (players.TryGetValue(memberId, out var player) && LegacyWaiting(player))
+                return (player.concern, Remaining(player.waitingUntilTicks));
+            return null;
+
+            int Remaining(long deadline) => Math.Max(0, (new DateTime(deadline) - through).Days);
+        }
+
         private bool LegacyWaiting(PlayerState player) => player.concern != Concern.None &&
             (player.angry ? player.waitingUntilTicks != 0 : player.waitingUntilTicks > through.Ticks);
 

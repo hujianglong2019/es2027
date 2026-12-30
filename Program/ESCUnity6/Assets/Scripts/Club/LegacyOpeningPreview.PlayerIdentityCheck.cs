@@ -35,6 +35,8 @@ namespace ESportsClub.Club
             }
             else
                 checkpoint.rosterIdentities = null;
+            if (phase == "AdvicePriority")
+                PrepareAdvicePriority(checkpoint.teamRelations, source, day);
             var path = Path.Combine(Application.persistentDataPath, $"legacy-opening.{Guid.NewGuid():N}.json");
             File.WriteAllText(path, JsonUtility.ToJson(checkpoint));
             while (button("Enter Career Game") == null) yield return null;
@@ -61,6 +63,11 @@ namespace ESportsClub.Club
             void Edit() => ClickStandalone(home.GetComponentInChildren<LegacyOpeningPlayerDetail>()
                 .GetComponentsInChildren<Button>().Single(item => item.name == "editBtn"));
             LegacyStarterRoster.Identity Player(int slot) => league.AllPlayerMembers.ElementAt(slot).Draft.PlayerIdentity;
+            if (phase == "AdvicePriority")
+            {
+                foreach (var step in InspectAdvicePriority(press, button, Capture, require)) yield return step;
+                yield break;
+            }
             if (phase is "MobaDeparture" or "FpsDeparture")
             {
                 var release = InspectPlayerDeparture(press, button, Capture, require);

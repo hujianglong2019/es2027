@@ -10,6 +10,98 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningPreview
     {
+        // Keep both complaint tracks in the test slot. The advice panel must filter non-waiting
+        // events and use the same ordering as the two rows in the relationship window.
+        private static void PrepareAdvicePriority(LegacyOpeningTeamRelations.Saved saved, LegacyOpeningLeague team, DateTime day)
+        {
+            var members = team.AllPlayerMembers.Take(5).ToArray();
+            var players = saved.players.ToDictionary(p => p.memberId);
+            saved.salaryConcerns = new LegacyOpeningTeamRelations.SalaryConcern[members.Length];
+            int[] salaryDays = { 0, 6, 12, 1, 44 };
+            int[] lineupDays = { 7, 0, 44, 44, 0 };
+            for (int i = 0; i < members.Length; i++)
+            {
+                int id = members[i].Id;
+                if (!players.TryGetValue(id, out var entry))
+                    entry = new LegacyOpeningTeamRelations.PlayerEntry
+                    {
+                        memberId = id, emotion = LegacyOpeningTeamRelations.EmotionState.Calm
+                    };
+                entry.concern = LegacyOpeningTeamRelations.Concern.Appearance;
+                entry.appearanceComplaintTicks = day.Ticks;
+                entry.appearancePending = i == 4;
+                entry.appearancePromise = lineupDays[i] > 0;
+                entry.waitingUntilTicks = lineupDays[i] > 0 ? day.AddDays(lineupDays[i]).Ticks : 0;
+                entry.discontentUntilTicks = day.AddDays(60).Ticks;
+                players[id] = entry;
+                saved.salaryConcerns[i] = new LegacyOpeningTeamRelations.SalaryConcern
+                {
+                    memberId = id, complainedTicks = day.Ticks, cooldownTicks = day.Ticks, demand = 2500,
+                    waitingTicks = salaryDays[i] > 0 ? day.AddDays(salaryDays[i]).Ticks : 0
+                };
+            }
+            saved.players = players.Values.OrderBy(p => p.memberId).ToArray();
+        }
+
+        private IEnumerable InspectAdvicePriority(Action<string> press, Func<string, Button> button,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var ids = league.AllPlayerMembers.Take(5).Select(member => member.Id).ToArray();
+            int[] days = { 7, 6, 12, 1, 44 };
+            long funds = league.Balance;
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            for (int i = 0; i < ids.Length; i++)
+            {
+                int id = ids[i];
+                var kind = i == 0 ? LegacyOpeningTeamRelations.Concern.Appearance : LegacyOpeningTeamRelations.Concern.Salary;
+                require(league.TeamRelations.WaitingAdvice(id) == (kind, days[i]), "First waiting event for slot " + i);
+                if (i == 4)
+                    require(button("Advice Dialogue " + id) != null && button("Advice Concern " + id) == null,
+                        "A pending reply must take priority over an active promise.");
+                else
+                    CheckDays(i);
+            }
+            foreach (var step in capture("Waiting")) yield return step;
+            press("Advice Concern " + ids[2]);
+            foreach (var step in capture("Relations")) yield return step;
+            require(button("Discuss Player Salary Again") != null && button("Discuss Player Lineup Again") != null,
+                "Both waiting events must remain accessible.");
+            press("Close Team Relations");
+            yield return null;
+            press("Advice Dialogue " + ids[4]);
+            float deadline = Time.realtimeSinceStartup + 12;
+            while (button("Player Dialogue Reply 1") == null && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            foreach (var step in capture("Reply")) yield return step;
+            press("Player Dialogue Reply 1");
+            deadline = Time.realtimeSinceStartup + 12;
+            while (button("Confirm Player Dialogue") == null && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            foreach (var step in capture("Decision")) yield return step;
+            press("Confirm Player Dialogue");
+            yield return null;
+            if (button("Close Team Member") != null)
+                press("Close Team Member");
+            yield return null;
+            yield return null;
+            foreach (var step in capture("AfterReply")) yield return step;
+            for (int i = 0; i < ids.Length; i++)
+                CheckDays(i);
+            require(league.Balance == funds && button("Advice Dialogue " + ids[4]) == null,
+                "Returning to advice must consume only that reply, without awarding a raise.");
+
+            void CheckDays(int i)
+            {
+                var card = button("Advice Concern " + ids[i]);
+                require(card != null && card.IsInteractable(), "Missing waiting card " + i);
+                var label = card.transform.Find("Anim/bg/Tip/Msg").GetComponent<Text>();
+                string expected = LegacyTitleGameSettings.Localize(days[i] + "天", days[i] == 1 ? "1 day" : days[i] + " days");
+                require(label.text == expected && label.cachedTextGenerator.characterCountVisible >= expected.Length,
+                    "Visible advice day count " + expected + " for slot " + i);
+            }
+        }
+
         private static int InspectRankLevel(string phase) => phase switch
         {
             "Rank2" => 2,
