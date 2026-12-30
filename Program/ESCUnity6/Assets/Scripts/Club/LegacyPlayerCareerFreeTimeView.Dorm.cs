@@ -28,11 +28,18 @@ namespace ESportsClub.Club
                 LeaveConversation();
         }
 
-        private void VisitComputer() =>
-            Ask(Localize("准备用电脑做什么？", "What would you like to do on the computer?"),
-                ChooseComputerActivity, Localize("逛逛论坛", "Browse the forum"),
-                Localize("简单放松一下", "Unwind until evening"), Localize("保存游戏", "Save game"),
-                Localize("什么都不做", "Back to the dorm"));
+        private void VisitComputer()
+        {
+            string prompt = Localize("准备用电脑做什么？", "What would you like to do on the computer?");
+            string relax = Localize("简单放松一下（到晚上）", "Unwind until evening");
+            string save = Localize("保存游戏", "Save game");
+            string back = Localize("什么都不做", "Back to the dorm");
+            // Keep the existing manual-save extension even when the original forum visit is unavailable.
+            if (career.CanBrowseForum)
+                Ask(prompt, ChooseComputerActivity, Localize("逛逛论坛", "Browse the forum"), relax, save, back);
+            else
+                Ask(prompt, index => ChooseComputerActivity(index + 1), relax, save, back);
+        }
 
         private void ChooseComputerActivity(int choice)
         {
@@ -75,11 +82,11 @@ namespace ESportsClub.Club
                 var entries = LegacyPlayerCareerStore.Discover(saveDirectory);
                 dormSaves ??= new LegacyPlayerCareerTitleSaves(root, phoneFont, saving: true);
                 appointment.Hide();
-                dormSaves.ShowDestinations(entries, career, target =>
+                dormSaves.ShowDestinations(entries, career, (target, number) =>
                 {
                     try
                     {
-                        career.SaveBedroomCopy(saveDirectory, target);
+                        career.SaveBedroomCopy(saveDirectory, target, number);
                         Ask(Localize("已保存。自动保存仍使用当前存档。", "Saved. Autosave still uses the current slot."),
                             _ => VisitComputer());
                     }

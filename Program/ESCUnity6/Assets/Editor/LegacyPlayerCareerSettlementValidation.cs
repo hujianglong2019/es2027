@@ -206,8 +206,8 @@ namespace ESportsClub.Editor
                     "The computer must block bed input and identify the save action.");
                 PointerClick("Player Career Computer Choice 0");
                 yield return null;
-                Require(!Button("Player Career Computer Slot 1").interactable &&
-                    Button("Player Career Computer Slot 0").transform.Find("select").gameObject.activeSelf,
+                Require(!Button("Player Career Computer Slot 0").interactable &&
+                    Button("Player Career Computer Slot 1").transform.Find("select").gameObject.activeSelf,
                     "New save must be selected and the active autosave protected.");
                 PointerClick("Confirm Player Career Computer Save");
                 yield return null;
@@ -268,7 +268,7 @@ namespace ESportsClub.Editor
                 yield return null;
                 InvokeRegionalCup(view, "Show");
                 Click("Open Player Career Saves");
-                Require(Button("Player Career Title Save Slot 0").transform.Find("Panel/Mod").GetComponent<Text>().text.StartsWith("宿舍 · "),
+                Require(Button("Player Career Title Save Slot 1").transform.Find("Panel/Mod").GetComponent<Text>().text.StartsWith("宿舍 · "),
                     "Room snapshots must be distinguishable in the career list.");
                 Click("Confirm Player Career Title Load");
                 Click("Load Selected Player Career");

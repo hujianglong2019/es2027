@@ -21,12 +21,13 @@ namespace ESportsClub.Club
             playerCareer = new LegacyPlayerCareerView(transform, status.font, folder, () => true, () => ShowCareerMenu());
             playerCareer.BindTitle(null, null, careerMenu.RefreshStorySaves);
 
-            string Add(string nickname, int minutes)
+            string Add(string nickname, int minutes, int manualSlot = 0)
             {
                 var file = LegacyPlayerCareerStore.New(folder);
                 file.Write(new LegacyPlayerCareer.Checkpoint
                 {
-                    version = 1, chapter = 1, position = 4, node = "invite:40", name = "Lin", nickname = nickname
+                    version = 1, chapter = 1, position = 4, node = "invite:40", name = "Lin", nickname = nickname,
+                    manualSlot = manualSlot
                 });
                 string path = Path.Combine(folder, file.FileName);
                 File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddMinutes(-minutes));
@@ -105,16 +106,18 @@ namespace ESportsClub.Club
             var story = new LegacyPlayerCareer(saves[0].Store, saves[0].Checkpoint);
             bool wrote = false, closed = false;
             var dorm = new LegacyPlayerCareerTitleSaves(transform, status.font, saving: true);
-            dorm.ShowDestinations(saves, story, _ => wrote = true, () => closed = true);
+            dorm.ShowDestinations(saves, story, (_, _) => wrote = true, () => closed = true);
             foreach (var step in Capture("Dorm")) yield return step;
-            require(!button(computer + "1").IsInteractable() && button(delete) == null, "Protect the active and new slots.");
+            require(!button(computer + "0").IsInteractable() && button(computer + "19").IsInteractable() &&
+                button(computer + "2").transform.Find("select").gameObject.activeSelf && button(delete) == null,
+                "Protect the active slot and select the first free numbered destination.");
             Dialog().RequestDeletion();
             require(!Dialog().Open, "The delete shortcut must ignore an empty slot.");
             press("Confirm Player Career Computer Save");
             foreach (var step in Capture("New")) yield return step;
             press(cancel);
             yield return null;
-            press(computer + "2");
+            press(computer + "1");
             foreach (var step in Capture("DormSelected")) yield return step;
             press("Confirm Player Career Computer Save");
             foreach (var step in Capture("Overwrite")) yield return step;
@@ -125,7 +128,7 @@ namespace ESportsClub.Club
             press(confirm);
             yield return null;
             require(!File.Exists(spare) && File.ReadAllText(snow) == active && !wrote && button(delete) == null &&
-                !button(computer + "1").IsInteractable(), "Deleting a different save must never write the current story.");
+                !button(computer + "0").IsInteractable(), "Deleting a different save must never write the current story.");
             press("Close Player Career Computer Saves");
             yield return null;
             require(closed, "Return to the computer.");
@@ -141,6 +144,37 @@ namespace ESportsClub.Club
             foreach (var step in Capture("Back")) yield return step;
             require(!button(enter).IsInteractable() && !button("Continue Latest Player Career").IsInteractable(),
                 "The title must stop offering a deleted story.");
+
+            // Two copied files claim the same manual position. Neither can hide an older save.
+            for (int n = 1; n <= 19; n++) Add("Story" + n, n + 2);
+            Add("Duplicate", 2, 20);
+            string latest = Add("Newest", 1, 20);
+            var library = LegacyPlayerCareerStore.Discover(folder);
+            var review = new LegacyPlayerCareerTitleSaves(transform, status.font);
+            LegacyPlayerCareerStore.Entry loaded = null;
+            review.Show(library, entry => loaded = entry);
+            foreach (var step in Capture("Overflow")) yield return step;
+            string NameOnCard(int index) => button(row + index).transform.Find("Panel/Text (3)").GetComponent<Text>().text;
+            require(library.Count == 21 && Enumerable.Range(0, 21).Select(NameOnCard).Distinct().Count() == 21 &&
+                NameOnCard(19) == "Newest" && NameOnCard(0) == "Duplicate" &&
+                button(row + "19").transform.Find("select").gameObject.activeSelf,
+                "Retain every entry, pin the newer duplicate to 20 and select the latest file.");
+            press(row + "19");
+            foreach (var step in Capture("NumberedLoad")) yield return step;
+            press("Load Selected Player Career");
+            yield return null;
+            require(loaded != null && loaded.Store.FileName == Path.GetFileName(latest) &&
+                loaded.Store.Load().manualSlot == 20, "Load the actual file shown in slot 20.");
+            dorm.ShowDestinations(library, new LegacyPlayerCareer(loaded.Store, loaded.Checkpoint),
+                (_, _) => wrote = true, () => closed = true);
+            foreach (var step in Capture("ExtraSlot")) yield return step;
+            require(!button(computer + "19").IsInteractable() && button(computer + "21").IsInteractable() &&
+                button(computer + "21").transform.Find("select").gameObject.activeSelf,
+                "A full library still offers a separate save and protects the active file.");
+            press("Close Player Career Computer Saves");
+            yield return null;
+            require(!wrote && LegacyPlayerCareerStore.Discover(folder).Count == 21,
+                "Inspecting the full library must leave every file intact.");
         }
     }
 }

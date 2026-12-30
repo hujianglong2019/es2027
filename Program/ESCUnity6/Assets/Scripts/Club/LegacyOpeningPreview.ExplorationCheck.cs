@@ -205,13 +205,15 @@ namespace ESportsClub.Club
                 button("Talk to Career NPC 0") == null, "The dorm must have its two original item buttons.");
             if (phase == "DormForum")
             {
+                require(career.CanBrowseForum, "The forum visitor is due in the dorm on this date.");
                 press(pc);
                 foreach (var step in capture("Menu")) yield return step;
+                require(button("Career Outing Choice 3") != null, "Forum, relaxation, manual save and exit.");
                 press("Career Outing Choice 0");
                 foreach (var step in capture("Post")) yield return step;
                 require(career.InNpcDialogue && career.NpcDialogueScene == 5 &&
                     !string.IsNullOrEmpty(career.ActiveNpcLine.text) && File.ReadAllText(path) != before,
-                    "The computer must open the original forum story, including before the visitor arrives.");
+                    "Open the forum story on the scheduled Saturday.");
                 press("Advance Free Time Dialogue");
                 foreach (var step in capture("Thread")) yield return step;
                 yield break;
@@ -220,29 +222,92 @@ namespace ESportsClub.Club
             {
                 press(pc);
                 foreach (var step in capture("Menu")) yield return step;
+                require(!career.CanBrowseForum && !career.TryBrowseForum() && button("Career Outing Choice 3") == null &&
+                    File.ReadAllText(path) == before, "Do not open the forum before the visitor arrives.");
                 press("Career Outing Choice 2");
+                foreach (var step in capture("MenuBack")) yield return step;
+                require(button(pc) != null && File.ReadAllText(path) == before, "Leaving the computer spends no time.");
+                press(pc);
+                yield return null;
+                press("Career Outing Choice 1");
                 foreach (var step in capture("Slots")) yield return step;
                 press("Close Player Career Computer Saves");
                 yield return null;
-                press("Career Outing Choice 2");
+                press("Career Outing Choice 1");
                 yield return null;
                 var prior = LegacyPlayerCareerStore.Discover(Application.persistentDataPath);
-                press("Confirm Player Career Computer Save");
+                const string slotName = "Player Career Computer Slot ";
+                const string confirmSave = "Confirm Player Career Computer Save";
+                const string cancelSave = "Cancel Player Career Save Confirmation";
+                var list = button(slotName + "0").GetComponentInParent<ScrollRect>();
+                Button[] Rows() => list.content.GetComponentsInChildren<Button>()
+                    .Where(row => row.name.StartsWith(slotName, StringComparison.Ordinal)).ToArray();
+                bool Empty(Button row) => row.interactable && !row.transform.Find("Panel").gameObject.activeSelf;
+                var destinations = Rows();
+                require(destinations.Length >= 20 && destinations[19].transform.Find("Number/Text")
+                    .GetComponent<Text>().text == "20" && destinations.Any(row => !row.interactable &&
+                        row.transform.Find("Panel").gameObject.activeSelf), "Offer twenty slots and protect the active file.");
+                var destination = destinations.Last(Empty);
+                int number = Array.IndexOf(destinations, destination) + 1;
+                void Reveal()
+                {
+                    Canvas.ForceUpdateCanvases();
+                    list.StopMovement();
+                    float y = -((RectTransform)destination.transform).anchoredPosition.y;
+                    float limit = list.content.rect.height - list.viewport.rect.height;
+                    require(limit > 0 && list.verticalScrollbar.gameObject.activeInHierarchy, "A long save list must scroll.");
+                    float delta = Mathf.Min(y, limit) - list.content.anchoredPosition.y;
+                    ExecuteEvents.Execute(list.gameObject, new PointerEventData(EventSystem.current)
+                        { scrollDelta = Vector2.down * (delta / list.scrollSensitivity) }, ExecuteEvents.scrollHandler);
+                }
+                Reveal();
+                foreach (var step in capture("LastEmpty")) yield return step;
+                if (!destination.transform.Find("select").gameObject.activeSelf) ClickStandalone(destination);
+                yield return null;
+                press(confirmSave);
+                foreach (var step in capture("CancelSave")) yield return step;
+                press(cancelSave);
+                yield return null;
+                require(destination.transform.Find("select").gameObject.activeSelf &&
+                    LegacyPlayerCareerStore.Discover(Application.persistentDataPath).Count == prior.Count &&
+                    File.ReadAllText(path) == before, "Cancellation keeps the selected empty slot and writes nothing.");
+                press(confirmSave);
                 foreach (var step in capture("Confirm")) yield return step;
                 press("Write Player Career Computer Save");
                 foreach (var step in capture("Saved")) yield return step;
                 var slots = LegacyPlayerCareerStore.Discover(Application.persistentDataPath);
                 require(slots.Count == prior.Count + 1 && slots[0].Store.FileName != career.SaveFileName &&
-                    slots[0].Store.Load().node == "calendar:noon:free" && File.ReadAllText(path) == before,
+                    slots[0].Store.Load().node == "calendar:noon:free" && slots[0].Checkpoint.Value.manualSlot == number &&
+                    File.ReadAllText(path) == before,
                     "A manual copy must not replace the active save or spend noon.");
                 press("Advance Free Time Dialogue");
                 yield return null;
                 press("Career Outing Choice 1");
+                foreach (var step in capture("ReopenSlots")) yield return step;
+                require(destination.transform.Find("Panel").gameObject.activeInHierarchy &&
+                    Rows().First(Empty).transform.Find("select").gameObject.activeSelf,
+                    "The copy stays in place and the first free slot is selected.");
+                Reveal();
+                foreach (var step in capture("LastFilled")) yield return step;
+                ClickStandalone(destination);
+                yield return null;
+                press(confirmSave);
+                foreach (var step in capture("Overwrite")) yield return step;
+                press("Write Player Career Computer Save");
+                yield return null;
+                var updated = LegacyPlayerCareerStore.Discover(Application.persistentDataPath);
+                require(updated.Count == slots.Count && updated[0].Store.FileName == slots[0].Store.FileName &&
+                    updated[0].Store.Load().manualSlot == number && File.ReadAllText(path) == before,
+                    "Overwrite only the chosen copy, without changing the active autosave.");
+                press("Advance Free Time Dialogue");
+                yield return null;
+                press("Career Outing Choice 0");
                 foreach (string stepName in new[] { "game", "news", "movies", "relaxed" })
                 {
                     yield return null;
                     require(career.Node.id == "calendar:noon:rest-computer-" + stepName,
                         "Computer relaxation must preserve the original order of events.");
+                    foreach (var step in capture("Unwind-" + stepName)) yield return step;
                     press("Advance Player Career Rest");
                 }
             }
@@ -477,7 +542,7 @@ namespace ESportsClub.Club
             }
             require(career != null && (quizResume ? career.InQuiz : career.CanVisitFreeTime && career.IsNoonFreeTime == noon) &&
                 career.Date == (results ? new DateTime(2017, 5, 29) :
-                    incoming || mentor || vote || quizStart || quizResume || phase is "FoodPressure" or "PlanStore" or "PlanFans" ? new DateTime(2017, 5, 20) : new DateTime(2017, 4, 14)), "Incorrect free-time slot.");
+                    incoming || mentor || vote || quizStart || quizResume || phase is "FoodPressure" or "PlanStore" or "PlanFans" or "DormForum" ? new DateTime(2017, 5, 20) : new DateTime(2017, 4, 14)), "Incorrect free-time slot.");
             string Location() => GetComponentsInChildren<Text>().Single(t => t.name == "Free Time Location").text;
             IEnumerable Capture(string page)
             {

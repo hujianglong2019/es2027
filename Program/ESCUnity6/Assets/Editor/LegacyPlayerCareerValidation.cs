@@ -676,7 +676,7 @@ namespace ESportsClub.Editor
                 Click("Use Original Player Career Computer");
                 Click("Advance Player Career Rest");
                 Click("Player Career Computer Choice 0");
-                Require(!Control<Button>("Player Career Computer Slot 1").IsInteractable(),
+                Require(!Control<Button>("Player Career Computer Slot 0").IsInteractable(),
                     "The first-night computer must protect the active slot.");
                 Click("Close Player Career Computer Saves");
                 Click("Use Original Player Career Bed");

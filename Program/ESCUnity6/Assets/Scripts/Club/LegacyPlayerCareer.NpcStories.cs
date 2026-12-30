@@ -190,15 +190,12 @@ namespace ESportsClub.Club
             return false;
         }
 
-        // DT_PlayerComputer links directly to DT_AllStory_Main. The visitor schedule
-        // controls appointments, not whether the forum is accessible from the PC.
-        internal bool TryBrowseForum()
-        {
-            if (!IsNoonFreeTime || InNpcDialogue || !NpcActors.Value.TryGetValue(15, out var actor))
-                return false;
-            var forum = actor.visits.First(visit => visit.scene == 5 && visit.slot == 1);
-            return BeginNpcVisit(5, 15, forum);
-        }
+        // DT_PlayerComputer checks HaveNpc(15) against today's scene, not the contacts list.
+        private NpcVisit ForumVisit => IsNoonFreeTime && !InNpcDialogue && NpcActors.Value.TryGetValue(15, out var actor)
+            ? VisitFor(actor, 5) : null;
+
+        internal bool CanBrowseForum => ForumVisit != null;
+        internal bool TryBrowseForum() => ForumVisit is { } forum && BeginNpcVisit(5, 15, forum);
 
         internal bool TryStartNpc(int scene, int id) =>
             NpcsAt(scene).Any(actor => actor.id == id) && VisitFor(NpcActors.Value[id], scene) is { } visit &&
@@ -4540,6 +4537,7 @@ namespace ESportsClub.Club
             var date = CareerDateFor(save);
             int slot = save.node == "calendar:noon:free" ? 1 : 2;
             return NpcActors.Value.TryGetValue(progress.npc, out var npc) &&
+                // Older versions allowed a visit before the NPC arrived. Resume such a conversation in place.
                 (progress.npc == 15 && progress.scene == 5 && slot == 1 ||
                     npc.visits.Any(visit => visit.slot == slot && visit.weekday == (int)date.DayOfWeek && visit.earliest <= NpcDateKey(date))) &&
                 FreeTime.locations.Any(scene => scene.id == progress.scene) &&

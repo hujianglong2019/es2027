@@ -60,6 +60,8 @@ namespace ESportsClub.Club
             // Zero keeps the extra tutorial and its receipts in saves made by earlier previews.
             public int openingSchedule;
             public bool releaseSave;
+            // One-based position chosen on the dorm computer. Older saves and autosaves have no preference.
+            public int manualSlot;
             public bool seenChessTutorial;
             public string node, name, nickname, team, logo, originalCopyId;
             public ImportedStory imported;
@@ -110,14 +112,16 @@ namespace ESportsClub.Club
         // Save at the next regular checkpoint, without touching a pending battle or receipt.
         internal void MarkChessTutorialSeen() => current.seenChessTutorial = true;
 
-        internal void SaveBedroomCopy(string directory, LegacyPlayerCareerStore.Entry target)
+        internal void SaveBedroomCopy(string directory, LegacyPlayerCareerStore.Entry target, int number)
         {
-            if ((Node.action is not ("Bedroom" or "Rest") && (!IsNoonFreeTime || InNpcDialogue)) || !CanResume(current) || !CanRestoreSavedLadder(current) ||
+            if (number < 1 || (Node.action is not ("Bedroom" or "Rest") && (!IsNoonFreeTime || InNpcDialogue)) || !CanResume(current) || !CanRestoreSavedLadder(current) ||
                 (target != null && (!target.Checkpoint.HasValue || target.Store.FileName == SaveFileName)))
                 throw new InvalidDataException("Invalid bedroom save or destination.");
 
             // Keep autosaving to the active slot. The selected store retains its discovery-time write guard.
-            (target?.Store ?? LegacyPlayerCareerStore.New(directory)).Write(current);
+            var copy = current;
+            copy.manualSlot = number;
+            (target?.Store ?? LegacyPlayerCareerStore.New(directory)).Write(copy);
         }
 
         internal string TeamName => current.team;

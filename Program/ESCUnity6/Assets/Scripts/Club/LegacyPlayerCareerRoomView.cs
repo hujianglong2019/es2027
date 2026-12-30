@@ -245,9 +245,9 @@ namespace ESportsClub.Club
             {
                 var entries = LegacyPlayerCareerStore.Discover(directory);
                 saves ??= new LegacyPlayerCareerTitleSaves(root, font, saving: true);
-                saves.ShowDestinations(entries, career, target => TrySaveAction(() =>
+                saves.ShowDestinations(entries, career, (target, number) => TrySaveAction(() =>
                 {
-                    career.SaveBedroomCopy(directory, target);
+                    career.SaveBedroomCopy(directory, target, number);
                     ShowComputer(LegacyTitleGameSettings.Localize("已保存。自动保存仍使用当前存档。",
                         "Saved. Autosave still uses the current slot."));
                 }), () =>

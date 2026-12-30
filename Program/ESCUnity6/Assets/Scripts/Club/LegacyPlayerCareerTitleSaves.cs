@@ -23,7 +23,7 @@ namespace ESportsClub.Club
         private readonly ScrollRect scroll;
         private readonly Button prototype, confirm, delete;
         private readonly List<Button> rows = new();
-        private IReadOnlyList<Entry> entries;
+        private IReadOnlyList<Entry> entries, discovered;
         private Action<Entry> open;
         private int selected;
         private readonly bool saving;
@@ -53,7 +53,15 @@ namespace ESportsClub.Club
             confirm = Bind(panel, "Btn/BtnConfirm", "Confirm Player Career Title Load", ShowConfirmation);
             confirm.transform.Find("Text").GetComponent<Text>().text = "\u786e\u5b9a";
 
+            // The original button bar reserved the last 255 units for a separate back action.
+            // Our back button is part of the horizontal layout, so include that space again.
+            var actions = (RectTransform)panel.Find("Btn");
+            actions.offsetMax = new Vector2(0, actions.offsetMax.y);
             scroll = panel.Find("Pool/Saves").GetComponent<ScrollRect>();
+            // We position the rows ourselves. The prefab's fitter otherwise resets
+            // the content height to zero and makes all but the first screen unreachable.
+            if (scroll.content.TryGetComponent<ContentSizeFitter>(out var fitter))
+                fitter.enabled = false;
             foreach (var layout in scroll.content.GetComponents<LayoutGroup>())
                 layout.enabled = false;
             prototype = scroll.content.Find("Item").GetComponent<Button>();
@@ -67,7 +75,7 @@ namespace ESportsClub.Club
                 root.name = "Player Career Computer Saves";
                 var shade = LegacyOpeningScheduleView.Rect("Story Save Backdrop", container, Vector2.zero, Vector2.one);
                 shade.SetAsFirstSibling();
-                shade.gameObject.AddComponent<Image>().color = new Color(.16f, .14f, .20f, .86f);
+                shade.gameObject.AddComponent<Image>().color = new Color(.045f, .04f, .065f, .52f);
                 var bar = Instantiate("PlayerCareer/Practice/receipt_bottom", container, "Original Computer Save Footer", font);
                 bar.transform.SetAsLastSibling();
                 bar.transform.Find("Content/BtnBack").gameObject.SetActive(false);
@@ -83,12 +91,10 @@ namespace ESportsClub.Club
             Hide();
         }
 
-        internal void ShowDestinations(IReadOnlyList<Entry> slots, LegacyPlayerCareer state, Action<Entry> write, Action cancel)
+        internal void ShowDestinations(IReadOnlyList<Entry> slots, LegacyPlayerCareer state, Action<Entry, int> write, Action cancel)
         {
             activeFile = state.SaveFileName;
-            var destinations = new List<Entry> { null };
-            destinations.AddRange(slots);
-            Show(destinations, write, cancel);
+            Show(slots, target => write(target, selected + 1), cancel);
             funds.text = state.Money.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
             date.text = LegacyTitleGameSettings.FormatDate(state.Date) + "   " +
                 LegacyPlayerCareer.TimeLabel(state.Date, state.Node.id);
@@ -128,25 +134,46 @@ namespace ESportsClub.Club
 
         private void Populate(IReadOnlyList<Entry> slots)
         {
-            entries = slots;
-            int count = saving ? entries.Count : Math.Max(OriginalSlotCount, entries.Count);
-            int latest = saving ? 0 : -1;
+            discovered = slots;
+            // Reserve manual destinations before placing older saves in discovery order. Keep every
+            // file visible, including duplicate slot claims from copies and libraries over 20 files.
+            int count = Math.Max(OriginalSlotCount, slots.Count + (saving ? 1 : 0));
+            var ordered = new Entry[count];
+            var unnumbered = new List<Entry>();
+            Entry newest = null;
+            foreach (var entry in slots)
+            {
+                if (newest == null && entry.Checkpoint.HasValue) newest = entry;
+                int number = entry.Checkpoint?.manualSlot ?? 0;
+                if (number > 0 && number <= count && ordered[number - 1] == null)
+                    ordered[number - 1] = entry;
+                else
+                    unnumbered.Add(entry);
+            }
+            int free = 0;
+            foreach (var entry in unnumbered)
+            {
+                while (ordered[free] != null) free++;
+                ordered[free++] = entry;
+            }
+            entries = ordered;
+            int initial = saving ? Array.IndexOf(ordered, null) : newest == null ? -1 : Array.IndexOf(ordered, newest);
             for (int index = 0; index < count; index++)
             {
                 if (index == rows.Count)
                     AddRow(index);
-                var entry = index < entries.Count ? entries[index] : null;
-                BindRow(rows[index], entry, index);
-                if (latest < 0 && entry?.Checkpoint.HasValue == true)
-                    latest = index;
+                BindRow(rows[index], ordered[index], index);
             }
             for (int index = count; index < rows.Count; index++)
                 rows[index].gameObject.SetActive(false);
             scroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, count * RowStride);
-            scroll.content.anchoredPosition = Vector2.zero;
             scroll.StopMovement();
+            Canvas.ForceUpdateCanvases();
+            float height = (scroll.viewport != null ? scroll.viewport : (RectTransform)scroll.transform).rect.height;
+            float offset = Mathf.Max(0, (initial + 1) * RowStride - height);
+            scroll.content.anchoredPosition = Vector2.up * offset;
             selected = -1;
-            Select(latest);
+            Select(initial);
         }
 
         internal void Hide()
@@ -188,8 +215,10 @@ namespace ESportsClub.Club
             var number = row.transform.Find("Number/Text").GetComponent<Text>();
             number.horizontalOverflow = HorizontalWrapMode.Overflow;
             bool current = saving && entry?.Store.FileName == activeFile;
-            number.text = current ? Localize("当前", "Current") :
-                saving && entry == null ? "+" : (saving ? index : index + 1).ToString();
+            number.text = (index + 1).ToString();
+            var colors = row.colors;
+            colors.disabledColor = current ? prototype.colors.normalColor : prototype.colors.disabledColor;
+            row.colors = colors;
             row.interactable = (saving && entry == null) || (data.HasValue && !current);
             row.gameObject.SetActive(true);
             if (data is not { } save)
@@ -214,7 +243,11 @@ namespace ESportsClub.Club
                 node.StartsWith("calendar:noon:rest-", StringComparison.Ordinal);
             var activity = card.Find("Mod").GetComponent<Text>();
             activity.raycastTarget = false;
-            activity.text = save.ladder.attempt.hero != 0 ? LegacyPlayerCareerView.LadderStage(save) :
+            activity.color = current ? new Color32(20, 28, 42, 255) :
+                prototype.transform.Find("Panel/Mod").GetComponent<Text>().color;
+            activity.fontStyle = current ? FontStyle.Bold : FontStyle.Normal;
+            activity.text = current ? Localize("当前存档", "Current save") :
+                save.ladder.attempt.hero != 0 ? LegacyPlayerCareerView.LadderStage(save) :
                 dorm ? Localize("宿舍", "Dorm") + " · " + entry.Modified.ToLocalTime().ToString("HH:mm:ss") : "";
             activity.gameObject.SetActive(activity.text.Length > 0);
 
@@ -232,12 +265,20 @@ namespace ESportsClub.Club
         private void Select(int index)
         {
             if (selected >= 0)
-                rows[selected].transform.Find("select").gameObject.SetActive(false);
+                MarkSelected(rows[selected], false);
             selected = index;
             if (selected >= 0)
-                rows[selected].transform.Find("select").gameObject.SetActive(true);
+                MarkSelected(rows[selected], true);
             confirm.gameObject.SetActive(selected >= 0);
             delete.gameObject.SetActive(CanDelete);
+        }
+
+        private void MarkSelected(Button row, bool active)
+        {
+            row.transform.Find("select").gameObject.SetActive(active);
+            var colors = row.colors;
+            colors.normalColor = active ? colors.highlightedColor : prototype.colors.normalColor;
+            row.colors = colors;
         }
 
         private bool CanDelete => selected >= 0 && selected < entries.Count &&
@@ -249,7 +290,7 @@ namespace ESportsClub.Club
                 return;
             var target = entries[selected];
             var save = target.Checkpoint.Value;
-            int number = saving ? selected : selected + 1;
+            int number = selected + 1;
             // The original story row always shows MM/dd, including in day-first locales.
             string day = LegacyPlayerCareer.CareerDateFor(save).ToString("yyyy/MM/dd",
                 System.Globalization.CultureInfo.InvariantCulture);
@@ -270,8 +311,8 @@ namespace ESportsClub.Club
                         "Career Save Deletion Failed", null, Cancel);
                     return;
                 }
-                var remaining = new List<Entry>(entries);
-                remaining.RemoveAt(selected);
+                var remaining = new List<Entry>(discovered);
+                remaining.Remove(target);
                 Populate(remaining);
             });
         }
@@ -281,8 +322,9 @@ namespace ESportsClub.Club
             if (selected < 0 || confirmation.Open)
                 return;
             string prompt = !saving ? Localize("是否载入游戏？", "Load this save?") :
-                entries[selected] == null ? Localize("新建独立存档？", "Create a separate save?") :
-                    Localize($"覆盖第 {selected} 个存档？原进度将丢失。", $"Overwrite save {selected}? Its progress will be lost.");
+                entries[selected] == null ?
+                    Localize($"在第 {selected + 1} 个位置新建独立存档？", $"Create a separate save in slot {selected + 1}?") :
+                    Localize($"覆盖第 {selected + 1} 个存档？原进度将丢失。", $"Overwrite save {selected + 1}? Its progress will be lost.");
             confirmation.Show(prompt, saving ? "Write Player Career Computer Save" : "Load Selected Player Career",
                 OpenSelected);
         }
