@@ -365,6 +365,14 @@ namespace ESportsClub.Club
             }
         }
 
+        private static void ShowMarketInvestigation(Button dispatch, bool active)
+        {
+            dispatch.interactable = !active;
+            var label = dispatch.transform.Find("Text").GetComponent<Text>();
+            SizeText(label);
+            label.text = active ? Localize("考察中", "Scouting") : Localize("考察", "Scout");
+        }
+
         private RectTransform AddOfferRow(MarketRow entry, int index)
         {
             var row = Object.Instantiate(rowTemplate, results, false);
@@ -429,13 +437,24 @@ namespace ESportsClub.Club
             var eye = row.Find("follow/Image");
             eye.gameObject.SetActive(market.IsFollowed(entry.Id));
             var inspect = row.Find("value/BtnInvestigate");
+            // UITeamMemberItemBaseinfo.Investigate goes straight to the analyst picker.
+            // A running task is managed from the profile or Tasks, never dispatched twice.
+            inspect.gameObject.SetActive(entry.Rival != null && !knowledge.FullKnowledge);
+            if (inspect.gameObject.activeSelf)
+            {
+                var dispatch = inspect.GetComponent<Button>();
+                dispatch.name = quote == null ? "Investigate Registered Rival" : "Investigate Transfer Player";
+                ShowMarketInvestigation(dispatch, knowledge.Remaining > 0);
+                dispatch.onClick.AddListener(() =>
+                {
+                    if (dispatch != null && dispatch.isActiveAndEnabled && dispatch.IsInteractable())
+                        ScoutMarketPlayer(entry, dispatch);
+                });
+            }
             if (quote == null && entry.Rival != null)
             {
                 Connect(row.Find("follow"), "Follow Registered Rival", () => ToggleMarketFollow(entry.Id));
                 Cell("value").text = knowledge.FullKnowledge ? Money(market.RivalValue(player, date)) : "";
-                inspect.gameObject.SetActive(!knowledge.FullKnowledge);
-                Cell("value/BtnInvestigate/Text").text = Localize("考察", "Scout");
-                Connect(inspect, "Investigate Registered Rival", () => ScoutMarketPlayer(entry));
                 Cell("signbtn/Text").text = Localize("转会窗关闭", "Window closed");
                 var disabled = row.Find("signbtn");
                 disabled.Find("gray").gameObject.SetActive(true);
@@ -450,7 +469,6 @@ namespace ESportsClub.Club
             }
             if (quote == null)
             {
-                inspect.gameObject.SetActive(false);
                 Cell("value").text = MarketValue(entry) is long value ? Money(value) : Localize("待考察", "Unknown");
                 bool free = entry.Agent != null;
                 Connect(row.Find("follow"), free ? "Follow Market Agent" : "Follow Market Teammate",
@@ -471,18 +489,6 @@ namespace ESportsClub.Club
             }
             Connect(row.Find("follow"), "Follow Listed Player", () => ToggleListedFollow(quote));
             Cell("value").text = knowledge.FullKnowledge ? Money(market.ListedPlayerValue(quote, date)) : "";
-            inspect.gameObject.SetActive(!knowledge.FullKnowledge);
-            Cell("value/BtnInvestigate/Text").text = Localize("考察", "Scout");
-            Connect(inspect, "Investigate Transfer Player", () =>
-            {
-                if (!market.CurrentOffer(quote, date))
-                {
-                    OpenCandidate(player, quote);
-                    return;
-                }
-                Select(player, quote);
-                ScoutSelected();
-            });
             Cell("signbtn/Text").text = Localize("协商转会", "Negotiate");
             row.Find("signbtn/yellow").gameObject.SetActive(quote.Direct);
             row.Find("signbtn/green").gameObject.SetActive(!quote.Direct);

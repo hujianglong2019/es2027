@@ -367,8 +367,6 @@ namespace ESportsClub.Club
             ? EnumerateDirectOffers(day, row.Player.Id, row.Seller.Id).FirstOrDefault() == row
             : AllListings(day).Contains(row) && IsAvailableReserve(row.Seller, row.Player.Id, day));
 
-        internal bool HasDirectOffer(int playerId, DateTime day) => EnumerateDirectOffers(day, playerId).Any();
-
         internal string UnavailableReason(int playerId, DateTime day)
         {
             if (!WindowOpen(day))
