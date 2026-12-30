@@ -15,3 +15,10 @@
 - 第一轮恢复通用技巧基础值时遗漏了禁选的选英雄提示，MobaSpectate 指出该问题。修正后输入 `7501cd7ed3634658` 的 MobaSpectate、MobaResearch 均过。旧截图只代表各自构建。SHA-256 见[本机证据](unity6-equipped-skills.sha256)。
 
 申请、教练与遗忘另见[原版研发页](unity6-moba-research-native.md)，满容量替换见[成果邮件](unity6-research-mail.md)。仍需核对附加对比和放弃界面，以及换人时的所有失效组合。
+
+## 12 月 31 日，满容量时换装新技巧
+
+`6af5f7e` 已随 `a01d3e6` 集成。现可在满容量的研发项目内选定要忘记的技巧，核对影响，取消保留旧项或确认学习。确认后列表定位到新技巧，可装备并回到本场。覆盖中途取消、替换已装备项、存读恢复和真实比赛结果。
+
+- `Review-30-2352`，Visual 输入 `bbea6a223fd46868`。MobaSkills、MobaResult 各过简英 720p 和 1080p，共 8 段、328 次指针、204 图。抽看四组 ReplaceWarning 和 ReplacementEquipped。容量边界使用测试准备的研发成果，未计作自然完成的赛季。
+- 第一轮测试机未带齐杯赛样本。按已验证样本补齐并核对哈希后重跑。失败日志与测试启动器一并计入 [217 项清单](unity6-moba-replacement.sha256)，相对 `Program/ESCUnity6/Builds/Session-20261226`。

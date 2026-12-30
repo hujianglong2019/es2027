@@ -34,3 +34,10 @@ UI23。原版隔离副本以正式经理入口进入 FPS 赛前。选边时开�
 - 重点画面为 OpeningPlan、Shop、Store0 到 Store7、LastOrders、RebuyDraft、OpeningReceipt 和 ShopReceipt。简中 720p 对照原版 Round、Inventory、Shop，确认战术列表、五人装备卡和分类栏布局。英文 1080p 抽看了自动收据、复购草稿和自定义代购。当前实况示例中开局支出为 3,200，后一回合的手动闪光弹由第 5 人支付 200，第 1 人持有。
 - 账单、复购预览和沿用入口是额外操作，抽看对照未覆盖所有长名、跨阵营、加时、跨地图和库存拖动情形。UI23 和 UI31 继续保留局部状态。
 - [407 项记录](unity6-fps-round-receipts.sha256)相对 `Program/ESCUnity6/Builds/Session-20261226`，含构建、源文件清单、隔离包校验表、实机图和日志。
+
+## 12 月 31 日，按付款人看回合开局
+
+`08b1e8a` 已随 `a01d3e6` 集成。实况和赛后档案里可从个人支出转到已执行的采购，跟随付款人，暂停看该回合开局，再返回原先的选手和采购记录。支付和持有分开显示，回放不再扣费。
+
+- Visual 输入 `bbea6a223fd46868`，`Review-30-2352` 的 FpsOpening、FpsMatch 各过简英 720p 和 1080p。共 8 段、812 次指针、420 图。四组抽看 RoundSpending 和 BuyerOpening。实况沿用比赛 HUD，支出明细是新增的自排页，不能据此判定局间与战报已全部还原。
+- 首轮 `Review-30-2330` 在刚切回开局时无法点中结束按钮。补等实际画面后重跑，失败日志与 Presentation 检查一起收入 [434 项清单](unity6-fps-buyer.sha256)。相对 `Program/ESCUnity6/Builds/Session-20261226`。
