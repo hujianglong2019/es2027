@@ -64,7 +64,11 @@ namespace ESportsClub.Club
             Set(card, "Hint", false);
         }
 
-        private void BindSkill(Transform card, int attack, int effect, int stars, int heroId, int character, string fallback)
+        private void BindSkill(Transform card, int attack, int effect, int stars, int heroId, int character, string fallback) =>
+            DrawSkill(card, attack, effect, stars, heroId, character, fallback, roleIcons);
+
+        internal static void DrawSkill(Transform card, int attack, int effect, int stars, int heroId, int character,
+            string fallback, Sprite[] roleIcons)
         {
             var type = Array.Find(ResearchRules.attacks, item => item.id == attack);
             var bonus = Array.Find(ResearchRules.effects, item => item.id == effect);
@@ -105,7 +109,10 @@ namespace ESportsClub.Club
             return hint;
         }
 
-        private void ShowLearnedSkill(LegacyPlayerCareerDraftRules.DraftSkill skill)
+        private void ShowLearnedSkill(LegacyPlayerCareerDraftRules.DraftSkill skill) =>
+            ShowSkillHint(learnedHint, skill);
+
+        internal static void ShowSkillHint(LegacyCareerTalentWindow learnedHint, LegacyPlayerCareerDraftRules.DraftSkill skill)
         {
             var action = Array.Find(ResearchRules.attacks, item => item.id == skill.id);
             var bonus = Array.Find(ResearchRules.effects, item => item.id == skill.effect);
@@ -168,7 +175,7 @@ namespace ESportsClub.Club
         private static string FullName(string name, string effect) =>
             string.IsNullOrWhiteSpace(effect) ? name : $"{name}·{effect}";
 
-        private static void TintTier(Image image, int tier)
+        internal static void TintTier(Image image, int tier)
         {
             if (image == null)
                 return;
@@ -177,7 +184,7 @@ namespace ESportsClub.Club
             image.color = color;
         }
 
-        private static void AddFooter(Transform panel, Font font, string name, UnityAction back)
+        internal static void AddFooter(Transform panel, Font font, string name, UnityAction back)
         {
             var footer = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/Practice/receipt_bottom", panel,
                 "Research Status Bar", font).transform;
@@ -189,7 +196,9 @@ namespace ESportsClub.Club
                 Bind(footer, "Content/BtnBack", name, "返回", back);
         }
 
-        private void RefreshFooter(Transform panel)
+        private void RefreshFooter(Transform panel) => RefreshFooter(panel, career);
+
+        internal static void RefreshFooter(Transform panel, LegacyPlayerCareer career)
         {
             var footer = Child(panel, "Research Status Bar/Content");
             Label(footer, "Money", career.Money.ToString("N0", System.Globalization.CultureInfo.InvariantCulture));

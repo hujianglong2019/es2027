@@ -45,6 +45,8 @@ namespace ESportsClub.Club
             pay = Label("Player Career Social Pay", info, font, "", 20,
                 new Vector2(.64f, .875f), new Vector2(.97f, .96f));
             scroll = window.Find("SNS/Scroll View").GetComponent<ScrollRect>();
+            // A burst of wheel input must not move every post outside the phone while it rebounds.
+            scroll.movementType = ScrollRect.MovementType.Clamped;
             empty = Label("Player Career Social Empty", scroll.viewport, font, "", 22,
                 new Vector2(.04f, .80f), new Vector2(.96f, .98f));
             empty.color = Color.black;

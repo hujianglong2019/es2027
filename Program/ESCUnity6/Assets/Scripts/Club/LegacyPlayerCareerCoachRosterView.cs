@@ -23,7 +23,7 @@ namespace ESportsClub.Club
         private sealed class Member
         {
             public int id, position, level;
-            public string name, nickname, description;
+            public string name, nickname, description, portrait;
             public float[] ability;
             public float spirit, stressLimit;
             public LegacyPlayerCareerDraftRules.DraftSkill[] skills;
@@ -36,7 +36,8 @@ namespace ESportsClub.Club
         private readonly Action refreshCaptions;
         private readonly Team openingTeam;
         private Team team;
-        private LegacyPlayerCareer home;
+        private LegacyPlayerCareer home, career;
+        private LegacyPlayerCareerMemberHeroes memberHeroes;
         private readonly Button food;
         private Action<int> openFood;
         private readonly GameObject root;
@@ -76,6 +77,8 @@ namespace ESportsClub.Club
             nickname = Read(rolePanel, "NickName", "Player Career Coach Scout Nickname");
             name = Read(rolePanel, "Name");
             club = Read(rolePanel, "Club", "Player Career Coach Scout Club");
+            foreach (var value in new[] { nickname, name, club })
+                FitIdentity(value);
             position = Read(rolePanel, "PositionBg/Position", "Player Career Coach Scout Position");
             FitRow(position, 22);
             level = Read(rolePanel, "Level");
@@ -149,9 +152,15 @@ namespace ESportsClub.Club
 
         private bool Listing => teamPanel != null && teamPanel.activeInHierarchy;
         private bool ShowingStatus => statusPanel != null && statusPanel.activeInHierarchy;
-        internal bool IsOpen => root.activeInHierarchy || Listing || ShowingStatus;
+        internal bool IsOpen => root.activeInHierarchy || Listing || ShowingStatus || memberHeroes?.IsOpen == true;
         internal bool InTeamMenu => home != null && (Listing || ShowingStatus);
         internal int CurrentMemberId => team.members[memberIndex].id;
+
+        internal void ShowRival(LegacyPlayerCareer state, LegacyPlayerCareer.PracticeDefinition opponent)
+        {
+            career = state;
+            Show(opponent);
+        }
 
         internal void Show(LegacyPlayerCareer.PracticeDefinition opponent = null)
         {
@@ -169,7 +178,7 @@ namespace ESportsClub.Club
                     return new Member
                     {
                         id = member.id, position = member.position, level = member.level, name = member.name,
-                        nickname = member.nickname, ability = member.ability, spirit = member.spirit,
+                        nickname = member.nickname, portrait = member.portrait, ability = member.ability, spirit = member.spirit,
                         stressLimit = member.stressLimit, skills = role.skills, talents = role.talents
                     };
                 }).ToArray()
@@ -182,7 +191,7 @@ namespace ESportsClub.Club
             Hide();
             fromStatus = startOnStatus;
             openFood = showBag;
-            home = state;
+            home = career = state;
             refreshCaptions();
             food.gameObject.SetActive(state.CanOpenFoodBag);
             food.GetComponentInChildren<Text>(true).text = LegacyTitleGameSettings.Localize("使用食品", "Use food");
@@ -196,7 +205,7 @@ namespace ESportsClub.Club
                     {
                         id = id, position = id == 0 ? state.PlayerRole.position : member.position,
                         name = id == 0 ? state.PlayerName : state.ActorName(id),
-                        nickname = id == 0 ? state.PlayerNickname : member.nickname,
+                        nickname = id == 0 ? state.PlayerNickname : member.nickname, portrait = member.portrait,
                         level = state.SettledMemberLevel(id), ability = state.TeamMemberAttributes(id).Ability,
                         skills = state.TeamMemberSkills(id), talents = state.ChessOwnedTalents(id, false)
                     };
@@ -216,6 +225,7 @@ namespace ESportsClub.Club
                 var bar = statusPanel.transform.Find("BottomBar");
                 statusDetail = Bind(bar, "BtnDetail", "Open Career Status Details", null, OpenSelf);
                 statusBack = CreateBack(bar, "Close Career Status");
+                LegacyPlayerCareerPanelEntrance.Attach(statusPanel);
                 foreach (var label in statusPanel.GetComponentsInChildren<Text>(true))
                 {
                     if (label.GetComponent<ContentSizeFitter>() != null) continue;
@@ -275,7 +285,8 @@ namespace ESportsClub.Club
             Set("SNS/Bg/Text", Localize("粉丝", "Fans"));
             Set("SNS/CurrentFans", home.CareerFans.ToString());
             Set("SNS/Bg/Text (1)", Localize("工资加成", "Salary bonus"));
-            Set("SNS/CurrentEffect", $"+{(home.CareerSocialLevel - 1) * 100}G");
+            int salaryBonus = (home.CareerSocialLevel - 1) * 100;
+            Set("SNS/CurrentEffect", salaryBonus > 0 ? $"+{salaryBonus}G" : "");
             Set("SNS/Bg/TextNextLevel", Localize("下一级", "Next level"));
             Set("SNS/NextLevel", home.CareerSocialNextLevel == 0 ? "—" :
                 home.CareerSocialNextLevel + Localize(" 粉丝", " fans"));
@@ -331,6 +342,7 @@ namespace ESportsClub.Club
                 var bar = teamPanel.transform.Find("BottomBar");
                 detail = Bind(bar, "BtnDetail", "Open Career Team Details", null, OpenSelected);
                 listBack = CreateBack(bar, "Close Career Team List");
+                LegacyPlayerCareerPanelEntrance.Attach(teamPanel);
             }
             teamPanel.SetActive(true);
             teamPanel.transform.SetAsLastSibling();
@@ -355,6 +367,8 @@ namespace ESportsClub.Club
                             SelectCard(index);
                     });
                     card.gameObject.AddComponent<RectMask2D>();
+                    FitIdentity(Read(card.transform, "NickName"));
+                    FitIdentity(Read(card.transform, "Name"));
                     cards.Add(card);
                 }
                 var row = cards[i].transform;
@@ -419,6 +433,7 @@ namespace ESportsClub.Club
 
         internal void Hide()
         {
+            memberHeroes?.Hide();
             if (statusPanel != null)
                 statusPanel.SetActive(false);
             root.SetActive(false);
@@ -428,6 +443,11 @@ namespace ESportsClub.Club
 
         internal void UpdateShortcuts()
         {
+            if (memberHeroes?.IsOpen == true)
+            {
+                memberHeroes.UpdateShortcuts();
+                return;
+            }
             if (!IsOpen)
                 return;
             if (Input.GetKeyDown(KeyCode.LeftArrow))
@@ -440,7 +460,7 @@ namespace ESportsClub.Club
 
         internal void Shortcut(KeyCode key)
         {
-            if (!IsOpen)
+            if (!IsOpen || memberHeroes?.IsOpen == true)
                 return;
             if (ShowingStatus)
             {
@@ -460,6 +480,11 @@ namespace ESportsClub.Club
 
         internal bool TryBack()
         {
+            if (memberHeroes?.IsOpen == true)
+            {
+                memberHeroes.Back();
+                return true;
+            }
             if (!IsOpen)
                 return false;
             Close();
@@ -555,11 +580,25 @@ namespace ESportsClub.Club
             stressLimit.text = $"{limits.StressLimit:0.#}";
         }
 
+        private void OpenMemberHero(int id)
+        {
+            var member = team.members[memberIndex];
+            memberHeroes ??= new LegacyPlayerCareerMemberHeroes(root.transform.parent, nickname.font, () =>
+            {
+                // Management can forget a skill, so returning must rebuild the list and any equipped skill.
+                if (home != null)
+                    team.members[memberIndex].skills = home.TeamMemberSkills(CurrentMemberId);
+                OpenRoster(memberIndex);
+            });
+            var head = string.IsNullOrEmpty(member.portrait) ? null : Resources.Load<Sprite>(member.portrait);
+            root.SetActive(false);
+            memberHeroes.Show(career, id, head != null ? head : Portrait(member), member.skills, home != null && member.id == 0);
+        }
+
         private void FillHeroes(Member player)
         {
             var eligible = LegacyPlayerCareerDraftRules.Original.champions.Select(champion =>
-                    (Hero: champion.id, Skill: player.skills.Where(skill => skill.tag == champion.tag &&
-                        (skill.hero == champion.id || skill.hero == 0 && champion.characters.Contains(skill.character)))
+                    (Hero: champion.id, Skill: player.skills.Where(skill => LegacyPlayerCareer.ResearchSkillFits(skill, champion))
                         .OrderByDescending(skill => skill.level).FirstOrDefault()))
                 .Where(entry => entry.Skill != null).OrderByDescending(entry => entry.Skill.level);
 
@@ -574,11 +613,33 @@ namespace ESportsClub.Club
             {
                 var row = AddRow(heroTemplate, heroRows, spacing);
                 row.name = $"Player Career Coach Scout Hero {hero}";
-                row.GetComponent<Button>().interactable = false;
+                var button = row.GetComponent<Button>();
+                // The battle sheet binds its own combat-only skill hints to these rows.
+                button.interactable = career != null;
+                if (career != null)
+                {
+                    foreach (var graphic in row.GetComponentsInChildren<Graphic>(true))
+                        graphic.raycastTarget = false;
+                    var hit = row.GetComponent<Image>() ?? row.gameObject.AddComponent<Image>();
+                    hit.color = Color.clear;
+                    hit.raycastTarget = true;
+                    button.targetGraphic = hit;
+                    button.onClick.AddListener(() =>
+                    {
+                        LegacyTitleSettingsView.PlayClick();
+                        OpenMemberHero(hero);
+                    });
+                }
                 var champion = LegacyPlayerCareer.Training.heroes.Single(entry => entry.id == hero);
                 // The 2017 prefab leaves the copy inactive and uses a runtime background.
                 var card = row.Find("HeroIcon/Bg").GetComponent<Image>();
-                card.color = new Color(.14f, .17f, .23f, .9f);
+                if (career != null)
+                {
+                    Color tier = LegacyOpeningMobaPickSelector.MasteryColor(skill.level);
+                    card.color = new Color(tier.r, tier.g, tier.b, .9f);
+                }
+                else
+                    card.color = new Color(.14f, .17f, .23f, .9f);
                 FitRow(Read(row, "HeroIcon/Name"), 22, 166, 30, 207, 52);
                 FitRow(Read(row, "Skill/Name"), 19, 159, 59, 5, 9);
                 FitRow(Read(row, "Skill/Level"), 17, 145, 27, 5, -34);
@@ -983,6 +1044,16 @@ namespace ESportsClub.Club
             if (name != null)
                 label.name = name;
             return label;
+        }
+
+        private static void FitIdentity(Text label)
+        {
+            label.supportRichText = false;
+            label.resizeTextMaxSize = label.fontSize;
+            label.resizeTextMinSize = 12;
+            label.resizeTextForBestFit = true;
+            label.horizontalOverflow = HorizontalWrapMode.Wrap;
+            label.lineSpacing = .92f;
         }
 
         private static void FitRow(Text label, int maxSize)

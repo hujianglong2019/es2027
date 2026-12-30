@@ -39,6 +39,13 @@ def main():
                           "m_Sprite: {fileID: 0}", convert(home, "Npc"))
     if count != 1:
         raise ValueError("Missing NPC portrait placeholder")
+    # UICareerHeroPool uses UIDropdownImage, which serialized the standard Dropdown
+    # template, labels and toggles. Retain those links without shipping the old script.
+    member_heroes = source("Champion/UICareerHeroPool")
+    dropdown = "fileID: 11500000, guid: 6b75e6f0b937ab448aa7037d6f221104"
+    if member_heroes.count(dropdown) != 2:
+        raise ValueError("Expected role mastery and sort dropdowns")
+    member_heroes = member_heroes.replace(dropdown, "fileID: 853051423, guid: f5f67c52d1564df4a8936ccd202a3bd8")
     output = {
         "scene_time": convert(home, "Time"),
         "scene_npcs": npcs,
@@ -46,6 +53,7 @@ def main():
         "next_match": convert(home, "Match"),
         "scene_navigation": convert(source("Navigation/UICareerNavigationBar")),
         "setting_panel": convert(source("Navigation/UICareerSettingPanel")),
+        "member_heroes": convert(member_heroes),
         "scene_bottom": convert(source("UICareerBottomBar")),
         # The item holds both the phone and the shop dialogue. The shop uses the subtitle and choice groups.
         "store_dialogue": convert(source("UICareerDialogueCustom"), "UICareerDialogueCustomItem", ("Appointment",)),

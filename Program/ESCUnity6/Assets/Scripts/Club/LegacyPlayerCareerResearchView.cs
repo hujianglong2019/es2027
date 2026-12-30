@@ -792,7 +792,7 @@ namespace ESportsClub.Club
             learned.Layout();
             restore();
             forget.gameObject.SetActive(selectHero == 0);
-            forget.interactable = selected > 0 && career.CanOpenResearch;
+            forget.interactable = selected > 0 && career.CanManageResearchSkills;
             select.gameObject.SetActive(selectHero > 0);
             select.interactable = selected > 0 && !equipped && compatible?.Contains(selected) == true;
         }

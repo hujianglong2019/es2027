@@ -149,6 +149,9 @@ namespace ESportsClub.Club
             JsonUtility.FromJson<ResearchCatalog>(Resources.Load<TextAsset>("PlayerCareer/Research/catalog").text);
 
         internal bool CanOpenResearch => HasPlayer && IsThirdDay(Node.id) && Node.action == "ThirdEveningFree" && !HasPendingLadder;
+        internal bool CanManageResearchSkills => CanOpenResearch ||
+            HasPlayer && CanVisitFreeTime && !HasPendingLadder && !PendingResearch.HasValue;
+
         internal int ResearchCapacity => ResearchCapacityFor(current);
         private static int ResearchCapacityFor(Checkpoint save) => ResearchRules.capacity + (int)NpcRewardTotal(save, 22);
         internal bool HasResearchChanges => HasResearchChangesFor(current);
@@ -277,7 +280,7 @@ namespace ESportsClub.Club
 
         internal bool TryForgetResearchSkill(int index)
         {
-            if (!CanOpenResearch || PendingResearch.HasValue || !ResearchDraftSkills.Any(skill => skill.index == index))
+            if (!CanManageResearchSkills || PendingResearch.HasValue || !ResearchDraftSkills.Any(skill => skill.index == index))
                 return false;
 
             var next = current;
@@ -427,7 +430,7 @@ namespace ESportsClub.Club
                 : attack.tag == champion.tag && ResearchRules.roles.Any(role =>
                     champion.characters.Contains(role.character) && role.types.Contains(attack.type));
 
-        private static bool ResearchSkillFits(LegacyPlayerCareerDraftRules.DraftSkill skill, LegacyPlayerCareerDraftRules.Champion hero) =>
+        internal static bool ResearchSkillFits(LegacyPlayerCareerDraftRules.DraftSkill skill, LegacyPlayerCareerDraftRules.Champion hero) =>
             skill.tag == hero.tag && (skill.hero == 0 ? hero.characters.Contains(skill.character) : skill.hero == hero.id);
     }
 }

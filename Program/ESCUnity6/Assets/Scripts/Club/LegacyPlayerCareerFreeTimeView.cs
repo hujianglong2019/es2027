@@ -106,6 +106,7 @@ namespace ESportsClub.Club
                 "Open Career Next Match", font).transform;
             matchCard.GetComponent<Button>().onClick.AddListener(OpenNextOpponent);
             FitLabels(matchCard);
+            LegacyPlayerCareerPanelEntrance.Attach(matchCard.gameObject, nextMatch: true);
             up = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/FreeTime/map_exit", root,
                 "Back to Free Time Map", font).GetComponent<Button>();
             var back = (RectTransform)up.transform;
@@ -183,7 +184,8 @@ namespace ESportsClub.Club
             if (!career.TryNextFreeTimeMatch(out _, out var opponent))
                 return;
             OpenRosterLayer();
-            scout.Show(opponent);
+            LegacyOpeningModalBackdrop.Show(scoutLayer, .86f);
+            scout.ShowRival(career, opponent);
         }
 
         private void OpenCatalog(bool showRelationships)

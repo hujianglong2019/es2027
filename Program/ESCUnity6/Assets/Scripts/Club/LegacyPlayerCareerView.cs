@@ -1033,7 +1033,7 @@ namespace ESportsClub.Club
         {
             SetPanel(null);
             coachRoster ??= new LegacyPlayerCareerCoachRosterView(root, font, ResumeCoachPreparation);
-            coachRoster.Show(career.UpcomingScoutOpponent);
+            coachRoster.ShowRival(career, career.UpcomingScoutOpponent);
             notice.transform.SetAsLastSibling();
         }
 

@@ -1,0 +1,163 @@
+#if ES2027_STANDALONE_CHECK && UNITY_STANDALONE_WIN && !UNITY_EDITOR
+using System;
+using System.Collections;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace ESportsClub.Club
+{
+    public sealed partial class LegacyOpeningPreview
+    {
+        private IEnumerable InspectCareerRoster(LegacyPlayerCareer career, string path, Action<string> press,
+            Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            string original = File.ReadAllText(path);
+            Text Nick() => GetComponentsInChildren<Text>().Single(t => t.name == "Player Career Coach Scout Nickname");
+            void Complete(Text value, string text)
+            {
+                require(value.text == text && value.cachedTextGenerator.characterCountVisible >= text.Length,
+                    "Show the entire player or team identity in " + value.name);
+            }
+            Button Hero() => GetComponentsInChildren<Button>().First(b =>
+                b.name.StartsWith("Player Career Coach Scout Hero ", StringComparison.Ordinal));
+            press("Back to Free Time Map");
+            yield return null;
+            press("Career Map Site 5");
+            yield return new WaitForSecondsRealtime(.6f);
+            foreach (var step in capture("Next")) yield return step;
+            var card = button("Open Career Next Match");
+            require(card != null && card.GetComponent<CanvasGroup>().alpha == 1 &&
+                ((RectTransform)card.transform).anchoredPosition == Vector2.zero, "Show the complete fixture card.");
+            press("Open Career Next Match");
+            yield return new WaitForSecondsRealtime(.6f);
+            foreach (var step in capture("Opponent")) yield return step;
+            string first = Nick().text;
+            require(button("Open Career Member Bag") == null, "Never offer food to an opponent.");
+            press("Next Player Career Coach Scout Member");
+            foreach (var step in capture("NextOpponent")) yield return step;
+            require(first != Nick().text, "Show a different opponent.");
+            press("Open Player Career Coach Scout Talents");
+            foreach (var step in capture("Talent")) yield return step;
+            press("Open Player Career Coach Scout Heroes");
+            foreach (var step in capture("Heroes")) yield return step;
+            press("Previous Player Career Coach Scout Member");
+            yield return null;
+            require(first == Nick().text, "Restore the first opponent.");
+            press(Hero().name);
+            yield return new WaitForSecondsRealtime(.6f);
+            foreach (var step in capture("AwayPool")) yield return step;
+            require(button("Manage Career Member Skills") == null &&
+                button("Inspect Career Member Hero") != null, "Rival skills are view-only.");
+            var activePool = GetComponentsInChildren<Transform>().Single(t => t.name == "Career Member Hero Pool");
+            var activeSkill = activePool.GetComponentsInChildren<LegacyCareerHeroPointer>()
+                .First(t => t.name.StartsWith("Career Member Skill ", StringComparison.Ordinal));
+            var pointer = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
+            activeSkill.OnPointerEnter(pointer);
+            foreach (var step in capture("SkillHint")) yield return step;
+            var hint = activePool.Find("Career Member Skill Tooltip");
+            require(hint != null && hint.gameObject.activeInHierarchy &&
+                hint.Find("ContentDesc/Desc").GetComponent<Text>().cachedTextGenerator.characterCountVisible > 0,
+                "Hovering a learned skill shows its description.");
+            activeSkill.OnPointerExit(pointer);
+            require(!hint.gameObject.activeSelf, "Clear the hover detail when leaving the skill.");
+            press("Inspect Career Member Hero");
+            foreach (var step in capture("Inspect")) yield return step;
+            press("Next Career Catalog Hero");
+            foreach (var step in capture("NextHero")) yield return step;
+            press("Back from Career Hero Catalog");
+            yield return new WaitForSecondsRealtime(.6f);
+            IEnumerable Pick(string name, int value)
+            {
+                var menu = activePool.Find("Pool/" + name).GetComponent<Dropdown>();
+                ClickStandalone(menu);
+                yield return null;
+                foreach (var step in capture(name + value)) yield return step;
+                ClickStandalone(menu.GetComponentsInChildren<Toggle>()[value]);
+                for (int i = 0; i < 60 && menu.transform.Find("Dropdown List") != null; i++) yield return null;
+                require(menu.value == value, "Change the visible " + name + " option.");
+            }
+            foreach (var step in Pick("Sort", 1)) yield return step;
+            foreach (var step in Pick("Filter", 1)) yield return step;
+            require(button("Choose Career Member Hero -1") != null, "Always retain common roles when filtering by mastery.");
+            foreach (var step in Pick("Filter", 0)) yield return step;
+            press("Filter Career Member Role 1");
+            foreach (var step in capture("Fighters")) yield return step;
+            require(button("Choose Career Member Hero -1") != null && button("Choose Career Member Hero -2") == null,
+                "Keep only the selected common role when filtering.");
+            press("Choose Career Member Hero -1");
+            foreach (var step in capture("Common")) yield return step;
+            require(button("Inspect Career Member Hero") == null, "A common role has no single-hero detail.");
+            press("Close Career Member Heroes");
+            yield return null;
+            require(Nick().text == first, "Back to the same opponent.");
+            press("Close Player Career Coach Scout");
+            yield return null;
+            press("Open Career Menu");
+            yield return new WaitForSecondsRealtime(.6f);
+            foreach (var step in capture("Status")) yield return step;
+            press("Open Career Status Details");
+            foreach (var step in capture("Self")) yield return step;
+            var nickname = Nick();
+            Complete(nickname, career.PlayerNickname);
+            Complete(nickname.transform.parent.Find("Name").GetComponent<Text>(), career.PlayerName);
+            Complete(nickname.transform.parent.Find("Player Career Coach Scout Club").GetComponent<Text>(), career.TeamName);
+            press("Open Career Member Bag");
+            foreach (var step in capture("Bag")) yield return step;
+            press("Close Career Goods");
+            yield return null;
+            press(Hero().name);
+            yield return new WaitForSecondsRealtime(.6f);
+            foreach (var step in capture("HomePool")) yield return step;
+            press("Manage Career Member Skills");
+            foreach (var step in capture("Manage")) yield return step;
+            int index = career.ResearchDraftSkills.First().index;
+            press("Select Player Career Learned Skill " + index);
+            yield return null;
+            press("Forget Selected Player Career Skill");
+            foreach (var step in capture("Question")) yield return step;
+            press("Cancel Forget Player Career Skill");
+            yield return null;
+            require(File.ReadAllText(path) == original, "Browsing and declining must not change the save.");
+            press("Forget Selected Player Career Skill");
+            yield return null;
+            press("Confirm Forget Player Career Skill");
+            foreach (var step in capture("Forgotten")) yield return step;
+            var slot = LegacyPlayerCareerStore.Discover(Application.persistentDataPath)
+                .Single(item => item.Store.FileName == Path.GetFileName(path));
+            var loaded = new LegacyPlayerCareer(slot.Store, slot.Store.Load());
+            require(loaded.ResearchDraftSkills.All(skill => skill.index != index) && loaded.IsNoonFreeTime &&
+                loaded.Money == career.Money && loaded.Date == career.Date, "Reload the changed skill set without advancing time.");
+            string changed = File.ReadAllText(path);
+            press("Close Player Career Skill Manage");
+            yield return new WaitForSecondsRealtime(.6f);
+            foreach (var step in capture("Updated")) yield return step;
+            press("Close Career Member Heroes");
+            yield return null;
+            press("Close Player Career Coach Scout");
+            yield return new WaitForSecondsRealtime(.6f);
+            press("Open Career Home Team");
+            yield return new WaitForSecondsRealtime(.6f);
+            foreach (var step in capture("Team")) yield return step;
+            int teammate = career.TeamMembers().First(id => id > 0);
+            press("Career Team Card " + teammate);
+            foreach (var step in capture("Member")) yield return step;
+            require(button("Open Career Member Bag") != null, "Use food on a teammate.");
+            press(Hero().name);
+            yield return new WaitForSecondsRealtime(.6f);
+            foreach (var step in capture("TeamPool")) yield return step;
+            require(button("Manage Career Member Skills") == null, "Do not forget a teammate's skill.");
+            press("Close Career Member Heroes");
+            yield return null;
+            press("Close Player Career Coach Scout");
+            yield return new WaitForSecondsRealtime(.6f);
+            press("Close Career Team List");
+            yield return new WaitForSecondsRealtime(.6f);
+            foreach (var step in capture("Restored")) yield return step;
+            require(button("Use Original Player Career Computer") != null && changed == File.ReadAllText(path),
+                "Return to the dorm without another save.");
+        }
+    }
+}
+#endif

@@ -33,6 +33,16 @@ namespace ESportsClub.Club
                 require(hits.Count > 0 && ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, pointer,
                     ExecuteEvents.scrollHandler) == timeline.gameObject, "The phone must receive wheel input through the visible row.");
             }
+            void RequireOldest()
+            {
+                var viewport = timeline.viewport;
+                var last = (RectTransform)timeline.content.GetChild(LegacyPlayerCareer.CareerSocialHistoryLimit - 1);
+                var lower = viewport.InverseTransformPoint(last.TransformPoint(last.rect.min));
+                var upper = viewport.InverseTransformPoint(last.TransformPoint(last.rect.max));
+                require(last.gameObject.activeInHierarchy && Mathf.Abs(timeline.verticalNormalizedPosition) < .02f &&
+                    lower.y >= viewport.rect.yMin - 1 && upper.y <= viewport.rect.yMax + 1 && upper.y > lower.y,
+                    "The oldest post must be fully inside the phone after a fast wheel scroll.");
+            }
             string before = File.ReadAllText(path);
             int funds = career.Money, knowledge = career.OutingTrait(1);
             LegacyPlayerCareer Reopen()
@@ -109,10 +119,7 @@ namespace ESportsClub.Club
                 }
                 ScrollToOldest();
                 foreach (var step in capture("Oldest")) yield return step;
-                var last = (RectTransform)scroll.content.GetChild(notices.Length - 1);
-                var edge = scroll.viewport.InverseTransformPoint(last.TransformPoint(last.rect.min));
-                require(edge.y >= scroll.viewport.rect.yMin - 1 && scroll.verticalNormalizedPosition < .02f,
-                    "Scroll to the end of the phone's ten-entry history.");
+                RequireOldest();
                 playerCareer.ExitPracticeMatch();
                 yield return null;
                 require(button("Career Map Site 14") != null && button("Close Player Career Social") == null,
@@ -226,7 +233,8 @@ namespace ESportsClub.Club
                         button("Close Player Career Social") == null, "A story post starts at the top with no standalone back button.");
                     ScrollToOldest();
                     foreach (var step in capture("PostHistory")) yield return step;
-                    require(timeline.verticalNormalizedPosition < .02f && pending == File.ReadAllText(path),
+                    RequireOldest();
+                    require(pending == File.ReadAllText(path),
                         "Reading history must not advance the story or repeat the reward.");
                     for (int step = 0; step < 12 && career.InOuting; step++)
                     {
@@ -569,7 +577,7 @@ namespace ESportsClub.Club
             bool bar = phase == "BarVisit";
             bool dorm = phase is "DormNap" or "DormPC" or "DormForum";
             bool shopping = phase is "Restaurant" or "BookVisit" or "SocialFeed" or "FoodUse" or "FoodReturn";
-            bool noon = shopping || phase is "FoodPressure" or "PlanStore" || dorm || mentor || incoming || vote || phase is "FreeNoon" or "QuizStart";
+            bool noon = shopping || phase is "FoodPressure" or "PlanStore" || dorm || mentor || incoming || vote || phase is "CareerRoster" or "FreeNoon" or "QuizStart";
             bool quizStart = phase == "QuizStart", quizResume = phase == "QuizResume";
             string save;
             if (quizResume || phase is "FoodReturn" or "LadderResume")
@@ -579,10 +587,18 @@ namespace ESportsClub.Club
             }
             else
             {
-                string source = Path.Combine(Application.dataPath, "..", "Samples", (phase == "CareerSettings" ? "FreeNoon" : phase) + ".json");
+                string source = Path.Combine(Application.dataPath, "..", "Samples", (phase is "CareerSettings" or "CareerRoster" ? "FreeNoon" : phase) + ".json");
                 save = Path.Combine(Application.persistentDataPath, "legacy-player-career." + Guid.NewGuid().ToString("N") + ".json");
                 File.Copy(source, save);
                 File.SetLastWriteTimeUtc(save, DateTime.UtcNow);
+            }
+            if (phase == "CareerRoster")
+            {
+                var input = JsonUtility.FromJson<LegacyPlayerCareer.Checkpoint>(File.ReadAllText(save));
+                input.name = LegacyTitleGameSettings.Localize("峡谷北风战队训练选手", "Training Team Member");
+                input.nickname = LegacyTitleGameSettings.Localize("峡谷北风战队第十三号训练队长", "NorthWindTrainingCaptain");
+                input.team = LegacyTitleGameSettings.Localize("北风职业电子竞技俱乐部", "North Wind Esports Club");
+                File.WriteAllText(save, JsonUtility.ToJson(input));
             }
             if (phase == "FoodPressure")
             {
@@ -766,6 +782,11 @@ namespace ESportsClub.Club
                 foreach (var step in WaitForScreen(file)) yield return step;
             }
 
+            if (phase == "CareerRoster")
+            {
+                foreach (var step in InspectCareerRoster(career, save, press, button, Capture, require)) yield return step;
+                yield break;
+            }
             if (phase is "PlanStore" or "PlanFans")
             {
                 foreach (var step in InspectPlanStore(career, save, press, button, Capture, require))
