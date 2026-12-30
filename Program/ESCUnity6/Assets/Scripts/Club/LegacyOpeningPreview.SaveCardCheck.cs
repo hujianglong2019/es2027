@@ -41,12 +41,24 @@ namespace ESportsClub.Club
             }
             require(events.currentSelectedGameObject == null || events.currentSelectedGameObject.transform.IsChildOf(panel),
                 "The previous screen must release keyboard focus.");
-            foreach (var frame in capture("Loading")) yield return frame;
+            // The final frame can be displayed while WaitForScreen is still writing
+            // the earlier progress image. Observe the rendered canvas throughout.
             bool full = false;
-            while (loadingProfile && Time.realtimeSinceStartup < deadline)
+            void ObserveProgress()
             {
-                if (percent != null && percent.text == "100%") full = true;
-                yield return null;
+                if (percent != null && percent.isActiveAndEnabled && percent.text == "100%")
+                    full = true;
+            }
+            Canvas.willRenderCanvases += ObserveProgress;
+            try
+            {
+                foreach (var frame in capture("Loading")) yield return frame;
+                while (loadingProfile && Time.realtimeSinceStartup < deadline)
+                    yield return null;
+            }
+            finally
+            {
+                Canvas.willRenderCanvases -= ObserveProgress;
             }
             require(!loadingProfile && full && (panel == null || !panel.gameObject.activeInHierarchy),
                 "Loading must reach 100% before handing control back.");
@@ -253,10 +265,18 @@ namespace ESportsClub.Club
 
             HandleEscape();
             yield return null;
-            require(!home.PauseOpen, "Escape should resume from the pause menu.");
+            RawImage PauseBackground() => home.GetComponentsInChildren<RawImage>()
+                .SingleOrDefault(image => image.name == "Modal Background");
+            require(!home.PauseOpen && PauseBackground() == null,
+                "Escape should resume from pause without a sheet still blocking the club.");
+            foreach (var step in Capture("KeyboardResume")) yield return step;
             HandleEscape();
             foreach (var step in Capture("KeyboardPause")) yield return step;
-            require(home.PauseOpen, "Escape should open the original pause menu.");
+            var backdrop = PauseBackground();
+            var pauseMenu = home.transform.Find("Original Club Pause");
+            require(home.PauseOpen && backdrop != null && backdrop.texture != null && backdrop.raycastTarget &&
+                backdrop.transform.GetSiblingIndex() + 1 == pauseMenu.GetSiblingIndex(),
+                "Reopening pause must blur and block the HUD behind the buttons.");
             press("GameSetting");
             yield return null;
             var welcome = settings.GetComponentsInChildren<Toggle>()

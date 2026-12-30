@@ -70,6 +70,7 @@ namespace ESportsClub.Club
                     refreshPauseCaptions?.Invoke();
                     clubPause.SetActive(true);
                     clubPause.transform.SetAsLastSibling();
+                    LegacyOpeningModalBackdrop.Show(clubPause.transform, .92f);
                     return;
                 }
                 clubPause = Instantiate(Resources.Load<GameObject>("UI/Club/club_pause"), transform, false);
@@ -96,6 +97,8 @@ namespace ESportsClub.Club
                 exit.name = "Return to Career Menu";
                 exit.onClick.AddListener(leave.Invoke);
                 Original("Exit").onClick.AddListener(Application.Quit);
+                // The original UI stack blurred the entire club, including the HUD.
+                LegacyOpeningModalBackdrop.Show(clubPause.transform, .92f);
             });
         }
     }
