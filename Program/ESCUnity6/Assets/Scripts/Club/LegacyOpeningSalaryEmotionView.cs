@@ -12,7 +12,7 @@ namespace ESportsClub.Club
             private readonly RectTransform row;
             private readonly Text status, caption, remaining;
             private readonly Image tint;
-            private readonly Button discuss;
+            private readonly Button discuss, choose;
 
             internal EventRow(RectTransform template, string name, UnityEngine.Events.UnityAction open)
             {
@@ -29,23 +29,34 @@ namespace ESportsClub.Club
                     text.resizeTextForBestFit = true;
                 }
                 discuss = LegacyOpeningCareerMenu.Bind(body, "Button", name, open);
+                // The original speech bubble is small. The whole item opens the same event,
+                // including its status and countdown, without rebinding by sibling index.
+                choose = row.gameObject.AddComponent<Button>();
+                choose.targetGraphic = row.GetComponent<Image>();
+                choose.transition = Selectable.Transition.None;
+                choose.onClick.AddListener(() =>
+                {
+                    if (discuss.isActiveAndEnabled && discuss.IsInteractable())
+                        discuss.onClick.Invoke();
+                });
             }
 
             internal void Show(string message, bool angry, bool waiting, int days, bool canDiscuss)
             {
-                row.gameObject.SetActive(!string.IsNullOrEmpty(message));
-                if (!row.gameObject.activeSelf)
+                bool visible = !string.IsNullOrEmpty(message);
+                choose.interactable = discuss.interactable = visible && canDiscuss;
+                row.gameObject.SetActive(visible);
+                if (!visible)
                     return;
-                status.text = Status(angry, waiting);
+                status.text = LegacyOpeningTeamRelations.ConcernStatus(angry, waiting);
                 tint.color = angry ? new Color32(143, 45, 46, 255) : waiting ? new Color32(155, 115, 46, 255) :
                     new Color32(155, 78, 46, 255);
                 caption.text = message;
                 remaining.text = angry ? Localize("∞ 天", "∞ days") : Localize(days + " 天", days == 1 ? "1 day" : days + " days");
-                discuss.interactable = canDiscuss;
             }
         }
 
-        private readonly RectTransform root, items, foldArrow;
+        private readonly RectTransform root, items, foldArrow, lineupRow;
         private readonly Text headerStatus;
         private readonly Image headerIcon;
         private readonly EventRow salary, lineup;
@@ -61,10 +72,10 @@ namespace ESportsClub.Club
             items = (RectTransform)root.Find("Items");
             // UITeamRelation.ResetEmotion clones the original item before binding each event.
             var row = (RectTransform)items.Find("EmotionItem");
-            var other = UnityEngine.Object.Instantiate(row, items, false);
-            other.name = "Lineup Emotion Item";
+            lineupRow = UnityEngine.Object.Instantiate(row, items, false);
+            lineupRow.name = "Lineup Emotion Item";
             salary = new EventRow(row, "Discuss Player Salary Again", () => openSalary?.Invoke(current));
-            lineup = new EventRow(other, "Discuss Player Lineup Again", () => openLineup?.Invoke(current));
+            lineup = new EventRow(lineupRow, "Discuss Player Lineup Again", () => openLineup?.Invoke(current));
             var title = root.Find("Button/Title");
             headerStatus = title.Find("Text").GetComponent<Text>();
             headerIcon = title.Find("Image").GetComponent<Image>();
@@ -74,9 +85,6 @@ namespace ESportsClub.Club
                 refresh();
             });
         }
-
-        private static string Status(bool angry, bool waiting) => angry ? Localize("愤怒", "Angry") :
-            waiting ? Localize("观望", "Reconsidering") : Localize("不满", "Unhappy");
 
         internal float Show(LegacyOpeningTeamRelations model, int member)
         {
@@ -94,12 +102,20 @@ namespace ESportsClub.Club
             // UITeamRelation shows the overall mood in the header, the state of each event below.
             // The prefab's placeholder is face_10 (angry), even when the player is calm.
             var state = model.GetPlayerCardEmotion(member);
-            headerStatus.text = state.Angry || state.Discontent ? Status(state.Angry, false) :
+            headerStatus.text = state.Angry || state.Discontent ? LegacyOpeningTeamRelations.ConcernStatus(state.Angry, false) :
                 LegacyOpeningTeamRelations.MoodName(state.Mood);
             headerIcon.sprite = LegacyOpeningPlayerCardArt.EmotionIcon(state.Mood, state.Discontent, state.Angry);
-            string message = pay.Waiting && !pay.Angry
-                ? Localize("团建调解有机会降低薪资要求或消除不满。", "Mediation may lower the salary demand or resolve the concern.")
-                : Localize("我的工资有点太少了", "My salary is too low");
+            int index = model.LineupPrecedesSalary(member) ? 0 : 1;
+            if (lineupRow.GetSiblingIndex() != index)
+                lineupRow.SetSiblingIndex(index);
+            string message = Localize("我的工资有点太少了", "My salary is too low");
+            if (pay.Waiting && !pay.Angry)
+            {
+                string topic = model.MediationTopic(member);
+                message = squad.Waiting
+                    ? Localize($"薪资仍可再谈。当前优先调解{topic}。", $"Pay talks can resume. Mediation priority · {topic}")
+                    : Localize("团建调解有机会降低薪资要求或消除不满。", "Mediation may lower the salary demand or resolve the concern.");
+            }
             salary.Show(pay.Active ? message : null, pay.Angry, pay.Waiting, pay.Days, !pay.Angry);
             lineup.Show(squad.Caption, squad.Angry, squad.Waiting, squad.Days, model.LineupDialogueFor(member).HasValue);
             return Resize();

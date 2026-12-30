@@ -283,6 +283,7 @@ namespace ESportsClub.Club
         private readonly Text captionCount;
         private readonly Action changed;
         private Action returnToRenewal;
+        private bool fromRelations;
         private readonly List<Button> listRows = new();
         private readonly List<RectTransform> lines = new();
         private LegacyOpeningLeague league;
@@ -456,7 +457,7 @@ namespace ESportsClub.Club
             if (IsOpen || state.TeamRelations.SalaryDialogueFor(memberId) is not { } dialogue)
                 return;
             league = state;
-            Open(dialogue);
+            Open(dialogue, relations: true);
         }
 
         internal void OpenLineup(LegacyOpeningLeague state, int memberId)
@@ -464,7 +465,7 @@ namespace ESportsClub.Club
             if (IsOpen || state.TeamRelations.LineupDialogueFor(memberId) is not { } dialogue)
                 return;
             league = state;
-            Open(dialogue);
+            Open(dialogue, relations: true);
         }
 
         internal void OpenRenewalConcern(LegacyOpeningLeague state, int memberId, Action resume)
@@ -479,8 +480,9 @@ namespace ESportsClub.Club
             Open(dialogue);
         }
 
-        private void Open(Dialogue dialogue)
+        private void Open(Dialogue dialogue, bool relations = false)
         {
+            fromRelations = relations;
             current = dialogue;
             hoveredButton = hoveredList = false;
             listing.gameObject.SetActive(false);
@@ -550,7 +552,16 @@ namespace ESportsClub.Club
                     _ => league.TeamRelations.TryAnswerAppearance(current, answer == 0)
                 };
                 if (applied)
+                {
+                    if (fromRelations)
+                    {
+                        var (lineup, pay) = league.TeamRelations.ConcernSummaries(current.Member.Id);
+                        string other = current.Kind == Concern.Salary ? lineup : pay;
+                        if (other.Length != 0)
+                            text += Localize("\n另一项诉求 · ", "\nStill open · ") + other;
+                    }
                     changed();
+                }
                 else
                     text = Localize("选手情况已变，本次答复未生效。", "The player's situation changed. Your reply was not applied.");
             }
@@ -567,7 +578,8 @@ namespace ESportsClub.Club
             if (!IsOpen || !club.gameObject.activeInHierarchy || club.Find("communicate").gameObject.activeSelf)
                 return;
             done.gameObject.SetActive(false);
-            done.GetComponentInChildren<Text>(true).text = Localize("确定", "OK");
+            done.GetComponentInChildren<Text>(true).text = fromRelations
+                ? Localize("返回队内关系", "Back to relationships") : Localize("确定", "OK");
             foreach (var choice in club.GetComponentsInChildren<Button>(true))
                 choice.gameObject.SetActive(false);
             var bubble = club.Find("communicate");

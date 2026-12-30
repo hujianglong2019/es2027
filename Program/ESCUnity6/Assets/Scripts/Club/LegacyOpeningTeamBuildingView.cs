@@ -255,10 +255,17 @@ namespace ESportsClub.Club
                 summary.text = string.Empty;
                 return;
             }
+            if (activity.Type == ActivityType.Emotion && selected.Count > 1)
+            {
+                string guest = Name(roster.First(member => member.Id == selected[1]));
+                string topic = model.MediationTopic(selected[1]);
+                summary.text = Localize($"{guest} · 当前调解{topic}。团建结束时，只处理最早提出且仍在观望的那一项。",
+                    $"{guest} · {topic}. When the activity ends, mediation covers only the oldest concern still under review.");
+                return;
+            }
             string names = string.Join(Localize("、", ", "), selected.Select(id => Name(roster.First(member => member.Id == id))));
             summary.text = activity.Type switch
             {
-                ActivityType.Emotion when selected.Count > 1 => Localize($"改善{Name(roster.First(member => member.Id == selected[1]))}的情绪", $"Improve the mood of {Name(roster.First(member => member.Id == selected[1]))}"),
                 ActivityType.Morale => Localize($"提升{names}的士气", $"Boost morale for {names}"),
                 ActivityType.Normal when selected.Count > 1 => Localize($"改善{names}之间的关系。", $"Improve relationships among {names}."),
                 _ => string.Empty
@@ -336,6 +343,8 @@ namespace ESportsClub.Club
 
         private void Start()
         {
+            if (!confirm.isActiveAndEnabled || !confirm.IsInteractable())
+                return;
             if (activity != null && model.TryStart(activity.Id, selected, day))
                 started();
             else

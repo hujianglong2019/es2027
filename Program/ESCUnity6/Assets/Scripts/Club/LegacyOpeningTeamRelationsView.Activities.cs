@@ -52,6 +52,8 @@ namespace ESportsClub.Club
                 var description = Copy(row, "Text");
                 description.name = $"Active Team Activity {i}";
                 description.alignment = TextAnchor.MiddleCenter;
+                description.resizeTextForBestFit = true;
+                description.resizeTextMinSize = 12;
                 description.resizeTextMaxSize = 16;
                 Place(description.transform, 8, 29, 306, 77);
                 activeRows[i] = description;
@@ -137,6 +139,8 @@ namespace ESportsClub.Club
                 string group = guests.Length > 0 ? Localize("  ·  参与者 ", "  ·  Guests: ") + guests : "";
                 row.text = $"{ActivityName(activity)}  ·  {FormatShortDate(plan.Started)}–{FormatShortDate(plan.EndsOn)}  ·  {Remaining(plan)}\n" +
                     Localize($"组织者 {organizer}", $"Organizer: {organizer}") + group;
+                if (activity.Type == LegacyOpeningCoachOptions.ActivityType.Emotion && plan.MemberIds.Count > 1)
+                    row.text += Localize("\n当前调解 · ", "\nCurrent focus · ") + model.MediationTopic(plan.MemberIds[1]);
             }
         }
 

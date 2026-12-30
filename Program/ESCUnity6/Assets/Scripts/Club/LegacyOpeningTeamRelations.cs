@@ -290,29 +290,42 @@ namespace ESportsClub.Club
             (players.TryGetValue(memberId, out var player) && player.concern != Concern.None) ||
             (salaryConcerns.TryGetValue(memberId, out var salary) && salary.Active);
 
+        private static string ConcernName(PlayerState player) => player.concern switch
+        {
+            Concern.Appearance => Localize("出场机会", "Playing time"),
+            Concern.Teammate when player.teammate.promise == 2 => Localize("杯赛夺冠承诺", "Cup title promise"),
+            Concern.Teammate => Localize("阵容要求", "Squad requirement"),
+            _ => Localize("薪资", "Salary")
+        };
+
+        internal string MediationTopic(int memberId)
+        {
+            if (FirstWaitingSalary(memberId) != null)
+                return Localize("薪资", "Salary");
+            return players.TryGetValue(memberId, out var player) && LegacyWaiting(player)
+                ? ConcernName(player) : Localize("暂无观望中的诉求", "No pending mediation");
+        }
+
+        internal static string ConcernStatus(bool angry, bool waiting) => angry ? Localize("愤怒", "Angry") :
+            waiting ? Localize("观望", "Reconsidering") : Localize("不满", "Unhappy");
+
         // EMTeamMember.HaveDiscontentEmotion counts every active event, including wait-and-see.
         // A match mood or a notification that a concern was resolved is not an active event.
+        internal (string Lineup, string Salary) ConcernSummaries(int memberId)
+        {
+            string lineup = players.TryGetValue(memberId, out var player) && player.concern != Concern.None
+                ? ConcernName(player) + " · " + ConcernStatus(player.angry, LegacyWaiting(player)) : "";
+            var salary = SalaryConcernOn(memberId);
+            string pay = salary.Active ? Localize("薪资", "Salary") + " · " + ConcernStatus(salary.Angry, salary.Waiting) : "";
+            return (lineup, pay);
+        }
+
         internal string RenewalConcernSummary(int memberId)
         {
-            string Status(bool angry, bool waiting) => angry ? Localize("愤怒", "Angry") :
-                waiting ? Localize("观望", "Reconsidering") : Localize("不满", "Unhappy");
-
-            var causes = new List<string>(2);
-            if (players.TryGetValue(memberId, out var player) && player.concern != Concern.None)
-            {
-                string cause = player.concern switch
-                {
-                    Concern.Appearance => Localize("出场机会", "Playing time"),
-                    Concern.Teammate when player.teammate.promise == 2 => Localize("杯赛夺冠承诺", "Cup title promise"),
-                    Concern.Teammate => Localize("阵容要求", "Squad requirement"),
-                    _ => Localize("薪资", "Salary")
-                };
-                causes.Add(cause + " · " + Status(player.angry, LegacyWaiting(player)));
-            }
-            var salary = SalaryConcernOn(memberId);
-            if (salary.Active)
-                causes.Add(Localize("薪资", "Salary") + " · " + Status(salary.Angry, salary.Waiting));
-            return string.Join(" / ", causes);
+            var (lineup, pay) = ConcernSummaries(memberId);
+            if (lineup.Length == 0 || pay.Length == 0)
+                return lineup + pay;
+            return LineupPrecedesSalary(memberId) ? lineup + " / " + pay : pay + " / " + lineup;
         }
 
         internal AppearanceDialogue? RenewalDialogueFor(int memberId) =>
