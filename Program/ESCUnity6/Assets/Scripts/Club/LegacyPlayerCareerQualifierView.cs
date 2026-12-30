@@ -15,7 +15,8 @@ namespace ESportsClub.Club
         private readonly Image portrait;
         private readonly Text name, text;
         private readonly GameObject namePanel, arrow, optionPanel, subtitlesPanel, stressReceipt;
-        private readonly CanvasGroup blackout;
+        private readonly CanvasGroup blackout, choiceFade;
+        private readonly LegacyPlayerCareerDialogueReveal reveal;
         private LegacyPlayerCareer lastCareer;
         private float blackoutTarget, stressTime;
         private readonly Button advance;
@@ -43,6 +44,7 @@ namespace ESportsClub.Club
             namePanel = subtitles.Find("NameBG").gameObject;
             name = namePanel.transform.Find("Name").GetComponent<Text>();
             text = subtitles.Find("Speech").GetComponent<Text>();
+            reveal = text.gameObject.AddComponent<LegacyPlayerCareerDialogueReveal>();
             text.name = "Player Career Qualifier Line";
             text.supportRichText = false;
             text.verticalOverflow = VerticalWrapMode.Overflow;
@@ -51,6 +53,7 @@ namespace ESportsClub.Club
 
             options = (RectTransform)dialogue.Find("DialogueOptionsGroup/Options");
             optionPanel = options.parent.gameObject;
+            choiceFade = optionPanel.GetComponent<CanvasGroup>() ?? optionPanel.AddComponent<CanvasGroup>();
             var template = options.Find("Option");
             // Clone before attaching listeners so the copies do not inherit the template's triggers.
             for (int index = 1; index < choices.Length; index++)
@@ -80,7 +83,11 @@ namespace ESportsClub.Club
             hit.canvasRenderer.cullTransparentMesh = false;
             advance = input.gameObject.AddComponent<Button>();
             advance.targetGraphic = hit;
-            advance.onClick.AddListener(() => move(0));
+            advance.onClick.AddListener(() =>
+            {
+                if (!reveal.Complete())
+                    move(0);
+            });
             Hide();
         }
 
@@ -92,6 +99,8 @@ namespace ESportsClub.Club
         internal void Show(LegacyPlayerCareer career, bool canResume = false)
         {
             stressTime = 0f;
+            reveal.Complete();
+            choiceFade.alpha = 1;
             var node = career.Node;
             if (trainingRoom != null)
                 trainingRoom.gameObject.SetActive(false);
@@ -252,6 +261,11 @@ namespace ESportsClub.Club
             advance.gameObject.SetActive(!map && !choosing && node.action is not ("OpenUICreatePlayer" or "OpenUICreateTeam"));
             optionPanel.SetActive(choosing);
             LayoutChoices(career, canResume);
+            // Choice prompts retain the previous speech. Do not replay its sound or restart the line.
+            if (choosing)
+                choiceFade.alpha = 0;
+            else if (advance.gameObject.activeSelf && subtitlesPanel.activeSelf)
+                reveal.Begin(text);
         }
 
         private void ShowLine(LegacyPlayerCareer career, string copy, bool allowAuthoredColors = false)
@@ -314,6 +328,9 @@ namespace ESportsClub.Club
         {
             if (!root.gameObject.activeInHierarchy)
                 return;
+            reveal.Tick(delta);
+            if (choiceFade.alpha < 1)
+                choiceFade.alpha = Mathf.Min(1, choiceFade.alpha + 2 * delta);
             blackout.alpha = Mathf.MoveTowards(blackout.alpha, blackoutTarget, 2 * delta);
             if (stressTime > 0f && (stressTime -= delta) <= 0f)
                 stressReceipt.SetActive(false);

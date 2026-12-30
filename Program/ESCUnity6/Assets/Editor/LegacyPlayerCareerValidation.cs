@@ -549,9 +549,16 @@ namespace ESportsClub.Editor
                 {
                     var control = Control<Button>(name);
                     Require(control.IsInteractable(), $"Player career action {name} must be available.");
+                    if (name == "Advance Player Career Story" && host.GetComponentInChildren<LegacyPlayerCareerDialogueReveal>()?.Printing == true)
+                        control.onClick.Invoke();
                     control.onClick.Invoke();
                 }
-                void PointerClick(string name) => Pointer<Button>(name);
+                void PointerClick(string name)
+                {
+                    if (name == "Advance Player Career Story" && host.GetComponentInChildren<LegacyPlayerCareerDialogueReveal>()?.Printing == true)
+                        Pointer<Button>(name);
+                    Pointer<Button>(name);
+                }
                 void Pointer<T>(string name) where T : Selectable
                 {
                     Canvas.ForceUpdateCanvases();
@@ -2146,7 +2153,12 @@ namespace ESportsClub.Editor
                     yield return null;
                     PointerClick(retreat);
                     Require(gank.Outcome is { AttackerEscaped: true, WinnerSide: 1 } &&
-                        Control<Text>("Player Career Chess Action").text == "Blue retreated" &&
+                        !battleResult.gameObject.activeInHierarchy && File.ReadAllText(playerFile) == readyCheckpoint,
+                        "Retreat resolves immediately, but the result must wait for the pieces to withdraw.");
+                    InvokeRegionalCup(chessView, "Tick", 1.6f);
+                    Require(gank.Outcome is { AttackerEscaped: true, WinnerSide: 1 } &&
+                        battleResult.gameObject.activeInHierarchy &&
+                    battleResult.Find("Top/Text").GetComponent<Text>().text.Contains("Blue retreated") &&
                         !battleResult.Find("Warning").gameObject.activeSelf &&
                         Control<Button>("Player Career Chess Result 0").transform.Find("Content/Escape").gameObject.activeInHierarchy &&
                         !Control<Button>("Player Career Chess Result 1").transform.Find("Content/Escape").gameObject.activeInHierarchy &&

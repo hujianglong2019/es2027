@@ -47,16 +47,16 @@ namespace ESportsClub.Editor
                 int paid = Cash(), gained = Xp();
                 Require(Stage() == "morning3:review:2" && (DateTime)ReadRegionalCup(Active(), "Date") == new DateTime(2017, 4, 9),
                     "The released coach summary must precede the next day.");
-                Button("Advance Player Career Story").onClick.Invoke();
+                Click("Advance Player Career Story");
                 InvokeRegionalCup(view, "Show");
                 Button("Continue Player Career").onClick.Invoke();
                 Require(Stage() == "morning3:review:4" && Cash() == paid && Xp() == gained,
                     "Resuming the coach's dismissal cannot repeat match rewards.");
-                Button("Advance Player Career Story").onClick.Invoke();
+                Click("Advance Player Career Story");
                 InvokeRegionalCup(view, "AdvancePracticeMatch", 10f);
                 Require(Stage() == "morning3:coach:2" && (DateTime)ReadRegionalCup(Active(), "Date") == new DateTime(2017, 4, 10),
                     "The first morning briefing must follow the calendar.");
-                for (int i = 0; i < 5; i++) Button("Advance Player Career Story").onClick.Invoke();
+                for (int i = 0; i < 5; i++) Click("Advance Player Career Story");
                 Require(Stage() == "morning3:plan" && Cash() == paid && Xp() == gained &&
                     (int)ReadRegionalCup(Active(), "Stamina") == 90, "Reach the first real training plan with full stamina.");
                 Debug.Log("Released April 9 friendly and April 10 briefing passed.");
@@ -582,7 +582,13 @@ namespace ESportsClub.Editor
                     ExecuteEvents.Execute(control.gameObject, pointer, ExecuteEvents.pointerClickHandler);
                 }
 
-                void Click(string name) => Button(name).onClick.Invoke();
+                void Click(string name)
+                {
+                    var target = Button(name);
+                    if (name == "Advance Player Career Story" && host.GetComponentInChildren<LegacyPlayerCareerDialogueReveal>()?.Printing == true)
+                        target.onClick.Invoke();
+                    target.onClick.Invoke();
+                }
                 void Reopen()
                 {
                     InvokeRegionalCup(view, "Show");

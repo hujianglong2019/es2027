@@ -211,7 +211,7 @@ namespace ESportsClub.Club
                 for (int n = 0; n < 10; n++)
                 {
                     yield return null;
-                    press(n is 2 or 8 ? "Player Career Dialogue Choice 0" : "Advance Player Career Story");
+                    PressStoryLine(press, n is 2 or 8 ? "Player Career Dialogue Choice 0" : "Advance Player Career Story");
                 }
                 yield return null;
                 var fields = GetComponentsInChildren<InputField>();
@@ -257,7 +257,7 @@ namespace ESportsClub.Club
             if (phase == "Preview-resume")
             {
                 require(saved.rosterVersion == 3483620 && saved.nickname == "Pilot", "New character not restored.");
-                press("Advance Player Career Story");
+                PressStoryLine(press, "Advance Player Career Story");
                 require(career.Node.id != expected, "New character cannot advance.");
                 yield break;
             }
@@ -455,7 +455,7 @@ namespace ESportsClub.Club
                 };
                 heroSelected = node.action == "TrainingHero" && !heroSelected;
                 if (node.action == "PracticeLineup") UnityEngine.Random.InitState(1);
-                press(id);
+                PressStoryLine(press, id);
                 yield return null;
             }
             throw new InvalidOperationException("Preview route failed to reach the next checkpoint.");

@@ -10,6 +10,13 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningPreview
     {
+        private void PressStoryLine(Action<string> press, string id)
+        {
+            if (id == "Advance Player Career Story" && GetComponentInChildren<LegacyPlayerCareerDialogueReveal>()?.Printing == true)
+                press(id);
+            press(id);
+        }
+
         private IEnumerator InspectChapter(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
@@ -124,6 +131,14 @@ namespace ESportsClub.Club
                     button("Advance Player Career Story") != null, "Enter the first story after deleting the manager slot.");
                 string original = refusal ? File.ReadAllText(copy) : null;
                 int count = Directory.GetFiles(root, "legacy-player-career.*.json").Length;
+                var initialLine = GetComponentInChildren<LegacyPlayerCareerDialogueReveal>();
+                require(initialLine != null && initialLine.GetComponent<AudioSource>()?.clip?.name == "UI_字幕出现",
+                    "The opening subtitle must have its original cue.");
+                float deadline = Time.realtimeSinceStartup + 6f;
+                while (initialLine.Printing && Time.realtimeSinceStartup < deadline) yield return null;
+                require(!initialLine.Printing && playerCareer.StandaloneCareer.Node.id == "invite:2",
+                    "Completing a subtitle must wait for explicit input.");
+                foreach (var step in Capture("Message")) yield return step;
                 press("Advance Player Career Story");
                 if (refusal || phase == "ChapterAccept")
                 {
@@ -133,15 +148,22 @@ namespace ESportsClub.Club
                     yield return null;
                     require(state.Node.id == "invite:8" && GetComponentsInChildren<Text>().Any(t =>
                         t.text == (english ? "Got a minute to talk?" : "可以聊聊吗?")), "Open the phone with both messages.");
+                    require(initialLine.Printing, "The phone subtitle starts a new reveal.");
                     press(advance);
+                    require(!initialLine.Printing && state.Node.id == "invite:8" && button(choose + 0) == null,
+                        "First click finishes this line without picking up or skipping a choice.");
+                    foreach (var step in Capture("PhoneLine")) yield return step;
+                    press(advance);
+                    yield return new WaitForSecondsRealtime(.56f);
                     foreach (var step in Capture("Phone")) yield return step;
                     press(choose + 0);
                     foreach (var step in Capture("Coach")) yield return step;
                     for (int i = 0; i < 5; i++)
                     {
-                        press(advance);
+                        PressStoryLine(press, advance);
                         yield return null;
                     }
+                    yield return new WaitForSecondsRealtime(.56f);
                     foreach (var step in Capture("Offer")) yield return step;
                     require(state.Node.id == "invite:28" && GetComponentsInChildren<Text>().Any(t =>
                         t.text == (english ? "Are you in?" : "愿意加入我们吗？")), "Keep the last question visible.");
@@ -154,7 +176,7 @@ namespace ESportsClub.Club
                             require(state.Node.id == "invite:end:" + i && !state.HasPlayer, "Wrong refusal line " + i);
                             if (i == 2 || i == 4 || i == 12)
                                 foreach (var step in Capture("Ending" + i)) yield return step;
-                            press(advance);
+                            PressStoryLine(press, advance);
                             yield return null;
                         }
                         foreach (var step in Capture("Choices")) yield return step;
@@ -187,7 +209,7 @@ namespace ESportsClub.Club
                     else
                     {
                         require(state.Node.id == "invite:34", "Continue with the registration email.");
-                        press(advance);
+                        PressStoryLine(press, advance);
                         foreach (var step in Capture("Registration")) yield return step;
                         require(state.Node.action == "OpenUICreatePlayer" && GetComponentsInChildren<InputField>().Any(
                             t => t.name == "Player Career Name"), "Open the player form after acceptance.");
@@ -205,7 +227,7 @@ namespace ESportsClub.Club
                         require(state.Node.id == "invite:40", "Start the accepted branch.");
                         for (int i = 0; i < 4; i++)
                         {
-                            press(advance);
+                            PressStoryLine(press, advance);
                             yield return null;
                         }
                         foreach (var step in Capture("Room")) yield return step;
@@ -229,7 +251,14 @@ namespace ESportsClub.Club
                             "The first evening offers only the save action.");
                         press("Player Career Computer Choice 0");
                         foreach (var step in Capture("Save")) yield return step;
-                        require(!button("Player Career Computer Slot 1").IsInteractable(), "Protect the active save.");
+                        var cards = GetComponentsInChildren<Button>().Where(row =>
+                            row.name.StartsWith("Player Career Computer Slot ", StringComparison.Ordinal)).ToArray();
+                        var currentSlot = cards.Single(row => row.transform.Find("Panel/Mod").gameObject.activeInHierarchy &&
+                            row.transform.Find("Panel/Mod").GetComponent<Text>().text == (english ? "Current save" : "当前存档"));
+                        var destination = cards.Single(row => row.transform.Find("select").gameObject.activeInHierarchy);
+                        require(!currentSlot.IsInteractable() && currentSlot != destination && destination.IsInteractable() &&
+                            destination.transform.Find("No").gameObject.activeInHierarchy && File.ReadAllText(active) == contents,
+                            "Protect the marked current save and select an empty destination.");
                         press("Confirm Player Career Computer Save");
                         yield return null;
                         press("Cancel Player Career Save Confirmation");
@@ -265,7 +294,7 @@ namespace ESportsClub.Club
                         require(state.Node.id == "base:2" && state.Date == new DateTime(2017, 4, 9) && state.Stress == 0 &&
                             File.ReadAllText(active) != contents && files.Any(path => path != active && File.ReadAllText(path) == contents),
                             "Rest once, stay above the stress floor and autosave only the active slot.");
-                        press(advance);
+                        PressStoryLine(press, advance);
                         foreach (var step in Capture("Map")) yield return step;
                         require(state.Node.id == "base:4" && button(advance) == null, "Only show the training room on the first map.");
                         press("Visit Original Career Training Room");
@@ -274,7 +303,7 @@ namespace ESportsClub.Club
                             t.name == "Player Career Line" && t.text.Contains("Pilot")), "Meet the owner in the training room.");
                         for (int i = 0; i < 10; i++)
                         {
-                            press(advance);
+                            PressStoryLine(press, advance);
                             yield return null;
                             if (state.Node.id is "base:20" or "base:28")
                                 foreach (var step in Capture("Member" + state.Node.actor)) yield return step;
@@ -291,7 +320,7 @@ namespace ESportsClub.Club
                             t.name == "Player Career Line" && t.text.Contains("New Five")), "Use the chosen team name and original logo.");
                         for (int i = 0; i < 5; i++)
                         {
-                            press(advance);
+                            PressStoryLine(press, advance);
                             yield return null;
                         }
                         require(state.FirstScrimTransition && state.Date == new DateTime(2017, 4, 9),
@@ -307,7 +336,7 @@ namespace ESportsClub.Club
                         {
                             if (i == 3)
                                 foreach (var step in Capture("ChooseOpponent")) yield return step;
-                            press(advance);
+                            PressStoryLine(press, advance);
                             yield return null;
                         }
                         foreach (var step in Capture("Opponent")) yield return step;
