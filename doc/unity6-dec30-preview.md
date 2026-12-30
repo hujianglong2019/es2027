@@ -1,4 +1,13 @@
 # 12 月 30 日 Win64 阶段试玩
+## 14:10 版
+
+[启动普通版](../Program/ESCUnity6/Builds/Preview-20261230-1410/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261230-1410/ESportsClub-Preview-20261230-1410-Win64.zip) · [294 项校验](unity6-dec30-1410.sha256)。程序和包在构建机本地，校验路径相对 `Program/ESCUnity6/Builds`。
+
+版本 `f6b3344`，输入 `79e80f2b943a1389`。在上版基础上增加[团建结果信](unity6-activity-letters.md)、[原生涯设置](unity6-career-settings.md)、[餐厅和背包重试](unity6-city-shops.md)、[外出取消回原地点](unity6-career-social.md)。建议用新档体验。快速滚动社交手机可能越界，后续已在独立包修复。
+
+- 普通版和测试版核对输入清单。ZIP 149,338,812 字节，SHA-256 为 `b6827559bc85bba55dc80329e732913ec94ca569a419e6c83f6f059b0a1b0360`。核对压缩目录、CRC，解到空目录后核 149 个文件。
+- 同源独立测试产品跑过 25 段、869 次指针和 261 张图。其中 B6、F2 等主线 15 段、593 次指针、73 张图，另 10 段为代言、杯赛、局间换人和战术重开。未在常用产品目录运行。真实听音和最终同版回归仍待验收。
+
 ## 13:18 版
 
 [启动普通版](../Program/ESCUnity6/Builds/Preview-20261230-1318/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261230-1318/ESportsClub-Preview-20261230-1318-Win64.zip) · [294 项校验](unity6-dec30-1318.sha256)。程序与档案保存在构建机，路径相对 `Program/ESCUnity6/Builds`。

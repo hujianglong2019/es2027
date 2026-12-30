@@ -1,5 +1,6 @@
 # ES2027 Unity 6 后续验收交接
 2026-12-30 更新　[阶段预览包与同源 Win64 实点记录](unity6-dec30-preview.md) · [验收清单](unity6-offline-checklist.md)。
+- 14:10 [普通版](unity6-dec30-preview.md) `f6b3344` 主线和战术 25 段已过，含团建信、[设置](unity6-career-settings.md)、[背包](unity6-city-shops.md)。后续[手机滚动](unity6-career-social.md)已另测 12 段。UI16 和 UI18 已验，UI35 仍在补选手英雄池。
 - 13:18 [普通版](unity6-dec30-preview.md) `0440122` 主线等 25 段及[球探、集训](unity6-club-letters.md) 20 段通过。13:31 [团建结果信](unity6-activity-letters.md)另测 20 段，尚未进普通包。
 - 12:06 隔离 Win64 `1bd6599` 完成[赞助及赛季奖](unity6-sponsor-payments.md)、[冠军奖工资和回单](unity6-title-payroll.md)共 36 段。11:54 普通包不含回单定位及已领按钮修正。
 - 11:54 [普通包及校验清单](unity6-dec30-preview.md) `199d44a`。同源收款 20 段、修正测试后的主线 15 段通过。原职业卡误判已保留证据。
