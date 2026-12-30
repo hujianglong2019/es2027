@@ -254,12 +254,13 @@ namespace ESportsClub.Club
         internal int CompletedRounds => simulation.Rounds.Count;
         internal bool HasHistoryEvent => simulation.HasHistoryEvent;
 
-        internal LegacyOpeningFpsReplayPlayback(LegacyOpeningFpsReplay replay, int playerRounds, int opponentRounds)
+        internal LegacyOpeningFpsReplayPlayback(LegacyOpeningFpsReplay replay, int playerRounds, int opponentRounds,
+            bool recordPresetReceipts = false)
         {
             this.replay = replay;
             this.playerRounds = playerRounds;
             this.opponentRounds = opponentRounds;
-            simulation = new LegacyFpsMatchSimulation(replay.Input);
+            simulation = new LegacyFpsMatchSimulation(replay.Input) { RecordPresetReceipts = recordPresetReceipts };
         }
 
         public LegacyFpsMatchFrame Capture() => simulation.Capture();

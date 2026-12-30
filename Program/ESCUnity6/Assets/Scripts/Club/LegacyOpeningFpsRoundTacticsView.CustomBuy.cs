@@ -634,7 +634,7 @@ namespace ESportsClub.Club
         // Use the same five original player cards for the issued loadout. Never bind
         // their drag targets to a live draft while looking at a completed purchase.
         internal static void ShowReceipt(Transform parent, LegacyFpsPurchaseReceipt receipt, string[] names,
-            int selected, LegacyFpsEquipmentDraft next, Action<string> closed)
+            int selected, LegacyFpsEquipmentDraft next, Action<string> closed, Action<int> watchStart = null)
         {
             var window = LegacyOpeningFpsPresentation.Load("fps_buy_weapon", parent);
             if (!parent.TryGetComponent<CanvasGroup>(out var controls))
@@ -666,6 +666,18 @@ namespace ESportsClub.Club
                 closed?.Invoke(message);
             }
 
+            // Keep the original team filter and Back button. The spare header space
+            // belongs to the read-only history action, never to the next-round shop.
+            Button watch = null;
+            int watching = selected;
+            if (next == null && watchStart != null)
+                watch = PanelButton(sheet, sheet, "Watch opening", "", .57f, .94f, .86f, .986f, () =>
+                {
+                    if (!window.activeSelf)
+                        return;
+                    Close(null);
+                    watchStart(watching);
+                });
             var cards = new Button[5];
             RectTransform table = null;
             var all = sheet.Find("BtnReset").GetComponent<Button>();
@@ -700,6 +712,13 @@ namespace ESportsClub.Club
                 table = LegacyOpeningScheduleView.Rect("Lines", sheet, new Vector2(.02f, .012f), new Vector2(.98f, .635f));
                 var currentTable = table;
                 all.interactable = slot >= 0;
+                if (watch != null)
+                {
+                    watching = slot;
+                    LegacyOpeningFpsPresentation.Label(watch.transform, "Text").text = slot < 0
+                        ? Localize("回看全队开局", "Watch team start")
+                        : Localize($"跟随 {slot + 1} 号回看开局", $"Watch start with #{slot + 1}");
+                }
                 for (int i = 0; i < cards.Length; i++)
                     cards[i].interactable = i != slot;
                 // The top cards always show the frozen receipt. Only the picker below uses the editable inventory.

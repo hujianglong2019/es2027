@@ -1695,6 +1695,20 @@ namespace ESportsClub.Editor
                 Require(awpRate.text == $"{archivedPlayer.AwpHits}/{archivedPlayer.AwpShots}",
                     "Returning from the MVP must keep the chosen accuracy units.");
                 yield return null;
+                PointerClick(savedRow.Find("AvgDamage").GetComponent<Button>());
+                var mailViewer = ReadRegionalCup(home, "fpsSpectator");
+                var mailHistory = View("FPS Replay").Find("FPS Round History/Rounds");
+                for (int step = 0; step < 120 && mailHistory.Find("Spending") == null; step++)
+                    InvokeRegionalCup(mailViewer, "Advance", .25f);
+                Require(mailHistory.Find("Spending/Round 2/Receipt/Text").GetComponent<Text>().text == "经济局" &&
+                    mailHistory.Find("Return/Text").GetComponent<Text>().text == "返回战报",
+                    "Mail 801 must link the selected player to the executed preset on the recorded map.");
+                yield return null;
+                PointerClick(mailHistory.Find("Return").GetComponent<Button>());
+                Require(fromMail.gameObject.activeInHierarchy && awpRate.text == $"{archivedPlayer.AwpHits}/{archivedPlayer.AwpShots}" &&
+                    savedRow.Find("AvgDamage").GetComponent<Button>().IsInteractable(),
+                    "Return to the same mail report and accuracy units without opening a new settlement.");
+                yield return null;
                 PointerClick(fromMail.Find("Common/Statistics/team2/title/Accuracy").GetComponent<Button>());
                 Require(awpRate.text == expectedRate, "The other team header must restore percentages.");
                 Require(result.Statistics.Players.Count == 10 && savedRow.gameObject.activeInHierarchy &&
@@ -3019,8 +3033,20 @@ namespace ESportsClub.Editor
             Require(page != null && page.Find("Round").GetComponent<Text>().text ==
                 $"{player.Nickname} · Spent on this map ${player.TotalSpend}" &&
                 page.Find("Round 1/Spend").GetComponent<Text>().text == "$300" &&
-                page.Find("Round 2/Receipt") == null && history.Find("Return/Text").GetComponent<Text>().text == "Back to report",
-                "Spend must match the saved map. A superseded custom plan must have no receipt.");
+                page.Find("Round 1/After buy").GetComponent<Text>().text == "$500" &&
+                page.Find("Round 2/Receipt/Text").GetComponent<Text>().text == "Eco" &&
+                history.Find("Return/Text").GetComponent<Text>().text == "Back to report",
+                "Use the executed eco buy, never the custom plan it superseded.");
+            yield return null;
+            click(page.Find("Round 2/Receipt").GetComponent<Button>());
+            var eco = hud.Find("FPS Round History/FPS Purchase Receipt/Panel");
+            Require(eco.Find("Text").GetComponent<Text>().text.Contains("Round 2") &&
+                eco.Find("Text").GetComponent<Text>().text.Contains("Eco") &&
+                eco.Find("Player/Player1/money/money").GetComponent<Text>().text ==
+                    page.Find("Round 2/After buy").GetComponent<Text>().text && eco.Find("Lines/Repeat 0") == null,
+                "The archived preset receipt must match the post-buy column and stay read-only.");
+            yield return null;
+            click(eco.Find("BtnConfirm").GetComponent<Button>());
             yield return null;
             click(page.Find("Next").GetComponent<Button>());
             page = history.Find("Spending");
@@ -3052,7 +3078,48 @@ namespace ESportsClub.Editor
             yield return null;
             click(receipt.Find("BtnConfirm").GetComponent<Button>());
             yield return null;
-            click(hud.Find("Btn_Finish").GetComponent<Button>());
+            click(hud.Find("Back to spending").GetComponent<Button>());
+            yield return null;
+            history = hud.Find("FPS Round History/Rounds");
+            click(history.Find("Spending/Next").GetComponent<Button>());
+            yield return null;
+            click(history.Find("Spending/Choose player").GetComponent<Button>());
+            yield return null;
+            var picker = history.Find("Spending roster");
+            click(picker.Find("TeamSwitch/Bth_Team2").GetComponent<Button>());
+            yield return null;
+            click(picker.Find("Team 2/Player 1").GetComponent<Button>());
+            yield return null;
+            page = history.Find("Spending");
+            var opponent = game.Statistics.Players.Single(row => row.Side == 1 && row.Slot == 0);
+            string opponentTitle = $"{opponent.Nickname} · Spent on this map ${opponent.TotalSpend}";
+            Require(page.Find("Round").GetComponent<Text>().text == opponentTitle &&
+                page.Find("Round 16/Side").GetComponent<Text>().text == $"16 · {(incoming == "CT" ? "T" : "CT")}" &&
+                hud.Find("Player 1-1/selected").gameObject.activeSelf,
+                "Switch ledgers on the same page without repinning the replay.");
+            click(page.Find("Round 16/Receipt").GetComponent<Button>());
+            yield return null;
+            receipt = hud.Find("FPS Round History/FPS Purchase Receipt/Panel");
+            click(receipt.Find("Player/Player2").GetComponent<Button>());
+            yield return null;
+            string after = receipt.Find("Player/Player2/money/money").GetComponent<Text>().text;
+            click(receipt.Find("Watch opening").GetComponent<Button>());
+            var playback = (LegacyOpeningFpsReplayPlayback)ReadRegionalCup(viewer, "playback");
+            for (int step = 0; step < 60 && playback.Capture().Round < 16; step++)
+                InvokeRegionalCup(viewer, "Advance", .25f);
+            var start = playback.Capture();
+            Require(start.Round == 16 && start.RoundTick == 1 && (bool)ReadRegionalCup(viewer, "paused") &&
+                hud.Find("Player 2-2/selected").gameObject.activeSelf && after == "$" + start.Players[6].Money,
+                "At the side switch, follow the receipt filter and pause after executing the actual purchases.");
+            yield return null;
+            click(hud.Find("Back to spending").GetComponent<Button>());
+            yield return null;
+            history = hud.Find("FPS Round History/Rounds");
+            Require(history.Find("Spending/Round").GetComponent<Text>().text == opponentTitle &&
+                history.Find("Spending/Round 16") != null && history.Find("Return/Text").GetComponent<Text>().text == "Back to report" &&
+                playback.Capture().RoundTick == 1,
+                "Restore the initiating player's ledger page, not the temporary receipt filter.");
+            click(history.Find("Return").GetComponent<Button>());
             Require(report.gameObject.activeInHierarchy && amount.GetComponent<Button>().IsInteractable(),
                 "Leaving the replay must return to the original report.");
         }
