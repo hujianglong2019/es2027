@@ -45,3 +45,11 @@
 - `Review-31-0221/Standalone` 对应 `3beb707765ac2fde`，MobaTraining、FpsTraining 的简中、英文各 1280×720 和 1920×1080 共 8 段、264 次点击、192 图。ActivePlan0 和 ActivePlan2 核对首行和靠下行的边界、计划名、图标、项目、消耗、天数及能力数量。Role3 使用三位置样本，指针退出后收起。四类上限、三学员加成、重开和能力提示也同场通过。
 - `18d9c5c` 进一步加亮后两张标签，调整渲染顺序，避免提示框盖住位置名。`Review-31-0224/Standalone` 对应 `bb401e771c17db43`，简中 FPS 720p 和英文 MOBA 1080p 共 2 段、66 次点击、48 图，增加标签与浮窗不相交断言。更早 `3ca0fa133dd7e7ef` 的测试将位置和能力提示混计，在首项失败，未计入成功记录。
 - [详情校验清单](unity6-training-detail.sha256) 404 项，含同输入的生涯 PDraftMode 与 PResearch 编辑器记录。所有路径相对 `Program/ESCUnity6/Builds/Session-20261226`。不含计划全量组合、整季或硬件输入验收。
+
+## 12 月 31 日　切换两位在职教练
+
+原版 `UIStaffHead.ShowCoachEffect` 按在训人数显示教练的当前效果。选中后才将新学员计入预估。旧界面在未选中时就提前减了 0.06，导致人数与效果条不符。代码 `098a1a5` 将显示和实际训练共用的计算集中到 `CoachEffectForCount`。结算规则不变。
+
+- `TwoCoaches` 编辑器用中国区 MOBA 经理档经城市杯 6 号两次获胜解锁第二个席位，招聘、签约、开训、发薪并重读。测试专用导出使用新建文件，不能覆盖已有样本。输入 `c4168f7b30d6a6fd`，本机 `CoachInputs/TwoCoaches.json` 的 SHA-256 为 `7514ea2b80d57cdc44857e46b463afea74e94b737c845469ce3cfcbef526d098`。测试档未提交。
+- `Review-31-0233/Standalone`，输入 `bc5e874603b4b5e9`。简中、英语各 1280×720 和 1920×1080，TwoCoaches 从 Page1 翻至 Page6，核对图文，再翻回第一页。Compare、Second、First、BothAssigned 检查切换、退选、恢复、相关学员提示。确认后重读，两位学员均由第二位教练指导。
+- 同输入 Training 编辑器及 MobaTraining、FpsTraining 各 4 段桌面复测通过。含双教练共 12 段、352 次指针点击、236 张图。[254 项校验清单](unity6-training-two-coaches.sha256)采用上文的本机证据根目录。双教练仅用上述 MOBA 样本，其他赛区和计划组合未穷举。02:29 普通包早于效果条修正。
