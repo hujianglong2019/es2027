@@ -327,6 +327,7 @@ namespace ESportsClub.Simulation
     internal sealed class LegacyFpsPurchaseReceipt
     {
         internal int Round { get; }
+        internal LegacyFpsBuyMode Mode { get; } = LegacyFpsBuyMode.Custom;
         internal bool Defense { get; }
         internal IReadOnlyList<LegacyFpsEquipmentOrder> Orders { get; }
         private readonly int[] costs, startingMoney;
@@ -340,6 +341,40 @@ namespace ESportsClub.Simulation
             costs = Enumerable.Range(0, Orders.Count).Select(draft.PurchasePrice).ToArray();
             wallets = draft.Wallets.ToArray();
             startingMoney = Enumerable.Range(0, wallets.Length).Select(draft.StartingMoney).ToArray();
+        }
+
+        // Presets can pay different armor prices and replace a paid gun. Keep the actual
+        // charges rather than pricing the receipt as a new custom order.
+        internal LegacyFpsPurchaseReceipt(int round, LegacyFpsBuyMode mode, LegacyFpsEquipmentDraft issued,
+            ReadOnlySpan<int> openingCash, List<(LegacyFpsEquipmentOrder Order, int Cost)> charges)
+        {
+            Round = round;
+            Mode = mode;
+            Defense = issued.Defense;
+            wallets = issued.Wallets.ToArray();
+            startingMoney = openingCash.ToArray();
+            var remaining = issued.Orders.ToList();
+            // Match the last purchase first, including two purchases of the same gun.
+            // A replaced purchase still costs money but has no recipient at spawn.
+            for (int i = charges.Count - 1; i >= 0; i--)
+            {
+                var (order, cost) = charges[i];
+                if (LegacyFpsEquipmentDraft.Item(order.itemId).IsArmor)
+                    continue;
+                int index = remaining.FindIndex(row => row.itemId == order.itemId && row.to == order.to);
+                if (index >= 0)
+                    remaining.RemoveAt(index);
+                else
+                {
+                    order.to = -1;
+                    charges[i] = (order, cost);
+                }
+            }
+            // Untouched carry-over still belongs on the five starting loadout cards.
+            Orders = Array.AsReadOnly(charges.Select(line => line.Order).Concat(remaining).ToArray());
+            costs = new int[Orders.Count];
+            for (int i = 0; i < charges.Count; i++)
+                costs[i] = charges[i].Cost;
         }
 
         internal int Cost(int index) => costs[index];

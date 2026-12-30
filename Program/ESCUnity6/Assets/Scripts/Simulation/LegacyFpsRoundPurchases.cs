@@ -222,6 +222,11 @@ namespace ESportsClub.Simulation
                 BuySmoke(player, 0);
         }
 
+        // Only the live observer and its instant replay need preset receipts. Do not add
+        // events, commands or random draws to the match or its saved replay.
+        internal bool RecordPresetReceipts { get; set; }
+        private List<(LegacyFpsEquipmentOrder Order, int Cost)> presetCharges;
+
         private void BuyTeamRoundEquipment(int side, bool defense, LegacyFpsBuyMode mode)
         {
             Player[] team = teams[side];
@@ -233,12 +238,20 @@ namespace ESportsClub.Simulation
                 openingCash[player.Slot] = player.Money;
                 orders[player.Slot] = ChoosePersonalPurchase(player, defense, mode);
             }
+            if (RecordPresetReceipts)
+                presetCharges = new();
             ApplyAutomaticEquipmentTransfers(team, defense, mode);
             foreach (Player player in team)
             {
                 BuyRoundEquipment(player, defense, false, mode, orders[player.Slot]);
                 player.RoundSpend = openingCash[player.Slot] - player.Money;
                 player.TotalSpend += player.RoundSpend;
+            }
+            if (presetCharges != null)
+            {
+                var issued = CaptureEquipmentDraft(side, defense, reset: false);
+                receipts[side] = new LegacyFpsPurchaseReceipt(rounds.Count + 1, mode, issued, openingCash, presetCharges);
+                presetCharges = null;
             }
         }
 
@@ -316,10 +329,25 @@ namespace ESportsClub.Simulation
             RecordWeaponTransfer(support, recipient, weapon);
         }
 
-        private void RecordWeaponTransfer(Player from, Player to, Weapon weapon) =>
+        private void RecordWeaponTransfer(Player from, Player to, Weapon weapon)
+        {
+            if (presetCharges != null)
+            {
+                int id = LegacyFpsEquipmentDraft.Id(weapon.Name);
+                // GiveOpeningSidearm gives away the newly bought pistol. The sniper
+                // swap, in contrast, moves guns already owned before this round.
+                int paid = presetCharges.FindLastIndex(line => line.Order.purchase &&
+                    line.Order.from == from.Slot && line.Order.itemId == id);
+                var order = new LegacyFpsEquipmentOrder(id, from.Slot, to.Slot, paid >= 0);
+                if (paid >= 0)
+                    presetCharges[paid] = (order, presetCharges[paid].Cost);
+                else
+                    presetCharges.Add((order, 0));
+            }
             Log(LegacyFpsMatchEventKind.WeaponTransferred, from, from.Position, to, weapon.Name);
+        }
 
-        private static void BuyDefaultUtility(Player player, int reserve)
+        private void BuyDefaultUtility(Player player, int reserve)
         {
             BuyFlash(player, reserve);
             if (player.Slot == SupportSlot)
@@ -336,24 +364,27 @@ namespace ESportsClub.Simulation
             }
         }
 
-        private static void BuyFlash(Player player, int reserve)
+        private void BuyFlash(Player player, int reserve)
         {
             var item = LegacyFpsEquipmentDraft.Item(LegacyFpsEquipmentDraft.Flash);
-            if (player.Flashbangs < item.Capacity && TrySpendOnEquipment(player, item.price, reserve))
+            if (player.Flashbangs < item.Capacity && TrySpendOnEquipment(player, item.price, reserve, item.id))
                 player.Flashbangs++;
         }
 
-        private static void BuySmoke(Player player, int reserve)
+        private void BuySmoke(Player player, int reserve)
         {
-            if (!player.Smoke && TrySpendOnEquipment(player, LegacyFpsEquipmentDraft.Item(LegacyFpsEquipmentDraft.Smoke).price, reserve))
+            if (!player.Smoke && TryBuyUtility(player, LegacyFpsEquipmentDraft.Smoke, reserve))
                 player.Smoke = true;
         }
 
-        private static void BuyGrenade(Player player, int reserve)
+        private void BuyGrenade(Player player, int reserve)
         {
-            if (!player.Grenade && TrySpendOnEquipment(player, LegacyFpsEquipmentDraft.Item(LegacyFpsEquipmentDraft.Grenade).price, reserve))
+            if (!player.Grenade && TryBuyUtility(player, LegacyFpsEquipmentDraft.Grenade, reserve))
                 player.Grenade = true;
         }
+
+        private bool TryBuyUtility(Player player, int itemId, int reserve) =>
+            TrySpendOnEquipment(player, LegacyFpsEquipmentDraft.Item(itemId).price, reserve, itemId);
 
         private void BuyPrimary(Player player, bool defense)
         {
@@ -400,7 +431,8 @@ namespace ESportsClub.Simulation
             Weapon existing = primary ? player.Weapon : player.Secondary;
             if (!replaceExisting && existing.Name == weapon.Name)
                 return true;
-            if (!TrySpendOnEquipment(player, weapon.Price, reserve))
+            int itemId = presetCharges == null ? 0 : LegacyFpsEquipmentDraft.Id(weapon.Name);
+            if (!TrySpendOnEquipment(player, weapon.Price, reserve, itemId))
                 return false;
             if (primary)
             {
@@ -421,25 +453,27 @@ namespace ESportsClub.Simulation
             int price = helmet && (player.Armor <= 0 || player.Helmet) ? 1000 : 650;
             if (rules >= LegacyFpsRulesVersion.V13 && helmet && !player.Helmet && player.Armor > 0)
                 player.Armor = 0; // The released purchase removes the vest before its balance check.
-            if (TrySpendOnEquipment(player, price, reserve))
+            int itemId = helmet ? LegacyFpsEquipmentDraft.Helmet : LegacyFpsEquipmentDraft.Vest;
+            if (TrySpendOnEquipment(player, price, reserve, itemId))
             {
                 player.Armor = 100;
                 player.Helmet = helmet || (rules >= LegacyFpsRulesVersion.V13 && player.Helmet);
             }
         }
 
-        private static void BuyKit(Player player)
+        private void BuyKit(Player player)
         {
-            if (!player.DefuseKit && TrySpendOnEquipment(player, 400, 0))
+            if (!player.DefuseKit && TrySpendOnEquipment(player, 400, 0, LegacyFpsEquipmentDraft.Kit))
                 player.DefuseKit = true;
         }
 
         // The original purchase comparison uses a strict available-balance check.
-        private static bool TrySpendOnEquipment(Player player, int price, int reserve)
+        private bool TrySpendOnEquipment(Player player, int price, int reserve, int itemId)
         {
             if (player.Money <= price || player.Money - reserve <= price)
                 return false;
             player.Money -= price;
+            presetCharges?.Add((new LegacyFpsEquipmentOrder(itemId, player.Slot, player.Slot, true), price));
             return true;
         }
     }
