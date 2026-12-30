@@ -1,5 +1,6 @@
 # ES2027 Unity 6 后续验收交接
 2026-12-30 更新　[阶段预览包与同源 Win64 实点记录](unity6-dec30-preview.md) · [验收清单](unity6-offline-checklist.md)。
+- 11:36 隔离包 `f472e69` 通过[杯赛与赞助](unity6-cup-preparation.md)、[挂牌和撤牌](unity6-endorsement-return.md)及[换人和读档](unity6-manager-tactics.md)，共 20 段。10:35 普通包不含本批修订。
 - 10:35 [普通试玩包与同源核验](unity6-dec30-preview.md) `cc2ca10`。70 段、2,379 次指针、1,053 张图，含[世界赛第五局与超宽屏](unity6-world-mvp.md)。未打标签。
 - 12 月 30 日 [经理 BP 交换](unity6-manager-draft-detail.md)和[观战跨局统计](unity6-moba-charts.md)已核。更广的换人、存档和英雄池见 UI30。
 - 09:44 隔离包已核 [财务](unity6-monthly-finance.md)和[公关](unity6-campaign-ledger.md)。薪资冠军奖与跨业务回单另测。
