@@ -148,15 +148,20 @@ namespace ESportsClub.Club
 
         private void ShowOverview() => ShowOverviewFor(null);
 
+        private void ShowOriginal()
+        {
+            panel.gameObject.SetActive(false);
+            root.GetComponent<Image>().color = Color.clear;
+            original.gameObject.SetActive(true);
+        }
+
         private void ShowOverviewFor(int? focus)
         {
             learnedHint ??= new LegacyOpeningMobaSkillHint.Panel(original, font, league.DevelopmentRules,
                 localize, assets.SkillTypeIcon, SkillTarget);
             members = league.AllPlayerMembers.ToArray();
             memberIndex = Math.Clamp(memberIndex, 0, Math.Max(0, members.Length - 1));
-            panel.gameObject.SetActive(false);
-            root.GetComponent<Image>().color = Color.clear;
-            original.gameObject.SetActive(true);
+            ShowOriginal();
             overview.gameObject.SetActive(true);
             if (guide != null)
                 guide.gameObject.SetActive(false);
@@ -208,6 +213,16 @@ namespace ESportsClub.Club
             players.StopMovement();
             players.verticalNormalizedPosition = members.Length <= 5 ? 1 : 1 - Mathf.Clamp01(memberIndex / (members.Length - 4.9f));
             SelectPlayer(memberIndex);
+        }
+
+        private void ShowLearnedSkill(Research.Project project)
+        {
+            ShowOverview();
+            // TryLearn appends the new copy. Matching by effect would select an older duplicate.
+            selectedSkill = CurrentMember.Draft.Development.Skills.Count - 1;
+            skillColumns[project.Skill.HeroId > 0 ? 1 : 0].verticalNormalizedPosition = 0;
+            SetValue(skillUsage, Localize("已学会 · ", "Learned · ") + skillUsage.text);
+            UpdateSkillChoice();
         }
 
         private void SelectPlayer(int index)
@@ -456,27 +471,35 @@ namespace ESportsClub.Club
         private Sprite TargetIcon(int id) => id < 0 ? assets.SkillClassIcon(RoleKeys[-id])
             : LegacyRosterPortraits.ResolveHero(league.DevelopmentRules.GetChampion(id).Image);
 
+        private bool SelectProjectOwner(Research.Project project)
+        {
+            members = league.AllPlayerMembers.ToArray();
+            int owner = Array.FindIndex(members, member => member.Id == project.MemberId);
+            if (owner < 0 || !league.MobaResearch.Projects.Contains(project))
+                return false;
+            memberIndex = owner;
+            return true;
+        }
+
         private void Review(bool resultsOnly, int skill = -1, Research.Project project = null)
         {
-            if (members.Length == 0)
+            if (members.Length == 0 || project != null && !SelectProjectOwner(project))
                 return;
-            original.gameObject.SetActive(false);
-            panel.gameObject.SetActive(true);
-            root.GetComponent<Image>().color = new Color(.025f, .04f, .07f, .89f);
-            if (project != null)
-                memberIndex = Math.Max(0, Array.FindIndex(members, player => player.Id == project.MemberId));
             showingResults = resultsOnly;
             projectIndex = 0;
             selectedSkill = skill;
             skillPage = Math.Max(0, selectedSkill / skillRows.Length);
+            ShowReview(project);
+        }
+
+        private void ShowReview(Research.Project project)
+        {
+            original.gameObject.SetActive(false);
+            panel.gameObject.SetActive(true);
+            root.GetComponent<Image>().color = new Color(.025f, .04f, .07f, .89f);
             ResetConfirmation();
-            Refresh();
-            if (project != null)
-            {
-                projectIndex = Math.Max(0, Array.IndexOf(projects, project));
-                Refresh();
-            }
-            if (skill >= 0)
+            Refresh(project);
+            if (selectedSkill >= 0)
                 feedback.text = SelectionInfo();
         }
     }

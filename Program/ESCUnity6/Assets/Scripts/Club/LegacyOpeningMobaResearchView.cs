@@ -227,7 +227,7 @@ namespace ESportsClub.Club
 
         internal void Close()
         {
-            mailReward = null;
+            replacement = null;
             picker?.Hide();
             sidebar.ClosePool();
             root.gameObject.SetActive(false);
@@ -236,7 +236,7 @@ namespace ESportsClub.Club
         private Member CurrentMember => members[memberIndex];
         private Research.Project CurrentProject => projectIndex < projects.Length ? projects[projectIndex] : null;
 
-        private void Refresh()
+        private void Refresh(Research.Project focus = null)
         {
             members = league.AllPlayerMembers.ToArray();
             var member = CurrentMember;
@@ -246,7 +246,7 @@ namespace ESportsClub.Club
             Mark(tabs[0], !showingResults);
             Mark(tabs[1], showingResults);
             RefreshForm(member);
-            RefreshProjects(member);
+            RefreshProjects(member, focus);
             RefreshMastered(member);
         }
 
@@ -302,16 +302,22 @@ namespace ESportsClub.Club
                 feedback.text = blocker;
         }
 
-        private void RefreshProjects(Member member)
+        private void RefreshProjects(Member member, Research.Project focus)
         {
             projects = league.MobaResearch.Projects.Where(project => project.MemberId == member.Id).Reverse().ToArray();
+            if (focus != null)
+                projectIndex = Array.IndexOf(projects, focus);
             projectIndex = Math.Clamp(projectIndex, 0, Math.Max(0, projects.Length - 1));
             var project = CurrentProject;
             priorProject.interactable = projectIndex > 0;
             nextProject.interactable = projectIndex + 1 < projects.Length;
-            string blocker = project?.Status == State.Ready ? league.MobaResearch.LearnBlocker(project.Id) : "";
+            bool replace = league.MobaResearch.CanMakeRoom(project);
+            string blocker = replace ? Localize("容量不足。选择要遗忘的技巧，确认后学习新技巧。",
+                "Not enough capacity. Choose skills to forget, then confirm to learn this one.") :
+                project?.Status == State.Ready ? league.MobaResearch.LearnBlocker(project.Id) : "";
             learn.gameObject.SetActive(project?.Status == State.Ready);
-            learn.interactable = blocker.Length == 0;
+            learn.interactable = replace || blocker.Length == 0;
+            Caption(learn).text = replace ? Localize("腾出容量", "Make room") : Localize("学习技巧", "Learn");
             discard.gameObject.SetActive(project?.Status == State.Ready);
             Caption(discard).text = confirmDiscard ? Localize("确认放弃", "Discard?") : Localize("放弃成果", "Discard");
             if (project == null)
@@ -479,8 +485,15 @@ namespace ESportsClub.Club
 
         private void Learn()
         {
+            if (!learn.isActiveAndEnabled || !learn.IsInteractable() || CurrentProject == null)
+                return;
+            if (league.MobaResearch.CanMakeRoom(CurrentProject))
+            {
+                OpenRemoval(CurrentProject, returnToMail: false);
+                return;
+            }
             var prior = league.PreparedMobaDraft?.PickForMember(CurrentMember.Id);
-            if (CurrentProject == null || !league.MobaResearch.TryLearn(CurrentProject.Id, out _))
+            if (!league.MobaResearch.TryLearn(CurrentProject.Id, out _))
                 return;
             ResetConfirmation();
             members = league.AllPlayerMembers.ToArray();
