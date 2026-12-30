@@ -1,5 +1,6 @@
 # ES2027 Unity 6 后续验收交接
-2026-12-30 更新　[阶段预览包与同源 Win64 实点记录](unity6-dec30-preview.md) · [验收清单](unity6-offline-checklist.md)。
+2026-12-31 更新　[阶段版与同源 Win64 实点记录](unity6-dec31-preview.md) · [验收清单](unity6-offline-checklist.md) · [上一日预览](unity6-dec30-preview.md)。
+- 00:27 普通包对应 `50843d8`，隔离版主线及外出 23 段、战棋 4 段和 5 项检查通过。[伤病信](unity6-health-center.md)、[双人突破](unity6-potential.md)、[双诉求](unity6-team-mood.md)、[FPS 回看](unity6-fps-shop.md)、[MOBA 撤退](unity6-moba-series.md)、[餐厅和书店](unity6-city-shops.md)、[跨区与教练](unity6-career-exploration.md)按对应版本记，UI61 和 UI39 升已验。未启动普通版，听音和全部通过前不打标签。
 - 12 月 31 日 00:03 [集中回归](unity6-dec30-regression.md)在 22:54 代码结束，首轮 9 套通过，其余 4 套修订测试后通过。后续代码和桌面专项按各自输入验收。
 
 - 23:53 [市场行内考察](unity6-world-market.md)已过 16 段。[经理暂停](unity6-manager-save-card.md)已过 8 段。[赛场和酒吧、导师](unity6-city-activities.md)已过 48 + 8 段。UI59 转已验，界面累计 42/75。当前代码已合入突破建议返回、MOBA 两列指令与满容量替换、双诉求，见 `a01d3e6`，这些变化晚于 22:54 包。

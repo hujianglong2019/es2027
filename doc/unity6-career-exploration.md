@@ -38,3 +38,9 @@
 | `88249ebfd504da56` | 调整编辑器电话检查，在动画开始期间验证点击无效，等到控件就绪后再点。PCalendar 通过。运行时界面代码与上述构建相同。 |
 
 这是自由活动入口和指定操作的证据。全章分支、更多旧剧情节点及常规用户目录运行仍待独立复验。
+
+## 12 月 31 日，外出地图、教练和宿舍结果
+
+- 原版 `NativeUI/Test/{Chinese,English}{DayMap30,EveningMap30,EveningCoachC30,EveningBed30D,EveningPC30D}{,1080}` 共 20 组、184 图。白天 City、Street、Venue 对照从基地到美食街与工作餐，晚间 Venue、Coach 对照酒吧和训练室。原版自由活动教练有五个选项，备战需要返回日程。原版部分对白在英语环境中仍为中文，按动作和布局核对。宿舍以 Bedroom、Ability、Value、After 核对电脑和床。
+- `Review-31-0012/Standalone/Screens`，Ledger 输入 `1e49abcc47e3e0d8`。DayMap、NightMap、NightPC 及重载、NightBed 及重载均有简英各 1280×720 和 1920×1080 的通过记录。核对地区与城市切换、返回及点击，包含 DayMapStreet、DayMapVenue、NightMapVenue、NightMapCoach、ChatBack、ScheduleCoach、Prepare、Recap。新版保留日程内的备战入口。四组对照无按钮重叠或裁切。UI39 对应导航、进场和教练回流，不推及所有日期与随机事件。
+- 首轮中文 1080p 床铺读回未在减压数字消失前截到该步，断言失败，准确原因尚未确定。用相同程序与同一输入重走存读，证据另存 `Review-31-0012-bed`，原失败日志保留。主组 22 段及补测 2 段合计 318 次指针、220 图。另用 `Review-31-0018` 输入 `d2b779e626d355b1` 复验这两段，15 次指针、8 图。两次均过，未改断言。见 [473 项证据](unity6-outing-navigation.sha256)，相对 `Program/ESCUnity6/Builds/Session-20261226`。

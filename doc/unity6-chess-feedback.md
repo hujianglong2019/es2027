@@ -52,3 +52,9 @@
 - 代码 `ccf7a2c`。战棋的普攻悬停与参战资料页取当前攻击分量、星级系数和伤害类型，向下取整显示基础值。战斗继续以浮点值计算命中、防御、克制、护盾等。悬停不触发攻击前被动，不推进随机数。赛前仍只读已装配的参赛信息，不创建棋盘。
 - 按 `EMMobaWarChessUI.SetTalentButton` 恢复原槽位的“无”与 “None”。未装备时禁用，清掉图标、技能名和精神值。无消耗技能不再写 0。开局连看有技能与空天赋角色，取证等左侧资料卡滑入完成。
 - `Review-30-0357` 输入 `16b415a73bf0d742`。中英文各 720p 和 1080p，4 组 100 次操作、96 张图。检查 901 的 (0 + 48) × 4.8 显示 230、空槽和悬停、护盾及消退。双边手动为受控用例，红方行动者显示对方回合。另有战棋、天梯、训练赛等 8 项专项通过。[114 项本机记录](unity6-chess-power.sha256)相对同一 Session 目录。03:40 包不含本节改动。
+
+## 12 月 31 日，主动天赋与已学技巧
+
+`5b65a23` 并入 `50843d8`。主动天赋触发已学技巧，区分敌人和友军，处理自动出招、范围技能主目标和击杀后的重置。恢复选人时的目标标记、技巧触发条件及行动值反馈。旧对局沿用原规则。
+
+输入 `5a3f233e3dbb7985`，ProbeQA 的 ChessTalents、ChessCombat、ChessView、CareerLadder、PracticeFull 均通过。同源 `Review-31-0027/Standalone/Screens/Chess*` 在简英 720p 和 1080p 通过 ChessFX，4 段、108 次指针、112 图。核对 TechniqueHint、TechniqueAim、TechniqueHit 和 ShieldAim，含敌方、友方与切换。测试用实际结算和受控配置，未穷举全部英雄组合及长战局。见 [125 项清单](unity6-chess-techniques.sha256)，以 `Program/ESCUnity6/Builds/Session-20261226` 为根。
