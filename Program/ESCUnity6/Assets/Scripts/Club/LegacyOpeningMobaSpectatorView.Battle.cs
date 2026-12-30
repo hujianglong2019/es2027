@@ -59,6 +59,12 @@ namespace ESportsClub.Club
             panel.sizeDelta = new Vector2(1920, 1080);
             if (overlay.rect.width > 0 && overlay.rect.height > 0)
                 panel.localScale = Vector3.one * Mathf.Min(overlay.rect.width / 1920, overlay.rect.height / 1080);
+            SetBattleFont(panel);
+            return panel;
+        }
+
+        private void SetBattleFont(Transform panel)
+        {
             foreach (var label in panel.GetComponentsInChildren<Text>(true))
             {
                 label.font = battleFont;
@@ -70,7 +76,19 @@ namespace ESportsClub.Club
                 label.horizontalOverflow = HorizontalWrapMode.Wrap;
                 label.verticalOverflow = VerticalWrapMode.Truncate;
             }
-            return panel;
+        }
+
+        private static string EscapeDetail(Battle battle)
+        {
+            var odds = battle.Escape;
+            string Signed(float value) => value.ToString("+0.#%;-0.#%;0%");
+            var text = Localize("基础成功率", "Base chance") + "  " + odds.Base.ToString("0%") +
+                "\n" + Localize("意识差距", "Awareness difference") + "  " + Signed(odds.Awareness);
+            if (odds.Attitude != 0)
+                text += "\n" + (odds.Attitude > 0 ? Localize("我方保守", "Cautious defence") :
+                    Localize("对方激进", "Aggressive attack")) + "  " + Signed(odds.Attitude);
+            return text + "\n" + Localize("撤退成功率", "Retreat chance") + "  " + Mathf.Clamp01(odds.Total).ToString("0%") +
+                Localize("\n撤退失败则正常交战。", "\nIf retreat fails, fight normally.");
         }
 
         private void ShowBattleHero(Transform icon, int slot, string label)
@@ -108,7 +126,8 @@ namespace ESportsClub.Club
             var info = Caption("Combatant", new Vector2(0, 0), new Vector2(153, 376));
             var copy = Resources.Load<LegacyOpeningMobaDraftBoard>("UI/Club/moba_active_draft");
             var participant = new BattleCard(details, panel, 552);
-            var template = Resources.Load<RectTransform>("UI/Club/moba_battle_result").Find("BuffDetail");
+            var resultPanel = Resources.Load<RectTransform>("UI/Club/moba_battle_result");
+            var template = resultPanel.Find("BuffDetail");
             var effects = UnityEngine.Object.Instantiate((RectTransform)template, panel, false);
             effects.name = "BuffDetail";
             effects.gameObject.SetActive(false);
@@ -116,17 +135,7 @@ namespace ESportsClub.Club
                 graphic.raycastTarget = false;
             var heading = effects.Find("Title").GetComponent<Text>();
             var content = effects.Find("Content").GetComponent<Text>();
-            foreach (var label in new[] { heading, content })
-            {
-                label.font = battleFont;
-                label.supportRichText = false;
-                label.resizeTextMaxSize = label.fontSize;
-                label.resizeTextMinSize = 13;
-                label.resizeTextForBestFit = true;
-                label.horizontalOverflow = HorizontalWrapMode.Wrap;
-                label.verticalOverflow = VerticalWrapMode.Truncate;
-            }
-            heading.alignment = TextAnchor.MiddleCenter;
+            SetBattleFont(effects);
             content.alignment = TextAnchor.MiddleLeft;
             Action pinned = null;
             GameObject highlight = null;
@@ -229,6 +238,22 @@ namespace ESportsClub.Club
             row.offsetMin = row.offsetMax = Vector2.zero;
             foreach (Transform child in row)
                 child.gameObject.SetActive(false);
+            // The original order and playback info panels use the same frame and icon.
+            // Hovering a different order must not overwrite the saved selection or pin.
+            var infoTemplate = resultPanel.Find("Option/Self/i");
+            var tip = UnityEngine.Object.Instantiate((RectTransform)infoTemplate.Find("Panel"), panel, false);
+            tip.name = "OptionDetail";
+            tip.anchorMin = tip.anchorMax = Vector2.one * .5f;
+            tip.gameObject.SetActive(false);
+            SetBattleFont(tip);
+            foreach (var graphic in tip.GetComponentsInChildren<Graphic>(true))
+                graphic.raycastTarget = false;
+            var tipTitle = tip.Find("Bg/Title").GetComponent<Text>();
+            var tipBody = tip.Find("Text").GetComponent<Text>();
+            tipBody.rectTransform.anchoredPosition = new Vector2(175, -120);
+            tipBody.rectTransform.sizeDelta = new Vector2(320, 132);
+            tipBody.alignment = TextAnchor.MiddleLeft;
+            float chance = Mathf.Clamp01(battle.Escape.Total);
             float width = 629f / battle.Options.Count;
             Text chosen = null;
             for (int i = 0; i < battle.Options.Count; i++)
@@ -243,6 +268,7 @@ namespace ESportsClub.Club
                 var label = rect.Find("Text").GetComponent<Text>();
                 label.text = BattleName(option.Kind);
                 var button = rect.GetComponent<Button>();
+                string effect = BattleEffect(option, battle.RetreatRounds, chance);
                 void Preview()
                 {
                     if (chosen != null)
@@ -250,12 +276,45 @@ namespace ESportsClub.Club
                     chosen = label;
                     chosen.color = title.color;
                     selection = index;
-                    description.text = BattleEffect(option, battle.RetreatRounds, battle.EscapeChance);
+                    description.text = effect;
                     confirm.interactable = true;
                     SetCaption(confirm, Localize("执行 · ", "Issue · ") + label.text);
                     playback.PreviewBattle(index, option.Kind);
                 }
-                button.onClick.AddListener(Preview);
+                if (option.Kind is Option.Fight or Option.GiveUp)
+                    button.onClick.AddListener(Preview);
+                else
+                {
+                    var icon = UnityEngine.Object.Instantiate(infoTemplate.Find("Image").GetComponent<Image>(), rect, false);
+                    icon.name = "i";
+                    icon.raycastTarget = false;
+                    icon.rectTransform.anchorMin = icon.rectTransform.anchorMax = new Vector2(1, .5f);
+                    icon.rectTransform.anchoredPosition = new Vector2(-17, 0);
+                    label.rectTransform.offsetMax = new Vector2(-30, 0);
+                    SetSingleLine(label, label.text);
+                    if (option.Kind is Option.Escape or Option.FightAndEscape)
+                    {
+                        var counter = UnityEngine.Object.Instantiate(label, rect, false);
+                        counter.name = option.Kind == Option.Escape ? "EscapeChance" : "Counter";
+                        counter.rectTransform.anchorMax = new Vector2(1, .45f);
+                        label.rectTransform.anchorMin = new Vector2(0, .45f);
+                        counter.text = option.Kind == Option.Escape ? chance.ToString("0%") :
+                            Localize($"{battle.RetreatRounds} 回合", battle.RetreatRounds == 1 ? "1 round" : $"{battle.RetreatRounds} rounds");
+                    }
+                    BattleCard.Bind(rect, () =>
+                    {
+                        participant.Hide();
+                        effects.gameObject.SetActive(false);
+                        tipTitle.text = label.text;
+                        tipBody.text = option.Kind == Option.Escape ? EscapeDetail(battle) : effect;
+                        tip.anchoredPosition = new Vector2(rect.anchoredPosition.x > 0 ? 506 : -506, -340);
+                        tip.gameObject.SetActive(true);
+                    }, () =>
+                    {
+                        tip.gameObject.SetActive(false);
+                        RestoreCard();
+                    }, Preview);
+                }
                 if (playback.PendingBattle.index == index)
                     Preview();
                 if (i == 0 || playback.PendingBattle.index == index)
@@ -406,7 +465,7 @@ namespace ESportsClub.Club
             var back = panel.Find("Btn_Back").GetComponent<Button>();
             SetCaption(back, returnToReplay != null ? Localize("返回录像", "Back to replay") : Localize("继续比赛", "Resume game"));
             var battle = panel.gameObject.AddComponent<LegacyOpeningMobaBattlePlayback>();
-            back.onClick.AddListener(() =>
+            void Close()
             {
                 battle.Dismiss();
                 if (returnToReplay != null)
@@ -418,9 +477,72 @@ namespace ESportsClub.Club
                 setPlaybackControls(true);
                 refreshPlayback();
                 RefreshTacticsButton(frame.GameSeconds);
-            });
+            }
+            back.onClick.AddListener(Close);
             battle.Bind(frame, playback, playerNames, new BattleCard(details, panel, 740));
+            // Only a newly issued order gets the original acknowledgement. Saved
+            // reports and replay frames already represent the completed decision.
+            if (playback.BattleOpen && (order.kind == Option.Escape || report.Withdrawal >= 0 && report.Hits.Count == 0))
+                ShowRetreatNotice(panel, report.Withdrawal, Close);
             return battle;
+        }
+
+        private void ShowRetreatNotice(RectTransform panel, int withdrawal, Action resume)
+        {
+            // Keep the resolved frame, but hold its first strike until the manager clicks.
+            panel.gameObject.SetActive(false);
+            var notice = UnityEngine.Object.Instantiate(Resources.Load<RectTransform>("UI/Club/moba_battle_retreat"),
+                panel.parent, false);
+            notice.localScale = panel.localScale;
+            notice.name = withdrawal switch { 0 => "EscapeSuccess", 1 => "AIGiveup", _ => "EscapeFail" };
+            SetBattleFont(notice);
+            var title = notice.Find("Text").GetComponent<Text>();
+            var hint = notice.Find("Text (1)").GetComponent<Text>();
+            var proceed = notice.GetComponent<Button>();
+            bool failed = withdrawal < 0;
+            SetSingleLine(title, withdrawal switch
+            {
+                0 => Localize("撤退成功", "Retreat successful"),
+                1 => Localize("对方放弃", "Opponent withdrew"),
+                _ => Localize("撤退失败", "Retreat failed")
+            });
+            hint.text = failed ? Localize("点击迎战", "Click to fight") : Localize("点击继续比赛", "Click to resume");
+            if (failed)
+            {
+                // EscapeFail uses the same original gradient with a red tint.
+                proceed.image.color = new Color32(231, 0, 32, 255);
+                title.color = Color.red;
+                title.GetComponent<Shadow>().effectColor = new Color32(26, 0, 0, 255);
+            }
+            else
+            {
+                // Preserve access to pinned effects and the zero-hit report as an alternative to returning directly.
+                var review = UnityEngine.Object.Instantiate(gameResult, notice, false);
+                review.name = "View Battle Report";
+                var rect = (RectTransform)review.transform;
+                rect.anchorMin = rect.anchorMax = Vector2.one * .5f;
+                rect.anchoredPosition = new Vector2(0, -158);
+                review.gameObject.SetActive(true);
+                SetCaption(review, Localize("查看交锋结果", "Battle report"));
+                review.onClick.AddListener(() => Continue(true));
+            }
+            proceed.onClick.AddListener(() => Continue(failed));
+            proceed.Select();
+
+            void Continue(bool showPanel)
+            {
+                if (!notice.gameObject.activeInHierarchy)
+                    return;
+                notice.gameObject.SetActive(false);
+                UnityEngine.Object.Destroy(notice.gameObject);
+                if (!showPanel)
+                {
+                    resume();
+                    return;
+                }
+                panel.gameObject.SetActive(true);
+                panel.Find(failed ? "Pause Battle" : "Btn_Back").GetComponent<Button>().Select();
+            }
         }
     }
 }

@@ -1,6 +1,7 @@
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 using Impact = ESportsClub.Simulation.LegacyMobaLiveFrame.BattleResult.Impact;
 using Strike = ESportsClub.Simulation.LegacyMobaLiveFrame.BattleResult.Strike;
 
@@ -111,6 +112,58 @@ namespace ESportsClub.Club
         }
 
         private Motion motion;
+
+        private Image retreatBanner;
+        private Vector2 retreatTarget;
+        private float retreatDelay;
+
+        // UIMobaSimBattleOptionViewer.EndBattle holds at the centre for one second,
+        // then moves to the withdrawing side's order and leaves just the text there.
+        private void ShowFightingRetreat(bool animate)
+        {
+            if (frame.Battle.Withdrawal < 0 || frame.Battle.Hits.Count == 0)
+                return;
+            var bar = (RectTransform)orders.transform;
+            if (retreatBanner == null)
+            {
+                bool home = frame.Battle.Withdrawal == 0;
+                var slot = (RectTransform)bar.Find(home ? "Self" : "Op");
+                retreatTarget = bar.anchoredPosition + slot.anchoredPosition;
+                var source = Resources.Load<RectTransform>("UI/Club/moba_battle_retreat");
+                retreatBanner = Instantiate(source.Find("Image").GetComponent<Image>(), transform, false);
+                retreatBanner.name = "Retreat Banner";
+                retreatBanner.raycastTarget = false;
+                retreatBanner.transform.SetSiblingIndex(detail.GetSiblingIndex());
+                var label = Instantiate(title, retreatBanner.transform, false);
+                label.name = "Text";
+                label.raycastTarget = false;
+                label.rectTransform.anchoredPosition = Vector2.zero;
+                label.rectTransform.sizeDelta = slot.sizeDelta;
+                label.fontSize = label.resizeTextMaxSize = 36;
+                label.color = source.Find("Text").GetComponent<Text>().color;
+                label.text = home ? Localize("我方撤退成功", "Our team withdrew") : Localize("对方撤退成功", "Opponent withdrew");
+            }
+            retreatDelay = 1;
+            retreatBanner.rectTransform.anchoredPosition = animate ? bar.anchoredPosition + Vector2.down * 345 : retreatTarget;
+            retreatBanner.enabled = animate;
+            retreatBanner.gameObject.SetActive(true);
+        }
+
+        private void MoveRetreatBanner()
+        {
+            if (retreatBanner == null || !retreatBanner.enabled)
+                return;
+            retreatDelay -= Time.unscaledDeltaTime;
+            if (retreatDelay > 0)
+                return;
+            var rect = retreatBanner.rectTransform;
+            rect.anchoredPosition = Vector2.MoveTowards(rect.anchoredPosition, retreatTarget, 1000 * Time.unscaledDeltaTime);
+            if ((rect.anchoredPosition - retreatTarget).sqrMagnitude < 9)
+            {
+                rect.anchoredPosition = retreatTarget;
+                retreatBanner.enabled = false;
+            }
+        }
 
         private void DisplayHealth(Strike strike, bool after)
         {

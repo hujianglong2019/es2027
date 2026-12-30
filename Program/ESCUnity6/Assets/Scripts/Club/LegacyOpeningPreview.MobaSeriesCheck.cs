@@ -244,6 +244,8 @@ namespace ESportsClub.Club
             limit = Time.realtimeSinceStartup + 25;
             while (button("Btn_Finish") == null && Time.realtimeSinceStartup < limit) yield return null;
             foreach (var step in Capture("Replay")) yield return step;
+            if (phase == "MobaBattle")
+                foreach (var step in InspectRetreatReplay(games[^1], press, button, Capture, require)) yield return step;
             if (usePlayer)
             {
                 var selected = home.GetComponentsInChildren<Transform>().Single(t =>
