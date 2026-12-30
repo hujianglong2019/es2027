@@ -248,7 +248,8 @@ namespace ESportsClub.Simulation
                 hasArmor && player.Helmet, hasKit, player.RoundSpend, player.TotalSpend, equipment, player.Shots, player.Hits,
                 player.AwpShots, player.AwpHits, player.Headshots, player.HeadshotKills, player.Damage, GetOriginalRating(player),
                 player.IsAlive ? player.Flashbangs : 0, player.IsAlive && player.Grenade, player.IsAlive && player.Smoke,
-                player.Facing.x, player.Facing.y, player.IsAlive ? Mathf.CeilToInt(player.ArmorStat) : 0);
+                player.Facing.x, player.Facing.y, player.IsAlive ? Mathf.CeilToInt(player.ArmorStat) : 0,
+                player.IsAlive && player.Target != null && CanAttack(player, player.Target));
         }
 
         private static int EquipmentValue(Player player)

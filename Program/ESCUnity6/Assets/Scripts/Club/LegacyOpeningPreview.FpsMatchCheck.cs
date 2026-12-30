@@ -457,10 +457,36 @@ namespace ESportsClub.Club
             yield return null;
             require(hint.text == beforeCancel && hint.gameObject.activeInHierarchy, "Cancel must keep the existing order.");
             var speed = live.Find("GameController/Btn_PlaySpeed").GetComponent<Button>();
+            var grid = new LegacyFpsBattlefield(picked.Value);
+            float pitch = ((RectTransform)field).rect.width / grid.Width;
+            bool InMotion(Transform slot)
+            {
+                if (!slot.Find("Number").gameObject.activeSelf)
+                    return false;
+                float x = ((RectTransform)slot).anchoredPosition.x + ((RectTransform)field).rect.width * .5f;
+                float dx = x - Mathf.Round(x / pitch) * pitch;
+                return dx > 1f && dx < 3.29f;
+            }
+            bool Fallen(Transform slot) => !slot.Find("Number").gameObject.activeSelf &&
+                slot.Find("Body").gameObject.activeSelf && !slot.GetComponent<Image>().raycastTarget;
+            bool moved = false, fallen = false;
             for (int i = 0; i < 3; i++) ClickStandalone(speed);
             deadline = Time.realtimeSinceStartup + 50;
             while (live.Find("FPS Custom Equipment") == null && Time.realtimeSinceStartup < deadline)
+            {
+                if (!moved && slots.Any(InMotion))
+                {
+                    moved = true;
+                    foreach (var step in Capture("Combat")) yield return step;
+                }
+                if (!fallen && slots.Any(Fallen))
+                {
+                    fallen = true;
+                    foreach (var step in Capture("Fallen")) yield return step;
+                }
                 yield return null;
+            }
+            require(moved && fallen, "See combat motion and a click-through fallen marker before the next shop.");
             foreach (var step in Capture("Shop")) yield return step;
             var shop = live.Find("FPS Custom Equipment");
             require(shop != null && shop.gameObject.activeInHierarchy && !speed.IsInteractable() &&

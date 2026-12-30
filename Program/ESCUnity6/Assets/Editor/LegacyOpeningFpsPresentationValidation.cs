@@ -774,7 +774,7 @@ namespace ESportsClub.Editor
                     openingEventText.spriteAsset.GetSpriteIndexFromName("HeadBoom") >= 0 &&
                     openingEventText.spriteAsset.GetSpriteIndexFromName("AK47") >= 0,
                     "The original gun and headshot resources must be present.");
-                bool sawFacing = false;
+                bool sawFacing = false, sawCombatMotion = false;
                 bool sawDefense = false, sawAttack = false, sawHit = false, sawMiss = false;
                 for (int step = 0; step < 300 && spectator.Find("FPS Round Review") == null; step++)
                 {
@@ -802,6 +802,13 @@ namespace ESportsClub.Editor
                                 Mathf.Abs(indicator.rectTransform.anchoredPosition.magnitude - 50.89f) < .1f)),
                             "CSGame must rotate the sprite and light together without turning the number or intercepting clicks.");
                         sawFacing |= visible;
+                        var point = (RectTransform)anchor;
+                        float expected = (observed.X / (float)simulation.Battlefield.Width - .5f) *
+                            ((RectTransform)point.parent).rect.width;
+                        float shift = point.anchoredPosition.x - expected;
+                        Require(shift >= -.01f && shift <= 3.29f && (observed.IsInCombat || Mathf.Abs(shift) < .01f),
+                            "Only an active engagement can displace a map token from its tile.");
+                        sawCombatMotion |= observed.IsInCombat && shift > 1f;
                     }
                     Require(actionLabel.gameObject.activeSelf == live.BombAction.HasValue &&
                         (live.BombAction is not { } action || actionLabel.text.EndsWith(
@@ -824,6 +831,7 @@ namespace ESportsClub.Editor
                         sawMiss |= !shot.HitTarget;
                     }
                 }
+                Require(sawCombatMotion, "Observe playerCombat1 during a real gunfight.");
                 Require(sawDefense && sawAttack && sawHit && sawMiss,
                     "Real normal-speed play must show both trajectory colors and both shot outcomes.");
                 yield return null;
@@ -4328,7 +4336,43 @@ namespace ESportsClub.Editor
                 Require(cell.Find("enable").gameObject.activeSelf && !cell.Find("disable").gameObject.activeSelf &&
                     detail.text.Contains("M4 King · Tier 1") && detail.text.Contains("+110 percentage points") && detail.text.Contains("Active"),
                     "AK47 must light the original icon and refresh the total without another pointer event.");
-                player.GetType().GetField("Health", fields).SetValue(player, 0f);
+                var facing = player.GetType().GetField("Facing", fields);
+                facing.SetValue(player, new Vector2Int(-1, -10));
+                InvokeRegionalCup(viewer, "Render", sim.Capture());
+                var marker = root.Find("Battlefield/Player 1-1");
+                var ray = marker.Find("Facing");
+                var body = marker.Find("Body");
+                facing.SetValue(player, new Vector2Int(1, -10));
+                InvokeRegionalCup(viewer, "RenderFrame", sim.Capture(), true);
+                InvokeRegionalCup(viewer, "AdvancePlayers", .025f);
+                Require(Mathf.Abs(Mathf.DeltaAngle(ray.localEulerAngles.z, 180)) < .01f &&
+                    Quaternion.Angle(body.localRotation, ray.localRotation) < .01f,
+                    "Cross the 180 degree seam by the shorter route, keeping light and body together.");
+                InvokeRegionalCup(viewer, "AdvancePlayers", .025f);
+                Require(Vector2.Dot(ray.up, new Vector2(1, -10).normalized) > .9999f,
+                    "Turning takes one fifth of the original quarter second tick.");
+                var health = player.GetType().GetField("Health", fields);
+                health.SetValue(player, 0f);
+                InvokeRegionalCup(viewer, "Render", sim.Capture());
+                for (int i = 0; i < 200; i++)
+                {
+                    if (i % 10 == 0)
+                        InvokeRegionalCup(viewer, "RenderFrame", sim.Capture(), true);
+                    InvokeRegionalCup(viewer, "AdvancePlayers", .01f);
+                }
+                Require(body.gameObject.activeSelf && !marker.GetComponent<Image>().raycastTarget,
+                    "The dead marker must remain visible through frame 200 without blocking input.");
+                InvokeRegionalCup(viewer, "AdvancePlayers", .01f);
+                InvokeRegionalCup(viewer, "RenderFrame", sim.Capture(), true);
+                Require(!body.gameObject.activeSelf && !ray.gameObject.activeSelf,
+                    "The next tick must not revive a marker hidden on frame 201.");
+                InvokeRegionalCup(viewer, "Render", sim.Capture());
+                Require(body.gameObject.activeSelf, "Seeking to a death must discard previous display time.");
+                health.SetValue(player, 100f);
+                InvokeRegionalCup(viewer, "RenderFrame", sim.Capture(), true);
+                Require(body.gameObject.activeSelf && ray.gameObject.activeSelf && marker.Find("Number").gameObject.activeSelf,
+                    "A fresh life must restore the marker, light and slot number.");
+                health.SetValue(player, 0f);
                 InvokeRegionalCup(viewer, "Render", sim.Capture());
                 Require(cell.Find("disable").gameObject.activeSelf && detail.text.Contains("Inactive"), "Death disables the bonus.");
                 ExecuteEvents.Execute(cell.gameObject, pointer, ExecuteEvents.pointerExitHandler);

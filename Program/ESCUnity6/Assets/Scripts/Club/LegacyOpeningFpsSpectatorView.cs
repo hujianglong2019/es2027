@@ -748,14 +748,18 @@ namespace ESportsClub.Club
             elapsed += delta * rate;
             int ticks = Math.Min(12, (int)(elapsed / TickInterval));
             if (ticks == 0)
+            {
+                AdvancePlayers(delta);
                 return;
+            }
             elapsed -= ticks * TickInterval;
             bool changed = false;
             for (int i = 0; i < ticks && clipIndex + 1 < clip.Frames.Count; i++)
                 changed |= Record(clip.Frames[++clipIndex], presentEffects: rate == 1);
             if (changed)
                 RefreshLogger();
-            Render(clip.Frames[clipIndex]);
+            RenderFrame(clip.Frames[clipIndex], continuous: true);
+            AdvancePlayers(delta);
             if (clipIndex == clip.Frames.Count - 1)
                 SetPaused(true);
         }
@@ -825,7 +829,10 @@ namespace ESportsClub.Club
             elapsed += delta * rate;
             int ticks = skipping ? 192 : Math.Min(12, (int)(elapsed / TickInterval));
             if (ticks == 0)
+            {
+                AdvancePlayers(delta);
                 return;
+            }
             elapsed = skipping ? 0 : elapsed - ticks * TickInterval;
             LegacyFpsMatchFrame frame = null;
             bool logChanged = false;
@@ -840,7 +847,9 @@ namespace ESportsClub.Club
             }
             if (logChanged)
                 RefreshLogger();
-            Render(frame);
+            RenderFrame(frame, continuous: !skipping);
+            if (!skipping)
+                AdvancePlayers(delta);
             if (!IsReplay && !skipping && frame.LastRound?.Round == frame.Round)
             {
                 elapsed = 0;
@@ -2521,8 +2530,23 @@ namespace ESportsClub.Club
             nextPlan.gameObject.SetActive(true);
             LegacyOpeningFpsPresentation.FitCaption(nextPlan, $"{header}{buy}\n{detail}", 21);
         }
-        private void Render(LegacyFpsMatchFrame frame)
+        private void AdvancePlayers(float delta)
         {
+            if (displayedFrame == null)
+                return;
+            for (int side = 0; side < 2; side++)
+                for (int slot = 0; slot < TeamSize; slot++)
+                    tokens[side, slot].Advance(delta * rate);
+            if (selectedSlot >= 0)
+                selection.rectTransform.anchoredPosition = markers[selectedSide, selectedSlot].rectTransform.anchoredPosition;
+        }
+
+        private void Render(LegacyFpsMatchFrame frame) => RenderFrame(frame, continuous: false);
+
+        private void RenderFrame(LegacyFpsMatchFrame frame, bool continuous)
+        {
+            // A seek or a fresh round has no visual continuity with the previous frame.
+            bool reset = !continuous || displayedFrame == null || displayedFrame.Round != frame.Round;
             if (landingMarker != null)
                 landingMarker.gameObject.SetActive(false);
             int seconds = frame.BombPlanted ? frame.TicksRemaining * 40 / 80 : frame.TicksRemaining * 115 / 230;
@@ -2569,7 +2593,7 @@ namespace ESportsClub.Club
                 var marker = markers[player.Side, player.Slot];
                 Position(marker, player.X, player.Y);
                 marker.raycastTarget = player.IsAlive;
-                tokens[player.Side, player.Slot].Show(player, defense);
+                tokens[player.Side, player.Slot].Show(player, defense, reset);
             }
 
             if (mapAnchor >= 0 && (displayedFrame == null || displayedFrame.Round != frame.Round ||
@@ -2812,7 +2836,15 @@ namespace ESportsClub.Club
         {
             private const float Scale = .7f * 10 * 1080 / (2 * 23.1f);
             private const float LightAlpha = 200f / 255;
+            private const int DeadTime = 200;
+            private static readonly AnimationCurve Combat = new AnimationCurve(
+                new Keyframe(0, 0, .4f, .4f), new Keyframe(.5f, .2f, 0, 0), new Keyframe(1, 0, -.4f, -.4f));
+            private readonly RectTransform anchor;
             private readonly Image shadow, facing, body;
+            private Vector2 mapPosition;
+            private bool alive, aimed, fighting;
+            private float angle, target, turnSpeed, combatTime;
+            private int deadFrames;
             internal readonly Image Number;
             private float opacity = 1;
             private Color tint = Color.white;
@@ -2821,6 +2853,7 @@ namespace ESportsClub.Club
 
             internal PlayerToken(Transform anchor, Image digit, bool hasDirection)
             {
+                this.anchor = (RectTransform)anchor;
                 if (hasDirection)
                 {
                     facing = Token("Facing", anchor, Vector2.one * (.83f * .5f * Scale));
@@ -2837,29 +2870,69 @@ namespace ESportsClub.Club
                 Number.transform.SetParent(anchor, false);
             }
 
-            internal void Show(LegacyFpsPlayerFrame player, bool defense)
+            internal void Show(LegacyFpsPlayerFrame player, bool defense, bool reset)
             {
-                bool alive = player.IsAlive;
+                mapPosition = anchor.anchoredPosition;
+                alive = player.IsAlive;
+                if (alive || reset)
+                    deadFrames = 0;
                 shadow.gameObject.SetActive(alive);
                 Number.gameObject.SetActive(alive);
+                body.gameObject.SetActive(deadFrames <= DeadTime);
+                fighting = player.IsInCombat && alive;
+                if (reset || !fighting)
+                    combatTime = 0;
+
                 var direction = new Vector2(player.FacingX, player.FacingY);
-                bool aimed = facing != null && alive && direction != Vector2.zero;
-                float angle = aimed ? Vector2.SignedAngle(Vector2.up, direction) : 0;
+                bool visible = facing != null && alive && direction != Vector2.zero;
                 if (facing != null)
-                {
-                    facing.gameObject.SetActive(aimed);
-                    if (aimed)
-                    {
-                        facing.rectTransform.anchoredPosition = direction.normalized * (.311f * Scale);
-                        facing.rectTransform.localEulerAngles = new Vector3(0, 0, angle);
-                    }
-                }
+                    facing.gameObject.SetActive(visible);
+                float next = visible ? Vector2.SignedAngle(Vector2.up, direction) : 0;
+                if (reset || !aimed || !visible)
+                    angle = next;
+                target = next;
+                turnSpeed = Mathf.Abs(Mathf.DeltaAngle(angle, target)) * 5f / TickInterval;
+                aimed = visible;
+                ApplyHeading();
+
                 body.sprite = FpsSprite(alive ? (defense ? "fps_player_ct" : "fps_player_t") : "fps_player_dead");
                 body.rectTransform.sizeDelta = alive ? Vector2.one * Diameter : new Vector2(.8f, .9f) * (.5f * Scale);
-                body.rectTransform.localEulerAngles = new Vector3(0, 0, angle);
                 tint = alive ? Color.white : defense ? new Color(0, .04827571f, 1) : new Color(1, .5808823f, .5808823f);
                 tint.a = opacity;
                 body.color = tint;
+            }
+
+            private void ApplyHeading()
+            {
+                var rotation = Quaternion.Euler(0, 0, angle);
+                if (aimed)
+                {
+                    facing.rectTransform.localRotation = rotation;
+                    facing.rectTransform.anchoredPosition = rotation * Vector3.up * (.311f * Scale);
+                }
+                body.rectTransform.localRotation = rotation;
+            }
+
+            internal void Advance(float seconds)
+            {
+                // CSPlayerRender counts displayed frames, not combat ticks or playback speed.
+                if (!alive)
+                {
+                    if (deadFrames <= DeadTime && ++deadFrames > DeadTime)
+                        body.gameObject.SetActive(false);
+                    return;
+                }
+                if (aimed && angle != target)
+                {
+                    angle = Mathf.MoveTowardsAngle(angle, target, turnSpeed * seconds);
+                    ApplyHeading();
+                }
+                if (fighting)
+                {
+                    // playerCombat1 animates the CT/T parent, before the 10x sprite scale.
+                    combatTime = Mathf.Repeat(combatTime + seconds, 1f);
+                    anchor.anchoredPosition = mapPosition + Vector2.right * (Combat.Evaluate(combatTime) * (Scale / 10f));
+                }
             }
 
             internal void Dim(bool dim)
