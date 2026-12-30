@@ -110,7 +110,6 @@ namespace ESportsClub.Club
 
         internal string MentorRequirements(MentorLesson lesson)
         {
-            string type = lesson.common ? Localize("通用技巧", "class skills") : Localize("英雄专用技巧", "hero skills");
             string separator = lesson.anyRole ? Localize(" 或 ", " or ") : Localize(" 且 ", " and ");
             string progress = string.Join(separator, lesson.plans.Select(plan =>
                 (plan.isAll ? "" : TrainingPlanClass(plan) + " ") + MentorSkillCount(lesson, plan) + "/" + lesson.count));
@@ -119,7 +118,7 @@ namespace ESportsClub.Club
                 var trait = StatusTrait(lesson.trait);
                 progress += Localize($"，{trait.Name}等级 {trait.Level}/{lesson.rank}", $", {trait.Name} level {trait.Level}/{lesson.rank}");
             }
-            return Localize($"{lesson.stars} 星{type}　{progress}", $"{lesson.stars}-star {type}   {progress}");
+            return Localize($"当前进度　{progress}", $"Progress   {progress}");
         }
 
         internal bool CanLearnMentorLesson(MentorLesson lesson)
