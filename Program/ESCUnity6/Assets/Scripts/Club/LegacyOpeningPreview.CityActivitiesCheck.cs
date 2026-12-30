@@ -42,7 +42,13 @@ namespace ESportsClub.Club
             {
                 require(button(next) != null, "Cannot advance to " + label + " from " + Speech());
                 press(next);
-                if (label == "Relief")
+                if (label == "Relief" && stress <= 0f)
+                {
+                    CheckValue(LegacyTitleGameSettings.Localize("当前压力", "Current stress"), "0");
+                    require(Speech() == LegacyTitleGameSettings.Localize("目前没有压力。", "You're already stress-free."),
+                        "A drink at zero stress should not claim stress relief.");
+                }
+                else if (label == "Relief")
                     CheckValue(LegacyTitleGameSettings.Localize("压力减少", "Stress relief"),
                         (-Mathf.Min(stress, LegacyPlayerCareer.BarStressRelief)).ToString("0.#;-0.#;0",
                             System.Globalization.CultureInfo.InvariantCulture));

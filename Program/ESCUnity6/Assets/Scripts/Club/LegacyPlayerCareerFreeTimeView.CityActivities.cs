@@ -184,10 +184,16 @@ namespace ESportsClub.Club
             Conversation.Ask(change, _ =>
             {
                 string amount = relief.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
-                Ask(Localize($"压力减少{amount}。", $"Stress reduced by {amount}."), _ =>
+                bool relaxed = relief <= 0f;
+                string effect = relaxed ? Localize("目前没有压力。", "You're already stress-free.")
+                    : Localize($"压力减少{amount}。", $"Stress reduced by {amount}.");
+                Ask(effect, _ =>
                     CityLines(() => LeaveConversation(), Localize("天色已经很晚了……", "It's getting late…"),
                         Localize("决定返回俱乐部了。", "You head back to the club.")));
-                CityValue(Localize("压力减少", "Stress relief"), relief > 0f ? "-" + amount : "0");
+                if (relaxed)
+                    CityValue(Localize("当前压力", "Current stress"), "0");
+                else
+                    CityValue(Localize("压力减少", "Stress relief"), "-" + amount);
             }, Array.Empty<string>());
             cityReward.SetAsLastSibling();
         }
