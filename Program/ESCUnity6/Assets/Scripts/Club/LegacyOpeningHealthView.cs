@@ -22,6 +22,7 @@ namespace ESportsClub.Club
         private LegacyOpeningMobaPickSelector heroes;
         private Action<int> drawProfile;
         private int selectedSlot;
+        private int injuryCount;
         private readonly Button previous, next, history;
         private readonly Text payment;
         private readonly Action planRehab;
@@ -135,8 +136,24 @@ namespace ESportsClub.Club
             list.anchoredPosition = Vector2.zero;
             list.localScale = Vector3.one * ListScale(list);
             listInput.interactable = listInput.blocksRaycasts = true;
-            if (inspect[selectedSlot].isActiveAndEnabled)
+            if (selectedSlot >= 0 && inspect[selectedSlot].isActiveAndEnabled)
                 inspect[selectedSlot].Select();
+        }
+
+        private void MoveCase(int direction)
+        {
+            if (!profileInput.isActiveAndEnabled || !profileInput.interactable || pendingTreatment != null)
+                return;
+            int index = page * rows.Length + selectedSlot + direction;
+            if (index < 0 || index >= injuryCount)
+                return;
+            if (page != index / rows.Length)
+            {
+                page = index / rows.Length;
+                Refresh();
+            }
+            selectedSlot = index % rows.Length;
+            drawProfile(selectedSlot);
         }
 
         private void CreateProfile()
@@ -217,6 +234,21 @@ namespace ESportsClub.Club
             });
             var back = FooterButton(strip.Find("Treat From Profile"), panel, "Back To Health List", 974, 112, CloseProfile);
             ((RectTransform)back.transform).anchoredPosition = new Vector2(974, 48);
+            // Keep the original two windows in place while browsing the injured part of the list.
+            var navigation = Rect("Health Case Navigation", overlay, new Vector2(.5f, .5f), new Vector2(.5f, .5f));
+            navigation.sizeDelta = new Vector2(384, 54);
+            Button StepButton(string name, int left, int step)
+            {
+                var button = FooterButton(treat.transform, navigation, name, left, 132, () => MoveCase(step));
+                var rect = (RectTransform)button.transform;
+                rect.sizeDelta = new Vector2(132, 36);
+                rect.anchoredPosition = new Vector2(left, 27);
+                return button;
+            }
+            var before = StepButton("Previous Health Case", 0, -1);
+            var after = StepButton("Next Health Case", 252, 1);
+            var number = Label("Health Case Index", navigation, font, "", 21,
+                new Vector2(.35f, .02f), new Vector2(.65f, .98f), TextAnchor.MiddleCenter);
             drawProfile = slot =>
             {
                 var member = Selected();
@@ -229,6 +261,15 @@ namespace ESportsClub.Club
                 list.anchoredPosition = new Vector2(-(frame.rect.width + gap) * .5f * scale, 0);
                 frame.anchoredPosition = new Vector2((list.rect.width + gap) * .5f * scale, 0);
                 panel.anchoredPosition = list.anchoredPosition + Vector2.up * ((panel.rect.height - list.rect.height) * .5f * scale);
+                navigation.gameObject.SetActive(injuryCount > 1);
+                navigation.localScale = list.localScale;
+                navigation.anchoredPosition = list.anchoredPosition + Vector2.up * ((list.rect.height - navigation.rect.height) * .5f * scale);
+                int current = page * rows.Length + slot;
+                number.text = $"{current + 1} / {injuryCount}";
+                before.interactable = current > 0;
+                after.interactable = current + 1 < injuryCount;
+                before.GetComponentInChildren<Text>(true).text = Localize("上一名", "Previous");
+                after.GetComponentInChildren<Text>(true).text = Localize("下一名", "Next");
                 bind();
                 title.text = rows[slot].Name.text;
                 profile.SetVisible(true);
@@ -257,7 +298,6 @@ namespace ESportsClub.Club
             root.rect.height * .90f / frame.rect.height);
         private void Refresh()
         {
-            heading.text = Localize("选手状态", "Health");
             for (int i = 0; i < headers.Length; i++)
                 headers[i].text = Localize(Columns[i].Chinese, Columns[i].English);
             previous.GetComponentInChildren<Text>(true).text = Localize("上一页", "Previous");
@@ -266,7 +306,11 @@ namespace ESportsClub.Club
             frame.localScale = Vector3.one * ListScale(frame);
             var members = league.AllPlayerMembers
                 .OrderByDescending(member => league.Injuries.GetHealth(member.Id).InjuryId != 0).ToArray();
-            page = Mathf.Clamp(page, 0, Mathf.Max(0, (members.Length - 1) / rows.Length));
+            injuryCount = members.TakeWhile(member => league.Injuries.GetHealth(member.Id).InjuryId != 0).Count();
+            int pages = Mathf.Max(1, (members.Length + rows.Length - 1) / rows.Length);
+            page = Mathf.Clamp(page, 0, pages - 1);
+            heading.text = Localize("选手状态", "Health") + (pages > 1 ? $"  {page + 1}/{pages}" : "");
+            Array.Clear(readoutMembers, 0, readoutMembers.Length);
             for (int i = 0; i < rows.Length; i++)
             {
                 int index = page * rows.Length + i;

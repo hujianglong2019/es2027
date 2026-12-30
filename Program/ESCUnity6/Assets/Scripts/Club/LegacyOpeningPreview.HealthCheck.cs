@@ -145,14 +145,23 @@ namespace ESportsClub.Club
             while (button("Enter Career Game") == null) yield return null;
             yield return null;
             careerMenu.Hide();
-            bool fps = phase == "FpsHealth";
+            bool fps = phase.StartsWith("Fps", StringComparison.Ordinal);
+            bool full = phase.EndsWith("Full", StringComparison.Ordinal);
             var config = LegacyOpeningConfig.Load("CHN", fps ? LegacyOpeningConfig.Game.FPS : LegacyOpeningConfig.Game.MOBA,
-                2, LegacyOpeningConfig.Finance.Normal);
+                2, full ? LegacyOpeningConfig.Finance.Rich : LegacyOpeningConfig.Finance.Normal);
             var club = new LegacyOpeningLeague.ClubIdentity("Season Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
             var source = new LegacyOpeningLeague(config, club, 17729, 1729);
             source.SelectLeague(config.LeagueId);
             source.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
             source.ConfirmTeam();
+            if (full)
+            {
+                var terms = new LegacyOpeningRecruitment.Choice(3, 0, 2, 0, 3);
+                for (int i = source.AllPlayerMembers.Count(); i < LegacyOpeningRecruitment.RosterLimit; i++)
+                    require(source.Recruitment.Market(source.OpeningDate).Any(candidate =>
+                        source.Recruitment.TrySign(candidate, source.OpeningDate, terms)), "Fill the injury list from the market.");
+                require(source.AllPlayerMembers.Count() == 10, "Expected a full roster.");
+            }
             var day = source.OpeningDate;
             var rooms = source.Construction;
             for (int i = 0; i < 7 && !source.Injuries.HasTreatmentRoom; i++)
@@ -163,14 +172,14 @@ namespace ESportsClub.Club
                 rooms.AdvanceThrough(day);
             }
             require(source.Injuries.HasTreatmentRoom, "Rehab construction did not finish.");
-            // Only this in-memory club gets two conditions. Never touch an existing save.
+            // Only this in-memory club gets synthetic conditions. Never touch an existing save.
             var ids = source.AllPlayerMembers.Take(3).Select(p => p.Id).ToArray();
             var sender = source.AllPlayerMembers.Single(p => p.Id == ids[2]);
             string senderName = LegacyOpeningCommunicationView.MemberName(sender);
             source.Injuries.Restore(new Injuries.Saved
             {
                 openDayTicks = day.Ticks,
-                notices = new[]
+                notices = full ? Array.Empty<Injuries.NoticeState>() : new[]
                 {
                     new Injuries.NoticeState
                     {
@@ -178,7 +187,10 @@ namespace ESportsClub.Club
                         type = Injuries.NoticeType.Injured, channel = Injuries.InjuryChannel.Mental
                     }
                 },
-                players = new[]
+                players = full ? source.AllPlayerMembers.Select(member => new Injuries.PlayerState(member.Id)
+                {
+                    physical = 14, channel = Injuries.InjuryChannel.Physical, injuryId = 1
+                }).ToArray() : new[]
                 {
                     new Injuries.PlayerState(ids[0]) { physical = 14, channel = Injuries.InjuryChannel.Physical, injuryId = 1 },
                     new Injuries.PlayerState(ids[2]) { mental = 20, channel = Injuries.InjuryChannel.Mental, injuryId = 1 }
@@ -202,6 +214,106 @@ namespace ESportsClub.Club
                 foreach (var step in WaitForScreen(snapshot(phase + page))) yield return step;
             }
             Button[] Entries(string id) => home.GetComponentsInChildren<Button>().Where(b => b.name == id).ToArray();
+            if (full)
+            {
+                var team = source.AllPlayerMembers.ToArray();
+                var target = team.Last();
+                var charge = source.Injuries.QuoteTreatment(target.Id, day).Value;
+                var open = home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n => n.name == "construction");
+                ClickStandalone(open.GetComponentInChildren<Button>());
+                yield return null;
+                press("Room HealthCenter");
+                yield return null;
+                press("Open Club Health");
+                foreach (var step in Capture("First")) yield return step;
+                Text Heading(string name) => home.GetComponentsInChildren<RectTransform>().Single(t => t.name == name)
+                    .Find("Title/Text").GetComponent<Text>();
+                void CheckList(int page)
+                {
+                    int count = page == 1 ? 8 : 2;
+                    require(Entries("Inspect Injured Player").Length == count && Entries("Treat Injured Player").Length == count &&
+                        button("Previous Health Players").IsInteractable() == (page > 1) &&
+                        button("Next Health Players").IsInteractable() == (page < 2) &&
+                        Heading("Club Health Panel").text.EndsWith($"{page}/2", StringComparison.Ordinal),
+                        $"Wrong row count or navigation for health page {page}.");
+                }
+                void CheckCase(int number)
+                {
+                    var identity = team[number - 1].Draft.PlayerIdentity;
+                    string player = string.IsNullOrWhiteSpace(identity.Nickname) ? identity.Name : identity.Nickname;
+                    var label = home.GetComponentsInChildren<Text>().Single(t => t.name == "Health Case Index");
+                    require(label.text == $"{number} / {team.Length}" && Heading("Health Player Profile").text == player &&
+                        button("Previous Health Case").IsInteractable() == (number > 1) &&
+                        button("Next Health Case").IsInteractable() == (number < team.Length) &&
+                        !Entries("Inspect Injured Player").Any(row => row.IsInteractable()),
+                        $"Wrong patient, counter, or focus while viewing case {number}.");
+                }
+                CheckList(1);
+                ClickStandalone(Entries("Inspect Injured Player")[0]);
+                yield return null;
+                CheckCase(1);
+                press("Back To Health List");
+                yield return null;
+                press("Next Health Players");
+                foreach (var step in Capture("Second")) yield return step;
+                CheckList(2);
+                ClickStandalone(Entries("Inspect Injured Player")[0]);
+                yield return null;
+                CheckCase(9);
+                press("Previous Health Case");
+                foreach (var step in Capture("Eighth")) yield return step;
+                CheckCase(8);
+                press("Back To Health List");
+                yield return null;
+                CheckList(1);
+                ClickStandalone(Entries("Inspect Injured Player")[7]);
+                yield return null;
+                press("Next Health Case");
+                foreach (var step in Capture("Ninth")) yield return step;
+                CheckCase(9);
+                press("Next Health Case");
+                foreach (var step in Capture("Last")) yield return step;
+                CheckCase(team.Length);
+                press("Treat From Profile");
+                foreach (var step in Capture("Cancel")) yield return step;
+                CheckVisibleCharge(button("Confirm Health Treatment"), charge.cost, require);
+                press("Cancel Health Treatment");
+                yield return null;
+                CheckList(2);
+                require(source.Balance == funds && !source.Injuries.GetHealth(target.Id).Treated &&
+                    source.Injuries.TreatmentHistory.Count == 0, "Cancelling must keep the same list without a debit.");
+                ClickStandalone(Entries("Inspect Injured Player")[1]);
+                yield return null;
+                CheckCase(team.Length);
+                press("Treat From Profile");
+                yield return null;
+                press("Confirm Health Treatment");
+                foreach (var step in Capture("Paid")) yield return step;
+                CheckList(2);
+                var actions = Entries("Treat Injured Player");
+                require(actions[0].IsInteractable() && !actions[1].IsInteractable() && source.Balance == funds - charge.cost &&
+                    source.Injuries.TreatmentHistory.Count == 1 && source.Injuries.GetHealth(target.Id).Treated &&
+                    !team.Take(team.Length - 1).Any(member => source.Injuries.GetHealth(member.Id).Treated),
+                    "Only the final roster member should be charged and treated once.");
+                press("Previous Health Players");
+                yield return null;
+                CheckList(1);
+                press("Next Health Players");
+                yield return null;
+                ClickStandalone(Entries("Inspect Injured Player")[1]);
+                foreach (var step in Capture("Reopen")) yield return step;
+                CheckCase(team.Length);
+                require(!button("Treat From Profile").IsInteractable(), "Do not offer a second treatment.");
+                press("Previous Health Case");
+                yield return null;
+                CheckCase(team.Length - 1);
+                require(button("Treat From Profile").IsInteractable(), "An untreated patient must still be eligible.");
+                press("Back To Health List");
+                yield return null;
+                press("Close Club Health");
+                Debug.Log($"Full health list passed: {phase}, {team.Length} injuries, last treatment {charge.cost}.");
+                yield break;
+            }
             var notice = source.Injuries.Visible(day).Single();
             if (button("Close Mailbox") != null) press("Close Mailbox");
             yield return null;
