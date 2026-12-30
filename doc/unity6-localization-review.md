@@ -2291,3 +2291,23 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L124　选手英雄池和技巧管理（12 月 30 日）
 
 迁移版曾无法从英雄行进入个人英雄池。译文区分“Hero-specific skills”和“Shared role skills”，按游戏中的熟练度档位筛选，理解值用“Hero knowledge”。只有本人显示“Manage skills”。选中技巧后，确认遗忘与取消分开。简中、英文 720p 和 1080p 见[选手英雄池](unity6-career-member-heroes.md)。
+
+## L125　关系篇名与英雄属性（12 月 30 日）
+
+原版英文在关系列表和升级回执保留了中文篇名。对照原版运行时的 11 条关系标签，恢复篇名和人物对应的展示。头像边保留姓名或昵称。关系满级显示“最高级 / Max”。[四组实屏](unity6-career-catalog.md)。
+
+| 篇名 | 英文 |
+| --- | --- |
+| 繁忙的工作 | A Busy Schedule |
+| 伯乐与马 | Mentor and Protégé |
+| 压力堆积 | Mounting Pressure |
+| 未圆的赛场 | An Unfinished Dream |
+| 初生牛犊 | Fearless Rookie |
+| 少年轻狂 | Young and Reckless |
+| 平庸循环 | Stuck in a Rut |
+| 疲惫旅程 | A Grueling Journey |
+| 成长梳理 | Taking Stock |
+| 只身北漂 | Alone in Beijing |
+| 一人频道 | Solo Channel |
+
+此前按旧工程判断 1 号 8000 金币档达到法穿上限。实际发行包用百分比公式，改为“法穿 +13% / Magic pen. +13%”。旧局继续保留原有数值和上限提示。射程和强势期同样按[生涯发行配置](unity6-career-hero-balance.md)校正。
