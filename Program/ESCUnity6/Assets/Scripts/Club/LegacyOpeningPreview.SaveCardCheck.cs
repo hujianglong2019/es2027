@@ -156,6 +156,12 @@ namespace ESportsClub.Club
             press("Open Career Manager Mode");
             yield return null;
             press("Open Career Slots");
+            yield return null;
+            HandleEscape();
+            yield return null;
+            require(button("Open Career Slots") != null && button("Confirm Career Load") == null,
+                "Escape from the title save list must return to manager mode.");
+            press("Open Career Slots");
             foreach (var step in Capture("LoadEmpty")) yield return step;
             const string list = "Career Save Slots", pause = "Manager Local Save Panel";
             require(!Panel(list).gameObject.activeSelf && !button("Confirm Career Load").IsInteractable(),
@@ -206,8 +212,10 @@ namespace ESportsClub.Club
             CheckCard(Panel(pause), false);
             press("Save Manager Career As");
             foreach (var step in Capture("Overwrite")) yield return step;
-            press("Cancel Manager Save Confirmation");
+            HandleEscape();
             yield return null;
+            require(button("Confirm Manager Save Operation") == null && button("Save Manager Career As") != null,
+                "Escape must cancel only the overwrite confirmation.");
             CheckCard(Panel(pause), false);
             Choose("Manager Save Slot", earlier);
             yield return null;
@@ -219,8 +227,10 @@ namespace ESportsClub.Club
             CheckConflict(null);
             require(GetComponentsInChildren<InputField>().Single(x => x.name == "Manager Save Name").text == "",
                 "Never auto-select a replacement by name.");
-            press("Close Manager Save Panel");
+            HandleEscape();
             yield return null;
+            require(home.PauseOpen && button("Save Manager Career As") == null,
+                "Closing save-as must not dismiss the pause menu.");
             press("Load Game");
             yield return null;
             Choose("Manager Save Slot", earlier);
@@ -240,6 +250,48 @@ namespace ESportsClub.Club
             yield return null;
             press("Close Manager Save Panel");
             foreach (var step in Capture("Return")) yield return step;
+
+            HandleEscape();
+            yield return null;
+            require(!home.PauseOpen, "Escape should resume from the pause menu.");
+            HandleEscape();
+            foreach (var step in Capture("KeyboardPause")) yield return step;
+            require(home.PauseOpen, "Escape should open the original pause menu.");
+            press("GameSetting");
+            yield return null;
+            var welcome = settings.GetComponentsInChildren<Toggle>()
+                .Single(toggle => toggle.transform.parent.name == LegacyOpeningSettings.EmailType.Welcome.ToString());
+            bool wasBlocked = welcome.isOn;
+            ClickStandalone(welcome);
+            require(welcome.isOn != wasBlocked, "Change a draft mail preference before dismissing.");
+            HandleEscape();
+            yield return null;
+            require(!settings.isActiveAndEnabled && home.PauseOpen, "Escape from mail settings must return to pause.");
+            press("GameSetting");
+            foreach (var step in Capture("KeyboardMail")) yield return step;
+            require(welcome.isOn == wasBlocked, "An unconfirmed mail draft must not be applied.");
+            HandleEscape();
+            yield return null;
+            press("Setting");
+            yield return null;
+            var lang = titleSettings.GetComponentsInChildren<Dropdown>(true)
+                .Single(control => control.options.Any(option => option.text == "English"));
+            var previousLanguage = English;
+            lang.value = previousLanguage ? 0 : 1;
+            HandleEscape();
+            foreach (var step in Capture("KeyboardDiscard")) yield return step;
+            require(button("Keep Editing Settings") != null && English == previousLanguage,
+                "An unconfirmed language change must ask before discard.");
+            HandleEscape();
+            yield return null;
+            require(titleSettings != null && button("Keep Editing Settings") == null,
+                "Escape at discard must keep the unconfirmed draft open.");
+            HandleEscape();
+            yield return null;
+            press("Confirm Discard Settings");
+            yield return null;
+            require(titleSettings == null && home.PauseOpen && English == previousLanguage,
+                "Discard must leave the active language unchanged and restore pause.");
             var originalTime = data.LastWriteTimeUtc;
             data.Refresh();
             require(data.LastWriteTimeUtc == originalTime && File.Exists(oldPath) &&

@@ -186,10 +186,16 @@ namespace ESportsClub.Club
             var state = settings ?? throw new InvalidOperationException("Opening settings must be shown before confirmation.");
             blocked.Apply((type, isChecked) => state.SetEmailEnabled(type, !isChecked));
             automatic.Apply(state.SetEmailAutoConfirmed);
+            CloseWithoutApplying();
+            Confirmed?.Invoke();
+        }
+
+        // The next Show rebuilds both draft pages from the committed settings.
+        internal void CloseWithoutApplying()
+        {
             selected = null;
             settings = null;
             gameObject.SetActive(false);
-            Confirmed?.Invoke();
         }
     }
 }

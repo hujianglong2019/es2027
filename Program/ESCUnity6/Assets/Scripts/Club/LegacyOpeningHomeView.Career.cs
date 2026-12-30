@@ -8,6 +8,34 @@ namespace ESportsClub.Club
     public sealed partial class LegacyOpeningHomeView
     {
         private GameObject clubPause;
+        private Button pauseButton, resumeButton;
+        internal bool PauseOpen => clubPause != null && clubPause.activeInHierarchy;
+
+        // Use the original pause controls. A tutorial, a match or a blocking overlay
+        // must not be bypassed just because a shortcut is used instead of a click.
+        internal bool TogglePauseFromKeyboard()
+        {
+            if (!isActiveAndEnabled || (!PauseOpen && !CanBrowsePages))
+                return false;
+            var button = PauseOpen ? resumeButton : pauseButton;
+            var events = UnityEngine.EventSystems.EventSystem.current;
+            if (button == null || !button.isActiveAndEnabled || !button.IsInteractable() || events == null)
+                return false;
+            var rect = (RectTransform)button.transform;
+            var canvas = button.GetComponentInParent<Canvas>().rootCanvas;
+            var camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+            var pointer = new UnityEngine.EventSystems.PointerEventData(events)
+            {
+                position = RectTransformUtility.WorldToScreenPoint(camera, rect.TransformPoint(rect.rect.center))
+            };
+            var hits = new System.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();
+            events.RaycastAll(pointer, hits);
+            if (hits.Count == 0 || !hits[0].gameObject.transform.IsChildOf(rect))
+                return false;
+            button.onClick.Invoke();
+            return true;
+        }
+
         private Action refreshPauseCaptions;
         internal Action leaveBankruptCareer;
         internal Action<Action> SavePreparationAs { get; set; }
@@ -27,6 +55,7 @@ namespace ESportsClub.Club
             var entry = System.Array.Find(GetComponentsInChildren<Button>(true), button => button.name == "Btn_Pause");
             if (entry == null)
                 throw new InvalidOperationException("The original club HUD requires Btn_Pause.");
+            pauseButton = entry;
             entry.name = "Open Club Pause Menu";
             entry.gameObject.SetActive(true);
             entry.interactable = true;
@@ -49,7 +78,8 @@ namespace ESportsClub.Club
                 var panel = clubPause.transform.Find("Panel");
                 Button Original(string name) => panel.Find(name).GetComponent<Button>();
                 void Close() => clubPause.SetActive(false);
-                Original("Resume").onClick.AddListener(Close);
+                resumeButton = Original("Resume");
+                resumeButton.onClick.AddListener(Close);
                 Original("Save Game").onClick.AddListener(() => { if (save()) Close(); });
                 Original("Save Game  As").onClick.AddListener(saveAs.Invoke);
                 Original("Load Game").onClick.AddListener(load.Invoke);

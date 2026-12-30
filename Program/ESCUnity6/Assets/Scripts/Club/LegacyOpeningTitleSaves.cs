@@ -635,7 +635,7 @@ namespace ESportsClub.Club
         private readonly RectTransform content;
         private readonly ScrollRect scroll, previewScroll;
         private readonly LegacyOpeningSaveCard card;
-        private readonly Button prototype, confirm, save, delete, openDirectory;
+        private readonly Button prototype, confirm, save, delete, openDirectory, cancelButton;
         private readonly InputField nameInput;
         private readonly Text preview, heading, dialogTitle, dialogContent;
         private readonly string rowName;
@@ -669,7 +669,7 @@ namespace ESportsClub.Club
             nameInput.placeholder = placeholder;
             nameInput.lineType = InputField.LineType.SingleLine;
             nameInput.onValueChanged.AddListener(text => SelectByName(LegacyOpeningCareerLibrary.CleanDisplayName(text)));
-            Bind(panel, "Button_Cancel", cancelName, () => { Hide(); cancel?.Invoke(); });
+            cancelButton = Bind(panel, "Button_Cancel", cancelName, () => { Hide(); cancel?.Invoke(); });
             confirm = Bind(panel, "Button_Load", confirmName, LoadSelected);
             save = Bind(panel, "Button_Save", "Save Manager Career As", SaveSelected);
             delete = Bind(panel, "Button_Delete", "Delete Manager Save", () => DeleteSlot(selected));
@@ -758,6 +758,17 @@ namespace ESportsClub.Club
             root.SetActive(true);
             Populate(slots);
             LegacyOpeningModalBackdrop.Show(root.transform, .94f);
+        }
+
+        internal bool TryCancelFromKeyboard()
+        {
+            if (!root.activeInHierarchy)
+                return false;
+            if (dialog.activeSelf)
+                CloseConfirmation();
+            else if (!nameInput.isFocused)
+                cancelButton.onClick.Invoke();
+            return true;
         }
 
         internal void Hide()

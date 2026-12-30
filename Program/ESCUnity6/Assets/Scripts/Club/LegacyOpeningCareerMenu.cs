@@ -129,6 +129,16 @@ namespace ESportsClub.Club
 
         internal void RefreshLanguage() => refreshCaptions();
 
+        internal bool TryCancelFromKeyboard()
+        {
+            if (exitDialog.activeInHierarchy)
+            {
+                exitDialog.SetActive(false);
+                return true;
+            }
+            return savePanel.TryCancelFromKeyboard();
+        }
+
         internal bool ShowSaveError(string message) => savePanel.ShowFileError(message);
 
         internal void ShowTitle() => Select(Page.Title);

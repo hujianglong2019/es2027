@@ -189,8 +189,34 @@ namespace ESportsClub.Club
             playerCareer?.AdvancePlayerFrame(Time.unscaledDeltaTime);
             if (playerCareer != null && Input.GetKeyDown(KeyCode.Return))
                 playerCareer.ConfirmPreparationFromKeyboard();
-            if (playerCareer != null && Input.GetKeyDown(KeyCode.Escape))
-                playerCareer.ExitPracticeMatch();
+            if (Input.GetKeyDown(KeyCode.Escape))
+                HandleEscape();
+        }
+
+        private void HandleEscape()
+        {
+            if (loadingProfile || closeRequested)
+                return;
+            if (titleSettings != null && titleSettings.activeInHierarchy)
+            {
+                // The uGUI dropdown receives the same Cancel event. Let it dismiss
+                // its list without also dismissing the underlying settings page.
+                if (!titleSettings.GetComponentsInChildren<Dropdown>().Any(dropdown =>
+                        dropdown.transform.Find("Dropdown List") != null))
+                    titleSettings.GetComponent<LegacyTitleSettingsView>().Cancel();
+                return;
+            }
+            if (managerSaveDialog?.TryCancelFromKeyboard() == true ||
+                careerMenu?.TryCancelFromKeyboard() == true)
+                return;
+            if (home != null && home.PauseOpen && settings.isActiveAndEnabled)
+            {
+                settings.CloseWithoutApplying();
+                return;
+            }
+            if (home != null && home.TogglePauseFromKeyboard())
+                return;
+            playerCareer?.ExitPracticeMatch();
         }
 
         internal void EnableCareerMenu(string directory)
