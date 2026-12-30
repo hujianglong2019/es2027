@@ -89,6 +89,52 @@ namespace ESportsClub.Club
             ClickStandalone(play);
         }
 
+        private static IEnumerable InspectRoundSpending(Transform live, Transform review, int[] balances,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            void Press(Transform root, string path) => ClickStandalone(root.Find(path).GetComponent<Button>());
+            string TextAt(Transform root, string path) => root.Find(path).GetComponent<Text>().text;
+            bool selectedBefore = live.Find("Player 1-2/selected").gameObject.activeSelf;
+            Press(review, "Round history");
+            yield return null;
+            var history = live.Find("FPS Round History/Rounds");
+            Press(history, "Page/Player spending");
+            yield return null;
+            var roster = history.Find("Spending roster");
+            require(roster != null && roster.Find("Team 1/Player 1").gameObject.activeInHierarchy,
+                "No prior pin is required to inspect a settled player's purchases.");
+            Press(roster, "Team 1/Player 1");
+            foreach (var step in capture("RoundSpending")) yield return step;
+            var ledger = history.Find("Spending");
+            require(TextAt(ledger, "Round 1/After buy") == "$" + balances[0] &&
+                TextAt(ledger, "Round 1/Spend") == "$" + (800 - balances[0]) &&
+                TextAt(ledger, "Round 1/Receipt/Text") == LegacyOpeningFpsRoundTacticsView.PurchaseLabel(LegacyFpsBuyMode.Auto),
+                "The live ledger must agree with the opening receipt before round rewards.");
+            Press(ledger, "Round 1/Receipt");
+            yield return null;
+            var sheet = history.parent.Find("FPS Purchase Receipt/Panel");
+            Press(sheet, "Player/Player2");
+            foreach (var step in capture("FollowBuyer")) yield return step;
+            require(TextAt(sheet, "Watch opening/Text").Contains("2") && sheet.Find("Lines/Repeat 0") == null &&
+                !history.Find("Return").GetComponent<Button>().IsInteractable(),
+                "A settled receipt must be read-only and offer the selected player's opening.");
+            Press(sheet, "Watch opening");
+            float until = Time.realtimeSinceStartup + 8;
+            while (!live.parent.Find("FPS Instant Replay") && Time.realtimeSinceStartup < until)
+                yield return null;
+            var clip = live.parent.Find("FPS Instant Replay");
+            require(clip && clip.Find("Player 1-2/selected").gameObject.activeSelf &&
+                clip.Find("GameController/Btn_Play").GetComponent<Button>().image.sprite.name == "btn_play",
+                "Open a paused clip following the receipt filter.");
+            Press(clip, "Btn_Finish");
+            yield return null;
+            require(ledger.gameObject.activeInHierarchy && live.Find("Player 1-2/selected").gameObject.activeSelf == selectedBefore &&
+                TextAt(ledger, "Round 1/After buy") == "$" + balances[0],
+                "Return to the original ledger without changing the live pin.");
+            Press(history, "Return");
+            yield return null;
+        }
+
         private static IEnumerable InspectLastRoundOrders(Transform live, Transform tactics, int[] balances,
             Func<string, IEnumerable> capture, Action<bool, string> require)
         {
@@ -162,6 +208,9 @@ namespace ESportsClub.Club
             var next = review.Find("Btn_Finish/Text").GetComponent<Text>();
             require(summary.text.Contains(tactic) && summary.text.Contains(buy) && resume.gameObject.activeInHierarchy,
                 "Save and return must keep the review paused.");
+            foreach (var step in InspectRoundSpending(live, review, balances, capture, require)) yield return step;
+            require(summary.text.Contains(tactic) && summary.text.Contains(buy) && resume.gameObject.activeInHierarchy,
+                "Inspecting spending must leave the saved next-round plan and paused countdown intact.");
             ClickStandalone(resume);
             require(!resume.gameObject.activeSelf && next.text.Contains("(5)"), "Resume the suspended countdown.");
             float deadline = Time.realtimeSinceStartup + 3;
