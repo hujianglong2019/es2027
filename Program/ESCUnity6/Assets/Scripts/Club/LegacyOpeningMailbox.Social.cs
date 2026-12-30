@@ -56,7 +56,7 @@ namespace ESportsClub.Club
             foreach (var report in league.Scouting.VisibleSeeks(currentDate))
             {
                 yield return new SocialMail(Email.PlayerMarket, report.id, report.End,
-                    Localize("球探搜寻完成", "Scout search complete"), league.Scouting.ScoutName(report),
+                    Localize("选手搜寻结束", "Player search complete"), league.Scouting.ScoutName(report),
                     "",
                     () => report.read, () => report.Pending, () =>
                     {
@@ -197,7 +197,9 @@ namespace ESportsClub.Club
                 group.gameObject.SetActive(true);
                 string date = item.Day == currentDate.Date ? todayLabel :
                     string.Format(CultureInfo.InvariantCulture, daysAgoFormat, (currentDate.Date - item.Day).Days);
-                group.Show(true, date, item.Title, item.Sender, ResearchSender(item));
+                var portrait = item.ScoutReport is { } report
+                    ? LegacyRosterPortraits.ResolveStaff(league.Scouting.ScoutFor(report).Portrait) : ResearchSender(item);
+                group.Show(true, date, item.Title, item.Sender, portrait);
                 group.SetReadState(item.IsRead(), selected: false);
             }
             return visibleSocial.FirstOrDefault(item => item.Pending()) ?? visibleSocial.FirstOrDefault();
@@ -218,6 +220,7 @@ namespace ESportsClub.Club
             if (showingSocial != null)
                 socialGroups[showingSocial.Key].SetReadState(showingSocial.IsRead(), selected: false);
             showingSocial = null;
+            HideScoutLetter();
             if (researchPaper != null)
                 researchPaper.gameObject.SetActive(false);
             if (socialPanel != null)
@@ -243,7 +246,14 @@ namespace ESportsClub.Club
             showingSocial = item;
             bool changed = !item.IsRead();
             item.MarkRead();
-            if (item.ResearchId.HasValue)
+            if (item.ScoutReport == null) HideScoutLetter();
+            if (item.ScoutReport is { } report)
+            {
+                if (researchPaper != null) researchPaper.gameObject.SetActive(false);
+                if (socialPanel != null) socialPanel.gameObject.SetActive(false);
+                ShowScoutLetter(report);
+            }
+            else if (item.ResearchId.HasValue)
             {
                 if (socialPanel != null)
                     socialPanel.gameObject.SetActive(false);
@@ -263,8 +273,8 @@ namespace ESportsClub.Club
 
         internal void RefreshScoutReport()
         {
-            if (showingSocial?.ScoutReport != null)
-                UpdateSocialPanel();
+            if (showingSocial?.ScoutReport is { } report)
+                ShowScoutLetter(report);
         }
 
         private string ScoutReportBody(LegacyOpeningScouting.Seek report)
@@ -280,18 +290,15 @@ namespace ESportsClub.Club
                 $"Search completed on {FormatDate(report.End)}\nOpen to offers: {open} · Signed: {signed} · Expired: {expired}");
             if (exhausted > 0)
                 summary += Localize($" · 机会用完 {exhausted}", $" · No offers left: {exhausted}");
-            return summary + "\n\n" + string.Join(Localize("、", ", "), found.Select(candidate => candidate.Player.PlayerIdentity.Nickname));
+            return summary;
         }
 
         private void UpdateSocialPanel()
         {
-            var report = showingSocial.ScoutReport;
             socialTitle.text = showingSocial.Title;
-            socialBody.text = report != null ? ScoutReportBody(report) : showingSocial.Body;
-            socialViewOffer.name = report != null ? "View Scout Report From Mail" : "View Communication Offer From Mail";
-            socialViewOffer.gameObject.SetActive(report != null || showingSocial.OfferId.HasValue);
-            socialViewOffer.GetComponentInChildren<Text>(true).text = report != null
-                ? Localize("查看候选", "View candidates") : Localize("查看外交", "Relations");
+            socialBody.text = showingSocial.Body;
+            socialViewOffer.gameObject.SetActive(showingSocial.OfferId.HasValue);
+            socialViewOffer.GetComponentInChildren<Text>(true).text = Localize("查看外交", "Relations");
             socialAcknowledgeLabel.text = showingSocial.AcknowledgeLabel;
             socialAcknowledge.gameObject.SetActive(showingSocial.Acknowledge != null && showingSocial.Pending());
             socialGroups[showingSocial.Key].SetReadState(showingSocial.IsRead(), selected: true);
@@ -317,9 +324,7 @@ namespace ESportsClub.Club
             socialViewOffer = AddButton("View Communication Offer From Mail", socialPanel, sender.font, "查看外交",
                 new Vector2(0.40f, 0.055f), new Vector2(0.67f, 0.17f), () =>
                 {
-                    if (showingSocial?.ScoutReport is { } report)
-                        ScoutReportRequested?.Invoke(report);
-                    else if (showingSocial?.OfferId is int id)
+                    if (showingSocial?.OfferId is int id)
                         SocialOfferRequested?.Invoke(id);
                 });
             socialAcknowledge = AddButton("Acknowledge Social Mail", socialPanel, sender.font, "确认",

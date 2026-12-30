@@ -159,7 +159,8 @@ namespace ESportsClub.Club
             }
         }
 
-        internal string ScoutName(Seek seek) => SeekObserver(seek.observerId).Name;
+        internal LegacyOpeningStaff ScoutFor(Seek seek) => SeekObserver(seek.observerId);
+        internal string ScoutName(Seek seek) => ScoutFor(seek).Name;
 
         private LegacyOpeningStaff SeekObserver(int id) =>
             id == league.Observer?.Staff.Id ? league.Observer.Value.Staff : league.StaffRecruitment.Candidate(id);

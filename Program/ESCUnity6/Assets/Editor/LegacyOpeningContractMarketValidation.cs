@@ -2517,6 +2517,9 @@ namespace ESportsClub.Editor
                 var groups = (IDictionary)Read(Read(home, "mailbox"), "socialGroups");
                 Invoke(groups[(Email.PlayerMarket, id)], "Open");
                 Click(home, "View Scout Report From Mail");
+                Check(ButtonByName(home, "Scout Report Options").IsInteractable(),
+                    "The original free market must expose the report's contract and lineup tools.");
+                Click(home, "Scout Report Options");
             }
             Button[] Rows() => home.GetComponentsInChildren<Button>().Where(button => button.name == "Free Agent").ToArray();
             void PrepareOffer(int index, int[] terms)

@@ -963,6 +963,7 @@ namespace ESportsClub.Club
                 mailbox.SocialNoticeChanged += OnClubMailSettlement;
                 mailbox.SocialOfferRequested += id => OpenCommunication(id);
                 mailbox.ScoutReportRequested += OpenScoutReportFromMail;
+                mailbox.ScoutCandidateRequested += OpenScoutCandidateFromMail;
                 mailbox.ResearchArt = draftBoardPrefab;
                 mailbox.SocialResearchRequested += OpenResearchFromMail;
                 mailbox.ResearchSpaceRequested += OpenResearchRemoval;

@@ -209,12 +209,15 @@ def main():
     group.add_argument("--moba-battle-stars", action="store_true", help="Extract the original battle rating strip")
     group.add_argument("--cup-mail", action="store_true", help="Only extract original cup mail screens")
     group.add_argument("--research-mail", action="store_true", help="Extract both skill and map research result letters")
+    group.add_argument("--scout-mail", action="store_true", help="Extract the player market search results letter")
     args = parser.parse_args()
     app = Path(__file__).resolve().parents[2]
     dest = app / ("Assets/Resources/PlayerCareer/Practice" if args.career_prematch else "Assets/Resources/UI/Club")
     with (app / "Migration/ArtAssetIndex.csv").open(encoding="utf-8-sig", newline="") as fp:
         index = {row["file_name"]: row for row in csv.DictReader(fp) if row["kind"] == "prefab"}
-    converted = (cup_mail(args.assets, index, dest) if args.cup_mail else
+    converted = ({dest / "mail_content_player_market.prefab":
+                  convert(email_content(args.assets, index), "Content_PlayerMarketView")} if args.scout_mail else
+                 cup_mail(args.assets, index, dest) if args.cup_mail else
                  research_mail(args.assets, index, dest) if args.research_mail else {})
     panels = ({"UICareerPreMatch": "pre_match", "UICareerPlayerSelect": "player_select"} if args.career_prematch else
               {"UIMemberHeroPool": "moba_pool_header"} if args.hero_pool else

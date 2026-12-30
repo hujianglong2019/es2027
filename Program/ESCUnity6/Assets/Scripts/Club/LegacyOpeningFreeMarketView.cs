@@ -2123,6 +2123,16 @@ namespace ESportsClub.Club
                 ShowRecruitment(report);
         }
 
+        private void OpenScoutCandidateFromMail(Seek report, Candidate candidate)
+        {
+            if (advancing != null || DraftOpen || recruitment?.IsOpen == true ||
+                !league.Scouting.OwnsReport(report) || !league.Scouting.SeekResults(report).Contains(candidate) ||
+                !league.Recruitment.CanListScoutCandidate(candidate, currentDate))
+                return;
+            ShowRecruitment(report);
+            recruitment.OpenReportCandidate(candidate);
+        }
+
         private void OpenSaleMarket()
         {
             if (advancing != null || DraftOpen || recruitment?.IsOpen == true)

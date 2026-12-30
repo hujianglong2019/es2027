@@ -13,7 +13,7 @@ namespace ESportsClub.Club
     {
         private bool showFreeList;
         private RectTransform originalList, agentRows;
-        private Button seekButton, rivalClubs;
+        private Button seekButton, rivalClubs, reportOptions;
 
         internal Action RivalClubsRequested { get; set; }
         internal bool CanUsePageHistory => originalList != null && originalList.gameObject.activeInHierarchy &&
@@ -40,7 +40,7 @@ namespace ESportsClub.Club
         private string freeSort;
         private bool freeDescending;
 
-        private bool CanBrowseAgents => requester == null && report == null &&
+        private bool CanBrowseAgents => requester == null &&
             coverFor == null && !league.NeedsStartingPlayers;
 
         private void ShowAgentList()
@@ -76,6 +76,11 @@ namespace ESportsClub.Club
             rivalClubs = Button("Browse Rival Clubs", originalList, "", () => RivalClubsRequested?.Invoke(),
                 .627f, .69f, .787f, .733f);
             rivalClubs.gameObject.SetActive(false);
+            reportOptions = Button("Scout Report Options", originalList, "", () =>
+            {
+                if (report != null && showFreeList && marketControls.interactable)
+                    ShowAgentTerms(selected);
+            }, .341f, .94f, .591f, .983f);
             resultCount = team.Find("FilterResult/FindResult").GetComponent<Text>();
             resultCount.rectTransform.sizeDelta = new Vector2(405, 36);
             resultCount.rectTransform.anchoredPosition = new Vector2(-320, 1);
@@ -166,6 +171,8 @@ namespace ESportsClub.Club
         private void RefreshAgentList(Candidate[] offers)
         {
             var observers = league.ObserversOn(date).ToArray();
+            reportOptions.gameObject.SetActive(report != null);
+            reportOptions.GetComponentInChildren<Text>(true).text = Localize("合同与阵容安排", "Contract and lineup options");
             var desk = originalList.Find("Observer");
             desk.Find("Title").GetComponent<Text>().text = Localize("分析师", "Analysts");
             var seats = desk.Find("Staffer");
@@ -202,7 +209,12 @@ namespace ESportsClub.Club
                 arrow.gameObject.SetActive(follow || column == freeSort);
                 arrow.localEulerAngles = new Vector3(0, 0, (follow ? followOrder == FollowOrder.First : freeDescending) ? 270 : 90);
             }
-            resultCount.text = Localize($"共找到{offers.Length}名选手", offers.Length == 1 ? "1 player found" : $"{offers.Length} players found");
+            resultCount.text = report == null
+                ? Localize($"共找到{offers.Length}名选手", offers.Length == 1 ? "1 player found" : $"{offers.Length} players found")
+                : reportHeading.text + Localize($" · {offers.Length} 名可选", $" · {offers.Length} available");
+            resultCount.resizeTextForBestFit = true;
+            resultCount.resizeTextMinSize = 12;
+            resultCount.resizeTextMaxSize = resultCount.fontSize;
             var empty = team.Find("Text").GetComponent<Text>();
             empty.gameObject.SetActive(offers.Length == 0);
             empty.text = emptyList.text;

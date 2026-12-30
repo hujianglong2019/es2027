@@ -271,8 +271,11 @@ namespace ESportsClub.Club
             int roster = league.AllPlayerMembers.Count();
             LegacyOpeningRecruitment.Candidate candidate = null;
             string nickname = "";
-            Button OfferButton() => home.GetComponentsInChildren<Button>().Single(b =>
-                b.name == "Negotiate Free Agent" && b.transform.parent.Find("nickName").GetComponent<Text>().text == nickname);
+            bool fromLetter = phase is "MobaScoutMail" or "FpsScoutMail";
+            Button OfferButton() => fromLetter
+                ? GameObject.Find("Scout Mail Candidate " + candidate.Sequence).transform.Find("signbtn").GetComponent<Button>()
+                : home.GetComponentsInChildren<Button>().Single(b =>
+                    b.name == "Negotiate Free Agent" && b.transform.parent.Find("nickName").GetComponent<Text>().text == nickname);
             IEnumerable Capture(string stage)
             {
                 yield return null;
@@ -298,8 +301,11 @@ namespace ESportsClub.Club
                 while (renewal.MoveNext()) yield return renewal.Current;
                 yield break;
             }
-            press("Toggle Scout Candidates");
-            yield return null;
+            if (!fromLetter)
+            {
+                press("Toggle Scout Candidates");
+                yield return null;
+            }
             var sizes = market.Rules.Choices;
             var options = new int[7];
             LegacyOpeningRecruitment.Choice? refused = null, accepted = null;
@@ -330,16 +336,24 @@ namespace ESportsClub.Club
                 }
                 return accepted.HasValue && refused.HasValue;
             }
-            foreach (var prospect in market.Market(day).Where(c => c.ScoutKnowledge.HasValue && market.OffersLeft(c, day) > 0)
-                .OrderBy(c => phase == "FpsTerms" ? market.OffersLeft(c, day) : -market.OffersLeft(c, day)))
+            var candidates = fromLetter
+                ? league.Scouting.SeekResults(league.Scouting.VisibleSeeks(day).Single())
+                : market.Market(day).AsEnumerable();
+            void SelectNegotiable()
             {
-                candidate = prospect;
-                refused = accepted = null;
-                if (FindExamples(0)) break;
+                accepted = refused = null;
+                foreach (var prospect in candidates.Where(c => c.ScoutKnowledge.HasValue && market.OffersLeft(c, day) > 0)
+                    .OrderBy(c => phase == "FpsTerms" ? market.OffersLeft(c, day) : -market.OffersLeft(c, day)))
+                {
+                    candidate = prospect;
+                    refused = accepted = null;
+                    if (FindExamples(0)) break;
+                }
+                require(candidate != null && accepted.HasValue && refused.HasValue,
+                    "The scouting report needs a player with affordable terms for both outcomes.");
+                nickname = candidate.Player.PlayerIdentity.Nickname;
             }
-            require(candidate != null && accepted.HasValue && refused.HasValue,
-                "The scouting report needs a player with affordable terms for both outcomes.");
-            nickname = candidate.Player.PlayerIdentity.Nickname;
+            SelectNegotiable();
             int patience = market.OffersLeft(candidate, day);
             ClickStandalone(OfferButton());
             foreach (var step in Capture("Opened")) yield return step;
@@ -365,15 +379,23 @@ namespace ESportsClub.Club
                 var savedCandidate = afterRefusal.Recruitment.Market(day).Single(c => c.Sequence == rejected.Sequence);
                 require(afterRefusal.Recruitment.OffersLeft(savedCandidate, day) == 0 && afterRefusal.Balance == cash,
                     "An exhausted prospect must stay exhausted after loading.");
-                press("Toggle Scout Candidates");
-                yield return null;
-                candidate = market.Market(day).First(c => !c.ScoutKnowledge.HasValue);
-                nickname = candidate.Player.PlayerIdentity.Nickname;
-                accepted = new LegacyOpeningRecruitment.Choice(0, 0, 0, 1, 0, false, 0);
-                var signing = market.Quote(candidate, day, accepted.Value);
-                fee = signing.SigningFee;
-                require(signing.Accepted && fee > 0 && market.CanAfford(signing),
-                    "The next player needs a payable signing fee.");
+                if (fromLetter)
+                {
+                    SelectNegotiable();
+                    require(candidate != rejected, "A second contract must come from a different row in this letter.");
+                }
+                else
+                {
+                    press("Toggle Scout Candidates");
+                    yield return null;
+                    candidate = market.Market(day).First(c => !c.ScoutKnowledge.HasValue);
+                    nickname = candidate.Player.PlayerIdentity.Nickname;
+                    accepted = new LegacyOpeningRecruitment.Choice(0, 0, 0, 1, 0, false, 0);
+                    var signing = market.Quote(candidate, day, accepted.Value);
+                    fee = signing.SigningFee;
+                    require(signing.Accepted && fee > 0 && market.CanAfford(signing),
+                        "The next player needs a payable signing fee.");
+                }
             }
             ClickStandalone(OfferButton());
             yield return null;
@@ -402,6 +424,32 @@ namespace ESportsClub.Club
             require(savedDay == day && restored.Balance == league.Balance &&
                 restored.AllPlayerMembers.Count(m => m.Id == id) == 1 && restored.Recruitment.WasSigned(candidate),
                 "Recovery must contain the paid contract exactly once.");
+            if (fromLetter)
+            {
+                require(button("Scout Report Options") != null && button("Start Signed Player")?.IsInteractable() == true &&
+                    home.GetComponentsInChildren<Text>().Single(t => t.name == "Paid Contract").text.Contains(nickname),
+                    "Show the original free agent list and the new signing on returning from the contract.");
+                press("Review Signed Contract");
+                foreach (var step in Capture("Contract")) yield return step;
+                require(home.GetComponentsInChildren<Text>().Single(t => t.name == "Contract Details").text.Contains(nickname),
+                    "Review the exact player signed from the report.");
+                press("Close Contract Market");
+                yield return null;
+                press("Close Free Market");
+                foreach (var step in Capture("SignedMail")) yield return step;
+                require(button("View Scout Report From Mail") != null && !OfferButton().IsInteractable() &&
+                    OfferButton().transform.Find("gray").gameObject.activeSelf &&
+                    league.Balance == cash - fee && league.AllPlayerMembers.Count(m => m.Id == id) == 1,
+                    "Disable the signed row in the same report and keep the signing fee single.");
+                ClickStandalone(OfferButton().transform.parent.GetComponent<Button>());
+                foreach (var step in Capture("SignedProfile")) yield return step;
+                var profile = GameObject.Find("Scout Mail Profile").transform.Find("Player Contract Profile");
+                require(profile != null && profile.Find("Title/Text").GetComponent<Text>().text == nickname &&
+                    button("Contract Scout Player") == null, "The signed player is now a club member, not a free agent.");
+                press("Close Scout Mail Profile");
+                yield return null;
+                yield break;
+            }
             require(button("Market Scout Search") != null && button("Start Signed Player")?.IsInteractable() == true &&
                 home.GetComponentsInChildren<Text>().Single(t => t.name == "Paid Contract").text.Contains(nickname),
                 "Signing must return to the market with the paid player, receipt and a working bench action.");
@@ -437,7 +485,7 @@ namespace ESportsClub.Club
         private IEnumerator InspectTransferMarket(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
-            var game = phase is "FpsMarket" or "FpsTerms" or "FpsRenew" or "FpsClosed" or "FpsFreeScout"
+            var game = phase is "FpsMarket" or "FpsTerms" or "FpsRenew" or "FpsClosed" or "FpsFreeScout" or "FpsScoutMail"
                 ? LegacyOpeningConfig.Game.FPS : LegacyOpeningConfig.Game.MOBA;
             var config = LegacyOpeningConfig.Load("CHN", game, 2, LegacyOpeningConfig.Finance.Normal);
             var club = new LegacyOpeningLeague.ClubIdentity("Season Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
@@ -448,7 +496,13 @@ namespace ESportsClub.Club
             string path = Path.Combine(Application.persistentDataPath, $"legacy-opening.{Guid.NewGuid():N}.json");
             bool closed = phase is "MobaClosed" or "FpsClosed";
             bool scout = phase is "MobaFreeScout" or "FpsFreeScout";
-            bool testTerms = phase is "PlayerTerms" or "FpsTerms" || scout;
+            bool letter = phase is "MobaScoutMail" or "FpsScoutMail";
+            if (letter)
+            {
+                source.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.PlayerMarket, true);
+                source.Settings.SetEmailAutoConfirmed(LegacyOpeningSettings.EmailType.PlayerMarket, false);
+            }
+            bool testTerms = phase is "PlayerTerms" or "FpsTerms" || scout || letter;
             var fixtureDay = source.OpeningDate;
             bool renewal = phase is "PlayerRenew" or "FpsRenew";
             if (renewal)
@@ -482,7 +536,7 @@ namespace ESportsClub.Club
             yield return null;
             while (loadingProfile) yield return null;
             require(home != null && league != null && save != null && league.GameType == game, "Load the transfer test club.");
-            if (phase != "PlayerRenew" && button("Close Mailbox") != null) press("Close Mailbox");
+            if (!letter && phase != "PlayerRenew" && button("Close Mailbox") != null) press("Close Mailbox");
             yield return null;
             long cash = league.Balance;
             var day = home.CurrentDate;
@@ -495,6 +549,12 @@ namespace ESportsClub.Club
                 foreach (var step in WaitForScreen(snapshot(phase + stage))) yield return step;
             }
 
+            if (letter)
+            {
+                foreach (var step in InspectScoutMail(press, button, Capture, require,
+                    () => InspectPlayerTerms(phase, press, button, snapshot, require))) yield return step;
+                yield break;
+            }
             Button Row(string name) => home.GetComponentsInChildren<Button>().First(b => b.name == name);
             string PlayerName() => Row("Contract Candidate").transform.Find("nickName").GetComponent<Text>().text;
             if (phase != "PlayerRenew")

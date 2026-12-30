@@ -11,6 +11,7 @@ namespace ESportsClub.Club
     {
         private LegacyOpeningPlayerContractSheet contractSheet;
         private Candidate offeredAgent;
+        private bool fromReportRow;
 
         private System.Action returnToMarketList;
 
@@ -33,9 +34,16 @@ namespace ESportsClub.Club
             returnToMarketList = resume;
         }
 
+        internal void OpenReportCandidate(Candidate candidate)
+        {
+            if (report == null || !CanOffer(candidate)) return;
+            OpenPlayerContract(candidate);
+            fromReportRow = contractSheet != null && offeredAgent == candidate;
+        }
+
         private void OpenPlayerContract(Candidate candidate)
         {
-            if (contractSheet != null || !CanBrowseAgents || !Available().Contains(candidate))
+            if (contractSheet != null || (!CanBrowseAgents && report == null) || !Available().Contains(candidate))
                 return;
             ShowAgentTerms(candidate);
             // UIContractPlayerNew uses the first option for each untried clause.
@@ -118,9 +126,15 @@ namespace ESportsClub.Club
         private void CancelPlayerContract()
         {
             var resume = returnToMarketList;
+            bool returnToLetter = fromReportRow;
             ClosePlayerContract();
             negotiated = false;
             status.text = "";
+            if (returnToLetter)
+            {
+                back.onClick.Invoke();
+                return;
+            }
             ShowAgentList();
             if (resume == null) return;
             SetContractOpen(true);
@@ -134,6 +148,7 @@ namespace ESportsClub.Club
             contractSheet = null;
             returnToMarketList = null;
             offeredAgent = null;
+            fromReportRow = false;
             marketControls.interactable = true;
             marketControls.alpha = 1;
             marketControls.blocksRaycasts = true;
