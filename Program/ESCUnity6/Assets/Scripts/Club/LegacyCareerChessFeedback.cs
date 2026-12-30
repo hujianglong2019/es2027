@@ -19,6 +19,11 @@ namespace ESportsClub.Club
         private readonly List<Flight> shots = new();
         private readonly List<ParticleSystem> bursts = new();
         private LegacyCareerChessFrame previous;
+        private const float ChargeSeconds = .8f;
+        private float chargeRemaining;
+        private Vector2Int chargeCell;
+        internal bool Charging => chargeRemaining > 0;
+        internal bool Striking => motions.Exists(motion => motion.StrikeTime > 0);
         private LegacyCareerChessAttack attack;
         private LegacyCareerChessTalentUse talent;
         private IReadOnlyList<Vector2Int> path;
@@ -28,7 +33,7 @@ namespace ESportsClub.Club
             internal SpriteRenderer Hero, Ring;
             internal Vector3 Home, Direction;
             internal IReadOnlyList<Vector2Int> Steps;
-            internal float Elapsed, MoveTime, Windup, StrikeTime;
+            internal float Elapsed, MoveTime, StrikeTime;
         }
 
         private sealed class Flight
@@ -52,6 +57,7 @@ namespace ESportsClub.Club
         internal void Clear()
         {
             previous = null;
+            chargeRemaining = 0;
             attack = null;
             talent = null;
             path = null;
@@ -89,6 +95,38 @@ namespace ESportsClub.Club
 
         internal void Retreat() => Play("撤退", "UI_");
 
+        // AI movement and the cast can arrive in one committed action. Walk once,
+        // then start the original charge at the casting cell before showing impact.
+        internal void BeginCharge(LegacyCareerChessBoard board, LegacyCareerChessFrame frame, int index,
+            SpriteRenderer hero, SpriteRenderer ring)
+        {
+            chargeCell = frame.Pieces[index].Location;
+            chargeRemaining = ChargeSeconds;
+            var steps = board.LastMovePath;
+            if (previous != null && previous.ActiveIndex == index && steps != null && steps != path &&
+                steps.Count > 1 && steps[0] == previous.Pieces[index].Location && steps[steps.Count - 1] == chargeCell)
+            {
+                path = steps;
+                Play("移动");
+                float duration = MoveDuration(steps);
+                motions.RemoveAll(motion => motion.Hero == hero);
+                motions.Add(new Motion { Hero = hero, Ring = ring, Home = point(chargeCell, Height),
+                    Steps = steps, MoveTime = duration });
+                chargeRemaining += duration;
+            }
+            else
+                Charge();
+        }
+
+        private void Charge()
+        {
+            Burst("MagicChargeBlue", point(chargeCell, .734f));
+            Play("使用技能");
+        }
+
+        private static float MoveDuration(IReadOnlyList<Vector2Int> steps) =>
+            steps == null ? 0 : Mathf.Min(.24f, .08f * (steps.Count - 1));
+
         private void Play(string cue, string prefix = "SFX_")
         {
             float volume = LegacyTitleSettingsView.EffectVolume;
@@ -110,7 +148,6 @@ namespace ESportsClub.Club
                     Launch(hit);
                 if (cast != null)
                 {
-                    Play("使用技能");
                     if (cast.Impacts != null)
                         foreach (var impact in cast.Impacts)
                             Impact(point(impact.TargetPosition, Height), impact.IsMagic);
@@ -137,15 +174,12 @@ namespace ESportsClub.Club
                         // Displacements after moving are part of the resolved skill, not a walk.
                         if (steps != null && (steps[0] != from.Location || steps[steps.Count - 1] != piece.Location))
                             steps = null;
-                        if (casting)
-                            Burst("MagicChargeBlue", point(piece.Location, .734f));
                         motions.Add(new Motion
                         {
                             Hero = heroes[index], Ring = rings[index], Home = home, Steps = steps,
-                            MoveTime = steps == null ? 0 : Mathf.Min(.24f, .08f * (steps.Count - 1)),
+                            MoveTime = MoveDuration(steps),
                             Direction = (point(target, Height) - home).normalized * .5f,
-                            Windup = casting ? .22f : 0,
-                            StrikeTime = striking || casting ? .25f : 0
+                            StrikeTime = striking || casting ? .5f : 0
                         });
                     }
 
@@ -180,10 +214,15 @@ namespace ESportsClub.Club
             Play("防御塔攻击");
         }
 
-        // The auto player can act every .35 s. Compress the original hold/flight
-        // and out/back ratios, keeping clicks, targeting and the action clock live.
         internal bool Animate(float seconds)
         {
+            if (Charging)
+            {
+                bool moving = chargeRemaining > ChargeSeconds;
+                chargeRemaining = Mathf.Max(0, chargeRemaining - seconds);
+                if (moving && chargeRemaining <= ChargeSeconds)
+                    Charge();
+            }
             for (int i = shots.Count - 1; i >= 0; --i)
             {
                 var shot = shots[i];
@@ -220,10 +259,10 @@ namespace ESportsClub.Club
                     center = point(Vector2.Lerp(steps[start], steps[start + 1], cursor - start), Height);
                 }
                 float progress = motion.StrikeTime == 0 ? 0 :
-                    Mathf.Clamp01((elapsed - motion.Windup) / motion.StrikeTime);
+                    Mathf.Clamp01(elapsed / motion.StrikeTime);
                 motion.Hero.transform.position = center + motion.Direction * (1f - Mathf.Abs(2f * progress - 1f));
                 motion.Ring.transform.position = center - Vector3.up * (Height - .029f);
-                if (elapsed >= motion.Windup + motion.StrikeTime)
+                if (elapsed >= motion.StrikeTime)
                     motions.RemoveAt(i);
             }
             return refresh;

@@ -106,3 +106,10 @@
 - 旧工程 `EMMobaWarChessManager.EscapeFromBattle / DelayToEnd`、`EMMobaWarChessRoleRender.Escape` 和 `Career_UI_BattleEscape` 对应 `UI_撤退.wav`。仅存活的进攻方立即收起底盘和血条，头像、边框与阵营标记用一秒淡出，逐人飘出“撤退”或“Retreat”。1.5 秒后展示战果。沿用原有资格、积分、回放记录和写档顺序，天梯即时保存引起的同局重绘不中断计时。读回已结束战斗直接展示结算。
 - 初测看到英文飘字压住防守方血条、底部重复提示。上移飘字并合并底部提示后，`Review-31-0455` 快照 `cbc049390509e645`，简英 1280×720 和 1920×1080 各跑 ChessFX。合计 112 次指针、116 张图。三攻两守场景核对本方 3 人淡出、对方 2 人保留、退场音效、重绘及重开不重播，快速结算仍正常。CareerLadder 从真实可撤退回合保存后切英文重开，确认战果展开前已存撤退、展开后可看积分。ChessView 同版通过。
 - 转换器按旧资源索引复算 98 文件，包含 11 段音效。这里只新增撤退短音效和对应 meta。[126 项证据](unity6-chess-retreat.sha256)路径相对 `Program/ESCUnity6/Builds/Session-20261226`。未把这次专项计作全部天赋组合或全章节验收。
+
+## 12 月 31 日，技能蓄力与出击
+
+对照原版 `EMMobaWarChessRoleRender.PlayAttack` 和 `EMMobaWarChessActionAttack`。施法时立即提交本次操作、显示施法者、名称和精神消耗，经过 0.8 秒蓄力再显示受击、追击、死亡、血量与增减益。普攻和技能的出击回位改为 0.5 秒。AI 在一步中先移动再施法时只走一次。展示停顿不重复执行战斗指令，快速结算保留原路径，切换战斗清理上一局表现。
+
+- `6dffe3f802e095c4` 的 ChessView 和 ChessTalents 通过。CareerLive 指出施法文字也被延迟。修复后输入 `4067abbeb2032278` 的 CareerLive、ChessView 均通过，原即时文字及存档检查未改。
+- `Review-31-0655` 和 `Review-31-0657` 分别对应上述两次输入。独立 Win64 各跑 ChessFX 简英两档 4 组，均为 112 次指针、132 图。分帧复查蓄力、护盾、受击闪光和两次行动值变化，并检查重开不重放。前后结果见[285 项证据](unity6-chess-cast.sha256)，相对本机 `Program/ESCUnity6/Builds/Session-20261226`。不据此推断其他技能、被动及全部镜头等价。

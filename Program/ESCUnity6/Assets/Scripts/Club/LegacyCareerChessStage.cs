@@ -107,6 +107,11 @@ namespace ESportsClub.Club
         internal void Observe(LegacyCareerChessBoard battle, LegacyCareerChessFrame frame, bool skip) =>
             feedback.Observe(battle, frame, heroes, rings, skip);
 
+        internal bool Charging => feedback.Charging;
+        internal bool Striking => feedback.Striking;
+        internal void BeginCharge(LegacyCareerChessBoard battle, LegacyCareerChessFrame frame, int index) =>
+            feedback.BeginCharge(battle, frame, index, heroes[index], rings[index]);
+
         internal void PlayRetreat() => feedback.Retreat();
 
         internal void FadeRetreat(int index, float alpha)

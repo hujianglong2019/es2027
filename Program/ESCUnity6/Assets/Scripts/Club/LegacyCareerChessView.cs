@@ -57,7 +57,8 @@ namespace ESportsClub.Club
         private readonly bool ladder;
         private readonly Text talentName, talentCost, talentEmpty;
         private readonly Image talentIcon;
-        private LegacyCareerChessTalentUse lastTalent;
+        private LegacyCareerChessTalentUse lastTalent, chargingTalent;
+        internal bool ChargingTalent => chargingTalent != null;
         private LegacyCareerChessAttack lastAttack;
         private readonly Text teams, turn, lastAction, targetHint;
         private readonly LegacyCareerChessStage stage;
@@ -472,6 +473,7 @@ namespace ESportsClub.Club
                 actionClockElapsed = 0f;
                 lastAction.text = "";
                 lastTalent = null;
+                chargingTalent = null;
                 lastAttack = null;
             }
             root.SetAsLastSibling();
@@ -498,6 +500,7 @@ namespace ESportsClub.Club
             tutorial.gameObject.SetActive(false);
             root.gameObject.SetActive(false);
             stage.SetVisible(false);
+            chargingTalent = null;
             retreatRemaining = 0;
             popText.Clear();
         }
@@ -536,6 +539,12 @@ namespace ESportsClub.Club
             }
             if (board == null)
                 return;
+            if (ChargingTalent)
+            {
+                if (!stage.Charging)
+                    RenderFrame();
+                return;
+            }
             if (board.Outcome != null)
             {
                 if (retreatRemaining > 0)
@@ -558,6 +567,8 @@ namespace ESportsClub.Club
                     results.UpdateProgress();
                 return;
             }
+            if (stage.Striking)
+                return;
             var active = frame.ActivePiece;
             if (active == null)
             {
@@ -705,7 +716,7 @@ namespace ESportsClub.Club
 
         private bool Run(Func<bool> change)
         {
-            if (Teaching || roster.Open || !change())
+            if (Teaching || roster.Open || ChargingTalent || !change())
                 return false;
             frame = board.Capture();
             selection = DefaultSelection();
@@ -729,6 +740,22 @@ namespace ESportsClub.Club
             }
         }
 
+        private void ShowCast(LegacyCareerChessTalentUse used, bool begin)
+        {
+            int index = Enumerable.Range(0, frame.Pieces.Count).Single(i =>
+                frame.Pieces[i].Side == used.Side && frame.Pieces[i].Participant.Position == used.Position);
+            var actor = frame.Pieces[index];
+            string caster = memberName?.Invoke(used.Side, actor.Participant.MemberId) ?? Positions[used.Position];
+            var source = LegacyPlayerCareerDraftRules.QualifierTalent(used.TalentId);
+            string skill = source?.DisplayName ?? Localize("天赋", "Talent");
+            lastAction.text = $"{teamNames[used.Side]} {caster} · {skill}  {Localize("精神", "Spirit")} -{used.SpiritCost}";
+            if (begin)
+            {
+                stage.BeginCharge(board, frame, index);
+                popText.Add(actor.Location, skill, Color.white);
+            }
+        }
+
         private void RenderAction(bool animate)
         {
             var hit = board.LastAttack;
@@ -748,19 +775,14 @@ namespace ESportsClub.Club
             else if (board.LastTalent is { } used && !ReferenceEquals(lastTalent, used))
             {
                 lastTalent = used;
-                var source = LegacyPlayerCareerDraftRules.QualifierTalent(used.TalentId);
-                var actor = frame.Pieces.First(piece => piece.Side == used.Side && piece.Participant.Position == used.Position);
-                string caster = memberName?.Invoke(used.Side, actor.Participant.MemberId) ?? Positions[used.Position];
-                string skill = source?.DisplayName ?? Localize("天赋", "Talent");
+                ShowCast(used, false);
                 if (animate)
                 {
-                    popText.Add(actor.Location, skill, Color.white);
                     if (used.Impacts != null)
                         foreach (var damageEvent in used.Impacts)
                             popText.Hit(damageEvent);
                     ShowActionChanges();
                 }
-                lastAction.text = $"{teamNames[used.Side]} {caster} · {skill}  {Localize("精神", "Spirit")} -{used.SpiritCost}";
             }
             else if (hit != null && !ReferenceEquals(lastAttack, hit))
             {
@@ -955,8 +977,34 @@ namespace ESportsClub.Club
                 : Localize("危险区外", "Outside danger zones");
         }
 
+        // The board and its save already contain the result. Hold the visible
+        // health, effects and result panel until the caster finishes charging.
+        private bool WaitingForImpact(bool animate)
+        {
+            if (ChargingTalent)
+            {
+                if (stage.Charging)
+                    return true;
+                chargingTalent = null;
+                return false;
+            }
+            if (!animate || board.QuickPass && !ladder || board.LastTalent is not { } cast ||
+                ReferenceEquals(lastTalent, cast))
+                return false;
+
+            chargingTalent = cast;
+            ShowCast(cast, true);
+            actionPanel.SetActive(false);
+            skillPanel.gameObject.SetActive(false);
+            ClearCards();
+            RefreshTargets();
+            return true;
+        }
+
         private void RenderFrame(bool animate = true)
         {
+            if (WaitingForImpact(animate))
+                return;
             if (board.IsComplete)
                 stage.ResetView();
             stage.RenderPieces(frame, piece => piece.IsAlive);
@@ -2529,6 +2577,8 @@ namespace ESportsClub.Club
 
         private void RenderControls()
         {
+            if (ChargingTalent)
+                return;
             var active = frame.ActivePiece;
             bool complete = board.Outcome != null;
             roster.UpdateEntry(!complete);

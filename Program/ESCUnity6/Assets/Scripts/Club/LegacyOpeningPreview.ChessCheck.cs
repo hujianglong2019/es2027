@@ -334,8 +334,11 @@ namespace ESportsClub.Club
                 var b = RectTransformUtility.CalculateRelativeRectTransformBounds(bar, strip);
                 require(a.min.y >= b.max.y, "Health text overlaps battle icons.");
             }
+            require(view.ChargingTalent, "The cast must not land halfway through the charge.");
             foreach (var item in WaitForScreen(snapshot("ChessTalent"))) yield return item;
+            while (view.ChargingTalent) yield return null;
             CheckMarkers(caster, "buff_wk");
+            foreach (var item in WaitForScreen(snapshot("ChessTalentImpact"))) yield return item;
             view.Hide();
             Show(board);
             require(Silent() && !Floating(), "Resuming replayed the last talent.");
@@ -359,7 +362,10 @@ namespace ESportsClub.Club
             yield return null;
             bool Shielded() => board.InspectEffects(caster).Any(impact =>
                 impact.Kind == LegacyCareerChessBoard.TalentBuffKind.MagicShield && impact.Value > 0);
-            require(Shielded() && !Tip(caster).gameObject.activeSelf, "Apply the shield and clear its targeting cue.");
+            require(Shielded() && view.ChargingTalent && !Tip(caster).gameObject.activeSelf,
+                "Commit the shield immediately, clear aiming and play the charge.");
+            foreach (var item in WaitForScreen(snapshot("ChessShieldCharge"))) yield return item;
+            while (view.ChargingTalent) yield return null;
             CheckMarkers(caster, "buff_hp");
             foreach (var item in WaitForScreen(snapshot("ChessShield"))) yield return item;
             view.Hide();
@@ -435,6 +441,11 @@ namespace ESportsClub.Club
             Aim(enemy.Location);
             Tap(enemy.Location);
             var end = board.Capture();
+            require(view.ChargingTalent && !Has("Hit"), "Do not show the damage before the charge.");
+            foreach (var item in WaitForScreen(snapshot("ChessStrikeCharge"))) yield return item;
+            while (view.ChargingTalent) yield return null;
+            require(Has("Hit"), "Show the talent hit on release.");
+            foreach (var item in WaitForScreen(snapshot("ChessStrikeImpact"))) yield return item;
             require(board.LastTalent?.TalentId == 29003 && board.LastAttack is { Hit: true, Killed: false } &&
                 end.Pieces[start.ActiveIndex].Spirit == 0 && end.Pieces[enemyIndex].Health < enemy.Health &&
                 Mathf.Approximately(end.Pieces[enemyIndex].ActionValue, Mathf.Max(-25, enemy.ActionValue - 60)) &&
