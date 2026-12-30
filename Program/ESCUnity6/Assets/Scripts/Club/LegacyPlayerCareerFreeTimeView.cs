@@ -233,7 +233,39 @@ namespace ESportsClub.Club
         {
             OpenSceneStory(state, meal.scene);
             var step = state.Node;
-            Conversation.Ask(state.Substitute(LegacyPlayerCareer.MealCopy(step.id, step.text)), advanceOuting, null);
+            void Line(string text) => Conversation.Ask(text, advanceOuting, null);
+            switch (step.action)
+            {
+                case "MealPayment":
+                    int price = LegacyPlayerCareer.MealPrice;
+                    Line(Localize($"支付了{price}G。", $"You paid {price}G."));
+                    CityValue(Localize("现金", "Cash"), $"-{price}G");
+                    break;
+                case "MealRecovery":
+                    int gain = state.MealStaminaGain;
+                    Line(gain == 0 ? Localize("行动力已满。", "Your stamina is full.") :
+                        Localize($"行动力恢复了{gain}点。", $"You recovered {gain} stamina."));
+                    CityValue(Localize("行动力", "Stamina"), gain.ToString("+0;-0;0"));
+                    break;
+                case "MealBenefit" when meal.kind == LegacyPlayerCareer.MealKind.HotPot:
+                    float relief = state.RestStressRelief;
+                    string amount = relief.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+                    Line(relief == 0 ? Localize("已经没有压力了。", "You have no stress to relieve.") :
+                        Localize($"压力减少{amount}。", $"Stress reduced by {amount}."));
+                    CityValue(Localize("压力减少", "Stress relief"), relief > 0 ? "-" + amount : "0");
+                    break;
+                case "MealBenefit":
+                    Line(meal.kind == LegacyPlayerCareer.MealKind.FastFood
+                        ? Localize("工作餐生效！今晚比赛获得的英雄理解翻倍。",
+                            "Lunch special! You earn double hero knowledge from tonight's matches.")
+                        : Localize("牛肉面生效！今晚比赛获得的个人经验翻倍。",
+                            "Beef noodles! You earn double player XP from tonight's matches."));
+                    break;
+                default:
+                    background.color = step.action == "MealDining" ? Color.black : Color.white;
+                    Line(state.Substitute(LegacyPlayerCareer.MealCopy(step.id, step.text)));
+                    break;
+            }
         }
 
         internal void ShowOuting(LegacyPlayerCareer state, LegacyPlayerCareer.OutingNode node)
@@ -244,6 +276,25 @@ namespace ESportsClub.Club
             {
                 if (!state.OutingPhone || phone.CanAdvance)
                     advanceOuting(choice);
+            }
+            if (node.Site == 14 && node.showReceipt)
+            {
+                // Book club decisions are committed by ResolveOuting, including the random list's loss.
+                var result = state.OutingResult(node);
+                if (node.operation == LegacyPlayerCareer.OutingEffect.Trait)
+                {
+                    PrepareCityReward();
+                    string change = cityTrait.Show(state, node.attribute, (int)result.Change);
+                    Conversation.Ask(change, Advance, null);
+                    cityReward.SetAsLastSibling();
+                }
+                else
+                {
+                    Conversation.Ask(result.Title + " " + result.Value, Advance, null);
+                    CityValue(result.Title, result.Value);
+                }
+                ShowPhone(false);
+                return;
             }
             Conversation.Ask(state.OutingCopy(node), Advance,
                 node.choices?.Select(choice => state.OutingCopy(LegacyPlayerCareer.OutingLine(choice))).ToArray(),
@@ -594,7 +645,7 @@ namespace ESportsClub.Club
                 return;
             }
 
-            bool specials = career.CanOpenRestaurant(menu.scene);
+            bool specials = career.OffersRestaurantSpecial(menu.scene);
             string special = menu.kind switch
             {
                 LegacyPlayerCareer.MealKind.HotPot => Localize("特殊菜品", "Special dishes"),
@@ -605,27 +656,30 @@ namespace ESportsClub.Club
             Ask(prompt, choice =>
             {
                 if (choice == 0)
-                    orderMeal((int)menu.kind);
-                else if (specials && choice == 1)
+                {
+                    // The original MoneyCheck runs after selection, including for an unaffordable meal.
+                    int price = LegacyPlayerCareer.MealPrice;
+                    if (career.Money < price)
+                        Ask(Localize($"现金不足。这份餐要{price}G，你只有{career.Money}G。",
+                            $"Not enough money. The meal costs {price}G and you have {career.Money}G."), LeaveConversation);
+                    else
+                        orderMeal((int)menu.kind);
+                }
+                else if (specials && choice == 1 && career.CanOpenRestaurant(menu.scene))
                     foodView.Show(career, selected.id);
                 else
                     LeaveConversation();
             }, specials ? new[] { menu.DisplayName, special, cancel } : new[] { menu.DisplayName, cancel });
+            Conversation.ConfigureChoice(0, "Order Career Lunch");
             if (specials)
                 Conversation.ConfigureChoice(1, "Open Career Restaurant Shop");
             Conversation.ConfigureChoice(specials ? 2 : 1, "Cancel Career Lunch");
-            RefreshOrder();
         }
 
         private void RefreshProfile()
         {
             RefreshClock();
             scout?.RefreshCondition();
-            if (inSceneConversation && menu != null && line >= menu.greeting.Length)
-                RefreshOrder();
         }
-
-        private void RefreshOrder() =>
-            Conversation.ConfigureChoice(0, "Order Career Lunch", career.Money >= LegacyPlayerCareer.MealPrice);
     }
 }

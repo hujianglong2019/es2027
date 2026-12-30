@@ -685,23 +685,29 @@ namespace ESportsClub.Club
             _ => SocialPost(original)
         };
 
+        internal (string Title, string Value, float Change) OutingResult(OutingNode node)
+        {
+            float amount = Receipts(current).Last(receipt => receipt.day == CareerDayOffset && receipt.node == node.id).amount;
+            string title = node.operation switch
+            {
+                OutingEffect.Cash => Localize("资金", "Funds"),
+                OutingEffect.Trait => (English ? EnglishTraits : TraitNames)[node.attribute],
+                OutingEffect.TeamStress => Localize("全队压力最多", "Team stress up to"),
+                OutingEffect.PersonalStress => Localize("压力", "Stress"),
+                OutingEffect.BattleAbility => (English ? EnglishBattleAbilities : BattleAbilityNames)[node.attribute],
+                _ => Localize("粉丝", "Fans")
+            };
+            return (title, node.operation == OutingEffect.Cash ? $"{amount:+0;-0;0}G" : $"{amount:+0.#;-0.#;0}", amount);
+        }
+
         internal string OutingCopy(OutingNode node)
         {
             if (node.requirement == OutingRequirement.Money)
                 return Localize("现金不足", "Not enough money");
             if (node.showReceipt)
             {
-                float amount = Receipts(current).Last(receipt => receipt.node == node.id).amount;
-                string description = node.operation switch
-                {
-                    OutingEffect.Cash => Localize("资金", "Funds"),
-                    OutingEffect.Trait => (English ? EnglishTraits : TraitNames)[node.attribute],
-                    OutingEffect.TeamStress => Localize("全队压力最多", "Team stress up to"),
-                    OutingEffect.PersonalStress => Localize("压力", "Stress"),
-                    OutingEffect.BattleAbility => (English ? EnglishBattleAbilities : BattleAbilityNames)[node.attribute],
-                    _ => Localize("粉丝", "Fans")
-                };
-                return node.operation == OutingEffect.Cash ? $"{description} {amount:+0;-0;0}G" : $"{description} {amount:+0.#;-0.#;0}";
+                var result = OutingResult(node);
+                return result.Title + " " + result.Value;
             }
             return OutingCopy(OutingLine(node.text));
         }

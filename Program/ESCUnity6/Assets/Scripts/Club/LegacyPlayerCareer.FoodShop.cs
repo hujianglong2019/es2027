@@ -60,6 +60,8 @@ namespace ESportsClub.Club
         internal static int RestaurantCatalogSize => RestaurantFoods.Value.Length;
         internal bool CanOpenFoodBag => CanVisitFreeTime;
 
+        // The dialogue checks the weekday. The OpenStore action checks remaining stock only after selection.
+        internal bool OffersRestaurantSpecial(int scene) => RestaurantFor(scene) is { } food && CanTradeAt(food);
         internal bool CanOpenRestaurant(int scene) => RestaurantFor(scene) is { } food && CanTradeAt(food) && FoodStock(food.id) > 0;
         internal int FoodStock(int id) => FoodFor(id) is { } food
             ? AvailableStock(food, current) : 0;
