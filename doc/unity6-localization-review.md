@@ -2351,3 +2351,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L133　考察潜力和位置（12 月 31 日）
 
 原版零了解时的 WORD 占位文本改为“未知”或“Unknown”。移除替代星级的“已了解”百分比，了解进度仍在资料上部。沿用“当前评分”“未来潜力”“无潜力”及 “Current rating”, “Potential rating”, “No further growth”。联赛短码如 ASL2 改用完整的本地化联赛名。原版三位置时两个标签互相遮挡，保留用词并错开展开。L132 也完成了两种语言两档分辨率复验，见[市场资料](unity6-market-player-profile.md)。
+
+## L134　禁选确认和生涯次日（12 月 31 日）
+
+原版 Enter Next 接回“下一步”与“Next”，主动重访禁选才用“返回”与“Back”。保留原版白天时段的“Daytime”，移除旧检查只接受“Morning”的限制，增加具体日期检查。首场训练赛和自动、手动模式见[禁选确认](unity6-career-bp-rows.md)。
