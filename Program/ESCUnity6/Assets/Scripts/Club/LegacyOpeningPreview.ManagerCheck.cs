@@ -986,6 +986,87 @@ namespace ESportsClub.Club
                 foreach (var step in Capture("Back")) yield return step;
                 require(!Assigned(league) && !Assigned(recoverySave.Load().Restore().League) && ScoutButton().IsInteractable() &&
                     league.Balance == cash && league.CupPoints == points, "Stop once, recover the button and preserve funds.");
+                press("Market Analyst Tasks");
+                foreach (var step in Capture("TasksIdle")) yield return step;
+                require(button("Manage Market Search 0") == null && button("Market Investigations 0") == null,
+                    "Do not mix idle analysts into the active task lists.");
+                press("Toggle Market Task History");
+                yield return null;
+                press("Manage Market Search 0");
+                yield return null;
+                press("Confirm Scout Search");
+                yield return null;
+                var scouting = league.Scouting;
+                var search = scouting.CurrentSeek(0);
+                require(search != null && recoverySave.Load().Restore().League.Scouting.CurrentSeek(0) != null,
+                    "The idle analyst can start a persistent search from the expanded desk.");
+                press("Toggle Market Task History");
+                foreach (var step in Capture("SearchOnly")) yield return step;
+                require(button("Cancel Market Search 0") != null && button("Market Investigations 0") == null,
+                    "The two columns must have independent empty states.");
+                press("Cancel Market Search 0");
+                yield return null;
+                press("Keep Scout Search");
+                yield return null;
+                require(scouting.CurrentSeek(0) == search, "Keep the same search after dismissing the prompt.");
+
+                press("Return to Market Offer");
+                yield return null;
+                var opponents = scouting.OpponentsOn(day).SelectMany(t => t.Members).Take(2).ToArray();
+                require(scouting.Investigate(target, day, 0) && opponents.Length == 2 &&
+                    opponents.All(rival => scouting.TryAssign(rival.Id, day)), "Prepare three parallel assignments.");
+                press("Market Analyst Tasks");
+                foreach (var step in Capture("Tasks3")) yield return step;
+                for (int index = 0; index < 3; index++)
+                {
+                    var title = button("Market Investigations 0" + (index == 0 ? "" : " " + index))
+                        .GetComponent<Text>();
+                    var remaining = home.GetComponentsInChildren<Text>().Single(t => t.name ==
+                        "Market Investigation Deadline 0 " + index);
+                    require(title.text.Length > 0 && title.cachedTextGenerator.characterCountVisible == title.text.Length &&
+                        remaining.text.Contains("7") && remaining.cachedTextGenerator.lineCount == 2 &&
+                        button("Cancel Market Investigation 0 " + index).IsInteractable(),
+                        "Every task has a readable linked player, countdown, date and separate cancellation.");
+                }
+                press("Market Investigations 0 1");
+                foreach (var step in Capture("TasksProfile")) yield return step;
+                require(!button("Cancel Market Search 0").IsInteractable() &&
+                    home.GetComponentsInChildren<Text>().Single(t => t.name == "Investigation Name").text ==
+                    opponents[0].Draft.PlayerIdentity.Nickname, "Open the exact assignment and lock the tasks below it.");
+                press("Close Investigation Profile");
+                yield return null;
+                press("Cancel Market Investigation 0 1");
+                yield return null;
+                press("Keep Scout Search");
+                yield return null;
+                require(scouting.ActiveCount(day) == 3, "Dismissal preserves all three investigations.");
+                for (int count = 2; count >= 1; count--)
+                {
+                    press("Cancel Market Investigation 0 1");
+                    yield return null;
+                    press("Stop Scout Search");
+                    foreach (var step in Capture("Tasks" + count)) yield return step;
+                    var restoredTasks = recoverySave.Load().Restore().League;
+                    require(scouting.ActiveCount(day) == count && scouting.CurrentSeek(0) == search &&
+                        restoredTasks.Scouting.ActiveCount(day) == count && Assigned(restoredTasks) &&
+                        !restoredTasks.Scouting.ActiveInvestigator(opponents[0].Id, day).HasValue &&
+                        restoredTasks.Scouting.ActiveInvestigator(opponents[1].Id, day).HasValue == (count == 2),
+                        "Removing a middle row keeps the other assignments and search after reload.");
+                }
+                press("Cancel Market Search 0");
+                foreach (var step in Capture("TasksStop")) yield return step;
+                press("Stop Scout Search");
+                foreach (var step in Capture("InvestigationsOnly")) yield return step;
+                var saved = recoverySave.Load().Restore().League;
+                require(scouting.CurrentSeek(0) == null && saved.Scouting.CurrentSeek(0) == null &&
+                    button("Manage Market Search 0") == null && button("Market Investigations 0") != null &&
+                    Assigned(saved) && saved.Balance == cash && saved.CupPoints == points,
+                    "Stopping just the search must leave the free-agent assignment and funds intact.");
+                press("Toggle Market Task History");
+                foreach (var step in Capture("AllAnalysts")) yield return step;
+                press("Return to Market Offer");
+                yield return null;
+                require(button("Market Scout Search") != null, "Return from the task desk to free agents.");
                 yield break;
             }
             if (phase is "PlayerTerms" or "FpsTerms")

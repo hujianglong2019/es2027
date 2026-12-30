@@ -2388,3 +2388,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L141　FPS 战报的首发身份（12 月 31 日）
 
 原版英文把单人 MVP 卡写成 Starters。迁移恢复此标签时改用单数 Starter，仍用“首发”对应。队伍首发名单标题保留复数。地区沿用统一的国籍和地区译名，位置取出场时的擅长位置。见[原版卡与两图战报](unity6-fps-match-day.md)。
+
+## L142　搜寻与考察的任务状态（12 月 31 日）
+
+旧版英文把两种业务都叫 Mission，空列只说 No Mission，容易和职业剧情任务混淆。转会中心用 Analyst tasks，左列 Player searches 表示找新选手，右列 Player investigations 表示考察具体人。空列用 No active tasks，与未雇分析师的 No analysts employed 分开。取消弹窗继续区分 Stop search 和 Cancel investigation。见[原版与双项目实机](unity6-analyst-desk.md)。

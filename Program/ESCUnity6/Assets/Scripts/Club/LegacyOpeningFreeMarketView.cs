@@ -567,6 +567,7 @@ namespace ESportsClub.Club
             SetContractOpen(false);
             marketBody.gameObject.SetActive(!show);
             taskBody.gameObject.SetActive(show);
+            includeIdleAnalysts = false;
             ArrangeFreeMarket(!show && showFreeList && CanBrowseAgents);
             freeTab.GetComponent<Image>().color = new Color(1, 1, 1, show ? 0 : .2f);
             taskTab.GetComponent<Image>().color = new Color(1, 1, 1, show ? .2f : 0);
@@ -587,18 +588,25 @@ namespace ESportsClub.Club
             highlight.sizeDelta = current.sizeDelta;
         }
 
+        private bool includeIdleAnalysts;
+
         private void RefreshTasks()
         {
             Clear(taskBody);
             var scouting = league.Scouting;
-            var analysts = league.ObserversOn(date).ToArray();
+            var analysts = league.ObserversOn(date).Select(a => new
+            {
+                a.Staff,
+                Search = scouting.CurrentSeek(a.Staff.Id),
+                Tasks = scouting.TasksFor(date, a.Staff.Id).Where(t => includeIdleAnalysts || t.Remaining > 0).ToArray()
+            }).ToArray();
             var desk = LegacyOpeningSocialPanel.LoadPanel("analyst_tasks", taskBody, "UITransfers Task", font);
             // Reserve the footer even when the last analyst scrolls fully into view.
             desk.anchorMin = new Vector2(0, .115f);
             desk.anchorMax = Vector2.one;
             desk.offsetMin = desk.offsetMax = Vector2.zero;
 
-            ScrollRect Column(string page, float left, string name, string heading)
+            ScrollRect Column(string page, float left, string name, string heading, int count)
             {
                 var section = (RectTransform)desk.Find(page);
                 section.gameObject.SetActive(true);
@@ -610,8 +618,10 @@ namespace ESportsClub.Club
                 title.name = name;
                 title.text = heading;
                 var empty = LegacyOpeningSocialPanel.Copy(section, "empty");
-                empty.text = Localize("暂无在任分析师", "No analysts employed");
-                empty.gameObject.SetActive(analysts.Length == 0);
+                empty.text = analysts.Length == 0 ? Localize("暂无在任分析师", "No analysts employed") :
+                    Localize("暂无任务", "No active tasks");
+                empty.gameObject.SetActive(count == 0);
+                empty.raycastTarget = false;
                 if (left < 100)
                     empty.name = "No Market Analysts";
                 section.Find("Item").gameObject.SetActive(false);
@@ -620,21 +630,26 @@ namespace ESportsClub.Club
                 scroll.vertical = true;
                 scroll.movementType = ScrollRect.MovementType.Clamped;
                 scroll.scrollSensitivity = 34;
-                scroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 160 * analysts.Length);
+                scroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 160 * count);
                 scroll.content.anchoredPosition = Vector2.zero;
                 return scroll;
             }
 
-            var seeking = Column("Seek", 19, "Search Tasks", Localize("自由选手搜寻", "Free agent searches"));
+            // UITransferTask lists only assigned staff, independently in each column.
+            int searches = 0, investigations = 0;
+            var seeking = Column("Seek", 19, "Search Tasks", Localize("搜寻选手任务", "Player searches"),
+                analysts.Count(a => includeIdleAnalysts || a.Search != null));
             var investigating = Column("Investigate", 557, "Investigation Tasks",
-                Localize("考察与近期报告", "Investigations and recent reports"));
+                includeIdleAnalysts ? Localize("考察与近期报告", "Investigations and recent reports") :
+                    Localize("考察选手任务", "Player investigations"),
+                analysts.Count(a => includeIdleAnalysts || a.Tasks.Length > 0));
             for (int i = 0; i < analysts.Length; i++)
             {
                 var staff = analysts[i].Staff;
-                RectTransform Card(ScrollRect owner, string key)
+                RectTransform Card(ScrollRect owner, string key, int row)
                 {
                     var card = LegacyOpeningSocialPanel.Clone(owner.transform.parent.Find("Item"), owner.content, key);
-                    LegacyOpeningSocialPanel.Place(card, 0, 160 * i + 2, 508, 156);
+                    LegacyOpeningSocialPanel.Place(card, 0, 160 * row + 2, 508, 156);
                     var icon = card.Find("Icon");
                     icon.GetComponent<Image>().sprite = LegacyRosterPortraits.ResolveStaff(staff.Portrait);
                     LegacyOpeningSocialPanel.Copy(icon, "Name").text = staff.Name;
@@ -642,34 +657,53 @@ namespace ESportsClub.Club
                     return card;
                 }
 
-                var search = scouting.CurrentSeek(staff.Id);
-                var seek = Card(seeking, $"Analyst Search {i}").Find("Task");
-                var manage = LegacyOpeningSocialPanel.Wire(seek, "Manage Market Search " + i, () => OpenSearchFor(staff.Id));
-                var action = LegacyOpeningSocialPanel.Copy(seek, "title");
-                action.text = search != null
-                    ? Localize($"管理搜寻 · {FormatDate(search.Start.AddDays(scouting.SeekDays))} 到期",
-                        $"Manage search · Due {FormatDate(search.Start.AddDays(scouting.SeekDays))}")
-                    : scouting.CanSeek(staff.Id, date) ? Localize("安排搜寻", "Set up search") :
-                        Localize("暂不可搜寻", "Search unavailable");
-                manage.interactable = search != null || scouting.CanSeek(staff.Id, date);
-                LegacyOpeningSocialPanel.Place(action.transform, 4, 7, 300, 40);
-                seek.Find("Left").gameObject.SetActive(false);
-                seek.Find("btncancel").gameObject.SetActive(search != null);
-                if (search != null)
+                var search = analysts[i].Search;
+                if (includeIdleAnalysts || search != null)
                 {
-                    var edit = seek.Find("btncancel");
-                    LegacyOpeningSocialPanel.Copy(edit, "cancel").text = Localize("管理", "Manage");
-                    LegacyOpeningSocialPanel.Wire(edit, $"Edit Market Search {i}", () => OpenSearchFor(staff.Id));
+                    var seek = Card(seeking, $"Analyst Search {i}", searches++).Find("Task");
+                    var manage = LegacyOpeningSocialPanel.Wire(seek, "Manage Market Search " + i, () => OpenSearchFor(staff.Id));
+                    var action = LegacyOpeningSocialPanel.Copy(seek, "title");
+                    action.name = "Market Search Status " + i;
+                    manage.interactable = search != null || scouting.CanSeek(staff.Id, date);
+                    seek.Find("Left").gameObject.SetActive(search != null);
+                    var cancel = seek.Find("btncancel");
+                    cancel.gameObject.SetActive(search != null);
+                    if (search != null)
+                    {
+                        var due = search.Start.AddDays(scouting.SeekDays);
+                        action.text = Localize("搜寻中…", "Searching…");
+                        Remaining(seek, "Market Search Deadline " + i, (due - date).Days);
+                        LegacyOpeningSocialPanel.Copy(cancel, "cancel").text = Localize("取消", "Cancel");
+                        LegacyOpeningSocialPanel.Wire(cancel, $"Cancel Market Search {i}",
+                            () => CancelMarketSearch(staff.Id, staff.Name, search));
+                    }
+                    else
+                        action.text = manage.interactable ? Localize("安排搜寻", "Set up search") :
+                            Localize("暂不可搜寻", "Search unavailable");
+                    LegacyOpeningScoutSearchView.TaskProgress(seek, search == null ? 0 :
+                        (float)(date - search.Start).TotalDays / scouting.SeekDays);
                 }
-                LegacyOpeningScoutSearchView.TaskProgress(seek, search == null ? 0 : (float)(date - search.Start).TotalDays / scouting.SeekDays);
-                var investigation = Card(investigating, $"Analyst Investigations {i}");
-                var tasks = scouting.TasksFor(date, staff.Id).ToArray();
+
+                var tasks = analysts[i].Tasks;
+                if (!includeIdleAnalysts && tasks.Length == 0)
+                    continue;
+                var investigation = Card(investigating, $"Analyst Investigations {i}", investigations++);
                 for (int slot = 0; slot < LegacyOpeningScouting.Capacity; slot++)
                 {
                     var cell = investigation.Find($"Task{slot + 1}");
                     var item = cell.Find("Task");
                     var blank = LegacyOpeningSocialPanel.Copy(cell, "Empty");
                     bool filled = slot < tasks.Length;
+                    if (!includeIdleAnalysts)
+                    {
+                        cell.gameObject.SetActive(filled);
+                        if (!filled) continue;
+                        // UITransferTaskItem centres one or two assignments against the analyst portrait.
+                        var rect = (RectTransform)cell;
+                        if (tasks.Length < 3)
+                            rect.anchoredPosition = new Vector2(rect.anchoredPosition.x,
+                                tasks.Length == 1 ? 18.2f : slot == 0 ? 39f : -19f);
+                    }
                     item.gameObject.SetActive(filled);
                     blank.gameObject.SetActive(!filled);
                     blank.text = Localize("空闲", "Available");
@@ -693,9 +727,9 @@ namespace ESportsClub.Club
                     var flag = item.Find("Nation").GetComponent<Image>();
                     LegacyOpeningSocialPanel.Place(flag.transform, 35, 13, 42, 25);
                     flag.gameObject.SetActive(available);
-                    item.Find("Left").gameObject.SetActive(false);
+                    item.Find("Left").gameObject.SetActive(active && available);
                     LegacyOpeningScoutSearchView.TaskProgress(item, 1f - (float)task.Remaining / scouting.Duration);
-                    LegacyOpeningSocialPanel.Place(line.transform, 82, 4, active ? 226 : 298, 43);
+                    LegacyOpeningSocialPanel.Place(line.transform, 82, 4, active ? 124 : 298, 43);
                     if (!available)
                     {
                         line.text = Localize("选手已离开考察名单", "Player no longer available to scout");
@@ -718,9 +752,9 @@ namespace ESportsClub.Club
                     });
                     if (active)
                     {
-                        string days = Localize($"剩余 {task.Remaining} 天", task.Remaining == 1 ? "1 day left" : $"{task.Remaining} days left");
-                        line.text = name + " · " + Localize("预计 ", "Due ") + FormatDate(date.AddDays(task.Remaining)) + "\n" + days;
-                        LegacyOpeningSocialPanel.Copy(cancel, "cancel").text = Localize("取消考察", "Cancel");
+                        line.text = name;
+                        Remaining(item, "Market Investigation Deadline " + key, task.Remaining);
+                        LegacyOpeningSocialPanel.Copy(cancel, "cancel").text = Localize("取消", "Cancel");
                         LegacyOpeningSocialPanel.Wire(cancel, "Cancel Market Investigation " + key,
                             () => CancelInvestigation(staff.Id, task.MemberId, name, prospect != null));
                     }
@@ -734,9 +768,30 @@ namespace ESportsClub.Club
                     }
                 }
             }
-            taskFeedback = Label("Market Task Feedback", taskBody, "", 17, .04f, .025f, .64f, .105f);
+            void Remaining(Transform task, string key, int days)
+            {
+                var left = LegacyOpeningSocialPanel.Copy(task, "Left");
+                left.name = key;
+                left.gameObject.SetActive(true);
+                left.raycastTarget = false;
+                left.resizeTextForBestFit = true;
+                left.resizeTextMinSize = 12;
+                left.resizeTextMaxSize = 16;
+                left.text = Localize($"剩余 {days} 天", days == 1 ? "1 day left" : $"{days} days left") +
+                    "\n" + FormatDate(date.AddDays(days));
+                LegacyOpeningSocialPanel.Place(left.transform, 208, 4, 104, 44);
+            }
+
+            taskFeedback = Label("Market Task Feedback", taskBody, "", 17, .03f, .02f, .46f, .11f);
+            Button("Toggle Market Task History", taskBody,
+                includeIdleAnalysts ? Localize("仅进行中", "Active tasks only") :
+                    Localize("全部分析师与报告", "All analysts and reports"), () =>
+                {
+                    includeIdleAnalysts = !includeIdleAnalysts;
+                    RefreshTasks();
+                }, .47f, .025f, .73f, .105f);
             Button("Return to Market Offer", taskBody, Localize("返回自由市场", "Back to free agents"),
-                () => ShowTasks(false), .66f, .025f, .96f, .105f);
+                () => ShowTasks(false), .75f, .025f, .97f, .105f);
         }
 
         private GameObject investigationDialog;
@@ -907,6 +962,27 @@ namespace ESportsClub.Club
                 $"Ability known {ability} · Potential known {potential}"), 20, .04f, .31f, .96f, .38f, TextAnchor.MiddleCenter);
             MarketLabel(font, "Investigation Attributes", profile, ScoutedAbilities(league, draft, id, knowledge),
                 18, .04f, .235f, .96f, .31f, TextAnchor.MiddleCenter);
+        }
+
+        private void CancelMarketSearch(int analyst, string name, Seek expected)
+        {
+            if (!marketControls.interactable || !taskBody.gameObject.activeInHierarchy)
+                return;
+            investigationDialog = LegacyOpeningScoutSearchView.ConfirmStop(root, marketControls, shell.localScale, font,
+                true, name, () =>
+                {
+                    investigationDialog = null;
+                    var scouting = league.Scouting;
+                    bool cancelled = league.ObserverOn(analyst, date) != null &&
+                        scouting.CurrentSeek(analyst) == expected && scouting.StopSeek(analyst, date);
+                    RefreshTasks();
+                    RefreshMarketSearch();
+                    taskFeedback.text = cancelled
+                        ? Localize($"已停止 {name} 的搜寻。", $"{name} stopped searching.")
+                        : Localize("任务已变化，请重新选择。", "Tasks have changed. Select again.");
+                    if (cancelled)
+                        changed();
+                });
         }
 
         private void CancelInvestigation(int analyst, int member, string name, bool freeAgent)

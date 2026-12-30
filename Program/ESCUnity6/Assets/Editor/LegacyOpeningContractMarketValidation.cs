@@ -643,7 +643,8 @@ namespace ESportsClub.Editor
                 "The original quote reflects the new task.");
             Click(home, "Dismiss Contract Market");
             Click(home, "Market Analyst Tasks");
-            Check(Control<Text>(home, "Market Investigations 0").text.Contains(name + " · 预计 ") &&
+            Check(Control<Text>(home, "Market Investigations 0").text == name &&
+                Control<Text>(home, "Market Investigation Deadline 0 0").text.Contains("剩余 7 天") &&
                 (int)Invoke(scouting, "ActiveCount", day) == 1, "The analyst tab shows the current target without restarting the investigation.");
             Click(home, "Market Investigations 0");
             Check(Control<Text>(home, "Investigation Name").text == name &&
@@ -1499,6 +1500,7 @@ namespace ESportsClub.Editor
             Check((int)Read(report, "Completed") == 1 && (int)Read(report, "Remaining") == 0 &&
                 (int)Invoke(scouting, "ActiveCount", due) == 0, "The report matures once and frees the analyst.");
             ShowMarket(home, completed, due, "Market Analyst Tasks");
+            Click(home, "Toggle Market Task History");
             Click(home, "Market Investigations 0");
             var owner = (Member)Invoke(scouting, "TaskRival", id, due);
             string club = ((LegacyOpeningLeague.LeagueTeam)Invoke(completed, "GetMatchTeam", owner.TeamId)).Name;
@@ -2299,10 +2301,11 @@ namespace ESportsClub.Editor
             Check((bool)Invoke(model, "TryAssign", rivals[0], day) && (bool)Invoke(model, "TryAssign", rivals[1], day),
                 "Two investigations can run alongside one search.");
             Click(home, "Market Analyst Tasks");
-            Check(ButtonByName(home, "Manage Market Search 0").GetComponentInChildren<Text>().text.Contains("Manage search · Due ") &&
+            Check(Control<Text>(home, "Market Search Status 0").text == "Searching…" &&
+                Control<Text>(home, "Market Search Deadline 0").text.Contains("5 days left") &&
                 !home.GetComponentsInChildren<Button>().Any(button => button.name == "Confirm Free Agent Signing"),
                 "The task tab lists the active analyst and hides the unsigned offer.");
-            Check(Control<Text>(home, "Market Investigations 0 1").text.Contains("7 days left"),
+            Check(Control<Text>(home, "Market Investigation Deadline 0 1").text.Contains("7 days left"),
                 "The second assignment shows remaining days.");
             Click(home, "Market Investigations 0 1");
             Check(ButtonByName(home, "Review Investigation Offer").GetComponentInChildren<Text>().text == "Review transfer offer",
@@ -2344,7 +2347,10 @@ namespace ESportsClub.Editor
                 "Dismissing the stop prompt preserves the exact task.");
             Click(home, "Confirm Scout Search");
             Click(home, "Stop Scout Search");
-            Check(ButtonByName(home, "Manage Market Search 0").GetComponentInChildren<Text>().text.Contains("Set up search"),
+            Check(!home.GetComponentsInChildren<Button>().Any(b => b.name == "Manage Market Search 0"),
+                "Idle analysts leave the active search column.");
+            Click(home, "Toggle Market Task History");
+            Check(Control<Text>(home, "Market Search Status 0").text == "Set up search",
                 "Stopping the search refreshes the analyst row.");
             Click(home, "Return to Market Offer");
             Check(Active() == null && Read(task, "status").ToString() == "Cancelled" &&
@@ -2416,6 +2422,7 @@ namespace ESportsClub.Editor
                 "A completed report has no cancellation action.");
             Click(home, "Open Free Market");
             Click(home, "Market Analyst Tasks");
+            Click(home, "Toggle Market Task History");
             Click(home, "Market Investigations 0");
             Check(Control<Text>(home, "Investigation Knowledge").text.Contains("Potential known") &&
                 ButtonByName(home, "Review Investigation Offer").GetComponentInChildren<Text>().text == "Review contract offer",
@@ -2625,7 +2632,7 @@ namespace ESportsClub.Editor
             Check(league.Balance == funds && ButtonByName(home, "Market Scout Search").GetComponentInChildren<Text>().text
                 .EndsWith(forecast.Split(' ').Last(), StringComparison.Ordinal), "No search fee and consistent due date.");
             Click(home, "Market Analyst Tasks");
-            Check(ButtonByName(home, "Manage Market Search 0").GetComponentInChildren<Text>().text.Contains(forecast.Split(' ').Last()),
+            Check(Control<Text>(home, "Market Search Deadline 0").text.Contains(forecast.Split(' ').Last()),
                 "The task tab agrees with the Chinese search deadline.");
             Click(home, "Free Market Tab");
             Click(home, "Close Free Market");
