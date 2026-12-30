@@ -1,4 +1,14 @@
 # 12 月 30 日 Win64 阶段试玩
+## 14:41 版
+
+[启动普通版](../Program/ESCUnity6/Builds/Preview-20261230-1441/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261230-1441/ESportsClub-Preview-20261230-1441-Win64.zip) · [216 项校验](unity6-dec30-1441.sha256)。程序和压缩包在构建机本地，清单路径相对 `Program/ESCUnity6/Builds`。
+
+版本 `0fdb7e0`，输入 `31e24ad71ba4ad96`。从宿舍的下场赛程或菜单里的状态、本队进入[选手英雄池](unity6-career-member-heroes.md)，试职业筛选、熟练度、排序和技巧管理。含[手机快速翻页和旧帖定位修复](unity6-career-social.md)。建议用独立新档体验。
+
+- 普通版与隔离测试包输入清单一致。ZIP 149,360,725 字节，SHA-256 为 `95d1d3649d5b93a003c4dafc0fc5d5af9564b7b6445932ec04355065d55a5f5d`。核对目录和 CRC 后解压至空目录，149 个文件逐一校验通过。
+- 隔离 Win64 主线及 B6、F2 共 15 段、593 次指针和 73 张图。另有简英 720p、1080p 的设置与社交共 8 段。两组合计 23 段、845 次指针和 185 张图。14:36 同输入的选手英雄池独立计数。
+- 外出图鉴的底栏和背景修复在本包之后。旧版实机与迁移数据有英雄射程及移动差异，待按版本核对。未运行常用产品目录，听音、最终综合回归和全量入口仍待验，未打标签。
+
 ## 14:10 版
 
 [启动普通版](../Program/ESCUnity6/Builds/Preview-20261230-1410/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261230-1410/ESportsClub-Preview-20261230-1410-Win64.zip) · [294 项校验](unity6-dec30-1410.sha256)。程序和包在构建机本地，校验路径相对 `Program/ESCUnity6/Builds`。

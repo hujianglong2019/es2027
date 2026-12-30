@@ -2287,3 +2287,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L123　手机动态和日期（12 月 30 日）
 
 原版英文保留中文的书店分享、工作餐等正文。保留发帖语气，补英文并区分粉丝增减、晋级与降级。迁移版时间原先固定月在前，改按游戏短日期格式显示，保留时分。关闭零值工资提示，避免将未获得的加成当作奖励。见[手机实屏](unity6-career-social.md)。
+
+## L124　选手英雄池和技巧管理（12 月 30 日）
+
+迁移版曾无法从英雄行进入个人英雄池。译文区分“Hero-specific skills”和“Shared role skills”，按游戏中的熟练度档位筛选，理解值用“Hero knowledge”。只有本人显示“Manage skills”。选中技巧后，确认遗忘与取消分开。简中、英文 720p 和 1080p 见[选手英雄池](unity6-career-member-heroes.md)。
