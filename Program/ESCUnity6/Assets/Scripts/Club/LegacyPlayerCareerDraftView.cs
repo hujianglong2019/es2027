@@ -729,7 +729,7 @@ namespace ESportsClub.Club
                 suggestions.Hide();
                 manualChoice.gameObject.SetActive(false);
                 showLinks.gameObject.SetActive(false);
-                playerSkillPicker.ShowSelect(career, pick.HeroId, equipped);
+                playerSkillPicker.ShowSelect(career, pick.HeroId, equipped, slot);
             }
         }
 

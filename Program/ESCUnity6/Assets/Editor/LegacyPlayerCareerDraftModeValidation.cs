@@ -239,9 +239,9 @@ namespace ESportsClub.Editor
                 string heading = Caption("Draft Skill Heading");
                 Click("Manage Player Career Draft Skills");
                 var equip = Button("Equip Selected Player Career Skill");
-                Require(equip.GetComponentInChildren<Text>().text == "装备" &&
+                Require(!equip.IsInteractable() && equip.GetComponentInChildren<Text>().text == "已装备" &&
                     equip.transform.parent.parent.Find("Top/SelectTitle/Title (1)").GetComponent<Text>().text.Contains("只能装备"),
-                    "Match skill selection must not claim a new research result.");
+                    "The coach list must never offer to equip the current skill again.");
                 Require(Button($"Select Player Career Learned Skill {studied.Index}").transform.Find("Skill/Select").gameObject.activeSelf,
                     "The original management row must highlight the equipped skill after reload.");
                 Click("Close Player Career Skill Manage");

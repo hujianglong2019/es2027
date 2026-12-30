@@ -27,7 +27,7 @@ namespace ESportsClub.Club
         private readonly List<int> visibleHeroes = new();
         private LegacyPlayerCareerHeroCatalogView details;
         private int previewHero, returnedFrame = -1;
-        private readonly ScrollRect resultScroll;
+        private readonly ScrollRect resultScroll, learnedScroll;
         private readonly RowList heroes, levels, attacks, effects, learned, improvements;
         private readonly Text notice;
         private readonly Action closed, refreshCaptions;
@@ -114,7 +114,7 @@ namespace ESportsClub.Club
             Bind(result, "Bottom/BtnEsc", "Confirm Player Career Research Result", "确定", Close);
 
             learned = new RowList(manage.Find("Scroll View/Viewport/Content/Item"), new Vector2(0, -112));
-            ConfigureScroll(manage.Find("Scroll View"), learned.Parent);
+            learnedScroll = ConfigureScroll(manage.Find("Scroll View"), learned.Parent);
             forget = Bind(manage, "Bottom/BtnForget", "Forget Selected Player Career Skill", "遗忘", OpenConfirmation);
             select = CopyControl(forget, "Equip Selected Player Career Skill", "确定", 0, EquipSkill);
             select.transform.Find("Image").GetComponent<Image>().sprite = next.transform.Find("Image").GetComponent<Image>().sprite;
@@ -724,10 +724,10 @@ namespace ESportsClub.Club
             selectHero = forHero;
             selected = equippedIndex;
             Activate(manage);
-            RefreshManagement();
+            RefreshManagement(opening: true);
         }
 
-        private void RefreshManagement()
+        private void RefreshManagement(bool opening = false)
         {
             learned.Clear();
             int member = draftSlot < 0 ? 0 : career.TeamMembers()[draftSlot];
@@ -763,6 +763,7 @@ namespace ESportsClub.Club
             learnedHint ??= CreateLearnedHint();
             Action restore = () => learnedHint.Root.gameObject.SetActive(false);
             Transform inspecting = null;
+            RectTransform selectedRow = null;
             foreach (var skill in skills)
             {
                 var row = learned.Add();
@@ -770,7 +771,10 @@ namespace ESportsClub.Club
                 BindSkill(card.Find("Bg"), skill.id, skill.effect, skill.level, skill.hero, skill.character, skill.DisplayName);
                 void Inspect() => ShowLearnedSkill(skill);
                 if (selected == skill.index)
+                {
+                    selectedRow = row;
                     restore = Inspect;
+                }
                 row.gameObject.AddComponent<LegacyCareerHeroPointer>().BindPreview(() =>
                 {
                     inspecting = row;
@@ -790,6 +794,18 @@ namespace ESportsClub.Club
                 Set(row, "Skill/Disabled", !button.interactable);
             }
             learned.Layout();
+            learnedScroll.StopMovement();
+            // Enter on the equipped row, but do not jump back to the top on every selection.
+            float visible = learnedScroll.viewport.rect.height;
+            float range = Mathf.Max(0, learned.Parent.rect.height - visible);
+            float offset = opening ? 0 : learned.Parent.anchoredPosition.y;
+            if (selectedRow != null)
+            {
+                float top = -selectedRow.anchoredPosition.y - selectedRow.rect.yMax;
+                float bottom = top + selectedRow.rect.height;
+                offset = Mathf.Clamp(offset, bottom - visible, top);
+            }
+            learned.Parent.anchoredPosition = new Vector2(0, Mathf.Clamp(offset, 0, range));
             restore();
             forget.gameObject.SetActive(selectHero == 0);
             forget.interactable = selected > 0 && career.CanManageResearchSkills;
