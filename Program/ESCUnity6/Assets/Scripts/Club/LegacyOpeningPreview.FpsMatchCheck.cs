@@ -57,12 +57,8 @@ namespace ESportsClub.Club
                 yield return null;
             require(screen == null || !screen.gameObject.activeInHierarchy, "Loading must give input back to the match.");
         }
-        private IEnumerator InspectFpsMatch(Action<string> press, Func<string, Button> button,
-            Func<string, string> snapshot, Action<bool, string> require, bool manual)
+        private static LegacyOpeningLeague CreateShopClub()
         {
-            while (button("Enter Career Game") == null) yield return null;
-            yield return null;
-            careerMenu.Hide();
             var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.FPS,
                 2, LegacyOpeningConfig.Finance.Normal);
             var club = new LegacyOpeningLeague.ClubIdentity("Season Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
@@ -70,6 +66,16 @@ namespace ESportsClub.Club
             source.SelectLeague(config.LeagueId);
             source.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
             source.ConfirmTeam();
+            return source;
+        }
+
+        private IEnumerator InspectFpsMatch(Action<string> press, Func<string, Button> button,
+            Func<string, string> snapshot, Action<bool, string> require, bool manual)
+        {
+            while (button("Enter Career Game") == null) yield return null;
+            yield return null;
+            careerMenu.Hide();
+            var source = CreateShopClub();
             if (!manual)
             {
                 var roster = source.AllPlayerMembers.ToArray();

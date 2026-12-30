@@ -126,7 +126,7 @@ namespace ESportsClub.Club
         private RectTransform ordersPanel;
         private readonly RectTransform dragGhost;
         private readonly RectTransform[] players = new RectTransform[5];
-        private readonly string[] names;
+        private readonly string[] names, fullNames;
         private readonly LegacyFpsEquipmentDraft draft;
         private readonly List<GameObject> rows = new();
         private int buyer;
@@ -185,6 +185,60 @@ namespace ESportsClub.Club
             return panel;
         }
 
+        // Keep both ends of a long nickname so teammates with a clan prefix can be distinguished.
+        private static string[] PurchaseNames(string[] roster)
+        {
+            string Short(string name, int slot)
+            {
+                if (string.IsNullOrWhiteSpace(name))
+                    return $"#{slot + 1}";
+                if (name.Length <= 12 && name.Sum(c => c <= 0xff ? 1 : 2) <= 14)
+                    return name;
+                var parts = new System.Globalization.StringInfo(name);
+                int count = parts.LengthInTextElements;
+                if (count < 6) return name;
+                int take = Math.Min(count - 3, name.Take(5).All(c => c <= 0xff) ? 5 : 3);
+                return parts.SubstringByTextElements(0, take) + "…" + parts.SubstringByTextElements(count - 2);
+            }
+
+            var labels = roster.Select(Short).ToArray();
+            foreach (var group in Enumerable.Range(0, labels.Length).GroupBy(i => labels[i]).Where(g => g.Count() > 1))
+                foreach (int slot in group)
+                    labels[slot] = $"{labels[slot]} #{slot + 1}";
+            return labels;
+        }
+
+        private static void BindPlayerName(Transform card, int slot, string full, string shown, Text heading)
+        {
+            var label = LegacyOpeningFpsPresentation.Label(card, "name/nickName");
+            label.supportRichText = false;
+            label.resizeTextForBestFit = true;
+            label.resizeTextMinSize = 12;
+            label.resizeTextMaxSize = 22;
+            label.text = shown;
+            if (string.IsNullOrWhiteSpace(full) || shown.Contains(full))
+                return;
+
+            var hover = card.GetComponent<EventTrigger>() ?? card.gameObject.AddComponent<EventTrigger>();
+            var enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
+            var exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
+            string previous = null;
+            string complete = $"{slot + 1} · {full}";
+            enter.callback.AddListener(_ =>
+            {
+                previous = heading.text;
+                heading.text = complete;
+            });
+            exit.callback.AddListener(_ =>
+            {
+                if (previous != null && heading.text == complete)
+                    heading.text = previous;
+                previous = null;
+            });
+            hover.triggers.Add(enter);
+            hover.triggers.Add(exit);
+        }
+
         internal LegacyOpeningFpsBuyWeaponView(Transform parent, LegacyOpeningLeague.LeagueTeam team,
             LegacyFpsEquipmentDraft draft, bool pistolRound, Action<bool> closed, LegacyFpsPurchaseReceipt previousBuy,
             LegacyFpsBattlefield.Tactic route, bool planUtility, (LegacyFpsRoundResult Round, int Slot)? previousUtility)
@@ -198,7 +252,9 @@ namespace ESportsClub.Club
             this.draft = draft;
             this.closed = closed;
             initialOrders = draft.Orders.ToArray();
-            names = team.Members.Take(5).Select(member => member.Draft.PlayerIdentity.Nickname).ToArray();
+            fullNames = team.Members.Take(5).Select(member => member.Draft.PlayerIdentity)
+                .Select(id => string.IsNullOrWhiteSpace(id.Nickname) ? id.Name : id.Nickname).ToArray();
+            names = PurchaseNames(fullNames);
             root = LegacyOpeningFpsPresentation.Load("fps_buy_weapon", parent);
             root.name = "FPS Custom Equipment";
             panel = PreparePanel(root);
@@ -260,7 +316,7 @@ namespace ESportsClub.Club
             {
                 int index = slot;
                 players[slot] = (RectTransform)panel.Find($"Player/Player{slot + 1}");
-                LegacyOpeningFpsPresentation.Label(players[slot], "name/nickName").text = names[slot];
+                BindPlayerName(players[slot], slot, fullNames[slot], names[slot], title);
                 var button = players[slot].GetComponent<Button>() ?? players[slot].gameObject.AddComponent<Button>();
                 button.onClick.AddListener(() => SelectBuyer(index));
             }
@@ -292,7 +348,7 @@ namespace ESportsClub.Club
 
         internal void ReviewPrevious(bool returnToTactics)
         {
-            ShowReceipt(root.transform, previousBuy, names, -1, draft, message =>
+            ShowReceipt(root.transform, previousBuy, fullNames, -1, draft, message =>
             {
                 if (message == null)
                 {
@@ -659,6 +715,7 @@ namespace ESportsClub.Club
         internal static void ShowReceipt(Transform parent, LegacyFpsPurchaseReceipt receipt, string[] names,
             int selected, LegacyFpsEquipmentDraft next, Action<string> closed, Action<int> watchStart = null)
         {
+            var shortNames = PurchaseNames(names);
             var window = LegacyOpeningFpsPresentation.Load("fps_buy_weapon", parent);
             if (!parent.TryGetComponent<CanvasGroup>(out var controls))
                 controls = parent.gameObject.AddComponent<CanvasGroup>();
@@ -706,17 +763,12 @@ namespace ESportsClub.Club
             var all = sheet.Find("BtnReset").GetComponent<Button>();
             Bind(sheet, "BtnReset", Localize("全队", "All players"), () => Show(-1, 0));
             Bind(sheet, "BtnConfirm", Localize("返回", "Back"), () => Close(null));
-            string Player(int slot) => $"{slot + 1} · {names[slot]}";
+            string Player(int slot) => $"{slot + 1} · {shortNames[slot]}";
             for (int i = 0; i < cards.Length; i++)
             {
                 int slot = i;
                 var card = sheet.Find($"Player/Player{slot + 1}");
-                var name = LegacyOpeningFpsPresentation.Label(card, "name/nickName");
-                name.supportRichText = false;
-                name.resizeTextForBestFit = true;
-                name.resizeTextMinSize = 12;
-                name.resizeTextMaxSize = 22;
-                name.text = Player(slot);
+                BindPlayerName(card, slot, names[slot], Player(slot), heading);
                 ShowLoadout(card, slot, receipt.Wallet(slot), receipt.Defense, receipt.Orders, true);
                 cards[slot] = card.GetComponent<Button>() ?? card.gameObject.AddComponent<Button>();
                 cards[slot].targetGraphic = card.GetComponent<Image>();

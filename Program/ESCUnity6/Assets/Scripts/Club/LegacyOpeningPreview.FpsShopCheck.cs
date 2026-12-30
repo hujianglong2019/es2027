@@ -12,6 +12,144 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningPreview
     {
+        private IEnumerator InspectFpsSpareShop(Func<string, Button> button, Func<string, string> snapshot,
+            Action<bool, string> require)
+        {
+            while (button("Enter Career Game") == null) yield return null;
+            yield return null;
+            careerMenu.Hide();
+            var source = CreateShopClub();
+            var roster = source.AllPlayerMembers.ToArray();
+            var edits = roster.Select(member => new LegacyOpeningLeague.PlayerEdit(member.Draft.PlayerIdentity)).ToArray();
+            for (int slot = 0; slot < 5; slot++)
+            {
+                var old = edits[slot];
+                string nick = LegacyTitleGameSettings.Localize("东部精英联赛第一支战队突击手", "NorthernChampionshipSquadWinger") + (slot + 1);
+                edits[slot] = new LegacyOpeningLeague.PlayerEdit(nick, old.FirstName, old.LastName, old.Nation, old.CustomFigure);
+            }
+            require(source.ApplyCurrentPlayerEdits(roster, edits, out _) == LegacyOpeningLeague.PlayerEditRejection.None,
+                "Apply distinct player names with the same prefix.");
+            var cash = Enumerable.Repeat(new LegacyFpsEquipmentDraft.Wallet { Money = 800 }, 5).ToArray();
+            var last = new LegacyFpsEquipmentDraft(false, cash, Array.Empty<LegacyFpsEquipmentOrder>());
+            require(last.TryBuy(402, 3, 4), "Previous round P250 bought by #4 for #5.");
+            var receipt = new LegacyFpsPurchaseReceipt(2, last);
+            var draft = new LegacyFpsEquipmentDraft(false, cash, new[]
+            {
+                new LegacyFpsEquipmentOrder(402, 2, 2, false),
+                new LegacyFpsEquipmentOrder(405, 4, 4, false)
+            });
+            require(draft.TryAssign(0, -1) && draft.TryBuy(402, 0, 0) && draft.TryBuy(401, 1, 1),
+                "Start with a spare P250, a kept Glock and two new pistols.");
+            bool accepted = false;
+            _ = new LegacyOpeningFpsBuyWeaponView(transform, source.PlayerTeam, draft, false,
+                saved => accepted = saved, receipt, default, false, null);
+            yield return null;
+            var shop = transform.Find("FPS Custom Equipment");
+            var panel = shop.Find("Panel");
+            void Click(Transform root, string path) => ClickStandalone(root.Find(path).GetComponent<Button>());
+            Transform Orders() => shop.Find("Purchase review/Orders");
+            Transform Lines() => shop.Find("FPS Purchase Receipt/Panel/Lines");
+            IEnumerable Page(string page)
+            {
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                foreach (var step in WaitForScreen(snapshot("FpsSpareShop" + page))) yield return step;
+            }
+            bool Balances(params int[] balances) => draft.Wallets.Select(w => w.Money).SequenceEqual(balances);
+            int Gun(int holder) => draft.Orders[draft.AssignedGun(holder, 1)].itemId;
+            Click(panel, "Weapons/Toggles/ToggleSecondary");
+            IEnumerable CheckNames(Transform sheet, string page)
+            {
+                string[] labels = new string[5];
+                for (int i = 0; i < 5; i++)
+                {
+                    var name = sheet.Find($"Player/Player{i + 1}/name/nickName").GetComponent<Text>();
+                    labels[i] = name.text;
+                    require(name.text.EndsWith((i + 1).ToString()) &&
+                        name.cachedTextGenerator.characterCountVisible >= name.text.Length,
+                        $"The distinguishing suffix must fit. {page} #{i + 1} {name.text}");
+                }
+                require(labels.Distinct().Count() == 5, "Identify all five abbreviated players.");
+                var title = sheet.Find("Text").GetComponent<Text>();
+                string original = title.text;
+                var card = sheet.Find("Player/Player5");
+                var pointer = DraftPointerAt(card.Find("name/nickName"));
+                var hit = pointer.pointerCurrentRaycast.gameObject;
+                require(hit != null && ExecuteEvents.GetEventHandler<IPointerEnterHandler>(hit) == card.gameObject,
+                    "Hover the fifth player's card to reveal the full name.");
+                ExecuteEvents.Execute(card.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+                foreach (var step in Page(page)) yield return step;
+                require(title.text.Contains(edits[4].Nickname) &&
+                    title.cachedTextGenerator.characterCountVisible >= title.text.Length,
+                    "Read the whole name in the heading.");
+                ExecuteEvents.Execute(card.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+                require(title.text == original, "Restore shop instructions on pointer exit.");
+            }
+            foreach (var step in Page("Loadout")) yield return step;
+            foreach (var step in CheckNames(panel, "FullName")) yield return step;
+            Click(panel, "Swap guns");
+            foreach (var step in Page("Partners")) yield return step;
+            require(!Orders().Find("Swap 0").GetComponent<Button>().interactable &&
+                !Orders().Find("Swap 2").GetComponent<Button>().interactable, "Do not swap with self or empty slot.");
+            Click(Orders(), "Swap 1");
+            foreach (var step in Page("Swapped")) yield return step;
+            require(Gun(0) == 401 && Gun(1) == 402 && Balances(500, 100, 800, 800, 800),
+                "Swap guns without swapping the charges.");
+            Click(Orders(), "Back");
+            yield return null;
+            Click(panel, "Previous purchases");
+            foreach (var step in Page("Previous")) yield return step;
+            foreach (var step in CheckNames(Lines().parent, "ReceiptName")) yield return step;
+            Click(Lines(), "Spares 0");
+            foreach (var step in Page("Spare")) yield return step;
+            Click(Lines(), "Assign spare 0");
+            foreach (var step in Page("Issued")) yield return step;
+            require(Gun(4) == 402 && draft.Orders[1].to == -1 && Balances(500, 100, 800, 800, 800) &&
+                receipt.Orders.Count == 1 && receipt.Spent(3) == 300 && receipt.Orders[0].to == 4,
+                "Use unassigned stock. Return the displaced gun and preserve last round's charge.");
+            Click(Orders(), "Back");
+            yield return null;
+            Click(panel, "Switcher/BtnStore");
+            yield return null;
+            Click(panel, "Store/Group/Toggle (6)");
+            yield return null;
+            var vest = panel.Find("Store/Scroll View/Viewport/Content/Store KevlarVest");
+            void BuyArmor()
+            {
+                Canvas.ForceUpdateCanvases();
+                var pointer = DraftPointerAt(vest);
+                var hit = pointer.pointerCurrentRaycast.gameObject;
+                require(hit != null && ExecuteEvents.GetEventHandler<IPointerClickHandler>(hit) == vest.gameObject,
+                    "The vest's row must be clickable.");
+                ExecuteEvents.Execute(vest.gameObject, pointer, ExecuteEvents.pointerClickHandler);
+            }
+            Transform Dialog() => shop.Find("Equipment confirmation/Animation");
+            BuyArmor();
+            foreach (var step in Page("Budget")) yield return step;
+            Click(Dialog(), "btn/Cancel");
+            yield return null;
+            require(Balances(500, 100, 800, 800, 800) && draft.Wallets[0].Armor == 0, "Discard both changes.");
+            BuyArmor();
+            yield return null;
+            Click(Dialog(), "btn/Next buyer");
+            foreach (var step in Page("Alternate")) yield return step;
+            Click(Dialog(), "btn/Accept");
+            foreach (var step in Page("Armored")) yield return step;
+            require(Balances(150, 100, 800, 500, 800) && draft.Wallets[0].Armor == 100 &&
+                draft.Wallets.Skip(1).All(w => w.Armor == 0) && draft.Orders[draft.AssignedGun(1, 1)].from == 3 &&
+                Gun(0) == 401 && Gun(1) == 402 && Gun(4) == 402, "Only move the P250 payment. Wearer buys vest.");
+            Click(panel, "Review orders");
+            foreach (var step in Page("Final")) yield return step;
+            Click(Orders(), "Accept");
+            yield return null;
+            require(!accepted && Dialog() != null, "Warn before leaving the original P250 owner unarmed.");
+            foreach (var step in Page("Empty")) yield return step;
+            Click(Dialog(), "btn/Accept");
+            yield return null;
+            require(accepted && Balances(150, 100, 800, 500, 800), "Apply the draft only once.");
+            Debug.Log("Checked FPS swap, spare, armor transfer and buyer switch. Spend 1650.");
+        }
+
         private static void DragEquipment(Transform source, Transform target)
         {
             Canvas.ForceUpdateCanvases();

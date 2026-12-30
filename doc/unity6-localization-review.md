@@ -2380,3 +2380,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L139　康复条件和建设目标（12 月 31 日）
 
 原版英文满级康复中心写 below 3，实际 `EMTeam` 中低耐力额外恢复条件是 `member.enduranceCurrent <= 3`。新版训练结算同样包含 3。保留“耐力不高于 3”和 At 3 stamina or below。施工标题此前只有“施工中”，现在区分首次建造和升级，并写出目标等级。两种语言、两档分辨率的训练室与康复中心见[满级对照](unity6-facility-rooms.md)。
+
+## L140　FPS 采购同前缀长昵称（12 月 31 日）
+
+原采购卡会截掉长昵称后缀，导致可能认错买家或接收人。采购与收据统一按文本元素保留首尾，悬停看全名，简英各三档对照通过。固定测试的五人末位均不同，完全重名的席位号分支未另取图。见[采购及闲置枪](unity6-fps-shop.md)。
