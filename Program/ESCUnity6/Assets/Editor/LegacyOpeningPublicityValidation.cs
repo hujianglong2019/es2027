@@ -67,8 +67,8 @@ namespace ESportsClub.Editor
                 confirm.onClick.Invoke();
                 var progress = (Transform)ReadRegionalCup(ReadRegionalCup(home, "publicityView"), "progress");
                 Require(league.Balance == opening - 12000 && !SaleButton(home, "Set Publicity Plan").interactable &&
-                    progress.Find("Text").GetComponent<Text>().text.StartsWith("13") &&
-                    !plan.gameObject.activeInHierarchy, "Only one campaign and one debit are allowed, with 13 advances left.");
+                    progress.Find("Text").GetComponent<Text>().text.StartsWith("14") &&
+                    !plan.gameObject.activeInHierarchy, "A two-week booking shows 14 calendar days including today, with 13 advances left.");
 
                 var report = InvokeRetirement(RetireProperty(league, "FinanceLedger"), "Report", start, start);
                 var charge = RegionalCupItems(RetireProperty(report, "Entries")).Single(item =>

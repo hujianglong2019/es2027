@@ -85,7 +85,7 @@ namespace ESportsClub.Club
         private void CreateFacilityMaintenancePaper()
         {
             maintenancePaper = CreateMailPaper("Original Facility Maintenance Content");
-            maintenanceScroll = CreateFinanceMailScroll(maintenancePaper, "Original Content_Finance 101");
+            maintenanceScroll = CreateFinanceMailScroll(maintenancePaper, "Original Content_Finance 101", monthly: true);
             maintenanceRows.Add(maintenanceScroll.content.Find("Items/item"));
             confirmMaintenance = CreateFinanceMailConfirmation(maintenancePaper, "Confirm Facility Maintenance", PayFacilityMaintenance);
         }

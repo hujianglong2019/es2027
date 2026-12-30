@@ -16,6 +16,19 @@ namespace ESportsClub.Club
             ContractPenalty, OtherIncome, OtherExpense
         }
 
+        // TransactionItem indexes these two lists separately. Keep both stable for imports and the report.
+        internal static IReadOnlyList<Kind> OriginalIncome { get; } = Array.AsReadOnly(new[]
+        {
+            Kind.Sponsorship, Kind.ProductRevenue, Kind.TransferIncome, Kind.MatchRevenue,
+            Kind.TournamentPrize, Kind.DiplomacyIncome, Kind.OtherIncome
+        });
+
+        internal static IReadOnlyList<Kind> OriginalExpense { get; } = Array.AsReadOnly(new[]
+        {
+            Kind.Payroll, Kind.Construction, Kind.Transfer, Kind.MediaExpense,
+            Kind.DiplomacyExpense, Kind.ContractPenalty, Kind.OtherExpense
+        });
+
         [Serializable]
         internal struct Entry
         {
@@ -134,10 +147,6 @@ namespace ESportsClub.Club
                 return;
             if (source.transactions.Length > 65536)
                 throw new InvalidDataException("Invalid original journal length.");
-            Kind[] income = { Kind.Sponsorship, Kind.ProductRevenue, Kind.TransferIncome, Kind.MatchRevenue,
-                Kind.TournamentPrize, Kind.DiplomacyIncome, Kind.OtherIncome };
-            Kind[] expense = { Kind.Payroll, Kind.Construction, Kind.Transfer, Kind.MediaExpense,
-                Kind.DiplomacyExpense, Kind.ContractPenalty, Kind.OtherExpense };
             originalEntries = source.transactions.Select(row =>
             {
                 if (row == null || row.category is < 0 or > 6 || row.date < source.start ||
@@ -145,7 +154,7 @@ namespace ESportsClub.Club
                     row.title == null || row.title.Length > 256 || row.title.Any(char.IsControl) ||
                     (row.income ? row.category != 3 && row.amount < 0 : row.amount > 0))
                     throw new InvalidDataException("Invalid original journal entry.");
-                var kind = (row.income ? income : expense)[row.category];
+                var kind = (row.income ? OriginalIncome : OriginalExpense)[row.category];
                 return new Entry(new DateTime(row.date), kind, row.amount, row.title) { Imported = true };
             }).ToArray();
             _ = checked(source.funds - originalEntries.Sum(row => row.amount));

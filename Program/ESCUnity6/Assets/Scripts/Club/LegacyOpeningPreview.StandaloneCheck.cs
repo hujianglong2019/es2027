@@ -1122,7 +1122,7 @@ namespace ESportsClub.Club
                     "Noon2" or "Noon4" or "Noon5" or "Noon6" or "Noon7" or "Noon10" or "Noon11" or "Noon12" or "Noon14" or "Noon15" or "Noon16" or
                     "Night1" or "Night2" or "Night7" or "Night14" or "Night15" or "Night16" or
                     "Preview-draft" or "Preview-discard" or "Preview-finalWin" or "Preview-finalLoss" or "Preview-interview" or "HeroResearch" or "FpsMatch" or "FpsOpening" or "MobaAdvance" or "FpsAdvance" or "MobaHealth" or "FpsHealth" or "MobaStaff" or "FpsStaff" or "MobaHire" or "FpsHire" or "MobaResult" or "FpsResult" or "MobaTable" or "FpsTable" or
-                    "ClubCamp" or "CampRepeat" or "ClubTrade" or "ClubDecline" or "MobaTeam" or "FpsTeam" or "MobaDraw" or "FpsDraw" or "SponsorTabs" or "SponsorBrands" or "LeagueQuotes" or "BusinessDetails" or "BusinessEndorser" or
+                    "ClubCamp" or "CampRepeat" or "ClubTrade" or "ClubDecline" or "MobaTeam" or "FpsTeam" or "MobaDraw" or "FpsDraw" or "SponsorTabs" or "SponsorBrands" or "LeagueQuotes" or "BusinessDetails" or "FpsPublicity" or "MobaPublicity" or "FpsCampaignResult" or "MobaCampaignResult" or "BusinessEndorser" or
                     "MobaArchive" or "FpsArchive" or "MobaBills" or "MobaFinance" or "FpsFinance" or
                     "StorySlots" or "MobaSlots" or "FpsSlots" or "MobaIdentity" or "FpsIdentity" or
                     "MobaDeparture" or "FpsDeparture" or
@@ -1385,7 +1385,7 @@ namespace ESportsClub.Club
                 : phase is "ClubCamp" or "CampRepeat" or "ClubTrade" or "ClubDecline" ? InspectCommunication(phase, Press, ButtonFor, Snapshot, Require)
                 : phase is "MobaCup" or "MobaCupNext" or "MobaBenchNext" or "MobaBattle" or "MobaSkills" or "MobaWorld" or "MobaWorldNext"
                     ? InspectMobaSeries(phase, Press, ButtonFor, Snapshot, Require)
-                : phase is "SponsorTabs" or "SponsorBrands" or "LeagueQuotes" or "BusinessDetails" or "BusinessEndorser" ? InspectSponsorTabs(phase, Press, ButtonFor, Snapshot, Require)
+                : phase is "SponsorTabs" or "SponsorBrands" or "LeagueQuotes" or "BusinessDetails" or "FpsPublicity" or "MobaPublicity" or "FpsCampaignResult" or "MobaCampaignResult" or "BusinessEndorser" ? InspectSponsorTabs(phase, Press, ButtonFor, Snapshot, Require)
                 : phase is "MobaDraw" or "FpsDraw" ? InspectCupSchedule(phase, Press, ButtonFor, Snapshot, Require)
                 : phase is "MobaTeam" or "FpsTeam" ? InspectTeamBuilding(phase, Press, ButtonFor, Snapshot, Require)
                 : phase is "MobaFreeScout" or "FpsFreeScout" or "PlayerMarket" or "FpsMarket" or "MobaClosed" or "FpsClosed" or "PlayerTerms" or "FpsTerms" or "PlayerRenew" or "FpsRenew" ? InspectTransferMarket(phase, Press, ButtonFor, Snapshot, Require)

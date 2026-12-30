@@ -63,14 +63,46 @@ namespace ESportsClub.Club
             require(!salary.IsPaid && salary.Salaries.Count == 9 && upkeep != null && !upkeep.IsPaid && upkeep.Amount > 0,
                 "Use two pending monthly letters.");
             string Label(string name) => home.GetComponentsInChildren<Text>().Single(t => t.name == name).text;
+            void CheckVisibleRows(string paperName, int count, long amount)
+            {
+                var scroll = GameObject.Find(paperName).GetComponent<ScrollRect>();
+                var rows = scroll.content.Find("Items").Cast<RectTransform>().Where(row => row.gameObject.activeSelf).ToArray();
+                require(rows.Length == count && rows.Last().Find("value").GetComponent<Text>().text ==
+                    LegacyTitleGameSettings.FormatMoney(-amount), "Keep the full amount at the bottom of the page.");
+                foreach (var row in rows)
+                {
+                    var corners = new Vector3[4];
+                    row.GetWorldCorners(corners);
+                    require(corners.All(c => scroll.viewport.InverseTransformPoint(c).y >= scroll.viewport.rect.yMin - 1 &&
+                        scroll.viewport.InverseTransformPoint(c).y <= scroll.viewport.rect.yMax + 1),
+                        $"A line of {paperName} is outside the visible page.");
+                }
+            }
             ClickStandalone(home.transform.Find("Money").GetComponent<Button>());
             foreach (var step in capture("Current")) yield return step;
             press("Open Payroll Bill");
             foreach (var step in capture("Payroll")) yield return step;
+            CheckVisibleRows("Monthly Payroll Report", 8, salary.Amount);
             require(Label("Payroll Page") == "1/2" && button("Confirm Payroll").interactable &&
                 league.Balance == initial && !salary.IsPaid, "Viewing a bill must not charge the club.");
+            Button MailRow(string name) => home.GetComponentsInChildren<LegacyOpeningMailGroup>(true)
+                .Single(mail => mail.name == name && mail.Row.gameObject.activeInHierarchy).Row.GetComponent<Button>();
+            var salaryRow = MailRow("Monthly Payroll Mail");
+            var upkeepRow = MailRow("Facility Maintenance Mail 101");
+            var selected = salaryRow.GetComponent<Image>().color;
+            var pending = upkeepRow.GetComponent<Image>().color;
+            require(selected != pending, "Highlight the selected bill even while both payments are pending.");
+            ClickStandalone(upkeepRow);
+            foreach (var step in capture("SwitchUpkeep")) yield return step;
+            require(salaryRow.GetComponent<Image>().color == pending && upkeepRow.GetComponent<Image>().color == selected &&
+                button("Confirm Facility Maintenance").interactable, "Switch the selected pending letter.");
+            ClickStandalone(salaryRow);
+            foreach (var step in capture("SwitchPayroll")) yield return step;
+            require(salaryRow.GetComponent<Image>().color == selected && upkeepRow.GetComponent<Image>().color == pending &&
+                button("Confirm Payroll").interactable && league.Balance == initial, "Return to payroll without paying.");
             press("Next Payroll Page");
             foreach (var step in capture("PayrollBottom")) yield return step;
+            CheckVisibleRows("Monthly Payroll Report", 3, salary.Amount);
             require(Label("Payroll Page") == "2/2" && !button("Next Payroll Page").interactable &&
                 home.GetComponentsInChildren<Text>().Any(t => t.text == "Scout 09"), "Reach the last payroll line.");
             press("Previous Payroll Page");
@@ -87,6 +119,7 @@ namespace ESportsClub.Club
             foreach (var step in capture("Upkeep")) yield return step;
             require(!upkeep.IsPaid && button("Confirm Facility Maintenance").interactable &&
                 league.Balance == initial - salary.Amount, "Open the other invoice without paying it.");
+            CheckVisibleRows("Original Facility Maintenance Content", 9, upkeep.Amount);
             var scroll = GameObject.Find("Original Facility Maintenance Content").GetComponent<ScrollRect>();
             scroll.verticalNormalizedPosition = 0;
             foreach (var step in capture("UpkeepBottom")) yield return step;
@@ -116,6 +149,28 @@ namespace ESportsClub.Club
             press("Next Finance Season");
             foreach (var step in capture("Latest")) yield return step;
             require(!button("Next Finance Season").interactable, "The period selector must stop at the latest season.");
+            void CheckEmptyRow(string name, int index)
+            {
+                var item = button(name);
+                require(item != null && item.transform.GetSiblingIndex() == index && !item.interactable &&
+                    item.transform.Find("Cost").GetComponent<Text>().text == LegacyTitleGameSettings.FormatMoney(0),
+                    $"Keep the original zero-amount row for {name}.");
+            }
+            CheckEmptyRow("Finance Income OtherIncome", 6);
+            CheckEmptyRow("Finance Expense ContractPenalty", 5);
+            CheckEmptyRow("Finance Expense OtherExpense", 6);
+            var picker = button("Previous Finance Season").transform.parent.Find("Dropdown").GetComponent<Dropdown>();
+            int latest = picker.value;
+            ClickStandalone(picker);
+            foreach (var step in capture("SeasonList")) yield return step;
+            ClickStandalone(picker.transform.Find("Dropdown List").GetComponentsInChildren<Toggle>()[latest - 1]);
+            for (int i = 0; i < 60 && picker.transform.Find("Dropdown List") != null; i++) yield return null;
+            foreach (var step in capture("SelectPrevious")) yield return step;
+            require(picker.value == latest - 1 && button("Next Finance Season").interactable,
+                "The dropdown and season arrows must stay in sync.");
+            press("Next Finance Season");
+            yield return null;
+            require(picker.value == latest, "The arrow must return the dropdown to the latest season.");
             foreach (var kind in new[] { Kind.Payroll, Kind.Construction })
             {
                 press("Finance Expense " + kind);

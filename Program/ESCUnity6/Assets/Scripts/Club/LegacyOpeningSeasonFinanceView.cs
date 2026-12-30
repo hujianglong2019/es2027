@@ -115,17 +115,13 @@ namespace ESportsClub.Club
             var option = seasonPicker.template.Find("Viewport/Content/Item/Item Background").GetComponent<Image>();
             option.enabled = true;
             option.color = seasonPicker.image.color;
-            // Match settlements can fall on either side of the ledger after player bonuses.
-            foreach (Kind kind in Enum.GetValues(typeof(Kind)))
-            {
-                if (kind == Kind.MatchRevenue)
-                {
-                    AddOverviewRow(kind, true);
-                    AddOverviewRow(kind, false);
-                }
-                else
-                    AddOverviewRow(kind, LegacyOpeningFinanceLedger.IncomeKind(kind));
-            }
+            foreach (var kind in LegacyOpeningFinanceLedger.OriginalIncome)
+                AddOverviewRow(kind, true);
+            foreach (var kind in LegacyOpeningFinanceLedger.OriginalExpense)
+                AddOverviewRow(kind, false);
+            // Separate treatment and negative net match proceeds follow the original seven expense rows.
+            AddOverviewRow(Kind.Treatment, false);
+            AddOverviewRow(Kind.MatchRevenue, false);
             card = Panel("Season Finance", parent, PanelColor, 0.10f, 0.09f, 0.90f, 0.91f);
             Line("Season Finance Heading", card, "赛季财务", 26, 0.035f, 0.907f, 0.36f, 0.985f);
             backToOverview = ActionButton("Back To Finance Overview", card, "", 0.39f, 0.921f, 0.67f, 0.974f, ShowOverview);
@@ -371,6 +367,7 @@ namespace ESportsClub.Club
             var template = (RectTransform)viewport.Find(credit ? "Item (1)" : "Item (2)");
             var row = UnityEngine.Object.Instantiate(template, viewport.Find("Content"), false);
             row.name = (credit ? "Finance Income " : "Finance Expense ") + kind;
+            row.gameObject.SetActive(true);
             row.anchorMin = row.anchorMax = new Vector2(0.5f, 1);
             row.sizeDelta = new Vector2(498, 40);
             var background = row.gameObject.AddComponent<Image>();
@@ -442,16 +439,9 @@ namespace ESportsClub.Club
             int credits = 0, debits = 0;
             foreach (var (kind, credit, button) in overviewRows)
             {
-                if (kind is Kind.OtherIncome or Kind.OtherExpense or Kind.ContractPenalty &&
-                    !totals.ContainsKey((kind, credit)))
-                {
-                    button.gameObject.SetActive(false);
-                    continue;
-                }
                 int index = credit ? credits++ : debits++;
                 var row = (RectTransform)button.transform;
                 row.anchoredPosition = new Vector2(0, -26 - 46 * index);
-                row.gameObject.SetActive(true);
                 button.interactable = totals.TryGetValue((kind, credit), out long amount);
                 var title = row.Find("Title").GetComponent<Text>();
                 title.text = CategoryName(kind, credit) + (button.interactable ? "  >" : "");

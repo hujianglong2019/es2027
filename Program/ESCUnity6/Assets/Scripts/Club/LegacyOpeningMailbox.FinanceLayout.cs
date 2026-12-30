@@ -7,7 +7,7 @@ namespace ESportsClub.Club
     public sealed partial class LegacyOpeningMailbox
     {
         // Mail types 100, 101 and 102 share the original Content_Finance body.
-        private ScrollRect CreateFinanceMailScroll(RectTransform paper, string contentName)
+        private ScrollRect CreateFinanceMailScroll(RectTransform paper, string contentName, bool monthly = false)
         {
             var viewport = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D), typeof(Image));
             var rect = (RectTransform)viewport.transform;
@@ -17,6 +17,13 @@ namespace ESportsClub.Club
 
             var content = (RectTransform)LegacyOpeningCareerMenu.Instantiate("UI/Club/mail_content_finance_risk",
                 rect, contentName, sender.font).transform;
+            if (monthly)
+            {
+                // Keep all seven pay lines and the total together. Longer copy can still scroll.
+                content.GetComponent<VerticalLayoutGroup>().spacing = 12;
+                content.Find("information").GetComponent<LayoutElement>().minHeight = 48;
+                content.Find("Items/item").GetComponent<LayoutElement>().preferredHeight = 46;
+            }
             var scroll = paper.gameObject.AddComponent<ScrollRect>();
             scroll.viewport = rect;
             scroll.content = content;

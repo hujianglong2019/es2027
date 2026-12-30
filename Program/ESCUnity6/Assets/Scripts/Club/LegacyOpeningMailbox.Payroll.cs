@@ -178,7 +178,7 @@ namespace ESportsClub.Club
         private void CreatePayrollLetter()
         {
             payrollLetter = CreateMailPaper("Monthly Payroll Report");
-            payrollScroll = CreateFinanceMailScroll(payrollLetter, "Original Content_Finance 100");
+            payrollScroll = CreateFinanceMailScroll(payrollLetter, "Original Content_Finance 100", monthly: true);
             payrollHeading = payrollScroll.content.Find("title/Text").GetComponent<Text>();
             var items = payrollScroll.content.Find("Items");
             var template = items.Find("item");

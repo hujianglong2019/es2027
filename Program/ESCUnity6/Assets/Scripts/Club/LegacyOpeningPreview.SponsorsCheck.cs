@@ -14,7 +14,7 @@ namespace ESportsClub.Club
         private IEnumerator InspectSponsorTabs(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
-            var game = LegacyOpeningConfig.Game.MOBA;
+            var game = phase is "FpsPublicity" or "FpsCampaignResult" ? LegacyOpeningConfig.Game.FPS : LegacyOpeningConfig.Game.MOBA;
             var config = LegacyOpeningConfig.Load("CHN", game, 2, LegacyOpeningConfig.Finance.Normal);
             var identity = new LegacyOpeningLeague.ClubIdentity("Season Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
             var source = new LegacyOpeningLeague(config, identity, 17729, 38467);
@@ -40,6 +40,18 @@ namespace ESportsClub.Club
             require(source.CupSponsors.AvailableOfferCount == 6 &&
                 source.LeagueSponsors.HasOffersOn(day) == (phase != "SponsorBrands"),
                 "Expected six cup offers and league terms only when league notifications are enabled.");
+            bool settledCampaign = phase is "MobaCampaignResult" or "FpsCampaignResult";
+            if (settledCampaign)
+            {
+                var publicity = source.Publicity;
+                source.Settings.SetEmailAutoConfirmed(LegacyOpeningSettings.EmailType.ClubPublicityResult, false);
+                require(publicity.TryStart(LegacyOpeningPublicity.Platforms[0], 1, .1f, day),
+                    "Start the first one-week plan.");
+                var due = publicity.Active.End;
+                while (day < due)
+                    source.AdvanceManagementDay(day = day.AddDays(1));
+                require(publicity.HasPending && publicity.Active == null, "Deliver the result on its due date.");
+            }
             string path = Path.Combine(Application.persistentDataPath, $"legacy-opening.{Guid.NewGuid():N}.json");
             var checkpoint = source.CaptureCheckpoint(day);
             if (phase == "SponsorBrands")
@@ -78,6 +90,16 @@ namespace ESportsClub.Club
             var nav = home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n => n.name == "business");
             ClickStandalone(nav.GetComponentInChildren<Button>());
             foreach (var step in Capture("Offers")) yield return step;
+            if (settledCampaign)
+            {
+                foreach (var step in InspectCampaignResult(press, button, Capture, require)) yield return step;
+                yield break;
+            }
+            if (phase is "MobaPublicity" or "FpsPublicity")
+            {
+                foreach (var step in InspectCampaign(press, button, Capture, require)) yield return step;
+                yield break;
+            }
             if (phase == "LeagueQuotes")
             {
                 foreach (var step in InspectLeagueQuotes(press, button, Capture, require)) yield return step;

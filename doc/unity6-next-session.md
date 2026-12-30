@@ -1,5 +1,6 @@
 # ES2027 Unity 6 后续验收交接
 2026-12-30 更新　[阶段预览包与同源 Win64 实点记录](unity6-dec30-preview.md) · [验收清单](unity6-offline-checklist.md)。
+- 09:44 隔离包已核 [财务](unity6-monthly-finance.md)和[公关](unity6-campaign-ledger.md)。薪资冠军奖与跨业务回单另测。
 - [采访和决赛结尾](unity6-career-interview-final.md) 09:03 版含选项、压力、赛前和赛后黑幕。09:21 隔离版补齐英文转场日期。
 - [12 月 30 日 09:03 阶段包](unity6-dec30-preview.md) 基于 aaeffbc，含宿舍、两类加载、章节卡、采访和决赛结尾。56 段同源隔离流程、1,520 次指针、512 张图。未打标签。
 - [12 月 30 日 08:17 宿舍隔离版](unity6-dorm-pc.md) 1cfde35，论坛按人物日程开放，电脑放松恢复素质条和单独减压，20 格保存可滚动。已验 16 段。

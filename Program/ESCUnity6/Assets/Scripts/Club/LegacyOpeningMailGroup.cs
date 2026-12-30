@@ -124,7 +124,8 @@ namespace ESportsClub.Club
             title.color = sender.color = date.color = read ? readTextColor : unreadTextColor;
             if (categoryLabel != null)
                 categoryLabel.color = title.color;
-            rowBackground.color = pending ? PendingColor : selected ? selectedColor : normalColor;
+            // The original highlights the open letter after applying reply-required colors.
+            rowBackground.color = selected ? selectedColor : pending ? PendingColor : normalColor;
         }
 
         internal void SetExpanded(bool value)

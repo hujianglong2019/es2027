@@ -393,7 +393,8 @@ namespace ESportsClub.Club
                 Label(status, "WeeksTitle/weeks", Weeks(active.Data.weeks));
                 Label(status, "StrengthTitle/strength", Percent(active.Data.strength));
                 Label(status, "FeeTitle/fee", LegacyTitleGameSettings.FormatMoney(-active.Expense));
-                int total = (active.End - active.Start).Days;
+                // UIFacilityProgress includes the booking date. Settlement still occurs after weeks * 7 - 1 advances.
+                int total = active.Data.weeks * 7;
                 int elapsed = Mathf.Clamp((day - active.Start).Days, 0, total);
                 int remaining = total - elapsed;
                 Label(progress, "Text", LegacyTitleGameSettings.Localize($"{remaining}天", remaining == 1 ? "1 day" : $"{remaining} days"));
@@ -654,17 +655,20 @@ namespace ESportsClub.Club
             }
         }
 
-        private static void ShowPlatformHint(Transform detail, Transform source, Platform platform)
+        private void ShowPlatformHint(Transform detail, Transform source, Platform platform)
         {
             FillDetails(detail, platform);
             var rect = (RectTransform)detail;
             var parent = (RectTransform)rect.parent;
             var card = (RectTransform)source;
-            Vector3 position = parent.InverseTransformPoint(card.TransformPoint(new Vector3(card.rect.xMax, card.rect.yMax)));
-            if (position.x + rect.rect.width > parent.rect.xMax)
-                position.x = parent.InverseTransformPoint(card.TransformPoint(new Vector3(card.rect.xMin, card.rect.yMax))).x - rect.rect.width;
-            position.x = Mathf.Clamp(position.x, parent.rect.xMin, parent.rect.xMax - rect.rect.width);
-            position.y = Mathf.Clamp(position.y, parent.rect.yMin + rect.rect.height, parent.rect.yMax);
+            // UIFacilityMediaItem offsets from the card pivot. Its popup uses the whole
+            // canvas, so the right side of the center panel is not the screen edge.
+            float offset = card.sizeDelta.x - (detail == activeDetail ? 120 : 200);
+            var position = parent.InverseTransformPoint(card.TransformPoint(new Vector3(offset, 0)));
+            var lower = parent.InverseTransformPoint(root.TransformPoint(root.rect.min));
+            var upper = parent.InverseTransformPoint(root.TransformPoint(root.rect.max));
+            position.x = Mathf.Clamp(position.x, lower.x, upper.x - rect.rect.width);
+            position.y = Mathf.Clamp(position.y, lower.y + rect.rect.height, upper.y);
             rect.localPosition = position;
             detail.SetAsLastSibling();
             detail.gameObject.SetActive(true);
