@@ -15,7 +15,14 @@ namespace ESportsClub.Club
         private float savedAlpha;
         private bool waiting;
 
-        internal static void Show(Transform panel, float brightness, float fadeIn = 0f)
+        internal static void Show(Transform panel, float brightness, float fadeIn = 0f) =>
+            BeginCapture(panel, brightness, fadeIn, 2, .75f, 3);
+
+        // MobaWarChess applies the same FastBlur to the stage and HUD before opening the top canvas.
+        internal static void ShowChess(Transform panel) => BeginCapture(panel, 1f, 0f, 1, 1.86f / 2, 2);
+
+        private static void BeginCapture(Transform panel, float brightness, float fadeIn,
+            int downsample, float radius, int iterations)
         {
             if (Application.isBatchMode || SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null ||
                 !panel.gameObject.activeInHierarchy)
@@ -24,10 +31,10 @@ namespace ESportsClub.Club
                 backdrop = panel.gameObject.AddComponent<LegacyOpeningModalBackdrop>();
             if (backdrop.waiting || backdrop.frozen != null)
                 return;
-            backdrop.StartCoroutine(backdrop.Capture(brightness, fadeIn));
+            backdrop.StartCoroutine(backdrop.Capture(brightness, fadeIn, downsample, radius, iterations));
         }
 
-        private IEnumerator Capture(float brightness, float fadeIn)
+        private IEnumerator Capture(float brightness, float fadeIn, int downsample, float radius, int iterations)
         {
             if (blur == null)
                 blur = LegacyOpeningClubBackdrop.CreateMaterial("UI/Club/fps_round_blur");
@@ -45,10 +52,10 @@ namespace ESportsClub.Club
             try
             {
                 ScreenCapture.CaptureScreenshotIntoRenderTexture(frame);
-                frozen = RenderTexture.GetTemporary(Mathf.Max(1, frame.width >> 2), Mathf.Max(1, frame.height >> 2),
-                    0, frame.format);
+                frozen = RenderTexture.GetTemporary(Mathf.Max(1, frame.width >> downsample),
+                    Mathf.Max(1, frame.height >> downsample), 0, frame.format);
                 frozen.filterMode = FilterMode.Bilinear;
-                LegacyOpeningClubBackdrop.Blur(frame, frozen, blur, .75f, 3, brightness);
+                LegacyOpeningClubBackdrop.Blur(frame, frozen, blur, radius, iterations, brightness);
             }
             finally
             {

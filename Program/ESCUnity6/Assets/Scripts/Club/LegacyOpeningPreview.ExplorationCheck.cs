@@ -661,6 +661,19 @@ namespace ESportsClub.Club
                         "Even the last card should remain clear of the return button.");
                 }
                 foreach (var step in capture("Battle")) yield return step;
+                var chessRoot = finish.transform.parent.parent.parent;
+                void CheckBackdrop(Transform modal, int expected)
+                {
+                    var images = chessRoot.GetComponentsInChildren<RawImage>()
+                        .Where(image => image.name == "Modal Background").ToArray();
+                    require(images.Length == expected && images.Any(image =>
+                            image.transform.parent == modal.parent &&
+                            image.transform.GetSiblingIndex() + 1 == modal.GetSiblingIndex() &&
+                            image.texture is RenderTexture texture && texture.width == Screen.width / 2 &&
+                            texture.height == Screen.height / 2 && texture.IsCreated()) &&
+                        modal.GetComponent<CanvasGroup>().alpha > .99f, "Restore the correct battle backdrop and panel.");
+                }
+                CheckBackdrop(finish.transform.parent.parent, 1);
                 require(career.PendingLadderResult is { hero: 1 } && career.Stamina < stamina,
                     "Automatic play must finish a real battle and charge for training.");
                 IEnumerable InspectPool(Transform source, string label)
@@ -701,6 +714,7 @@ namespace ESportsClub.Club
                 }
                 press("Player Career Chess Result 0");
                 foreach (var step in capture("Member")) yield return step;
+                CheckBackdrop(chessRoot.Find("Player Career Chess Roster Overlay"), 2);
                 press("Toggle Chess Hero Pool");
                 foreach (var step in capture("MemberRows")) yield return step;
                 foreach (var step in InspectPool(button("Chess Pool Row 0").transform, "Member")) yield return step;
@@ -711,6 +725,7 @@ namespace ESportsClub.Club
                 require(rows.All(r => Mathf.Abs(r.anchoredPosition.x) < .01f) && finish.IsInteractable(),
                     "Returning from a player detail must not replay the entrance or block the result.");
                 foreach (var step in capture("BattleBack")) yield return step;
+                CheckBackdrop(finish.transform.parent.parent, 1);
                 press(rows.Last(r => r.parent.name == "TeamRed").name);
                 foreach (var step in capture("Opponent")) yield return step;
                 press("Player Career Chess Full Profile");

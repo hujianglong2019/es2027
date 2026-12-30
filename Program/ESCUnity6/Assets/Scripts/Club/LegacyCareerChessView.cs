@@ -1105,7 +1105,7 @@ namespace ESportsClub.Club
             {
                 this.view = view;
                 var cover = Rect("Player Career Chess Results", view.root, Vector2.zero, Vector2.one);
-                cover.gameObject.AddComponent<Image>().color = new Color32(8, 17, 29, 185);
+                cover.gameObject.AddComponent<Image>().color = new Color32(8, 17, 29, 85);
                 panel = (RectTransform)Object.Instantiate(Resources.Load<GameObject>("PlayerCareer/Chess/battle_result"),
                     cover, false).transform;
                 panel.name = "BattleResult";
@@ -1246,6 +1246,8 @@ namespace ESportsClub.Club
                 displayed = outcome;
                 bool resolving = !view.ladder && view.board.QuickPass && outcome == null;
                 panel.parent.gameObject.SetActive(resolving || outcome != null);
+                if (outcome != null)
+                    LegacyOpeningModalBackdrop.ShowChess(panel.parent);
                 quick.SetActive(resolving);
                 content.SetActive(outcome != null);
                 if (!resolving && outcome == null)
@@ -1740,7 +1742,7 @@ namespace ESportsClub.Club
             {
                 this.view = view;
                 overlay = Rect("Player Career Chess Roster Overlay", view.root, Vector2.zero, Vector2.one);
-                overlay.gameObject.AddComponent<Image>().color = new Color(.015f, .035f, .07f, .7f);
+                overlay.gameObject.AddComponent<Image>().color = new Color(.015f, .035f, .07f, .48f);
                 sheet = (RectTransform)LegacyOpeningCareerMenu.Instantiate("PlayerCareer/Chess/combatants",
                     overlay, "UICareerTeamMember", font).transform;
                 foreach (var text in sheet.GetComponentsInChildren<Text>(true))
@@ -2209,6 +2211,7 @@ namespace ESportsClub.Club
                 showingHero = page == RosterPage.Milestones;
                 showingGold = false;
                 overlay.gameObject.SetActive(true);
+                LegacyOpeningModalBackdrop.ShowChess(overlay);
                 profile.interactable = view.frame.Pieces.All(piece => piece.Participant.Combat != null);
                 resumeFromProfile = page == RosterPage.Profile && profile.interactable;
                 profile.GetComponentInChildren<Text>().text = Localize("完整资料", "Full profile");
