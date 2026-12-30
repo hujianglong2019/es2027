@@ -2,6 +2,7 @@
 using System;
 using System.Collections;
 using System.Linq;
+using ESportsClub.Simulation;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -10,6 +11,144 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningPreview
     {
+        private IEnumerator InspectFullEncounter(Action<string> press, Func<string, Button> button,
+            Func<string, string> snapshot, Action<bool, string> require)
+        {
+            while (button("Enter Career Game") == null) yield return null;
+            yield return null;
+            careerMenu.Hide();
+            var fixture = System.IO.File.ReadAllText(System.IO.Path.Combine(Application.dataPath, "..", "Samples", "LG.json"));
+            var saved = JsonUtility.FromJson<LegacyPlayerCareer.Checkpoint>(fixture);
+            const int seed = 693492941;
+            // Start independent matches from the same completed draft, leaving the saved game untouched.
+            saved.practice.BeginBattle(seed);
+            var career = new LegacyPlayerCareer(null, saved);
+            LegacyCareerPracticeMatch Find(int key, string route)
+            {
+                var match = new LegacyCareerPracticeMatch(career, key);
+                int moves = 0, attacks = 0;
+                while (match.Result == null && match.TickCount < 2400)
+                {
+                    var pending = match.PendingEncounter;
+                    if (pending == null)
+                    {
+                        if (!match.AdvanceTick() && !match.Result.HasValue) break;
+                        continue;
+                    }
+                    var input = pending.BoardInput;
+                    if (route == "Withdraw" ? pending.CanRetreat :
+                        route == "Quick" ? input.QuickPass : input.Kind == LegacyCareerChessEventKind.Teamfight &&
+                        !input.QuickPass && input.Blue.Count == 5 && input.Red.Count == 5)
+                        return match;
+                    var result = LegacyCareerBoardValidation.ResolveBoard(match.CreatePendingBoard(), ref moves, ref attacks, true);
+                    require(match.TryApplyChessOutcome(result), "Advance through the preceding encounter.");
+                }
+                return null;
+            }
+            foreach (string route in new[] { "Withdraw", "Quick", "Full" })
+            {
+                int key = seed;
+                LegacyCareerPracticeMatch match = null;
+                for (; key < seed + 12; key++)
+                {
+                    if ((match = Find(key, route)) != null) break;
+                    yield return null;
+                }
+                require(match != null && match.RoleAttributes, "Find a fresh match with route " + route);
+                var pending = match.PendingEncounter;
+                var input = pending.BoardInput;
+                int tick = match.TickCount;
+                var map = new LegacyCareerPracticeSpectatorView(transform, status.font, career, match, () => { });
+                map.Show(match.Capture());
+                yield return null;
+                LegacyCareerChessBoard board = null;
+                bool escaped = false;
+                var window = new LegacyCareerPracticeEncounterView(transform, status.font, career, pending, match.Capture(),
+                    () => board = match.CreatePendingBoard(), () => escaped = match.TryRetreatPendingEncounter());
+                window.Advance(1);
+                IEnumerable Page(string label)
+                {
+                    yield return null;
+                    foreach (var step in WaitForScreen(snapshot("Encounter" + route + label))) yield return step;
+                }
+                foreach (var step in Page("Start")) yield return step;
+                var root = transform.Find("Career Encounter Layer/Original Player Career Encounter");
+                var cards = root.GetComponentsInChildren<Button>().Where(b => b.name.StartsWith("Participant ",
+                    StringComparison.Ordinal)).ToArray();
+                require(cards.Length == input.Blue.Count + input.Red.Count &&
+                    root.Find("Buttons/BtnBack").gameObject.activeInHierarchy == pending.CanRetreat &&
+                    root.Find("Buttons/BtnConfirm").gameObject.activeInHierarchy != pending.CanRetreat,
+                    "The lineup must offer withdrawal only to attackers outside teamfights.");
+                if (route != "Quick")
+                {
+                    var last = input.Red.Last();
+                    press($"Participant 2-{last.Position + 1}");
+                    foreach (var step in Page("Opponent")) yield return step;
+                    press("Inspect Career Combatant");
+                    foreach (var step in Page("Player")) yield return step;
+                    press("Show Chess Player Talents");
+                    foreach (var step in Page("Talents")) yield return step;
+                    require(button("Aim Chess Player Talent") == null, "Pre-fight talents are read-only.");
+                    if (input.Red.Count > 1)
+                    {
+                        press("Next Chess Player");
+                        yield return null;
+                        press("Previous Chess Player");
+                        yield return null;
+                    }
+                    press("Switch Chess Player Team");
+                    foreach (var step in Page("Ally")) yield return step;
+                    press("Show Chess Player Hero");
+                    yield return null;
+                    press("Compare Career Combatant");
+                    foreach (var step in Page("Comparison")) yield return step;
+                    require(window.TryCloseDetails(), "Return to the assembled encounter.");
+                    yield return null;
+                    require(ReferenceEquals(match.PendingEncounter, pending) && match.TickCount == tick && board == null,
+                        "No resolution while browsing participants.");
+                }
+                ClickStandalone(root.Find("Buttons/" + (route == "Withdraw" ? "BtnBack" :
+                    pending.CanRetreat ? "BtnAttack" : "BtnConfirm")).GetComponent<Button>());
+                window.Dispose();
+                yield return null;
+                if (route == "Withdraw")
+                {
+                    require(escaped && match.PendingEncounter == null && board == null,
+                        "Retreat after checking a player's hero and talents.");
+                }
+                else
+                {
+                    require(board != null && board.QuickPass == (route == "Quick"), "Respect the selected focus period.");
+                    int moves = 0, attacks = 0;
+                    var result = LegacyCareerBoardValidation.ResolveBoard(board, ref moves, ref attacks, true);
+                    var reference = Find(key, route);
+                    int m = 0, a = 0;
+                    var control = LegacyCareerBoardValidation.ResolveBoard(reference.CreatePendingBoard(), ref m, ref a, true);
+                    require(result.WinnerSide == control.WinnerSide && moves == m && attacks == a && result.Participants
+                        .Select(p => (p.Side, p.Position, p.Health, p.Kills, p.Gold, p.Stress, p.Spirit))
+                        .SequenceEqual(control.Participants.Select(p => (p.Side, p.Position, p.Health, p.Kills, p.Gold, p.Stress, p.Spirit))),
+                        "Inspecting players must preserve the direct-start result.");
+                    bool returned = false;
+                    var view = new LegacyCareerChessView(transform, status.font,
+                        () => returned = match.TryApplyChessOutcome(board.Outcome));
+                    view.SetCareer(career);
+                    view.SetMatchLogos("PlayerCareer/" + career.Logo, career.ActivePracticeOpponent.logo);
+                    view.Show(board, career.TeamName, career.ActivePracticeOpponent.name,
+                        (_, member) => member == 0 ? career.PlayerNickname : career.PracticeMember(member).nickname);
+                    yield return new WaitForSecondsRealtime(1.1f);
+                    foreach (var step in Page("Result")) yield return step;
+                    press("Finish Player Career Chess Encounter");
+                    require(returned && match.PendingEncounter == null, "Return from the scorecard to the live map.");
+                    view.Hide();
+                    Debug.Log($"Career route {route}, seed {key}, tick {tick}, members {cards.Length}, moves {moves}, attacks {attacks}.");
+                }
+                map.Show(match.Capture());
+                foreach (var step in Page("Map")) yield return step;
+                map.Dispose();
+                yield return null;
+            }
+        }
+
         private IEnumerable InspectMatchControls(Action<string> press, Action<bool, string> require,
             Func<string, string> snapshot, bool discard)
         {

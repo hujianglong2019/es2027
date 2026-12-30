@@ -211,6 +211,12 @@ namespace ESportsClub.Simulation
             return stats == null ? new List<TalentPreview>() : DescribeTalent(stats, TalentAttack(caster), id);
         }
 
+        internal static List<TalentPreview> PreviewEncounterTalent(LegacyCareerChessCombatStats stats, uint id)
+        {
+            float Value(int ability) => stats.Ability(ability, stats.HeroLevel) + stats.EarnedBonus(ability, 0);
+            return DescribeTalent(stats, Value(1) + Value(2), id);
+        }
+
         // Catalog and preparation compare the same unmodified champion at a chosen level, before gold and techniques.
         internal static List<TalentPreview> PreviewHeroTalent(int heroId, int level, uint id)
         {

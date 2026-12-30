@@ -14,12 +14,14 @@ namespace ESportsClub.Club
     internal sealed class LegacyCareerPracticeEncounterView : IDisposable
     {
         private static readonly string[] Positions = { "上单", "打野", "中单", "射手", "辅助" };
+        private readonly RectTransform layer;
         private readonly GameObject root;
         private readonly (RectTransform Rect, Vector2 Start, Vector2 End, float Delay)[] slide;
         private readonly RectTransform warning;
         private readonly CanvasGroup buttonGroup;
         private RectTransform details;
         private Combatants champions;
+        private LegacyPlayerCareerCoachRosterView.Battle players;
         private bool fromComparison;
         private readonly Action<int>[] select = new Action<int>[2];
         private float elapsed;
@@ -28,8 +30,10 @@ namespace ESportsClub.Club
             LegacyCareerPracticeMatch.Encounter pending, LegacyMobaLiveFrame frame, Action start, Action retreat)
         {
             var encounter = pending.BoardInput;
+            layer = Rect("Career Encounter Layer", parent, Vector2.zero, Vector2.one);
+            LegacyOpeningModalBackdrop.ShowChess(layer);
             root = UnityEngine.Object.Instantiate(Resources.Load<GameObject>("PlayerCareer/Practice/match_encounter"),
-                parent, false);
+                layer, false);
             root.name = "Original Player Career Encounter";
             root.transform.SetAsLastSibling();
             var title = root.transform.Find("BgTitle/Title").GetComponent<Text>();
@@ -144,18 +148,29 @@ namespace ESportsClub.Club
             string PlayerName(LegacyCareerChessParticipant player) =>
                 player.MemberId == 0 ? career.PlayerNickname : career.PracticeMember(player.MemberId).nickname;
 
-            void ShowHero(int side, int slot, bool comparing)
+            void BackToEncounter()
             {
-                if (elapsed < .8f || champions?.Open == true)
+                if (fromComparison)
+                    details.gameObject.SetActive(true);
+                else
+                    root.SetActive(true);
+            }
+
+            void ShowPlayer(int index)
+            {
+                players ??= new LegacyPlayerCareerCoachRosterView.Battle(layer, font, _ => BackToEncounter(),
+                    selected => ShowHeroAt(selected, fromComparison), null, null, null);
+                players.ShowEncounter(career, encounter, index);
+            }
+
+            void ShowHero(int side, int slot, bool comparing) =>
+                ShowHeroAt(side == 0 ? slot : encounter.Blue.Count + slot, comparing);
+
+            void ShowHeroAt(int selected, bool comparing)
+            {
+                if (elapsed < .8f || champions?.Open == true || players?.Open == true)
                     return;
-                // Use the assembled event only. Creating the board here would consume RNG and lock out retreat.
-                champions ??= new Combatants(parent, font, () =>
-                {
-                    if (fromComparison)
-                        details.gameObject.SetActive(true);
-                    else
-                        root.SetActive(true);
-                }, index =>
+                champions ??= new Combatants(layer, font, BackToEncounter, ShowPlayer, comparePlayers: index =>
                 {
                     if (index < encounter.Blue.Count)
                         Inspect(0, index);
@@ -165,7 +180,7 @@ namespace ESportsClub.Club
                 fromComparison = comparing;
                 var members = encounter.Blue.Select(actor => new Combatants.Member(actor, 0, PlayerName(actor)))
                     .Concat(encounter.Red.Select(actor => new Combatants.Member(actor, 1, PlayerName(actor))));
-                champions.Show(members.ToArray(), side == 0 ? slot : encounter.Blue.Count + slot);
+                champions.Show(members.ToArray(), selected, playerProfile: true);
                 if (comparing)
                     details.gameObject.SetActive(false);
                 root.SetActive(false);
@@ -177,7 +192,7 @@ namespace ESportsClub.Club
                     return;
                 if (details == null)
                 {
-                    details = Rect("Career Encounter Comparison", parent, Vector2.zero, Vector2.one);
+                    details = Rect("Career Encounter Comparison", layer, Vector2.zero, Vector2.one);
                     details.gameObject.AddComponent<Image>().color = new Color32(8, 17, 29, 251);
                     Label("Encounter Heading", details, font, title.text, 30, new Vector2(.05f, .935f), new Vector2(.95f, .995f));
                     string decision = canWithdraw && retreat != null
@@ -275,7 +290,7 @@ namespace ESportsClub.Club
 
         internal bool TryCloseDetails()
         {
-            if (champions?.TryBack() == true)
+            if (players?.Shortcut(KeyCode.Escape) == true || champions?.TryBack() == true)
                 return true;
             if (details == null || !details.gameObject.activeSelf)
                 return false;
@@ -286,6 +301,11 @@ namespace ESportsClub.Club
 
         internal void Advance(float delta)
         {
+            if (players?.Open == true)
+            {
+                players.UpdateShortcuts();
+                return;
+            }
             if (champions?.Open == true)
             {
                 champions.UpdateShortcuts();
@@ -304,14 +324,8 @@ namespace ESportsClub.Club
 
         public void Dispose()
         {
-            champions?.Dispose();
-            if (details != null)
-            {
-                details.gameObject.SetActive(false);
-                UnityEngine.Object.Destroy(details.gameObject);
-            }
-            root.SetActive(false);
-            UnityEngine.Object.Destroy(root);
+            layer.gameObject.SetActive(false);
+            UnityEngine.Object.Destroy(layer.gameObject);
         }
     }
 }

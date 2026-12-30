@@ -104,14 +104,13 @@ namespace ESportsClub.Club
             internal float Spirit { get; }
             internal float Stress { get; }
 
-            internal ChessMemberProfile(LegacyPlayerCareer career, LegacyCareerChessPiece piece,
-                LegacyCareerChessParticipantResult result, bool ladder)
+            internal ChessMemberProfile(LegacyPlayerCareer career, LegacyCareerChessParticipant player,
+                float spirit, float stress, bool ladder)
             {
-                var player = piece.Participant;
                 int id = player.MemberId;
                 Level = player.Combat.RoleLevel.Value;
-                Spirit = result?.Spirit ?? piece.Spirit;
-                Stress = result?.Stress ?? piece.Stress;
+                Spirit = spirit;
+                Stress = stress;
                 // UICareerTeamMember masks ladder NPCs, but shows their matched role level.
                 // The radar reads the configured role, not a hero's stats or stress-adjusted combat values.
                 if (ladder && id != 0)
@@ -134,7 +133,13 @@ namespace ESportsClub.Club
         }
 
         internal ChessMemberProfile ChessProfile(LegacyCareerChessFrame frame, LegacyCareerChessOutcome outcome,
-            int index, bool ladder) => new(this, frame.Pieces[index], outcome?.Participants[index], ladder);
+            int index, bool ladder)
+        {
+            var piece = frame.Pieces[index];
+            var result = outcome?.Participants[index];
+            return new ChessMemberProfile(this, piece.Participant, result?.Spirit ?? piece.Spirit,
+                result?.Stress ?? piece.Stress, ladder);
+        }
 
         internal LegacyPlayerCareerDraftRules.Talent[] ChessOwnedTalents(int member, bool ladder)
         {

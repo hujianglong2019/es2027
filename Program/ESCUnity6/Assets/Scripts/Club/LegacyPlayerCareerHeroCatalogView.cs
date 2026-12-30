@@ -77,7 +77,7 @@ namespace ESportsClub.Club
             private readonly Transform battlePanel;
             private readonly Action<int, Transform> paintBattle;
             private readonly Text identity, progress;
-            private readonly Action<int> inspect;
+            private readonly Action<int> inspect, comparePlayers;
             private Member[] members;
             private int index;
             private bool onBoard, linksEnabled, goldEnabled;
@@ -85,10 +85,11 @@ namespace ESportsClub.Club
             internal bool Open => catalog.IsOpen;
 
             internal Combatants(Transform parent, Font font, Action back, Action<int> inspect,
-                Action<int, Transform> paintBattle = null)
+                Action<int, Transform> paintBattle = null, Action<int> comparePlayers = null)
             {
                 this.inspect = inspect;
                 this.paintBattle = paintBattle;
+                this.comparePlayers = comparePlayers;
                 catalog = new LegacyPlayerCareerHeroCatalogView(parent, font, back) { combatants = this };
                 var frame = catalog.frame;
                 catalog.root.name = "Career Combatant Sheet";
@@ -107,7 +108,8 @@ namespace ESportsClub.Club
                 var bar = battle.Find("Buttons");
                 changeTeam = Command("BtnChangeTeam", "Switch Career Combatant Team", -230, SwitchTeam);
                 compare = Command("BtnChangeToMember", "Inspect Career Combatant", 40, InspectMember);
-                showBase = Command("BtnBase", "Show Career Combatant Base", 310, () => ChangePage(false));
+                showBase = Command("BtnBase", comparePlayers != null ? "Compare Career Combatant" : "Show Career Combatant Base",
+                    310, () => Shortcut(KeyCode.Space));
                 showBattle = Command("BtnDetail", "Show Career Combatant Battle", 310, () => ChangePage(true));
                 foreach (var button in frame.GetComponentsInChildren<Button>(true))
                     button.navigation = new Navigation { mode = Navigation.Mode.None };
@@ -139,7 +141,8 @@ namespace ESportsClub.Club
                 compare.GetComponentInChildren<Text>(true).text = playerProfile ? Localize("选手资料", "Player profile") :
                     onBoard ? Localize("参战详情", "Combatants") :
                     Localize("对比选手", "Compare players");
-                showBase.GetComponentInChildren<Text>(true).text = Localize("基础属性", "Base stats");
+                showBase.GetComponentInChildren<Text>(true).text = comparePlayers != null
+                    ? Localize("对比选手", "Compare players") : Localize("基础属性", "Base stats");
                 showBattle.GetComponentInChildren<Text>(true).text = Localize("战斗属性", "Combat stats");
                 battlePanel.gameObject.SetActive(onBoard);
                 Select(selected);
@@ -149,7 +152,7 @@ namespace ESportsClub.Club
             {
                 catalog.detail.Find("BasePanel").gameObject.SetActive(!battle);
                 battlePanel.gameObject.SetActive(battle);
-                showBase.gameObject.SetActive(battle);
+                showBase.gameObject.SetActive(battle || comparePlayers != null);
                 showBattle.gameObject.SetActive(onBoard && !battle);
                 if (battle)
                     paintBattle(index, battlePanel);
@@ -205,7 +208,7 @@ namespace ESportsClub.Club
                 inspect(index);
             }
 
-            private static readonly KeyCode[] Keys = { KeyCode.LeftArrow, KeyCode.RightArrow, KeyCode.Q, KeyCode.T };
+            private static readonly KeyCode[] Keys = { KeyCode.LeftArrow, KeyCode.RightArrow, KeyCode.Q, KeyCode.T, KeyCode.Space };
 
             internal void UpdateShortcuts()
             {
@@ -228,6 +231,10 @@ namespace ESportsClub.Club
                     case KeyCode.RightArrow: Move(1); break;
                     case KeyCode.Q: SwitchTeam(); break;
                     case KeyCode.T: InspectMember(); break;
+                    case KeyCode.Space when comparePlayers != null:
+                        Hide();
+                        comparePlayers(index);
+                        break;
                     case KeyCode.Space when onBoard: ChangePage(!battlePanel.gameObject.activeSelf); break;
                 }
                 return true;

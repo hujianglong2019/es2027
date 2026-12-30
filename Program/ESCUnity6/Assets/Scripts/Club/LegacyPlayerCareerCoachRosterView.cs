@@ -717,7 +717,8 @@ namespace ESportsClub.Club
             private bool ladder;
             private int index;
             private uint preview;
-            private LegacyCareerChessPiece Piece => frame.Pieces[index];
+            private (int Side, LegacyCareerChessParticipant Participant)[] members;
+            private LegacyCareerChessParticipant Player => members[index].Participant;
             internal bool Open => sheet.IsOpen;
 
             internal Battle(Transform parent, Font font, Action<int> back, Action<int> showHero, Action<int, uint> target,
@@ -785,6 +786,24 @@ namespace ESportsClub.Club
                 frame = paused;
                 board = battle;
                 ladder = isLadder;
+                members = frame.Pieces.Select(p => (p.Side, p.Participant)).ToArray();
+                OpenAt(selected);
+            }
+
+            // Before the player commits to the fight, reading the assembled lineup cannot
+            // create a board, advance the random stream or consume the option to withdraw.
+            internal void ShowEncounter(LegacyPlayerCareer state, LegacyCareerChessEventInput input, int selected)
+            {
+                career = state;
+                frame = null;
+                board = null;
+                ladder = false;
+                members = input.Blue.Select(p => (0, p)).Concat(input.Red.Select(p => (1, p))).ToArray();
+                OpenAt(selected);
+            }
+
+            private void OpenAt(int selected)
+            {
                 sheet.refreshCaptions();
                 root.SetAsLastSibling();
                 root.gameObject.SetActive(true);
@@ -809,7 +828,22 @@ namespace ESportsClub.Club
                 frame = null;
                 board = null;
                 talents = null;
+                members = null;
             }
+
+            internal void UpdateShortcuts()
+            {
+                Resize();
+                foreach (var key in ProfileKeys)
+                    if (Input.GetKeyDown(key))
+                    {
+                        Shortcut(key);
+                        break;
+                    }
+            }
+
+            private static readonly KeyCode[] ProfileKeys =
+                { KeyCode.LeftArrow, KeyCode.RightArrow, KeyCode.Q, KeyCode.T, KeyCode.Space };
 
             internal bool Shortcut(KeyCode key)
             {
@@ -830,8 +864,8 @@ namespace ESportsClub.Club
                         ResetPreview();
                         break;
                     case KeyCode.Q:
-                        for (int i = 0; i < frame.Pieces.Count; i++)
-                            if (frame.Pieces[i].Side != Piece.Side)
+                        for (int i = 0; i < members.Length; i++)
+                            if (members[i].Side != members[index].Side)
                             {
                                 Select(i);
                                 break;
@@ -842,8 +876,8 @@ namespace ESportsClub.Club
                         int step = key == KeyCode.LeftArrow ? -1 : 1;
                         int next = index;
                         do
-                            next = (next + frame.Pieces.Count + step) % frame.Pieces.Count;
-                        while (frame.Pieces[next].Side != Piece.Side);
+                            next = (next + members.Length + step) % members.Length;
+                        while (members[next].Side != members[index].Side);
                         if (next != index)
                             Select(next);
                         break;
@@ -854,13 +888,15 @@ namespace ESportsClub.Club
             private void Select(int selected)
             {
                 index = selected;
-                var player = Piece.Participant;
-                var profile = career.ChessProfile(frame, board.Outcome, index, ladder);
-                int count = frame.Pieces.Count(other => other.Side == Piece.Side);
-                int number = frame.Pieces.Take(index).Count(other => other.Side == Piece.Side) + 1;
+                var player = Player;
+                var profile = frame == null
+                    ? new LegacyPlayerCareer.ChessMemberProfile(career, player, player.Spirit, player.Stress, false)
+                    : career.ChessProfile(frame, board.Outcome, index, ladder);
+                int count = members.Count(other => other.Side == members[index].Side);
+                int number = members.Take(index).Count(other => other.Side == members[index].Side) + 1;
                 arrows.gameObject.SetActive(count > 1);
                 arrows.GetComponentInChildren<Text>(true).text = Localize($"选手 {number}/{count}", $"Player {number}/{count}");
-                switchTeam.gameObject.SetActive(count < frame.Pieces.Count);
+                switchTeam.gameObject.SetActive(count < members.Length);
                 sheet.name.text = profile.Name;
                 sheet.nickname.text = profile.Nickname;
                 sheet.club.text = profile.Club;
@@ -868,9 +904,9 @@ namespace ESportsClub.Club
                 sheet.level.text = profile.Level.ToString();
                 sheet.experience.text = profile.RemainingExperience is int xp ? $"{xp} EXP" : "?";
                 sheet.spirit.text = $"{profile.Spirit:0.#}/";
-                sheet.spiritLimit.text = $"{Piece.SpiritLimit:0.#}";
+                sheet.spiritLimit.text = $"{player.SpiritLimit:0.#}";
                 sheet.stress.text = $"{profile.Stress:0.#}/";
-                sheet.stressLimit.text = $"{Piece.StressLimit:0.#}";
+                sheet.stressLimit.text = $"{player.StressLimit:0.#}";
                 sheet.FillAbilities(profile.Abilities);
                 sheet.portrait.sprite = sheet.portraitBackground.sprite = player.MemberId < 0 ? sheet.silhouette :
                     Resources.Load<Sprite>(player.MemberId == 0 ? "PlayerCareer/Qualifier/Artwork/UI_0000_主角" :
@@ -965,7 +1001,7 @@ namespace ESportsClub.Club
                 hint.Root.gameObject.SetActive(false);
                 if (!sheet.talentPanel.gameObject.activeSelf)
                     return;
-                var first = talents.FirstOrDefault(talent => talent.id == Piece.Participant.TalentId) ?? talents.FirstOrDefault();
+                var first = talents.FirstOrDefault(talent => talent.id == Player.TalentId) ?? talents.FirstOrDefault();
                 if (first != null)
                     Preview(first);
             }
@@ -976,12 +1012,12 @@ namespace ESportsClub.Club
                     return;
                 preview = (uint)talent.id;
                 hint.Root.gameObject.SetActive(true);
-                hint.ShowSkillEffect(talent.DisplayName, LegacyCareerChessView.PlayerTalentText(board, index, Piece.Participant, talent));
-                aim.gameObject.SetActive(index == frame.ActiveIndex && Piece.Participant.IsManual &&
+                hint.ShowSkillEffect(talent.DisplayName, LegacyCareerChessView.PlayerTalentText(board, index, Player, talent));
+                aim.gameObject.SetActive(board != null && index == frame.ActiveIndex && Player.IsManual &&
                     !board.IsComplete && preview == board.ActiveTalentId);
                 if (!aim.gameObject.activeSelf)
                     return;
-                bool enough = Piece.Spirit >= board.ActiveTalentCost;
+                bool enough = frame.Pieces[index].Spirit >= board.ActiveTalentCost;
                 aim.interactable = enough && board.GetLegalTalentTargets().Count > 0;
                 aim.GetComponentInChildren<Text>().text = !enough ? Localize("精神不足", "Not enough spirit") :
                     aim.interactable ? Localize("返回战棋选择目标", "Resume and select target") : Localize("暂无可选目标", "No valid targets");

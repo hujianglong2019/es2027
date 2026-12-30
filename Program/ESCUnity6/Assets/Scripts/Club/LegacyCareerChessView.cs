@@ -417,7 +417,9 @@ namespace ESportsClub.Club
                 lines.Add(TalentScope(skill.Target) + " · " + ReachText(skill.Range, skill.Area));
             else if (talent.characters != null && LegacyPlayerCareer.TalentRequirement(talent) is { Length: > 0 } requirement)
                 lines.Add(requirement);
-            lines.AddRange(board.PreviewTalentEffects(index, id).Select(MemberPool.EffectLine));
+            var effects = board == null ? LegacyCareerChessBoard.PreviewEncounterTalent(player.Combat, id) :
+                board.PreviewTalentEffects(index, id);
+            lines.AddRange(effects.Select(MemberPool.EffectLine));
             return string.Join("\n", lines);
         }
 

@@ -1327,7 +1327,8 @@ namespace ESportsClub.Editor
                 PointerClick("Inspect Encounter Hero 0");
                 Require(Control<Text>("Career Combatant Identity").text.StartsWith("我方 · ") &&
                     Control<Text>("Career Combatant Progress").text.Contains("金币档位已达") &&
-                    Control<Button>("Inspect Career Combatant").GetComponentInChildren<Text>().text == "对比选手" &&
+                    Control<Button>("Inspect Career Combatant").GetComponentInChildren<Text>().text == "选手资料" &&
+                    Control<Button>("Compare Career Combatant").GetComponentInChildren<Text>().text == "对比选手" &&
                     !host.GetComponentsInChildren<Button>().Any(b => b.name == "Start Career Encounter"),
                     "The champion sheet must cover the comparison and show the actual Chinese combatant.");
                 yield return null;
@@ -1888,7 +1889,7 @@ namespace ESportsClub.Editor
                         yield return null;
                         PointerClick($"Participant {side + 1}-{last.Position + 1}");
                         yield return null;
-                        PointerClick("Inspect Career Combatant");
+                        PointerClick("Compare Career Combatant");
                         string team = Control<Text>($"Encounter Team {side}").text;
                         string other = Control<Text>($"Encounter Member {1 - side}").text;
                         string decision = Control<Text>("Encounter Decision").text;
