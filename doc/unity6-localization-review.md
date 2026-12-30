@@ -2247,3 +2247,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L113　公关周期及币种（12 月 30 日）
 
 两周活动的首日显示「14天 / 14 days」。原版界面包含当日，实际结算在开始日加 13 天。核对基础扣款后确认欧元和美元的显示数值差异来自币种设置，保留原有折算。见[公关实测](unity6-campaign-ledger.md)。
+
+## L114　经理选禁和战报里的长名（12 月 30 日）
+
+[选禁双方阵容](unity6-manager-draft-detail.md)按原版姓名栏宽度缩字。逐局战报、详细个人卡禁用富文本解析，避免昵称里的尖括号被当成标签。简英样本均测了 MidnightChampion 与「挑战者联盟首发选手」，只替换显示标签，未改选手资料或存档。

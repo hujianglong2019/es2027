@@ -456,7 +456,8 @@ namespace ESportsClub.Club
         private void BindHeroSwap()
         {
             heroSwap = new LegacyOpeningMobaDraftSwap.Session((RectTransform)transform,
-                player.Rows.Select(row => row.Hero.Portrait).ToArray(), SwapPlayerHeroes, OpenSwapMenu, CloseSwapMenu);
+                player.Rows.Select(row => row.Hero.Portrait).ToArray(),
+                (first, second) => SwapPlayerHeroes(first, second), OpenSwapMenu, CloseSwapMenu);
             foreach (var row in player.Rows)
             {
                 var change = new GameObject("Change", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
@@ -484,7 +485,7 @@ namespace ESportsClub.Club
                         return;
                     int source = swapSource;
                     CloseSwapMenu();
-                    SwapPlayerHeroes(source, choice < source ? choice : choice + 1);
+                    SwapPlayerHeroes(source, choice < source ? choice : choice + 1, preserveSkills: true);
                 });
             }
             var exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
@@ -513,10 +514,13 @@ namespace ESportsClub.Club
             var row = (RectTransform)player.Rows[position].transform;
             swapMenu.gameObject.SetActive(true);
             LayoutRebuilder.ForceRebuildLayoutImmediate(swapMenu);
-            float y = row.anchoredPosition.y - row.rect.height;
-            if (position == player.Rows.Length - 1)
-                y = row.anchoredPosition.y + swapMenu.rect.height;
-            swapMenu.anchoredPosition = new Vector2(0f, y);
+            // UIHeroBanPickChange opens below every lane, including support.
+            swapMenu.anchoredPosition = new Vector2(0f, row.anchoredPosition.y - 88f);
+            var frame = (RectTransform)transform;
+            var bottom = swapMenu.TransformPoint(new Vector3(0, swapMenu.rect.yMin));
+            float overflow = frame.rect.yMin - frame.InverseTransformPoint(bottom).y;
+            if (overflow > 0)
+                swapMenu.position += frame.TransformVector(Vector3.up * overflow);
         }
 
         private void CloseSwapMenu()
@@ -528,11 +532,11 @@ namespace ESportsClub.Club
             swapMenu.gameObject.SetActive(false);
         }
 
-        private void SwapPlayerHeroes(int first, int second)
+        private void SwapPlayerHeroes(int first, int second, bool preserveSkills = false)
         {
             if (matchRunning)
                 return;
-            draft.SwapPlayerHeroes(first, second);
+            draft.ExchangeHeroes(first, second, preserveSkills);
             Refresh();
             SelectionCompleted?.Invoke();
         }

@@ -34,7 +34,7 @@ namespace ESportsClub.Club
             yield return null;
             var fixture = league.GetDuePlayerFixture(home.CurrentDate, _ => false);
             int bestOf = phase.StartsWith("MobaWorld", StringComparison.Ordinal) ? 5 : 3;
-            int previous = phase.EndsWith("Next", StringComparison.Ordinal) ? 1 : 0;
+            int previous = phase == "MobaWorldDecider" ? 4 : phase.EndsWith("Next", StringComparison.Ordinal) ? 1 : 0;
             require(fixture != null && fixture.BestOf == bestOf && league.GetMobaGames(fixture).Count == previous &&
                 league.GetMobaResult(fixture) == null, "Resume the correct incomplete series.");
             IEnumerable Capture(string scene)
@@ -42,6 +42,11 @@ namespace ESportsClub.Club
                 yield return null;
                 Canvas.ForceUpdateCanvases();
                 foreach (var step in WaitForScreen(snapshot(phase + scene))) yield return step;
+            }
+            if (phase is "MobaStatsResume" or "MobaGoldResume" or "MobaOrdersResume")
+            {
+                foreach (var step in InspectRestoredCharts(phase, button, Capture, require)) yield return step;
+                yield break;
             }
             if (button("Btn_StartMatch") == null)
                 ClickStandalone(home.CheckContinueButton);
@@ -165,7 +170,12 @@ namespace ESportsClub.Club
             press("Btn_Play");
             foreach (var step in Capture("Pause")) yield return step;
             require(home.IsMobaMatchRunning && league.GetMobaGames(fixture).Count == previous, "Pause cannot settle a partial game.");
-            if (phase == "MobaBattle")
+            bool charts = phase is "MobaCup" or "MobaCupNext" or "MobaChartsNext";
+            if (charts)
+            {
+                foreach (var step in InspectLiveCharts(phase == "MobaCup", press, button, Capture, require)) yield return step;
+            }
+            else if (phase == "MobaBattle")
             {
                 foreach (var step in InspectManualBattle(press, button, Capture, require)) yield return step;
             }
@@ -198,18 +208,41 @@ namespace ESportsClub.Club
                 (Math.Max(score.Blue, score.Red) > bestOf / 2), "End a series only at the winning threshold.");
             if (button("Btn_GameResult") != null) press("Btn_GameResult");
             foreach (var step in Capture("Report")) yield return step;
+            if (charts)
+                foreach (var step in InspectFinalCharts(games, press, button, Capture, require)) yield return step;
             foreach (var step in InspectMobaReport(games, press, button, Capture, require, SingleLine))
                 yield return step;
             press("Show Game MVP");
             foreach (var step in Capture("Mvp")) yield return step;
-            press("Show Game MVP");
-            yield return null;
-            press("Watch MOBA Replay");
+            bool usePlayer = phase is "MobaCup" or "MobaChartsNext" or "MobaWorldDecider";
+            if (usePlayer)
+            {
+                foreach (var step in InspectReportPlayers(games, press, button, Capture, require, SingleLine)) yield return step;
+            }
+            else
+            {
+                press("Show Game MVP");
+                yield return null;
+                press("Watch MOBA Replay");
+            }
             limit = Time.realtimeSinceStartup + 25;
             while (button("Btn_Finish") == null && Time.realtimeSinceStartup < limit) yield return null;
             foreach (var step in Capture("Replay")) yield return step;
+            if (usePlayer)
+            {
+                var selected = home.GetComponentsInChildren<Transform>().Single(t =>
+                    t.name == "selected" && t.parent.name.StartsWith("PlayerInfo", StringComparison.Ordinal));
+                require(selected.parent.name == "PlayerInfoRed (1)", "Replay must focus on the actual opposing starter.");
+            }
             press("Btn_Finish");
             yield return null;
+            if (usePlayer)
+            {
+                foreach (var step in Capture("ReplayReturn")) yield return step;
+                require(button("Watch Player Replay") != null, "Return to the same player report.");
+                press("Close Player Report");
+                yield return null;
+            }
             if (league.GetMobaResult(fixture) == null)
             {
                 press("Close MOBA Result");
@@ -217,6 +250,7 @@ namespace ESportsClub.Club
                 require(button("Btn_StartMatch") != null && league.GetNextMobaGameNumber(fixture) == games.Count + 1,
                     "Continue to the correct next game.");
             }
+            if (phase == "MobaCup") SaveChartSample("MobaChartsNext");
             require(league.GetMobaSeriesScore(fixture) == score, "Reviewing a game must never score twice.");
             Debug.Log($"Standalone MOBA series verified: {phase}, BO{bestOf}, {score.Blue}-{score.Red}.");
         }

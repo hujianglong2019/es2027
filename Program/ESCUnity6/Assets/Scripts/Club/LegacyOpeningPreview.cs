@@ -32,6 +32,7 @@ namespace ESportsClub.Club
         private LegacyOpeningStaffEditView staffEdit;
         private LegacyOpeningLeague league;
         private LegacyOpeningHomeView home;
+        private RectTransform managerMargins;
         private LegacyOpeningFacility facility;
         private LegacyOpeningClubBackdrop backdrop;
         private int visibleBaseLevel;
@@ -184,7 +185,7 @@ namespace ESportsClub.Club
             }
             if (loadingProfile)
                 return;
-            playerCareer?.AdvancePracticeMatch(Time.unscaledDeltaTime);
+            playerCareer?.AdvancePlayerFrame(Time.unscaledDeltaTime);
             if (playerCareer != null && Input.GetKeyDown(KeyCode.Return))
                 playerCareer.ConfirmPreparationFromKeyboard();
             if (playerCareer != null && Input.GetKeyDown(KeyCode.Escape))
@@ -613,7 +614,17 @@ namespace ESportsClub.Club
 
         private void OpenHome(DateTime day)
         {
+            var reference = TryGetComponent<CanvasScaler>(out var scaler) ? scaler.referenceResolution : new Vector2(1920, 1080);
+            managerMargins = CreateManagerMargins(reference * .5f);
             home = Instantiate(homePrefab, transform, false);
+            // The manager HUD shares absolute 1920-wide coordinates with the match panels.
+            // Expand the canvas at other aspect ratios but keep this frame and its top inset together.
+            var frame = (RectTransform)home.transform;
+            var offset = frame.anchoredPosition;
+            var size = frame.sizeDelta;
+            frame.anchorMin = frame.anchorMax = new Vector2(.5f, .5f);
+            frame.sizeDelta = reference + size;
+            frame.anchoredPosition = offset;
             if (hasMatchRunnerOverride)
                 home.SetMobaMatchRunner(matchRunner);
             else
@@ -648,6 +659,35 @@ namespace ESportsClub.Club
                 careerMenu.ShowTitle();
         }
 
+        private RectTransform CreateManagerMargins(Vector2 half)
+        {
+            // The world camera fills the window. Mask only the area outside the authored UI.
+            var root = (RectTransform)new GameObject("Manager Margins", typeof(RectTransform)).transform;
+            root.SetParent(transform, false);
+            root.anchorMin = Vector2.zero;
+            root.anchorMax = Vector2.one;
+            root.offsetMin = root.offsetMax = Vector2.zero;
+            var x = Vector2.right * half.x;
+            var y = Vector2.up * half.y;
+            Cover("Left", Vector2.zero, new Vector2(.5f, 1), Vector2.zero, -x);
+            Cover("Right", new Vector2(.5f, 0), Vector2.one, x, Vector2.zero);
+            Cover("Bottom", Vector2.zero, new Vector2(1, .5f), Vector2.zero, -y);
+            Cover("Top", new Vector2(0, .5f), Vector2.one, y, Vector2.zero);
+            return root;
+
+            void Cover(string edge, Vector2 min, Vector2 max, Vector2 start, Vector2 end)
+            {
+                var image = new GameObject(edge, typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+                var rect = image.rectTransform;
+                rect.SetParent(root, false);
+                rect.anchorMin = min;
+                rect.anchorMax = max;
+                rect.offsetMin = start;
+                rect.offsetMax = end;
+                image.color = Color.black;
+            }
+        }
+
         private void ReleaseHome()
         {
             returnFromManagerSave = null;
@@ -664,6 +704,12 @@ namespace ESportsClub.Club
                 home.CalendarDayAdvanced -= SaveOnCalendarAdvance;
                 home.gameObject.SetActive(false);
                 Destroy(home.gameObject);
+            }
+            if (managerMargins != null)
+            {
+                managerMargins.gameObject.SetActive(false);
+                Destroy(managerMargins.gameObject);
+                managerMargins = null;
             }
             home = null;
             facility = null;
@@ -689,7 +735,8 @@ namespace ESportsClub.Club
                     Destroy(facility.gameObject);
                 }
                 facility = Instantiate(template);
-                facility.Show(facilityCamera, () => this == null || home == null || !home.isActiveAndEnabled || home.HasOpenPanel, league);
+                facility.Show(facilityCamera, () => this == null || home == null || !home.isActiveAndEnabled || home.HasOpenPanel ||
+                !RectTransformUtility.RectangleContainsScreenPoint((RectTransform)home.transform, Input.mousePosition), league);
                 visibleBaseLevel = level;
             }
             facility.RefreshRooms(construction, level);

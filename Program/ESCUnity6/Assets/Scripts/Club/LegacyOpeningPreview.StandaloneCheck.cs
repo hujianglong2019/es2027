@@ -1126,7 +1126,7 @@ namespace ESportsClub.Club
                     "MobaArchive" or "FpsArchive" or "MobaBills" or "MobaFinance" or "FpsFinance" or
                     "StorySlots" or "MobaSlots" or "FpsSlots" or "MobaIdentity" or "FpsIdentity" or
                     "MobaDeparture" or "FpsDeparture" or
-                    "MobaCup" or "MobaCupNext" or "MobaBenchNext" or "MobaBattle" or "MobaSkills" or "MobaWorld" or "MobaWorldNext")
+                    "MobaCup" or "MobaCupNext" or "MobaBenchNext" or "MobaStatsResume" or "MobaGoldResume" or "MobaOrdersResume" or "MobaChartsNext" or "MobaBattle" or "MobaSkills" or "MobaWorld" or "MobaWorldNext" or "MobaWorldDecider")
                 PlayerPrefs.SetInt(LegacyTitleGameSettings.LanguageKey, Environment.GetCommandLineArgs().Contains("-checkEnglish") ? 1 : 0);
 
             string Snapshot(string page)
@@ -1228,6 +1228,10 @@ namespace ESportsClub.Club
                         var calendar = GetComponentsInChildren<RectTransform>().Single(t => t.name == "Original Player Career Next Day");
                         var days = (RectTransform)calendar.Find("Day/Days");
                         var curtain = (RectTransform)calendar.Find("Time/Black");
+                        // A slow frame may span both clips. The actual player must still present the day and time.
+                        playerCareer.AdvancePlayerFrame(5f);
+                        Require(career.Node.action == "CareerCalendarTransition" && days.gameObject.activeInHierarchy,
+                            "A stalled frame must not skip the day transition.");
                         float minDayX = 0, maxCurtainX = 0;
                         while (career.Node.action == "CareerCalendarTransition")
                         {
@@ -1383,7 +1387,7 @@ namespace ESportsClub.Club
                         ? InspectPlayerEditor(phase, Press, ButtonFor, Snapshot, Require)
                 : phase is "MobaHealth" or "FpsHealth" ? InspectHealth(phase, Press, ButtonFor, Snapshot, Require)
                 : phase is "ClubCamp" or "CampRepeat" or "ClubTrade" or "ClubDecline" ? InspectCommunication(phase, Press, ButtonFor, Snapshot, Require)
-                : phase is "MobaCup" or "MobaCupNext" or "MobaBenchNext" or "MobaBattle" or "MobaSkills" or "MobaWorld" or "MobaWorldNext"
+                : phase is "MobaCup" or "MobaCupNext" or "MobaBenchNext" or "MobaStatsResume" or "MobaGoldResume" or "MobaOrdersResume" or "MobaChartsNext" or "MobaBattle" or "MobaSkills" or "MobaWorld" or "MobaWorldNext" or "MobaWorldDecider"
                     ? InspectMobaSeries(phase, Press, ButtonFor, Snapshot, Require)
                 : phase is "SponsorTabs" or "SponsorBrands" or "LeagueQuotes" or "BusinessDetails" or "FpsPublicity" or "MobaPublicity" or "FpsCampaignResult" or "MobaCampaignResult" or "BusinessEndorser" ? InspectSponsorTabs(phase, Press, ButtonFor, Snapshot, Require)
                 : phase is "MobaDraw" or "FpsDraw" ? InspectCupSchedule(phase, Press, ButtonFor, Snapshot, Require)

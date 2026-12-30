@@ -1,0 +1,179 @@
+#if ES2027_STANDALONE_CHECK && UNITY_STANDALONE_WIN && !UNITY_EDITOR
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace ESportsClub.Club
+{
+    public sealed partial class LegacyOpeningPreview
+    {
+        private static Transform ChartPanel(string name) => GameObject.Find(name).transform;
+
+        private static void CheckDamageColumns(bool dealt, bool taken, Action<bool, string> require)
+        {
+            var stats = ChartPanel("Spectator Statistics");
+            require(stats.Find("Touggle/1").GetComponent<Toggle>().isOn == dealt &&
+                stats.Find("Touggle/2").GetComponent<Toggle>().isOn == taken, "Check both damage filters.");
+            foreach (var path in new[] { "Blue/TeamBlue", "Red/TeamRed" })
+            {
+                var rows = stats.Find(path);
+                for (int i = 0; i < 5; i++)
+                {
+                    var bars = rows.Find($"{i}/Data/Slider");
+                    require(bars.GetChild(0).gameObject.activeSelf == dealt && bars.GetChild(1).gameObject.activeSelf == taken,
+                        "Apply damage filters to all ten players.");
+                }
+            }
+        }
+
+        // The isolated MobaCup run supplies independent process restarts with its actual autosaves.
+        private void SaveChartSample(string name)
+        {
+            var checkpoint = (recoverySave ?? save).Load();
+            string sample = Path.Combine(Application.dataPath, "..", "Samples", name + ".json");
+            File.WriteAllText(sample, JsonUtility.ToJson(checkpoint));
+        }
+
+        private IEnumerable InspectRestoredCharts(string phase, Func<string, Button> button,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            bool order = phase == "MobaOrdersResume";
+            bool stats = phase == "MobaStatsResume";
+            string target = order ? "Cancel Confirmation" : stats ? "Spectator Statistics" : "Spectator Economy";
+            float until = Time.realtimeSinceStartup + 30;
+            while (!GameObject.Find(target) && Time.realtimeSinceStartup < until) yield return null;
+            require(home.IsMobaMatchRunning && GameObject.Find(target) != null, "Reopen the paused match in " + target);
+            foreach (var step in capture("Restored")) yield return step;
+            var draft = home.CaptureCompletedDraft();
+            require(draft.liveTick > 0 && draft.liveCharts.hideDealt && !draft.liveCharts.hideTaken,
+                "The saved match must keep the two filter settings.");
+            if (order)
+            {
+                require(draft.pendingDiscardPrompt && draft.pendingTactics.customLanes, "Reopen the pending custom routing.");
+                var dialog = ChartPanel(target).Find("Animation");
+                ClickStandalone(dialog.Find("btn/btnCancel").GetComponent<Button>());
+                foreach (var step in capture("Edit")) yield return step;
+                var resume = home.CaptureCompletedDraft();
+                require(!resume.pendingDiscardPrompt && resume.pendingTactics.laneMask == draft.pendingTactics.laneMask &&
+                    resume.pendingTactics.instructions.SequenceEqual(draft.pendingTactics.instructions),
+                    "Continue editing the restored orders, including the custom lane assignment.");
+                ClickStandalone(ChartPanel("Live Tactics").Find("Button_Cancel").GetComponent<Button>());
+                yield return null;
+                ClickStandalone(dialog.Find("btn/btnConfirm").GetComponent<Button>());
+                foreach (var step in capture("Discarded")) yield return step;
+                require(!button("Btn_Tactic").interactable && !GameObject.Find("Live Tactics"),
+                    "Discard the restored orders and retain the cooldown.");
+            }
+            else
+            {
+                if (stats) CheckDamageColumns(false, true, require);
+                ClickStandalone(ChartPanel(target).Find("CloseBtn").GetComponent<Button>());
+                foreach (var step in capture("Paused")) yield return step;
+                require(home.CaptureCompletedDraft().liveTick == draft.liveTick && button("Btn_Play").IsInteractable(),
+                    "Reviewing a saved chart must not advance the match.");
+            }
+        }
+
+        private IEnumerable InspectLiveCharts(bool saveSamples, Action<string> press, Func<string, Button> button,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            press("Btn_Statistic");
+            foreach (var step in capture("Stats")) yield return step;
+            CheckDamageColumns(true, true, require);
+            var stats = ChartPanel("Spectator Statistics");
+            ClickStandalone(stats.Find("Touggle/1").GetComponent<Toggle>());
+            foreach (var step in capture("Filtered")) yield return step;
+            CheckDamageColumns(false, true, require);
+            if (saveSamples) SaveChartSample("MobaStatsResume");
+            ClickStandalone(stats.Find("CloseBtn").GetComponent<Button>());
+            yield return null;
+            press("Btn_Economic");
+            foreach (var step in capture("Gold")) yield return step;
+            if (saveSamples) SaveChartSample("MobaGoldResume");
+            ClickStandalone(ChartPanel("Spectator Economy").Find("CloseBtn").GetComponent<Button>());
+            yield return null;
+            press("Btn_Tactic");
+            foreach (var step in capture("TacticalPause")) yield return step;
+            var tactics = ChartPanel("Live Tactics");
+            var panel = tactics.Find("Tactics Panel");
+            var instructions = panel.Find("Early/Gank/Jungle").GetComponentInChildren<Dropdown>();
+            int original = instructions.value;
+            ClickStandalone(instructions);
+            yield return null;
+            ClickStandalone(instructions.transform.Find("Dropdown List").GetComponentsInChildren<Toggle>()
+                [(original + 1) % instructions.options.Count]);
+            for (int i = 0; i < 60 && instructions.transform.Find("Dropdown List") != null; i++) yield return null;
+            var custom = panel.Find("Late/Attack/Toggles/Custom").GetComponent<Toggle>();
+            if (!custom.isOn) ClickStandalone(custom);
+            yield return null;
+            var lanes = panel.Find("Late/Attack/CustomPanel/Top/Positions");
+            var choice = lanes.GetComponentsInChildren<Toggle>().First(t => !t.isOn && t.IsInteractable());
+            ClickStandalone(choice);
+            foreach (var step in capture("CustomLane")) yield return step;
+            require(instructions.value != original && custom.isOn && choice.isOn, "Change one instruction and the custom lane.");
+            ClickStandalone(tactics.Find("Button_Cancel").GetComponent<Button>());
+            foreach (var step in capture("Discard")) yield return step;
+            if (saveSamples) SaveChartSample("MobaOrdersResume");
+            var dialog = ChartPanel("Cancel Confirmation").Find("Animation");
+            ClickStandalone(dialog.Find("btn/btnCancel").GetComponent<Button>());
+            yield return null;
+            require(instructions.value != original && choice.isOn, "Going back to the editor must retain the pending orders.");
+            ClickStandalone(tactics.Find("Button_Cancel").GetComponent<Button>());
+            yield return null;
+            ClickStandalone(dialog.Find("btn/btnConfirm").GetComponent<Button>());
+            foreach (var step in capture("Resume")) yield return step;
+            require(!button("Btn_Tactic").interactable && home.IsMobaMatchRunning, "Resume with the five-minute cooldown.");
+        }
+
+        private static IEnumerable InspectFinalCharts(IReadOnlyList<LegacyOpeningMobaResult> games, Action<string> press,
+            Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            Button Tab(string id) => ChartPanel("Final Review").GetComponentsInChildren<Button>().Single(b => b.name == id);
+            IEnumerable Open(string button)
+            {
+                press(button);
+                float until = Time.realtimeSinceStartup + 25;
+                while (GameObject.Find("Final Review") == null && Time.realtimeSinceStartup < until) yield return null;
+                require(GameObject.Find("Final Review") != null, "The match must reach its final frame before showing charts.");
+            }
+            foreach (var step in Open("Btn_Economic")) yield return step;
+            foreach (var step in capture("EndGold")) yield return step;
+            ClickStandalone(Tab("Btn_Statistic"));
+            foreach (var step in capture("EndStats")) yield return step;
+            CheckDamageColumns(false, true, require);
+            ClickStandalone(Tab("Btn_GameResult"));
+            yield return null;
+            if (games.Count > 1)
+            {
+                press("Previous Game");
+                yield return null;
+                if (games[^2].CanReplay)
+                {
+                    foreach (var step in Open("Btn_Statistic")) yield return step;
+                    foreach (var step in capture("PreviousStats")) yield return step;
+                    CheckDamageColumns(true, true, require);
+                    ClickStandalone(Tab("Btn_GameResult"));
+                    yield return null;
+                }
+                else
+                {
+                    foreach (var step in capture("PreviousSummary")) yield return step;
+                    require(button("Btn_Statistic") == null && button("Btn_Economic") == null,
+                        "An old scorecard without a recording must not show charts for the new game.");
+                }
+                press("Next Game");
+                yield return null;
+            }
+            foreach (var step in Open("Btn_Statistic")) yield return step;
+            foreach (var step in capture("ReopenStats")) yield return step;
+            CheckDamageColumns(false, true, require);
+            ClickStandalone(Tab("Btn_GameResult"));
+            foreach (var step in capture("Return")) yield return step;
+        }
+    }
+}
+#endif

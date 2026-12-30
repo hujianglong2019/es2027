@@ -2860,7 +2860,7 @@ namespace ESportsClub.Editor
         {
             var folder = Environment.GetEnvironmentVariable("ES2027_MOBA_SERIES_SAMPLES");
             if (string.IsNullOrEmpty(folder)) return;
-            if (name is not ("MobaCup" or "MobaCupNext" or "MobaBenchNext" or "MobaWorld" or "MobaWorldNext"))
+            if (name is not ("MobaCup" or "MobaCupNext" or "MobaBenchNext" or "MobaWorld" or "MobaWorldNext" or "MobaWorldDecider"))
                 throw new ArgumentException("Unknown desktop series sample.", nameof(name));
             System.IO.Directory.CreateDirectory(folder);
             string path = System.IO.Path.Combine(folder, name + ".json");

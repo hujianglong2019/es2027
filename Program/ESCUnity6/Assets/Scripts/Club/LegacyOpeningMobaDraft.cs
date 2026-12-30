@@ -384,7 +384,10 @@ namespace ESportsClub.Club
             playerPicks[position] = new Pick(pick.MemberId, pick.HeroId, skillIndex, options[option].Skill.EffectId);
         }
 
-        public void SwapPlayerHeroes(int firstPosition, int secondPosition)
+        public void SwapPlayerHeroes(int firstPosition, int secondPosition) =>
+            ExchangeHeroes(firstPosition, secondPosition, preserveSkills: false);
+
+        internal void ExchangeHeroes(int firstPosition, int secondPosition, bool preserveSkills)
         {
             RequireEditablePicks();
             if (firstPosition < 0 || firstPosition >= playerPicks.Length)
@@ -394,11 +397,13 @@ namespace ESportsClub.Club
             if (firstPosition == secondPosition)
                 return;
 
-            int firstHero = playerPicks[firstPosition].Value.HeroId;
-            int secondHero = playerPicks[secondPosition].Value.HeroId;
-            // HeroPositionMove retains the lane's member and runs AutoSelectSkill for both new pairings.
-            playerPicks[firstPosition] = CreatePick(player, firstPosition, secondHero);
-            playerPicks[secondPosition] = CreatePick(player, secondPosition, firstHero);
+            var first = playerPicks[firstPosition].Value;
+            var second = playerPicks[secondPosition].Value;
+            // UIHeroBanPickChange keeps each member's skill. HeroPositionMove auto-selects on drag.
+            var forFirst = CreatePick(player, firstPosition, second.HeroId, preserveSkills ? first.SkillIndex : 0);
+            var forSecond = CreatePick(player, secondPosition, first.HeroId, preserveSkills ? second.SkillIndex : 0);
+            playerPicks[firstPosition] = forFirst;
+            playerPicks[secondPosition] = forSecond;
         }
 
         public IReadOnlyList<int> GetBanWarningPositions()
@@ -482,9 +487,14 @@ namespace ESportsClub.Club
                 UpdateBanWarnings();
         }
 
-        private Pick CreatePick(Team team, int position, int heroId)
+        private Pick CreatePick(Team team, int position, int heroId, int preferredSkill = 0)
         {
-            var (skill, index) = RankedSkillOptions(team, position, heroId).FirstOrDefault();
+            var options = RankedSkillOptions(team, position, heroId);
+            // A stale index from the previous champion would make a completed draft impossible to reload.
+            var (skill, index) = preferredSkill == 0 ? options.FirstOrDefault() :
+                options.FirstOrDefault(option => option.Index == preferredSkill);
+            if (preferredSkill != 0 && index == 0)
+                (skill, index) = options.FirstOrDefault();
             return new Pick(team.Members[position].Id, heroId, index, skill.EffectId);
         }
 

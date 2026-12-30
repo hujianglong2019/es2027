@@ -583,6 +583,7 @@ namespace ESportsClub.Club
             if (matchRun != run)
                 yield break;
 
+            var liveCharts = mobaSpectator?.CaptureView().Charts ?? default;
             string failure = run.Error?.Message;
             bool settled = false;
             try
@@ -599,7 +600,10 @@ namespace ESportsClub.Club
                 ReleaseMatchRun(run);
             }
             if (settled)
-                ShowMobaResultPage(league.GetLatestMobaGame(input.Fixture), nowPlaying: true);
+            {
+                if (ShowMobaResultPage(league.GetLatestMobaGame(input.Fixture), nowPlaying: true))
+                    mobaResult.SetDamageFilters(liveCharts);
+            }
             else
                 ReportMatchFailure(failure ?? "The match runner did not return a settled result.");
         }

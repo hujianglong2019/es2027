@@ -98,44 +98,63 @@ namespace ESportsClub.Club
             ShowCompetition(common, fixture);
         }
 
+        private LegacyOpeningLeague.LeagueMember ShowAppearance(Transform head, LegacyOpeningMobaResult result,
+            LegacyOpeningMobaResult.PlayerStatistics player, int side, int slot)
+        {
+            var club = league.GetMatchTeam(side == 0 ? result.Fixture.Team1Id : result.Fixture.Team2Id);
+            var member = player.MemberId > 0 ? club.Members?.FirstOrDefault(p => p.Id == player.MemberId) : null;
+            // A player can move or change appearance. Prefer the starter captured for this game.
+            var input = result.CanReplay ? result.Replay.CreateInput(result) : null;
+            var starter = (side == 0 ? input?.Player : input?.Opponent)?.Starters[slot];
+            string figure = starter?.Figure ?? member?.Draft.PlayerIdentity.Figure;
+            string custom = starter?.CustomFigure ?? member?.Draft.PlayerIdentity.CustomFigure;
+            var portrait = head.GetComponent<Image>();
+            if (string.IsNullOrEmpty(figure) && string.IsNullOrEmpty(custom))
+            {
+                // A reused card may also have the two eye layers created by LegacyRosterFaceView.
+                foreach (string part in new[] { "head", "hair", "glass", "bread", "Eyebrow", "Eyes" })
+                    head.Find(part)?.gameObject.SetActive(false);
+                var hero = league.DevelopmentRules.GetChampion(player.HeroId);
+                portrait.sprite = LegacyRosterPortraits.ResolveHero(hero.Image);
+                portrait.preserveAspect = true;
+                portrait.color = Color.white;
+                return member;
+            }
+
+            if (head.Find("head") == null)
+            {
+                // The compact cards use the original MVP face layers, fitted to their smaller bounds.
+                var source = tables.transform.Find("MVP/Head");
+                foreach (string part in new[] { "head", "bread", "hair", "glass" })
+                {
+                    var image = UnityEngine.Object.Instantiate(source.Find(part).GetComponent<Image>(), head, false);
+                    image.name = part;
+                    image.preserveAspect = true;
+                    image.raycastTarget = false;
+                    var rect = image.rectTransform;
+                    rect.anchorMin = Vector2.zero;
+                    rect.anchorMax = Vector2.one;
+                    rect.offsetMin = rect.offsetMax = Vector2.zero;
+                }
+            }
+            portrait.sprite = null;
+            portrait.color = new Color(1, 1, 1, .06f);
+            LegacyRosterFaceView.Bind(head).Show(figure, custom ?? "");
+            return member;
+        }
+
         private void ShowWinningPlayer(Transform common, LegacyOpeningMobaResult result)
         {
             int side = result.WinnerSide;
             int slot = result.Statistics.MvpSlot(side);
             var player = (side == 0 ? result.Statistics.Player : result.Statistics.Opponent)[slot];
             var mvp = common.Find("MVP");
-            var head = mvp.Find("Head");
-            var club = league.GetMatchTeam(side == 0 ? result.Fixture.Team1Id : result.Fixture.Team2Id);
-            var member = player.MemberId > 0 ? club.Members?.FirstOrDefault(p => p.Id == player.MemberId) : null;
+            var member = ShowAppearance(mvp.Find("Head"), result, player, side, slot);
             string lane = LegacyMobaEnglish.LaneNames(PositionNames)[slot];
             Field(mvp, "dk/MVP").text = Localize("最有价值选手", "MVP");
             Field(mvp, "Head/name").text = string.IsNullOrWhiteSpace(player.Nickname) ? lane : player.Nickname;
             Field(mvp, "Position/Position/Position1/Text").text = lane;
             Field(mvp, "start/Text").text = Localize("首发", "Starter");
-
-            // A player can change teams or appearance between this game and its review.
-            // Prefer the exact starter from the replay. Older results may preserve only a hero.
-            var input = result.CanReplay ? result.Replay.CreateInput(result) : null;
-            var starter = (side == 0 ? input?.Player : input?.Opponent)?.Starters[slot];
-            string figure = starter?.Figure ?? member?.Draft.PlayerIdentity.Figure;
-            string custom = starter?.CustomFigure ?? member?.Draft.PlayerIdentity.CustomFigure;
-            var portrait = head.GetComponent<Image>();
-            var fallback = string.IsNullOrEmpty(figure);
-            foreach (string layer in new[] { "head", "hair", "glass", "bread" })
-                head.Find(layer).gameObject.SetActive(!fallback);
-            if (fallback)
-            {
-                var hero = league.DevelopmentRules.GetChampion(player.HeroId);
-                portrait.sprite = LegacyRosterPortraits.ResolveHero(hero.Image);
-                portrait.preserveAspect = true;
-                portrait.color = Color.white;
-            }
-            else
-            {
-                portrait.sprite = null;
-                portrait.color = new Color(1, 1, 1, .06f);
-                LegacyRosterFaceView.Bind(head).Show(figure, custom ?? "");
-            }
 
             var flag = mvp.Find("nation/img_nation").GetComponent<Image>();
             flag.gameObject.SetActive(member != null);

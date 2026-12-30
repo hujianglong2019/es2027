@@ -1158,12 +1158,18 @@ namespace ESportsClub.Editor
                 ? winners.Reverse().OrderByDescending(p => (int)p.Gold).First()
                 : winners.OrderByDescending(p => p.Rating).ThenByDescending(p => p.Kills).First();
             string Field(string path) => card.Find(path).GetComponent<Text>().text;
+            var head = card.Find("Head");
+            var face = head.Find("head");
+            var fallback = head.GetComponent<Image>().sprite;
+            bool hasFace = face != null && face.gameObject.activeInHierarchy && face.GetComponent<Image>().sprite != null;
+            Require(hasFace ? fallback == null : !expectReplay && fallback != null,
+                "Show the starter's face when recorded, or an old record's hero without stale face layers.");
             Require(card.gameObject.activeInHierarchy && !panel.Find("Game Performance").gameObject.activeSelf &&
                 !panel.Find("MOBA Scoreboard/Common").gameObject.activeSelf &&
                 Field("dk/MVP") == (english ? $"Game {game.GameNumber} · MVP" : $"第 {game.GameNumber} 局 · MVP") &&
                 Field("Team") == panel.Find($"MOBA Scoreboard/GameScoreBoard/clubicon{game.WinnerSide + 1}/name").GetComponent<Text>().text &&
                 (string.IsNullOrWhiteSpace(player.Nickname) || Field("nickName") == player.Nickname) &&
-                card.Find("Head").GetComponent<Image>().sprite != null && Field("Hero").Length > 0 &&
+                Field("Hero").Length > 0 &&
                 Field("MvpKDA/Kill") == (english ? "Kills" : "击杀") &&
                 Field("MvpKDA/Assist") == (english ? "Assists" : "助攻") &&
                 Field("MvpKDA/Death") == (english ? "Deaths" : "死亡") &&

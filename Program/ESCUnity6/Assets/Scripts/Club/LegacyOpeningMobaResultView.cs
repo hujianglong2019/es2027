@@ -28,6 +28,7 @@ namespace ESportsClub.Club
         private readonly Button economy, damage, goldTab, damageTab, reportTab;
         private readonly Text reviewTime;
         private LegacyOpeningMobaSpectatorDetails finalDetails;
+        private LegacyOpeningSave.SpectatorCharts[] reviewCharts;
         private Button reviewSource;
         private readonly Button performanceToggle;
         private readonly Text performanceCaption;
@@ -210,6 +211,14 @@ namespace ESportsClub.Club
             damage.gameObject.SetActive(visible);
         }
 
+        // The original match controller kept the two damage toggles alive through the final whistle.
+        // Apply those preferences only to the game just played. Each game has its own timeline.
+        internal void SetDamageFilters(LegacyOpeningSave.SpectatorCharts source)
+        {
+            reviewCharts[selectedGame].hideDealt = source.hideDealt;
+            reviewCharts[selectedGame].hideTaken = source.hideTaken;
+        }
+
         internal void ShowFinalReview(Review chart, LegacyOpeningMobaMatchInput input, LegacyMobaLiveFrame final)
         {
             reviewSource = chart == Review.Economy ? economy : damage;
@@ -220,6 +229,7 @@ namespace ESportsClub.Club
             string time = FormattableString.Invariant($"{final.GameSeconds / 60:00}:{final.GameSeconds % 60:00}");
             reviewTime.text = Localize($"第 {input.GameNumber} 局 · 终场 {time}", $"Game {input.GameNumber} · Final {time}");
             finalDetails = new LegacyOpeningMobaSpectatorDetails(finalReview, score.font, league, input, final);
+            finalDetails.RestoreCharts(reviewCharts[selectedGame]);
             finalDetails.Closed += CloseFinalReview;
             SwitchChart(chart);
         }
@@ -242,8 +252,12 @@ namespace ESportsClub.Club
         {
             if (!ReviewOpen)
                 return;
-            finalDetails?.CloseOverlay();
-            finalDetails = null;
+            if (finalDetails != null)
+            {
+                finalDetails.CloseOverlay();
+                reviewCharts[selectedGame] = finalDetails.CaptureCharts();
+                finalDetails = null;
+            }
             finalReview.gameObject.SetActive(false);
             panelInput.interactable = true;
             panelInput.alpha = 1;
@@ -291,6 +305,7 @@ namespace ESportsClub.Club
             backButton.gameObject.SetActive(continueSeries != null);
             upcoming.text = string.Empty;
             games = league.GetMobaGames(result.Fixture);
+            reviewCharts = new LegacyOpeningSave.SpectatorCharts[games.Count];
             closeLabel.text = continueCaption ?? Localize("返回", "Back");
             previousGame.gameObject.SetActive(games.Count > 1);
             nextGame.gameObject.SetActive(games.Count > 1);
@@ -583,7 +598,7 @@ namespace ESportsClub.Club
                     outcome += " · MVP";
                 card.Find("dk/MVP").GetComponent<Text>().text =
                     Localize($"第 {index + 1} 局 · {outcome}", $"Game {index + 1} · {outcome}");
-                FillPlayerCard(card, player, side, lane);
+                FillPlayerCard(card, game, player, side, lane);
                 string gold = ((int)player.Gold).ToString("N0", CultureInfo.InvariantCulture);
                 totals.text = Localize($"补刀 {player.LastHits} · 金币 {gold}", $"Last hits {player.LastHits} · Gold {gold}");
                 for (int i = 0; i < history.Length; i++)
@@ -747,17 +762,24 @@ namespace ESportsClub.Club
 
                 int side = result.WinnerSide;
                 int slot = stats.MvpSlot(side);
-                FillPlayerCard(card, (side == 0 ? stats.Player : stats.Opponent)[slot], side, slot);
+                FillPlayerCard(card, result, (side == 0 ? stats.Player : stats.Opponent)[slot], side, slot);
             }
             for (int i = games.Count; i < mvpCards.Count; i++)
                 mvpCards[i].gameObject.SetActive(false);
         }
 
-        private void FillPlayerCard(RectTransform card, Starter player, int side, int slot)
+        private void FillPlayerCard(RectTransform card, LegacyOpeningMobaResult result, Starter player, int side, int slot)
         {
             Text Field(string path) => card.Find(path).GetComponent<Text>();
             var hero = league.DevelopmentRules.GetChampion(player.HeroId);
-            card.Find("Head").GetComponent<Image>().sprite = LegacyRosterPortraits.ResolveHero(hero.Image);
+            ShowAppearance(card.Find("Head"), result, player, side, slot);
+            foreach (var label in card.GetComponentsInChildren<Text>(true))
+            {
+                label.supportRichText = false;
+                label.resizeTextForBestFit = true;
+                label.resizeTextMaxSize = label.fontSize;
+                label.resizeTextMinSize = Mathf.Min(label.fontSize, 12);
+            }
             Field("nickName").text = string.IsNullOrWhiteSpace(player.Nickname)
                 ? LegacyMobaEnglish.LaneNames(PositionNames)[slot] : player.Nickname;
             Field("Team").text = teamNames[side].text;

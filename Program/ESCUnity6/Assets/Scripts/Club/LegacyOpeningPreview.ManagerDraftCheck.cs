@@ -1,7 +1,10 @@
 #if ES2027_STANDALONE_CHECK && UNITY_STANDALONE_WIN && !UNITY_EDITOR
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
+using UnityEngine.EventSystems;
+using Catalog = ESportsClub.Club.LegacyStarterDevelopmentRules.Catalog;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -16,6 +19,8 @@ namespace ESportsClub.Club
             float until = Time.realtimeSinceStartup + 8;
             while (!entry.IsInteractable() && Time.realtimeSinceStartup < until) yield return null;
             require(entry.IsInteractable() && board.IsComplete == complete, "Expected a player turn or completed draft.");
+            if (!complete)
+                foreach (var step in InspectBanAdvice(board, capture, require)) yield return step;
             ClickStandalone(entry);
             yield return null;
             var overlay = board.transform.Find("Draft Details");
@@ -83,6 +88,25 @@ namespace ESportsClub.Club
                     optionsForLane.Count(b => b.GetComponentInChildren<Text>().text.StartsWith(marker)) == 1,
                     "Only the replacement skill may be equipped in the selected lane.");
                 foreach (var step in capture("DraftEquipped")) yield return step;
+                var hover = new PointerEventData(EventSystem.current);
+                ExecuteEvents.Execute(replacement.gameObject, hover, ExecuteEvents.pointerEnterHandler);
+                foreach (var step in capture("SkillHint")) yield return step;
+                var hint = board.transform.Find("Skill Detail");
+                require(hint != null && hint.gameObject.activeInHierarchy, "Hover over an equipped skill to inspect counters.");
+                ExecuteEvents.Execute(replacement.gameObject, hover, ExecuteEvents.pointerExitHandler);
+                yield return null;
+                require(!hint.gameObject.activeSelf, "The skill tooltip must dismiss without changing the draft.");
+                var counters = left.GetComponentsInChildren<Button>().Single(b => b.name == "Counter Skills");
+                require(counters.IsInteractable(), "The opposing lane should have a visible skill for filtering.");
+                ClickStandalone(counters);
+                foreach (var step in capture("Counters")) yield return step;
+                require(counters.GetComponentInChildren<Text>().text == LegacyTitleGameSettings.Localize("显示全部技巧", "Show all skills") &&
+                    skillPanel.GetComponentsInChildren<Button>().Count(b => b.name.StartsWith("Hero Skill ")) <= optionsForLane.Length,
+                    "Limit the visible choices to counter skills.");
+                ClickStandalone(counters);
+                yield return null;
+                require(optionsForLane.All(b => b.gameObject.activeInHierarchy) &&
+                    replacement.GetComponentInChildren<Text>().text.StartsWith(marker), "Show all without changing the selected skill.");
                 foreach (var side in new[] { left, right })
                 {
                     ClickStandalone(side.Find("Member List").GetComponent<Button>());
@@ -118,7 +142,151 @@ namespace ESportsClub.Club
             require(!overlay.gameObject.activeInHierarchy && entry.IsInteractable() && board.IsComplete == complete,
                 "Closing details changed the draft or left the board blocked.");
             if (complete)
+            {
                 foreach (var step in capture("DraftReturn")) yield return step;
+                foreach (var step in InspectHeroExchange(board, capture, require)) yield return step;
+                var equipped = board.CaptureCompletedDraft().playerSkills;
+                var browse = board.GetComponentsInChildren<Button>().Single(b => b.name == "Browse Skills");
+                ClickStandalone(browse);
+                foreach (var step in capture("BrowseSkills")) yield return step;
+                require(overlay.gameObject.activeInHierarchy && confirm.IsInteractable(),
+                    "The selected member's advice must open the same full skill details.");
+                ClickStandalone(frame.Find("Close Details").GetComponent<Button>());
+                yield return null;
+                require(!overlay.gameObject.activeSelf && board.CaptureCompletedDraft().playerSkills.SequenceEqual(equipped),
+                    "Looking at all skills cannot change equipment.");
+            }
+        }
+
+        private static IEnumerable InspectBanAdvice(LegacyOpeningMobaDraftBoard board, Func<string, IEnumerable> capture,
+            Action<bool, string> require)
+        {
+            var side = board.transform.Find("UIBanPickNew/Blue");
+            var rows = side.GetComponentsInChildren<LegacyOpeningMobaDraftRow>();
+            var slots = side.Find("Ban3").GetComponentsInChildren<Button>().Where(b => b.IsInteractable()).ToArray();
+            int Adviser() => Array.FindIndex(rows, row => row.transform.Find("Arrow").gameObject.activeInHierarchy);
+            int first = Adviser();
+            require(rows.Length == 5 && slots.Length == 3 && first >= 0, "Show three empty bans and five advisers.");
+            var labels = board.GetComponentsInChildren<LegacyOpeningMobaDraftRow>()
+                .Select(row => row.transform.Find("Member/Head/name").GetComponent<Text>()).ToArray();
+            var actualNames = labels.Select(label => label.text).ToArray();
+            try
+            {
+                labels[0].text = "MidnightChampion";
+                labels[5].text = "挑战者联盟首发选手";
+                foreach (var step in capture("DraftNames")) yield return step;
+                require(labels.All(t => t.cachedTextGenerator.characterCountVisible >= t.text.Length &&
+                    t.cachedTextGenerator.lineCount == 1 && !t.supportRichText),
+                    "Fit both starting lineups and long names on one line.");
+            }
+            finally
+            {
+                for (int i = 0; i < labels.Length; i++) labels[i].text = actualNames[i];
+            }
+            for (int i = 1; i <= rows.Length; i++)
+            {
+                ClickStandalone(slots[(i - 1) % slots.Length]);
+                yield return null;
+                require(Adviser() == (first + i) % rows.Length && board.CaptureCompletedDraft().awaitingFirstBan,
+                    "Clicking an empty slot must rotate advice without banning a hero.");
+                if (i == 1 || i == 5)
+                    foreach (var step in capture(i == 1 ? "CycleAdvice" : "CycleReturn")) yield return step;
+            }
+        }
+
+        // The real cup draw may pair two incompatible champions. Reuse a detached copy of that draft
+        // with a second eligible champion to cover preservation of the manually equipped skill too.
+        private void VerifyCompatibleExchange(LegacyOpeningSave.CompletedDraft copy, Action<bool, string> require)
+        {
+            var taken = copy.playerHeroes.Concat(copy.opponentHeroes).Concat(copy.playerBans).Concat(copy.opponentBans).ToHashSet();
+            var member = league.PlayerTeam.Members[0].Draft.Development;
+            int manual = copy.playerSkills[0];
+            var alternative = league.DevelopmentRules.Champions.First(hero => !taken.Contains(hero.Id) &&
+                Catalog.AppliesTo(member.Skills[manual - 1], hero));
+            copy.playerHeroes[4] = alternative.Id;
+            var other = league.PlayerTeam.Members[4].Draft.Development;
+            copy.playerSkills[4] = Enumerable.Range(1, other.Skills.Count)
+                .FirstOrDefault(index => Catalog.AppliesTo(other.Skills[index - 1], alternative));
+            var sample = LegacyOpeningMobaDraft.RestoreCompleted(league, home.CurrentDate, copy);
+            sample.ExchangeHeroes(4, 0, preserveSkills: true);
+            var saved = sample.CaptureCompleted();
+            var resumed = LegacyOpeningMobaDraft.RestoreCompleted(league, home.CurrentDate, saved);
+            var pick = resumed.PlayerPicks[0].Value;
+            require(pick.HeroId == alternative.Id && pick.SkillIndex == manual &&
+                pick.SkillEffectId == member.Skills[manual - 1].EffectId, "A compatible manual skill must survive the swap and reload.");
+            resumed.SwapPlayerHeroes(4, 0);
+            require(resumed.PlayerPicks[0].Value.SkillIndex == resumed.GetPlayerSkillSuggestions(0)[0].Index &&
+                resumed.PlayerPicks[0].Value.SkillIndex != manual, "A drag must auto-equip the top skill instead.");
+        }
+
+        private IEnumerable InspectHeroExchange(LegacyOpeningMobaDraftBoard board, Func<string, IEnumerable> capture,
+            Action<bool, string> require)
+        {
+            var side = board.transform.Find("UIBanPickNew/Blue");
+            var team = side.GetComponentsInChildren<LegacyOpeningMobaDraftRow>();
+            var menu = side.Find("BlueMembers/Scroll View/HeroSelect");
+            var before = board.CaptureCompletedDraft();
+            var portraits = team.Select(row => row.Hero.Portrait).ToArray();
+            var original = portraits.Select(p => p.sprite).ToArray();
+            ClickStandalone(portraits[0].GetComponent<Button>());
+            foreach (var step in capture("FirstRow")) yield return step;
+            require(menu.gameObject.activeInHierarchy && menu.GetComponentsInChildren<Button>().Length == 4,
+                "The first row should offer the other four champions.");
+            ExecuteEvents.Execute(menu.gameObject, new PointerEventData(EventSystem.current), ExecuteEvents.pointerExitHandler);
+            yield return null;
+            require(!menu.gameObject.activeSelf, "Leaving the selector must cancel the exchange.");
+            ClickStandalone(portraits[4].GetComponent<Button>());
+            foreach (var step in capture("Support")) yield return step;
+            var choices = menu.GetComponentsInChildren<Button>();
+            var menuCorners = new Vector3[4];
+            ((RectTransform)menu).GetWorldCorners(menuCorners);
+            var frame = (RectTransform)board.transform;
+            require(menuCorners.All(p => frame.InverseTransformPoint(p).y >= frame.rect.yMin - 1f) &&
+                menuCorners[1].y < portraits[4].transform.position.y, "The support selector must fit beneath its source.");
+            require(choices.Length == 4 && choices.Select(b => b.transform.Find("HeroIcon/Icon").GetComponent<Image>().sprite)
+                .SequenceEqual(original.Take(4)), "Show the other four champions in lane order.");
+            ClickStandalone(choices[0]);
+            foreach (var step in capture("Exchanged")) yield return step;
+            var exchanged = board.CaptureCompletedDraft();
+            require(!menu.gameObject.activeSelf && exchanged.playerHeroes[4] == before.playerHeroes[0] &&
+                exchanged.playerHeroes[0] == before.playerHeroes[4] && portraits[0].sprite == original[4] &&
+                portraits[4].sprite == original[0], "Swap both champions and close the menu.");
+            foreach (int lane in new[] { 0, 4 })
+            {
+                var skills = league.PlayerTeam.Members[lane].Draft.Development.Skills;
+                var hero = league.DevelopmentRules.GetChampion(exchanged.playerHeroes[lane]);
+                bool Valid(int index) => index > 0 && index <= skills.Count && Catalog.AppliesTo(skills[index - 1], hero);
+                int equipped = exchanged.playerSkills[lane];
+                bool kept = Valid(before.playerSkills[lane]);
+                require(kept ? equipped == before.playerSkills[lane] :
+                    equipped == 0 ? !skills.Any(skill => Catalog.AppliesTo(skill, hero)) : Valid(equipped),
+                    "Keep a compatible equipped skill, otherwise use a valid skill for the new hero.");
+                Debug.Log($"Standalone pick swap {lane} kept {kept} skill {before.playerSkills[lane]} -> {equipped}");
+            }
+
+            var reloaded = LegacyOpeningMobaDraft.RestoreCompleted(league, home.CurrentDate, exchanged);
+            require(reloaded.PlayerPicks.Select(p => p.Value.SkillIndex).SequenceEqual(exchanged.playerSkills),
+                "The exchanged skills must survive draft restoration.");
+            var source = portraits[4];
+            var camera = source.GetComponentInParent<Canvas>().worldCamera;
+            var pointer = new PointerEventData(EventSystem.current) { pointerId = -1, eligibleForClick = true,
+                position = RectTransformUtility.WorldToScreenPoint(camera, source.transform.position) };
+            var hits = new List<RaycastResult>();
+            EventSystem.current.RaycastAll(pointer, hits);
+            require(hits.Count > 0 && ExecuteEvents.GetEventHandler<IDragHandler>(hits[0].gameObject) == source.gameObject,
+                "The hero portrait must receive the drag.");
+            pointer.pointerPressRaycast = hits[0];
+            ExecuteEvents.Execute(source.gameObject, pointer, ExecuteEvents.beginDragHandler);
+            pointer.position = RectTransformUtility.WorldToScreenPoint(camera, portraits[0].transform.position);
+            ExecuteEvents.Execute(source.gameObject, pointer, ExecuteEvents.dragHandler);
+            yield return null;
+            ExecuteEvents.Execute(source.gameObject, pointer, ExecuteEvents.endDragHandler);
+            foreach (var step in capture("DragReturn")) yield return step;
+            var restored = board.CaptureCompletedDraft();
+            require(!pointer.eligibleForClick && !menu.gameObject.activeSelf && restored.playerHeroes.SequenceEqual(before.playerHeroes)
+                && restored.opponentHeroes.SequenceEqual(before.opponentHeroes) && restored.playerBans.SequenceEqual(before.playerBans),
+                "Dragging back must restore the lineup without opening the selector or changing bans.");
+            VerifyCompatibleExchange(before, require);
         }
     }
 }

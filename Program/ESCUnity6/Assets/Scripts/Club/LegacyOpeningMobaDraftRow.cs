@@ -25,6 +25,9 @@ namespace ESportsClub.Club
         {
             RefreshStarter(starter, lane, adjustment);
             nickname.supportRichText = false;
+            nickname.resizeTextForBestFit = true;
+            nickname.resizeTextMaxSize = nickname.fontSize;
+            nickname.resizeTextMinSize = Mathf.Min(11, nickname.fontSize);
             nickname.text = starter.PlayerIdentity.Nickname;
             face.Show(starter.PlayerIdentity.Figure, starter.PlayerIdentity.CustomFigure);
             stars.Show(starter.GetPotentialRating(magnification), starter.GetOverallRating(magnification));

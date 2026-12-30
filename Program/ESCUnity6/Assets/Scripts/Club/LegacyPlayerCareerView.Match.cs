@@ -31,7 +31,12 @@ namespace ESportsClub.Club
             }
         }
 
-        internal void AdvancePracticeMatch(float delta)
+        // Keep a delayed load or window switch from consuming both calendar clips before a frame renders.
+        internal void AdvancePlayerFrame(float delta) => AdvanceCareer(delta, Mathf.Min(delta, .1f));
+
+        internal void AdvancePracticeMatch(float delta) => AdvanceCareer(delta, delta);
+
+        private void AdvanceCareer(float delta, float animationDelta)
         {
             research?.UpdateShortcuts();
             if (!root.gameObject.activeInHierarchy)
@@ -41,7 +46,7 @@ namespace ESportsClub.Club
             practice?.UpdateShortcuts();
             eveningLadder?.UpdateShortcuts();
             coachRoster?.UpdateShortcuts();
-            settlement?.Tick(delta);
+            settlement?.Tick(animationDelta);
             qualifierStory?.Tick(delta);
             bedroom?.Tick(delta);
             if (practiceMatchStopped)

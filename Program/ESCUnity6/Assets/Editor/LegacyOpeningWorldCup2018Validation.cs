@@ -536,6 +536,7 @@ namespace ESportsClub.Editor
             Require(decider is { IsWorldCup: true, BestOf: 5 } && league.GetMobaGames(decider).Count == 4 &&
                 league.GetMobaGames(decider)[2].Statistics.Player[4].MemberId == incoming.Id &&
                 Team().Members[4].Id == outgoing.Id, "Reopen at 2-2 without changing earlier scorecards.");
+            LegacyOpeningCupValidation.ExportSeriesSample(league, day, "MobaWorldDecider");
             InvokeRegionalCup(home, "Show", league, day);
             Require(home.TryShowMatchDay(day, _ => false), "Prepare the deciding game at 2-2.");
             var overview = home.GetComponentInChildren<LegacyOpeningMobaOverview>();
