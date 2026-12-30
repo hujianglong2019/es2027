@@ -27,6 +27,19 @@ namespace ESportsClub.Club
                         }
             });
 
+        internal void OpenPotentialResult(int memberId, System.Action refresh)
+        {
+            if (advancing != null || appearanceDialogue?.IsOpen == true ||
+                league.Training.PotentialFor(memberId).stage != LegacyOpeningTraining.PotentialStage.Success)
+                return;
+            appearanceDialogue ??= CreatePlayerDialogueView();
+            appearanceDialogue.OpenPotentialResult(league, memberId, () =>
+            {
+                training?.RefreshAfterBreakthrough();
+                refresh();
+            });
+        }
+
         private void OpenSalaryDialogue(int memberId)
         {
             appearanceDialogue ??= CreatePlayerDialogueView();

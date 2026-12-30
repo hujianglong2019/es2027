@@ -164,6 +164,12 @@ namespace ESportsClub.Club
         private static string CoachingTip => Localize("一个教练同时进行的训练项目越多，单个项目的效果会越差",
             "The more players a coach trains at once, the less each player benefits.");
 
+        internal void RefreshAfterBreakthrough()
+        {
+            if (IsOpen && original.gameObject.activeInHierarchy)
+                RefreshRoster(true);
+        }
+
         private void RefreshRoster(bool focus = false)
         {
             members = league.AllPlayerMembers.ToArray();

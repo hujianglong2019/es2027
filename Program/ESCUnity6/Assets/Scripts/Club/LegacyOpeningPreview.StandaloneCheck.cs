@@ -556,6 +556,12 @@ namespace ESportsClub.Club
                 !fixture.GetComponentsInChildren<Text>().Any(text => text.name == "request" && text.text == goal))
                 throw new InvalidOperationException("Refresh the speaker's profile without answering the other player.");
             foreach (var wait in WaitForScreen(snapshot("PotentialProfile"))) yield return wait;
+            Text TaskLabel() => fixture.GetComponentsInChildren<RectTransform>().Single(t => t.name == "Player Potential Task")
+                .Find("content/content").GetComponent<Text>();
+            var task = TaskLabel();
+            if (task.text != goal + "\n0/16" || task.cachedTextGenerator.characterCountVisible < task.text.Length ||
+                button("Finish Potential Task") != null || task.transform.parent.parent.GetSiblingIndex() != 0)
+                throw new InvalidOperationException("Show the full active goal above the profile without a claim button.");
             press("Close Team Member");
             yield return null;
             yield return null;
@@ -583,6 +589,53 @@ namespace ESportsClub.Club
                 button("Advice Dialogue " + other.Id) == null)
                 throw new InvalidOperationException("Profile advice must return home rather than opening the inbox.");
             foreach (var wait in WaitForScreen(snapshot("PotentialReturn"))) yield return wait;
+
+            // This second home is detached from the user's slot. Feed its ordinary match counter, then let the
+            // management day decide the result and send the completion dialogue.
+            state.Training.CheckBreakthroughWins(id, 16);
+            day = day.AddDays(1);
+            state.AdvanceManagementDay(day);
+            var completed = state.Training.PotentialFor(id);
+            if (completed.stage != LegacyOpeningTraining.PotentialStage.Success || completed.count != 16)
+                throw new InvalidOperationException("Expected a pending reward for the completed objective.");
+            fixture.Show(state, day);
+            yield return null;
+            if (button("Close Mailbox") != null) press("Close Mailbox");
+            yield return null;
+            var players = state.AllPlayerMembers.ToArray();
+            int slot = Array.FindIndex(players, player => player.Id == id);
+            int before = players[slot].Draft.Potential;
+            int ceiling = players[slot].Draft.Growth.PotentialGoals[completed.level].Target;
+            int Potential() => state.AllPlayerMembers.Single(player => player.Id == id).Draft.Potential;
+            ClickStandalone(fixture.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(nav => nav.name == "training")
+                .GetComponentInChildren<Button>());
+            yield return null;
+            press("Inspect Trainee " + slot);
+            yield return null;
+            foreach (var wait in WaitForScreen(snapshot("PotentialFinish"))) yield return wait;
+            if (TaskLabel().text != goal || button("Finish Potential Task") == null || ceiling <= before)
+                throw new InvalidOperationException("Missing the original task completion button.");
+            press("Finish Potential Task");
+            until = Time.realtimeSinceStartup + 16f;
+            while (button("Confirm Player Dialogue") == null && Time.realtimeSinceStartup < until)
+                yield return null;
+            foreach (var wait in WaitForScreen(snapshot("PotentialSuccess"))) yield return wait;
+            if (button("Confirm Player Dialogue") == null || Potential() != before)
+                throw new InvalidOperationException("Opening the completion dialogue must not pay the reward.");
+            press("Confirm Player Dialogue");
+            yield return null;
+            foreach (var wait in WaitForScreen(snapshot("PotentialReward"))) yield return wait;
+            if (Potential() != ceiling || state.Training.PotentialFor(id).level != completed.level + 1 ||
+                state.Training.PotentialFor(other.Id).stage != LegacyOpeningTraining.PotentialStage.Offered ||
+                button("Finish Potential Task") != null || button("Close Club Training") == null ||
+                fixture.GetComponentsInChildren<Transform>().Any(t => t.name == "Player Potential Task") ||
+                state.Training.ReplyPotential(id, completed, LegacyOpeningTraining.PotentialChoice.Acknowledge, day))
+                throw new InvalidOperationException("Claim once, refresh training and leave the other offer alone.");
+            press("Close Club Training");
+            yield return null;
+            if (button("Advice Dialogue " + other.Id) == null || button("Advice Dialogue " + id) != null)
+                throw new InvalidOperationException("Only the unclaimed player's advice should remain.");
+            Debug.Log($"Standalone potential reward passed: {before} to {ceiling}, once, other offer preserved.");
             fixture.gameObject.SetActive(false);
             Destroy(fixture.gameObject);
             home.gameObject.SetActive(true);
@@ -1493,6 +1546,15 @@ namespace ESportsClub.Club
             }
             Debug.Log("Standalone phase passed: " + phase);
             QuitPlayer(0);
+        }
+    }
+
+    internal sealed partial class LegacyOpeningTraining
+    {
+        internal void CheckBreakthroughWins(int id, int wins)
+        {
+            for (int round = 0; round < wins; round++)
+                RecordPotentialGame(id, 0, true);
         }
     }
 }

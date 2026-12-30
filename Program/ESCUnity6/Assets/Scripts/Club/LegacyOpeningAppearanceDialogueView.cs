@@ -282,7 +282,7 @@ namespace ESportsClub.Club
         private readonly Button done;
         private readonly Text captionCount;
         private readonly Action changed;
-        private Action returnToRenewal;
+        private Action returnToRenewal, refreshPotentialProfile;
         private bool fromRelations;
         private readonly List<Button> listRows = new();
         private readonly List<RectTransform> lines = new();
@@ -329,7 +329,7 @@ namespace ESportsClub.Club
 
             modal = Load("player_concerns_dialog", parent, "Original Player Dialogue", font);
             var backdrop = modal.gameObject.AddComponent<Image>();
-            backdrop.color = new Color(0, 0, 0, 0.45f);
+            backdrop.color = new Color(0, 0, 0, 0.12f);
             animation = (RectTransform)modal.Find("Animation");
             lineTemplate = (RectTransform)animation.Find("Item");
             foreach (var message in lineTemplate.GetComponentsInChildren<TMP_Text>(true))
@@ -343,9 +343,14 @@ namespace ESportsClub.Club
                 if (!IsOpen || !done.gameObject.activeSelf)
                     return;
                 modal.gameObject.SetActive(false);
+                var refresh = refreshPotentialProfile;
+                refreshPotentialProfile = null;
                 if (current.Potential is { stage: PotentialStage.Success or PotentialStage.Expired } result &&
                     league.Training.ReplyPotential(current.Member.Id, result, PotentialChoice.Acknowledge, league.TeamRelations.CurrentConcernDate))
+                {
                     changed();
+                    refresh?.Invoke();
+                }
                 if (current.Transition != null && league.TeamRelations.TryDismissMoodTransition(current.Transition))
                     changed();
                 var resume = returnToRenewal;
@@ -439,6 +444,21 @@ namespace ESportsClub.Club
             listHide = null;
         }
 
+        internal void OpenPotentialResult(LegacyOpeningLeague state, int memberId, Action refresh)
+        {
+            if (IsOpen)
+                return;
+            // The same player may also be waiting for an answer about pay or playing time.
+            foreach (var item in state.TeamRelations.PlayerDialogues)
+                if (item.Member.Id == memberId && item.Potential is { stage: PotentialStage.Success })
+                {
+                    league = state;
+                    refreshPotentialProfile = refresh;
+                    Open(item);
+                    return;
+                }
+        }
+
         internal void OpenAdvice(LegacyOpeningLeague state, int memberId)
         {
             if (IsOpen)
@@ -488,6 +508,7 @@ namespace ESportsClub.Club
             listing.gameObject.SetActive(false);
             modal.SetAsLastSibling();
             modal.gameObject.SetActive(true);
+            LegacyOpeningModalBackdrop.Show(modal, 1f);
             var bounds = ((RectTransform)modal.parent).rect;
             float scale = Mathf.Clamp(Mathf.Min(bounds.width / 745f, bounds.height / 804f), 0.1f, 1);
             animation.localScale = new Vector3(scale, scale, 1);

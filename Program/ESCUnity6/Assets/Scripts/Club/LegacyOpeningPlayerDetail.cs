@@ -5,6 +5,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using static ESportsClub.Club.LegacyTitleGameSettings;
+using PotentialStage = ESportsClub.Club.LegacyOpeningTraining.PotentialStage;
 
 namespace ESportsClub.Club
 {
@@ -34,6 +35,9 @@ namespace ESportsClub.Club
         [SerializeField] private NationLabel[] nationLabels;
         [SerializeField] private string followersLabel, startingLabel, salaryFormat, valueLabel;
         private bool hasHeroes = true;
+        private RectTransform potentialTask;
+        private Text taskTitle, taskDescription;
+        private Button finishPotential;
         private Button contractListingButton, contractRenewalButton, contractTerminationButton;
         private Text contractListingLabel, contractRenewalLabel, contractListingTip, terminationLabel;
         private GameObject contractCover;
@@ -182,12 +186,68 @@ namespace ESportsClub.Club
             status.Show(member.Draft, state.MoraleAdjustment);
             ShowEmotion(member.Id, state);
             overview.Show(member.Draft, league.RatingMagnification, league.GrowthRules);
-            if (!retired && league.Stage == LegacyOpeningLeague.OpeningStage.Confirmed &&
-                league.AllPlayerMembers.Any(person => person.Id == member.Id))
+            bool owned = !retired && state.Confirmed && state.Owned;
+            if (owned)
                 overview.ShowPotential(league.Training, member);
+            ShowPotentialTask(owned ? member : null, league, positionLabel, date);
             hasHeroes = league.GameType == LegacyOpeningConfig.Game.MOBA;
             ability.Show(member, league);
             ShowAbility(!abilityTab.interactable);
+        }
+
+        // UITeamMember/Scroll View/Viewport/Content/upgrade precedes the name and both tabs.
+        private void ShowPotentialTask(LegacyOpeningLeague.LeagueMember member, LegacyOpeningLeague league,
+            Func<string, string> positionLabel, DateTime day)
+        {
+            var task = member == null ? default : league.Training.PotentialFor(member.Id);
+            if (task.stage is not (PotentialStage.Active or PotentialStage.Success))
+            {
+                if (potentialTask != null)
+                {
+                    finishPotential.onClick.RemoveAllListeners();
+                    potentialTask.gameObject.SetActive(false);
+                }
+                return;
+            }
+
+            if (potentialTask == null)
+            {
+                var prefab = Resources.Load<GameObject>("UI/Club/player_potential_task");
+                potentialTask = (RectTransform)Instantiate(prefab, scroll.content, false).transform;
+                potentialTask.name = "Player Potential Task";
+                potentialTask.SetAsFirstSibling();
+                taskTitle = potentialTask.Find("Image/Title").GetComponent<Text>();
+                taskDescription = potentialTask.Find("content/content").GetComponent<Text>();
+                taskDescription.resizeTextForBestFit = true;
+                taskDescription.resizeTextMinSize = 14;
+                taskDescription.resizeTextMaxSize = 18;
+                finishPotential = potentialTask.Find("content/btnFinish").GetComponent<Button>();
+                finishPotential.name = "Finish Potential Task";
+            }
+            potentialTask.gameObject.SetActive(true);
+            taskTitle.text = Localize("潜力突破任务", "Potential breakthrough");
+            string goal = league.Training.DescribePotential(member, task);
+            bool complete = task.stage == PotentialStage.Success;
+            taskDescription.text = complete ? goal : goal + "\n" + league.Training.ProgressText(task);
+            finishPotential.onClick.RemoveAllListeners();
+            var home = GetComponentInParent<LegacyOpeningHomeView>();
+            finishPotential.gameObject.SetActive(complete && home != null);
+            if (!complete || home == null)
+                return;
+
+            finishPotential.GetComponentInChildren<Text>(true).text = Localize("完成任务", "Complete task");
+            finishPotential.onClick.AddListener(() =>
+            {
+                if (displayedMemberId != member.Id || !finishPotential.gameObject.activeInHierarchy)
+                    return;
+                home.OpenPotentialResult(member.Id, () =>
+                {
+                    // The reward can replace the immutable roster entry. Bind the current record, never the old draft.
+                    if (this != null && isActiveAndEnabled && displayedMemberId == member.Id &&
+                        league.AllPlayerMembers.FirstOrDefault(player => player.Id == member.Id) is { } updated)
+                        Show(updated, league, positionLabel, day);
+                });
+            });
         }
 
         internal void RefreshEmotion(LegacyOpeningLeague league, DateTime date)
