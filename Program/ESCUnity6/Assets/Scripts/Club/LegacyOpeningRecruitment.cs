@@ -32,7 +32,10 @@ namespace ESportsClub.Club
         internal sealed class Candidate
         {
             internal readonly int Sequence;
-            internal readonly LegacyStarterRoster.Starter Player;
+            internal LegacyStarterRoster.Starter Player { get; private set; }
+
+            // Keep the offer object referenced by the shortlist, scout report and open profile.
+            internal void SetAppearance(LegacyStarterRoster.Identity identity) => Player = Player.WithIdentity(identity);
             internal readonly DateTime AvailableSince;
             internal readonly DateTime Expires;
             internal readonly (float Current, float Potential)? ScoutKnowledge;

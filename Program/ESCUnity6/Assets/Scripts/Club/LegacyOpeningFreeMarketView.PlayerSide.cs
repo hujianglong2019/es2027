@@ -103,6 +103,39 @@ namespace ESportsClub.Club
             return side;
         }
 
+        internal static void BindProfileEditor(Transform side, RectTransform parent, string action,
+            System.Action<LegacyOpeningPlayerEditView> open, System.Action applied, Button button = null)
+        {
+            button ??= side.Find("Free Agent Information/Scroll View/Viewport/Content/person/editBtn").GetComponent<Button>();
+            button.gameObject.SetActive(true);
+            button.name = action;
+            button.interactable = true;
+            button.targetGraphic.raycastTarget = true;
+            ContractText(button.transform, "Text", Localize("编辑", "Edit"));
+            button.onClick.AddListener(() =>
+            {
+                if (!button.isActiveAndEnabled || !button.IsInteractable())
+                    return;
+                var inputs = ProfileControls(parent);
+                var canvas = parent.GetComponentInParent<Canvas>().rootCanvas;
+                var editor = Object.Instantiate(Resources.Load<LegacyOpeningPlayerEditView>("UI/Club/team_member_edit"),
+                    canvas.transform, false);
+                editor.name = "Market Player Editor";
+                editor.Closed += () =>
+                {
+                    if (inputs != null) inputs.interactable = inputs.blocksRaycasts = true;
+                    Object.Destroy(editor.gameObject);
+                };
+                editor.Applied += applied;
+                editor.gameObject.SetActive(false);
+                open(editor);
+                if (editor.gameObject.activeSelf)
+                    inputs.interactable = inputs.blocksRaycasts = false;
+                else
+                    Object.Destroy(editor.gameObject);
+            });
+        }
+
         private void ShowFreeAgentSide(Transform screen, Candidate candidate)
         {
             bool browsing = screen == shell;
@@ -132,6 +165,14 @@ namespace ESportsClub.Club
             }
             if (browsing)
             {
+                BindProfileEditor(side, shell, "Edit Free Agent", editor => editor.ShowProspect(league, candidate, date), () =>
+                {
+                    if (side == null || side != agentCard)
+                        return;
+                    Refresh();
+                    InspectAgent(candidate);
+                    changed();
+                });
                 LegacyOpeningCareerMenu.Bind(side, "Btn_Close", "Close Free Player Side", CloseAgentCard);
                 return;
             }

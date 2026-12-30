@@ -554,6 +554,37 @@ namespace ESportsClub.Club
                 foreach (var step in WaitForScreen(snapshot(phase + stage))) yield return step;
             }
 
+            IEnumerable EditMarketIdentity(bool free, string original, string rename, string stage = null)
+            {
+                string action = stage == null && free ? "Edit Free Agent" : "Edit Market Player";
+                stage ??= free ? "Prospect" : "Rival";
+                LegacyOpeningPlayerEditView Editor() => button("Apply Player Identity")
+                    .GetComponentInParent<LegacyOpeningPlayerEditView>();
+                TMPro.TMP_InputField Nickname() => Editor().GetComponentsInChildren<TMPro.TMP_InputField>()
+                    .Single(field => field.name == "NickNameInput");
+                press(action);
+                foreach (var step in Capture(stage + "Editor")) yield return step;
+                require(Nickname().text == original && !button(action).IsInteractable(),
+                    "Open the selected player and block the underlying transfer profile.");
+                if (free)
+                    require(button("Edit Player Slot 1") == null, "A free agent has no squad to edit.");
+                Nickname().text = "Discard7";
+                press("Cancel Player Identity");
+                yield return null;
+                require(button(action).IsInteractable(), "Restore the original player after cancelling.");
+                press(action);
+                yield return new WaitForSecondsRealtime(.25f);
+                require(Nickname().text == original, "Cancelled edits cannot change the market player.");
+                Nickname().text = rename;
+                var portraits = Editor().GetComponentsInChildren<LegacyOpeningEditPortrait>();
+                ClickStandalone(portraits[3].GetComponent<Button>());
+                foreach (var step in Capture(stage + "Portrait")) yield return step;
+                press("Apply Player Identity");
+                foreach (var step in Capture(stage + "Changed")) yield return step;
+                require(button(action).IsInteractable() && button("Apply Player Identity") == null &&
+                    league.Balance == cash && league.CupPoints == points, "Apply without changing funds or leaving the list.");
+            }
+
             IEnumerable InspectAbilities(string sample, LegacyOpeningScouting.Report? report)
             {
                 press("Contract Profile Ability");
@@ -638,6 +669,10 @@ namespace ESportsClub.Club
                 scroll.StopMovement();
                 scroll.verticalNormalizedPosition = 0;
                 foreach (var step in Capture(sample + "Overview")) yield return step;
+                var heading = claims.Find("Title").GetComponent<Text>();
+                require(heading.text == LegacyTitleGameSettings.Localize("战队要求", "Team requirements") &&
+                    heading.cachedTextGenerator.characterCountVisible >= heading.text.Length &&
+                    heading.cachedTextGenerator.vertexCount > 4, "Render the team requirements heading at the current scale.");
                 var claim = claims.Find("content/Item/content").GetComponent<Text>();
                 require(!string.IsNullOrEmpty(claim.text) && claim.cachedTextGenerator.characterCountVisible >= claim.text.Length &&
                     claim.transform.Find("icon").GetComponent<Image>().sprite.name is "face_1" or "face_3",
@@ -750,7 +785,15 @@ namespace ESportsClub.Club
                 press("Registered Rival");
                 foreach (var step in Capture("Side")) yield return step;
                 require(home.GetComponentsInChildren<Text>().Single(t => t.name == "Listed Name").text ==
-                    target.Draft.PlayerIdentity.Nickname && button("Back To Listing") == null, "A read-only player profile.");
+                    target.Draft.PlayerIdentity.Nickname && button("Back To Listing") == null, "No bid outside the window.");
+                foreach (var step in EditMarketIdentity(false, target.Draft.PlayerIdentity.Nickname, "Closed52", "Closed"))
+                    yield return step;
+                var savedClosed = recoverySave.Load().Restore().League;
+                require(savedClosed.DirectTransferSellers(day).Single(t => t.Team.Id == target.TeamId).Team.Members
+                        .Single(p => p.Id == target.Id).Draft.PlayerIdentity.Nickname == "Closed52" &&
+                    savedClosed.ContractMarket.IsFollowed(target.Id) && savedClosed.ContractMarket.FindOffer(target.TeamId, target.Id, day) == null &&
+                    !button("Closed Transfer").IsInteractable() && button("Back To Listing") == null,
+                    "An off-window identity edit must not create an offer or lose the favourite.");
                 press("Scout Listed Profile");
                 foreach (var step in Capture("Research")) yield return step;
                 press("Close Scout Search");
@@ -798,6 +841,15 @@ namespace ESportsClub.Club
                 var knowledge = league.Scouting.ProspectReport(target, day);
                 require(button("Open Free Player Relationships").IsInteractable() == knowledge.CanViewRelations,
                     "Only show relationship previews at 50% knowledge.");
+                foreach (var step in EditMarketIdentity(true, targetName, "Scout93")) yield return step;
+                targetName = "Scout93";
+                var savedScout = recoverySave.Load().Restore().League;
+                var restoredProspect = savedScout.Recruitment.Market(day).Single(item => item.Sequence == target.Sequence);
+                require(TargetRow() != null && target.Player.PlayerIdentity.Nickname == targetName &&
+                    restoredProspect.Player.PlayerIdentity.Nickname == targetName &&
+                    !string.IsNullOrEmpty(restoredProspect.Player.PlayerIdentity.CustomFigure) &&
+                    savedScout.Scouting.ProspectReport(restoredProspect, day).Knowledge == knowledge.Knowledge,
+                    "A scouted free agent should retain identity and knowledge after reloading.");
                 foreach (var step in InspectOverview("Partial", knowledge)) yield return step;
                 foreach (var step in InspectAbilities("Partial", knowledge)) yield return step;
                 // Reuse this panel with a strictly unknown prospect, without altering the recruitment pool.
@@ -864,6 +916,32 @@ namespace ESportsClub.Club
                 while (check.MoveNext()) yield return check.Current;
                 yield break;
             }
+            // This untouched in-memory copy exercises a public signing, independent of the on-screen bids.
+            var bid = new LegacyOpeningRecruitment.Choice(3, 0, 2, 0, 3);
+            var publicMarket = source.Recruitment;
+            var recruit = publicMarket.Market(day).First(candidate =>
+            {
+                var offer = publicMarket.Quote(candidate, day, bid);
+                return offer.Accepted && publicMarket.CanAfford(offer);
+            });
+            var old = recruit.Player.PlayerIdentity;
+            var appearance = new LegacyOpeningLeague.PlayerEdit("NewFace8", old.FirstName, old.LastName, old.Nation, "11.png");
+            require(source.ApplyProspectEdit(recruit, day, appearance) == LegacyOpeningLeague.PlayerEditRejection.None,
+                "Edit the chosen public prospect before signing.");
+            LegacyOpeningLeague ReloadProspect(LegacyOpeningLeague state) =>
+                JsonUtility.FromJson<LegacyOpeningSave.Checkpoint>(JsonUtility.ToJson(state.CaptureCheckpoint(day))).Restore().League;
+            var signing = ReloadProspect(source);
+            var listedRecruit = signing.Recruitment.Market(day).Single(candidate => candidate.Sequence == recruit.Sequence);
+            int signedId = signing.RecruitedMemberId(listedRecruit.Sequence);
+            require(listedRecruit.Player.PlayerIdentity.Nickname == "NewFace8" && signing.Recruitment.TrySign(listedRecruit, day, bid),
+                "The free agent must remain negotiable after the first save.");
+            var hiredClub = ReloadProspect(signing);
+            var hired = hiredClub.AllPlayerMembers.Single(member => member.Id == signedId);
+            require(hired.Draft.PlayerIdentity.Nickname == "NewFace8" && hired.Draft.PlayerIdentity.CustomFigure == "11.png" &&
+                !hiredClub.Recruitment.Market(day).Any(candidate => candidate.Sequence == recruit.Sequence) &&
+                hiredClub.CaptureRosterIdentities(day).Count(row => row.memberId == signedId && !row.freeAgent) == 1,
+                "Persist the signed identity exactly once and retire its old offer.");
+
             press("Sort Free Agent age");
             yield return null;
             ClickStandalone(Row("Free Agent"));
@@ -903,6 +981,17 @@ namespace ESportsClub.Club
             var first = market.Listings(day).First().Player;
             require(name == first.Draft.PlayerIdentity.Nickname, "The first offer must match the displayed name.");
             foreach (var step in CheckDispatch(first.Id, name, false)) yield return step;
+            ClickStandalone(Row("Contract Candidate"));
+            yield return null;
+            foreach (var step in EditMarketIdentity(false, name, "Offer72", "Offer")) yield return step;
+            name = "Offer72";
+            var restoredListing = recoverySave.Load().Restore().League.ContractMarket.AllListings(day)
+                .Single(item => item.Seller.Id == first.TeamId && item.Player.Id == first.Id);
+            require(PlayerName() == name && restoredListing.Player.Draft.PlayerIdentity.Nickname == name &&
+                !string.IsNullOrEmpty(restoredListing.Player.Draft.PlayerIdentity.CustomFigure),
+                "The original seller should still list the same player with the edited identity.");
+            press("Close Listed Profile");
+            yield return null;
             press("Market Conditions");
             foreach (var step in Capture("Conditions")) yield return step;
             press("Choose Market Age");
@@ -949,11 +1038,21 @@ namespace ESportsClub.Club
             string ProfileName(string side) => home.GetComponentsInChildren<Transform>().Single(t => t.name == side)
                 .Find("Title/Text").GetComponent<Text>().text;
             require(ProfileName("Market Teammate Profile") == own.Draft.PlayerIdentity.Nickname, "Own profile in the list.");
+            foreach (var step in EditMarketIdentity(false, own.Draft.PlayerIdentity.Nickname, "Ours45", "Own")) yield return step;
+            require(ProfileName("Market Teammate Profile") == "Ours45" &&
+                Row("Market Teammate").transform.Find("nickName").GetComponent<Text>().text == "Ours45" &&
+                recoverySave.Load().Restore().League.AllPlayerMembers.Single(p => p.Id == own.Id).Draft.PlayerIdentity.Nickname == "Ours45",
+                "Refresh the replaced squad member in both the favourites and the current profile.");
             press("Close Market Player Profile");
             yield return null;
             press("Market Free Agent");
             foreach (var step in Capture("Agent")) yield return step;
             require(ProfileName("Market Agent Profile") == agent.Player.PlayerIdentity.Nickname, "Free agent in the list.");
+            foreach (var step in EditMarketIdentity(true, agent.Player.PlayerIdentity.Nickname, "Agent56", "Agent")) yield return step;
+            require(ProfileName("Market Agent Profile") == "Agent56" &&
+                Row("Market Free Agent").transform.Find("nickName").GetComponent<Text>().text == "Agent56" &&
+                recoverySave.Load().Restore().League.Recruitment.Market(day).Single(p => p.Sequence == agent.Sequence)
+                    .Player.PlayerIdentity.Nickname == "Agent56", "Refresh a followed free agent before opening player terms.");
             press("Open Market Agent Contract");
             foreach (var step in Capture("DirectContract")) yield return step;
             require(button("Send Player Terms") != null && button("Accept Listed Transfer") == null &&
@@ -1013,6 +1112,19 @@ namespace ESportsClub.Club
             require(button("Next Contract Page") != null && PlayerName() == name &&
                 button("Open Listed Player Relationships") != null && button("Scout Listed Profile") != null,
                 "Inspecting a rival must preserve the sorted list and show the live scouting desk.");
+            foreach (var step in EditMarketIdentity(false, name, "Listed83")) yield return step;
+            name = "Listed83";
+            var editedOffer = market.DirectOffers(day).Single(item => item.Player.Draft.PlayerIdentity.Nickname == name);
+            var savedMarket = recoverySave.Load().Restore().League;
+            var restoredOffer = savedMarket.ContractMarket.FindOffer(editedOffer.Seller.Id, editedOffer.Player.Id, day);
+            require(PlayerName() == name && home.GetComponentsInChildren<Text>().Single(t => t.name == "Listed Name").text == name &&
+                home.GetComponentsInChildren<Text>().Single(t => t.name == "Transfer List Page").text.StartsWith("2 / "),
+                "Preserve the updated player on the inspected page.");
+            require(restoredOffer is { Direct: true } && restoredOffer.Player.Draft.PlayerIdentity.Nickname == name &&
+                !string.IsNullOrEmpty(restoredOffer.Player.Draft.PlayerIdentity.CustomFigure) &&
+                savedMarket.ContractMarket.AllListings(day).Any(item => item.Player.Id == first.Id &&
+                    item.Player.Draft.PlayerIdentity.Nickname == "Offer72"),
+                "Restore the unlisted player and portrait without losing the earlier listed player.");
             foreach (var step in InspectOverview("Listed", null)) yield return step;
             foreach (var step in InspectAbilities("Listed", null)) yield return step;
             press("Contract Profile Ability");

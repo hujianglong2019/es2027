@@ -61,6 +61,7 @@ namespace ESportsClub.Club
                 Connect(offer, "Open Market Agent Contract", () => RequestAgent(agent, AgentAction.Contract))
                     .interactable = FreeAgentRequested != null && league.Recruitment.OffersLeft(agent, date) > 0;
                 playerSide.name = "Market Agent Profile";
+                BindMarketEditor(playerSide, entry);
             }
             else
             {
@@ -72,12 +73,45 @@ namespace ESportsClub.Club
                 profile.ShowOverview();
                 scroll.verticalNormalizedPosition = 1;
                 playerSide.name = "Market Teammate Profile";
+                BindMarketEditor(playerSide, entry, scroll.content.Find("person/editBtn").GetComponent<Button>());
             }
             selectedResult = row;
             previousColor = row.color;
             row.color = ListingRowColor(0, true);
             ((RectTransform)playerSide).anchoredPosition += new Vector2(76, 8);
             LegacyOpeningCareerMenu.Bind(playerSide, "Btn_Close", "Close Market Player Profile", CloseMarketSide);
+        }
+
+        private void BindMarketEditor(Transform side, MarketRow entry, Button edit = null)
+        {
+            MarketProfile.BindProfileEditor(side, panel, "Edit Market Player", editor =>
+            {
+                if (entry.Agent != null)
+                    editor.ShowProspect(league, entry.Agent, date);
+                else
+                    editor.ShowCurrentTeam(league, entry.Id, entry.Rival?.Id);
+            }, () =>
+            {
+                if (side == null || playerSide != side || !side.gameObject.activeInHierarchy)
+                    return;
+                CloseMarketSide();
+                // Editing a teammate can replace multiple member objects. Preserve the list's offset
+                // and resolve the selected row again by ID, even when nicknames are identical.
+                DrawMarket(SortedRows().ToArray());
+                int index = System.Array.FindIndex(marketRows, item => item.Id == entry.Id);
+                if (visibleRows.TryGetValue(index, out var row))
+                {
+                    var current = marketRows[index];
+                    var image = row.GetComponent<Image>();
+                    if (current.Listing != null)
+                        InspectMarketPlayer(current.Listing, image);
+                    else if (current.Rival != null)
+                        InspectRival(current, image);
+                    else
+                        InspectOtherPlayer(current, image);
+                }
+                changed();
+            }, edit);
         }
 
         private void ScoutMarketPlayer(MarketRow entry, Button dispatch = null)
@@ -116,6 +150,7 @@ namespace ESportsClub.Club
                 MarketKnowledge(entry), null, entry.Division.LeagueAbbreviation, false,
                 () => ScoutMarketPlayer(entry), out var contract);
             contract.Find("btnNegotiateTransfer").gameObject.SetActive(false);
+            BindMarketEditor(playerSide, entry);
             LegacyOpeningCareerMenu.Bind(playerSide, "Btn_Close", "Close Listed Profile", CloseMarketSide);
         }
 
@@ -215,6 +250,7 @@ namespace ESportsClub.Club
             offer.gameObject.SetActive(!reviewing);
             if (!reviewing)
             {
+                BindMarketEditor(side, new MarketRow(player, quote));
                 ContractText(offer, "Text", Localize("查看报价", "View quote"));
                 Connect(offer, "Back To Listing", () => Choose());
                 var compare = (RectTransform)Object.Instantiate(contract.Find("btnNegotiateContract"), contract, false);

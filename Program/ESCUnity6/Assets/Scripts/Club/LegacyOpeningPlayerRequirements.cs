@@ -26,7 +26,9 @@ namespace ESportsClub.Club
                 ? market.PlayerClaimMet(draft, id, day)
                 : market.ClaimAchieved(member, id, day);
 
-            teamClaims.Find("Title").GetComponent<Text>().text = Localize("战队要求", "Team requirements");
+            var title = teamClaims.Find("Title").GetComponent<Text>();
+            title.text = Localize("战队要求", "Team requirements");
+            FitCaption(title);
             var content = (RectTransform)teamClaims.Find("content");
             float height = ((RectTransform)content.Find("empty")).sizeDelta.y;
             while (claimRows.Count < ids.Count)

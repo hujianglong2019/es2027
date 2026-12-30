@@ -664,7 +664,7 @@ namespace ESportsClub.Club
                 league.RestoreFinanceLedger(financeLedger, day);
                 league.ContractMarket.ValidateRestoredClaims();
                 league.RestoreClubEdits(rivalClubs);
-                league.RestoreRosterIdentities(rosterIdentities);
+                league.RestoreRosterIdentities(rosterIdentities, day);
                 return (league, day);
             }
 
@@ -794,7 +794,7 @@ namespace ESportsClub.Club
                 league.RestoreFinanceLedger(financeLedger, day);
                 league.ContractMarket.ValidateRestoredClaims();
                 league.RestoreClubEdits(rivalClubs);
-                league.RestoreRosterIdentities(rosterIdentities);
+                league.RestoreRosterIdentities(rosterIdentities, day);
                 return (league, day);
             }
 
@@ -884,7 +884,7 @@ namespace ESportsClub.Club
                     clubName = identity.Name, manager = identity.ManagerNickname, badge = identity.BadgeFigure,
                     previewLeagueId = league.GetEnrolledLeagueId(day), previewBalance = league.Balance,
                     rivalClubs = league.CaptureClubEdits(),
-                    rosterIdentities = league.CaptureRosterIdentities(),
+                    rosterIdentities = league.CaptureRosterIdentities(day),
                     nation = identity.Nation, region = identity.Region, leagueId = league.StartingLeagueId,
                     gameSeed = gameSeed, unitySeed = unitySeed, days = (day.Date - league.OpeningDate).Days,
                     setup = setup.ToArray(),
@@ -963,7 +963,7 @@ namespace ESportsClub.Club
                 clubName = identity.Name, manager = identity.ManagerNickname, badge = identity.BadgeFigure,
                 previewLeagueId = league.GetEnrolledLeagueId(day), previewBalance = league.Balance,
                 rivalClubs = league.CaptureClubEdits(),
-                rosterIdentities = league.CaptureRosterIdentities(),
+                rosterIdentities = league.CaptureRosterIdentities(day),
                 nation = identity.Nation, region = identity.Region, leagueId = league.StartingLeagueId,
                 gameSeed = gameSeed, unitySeed = unitySeed, days = (day.Date - league.OpeningDate).Days,
                 openingCups = league.CaptureOpeningCups(day),

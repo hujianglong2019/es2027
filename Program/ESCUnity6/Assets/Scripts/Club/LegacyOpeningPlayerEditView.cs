@@ -93,6 +93,8 @@ namespace ESportsClub.Club
         private LegacyOpeningLeague league;
         private LegacyOpeningLeague.LeagueMember[] members;
         private bool managing;
+        private LegacyOpeningRecruitment.Candidate prospect;
+        private DateTime prospectDay;
         private int? rivalTeamId;
         private LegacyOpeningLeague.ContractDeparture departure;
         private int selectedMember, firstMember;
@@ -135,6 +137,20 @@ namespace ESportsClub.Club
             rivalTeamId = rivalId;
             departure = released;
             Open(state, current, index, true);
+            ShowEditorActions();
+        }
+
+        internal void ShowProspect(LegacyOpeningLeague state, LegacyOpeningRecruitment.Candidate player, DateTime day)
+        {
+            // UITeamMemberEdit has a single slot when the selected player has no club.
+            prospect = player;
+            prospectDay = day;
+            Open(state, null, 0, true);
+            ShowEditorActions();
+        }
+
+        private void ShowEditorActions()
+        {
             apply.name = "Apply Player Identity";
             cancel.name = "Cancel Player Identity";
             previous.name = "Previous Player Identities";
@@ -153,7 +169,8 @@ namespace ESportsClub.Club
             league = state;
             members = current;
             managing = management;
-            edits = managing ? members.Select(member => new PlayerEdit(member.Draft.PlayerIdentity)).ToArray() :
+            edits = prospect != null ? new[] { new PlayerEdit(prospect.Player.PlayerIdentity) } :
+                managing ? members.Select(member => new PlayerEdit(member.Draft.PlayerIdentity)).ToArray() :
                 league.CapturePlayerEdits();
             config ??= league.IdentityEditConfig;
             nations ??= new LegacyOpeningEditNations(config, nationLabels, continent, nation);
@@ -213,7 +230,7 @@ namespace ESportsClub.Club
 
         private void ShowPortrait(int index)
         {
-            var identity = members[index].Draft.PlayerIdentity;
+            var identity = (prospect?.Player ?? members[index].Draft).PlayerIdentity;
             roster[index - firstMember].face.Show(identity.Figure, edits[index].CustomFigure);
         }
 
@@ -229,7 +246,8 @@ namespace ESportsClub.Club
         {
             StoreSelected();
             int rejectedIndex = -1;
-            var rejected = managing ? league.ApplyCurrentPlayerEdits(members, edits, out rejectedIndex, rivalTeamId, departure) :
+            var rejected = prospect != null ? league.ApplyProspectEdit(prospect, prospectDay, edits[0]) :
+                managing ? league.ApplyCurrentPlayerEdits(members, edits, out rejectedIndex, rivalTeamId, departure) :
                 league.ApplyPlayerEdits(edits);
             if (rejected == Rejection.None)
             {
@@ -253,6 +271,7 @@ namespace ESportsClub.Club
             gameObject.SetActive(false);
             edits = null;
             members = null;
+            prospect = null;
             rivalTeamId = null;
             departure = null;
             league = null;
