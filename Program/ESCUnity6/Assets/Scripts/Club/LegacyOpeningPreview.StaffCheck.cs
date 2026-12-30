@@ -384,6 +384,18 @@ namespace ESportsClub.Club
                     yield return null;
                     press("Staff Analyst Tasks");
                     foreach (var step in Capture("Investigations")) yield return step;
+                    for (int i = 0; i < players.Length; i++)
+                    {
+                        var row = button("Stop Staff Investigation " + i).transform.parent;
+                        var label = row.Find("Name").GetComponent<Text>();
+                        var left = row.Find("Left").GetComponent<Text>();
+                        require(row.parent.name == "Item" + (i + 1) && label.GetComponent<Button>().IsInteractable() &&
+                            row.Find("Nation").GetComponent<Image>().sprite != null && left.gameObject.activeInHierarchy &&
+                            left.text == LegacyTitleGameSettings.Localize($"剩余 {scouting.Duration} 天",
+                                LegacyOpeningScoutingView.Days(scouting.Duration) + " left") &&
+                            left.cachedTextGenerator.characterCountVisible >= left.text.Length,
+                            "Staff details must show all three original rows with separate player and remaining days.");
+                    }
                     for (int slot = 2; slot >= 0; slot--)
                     {
                         press("Stop Staff Investigation " + slot);

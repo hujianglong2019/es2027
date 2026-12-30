@@ -16,6 +16,7 @@ namespace ESportsClub.Club
         private static readonly Color Muted = new(0.69f, 0.77f, 0.86f);
 
         private readonly RectTransform root, clubs, players, follows, tasks;
+        private readonly Transform[] investigationRows;
         private readonly CanvasGroup scoutingControls;
         private readonly Font font;
         private readonly Action onChanged, refreshCaptions;
@@ -76,6 +77,7 @@ namespace ESportsClub.Club
             capacity = Label("Task Capacity", panel, "", 18, TextAnchor.MiddleLeft, 0.58f, 0.27f, 0.735f, 0.35f);
             assignmentBlock = Label("Investigation Block", panel, "", 16, TextAnchor.MiddleRight, 0.74f, 0.27f, 0.975f, 0.35f);
             tasks = Rect("Active Investigations", panel, new Vector2(0.58f, 0.04f), new Vector2(0.975f, 0.27f));
+            investigationRows = LegacyOpeningScoutSearchView.InvestigationSlots(tasks, font);
             searchState = Label("Scouting Search Status", panel, "", 16, TextAnchor.MiddleRight, .58f, .843f, .975f, .91f);
             seek = MakeButton("Find Free Agent Candidates", panel, "搜寻选手", Search, .605f, .925f, .755f, .981f);
             refreshCaptions = BindCaptions(root.gameObject);
@@ -408,7 +410,6 @@ namespace ESportsClub.Club
                 ? Localize("搜寻选手", "Find players") : Localize("管理搜寻", "Manage search");
             capacity.text = Localize("进行中 ", "Active ") + active + " / " + LegacyOpeningScouting.Capacity;
 
-            Clear(tasks);
             int taskIndex = 0;
             foreach (var task in scouting.TasksFor(date, analystId))
             {
@@ -416,21 +417,17 @@ namespace ESportsClub.Club
                 {
                     var info = scouting.ProspectReport(prospect, date);
                     var identity = prospect.Player.PlayerIdentity;
-                    string title = Localize("自由选手 · ", "Free agent · ") + identity.Nickname +
-                        (task.Remaining > 0 ? "\n" + FormatDate(date.AddDays(task.Remaining)) + RemainingDays(task.Remaining) :
-                            Localize($" · 能力了解 {Percent(info.Current)} · 潜力了解 {Percent(info.Potential)}",
-                                $" · Ability known {Percent(info.Current)} · Potential known {Percent(info.Potential)}"));
-                    AddTask("Free Agent Investigation", title, taskIndex++, task, identity.Nickname, identity.Nation, true,
-                        () => ProspectRequested?.Invoke(prospect));
+                    string report = Localize($"能力了解 {Percent(info.Current)}\n潜力了解 {Percent(info.Potential)}",
+                        $"Ability known {Percent(info.Current)}\nPotential known {Percent(info.Potential)}");
+                    AddTask("Free Agent Investigation", taskIndex++, task, identity.Nickname, identity.Nation, true,
+                        () => ProspectRequested?.Invoke(prospect), report);
                     continue;
                 }
                 bool local = FindPlayer(task.MemberId, out int targetTeam, out int targetMember);
                 var player = local ? opponents[targetTeam].Members[targetMember] : scouting.TaskRival(task.MemberId, date);
                 if (player == null)
                     continue;
-                string caption = player.Draft.PlayerIdentity.Nickname +
-                    (task.Remaining > 0 ? RemainingDays(task.Remaining) : Localize(" · 查看报告", " · View report"));
-                AddTask(task.Remaining > 0 ? "Active Investigation" : "Completed Investigation", caption,
+                AddTask(task.Remaining > 0 ? "Active Investigation" : "Completed Investigation",
                     taskIndex++, task, player.Draft.PlayerIdentity.Nickname, player.Draft.PlayerIdentity.Nation, false, () =>
                     {
                         if (!IsOpen || !scoutingControls.interactable)
@@ -450,36 +447,28 @@ namespace ESportsClub.Club
                             RivalReportRequested?.Invoke(analystId, task.MemberId);
                     });
             }
+            while (taskIndex < investigationRows.Length)
+                LegacyOpeningScoutSearchView.EmptyInvestigation(investigationRows[taskIndex++]);
         }
 
-        private void AddTask(string key, string title, int index, (int MemberId, int Remaining) task,
-            string name, string nation, bool freeAgent, Action open)
+        private void AddTask(string key, int index, (int MemberId, int Remaining) task,
+            string name, string nation, bool freeAgent, Action open, string report = null)
         {
-            var row = MakeListButton(tasks, key, title, index, LegacyOpeningScouting.Capacity, false, open);
-            var flag = Rect("Task Nation", row.transform, new Vector2(.012f, .2f), new Vector2(.095f, .85f))
-                .gameObject.AddComponent<Image>();
-            flag.preserveAspect = true;
-            flag.raycastTarget = false;
-            LegacyRosterPortraits.ShowNationFlag(flag, nation);
-            var label = row.GetComponentInChildren<Text>().rectTransform;
-            label.anchorMin = new Vector2(.105f, .08f);
+            var row = investigationRows[index];
+            LegacyOpeningScoutSearchView.ShowInvestigation(row,
+                freeAgent ? name + Localize("\n自由选手", "\nFree agent") : name,
+                nation, task.Remaining, league.Scouting.Duration,
+                freeAgent && task.Remaining > 0 ? "\n" + FormatDate(date.AddDays(task.Remaining)) : null,
+                report ?? Localize("查看报告", "View report"));
+            LegacyOpeningSocialPanel.Wire(row, key, open);
+            string id = "Cancel Scouting Task " + index;
+            var stop = row.Find("btncancel") ?? row.Find(id);
+            stop.gameObject.SetActive(task.Remaining > 0);
             if (task.Remaining <= 0)
                 return;
-
-            // UIStaffObserverInvestigateItem keeps the player link separate from the cancel action.
-            var rect = (RectTransform)row.transform;
-            rect.anchorMax = new Vector2(.775f, rect.anchorMax.y);
-            float elapsed = 1f - (float)task.Remaining / league.Scouting.Duration;
-            var progress = Rect("Task Progress", rect, Vector2.zero, new Vector2(elapsed, .08f)).gameObject.AddComponent<Image>();
-            progress.raycastTarget = false;
-            progress.color = new Color32(41, 135, 128, 115);
             int? owner = league.Scouting.ActiveInvestigator(task.MemberId, date, freeAgent);
-            var stop = MakeButton("Cancel Scouting Task " + index, tasks, Localize("取消考察", "Cancel"),
-                () => RequestStop(task.MemberId, name, freeAgent, owner), .785f, rect.anchorMin.y, 1, rect.anchorMax.y);
-            var stopRect = (RectTransform)stop.transform;
-            stopRect.offsetMin = rect.offsetMin;
-            stopRect.offsetMax = rect.offsetMax;
-            stop.image.color = new Color32(216, 83, 83, 255);
+            stop.Find("cancel").GetComponent<Text>().text = Localize("取消", "Cancel");
+            LegacyOpeningSocialPanel.Wire(stop, id, () => RequestStop(task.MemberId, name, freeAgent, owner));
         }
 
         private int SelectedObserverId() => selectedObserver == 0 ? league.DefaultObserverId(date) :
@@ -576,7 +565,6 @@ namespace ESportsClub.Club
         }
 
         internal static string Days(int count) => count == 1 ? "1 day" : $"{count} days";
-        private static string RemainingDays(int count) => Localize($" · 剩余 {count} 天", $" · {Days(count)} left");
 
         internal static string InvestigationStatus(int remaining, int completed, int duration) =>
             remaining > 0 ? Localize($"考察中 · 剩余 {remaining} 天", $"Scouting · {Days(remaining)} left") :

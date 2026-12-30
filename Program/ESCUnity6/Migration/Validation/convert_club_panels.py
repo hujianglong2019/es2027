@@ -209,6 +209,7 @@ def main():
     parser.add_argument("assets", type=Path)
     parser.add_argument("--write", action="store_true")
     group = parser.add_mutually_exclusive_group()
+    group.add_argument("--investigation-slots", action="store_true", help="Extract the three staff investigation slots")
     group.add_argument("--calendar-meeting", action="store_true", help="Extract the original calendar head-to-head row")
     group.add_argument("--calendar-advance", action="store_true", help="Extract the original calendar pause and event strip")
     group.add_argument("--team-hints", action="store_true", help="Extract the original team mood and morale details")
@@ -241,6 +242,7 @@ def main():
                  research_mail(args.assets, index, dest) if args.research_mail else {})
     panels = ({"UICareerPreMatch": "pre_match", "UICareerPlayerSelect": "player_select"} if args.career_prematch else
               {"UIMemberHeroPool": "moba_pool_header"} if args.hero_pool else
+              {"UIStaffDetail": "investigation_slots"} if args.investigation_slots else
               {"UICalendar": "calendar_meeting"} if args.calendar_meeting else
               {"UINextDay": "calendar_advance"} if args.calendar_advance else
               {"UIEmotionDetail": "team_emotion_hint", "UIMoraleDetail": "team_morale_hint"} if args.team_hints else
@@ -259,7 +261,7 @@ def main():
         if sha256(data).hexdigest() != row["sha256"].lower():
             raise ValueError(f"Unexpected original revision of {name}")
         source_text = data.decode("utf-8-sig").replace("\r\n", "\n")
-        if args.career_prematch or args.match_loading or args.manager_draft_detail:
+        if args.career_prematch or args.match_loading or args.manager_draft_detail or args.investigation_slots:
             # These player rows mix Unity UI assemblies, including their layout groups.
             source_text = source_text.replace("f70555f144d8491a825f0804e09c671c", "f5f67c52d1564df4a8936ccd202a3bd8")
         if args.hero_pool:
@@ -277,6 +279,9 @@ def main():
             # The offline cup catalogue uses group and single-elimination rounds.
             converted[dest / "cup_ratings.prefab"] = convert(source_text, "OverView/CupDetail/Mid")
             converted[dest / "cup_schedule.prefab"] = convert(source_text, "Schedule", ("DET",))
+            continue
+        if args.investigation_slots:
+            converted[dest / "investigation_slots.prefab"] = convert(source_text, "Observer/Viewport/Content/investigate/content")
             continue
         if args.calendar_meeting:
             root = "detail/bg/fighthistory/Scroll View"

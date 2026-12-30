@@ -2498,8 +2498,9 @@ namespace ESportsClub.Editor
             Click(home, "scouting");
             Click(home, "Browse Rival Clubs");
             var row = ButtonByName(home, "Free Agent Investigation");
-            Check(Mathf.Approximately(((RectTransform)row.transform.Find("Task Progress")).anchorMax.x, 1f / days) &&
-                row.GetComponentInChildren<Text>().text.Contains((days - 1) + " days left"),
+            Check(Mathf.Approximately(((RectTransform)row.transform.Find("ProgressBg/Progress")).anchorMax.x, 1f / days) &&
+                row.transform.Find("Left").GetComponent<Text>().text.Contains((days - 1) + " days left") &&
+                row.transform.Find("Name").GetComponent<Text>().text.Contains("Free agent"),
                 "The free agent row shows elapsed progress and remaining days after reload.");
             // TasksFor sorts active tasks by descending due date. The older free agent is second.
             Click(home, "Cancel Scouting Task 1");

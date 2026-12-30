@@ -1343,6 +1343,73 @@ namespace ESportsClub.Club
                 "An investigation must follow its player and survive recovery.");
             press("Close Rival Player Side");
             yield return null;
+
+            var targets = league.Scouting.OpponentsOn(day).First().Members.Take(3).ToArray();
+            Button[] ActiveRows() => home.GetComponentsInChildren<Button>().Where(b => b.name == "Active Investigation").ToArray();
+            void CheckRows(int count)
+            {
+                var rows = ActiveRows();
+                var slots = home.GetComponentsInChildren<RectTransform>().Single(t => t.name == "Investigation Slots");
+                require(rows.Length == count && slots.childCount == 3 &&
+                    slots.GetComponentsInChildren<Text>().Count(t => t.name == "Empty") == 3 - count,
+                    "Each investigator has exactly three visible slots, including idle positions.");
+                for (int index = 0; index < count; index++)
+                {
+                    var row = rows[index].transform;
+                    var label = row.Find("Name").GetComponent<Text>();
+                    var left = row.Find("Left").GetComponent<Text>();
+                    require(row.parent.name == "Item" + (index + 1) && row.Find("Nation").GetComponent<Image>().sprite != null &&
+                        row.Find("ProgressBg/Progress") != null && label.text.Length > 0 && left.text.Length > 0 &&
+                        label.cachedTextGenerator.characterCountVisible >= label.text.Length &&
+                        left.cachedTextGenerator.characterCountVisible >= left.text.Length &&
+                        button("Cancel Scouting Task " + index).transform.parent == row,
+                        "A task needs a visible flag, player, progress, days and an independent cancel button.");
+                }
+            }
+            foreach (var step in Capture("SlotsOne")) yield return step;
+            CheckRows(1);
+            for (int i = 1; i <= 2; i++)
+            {
+                ClickStandalone(home.GetComponentsInChildren<Button>().Where(b => b.name == "Rival Player").ElementAt(i));
+                yield return null;
+                require(RivalName() == targets[i].Draft.PlayerIdentity.Nickname, "Assign the selected rival only.");
+                press("Scout Listed Profile");
+                yield return null;
+                press("Confirm Scout Search");
+                yield return null;
+                press("Close Rival Player Side");
+                foreach (var step in Capture(i == 1 ? "SlotsTwo" : "SlotsFull")) yield return step;
+                CheckRows(i + 1);
+            }
+            var middle = ActiveRows()[1];
+            string middleName = middle.transform.Find("Name").GetComponent<Text>().text;
+            var cancelledRival = targets.Single(t => t.Draft.PlayerIdentity.Nickname == middleName);
+            ClickStandalone(middle);
+            foreach (var step in Capture("SlotProfile")) yield return step;
+            require(button("Close Scouting Profile") != null && RivalName() == middleName,
+                "Open the profile for the middle assignment without changing ownership.");
+            press("Close Scouting Profile");
+            yield return null;
+            press("Close Rival Player Side");
+            yield return null;
+            press("Cancel Scouting Task 1");
+            foreach (var step in Capture("SlotConfirm")) yield return step;
+            press("Keep Scout Search");
+            yield return null;
+            CheckRows(3);
+            press("Cancel Scouting Task 1");
+            yield return null;
+            press("Stop Scout Search");
+            yield return null;
+            if (button("Close Rival Player Side") != null)
+                press("Close Rival Player Side");
+            foreach (var step in Capture("SlotsAfter")) yield return step;
+            CheckRows(2);
+            var savedScouting = recoverySave.Load().Restore().League.Scouting;
+            require(targets.All(t => (league.Scouting.GetReport(t.Id, day).Remaining > 0) == (t.Id != cancelledRival.Id) &&
+                (savedScouting.GetReport(t.Id, day).Remaining > 0) == (t.Id != cancelledRival.Id)) &&
+                league.Balance == cash && league.CupPoints == points && home.CurrentDate == day,
+                "Cancel only the selected assignment, persist the two others and keep the date and balances.");
             ClickStandalone(home.GetComponentsInChildren<Button>().Where(b => b.name == "Rival Player").ElementAt(1));
             foreach (var step in Capture("AnotherRival")) yield return step;
             require(RivalName() == league.Scouting.OpponentsOn(day).First().Members[1].Draft.PlayerIdentity.Nickname,

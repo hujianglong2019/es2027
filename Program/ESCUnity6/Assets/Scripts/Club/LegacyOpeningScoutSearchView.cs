@@ -340,6 +340,58 @@ namespace ESportsClub.Club
             ConfirmStop(overlay, pickerControls, panel.localScale, font, Searching, Searching ? staff.Name : TargetName, Apply);
         }
 
+        // UIStaffDetail and the scouting desk use the same three investigation slots.
+        internal static Transform[] InvestigationSlots(RectTransform host, Font font)
+        {
+            var slots = (RectTransform)LegacyOpeningCareerMenu.Instantiate("UI/Club/investigation_slots",
+                host, "Investigation Slots", font).transform;
+            slots.anchorMin = slots.anchorMax = slots.pivot = new Vector2(.5f, .5f);
+            slots.anchoredPosition = Vector2.zero;
+            var size = host.rect.size;
+            float scale = size.x > 0 && size.y > 0
+                ? Mathf.Min(1, size.x / slots.rect.width, size.y / slots.rect.height) : 1;
+            slots.localScale = new Vector3(scale, scale, 1);
+            slots.gameObject.SetActive(true);
+            foreach (var graphic in slots.GetComponentsInChildren<Graphic>(true))
+                graphic.raycastTarget = false;
+            return Enumerable.Range(1, LegacyOpeningScouting.Capacity)
+                .Select(i => slots.Find("Item" + i + "/Task")).ToArray();
+        }
+
+        internal static void EmptyInvestigation(Transform row)
+        {
+            row.gameObject.SetActive(false);
+            var empty = row.parent.Find("Empty").GetComponent<Text>();
+            empty.text = Localize("空闲", "Idle");
+            empty.gameObject.SetActive(true);
+        }
+
+        internal static Text ShowInvestigation(Transform row, string player, string nation, int remaining,
+            int duration, string dueDate = null, string report = null)
+        {
+            row.parent.Find("Empty").gameObject.SetActive(false);
+            row.gameObject.SetActive(true);
+            var flag = row.Find("Nation").GetComponent<Image>();
+            flag.gameObject.SetActive(!string.IsNullOrEmpty(nation));
+            if (flag.gameObject.activeSelf)
+                LegacyRosterPortraits.ShowNationFlag(flag, nation);
+            var name = row.Find("Name").GetComponent<Text>();
+            name.supportRichText = false;
+            name.alignment = TextAnchor.MiddleLeft;
+            LegacyOpeningExpenseDialog.FitLine(name, 11, 17);
+            name.text = player;
+            var left = row.Find("Left").GetComponent<Text>();
+            left.supportRichText = false;
+            left.alignment = TextAnchor.MiddleRight;
+            LegacyOpeningExpenseDialog.FitLine(left, 11, 17);
+            left.text = remaining > 0
+                ? Localize($"剩余 {remaining} 天", LegacyOpeningScoutingView.Days(remaining) + " left") + dueDate
+                : report;
+            row.Find("ProgressBg").gameObject.SetActive(remaining > 0);
+            TaskProgress(row, 1f - (float)remaining / duration);
+            return name;
+        }
+
         internal static void TaskProgress(Transform task, float percent)
         {
             var track = task.Find("ProgressBg");
