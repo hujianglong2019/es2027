@@ -274,6 +274,10 @@ namespace ESportsClub.Club
 
         internal bool UsesOriginalChessDuties => current.practice.simulationSeed == 0 || current.practice.battleRules >= 1;
         internal bool UsesReleasedHeroStats => current.practice.simulationSeed == 0 || current.practice.battleRules >= 2;
+        // Extra pre/post skill rolls must not change a previously seeded match.
+        private const int TalentTechniqueBattleRules = 3;
+        internal bool UsesTalentTechniques => current.practice.simulationSeed == 0 ||
+            current.practice.battleRules >= TalentTechniqueBattleRules;
 
         internal int PreparePracticeSimulationSeed()
         {
@@ -383,7 +387,7 @@ namespace ESportsClub.Club
         {
             var state = save.practice;
             int stage = SetupStage(save.node);
-            if (state.battleRules is < 0 or > 2 || state.simulationSeed == 0 && state.battleRules != 0 ||
+            if (state.battleRules is < 0 or > TalentTechniqueBattleRules || state.simulationSeed == 0 && state.battleRules != 0 ||
                 state.simulationSeed < 0 || stage != ChessStage && state.simulationSeed != 0)
                 return false;
             if (stage == 0)

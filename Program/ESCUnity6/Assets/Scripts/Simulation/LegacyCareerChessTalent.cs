@@ -347,13 +347,18 @@ namespace ESportsClub.Simulation
 
         private bool LaunchTalent(Actor caster, Actor target, Talent talent)
         {
+            // ActionAttack.OnExecute checks the selected role once, even for a multi-target cast.
+            // The check runs only after range, team and spirit validation, never during a preview.
+            actionChanges.Clear();
+            if (input.TalentTechniques)
+                ActivateTechnique(caster, target, Technique.Phase.BeforeAttack);
             Actor[] targets = TalentRecipients(caster, target, talent);
             LastTalent = new LegacyCareerChessTalentUse(talent.Id, caster.Side, caster.Participant.Position,
                 talent.Cost, targets.Select(actor => actor.Location).ToArray());
             if (talent.Relation != null)
             {
                 LaunchRelationTalent(caster, targets, talent.Relation);
-                return CompleteTalent(caster, talent.Cost);
+                return CompleteTalent(caster, target, talent.Cost);
             }
             int score = HeroRoleScore(caster.Participant.HeroId, (int)talent.Role);
 
@@ -372,7 +377,7 @@ namespace ESportsClub.Simulation
                 // LaunchSkill resolves a whole area per effect, not all effects per target.
                 foreach (var recipient in targets)
                     if (TalentSucceeded())
-                        recipient.Action = Mathf.Max(MinimumAction, recipient.Action - score * 5);
+                        ChangeTargetAction(recipient, -score * 5);
                 foreach (int ability in new[] { 1, 4 })
                     foreach (var recipient in targets)
                         if (TalentSucceeded())
@@ -394,7 +399,7 @@ namespace ESportsClub.Simulation
                 if (talent.Id is 25201 or 25202)
                 {
                     if (success)
-                        recipient.Action = Mathf.Max(MinimumAction, recipient.Action - score * 8);
+                        ChangeTargetAction(recipient, -score * 8);
                     // The original uses the temporary ability fields for both effects.
                     if (TalentSucceeded())
                         AddTalentBuff(recipient, new TalentBuff(talent.Id == 25201 ? 1 : 3, -score * 3));
@@ -425,20 +430,20 @@ namespace ESportsClub.Simulation
                         break;
                     case 30001: AddTalentBuff(recipient, new TalentBuff(3, 20 + score * 10)); break;
                     case 30003: AddTalentBuff(recipient, new TalentBuff(4, 20 + score * 10)); break;
-                    case 20001: recipient.Action = Mathf.Max(MinimumAction, recipient.Action - 60); break;
+                    case 20001: ChangeTargetAction(recipient, -60); break;
                     case 10001: ShiftNextTo(caster, recipient); break;
                     case 40003: AddTalentBuff(caster, new TalentBuff(speedMultiplier: -0.3f)); break;
-                    case 50004: recipient.Action += score * 4; break;
-                    case 55301: recipient.Action += score * 8; break;
-                    case 45301: recipient.Action = Mathf.Max(MinimumAction, recipient.Action - 10); break;
-                    case 29001: recipient.Action = Mathf.Max(MinimumAction, recipient.Action - 35); break;
-                    case 29002: recipient.Action = Mathf.Max(MinimumAction, recipient.Action - 15); break;
+                    case 50004: ChangeTargetAction(recipient, score * 4); break;
+                    case 55301: ChangeTargetAction(recipient, score * 8); break;
+                    case 45301: ChangeTargetAction(recipient, -10); break;
+                    case 29001: ChangeTargetAction(recipient, -35); break;
+                    case 29002: ChangeTargetAction(recipient, -15); break;
                     case 29003:
                     case 40001:
-                        recipient.Action = Mathf.Max(MinimumAction, recipient.Action - 20);
+                        ChangeTargetAction(recipient, -20);
                         break;
                     case 49001: caster.TalentReset = 20; break;
-                    case 59001: recipient.Action = Mathf.Max(MinimumAction, recipient.Action - score * 15); break;
+                    case 59001: ChangeTargetAction(recipient, -score * 15); break;
                 }
             }
 
@@ -449,14 +454,16 @@ namespace ESportsClub.Simulation
             if ((talent.Id is 15301 or 15302) && !target.IsAlive)
                 caster.TalentReset = 80;
 
-            return CompleteTalent(caster, talent.Cost);
+            return CompleteTalent(caster, target, talent.Cost);
         }
 
-        private bool CompleteTalent(Actor caster, int cost)
+        private bool CompleteTalent(Actor caster, Actor target, int cost)
         {
+            if (input.TalentTechniques)
+                ActivateTechnique(caster, target, Technique.Phase.AfterAttack);
             caster.Spirit -= cost;
             caster.SkillSpiritSpent += cost;
-            FinishTurn(0);
+            FinishTurn(0, techniqueLast: input.TalentTechniques);
             CheckForOutcome();
             return true;
         }

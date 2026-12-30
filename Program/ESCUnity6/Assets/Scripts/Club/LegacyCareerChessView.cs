@@ -141,6 +141,11 @@ namespace ESportsClub.Club
             towerMarker = Object.Instantiate(actionTemplate, progress, false);
             towerMarker.name = "Career Chess Tower Gauge";
             var atlas = Resources.LoadAll<Sprite>("PlayerCareer/CareerUI2");
+            var tip = atlas.Single(sprite => sprite.name == "bg_12");
+            var enemyTip = atlas.Single(sprite => sprite.name == "icon_attack3");
+            var allyTip = atlas.Single(sprite => sprite.name == "icon_znegyi");
+            for (int i = 0; i < targetTips.Length; i++)
+                targetTips[i] = new TargetTip(healthBars[i], tip, enemyTip, allyTip);
             effectIcons = atlas.Where(sprite => sprite.name.StartsWith("buff_", StringComparison.Ordinal))
                 .ToDictionary(sprite => sprite.name);
             effectStrip = Resources.Load<RectTransform>("PlayerCareer/Chess/hero_effects");
@@ -385,10 +390,13 @@ namespace ESportsClub.Club
             {
                 var effect = rules.effects.First(item => item.id == combat.Technique.id);
                 effectName = Localize($"装备效果：{effect.DisplayName}", $"Equipped effect: {effect.DisplayName}");
-                // Conditional and transfer entries need not add a live modifier on this attack.
-                if (combat.Technique.timing == LegacyCareerChessTechnique.Phase.Simulation &&
+                // The live attack card explains the equipped action trigger even before it rolls.
+                bool actionTrigger = board != null && combat.Technique.timing == LegacyCareerChessTechnique.Phase.AfterAttack &&
+                    combat.Technique.changes.Any(change => change.type is LegacyCareerChessTechnique.ChangeKind.TargetAction
+                        or LegacyCareerChessTechnique.ChangeKind.ResetAction);
+                if (actionTrigger || (combat.Technique.timing == LegacyCareerChessTechnique.Phase.Simulation &&
                     combat.Technique.changes.All(change => change.type is LegacyCareerChessTechnique.ChangeKind.PassiveAttribute
-                        or LegacyCareerChessTechnique.ChangeKind.PassiveScale))
+                        or LegacyCareerChessTechnique.ChangeKind.PassiveScale)))
                     notes = effect.DisplayDescription;
             }
             return (title, text, effectName, notes);
@@ -448,6 +456,8 @@ namespace ESportsClub.Club
             frame = initial;
             ClearCards();
             pointer = null;
+            foreach (var tip in targetTips)
+                tip.Hide();
             if (changedBoard)
             {
                 popText.Clear();
@@ -495,6 +505,8 @@ namespace ESportsClub.Club
                 return;
             }
             popText.Tick(seconds);
+            foreach (var tip in targetTips)
+                tip.Tick(seconds);
             TickCards(seconds);
             if (stage.Animate(seconds) && frame != null)
                 for (int i = 0; i < frame.Pieces.Count; i++)
@@ -706,13 +718,17 @@ namespace ESportsClub.Club
                     if (used.Impacts != null)
                         foreach (var damageEvent in used.Impacts)
                             popText.Hit(damageEvent);
+                    ShowActionChanges();
                 }
                 lastAction.text = $"{teamNames[used.Side]} {caster} · {skill}  {Localize("精神", "Spirit")} -{used.SpiritCost}";
             }
             else if (hit != null && !ReferenceEquals(lastAttack, hit))
             {
                 if (animate)
+                {
                     popText.Hit(hit);
+                    ShowActionChanges();
+                }
                 string attacker = hit.IsTower ? Localize("防御塔", "Tower") : Positions[hit.AttackerSlot];
                 string damage = !hit.Hit ? Localize("未命中", "Miss") :
                     hit.Damage > 0 ? $"-{hit.Damage:0.##}" : hit.ShieldAbsorbed > 0 ?
@@ -721,6 +737,19 @@ namespace ESportsClub.Club
                     $"{teamNames[hit.TargetSide]} {Positions[hit.TargetSlot]}  {damage}";
             }
             lastAttack = hit;
+        }
+
+        private void ShowActionChanges()
+        {
+            foreach (var change in board.LastActionChanges)
+            {
+                string source = change.Technique == 0 ? "" :
+                    LegacyPlayerCareer.ResearchRules.effects.First(item => item.id == change.Technique).DisplayName + "\n";
+                int value = (int)change.Amount;
+                string text = change.Reset ? Localize($"下回合行动值 {value}", $"Next action {value}") :
+                    Localize("行动值 ", "Action ") + value.ToString("+0;-0;0");
+                popText.Add(change.Cell, source + text, Color.white, actionChange: true);
+            }
         }
 
         private void RefreshTargets()
@@ -798,12 +827,17 @@ namespace ESportsClub.Club
             for (int i = 0; i < frame.Pieces.Count; i++)
             {
                 var piece = frame.Pieces[i];
+                if (!aiming || !piece.IsAlive)
+                    targetTips[i].Hide();
                 if (!piece.IsAlive)
                     continue;
                 bool affected = recipients.Contains(piece.Location);
+                if (aiming)
+                    targetTips[i].Aim(affected && (hovered == piece.Location || board.ActiveTalentArea > 0),
+                        piece.Side != frame.ActivePiece.Side, healthLabels[i].rectTransform);
                 bool exposed = clearing && board.InDanger(piece.Location);
                 healthLabels[i].color = affected ? targetHint.color : exposed ? new Color(1f, .65f, .25f) : Color.white;
-                healthLabels[i].text = (affected ? "> " : exposed ? "! " : "") + HealthText(piece);
+                healthLabels[i].text = (exposed ? "! " : "") + HealthText(piece);
             }
         }
 

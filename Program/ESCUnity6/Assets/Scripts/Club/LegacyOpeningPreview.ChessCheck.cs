@@ -40,9 +40,9 @@ namespace ESportsClub.Club
 
             var view = new LegacyCareerChessView(transform, status.font, () => { });
             LegacyCareerChessParticipant Player(int member, int hero, int slot, uint skill, int stars, float solo,
-                float team, float awareness, float judgement, int[] duties, bool manual, uint talent = 0)
+                float team, float awareness, float judgement, int[] duties, bool manual, uint talent = 0, uint technique = 0)
             {
-                var combat = LegacyCareerChessCombatStats.LoadOriginal(hero, 1, skill, solo, team);
+                var combat = LegacyCareerChessCombatStats.LoadOriginal(hero, 1, skill, solo, team, effectId: technique);
                 return new LegacyCareerChessParticipant(member, hero, slot, duties, stars, 0, awareness, judgement,
                     30 + judgement / 5, combat.MoveRange, combat.MaximumHealth, manual, combat, talent, 50);
             }
@@ -159,6 +159,26 @@ namespace ESportsClub.Club
                 position = RectTransformUtility.WorldToScreenPoint(viewportRect.GetComponentInParent<Canvas>().worldCamera,
                     viewportRect.TransformPoint(Rect.NormalizedToPoint(viewportRect.rect, view.CellViewport(inspectedRival.Location))))
             };
+            void Aim(Vector2Int cell)
+            {
+                cursor.position = RectTransformUtility.WorldToScreenPoint(viewportRect.GetComponentInParent<Canvas>().worldCamera,
+                    viewportRect.TransformPoint(Rect.NormalizedToPoint(viewportRect.rect, view.CellViewport(cell))));
+                field.OnPointerMove(cursor);
+            }
+            Transform Tip(int index) => GameObject.Find("Career Chess Health " + index).transform.Find("Tip");
+            void RequireTip(int index, bool againstEnemy)
+            {
+                Canvas.ForceUpdateCanvases();
+                var tip = Tip(index);
+                var op = tip.Find("Button/Op");
+                var allyIcon = tip.Find("Button/Self");
+                require(tip.gameObject.activeInHierarchy && Mathf.Approximately(tip.localScale.y, 1) &&
+                    tip.GetComponent<Image>().sprite.name == "bg_12" && op.gameObject.activeSelf == againstEnemy &&
+                    allyIcon.gameObject.activeSelf != againstEnemy && op.GetComponent<Image>().sprite.name == "icon_attack3" &&
+                    allyIcon.GetComponent<Image>().sprite.name == "icon_znegyi" &&
+                    tip.GetComponentsInChildren<Graphic>(true).All(graphic => !graphic.raycastTarget),
+                    "Use the original target cue without blocking the board.");
+            }
             field.OnPointerMove(cursor);
             yield return new WaitForSecondsRealtime(.55f);
             foreach (var item in WaitForScreen(snapshot("ChessCards"))) yield return item;
@@ -329,11 +349,15 @@ namespace ESportsClub.Club
             yield return null;
             var self = board.Capture().ActivePiece.Location;
             require(board.GetLegalTalentTargets().Contains(self), "The shield must be usable on the caster.");
+            Aim(self);
+            yield return new WaitForSecondsRealtime(.15f);
+            RequireTip(caster, false);
+            foreach (var item in WaitForScreen(snapshot("ChessShieldAim"))) yield return item;
             Tap(self);
             yield return null;
             bool Shielded() => board.InspectEffects(caster).Any(impact =>
                 impact.Kind == LegacyCareerChessBoard.TalentBuffKind.MagicShield && impact.Value > 0);
-            require(Shielded(), "The caster must have a magic shield.");
+            require(Shielded() && !Tip(caster).gameObject.activeSelf, "Apply the shield and clear its targeting cue.");
             CheckMarkers(caster, "buff_hp");
             foreach (var item in WaitForScreen(snapshot("ChessShield"))) yield return item;
             view.Hide();
@@ -372,6 +396,66 @@ namespace ESportsClub.Club
                 !blankHint.Find("ContentEffectDesc").gameObject.activeSelf && board.LastAttack == null,
                 "The empty slot must not offer a cast or repeat the previous effect.");
             ExecuteEvents.Execute(empty.gameObject, cursor, ExecuteEvents.pointerExitHandler);
+            view.Hide();
+
+            // Both players are manual, so the assertions are independent of initiative.
+            var first = Player(1, 4, 1, 301, 1, 6, 4, 5, 6, new[] { 0, 0, 0, 104, 6, 0 }, true, 29003, 40401011);
+            var second = Player(2, 14, 3, 301, 1, 6, 4, 5, 6, new[] { 0, 0, 9, 100, 0, 1 }, true, 29003, 40401011);
+            board = new LegacyCareerChessBoard(new Random(1729), new LegacyCareerChessEventInput(
+                LegacyCareerChessEventKind.Teamfight, 0, 0, new[] { first }, new[] { second }));
+            Show(board);
+            while (board.Capture().ActivePiece == null) yield return null;
+            var start = board.Capture();
+            int enemyIndex = 1 - start.ActiveIndex;
+            var enemy = start.Pieces[enemyIndex];
+            var learned = LegacyPlayerCareer.ResearchRules.effects.Single(effect => effect.id == 40401011);
+            var attackButton = GameObject.Find("Player Career Chess Attack");
+            ExecuteEvents.Execute(attackButton, cursor, ExecuteEvents.pointerEnterHandler);
+            yield return null;
+            var techniqueHint = GameObject.Find("Original Chess Skill").transform;
+            var condition = techniqueHint.Find("ContentEffectDesc/Desc").GetComponent<Text>();
+            require(techniqueHint.Find("ContentEffectName/Name").GetComponent<Text>().text.Contains(learned.DisplayName) &&
+                condition.text == learned.DisplayDescription && condition.cachedTextGenerator.vertexCount > 0 &&
+                board.LastAttack == null, "Hovering must explain the learned action effect without triggering it.");
+            foreach (var item in WaitForScreen(snapshot("ChessTechniqueHint"))) yield return item;
+            ExecuteEvents.Execute(attackButton, cursor, ExecuteEvents.pointerExitHandler);
+            press("Player Career Chess Talent");
+            Aim(enemy.Location);
+            yield return new WaitForSecondsRealtime(.15f);
+            RequireTip(enemyIndex, true);
+            foreach (var item in WaitForScreen(snapshot("ChessTechniqueAim"))) yield return item;
+            field.OnPointerExit(cursor);
+            yield return new WaitForSecondsRealtime(.15f);
+            require(!Tip(enemyIndex).gameObject.activeSelf && board.LastTalent == null && board.LastAttack == null &&
+                board.LastActionChanges.Count == 0 && board.Capture().ActivePiece.Spirit == start.ActivePiece.Spirit &&
+                board.Capture().Pieces[enemyIndex].ActionValue == enemy.ActionValue,
+                "Leaving the target must not spend spirit or trigger the attached effect.");
+            Aim(enemy.Location);
+            Tap(enemy.Location);
+            var end = board.Capture();
+            require(board.LastTalent?.TalentId == 29003 && board.LastAttack is { Hit: true, Killed: false } &&
+                end.Pieces[start.ActiveIndex].Spirit == 0 && end.Pieces[enemyIndex].Health < enemy.Health &&
+                Mathf.Approximately(end.Pieces[enemyIndex].ActionValue, Mathf.Max(-25, enemy.ActionValue - 60)) &&
+                board.LastActionChanges.Count == 2 && board.LastActionChanges[0] == (enemy.Location, -20f, 0u, false) &&
+                board.LastActionChanges[1] == (enemy.Location, -40f, 40401011u, false) && !Tip(enemyIndex).gameObject.activeSelf,
+                "Searing Harassment and its learned follow-up must hit the selected target exactly once.");
+            string source = learned.DisplayName;
+            string counter = LegacyTitleGameSettings.Localize("行动值 ", "Action ");
+            Text VisibleChange(string text) => GetComponentsInChildren<Text>().FirstOrDefault(t => t.name == "Career Chess Floating Result" &&
+                t.text == text && t.GetComponent<CanvasGroup>().alpha > .1f && t.cachedTextGenerator.vertexCount > 0);
+            float until = Time.realtimeSinceStartup + 3f;
+            string followUp = source + "\n" + counter + "-40";
+            while (VisibleChange(followUp) == null && Time.realtimeSinceStartup < until) yield return null;
+            var primaryText = VisibleChange(counter + "-20");
+            var followUpText = VisibleChange(followUp);
+            require(primaryText != null && followUpText != null &&
+                primaryText.rectTransform.anchoredPosition.y - followUpText.rectTransform.anchoredPosition.y >=
+                followUpText.rectTransform.rect.height - .1f,
+                "Show both localized action changes without overlapping the triggered technique.");
+            foreach (var item in WaitForScreen(snapshot("ChessTechniqueHit"))) yield return item;
+            view.Hide();
+            Show(board);
+            require(!Floating() && Silent(), "Reopening the encounter repeated the talent or its follow-up.");
             view.Hide();
             board = new LegacyCareerChessBoard(new Random(1729), Gank(false));
             Show(board);

@@ -146,6 +146,7 @@ namespace ESportsClub.Simulation
                 return false;
 
             TrackCommand(CommandKind.Attack, target);
+            actionChanges.Clear();
             var attack = attacker.Participant.Combat.Attack;
             ActivateTechnique(attacker, defender, LegacyCareerChessTechnique.Phase.BeforeAttack);
             bool hit = (float)random.NextDouble() <= attack.success;

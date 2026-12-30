@@ -9,6 +9,17 @@ namespace ESportsClub.Simulation
     {
         private readonly Dictionary<Actor, List<TechniqueBuff>> techniqueBuffs = new();
 
+        // Like SkillLogData, these belong only to the latest resolved action. The original
+        // caption shows the signed skill amount even when the gauge stops at -25.
+        private readonly List<(Vector2Int Cell, float Amount, uint Technique, bool Reset)> actionChanges = new();
+        internal IReadOnlyList<(Vector2Int Cell, float Amount, uint Technique, bool Reset)> LastActionChanges => actionChanges;
+
+        private void ChangeTargetAction(Actor target, float amount, uint technique = 0)
+        {
+            target.Action = Mathf.Max(MinimumAction, target.Action + amount);
+            actionChanges.Add((target.Location, amount, technique, false));
+        }
+
         private sealed class TechniqueBuff
         {
             internal readonly Technique.ChangeKind Kind;
@@ -32,6 +43,11 @@ namespace ESportsClub.Simulation
 
             foreach (var change in effect.changes)
             {
+                // LaunchSkill looks up the living target again after the hit. Self effects
+                // (notably a reset on kill) still have a recipient and roll normally.
+                if (input.TalentTechniques && !target.IsAlive &&
+                    change.type is Technique.ChangeKind.TargetAction or Technique.ChangeKind.TargetScale)
+                    continue;
                 if ((float)random.NextDouble() > Technique.Amount(effect.success))
                     continue;
                 float value = Technique.Amount(change.values);
@@ -39,10 +55,11 @@ namespace ESportsClub.Simulation
                 {
                     case Technique.ChangeKind.TargetAction:
                         if (target.IsAlive)
-                            target.Action = Mathf.Max(MinimumAction, target.Action + value);
+                            ChangeTargetAction(target, value, effect.id);
                         break;
                     case Technique.ChangeKind.ResetAction when change.entry != 0:
                         AddTechniqueBuff(actor, change, -1, value);
+                        actionChanges.Add((actor.Location, value, effect.id, true));
                         break;
                     case Technique.ChangeKind.FlatAttribute when change.entry != 0:
                         AddTechniqueBuff(actor, change, change.championAbilityTemp, value);

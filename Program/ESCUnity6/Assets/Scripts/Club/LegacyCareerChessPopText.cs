@@ -10,6 +10,8 @@ namespace ESportsClub.Club
     // rise and a one-second fade. Project on each frame, including camera turns.
     internal sealed class LegacyCareerChessPopText
     {
+        private const float Rise = 60f, Stagger = .35f, CaptionHeight = 64f;
+
         private sealed class Entry
         {
             internal Text Caption;
@@ -17,6 +19,7 @@ namespace ESportsClub.Club
             internal CanvasGroup Group;
             internal Vector2Int Cell;
             internal float Time;
+            internal float Lift;
         }
 
         private readonly List<Entry> entries = new();
@@ -58,7 +61,7 @@ namespace ESportsClub.Club
             Add(hit.TargetPosition, ((int)hit.Damage).ToString(), color, hit.Advantage);
         }
 
-        internal void Add(Vector2Int cell, string message, Color color, bool advantage = false)
+        internal void Add(Vector2Int cell, string message, Color color, bool advantage = false, bool actionChange = false)
         {
             int pending = 0;
             Entry free = null;
@@ -67,11 +70,18 @@ namespace ESportsClub.Club
                 if (!entry.Caption.gameObject.activeSelf)
                     free ??= entry;
                 else if (entry.Cell == cell)
+                {
+                    // A two-line technique caption needs more than the 21 px between staggered hits.
+                    // Stack only captions still waiting to appear, never move a visible number.
+                    if (actionChange && entry.Time < 0)
+                        entry.Lift += CaptionHeight - Rise * Stagger;
                     pending++;
+                }
             }
             free ??= Create();
             free.Cell = cell;
-            free.Time = -.2f - .35f * pending;
+            free.Time = -.2f - Stagger * pending;
+            free.Lift = 0;
             free.Caption.gameObject.SetActive(true);
             free.Caption.text = message;
             free.Caption.color = color;
@@ -89,7 +99,7 @@ namespace ESportsClub.Club
         {
             var caption = LegacyOpeningScheduleView.Label("Career Chess Floating Result", viewport, font,
                 "", 50, Vector2.zero, Vector2.zero);
-            caption.rectTransform.sizeDelta = new Vector2(340, 64);
+            caption.rectTransform.sizeDelta = new Vector2(340, CaptionHeight);
             var edge = caption.gameObject.AddComponent<Outline>();
             edge.effectColor = new Color(0, 0, 0, .95f);
             edge.effectDistance = new Vector2(2, -2);
@@ -122,7 +132,7 @@ namespace ESportsClub.Club
                 }
                 var box = entry.Caption.rectTransform;
                 box.anchorMin = box.anchorMax = stage.Viewport(entry.Cell, 2f);
-                box.anchoredPosition = Vector2.up * (60f * entry.Time);
+                box.anchoredPosition = Vector2.up * (entry.Lift + Rise * entry.Time);
                 entry.Group.alpha = 1 - Mathf.Abs(2 * entry.Time - 1);
             }
         }
