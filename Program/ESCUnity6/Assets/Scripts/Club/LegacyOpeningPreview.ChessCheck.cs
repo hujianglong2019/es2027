@@ -35,7 +35,9 @@ namespace ESportsClub.Club
                 }
             }
             var clips = Resources.LoadAll<AudioClip>(path + "Audio");
-            require(clips.Length == 7 && clips.All(c => c.samples > 0 && c.length > 0 && c.length < 10),
+            require(clips.Length == 10 && clips.All(c => c.samples > 0 && c.length > 0 && c.length < 10) &&
+                clips.Count(c => c.name.StartsWith("SFX_", StringComparison.Ordinal)) == 7 &&
+                new[] { "UI_战斗结束界面", "UI_战斗胜利欢呼", "UI_战斗失败倒彩" }.All(id => clips.Any(c => c.name == id)),
                 "Original chess sound cues are incomplete.");
 
             var view = new LegacyCareerChessView(transform, status.font, () => { });
@@ -514,7 +516,16 @@ namespace ESportsClub.Club
             while (!board.IsComplete) yield return null;
             require(Silent() && !Floating(), "Quick pass replayed combat effects.");
             foreach (var item in WaitForScreen(snapshot("ChessQuick"))) yield return item;
+            var crowd = button("Finish Player Career Chess Encounter").transform.parent.GetComponent<AudioSource>();
+            string cue = board.Outcome.WinnerSide == 0 ? "UI_战斗胜利欢呼" : "UI_战斗失败倒彩";
+            require(crowd.clip.name == cue && crowd.isPlaying &&
+                Mathf.Approximately(crowd.volume, LegacyTitleSettingsView.EffectVolume),
+                "Quick play should start the result cue at the configured effect volume.");
+            int sample = crowd.timeSamples;
+            Show(board);
+            require(crowd.timeSamples >= sample, "Redrawing the same result must not restart the crowd.");
             view.Hide();
+            require(!crowd.isPlaying, "Leaving the board must stop the result cue.");
             Debug.Log($"Standalone chess effects passed: impact, talent, both resets, tower and quick pass. AudioSource={audioPlayed}.");
         }
     }

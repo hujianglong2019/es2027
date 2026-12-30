@@ -14,6 +14,7 @@ PROJECT = Path(__file__).resolve().parents[2]
 DEST = PROJECT / 'Assets/Resources/PlayerCareer/Chess/Feedback'
 EFFECTS = ('Hit', 'MagicChargeBlue', 'Die_Blue', 'Die_Red', 'BulletBlue', 'BulletRed')
 SOUNDS = ('移动', '死亡', '使用技能', '光魔法受击', '冰系魔法受击', '防御塔攻击', '防御塔受击')
+RESULT_SOUNDS = ('战斗结束界面', '战斗胜利欢呼', '战斗失败倒彩')
 
 
 def meta(path):
@@ -199,6 +200,8 @@ def convert(assets):
     include(verified('Assets/Resources/UI/Career/IconDamage.png'), 'Icons')
     for name in SOUNDS:
         include(verified(f'Assets/Assets/Sound/Career/SFX_{name}.wav'), 'Audio')
+    for name in RESULT_SOUNDS:
+        include(verified(f'Assets/Assets/Sound/Career/UI_{name}.wav'), 'Audio')
     return generated
 
 
@@ -214,4 +217,4 @@ if __name__ == '__main__':
             target.write_bytes(expected)
         if target.read_bytes() != expected:
             raise ValueError(f'Stale resource {target}')
-    print(f'Verified hero effects, {len(EFFECTS)} particle systems, {len(SOUNDS)} cues, {len(files)} files.')
+    print(f'Verified hero effects, {len(EFFECTS)} particle systems, {len(SOUNDS) + len(RESULT_SOUNDS)} cues, {len(files)} files.')

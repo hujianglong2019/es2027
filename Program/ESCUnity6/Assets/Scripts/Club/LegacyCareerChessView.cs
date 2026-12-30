@@ -1071,6 +1071,7 @@ namespace ESportsClub.Club
             private readonly Button[] rows = new Button[10];
             private readonly Sprite silhouette = Resources.Load<Sprite>("PlayerCareer/Training/blackRoleHead");
             private readonly Material gray = Resources.Load<Material>("UI/UIGray");
+            private readonly AudioSource resultSound;
             private LegacyCareerChessOutcome displayed;
             private float elapsed;
             private readonly Image[] logos = new Image[2];
@@ -1084,6 +1085,10 @@ namespace ESportsClub.Club
                 panel = (RectTransform)Object.Instantiate(Resources.Load<GameObject>("PlayerCareer/Chess/battle_result"),
                     cover, false).transform;
                 panel.name = "BattleResult";
+                // Keep the two result cues separate from action feedback cleared by quick play.
+                resultSound = panel.gameObject.AddComponent<AudioSource>();
+                resultSound.playOnAwake = false;
+                resultSound.spatialBlend = 0;
                 panel.anchorMin = panel.anchorMax = new Vector2(.5f, .5f);
                 panel.sizeDelta = new Vector2(1920, 1080);
                 content = panel.Find("Content").gameObject;
@@ -1298,6 +1303,21 @@ namespace ESportsClub.Club
                 {
                     elapsed = 0;
                     AdvanceEntrance(0);
+                    if (!view.replay)
+                        PlayResult(outcome.WinnerSide);
+                }
+            }
+
+            private void PlayResult(int winner)
+            {
+                const string audio = "PlayerCareer/Chess/Feedback/Audio/UI_";
+                resultSound.Stop();
+                resultSound.volume = LegacyTitleSettingsView.EffectVolume;
+                if (resultSound.volume > 0)
+                {
+                    resultSound.clip = Resources.Load<AudioClip>(audio + (winner == 0 ? "战斗胜利欢呼" : "战斗失败倒彩"));
+                    resultSound.Play();
+                    resultSound.PlayOneShot(Resources.Load<AudioClip>(audio + "战斗结束界面"));
                 }
             }
 
