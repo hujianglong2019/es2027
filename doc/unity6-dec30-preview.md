@@ -1,4 +1,24 @@
 # 12 月 30 日 Win64 阶段试玩
+## 22:54 版
+
+[启动普通版](../Program/ESCUnity6/Builds/Preview-20261230-2254/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261230-2254/ESportsClub-Preview-20261230-2254-Win64.zip) · [校验表](unity6-dec30-2254.sha256)
+
+版本 `0a8d1ce`，输入 `18c04f0714dd1bf5`。完整 ZIP 解压后核对普通包 149 个文件。压缩包 149,371,697 字节，SHA-256 为 `9ef8f6d6fd9dec93b133c21053d6658d45a018dfb7052872d4d50456ec02da21`。
+
+- 在 16:01 基础上补上城市赛场票选、结果重查和酒吧付款反馈，导师的分步说明、成对解锁与次日训练。FPS 支持沿用上局战术、预设采购明细和复购预览。经理模式下，选择的文件已改动时会刷新并要求重新选择。
+- `Review-30-2250/Standalone` 同源独立测试产品通过 23 段，813 次指针、193 张界面。主线 15 段覆盖 MOBA、FPS、选手生涯的保存与重开，LG 线付费、直播、落败、重试、夺冠、回退、新开、重载和退出。另 8 段覆盖简英 1280×720、1920×1080 的午间和晚间自由活动。
+- [224 项本机证据](unity6-dec30-2254.sha256)以 `Program/ESCUnity6/Builds` 为根。普通包与隔离测试包产品名、检查开关和存档目录不同。未启动普通包，未经真人听音。23:00 集中回归及更多专项另列，后续提交不在此包内。
+
+## 16:01 版
+
+[启动普通版](../Program/ESCUnity6/Builds/Preview-20261230-1601/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261230-1601/ESportsClub-Preview-20261230-1601-Win64.zip) · [校验表](unity6-dec30-1601.sha256)
+
+版本 `ee92811`，输入 `bf130ac5633f3568`。完整 ZIP 解压后核对普通包 149 个文件。压缩包 149,364,666 字节，SHA-256 为 `3b13bbaf9c760846926b52d14f6531a5aa054b29b70d62def8113bc9d2150243`。
+
+- 含晚间卧室活动、教练选项和城市地图移动。没有后续导师对话、票选结果、酒吧反馈、经理档刷新和 FPS 局间采购改动。
+- `Review-30-1601/Standalone` 已完成主线 15 段及简中 720p 午晚外出两段，共 648 次指针操作、103 张图。另有一次中断日志单列，英文午间启动未完成。其他组合沿用未验，不能按 23 段计。
+- 清单以 `Program/ESCUnity6/Builds` 为根，包含原中断记录。普通包没有自动启动。
+
 ## 15:29 版
 
 [启动普通版](../Program/ESCUnity6/Builds/Preview-20261230-1529/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261230-1529/ESportsClub-Preview-20261230-1529-Win64.zip) · [224 项校验](unity6-dec30-1529.sha256)。文件在构建机本地，清单路径相对 `Program/ESCUnity6/Builds`。
