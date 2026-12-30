@@ -95,7 +95,7 @@ namespace ESportsClub.Club
             var strip = GameObject.Find("Original Player Career Next Time").transform.Find("Time/Content");
             require(strip.Find("Text").GetComponent<Text>().text == LegacyTitleGameSettings.Localize("自由时间", "Free time") &&
                 strip.Find("Date").GetComponent<Text>().text ==
-                    LegacyTitleGameSettings.Localize("4月17日", LegacyTitleGameSettings.FormatShortDate(career.Date)),
+                    LegacyTitleGameSettings.Localize("4月17日", "April 17"),
                 "Show the original free-time caption and the interview date.");
             foreach (var step in Capture("Calendar")) yield return step;
             float limit = Time.realtimeSinceStartup + 12;

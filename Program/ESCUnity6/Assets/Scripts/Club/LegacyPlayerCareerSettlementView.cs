@@ -135,7 +135,7 @@ namespace ESportsClub.Club
             if (newDay)
                 PlayCalendarCue("calendar_turn");
             var dateLabel = TextAt(timePanel.transform, "Content/Date");
-            dateLabel.text = LegacyTitleGameSettings.Localize($"{state.Date.Month}月{state.Date.Day}日", LegacyTitleGameSettings.FormatShortDate(state.Date));
+            dateLabel.text = LegacyTitleGameSettings.Localize($"{state.Date.Month}月{state.Date.Day}日", state.Date.ToString("MMMM d", CultureInfo.InvariantCulture));
             TextAt(timePanel.transform, "Content/Text").text = newDay ? LegacyTitleGameSettings.Localize("白天", "Daytime") :
                 evening ? LegacyTitleGameSettings.Localize("晚上", "At night") :
                 LegacyTitleGameSettings.Localize("自由时间", "Free time");
