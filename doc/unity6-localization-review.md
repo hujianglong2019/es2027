@@ -2366,3 +2366,8 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 
 - 原版 POSITION_FPS.ENTRYFRAGGERDES 中的英文 ship 与位置职责无关。现说明突破手率先进入目标区、为队友创造机会。补枪、突袭、指挥和狙击说明采用相同的职责口吻，省去“数英里”等无法在游戏内核对的距离。MOBA 使用原版对应位置名。
 - 原版训练悬停卡有 WORD.POSITION、WORD.TRAINEFFECT 等未替换的字段。迁移版共用选计划时的双语字段，按实际计划填充位置、适龄区间、时长、消耗和效果。[实屏及原版对照](unity6-training-native.md)。
+
+## L137　建议卡剩余时间与事件提示（12 月 31 日）
+
+- 原版英文在 1 天时显示 `1 days`，迁移版沿用单数 `1 day`，其余为 `N days`。在 `EnglishAdviceC31/Concerns` 与 Win64 的 `AdvicePriorityAfterReply` 对照第四张卡，简中仍用“1天”。
+- 首页观望提示按实际倒计时对应的诉求显示加薪、出场或补强。双诉求样本覆盖薪资与出场的卡片、天数和回复，未逐项拍摄悬停文案。详见[首页建议](unity6-club-reference.md)。
