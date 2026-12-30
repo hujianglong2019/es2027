@@ -1,5 +1,17 @@
 # 12 月 31 日 Win64 阶段试玩
 
+## 05:22 版
+
+[启动普通版](../Program/ESCUnity6/Builds/Preview-20261231-0522/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261231-0522/ESportsClub-Preview-20261231-0522-Win64.zip)
+
+源码 `8d7af92`，输入 `883d12bd66a314ec`。ZIP 共 150,016,827 字节，SHA-256 为 `0ad3c0c3cf61a8790bf1bdb536794074bf7cc2c445eeaaaf665192e3268d2153`。解压后 149 个文件逐一比对一致。
+
+- [队内关系](unity6-team-building.md)可缩放，点图中头像看个人资料不改变焦点，点名单可重新居中，满员也能看全关系标签。
+- [分析师](unity6-analyst-desk.md)按原双列查看和取消搜寻，保留任务、考察及报告入口。
+- [生涯研发](unity6-career-research-pool.md)按职业筛选后可重新选全部，恢复阶段高亮。[战棋撤退](unity6-chess-feedback.md)恢复渐隐、飘字和短音效。
+- [FPS](unity6-fps-match-day.md)赛后最佳选手卡可查头像、地区和位置等资料，核过附加赛结果邮件与两类奖金。
+- Release 普通版已构建，未在用户存档下启动。Main 隔离版 `Review-31-0522` 源码清单一致。经理两个项目和生涯存读、剧情日程、失败重试、胜利、回退、新开、恢复与退出等 15 段通过，602 次指针，79 图。[102 项证据](unity6-dec31-0522.sha256)相对本机 `Program/ESCUnity6/Builds`。未含后续 FPS 转向与交火动画。仍需同包完整回归、人工画面和听音，未打试玩标签。
+
 ## 04:28 版
 
 [启动普通版](../Program/ESCUnity6/Builds/Preview-20261231-0428/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261231-0428/ESportsClub-Preview-20261231-0428-Win64.zip)

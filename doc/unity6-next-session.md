@@ -1,5 +1,7 @@
 # ES2027 Unity 6 后续验收交接
 2026-12-31 更新　[阶段版与同源 Win64 实点记录](unity6-dec31-preview.md) · [验收清单](unity6-offline-checklist.md) · [上一日预览](unity6-dec30-preview.md)。
+- 05:22 [普通包与校验表](unity6-dec31-preview.md)对应 `8d7af92`，同源隔离主线 15 段通过。含[关系图缩放及资料](unity6-team-building.md)、[分析师](unity6-analyst-desk.md)、[研发筛选](unity6-career-research-pool.md)、[撤退](unity6-chess-feedback.md)和[FPS 赛后资料](unity6-fps-match-day.md)。不含后续观战动效。
+- 04:28 普通包对应 `1c921e4`，含[战棋和战前资料](unity6-career-swap.md)、[满员治疗](unity6-health-center.md)和[FPS 采购长名](unity6-fps-shop.md)，主线 15 段通过。
 - 02:29 普通包对应 `24dd03e`，含[禁选确认与已装备项](unity6-career-bp-rows.md)、[经理训练](unity6-training-native.md)。149 文件与 ZIP 核对，同源主线 15 段、长技巧列表 4 段过。普通包交互和听音仍待，教练切换效果条修正在此包之后。
 - 01:44 普通包对应 `528a857`，同源隔离 15 段主线和[市场资料](unity6-market-player-profile.md) 24 段均通过。市场身份编辑、海外读档、潜力、三位置与项目徽记已包含。未做普通包人工验收。
 - 01:08 普通包对应 `e9b452a`，隔离同源 15 段主线、601 次指针通过。包含[经理禁选](unity6-manager-draft-detail.md)、[集训记录](unity6-club-communication.md)、[战队要求](unity6-player-claims.md)和市场总览。外队的能力图和完整英雄池在此版之后。
