@@ -170,6 +170,7 @@ namespace ESportsClub.Club
             require(tip.gameObject.activeInHierarchy && !tip.GetComponentsInChildren<Graphic>().Any(g => g.raycastTarget) &&
                 detail.text.Contains(Localize("基础成功率", "Base chance")) &&
                 detail.text.Contains(Localize("意识差距", "Awareness difference")) && chance.text.Contains("%") &&
+                detail.text.EndsWith(Localize("撤退失败则正常交战。", "If retreat fails, fight normally."), StringComparison.Ordinal) &&
                 detail.text.Contains(chance.text) && detail.cachedTextGenerator.characterCountVisible >= detail.text.Length &&
                 !prompt.Find("Detail").gameObject.activeSelf && before.pinnedBattlePlayer > 5,
                 "Read the complete breakdown without covering a button or retaining the rival card.");

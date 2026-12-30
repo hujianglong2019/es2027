@@ -250,8 +250,15 @@ namespace ESportsClub.Club
                 graphic.raycastTarget = false;
             var tipTitle = tip.Find("Bg/Title").GetComponent<Text>();
             var tipBody = tip.Find("Text").GetComponent<Text>();
-            tipBody.rectTransform.anchoredPosition = new Vector2(175, -120);
-            tipBody.rectTransform.sizeDelta = new Vector2(320, 132);
+            // The playback template reserves three widely spaced lines. A live retreat
+            // also has an optional attitude modifier and a failure explanation.
+            tip.sizeDelta = new Vector2(350, 240);
+            tipBody.rectTransform.anchorMin = tipBody.rectTransform.anchorMax = Vector2.up;
+            tipBody.rectTransform.pivot = Vector2.one * .5f;
+            tipBody.rectTransform.anchoredPosition = new Vector2(175, -140);
+            tipBody.rectTransform.sizeDelta = new Vector2(320, 170);
+            tipBody.lineSpacing = 1f;
+            tipBody.resizeTextMaxSize = 18;
             tipBody.alignment = TextAnchor.MiddleLeft;
             float chance = Mathf.Clamp01(battle.Escape.Total);
             float width = 629f / battle.Options.Count;
