@@ -2754,13 +2754,16 @@ namespace ESportsClub.Editor
             string deadline = (string)settings.GetMethod("FormatDate", BindingFlags.Static | BindingFlags.NonPublic)
                 .Invoke(null, new object[] { expiry.AddDays(-1), false });
             Invoke(Read(home, "recruitment"), "ShowMarket", restored, expiry.AddDays(-1), restoredReport);
-            Check(Rows().Length > 0 && Rows().All(button => button.GetComponentInChildren<Text>().text.EndsWith("Sign by " + deadline)),
+            Check(Rows().Length > 0 && Rows().All(button => button.transform.Find("state").GetComponent<Text>().text.EndsWith("Sign by " + deadline)),
                 "The final available day must match the displayed deadline in the configured date order.");
             Invoke(Read(home, "recruitment"), "ShowMarket", restored, expiry, restoredReport);
             var past = home.GetComponentsInChildren<Button>().Where(button => button.name == "Past Scout Candidate").ToArray();
             Check(Rows().Length == 0 && past.Length == candidates.Length && past.Count(button => button.IsInteractable()) == 1 &&
-                past.Where(button => !button.IsInteractable()).All(button => button.GetComponentInChildren<Text>().text.Contains("Expired · Last day to sign ")) &&
-                past.Any(button => button.GetComponentInChildren<Text>().text.EndsWith("Last day to sign " + deadline)) &&
+                past.Where(button => !button.IsInteractable()).All(button =>
+                    button.transform.Find("state").GetComponent<Text>().text.Contains("Expired · Last day to sign ") &&
+                    !button.transform.Find("Review Past Signing").GetComponent<Button>().IsInteractable()) &&
+                past.Any(button => button.transform.Find("state").GetComponent<Text>().text.EndsWith("Last day to sign " + deadline)) &&
+                !home.GetComponentsInChildren<Button>().Any(button => button.name == "Negotiate Free Agent") &&
                 !home.GetComponentsInChildren<Button>().Any(button => button.name == "Submit Free Agent Offer"),
                 "On the exclusive expiry date only the signed contract remains actionable. Never fall back to a public candidate.");
             Click(home, "Market Scout Search");

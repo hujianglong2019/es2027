@@ -429,7 +429,12 @@ namespace ESportsClub.Club
                 require(button("Scout Report Options") != null && button("Start Signed Player")?.IsInteractable() == true &&
                     home.GetComponentsInChildren<Text>().Single(t => t.name == "Paid Contract").text.Contains(nickname),
                     "Show the original free agent list and the new signing on returning from the contract.");
-                press("Review Signed Contract");
+                press("Close Signed Player");
+                foreach (var step in Capture("SignedRow")) yield return step;
+                require(button("Review Past Signing")?.IsInteractable() == true &&
+                    home.GetComponentsInChildren<Button>().Count(b => b.name == "Negotiate Free Agent") == candidates.Count() - 1,
+                    "Keep the signed row out of the remaining negotiations without removing its contract.");
+                press("Review Past Signing");
                 foreach (var step in Capture("Contract")) yield return step;
                 require(home.GetComponentsInChildren<Text>().Single(t => t.name == "Contract Details").text.Contains(nickname),
                     "Review the exact player signed from the report.");

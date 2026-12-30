@@ -1177,6 +1177,9 @@ namespace ESportsClub.Club
             };
         }
 
+        private Candidate[] WithReportHistory(Candidate[] available) => report == null ? available :
+            available.Concat(league.Scouting.SeekResults(report).Except(available)).ToArray();
+
         private Candidate[] MatchingOffers()
         {
             int slot = CoverSlot();
@@ -1384,7 +1387,7 @@ namespace ESportsClub.Club
                 FollowOrder.Last => Localize("已关注在后", "Followed last"),
                 _ => Localize("按关注排序", "Sort by follow status")
             };
-            var rows = report == null ? available : available.Concat(league.Scouting.SeekResults(report).Except(available)).ToArray();
+            var rows = WithReportHistory(available);
             int coverSlot = CoverSlot();
             coverFilter.gameObject.SetActive(coverSlot >= 0 && report == null);
             if (coverSlot >= 0)

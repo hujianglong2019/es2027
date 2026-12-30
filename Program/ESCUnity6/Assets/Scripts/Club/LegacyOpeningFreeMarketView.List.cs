@@ -216,15 +216,16 @@ namespace ESportsClub.Club
             resultCount.resizeTextMinSize = 12;
             resultCount.resizeTextMaxSize = resultCount.fontSize;
             var empty = team.Find("Text").GetComponent<Text>();
-            empty.gameObject.SetActive(offers.Length == 0);
+            var rows = WithReportHistory(offers);
+            empty.gameObject.SetActive(rows.Length == 0);
             empty.text = emptyList.text;
             float scroll = agentRows.anchoredPosition.y;
             Clear(agentRows);
-            agentRows.sizeDelta = new Vector2(0, offers.Length * 60);
-            agentRows.anchoredPosition = new Vector2(0, Mathf.Clamp(scroll, 0, Mathf.Max(0, offers.Length * 60 - 524)));
+            agentRows.sizeDelta = new Vector2(0, rows.Length * 60);
+            agentRows.anchoredPosition = new Vector2(0, Mathf.Clamp(scroll, 0, Mathf.Max(0, rows.Length * 60 - 524)));
             var source = (RectTransform)team.Find("Item");
-            for (int i = 0; i < offers.Length; i++)
-                AddFreeOffer(source, offers[i], i);
+            for (int i = 0; i < rows.Length; i++)
+                AddFreeOffer(source, rows[i], i, past: i >= offers.Length);
         }
 
         private void SyncMarketSearch(bool active)
@@ -252,20 +253,21 @@ namespace ESportsClub.Club
             }, prospect: candidate, replaceList: true);
         }
 
-        private void AddFreeOffer(RectTransform source, Candidate candidate, int index)
+        private void AddFreeOffer(RectTransform source, Candidate candidate, int index, bool past)
         {
             var row = Object.Instantiate(source, agentRows, false);
-            row.name = "Free Agent";
+            row.name = past ? "Past Scout Candidate" : "Free Agent";
             row.anchoredPosition = new Vector2(0, -60 * index);
             var player = candidate.Player;
             var identity = player.PlayerIdentity;
             var button = row.GetComponent<Button>();
             button.image.color = CandidateRowColor(candidate, index);
-            button.onClick.AddListener(() => InspectAgent(candidate));
+            if (!past) button.onClick.AddListener(() => InspectAgent(candidate));
             row.Find("follow/Image").gameObject.SetActive(IsFollowed(candidate));
             var follow = row.Find("follow").GetComponent<Button>();
             follow.name = "Follow Free Agent";
-            follow.onClick.AddListener(() => ToggleFreeFollow(candidate));
+            follow.interactable = !past;
+            if (!past) follow.onClick.AddListener(() => ToggleFreeFollow(candidate));
             Text Cell(string path)
             {
                 var label = row.Find(path).GetComponent<Text>();
@@ -293,6 +295,30 @@ namespace ESportsClub.Club
                 deadline.gameObject.SetActive(true);
             }
             LegacyRosterPortraits.ShowNationFlag(row.Find("Nation").GetComponent<Image>(), identity.Nation);
+            if (past)
+            {
+                bool signed = league.Recruitment.WasSigned(candidate);
+                var member = signed ? league.AllPlayerMembers.FirstOrDefault(m =>
+                    m.Id == league.RecruitedMemberId(candidate.Sequence)) : null;
+                var state = Cell("state");
+                state.horizontalOverflow = HorizontalWrapMode.Wrap;
+                state.text = member != null ? Localize("已签约", "Signed") :
+                    signed ? Localize("签约后已离队", "Signed, then left") :
+                    Localize("已过期 · 最后签约日 ", "Expired · Last day to sign ") + FormatDate(candidate.Expires.AddDays(-1));
+                row.Find("value").gameObject.SetActive(false);
+                var review = row.Find("signbtn").GetComponent<Button>();
+                Cell("signbtn/Text").text = member != null ? Localize("查看合同", "Contract") :
+                    signed ? Localize("已离队", "Left club") : Localize("已过期", "Expired");
+                review.name = "Review Past Signing";
+                button.interactable = review.interactable = member != null && ReviewSigningRequested != null;
+                if (button.interactable)
+                {
+                    button.onClick.AddListener(() => ReviewSigningRequested(member));
+                    review.onClick.AddListener(() => ReviewSigningRequested(member));
+                }
+                row.gameObject.SetActive(true);
+                return;
+            }
             var value = KnownValue(candidate);
             var investigate = row.Find("value/BtnInvestigate").GetComponent<Button>();
             investigate.gameObject.SetActive(!value.HasValue);
