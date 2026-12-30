@@ -2355,3 +2355,14 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L134　禁选确认和生涯次日（12 月 31 日）
 
 原版 Enter Next 接回“下一步”与“Next”，主动重访禁选才用“返回”与“Back”。保留原版白天时段的“Daytime”，移除旧检查只接受“Morning”的限制，增加具体日期检查。首场训练赛和自动、手动模式见[禁选确认](unity6-career-bp-rows.md)。
+
+## L135　训练报告、共享教练与潜力上限（12 月 31 日）
+
+- 原版 FPS 意识介绍仍提示选手技巧未加入。现有 AK47 技巧已进入爆头计算，意识计入选手综合评分与回合实力。改为说明其实际作用，避免承诺单独加成。战术能力通过综合评分影响初始战术强度。依据为 LegacyStarterRoster.GetOverallAbility、LegacyFpsMatchSimulation.GetRoundOverall、Fire 和 LegacyOpeningFpsTactics.FpsOpeningRating。
+- MOBA 意识说明写明游走首波伤害及撤退成功率，判断说明写明出手顺序和辅助支援。两项目共用的英文 Awareness 仍按项目分别显示，能力名沿用资料页 Aim、Solo kills 等现有译名。
+- 旧版满潜力写作“无法获得经验”，会被理解成无法获得比赛经验。现改为指明新训练计划受限，并按突破状态说明后续操作。教练总结显示每位队友当前及开训后加成，取消弹窗写明资源和训练房加成，避免用模糊的“确定”表达停止动作。见[训练对照](unity6-training-native.md)。
+
+## L136　训练中的位置与计划（12 月 31 日）
+
+- 原版 POSITION_FPS.ENTRYFRAGGERDES 中的英文 ship 与位置职责无关。现说明突破手率先进入目标区、为队友创造机会。补枪、突袭、指挥和狙击说明采用相同的职责口吻，省去“数英里”等无法在游戏内核对的距离。MOBA 使用原版对应位置名。
+- 原版训练悬停卡有 WORD.POSITION、WORD.TRAINEFFECT 等未替换的字段。迁移版共用选计划时的双语字段，按实际计划填充位置、适龄区间、时长、消耗和效果。[实屏及原版对照](unity6-training-native.md)。
