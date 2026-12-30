@@ -64,16 +64,18 @@ namespace ESportsClub.Club
         }
 
         private static AppearanceDialogue CreateSalaryDialogue(Member member, SalaryConcern salary) =>
-            new(member, new DateTime(salary.complainedTicks), Concern.Salary, (long)salary.demand);
+            new(member, new DateTime(salary.complainedTicks), Concern.Salary, (long)salary.demand, reopened: !salary.pending);
 
         internal bool TryAnswerSalary(AppearanceDialogue dialogue, int option)
         {
             if (option < 0 || option > 2 || dialogue.Kind != Concern.Salary || dialogue.Member == null ||
-                FindMember(dialogue.Member.Id) is not { } member ||
-                !salaryConcerns.TryGetValue(member.Id, out var salary) || !salary.Active ||
-                salary.angry || salary.complainedTicks != dialogue.Day.Ticks || (long)salary.demand != dialogue.Salary)
+                dialogue.Transition != null || SalaryDialogueFor(dialogue.Member.Id) is not { } current ||
+                current.Member != dialogue.Member || current.Day != dialogue.Day || current.Salary != dialogue.Salary ||
+                current.Reopened != dialogue.Reopened)
                 return false;
 
+            var member = current.Member;
+            var salary = salaryConcerns[member.Id];
             if (option == 0)
             {
                 var contract = league.ContractAt(member, through);
@@ -165,13 +167,18 @@ namespace ESportsClub.Club
             salary.pending = salary.angry = false;
         }
 
+        // UITeamRelation lists events in creation order. AdvanceThrough checks pay first on a tie.
+        internal bool LineupPrecedesSalary(int memberId) =>
+            salaryConcerns.TryGetValue(memberId, out var salary) && salary.Active &&
+            players.TryGetValue(memberId, out var other) && (other.concern is Concern.Appearance or Concern.Teammate) &&
+            (other.concern == Concern.Teammate ? other.teammate.startedTicks : other.appearanceComplaintTicks) < salary.complainedTicks;
+
+        // EMStaffManager looks up the first still-waiting event at completion, not at booking.
         private SalaryConcern FirstWaitingSalary(int memberId)
         {
             if (!salaryConcerns.TryGetValue(memberId, out var salary) || !salary.Active || !salary.Waiting(through))
                 return null;
-            return !players.TryGetValue(memberId, out var other) || !LegacyWaiting(other) ||
-                salary.complainedTicks <= (other.concern == Concern.Teammate ? other.teammate.startedTicks : other.appearanceComplaintTicks)
-                ? salary : null;
+            return LineupPrecedesSalary(memberId) && LegacyWaiting(players[memberId]) ? null : salary;
         }
 
         private bool HasUnsettledConcern(int id) =>

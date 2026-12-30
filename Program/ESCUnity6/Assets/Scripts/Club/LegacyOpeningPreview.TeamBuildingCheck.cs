@@ -3,6 +3,7 @@ using System;
 using System.Collections;
 using System.IO;
 using System.Linq;
+using ESportsClub.Simulation;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -146,7 +147,7 @@ namespace ESportsClub.Club
             for (int i = 0; i < model.Activities.Count && plan.activity < 0; i++)
             {
                 var item = model.Activities[i];
-                if (item.MinMembers < 2) continue;
+                if (item.Type != LegacyOpeningCoachOptions.ActivityType.Normal || item.MinMembers < 2) continue;
                 for (int j = 0; j < players.Length; j++)
                 {
                     int first = players[j].Id;
@@ -211,7 +212,233 @@ namespace ESportsClub.Club
             press("Close Team Relations");
             yield return null;
             require(button("Close Team Relations") == null && league.TeamRelations.ActivePlans.Count == 1, "Cancel without adding a second activity.");
+            // Settle the isolated reload, never the open profile. Both games use the same pair ledger.
+            var end = running.EndsOn;
+            int firstId = running.MemberIds[0], secondId = running.MemberIds[1];
+            float before = loaded.TeamRelations.RelationValue(firstId, secondId);
+            loaded.TeamRelations.AdvanceThrough(end);
+            loaded.TeamRelations.AdvanceThrough(end);
+            var report = loaded.TeamRelations.Visible(end).Single(item => item.Id == running.Id);
+            float delta = (report.Success ? -2f : 2f) * (running.Activity.Effect * 3f + 3f);
+            float expected = Mathf.Clamp(before + delta, 0, 75);
+            require(loaded.Balance == balance && loaded.TeamRelations.ActivePlans.Count == 0 && report.RelationDelta == delta &&
+                report.RelationChanges.Count == running.MemberIds.Count * (running.MemberIds.Count - 1) / 2 &&
+                Mathf.Approximately(loaded.TeamRelations.RelationValue(firstId, secondId), expected) &&
+                Mathf.Approximately(loaded.TeamRelations.RelationValue(secondId, firstId), expected),
+                "Settle every pair once, without charging for a second visit to the completion day.");
             Debug.Log($"Standalone team plan persisted: {phase} activity {running.Activity.Id}, members {running.MemberIds.Count}.");
+
+            if (game == LegacyOpeningConfig.Game.MOBA)
+                foreach (var step in InspectTwoTeamConcerns(identity, press, button, Pick, Capture, require))
+                    yield return step;
+        }
+
+        private static (LegacyOpeningLeague.LeagueMember Member, float[] Skills) SignTeamProspect(
+            LegacyOpeningLeague state, LegacyOpeningConfig config)
+        {
+            var market = state.Recruitment;
+            foreach (var candidate in market.Market(state.OpeningDate))
+            {
+                var draft = candidate.Player;
+                if (draft.Growth.TeamClaims.Any(id => config.ContractMarketRules.Claim(id).Type == "MemberAbility"))
+                    continue;
+                float trained = Math.Min(95, draft.Potential / (float)draft.Abilities.Count);
+                var skills = Enumerable.Repeat(trained, draft.Abilities.Count).ToArray();
+                var developed = draft.WithTraining(skills, draft.Endurance);
+                long demand = config.Contracts.MinimumExpectedSalary(developed, draft.Fans);
+                for (int length = 0; length < 4; length++)
+                    for (int penalty = 0; penalty < 3; penalty++)
+                    {
+                        var choice = new LegacyOpeningRecruitment.Choice(0, length, penalty, 0, 0, true);
+                        var offer = market.Quote(candidate, state.OpeningDate, choice);
+                        if (offer.Accepted && offer.Terms.MonthlySalary <= demand * 0.6f &&
+                            market.TrySign(candidate, state.OpeningDate, choice))
+                            return (state.Reserves.Single(), skills);
+                    }
+            }
+            throw new InvalidOperationException("No affordable prospect accepted a starting role.");
+        }
+
+        private static IEnumerable RecordTeamLineups(LegacyOpeningLeague state, DateTime month, Action<bool, string> require)
+        {
+            foreach (var date in state.FriendlyFixtures.Select(item => item.Date.Date)
+                .Concat(state.RegularFixtures.Select(item => item.Date.Date)).Distinct().Where(day => day < month).OrderBy(day => day))
+            {
+                state.AdvanceAiMatchesThrough(date);
+                var draft = state.CreateDueMobaDraft(date, _ => false);
+                draft.PassRemainingTurns();
+                var random = new System.Random(draft.Fixture.Team2Id);
+                while (!draft.IsComplete)
+                    draft.AdvanceAutomatic(random);
+                var input = draft.CreateMatchInput(1729 + draft.GameNumber);
+                LegacyOpeningMobaMatchRunResult? finished = null;
+                var match = LegacyMobaNativeRunner.Run(input, result => finished = result);
+                while (match.MoveNext()) { }
+                require(finished is { } result && result.Statistics != null &&
+                    state.TryRecordMobaResult(input, result.Clock, result.Player, result.Opponent, result.Statistics),
+                    "Record the real prior-month lineup.");
+                state.TeamRelations.AdvanceThrough(date);
+                yield return null;
+            }
+        }
+
+        private static LegacyOpeningLeague ReloadTeam(LegacyOpeningLeague source, DateTime date) =>
+            JsonUtility.FromJson<LegacyOpeningSave.Checkpoint>(JsonUtility.ToJson(source.CaptureCheckpoint(date))).Restore().League;
+
+        private IEnumerable InspectTwoTeamConcerns(LegacyOpeningLeague.ClubIdentity identity, Action<string> press,
+            Func<string, Button> button, Action<string> pick, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            // Like the appearance and salary editor checks, use real final-game lineups and a progressed
+            // training snapshot. Neither complaint is injected. This home has no disk save handler.
+            const int seed = 17729;
+            var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.MOBA, 2, LegacyOpeningConfig.Finance.Normal);
+            var state = new LegacyOpeningLeague(config, identity, seed, 38467);
+            state.SelectLeague(config.LeagueId);
+            state.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
+            state.ConfirmTeam();
+            state.ManagerTutorial.SetEnabled(false);
+            var (prospect, skills) = SignTeamProspect(state, config);
+            int id = prospect.Id;
+            var model = state.TeamRelations;
+            DateTime month = new(2017, 3, 1);
+            foreach (var step in RecordTeamLineups(state, month, require)) yield return step;
+            model.AdvanceThrough(month);
+            require(prospect.Contract.IsStarting && model.LineupDialogueFor(id)?.Kind == LegacyOpeningTeamRelations.Concern.Appearance &&
+                !model.SalaryConcernOn(id).Active, "The signed starter missed the February finals and objects to playing time first.");
+            prospect = state.Reserves.Single();
+            state.ReplaceTrainingMember(prospect, prospect.Experience, skills, prospect.Draft.Endurance);
+            DateTime due = month;
+            while (!model.SalaryConcernOn(id).Active && due < month.AddDays(59))
+            {
+                due = due.AddDays(1);
+                model.AdvanceThrough(due);
+            }
+            require(model.SalaryConcernOn(id).Active, "The monthly pay check must open a second concern.");
+            // Pick a normal success so the extra days (and the untouched salary) are observable.
+            DateTime day = Enumerable.Range(0, 10).Select(offset => due.AddDays(offset)).First(start =>
+            {
+                var draw = new System.Random(unchecked(((seed * 397 ^ 1) * 397 ^ 101) * 397 ^ (int)start.Ticks));
+                return draw.NextDouble() < 0.7 && draw.NextDouble() > 0.2;
+            });
+            model.AdvanceThrough(day);
+            state = ReloadTeam(state, day);
+            model = state.TeamRelations;
+            prospect = state.Reserves.Single();
+            var pay = model.SalaryDialogueFor(id).Value;
+            require(pay.Day > month && model.LineupPrecedesSalary(id) && model.AppearanceDialogues.Any(item => item.Member.Id == id),
+                "Both independently triggered requests must survive a reload.");
+            long cash = state.Balance;
+            long wage = state.SalaryOn(prospect, day);
+            home.gameObject.SetActive(false);
+            var fixture = Instantiate(homePrefab, transform, false);
+            fixture.Show(state, day);
+            yield return null;
+            if (button("Close Mailbox") != null) press("Close Mailbox");
+            yield return null;
+            ClickStandalone(fixture.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n =>
+                n.name == "teamrelationmanager").GetComponentInChildren<Button>());
+            yield return null;
+            press("Team Relation Member 5");
+            foreach (var step in capture("TwoConcerns")) yield return step;
+            const string salary = "Discuss Player Salary Again", lineup = "Discuss Player Lineup Again";
+            Button Item(string talk) => button(talk).transform.parent.parent.GetComponent<Button>();
+            require(Item(lineup).transform.GetSiblingIndex() < Item(salary).transform.GetSiblingIndex() &&
+                Item(lineup).IsInteractable() && Item(salary).IsInteractable(), "Choose either issue in original event order.");
+
+            IEnumerable Answer(string talk, int option)
+            {
+                ClickStandalone(Item(talk));
+                string reply = "Player Dialogue Reply " + option;
+                float timeout = Time.realtimeSinceStartup + 20;
+                while (button(reply) == null)
+                {
+                    require(Time.realtimeSinceStartup < timeout, "Open the selected concern.");
+                    yield return null;
+                }
+                press(reply);
+                while (button("Confirm Player Dialogue") == null)
+                {
+                    require(Time.realtimeSinceStartup < timeout, "Finish the selected reply.");
+                    yield return null;
+                }
+                require(button("Confirm Player Dialogue").GetComponentInChildren<Text>().text ==
+                    LegacyTitleGameSettings.Localize("返回队内关系", "Back to relationships"), "Return to the selected member.");
+                press("Confirm Player Dialogue");
+                yield return null;
+                require(button("Team Relation Member 5").transform.Find("Relation Portrait/select").gameObject.activeInHierarchy,
+                    "Answering must not move the selection.");
+            }
+
+            foreach (var step in Answer(salary, 1)) yield return step;
+            require(model.SalaryConcernOn(id).Waiting && !model.TryAnswerSalary(pay, 0) && state.SalaryOn(prospect, day) == wage &&
+                Item(lineup).IsInteractable() && model.AppearanceDialogues.Any(item => item.Member.Id == id),
+                "Deferring pay consumes only that request and rejects the stale approval.");
+            // Book while only pay is waiting. The earlier event can still change the outcome before completion.
+            require(model.MediationTopic(id) == LegacyTitleGameSettings.Localize("薪资", "Salary"),
+                "An unanswered appearance request does not qualify for mediation.");
+            var members = state.AllPlayerMembers.ToArray();
+            int organizer = Array.FindIndex(members, player => model.StartBlock(101, new[] { player.Id, id }, day).Length == 0);
+            require(organizer >= 0, "Find an eligible organizer for this participant.");
+            int leader = members[organizer].Id;
+            float distance = model.RelationValue(leader, id);
+            press("Show Team Activities");
+            yield return null;
+            pick("Team Activity " + model.Activities.ToList().FindIndex(activity => activity.Id == 101));
+            yield return null;
+            pick("Team Activity Organizer " + organizer);
+            yield return null;
+            pick("Team Activity Member 5");
+            yield return null;
+            var startButton = button("Start Team Activity");
+            var planner = startButton.transform.parent.parent.Find("Scroll View").GetComponent<ScrollRect>();
+            require(planner.content.Find("Summary/Content").GetComponent<Text>().text.Contains(model.MediationTopic(id)),
+                "The planner must name the first waiting issue.");
+            press("Start Team Activity");
+            startButton.onClick.Invoke();
+            foreach (var step in capture("Mediation")) yield return step;
+            string ActivePlanText() => fixture.GetComponentsInChildren<Text>().Single(label => label.name == "Active Team Activity 0").text;
+            require(model.ActivePlans.Count == 1 && !model.TryStart(101, new[] { leader, id }, day) && state.Balance == cash &&
+                ActivePlanText().Contains(model.MediationTopic(id)), "Show the current mediation topic and block duplicate plans.");
+            press("Show Team Relations");
+            yield return null;
+            press("Activity 0 Member 1");
+            yield return null;
+            foreach (var step in Answer(lineup, 0)) yield return step;
+            foreach (var step in capture("BothWaiting")) yield return step;
+            require(!Item(lineup).IsInteractable() && Item(salary).IsInteractable() && model.PromisedPlayingTime(id) &&
+                model.MediationTopic(id) == LegacyTitleGameSettings.Localize("出场机会", "Playing time"),
+                "Only salary may be reopened while both promises are pending.");
+            press("Show Active Team Activities");
+            yield return null;
+            require(ActivePlanText().Contains(model.MediationTopic(id)), "The pending plan must now show the older concern.");
+            press("Show Team Relations");
+            yield return null;
+            DateTime finish = model.ActivePlans.Single().EndsOn;
+            var bothWaiting = ReloadTeam(state, day);
+            foreach (var step in Answer(salary, 0)) yield return step;
+            foreach (var step in capture("OneConcern")) yield return step;
+            require(button(salary) == null && button(lineup) != null && !Item(lineup).IsInteractable() &&
+                model.PromisedPlayingTime(id) && state.SalaryOn(prospect, day) == pay.Salary && state.Balance == cash,
+                "Resolving pay must leave the separate playing-time promise in place without an early payment.");
+            var raised = ReloadTeam(state, day);
+            require(raised.TeamRelations.PromisedPlayingTime(id) && !raised.TeamRelations.SalaryConcernOn(id).Active &&
+                raised.TeamRelations.Capture().salaryChanges.Count(change => change.memberId == id) == 1 &&
+                raised.SalaryOn(raised.Reserves.Single(), day) == pay.Salary && raised.Balance == cash,
+                "The remaining issue and the single new contractual wage must survive reload.");
+            bothWaiting.TeamRelations.AdvanceThrough(finish);
+            bothWaiting.TeamRelations.AdvanceThrough(finish);
+            state = ReloadTeam(bothWaiting, finish);
+            model = state.TeamRelations;
+            var mediation = model.Visible(finish).Single().Mediation;
+            require(model.ActivePlans.Count == 0 && mediation.DaysRemaining == 71 && mediation.SalaryReduced == 0 &&
+                model.LineupConcernOn(id).Days == 71 && model.SalaryConcernOn(id).Days == 59 &&
+                model.SalaryDialogueFor(id)?.Salary == pay.Salary && state.SalaryOn(state.Reserves.Single(), finish) == wage &&
+                state.Balance == cash && model.RelationValue(leader, id) == distance,
+                "Apply one 12-day extension to the older event only, without changing payroll, cash or pair distance.");
+            fixture.gameObject.SetActive(false);
+            Destroy(fixture.gameObject);
+            home.gameObject.SetActive(true);
+            Debug.Log("Standalone natural dual concerns passed: separate replies, return, mediation and reload.");
         }
     }
 }
