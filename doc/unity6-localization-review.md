@@ -2311,3 +2311,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 | 一人频道 | Solo Channel |
 
 此前按旧工程判断 1 号 8000 金币档达到法穿上限。实际发行包用百分比公式，改为“法穿 +13% / Magic pen. +13%”。旧局继续保留原有数值和上限提示。射程和强势期同样按[生涯发行配置](unity6-career-hero-balance.md)校正。
+
+## L126　生涯邀约手机与到场地点（12 月 30 日）
+
+原版切到英文后部分通知、聊天和应答仍显示中文。沿用现有译文，核对 Luo Han、Lu Ming、IceSword 等联系人，英文应答显示 Accept 和 Decline。去向按人物的有效地点校正，避免答应罗涵后在训练室找不到人。两档分辨率逐组检查头像与消息，覆盖五条长消息。见[实屏对照](unity6-career-invitations.md)。
