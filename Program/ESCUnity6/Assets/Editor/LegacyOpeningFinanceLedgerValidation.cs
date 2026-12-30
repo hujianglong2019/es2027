@@ -1843,7 +1843,7 @@ namespace ESportsClub.Editor
                 Require(Label("Finance Season Period").text.Contains("夏季") &&
                     Label("Finance Opening").text == FormattableString.Invariant($"${summerOpening:N0}") &&
                     Label("Finance Expense").text.Contains(FormattableString.Invariant($"{expense:N0}")) &&
-                    Label("Finance Transaction 0 1").text == "设施建设",
+                    Label("Finance Transaction 0 1").text == "设施建设与维护",
                     "The real finance controls must present the summer opening capital and itemized purchase.");
                 Click("Previous Finance Season");
                 Require(Label("Finance Season Period").text.Contains("春季") &&
@@ -2092,7 +2092,7 @@ namespace ESportsClub.Editor
                 (league, _) = Reload(league, today);
                 Open(today);
                 Click(salary);
-                Require(!Mail().GetComponentsInChildren<Button>().Any(item => item.name == "Confirm Payroll"),
+                Require(!Find("Paid Payroll").interactable,
                     "A reloaded paid payroll is read-only.");
                 CloseMail();
                 Click(upkeep);
@@ -2315,7 +2315,8 @@ namespace ESportsClub.Editor
             pay.onClick.Invoke();
             pay.onClick.Invoke();
             Require(Label("Payroll Page") == "2/2" && Label("Payroll Status") == "Paid" &&
-                !pay.gameObject.activeSelf && league.Balance == before - 936, "Charge the full payroll only once.");
+                pay.gameObject.activeSelf && !pay.interactable && !pay.transform.GetChild(1).gameObject.activeSelf &&
+                pay.transform.GetChild(0).GetComponent<Text>().text == "Paid" && league.Balance == before - 936, "Charge the full payroll only once.");
             PlayerPrefs.SetInt(language, 0);
             Open();
             Require(Label("Payroll Status") == "已支付" && league.Balance == before - 936,

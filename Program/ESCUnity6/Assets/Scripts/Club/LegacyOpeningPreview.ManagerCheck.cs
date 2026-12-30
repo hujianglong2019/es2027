@@ -840,7 +840,10 @@ namespace ESportsClub.Club
             string sample = Path.Combine(Application.dataPath, "..", "Samples", phase + ".json");
             string path = Path.Combine(Application.persistentDataPath, "legacy-opening." +
                 Guid.NewGuid().ToString("N") + ".json");
-            File.Copy(sample, path);
+            if (phase == "MobaBills")
+                WritePendingBills(sample, path);
+            else
+                File.Copy(sample, path);
             File.SetLastWriteTimeUtc(path, DateTime.UtcNow);
             while (button("Enter Career Game") == null) yield return null;
             yield return null;
@@ -865,6 +868,12 @@ namespace ESportsClub.Club
                 Canvas.ForceUpdateCanvases();
                 foreach (var frame in WaitForScreen(snapshot(phase + page))) yield return frame;
             }
+            if (phase == "MobaBills")
+            {
+                var check = InspectPendingBills(press, button, require, Capture);
+                while (check.MoveNext()) yield return check.Current;
+                yield break;
+            }
             if (phase is "MobaFinance" or "FpsFinance")
             {
                 ClickStandalone(home.transform.Find("Money").GetComponent<Button>());
@@ -886,7 +895,8 @@ namespace ESportsClub.Club
                         league.Payroll.VisibleStatements(day).All(item => item.IsPaid), "Use a settled payroll sample.");
                     press("Open Payroll Bill");
                     foreach (var frame in Capture("Payroll")) yield return frame;
-                    require(button("Confirm Payroll") == null && button("Close Mailbox") != null &&
+                    require(button("Paid Payroll") is { interactable: false } paid && button("Close Mailbox") != null &&
+                        paid.transform.GetChild(0).GetComponent<Text>().text == LegacyTitleGameSettings.Localize("已支付", "Paid") &&
                         home.GetComponentsInChildren<Text>().Single(item => item.name == "Payroll Status").text ==
                             LegacyTitleGameSettings.Localize("已支付", "Paid"), "A paid bill should not be payable twice.");
                     press("Close Mailbox");

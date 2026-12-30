@@ -127,10 +127,12 @@ namespace ESportsClub.Club
                 ? Localize("工资与联赛冠军奖分行列出，合计包含所有页。", "Salaries and league title bonuses are listed separately. The total covers all pages.")
                 : Localize("选手与职员月薪，合计包含所有页。", "Player and staff salaries. The total covers all pages.");
             SetFinanceAmount(SetFinanceLine(payrollTotalRow, Localize("本月合计", "Monthly total")), -statement.Amount);
-            payrollConfirmCaption.text = Localize("确认支付", "Pay now");
+            // Keep the read-only receipt visible without exposing a pending payment action.
+            confirmPayroll.name = statement.IsPaid ? "Paid Payroll" : "Confirm Payroll";
+            SetFinanceMailConfirmation(confirmPayroll, !statement.IsPaid);
+            payrollConfirmCaption.text = statement.IsPaid ? Localize("已支付", "Paid") : Localize("确认支付", "Pay now");
             ShowPayrollPage(payrollPage);
             payrollStatus.text = statement.IsPaid ? Localize("已支付", "Paid") : Localize("待确认", "Pending");
-            confirmPayroll.gameObject.SetActive(!statement.IsPaid);
             payrollGroups[statement].SetReadState(read: true, selected: true);
             RefreshUnreadCount();
         }

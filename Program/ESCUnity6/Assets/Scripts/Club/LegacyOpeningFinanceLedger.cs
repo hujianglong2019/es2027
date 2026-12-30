@@ -81,7 +81,7 @@ namespace ESportsClub.Club
             Kind.TournamentPrize => "赛事奖金",
             Kind.DiplomacyIncome => "外交收入",
             Kind.Payroll => "选手与职员工资",
-            Kind.Construction => "设施建设",
+            Kind.Construction => "设施建设与维护",
             Kind.Transfer => "转会与签约",
             Kind.DiplomacyExpense => "外交支出",
             Kind.MediaExpense => "媒体宣传",

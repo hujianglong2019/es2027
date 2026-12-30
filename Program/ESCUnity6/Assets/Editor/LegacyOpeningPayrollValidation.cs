@@ -69,7 +69,8 @@ namespace ESportsClub.Editor
                 Check(pay.isActiveAndEnabled && pay.IsInteractable(), "restored bill can be paid in the mailbox");
                 pay.onClick.Invoke();
                 pay.onClick.Invoke();
-                Check(!Pending(pending) && pending.Balance == expectedBalance - expectedPayroll && !pay.gameObject.activeSelf,
+                Check(!Pending(pending) && pending.Balance == expectedBalance - expectedPayroll &&
+                    pay.gameObject.activeSelf && !pay.IsInteractable() && pay.name == "Paid Payroll",
                     "only the first confirm pays the payroll");
                 var funds = (Text)typeof(LegacyOpeningHomeView).GetField("funds", Members).GetValue(home);
                 Check(funds.text == "$" + pending.Balance.ToString("N0", System.Globalization.CultureInfo.InvariantCulture),
