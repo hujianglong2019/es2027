@@ -2339,3 +2339,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L130　战队要求和实际达标条件（12 月 31 日）
 
 恢复到资料页的要求复用合同条件。原“城市级级杯赛前1名”和“Got top 1 in City level Cup”对应“最近 12 个月内需赢得城市杯冠军。”与“Win a city cup in the last 12 months.”。排名按原版零起点比较的实际门槛在两种语言显示，原配置 6 对应包含第 7 名。没有按原文反过来改玩法。见[原版与实机对照](unity6-player-claims.md)。
+
+## L131　考察资料中未知的能力（12 月 31 日）
+
+原版零了解度的总评出现 WORD 占位符。自由市场及外队能力改为“未知”或“Unknown”。有估计时继续显示区间，已有确切信息时只显示真实数值。已在两项目简英两档的自由市场与转会资料实测，见[能力对照](unity6-market-player-profile.md)。
