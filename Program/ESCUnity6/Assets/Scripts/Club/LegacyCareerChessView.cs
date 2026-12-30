@@ -1061,6 +1061,31 @@ namespace ESportsClub.Club
             rect.offsetMin = rect.offsetMax = Vector2.zero;
         }
 
+        private Sprite MemberHead(LegacyCareerChessParticipant actor)
+        {
+            // Anonymous ladder roles have no club identity.
+            var squad = actor.MemberId >= 0 ? LegacyPlayerCareer.Practice.squad :
+                ladder ? null : career?.ActivePracticeOpponent?.opponents;
+            var art = squad?.FirstOrDefault(m => m.id == actor.MemberId)?.portrait;
+            var head = string.IsNullOrEmpty(art) ? null : Resources.Load<Sprite>(art);
+            return head != null ? head : Resources.Load<Sprite>("PlayerCareer/Training/blackRoleHead");
+        }
+
+        // The portrait opens the original hero pool. Keep the rest of the row for the short skill preview.
+        internal static Button PoolPortrait(Transform row, Action open, Action inspect)
+        {
+            var icon = row.Find("HeroIcon/Icon").GetComponent<Image>();
+            var button = icon.GetComponent<Button>() ?? icon.gameObject.AddComponent<Button>();
+            icon.raycastTarget = true;
+            button.targetGraphic = icon;
+            button.navigation = new Navigation { mode = Navigation.Mode.None };
+            button.onClick = new Button.ButtonClickedEvent();
+            button.onClick.AddListener(() => { LegacyTitleSettingsView.PlayClick(); open(); });
+            (icon.GetComponent<LegacyCareerHeroPointer>() ?? icon.gameObject.AddComponent<LegacyCareerHeroPointer>())
+                .Bind(() => { }, inspect);
+            return button;
+        }
+
         // Match gold and XP belong to the map. Ladder battles have a separate career receipt.
         private sealed class Results
         {
@@ -1069,7 +1094,6 @@ namespace ESportsClub.Club
             private readonly Text title, warning, progress, reason;
             private readonly GameObject quick, content;
             private readonly Button[] rows = new Button[10];
-            private readonly Sprite silhouette = Resources.Load<Sprite>("PlayerCareer/Training/blackRoleHead");
             private readonly Material gray = Resources.Load<Material>("UI/UIGray");
             private readonly AudioSource resultSound;
             private LegacyCareerChessOutcome displayed;
@@ -1268,12 +1292,7 @@ namespace ESportsClub.Club
                     var body = row.transform.Find("Content");
                     var info = body.Find("PlayerInfo");
                     var actor = piece.Participant;
-                    // NPCs in matchmaking have no assigned identity. Never substitute another club's player art.
-                    var squad = actor.MemberId >= 0 ? LegacyPlayerCareer.Practice.squad :
-                        view.ladder ? null : view.career?.ActivePracticeOpponent?.opponents;
-                    var art = squad?.FirstOrDefault(m => m.id == actor.MemberId)?.portrait;
-                    var head = string.IsNullOrEmpty(art) ? null : Resources.Load<Sprite>(art);
-                    info.Find("Icon").GetComponent<Image>().sprite = head != null ? head : silhouette;
+                    info.Find("Icon").GetComponent<Image>().sprite = view.MemberHead(actor);
                     info.Find("champion").GetComponent<Image>().sprite = view.stage.Hero(actor.HeroId);
                     foreach (var image in info.GetComponentsInChildren<Image>())
                         image.material = result.IsAlive ? null : gray;
@@ -1345,6 +1364,7 @@ namespace ESportsClub.Club
         {
             private readonly RectTransform panel;
             private readonly Button[] rows = new Button[4];
+            private readonly Button[] portraits = new Button[4];
             private readonly Button previous, next;
             private readonly Text pageLabel;
             private (int Hero, LegacyPlayerCareerDraftRules.DraftSkill[] Skills)[] entries;
@@ -1364,7 +1384,8 @@ namespace ESportsClub.Club
             private readonly string[] summaries = new string[4];
             private List<LegacyCareerChessBoard.TalentPreview> preview;
 
-            internal MemberPool(Transform parent, Font font, Text caption, Text talentCaption, Action<int[], int> inspectHero)
+            internal MemberPool(Transform parent, Font font, Text caption, Text talentCaption, Action<int[], int> inspectHero,
+                Action<int, int> openMemberHeroes)
             {
                 this.talentCaption = talentCaption;
                 this.caption = caption;
@@ -1430,17 +1451,20 @@ namespace ESportsClub.Club
                     colors.highlightedColor = new Color(1f, .86f, .6f);
                     button.colors = colors;
                     inspect.colors = colors;
+                    int HeroIndex() => selected >= 0 ? selected : page * rows.Length + slot;
+                    void Inspect()
+                    {
+                        if (!canInspect || talents != null || !button.isActiveAndEnabled || !button.IsInteractable())
+                            return;
+                        LegacyTitleSettingsView.PlayClick();
+                        inspectHero(entries.Select(item => item.Hero).ToArray(), entries[HeroIndex()].Hero);
+                    }
+                    portraits[i] = PoolPortrait(row, () => openMemberHeroes(actorIndex, entries[HeroIndex()].Hero), Inspect);
                     var shortcut = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
                     shortcut.callback.AddListener(data =>
                     {
-                        if (data is not PointerEventData pointer || pointer.button != PointerEventData.InputButton.Right ||
-                            !canInspect || talents != null || selected >= 0 || !button.isActiveAndEnabled || !button.IsInteractable())
-                            return;
-                        int index = page * rows.Length + slot;
-                        if (index >= entries.Length)
-                            return;
-                        LegacyTitleSettingsView.PlayClick();
-                        inspectHero(entries.Select(item => item.Hero).ToArray(), entries[index].Hero);
+                        if (data is PointerEventData pointer && pointer.button == PointerEventData.InputButton.Right && selected < 0)
+                            Inspect();
                     });
                     (row.GetComponent<EventTrigger>() ?? row.gameObject.AddComponent<EventTrigger>()).triggers.Add(shortcut);
                     button.onClick.AddListener(() =>
@@ -1468,6 +1492,8 @@ namespace ESportsClub.Club
                     Place(row.Find("Bg"), 0, 0, 1, 1);
                     button.targetGraphic.raycastTarget = true;
                     Place(row.Find("HeroIcon"), .02f, .09f, .15f, .91f);
+                    // The source background spans an entire profile row. Constrain it to this portrait.
+                    Place(row.Find("HeroIcon/Bg"), 0, 0, 1, 1);
                     Place(row.Find("HeroIcon/Icon"), .03f, .03f, .97f, .97f);
                     Place(row.Find("Skill"), .17f, 0, 1, 1);
                     Place(row.Find("Skill/Type"), .87f, .18f, .99f, .82f);
@@ -1641,7 +1667,7 @@ namespace ESportsClub.Club
                     return;
                 }
                 pageLabel.text = count == 0 ? Localize("暂无已学技巧", "No learned skills") :
-                    (list ? canInspect ? Localize("左键技巧 · 右键英雄资料", "Click for skills · Right-click for hero info") :
+                    (list ? canInspect ? Localize("头像看英雄池 · 右键看资料", "Portrait for pool · Right-click for details") :
                         Localize("最高星级技巧", "Top skills by star rating") :
                         Localize("已学技巧 · 点击查看英雄", "Learned skills · Click for hero details")) + $"  {page + 1}/{pages}";
                 for (int i = 0; i < rows.Length; i++)
@@ -1652,6 +1678,8 @@ namespace ESportsClub.Club
                     if (index >= count)
                         continue;
                     rows[i].interactable = canInspect;
+                    portraits[i].enabled = canInspect;
+                    portraits[i].targetGraphic.raycastTarget = canInspect;
                     var entry = entries[list ? index : selected];
                     var hero = LegacyPlayerCareer.Training.heroes.First(item => item.id == entry.Hero);
                     var skill = list ? entry.Skills[0] : learned[index];
@@ -1659,6 +1687,7 @@ namespace ESportsClub.Club
                     var attack = Array.Find(rules.attacks, item => item.id == skill.id);
                     var effect = Array.Find(rules.effects, item => item.id == skill.effect);
                     row.Find("HeroIcon/select").gameObject.SetActive(!list);
+                    row.Find("HeroIcon/Bg").GetComponent<Image>().color = LegacyOpeningMobaPickSelector.MasteryColor(skill.level);
                     row.Find("HeroIcon/Icon").GetComponent<Image>().sprite = Resources.Load<Sprite>(hero.portrait);
                     var icon = row.Find("Skill/Type").GetComponent<Image>();
                     icon.sprite = string.IsNullOrEmpty(attack?.icon) ? null : Resources.Load<Sprite>(attack.icon);
@@ -1700,6 +1729,8 @@ namespace ESportsClub.Club
             private readonly Button profile;
             private Combatants champions;
             private LegacyPlayerCareerHeroCatalogView poolDetails;
+            private LegacyPlayerCareerMemberHeroes memberHeroes;
+            private RectTransform memberLayer;
             private LegacyPlayerCareerCoachRosterView.Battle players;
             private bool HasPlayers => view.career != null &&
                 view.frame.Pieces.All(piece => piece.Participant.Combat?.RoleLevel != null);
@@ -1882,7 +1913,7 @@ namespace ESportsClub.Club
                     Select(selectedIndex);
                 });
                 pool = new MemberPool(panel, font, poolToggle.GetComponentInChildren<Text>(true),
-                    talentsToggle.GetComponentInChildren<Text>(true), InspectPoolHero);
+                    talentsToggle.GetComponentInChildren<Text>(true), InspectPoolHero, OpenMemberHeroes);
                 resume = Command("BtnBack", "Resume Player Career Chess", .79f, () => view.TryCloseRoster());
                 foreach (var button in sheet.GetComponentsInChildren<Button>(true))
                     button.navigation = new Navigation { mode = Navigation.Mode.None };
@@ -1904,6 +1935,12 @@ namespace ESportsClub.Club
 
             internal void Fit()
             {
+                if (memberHeroes?.IsOpen == true)
+                {
+                    FitMemberLayer();
+                    memberHeroes.UpdateShortcuts();
+                    return;
+                }
                 if (poolDetails?.IsOpen == true)
                 {
                     poolDetails.Resize();
@@ -1958,8 +1995,36 @@ namespace ESportsClub.Club
                     if (selected != selectedIndex)
                         Select(selected);
                     ShowChampion();
-                }, AimTalent, InspectPoolHero);
+                }, AimTalent, InspectPoolHero, OpenMemberHeroes);
                 players.Show(view.career, view.frame, view.board, index, view.ladder);
+            }
+
+            private void FitMemberLayer() => memberLayer.localScale = Vector3.one *
+                Mathf.Min(overlay.rect.width / 1920f, overlay.rect.height / 1080f);
+
+            private void OpenMemberHeroes(int index, int heroId)
+            {
+                if (!Open || !view.ladder || view.career == null || memberHeroes?.IsOpen == true)
+                    return;
+                if (memberLayer == null)
+                {
+                    memberLayer = Rect("Chess Full Hero Pool", overlay, Vector2.one * .5f, Vector2.one * .5f);
+                    memberLayer.sizeDelta = new Vector2(1920, 1080);
+                    memberLayer.gameObject.AddComponent<Image>().color = new Color(.015f, .035f, .07f, .95f);
+                    memberHeroes = new LegacyPlayerCareerMemberHeroes(memberLayer, hero.font, () =>
+                    {
+                        memberLayer.gameObject.SetActive(false);
+                        EventSystem.current?.SetSelectedGameObject(null);
+                        Fit();
+                    });
+                }
+                EventSystem.current?.SetSelectedGameObject(null);
+                memberLayer.gameObject.SetActive(true);
+                memberLayer.SetAsLastSibling();
+                FitMemberLayer();
+                var actor = view.frame.Pieces[index].Participant;
+                memberHeroes.Show(view.career, heroId, view.MemberHead(actor),
+                    view.career.LadderMemberSkills(actor.MemberId), actor.MemberId == 0, readOnly: true);
             }
 
             // Keep the source list mounted under the modal so its scroll, selected skill and page survive Back.
@@ -1999,8 +2064,16 @@ namespace ESportsClub.Club
                 view.Choose(Selection.Talent);
             }
 
-            internal bool TryCloseProfile() => poolDetails?.TryBack() == true ||
-                players?.Shortcut(KeyCode.Escape) == true || champions?.TryBack() == true;
+            internal bool TryCloseProfile()
+            {
+                if (memberHeroes?.IsOpen == true)
+                {
+                    memberHeroes.Back();
+                    return true;
+                }
+                return poolDetails?.TryBack() == true ||
+                    players?.Shortcut(KeyCode.Escape) == true || champions?.TryBack() == true;
+            }
 
             // UICareerChampionBattleInfo compares the current panel with unmodified growth at this level.
             private void ShowBattle(int index, Transform panel)
@@ -2072,6 +2145,8 @@ namespace ESportsClub.Club
             // Escape is routed once through ExitPracticeMatch for both ladder and match boards.
             internal bool Shortcut(KeyCode key)
             {
+                if (memberHeroes?.IsOpen == true)
+                    return true;
                 if (poolDetails?.IsOpen == true)
                 {
                     poolDetails.Shortcut(key);
@@ -2116,6 +2191,9 @@ namespace ESportsClub.Club
 
             internal void Hide()
             {
+                memberHeroes?.Hide();
+                if (memberLayer != null)
+                    memberLayer.gameObject.SetActive(false);
                 poolDetails?.Hide();
                 players?.Hide();
                 champions?.Hide();

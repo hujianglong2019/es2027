@@ -409,6 +409,28 @@ namespace ESportsClub.Editor
                     .Find("hero_details/Name").GetComponent<Text>().text;
                 var learnedRows = firstHero.parent.Cast<Transform>().Where(row => row.gameObject.activeInHierarchy).ToArray();
                 string learnedHint = ProfileText("Chess Player Skill Hint/ContentDesc/Desc");
+                void OpenFullPool(Transform row)
+                {
+                    var icon = row.Find("HeroIcon/Icon").GetComponent<Button>();
+                    Require(icon.isActiveAndEnabled && icon.targetGraphic.raycastTarget, "The hero portrait must be clickable.");
+                    icon.onClick.Invoke();
+                    var panel = host.GetComponentsInChildren<RectTransform>().Single(item => item.name == "Career Member Hero Pool");
+                    Require(panel.Find("Detail/Hero/Icon").GetComponent<Image>().sprite == icon.GetComponent<Image>().sprite &&
+                        panel.GetComponentsInChildren<RectTransform>().Any(t => t.name.StartsWith("Career Member Skill ")) &&
+                        !Visible("Manage Career Member Skills"), "Open the chosen hero's learned skills without enabling management.");
+                }
+                yield return null;
+                OpenFullPool(firstHero);
+                yield return null;
+                Click("Inspect Career Member Hero");
+                Require(PoolHeroName() == firstHero.Find("HeroIcon/Name").GetComponent<Text>().text,
+                    "The player profile's portrait must link to the correct catalog entry.");
+                InvokeRegionalCup(view, "ExitPracticeMatch");
+                Require(Visible("Career Member Hero Pool") && !Visible("Career Hero Catalog"),
+                    "Escape must return from hero details to the complete pool.");
+                InvokeRegionalCup(view, "ExitPracticeMatch");
+                Require(!Visible("Career Member Hero Pool") && Visible("Chess Player Profile") &&
+                    ProfileText("Chess Player Skill Hint/ContentDesc/Desc") == learnedHint, "Keep the player and skill preview on return.");
                 yield return null;
                 Click(firstHero.name);
                 Require(PoolHeroName() == firstHero.Find("HeroIcon/Name").GetComponent<Text>().text &&
@@ -441,7 +463,7 @@ namespace ESportsClub.Editor
                 string PoolPage() => host.GetComponentsInChildren<Text>().Single(item => item.name == "Chess Pool Page").text;
                 string PoolSkill() => host.GetComponentsInChildren<Button>().Single(item => item.name == "Chess Pool Row 0")
                     .transform.Find("Skill/Name").GetComponent<Text>().text;
-                const string poolHint = "左键技巧 · 右键英雄资料";
+                const string poolHint = "头像看英雄池 · 右键看资料";
                 Require(PoolPage().StartsWith(poolHint) && PoolSkill().Contains("★"),
                     "The resumed fighter must have a localized hero pool with stars.");
                 yield return null;
@@ -449,6 +471,11 @@ namespace ESportsClub.Editor
                     Click("Next Chess Pool");
                 string listPage = PoolPage(), bestSkill = PoolSkill();
                 var poolRow = host.GetComponentsInChildren<Button>().Single(item => item.name == "Chess Pool Row 0");
+                OpenFullPool(poolRow.transform);
+                yield return null;
+                Click("Close Career Member Heroes");
+                Require(!Visible("Career Member Hero Pool") && PoolPage() == listPage && PoolSkill() == bestSkill,
+                    "Returning from the full pool must retain the same combatant, page and skill.");
                 ExecuteEvents.Execute(poolRow.gameObject, new PointerEventData(EventSystem.current)
                     { button = PointerEventData.InputButton.Right }, ExecuteEvents.pointerClickHandler);
                 Require(bestSkill.StartsWith(PoolHeroName() + "   ", StringComparison.Ordinal),

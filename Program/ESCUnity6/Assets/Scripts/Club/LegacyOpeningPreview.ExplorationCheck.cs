@@ -663,8 +663,49 @@ namespace ESportsClub.Club
                 foreach (var step in capture("Battle")) yield return step;
                 require(career.PendingLadderResult is { hero: 1 } && career.Stamina < stamina,
                     "Automatic play must finish a real battle and charge for training.");
+                IEnumerable InspectPool(Transform source, string label)
+                {
+                    var portrait = source.Find("HeroIcon/Icon").GetComponent<Button>();
+                    ClickStandalone(portrait);
+                    var panel = portrait.GetComponentInParent<Canvas>().GetComponentsInChildren<RectTransform>()
+                        .Single(item => item.name == "Career Member Hero Pool");
+                    var fade = panel.GetComponent<CanvasGroup>();
+                    IEnumerable FullyVisible(string suffix)
+                    {
+                        float end = Time.realtimeSinceStartup + 4;
+                        while (fade.alpha < 1f && Time.realtimeSinceStartup < end) yield return null;
+                        require(fade.alpha == 1f, "Finish the hero pool entrance before inspecting the page.");
+                        foreach (var step in capture(label + suffix)) yield return step;
+                    }
+                    foreach (var step in FullyVisible("Pool")) yield return step;
+                    var back = button("Close Career Member Heroes").GetComponentInChildren<Text>();
+                    require(back.text == (LegacyTitleGameSettings.English ? "Back" : "返回") &&
+                        back.cachedTextGenerator.characterCountVisible >= back.text.Length, "Localize the shared career footer.");
+                    var face = panel.Find("Detail/PlayerHead").GetComponent<Image>().sprite;
+                    var expected = Resources.Load<Sprite>(label == "Member" ? "PlayerCareer/Practice/player_0" :
+                        "PlayerCareer/Training/blackRoleHead");
+                    require(face != null && face == expected && panel.Find("Detail/Hero/Icon").GetComponent<Image>().sprite == portrait.GetComponent<Image>().sprite &&
+                        panel.GetComponentsInChildren<RectTransform>().Any(t => t.name.StartsWith("Career Member Skill ")) &&
+                        button("Manage Career Member Skills") == null, "Show the selected hero and learned skills in a read-only pool.");
+                    press("Inspect Career Member Hero");
+                    foreach (var step in capture(label + "Details")) yield return step;
+                    press("Back from Career Hero Catalog");
+                    foreach (var step in FullyVisible("Return")) yield return step;
+                    require(panel.gameObject.activeInHierarchy && panel.Find("Detail/PlayerHead").GetComponent<Image>().sprite == face &&
+                        panel.Find("Detail/Hero/Icon").GetComponent<Image>().sprite == portrait.GetComponent<Image>().sprite,
+                        "Restore the chosen player and hero.");
+                    press("Close Career Member Heroes");
+                    yield return null;
+                    require(!panel.gameObject.activeInHierarchy && source.gameObject.activeInHierarchy,
+                        "Return to the same hero row.");
+                }
                 press("Player Career Chess Result 0");
                 foreach (var step in capture("Member")) yield return step;
+                press("Toggle Chess Hero Pool");
+                foreach (var step in capture("MemberRows")) yield return step;
+                foreach (var step in InspectPool(button("Chess Pool Row 0").transform, "Member")) yield return step;
+                press("Toggle Chess Hero Pool");
+                yield return null;
                 press("Resume Player Career Chess");
                 yield return null;
                 require(rows.All(r => Mathf.Abs(r.anchoredPosition.x) < .01f) && finish.IsInteractable(),
@@ -672,6 +713,16 @@ namespace ESportsClub.Club
                 foreach (var step in capture("BattleBack")) yield return step;
                 press(rows.Last(r => r.parent.name == "TeamRed").name);
                 foreach (var step in capture("Opponent")) yield return step;
+                press("Player Career Chess Full Profile");
+                yield return null;
+                press("Inspect Career Combatant");
+                foreach (var step in capture("OpponentProfile")) yield return step;
+                var first = finish.GetComponentInParent<Canvas>().GetComponentsInChildren<RectTransform>()
+                    .Single(t => t.name == "Chess Player Profile").Find("HeroPanel/Scroll/Viewport/HeroPool")
+                    .Cast<Transform>().First(t => t.gameObject.activeInHierarchy);
+                foreach (var step in InspectPool(first, "Opponent")) yield return step;
+                press("Close Chess Player Profile");
+                yield return null;
                 press("Resume Player Career Chess");
                 yield return null;
                 press("Finish Player Career Chess Encounter");

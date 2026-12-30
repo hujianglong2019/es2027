@@ -707,6 +707,7 @@ namespace ESportsClub.Club
             private readonly Action<int> back, showHero;
             private readonly Action<int, uint> target;
             private readonly Action<int[], int> inspectHero;
+            private readonly Action<int, int> openMemberHeroes;
             private Button selectedHero;
             private Color heroNameColor;
             private LegacyPlayerCareer career;
@@ -720,9 +721,10 @@ namespace ESportsClub.Club
             internal bool Open => sheet.IsOpen;
 
             internal Battle(Transform parent, Font font, Action<int> back, Action<int> showHero, Action<int, uint> target,
-                Action<int[], int> inspectHero)
+                Action<int[], int> inspectHero, Action<int, int> openMemberHeroes)
             {
                 this.inspectHero = inspectHero;
+                this.openMemberHeroes = openMemberHeroes;
                 this.back = back;
                 this.showHero = showHero;
                 this.target = target;
@@ -877,7 +879,7 @@ namespace ESportsClub.Club
                 var pool = career.ChessHeroPool(player.MemberId, ladder);
                 selectedHero = null;
                 Read(sheet.heroPanel, "HeroPoolText").text = pool.Length == 0 ? Localize("暂无英雄", "No heroes") :
-                    ladder ? Localize("英雄池 · 选择英雄查看技巧", "Hero pool · Select a hero to view skills") :
+                    ladder ? PoolHint :
                     Localize("英雄池 · 最高星级技巧", "Hero pool · Top skills by star rating");
                 sheet.FillHeroRows(pool.Select(entry => (entry.Hero, entry.Skills[0])), sheet.heroTemplate.rect.height);
                 for (int i = 0; i < pool.Length; i++)
@@ -890,6 +892,11 @@ namespace ESportsClub.Club
                     button.interactable = ladder;
                     if (!ladder)
                         continue;
+                    LegacyCareerChessView.PoolPortrait(row, () =>
+                    {
+                        sheet.heroScroll.StopMovement();
+                        openMemberHeroes(index, entry.Hero);
+                    }, () => inspectHero(pool.Select(item => item.Hero).ToArray(), entry.Hero));
                     button.onClick.AddListener(() =>
                     {
                         if (!Open || !sheet.heroPanel.gameObject.activeSelf)
@@ -939,12 +946,14 @@ namespace ESportsClub.Club
                 ResetPreview();
             }
 
+            private static string PoolHint => Localize("点头像看英雄池 · 点技巧预览", "Portrait for pool · Skill for preview");
+
             private void ClearHeroSelection()
             {
                 if (selectedHero == null)
                     return;
                 Read(selectedHero.transform, "HeroIcon/Name").color = heroNameColor;
-                Read(sheet.heroPanel, "HeroPoolText").text = Localize("英雄池 · 选择英雄查看技巧", "Hero pool · Select a hero to view skills");
+                Read(sheet.heroPanel, "HeroPoolText").text = PoolHint;
                 selectedHero = null;
             }
 

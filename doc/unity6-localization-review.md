@@ -2371,3 +2371,8 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 
 - 原版英文在 1 天时显示 `1 days`，迁移版沿用单数 `1 day`，其余为 `N days`。在 `EnglishAdviceC31/Concerns` 与 Win64 的 `AdvicePriorityAfterReply` 对照第四张卡，简中仍用“1天”。
 - 首页观望提示按实际倒计时对应的诉求显示加薪、出场或补强。双诉求样本覆盖薪资与出场的卡片、天数和回复，未逐项拍摄悬停文案。详见[首页建议](unity6-club-reference.md)。
+
+## L138　生涯共用底栏的返回按钮（12 月 31 日）
+
+- 英文英雄池的说明已是 View details，Esc 旁仍显示“返回”。共用底栏绑定时写死了中文。现在创建和重新显示时都从当前语言取“返回”或 Back，防止设置切换后沿用旧文案。
+- Review-31-0325 与 Review-31-0330 的 LadderAutoMemberPool 对比可见修正。简英两档检查主角、匿名对手及完整可见字符，PResearch 通过。共用该底栏的其他页面未逐个切换语言复核。见[天梯英雄池](unity6-chess-feedback.md)。

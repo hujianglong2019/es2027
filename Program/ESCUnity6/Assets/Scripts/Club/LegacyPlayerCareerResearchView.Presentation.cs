@@ -193,7 +193,7 @@ namespace ESportsClub.Club
             if (back == null)
                 Set(footer, "Content/BtnBack", false);
             else
-                Bind(footer, "Content/BtnBack", name, "返回", back);
+                Bind(footer, "Content/BtnBack", name, LegacyTitleGameSettings.Localize("返回", "Back"), back);
         }
 
         private void RefreshFooter(Transform panel) => RefreshFooter(panel, career);
@@ -201,6 +201,10 @@ namespace ESportsClub.Club
         internal static void RefreshFooter(Transform panel, LegacyPlayerCareer career)
         {
             var footer = Child(panel, "Research Status Bar/Content");
+            // The same panel can be reopened after switching language in settings.
+            var back = footer.GetComponentInChildren<Button>(true);
+            if (back != null && back.gameObject.activeSelf)
+                back.GetComponentInChildren<Text>(true).text = LegacyTitleGameSettings.Localize("返回", "Back");
             Label(footer, "Money", career.Money.ToString("N0", System.Globalization.CultureInfo.InvariantCulture));
             Label(footer, "Date", LegacyTitleGameSettings.FormatDate(career.Date) + "    " + TimeLabel(career.Date, career.Node.id));
             LegacyPlayerCareerHeroCatalogView.Fit(footer.Find("Date").GetComponent<Text>());

@@ -356,11 +356,14 @@ namespace ESportsClub.Club
             return skills;
         }
         // Ladder NPCs use negative role IDs. Match squad members use the active roster's IDs.
+        internal LegacyPlayerCareerDraftRules.DraftSkill[] LadderMemberSkills(int member) =>
+            member == 0 ? ActiveResearchSkills(current, PlayerRole.id).ToArray() :
+                LegacyPlayerCareerDraftRules.GetRole(-member).skills;
+
         internal (int Hero, LegacyPlayerCareerDraftRules.DraftSkill[] Skills)[] ChessHeroPool(int member, bool ladder)
         {
             int role = member == 0 ? PlayerRole.id : ladder ? -member : PracticeMember(member).role;
-            var learned = ladder ? (member == 0 ? ActiveResearchSkills(current, role).ToArray() : null) :
-                SkillsForMember(member);
+            var learned = ladder ? LadderMemberSkills(member) : SkillsForMember(member);
             return LegacyPlayerCareerDraftRules.Original.champions
                 .Select(hero => (Hero: hero.id, Skills: LegacyPlayerCareerDraftRules.SkillsFor(role, hero.id, learned).ToArray()))
                 .Where(entry => entry.Skills.Length > 0)

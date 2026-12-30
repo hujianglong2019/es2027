@@ -32,7 +32,7 @@ namespace ESportsClub.Club
         private LegacyPlayerCareerHeroCatalogView details;
         private LegacyPlayerCareerResearchView management;
         private LegacyPlayerCareer career;
-        private bool self;
+        private bool self, canManage;
         private int selected, category;
 
         internal LegacyPlayerCareerMemberHeroes(Transform parent, Font font, Action closed)
@@ -134,7 +134,8 @@ namespace ESportsClub.Club
 
         internal bool IsOpen => panel.gameObject.activeInHierarchy || details?.IsOpen == true || management?.IsOpen == true;
 
-        internal void Show(LegacyPlayerCareer state, int hero, Sprite portrait, Skill[] skillsForMember, bool player)
+        internal void Show(LegacyPlayerCareer state, int hero, Sprite portrait, Skill[] skillsForMember, bool player,
+            bool readOnly = false)
         {
             career = state;
             self = player;
@@ -146,7 +147,8 @@ namespace ESportsClub.Club
             TextAt(commonTitle, "Text", Localize("职业通用技巧", "Shared role skills"));
             TextAt(manage.transform, "Text (1)", Localize("技巧管理", "Manage skills"));
             TextAt(inspect.transform, "Text (1)", Localize("查看详情", "View details"));
-            manage.gameObject.SetActive(self && career.CanManageResearchSkills);
+            canManage = self && !readOnly && career.CanManageResearchSkills;
+            manage.gameObject.SetActive(canManage);
             RefreshFooter(panel, career);
             string mastery = Localize("熟练度", "Mastery");
             filter.ClearOptions();
@@ -320,7 +322,7 @@ namespace ESportsClub.Club
 
         private void Manage()
         {
-            if (!self || !career.CanManageResearchSkills || !panel.gameObject.activeInHierarchy)
+            if (!canManage || !career.CanManageResearchSkills || !panel.gameObject.activeInHierarchy)
                 return;
             management ??= new LegacyPlayerCareerResearchView(panel.parent, font, () =>
             {
