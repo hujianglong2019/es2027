@@ -18,3 +18,9 @@
 | Unity 6 隔离 Win64 | 同四组 | Review-30-0731 的 FpsMatch 4 段、212 次指针操作、148 张图。含 Store0–7、Purchased、Transferred、Unassigned、ShopReset、ShopAccepted、ShopIssued 和 ShopReceipt |
 
 简中 720p 原版首次采集缺最后一张 ShopReturn，以上采用同分辨率完整复测。原版对照到关闭采购，转交和实况收据为迁移版可用性扩展。加时换边、多人装备组合、长录像回放及最终同包回归仍需单列。
+
+## 12 月 30 日 22:54 版的原版实机参照
+
+UI23。原版隔离副本以正式经理入口进入 FPS 赛前。选边时开启每回合设置，进入一回合战术、依次选择预设采购与自定义、库存、商店 8 类再切回库存。每组记录实际语言目录、商务按钮语言和图像尺寸。简中、英文各 1280×720 和 1920×1080，每组 25 张，共 100 张。目录为 `NativeUI/Test/{Chinese,English}FpsLabRoundF30{,1080}`。
+
+[原版校验表](unity6-fps-round-source.sha256)共 106 项，基于 `Program/ESCUnity6/Builds/Session-20261226`。含隔离脚本、日志和图片。原版通过按钮回调切换，取样后主动结束测试进程。不同比赛的阵容、经济及装备不同，比较布局、切换和交易行为，不按像素或单一物品比对。此前名为 ChineseFpsLabLiveA 的样本实际显示英文，不用于简中验收。
