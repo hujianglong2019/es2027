@@ -2343,3 +2343,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L131　考察资料中未知的能力（12 月 31 日）
 
 原版零了解度的总评出现 WORD 占位符。自由市场及外队能力改为“未知”或“Unknown”。有估计时继续显示区间，已有确切信息时只显示真实数值。已在两项目简英两档的自由市场与转会资料实测，见[能力对照](unity6-market-player-profile.md)。
+
+## L132　战队要求标题和市场编辑入口（12 月 31 日）
+
+1080p 下市场侧栏“战队要求”或“Team requirements”可能只见折叠箭头。使用和资料页一致的字号适配，增加实际可见字符与绘制顶点检查。编辑沿用“编辑”或“Edit”。简中 720p、英文 1080p 通过，见[市场资料](unity6-market-player-profile.md)。
