@@ -10,6 +10,135 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningPreview
     {
+        private IEnumerator InspectFullBase(Action<string> press, Func<string, Button> button,
+            Func<string, string> snapshot, Action<bool, string> require)
+        {
+            while (button("Enter Career Game") == null) yield return null;
+            yield return null;
+            careerMenu.Hide();
+            var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.MOBA, 2, LegacyOpeningConfig.Finance.Rich);
+            var club = new LegacyOpeningLeague.ClubIdentity("Season Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+            league = new LegacyOpeningLeague(config, club, 17729, 1729);
+            league.SelectLeague(config.LeagueId);
+            league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
+            league.ConfirmTeam();
+            league.ManagerTutorial.SetEnabled(false);
+            var day = league.OpeningDate;
+            var model = league.Construction;
+            var catalog = model.Catalog;
+            var rooms = LegacyOpeningFacilityCatalog.Rooms;
+            const string training = LegacyOpeningFacilityCatalog.TrainingRoom;
+            const string main = LegacyOpeningFacilityCatalog.Home;
+            long start = league.Balance, cost = 0;
+            // Only the construction clock advances. Each project uses the live order, expense and completion rules.
+            void Finish(string room)
+            {
+                var quote = model.GetQuote(room);
+                require(quote.IsAvailable && model.TryOrder(room, day), "Cannot build " + room + " " + quote.Requirement);
+                cost += quote.Terms.Price;
+                day = model.Active.CompletionDay;
+                model.AdvanceThrough(day);
+                require(model.GetLevel(room) == quote.Level && league.Balance == start - cost, "Wrong level or construction debit.");
+            }
+            while (model.GetLevel(main) < catalog.MaxLevel(main))
+            {
+                foreach (var id in catalog.AvailableRooms(model.GetLevel(main)))
+                    if (model.GetLevel(id) == 0) Finish(id);
+                Finish(main);
+            }
+            foreach (var (id, _) in rooms)
+                while (model.GetLevel(id) < catalog.MaxLevel(id) - (id == training ? 1 : 0))
+                    Finish(id);
+
+            home = Instantiate(homePrefab, transform, false);
+            IEnumerable Open()
+            {
+                home.Show(league, day);
+                RefreshFacilityRooms();
+                yield return null;
+                if (button("Close Mailbox") != null) press("Close Mailbox");
+                yield return null;
+                var nav = home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n => n.name == "construction");
+                ClickStandalone(nav.GetComponentInChildren<Button>());
+                yield return null;
+            }
+            IEnumerable Capture(string page)
+            {
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                foreach (var step in WaitForScreen(snapshot("RoomMax" + page))) yield return step;
+            }
+            foreach (var step in Open()) yield return step;
+            press("Room " + training);
+            yield return null;
+            var final = model.GetQuote(training);
+            long oldFee = model.MonthlyFee(training);
+            press("BtnLevelUp");
+            foreach (var step in Capture("Quote")) yield return step;
+            require(league.Balance == start - cost && model.Active == null, "Wait for confirmation before charging.");
+            press("Confirm Construction");
+            yield return null;
+            cost += final.Terms.Price;
+            require(league.Balance == start - cost && model.Active?.Quote.RoomId == training &&
+                model.Active.CompletionDay == day.AddDays(final.Terms.Days), "Check the final upgrade date and debit.");
+            press("Close Facility");
+            day = model.Active.CompletionDay.AddDays(-1);
+            model.AdvanceThrough(day);
+            foreach (var step in Open()) yield return step;
+            foreach (var step in Capture("BaseBuilding")) yield return step;
+            press("Review Room " + training);
+            foreach (var step in Capture("TrainingBuilding")) yield return step;
+            var card = home.transform.Find("Facility Management/Facility Details");
+            var time = card.Find("Facility TrainingRoom/LevelUp/slider/Text").GetComponent<Text>();
+            require(card.Find("Facility TrainingRoom/LevelUp/Level").GetComponent<Text>().text.Contains("5") &&
+                Mathf.Abs(((RectTransform)card.Find("Facility TrainingRoom/CurLevel")).rect.height - 280f) < .01f &&
+                time.isActiveAndEnabled && time.text.Contains(LegacyTitleGameSettings.Localize("1 天", "1 day")) &&
+                time.text.Contains(LegacyTitleGameSettings.FormatDate(day.AddDays(1))) &&
+                model.MonthlyFee(training) == oldFee && button("BtnLevelUp") == null, "Training must still be at level four.");
+            press("Close Facility");
+            day = day.AddDays(1);
+            model.AdvanceThrough(day);
+            foreach (var step in Open()) yield return step;
+            int number = 0;
+            foreach (var (id, _) in rooms)
+            {
+                press("Room " + id);
+                foreach (var step in Capture("Max" + ++number)) yield return step;
+                var page = card.Find("Facility " + id);
+                var preview = page.GetComponentsInChildren<Image>().Single(image => image.name == "HomeImage");
+                var body = preview.transform.parent.parent;
+                require(model.GetLevel(id) == catalog.MaxLevel(id) && preview.sprite != null &&
+                    !body.Find("LevelUp").gameObject.activeInHierarchy && !model.GetQuote(id).IsAvailable,
+                    "No upgrade or missing icon at maximum level: " + id);
+                if (id != main)
+                    require(Mathf.Abs(((RectTransform)body.Find("CurLevel")).rect.height - 763.79f) < .01f &&
+                        body.Find("CurLevel/Level").GetComponent<Text>().text == "5" &&
+                        body.Find("CurLevel/Fee").GetComponent<Text>().text ==
+                        LegacyTitleGameSettings.FormatMoney(model.MonthlyFee(id)), "Show the current level and upkeep for " + id);
+                foreach (var text in page.GetComponentsInChildren<Text>())
+                {
+                    string value = text.text ?? "";
+                    require(!value.Contains("STRINGS.") && (!LegacyTitleGameSettings.English ||
+                        !value.Any(ch => ch >= '\u4e00' && ch <= '\u9fff')), "Wrong language in room " + id);
+                    if (text.name is "Func" or "HomeDesc" or "Level" or "Fee" or "Name")
+                        require(text.cachedTextGenerator.characterCountVisible >= value.Replace("\n", "").Length,
+                            "Clipped room field " + id + "/" + text.name);
+                }
+            }
+            press("Room Home");
+            yield return null;
+            var last = button("Review Room PeripheralProducts");
+            ScrollTo((RectTransform)last.transform);
+            foreach (var step in Capture("ListEnd")) yield return step;
+            ClickStandalone(last);
+            yield return null;
+            require(card.Find("Facility PeripheralProducts").gameObject.activeInHierarchy &&
+                !model.CanBuildNow && model.Active == null && model.MonthlyFee(training) > oldFee &&
+                league.Balance == start - cost, "All rooms complete, no new charges.");
+            press("Close Facility");
+            Debug.Log($"Full base checked: {model.Capture().Length} projects, cost {cost}, balance {league.Balance}.");
+        }
+
         private IEnumerator InspectHealth(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {

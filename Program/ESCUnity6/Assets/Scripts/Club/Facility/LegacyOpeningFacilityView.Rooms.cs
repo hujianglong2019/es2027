@@ -150,7 +150,9 @@ namespace ESportsClub.Club
             else
             {
                 var info = (RectTransform)page.Find("CurLevel");
+                // UIFacilityInfoBase expands the current room to fill the former upgrade area at max level.
                 info.anchoredPosition = new Vector2(246.2f, full ? 1 : 250);
+                info.sizeDelta = new Vector2(556, full ? 763.79f : 280);
                 Copy(info, "Text").text = Localize("信息", "Information");
                 Copy(info, "LevelText").text = Localize("等级", "Level");
                 Copy(info, "Level").text = level == 0 ? Localize("未建造", "Not built") : level.ToString();
@@ -173,9 +175,13 @@ namespace ESportsClub.Club
             if (full)
                 return;
 
-            Copy(next, "Level").text = building ? Localize("施工中", "Under construction") :
-                level == 0 ? Localize("建造 1 级", "Build level 1") :
-                Localize($"升到等级 {quote.Level}", $"Upgrade to level {quote.Level}");
+            Copy(next, "Level").text = (building, level) switch
+            {
+                (true, 0) => Localize("正在建造 1 级", "Building level 1"),
+                (true, _) => Localize($"正在升至 {quote.Level} 级", $"Upgrading to level {quote.Level}"),
+                (false, 0) => Localize("建造 1 级", "Build level 1"),
+                _ => Localize($"升到等级 {quote.Level}", $"Upgrade to level {quote.Level}")
+            };
             Copy(next, "Time").text = Duration(quote.Terms.Days);
             Copy(next, "Cost").text = Currency(quote.Terms.Price);
             var reason = Copy(next, "DisableText");

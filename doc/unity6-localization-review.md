@@ -2376,3 +2376,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 
 - 英文英雄池的说明已是 View details，Esc 旁仍显示“返回”。共用底栏绑定时写死了中文。现在创建和重新显示时都从当前语言取“返回”或 Back，防止设置切换后沿用旧文案。
 - Review-31-0325 与 Review-31-0330 的 LadderAutoMemberPool 对比可见修正。简英两档检查主角、匿名对手及完整可见字符，PResearch 通过。共用该底栏的其他页面未逐个切换语言复核。见[天梯英雄池](unity6-chess-feedback.md)。
+
+## L139　康复条件和建设目标（12 月 31 日）
+
+原版英文满级康复中心写 below 3，实际 `EMTeam` 中低耐力额外恢复条件是 `member.enduranceCurrent <= 3`。新版训练结算同样包含 3。保留“耐力不高于 3”和 At 3 stamina or below。施工标题此前只有“施工中”，现在区分首次建造和升级，并写出目标等级。两种语言、两档分辨率的训练室与康复中心见[满级对照](unity6-facility-rooms.md)。
