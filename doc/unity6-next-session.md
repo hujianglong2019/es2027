@@ -1,5 +1,7 @@
 # ES2027 Unity 6 后续验收交接
 2026-12-30 更新　[阶段预览包与同源 Win64 实点记录](unity6-dec30-preview.md) · [验收清单](unity6-offline-checklist.md)。
+- 23:53 [市场行内考察](unity6-world-market.md)已过 16 段。[经理暂停](unity6-manager-save-card.md)已过 8 段。[赛场和酒吧、导师](unity6-city-activities.md)已过 48 + 8 段。UI59 转已验，界面累计 42/75。当前代码已合入突破建议返回、MOBA 两列指令与满容量替换、双诉求，见 `a01d3e6`，这些变化晚于 22:54 包。
+
 - 22:54 [普通包及 ZIP](unity6-dec30-preview.md)对应 `0a8d1ce`。经理、故事与 LG 线 15 段及两时段外出 8 段已过，普通目录操作、听音和整版验收未完成。
 
 - 15:42 [15:29 阶段包](unity6-dec30-preview.md) `1b146b6` 已含早期导入档重存和邀约修复，主线和外出 23 段、邀约另 12 段通过。晚间卧室和教练仍在其后。
