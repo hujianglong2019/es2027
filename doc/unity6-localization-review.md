@@ -2315,3 +2315,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L126　生涯邀约手机与到场地点（12 月 30 日）
 
 原版切到英文后部分通知、聊天和应答仍显示中文。沿用现有译文，核对 Luo Han、Lu Ming、IceSword 等联系人，英文应答显示 Accept 和 Decline。去向按人物的有效地点校正，避免答应罗涵后在训练室找不到人。两档分辨率逐组检查头像与消息，覆盖五条长消息。见[实屏对照](unity6-career-invitations.md)。
+
+## L127　经理存档变化及读写错误（12 月 30 日）
+
+英文界面原有“无法读取该存档。”和“自动存档写入失败。”等固定中文，现按当前语言显示 “Could not read this save.” 和 “Could not update the autosave.”。外部变更时旧列表仍保留选中项，现清空选择并在原预览区显示“存档已更改或移除。列表已刷新，请重新选择。”及 “The save changed or was removed. The list has been refreshed. Select a save again.”。经理双项目、双语言、两种分辨率的时间戳变更路径见[实屏](unity6-manager-save-card.md)。其他文件系统异常仅核过代码和构建。
