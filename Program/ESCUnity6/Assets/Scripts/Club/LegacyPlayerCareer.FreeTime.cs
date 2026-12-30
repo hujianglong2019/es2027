@@ -135,13 +135,30 @@ namespace ESportsClub.Club
                 foreach (var menu in FreeTime.meals)
                 {
                     string receipt = menu.ReceiptId;
+                    // The last two lines are spoken back in the restaurant after the meal.
+                    int leaving = menu.story.Length - 2;
+                    yield return new StoryNode
+                    {
+                        id = receipt + ":paid", action = "MealPayment", next = new[] { receipt + ":0" }
+                    };
                     for (int i = 0; i < menu.story.Length; i++)
                         yield return new StoryNode
                         {
                             id = receipt + ":" + i,
                             text = menu.story[i],
-                            next = new[] { i + 1 < menu.story.Length ? receipt + ":" + (i + 1) : receipt }
+                            action = i < leaving ? "MealDining" : "MealLeaving",
+                            next = new[] { i + 1 == leaving ? receipt + ":stamina" :
+                                i + 1 < menu.story.Length ? receipt + ":" + (i + 1) : "calendar:evening:transition" }
                         };
+                    yield return new StoryNode
+                    {
+                        id = receipt + ":stamina", action = "MealRecovery", next = new[] { receipt + ":benefit" }
+                    };
+                    yield return new StoryNode
+                    {
+                        id = receipt + ":benefit", action = "MealBenefit", next = new[] { receipt + ":" + leaving }
+                    };
+                    // Older slots may already be at the combined receipt. Never send them back through dinner.
                     string effect = menu.kind switch
                     {
                         MealKind.HotPot => $"并降低最多 {HotPotStressRelief} 点压力",
@@ -160,13 +177,17 @@ namespace ESportsClub.Club
 
         internal bool TryDine(MealKind kind)
         {
-            if (!IsNoonFreeTime || Money < MealPrice || kind is < MealKind.HotPot or > MealKind.Noodles)
+            if (!IsNoonFreeTime || InNpcDialogue || Money < MealPrice || kind is < MealKind.HotPot or > MealKind.Noodles)
                 return false;
             var next = current;
             RecordNoonRest(ref next, kind);
-            Commit(next, MealReceipt(kind) + ":0");
+            Commit(next, MealReceipt(kind) + ":paid");
             return true;
         }
+
+        // The order is already in the journal. Reconstruct only the change visible on each receipt.
+        internal int MealStaminaGain => Stamina + LadderSpentStamina -
+            MorningStamina(current, CareerDayOffset, ActiveTraining.charged ? ActiveCareerTrainingPlan.stamina : 0);
 
         private static string MealReceipt(MealKind kind) => kind == MealKind.HotPot
             ? "calendar:noon:hotpot:receipt" : $"calendar:noon:meal:{(int)kind}";
@@ -188,9 +209,13 @@ namespace ESportsClub.Club
                 return MealKind.None;
             return Array.Find(rests, rest => rest.day == day).kind;
         }
+
+        private static int MorningStamina(Checkpoint save, int day, int trainingCost) =>
+            day > 0 && day == ImportDay(save) ? save.imported.stamina : Original.startingStamina - trainingCost;
+
         private static int StaminaAfterMorning(Checkpoint save, int day, int trainingCost)
         {
-            int initial = day > 0 && day == ImportDay(save) ? save.imported.stamina : Original.startingStamina - trainingCost;
+            int initial = MorningStamina(save, day, trainingCost);
             return Math.Min(Original.startingStamina, initial + (MealOn(save, day) == MealKind.None ? 0 : MealRecovery));
         }
     }

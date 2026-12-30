@@ -140,8 +140,9 @@ namespace ESportsClub.Club
             {
                 if (Node.id == "noon3:rest-stress")
                     return Mathf.Min(OpeningPracticeResult.playerStress, BedroomStressRelief);
+                bool hotPot = ActiveMeal?.kind == MealKind.HotPot;
                 var rests = InEveningDorm ? current.calendar.eveningRests : current.calendar.noonRests;
-                if (RoomNode.id != "calendar:noon:rest-stress" || rests is not { Length: > 0 })
+                if ((!hotPot && RoomNode.id != "calendar:noon:rest-stress") || rests is not { Length: > 0 })
                     return 0f;
                 // Reconstruct the pre-rest value even when loading directly into the result.
                 var before = current;
@@ -150,7 +151,8 @@ namespace ESportsClub.Club
                     before.calendar.eveningRests = prior;
                 else
                     before.calendar.noonRests = prior;
-                return Mathf.Clamp(ThirdEveningBaseStress(before) + LadderAccumulatedStress - Stress, 0f, rests[^1].Relief);
+                float limit = hotPot ? HotPotStressRelief : rests[^1].Relief;
+                return Mathf.Clamp(ThirdEveningBaseStress(before) + LadderAccumulatedStress - Stress, 0f, limit);
             }
         }
 
@@ -185,14 +187,16 @@ namespace ESportsClub.Club
                     QualifierDayOffset);
             var opening = IsFollowUpMatchNode(save.node) ? save.eveningPractice.openingResult : save.practiceResult;
             if (ImportDay(save) > 0)
-                return ApplyPostMatchStoryStress(save, ImportedPlayer(save, 0).stress, ImportDay(save));
+                return ApplyPostMatchStoryStress(save, ImportedPlayer(save, 0).stress, ImportDay(save), save.imported.startAtNoon);
             return ApplyPostMatchStoryStress(save, Mathf.Max(0f, opening.playerStress - BedroomStressRelief), 0);
         }
 
-        private static float ApplyPostMatchStoryStress(Checkpoint save, float stress, int matchDay)
+        private static float ApplyPostMatchStoryStress(Checkpoint save, float stress, int matchDay, bool importedAtNoon = false)
         {
             // A night's team meal follows any friendly on the same date; midday relief precedes it.
-            var noon = (save.calendar.noonRests ?? Array.Empty<NoonRest>()).Where(rest => rest.day > matchDay)
+            // A noon import, unlike the result of a friendly, still precedes today's lunch.
+            int firstNoon = importedAtNoon ? matchDay : matchDay + 1;
+            var noon = (save.calendar.noonRests ?? Array.Empty<NoonRest>()).Where(rest => rest.day >= firstNoon)
                 .Select(rest => (rest.day, Phase: 1, Ladder: rest.priorLadderGames, Relief: rest.kind switch
                 {
                     MealKind.HotPot => HotPotStressRelief,

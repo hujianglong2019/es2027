@@ -176,6 +176,24 @@ namespace ESportsClub.Club
                     {
                         foreach (var step in InspectFood(career, path, Reopen, press, button, capture, require))
                             yield return step;
+                        string soldOut = File.ReadAllText(path);
+                        while (playerCareer.EnteringScene) yield return null;
+                        press(enter);
+                        yield return null;
+                        for (int i = 0; i < 5; i++)
+                        {
+                            press(next);
+                            yield return null;
+                        }
+                        foreach (var step in capture("SoldOut")) yield return step;
+                        require(button("Open Career Restaurant Shop")?.GetComponentInChildren<Text>().text ==
+                            LegacyTitleGameSettings.Localize("特殊盒饭", "Special lunch boxes"),
+                            "Keep the Friday special in the dialogue after the last box is sold.");
+                        press("Open Career Restaurant Shop");
+                        yield return null;
+                        require(button("Close Career Goods") == null && button(enter) != null &&
+                            career.IsNoonFreeTime && File.ReadAllText(path) == soldOut,
+                            "An empty shop should return to the restaurant without another transaction.");
                         yield break;
                     }
                     press("Close Career Goods");
@@ -201,6 +219,14 @@ namespace ESportsClub.Club
                 }
             }
 
+            Transform bookReward = null;
+            if (books)
+            {
+                bookReward = GetComponentsInChildren<Transform>().Single(t => t.name == "Career City Reward");
+                require(bookReward.Find("Value").gameObject.activeInHierarchy &&
+                    bookReward.Find("Value/Value").GetComponent<Text>().text == "-50G",
+                    "Show the book club admission fee on the original cash panel.");
+            }
             foreach (var step in capture("Paid")) yield return step;
             require(Reopen().Money == funds - 50, "Reopen after a single payment.");
             if (books)
@@ -253,14 +279,17 @@ namespace ESportsClub.Club
                 press(first);
                 yield return null;
                 press(next);
+                require(Reopen().OutingTrait(1) == knowledge + 10 && bookReward.Find("Ability").gameObject.activeInHierarchy &&
+                    GetComponentsInChildren<Text>().Any(t => t.name == "Free Time Dialogue" &&
+                        t.text.Contains(LegacyTitleGameSettings.Localize("提升 10", "increased by 10"))),
+                    "The book club must display and grant its trait reward once.");
                 foreach (var step in capture("Reward")) yield return step;
-                require(Reopen().OutingTrait(1) == knowledge + 10, "The book club must grant its trait reward once.");
             }
             else
                 require(Reopen().ActiveMeal?.kind == LegacyPlayerCareer.MealKind.Noodles, "Restore the noodle scene.");
             for (int i = 0; i < 8 && (career.InOuting || career.ActiveMeal != null); i++)
             {
-                if (career.Node.id == career.ActiveMeal?.ReceiptId)
+                if (career.Node.action == "MealBenefit" || career.Node.id == career.ActiveMeal?.ReceiptId)
                     foreach (var step in capture("Receipt")) yield return step;
                 press(next);
                 yield return null;

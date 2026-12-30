@@ -518,8 +518,7 @@ namespace ESportsClub.Editor
                 Require(Read<int>(career, "Money") == beforeMoney - 50 && Read<int>(career, "Stamina") == Math.Min(90, beforeStamina + 40) &&
                     Mathf.Approximately(Read<float>(career, "Stress"), Mathf.Max(0, beforeStress - 30)),
                     "The original hot pot purchase, recovery and time slot must survive immediate reload.");
-                for (int line = 0; line < 6; line++)
-                    Require(Pass("Advance", 0), "The original meal and its receipt must advance.");
+                FinishMeal();
                 Require(Pass("TryContinueCareerCalendarTransition") && Read<bool>(career, "CanVisitFreeTime") &&
                     !Read<bool>(career, "IsNoonFreeTime") && !Pass("TryDine", hotPot),
                     "The meal must reach evening free time without reopening noon dining.");
@@ -564,8 +563,7 @@ namespace ESportsClub.Editor
                     career = Reload();
                     Require(Pass("TryDine", Enum.Parse(mealKind, kind)), "The original meal branch should make its actual purchase.");
                     career = Reload();
-                    for (int line = 0; line < 5; line++)
-                        Require(Pass("Advance", 0), "Each meal script should deliver its saved ending and receipt.");
+                    FinishMeal();
                     Require(Pass("TryContinueCareerCalendarTransition"), "The meal should open the next time slot.");
                     Require(Read<int>(career, "Money") == beforeMoney - 50 && Read<int>(career, "Stamina") == 90,
                         "Each original meal should have one charge and restore action points.");
@@ -1970,6 +1968,27 @@ namespace ESportsClub.Editor
                     Require(Read<IEnumerable>(career, "CareerSocialHistory").Cast<object>().Count() == 1,
                         "Continuing from the loaded interview day must not post duplicates.");
                     Debug.Log("Original career social history passed: interview rank upgrade, reload, displayed title, and no duplicate on advance.");
+                }
+
+                void FinishMeal()
+                {
+                    int money = Read<int>(career, "Money"), stamina = Read<int>(career, "Stamina");
+                    float stress = Read<float>(career, "Stress");
+                    void Step(string action)
+                    {
+                        Require(CurrentAction() == action && Pass("Advance", 0), "Unexpected meal step " + action);
+                        career = Reload();
+                        Require(Read<int>(career, "Money") == money && Read<int>(career, "Stamina") == stamina &&
+                            Mathf.Approximately(Read<float>(career, "Stress"), stress), "Reopening a meal must not repeat its effects.");
+                    }
+                    var lines = Read<string[]>(Read<object>(career, "ActiveMeal"), "story");
+                    Step("MealPayment");
+                    for (int i = 0; i < lines.Length - 2; i++)
+                        Step("MealDining");
+                    Step("MealRecovery");
+                    Step("MealBenefit");
+                    Step("MealLeaving");
+                    Step("MealLeaving");
                 }
 
                 object Reload()

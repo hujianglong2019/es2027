@@ -60,6 +60,8 @@ namespace ESportsClub.Club
             group.gameObject.SetActive(true);
             Tick(0f);
             string name = $"<color=#FFCC00>{state.StatusTrait(trait).Name}</color>";
+            if (gain < 0)
+                return LegacyTitleGameSettings.Localize($"社会属性【{name}】下降 {-gain} 点。", $"{name} decreased by {-gain}.");
             return gain == 0
                 ? LegacyTitleGameSettings.Localize($"{name}已达上限。", $"{name} is at its maximum.")
                 : LegacyTitleGameSettings.Localize($"社会属性【{name}】提升 {gain} 点。", $"{name} increased by {gain}.");
