@@ -211,14 +211,14 @@ namespace ESportsClub.Club
             }
             RestoreCard();
 
-            var description = Caption("Effect", new Vector2(0, -232), new Vector2(632, 64));
+            var description = Caption("Effect", new Vector2(0, -222), new Vector2(632, 48));
             description.text = Localize("悬停头像查看选手与交锋前的对位效果，点击固定或取消固定。选择指令查看效果。",
                 "Hover over a portrait for stats and matchups. Click to pin or unpin. Select an order to preview its effect.");
             var confirm = UnityEngine.Object.Instantiate(gameResult, panel, false);
             confirm.name = "Confirm";
             var submit = (RectTransform)confirm.transform;
             submit.anchorMin = submit.anchorMax = Vector2.one * .5f;
-            submit.anchoredPosition = new Vector2(0, -375);
+            submit.anchoredPosition = new Vector2(0, -392);
             confirm.gameObject.SetActive(true);
             confirm.interactable = false;
             SetCaption(confirm, Localize("执行指令", "Issue order"));
@@ -261,7 +261,9 @@ namespace ESportsClub.Club
             tipBody.resizeTextMaxSize = 18;
             tipBody.alignment = TextAnchor.MiddleLeft;
             float chance = Mathf.Clamp01(battle.Escape.Total);
-            float width = 629f / battle.Options.Count;
+            // UIMobaSimBattle.ShowOptions fills the original 629-wide Options grid
+            // in row order. A two-order encounter still uses the top row.
+            const float columnWidth = 629f / 2;
             Text chosen = null;
             for (int i = 0; i < battle.Options.Count; i++)
             {
@@ -270,8 +272,8 @@ namespace ESportsClub.Club
                 var rect = (RectTransform)row.Find(option.Kind.ToString());
                 rect.gameObject.SetActive(true);
                 rect.anchorMin = rect.anchorMax = Vector2.one * .5f;
-                rect.sizeDelta = new Vector2(width - 8, 54);
-                rect.anchoredPosition = new Vector2(width * (i + .5f) - 314.5f, 0);
+                rect.sizeDelta = new Vector2(columnWidth - 120, 36);
+                rect.anchoredPosition = new Vector2((i % 2 - .5f) * columnWidth, 28 - i / 2 * 56);
                 var label = rect.Find("Text").GetComponent<Text>();
                 label.text = BattleName(option.Kind);
                 var button = rect.GetComponent<Button>();
@@ -296,17 +298,21 @@ namespace ESportsClub.Club
                     icon.name = "i";
                     icon.raycastTarget = false;
                     icon.rectTransform.anchorMin = icon.rectTransform.anchorMax = new Vector2(1, .5f);
-                    icon.rectTransform.anchoredPosition = new Vector2(-17, 0);
-                    label.rectTransform.offsetMax = new Vector2(-30, 0);
+                    bool hasCounter = option.Kind is Option.Escape or Option.FightAndEscape;
+                    icon.rectTransform.anchoredPosition = new Vector2(hasCounter ? 54 : 18, 0);
+                    icon.rectTransform.sizeDelta = new Vector2(20, 20);
                     SetSingleLine(label, label.text);
-                    if (option.Kind is Option.Escape or Option.FightAndEscape)
+                    if (hasCounter)
                     {
                         var counter = UnityEngine.Object.Instantiate(label, rect, false);
                         counter.name = option.Kind == Option.Escape ? "EscapeChance" : "Counter";
-                        counter.rectTransform.anchorMax = new Vector2(1, .45f);
-                        label.rectTransform.anchorMin = new Vector2(0, .45f);
+                        counter.rectTransform.anchorMin = counter.rectTransform.anchorMax = new Vector2(1, .5f);
+                        counter.rectTransform.pivot = new Vector2(0, .5f);
+                        counter.rectTransform.anchoredPosition = new Vector2(2, 0);
+                        counter.rectTransform.sizeDelta = new Vector2(42, 36);
+                        counter.raycastTarget = false;
                         counter.text = option.Kind == Option.Escape ? chance.ToString("0%") :
-                            Localize($"{battle.RetreatRounds} 回合", battle.RetreatRounds == 1 ? "1 round" : $"{battle.RetreatRounds} rounds");
+                            Localize($"{battle.RetreatRounds}回", $"{battle.RetreatRounds}R");
                     }
                     BattleCard.Bind(rect, () =>
                     {
@@ -314,7 +320,7 @@ namespace ESportsClub.Club
                         effects.gameObject.SetActive(false);
                         tipTitle.text = label.text;
                         tipBody.text = option.Kind == Option.Escape ? EscapeDetail(battle) : effect;
-                        tip.anchoredPosition = new Vector2(rect.anchoredPosition.x > 0 ? 506 : -506, -340);
+                        tip.anchoredPosition = new Vector2(rect.anchoredPosition.x > 0 ? 506 : -506, -310);
                         tip.gameObject.SetActive(true);
                     }, () =>
                     {

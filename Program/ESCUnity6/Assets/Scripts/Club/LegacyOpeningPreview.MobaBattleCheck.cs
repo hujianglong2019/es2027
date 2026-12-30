@@ -158,6 +158,13 @@ namespace ESportsClub.Club
             require(escape != null, "Expected a team fight offering retreat.");
             var prompt = escape.GetComponentsInParent<RectTransform>().Single(t => t.name == "BeginPanel");
             var chance = escape.transform.Find("EscapeChance").GetComponent<Text>();
+            Vector2 Position(string name) => ((RectTransform)prompt.Find("Options/OptionItem/" + name)).anchoredPosition;
+            var attack = Position("FullOutput");
+            var retreat = Position("Escape");
+            require(attack.x < 0 && attack.y > 0 && retreat.x > 0 && retreat.y < 0 &&
+                Position("Fight") == new Vector2(retreat.x, attack.y) &&
+                Position("CounterAttack") == new Vector2(attack.x, retreat.y),
+                "A four-order encounter should keep the two original columns and row order.");
             var tip = prompt.Find("OptionDetail");
             var rival = prompt.Find("Champions/Op/Champion/HeroIcon").GetComponent<Button>();
             ClickStandalone(rival);
