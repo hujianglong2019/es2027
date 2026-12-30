@@ -1,4 +1,15 @@
 # 12 月 30 日 Win64 阶段试玩
+## 09:03 版
+
+[直接启动](../Program/ESCUnity6/Builds/Preview-20261230-0903/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261230-0903/ESportsClub-Preview-20261230-0903-Win64.zip) · [607 项证据](unity6-dec30-0903.sha256)。链接指向构建机。普通包使用常规产品目录，建议保留旧档副本，用新档体验。
+
+- 代码 `aaeffbc`，输入 `83e02d89406f1242`。含[宿舍素质和手动存档](unity6-dorm-pc.md)、[加载和章节简介](unity6-profile-load.md)、采访保留问题、压力字幕、决赛舞台、败退黑幕和回到赛前。后续的英文长日期和财务改动尚未包含。
+- 普通 ZIP 共 149,280,874 字节，SHA-256 为 `5ddefaa341287be0803deba50acaa8322c9fe325f12648e28e2f52ebfc7360db`。已在新目录解压，149 份文件逐份校验。校验表相对 `Program/ESCUnity6/Builds`。
+- Release、Visual、Teams、Main 四份源码输入清单相同。普通包不含测试入口，隔离 Win64 有专用产品名和测试入口。Main 编辑器复验采访、工资、天梯领奖与研发、宿舍、6 月 20 日直播到 24 日 LG 首发。
+- `Session-20261226/Review-30-0903/Standalone` 内 43 段，1,330 次指针操作、392 张图。含 B6 和 F2 核心流程 15 段、宿舍及故事档 16 段、采访和 LG 胜负 12 段。另一个独立目录 `Review-30-0903s` 内经理与章节 13 段，190 次、120 张。
+- 期间财务快测误用了 Visual 测试产品目录，月账样本的维护费日期晚于存档，未能载入。时间重叠的简中 720p 败退和英文 720p 采访已在新产品目录 `Review-30-0903r` 单独重跑通过，78 次、25 张，作为对应两段的复核，未重复计入 56 段和 512 张。财务快测失败不算 09:03 包的通过证据。
+- 这版尚缺普通产品下实际听音、其余入口对照、更广的历史档和同版本完整回归，未打试玩标签。
+
 ## 07:52 版
 
 [直接启动](../Program/ESCUnity6/Builds/Preview-20261230-0752/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261230-0752/ESportsClub-Preview-20261230-0752-Win64.zip) · [验收证据](unity6-dec30-0752.sha256)
