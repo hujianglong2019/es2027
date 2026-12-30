@@ -256,6 +256,7 @@ namespace ESportsClub.Club
                         var currentSlot = cards.Single(row => row.transform.Find("Panel/Mod").gameObject.activeInHierarchy &&
                             row.transform.Find("Panel/Mod").GetComponent<Text>().text == (english ? "Current save" : "当前存档"));
                         var destination = cards.Single(row => row.transform.Find("select").gameObject.activeInHierarchy);
+                        int requestedSlot = int.Parse(destination.transform.Find("Number/Text").GetComponent<Text>().text);
                         require(!currentSlot.IsInteractable() && currentSlot != destination && destination.IsInteractable() &&
                             destination.transform.Find("No").gameObject.activeInHierarchy && File.ReadAllText(active) == contents,
                             "Protect the marked current save and select an empty destination.");
@@ -268,9 +269,13 @@ namespace ESportsClub.Club
                         press("Write Player Career Computer Save");
                         foreach (var step in Capture("Saved")) yield return step;
                         var files = Directory.GetFiles(root, "legacy-player-career.*.json");
+                        var expectedCopy = JsonUtility.FromJson<LegacyPlayerCareer.Checkpoint>(contents);
+                        require(requestedSlot > 0 && expectedCopy.manualSlot != requestedSlot, "Select a new manual slot.");
+                        expectedCopy.manualSlot = requestedSlot;
+                        string copyContents = JsonUtility.ToJson(expectedCopy);
                         require(files.Length == count + 2 && File.ReadAllText(active) == contents &&
-                            files.Any(path => path != active && File.ReadAllText(path) == contents),
-                            "Keep a separate first-night copy and the same autosave.");
+                            files.Any(path => path != active && File.ReadAllText(path) == copyContents),
+                            "Only the selected slot number may differ from the unchanged first-night autosave.");
                         press(next);
                         yield return null;
                         press(bed);
@@ -292,7 +297,7 @@ namespace ESportsClub.Club
                         press(next);
                         foreach (var step in Capture("Morning")) yield return step;
                         require(state.Node.id == "base:2" && state.Date == new DateTime(2017, 4, 9) && state.Stress == 0 &&
-                            File.ReadAllText(active) != contents && files.Any(path => path != active && File.ReadAllText(path) == contents),
+                            File.ReadAllText(active) != contents && files.Any(path => path != active && File.ReadAllText(path) == copyContents),
                             "Rest once, stay above the stress floor and autosave only the active slot.");
                         PressStoryLine(press, advance);
                         foreach (var step in Capture("Map")) yield return step;
