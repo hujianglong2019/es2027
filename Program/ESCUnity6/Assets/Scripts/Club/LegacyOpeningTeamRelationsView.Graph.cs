@@ -57,7 +57,7 @@ namespace ESportsClub.Club
             // The source prefab starts at half scale. ShowGraph fits the actual
             // roster to the viewport, so applying that initial zoom a second time
             // would shrink labels and move the center into the top-left quadrant.
-            content.localScale = Vector3.one;
+            graph.viewport.gameObject.AddComponent<LegacyOpeningRelationZoom>().Bind(graph);
             var players = content.Find("Players");
             var edges = content.Find("Arrows");
             var texts = content.Find("RelationTexts");
@@ -164,9 +164,9 @@ namespace ESportsClub.Club
                 arrows[i].gameObject.SetActive(false);
                 marks[i].gameObject.SetActive(false);
             }
-            // Keep labels legible for large squads. The original two-axis viewport remains pannable.
-            Vector2 span = max - min + new Vector2(260, 290);
-            float scale = Mathf.Clamp(Mathf.Min(715 / span.x, (height - 18) / span.y), .56f, .85f);
+            // Reserve room for the outer portraits and their labels before applying the wheel zoom.
+            Vector2 span = max - min + new Vector2(260, 310);
+            float scale = Mathf.Clamp(Mathf.Min(715 / span.x, (height - 18) / span.y), .4f, .85f);
             Vector2 bounds = Vector2.Max(new Vector2(715, height - 18), span * scale);
             graph.content.sizeDelta = bounds;
             Vector2 origin = new Vector2(bounds.x, -bounds.y) / 2 - (min + max) * (.5f * scale);
@@ -180,11 +180,12 @@ namespace ESportsClub.Club
                     continue;
                 arrows[others].localScale = Vector3.one * scale;
                 arrows[others].anchoredPosition = origin + offset / 2;
-                marks[others].localScale = Vector3.one * Mathf.Max(.72f, scale);
+                marks[others].localScale = Vector3.one * Mathf.Clamp(.72f, scale, scale * 1.3f);
                 marks[others].anchoredPosition = origin + offset - Vector2.up * (103 * scale);
                 others++;
             }
             graph.StopMovement();
+            graph.content.localScale = Vector3.one;
             graph.content.anchoredPosition = new Vector2(Mathf.Clamp(357 - origin.x, Mathf.Min(0, 715 - bounds.x), 0),
                 Mathf.Clamp(-origin.y - (height - 18) / 2, 0, Mathf.Max(0, bounds.y - height + 18)));
         }

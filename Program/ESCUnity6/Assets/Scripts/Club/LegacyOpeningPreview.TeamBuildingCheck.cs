@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using ESportsClub.Simulation;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace ESportsClub.Club
@@ -230,6 +231,8 @@ namespace ESportsClub.Club
                 "Settle every pair once, without charging for a second visit to the completion day.");
             Debug.Log($"Standalone team plan persisted: {phase} activity {running.Activity.Id}, members {running.MemberIds.Count}.");
 
+            foreach (var step in InspectFullRelations(identity, game, press, button, Capture, require))
+                yield return step;
             if (game == LegacyOpeningConfig.Game.MOBA)
                 foreach (var step in InspectTwoTeamConcerns(identity, press, button, Pick, Capture, require))
                     yield return step;
@@ -286,6 +289,86 @@ namespace ESportsClub.Club
 
         private static LegacyOpeningLeague ReloadTeam(LegacyOpeningLeague source, DateTime date) =>
             JsonUtility.FromJson<LegacyOpeningSave.Checkpoint>(JsonUtility.ToJson(source.CaptureCheckpoint(date))).Restore().League;
+
+        private IEnumerable InspectFullRelations(LegacyOpeningLeague.ClubIdentity identity, LegacyOpeningConfig.Game game,
+            Action<string> press, Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var config = LegacyOpeningConfig.Load("CHN", game, 2, LegacyOpeningConfig.Finance.Rich);
+            var state = new LegacyOpeningLeague(config, identity, 17729, 1729);
+            state.SelectLeague(config.LeagueId);
+            state.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
+            state.ConfirmTeam();
+            state.ManagerTutorial.SetEnabled(false);
+            var day = state.OpeningDate;
+            var terms = new LegacyOpeningRecruitment.Choice(3, 0, 2, 0, 3);
+            for (int i = state.AllPlayerMembers.Count(); i < LegacyOpeningRecruitment.RosterLimit; i++)
+                require(state.Recruitment.Market(day).Any(c => state.Recruitment.TrySign(c, day, terms)),
+                    "Fill the team from the free market.");
+            state = ReloadTeam(state, day);
+            int last = LegacyOpeningRecruitment.RosterLimit - 1;
+            home.gameObject.SetActive(false);
+            var fixture = Instantiate(homePrefab, transform, false);
+            fixture.Show(state, day);
+            yield return null;
+            if (button("Close Mailbox") != null) press("Close Mailbox");
+            yield return null;
+            ClickStandalone(fixture.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n =>
+                n.name == "teamrelationmanager").GetComponentInChildren<Button>());
+            foreach (var step in capture("FullRoster")) yield return step;
+            var first = button("Team Relation Member 0");
+            var list = first.GetComponentInParent<ScrollRect>();
+            var graph = button("Team Graph Member 0").GetComponentInParent<ScrollRect>();
+            require(list != graph && graph.content.localScale.x == 1 && fixture.GetComponentsInChildren<Button>()
+                .Count(b => b.name.StartsWith("Team Graph Member ", StringComparison.Ordinal)) == last + 1,
+                "Every player is present in the default graph after loading a full squad.");
+            list.horizontalNormalizedPosition = 1;
+            yield return null;
+            press("Team Relation Member " + last);
+            foreach (var step in capture("FullLast")) yield return step;
+            var corners = new Vector3[4];
+            var labels = graph.GetComponentsInChildren<RectTransform>().Where(t =>
+                t.name.StartsWith("Team Relation Label ", StringComparison.Ordinal)).ToArray();
+            require(labels.Length == last && labels.All(label =>
+            {
+                label.GetWorldCorners(corners);
+                return corners.All(corner => graph.viewport.rect.Contains(graph.viewport.InverseTransformPoint(corner)));
+            }), "All nine relation labels must fit the initial view of a full roster.");
+            require(fixture.GetComponentsInChildren<RawImage>().Any(i => i.name == "Modal Background" &&
+                i.texture is RenderTexture texture && texture.IsCreated()), "Blur the office behind the team graph.");
+            var focus = button("Team Graph Member " + last);
+            var camera = graph.GetComponentInParent<Canvas>().worldCamera;
+            Vector2 Center() => RectTransformUtility.WorldToScreenPoint(camera,
+                focus.transform.Find("Head/Image").position);
+            void Wheel(int delta, float scale)
+            {
+                var pointer = new PointerEventData(EventSystem.current) { position = Center(), scrollDelta = Vector2.up * delta };
+                var hits = new System.Collections.Generic.List<RaycastResult>();
+                EventSystem.current.RaycastAll(pointer, hits);
+                require(hits.Count > 0 && ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, pointer, ExecuteEvents.scrollHandler)
+                    == graph.viewport.gameObject && Mathf.Approximately(graph.content.localScale.x, scale),
+                    "Zoom the team graph through the visible portrait without moving the roster.");
+            }
+            Vector2 before = Center();
+            Wheel(5, 1.5f);
+            foreach (var step in capture("ZoomNear")) yield return step;
+            require(Vector2.Distance(before, Center()) < 2 && list.horizontalNormalizedPosition > .98f,
+                "Wheel zoom must keep the selected player under the cursor.");
+            Wheel(25, 2);
+            foreach (var step in capture("ZoomMax")) yield return step;
+            Wheel(-25, .8f);
+            foreach (var step in capture("ZoomMin")) yield return step;
+            press("Team Graph Member 0");
+            foreach (var step in capture("ZoomReset")) yield return step;
+            require(graph.content.localScale.x == 1 && list.horizontalNormalizedPosition < .02f &&
+                first.transform.Find("Relation Portrait/select").gameObject.activeInHierarchy,
+                "A graph selection restores the normal zoom and brings the correct roster row back into view.");
+            press("Close Team Relations");
+            yield return null;
+            fixture.gameObject.SetActive(false);
+            Destroy(fixture.gameObject);
+            home.gameObject.SetActive(true);
+            yield return null;
+        }
 
         private IEnumerable InspectTwoTeamConcerns(LegacyOpeningLeague.ClubIdentity identity, Action<string> press,
             Func<string, Button> button, Action<string> pick, Func<string, IEnumerable> capture, Action<bool, string> require)
