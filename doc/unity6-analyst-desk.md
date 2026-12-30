@@ -16,3 +16,7 @@
 `Review-31-0459`，输入 `b0eb3d95f28b0f1e`。MobaFreeScout、FpsFreeScout 同样 8 组，404 次真实指针、256 图。实点从空页切到全员、新建搜寻、取消后保留。用业务接口构造一名自由选手和两名对手同时考察，实点中排查人、关闭、取消后保留、再移除中排、再移除第二排。读档核对具体剩余人员。最后只停搜寻，核对剩余自由选手、现金和杯赛积分，再回自由市场。
 
 [333 项校验清单](unity6-analyst-desk.sha256)路径相对 `Program/ESCUnity6/Builds/Session-20261226`，包含隔离构建、脚本和两版截图。此处单列桌面专项。
+
+## 编辑器复核
+
+Visual 输入 `9a5d064ffd4937a1`，TransferScreens 和 MarketRoster 均正常退出并给出通过标记。[两份日志与输入清单](unity6-analyst-editor.sha256)相对同一 Session 目录。此快照早于增加独立版验收步骤，两次验证分开记录。
