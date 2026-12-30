@@ -68,3 +68,10 @@
 - 本机根目录 `Program/ESCUnity6/Builds/Session-20261226`。[121 项校验清单](unity6-chess-result-cards.sha256)含原版 `NativeUI/Test/{Chinese,English}ResultC31[1080]` 的 4 组 60 图。原工程隔离副本在真实三人遭遇时将快速结算开关置为真，走 StartBattle。ScoreOpening、ScoreEntering、ScoreFinal 的偏移记录从左右滑入到 0，AfterResult 返回比赛。辅助脚本直接控制原版入口，未修改原工程。较早 B 组手动转快速结算出现回调异常，未计入。
 - `Review-31-0259/Standalone` 输入 `732bde33697b477c`，原版与迁移版均采简中、英文各 1280×720、1920×1080。迁移版 LadderAuto 在隔离检查中从真实匹配规则选出十人种子，恢复全局随机状态，不改比赛数值。4 段、72 次点击、44 张图。Entering、Battle、Member、BattleBack、Opponent、Receipt 查双向顺序、停靠、每行图文、末位可点、切回与积分。原版三人遭遇和新版满员天梯使用同款卡片，阵容和场景背景有差异。
 - 同输入 Main 的 CareerLive、ChessView、CareerLadder 通过。覆盖真实遭遇停靠后点击、红方详情、撤退压力、读档重试及最后一人离场。最初编辑器在入场中点到背景，改为等候实际停靠。早期 `5dc5ab4684bb8dbc` 在名单外参战者上查找失败，已修复回退并重新验证。此处未验所有角色与全赛季。
+
+## 12 月 31 日　战果提示和观众声
+
+原版 EMMobaWarChessUIResult.Show 在战果出现时触发一次战斗结束界面音效，再按蓝方胜负播放欢呼或倒彩。迁移 `2929fa6` 从原工程 Assets/Assets/Sound/Career 提取 UI_战斗结束界面、UI_战斗胜利欢呼和 UI_战斗失败倒彩三个短音效。沿用原音效音量，复盘或重绘同一战果时不重复触发，离开战棋时停止。战斗行动的独立音源在快速结算时仍保持静默。
+
+- 转换器核对源文件与 meta，10 个音效和其余资源共 96 文件一致。03:00 普通包早于本提交。
+- Visual 输入 `859954279631012b`，ChessView 及 `Review-31-0310/Standalone` ChessFX 简英 1280×720、1920×1080 四组均过，共 108 次点击、112 张图。验证资源时长、音源播放、匹配实际获胜方、音量、重绘时采样位置和关闭停止。四组共用同一场固定遭遇，未分别听验胜负两条，也未人工验收响度。[120 项校验清单](unity6-chess-result-sound.sha256)相对本机 `Program/ESCUnity6/Builds/Session-20261226`。
