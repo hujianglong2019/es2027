@@ -126,6 +126,8 @@ namespace ESportsClub.Club
             require(clip && clip.Find("Player 1-2/selected").gameObject.activeSelf &&
                 clip.Find("GameController/Btn_Play").GetComponent<Button>().image.sprite.name == "btn_play",
                 "Open a paused clip following the receipt filter.");
+            // The clip is instantiated during the receipt click. Check its rendered HUD before leaving.
+            foreach (var step in capture("BuyerOpening")) yield return step;
             Press(clip, "Btn_Finish");
             yield return null;
             require(ledger.gameObject.activeInHierarchy && live.Find("Player 1-2/selected").gameObject.activeSelf == selectedBefore &&
