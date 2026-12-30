@@ -11,6 +11,47 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningPreview
     {
+        private IEnumerable InspectProfileLoad(bool story, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            string layer = story ? "Player Career Profile Loading" : "Manager Profile Loading Layer/UILoginLoading";
+            yield return null;
+            var panel = transform.Find(layer);
+            require(loadingProfile && panel != null && panel.gameObject.activeInHierarchy,
+                "The profile did not open its own loading panel.");
+            var percent = panel.Find("title").GetComponent<Text>();
+            var bar = (RectTransform)panel.Find("process");
+            var tip = panel.Find("tip").GetComponent<Text>();
+            float deadline = Time.realtimeSinceStartup + 20f;
+            while (loadingProfile && percent.text == "0%" && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            require(loadingProfile && bar.rect.width > 0 && percent.text.EndsWith("%") &&
+                !string.IsNullOrEmpty(tip.text) && tip.text.StartsWith(English ? "Tip: " : "技巧与提示："),
+                "Expected progress and a localized tip during loading.");
+            var events = UnityEngine.EventSystems.EventSystem.current;
+            var hits = new System.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();
+            foreach (var point in new[] { new Vector2(.5f, .5f), new Vector2(.1f, .1f), new Vector2(.9f, .8f) })
+            {
+                var input = new UnityEngine.EventSystems.PointerEventData(events)
+                {
+                    position = new Vector2(point.x * Screen.width, point.y * Screen.height)
+                };
+                events.RaycastAll(input, hits);
+                require(hits.Count != 0 && hits[0].gameObject.transform.IsChildOf(panel),
+                    "The loading panel must block clicks on the underlying screen.");
+            }
+            require(events.currentSelectedGameObject == null || events.currentSelectedGameObject.transform.IsChildOf(panel),
+                "The previous screen must release keyboard focus.");
+            foreach (var frame in capture("Loading")) yield return frame;
+            bool full = false;
+            while (loadingProfile && Time.realtimeSinceStartup < deadline)
+            {
+                if (percent != null && percent.text == "100%") full = true;
+                yield return null;
+            }
+            require(!loadingProfile && full && (panel == null || !panel.gameObject.activeInHierarchy),
+                "Loading must reach 100% before handing control back.");
+        }
+
         private IEnumerator InspectSaveCards(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
@@ -41,7 +82,17 @@ namespace ESportsClub.Club
             state.previewBalance = 0;
             state.clubName = "Earlier club";
             string oldPath = WriteFile(earlier);
-            File.SetLastWriteTimeUtc(path, DateTime.UtcNow);
+            // Back-to-back fixture writes can share a timestamp. Verify the stable tie-break separately.
+            var library = new LegacyOpeningCareerLibrary(Application.persistentDataPath);
+            var stamp = DateTime.UtcNow;
+            File.SetLastWriteTimeUtc(path, stamp);
+            File.SetLastWriteTimeUtc(oldPath, stamp);
+            var first = string.CompareOrdinal(path, oldPath) < 0 ? path : oldPath;
+            require(library.LatestRecoveryOrSave()?.FileName == Path.GetFileName(first),
+                "Tied manual files must use ordinal file order.");
+            File.SetLastWriteTimeUtc(oldPath, stamp.AddSeconds(-1));
+            require(library.LatestRecoveryOrSave()?.FileName == Path.GetFileName(path),
+                "The newer fixture must be listed first before entering the title.");
 
             IEnumerable Capture(string stage)
             {
@@ -107,9 +158,18 @@ namespace ESportsClub.Club
             Choose("Career Save Slot", current);
             yield return null;
             CheckCard(Panel(list), false);
-            press("Confirm Career Load");
-            yield return null;
-            while (loadingProfile) yield return null;
+            if (Screen.width >= 1920)
+            {
+                press("Cancel Career Load");
+                foreach (var frame in Capture("Continue")) yield return frame;
+                require(button("Continue Latest Career").GetComponentsInChildren<Text>()
+                    .Any(label => label.text.Contains(current)), "Continue must show the file it will open.");
+                press("Continue Latest Career");
+            }
+            else
+                press("Confirm Career Load");
+            foreach (var frame in InspectProfileLoad(false, Capture, require)) yield return frame;
+            foreach (var frame in Capture("Opened")) yield return frame;
             require(home != null && league?.GameType == game && home.CurrentDate == day &&
                 league.PlayerClub.Name == club.Name && league.Balance == source.Balance, "Open the selected file.");
             if (button("Close Mailbox") != null) press("Close Mailbox");

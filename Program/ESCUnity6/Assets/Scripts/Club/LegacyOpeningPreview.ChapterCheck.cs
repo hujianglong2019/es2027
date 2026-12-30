@@ -83,12 +83,21 @@ namespace ESportsClub.Club
                 yield return null;
                 require(File.ReadAllText(copy) == original && button("Select Player Career Chapter 1") != null,
                     "Cancel must leave the save and chapter selection untouched.");
-                press("Open Player Career Saves");
-                yield return null;
-                press("Confirm Player Career Title Load");
-                yield return null;
-                press("Load Selected Player Career");
-                while (loadingProfile) yield return null;
+                if (Screen.width >= 1920)
+                {
+                    press("Return from Player Career");
+                    foreach (var frame in Capture("Continue")) yield return frame;
+                    press("Continue Latest Player Career");
+                }
+                else
+                {
+                    press("Open Player Career Saves");
+                    yield return null;
+                    press("Confirm Player Career Title Load");
+                    yield return null;
+                    press("Load Selected Player Career");
+                }
+                foreach (var frame in InspectProfileLoad(true, Capture, require)) yield return frame;
                 foreach (var step in Capture("Reopened")) yield return step;
                 require(playerCareer.StandaloneCareer?.Date == new DateTime(2017, 6, 11) &&
                     button("Finish Career Free Time") != null && File.ReadAllText(copy) == original, "Resume at the saved evening.");

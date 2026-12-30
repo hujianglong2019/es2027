@@ -12,7 +12,8 @@ namespace ESportsClub.Club
         private static readonly string[] ProfileTips =
         {
             "Tip: Players spend Spirit to use talents in matches.",
-            "Tip: Ladder games and daily training cost action points and add stress.",
+            $"Tip: Each ladder game costs {LegacyPlayerCareer.LadderStaminaCost} stamina and adds " +
+                $"{LegacyPlayerCareer.LadderStressCost} stress.",
             "Tip: Improve your relationships to boost attributes and unlock player talents.",
             "Tip: Talk to your coach and play ladder games for a chance at bonus rewards.",
             "Tip: Relationships and ladder games unlock effects you can combine to develop unique hero skills."

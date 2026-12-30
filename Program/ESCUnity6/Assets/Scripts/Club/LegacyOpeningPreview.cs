@@ -182,10 +182,12 @@ namespace ESportsClub.Club
                 QuitPlayer(0);
                 return;
             }
+            if (loadingProfile)
+                return;
             playerCareer?.AdvancePracticeMatch(Time.unscaledDeltaTime);
             if (playerCareer != null && Input.GetKeyDown(KeyCode.Return))
                 playerCareer.ConfirmPreparationFromKeyboard();
-            if (!loadingProfile && playerCareer != null && Input.GetKeyDown(KeyCode.Escape))
+            if (playerCareer != null && Input.GetKeyDown(KeyCode.Escape))
                 playerCareer.ExitPracticeMatch();
         }
 
@@ -319,11 +321,20 @@ namespace ESportsClub.Club
             }
         }
 
-        private IEnumerator LoadManager(Func<Action<float>, bool> work)
+        private bool BeginProfileLoad()
         {
             if (loadingProfile)
-                yield break;
+                return false;
             loadingProfile = true;
+            // The loading art absorbs clicks. Clear the selection so Submit cannot activate a hidden button.
+            UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(null);
+            return true;
+        }
+
+        private IEnumerator LoadManager(Func<Action<float>, bool> work)
+        {
+            if (!BeginProfileLoad())
+                yield break;
             var overlay = LegacyOpeningScheduleView.Rect("Manager Profile Loading Layer", transform, Vector2.zero, Vector2.one);
             var finished = false;
             var loading = LegacyLoginLoading.Show(overlay, status.font, () => finished = true, LegacyTitleGameSettings.English);
@@ -348,9 +359,8 @@ namespace ESportsClub.Club
 
         private IEnumerator LoadPlayerProfile(Action open)
         {
-            if (loadingProfile)
+            if (!BeginProfileLoad())
                 yield break;
-            loadingProfile = true;
             try
             {
                 yield return LegacyPlayerCareerLoadPanel.Show(transform, open);
