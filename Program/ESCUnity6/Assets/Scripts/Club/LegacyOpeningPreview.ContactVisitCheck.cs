@@ -1,0 +1,150 @@
+#if ES2027_STANDALONE_CHECK && UNITY_STANDALONE_WIN && !UNITY_EDITOR
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace ESportsClub.Club
+{
+    internal sealed partial class LegacyPlayerCareer
+    {
+        // Layout samples use a copy of the value-type checkpoint. Never advance or save the sample.
+        internal IEnumerable<LegacyPlayerCareer> PhoneLayoutSamples()
+        {
+            foreach (var node in NpcLines.Value.Values.Where(n => n.kind == "OpenPhone")
+                .OrderByDescending(n => n.messages.Length).ThenByDescending(n => n.messages.Sum(m => m.Length)))
+            {
+                var sample = (LegacyPlayerCareer)MemberwiseClone();
+                sample.current.calendar.npcDialogue = new NpcDialogueProgress
+                    { npc = node.attribute, scene = 2, line = node.next[0], phone = true };
+                yield return sample;
+            }
+        }
+    }
+
+    internal sealed partial class LegacyPlayerCareerView
+    {
+        internal void PreviewPhoneSample(LegacyPlayerCareer state) => FreeTimeView.ShowNpc(state);
+    }
+
+    public sealed partial class LegacyOpeningPreview
+    {
+        private static void PrepareContactQueue(string path)
+        {
+            var input = JsonUtility.FromJson<LegacyPlayerCareer.Checkpoint>(File.ReadAllText(path));
+            if (!LegacyPlayerCareer.CanResume(input))
+                throw new InvalidDataException("The base appointment checkpoint must load.");
+            input.calendar.npcRelations = new[]
+            {
+                new LegacyPlayerCareer.NpcRelation { npc = 12, level = 1, points = 100 },
+                new LegacyPlayerCareer.NpcRelation { npc = 18, level = 1, points = 100 }
+            };
+            if (!LegacyPlayerCareer.CanResume(input))
+                throw new InvalidDataException("Check both pending appointments before travel.");
+            input.freeTimeScene = 5;
+            if (!LegacyPlayerCareer.CanResume(input))
+                throw new InvalidDataException("The noon appointment must allow a dorm origin.");
+            File.WriteAllText(path, JsonUtility.ToJson(input));
+            var slot = LegacyPlayerCareerStore.Discover(Application.persistentDataPath)
+                .Single(entry => entry.Store.FileName == Path.GetFileName(path));
+            if (!slot.Checkpoint.HasValue)
+                throw new InvalidDataException("The invitation queue must survive the first write.");
+
+            // This fixture predates imported personality traits. Only missing and empty are equivalent.
+            var check = slot.Checkpoint.Value;
+            if (check.imported?.traits == null || check.imported.traits.Length != 0)
+                throw new InvalidDataException("Expected the legacy fixture to re-save with an empty traits array.");
+            foreach (var traits in new[] { new int[4], new int[6], new[] { 0, -1, 0, 0, 0 }, new[] { 0, 0, 0, 0, int.MaxValue } })
+            {
+                check.imported.traits = traits;
+                if (LegacyPlayerCareer.CanResume(check))
+                    throw new InvalidDataException("Malformed nonempty traits must still fail validation.");
+            }
+        }
+
+        private IEnumerable InspectContactQueue(LegacyPlayerCareer career, string path, bool restart,
+            Action<string> press, Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            string Location() => GetComponentsInChildren<Text>().Single(t => t.name == "Free Time Location").text;
+            if (!restart)
+            {
+                require(career.InNpcAppointment && !career.NpcDialoguePhone, "Open the most recent contact first.");
+                press("Advance Free Time Dialogue");
+                foreach (var step in capture("First")) yield return step;
+                require(career.ActiveNpcPhone?.attribute == 18, "IceSword should be the first sender.");
+                string before = File.ReadAllText(path);
+                var senders = new HashSet<int>();
+                int groups = 0, messages = 0;
+                foreach (var sample in career.PhoneLayoutSamples())
+                {
+                    var contact = sample.ActiveNpcPhone;
+                    playerCareer.PreviewPhoneSample(sample);
+                    yield return null;
+                    Canvas.ForceUpdateCanvases();
+                    var bubbles = GetComponentsInChildren<Transform>().Where(t =>
+                        t.name.StartsWith("Career Contact Message ", StringComparison.Ordinal)).ToArray();
+                    require(bubbles.Length == contact.messages.Length, "Do not leave bubbles from a previous message.");
+                    if (senders.Add(contact.attribute))
+                        foreach (var step in capture("Sender" + contact.attribute)) yield return step;
+                    foreach (var row in bubbles)
+                    {
+                        var label = row.Find("Text").GetComponent<Text>();
+                        require(row.Find("Icon").GetComponent<Image>().sprite != null && label.text.Length > 0 &&
+                            !label.text.Contains("{") && label.cachedTextGenerator.characterCountVisible >= label.text.Length,
+                            $"Missing text or avatar for {contact.id} in {row.name}.");
+                        var corners = new Vector3[4];
+                        label.rectTransform.GetWorldCorners(corners);
+                        var camera = label.GetComponentInParent<Canvas>().worldCamera;
+                        foreach (var corner in corners)
+                        {
+                            var point = RectTransformUtility.WorldToScreenPoint(camera, corner);
+                            require(point.x >= 0 && point.y >= 0 && point.x <= Screen.width && point.y <= Screen.height,
+                                "Message text outside the screen for " + contact.id);
+                        }
+                    }
+                    groups++;
+                    messages += bubbles.Length;
+                }
+                require(groups == 45 && messages == 97 && senders.Count == 10 && File.ReadAllText(path) == before,
+                    "Every original phone layout must render without a write.");
+                Debug.Log($"Career phone layouts checked: {senders.Count} contacts, {groups} groups, {messages} messages.");
+                playerCareer.PreviewPhoneSample(career);
+                yield return null;
+                press("Advance Free Time Dialogue");
+                yield return null;
+                press("Career Outing Choice 1");
+                foreach (var step in capture("Notice")) yield return step;
+                require(career.InNpcAppointment && !career.NpcDialoguePhone && career.NpcDialogueScene == 5,
+                    "Decline at the dorm and show the next unhandled call.");
+                press("Advance Free Time Dialogue");
+                foreach (var step in capture("Message")) yield return step;
+                require(career.ActiveNpcPhone?.attribute == 12, "Luo Han must be second in the queue.");
+                press("Advance Free Time Dialogue");
+                foreach (var step in capture("Reminder")) yield return step;
+                press("Advance Free Time Dialogue");
+                foreach (var step in capture("Reply")) yield return step;
+                press("Career Outing Choice 0");
+                foreach (var step in capture("Arrival")) yield return step;
+                require(career.NpcArrival == 4, "Accepting must travel to the visitor's actual venue.");
+            }
+            else
+                foreach (var step in capture("Arrival")) yield return step;
+            var checkpoint = JsonUtility.FromJson<LegacyPlayerCareer.Checkpoint>(File.ReadAllText(path));
+            require(career.CanVisitFreeTime && !career.InNpcDialogue && checkpoint.freeTimeScene == 4 &&
+                checkpoint.calendar.npcRelations.All(n => n.invitedThrough == n.level) &&
+                Location() == LegacyPlayerCareer.FreeTimeCopy("城市赛场"), "Resume at the arena without duplicate invitations.");
+            var visitor = GetComponentsInChildren<Button>().Single(b => b.name.StartsWith("Talk to Career NPC ",
+                StringComparison.Ordinal) && b.GetComponentInChildren<Text>().text == career.NpcName(12));
+            if (!restart)
+                yield break;
+            press(visitor.name);
+            foreach (var step in capture("Talk")) yield return step;
+            require(career.InNpcDialogue && career.NpcDialogueScene == 4 && !career.InNpcAppointment,
+                "The accepted invitation must lead to the actual arena conversation.");
+        }
+    }
+}
+#endif

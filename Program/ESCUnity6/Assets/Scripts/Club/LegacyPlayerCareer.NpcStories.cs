@@ -183,7 +183,8 @@ namespace ESportsClub.Club
                     .Select(item => item.npc == actor.id ? relation : item).ToArray();
                 next.calendar.npcDialogue = new NpcDialogueProgress
                 {
-                    npc = actor.id, scene = NpcArrival > 0 ? NpcArrival : 2, appointment = true
+                    npc = actor.id, scene = NpcArrival > 0 ? NpcArrival : SavedFreeTimeLocation?.id ?? 2,
+                    appointment = true
                 };
                 return RunNpcDialogue(next, NpcDialogues.Value[actor.appointment].entry);
             }
@@ -304,6 +305,10 @@ namespace ESportsClub.Club
                 destination = NpcDestination(node, 0);
             }
             int arrival = next.calendar.npcDialogue.appointment ? next.calendar.npcDialogue.scene : 0;
+            // Save the accepted room together with the reply. Merely showing the room
+            // later leaves a restart between acceptance and the first conversation at the wrong site.
+            if (arrival > 0 && FreeTimeSite(arrival, IsNoonFreeTime ? 1 : 2) != null)
+                next.freeTimeScene = arrival;
             next.calendar.npcDialogue = default;
             Commit(next, Node.id);
             NpcArrival = arrival;

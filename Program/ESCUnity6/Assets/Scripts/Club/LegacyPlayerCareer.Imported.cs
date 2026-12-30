@@ -319,7 +319,9 @@ namespace ESportsClub.Club
                     (common.Length != 7 || common[0] != 0 || common.Any(value => value is < 0 or > 10000)) ||
                 initial.coachInviteThrough < 0 || initial.coachInviteThrough > save.calendar.coach.relationLevel ||
                 !ValidImportedGoods(save) || initial.ladderScore is < 0 or > 1000000 ||
-                initial.traits != null && (initial.traits.Length != 5 || initial.traits.Any(value => value < 0 || value > TraitLimit)) ||
+                // JsonUtility writes an absent pre-traits array as [] on the first re-save.
+                initial.traits is { Length: > 0 } traits &&
+                    (traits.Length != 5 || traits.Any(value => value < 0 || value > TraitLimit)) ||
                 (initial.claimedGoals & save.thirdEvening.claimedGoals) != initial.claimedGoals ||
                 (initial.claimedGoals & (initial.claimedGoals + 1)) != 0 ||
                 (initial.defeatedTeams & save.thirdEvening.defeatedTeams) != initial.defeatedTeams)

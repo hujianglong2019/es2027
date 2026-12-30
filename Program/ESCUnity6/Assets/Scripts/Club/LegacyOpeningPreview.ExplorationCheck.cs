@@ -581,18 +581,22 @@ namespace ESportsClub.Club
             bool quizStart = phase == "QuizStart", quizResume = phase == "QuizResume";
             string save;
             int rank = InspectRankLevel(phase);
-            if (quizResume || phase is "RankReload" or "FoodReturn" or "LadderResume")
+            if (quizResume || phase is "ContactReload" or "RankReload" or "FoodReturn" or "LadderResume")
             {
                 var last = LegacyPlayerCareerStore.Discover(Application.persistentDataPath).First();
                 save = Path.Combine(Application.persistentDataPath, last.Store.FileName);
             }
             else
             {
-                string source = Path.Combine(Application.dataPath, "..", "Samples", (rank > 0 || phase is "CareerSettings" or "CareerRoster" or "HeroCatalog" ? "FreeNoon" : phase) + ".json");
+                string fixture = rank > 0 || phase is "CareerSettings" or "CareerRoster" or "HeroCatalog"
+                    ? "FreeNoon" : phase == "ContactQueue" ? "PhoneVisit" : phase;
+                string source = Path.Combine(Application.dataPath, "..", "Samples", fixture + ".json");
                 save = Path.Combine(Application.persistentDataPath, "legacy-player-career." + Guid.NewGuid().ToString("N") + ".json");
                 File.Copy(source, save);
                 File.SetLastWriteTimeUtc(save, DateTime.UtcNow);
             }
+            if (phase == "ContactQueue")
+                PrepareContactQueue(save);
             if (rank > 0 && phase != "RankReload")
                 PrepareRelationship(save, rank);
             if (phase == "CareerRoster")
@@ -629,9 +633,9 @@ namespace ESportsClub.Club
             while (button("Enter Career Game") == null) yield return null;
             yield return null;
             press("Enter Career Game");
-            yield return null;
+            yield return new WaitForSecondsRealtime(.55f);
             press("Open Career Story Mode");
-            yield return null;
+            yield return new WaitForSecondsRealtime(.55f);
             press("Continue Latest Player Career");
             while (loadingProfile) yield return null;
             yield return null;
@@ -771,6 +775,12 @@ namespace ESportsClub.Club
             if (phase is "LadderAuto" or "LadderResume")
             {
                 foreach (var step in InspectLadder(career, phase, save, press, button, Capture, require)) yield return step;
+                yield break;
+            }
+            if (phase is "ContactQueue" or "ContactReload")
+            {
+                foreach (var step in InspectContactQueue(career, save, phase == "ContactReload", press, button, Capture, require))
+                    yield return step;
                 yield break;
             }
             if (rank > 0)
