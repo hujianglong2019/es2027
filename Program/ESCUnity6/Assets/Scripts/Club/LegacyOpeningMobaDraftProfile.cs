@@ -12,34 +12,21 @@ namespace ESportsClub.Club
     {
         private readonly RectTransform panel, item;
         private readonly LegacyOpeningMobaDraftBoard board;
-        private readonly LegacyOpeningMobaHeroDetail detail;
-        private readonly LegacyOpeningMobaPickSelector heroText;
+        private readonly Summary summary;
         internal readonly RectTransform Skills;
-        internal readonly Text HeroName;
+        internal Text HeroName => summary.HeroName;
 
         internal LegacyOpeningMobaDraftProfile(RectTransform panel, LegacyOpeningMobaDraftBoard board)
         {
             this.panel = panel;
             this.board = board;
-            heroText = Resources.Load<LegacyOpeningMobaPickSelector>("UI/Club/moba_pick_preferences");
             var content = (RectTransform)panel.Find("Viewport/Content");
             content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 1068);
             Skills = (RectTransform)content.Find("Skill");
             Skills.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 339);
             item = (RectTransform)Skills.Find("Item");
             item.gameObject.SetActive(false);
-            detail = LegacyOpeningMobaHeroDetail.BindDraftProfile(content);
-            HeroName = content.Find("BaseInfo/HeroIcon/productname").GetComponent<Text>();
-            HeroName.rectTransform.SetInsetAndSizeFromParentEdge(RectTransform.Edge.Left, 119, 220);
-            content.Find("BaseInfo/HeroIcon/Proficiency").gameObject.SetActive(false);
-            content.Find("BaseInfo/HeroIcon/select").gameObject.SetActive(false);
-            foreach (var label in content.GetComponentsInChildren<Text>(true))
-            {
-                label.supportRichText = false;
-                label.resizeTextForBestFit = true;
-                label.resizeTextMinSize = 11;
-                label.resizeTextMaxSize = Math.Max(14, label.fontSize);
-            }
+            summary = new Summary(content);
             foreach (var button in content.GetComponentsInChildren<Button>(true))
                 button.interactable = false;
             BindHeading("Collocation", true);
@@ -88,20 +75,51 @@ namespace ESportsClub.Club
         {
             panel.gameObject.SetActive(id != 0);
             if (id == 0) return;
-            var content = panel.Find("Viewport/Content");
-            void Label(string path, string chinese, string english) =>
-                content.Find(path).GetComponent<Text>().text = Localize(chinese, english);
-            Label("BaseInfo/ATT1", "生存能力", "Survival");
-            Label("BaseInfo/ATT2", "输出能力", "Damage");
-            Label("BaseInfo/ATT3", "难度", "Difficulty");
-            Label("BaseInfo/StrongTime", "强势期", "Power spike");
-            Label("BaseInfo/EquipmentReq", "装备需求", "Gear needs");
-            Label("Collocation/Title", "搭配", "Matchups");
-            Label("Collocation/Collocation/text", "推荐搭配英雄", "Recommended partners");
-            Label("Collocation/Restraint/text", "优势英雄", "Strong against");
-            Label("Collocation/BeRestraint/text", "劣势英雄", "Weak against");
-            Label("Skill/Title", "英雄技巧", "Hero skills");
-            detail.Show(catalog, catalog.GetChampion(id), heroText.Localize);
+            Skills.Find("Title").GetComponent<Text>().text = Localize("英雄技巧", "Hero skills");
+            summary.Show(catalog, id);
+        }
+
+        // UIHeroDetail and the BP side rails share UIHeroMember. Only the rails have a player skill list.
+        internal sealed class Summary
+        {
+            private readonly Transform content;
+            private readonly LegacyOpeningMobaHeroDetail detail;
+            private readonly LegacyOpeningMobaPickSelector heroText;
+            internal readonly Text HeroName;
+
+            internal Summary(Transform content)
+            {
+                this.content = content;
+                heroText = Resources.Load<LegacyOpeningMobaPickSelector>("UI/Club/moba_pick_preferences");
+                detail = LegacyOpeningMobaHeroDetail.BindDraftProfile(content);
+                HeroName = content.Find("BaseInfo/HeroIcon/productname").GetComponent<Text>();
+                HeroName.rectTransform.SetInsetAndSizeFromParentEdge(RectTransform.Edge.Left, 119, 220);
+                content.Find("BaseInfo/HeroIcon/Proficiency").gameObject.SetActive(false);
+                content.Find("BaseInfo/HeroIcon/select").gameObject.SetActive(false);
+                foreach (var label in content.GetComponentsInChildren<Text>(true))
+                {
+                    label.supportRichText = false;
+                    label.resizeTextForBestFit = true;
+                    label.resizeTextMinSize = 11;
+                    label.resizeTextMaxSize = Math.Max(14, label.fontSize);
+                }
+            }
+
+            internal void Show(Catalog catalog, int id)
+            {
+                void Label(string path, string chinese, string english) =>
+                    content.Find(path).GetComponent<Text>().text = Localize(chinese, english);
+                Label("BaseInfo/ATT1", "生存能力", "Survival");
+                Label("BaseInfo/ATT2", "输出能力", "Damage");
+                Label("BaseInfo/ATT3", "难度", "Difficulty");
+                Label("BaseInfo/StrongTime", "强势期", "Power spike");
+                Label("BaseInfo/EquipmentReq", "装备需求", "Gear needs");
+                Label("Collocation/Title", "搭配", "Matchups");
+                Label("Collocation/Collocation/text", "推荐搭配英雄", "Recommended partners");
+                Label("Collocation/Restraint/text", "优势英雄", "Strong against");
+                Label("Collocation/BeRestraint/text", "劣势英雄", "Weak against");
+                detail.Show(catalog, catalog.GetChampion(id), heroText.Localize);
+            }
         }
 
         internal (Button control, Text label) CreateSkill(int slot, Action select)

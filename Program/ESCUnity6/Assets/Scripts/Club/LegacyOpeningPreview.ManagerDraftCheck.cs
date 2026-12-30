@@ -20,9 +20,21 @@ namespace ESportsClub.Club
             while (!entry.IsInteractable() && Time.realtimeSinceStartup < until) yield return null;
             require(entry.IsInteractable() && board.IsComplete == complete, "Expected a player turn or completed draft.");
             if (!complete)
+            {
                 foreach (var step in InspectBanAdvice(board, capture, require)) yield return step;
+            }
+            else
+            {
+                var red = board.transform.Find("UIBanPickNew/Red");
+                var ban = red.Find("Ban3").GetComponentsInChildren<Image>().First(image => image.name == "productIcon");
+                foreach (var step in InspectDraftHeroHint(board, ban, capture, require, "BannedHero")) yield return step;
+                var rival = red.GetComponentInChildren<LegacyOpeningMobaDraftRow>().Hero.Portrait;
+                foreach (var step in InspectDraftHeroHint(board, rival, capture, require, "RivalHero", leaveOpen: true))
+                    yield return step;
+            }
             ClickStandalone(entry);
             yield return null;
+            require(!board.transform.Find("BP Hero Detail").gameObject.activeSelf, "Opening details must dismiss the hero hint.");
             var overlay = board.transform.Find("Draft Details");
             var frame = overlay.Find("Details Frame");
             var left = frame.Find("Blue Details");
@@ -192,6 +204,67 @@ namespace ESportsClub.Club
                 if (i == 1 || i == 5)
                     foreach (var step in capture(i == 1 ? "CycleAdvice" : "CycleReturn")) yield return step;
             }
+            var suggestion = board.transform.Find("UIBanPickNew/Dialog/Select/PanelHero")
+                .GetComponentInChildren<LegacyOpeningMobaDraftHero>();
+            foreach (var step in InspectDraftHeroHint(board, suggestion.Portrait, capture, require, "AdviceHero", leaveOpen: true))
+                yield return step;
+            var card = suggestion.transform;
+            var hint = card.Find("Hint").gameObject;
+            foreach (string part in new[] { "Name", "Bg" })
+                require(DraftPointerAt(card.Find(part)).pointerCurrentRaycast.gameObject == hint,
+                    "Both the suggestion name and mastery bar must reach the portrait's hint.");
+            var ban = card.Find("BP/Ban").GetComponent<Button>();
+            var hit = DraftPointerAt(ban.transform).pointerCurrentRaycast.gameObject;
+            require(hit != null && ExecuteEvents.GetEventHandler<IPointerClickHandler>(hit) == ban.gameObject &&
+                hit.GetComponentInParent<LegacyOpeningMobaDraftHeroHint>() == null && ban.IsInteractable(),
+                "Keep the ban button separate from the suggestion's hover target.");
+            require(Adviser() == first && board.CaptureCompletedDraft().awaitingFirstBan,
+                "Inspecting a suggestion must keep the adviser and the pending ban.");
+        }
+
+        private static PointerEventData DraftPointerAt(Transform target)
+        {
+            var camera = target.GetComponentInParent<Canvas>().worldCamera;
+            var center = target.TransformPoint(((RectTransform)target).rect.center);
+            var pointer = new PointerEventData(EventSystem.current) { pointerId = -1,
+                position = RectTransformUtility.WorldToScreenPoint(camera, center) };
+            var hits = new List<RaycastResult>();
+            EventSystem.current.RaycastAll(pointer, hits);
+            pointer.pointerCurrentRaycast = hits.FirstOrDefault();
+            return pointer;
+        }
+
+        private static IEnumerable InspectDraftHeroHint(LegacyOpeningMobaDraftBoard board, Image portrait,
+            Func<string, IEnumerable> capture, Action<bool, string> require, string label, bool leaveOpen = false)
+        {
+            var before = JsonUtility.ToJson(board.CaptureCompletedDraft());
+            var pointer = DraftPointerAt(portrait.transform);
+            var target = pointer.pointerCurrentRaycast.gameObject;
+            var source = target == null ? null : target.GetComponentInParent<LegacyOpeningMobaDraftHeroHint>();
+            require(source != null, $"{label} must receive hover through the top graphic ({target?.name}).");
+            ExecuteEvents.Execute(source.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+            foreach (var step in capture(label)) yield return step;
+            var panel = (RectTransform)board.transform.Find("BP Hero Detail");
+            require(panel != null && panel.gameObject.activeInHierarchy && panel.Find("Skill") == null &&
+                panel.Find("BaseInfo/HeroIcon/productIcon").GetComponent<Image>().sprite == portrait.sprite,
+                $"{label} must show the hovered hero without a player's skills.");
+            Text Copy(string path) => panel.Find(path).GetComponent<Text>();
+            require(Copy("BaseInfo/HeroIcon/productname").cachedTextGenerator.characterCountVisible > 0 &&
+                Copy("BaseInfo/ATT1").text == LegacyTitleGameSettings.Localize("生存能力", "Survival") &&
+                Copy("BaseInfo/EquipmentReq/StrongTime (1)").cachedTextGenerator.characterCountVisible > 0 &&
+                Copy("Collocation/Restraint/text").text == LegacyTitleGameSettings.Localize("优势英雄", "Strong against"),
+                $"{label} needs localized hero data and matchups.");
+            var corners = new Vector3[4];
+            panel.GetWorldCorners(corners);
+            var frame = (RectTransform)board.transform;
+            require(corners.All(p => frame.rect.Contains(frame.InverseTransformPoint(p))) &&
+                !RectTransformUtility.RectangleContainsScreenPoint(panel, pointer.position, pointer.enterEventCamera) &&
+                !panel.GetComponentsInChildren<Graphic>(true).Any(g => g.raycastTarget),
+                $"{label} must fit on the board without covering the portrait or intercepting input.");
+            require(JsonUtility.ToJson(board.CaptureCompletedDraft()) == before, $"{label} changed the draft.");
+            if (leaveOpen) yield break;
+            ExecuteEvents.Execute(source.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+            require(!panel.gameObject.activeSelf, "Leaving the portrait must close the hero hint.");
         }
 
         // The real cup draw may pair two incompatible champions. Reuse a detached copy of that draft
@@ -245,10 +318,14 @@ namespace ESportsClub.Club
                 menuCorners[1].y < portraits[4].transform.position.y, "The support selector must fit beneath its source.");
             require(choices.Length == 4 && choices.Select(b => b.transform.Find("HeroIcon/Icon").GetComponent<Image>().sprite)
                 .SequenceEqual(original.Take(4)), "Show the other four champions in lane order.");
+            var option = choices[0].transform.Find("HeroIcon/Icon").GetComponent<Image>();
+            foreach (var step in InspectDraftHeroHint(board, option, capture, require, "SwapHero", leaveOpen: true))
+                yield return step;
+            var hint = board.transform.Find("BP Hero Detail");
             ClickStandalone(choices[0]);
             foreach (var step in capture("Exchanged")) yield return step;
             var exchanged = board.CaptureCompletedDraft();
-            require(!menu.gameObject.activeSelf && exchanged.playerHeroes[4] == before.playerHeroes[0] &&
+            require(!menu.gameObject.activeSelf && !hint.gameObject.activeSelf && exchanged.playerHeroes[4] == before.playerHeroes[0] &&
                 exchanged.playerHeroes[0] == before.playerHeroes[4] && portraits[0].sprite == original[4] &&
                 portraits[4].sprite == original[0], "Swap both champions and close the menu.");
             foreach (int lane in new[] { 0, 4 })
@@ -268,16 +345,17 @@ namespace ESportsClub.Club
             require(reloaded.PlayerPicks.Select(p => p.Value.SkillIndex).SequenceEqual(exchanged.playerSkills),
                 "The exchanged skills must survive draft restoration.");
             var source = portraits[4];
-            var camera = source.GetComponentInParent<Canvas>().worldCamera;
-            var pointer = new PointerEventData(EventSystem.current) { pointerId = -1, eligibleForClick = true,
-                position = RectTransformUtility.WorldToScreenPoint(camera, source.transform.position) };
-            var hits = new List<RaycastResult>();
-            EventSystem.current.RaycastAll(pointer, hits);
-            require(hits.Count > 0 && ExecuteEvents.GetEventHandler<IDragHandler>(hits[0].gameObject) == source.gameObject,
+            foreach (var step in InspectDraftHeroHint(board, source, capture, require, "ExchangedHero", leaveOpen: true))
+                yield return step;
+            var pointer = DraftPointerAt(source.transform);
+            var hit = pointer.pointerCurrentRaycast;
+            require(hit.gameObject != null && ExecuteEvents.GetEventHandler<IDragHandler>(hit.gameObject) == source.gameObject,
                 "The hero portrait must receive the drag.");
-            pointer.pointerPressRaycast = hits[0];
+            pointer.eligibleForClick = true;
+            pointer.pointerPressRaycast = hit;
             ExecuteEvents.Execute(source.gameObject, pointer, ExecuteEvents.beginDragHandler);
-            pointer.position = RectTransformUtility.WorldToScreenPoint(camera, portraits[0].transform.position);
+            require(!hint.gameObject.activeSelf, "Beginning a drag must dismiss the exchanged hero's hint.");
+            pointer.position = RectTransformUtility.WorldToScreenPoint(pointer.pressEventCamera, portraits[0].transform.position);
             ExecuteEvents.Execute(source.gameObject, pointer, ExecuteEvents.dragHandler);
             yield return null;
             ExecuteEvents.Execute(source.gameObject, pointer, ExecuteEvents.endDragHandler);
