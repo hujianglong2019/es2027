@@ -72,6 +72,15 @@ namespace ESportsClub.Club
                     "Previewed bonuses must match the committed plans.");
             }
 
+            list.verticalNormalizedPosition = 1;
+            yield return null;
+            foreach (int index in new[] { 0, 2 })
+            {
+                int slot = slots[index];
+                var row = button("End Training Plan " + slot).transform.parent;
+                foreach (var step in InspectTrainingHover(row, slot, true, index, button, capture, require))
+                    yield return step;
+            }
             var player = roster[slots[0]];
             list.verticalNormalizedPosition = 1;
             yield return null;
@@ -113,7 +122,9 @@ namespace ESportsClub.Club
                 var skills = draft.Abilities.ToArray();
                 skills[0] += draft.Potential - skills.Sum() + .01f;
                 var full = capped[i].WithDraft(new LegacyStarterRoster.Starter(draft.PlayerIdentity, draft.TemplateId,
-                    draft.Positions.ToArray(), skills, draft.Potential, draft.Fans,
+                    i == 0 ? (fixtureState.GameType == LegacyOpeningConfig.Game.FPS
+                        ? LegacyStarterRoster.FpsSlots : LegacyStarterRoster.MobaSlots).Take(3).ToArray()
+                        : draft.Positions.ToArray(), skills, draft.Potential, draft.Fans,
                     draft.BodyEndurance, draft.MentalEndurance, growth, draft.Development));
                 fixtureState.ReplaceOwnedMember(capped[i], full);
             }
@@ -135,6 +146,8 @@ namespace ESportsClub.Club
             var nav = fixture.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n => n.name == "training");
             ClickStandalone(nav.GetComponentInChildren<Button>());
             yield return null;
+            var firstRow = button("Add Training Plan 0").transform.parent;
+            foreach (var step in InspectTrainingHover(firstRow, 0, false, 3, button, capture, require)) yield return step;
             var messages = LegacyTitleGameSettings.English
                 ? new[] { "cannot start", "choose a breakthrough", "breakthrough task", "Breakthrough complete" }
                 : new[] { "无法开始", "选择突破方式", "完成选手的突破任务", "突破任务已完成" };
@@ -162,9 +175,71 @@ namespace ESportsClub.Club
             }
         }
 
+        private IEnumerable InspectTrainingHover(Transform row, int slot, bool showPlan, int index,
+            Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var person = row.Find("Player/person");
+            var tags = person.Find("Position/Position");
+            var target = (RectTransform)(showPlan ? row.Find("Player/trainIcon") : tags.Find("Position1"));
+            var pointer = new PointerEventData(EventSystem.current)
+                { position = RectTransformUtility.WorldToScreenPoint(null, target.TransformPoint(target.rect.center)) };
+            var hits = new System.Collections.Generic.List<RaycastResult>();
+            EventSystem.current.RaycastAll(pointer, hits);
+            require(hits.Count > 0 && hits[0].gameObject.transform.IsChildOf(target),
+                "The training icon or position badge must receive the pointer.");
+            var hit = hits[0].gameObject;
+            if (!showPlan)
+                ExecuteEvents.Execute(tags.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+            ExecuteEvents.ExecuteHierarchy(hit, pointer, ExecuteEvents.pointerEnterHandler);
+            foreach (var step in capture((showPlan ? "ActivePlan" : "Role") + index)) yield return step;
+            var popup = (RectTransform)row.GetComponentInParent<ScrollRect>().transform.parent.parent.parent
+                .Find(showPlan ? "TrainingPlanPanel" : "Training Ability Hint");
+            var corners = new Vector3[4];
+            popup.GetWorldCorners(corners);
+            require(popup.gameObject.activeInHierarchy && !popup.GetComponentsInChildren<Graphic>().Any(g => g.raycastTarget) &&
+                corners.All(p => p.x >= 0 && p.y >= 0 && p.x <= Screen.width && p.y <= Screen.height),
+                "Keep the tooltip inside the viewport and transparent to pointer events.");
+            if (showPlan)
+            {
+                var plan = league.Training.GetActive(league.AllPlayerMembers.ElementAt(slot).Id).Definition;
+                require(popup.Find("Name").GetComponent<Text>().text == LegacyOpeningCoachView.TrainingPlanName(plan) &&
+                    popup.Find("Icon").GetComponent<Image>().sprite == target.GetComponent<Image>().sprite &&
+                    popup.Find("gameType").GetComponent<Image>().sprite != null &&
+                    popup.Find("day/days").GetComponent<Text>().text.Contains(plan.Days.ToString()) &&
+                    popup.Find("endurance/Content").Cast<Transform>().Count(t => t.gameObject.activeSelf) == plan.EnduranceCost &&
+                    popup.Find("exp/Content").Cast<Transform>().Count(t => t.gameObject.activeSelf) == plan.ExperienceCost &&
+                    Enumerable.Range(1, 12).Count(i => popup.Find("attribute" + i).gameObject.activeSelf) == plan.MainFocus.Count(),
+                    "The hover card must describe the enrolled plan, including both costs and all focus abilities.");
+            }
+            else
+            {
+                var description = popup.Find("content/content").GetComponent<Text>();
+                var badge = new Vector3[4];
+                target.GetWorldCorners(badge);
+                require(description.text.Length > 0 && description.preferredHeight <= description.rectTransform.rect.height + 1 &&
+                    (corners[1].y <= badge[0].y || corners[0].y >= badge[1].y),
+                    "Show the localized position description without covering the badge.");
+                if (index == 3)
+                {
+                    var left = (RectTransform)tags.Find("Position1");
+                    var right = (RectTransform)tags.Find("Position3");
+                    require(right.gameObject.activeInHierarchy &&
+                        right.anchoredPosition.x - left.anchoredPosition.x >= left.rect.width * 1.99f,
+                        "Spread all three playable positions on hover.");
+                }
+            }
+            ExecuteEvents.ExecuteHierarchy(hit, pointer, ExecuteEvents.pointerClickHandler);
+            require(button("Inspect Trainee " + slot).GetComponent<Image>().color.a > 0, "Pass through to the player row.");
+            ExecuteEvents.ExecuteHierarchy(hit, pointer, ExecuteEvents.pointerExitHandler);
+            if (!showPlan)
+                ExecuteEvents.Execute(tags.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+            require(!popup.gameObject.activeSelf, "Hide the plan and position popups on exit.");
+        }
+
         private IEnumerable InspectTrainingReport(bool fps, Func<string, IEnumerable> capture, Action<bool, string> require)
         {
             var hints = home.GetComponentsInChildren<LegacyOpeningTrainingHint>()
+                .Where(h => h.transform.parent.name.StartsWith("Reported Ability ", StringComparison.Ordinal))
                 .OrderBy(h => h.transform.parent.GetSiblingIndex()).ToArray();
             require(hints.Length == 5, "Five ability names in the training report.");
             var report = hints[0].GetComponentInParent<ScrollRect>().transform.parent;

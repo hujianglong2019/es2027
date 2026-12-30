@@ -194,15 +194,21 @@ namespace ESportsClub.Club
                 head.GetComponent<Image>().sprite = LegacyRosterPortraits.ResolveStaff(source.Portrait);
                 CopyText(head, "Text", source.Name);
             }
+            DrawPlanDetails(card, plan, player);
+        }
+
+        // The active plan uses the same rows and costs, without the coach picker or purchase warnings.
+        private void DrawPlanDetails(Transform card, Plan plan, Member player = null)
+        {
             CopyText(card, "location", Localize("位置", "Position"));
-            Positions(card.Find("location/Position"), plan.Positions);
+            Positions(card.Find("location/Position"), plan.Positions, card.GetComponent<Button>(), player != null);
             CopyText(card, "age", Localize("年龄区间", "Age range"));
             CopyText(card, "age/age", $"{plan.MinAge}–{plan.MaxAge}");
             CopyText(card, "endurance", Localize("耐力消耗", "Stamina cost"));
             CopyText(card, "exp", Localize("经验消耗", "XP cost"));
-            SetCost("endurance", plan.EnduranceCost, player.Draft.Endurance < plan.EnduranceCost,
+            SetCost("endurance", plan.EnduranceCost, player != null && player.Draft.Endurance < plan.EnduranceCost,
                 Localize("体力不足", "Not enough stamina"));
-            SetCost("exp", plan.ExperienceCost, player.Experience < plan.ExperienceCost, Localize("经验不足", "Not enough XP"));
+            SetCost("exp", plan.ExperienceCost, player != null && player.Experience < plan.ExperienceCost, Localize("经验不足", "Not enough XP"));
             CopyText(card, "day", Localize("训练时长", "Duration"));
             CopyText(card, "day/days", Duration(plan.Days));
             CopyText(card, "effect", Localize("训练效果", "Training effect"));
@@ -222,6 +228,8 @@ namespace ESportsClub.Club
             {
                 var content = card.Find(key + "/Content");
                 ResizeCells(content, content.GetChild(0), cost);
+                if (player == null)
+                    return;
                 var alert = card.Find($"{key}/{key}Warning");
                 alert.gameObject.SetActive(warning);
                 CopyText(alert, "Text", message);

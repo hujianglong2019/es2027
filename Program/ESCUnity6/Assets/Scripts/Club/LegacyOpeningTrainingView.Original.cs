@@ -23,7 +23,7 @@ namespace ESportsClub.Club
         private Font nativeFont;
         private ScrollRect rosterScroll;
         private Dropdown periodMenu;
-        private RectTransform abilityHint;
+        private RectTransform abilityHint, activePlan;
         private readonly List<RectTransform> trainingRows = new();
         private readonly RectTransform[] reportRows = new RectTransform[5];
         private static readonly Color FocusColor = new Color32(14, 72, 108, 96);
@@ -56,6 +56,12 @@ namespace ESportsClub.Club
             periodMenu = report.Find("Dropdown").GetComponent<Dropdown>();
             periodMenu.onValueChanged.AddListener(_ => RefreshReport());
             abilityHint = LegacyOpeningTrainingHint.Create(original, font);
+            activePlan = (RectTransform)page.Find("TrainingPlanPanel");
+            activePlan.gameObject.SetActive(false);
+            activePlan.SetParent(original, false);
+            activePlan.anchorMin = activePlan.anchorMax = activePlan.pivot = Vector2.one * .5f;
+            foreach (var graphic in activePlan.GetComponentsInChildren<Graphic>(true))
+                graphic.raycastTarget = false;
             var trendsScroll = report.Find("Scroll View").GetComponent<ScrollRect>();
             trendsScroll.content.anchoredPosition = Vector2.zero;
             trendsScroll.content.sizeDelta = new Vector2(0, 288);
@@ -190,7 +196,18 @@ namespace ESportsClub.Club
                 trainingRows.Add(item);
                 foreach (var button in item.GetComponentsInChildren<Button>(true))
                     button.enabled = false;
-                BindAction(item.Find("Button"), "Inspect Trainee " + index, () => SelectTrainee(index, false));
+                var inspect = BindAction(item.Find("Button"), "Inspect Trainee " + index, () => SelectTrainee(index, false));
+                var icon = item.Find("Player/trainIcon").GetComponent<Image>();
+                icon.raycastTarget = true;
+                icon.gameObject.AddComponent<LegacyOpeningTrainingHint>().BindPlan(activePlan, inspect, () =>
+                {
+                    var course = league.Training.GetActive(members[index].Id);
+                    if (course == null) return;
+                    CopyText(activePlan, "Name", LegacyOpeningCoachView.TrainingPlanName(course.Definition));
+                    activePlan.Find("Icon").GetComponent<Image>().sprite = icon.sprite;
+                    LegacyOpeningPlayerDetail.ShowGameIcon(activePlan, league);
+                    DrawPlanDetails(activePlan, course.Definition);
+                });
                 BindAction(item.Find("okBtn"), "Add Training Plan " + index, () => OpenPlan(index));
                 BindAction(item.Find("cancelBtn"), "End Training Plan " + index, () => ConfirmEnd(index));
             }
@@ -266,7 +283,7 @@ namespace ESportsClub.Club
             CopyText(player, "player", Localize("选手", "Player"));
             CopyText(player, "training", training ? LegacyOpeningCoachView.TrainingPlanName(course.Definition)
                 : Localize("训练计划", "Training plan"));
-            DrawPerson(player.Find("person"), member);
+            DrawPerson(player.Find("person"), member, row.Find("Inspect Trainee " + index).GetComponent<Button>());
             player.Find("trainIcon (1)").gameObject.SetActive(!training);
             var icon = player.Find("trainIcon").GetComponent<Image>();
             icon.gameObject.SetActive(training);
@@ -322,7 +339,7 @@ namespace ESportsClub.Club
                 segment.anchoredPosition.x + segment.sizeDelta.x * (amount - part));
         }
 
-        private void DrawPerson(Transform person, Member member)
+        private void DrawPerson(Transform person, Member member, Button inspect = null)
         {
             var identity = member.Draft.PlayerIdentity;
             LegacyOpeningFpsTacticManagerView.BindPortrait(person.Find("Head"), member);
@@ -335,18 +352,32 @@ namespace ESportsClub.Club
                 CopyText(person, "nation", "");
                 LegacyRosterPortraits.ShowNationFlag(person.Find("nation/img_nation").GetComponent<Image>(), identity.Nation);
             }
-            Positions(person.Find("Position"), member.Draft.Positions);
+            // The expanded badges must render in front of the neighbouring course icon.
+            if (inspect != null)
+                person.SetAsLastSibling();
+            Positions(person.Find("Position"), member.Draft.Positions, inspect);
         }
 
-        private static void Positions(Transform label, IReadOnlyList<string> positions)
+        private void Positions(Transform label, IReadOnlyList<string> positions, Button click, bool interactive = true)
         {
             SetValue(label.GetComponent<Text>(), "");
-            for (int j = 0; j < 3; j++)
+            var group = label.Find("Position");
+            LegacyOpeningRoleTags.Bind(group, positions, LegacyOpeningCoachView.TrainingPositionName);
+            if (!interactive)
+                return;
+            for (int i = 0; i < positions.Count && i < group.childCount; i++)
             {
-                var item = label.Find("Position/Position" + (j + 1));
-                item.gameObject.SetActive(j < positions.Count);
-                if (j < positions.Count)
-                    CopyText(item, "Text", LegacyOpeningCoachView.TrainingPositionName(positions[j]));
+                var badge = group.Find("Position" + (i + 1)).GetComponent<Image>();
+                badge.raycastTarget = true;
+                if (i > 0)
+                {
+                    badge.color = group.Find("Position1").GetComponent<Image>().color * new Color(.88f, .88f, .88f);
+                    badge.transform.Find("Text").GetComponent<Text>().color = Color.black;
+                }
+                if (!badge.TryGetComponent<LegacyOpeningTrainingHint>(out var hint))
+                    hint = badge.gameObject.AddComponent<LegacyOpeningTrainingHint>();
+                hint.BindText(abilityHint, LegacyOpeningRoleTags.Description(positions[i],
+                    league.GameType == LegacyOpeningConfig.Game.FPS), click);
             }
         }
 

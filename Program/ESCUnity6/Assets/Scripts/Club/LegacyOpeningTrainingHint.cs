@@ -6,11 +6,13 @@ using static ESportsClub.Club.LegacyTitleGameSettings;
 namespace ESportsClub.Club
 {
     // The original report attaches UIHintCustom to the name, not to the progress bar.
-    internal sealed class LegacyOpeningTrainingHint : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+    internal sealed class LegacyOpeningTrainingHint : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerClickHandler
     {
         private RectTransform panel;
         private string description;
         private bool showing;
+        private Button forwardClick;
+        private System.Action fillPlan;
 
         internal static RectTransform Create(Transform parent, Font font)
         {
@@ -23,11 +25,28 @@ namespace ESportsClub.Club
             return panel;
         }
 
-        internal void Bind(RectTransform popup, bool fps, int index)
+        internal void Bind(RectTransform popup, bool fps, int index) =>
+            BindText(popup, fps ? Fps(index) : Moba(index), null);
+
+        internal void BindText(RectTransform popup, string text, Button click)
         {
             panel = popup;
-            description = fps ? Fps(index) : Moba(index);
+            description = text;
+            forwardClick = click;
             if (showing) Show();
+        }
+
+        internal void BindPlan(RectTransform popup, Button inspect, System.Action fill)
+        {
+            panel = popup;
+            forwardClick = inspect;
+            fillPlan = fill;
+        }
+
+        public void OnPointerClick(PointerEventData eventData)
+        {
+            if (forwardClick != null && forwardClick.isActiveAndEnabled)
+                forwardClick.OnPointerClick(eventData);
         }
 
         private static string Moba(int index) => index switch
@@ -61,6 +80,18 @@ namespace ESportsClub.Club
             panel.SetAsLastSibling();
             panel.gameObject.SetActive(true);
             var parent = (RectTransform)panel.parent;
+            if (fillPlan != null)
+            {
+                fillPlan();
+                // The first and last rows can be near a viewport edge, even after the roster scrolls.
+                var icon = (RectTransform)transform;
+                Vector2 edge = parent.InverseTransformPoint(icon.TransformPoint(icon.rect.max));
+                Vector2 half = panel.rect.size * .5f;
+                panel.localPosition = new Vector2(
+                    Mathf.Clamp(edge.x + half.x + 10, parent.rect.xMin + half.x + 8, parent.rect.xMax - half.x - 8),
+                    Mathf.Clamp(edge.y - half.y, parent.rect.yMin + half.y + 8, parent.rect.yMax - half.y - 8));
+                return;
+            }
             var content = (RectTransform)panel.Find("content");
             var text = content.Find("content").GetComponent<Text>();
             text.text = description;
@@ -72,7 +103,8 @@ namespace ESportsClub.Club
             Vector2 position = parent.InverseTransformPoint(transform.position);
             position.x = Mathf.Clamp(position.x, parent.rect.xMin + 8, parent.rect.xMax - 8 - size.x);
             position.x += size.x * .5f;
-            position.y += (position.y - size.y < parent.rect.yMin ? .5f : -.5f) * size.y;
+            float gap = transform.TryGetComponent<Image>(out _) ? ((RectTransform)transform).rect.height * .5f + 4 : 0;
+            position.y += (position.y - size.y - gap < parent.rect.yMin ? 1 : -1) * (size.y * .5f + gap);
             panel.localPosition = position;
         }
 

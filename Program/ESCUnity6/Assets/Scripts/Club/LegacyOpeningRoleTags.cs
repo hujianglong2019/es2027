@@ -45,6 +45,29 @@ namespace ESportsClub.Club
             }
         }
 
+        internal static string Description(string position, bool fps)
+        {
+            if (fps)
+            {
+                switch (position)
+                {
+                    case "EntryFragger": return LegacyTitleGameSettings.Localize(
+                        "率先突入防线，为队友打开进攻空间。", "Enters the site first and creates openings for teammates.");
+                    case "Support": return LegacyTitleGameSettings.Localize(
+                        "用投掷物掩护突破手，并在队友倒下时及时补枪。",
+                        "Uses grenades to cover the entry fragger and trades kills for teammates.");
+                    case "Lurker": return LegacyTitleGameSettings.Localize(
+                        "根据场上局势调整位置，伺机从侧翼或后方突袭。",
+                        "Adapts to the round and catches opponents off guard on the flank.");
+                    case "IGL": return LegacyTitleGameSettings.Localize(
+                        "判断局势，制定战术，指挥队友配合行动。", "Reads the round, calls tactics and coordinates the team.");
+                    case "Sniper": return LegacyTitleGameSettings.Localize(
+                        "用狙击枪控制远距离交火的路线。", "Controls long sightlines with a sniper rifle.");
+                }
+            }
+            return LegacyOpeningCoachView.TrainingPositionName(position);
+        }
+
         internal void Collapse()
         {
             if (offsets == null)
