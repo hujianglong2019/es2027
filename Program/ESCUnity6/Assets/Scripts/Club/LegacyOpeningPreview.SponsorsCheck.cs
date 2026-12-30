@@ -40,6 +40,17 @@ namespace ESportsClub.Club
             require(source.CupSponsors.AvailableOfferCount == 6 &&
                 source.LeagueSponsors.HasOffersOn(day) == (phase != "SponsorBrands"),
                 "Expected six cup offers and league terms only when league notifications are enabled.");
+            if (phase == "LeagueQuotes")
+            {
+                // Pin the longest original brand to the signed card in the Win64 sample.
+                var sponsor = source.LeagueSponsors;
+                var sample = sponsor.Capture();
+                const int longBrand = 4004;
+                int index = Array.IndexOf(sample.offers, longBrand);
+                if (index >= 0) sample.offers[index] = sample.offers[5];
+                sample.offers[5] = longBrand;
+                sponsor.Restore(sample, day);
+            }
             bool contracts = phase is "EndorserListing" or "EndorserRenewal";
             if (contracts)
             {
@@ -312,6 +323,12 @@ namespace ESportsClub.Club
             bool Selected(string id) => button(id).transform.Find("select").gameObject.activeInHierarchy;
             string Price(string name) =>
                 button(name).transform.Find("Image1/money/moneyValue").GetComponent<Text>().text;
+            void VerifyBrand(string key)
+            {
+                var brand = button(key).transform.Find("product/name").GetComponent<Text>();
+                require(brand.text == "basketball fire" && brand.cachedTextGenerator.characterCountVisible == brand.text.Length,
+                    "Show the full original name on the offer and in the signed letter.");
+            }
             void Wheel(string name, float amount)
             {
                 var pointer = new PointerEventData(EventSystem.current) { scrollDelta = new Vector2(0, amount) };
@@ -326,6 +343,7 @@ namespace ESportsClub.Club
             yield return null;
             Wheel(card + 4, -1);
             foreach (var step in capture("Second")) yield return step;
+            VerifyBrand(card + 5);
             string quote = Price(card + 5);
             require(sponsor.SigningAmount(quotes[5]) > sponsor.RenewalAmount(quotes[5]) && quote.Contains(" (+"),
                 "Show the one-time relations bonus next to the season amount.");
@@ -378,6 +396,7 @@ namespace ESportsClub.Club
             yield return null;
             press(locate);
             foreach (var step in capture("Signed")) yield return step;
+            VerifyBrand(mail + 5);
             require(AtRow(false) && Selected(mail + 5) && Price(mail + 5) == quote && league.Balance == before + amount,
                 "Return from payments to the signed row without a duplicate payout.");
             press("Close Mailbox");

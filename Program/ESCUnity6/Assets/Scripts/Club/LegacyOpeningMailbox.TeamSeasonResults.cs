@@ -13,6 +13,7 @@ namespace ESportsClub.Club
         [SerializeField] private Sprite[] seasonTrophies;
         private TeamSeason[] visibleTeamSeasonResults = Array.Empty<TeamSeason>();
         private TeamSeason shownTeamSeasonResult;
+        private GameObject teamPrizeFooter;
         internal Func<TeamSeason, Action, bool> TeamPrizeLedgerRequested { private get; set; }
 
         internal static string TeamPrizeAction(LegacyOpeningLeague state, TeamSeason season)
@@ -158,22 +159,36 @@ namespace ESportsClub.Club
                         });
                 }
             }
-            var confirm = RowButton(prize, "Confirm Season Team Prize", ClaimCaption());
-            confirm.interactable = season.Pending;
+            // 903 uses the original mail footer. A separate sponsor receipt must never claim the league prize.
+            Button confirm = null;
+            Text caption = null;
+            confirm = CreateFinanceMailConfirmation(leagueResultPaper, "Confirm Season Team Prize", ClaimPrize);
+            teamPrizeFooter = confirm.transform.parent.gameObject;
+            caption = confirm.transform.GetChild(0).GetComponent<Text>();
+            caption.resizeTextMinSize = 14;
+            caption.resizeTextMaxSize = 20;
+            caption.resizeTextForBestFit = true;
+            RefreshPrize();
             if (!season.Pending)
                 BindPrizeLedger();
-            confirm.onClick.AddListener(() =>
+
+            void RefreshPrize()
             {
-                if (shownTeamSeasonResult != season || !confirm.gameObject.activeInHierarchy ||
+                SetFinanceMailConfirmation(confirm, season.Pending);
+                caption.text = ClaimCaption();
+            }
+
+            void ClaimPrize()
+            {
+                if (shownTeamSeasonResult != season || !confirm.isActiveAndEnabled || !confirm.IsInteractable() ||
                     !league.LeagueResultMail.TryClaim(season, currentDate))
                     return;
                 status.text = ClaimStatus();
-                confirm.GetComponentInChildren<Text>().text = ClaimCaption();
-                confirm.interactable = false;
+                RefreshPrize();
                 BindPrizeLedger();
                 leagueResultGroups[season.Id].SetPending(false);
                 LeagueResultMailChanged?.Invoke();
-            });
+            }
             LegacyOpeningBusinessView.PrepareCards(content);
             LayoutRebuilder.ForceRebuildLayoutImmediate(content);
 

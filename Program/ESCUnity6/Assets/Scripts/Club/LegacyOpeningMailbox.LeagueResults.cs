@@ -88,8 +88,13 @@ namespace ESportsClub.Club
                 group.gameObject.SetActive(true);
                 string date = day == currentDate.Date ? todayLabel :
                     string.Format(CultureInfo.InvariantCulture, daysAgoFormat, (currentDate.Date - day).Days);
-                var (name, logo) = LeagueResultCompetition(competition);
-                group.Show(true, date, subject, name, logo);
+                if (mailCategory == TeamCategory)
+                    group.Show(true, date, subject, SecretaryName, SecretaryPortrait);
+                else
+                {
+                    var (name, logo) = LeagueResultCompetition(competition);
+                    group.Show(true, date, subject, name, logo);
+                }
                 group.SetReadState(read, selected: false);
             }
         }
@@ -147,6 +152,13 @@ namespace ESportsClub.Club
                 groups[welcomeGroup].SetReadState(league.WelcomeMail.IsRead, selected: false);
             if (leagueResultPaper == null)
                 CreateLeagueResultPaper();
+            if (teamPrizeFooter != null)
+            {
+                teamPrizeFooter.SetActive(false);
+                if (Application.isPlaying) Destroy(teamPrizeFooter);
+                else DestroyImmediate(teamPrizeFooter);
+                teamPrizeFooter = null;
+            }
             if (leagueResultScroll.content != null)
             {
                 var previous = leagueResultScroll.content.gameObject;

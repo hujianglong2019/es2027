@@ -345,7 +345,42 @@ namespace ESportsClub.Editor
             }
         }
 
-        private static void VerifyFpsPlayoffBonus()
+        public static void ExportSponsorPayments()
+        {
+            string folder = Environment.GetEnvironmentVariable("ES2027_SPONSOR_SAMPLES");
+            if (string.IsNullOrEmpty(folder))
+                throw new InvalidOperationException("Supply a separate folder for the desktop sponsor samples.");
+            System.IO.Directory.CreateDirectory(folder);
+            VerifyFpsPlayoffBonus(folder);
+            var (league, offer, _) = TwoSeasonSponsorClub(false);
+            var march = new DateTime(league.OpeningDate.Year, 3, 1);
+            var summer = league.NextSeasonStartDate;
+            var winter = league.WinterSeasonStartDate;
+            Require((bool)InvokeRegionalCup(ReadRegionalCup(league, "LeagueSponsors"), "TrySign",
+                (int)ReadRegionalCup(offer, "Key"), march), "Start the two-season deal in March.");
+            var notice = LegacyOpeningSettings.EmailType.LeagueSponsorNextSeason;
+            league.Settings.SetEmailAutoConfirmed(notice, false);
+            SettleControlledSeason(league, league.RegularFixtures, 1);
+            InvokeRegionalCup(league, "AdvanceLeagueSponsors", summer);
+            WriteSponsorSample(folder, league, "MobaRenewalMail", summer);
+            league.Settings.SetEmailEnabled(notice, false);
+            SettleControlledSeason(league, league.GetNextSeasonFixtures(summer), 12);
+            InvokeRegionalCup(league, "AdvanceLeagueSponsors", winter);
+            WriteSponsorSample(folder, league, "MobaRenewalPair", winter.AddDays(1));
+            Debug.Log("Exported FPS league result and sponsor payment samples.");
+        }
+
+        private static void WriteSponsorSample(string folder, LegacyOpeningLeague club, string name, DateTime day)
+        {
+            club.Settings.SetEmailAutoConfirmed(LegacyOpeningSettings.EmailType.LeagueSeasonResultTeam, false);
+            var (checkedClub, _) = Reload(club, day);
+            using var file = System.IO.File.Open(System.IO.Path.Combine(folder, name + ".json"),
+                System.IO.FileMode.CreateNew, System.IO.FileAccess.Write);
+            using var writer = new System.IO.StreamWriter(file, new System.Text.UTF8Encoding(false));
+            writer.Write(JsonUtility.ToJson(InvokeRegionalCup(checkedClub, "CaptureCheckpoint", day)));
+        }
+
+        private static void VerifyFpsPlayoffBonus(string samples = null)
         {
             var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.FPS, 2, LegacyOpeningConfig.Finance.Poor);
             var identity = new LegacyOpeningLeague.ClubIdentity("FPS Bonus QA", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
@@ -360,7 +395,8 @@ namespace ESportsClub.Editor
                     .FirstOrDefault(candidate => (int)ReadRegionalCup(candidate, "PromotionBonus") > 0);
             }
             Require(offer != null, "Find a real FPS contract with a promotion bonus.");
-            VerifyFpsMatchDaySigning(league, (int)ReadRegionalCup(offer, "Key"));
+            if (samples == null)
+                VerifyFpsMatchDaySigning(league, (int)ReadRegionalCup(offer, "Key"));
             Require((bool)InvokeRegionalCup(ReadRegionalCup(league, "LeagueSponsors"), "TrySign",
                 ReadRegionalCup(offer, "Key"), league.OpeningDate), "Sign a real FPS promotion offer.");
             int bonus = (int)ReadRegionalCup(offer, "PromotionBonus");
@@ -407,6 +443,16 @@ namespace ESportsClub.Editor
             long prize = (long)ReadRegionalCup(data, "prize");
             Require((int)ReadRegionalCup(data, "season") == season && (bool)ReadRegionalCup(data, "promoted"),
                 "The team report must refer to the same promoted season.");
+            if (samples != null)
+            {
+                var later = delivery.AddDays(1);
+                InvokeRegionalCup(regular, "AdvancePromotionThrough", delivery);
+                InvokeRegionalCup(regular, "AdvanceLeagueResultMail", delivery);
+                InvokeRegionalCup(regular, "AdvanceLeagueResultMail", later);
+                WriteSponsorSample(samples, regular, "FpsPrizeFromBusiness", later);
+                WriteSponsorSample(samples, league, "FpsBonusFromMail", delivery);
+                return;
+            }
             const string language = "ESC2027.Language";
             bool existed = PlayerPrefs.HasKey(language);
             int previous = PlayerPrefs.GetInt(language);
@@ -566,7 +612,8 @@ namespace ESportsClub.Editor
                 Require(((Dropdown)ReadRegionalCup(mail, "category")).value == 2 && league.Balance == balance,
                     "Open the exact team report without collecting it.");
                 var button = Find("Confirm Season Team Prize");
-                Transform PrizeRow() => Find("Confirm Season Team Prize").transform.parent;
+                Transform PrizeRow() => home.GetComponentsInChildren<Transform>()
+                    .Single(t => t.name == "Content_ThisSeasonResultTeam").Find("Items/item");
                 Require(PrizeRow().Find("title").GetComponent<Button>() == null &&
                     PrizeRow().Find("value").GetComponent<Button>() == null,
                     "A pending prize cannot point to a transaction.");
@@ -687,7 +734,8 @@ namespace ESportsClub.Editor
             ((Button)ReadRegionalCup(business, "button")).onClick.Invoke();
             Find("TimePrize").onClick.Invoke();
             Find("Open League Payment Team Result").onClick.Invoke();
-            var prizeTitle = Find("Confirm Season Team Prize").transform.parent.Find("title");
+            var prizeTitle = home.GetComponentsInChildren<Transform>()
+                .Single(t => t.name == "Content_ThisSeasonResultTeam").Find("Items/item/title");
             Require(prizeTitle.GetComponent<Text>().text == "联赛奖金 · 查看流水 >",
                 "Distinguish the league prize from the hidden sponsor bonus.");
             prizeTitle.GetComponent<Button>().onClick.Invoke();

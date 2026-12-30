@@ -126,7 +126,9 @@ namespace ESportsClub.Editor
                 mailbox.Show(league, claimedOn);
                 yield return null;
                 var teamPaper = mailbox.GetComponentsInChildren<RectTransform>().Single(item => item.name == "Content_ThisSeasonResultTeam");
-                var confirm = teamPaper.Find("Items/item/Confirm Season Team Prize").GetComponent<Button>();
+                var confirm = mailbox.GetComponentsInChildren<Button>().Single(b => b.name == "Confirm Season Team Prize");
+                Require(!confirm.transform.IsChildOf(teamPaper) && teamPaper.Find("Items/item/value") != null,
+                    "League prize confirmation stays outside the scrolling prize rows.");
                 Require(TeamLabel("Team Season Rank").Contains($"第 {rank} 名") &&
                     TeamLabel("Team Season Claim Status") == (prize > 0 ? "待领取" : "待确认"),
                     "Reopening the manual report in Chinese must keep the same rank without acknowledging it.");
