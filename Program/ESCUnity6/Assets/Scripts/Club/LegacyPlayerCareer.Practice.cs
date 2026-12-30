@@ -35,6 +35,8 @@ namespace ESportsClub.Club
         {
             public int opponent, draftSeed, draftTurn, draftRules, setupUnlocked, talent, simulationSeed, battleRules;
             public bool talentChanged;
+            // Older saves at the duty screen have already left the draft.
+            public bool draftAwaitingConfirmation;
             public int[] duties, tactics, customLanes;
             public int[] lineup, bans;
             public DraftMode mode;

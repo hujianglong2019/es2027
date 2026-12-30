@@ -28,7 +28,7 @@ namespace ESportsClub.Club
         private readonly Transform[] clubs;
         private readonly Dictionary<int, Sprite> heroArt;
         private readonly Dictionary<int, string> heroNames;
-        private readonly Text phase, tip, tutorial, skipCaption, backCaption;
+        private readonly Text phase, tip, tutorial, skipCaption, backCaption, readyCaption;
         private readonly Image tutorialPanel;
         private readonly Button skip, reviewBack, manualChoice, allHeroes;
         private readonly Transform controller;
@@ -79,7 +79,7 @@ namespace ESportsClub.Club
                         return;
                     int current = career.Node.action == "PracticeDuty" ? 1 : career.Node.action == "PracticeTalents" ? 2 : 3;
                     if (current == stage)
-                        returnToPreparation();
+                        LeaveDraft();
                     else
                         act(() => career.OpenPracticeSetupStage(stage));
                 });
@@ -125,7 +125,26 @@ namespace ESportsClub.Club
                 skillButtons[slot].transform.SetAsLastSibling();
                 exchanges[slot].transform.SetAsLastSibling();
             }
-            Hide(board, "Bottom/BtnStart");
+            var ready = (RectTransform)board.Find("Bottom/BtnStart");
+            ready.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            ready.pivot = new Vector2(.5f, .5f);
+            ready.anchorMin = ready.anchorMax = new Vector2(.91f, .5f);
+            ready.anchoredPosition = Vector2.zero;
+            readyCaption = TextAt(ready, "Text (1)");
+            readyCaption.font = font;
+            readyCaption.raycastTarget = false;
+            readyCaption.resizeTextForBestFit = true;
+            readyCaption.resizeTextMinSize = 16;
+            readyCaption.resizeTextMaxSize = 24;
+            reviewBack = Bind(ready, "Return to Player Career Preparation", LeaveDraft);
+
+            void LeaveDraft()
+            {
+                if (career.AwaitingDraftConfirmation)
+                    act(career.ConfirmPracticeDraft);
+                else
+                    returnToPreparation();
+            }
             controller = board.Find("BanPanel/Controller");
             foreach (DraftMode mode in Enum.GetValues(typeof(DraftMode)))
             {
@@ -230,11 +249,9 @@ namespace ESportsClub.Club
             skipCaption.resizeTextMaxSize = 24;
             backCaption = AddButton("Return from Player Career Practice Tutorial", board, font, Localize("主菜单", "Main Menu"), new Vector2(.11f, .035f),
                 new Vector2(.24f, .088f), close.Invoke).GetComponentInChildren<Text>();
-            reviewBack = AddButton("Return to Player Career Preparation", board, font, Localize("返回", "Back"),
-                new Vector2(.76f, .035f), new Vector2(.94f, .088f), () => returnToPreparation());
             suggestions = new LegacyPlayerCareerDraftSuggestions(board, font, heroArt, heroNames, CloseSuggestions);
             playback = board.gameObject.AddComponent<LegacyPlayerCareerDraftPlayback>();
-            playback.CanStep = () => CanStep;
+            playback.CanStep = () => CanStep || CanConfirmDraft;
             playback.OpenHeroes = () =>
             {
                 if (detail?.Open == true)
@@ -299,6 +316,8 @@ namespace ESportsClub.Club
             tutorial.rectTransform.anchorMin = new Vector2(.08f, .12f);
             tutorial.rectTransform.anchorMax = new Vector2(.92f, .88f);
             reviewBack.gameObject.SetActive(review);
+            reviewBack.name = career.AwaitingDraftConfirmation ? "Confirm Player Career Draft" : "Return to Player Career Preparation";
+            readyCaption.text = career.AwaitingDraftConfirmation ? Localize("下一步", "Next") : Localize("返回", "Back");
             LegacyPlayerCareerPreparationView.ShowStage(preparationTabs, 0, review ? career.PracticeSetupUnlocked : 0);
             retryTurn = false;
             skip.name = started ? "BtnStep" : "Skip Player Career Draft Tutorial";
@@ -320,8 +339,12 @@ namespace ESportsClub.Club
                     var member = career.PracticeMember(id);
                     var row = picks[side, slot];
                     row.Find("Role/Icon").GetComponent<Image>().sprite = Resources.Load<Sprite>(member.portrait);
-                    TextAt(row, "Role/Name").text = Name(id);
-                    TextAt(row, "Role/Name").supportRichText = false;
+                    var nickname = TextAt(row, "Role/Name");
+                    nickname.text = Name(id);
+                    nickname.supportRichText = false;
+                    nickname.resizeTextMaxSize = nickname.fontSize;
+                    nickname.resizeTextMinSize = 12;
+                    nickname.resizeTextForBestFit = true;
                     int level = career.IsFollowUpMatch && id >= 0 ? career.SettledMemberLevel(id) : member.level;
                     var levelLabel = TextAt(row, "Role/Level");
                     levelLabel.text = $"Lv. {level}";
@@ -399,12 +422,20 @@ namespace ESportsClub.Club
             manualPicker?.Open != true && detail?.Open != true && playerSkillPicker?.IsOpen != true &&
             !exchangePanel.gameObject.activeSelf;
 
+        private bool CanConfirmDraft => reviewBack.gameObject.activeInHierarchy && reviewBack.IsInteractable() &&
+            !combinations.gameObject.activeSelf && manualPicker?.Open != true && detail?.Open != true &&
+            playerSkillPicker?.IsOpen != true && !exchangePanel.gameObject.activeSelf;
+
         internal bool TryConfirm()
         {
             if (!board.gameObject.activeInHierarchy)
                 return false;
-            if (playback.StepRequested && CanStep)
+            if (!playback.TakeReturn())
+                return true;
+            if (CanStep)
                 Skip();
+            else if (CanConfirmDraft)
+                reviewBack.onClick.Invoke();
             return true;
         }
 

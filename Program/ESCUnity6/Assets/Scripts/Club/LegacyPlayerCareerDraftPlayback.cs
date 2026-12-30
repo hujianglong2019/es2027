@@ -11,7 +11,21 @@ namespace ESportsClub.Club
         internal Action UpdateDetail;
         internal Func<bool> CanStep;
         private int stepFrame = -1;
-        internal bool StepRequested => stepFrame == Time.frameCount;
+        internal bool CaptureReturn()
+        {
+            if (!CanStep()) return false;
+            ClearSelection();
+            stepFrame = Time.frameCount;
+            return true;
+        }
+
+        internal bool TakeReturn()
+        {
+            if (stepFrame != Time.frameCount) return false;
+            stepFrame = -1;
+            return true;
+        }
+
         private Action next;
         private float time;
 
@@ -26,12 +40,8 @@ namespace ESportsClub.Club
             UpdateDetail?.Invoke();
             // Capture before Submit. The career view dispatches Return once, before it can
             // advance the duties screen that replaces this board on the same frame.
-            if (Input.GetKeyDown(KeyCode.Return) && CanStep())
-            {
-                ClearSelection();
-                stepFrame = Time.frameCount;
+            if (Input.GetKeyDown(KeyCode.Return) && CaptureReturn())
                 return;
-            }
             if (Input.GetKeyDown(KeyCode.A))
                 SwitchView?.Invoke();
             else if (Input.GetKeyDown(KeyCode.Space))

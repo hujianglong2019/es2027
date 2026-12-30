@@ -460,12 +460,12 @@ namespace ESportsClub.Club
                 return;
             }
 
-            if (node.action == "PracticeTutorial")
+            if (node.action == "PracticeTutorial" || career.AwaitingDraftConfirmation)
             {
                 SetPanel(null);
                 draft ??= new LegacyPlayerCareerDraftView(root, font, Progress, LeavePracticePreparation, RenderStory, ReviewPracticeDraft);
                 notice.transform.SetAsLastSibling();
-                draft.Show(career);
+                draft.Show(career, review: career.AwaitingDraftConfirmation);
                 return;
             }
 

@@ -967,8 +967,24 @@ namespace ESportsClub.Editor
                     completed.Skip(6).Select(WithoutHero).SequenceEqual(pickOrder) &&
                     completed.Select(item => int.Parse(item.Split(':')[3])).Distinct().Count() == 16,
                     "First practice must produce six legal bans and ten unique picks in original order.");
+                string awaiting = File.ReadAllText(playerFile);
+                ReopenStory();
+                yield return null;
+                Require((bool)ReadRegionalCup(CurrentCareer(), "AwaitingDraftConfirmation") &&
+                    Decisions().SequenceEqual(completed) && awaiting == File.ReadAllText(playerFile),
+                    "Reopening a finished draft must return to the review without rerolling the board.");
+                using (File.Open(playerFile + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
+                {
+                    PointerClick("Confirm Player Career Draft");
+                    Require((bool)ReadRegionalCup(CurrentCareer(), "AwaitingDraftConfirmation") &&
+                        awaiting == File.ReadAllText(playerFile), "A failed confirmation must leave the draft open for retry.");
+                }
+                yield return null;
+                PointerClick("Confirm Player Career Draft");
+                Require(!(bool)ReadRegionalCup(CurrentCareer(), "AwaitingDraftConfirmation") &&
+                    !(bool)InvokeRegionalCup(CurrentCareer(), "ConfirmPracticeDraft"), "Only confirm the finished draft once.");
                 string completedCheckpoint = Regex.Replace(File.ReadAllText(playerFile),
-                    ",\"(?:setupUnlocked|talent|talentChanged|duties|tactics|customLanes)\":(?:null|0|false|\\[\\])", "");
+                    ",\"(?:setupUnlocked|talent|talentChanged|draftAwaitingConfirmation|duties|tactics|customLanes)\":(?:null|0|false|\\[\\])", "");
                 File.WriteAllText(playerFile, completedCheckpoint);
                 ReopenStory();
                 Require(completedCheckpoint.Contains("\"node\":\"practice:duty\"") &&
@@ -1726,7 +1742,13 @@ namespace ESportsClub.Editor
                             File.ReadAllText(playerFile) == before, "A failed auto-finish must not commit partial AI choices.");
                     }
                     yield return null;
-                    PointerClick("BtnStep");
+                    var mixedDraftView = ReadRegionalCup(host, "playerCareer");
+                    var draftPlayback = ReadRegionalCup(ReadRegionalCup(mixedDraftView, "draft"), "playback");
+                    Require((bool)InvokeRegionalCup(draftPlayback, "CaptureReturn"), "Return must finish the live draft.");
+                    InvokeRegionalCup(mixedDraftView, "ConfirmPreparationFromKeyboard");
+                    Require((bool)ReadRegionalCup(CurrentCareer(), "AwaitingDraftConfirmation") &&
+                        !(bool)InvokeRegionalCup(draftPlayback, "TakeReturn"),
+                        "One Return press must finish the picks without also leaving the completed board.");
                     var finished = Decisions();
                     Require(Turn() == 16 && finished.Take(9).SequenceEqual(partial) && finished.Take(2).SequenceEqual(firstPair) &&
                         finished.Select(item => item.Split(':')[3]).Distinct().Count() == 16 &&
@@ -1737,6 +1759,11 @@ namespace ESportsClub.Editor
                     PlayerPrefs.SetInt(languageKey, 0);
                     ReopenStory();
                     yield return null;
+                    Require((bool)ReadRegionalCup(CurrentCareer(), "AwaitingDraftConfirmation") &&
+                        File.ReadAllText(playerFile) == before, "Mixed-mode draft review must survive reopening.");
+                    PointerClick("Confirm Player Career Draft");
+                    yield return null;
+                    before = File.ReadAllText(playerFile);
                     PointerClick("Player Career Preparation Tab BP");
                     Require(Decisions().SequenceEqual(finished) && BlueHero(0) == chosen &&
                         !host.GetComponentsInChildren<Button>().Any(button => button.name == "BtnStep") &&

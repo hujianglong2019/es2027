@@ -438,6 +438,7 @@ namespace ESportsClub.Club
             if (EffectivePracticeDraftMode == DraftMode.Hand)
                 next.practice.SwitchMode(DraftMode.FullAuto);
             next.practice.draftTurn = LegacyPlayerCareerDraftRules.TurnCount;
+            next.practice.draftAwaitingConfirmation = true;
             LegacyPlayerCareerDraftRules.PlayConfigured(PlayerRole.id, ActivePracticeOpponent, next.practice, DraftResearch(next), next.imported);
             Commit(next, Node.next[0]);
             return true;
@@ -507,7 +508,20 @@ namespace ESportsClub.Club
         private void CommitPracticeDraftTurn(Checkpoint next)
         {
             next.practice.draftTurn++;
-            Commit(next, next.practice.draftTurn == LegacyPlayerCareerDraftRules.TurnCount ? Node.next[0] : Node.id);
+            next.practice.draftAwaitingConfirmation = next.practice.draftTurn == LegacyPlayerCareerDraftRules.TurnCount;
+            Commit(next, next.practice.draftAwaitingConfirmation ? Node.next[0] : Node.id);
+        }
+
+        internal bool AwaitingDraftConfirmation => Node.action == "PracticeDuty" && current.practice.draftAwaitingConfirmation;
+
+        internal bool ConfirmPracticeDraft()
+        {
+            if (!AwaitingDraftConfirmation)
+                return false;
+            var next = current;
+            next.practice.draftAwaitingConfirmation = false;
+            Commit(next, Node.id);
+            return true;
         }
 
         internal bool CanChoosePracticeDraftSkills => IsFollowUpMatch && current.practice.draftRules != 0 &&

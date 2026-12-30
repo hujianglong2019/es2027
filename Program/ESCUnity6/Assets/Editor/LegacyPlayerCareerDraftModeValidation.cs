@@ -201,6 +201,8 @@ namespace ESportsClub.Editor
                     (int)Read(hand[lockChoice.Turn], "Side") == 0 && Hero(hand[lockChoice.Turn]) == lockChoice.Hero),
                     "Every original blue ban and pick must be exactly the user's confirmed hero.");
                 RefuseCorruptedManualSave(path);
+                Require((bool)Read(Model(), "AwaitingDraftConfirmation"), "Manual BP must stop on the completed board.");
+                Click("Confirm Player Career Draft");
                 Click("Player Career Preparation Tab BP");
                 foreach (var frame in CheckSynergy(host, Model(), Click, path, false))
                     yield return frame;
@@ -391,6 +393,8 @@ namespace ESportsClub.Editor
                 Click("Continue Player Career");
                 Require(checkpoint == File.ReadAllText(path) && Decisions().Select(Hero).SequenceEqual(custom.Select(Hero)),
                     "A completed custom draft must restore its exact priorities and picks.");
+                Require((bool)Read(Model(), "AwaitingDraftConfirmation"), "A custom review should restore the ready button.");
+                Click("Confirm Player Career Draft");
                 Click("Player Career Preparation Tab BP");
                 foreach (var frame in CheckSynergy(host, Model(), Click, path, true))
                     yield return frame;

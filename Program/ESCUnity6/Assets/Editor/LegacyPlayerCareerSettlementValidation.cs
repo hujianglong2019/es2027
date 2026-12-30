@@ -101,7 +101,8 @@ namespace ESportsClub.Editor
                 Require(Visible("Original Player Career Next Day") && File.ReadAllText(path).Contains("morning3:transition"),
                     "Confirmation must save the following date and play the authored two-part animation.");
                 var transition = host.GetComponentsInChildren<RectTransform>().Single(item => item.name == "Original Player Career Next Day");
-                Require(transition.Find("Time/Content/Text").GetComponent<Text>().text == "Morning" &&
+                Require(transition.Find("Time/Content/Text").GetComponent<Text>().text == "Daytime" &&
+                    transition.Find("Time/Content/Date").GetComponent<Text>().text == "April 10" &&
                     transition.Find("Day/Month").GetComponent<Text>().text == "Apr",
                     "The April fixture must show English time and month captions.");
                 PlayerPrefs.SetInt(language, 0);
@@ -403,8 +404,11 @@ namespace ESportsClub.Editor
                 if (!(bool)ReadRegionalCup(career, "PracticeDraftStarted"))
                     Click("Skip Player Career Draft Tutorial");
                 deadline = Time.realtimeSinceStartupAsDouble + 12;
-                while (!Visible("Original Player Career Match Preparation") && Time.realtimeSinceStartupAsDouble < deadline)
+                while (!Visible("Confirm Player Career Draft") && Time.realtimeSinceStartupAsDouble < deadline)
                     yield return null;
+                Require(Visible("Confirm Player Career Draft"), "Evening BP must stop before the duties screen.");
+                Click("Confirm Player Career Draft");
+                yield return null;
                 Require(Visible("Original Player Career Match Preparation"),
                     "The evening BO1 must finish a real draft and reach the original preparation.");
                 Click("Continue Player Career Preparation");

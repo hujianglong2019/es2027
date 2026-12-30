@@ -255,6 +255,7 @@ namespace ESportsClub.Club
             if (stage is < FirstSetupStage or > LastSetupStage)
                 return false;
             var next = current;
+            next.practice.draftAwaitingConfirmation = false;
             next.practice.setupUnlocked = Math.Min(LastSetupStage, Math.Max(PracticeSetupUnlocked, stage + 1));
             if (stage == LastSetupStage)
                 next.practice.BeginBattle(NewPracticeSimulationSeed());
@@ -387,6 +388,9 @@ namespace ESportsClub.Club
         {
             var state = save.practice;
             int stage = SetupStage(save.node);
+            if (state.draftAwaitingConfirmation && (stage != FirstSetupStage || state.setupUnlocked != 0 ||
+                state.draftTurn != LegacyPlayerCareerDraftRules.TurnCount))
+                return false;
             if (state.battleRules is < 0 or > TalentTechniqueBattleRules || state.simulationSeed == 0 && state.battleRules != 0 ||
                 state.simulationSeed < 0 || stage != ChessStage && state.simulationSeed != 0)
                 return false;

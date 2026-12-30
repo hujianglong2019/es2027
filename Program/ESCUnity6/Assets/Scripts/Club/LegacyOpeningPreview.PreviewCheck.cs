@@ -218,10 +218,11 @@ namespace ESportsClub.Club
                 var nameField = fields.Single(f => f.name == "Player Career Name");
                 var idField = fields.Single(f => f.name == "Player Career ID");
                 nameField.text = "林舟";
-                idField.text = "Pilot";
+                string nickname = phase == "Preview-draft" ? "WinterWolf" : "Pilot";
+                idField.text = nickname;
                 yield return null;
                 LegacyCareerPreviewValidation.CheckText(nameField, "林舟");
-                LegacyCareerPreviewValidation.CheckText(idField, "Pilot");
+                LegacyCareerPreviewValidation.CheckText(idField, nickname);
                 Debug.Log($"Registration text rendered at {Screen.width}x{Screen.height}.");
                 press("Create Player Career Player");
                 yield return null;
@@ -341,6 +342,39 @@ namespace ESportsClub.Club
                     step--;
                     continue;
                 }
+                if (career.AwaitingDraftConfirmation)
+                {
+                    yield return null;
+                    var picks = career.PracticeDraftDecisions.Select(d => d.HeroId).ToArray();
+                    require(picks.Length == 16 && picks.Distinct().Count() == 16 &&
+                        GetComponentsInChildren<Button>().All(button => button.name != "Continue Player Career Preparation"),
+                        "A completed draft must wait for the player to confirm before opening duties.");
+                    if (phase == "Preview-draft")
+                    {
+                        foreach (var frame in WaitForScreen(snapshot("DraftReady"))) yield return frame;
+                        var board = GetComponentsInChildren<LegacyPlayerCareerDraftPlayback>().Single();
+                        var labels = board.GetComponentsInChildren<Text>();
+                        foreach (string expectedLabel in new[] { "WinterWolf", "WolfPack" })
+                            require(labels.Any(t => t.text == expectedLabel &&
+                                    t.cachedTextGenerator.characterCountVisible >= t.text.Length && t.cachedTextGenerator.vertexCount > 4),
+                                $"Render the full registration-length draft name {expectedLabel}.");
+                    }
+                    if (discard)
+                    {
+                        var playback = GetComponentsInChildren<LegacyPlayerCareerDraftPlayback>().Single();
+                        require(playback.CaptureReturn(), "The finished board must accept Return.");
+                        playerCareer.ConfirmPreparationFromKeyboard();
+                        require(!playback.TakeReturn(), "A Return press must be consumed once.");
+                    }
+                    else
+                        press("Confirm Player Career Draft");
+                    yield return null;
+                    require(!career.AwaitingDraftConfirmation && career.Node.action == "PracticeDuty" &&
+                        career.PracticeDraftDecisions.Select(d => d.HeroId).SequenceEqual(picks) &&
+                        GetComponentsInChildren<Button>().Any(button => button.name == "Continue Player Career Preparation"),
+                        "One confirmation opens duties without skipping them or rerolling a pick.");
+                    continue;
+                }
                 if (phase == "Preview-draft" && node.action == "PracticeDuty")
                 {
                     foreach (var frame in InspectCareerSwap(career, press, require, snapshot, discard)) yield return frame;
@@ -385,9 +419,10 @@ namespace ESportsClub.Club
                 if (node.action == "OpenUICreateTeam")
                 {
                     var team = GetComponentsInChildren<InputField>().Single(f => f.name == "Player Career Team Name");
-                    team.text = "New Five";
+                    string clubName = phase == "Preview-draft" ? "WolfPack" : "New Five";
+                    team.text = clubName;
                     yield return null;
-                    LegacyCareerPreviewValidation.CheckText(team, "New Five");
+                    LegacyCareerPreviewValidation.CheckText(team, clubName);
                     press("Select Player Career Team Logo 3");
                     yield return null;
                     foreach (var frame in WaitForScreen(snapshot("DraftTeam"))) yield return frame;
