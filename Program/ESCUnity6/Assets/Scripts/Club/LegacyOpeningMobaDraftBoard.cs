@@ -69,6 +69,7 @@ namespace ESportsClub.Club
         private System.Random random;
         private LegacyOpeningMobaSkillGuide skillGuide;
         private LegacyOpeningMobaSkillHint.Panel skillHint;
+        private LegacyOpeningMobaDraftHeroHint.Panel heroHint;
         private LegacyOpeningMobaDraftDetails draftDetails;
         private Button returnToClub;
         private Text returnLabel;
@@ -150,9 +151,11 @@ namespace ESportsClub.Club
 
         private void OnDisable()
         {
-            CloseSwapMenu();
+            CloseHeroOverlays();
             skillHint?.Hide();
         }
+
+        private void LateUpdate() => heroHint?.Follow();
 
         private void OnDestroy() => ReleaseLineup();
 
@@ -188,7 +191,8 @@ namespace ESportsClub.Club
             if (skillGuide == null)
             {
                 skillGuide = Instantiate(skillGuidePrefab, transform, false);
-                skillGuide.Bind(league.DevelopmentRules, ShowHero, CloseSkillGuide);
+                skillGuide.Bind(league.DevelopmentRules,
+                    (view, id, level) => ShowGuideHero(league, view, id, level), CloseSkillGuide);
             }
             if (skillGuide.gameObject.activeSelf)
                 return;
@@ -236,7 +240,7 @@ namespace ESportsClub.Club
             skillHint.Hide();
             if (!enabled)
             {
-                CloseSwapMenu();
+                CloseHeroOverlays();
                 heroSwap?.Cancel();
             }
             boardInput.interactable = enabled;
@@ -271,7 +275,7 @@ namespace ESportsClub.Club
             if (Input.GetMouseButtonDown(1))
             {
                 draftDetails?.CloseLineup();
-                CloseSwapMenu();
+                CloseHeroOverlays();
             }
             if (draft == null || draft.IsComplete || draft.RequiresPlayerChoice)
                 return;
@@ -374,7 +378,7 @@ namespace ESportsClub.Club
         private void Refresh()
         {
             skillHint.Hide();
-            CloseSwapMenu();
+            CloseHeroOverlays();
             bool done = draft.IsComplete;
             var turn = draft.CurrentTurn;
             bool isBan = turn is { StarterPosition: null };
@@ -457,7 +461,7 @@ namespace ESportsClub.Club
         {
             heroSwap = new LegacyOpeningMobaDraftSwap.Session((RectTransform)transform,
                 player.Rows.Select(row => row.Hero.Portrait).ToArray(),
-                (first, second) => SwapPlayerHeroes(first, second), OpenSwapMenu, CloseSwapMenu);
+                (first, second) => SwapPlayerHeroes(first, second), OpenSwapMenu, CloseHeroOverlays);
             foreach (var row in player.Rows)
             {
                 var change = new GameObject("Change", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
@@ -484,19 +488,19 @@ namespace ESportsClub.Club
                     if (swapSource < 0 || !boardInput.interactable || matchRunning)
                         return;
                     int source = swapSource;
-                    CloseSwapMenu();
+                    CloseHeroOverlays();
                     SwapPlayerHeroes(source, choice < source ? choice : choice + 1, preserveSkills: true);
                 });
             }
             var exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
-            exit.callback.AddListener(_ => CloseSwapMenu());
+            exit.callback.AddListener(_ => CloseHeroOverlays());
             swapMenu.gameObject.AddComponent<EventTrigger>().triggers.Add(exit);
         }
 
         private void OpenSwapMenu(int position)
         {
             bool repeat = swapSource == position;
-            CloseSwapMenu();
+            CloseHeroOverlays();
             if (repeat || matchRunning || !boardInput.interactable || !draft.IsComplete)
                 return;
 
@@ -523,8 +527,9 @@ namespace ESportsClub.Club
                 swapMenu.position += frame.TransformVector(Vector3.up * overflow);
         }
 
-        private void CloseSwapMenu()
+        private void CloseHeroOverlays()
         {
+            heroHint?.Hide();
             if (swapSource < 0)
                 return;
             player.Rows[swapSource].Hero.transform.Find("select").gameObject.SetActive(false);
@@ -554,7 +559,11 @@ namespace ESportsClub.Club
                     slot.Control.interactable = isBan && draft.RequiresPlayerChoice && i >= bans.Count;
                 slot.portrait.gameObject.SetActive(i < bans.Count);
                 if (i < bans.Count)
+                {
                     slot.portrait.sprite = Portrait(bans[i]);
+                    // The ban mark sits above the portrait and receives pointer events too.
+                    LegacyOpeningMobaDraftHeroHint.Bind(slot.portrait.transform.parent, this, bans[i]);
+                }
                 slot.highlight.SetActive(isBan && acting && i == bans.Count);
             }
             for (int i = 0; i < side.Rows.Length; i++)
@@ -638,8 +647,27 @@ namespace ESportsClub.Club
         private static Color WithAlpha(Color color, float alpha) => new(color.r, color.g, color.b, alpha);
         private Sprite Portrait(int id) => LegacyRosterPortraits.ResolveHero(league.DevelopmentRules.GetChampion(id).Image);
 
-        private void ShowHero(LegacyOpeningMobaDraftHero view, int id, int level) =>
+        private void ShowHero(LegacyOpeningMobaDraftHero view, int id, int level)
+        {
             ShowGuideHero(league, view, id, level);
+            LegacyOpeningMobaDraftHeroHint.BindCard(view.transform, this, id);
+        }
+
+        internal void ShowHeroHint(RectTransform source, int id)
+        {
+            if (matchRunning || !boardInput.interactable || !boardInput.blocksRaycasts)
+                return;
+            bool suggestion = source.IsChildOf(advice.transform);
+            if (suggestion && !draft.RequiresPlayerChoice)
+                return;
+            skillHint.Hide();
+            var anchor = suggestion ? (RectTransform)advice.transform :
+                swapMenu != null && source.IsChildOf(swapMenu) ? swapMenu : source;
+            heroHint ??= new LegacyOpeningMobaDraftHeroHint.Panel((RectTransform)transform, turnTip.font);
+            heroHint.Show(source, anchor, league.DevelopmentRules, id);
+        }
+
+        internal void HideHeroHint(RectTransform source) => heroHint?.Hide(source);
 
         internal void ShowGuideHero(LegacyOpeningLeague state, LegacyOpeningMobaDraftHero view, int id, int level)
         {
