@@ -41,3 +41,10 @@ UI23。原版隔离副本以正式经理入口进入 FPS 赛前。选边时开�
 
 - Visual 输入 `bbea6a223fd46868`，`Review-30-2352` 的 FpsOpening、FpsMatch 各过简英 720p 和 1080p。共 8 段、812 次指针、420 图。四组抽看 RoundSpending 和 BuyerOpening。实况沿用比赛 HUD，支出明细是新增的自排页，不能据此判定局间与战报已全部还原。
 - 首轮 `Review-30-2330` 在刚切回开局时无法点中结束按钮。补等实际画面后重跑，失败日志与 Presentation 检查一起收入 [434 项清单](unity6-fps-buyer.sha256)。相对 `Program/ESCUnity6/Builds/Session-20261226`。
+
+## 12 月 31 日，按半场选回合并跟随
+
+`a2830cf` 新增上、下半场及加时分段，选人时可改看对面。回看首回合也使用实际采购的开局。旧版录像只展示已记录的指令，不倒推付款。
+
+- ProbeQA 的 Presentation 输入 `f6b72fc90a03d85b`，覆盖从录像选局、开局的实际购买、手动切队跟随、回到原交火页等指针操作。
+- Win64 `Review-31-0018` 输入 `d2b779e626d355b1` 的 FpsOpening、FpsMatch 共 8 段、812 次指针、420 图，简中和英文 1280×720、1920×1080。验证采购记录、回看付款人的开局及返回。按半场手动选局和连续加时的所有切换组合未在此轮 Win64 逐一复现。两次输入分别保留。[433 项记录](unity6-fps-half-replay.sha256)以 `Program/ESCUnity6/Builds/Session-20261226` 为根。

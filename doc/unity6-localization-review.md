@@ -2327,3 +2327,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L127　经理存档变化及读写错误（12 月 30 日）
 
 英文界面原有“无法读取该存档。”和“自动存档写入失败。”等固定中文，现按当前语言显示 “Could not read this save.” 和 “Could not update the autosave.”。外部变更时旧列表仍保留选中项，现清空选择并在原预览区显示“存档已更改或移除。列表已刷新，请重新选择。”及 “The save changed or was removed. The list has been refreshed. Select a save again.”。经理双项目、双语言、两种分辨率的时间戳变更路径见[实屏](unity6-manager-save-card.md)。其他文件系统异常仅核过代码和构建。
+
+## L128　伤病邮件和调整训练（12 月 31 日）
+
+原版简中与英文同场均显示 `WORD.CHANGETRAINING`，中文样本正文可见未替换的伤病词条，且跳转到首名选手。现显示“调整训练”或“Change training”，正文用当前语言的伤病名称，进入训练聚焦当事人。查看状态保持信件未确认，确认仅处理这一封。原版正文和个别提示有差异，保留新版针对当前伤病及训练影响的短说明。[实屏和检查范围](unity6-health-center.md)。
