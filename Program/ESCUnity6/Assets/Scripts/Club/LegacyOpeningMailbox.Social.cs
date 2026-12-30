@@ -27,6 +27,7 @@ namespace ESportsClub.Club
             internal readonly Func<bool> Acknowledge;
             internal readonly int? OfferId, ResearchId;
             internal readonly LegacyOpeningScouting.Seek ScoutReport;
+            internal readonly ActivityResult Activity;
             internal int Category => Key.Type switch
             {
                 Email.PlayerResearch or Email.PlayerFpsMapResearch => PlayerCategory,
@@ -36,9 +37,10 @@ namespace ESportsClub.Club
 
             internal SocialMail(Email type, int id, DateTime day, string title, string sender, string body,
                 Func<bool> isRead, Func<bool> pending, Action markRead, Func<bool> acknowledge, int? offerId = null,
-                string acknowledgeLabel = null, int? researchId = null, LegacyOpeningScouting.Seek scoutReport = null) =>
-                (Key, Day, Title, Sender, Body, IsRead, Pending, MarkRead, Acknowledge, OfferId, AcknowledgeLabel, ResearchId, ScoutReport) =
-                ((type, id), day, title, sender, body, isRead, pending, markRead, acknowledge, offerId, acknowledgeLabel ?? Localize("确认", "Confirm"), researchId, scoutReport);
+                string acknowledgeLabel = null, int? researchId = null, LegacyOpeningScouting.Seek scoutReport = null,
+                ActivityResult activity = null) =>
+                (Key, Day, Title, Sender, Body, IsRead, Pending, MarkRead, Acknowledge, OfferId, AcknowledgeLabel, ResearchId, ScoutReport, Activity) =
+                ((type, id), day, title, sender, body, isRead, pending, markRead, acknowledge, offerId, acknowledgeLabel ?? Localize("确认", "Confirm"), researchId, scoutReport, activity);
         }
 
         private readonly Dictionary<(Email, int), LegacyOpeningMailGroup> socialGroups = new();
@@ -119,7 +121,7 @@ namespace ESportsClub.Club
                 yield return new SocialMail(result.EmailType, result.Id, result.Day,
                     $"{activity} · {(result.Success ? Localize("活动成功", "Successful") : Localize("活动未达预期", "Below expectations"))}", SecretaryName, DescribeActivity(result),
                     () => result.IsRead, () => !result.IsAcknowledged, () => league.TeamRelations.MarkRead(result),
-                    () => league.TeamRelations.TryAcknowledge(result));
+                    () => league.TeamRelations.TryAcknowledge(result), activity: result);
             }
 
             foreach (var offer in league.Communication.Offers)
@@ -166,6 +168,8 @@ namespace ESportsClub.Club
             if (result.MoraleChanges.Count != 0)
                 summary += Localize("\n\n士气变化\n", "\n\nMorale changes\n") + string.Join("\n", result.MoraleChanges.Select(change =>
                     FormattableString.Invariant($"{names[change.MemberId]}  {change.Amount:+0.##;-0.##;0}")));
+            if (result.Activity.Type == LegacyOpeningCoachOptions.ActivityType.Emotion)
+                summary += "\n\n" + MediationOutcome(result);
             return summary;
         }
 
@@ -199,7 +203,8 @@ namespace ESportsClub.Club
                     string.Format(CultureInfo.InvariantCulture, daysAgoFormat, (currentDate.Date - item.Day).Days);
                 var portrait = item.ScoutReport is { } report
                     ? LegacyRosterPortraits.ResolveStaff(league.Scouting.ScoutFor(report).Portrait)
-                    : item.Key.Type == Email.QuickTrainingEnd ? SecretaryPortrait : ResearchSender(item);
+                    : item.ResearchId.HasValue ? ResearchSender(item)
+                    : !item.OfferId.HasValue || item.Key.Type == Email.QuickTrainingEnd ? SecretaryPortrait : null;
                 group.Show(true, date, item.Title, item.Sender, portrait);
                 group.SetReadState(item.IsRead(), selected: false);
             }
@@ -222,6 +227,7 @@ namespace ESportsClub.Club
                 socialGroups[showingSocial.Key].SetReadState(showingSocial.IsRead(), selected: false);
             showingSocial = null;
             HideCommunicationLetter();
+            HideActivityLetter();
             HideScoutLetter();
             if (researchPaper != null)
                 researchPaper.gameObject.SetActive(false);
@@ -250,7 +256,14 @@ namespace ESportsClub.Club
             item.MarkRead();
             if (item.ScoutReport == null) HideScoutLetter();
             if (!item.OfferId.HasValue) HideCommunicationLetter();
-            if (item.OfferId is int offerId)
+            HideActivityLetter();
+            if (item.Activity is { } activity)
+            {
+                if (researchPaper != null) researchPaper.gameObject.SetActive(false);
+                if (socialPanel != null) socialPanel.gameObject.SetActive(false);
+                ShowActivityLetter(activity);
+            }
+            else if (item.OfferId is int offerId)
             {
                 if (researchPaper != null) researchPaper.gameObject.SetActive(false);
                 if (socialPanel != null) socialPanel.gameObject.SetActive(false);

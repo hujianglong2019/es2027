@@ -44,26 +44,11 @@ namespace ESportsClub.Club
             mailOffer = offer;
             showingCampResult = result;
             communicationPaper = CreateMailPaper("Club Communication Letter");
-            var viewport = new GameObject("Club Letter Viewport", typeof(RectTransform), typeof(RectMask2D))
-                .GetComponent<RectTransform>();
-            viewport.SetParent(communicationPaper, false);
-            FitBody(viewport);
-            communicationScroll = communicationPaper.gameObject.AddComponent<ScrollRect>();
-            communicationScroll.viewport = viewport;
-            communicationScroll.horizontal = false;
-            communicationScroll.movementType = ScrollRect.MovementType.Clamped;
-            communicationScroll.scrollSensitivity = 35;
             bool training = showingSocial.Key.Type == Email.Communication_Train;
             string key = result ? "quick_training" : training ? "train_request" : "trade_request";
             string name = result ? "Content_QuickTrainingEndResult" : training ? "Content_TrainRequest" : "Content_TradeRequest";
-            var content = (RectTransform)LegacyOpeningCareerMenu.Instantiate("UI/Club/mail_content_" + key,
-                viewport, name, sender.font).transform;
-            communicationScroll.content = content;
-            if (content.TryGetComponent<ContentSizeFitter>(out var fitter)) fitter.enabled = false;
-            if (content.TryGetComponent<LayoutGroup>(out var layout)) layout.enabled = false;
-            content.anchorMin = content.anchorMax = content.pivot = new Vector2(.5f, 1);
-            content.anchoredPosition = Vector2.zero;
-            content.gameObject.SetActive(true);
+            communicationScroll = CreateClubLetterScroll(communicationPaper, key, name);
+            var content = communicationScroll.content;
             communicationConfirm = CreateFinanceMailConfirmation(communicationPaper, "Acknowledge Social Mail", () =>
             {
                 if (offer != mailOffer || showingSocial?.Acknowledge?.Invoke() != true) return;
@@ -102,6 +87,28 @@ namespace ESportsClub.Club
             }
             socialGroups[showingSocial.Key].SetReadState(showingSocial.IsRead(), selected: true);
             RefreshUnreadCount();
+        }
+
+        private ScrollRect CreateClubLetterScroll(RectTransform paper, string key, string name)
+        {
+            var viewport = new GameObject("Club Letter Viewport", typeof(RectTransform), typeof(RectMask2D))
+                .GetComponent<RectTransform>();
+            viewport.SetParent(paper, false);
+            FitBody(viewport);
+            var scroll = paper.gameObject.AddComponent<ScrollRect>();
+            scroll.viewport = viewport;
+            scroll.horizontal = false;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            scroll.scrollSensitivity = 35;
+            var content = (RectTransform)LegacyOpeningCareerMenu.Instantiate("UI/Club/mail_content_" + key,
+                viewport, name, sender.font).transform;
+            scroll.content = content;
+            if (content.TryGetComponent<ContentSizeFitter>(out var fitter)) fitter.enabled = false;
+            if (content.TryGetComponent<LayoutGroup>(out var layout)) layout.enabled = false;
+            content.anchorMin = content.anchorMax = content.pivot = new Vector2(.5f, 1);
+            content.anchoredPosition = Vector2.zero;
+            content.gameObject.SetActive(true);
+            return scroll;
         }
 
         private static Text ClubLetterText(Transform parent, string path, string value, int minimum = 13)

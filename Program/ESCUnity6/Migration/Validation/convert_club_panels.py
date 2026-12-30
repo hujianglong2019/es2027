@@ -189,6 +189,14 @@ def communication_mail(source, index, destination):
                                 ("train_request", "Content_TrainRequest"))}
 
 
+def activity_mail(source, index, destination):
+    text = email_content(source, index)
+    return {destination / ("mail_content_" + name + ".prefab"): convert(text, child)
+            for name, child in (("team_relations", "Content_TeamBuildResult_Character"),
+                                ("team_morale", "Content_TeamBuildResult_Morale"),
+                                ("team_mood", "Content_TeamBuildResult_Mood"))}
+
+
 def research_mail(source, index, destination):
     text = email_content(source, index)
     return {destination / ("mail_content_research_" + game + ".prefab"):
@@ -217,6 +225,7 @@ def main():
     group.add_argument("--moba-battle-stars", action="store_true", help="Extract the original battle rating strip")
     group.add_argument("--cup-mail", action="store_true", help="Only extract original cup mail screens")
     group.add_argument("--research-mail", action="store_true", help="Extract both skill and map research result letters")
+    group.add_argument("--activity-mail", action="store_true", help="Extract relationship, morale and mediation results")
     group.add_argument("--communication-mail", action="store_true", help="Extract club requests and joint training results")
     group.add_argument("--scout-mail", action="store_true", help="Extract the player market search results letter")
     args = parser.parse_args()
@@ -226,6 +235,7 @@ def main():
         index = {row["file_name"]: row for row in csv.DictReader(fp) if row["kind"] == "prefab"}
     converted = ({dest / "mail_content_player_market.prefab":
                   convert(email_content(args.assets, index), "Content_PlayerMarketView")} if args.scout_mail else
+                 activity_mail(args.assets, index, dest) if args.activity_mail else
                  communication_mail(args.assets, index, dest) if args.communication_mail else
                  cup_mail(args.assets, index, dest) if args.cup_mail else
                  research_mail(args.assets, index, dest) if args.research_mail else {})
