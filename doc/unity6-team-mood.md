@@ -19,3 +19,9 @@
 | 隔离 Win64 Review-30-0731 | MobaIdentity、FpsIdentity，包括教练与本队切换、情绪、士气、对手、改名和重载 | 8 份日志、432 次指针操作、280 张图 |
 
 原版首次运行缺隔离存档子目录，第二次误把教练资料按选手页判断，均未计入。原版战队招募、日历与编辑另见[战队实测](unity6-manager-roster.md)。这批实屏仍有整屏遮暗与战队框居中偏差，后续修订需另取画面。未以本组替代所有续约、团建与关系分支的验证。
+
+## 07:52 修订复验
+
+- 版本 `e8e18d6`、输入 `c61bb369cba193c6`。[构建与实屏](unity6-dec30-0752.sha256)的 Review-30-0752/Standalone 下，MobaIdentity 和 FpsIdentity 各四组，共 8 段、464 次指针、304 张图。原版沿用上表八组。原版和 Win64 简中、英文 720p、1080p 均有对照。
+- 按原版 UICenter 偏移战队框，主页资金和导航保持可见，仅基地模糊。打开本队选手、教练或对手时给侧栏留出空间，退出恢复滚动和位置。720p 核对主面板左上角约为 (225, 77)。对照 ClubHome、ClubCoach 与 CoachSide、Mood、Morale、MoodMember、LineupBack 和 TeamReturn。
+- 在本队重新进入招募页与 42 格日历，返回同一战队，编辑后的昵称仍在。对照 ClubMarket、ClubCalendar 与 TeamMarket、TeamCalendar。队徽、人员和赛程来自各自的开档数据，表头保留短译。专题范围不含逐赛季全量转会和谈判规则。

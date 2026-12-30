@@ -1,4 +1,11 @@
 # 12 月 30 日 Win64 阶段试玩
+## 07:52 版
+
+[直接启动](../Program/ESCUnity6/Builds/Preview-20261230-0752/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261230-0752/ESportsClub-Preview-20261230-0752-Win64.zip) · [验收证据](unity6-dec30-0752.sha256)
+
+- 代码 `e8e18d6`，输入 `c61bb369cba193c6`。包含[战队侧栏与士气](unity6-team-mood.md)、[FPS 采购与实况收据](unity6-fps-shop.md)、[选图和刀局首回合](unity6-veto-sides.md)。
+- Visual 和 Release 输入一致。Review-30-0752 31 段通过，1,644 次指针操作、740 张图。B6 和 F2 共 15 段，FPS 自动及手选首局 8 段，双项目名单 8 段。
+- 普通 ZIP 全新解压后逐文件核对 149 项，SHA-256 为 `9dbc36a1b3d8f34e6d0d53a6810e902f91d65e85b638bcdcb462fb86474388e6`。本版尚无后续宿舍改动。未替代普通产品目录启动、听音和最终同版回归。
 ## 07:05 版
 
 [直接启动](../Program/ESCUnity6/Builds/Preview-20261230-0705/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261230-0705/ESportsClub-Preview-20261230-0705-Win64.zip) · [验收证据](unity6-dec30-0705.sha256)
