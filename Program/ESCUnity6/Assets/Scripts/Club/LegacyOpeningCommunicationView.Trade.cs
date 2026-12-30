@@ -18,6 +18,7 @@ namespace ESportsClub.Club
     internal sealed partial class LegacyOpeningCommunicationView
     {
         private readonly List<RectTransform> tradeRows = new();
+        private readonly LegacyOpeningHeroUnderstandingHint.Popup tradeKnowledge = new();
         private RectTransform tradeContent, picker;
         private Button acceptTrade, refuseTrade, backTrade;
         private Text tradeFeedback, tradeTerms;
@@ -154,7 +155,7 @@ namespace ESportsClub.Club
                         resource.Find("Hero").GetComponent<Image>().sprite = TargetIcon(item.HeroId);
                         Copy(resource, "Text").text = TargetName(item.HeroId);
                         Copy(resource, "Number").text = $"×{item.Amount:0}";
-                        resource.Find("Hint").gameObject.SetActive(false);
+                        tradeKnowledge.Bind(resource, root, league.DevelopmentRules, item.HeroId);
                     }
                     else
                     {

@@ -91,7 +91,7 @@ namespace ESportsClub.Club
             var cost = materials.Find("Material/Hero (3)");
             foreach (Transform child in cost.parent)
                 child.gameObject.SetActive(child == cost);
-            cost.Find("Hint").gameObject.SetActive(false);
+            mailKnowledge.Bind(cost, KnowledgeLayer, rules, hero ? skill.HeroId : 0);
             ResultIcon(cost.Find("Hero"), target);
             ResultText(cost, "Text", hero ? ResearchArt.Localize(rules.GetChampion(skill.HeroId).NameKey)
                 : LegacyOpeningMobaResearchView.RoleName(project.Target));

@@ -78,6 +78,7 @@ namespace ESportsClub.Club
                 var fold = paper.Find("Exp/title0/Button").GetComponent<Button>();
                 ClickStandalone(fold);
                 foreach (var step in capture("Knowledge")) yield return step;
+                foreach (var step in InspectHeroKnowledge("Hero", capture, require)) yield return step;
                 require(!exp.gameObject.activeSelf && skill.gameObject.activeSelf, "Collapse the experience section only.");
                 ClickStandalone(fold);
                 yield return null;

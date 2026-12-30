@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 using Group = ESportsClub.Club.LegacyOpeningCommunication;
 using Kind = ESportsClub.Club.LegacyOpeningCommunication.OfferKind;
 using Resource = ESportsClub.Club.LegacyOpeningCommunication.ResourceKind;
@@ -14,10 +15,54 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningPreview
     {
+        private IEnumerable InspectHeroKnowledge(string name, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var hits = new System.Collections.Generic.List<RaycastResult>();
+            LegacyOpeningHeroUnderstandingHint visible = null;
+            var pointer = new PointerEventData(EventSystem.current);
+            foreach (var hint in home.GetComponentsInChildren<LegacyOpeningHeroUnderstandingHint>())
+            {
+                var area = (RectTransform)hint.transform;
+                pointer.position = RectTransformUtility.WorldToScreenPoint(area.GetComponentInParent<Canvas>().worldCamera,
+                    area.TransformPoint(area.rect.center));
+                EventSystem.current.RaycastAll(pointer, hits);
+                if (hits.Count == 0 || hits[0].gameObject.GetComponentInParent<LegacyOpeningHeroUnderstandingHint>() != hint)
+                    continue;
+                visible = hint;
+                break;
+            }
+            require(visible != null, $"No visible hero knowledge icon on {name}.");
+            var icon = visible.transform.parent.Find("Hero").GetComponent<Image>();
+            ExecuteEvents.Execute(visible.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+            foreach (var step in capture(name)) yield return step;
+            var info = home.GetComponentsInChildren<LegacyOpeningMobaHeroDetail>()
+                .Single(item => item.name == "Hero Understanding Detail").transform;
+            var card = (RectTransform)info;
+            var screen = card.GetComponentInParent<Canvas>().worldCamera;
+            var corners = new Vector3[4];
+            card.GetWorldCorners(corners);
+            var min = RectTransformUtility.WorldToScreenPoint(screen, corners[0]);
+            var max = RectTransformUtility.WorldToScreenPoint(screen, corners[2]);
+            require(icon.sprite != null && info.Find("Understand/Hero/Hero").GetComponent<Image>().sprite == icon.sprite &&
+                info.Find("BaseInfo/HeroIcon/productIcon").GetComponent<Image>().sprite == icon.sprite &&
+                min.x >= -1 && min.y >= -1 && max.x <= Screen.width + 1 && max.y <= Screen.height + 1 &&
+                max.y - min.y >= Screen.height * .42f &&
+                Mathf.Min(Mathf.Abs(max.x - pointer.position.x), Mathf.Abs(min.x - pointer.position.x)) <= Screen.width * .08f &&
+                info.GetComponentsInChildren<Graphic>().All(g => !g.raycastTarget),
+                $"Keep the correct hero visible on screen without intercepting clicks on {name}.");
+            foreach (var line in info.GetComponentsInChildren<Text>())
+                require(!string.IsNullOrWhiteSpace(line.text) &&
+                    line.cachedTextGenerator.characterCountVisible >= line.text.TrimEnd().Length,
+                    $"Empty or clipped hero knowledge caption on {name} / {line.name}: {line.text}");
+            ExecuteEvents.Execute(visible.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+            yield return null;
+            require(!info.gameObject.activeInHierarchy, "Hero knowledge must disappear on pointer exit.");
+        }
+
         private IEnumerator InspectCommunication(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
-            bool trade = phase is "ClubTrade" or "ClubDecline" or "TradeMail", reuse = phase == "CampRepeat";
+            bool trade = phase is "ClubKnowledge" or "ClubTrade" or "ClubDecline" or "TradeMail", reuse = phase == "CampRepeat";
             bool letter = phase is "TradeMail" or "TrainMail" or "CampEndMail";
             var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.MOBA, 2, LegacyOpeningConfig.Finance.Normal);
             var club = new LegacyOpeningLeague.ClubIdentity("Season Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
@@ -52,7 +97,11 @@ namespace ESportsClub.Club
             {
                 day = day.AddDays(1);
                 var arrivals = source.Communication.AdvanceThrough(day);
-                if (trade)
+                if (phase == "ClubKnowledge")
+                    invite = arrivals.FirstOrDefault(o => o.Kind == Kind.Trade &&
+                        o.Offered.Any(entry => entry.Kind == Resource.HeroUnderstanding && entry.HeroId > 0) &&
+                        source.Communication.TradeBlocker(o.Id, day).Length == 0);
+                else if (trade)
                     invite = arrivals.FirstOrDefault(o => o.Kind == Kind.Trade &&
                         o.Requested.Any(entry => entry.Kind == Resource.Money) &&
                         o.Offered.Any(entry => entry.Kind == Resource.Experience) &&
@@ -74,7 +123,8 @@ namespace ESportsClub.Club
             if (phase == "CampEndMail")
             {
                 var attendees = source.PlayerTeam.Members.Where(m => source.Communication.TrainingMemberBlocker(m.Id, 3).Length == 0)
-                    .Select(m => new Group.TrainingSelection(m.Id, new[] { -1, -2 })).ToArray();
+                    .Select(m => new Group.TrainingSelection(m.Id, new[] { -1,
+                        source.DevelopmentRules.GetHeroPool(m.Draft.Development).First().Hero.Id })).ToArray();
                 require(source.Communication.TryAcceptTraining(invite.Id, day, 3, attendees, out string error), error);
                 day = invite.CompletesOn;
                 source.Communication.AdvanceThrough(day);
@@ -123,7 +173,24 @@ namespace ESportsClub.Club
             foreach (var step in Capture("Terms")) yield return step;
             require(offer.IsRead && offer.Status == Status.Waiting && button("Accept Communication Offer") != null,
                 "Opening a pending request must mark just that request as read.");
-            if (trade)
+            if (phase == "ClubKnowledge")
+            {
+                foreach (var step in InspectHeroKnowledge("Hero", Capture, require)) yield return step;
+                var gain = offer.Offered.First(r => r.Kind == Resource.HeroUnderstanding);
+                int before = league.Communication.HeroUnderstanding(gain.MemberId, gain.HeroId);
+                require(league.Balance == cash && offer.Status == Status.Waiting, "Hover must not pay for a trade.");
+                press("Accept Communication Offer");
+                foreach (var step in Capture("Settled")) yield return step;
+                press("Acknowledge Trade Result");
+                yield return null;
+                var restored = recoverySave.Load().Restore().League;
+                require(restored.Communication.Offers.Single(o => o.Id == invite.Id).Status == Status.Accepted &&
+                    restored.Communication.HeroUnderstanding(gain.MemberId, gain.HeroId) > before &&
+                    restored.Communication.HeroUnderstanding(gain.MemberId, gain.HeroId) ==
+                        league.Communication.HeroUnderstanding(gain.MemberId, gain.HeroId),
+                    "Keep the traded hero knowledge after recovery.");
+            }
+            else if (trade)
             {
                 int index = Array.FindIndex(offer.Offered.ToArray(), r => r.Kind == Resource.Experience);
                 int slot = Array.FindIndex(players.ToArray(), m => m.Id != offer.Offered[index].MemberId &&

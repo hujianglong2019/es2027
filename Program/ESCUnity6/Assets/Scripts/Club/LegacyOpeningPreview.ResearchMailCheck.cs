@@ -193,6 +193,11 @@ namespace ESportsClub.Club
                 }
                 scroll.verticalNormalizedPosition = 0;
                 foreach (var step in Capture("Materials" + id)) yield return step;
+                if (!fps && id == 1)
+                    require(paper.GetComponentInChildren<LegacyOpeningHeroUnderstandingHint>() == null,
+                        "Class knowledge must not show a specific hero.");
+                else if (!fps)
+                    foreach (var step in InspectHeroKnowledge("Knowledge" + id, Capture, require)) yield return step;
                 require(Pending(id), "Viewing a letter cannot collect a result.");
                 if (id == 2)
                 {

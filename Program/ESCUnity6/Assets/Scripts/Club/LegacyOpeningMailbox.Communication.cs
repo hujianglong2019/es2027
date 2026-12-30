@@ -13,6 +13,9 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningMailbox
     {
+        private readonly LegacyOpeningHeroUnderstandingHint.Popup mailKnowledge = new();
+        // UIEmail itself is the narrow inbox, while its paper extends across the home.
+        private RectTransform KnowledgeLayer => (RectTransform)transform.parent;
         private RectTransform communicationPaper;
         private ScrollRect communicationScroll;
         private Button communicationConfirm, communicationDecline;
@@ -235,8 +238,8 @@ namespace ESportsClub.Club
                     var token = Instantiate(sample, row, false);
                     token.anchoredPosition = new Vector2(421 - 192 * (changes.Length - j - 1), 0);
                     token.gameObject.SetActive(true);
-                    token.Find("Hint").gameObject.SetActive(false);
                     int target = changes[j].HeroId;
+                    mailKnowledge.Bind(token, KnowledgeLayer, league.DevelopmentRules, target);
                     var icon = token.Find("Hero").GetComponent<Image>();
                     var champion = league.DevelopmentRules;
                     if (target < 0)

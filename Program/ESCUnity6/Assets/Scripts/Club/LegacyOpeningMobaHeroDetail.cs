@@ -34,7 +34,7 @@ namespace ESportsClub.Club
         [SerializeField] private Text[] roles, strongTerms;
         [SerializeField] private RelatedHero[] partners, counters, counteredBy;
 
-        internal static LegacyOpeningMobaHeroDetail BindDraftProfile(Transform content)
+        internal static LegacyOpeningMobaHeroDetail BindBaseInfo(Transform content)
         {
             var view = content.gameObject.AddComponent<LegacyOpeningMobaHeroDetail>();
             var header = content.Find("BaseInfo");
@@ -55,6 +55,12 @@ namespace ESportsClub.Club
                 view.strongTerms[i] = header.Find($"StrongTime/StrongTime ({i + 1})").GetComponent<Text>();
             view.equipment = header.Find("EquipmentReq/StrongTime (1)").GetComponent<Text>();
 
+            return view;
+        }
+
+        internal static LegacyOpeningMobaHeroDetail BindDraftProfile(Transform content)
+        {
+            var view = BindBaseInfo(content);
             RelatedHero[] BindRelated(string name)
             {
                 var list = content.Find("Collocation/" + name);
@@ -75,7 +81,7 @@ namespace ESportsClub.Club
             return view;
         }
 
-        internal void Show(Catalog catalog, Catalog.Champion hero, Func<string, string> localize)
+        internal void ShowBaseInfo(Catalog catalog, Catalog.Champion hero, Func<string, string> localize)
         {
             portrait.sprite = LegacyRosterPortraits.ResolveHero(hero.Image);
             heroName.text = localize(hero.NameKey);
@@ -97,6 +103,11 @@ namespace ESportsClub.Club
                     strongTerms[i].text = localize(catalog.GetHeroCopy(hero.StrongTerms[i]).NameKey);
             }
             equipment.text = localize(catalog.GetHeroCopy(hero.GoldNeed).NameKey);
+        }
+
+        internal void Show(Catalog catalog, Catalog.Champion hero, Func<string, string> localize)
+        {
+            ShowBaseInfo(catalog, hero, localize);
             SetHeroes(partners, hero.Partners, catalog, localize);
             SetHeroes(counters, hero.Counters, catalog, localize);
             SetHeroes(counteredBy, catalog.GetCounteredBy(hero.Id), catalog, localize);
