@@ -309,6 +309,7 @@ namespace ESportsClub.Club
 
         internal void Hide()
         {
+            HideCityReward();
             dormSaves?.Hide();
             CloseNavigation();
             relationshipResult?.Hide();
@@ -323,6 +324,7 @@ namespace ESportsClub.Club
 
         internal void UpdateShortcuts()
         {
+            TickCityReward();
             if (settings != null || !root.gameObject.activeInHierarchy || browsingSaves || leavePrompt?.Open == true)
                 return;
             if (navigation != null && navigation.gameObject.activeSelf)
@@ -517,6 +519,7 @@ namespace ESportsClub.Club
 
         private void Select(Scene scene)
         {
+            HideCityReward();
             bool arriving = browsingMap || selected?.id != scene.id;
             entrance.Stop();
             inSceneConversation = false;

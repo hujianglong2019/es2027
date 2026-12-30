@@ -111,6 +111,8 @@ namespace ESportsClub.Club
             int mask = save.imported?.ballotMask ?? 0;
             if (mask != 0 && (imported == 0 || mask < 0 || mask >= 1 << (Original.Starts.AddDays(imported + 2).Month - 3)))
                 return false;
+            // The noon of an imported day can still be used. An evening start cannot rewrite that lunch.
+            int firstNoon = imported > 0 && save.imported.startAtNoon ? imported : imported + 1;
             var months = new HashSet<int>();
             foreach (var entry in Ballots(save))
             {
@@ -121,7 +123,7 @@ namespace ESportsClub.Club
                 if (entry.registered > 0)
                 {
                     var date = Original.Starts.AddDays(entry.registered + 2);
-                    if (entry.registered <= imported || date.Month != entry.month || date.Day >= 28)
+                    if (entry.registered < firstNoon || date.Month != entry.month || date.Day >= 28)
                         return false;
                 }
                 if (entry.resolved == 0)
@@ -130,7 +132,8 @@ namespace ESportsClub.Club
                         return false;
                     continue;
                 }
-                if (entry.resolved <= Math.Max(imported, entry.registered) || entry.resolved > save.calendar.dayOffset ||
+                if (entry.resolved < firstNoon || entry.resolved <= entry.registered ||
+                    entry.resolved > save.calendar.dayOffset ||
                     entry.fans < 0 || (entry.fans < VoteThreshold(entry.month) ? entry.roll != 0 : entry.roll is < 1 or > 100))
                     return false;
                 var result = Original.Starts.AddDays(entry.resolved + 2);

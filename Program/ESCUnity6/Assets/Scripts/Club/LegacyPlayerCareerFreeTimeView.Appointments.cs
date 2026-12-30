@@ -16,6 +16,7 @@ namespace ESportsClub.Club
 
         private void Ask(string text, Action<int> answer, params string[] choices)
         {
+            HideCityReward();
             inSceneConversation = true;
             HideSceneControls();
             Conversation.Ask(text, answer, choices);
@@ -128,6 +129,7 @@ namespace ESportsClub.Club
                     int index = i;
                     Transform item = i == 0 ? original : UnityEngine.Object.Instantiate(original, options, false);
                     var button = replies[i] = item.GetComponent<Button>();
+                    LegacyPlayerCareerDialogueOption.Bind(item.gameObject);
                     button.onClick.AddListener(() => respond(index));
                 }
                 foreach (var graphic in layer.GetComponentsInChildren<Graphic>(true))

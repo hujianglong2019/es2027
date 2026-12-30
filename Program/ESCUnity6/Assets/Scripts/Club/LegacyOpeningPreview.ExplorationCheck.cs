@@ -622,9 +622,10 @@ namespace ESportsClub.Club
         {
             bool incoming = phase == "PhoneVisit";
             bool mentor = phase == "MentorVisit";
-            bool results = phase is "BallotEligible" or "BallotLoss";
-            bool vote = results || phase == "CityVote";
-            bool bar = phase == "BarVisit";
+            bool aprilResult = phase is "AprilWin" or "AprilLoss";
+            bool results = phase is "BallotEligible" or "BallotLoss" or "BallotClosed";
+            bool vote = results || aprilResult || phase is "CityVote" or "AprilVote" or "BallotRegistered" or "BallotNoon";
+            bool bar = phase is "BarVisit" or "BarBroke" or "BarExact";
             bool dorm = phase is "DormNap" or "DormPC" or "DormForum";
             bool shopping = phase is "Restaurant" or "BookVisit" or "SocialFeed" or "FoodUse" or "FoodReturn";
             bool noon = shopping || phase is "FoodPressure" or "PlanStore" || dorm || mentor || incoming || vote || phase is "HeroCatalog" or "CareerRoster" or "FreeNoon" or "QuizStart";
@@ -857,7 +858,9 @@ namespace ESportsClub.Club
                 yield break;
             }
             require(career != null && (quizResume ? career.InQuiz : career.CanVisitFreeTime && career.IsNoonFreeTime == noon) &&
-                career.Date == (results ? new DateTime(2017, 5, 29) :
+                career.Date == (aprilResult ? new DateTime(2017, 4, 28) : results ? new DateTime(2017, 5, 29) :
+                    phase == "AprilVote" ? new DateTime(2017, 4, 14) :
+                    phase is "BarExact" or "BarBroke" ? new DateTime(2017, 5, 20) :
                     incoming || mentor || vote || quizStart || quizResume || phase is "FoodPressure" or "PlanStore" or "PlanFans" or "DormForum" ? new DateTime(2017, 5, 20) : new DateTime(2017, 4, 14)), "Incorrect free-time slot.");
             string Location() => GetComponentsInChildren<Text>().Single(t => t.name == "Free Time Location").text;
             IEnumerable Capture(string page)
@@ -1018,67 +1021,8 @@ namespace ESportsClub.Club
             require(button("Finish Career Free Time") != null, "Open the original scene directly from the schedule.");
             if (vote || bar)
             {
-                LegacyPlayerCareer Reload()
-                {
-                    var entry = LegacyPlayerCareerStore.Discover(Application.persistentDataPath)
-                        .Single(item => item.Store.FileName == Path.GetFileName(save));
-                    return new LegacyPlayerCareer(entry.Store, entry.Store.Load());
-                }
-
-                yield return null;
-                int cash = career.Money;
-                int day = career.CareerDayOffset;
-                int[] traits = Enumerable.Range(0, 5).Select(career.OutingTrait).ToArray();
-                press("Back to Free Time Map");
-                yield return null;
-                press("Back to Free Time Map");
-                yield return null;
-                press(vote ? "Career Map Site 4" : "Career Map Site 1");
-                foreach (var step in Capture("Location")) yield return step;
-                string interact = vote ? "Career City Ballot" : "Career Bar Special";
-                press(interact);
-                foreach (var step in Capture("Offer")) yield return step;
-                if (results)
-                {
-                    press("Advance Free Time Dialogue");
-                    foreach (var step in Capture("Result")) yield return step;
-                    var outcome = Reload().CurrentBallot;
-                    int after = cash + (outcome.Won ? 3000 : 0);
-                    require(outcome.month == 5 && outcome.resolved == day && Reload().Money == after &&
-                        (phase == "BallotLoss" ? outcome.roll == 0 && !outcome.Won : outcome.roll is >= 1 and <= 100),
-                        "A vote must use the original registration, May fan threshold and a single prize.");
-                    press("Advance Free Time Dialogue");
-                    yield return null;
-                    press(interact);
-                    foreach (var step in Capture("Repeat")) yield return step;
-                    require(Reload().Money == after && Reload().CurrentBallot.roll == outcome.roll &&
-                        !career.TryCheckVoteResult(), "Reopening a ballot may not roll again.");
-                    yield break;
-                }
-
-                press("Career Outing Choice 1");
-                yield return null;
-                require(File.ReadAllText(save) == original, "Declining an activity must not spend money or time.");
-                press(interact);
-                yield return null;
-                press("Career Outing Choice 0");
-                foreach (var step in Capture("Confirm")) yield return step;
-                var saved = Reload();
-                if (vote)
-                    require(saved.RegisteredForVote && saved.CurrentBallot.registered == day &&
-                        saved.Money == cash && !saved.IsNoonFreeTime && !saved.TryRegisterForVote() &&
-                        !saved.TryCheckVoteResult(), "Registration should spend just this lunch.");
-                else
-                {
-                    var drink = saved.LastBarVisit;
-                    require(saved.CareerDayOffset == day + 1 && saved.Money == cash - 250 &&
-                        drink.day == day && saved.OutingTrait(drink.attribute) == traits[drink.attribute] + drink.gain &&
-                        drink.gain == 3 && saved.Stress == 0 && !saved.TryOrderBarSpecial(),
-                        "A bar special must consume one evening, charge 250 and apply its effects once.");
-                }
-                press("Advance Free Time Dialogue");
-                foreach (var step in Capture("Return")) yield return step;
-                require(button(interact) == null, "The scene remained active after the end of free time.");
+                foreach (var step in InspectCityActivity(career, phase, save, original, press, button, Capture, require))
+                    yield return step;
                 yield break;
             }
             if (mentor)
