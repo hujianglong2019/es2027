@@ -71,7 +71,18 @@ namespace ESportsClub.Simulation
             internal LegacyMobaHeroActor[][] Teams;
             internal readonly LegacyMobaOriginalBattleRules.EntryEffects[] Effects = new LegacyMobaOriginalBattleRules.EntryEffects[10];
             internal int RetreatRounds;
-            internal float EscapeChance;
+            internal EscapeOdds Escape;
+        }
+
+        // The order tooltip shows the same signed modifiers used by the roll.
+        // Clamp only the displayed percentage, not the original comparison.
+        internal readonly struct EscapeOdds
+        {
+            internal readonly float Base, Awareness, Attitude;
+            internal float Total => Base + Awareness + Attitude;
+
+            internal EscapeOdds(float basis, float awareness, float attitude) =>
+                (Base, Awareness, Attitude) = (basis, awareness, attitude);
         }
 
         internal bool AskForBattle { get; set; }
@@ -354,7 +365,7 @@ namespace ESportsClub.Simulation
                             (mask, hero) => mask | (1 << (hero.Side * 5 + (int)hero.Role)))
                     },
                     Options = options, Teams = participants, RetreatRounds = escapeRounds,
-                    EscapeChance = Mathf.Clamp01(GetEscapeChance(attackers, defenders))
+                    Escape = GetEscapeOdds(attackers, defenders)
                 };
                 foreach (var team in participants)
                     foreach (var hero in team)
@@ -380,7 +391,7 @@ namespace ESportsClub.Simulation
                 case Option.GiveUp:
                     return;
                 case Option.Escape:
-                    if ((float)random.NextDouble() <= GetEscapeChance(attackers, defenders))
+                    if ((float)random.NextDouble() <= GetEscapeOdds(attackers, defenders).Total)
                     {
                         // UIMobaSimBattle.PlayerEscape recalls the manager's side on a manual
                         // attacking escape. Preserve the old fast-play defender path for automatic games.
@@ -534,10 +545,10 @@ namespace ESportsClub.Simulation
             return Mathf.Clamp(rounds, 0, 7);
         }
 
-        private float GetEscapeChance(LegacyMobaHeroActor[] attackers, LegacyMobaHeroActor[] defenders)
+        private EscapeOdds GetEscapeOdds(LegacyMobaHeroActor[] attackers, LegacyMobaHeroActor[] defenders)
         {
             if (encounter.AttackingSide == 0 && encounter.Type != LegacyMobaEventType.Combat)
-                return 1f;
+                return new EscapeOdds(1f, 0f, 0f);
             float baseChance = Match.Events.Phase switch
             {
                 LegacyMobaEventPhase.Early when encounter.Type == LegacyMobaEventType.Kill => 0.6f,
@@ -557,7 +568,7 @@ namespace ESportsClub.Simulation
                     attitude = -0.3f;
             }
 
-            return baseChance - Mathf.Clamp(awareness / 100f, -0.25f, 0.25f) + attitude;
+            return new EscapeOdds(baseChance, -Mathf.Clamp(awareness / 100f, -0.25f, 0.25f), attitude);
         }
 
         private LegacyMobaHeroActor[] SelectParticipants(int side, IReadOnlyList<Position> roles) =>

@@ -428,6 +428,20 @@ namespace ESportsClub.Editor
             Click(choice);
             string expected = choice.name;
             string effect = prompt.Find("Effect").GetComponent<Text>().text;
+            foreach (var option in options.Where(item => item.name is not ("GiveUp" or "Fight")))
+            {
+                var hint = prompt.Find("OptionDetail");
+                Hover(option.transform, true);
+                Require(hint.gameObject.activeInHierarchy && !prompt.Find("Detail").gameObject.activeSelf &&
+                    !prompt.Find("BuffDetail").gameObject.activeSelf && hint.GetComponentsInChildren<Graphic>().All(g => !g.raycastTarget) &&
+                    hint.Find("Bg/Title").GetComponent<Text>().text == option.transform.Find("Text").GetComponent<Text>().text &&
+                    hint.Find("Text").GetComponent<Text>().text.Length > 0, "Inspect the hovered order, not the selected one.");
+                Hover(option.transform, false);
+                Require(!hint.gameObject.activeSelf && Pinned() == rival && prompt.Find("Detail").gameObject.activeInHierarchy &&
+                    prompt.Find("BuffDetail").gameObject.activeInHierarchy && BuffText(prompt) == opening &&
+                    prompt.Find("Effect").GetComponent<Text>().text == effect,
+                    "Restore the pinned rival and selected order after reading a different option.");
+            }
             var draft = Draft();
             Require((bool)Read(draft, "manualBattles") && (int)Read(draft, "battleCount") == 0 &&
                 Read(Read(draft, "pendingBattle"), "kind").ToString() == choice.name && effect.Length > 0,
@@ -455,6 +469,26 @@ namespace ESportsClub.Editor
             Button ActionButton(string path) => Page().Find(path).GetComponent<Button>();
             string StrikeText() => Page().Find("Log/Current Hit").GetComponent<Text>().text;
             int PausedHit() => (int)Read(Draft(), "pausedBattleHit");
+            void CheckWithdrawal(string order)
+            {
+                var page = Page();
+                var notice = page.parent.Find("EscapeFail") ?? page.parent.Find("EscapeSuccess") ?? page.parent.Find("AIGiveup");
+                if (notice == null)
+                {
+                    Require(order != "Escape" && page.gameObject.activeInHierarchy, "A retreat must stop for acknowledgement.");
+                    return;
+                }
+                bool failed = notice.name == "EscapeFail";
+                string time = At();
+                Require(!page.gameObject.activeSelf && notice.gameObject.activeInHierarchy && !Mode().IsInteractable() &&
+                    !Control("Btn_Finish").IsInteractable() && (int)Read(Draft(), "battleCount") == 1 &&
+                    (bool)Read(Draft(), "reviewingBattle") && (!failed || order == "Escape"),
+                    "The acknowledgement blocks playback and the HUD after one committed decision.");
+                Click((failed ? notice : notice.Find("View Battle Report")).GetComponent<Button>());
+                Require(page.gameObject.activeInHierarchy && !notice.gameObject.activeSelf && At() == time &&
+                    ActionButton("Btn_QuickFinish").isActiveAndEnabled == failed && (int)Read(Draft(), "battleCount") == 1,
+                    "Show the first strike or the zero-hit report without advancing or issuing another order.");
+            }
             // Exercise a fight even when the BO3's existing alternative cancels the attack.
             // Restore the same unissued checkpoint afterwards to keep both paths independent.
             var beforeOrder = LegacyOpeningCupValidation.CaptureParked(home, league, input.Fixture.Date.Date);
@@ -465,6 +499,7 @@ namespace ESportsClub.Editor
             while (Page() == null && Time.realtimeSinceStartupAsDouble < until)
                 yield return null;
             Require(Page() != null && Pinned() == 0, "Resolve the confirmed fight and drop the preview selection.");
+            CheckWithdrawal("Fight");
             if (ActionButton("Btn_QuickFinish").isActiveAndEnabled)
             {
                 Require(!ActionButton("Btn_Back").isActiveAndEnabled && !Control("Btn_Play").IsInteractable() &&
@@ -623,13 +658,14 @@ namespace ESportsClub.Editor
                 while (Page() == null && Time.realtimeSinceStartupAsDouble < until)
                     yield return null;
                 Require(Page() != null, "Resolve the alternative after reloading the unissued choice.");
+                CheckWithdrawal(expected);
                 if (ActionButton("Btn_QuickFinish").isActiveAndEnabled)
                     Click(ActionButton("Btn_QuickFinish"));
             }
             string[] Review()
             {
                 var page = spectator.Find(result);
-                Require(page != null && ActionButton("Btn_Back").isActiveAndEnabled && PausedHit() == 0 &&
+                Require(page != null && page.gameObject.activeInHierarchy && ActionButton("Btn_Back").isActiveAndEnabled && PausedHit() == 0 &&
                     !Mode().IsInteractable() && !Control("Btn_Play").IsInteractable() &&
                     Caption(page.Find("Btn_Back").GetComponent<Button>()) == (english ? "Resume game" : "继续比赛"),
                     "Keep the post-battle report open until the manager returns.");

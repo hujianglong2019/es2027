@@ -343,6 +343,8 @@ namespace ESportsClub.Club
         private void StartPlayback(int saved)
         {
             hover = -1;
+            if (retreatBanner != null)
+                retreatBanner.gameObject.SetActive(false);
             if (reviewButtons != null)
                 foreach (var button in reviewButtons)
                     button.gameObject.SetActive(false);
@@ -572,7 +574,12 @@ namespace ESportsClub.Club
 
         private void Update()
         {
-            if (current == 0 || paused || hover >= 0)
+            if (current == 0)
+            {
+                MoveRetreatBanner();
+                return;
+            }
+            if (paused || hover >= 0)
                 return;
             elapsed += Time.unscaledDeltaTime;
             if (motion.Sample(elapsed))
@@ -588,6 +595,7 @@ namespace ESportsClub.Club
         private void ShowSummary(bool restoring = false)
         {
             motion.Reset();
+            ShowFightingRetreat(current > 0);
             current = 0;
             hover = -1;
             orders.SetActive(false);
