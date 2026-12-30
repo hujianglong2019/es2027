@@ -127,6 +127,8 @@ namespace ESportsClub.Club
                     require(Time.realtimeSinceStartup < timeout, "Waiting for the player's salary response.");
                     yield return null;
                 }
+                // IsInteractable becomes true before the newly shown OK button has rendered.
+                foreach (var step in Capture("SalaryReply" + option)) yield return step;
                 press("Confirm Player Dialogue");
                 foreach (var step in Capture(option == 1 ? "Waiting" : "Resolved")) yield return step;
                 var restored = recoverySave.Load().Restore().League;
@@ -355,12 +357,16 @@ namespace ESportsClub.Club
                     require(Time.realtimeSinceStartup < timeout, "Open the selected concern.");
                     yield return null;
                 }
+                string issue = talk == salary ? "Salary" : "Lineup";
+                foreach (var step in capture("Choose" + issue + option)) yield return step;
                 press(reply);
+                timeout = Time.realtimeSinceStartup + 20;
                 while (button("Confirm Player Dialogue") == null)
                 {
                     require(Time.realtimeSinceStartup < timeout, "Finish the selected reply.");
                     yield return null;
                 }
+                foreach (var step in capture("Answered" + issue + option)) yield return step;
                 require(button("Confirm Player Dialogue").GetComponentInChildren<Text>().text ==
                     LegacyTitleGameSettings.Localize("返回队内关系", "Back to relationships"), "Return to the selected member.");
                 press("Confirm Player Dialogue");
