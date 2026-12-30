@@ -1,5 +1,17 @@
 # 12 月 31 日 Win64 阶段试玩
 
+## 04:28 版
+
+[启动普通版](../Program/ESCUnity6/Builds/Preview-20261231-0428/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261231-0428/ESportsClub-Preview-20261231-0428-Win64.zip)
+
+源码 `1c921e4`，输入 `c11c87327cafb560`。ZIP 共 149,954,368 字节，SHA-256 为 `3cc85e9e8ac877a52ef05edc047e79b6f8cb50d89cbf2516191c720cc5cf595c`。解压逐一核对 149 个文件。
+
+- [FPS 采购](unity6-fps-shop.md)区分同前缀或重名的付款人与接收人，悬停可见全名。
+- [战棋](unity6-chess-feedback.md)修正防御塔伤害和临时攻防面板，保留旧种子的旧规则。战果和选手资料恢复虚化背景。
+- [生涯遭遇](unity6-career-swap.md)可查看对手、队友和天赋，返回后撤退、快速结算或打十人战棋。
+- [伤病](unity6-health-center.md)名单可在两页间直接切换伤者、核对治疗对象和账单。
+- 普通包由 Release 构建，未启动。Ledger 隔离产品 Review-31-0428 的源码清单完全一致。MOBA、FPS 和生涯存读、剧情日程、失败重试、胜利、回退、新开、恢复及退出共 15 段通过，共 602 次指针与 79 图。[102 项清单](unity6-dec31-0428.sha256)相对本机 `Program/ESCUnity6/Builds`。各项专项验证另见链接。未含此后研发及战报修订，未做本包跨季和全量回归，未打试玩标签。
+
 ## 03:52 版
 
 [启动普通版](../Program/ESCUnity6/Builds/Preview-20261231-0352/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261231-0352/ESportsClub-Preview-20261231-0352-Win64.zip)
