@@ -14,6 +14,27 @@ namespace ESportsClub.Club
     public sealed partial class LegacyOpeningMailbox
     {
         private Dictionary<string, Sprite> researchSymbols;
+        private LegacyOpeningMobaSkillHint.Panel resultHint;
+
+        private Sprite ResultTarget(LegacyStarterRoster.HeroSkill skill)
+        {
+            var rules = league.DevelopmentRules;
+            return skill.HeroId > 0 && rules.ContainsChampion(skill.HeroId)
+                ? LegacyRosterPortraits.ResolveHero(rules.GetChampion(skill.HeroId).Image)
+                : ResearchArt.SkillClassIcon(skill.Character);
+        }
+
+        private void BindResultHint(Transform card, LegacyStarterRoster.HeroSkill skill)
+        {
+            resultHint ??= new LegacyOpeningMobaSkillHint.Panel(KnowledgeLayer, sender.font, league.DevelopmentRules,
+                ResearchArt.Localize, ResearchArt.SkillTypeIcon, ResultTarget, researchResult: true);
+            var hint = card.Find("Hint");
+            var area = hint.GetComponent<Image>() ?? hint.gameObject.AddComponent<Image>();
+            area.color = Color.clear;
+            area.enabled = area.raycastTarget = true;
+            hint.gameObject.SetActive(true);
+            LegacyOpeningMobaSkillHint.Bind(hint, resultHint, skill, (skill.Stars, skill.Type), skill.HeroId <= 0);
+        }
 
         private static void ResearchLabel(Text text, string caption)
         {
@@ -76,14 +97,14 @@ namespace ESportsClub.Club
             var card = result.Find("Result/Item");
             var rules = league.DevelopmentRules;
             bool hero = skill.HeroId > 0 && rules.ContainsChampion(skill.HeroId);
-            var target = hero ? LegacyRosterPortraits.ResolveHero(rules.GetChampion(skill.HeroId).Image)
-                : ResearchArt.SkillClassIcon(skill.Character);
             ResultText(result, "Result/Result", Localize($"研发成果 · 占用 {league.MobaResearch.SkillPoints(skill):0.##} 点容量",
                 $"New skill · Capacity cost {league.MobaResearch.SkillPoints(skill):0.##}"));
             ResultText(card, "Name", ResearchArt.Localize(rules.GetSkillNameKey(skill.EffectId)));
             ResultIcon(card.Find("Type"), ResearchArt.SkillTypeIcon(skill.Type));
+            var target = ResultTarget(skill);
             ResultIcon(card.Find("Hero"), target);
             ResultStars(card, skill.Stars);
+            BindResultHint(card, skill);
             card.Find("Hide").gameObject.SetActive(skill.HiddenUses > 0);
             var materials = (RectTransform)result.Find("Material");
             materials.anchoredPosition = new Vector2(0, -173 - progressHeight);

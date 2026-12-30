@@ -56,11 +56,12 @@ namespace ESportsClub.Club
             private readonly Func<string, string> localize;
             private readonly Func<string, Sprite> typeIcon;
             private readonly Func<Skill, Sprite> targetIcon;
+            private readonly bool researchResult;
             private RectTransform root, owner;
             private float originalHeight, originalBody, originalBodyY, originalCounters;
 
             internal Panel(RectTransform parent, Font font, Catalog rules, Func<string, string> localize,
-                Func<string, Sprite> typeIcon, Func<Skill, Sprite> targetIcon)
+                Func<string, Sprite> typeIcon, Func<Skill, Sprite> targetIcon, bool researchResult = false)
             {
                 this.parent = parent;
                 this.font = font;
@@ -68,6 +69,7 @@ namespace ESportsClub.Club
                 this.localize = localize;
                 this.typeIcon = typeIcon;
                 this.targetIcon = targetIcon;
+                this.researchResult = researchResult;
             }
 
             internal void Hide(RectTransform source = null)
@@ -105,16 +107,17 @@ namespace ESportsClub.Club
                 target.preserveAspect = true;
                 item.GetComponentInChildren<LegacyRosterSegmentedBar>().Show(skill.Stars / 5f);
                 string stars = Localize($"{skill.Stars} 星", skill.Stars == 1 ? "1 star" : $"{skill.Stars} stars");
-                // UIHeroSkillItem uses the card's own star tier before a hero is selected.
-                int effectLevel = Math.Clamp(classOnly ? skill.Stars : level, 1, 5);
+                // A research report has no match context, even for a hero-specific result.
+                bool baseEffect = classOnly || researchResult;
+                int effectLevel = Math.Clamp(baseEffect ? skill.Stars : level, 1, 5);
                 string description;
-                if (!classOnly && !active)
+                if (!baseEffect && !active)
                     description = Localize("士气较差，本局装备后也不会生效。", "Bad morale disables this skill even if equipped.");
                 else if (type == "Common")
                     description = Localize("普通系无法形成技巧克制，对线时不会触发扣减小兵收益的效果。",
                         "Normal skills cannot counter other types, so they cannot deny minion rewards in lane.");
                 else
-                    description = (classOnly ? Localize("基础效果", "Base effect") :
+                    description = (baseEffect ? Localize("基础效果", "Base effect") :
                         Localize($"对线效果 {effectLevel} 级", $"Lane effect Lv. {effectLevel}")) + "\n" +
                         string.Join("\n", definition.Mastery[effectLevel - 1].Select(Describe));
                 if (classOnly)

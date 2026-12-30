@@ -186,6 +186,9 @@ namespace ESportsClub.Club
                 bool improved = fps ? id == 3 : id != 2;
                 require(progress.gameObject.activeInHierarchy == improved, "Original proficiency row follows recorded changes.");
                 var scroll = paper.GetComponentInParent<ScrollRect>();
+                if (!fps)
+                    foreach (var step in InspectLearnedSkill(paper.Find("Content/Skill/Result/Item/Hint"),
+                        Capture, require, "ResultSkill" + id)) yield return step;
                 if (improved)
                 {
                     scroll.verticalNormalizedPosition = .52f;

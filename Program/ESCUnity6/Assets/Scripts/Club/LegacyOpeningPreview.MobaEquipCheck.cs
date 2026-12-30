@@ -11,7 +11,7 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningPreview
     {
-        private IEnumerable InspectLearnedSkill(Button card, Func<string, IEnumerable> capture,
+        private IEnumerable InspectLearnedSkill(Component card, Func<string, IEnumerable> capture,
             Action<bool, string> require, string label)
         {
             ScrollTo((RectTransform)card.transform);
@@ -19,6 +19,16 @@ namespace ESportsClub.Club
             var hint = card.GetComponent<LegacyOpeningMobaSkillHint>();
             require(hint != null, "Restore the original skill hover target.");
             var pointer = new PointerEventData(EventSystem.current);
+            if (label.StartsWith("ResultSkill", StringComparison.Ordinal))
+            {
+                var area = (RectTransform)card.transform;
+                pointer.position = RectTransformUtility.WorldToScreenPoint(area.GetComponentInParent<Canvas>().worldCamera,
+                    area.TransformPoint(area.rect.center));
+                var hits = new System.Collections.Generic.List<RaycastResult>();
+                EventSystem.current.RaycastAll(pointer, hits);
+                require(hits.Count > 0 && hits[0].gameObject.GetComponentInParent<LegacyOpeningMobaSkillHint>() == hint,
+                    "The research reward must be reachable through the letter viewport.");
+            }
             ExecuteEvents.Execute(card.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
             foreach (var step in capture(label)) yield return step;
             var detail = home.GetComponentsInChildren<Transform>().Single(t => t.name == "Skill Detail");
@@ -27,6 +37,17 @@ namespace ESportsClub.Club
                 var text = detail.Find(field).GetComponent<Text>();
                 require(text.text.Length > 0 && text.cachedTextGenerator.characterCountVisible >= text.text.Length,
                     "Visible skill " + field + ": " + text.text);
+            }
+            if (label.StartsWith("ResultSkill", StringComparison.Ordinal))
+            {
+                require(!detail.GetComponentsInChildren<Graphic>().Any(g => g.raycastTarget),
+                    "The skill preview must not block the mailbox.");
+                var body = detail.Find("Content").GetComponent<Text>().text;
+                require(body.Contains(LegacyTitleGameSettings.Localize("基础效果", "Base effect")) ||
+                    body.Contains(LegacyTitleGameSettings.Localize("普通系无法", "Normal skills cannot")),
+                    "Result mail must describe the skill before match-specific modifiers.");
+                require(detail.Find("Item/Hero").GetComponent<Image>().sprite ==
+                    card.transform.parent.Find("Hero").GetComponent<Image>().sprite, "Show the correct research target.");
             }
             if (label == "Skill1")
                 require(detail.Find("Content").GetComponent<Text>().text.Contains(LegacyTitleGameSettings.Localize(
