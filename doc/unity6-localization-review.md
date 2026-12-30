@@ -2347,3 +2347,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L132　战队要求标题和市场编辑入口（12 月 31 日）
 
 1080p 下市场侧栏“战队要求”或“Team requirements”可能只见折叠箭头。使用和资料页一致的字号适配，增加实际可见字符与绘制顶点检查。编辑沿用“编辑”或“Edit”。简中 720p、英文 1080p 通过，见[市场资料](unity6-market-player-profile.md)。
+
+## L133　考察潜力和位置（12 月 31 日）
+
+原版零了解时的 WORD 占位文本改为“未知”或“Unknown”。移除替代星级的“已了解”百分比，了解进度仍在资料上部。沿用“当前评分”“未来潜力”“无潜力”及 “Current rating”, “Potential rating”, “No further growth”。联赛短码如 ASL2 改用完整的本地化联赛名。原版三位置时两个标签互相遮挡，保留用词并错开展开。L132 也完成了两种语言两档分辨率复验，见[市场资料](unity6-market-player-profile.md)。

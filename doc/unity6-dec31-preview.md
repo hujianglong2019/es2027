@@ -1,5 +1,16 @@
 # 12 月 31 日 Win64 阶段试玩
 
+## 01:44 版
+
+[启动普通版](../Program/ESCUnity6/Builds/Preview-20261231-0144/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261231-0144/ESportsClub-Preview-20261231-0144-Win64.zip) · [校验表](unity6-dec31-0144.sha256)
+
+版本 `528a857`，输入 `65d2f967fd0f7935`。完整 ZIP 解压后核对普通包 149 个文件。压缩包 149,396,958 字节，SHA-256 为 `d7ae99050d061d435923268f19341d04b88251ee9cd2f187f8e981c11bd79ec0`。
+
+[选手市场](unity6-market-player-profile.md)可在总览查看战队要求、体力与特性，在能力页查看经验、雷达与 MOBA 英雄池。自由选手和在约选手都可以编辑。修复跨区读档、1080p 战队要求标题、项目图标和多位置遮挡。恢复考察潜力按阶段揭示。生涯禁选确认页在此版本之后。
+
+- 普通版与两个独立产品名的 Win64 测试包使用相同源码。15 段主线含经理 MOBA、FPS、故事存读和结局，共 601 次指针、79 图。另有市场六条路径在两个项目对应入口合计 24 段、1,308 次指针、792 图通过。详见[市场清单](unity6-market-potential.sha256)。
+- 普通包已解压核对，未启动并读写用户存档。仍有长档、跨季、声音和最终版同源回归等验收，暂不打试玩标签。
+
 ## 01:08 版
 
 [启动普通版](../Program/ESCUnity6/Builds/Preview-20261231-0108/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261231-0108/ESportsClub-Preview-20261231-0108-Win64.zip) · [校验表](unity6-dec31-0108.sha256)
