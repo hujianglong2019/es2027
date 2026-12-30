@@ -129,6 +129,8 @@ namespace ESportsClub.Club
 
         internal void RefreshLanguage() => refreshCaptions();
 
+        internal bool ShowSaveError(string message) => savePanel.ShowFileError(message);
+
         internal void ShowTitle() => Select(Page.Title);
         internal void Hide() => root.SetActive(false);
 

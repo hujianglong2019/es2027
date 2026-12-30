@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using UnityEngine;
+using GameText = ESportsClub.Club.LegacyTitleGameSettings;
 
 namespace ESportsClub.Club
 {
@@ -29,7 +30,7 @@ namespace ESportsClub.Club
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
-                ReportCareerFileError(error, "\u65e0\u6cd5\u8bfb\u53d6\u672c\u5730\u5b58\u6863\u76ee\u5f55\u3002");
+                ReportCareerFileError(error, GameText.Localize("无法读取本地存档目录。", "Could not read the local save folder."));
                 return null;
             }
         }
@@ -56,7 +57,7 @@ namespace ESportsClub.Club
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
-                return ReportCareerFileError(error, "\u5f53\u524d\u804c\u4e1a\u6062\u590d\u5b58\u6863\u5199\u5165\u5931\u8d25\u3002");
+                return ReportCareerFileError(error, GameText.Localize("当前职业恢复存档写入失败。", "Could not update the career recovery save."));
             }
         }
 
@@ -73,7 +74,7 @@ namespace ESportsClub.Club
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
-                ReportCareerFileError(error, "\u81ea\u52a8\u5b58\u6863\u5199\u5165\u5931\u8d25\u3002");
+                ReportCareerFileError(error, GameText.Localize("自动存档写入失败。", "Could not update the autosave."));
             }
         }
     }

@@ -31,6 +31,25 @@ namespace ESportsClub.Club
             internal int LeagueId;
             internal long Balance, FileBytes;
             internal DateTime CreatedAtUtc;
+            internal FileInfo ListedFile { private get; set; }
+
+            // A row can stay on screen while another instance updates or removes its file.
+            // The store still performs its own locked checks on every write and delete.
+            internal bool MatchesListing()
+            {
+                if (ListedFile == null)
+                    return true;
+                try
+                {
+                    ListedFile.Refresh();
+                    return ListedFile.Exists && ListedFile.LastWriteTimeUtc == ModifiedAtUtc &&
+                        (!Available || ListedFile.Length == FileBytes);
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                {
+                    return false;
+                }
+            }
 
             internal Entry(string fileName, string club, DateTime? day, DateTime modifiedAtUtc) =>
                 (FileName, Club, Day, ModifiedAtUtc) = (fileName, club, day, modifiedAtUtc);
@@ -181,7 +200,9 @@ namespace ESportsClub.Club
         {
             string name = Path.GetFileName(path);
             DateTime modified = File.GetLastWriteTimeUtc(path);
-            string club = name == OriginalFile ? "原有生涯" : "俱乐部存档";
+            string club = name == OriginalFile
+                ? LegacyTitleGameSettings.Localize("原有生涯", "Legacy career")
+                : LegacyTitleGameSettings.Localize("俱乐部存档", "Club save");
             try
             {
                 var checkpoint = Open(name).Load();
@@ -198,6 +219,7 @@ namespace ESportsClub.Club
                     var file = new FileInfo(path);
                     return new Entry(name, club, day, modified)
                     {
+                        ListedFile = file,
                         DisplayName = checkpoint.saveName,
                         Figure = checkpoint.badge, Region = checkpoint.region, Nation = checkpoint.nation,
                         LeagueId = checkpoint.previewLeagueId, Balance = checkpoint.previewBalance,
@@ -210,7 +232,7 @@ namespace ESportsClub.Club
             {
                 // A damaged or inaccessible slot stays visible so the other careers can still be loaded.
             }
-            return new Entry(name, club, null, modified);
+            return new Entry(name, club, null, modified) { ListedFile = new FileInfo(path) };
         }
 
         private static bool IsCareerSlot(string name)

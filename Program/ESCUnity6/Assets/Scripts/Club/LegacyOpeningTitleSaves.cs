@@ -876,11 +876,39 @@ namespace ESportsClub.Club
                            $"{Localize("修改时间", "Modified")}  {FormatDate(entry.ModifiedAtUtc.ToLocalTime(), true)}";
         }
 
+        // Never reselect by display name after a refresh. Two different files can share it.
+        private bool CheckSelection(Slot entry)
+        {
+            if (entry.Card == null || entry.Card.MatchesListing())
+                return true;
+            nameInput.SetTextWithoutNotify("");
+            if (refresh != null)
+                Populate(refresh());
+            ShowFileError(Localize("存档已更改或移除。列表已刷新，请重新选择。",
+                "The save changed or was removed. The list has been refreshed. Select a save again."));
+            return false;
+        }
+
+        internal bool ShowFileError(string detail)
+        {
+            if (!root.activeInHierarchy)
+                return false;
+            if (selected >= 0)
+                nameInput.SetTextWithoutNotify("");
+            Select(-1);
+            // With no highlighted row the original card hides its parent, including the message.
+            card.Select(null, true);
+            preview.text = detail;
+            return true;
+        }
+
         private void LoadSelected()
         {
             if (selected < 0 || entries[selected].Open == null)
                 return;
             var entry = entries[selected];
+            if (!CheckSelection(entry))
+                return;
             if (entry.Preview != null)
             {
                 string title = entry.ManagerCopy ? Localize("接续经理副本", "Resume manager copy") :
@@ -896,7 +924,11 @@ namespace ESportsClub.Club
                 });
             }
             else if (needsLoadConfirmation)
-                Confirm(Localize("\u8f7d\u5165\u6e38\u620f", "Load Game"), Localize($"\u8f7d\u5165 {entry.Name}\uff1f", $"Load {entry.Name}?"), () => entry.Open());
+                Confirm(Localize("\u8f7d\u5165\u6e38\u620f", "Load Game"), Localize($"\u8f7d\u5165 {entry.Name}\uff1f", $"Load {entry.Name}?"), () =>
+                {
+                    if (CheckSelection(entry))
+                        entry.Open();
+                });
             else
             {
                 Hide();
@@ -913,7 +945,7 @@ namespace ESportsClub.Club
                 var entry = entries[selected];
                 Confirm(Localize("\u66ff\u6362\u5b58\u6863", "Overwrite save"), Localize($"\u66ff\u6362 {entry.Name}\uff1f", $"Overwrite {entry.Name}?"), () =>
                 {
-                    if (entry.Overwrite())
+                    if (CheckSelection(entry) && entry.Overwrite())
                         Populate(refresh());
                 });
                 return;
@@ -929,12 +961,12 @@ namespace ESportsClub.Club
 
         private void DeleteSlot(int index)
         {
-            if (index < 0 || entries[index].Delete == null)
+            if (index < 0 || index >= entries.Count || entries[index].Delete == null)
                 return;
             var entry = entries[index];
             Confirm(Localize("\u5220\u9664\u5b58\u6863", "Delete save"), Localize($"\u5220\u9664 {entry.Name}\uff1f", $"Delete {entry.Name}?"), () =>
             {
-                if (entry.Delete())
+                if (CheckSelection(entry) && entry.Delete())
                 {
                     nameInput.SetTextWithoutNotify("");
                     Populate(refresh());

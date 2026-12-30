@@ -73,7 +73,8 @@ namespace ESportsClub.Club
                 File.WriteAllText(file, JsonUtility.ToJson(state));
                 return file;
             }
-            const string current = "First week", earlier = "Earlier season";
+            var suffix = Guid.NewGuid().ToString("N").Substring(0, 5);
+            string current = "First week " + suffix, earlier = "Earlier season " + suffix;
             var path = WriteFile(current);
             var data = new FileInfo(path);
             require(state.previewBalance == source.Balance && state.previewLeagueId == source.GetEnrolledLeagueId(day),
@@ -82,6 +83,16 @@ namespace ESportsClub.Club
             state.previewBalance = 0;
             state.clubName = "Earlier club";
             string oldPath = WriteFile(earlier);
+            string original = File.ReadAllText(oldPath);
+            void CheckConflict(string action)
+            {
+                var text = GetComponentsInChildren<Text>().Single(t => t.name == "Career Save Preview");
+                require(text.text.Contains(English ? "Select a save again" : "请重新选择") &&
+                    text.cachedTextGenerator.characterCountVisible > 0 && !loadingProfile &&
+                    !button("Delete Manager Save").IsInteractable() &&
+                    (action == null || !button(action).IsInteractable()) &&
+                    File.ReadAllText(oldPath) == original, "A stale selection must not load, overwrite or delete another save.");
+            }
             // Back-to-back fixture writes can share a timestamp. Verify the stable tie-break separately.
             var library = new LegacyOpeningCareerLibrary(Application.persistentDataPath);
             var stamp = DateTime.UtcNow;
@@ -155,6 +166,18 @@ namespace ESportsClub.Club
             Choose("Career Save Slot", earlier);
             foreach (var step in Capture("Earlier")) yield return step;
             CheckCard(Panel(list), true);
+            File.SetLastWriteTimeUtc(oldPath, stamp.AddSeconds(-8));
+            press("Confirm Career Load");
+            foreach (var step in Capture("StaleLoad")) yield return step;
+            CheckConflict("Confirm Career Load");
+            Choose("Career Save Slot", earlier);
+            yield return null;
+            press("Delete Manager Save");
+            yield return null;
+            File.SetLastWriteTimeUtc(oldPath, stamp.AddSeconds(-12));
+            press("Confirm Manager Save Operation");
+            foreach (var step in Capture("StaleDelete")) yield return step;
+            CheckConflict("Confirm Career Load");
             Choose("Career Save Slot", current);
             yield return null;
             CheckCard(Panel(list), false);
@@ -186,10 +209,28 @@ namespace ESportsClub.Club
             press("Cancel Manager Save Confirmation");
             yield return null;
             CheckCard(Panel(pause), false);
+            Choose("Manager Save Slot", earlier);
+            yield return null;
+            press("Save Manager Career As");
+            yield return null;
+            File.SetLastWriteTimeUtc(oldPath, stamp.AddSeconds(-16));
+            press("Confirm Manager Save Operation");
+            foreach (var step in Capture("StaleOverwrite")) yield return step;
+            CheckConflict(null);
+            require(GetComponentsInChildren<InputField>().Single(x => x.name == "Manager Save Name").text == "",
+                "Never auto-select a replacement by name.");
             press("Close Manager Save Panel");
             yield return null;
             press("Load Game");
             yield return null;
+            Choose("Manager Save Slot", earlier);
+            yield return null;
+            press("Load Manager Career");
+            yield return null;
+            File.SetLastWriteTimeUtc(oldPath, stamp.AddSeconds(-20));
+            press("Confirm Manager Save Operation");
+            foreach (var step in Capture("StaleConfirm")) yield return step;
+            CheckConflict("Load Manager Career");
             Choose("Manager Save Slot", current);
             foreach (var step in Capture("Reload")) yield return step;
             CheckCard(Panel(pause), false);

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEngine;
+using GameText = ESportsClub.Club.LegacyTitleGameSettings;
 using UnityEngine.UI;
 using Game = ESportsClub.Club.LegacyOpeningConfig.Game;
 using Finance = ESportsClub.Club.LegacyOpeningConfig.Finance;
@@ -313,11 +314,13 @@ namespace ESportsClub.Club
                 Debug.LogWarning($"Career slot could not be resumed: {error.Message}");
                 if (fromPause && home != null)
                 {
-                    ShowStatus("无法读取该存档。");
+                    var message = GameText.Localize("无法读取该存档。", "Could not read this save.");
+                    if (managerSaveDialog?.ShowFileError(message) != true)
+                        ShowStatus(message);
                     return false;
                 }
                 ReleaseHome();
-                ShowCareerMenu("无法读取该存档。可以选择其他存档。");
+                ShowCareerMenu(GameText.Localize("无法读取该存档。可以选择其他存档。", "Could not read this save. Choose another one."));
                 return false;
             }
         }
@@ -408,7 +411,7 @@ namespace ESportsClub.Club
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
                 Debug.LogWarning($"Opening checkpoint could not be saved: {error.Message}");
-                ShowStatus("生涯存档写入失败，请检查目录权限和其他游戏实例。");
+                ShowStatus(GameText.Localize("生涯存档写入失败，请检查目录权限和其他游戏实例。", "Could not save the career. Check folder permissions and other running copies of the game."));
                 return false;
             }
         }
@@ -456,7 +459,7 @@ namespace ESportsClub.Club
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
-                ReportCareerFileError(error, "无法读取本地存档目录。");
+                ReportCareerFileError(error, GameText.Localize("无法读取本地存档目录。", "Could not read the local save folder."));
                 return Array.Empty<LegacyOpeningCareerLibrary.Entry>();
             }
         }
@@ -478,7 +481,7 @@ namespace ESportsClub.Club
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
-                return ReportCareerFileError(error, "无法保存。请刷新列表后重试。");
+                return ReportCareerFileError(error, GameText.Localize("无法保存。请刷新列表后重试。", "Could not save. Reopen the list or save under a new name."));
             }
         }
 
@@ -500,7 +503,7 @@ namespace ESportsClub.Club
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
-                return ReportCareerFileError(error, "无法删除该存档。");
+                return ReportCareerFileError(error, GameText.Localize("无法删除该存档。", "Could not delete this save."));
             }
         }
 
@@ -512,14 +515,15 @@ namespace ESportsClub.Club
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
             {
-                ReportCareerFileError(error, "无法打开存档目录。");
+                ReportCareerFileError(error, GameText.Localize("无法打开存档目录。", "Could not open the save folder."));
             }
         }
 
         private bool ReportCareerFileError(Exception error, string message)
         {
             Debug.LogWarning($"Manager save file operation failed: {error.Message}");
-            ShowStatus(message);
+            if (managerSaveDialog?.ShowFileError(message) != true && careerMenu?.ShowSaveError(message) != true)
+                ShowStatus(message);
             return false;
         }
 
@@ -527,12 +531,12 @@ namespace ESportsClub.Club
         {
             if (!LegacyOpeningConfig.SupportsManagerOpening((Game)request.GameType, request.Nation, request.Division))
             {
-                ShowStatus("所选国家或地区没有此项目的联赛。");
+                ShowStatus(GameText.Localize("所选国家或地区没有此项目的联赛。", "No league for this game is available in the selected country or region."));
                 return;
             }
             if (!Enum.IsDefined(typeof(Finance), request.FinanceLevel))
             {
-                ShowStatus("请选择初始财政。");
+                ShowStatus(GameText.Localize("请选择初始财政。", "Select the starting finances."));
                 return;
             }
 
@@ -572,7 +576,7 @@ namespace ESportsClub.Club
         {
             leagueSelection.gameObject.SetActive(true);
             leagueSelection.Show(league, form.BadgePalette);
-            ShowStatus("请选择要加入的联赛。");
+            ShowStatus(GameText.Localize("请选择要加入的联赛。", "Select a league to join."));
         }
 
         private void OpenTeamInit(int leagueId)
@@ -813,7 +817,7 @@ namespace ESportsClub.Club
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
                 Debug.LogWarning($"Career slots could not be listed: {error.Message}");
-                careerMenu.Show(Array.Empty<LegacyOpeningCareerLibrary.Entry>(), "无法读取本地存档目录。");
+                careerMenu.Show(Array.Empty<LegacyOpeningCareerLibrary.Entry>(), GameText.Localize("无法读取本地存档目录。", "Could not read the local save folder."));
             }
         }
 
