@@ -2396,3 +2396,9 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L143　生涯战术暂停的放弃提示（12 月 31 日）
 
 原版英文问句有 “WAN TO” 拼写错误，回答 “Confirm / Cancel” 时也很难判断取消的是战术草稿还是放弃操作。改成 “Discard your changes and resume the match with the previous tactics?”，并使用 “Discard changes / Keep editing”。中文说明放弃后沿用原战术，按钮用“放弃调整 / 继续编辑”。[简英双档实测](unity6-career-live.md)核对两种选择的落点和保存结果。
+
+## L144　生涯开场短信与对白（12 月 31 日）
+
+原版英文菜单下的第一条来信提示仍是“滴滴滴，你有新信息”。英文沿用迁移版 “Beep, beep! You have a new message.”，简中保留原句。逐字呈现时整段先排版，单独处理控制标记，姓名颜色不计入显示字符。中英文均可点一次读完整句，下一次才向下推进。
+
+[开场对照与证据](unity6-chapter-opening.md)含原版与迁移版双语画面、保存和次日续读。只覆盖开场抽样及所列分支，未全量校订其他章节。
