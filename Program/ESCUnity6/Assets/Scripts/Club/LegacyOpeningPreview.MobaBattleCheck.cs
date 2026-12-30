@@ -174,6 +174,10 @@ namespace ESportsClub.Club
             ExecuteEvents.Execute(escape.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
             foreach (var step in capture("RetreatOdds")) yield return step;
             var detail = tip.Find("Text").GetComponent<Text>();
+            var frame = (RectTransform)tip.Find("Bg");
+            var description = RectTransformUtility.CalculateRelativeRectTransformBounds(frame, detail.rectTransform);
+            require(frame.rect.Contains(description.min) && frame.rect.Contains(description.max),
+                "The retreat calculation and failure rule must stay inside the visible border.");
             require(tip.gameObject.activeInHierarchy && !tip.GetComponentsInChildren<Graphic>().Any(g => g.raycastTarget) &&
                 detail.text.Contains(Localize("基础成功率", "Base chance")) &&
                 detail.text.Contains(Localize("意识差距", "Awareness difference")) && chance.text.Contains("%") &&

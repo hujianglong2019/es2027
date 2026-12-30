@@ -253,6 +253,10 @@ namespace ESportsClub.Club
             // The playback template reserves three widely spaced lines. A live retreat
             // also has an optional attitude modifier and a failure explanation.
             tip.sizeDelta = new Vector2(350, 240);
+            // The replay prefab leaves 85 pixels below its border for the result overlay.
+            // Live orders use the entire panel for the description.
+            var frame = (RectTransform)tip.Find("Bg");
+            frame.offsetMin = frame.offsetMax = Vector2.zero;
             tipBody.rectTransform.anchorMin = tipBody.rectTransform.anchorMax = Vector2.up;
             tipBody.rectTransform.pivot = Vector2.one * .5f;
             tipBody.rectTransform.anchoredPosition = new Vector2(175, -140);
@@ -296,7 +300,8 @@ namespace ESportsClub.Club
                 {
                     var icon = UnityEngine.Object.Instantiate(infoTemplate.Find("Image").GetComponent<Image>(), rect, false);
                     icon.name = "i";
-                    icon.raycastTarget = false;
+                    // The icon sits outside the button face. Let it forward hover and click to the order.
+                    icon.raycastTarget = true;
                     icon.rectTransform.anchorMin = icon.rectTransform.anchorMax = new Vector2(1, .5f);
                     bool hasCounter = option.Kind is Option.Escape or Option.FightAndEscape;
                     icon.rectTransform.anchoredPosition = new Vector2(hasCounter ? 54 : 18, 0);
@@ -310,7 +315,7 @@ namespace ESportsClub.Club
                         counter.rectTransform.pivot = new Vector2(0, .5f);
                         counter.rectTransform.anchoredPosition = new Vector2(2, 0);
                         counter.rectTransform.sizeDelta = new Vector2(42, 36);
-                        counter.raycastTarget = false;
+                        counter.raycastTarget = true;
                         counter.text = option.Kind == Option.Escape ? chance.ToString("0%") :
                             Localize($"{battle.RetreatRounds}回", $"{battle.RetreatRounds}R");
                     }
