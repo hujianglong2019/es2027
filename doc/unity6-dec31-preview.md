@@ -1,5 +1,16 @@
 # 12 月 31 日 Win64 阶段试玩
 
+## 01:08 版
+
+[启动普通版](../Program/ESCUnity6/Builds/Preview-20261231-0108/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261231-0108/ESportsClub-Preview-20261231-0108-Win64.zip) · [校验表](unity6-dec31-0108.sha256)
+
+版本 `e9b452a`，输入 `3fa0a4e790bbd739`。完整 ZIP 解压后核对普通包 149 个文件。压缩包 149,392,633 字节，SHA-256 为 `990fe2c08c239a8ea5d3b0cda9092e49e4518af7ccf209b4cbf0ff3069b1b25a`。
+
+本版在 00:27 的基础上加入队员突破任务与领取、战队要求和无胜场时的排名判定、经理 MOBA 禁选英雄悬停、满员集训挑人和离队回看。自由市场及在约资料的总览接回状态、特性、战队要求和折叠。不包含其后外队能力图和只读英雄池。
+
+- `Review-31-0108/Standalone` 隔离包与普通包输入清单字节一致。经理 MOBA 英文存读及赞助、经营、建议，FPS 中文存读和比赛，故事存读、付费、直播、失利、重试、夺冠、回退、新开、恢复、退出共 15 段、601 次指针、79 张截图通过。[校验表](unity6-dec31-0108.sha256)相对 `Program/ESCUnity6/Builds`。
+- 普通 EXE 及完整 ZIP 已校验。普通版沿用实际存档路径，本次没有启动它。尚未确认原版已有长档的全部分支、人工听音及最终版同源回归，继续保留开发预览身份。
+
 ## 00:27 版
 
 [启动普通版](../Program/ESCUnity6/Builds/Preview-20261231-0027/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261231-0027/ESportsClub-Preview-20261231-0027-Win64.zip) · [校验表](unity6-dec31-0027.sha256)
