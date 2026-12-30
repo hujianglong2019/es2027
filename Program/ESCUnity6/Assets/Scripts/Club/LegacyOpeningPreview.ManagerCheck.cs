@@ -1330,6 +1330,58 @@ namespace ESportsClub.Club
             var rival = league.Scouting.OpponentsOn(day).First().Members[0];
             require(RivalName() == rival.Draft.PlayerIdentity.Nickname && button("Review Rival Offer") != null,
                 "The opponent pane must show the selected player and team.");
+            Button[] ScoutRows(string id) => home.GetComponentsInChildren<Button>().Where(b => b.name == id).ToArray();
+            void RollScoutingList(ScrollRect view, int direction)
+            {
+                var viewport = view.viewport;
+                var pointer = new PointerEventData(EventSystem.current)
+                {
+                    position = RectTransformUtility.WorldToScreenPoint(view.GetComponentInParent<Canvas>().worldCamera,
+                        viewport.TransformPoint(viewport.rect.center)),
+                    scrollDelta = Vector2.up * direction * 20
+                };
+                var hits = new System.Collections.Generic.List<RaycastResult>();
+                EventSystem.current.RaycastAll(pointer, hits);
+                require(hits.Count > 0 && ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, pointer, ExecuteEvents.scrollHandler)
+                    == view.gameObject, "Scroll the original list through the visible opponent rows.");
+            }
+            var clubScroll = ScoutRows("Rival Club")[0].GetComponentInParent<ScrollRect>();
+            var rosterScroll = ScoutRows("Rival Player")[0].GetComponentInParent<ScrollRect>();
+            var leagueClubs = league.Scouting.OpponentsOn(day).ToArray();
+            require(clubScroll.verticalScrollbar.isActiveAndEnabled && rosterScroll.verticalScrollbar.isActiveAndEnabled &&
+                clubScroll.content.rect.height > clubScroll.viewport.rect.height &&
+                rosterScroll.content.rect.height > rosterScroll.viewport.rect.height, "Exercise two full-length scout lists.");
+            RollScoutingList(clubScroll, -1);
+            yield return null;
+            ClickStandalone(ScoutRows("Rival Club").Last());
+            yield return null;
+            var finalRoster = leagueClubs.Last().Members;
+            require(RivalName() == finalRoster[0].Draft.PlayerIdentity.Nickname, "Select the last club through its visible row.");
+            RollScoutingList(rosterScroll, -1);
+            yield return null;
+            var endPlayer = finalRoster.Last();
+            bool wasFollowed = league.ContractMarket.IsFollowed(endPlayer.Id);
+            float bottomOffset = rosterScroll.content.anchoredPosition.y;
+            ClickStandalone(ScoutRows("Follow Rival Player").Last());
+            yield return null;
+            require(league.ContractMarket.IsFollowed(endPlayer.Id) != wasFollowed &&
+                Mathf.Abs(bottomOffset - rosterScroll.content.anchoredPosition.y) < .5f &&
+                RivalName() == finalRoster[0].Draft.PlayerIdentity.Nickname, "Following a scrolled rival must not jump to the selected captain.");
+            ClickStandalone(ScoutRows("Follow Rival Player").Last());
+            yield return null;
+            ClickStandalone(ScoutRows("Rival Player").Last());
+            foreach (var step in Capture("RivalLast")) yield return step;
+            require(RivalName() == endPlayer.Draft.PlayerIdentity.Nickname &&
+                league.ContractMarket.IsFollowed(endPlayer.Id) == wasFollowed &&
+                Mathf.Abs(ScoutRows("Rival Player").Last().transform.position.y -
+                    ScoutRows("Follow Rival Player").Last().transform.position.y) < .5f,
+                "Watchlist control, player side and scrolled nickname must belong to the same player.");
+            RollScoutingList(clubScroll, 1);
+            yield return null;
+            ClickStandalone(ScoutRows("Rival Club")[0]);
+            yield return null;
+            require(RivalName() == rival.Draft.PlayerIdentity.Nickname && rosterScroll.content.anchoredPosition.y < .5f,
+                "Changing club must reveal its first player.");
             press("Contract Profile Ability");
             foreach (var step in Capture("RivalSkills")) yield return step;
             press("Contract Profile Overview");

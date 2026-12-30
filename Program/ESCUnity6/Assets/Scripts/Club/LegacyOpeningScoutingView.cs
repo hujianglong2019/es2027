@@ -16,6 +16,8 @@ namespace ESportsClub.Club
         private static readonly Color Muted = new(0.69f, 0.77f, 0.86f);
 
         private readonly RectTransform root, clubs, players, follows, tasks;
+        private readonly ScrollRect clubList, rosterList;
+        private const float ScoutingRowHeight = 60f;
         private readonly Transform[] investigationRows;
         private readonly CanvasGroup scoutingControls;
         private readonly Font font;
@@ -62,9 +64,13 @@ namespace ESportsClub.Club
             nextFollowed = MakeButton("Next Followed Rival", panel, "", NextFollowed, .025f, .797f, .255f, .852f);
             Label("Player List Header", panel, "所属选手", 18, TextAnchor.MiddleLeft, 0.275f, 0.79f, 0.38f, 0.88f).color = Muted;
             profileButton = MakeButton("Open Scouting Profile", panel, "", OpenProfile, .385f, .803f, .55f, .868f);
-            clubs = Rect("Rival Clubs", panel, new Vector2(0.025f, 0.04f), new Vector2(0.255f, 0.79f));
-            players = Rect("Rival Players", panel, new Vector2(.275f, .19f), new Vector2(.449f, .79f));
-            follows = Rect("Rival Follows", panel, new Vector2(.453f, .19f), new Vector2(.55f, .79f));
+            var transferList = Resources.Load<GameObject>("UI/Club/player_market").transform.Find("TeamMember/Scroll View");
+            clubList = CreateScoutingList(transferList, "Rival Clubs", panel, new Vector2(.025f, .04f), new Vector2(.255f, .79f));
+            rosterList = CreateScoutingList(transferList, "Rival Players", panel, new Vector2(.275f, .19f), new Vector2(.55f, .79f));
+            clubs = clubList.content;
+            // Player and watchlist controls must never move independently.
+            players = Rect("Rival Names", rosterList.content, Vector2.zero, new Vector2(.635f, 1));
+            follows = Rect("Rival Follows", rosterList.content, new Vector2(.65f, 0), Vector2.one);
             checkListing = MakeButton("Check Scouted Listing", panel, "", CheckListing, 0.275f, 0.108f, 0.55f, 0.18f);
             listingStatus = Label("Scouted Listing Status", panel, "", 16, TextAnchor.MiddleCenter, 0.275f, 0.025f, 0.55f, 0.105f);
             observer = Label("Assigned Observer", panel, "", 19, TextAnchor.MiddleLeft, 0.58f, 0.76f, 0.86f, 0.84f);
@@ -118,6 +124,8 @@ namespace ESportsClub.Club
                 Clear(clubs);
                 Clear(players);
                 Clear(follows);
+                ShowRow(clubList, 0, 0);
+                ShowRow(rosterList, 0, 0);
                 Refresh();
                 return;
             }
@@ -293,6 +301,7 @@ namespace ESportsClub.Club
             teamIndex = index;
             memberIndex = member;
             Clear(clubs);
+            ShowRow(clubList, opponents.Length, teamIndex);
             for (int i = 0; i < opponents.Length; i++)
             {
                 int selection = i;
@@ -318,11 +327,13 @@ namespace ESportsClub.Club
                 SelectTeam(club, player);
         }
 
-        private void RefreshPlayers()
+        private void RefreshPlayers(bool preservePosition = false)
         {
             Clear(players);
             Clear(follows);
             var members = opponents[teamIndex].Members;
+            if (!preservePosition)
+                ShowRow(rosterList, members.Count, memberIndex);
             for (int i = 0; i < members.Count; i++)
             {
                 int selection = i;
@@ -332,7 +343,7 @@ namespace ESportsClub.Club
                     if (!IsOpen || !scoutingControls.interactable || opponents[teamIndex].Members.ElementAtOrDefault(selection)?.Id != id)
                         return;
                     league.ContractMarket.ToggleFollow(id);
-                    RefreshPlayers();
+                    RefreshPlayers(preservePosition: true);
                     onChanged();
                 });
                 LegacyOpeningHomeView.StyleMarketFollow(follow, league.ContractMarket.IsFollowed(id));
@@ -573,6 +584,45 @@ namespace ESportsClub.Club
 
         internal static string Percent(float value) =>
             ((int)(value * 100f)).ToString(CultureInfo.InvariantCulture) + "%";
+
+        private static ScrollRect CreateScoutingList(Transform template, string name, RectTransform parent,
+            Vector2 min, Vector2 max)
+        {
+            var frame = (RectTransform)UnityEngine.Object.Instantiate(template, parent, false);
+            frame.name = name;
+            frame.anchorMin = min;
+            frame.anchorMax = max;
+            frame.offsetMin = frame.offsetMax = Vector2.zero;
+            var view = frame.GetComponent<ScrollRect>();
+            view.horizontal = false;
+            view.vertical = true;
+            view.movementType = ScrollRect.MovementType.Clamped;
+            view.scrollSensitivity = ScoutingRowHeight;
+            view.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+            view.verticalScrollbar.navigation = new Navigation { mode = Navigation.Mode.None };
+            view.verticalScrollbar.GetComponent<RectTransform>().anchoredPosition = new Vector2(0, -5);
+            view.viewport.GetComponent<Image>().raycastTarget = true;
+            view.content.anchoredPosition = Vector2.zero;
+            return view;
+        }
+
+        private static void ShowRow(ScrollRect view, int count, int index)
+        {
+            // Use the transfer list's native row height for a full squad. Keep the
+            // existing scroll offset unless a direct jump would hide the selection.
+            float viewport = ((RectTransform)view.transform).rect.height;
+            float height = Mathf.Max(viewport, count * ScoutingRowHeight);
+            view.StopMovement();
+            view.viewport.offsetMax = new Vector2(height > viewport ? -14f : 0f, 0f);
+            view.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
+            float offset = view.content.anchoredPosition.y;
+            if (count > 0)
+            {
+                float row = height / count;
+                offset = Mathf.Clamp(offset, row * (index + 1) - viewport, row * index);
+            }
+            view.content.anchoredPosition = new Vector2(0, Mathf.Clamp(offset, 0, height - viewport));
+        }
 
         private Button MakeListButton(RectTransform parent, string name, string title, int index, int count,
             bool selected, Action click)
