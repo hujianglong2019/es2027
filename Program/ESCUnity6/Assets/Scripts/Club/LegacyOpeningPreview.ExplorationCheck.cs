@@ -215,6 +215,12 @@ namespace ESportsClub.Club
                         yield return null;
                         press("Career Map Site 12");
                         yield return null;
+                        float deadline = Time.realtimeSinceStartup + 5;
+                        while (playerCareer.EnteringScene && Time.realtimeSinceStartup < deadline)
+                            yield return null;
+                        require(!playerCareer.EnteringScene && button(enter) != null,
+                            "The noodle shop must finish sliding its staff and action buttons into view.");
+                        foreach (var step in capture("NoodleShop")) yield return step;
                     }
                 }
             }
