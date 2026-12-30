@@ -577,21 +577,24 @@ namespace ESportsClub.Club
             bool bar = phase == "BarVisit";
             bool dorm = phase is "DormNap" or "DormPC" or "DormForum";
             bool shopping = phase is "Restaurant" or "BookVisit" or "SocialFeed" or "FoodUse" or "FoodReturn";
-            bool noon = shopping || phase is "FoodPressure" or "PlanStore" || dorm || mentor || incoming || vote || phase is "CareerRoster" or "FreeNoon" or "QuizStart";
+            bool noon = shopping || phase is "FoodPressure" or "PlanStore" || dorm || mentor || incoming || vote || phase is "HeroCatalog" or "CareerRoster" or "FreeNoon" or "QuizStart";
             bool quizStart = phase == "QuizStart", quizResume = phase == "QuizResume";
             string save;
-            if (quizResume || phase is "FoodReturn" or "LadderResume")
+            int rank = InspectRankLevel(phase);
+            if (quizResume || phase is "RankReload" or "FoodReturn" or "LadderResume")
             {
                 var last = LegacyPlayerCareerStore.Discover(Application.persistentDataPath).First();
                 save = Path.Combine(Application.persistentDataPath, last.Store.FileName);
             }
             else
             {
-                string source = Path.Combine(Application.dataPath, "..", "Samples", (phase is "CareerSettings" or "CareerRoster" ? "FreeNoon" : phase) + ".json");
+                string source = Path.Combine(Application.dataPath, "..", "Samples", (rank > 0 || phase is "CareerSettings" or "CareerRoster" or "HeroCatalog" ? "FreeNoon" : phase) + ".json");
                 save = Path.Combine(Application.persistentDataPath, "legacy-player-career." + Guid.NewGuid().ToString("N") + ".json");
                 File.Copy(source, save);
                 File.SetLastWriteTimeUtc(save, DateTime.UtcNow);
             }
+            if (rank > 0 && phase != "RankReload")
+                PrepareRelationship(save, rank);
             if (phase == "CareerRoster")
             {
                 var input = JsonUtility.FromJson<LegacyPlayerCareer.Checkpoint>(File.ReadAllText(save));
@@ -770,6 +773,11 @@ namespace ESportsClub.Club
                 foreach (var step in InspectLadder(career, phase, save, press, button, Capture, require)) yield return step;
                 yield break;
             }
+            if (rank > 0)
+            {
+                foreach (var step in InspectRank(phase, career, save, press, button, Capture, require)) yield return step;
+                yield break;
+            }
             require(career != null && (quizResume ? career.InQuiz : career.CanVisitFreeTime && career.IsNoonFreeTime == noon) &&
                 career.Date == (results ? new DateTime(2017, 5, 29) :
                     incoming || mentor || vote || quizStart || quizResume || phase is "FoodPressure" or "PlanStore" or "PlanFans" or "DormForum" ? new DateTime(2017, 5, 20) : new DateTime(2017, 4, 14)), "Incorrect free-time slot.");
@@ -782,6 +790,11 @@ namespace ESportsClub.Club
                 foreach (var step in WaitForScreen(file)) yield return step;
             }
 
+            if (phase == "HeroCatalog")
+            {
+                foreach (var step in InspectHeroCatalog(career, save, press, button, Capture, require)) yield return step;
+                yield break;
+            }
             if (phase == "CareerRoster")
             {
                 foreach (var step in InspectCareerRoster(career, save, press, button, Capture, require)) yield return step;
@@ -1065,6 +1078,7 @@ namespace ESportsClub.Club
             press("Close Player Career Social");
             yield return null;
             press("Open Career Menu");
+            yield return new WaitForSecondsRealtime(.6f);
             foreach (var step in Capture("Status")) yield return step;
             var status = GetComponentsInChildren<Transform>().Single(t => t.name == "Career Player Status");
             var level = status.Find("StatusPanel/Level").GetComponent<Text>();
@@ -1094,6 +1108,7 @@ namespace ESportsClub.Club
             yield return null;
             yield return null;
             press("Open Career Home Team");
+            yield return new WaitForSecondsRealtime(.6f);
             foreach (var step in Capture("Team")) yield return step;
             press("Open Career Settings");
             foreach (var step in Capture("Settings")) yield return step;
@@ -1103,8 +1118,10 @@ namespace ESportsClub.Club
             press("Button_Cancel");
             yield return null;
             press("Open Career Hero Catalog");
+            yield return new WaitForSecondsRealtime(.6f);
             foreach (var step in Capture("Heroes")) yield return step;
             press("BtnRelation");
+            yield return new WaitForSecondsRealtime(.6f);
             foreach (var step in Capture("Contacts")) yield return step;
             press("Back from Career Hero Catalog");
             yield return null;

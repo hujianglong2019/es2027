@@ -1126,7 +1126,8 @@ namespace ESportsClub.Club
             bool inspectManagement = phase == "MOBA-reload" && Environment.GetCommandLineArgs().Contains("-checkManagement");
             bool inspectAdvice = phase == "MOBA-reload" && Environment.GetCommandLineArgs().Contains("-checkHomeAdvice");
             if (inspectSponsors || inspectManagement || inspectAdvice || phase.StartsWith("Chapter", StringComparison.Ordinal) ||
-                phase is "LadderAuto" or "LadderResume" or "CareerRoster" or "CareerSettings" or "FreeNoon" or "FreeEvening" or "PhoneVisit" or "MentorVisit" or "MentorTrain" or
+                phase is "LadderAuto" or "LadderResume" or "Rank2" or "Rank3" or "Rank10" or "RankReload" or
+                    "HeroCatalog" or "CareerRoster" or "CareerSettings" or "FreeNoon" or "FreeEvening" or "PhoneVisit" or "MentorVisit" or "MentorTrain" or
                     "DormNap" or "DormPC" or "DormForum" or "Restaurant" or "BookVisit" or "SocialFeed" or "FoodUse" or "FoodReturn" or "FoodPressure" or "PlanStore" or "PlanTrain" or "PlanFans" or
                     "QuizStart" or "QuizResume" or "CityVote" or "BarVisit" or "BallotEligible" or "BallotLoss" or "WorldEntry" or "SponsorSign" or "FpsCupDecider" or "RoomReserve" or "ClubHistory" or "CupClaims" or "MobaScoutMail" or "FpsScoutMail" or "MobaFreeScout" or "FpsFreeScout" or "PlayerMarket" or "FpsMarket" or "MobaClosed" or "FpsClosed" or "PlayerTerms" or "FpsTerms" or "PlayerRenew" or "FpsRenew" or "ChessFX" or
                     "Noon2" or "Noon4" or "Noon5" or "Noon6" or "Noon7" or "Noon10" or "Noon11" or "Noon12" or "Noon14" or "Noon15" or "Noon16" or
@@ -1421,7 +1422,8 @@ namespace ESportsClub.Club
                 : phase == "FpsCupDecider" ? InspectFpsDecider(Press, ButtonFor, Snapshot, Require)
                 : phase is "WorldEntry" or "SponsorSign"
                 ? InspectManagerMail(phase == "WorldEntry", Press, ButtonFor, Snapshot, Require)
-                : phase is "LadderAuto" or "LadderResume" or "CareerRoster" or "CareerSettings" or "FreeNoon" or "FreeEvening" or "PhoneVisit" or "MentorVisit" or "MentorTrain" or
+                : phase is "LadderAuto" or "LadderResume" or "Rank2" or "Rank3" or "Rank10" or "RankReload" or
+                    "HeroCatalog" or "CareerRoster" or "CareerSettings" or "FreeNoon" or "FreeEvening" or "PhoneVisit" or "MentorVisit" or "MentorTrain" or
                     "DormNap" or "DormPC" or "DormForum" or "Restaurant" or "BookVisit" or "SocialFeed" or "FoodUse" or "FoodReturn" or "FoodPressure" or "PlanStore" or "PlanTrain" or "PlanFans" or
                     "QuizStart" or "QuizResume" or "CityVote" or "BarVisit" or "BallotEligible" or "BallotLoss"
                 ? InspectExploration(phase, Press, ButtonFor, Snapshot, Require)

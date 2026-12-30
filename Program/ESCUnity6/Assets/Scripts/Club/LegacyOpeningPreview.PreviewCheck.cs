@@ -99,12 +99,15 @@ namespace ESportsClub.Club
                 $"acknowledged={opened.acknowledged} firstRead={writing} checked={current.Count}.");
         }
 
-        private static void ClickStandalone(Selectable button)
+        private static void ClickStandalone(Selectable button) =>
+            ClickStandalone(button, PointerEventData.InputButton.Left);
+
+        private static void ClickStandalone(Selectable button, PointerEventData.InputButton click)
         {
             Canvas.ForceUpdateCanvases();
             var rect = (RectTransform)button.transform;
             var camera = button.GetComponentInParent<Canvas>().worldCamera;
-            var input = new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left };
+            var input = new PointerEventData(EventSystem.current) { button = click };
             var hits = new List<RaycastResult>();
             string blocker = "off screen";
             if (rect.parent.name == "TabsBg")

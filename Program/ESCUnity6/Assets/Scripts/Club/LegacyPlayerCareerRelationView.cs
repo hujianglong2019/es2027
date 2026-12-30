@@ -28,6 +28,7 @@ namespace ESportsClub.Club
             this.inspect = inspect;
             panel = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/FreeTime/relation_panel", navigation,
                 "Original Career Relationships", font).transform;
+            LegacyPlayerCareerPanelEntrance.Attach(panel.gameObject);
             foreach (var graphic in panel.GetComponentsInChildren<Graphic>(true))
                 graphic.raycastTarget = false;
             foreach (var text in panel.GetComponentsInChildren<Text>(true))
@@ -78,7 +79,7 @@ namespace ESportsClub.Club
                 button.image.raycastTarget = true;
                 button.onClick.RemoveAllListeners();
                 button.onClick.AddListener(() => Select(actor, relation));
-                TextAt(row, "Konwn/Name").text = career.NpcName(actor.id);
+                TextAt(row, "Konwn/Name").text = RelationshipTag(career, actor);
                 TextAt(row, "Konwn/Level").text = relation.level.ToString();
                 bool max = relation.level >= actor.maxLevel;
                 TextAt(row, "Konwn/Text").text = max ? Localize("最高级", "Max") :
@@ -177,6 +178,24 @@ namespace ESportsClub.Club
                 art.GetComponent<AspectRatioFitter>().aspectRatio = (float)texture.width / texture.height;
         }
 
+        // The relationship card and the rank receipt use the story title. The portrait
+        // caption identifies the person separately, including a player's nickname.
+        internal static string RelationshipTag(LegacyPlayerCareer state, LegacyPlayerCareer.NpcActor actor) => actor.id switch
+        {
+            12 => Localize("繁忙的工作", "A Busy Schedule"),
+            13 => Localize("伯乐与马", "Mentor and Protégé"),
+            15 => Localize("压力堆积", "Mounting Pressure"),
+            16 => Localize("未圆的赛场", "An Unfinished Dream"),
+            17 => Localize("初生牛犊", "Fearless Rookie"),
+            18 => Localize("少年轻狂", "Young and Reckless"),
+            19 => Localize("平庸循环", "Stuck in a Rut"),
+            20 => Localize("疲惫旅程", "A Grueling Journey"),
+            21 => Localize("成长梳理", "Taking Stock"),
+            22 => Localize("只身北漂", "Alone in Beijing"),
+            26 => Localize("一人频道", "Solo Channel"),
+            _ => state.RelationshipName(actor)
+        };
+
         internal static string TalentDetails(Talent talent)
         {
             string requirement = LegacyPlayerCareer.TalentRequirement(talent);
@@ -239,12 +258,16 @@ namespace ESportsClub.Club
         {
             this.advance = advance;
             root = Rect("Career Relationship Result", parent, Vector2.zero, Vector2.one);
+            root.gameObject.SetActive(false);
             root.gameObject.AddComponent<Image>().color = Color.clear;
             frame = Rect("Career Relationship Frame", root, Vector2.one * .5f, Vector2.one * .5f);
             frame.sizeDelta = new Vector2(1920, 1080);
             panel = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/FreeTime/relation_result", frame,
                 "Original Career Relationship Result", font).transform;
             panel.gameObject.SetActive(true);
+            LegacyPlayerCareerPanelEntrance.Attach(panel.gameObject, duration: .2f);
+            LegacyPlayerCareerPanelEntrance.Attach(panel.Find("Content/GetTalent").gameObject, delay: .8f);
+            LegacyPlayerCareerResearchView.AddFooter(frame, font, "Close Career Relationships", null);
             foreach (var graphic in panel.GetComponentsInChildren<Graphic>(true))
                 graphic.raycastTarget = false;
             foreach (var text in panel.GetComponentsInChildren<Text>(true))
@@ -285,13 +308,16 @@ namespace ESportsClub.Club
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);
             Resize();
+            LegacyOpeningModalBackdrop.Show(root, .86f);
+            LegacyPlayerCareerResearchView.RefreshFooter(frame, career);
             LegacyPlayerCareerRelationView.SetPortrait(panel.Find("Content/Image"), npc);
             Text At(string path) => panel.Find(path).GetComponent<Text>();
             At("Top/Title").text = Localize("关系", "Relationships");
             At("Content/LevelUp/Text").text = level == 1 ? Localize("建立了新的关系", "New relationship") :
                 Localize("关系等级提升", "Relationship leveled up");
-            At("Content/LevelUp/Tag/Text (5)").text = career.RelationshipName(actor);
-            At("Content/LevelUp/Heart/Text (4)").text = Localize($"等级 {level}", $"Lv. {level}");
+            At("Content/LevelUp/Tag/Text (5)").text = LegacyPlayerCareerRelationView.RelationshipTag(career, actor);
+            At("Content/LevelUp/Heart/Text (4)").text = level >= actor.maxLevel
+                ? Localize("最高级", "Max") : Localize($"等级 {level}", $"Lv. {level}");
             next.transform.Find("Text").GetComponent<Text>().text = Localize("空格", "Space");
             next.transform.Find("Text (1)").GetComponent<Text>().text = Localize("继续", "Continue");
             var reward = actor.rewards.FirstOrDefault(item => item.level == level);

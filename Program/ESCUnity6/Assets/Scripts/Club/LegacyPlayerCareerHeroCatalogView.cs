@@ -319,8 +319,11 @@ namespace ESportsClub.Club
         {
             this.goToContact = goToContact;
             navigation = Load("hero_navigation", frame);
+            root.GetComponent<Image>().color = Color.clear;
             list = Load("hero_catalog", navigation);
+            LegacyPlayerCareerPanelEntrance.Attach(list.gameObject);
             help = Load("skill_help", frame);
+            LegacyPlayerCareerResearchView.AddFooter(frame, font, "Close Career Catalog", null);
             back.transform.SetAsLastSibling();
             var tabs = navigation.Find("Buttons");
             tabs.GetComponent<HorizontalLayoutGroup>().enabled = true;
@@ -454,6 +457,8 @@ namespace ESportsClub.Club
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);
             Resize();
+            LegacyOpeningModalBackdrop.Show(root, .86f);
+            LegacyPlayerCareerResearchView.RefreshFooter(frame, state);
             history.Clear();
             compatible = null;
             help.gameObject.SetActive(false);
@@ -891,7 +896,7 @@ namespace ESportsClub.Club
                 Explain($"Panel (1)/Text ({index})", Localize("克制", "Counters"), 19);
             Explain("Panel (1)/Text (6)", Localize(
                 "近身克制爆发，爆发克制远程，远程克制近身。\n\n使用这三类技巧攻击时，克制对方则伤害增加 20%，被对方克制则伤害降低 10%。",
-                "Melee counters burst, burst counters poke, and poke counters melee.\n\nThese skills deal 20% more damage when they counter the target’s skill and 10% less when countered."));
+                "Melee counters burst, burst counters poke, and poke counters melee.\n\nThese skills deal 20% more damage when they counter the opposing skill and 10% less when countered."));
             Explain("Panel (2)/Text (3)_SUP", Localize("辅助", "Support"));
             Explain("Panel (2)/Text (7)_SUP", Localize("辅助技巧不克制其他技巧，也不受其他技巧克制。",
                 "Support skills neither counter other skills nor get countered."));
