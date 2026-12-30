@@ -80,6 +80,7 @@ namespace ESportsClub.Club
             if (phase is "MobaTraining" or "FpsTraining")
             {
                 foreach (var step in InspectTrainingReport(fps, Capture, require)) yield return step;
+                foreach (var step in InspectTrainingProfile(fps, press, button, Capture, require)) yield return step;
                 require(league.Balance == funds && league.AllPlayerMembers.SequenceEqual(before) &&
                     before.All(m => league.Training.GetActive(m.Id) == null), "Reading abilities must be free.");
                 foreach (var step in InspectSharedTraining(source, press, button, Capture, require)) yield return step;

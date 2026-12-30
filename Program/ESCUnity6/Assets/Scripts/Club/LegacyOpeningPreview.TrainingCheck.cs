@@ -10,6 +10,44 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningPreview
     {
+        private IEnumerable InspectTrainingProfile(bool fps, Action<string> press, Func<string, Button> button,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            press("Inspect Trainee 0");
+            yield return null;
+            var detail = home.GetComponentInChildren<LegacyOpeningPlayerDetail>();
+            ClickStandalone(detail.TutorialAbilityTab);
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            var scroll = detail.GetComponentInParent<ScrollRect>();
+            scroll.verticalNormalizedPosition = 0;
+            foreach (var step in capture("Profile")) yield return step;
+            var heroes = detail.GetComponentInChildren<LegacyOpeningHeroPool>();
+            require(!detail.TutorialAbilityTab.IsInteractable() && (heroes == null) == fps,
+                "Only MOBA trainees have an active hero pool.");
+            if (!fps)
+            {
+                var more = heroes.transform.Find("DetailBtn").GetComponent<Button>();
+                ClickStandalone(more);
+                foreach (var step in capture("HeroPool")) yield return step;
+                var selector = home.GetComponentsInChildren<LegacyOpeningMobaPickSelector>()
+                    .Single(v => v.name == "Training Sidebar Heroes");
+                require(!button("Inspect Trainee 0").IsInteractable() && !more.IsInteractable(),
+                    "Browsing the hero pool must block the training controls behind it.");
+                ClickStandalone(selector.transform.Find("btnOK").GetComponent<Button>());
+                yield return null;
+                require(!selector.isActiveAndEnabled && more.IsInteractable() && !detail.TutorialAbilityTab.IsInteractable(),
+                    "Return to the trainee's ability page after the hero pool.");
+            }
+            foreach (var step in capture("ProfileBack")) yield return step;
+            scroll.verticalNormalizedPosition = 1;
+            yield return null;
+            ClickStandalone(detail.TutorialOverviewTab);
+            yield return null;
+            require(detail.TutorialAbilityTab.IsInteractable() && button("Add Training Plan 0").IsInteractable(),
+                "Return to training without starting a course.");
+        }
+
         private IEnumerable InspectTwoCoaches(Action<string> press, Func<string, Button> button,
             Func<string, IEnumerable> capture, Action<bool, string> require)
         {
