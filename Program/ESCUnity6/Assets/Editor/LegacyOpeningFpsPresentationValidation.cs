@@ -1699,6 +1699,13 @@ namespace ESportsClub.Editor
                         "Both teams must show hit/shot counts for the selected map.");
                 }
                 yield return null;
+                var mapWinner = fromMail.Find("Common/MVP");
+                Require(mapWinner.Find("Head").GetComponent<Button>().IsInteractable() &&
+                    mapWinner.Find("nation/img_nation").GetComponent<Image>().sprite != null &&
+                    mapWinner.Find("nation/img_nation/nationName").GetComponent<Text>().text.Length > 0 &&
+                    mapWinner.Find("Position/Position/Position1/Text").GetComponent<Text>().text.Length > 0 &&
+                    (mapWinner.Find("start/Text").GetComponent<Text>().text is "Starter" or "首发"),
+                    "The saved map MVP must show identity, position, and lineup with a link from the portrait.");
                 PointerClick(fromMail.Find("Common/MVP/Head/name").GetComponent<Button>());
                 var best = lines.Where(line => line.Side == result.Statistics.WinnerSide)
                     .OrderByDescending(line => line.Rating).ThenByDescending(line => line.Kills).First();

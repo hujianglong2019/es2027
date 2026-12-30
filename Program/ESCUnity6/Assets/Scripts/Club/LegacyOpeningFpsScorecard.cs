@@ -43,6 +43,9 @@ namespace ESportsClub.Club
         {
             [SerializeField] private int side, slot, memberId, kills, deaths, assists, shots, hits, headshots, headshotKills, totalSpend;
             [SerializeField] private string nickname, figure, customFigure;
+            // Optional for older scorecards and scorecards reconstructed solely from replay input.
+            [SerializeField] private string nation, region;
+            [SerializeField] private string[] positions;
             [SerializeField] private float damage, rating, overallAbility;
 
             public int Side => side;
@@ -68,9 +71,17 @@ namespace ESportsClub.Club
             public float Damage => damage;
             public float Rating => rating;
             internal float OverallAbility => overallAbility;
+            internal string Nation => nation;
+            internal string Region => region;
+            internal IReadOnlyList<string> Positions => positions ?? Array.Empty<string>();
 
             internal Player(LegacyFpsPlayerFrame frame, LegacyStarterRoster.Starter starter)
-                : this(frame, starter.PlayerIdentity.Figure, starter.PlayerIdentity.CustomFigure, starter.GetOverallAbility()) { }
+                : this(frame, starter.PlayerIdentity.Figure, starter.PlayerIdentity.CustomFigure, starter.GetOverallAbility())
+            {
+                nation = starter.PlayerIdentity.Nation;
+                region = starter.PlayerIdentity.Region;
+                positions = starter.Positions.ToArray();
+            }
 
             internal Player(LegacyFpsPlayerFrame frame, string figure, string customFigure, float overallAbility)
             {

@@ -967,17 +967,20 @@ namespace ESportsClub.Club
             }
             var players = scorecard?.Players ?? Array.Empty<LegacyOpeningFpsScorecard.Player>();
             Action<MapPlayer, Button> inspect = null;
-            void Link(TMP_Text name, MapPlayer player)
+            void Link(Graphic target, MapPlayer player)
             {
-                name.richText = false;
-                name.text = player.Nickname;
-                name.enableAutoSizing = true;
-                name.fontSizeMin = 13;
-                name.fontSizeMax = Mathf.Max(14, name.fontSize);
-                name.fontStyle |= FontStyles.Underline;
-                name.raycastTarget = true;
-                var button = name.GetComponent<Button>() ?? name.gameObject.AddComponent<Button>();
-                button.targetGraphic = name;
+                if (target is TMP_Text name)
+                {
+                    name.richText = false;
+                    name.text = player.Nickname;
+                    name.enableAutoSizing = true;
+                    name.fontSizeMin = 13;
+                    name.fontSizeMax = Mathf.Max(14, name.fontSize);
+                    name.fontStyle |= FontStyles.Underline;
+                }
+                target.raycastTarget = true;
+                var button = target.GetComponent<Button>() ?? target.gameObject.AddComponent<Button>();
+                button.targetGraphic = target;
                 button.onClick.AddListener(() =>
                 {
                     if (!button.IsInteractable() || !button.isActiveAndEnabled)
@@ -986,7 +989,7 @@ namespace ESportsClub.Club
                     inspect(player, button);
                 });
             }
-            ShowMvp(statistics.parent, scorecard, Link);
+            ShowMvp(statistics.parent, scorecard, Link, league, result, viewDay);
             var damageLeader = StatLeader(players, player => player.Damage);
             var spendingLeader = StatLeader(players, player => player.TotalSpend);
             var headshotLeader = StatLeader(players, player => Fraction(player.HeadshotKills, player.Kills));
@@ -1512,7 +1515,8 @@ namespace ESportsClub.Club
             }
         }
 
-        private static void ShowMvp(Transform common, LegacyOpeningFpsScorecard scorecard, Action<TMP_Text, MapPlayer> link)
+        private static void ShowMvp(Transform common, LegacyOpeningFpsScorecard scorecard, Action<Graphic, MapPlayer> link,
+            LegacyOpeningLeague league, LegacyOpeningFpsMatchResult result, DateTime day)
         {
             var person = common.Find("MVP");
             var kda = common.Find("MvpKDA");
@@ -1528,12 +1532,47 @@ namespace ESportsClub.Club
             if (winner.Rating == 0 && winner.Kills == 0)
                 winner = team.Last();
             person.GetComponentInChildren<LegacyRosterFaceView>(true)?.Show(winner.Figure, winner.CustomFigure ?? "");
-            link(person.Find("Head/name").GetComponent<TMP_Text>(), winner);
-            foreach (string field in new[] { "id", "nation", "Position", "start" })
-                person.Find(field).gameObject.SetActive(false);
-            Label(kda, "Kill/Value").text = winner.Kills.ToString();
-            Label(kda, "Death/Value").text = winner.Deaths.ToString();
-            Label(kda, "Assist/Value").text = winner.Assists.ToString();
+            var name = person.Find("Head/name").GetComponent<TMP_Text>();
+            link(name, winner);
+            person.Find("id").gameObject.SetActive(false); // The prefab displays the ID through Head/name.
+            var head = person.Find("Head");
+            var hit = head.GetComponent<Image>();
+            if (hit == null)
+            {
+                hit = head.gameObject.AddComponent<Image>();
+                hit.color = Color.clear;
+            }
+            link(hit, winner);
+
+            // Prefer map-time identity. A player occupying the same slot today may have joined much later.
+            var original = string.IsNullOrEmpty(winner.Nation) || winner.Positions.Count == 0
+                ? league.CurrentFpsParticipant(result.Fixture, winner.MemberId, day).Member : null;
+            var fallback = original?.Draft.PlayerIdentity;
+            bool hasNation = !string.IsNullOrEmpty(winner.Nation);
+            string nation = hasNation ? winner.Nation : fallback?.Nation;
+            string region = hasNation ? winner.Region : fallback?.Region;
+            Label(person, "nation").text = "";
+            var flag = person.Find("nation/img_nation").GetComponent<Image>();
+            flag.gameObject.SetActive(!string.IsNullOrEmpty(nation));
+            if (flag.gameObject.activeSelf)
+            {
+                LegacyRosterPortraits.ShowNationFlag(flag, nation);
+                var origin = Label(flag.transform, "nationName");
+                origin.supportRichText = false;
+                FitCaption(origin, LegacyRegionLabels.Origin(
+                    league.IdentityEditConfig.DisplayNation(nation, nation), nation, region), 20);
+                origin.alignment = TextAnchor.MiddleLeft;
+            }
+
+            Label(person, "Position").text = "";
+            IReadOnlyList<string> roles = winner.Positions;
+            if (roles.Count == 0)
+                roles = original?.Draft.Positions ?? new[] { LegacyStarterRoster.FpsSlots[winner.Slot] };
+            LegacyOpeningRoleTags.Bind(person.Find("Position/Position"), roles, RoleLabel, profile: roles.Count > 2);
+            FitCaption(Label(person, "start/Text"), Localize("首发", "Starter"), 20);
+            Label(kda, "Kill/Value").text = winner.Kills.ToString("0.0", CultureInfo.InvariantCulture);
+            Label(kda, "Death/Value").text = winner.Deaths.ToString("0.0", CultureInfo.InvariantCulture);
+            Label(kda, "Assist/Value").text = winner.Assists.ToString("0.0", CultureInfo.InvariantCulture);
             Label(kda, "Rating/Value").text = winner.Rating.ToString("0.00", CultureInfo.InvariantCulture);
         }
 

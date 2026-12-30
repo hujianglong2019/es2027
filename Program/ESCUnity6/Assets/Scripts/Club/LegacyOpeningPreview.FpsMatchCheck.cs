@@ -10,6 +10,153 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningPreview
     {
+        private IEnumerable CheckFpsMapReport(Transform report, LegacyOpeningFpsMatchResult result,
+            Func<string, string> snapshot, Action<bool, string> require)
+        {
+            var card = result.DisplayStatistics();
+            var common = report.Find("Common");
+            var mvp = common.Find("MVP");
+            var winners = card.Players.Where(player => player.Side == card.WinnerSide).ToArray();
+            var best = winners.OrderByDescending(player => player.Rating).ThenByDescending(player => player.Kills).First();
+            if (best.Rating == 0 && best.Kills == 0)
+                best = winners.Last();
+            var member = league.CurrentFpsParticipant(result.Fixture, best.MemberId, home.CurrentDate).Member;
+            require(member != null && best.Positions.Count == 0 && string.IsNullOrEmpty(best.Nation),
+                "Use the older map fixture without saved roles or nationality.");
+            var identity = member.Draft.PlayerIdentity;
+            string Caption(Transform parent, string path) => parent.Find(path).GetComponent<Text>().text;
+            require(Caption(mvp, "nation/img_nation/nationName") == LegacyRegionLabels.Origin(
+                league.IdentityEditConfig.DisplayNation(identity.Nation, identity.Nation), identity.Nation, identity.Region) &&
+                mvp.Find("nation/img_nation").GetComponent<Image>().sprite != null &&
+                Caption(mvp, "Position/Position/Position1/Text") == LegacyOpeningFpsPresentation.RoleLabel(member.Draft.Positions[0]) &&
+                Caption(mvp, "start/Text") == LegacyTitleGameSettings.Localize("首发", "Starter") &&
+                Caption(common, "MvpKDA/Kill/Value") == best.Kills.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture),
+                "Recover the winning player by ID with the correct native captions.");
+            if (result.GameNumber != 1)
+                yield break;
+            IEnumerable Capture(string name)
+            {
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                foreach (var step in WaitForScreen(snapshot("FpsReport" + name))) yield return step;
+            }
+            var stats = common.Find("Statistics");
+            var accuracy = stats.Find("team1/title/Accuracy").GetComponent<Button>();
+            ClickStandalone(accuracy);
+            foreach (var step in Capture("Counts")) yield return step;
+            var lead = card.Players.OrderByDescending(player => player.Shots == 0 ? 0f :
+                (float)player.Hits / player.Shots).First();
+            var cell = stats.Find($"team{lead.Side + 1}/player{lead.Slot + 1}/Accuracy").GetComponent<Text>();
+            string units = $"{lead.Hits}/{lead.Shots}";
+            require(cell.text == units && cell.color == Color.yellow, "Mark the hit-rate leader in count mode.");
+            ClickStandalone(mvp.Find("Head").GetComponent<Button>());
+            foreach (var step in Capture("Mvp")) yield return step;
+            var detail = report.Find("FPS Report Profile");
+            string Selected() => Caption(detail, "Map Player/Nickname");
+            require(Selected() == best.Nickname && !accuracy.IsInteractable(), "Open this MVP, not the same slot on the other team.");
+            ClickStandalone(detail.Find("Map Player/Next Player").GetComponent<Button>());
+            foreach (var step in Capture("Next")) yield return step;
+            require(Selected() == card.Players[(best.Side * 5 + best.Slot + 1) % card.Players.Count].Nickname,
+                "Next player must follow the original map order.");
+            ClickStandalone(detail.Find("Map Player/Previous Player").GetComponent<Button>());
+            yield return null;
+            foreach (string tab in new[] { "Fights", "Utility" })
+            {
+                ClickStandalone(detail.Find("Map Player/Player " + tab).GetComponent<Button>());
+                yield return null;
+                var viewer = GetComponentsInChildren<Transform>().Single(t => t.name == "FPS Replay");
+                var history = viewer.Find("FPS Round History/Rounds");
+                require(history != null && !report.gameObject.activeInHierarchy, "Open the selected player's history.");
+                yield return new WaitForSecondsRealtime(.45f);
+                foreach (var step in Capture(tab)) yield return step;
+                ClickStandalone(history.Find("Return").GetComponent<Button>());
+                yield return null;
+                require(detail.gameObject.activeInHierarchy && Selected() == best.Nickname && cell.text == units,
+                    "Keep the same report, MVP, and units when leaving player history.");
+            }
+            ClickStandalone(detail.Find("Current Player/Btn_Close").GetComponent<Button>());
+            yield return null;
+            ClickStandalone(stats.Find("team2/title/Accuracy").GetComponent<Button>());
+            yield return null;
+            require(cell.text.Contains("%"), "The other team header restores percentages.");
+            ClickStandalone(report.Find("FPS Map Development").GetComponent<Button>());
+            foreach (var step in Capture("ReadOnly")) yield return step;
+            require(report.Find("FPS Growth Panel/Apply FPS Lineup") == null, "An archived report cannot change the lineup.");
+            ClickStandalone(report.Find("FPS Growth Panel/Close FPS Growth").GetComponent<Button>());
+            yield return null;
+
+            foreach (int number in new[] { 2, 1 })
+            {
+                ClickStandalone(report.Find("FPS Report Map " + number).GetComponent<Button>());
+                foreach (var step in Capture("Map" + number)) yield return step;
+                report = GetComponentsInChildren<Transform>().Single(t => t.name == "FPS Match Result");
+                var current = report.Find("FPS Report Map " + number).GetComponent<Button>();
+                require(!current.IsInteractable() && current.GetComponentInChildren<Text>().color == (Color)new Color32(255, 210, 104, 255) &&
+                    report.Find("Prepare Next FPS Map") == null, "Indicate just the active map on the archived report.");
+            }
+        }
+
+        private IEnumerable CheckFpsIntermission(LegacyOpeningFpsMatchResult game, Action<string> press,
+            Func<string, string> snapshot, Action<bool, string> require)
+        {
+            // Reopen the completed second map as a live intermission only inside this isolated product.
+            int[] Order() => league.GetFpsLineups(game.Fixture).Player.Select(member => member.Id).ToArray();
+            var before = Order();
+            var card = game.DisplayStatistics();
+            string oldName = card.Players.First(p => p.Side == 0 && p.Slot == 0).Nickname;
+            int originalId = card.Players.First(p => p.Side == 0 && p.Slot == 0).MemberId;
+            var report = home.CheckFpsIntermission(game);
+            IEnumerable Capture(string page)
+            {
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                foreach (var step in WaitForScreen(snapshot("FpsIntermission" + page))) yield return step;
+            }
+            foreach (var step in Capture("Report")) yield return step;
+            press("FPS Map Development");
+            foreach (var step in Capture("Growth")) yield return step;
+            var panel = report.Find("FPS Growth Panel");
+            string Value(string path) => panel.Find(path).GetComponent<Text>().text;
+            string bonus = Value("Series Win Bonus");
+            string history = Value("Growth " + originalId);
+            require(Value("Player " + originalId) == oldName && !report.Find("Btn_Finish").gameObject.activeSelf,
+                "Keep the played map separate from the new lineup.");
+            press("Change FPS Slot 0");
+            foreach (var step in Capture("Select")) yield return step;
+            string first = Value("Slot Abilities");
+            press("Switch FPS Slot");
+            foreach (var step in Capture("Other")) yield return step;
+            require(Order().SequenceEqual(before) && first != Value("Slot Abilities") &&
+                Value("Series Win Bonus") == bonus && Value("Growth " + originalId) == history,
+                "Previewing the other position must not change history, bonuses, or starters.");
+            press("Apply FPS Lineup");
+            foreach (var step in Capture("Changed")) yield return step;
+            require(Order()[0] == before[1] && Order()[1] == before[0] && Value("Series Win Bonus") == bonus &&
+                Value("Growth " + originalId) == history && Value("Player " + originalId) == oldName,
+                "A starter swap must not change the archived growth or count win bonuses twice.");
+            press("Close FPS Growth");
+            yield return null;
+            ClickStandalone(report.Find("Common/Statistics/team1/player1/name").GetComponent<Button>());
+            foreach (var step in Capture("Played")) yield return step;
+            var profile = report.Find("FPS Report Profile");
+            require(profile.Find("Map Player/Nickname").GetComponent<Text>().text == oldName,
+                "The match report followed the new starter into a past map.");
+            ClickStandalone(profile.Find("Current Player/Btn_Close").GetComponent<Button>());
+            yield return null;
+            press("FPS Map Development");
+            yield return null;
+            press("Change FPS Slot 0");
+            yield return null;
+            press("Apply FPS Lineup");
+            yield return null;
+            require(Order().SequenceEqual(before) && Value("Series Win Bonus") == bonus, "Restore the opening lineup.");
+            press("Close FPS Growth");
+            yield return null;
+            press("Prepare Next FPS Map");
+            foreach (var step in Capture("Prepare")) yield return step;
+            require(!report || !report.gameObject.activeInHierarchy, "Return from the intermission to preparation.");
+        }
+
         private IEnumerable InspectManagerMatchLoading(LegacyOpeningLeague.PlayerFixture fixture, bool fps,
             Func<string, IEnumerable> capture, Action<bool, string> require)
         {

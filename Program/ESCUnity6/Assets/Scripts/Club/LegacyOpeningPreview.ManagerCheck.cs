@@ -21,6 +21,15 @@ namespace ESportsClub.Club
     public sealed partial class LegacyOpeningHomeView
     {
         internal Button CheckContinueButton => continueButton;
+
+        internal Transform CheckFpsIntermission(LegacyOpeningFpsMatchResult game)
+        {
+            if (fpsResult != null || fpsSpectator != null || league.NextFpsSeriesMap(game.Fixture) == null)
+                throw new InvalidOperationException("Expected an open series without a report.");
+            LockFpsHome();
+            ShowFpsMapResult(game, live: true);
+            return fpsResult.transform;
+        }
         internal string CheckCurrentPage => VisiblePage().ToString();
 
         internal void CheckHomeCounters()
@@ -1816,6 +1825,8 @@ namespace ESportsClub.Club
                             "Truncated or untranslated map report header: " + text.text);
                 }
                 foreach (var step in WaitForScreen(snapshot("FpsCupMap" + result.GameNumber))) yield return step;
+                foreach (var step in CheckFpsMapReport(report, result, snapshot, require)) yield return step;
+                report = GetComponentsInChildren<Transform>().Single(t => t.name == "FPS Match Result");
                 ClickStandalone(report.Find("Btn_Finish").GetComponent<Button>());
                 yield return null;
                 require(page.gameObject.activeInHierarchy && league.NextFpsSeriesMap(fixture) == map &&
@@ -1824,6 +1835,12 @@ namespace ESportsClub.Club
                     "Reading a report changed the decider or settled sponsor uses early.");
             }
             foreach (var step in WaitForScreen(snapshot("FpsCupReturn"))) yield return step;
+            press("Close FPS Pregame");
+            yield return null;
+            foreach (var step in CheckFpsIntermission(maps.Last(), press, snapshot, require)) yield return step;
+            require(league.Balance == funds && league.CupSponsors.Active(0).Remaining == uses &&
+                league.NextFpsSeriesMap(fixture) == map && league.GetFpsSeriesScore(fixture) == (1, 1),
+                "Lineup changes must not settle the deciding map.");
             Debug.Log("Standalone FPS cup locked sponsor and two read-only map reports passed.");
         }
 
