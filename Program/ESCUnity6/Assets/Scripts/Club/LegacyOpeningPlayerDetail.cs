@@ -250,7 +250,13 @@ namespace ESportsClub.Club
             // The team setup overlay intercepts clicks across the entire row.
             contractCover.SetActive(!listing && !renewal && !termination);
             contractListingButton.gameObject.SetActive(listing);
-            contractListingButton.interactable = listing && league.OutgoingListingBlock(member, day).Length == 0;
+            string block = listing ? league.OutgoingListingBlock(member, day) : "";
+            contractListingButton.interactable = listing && block.Length == 0;
+            if (contractListingButton.TryGetComponent<LegacySponsorSigningHint>(out var hint) || block.Length > 0)
+            {
+                if (!hint) hint = contractListingButton.gameObject.AddComponent<LegacySponsorSigningHint>();
+                hint.BindListing(contractListingButton.transform.parent, salaryAndExpiration.font, block);
+            }
             contractListingLabel.text = state.Listed ? Localize("撤销挂牌", "Withdraw listing") : Localize("挂牌出售", "List for transfer");
             contractRenewalButton.gameObject.SetActive(renewal);
             contractRenewalButton.interactable = renewal;

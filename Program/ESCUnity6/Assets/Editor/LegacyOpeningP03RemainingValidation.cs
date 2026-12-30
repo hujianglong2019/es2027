@@ -178,7 +178,8 @@ namespace ESportsClub.Editor
                 Require(tip.gameObject.activeInHierarchy && !nativeDialog.activeInHierarchy,
                     "Completing the native dialog returns to the dossier with the listing badge active.");
                 listingButton.onClick.Invoke();
-                nativeDialog.transform.Find("Panel/btn/BtnOK").GetComponent<Button>().onClick.Invoke();
+                var withdrawal = (GameObject)priceDialog.GetValue(view);
+                withdrawal.transform.Find("Animation/btn/btnConfirm").GetComponent<Button>().onClick.Invoke();
                 Require(!tip.gameObject.activeSelf, "Withdrawing the listing removes its native status badge immediately.");
             }
             finally

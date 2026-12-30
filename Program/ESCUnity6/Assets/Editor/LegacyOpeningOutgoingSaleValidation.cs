@@ -116,7 +116,12 @@ namespace ESportsClub.Editor
                 var posted = InvokeRetirement(league, "ActiveListing", initial.Id);
                 Require(posted != null && (int)SaleField(posted, "tier") == 1, "The selected price tier must reach the model.");
                 action.onClick.Invoke();
+                var withdrawal = (GameObject)view.GetType().GetField("listingDialog", Internal).GetValue(view);
+                Require(!dialog.activeSelf && withdrawal.activeInHierarchy, "Withdrawal uses the common confirmation dialog.");
                 dialog.transform.Find("Panel/btn/BtnOK").GetComponent<Button>().onClick.Invoke();
+                Require(withdrawal.activeInHierarchy && InvokeRetirement(league, "ActiveListing", initial.Id) == posted,
+                    "A stale price confirmation must not withdraw a listing.");
+                withdrawal.transform.Find("Animation/btn/btnConfirm").GetComponent<Button>().onClick.Invoke();
                 Require(InvokeRetirement(league, "ActiveListing", initial.Id) == null, "The original confirmation button withdraws the listing.");
             }
             finally

@@ -216,7 +216,7 @@ namespace ESportsClub.Club
                 profile = (RectTransform)Instantiate(Resources.Load<GameObject>("UI/Club/fps_lineup_profile_frame"),
                     selectorLayer, false).transform;
                 profile.name = "MOBA BP Member Profile";
-                profile.anchoredPosition = Vector2.zero;
+                LegacyOpeningMobaTacticsPanel.PlaceMemberProfile(profile, transform);
                 refreshProfileCaptions = LegacyOpeningMobaTacticsPanel.BindMemberProfile(profile, CloseProfile,
                     InspectHeroes, EditProfilePriority, out detail, out profileViewport, out moreHeroes, out editPriority);
                 profileViewport.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, profile.rect.height - 120f);

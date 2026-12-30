@@ -14,7 +14,7 @@ namespace ESportsClub.Club
         private IEnumerator InspectSponsorTabs(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
-            var game = phase is "FpsPublicity" or "FpsCampaignResult" ? LegacyOpeningConfig.Game.FPS : LegacyOpeningConfig.Game.MOBA;
+            var game = phase is "FpsPublicity" or "FpsCampaignResult" or "FpsEndorsementResult" ? LegacyOpeningConfig.Game.FPS : LegacyOpeningConfig.Game.MOBA;
             var config = LegacyOpeningConfig.Load("CHN", game, 2, LegacyOpeningConfig.Finance.Normal);
             var identity = new LegacyOpeningLeague.ClubIdentity("Season Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
             var source = new LegacyOpeningLeague(config, identity, 17729, 38467);
@@ -40,6 +40,51 @@ namespace ESportsClub.Club
             require(source.CupSponsors.AvailableOfferCount == 6 &&
                 source.LeagueSponsors.HasOffersOn(day) == (phase != "SponsorBrands"),
                 "Expected six cup offers and league terms only when league notifications are enabled.");
+            bool contracts = phase is "EndorserListing" or "EndorserRenewal";
+            if (contracts)
+            {
+                var owner = source.PlayerTeam.Members.First();
+                day = phase == "EndorserRenewal" ? owner.Contract.RenewalWindowStart :
+                    Enumerable.Range(1, 365).Select(i => source.OpeningDate.AddDays(i))
+                        .First(d => source.OutgoingListingBlock(owner, d).Length == 0);
+                source.SettleDueAiReserveDeals(day);
+                require(source.Endorsements.TryUnlock(LegacyOpeningEndorsements.Products.Single(p => p.Id == 3102), day),
+                    "A real endorsement can be assigned during the contract window.");
+            }
+            bool payments = phase is "MobaEndorsementResult" or "FpsEndorsementResult";
+            if (payments)
+            {
+                source.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.ClubEndorsementResult, true);
+                source.Settings.SetEmailAutoConfirmed(LegacyOpeningSettings.EmailType.ClubEndorsementResult, false);
+                var business = source.Endorsements;
+                for (int slot = 0; slot < 2; slot++)
+                {
+                    if (slot == 1 && game == LegacyOpeningConfig.Game.FPS)
+                        source.AdvanceManagementDay(day = day.AddDays(1));
+                    var plan = LegacyOpeningEndorsements.Products.Single(p => p.Id == (slot == 0 ? 1102 : 3102));
+                    require(business.TryUnlock(plan, day), "Unlock both stamina plans.");
+                    var player = source.AllPlayerMembers.Skip(slot).First(p => business.StartBlock(slot, plan, p.Id, day).Length == 0);
+                    if (slot == 1)
+                    {
+                        var roster = source.EditableRoster(null, null).ToArray();
+                        var edits = roster.Select(m => new LegacyOpeningLeague.PlayerEdit(m.Draft.PlayerIdentity)).ToArray();
+                        int index = Array.IndexOf(roster, player);
+                        var original = edits[index];
+                        edits[index] = new LegacyOpeningLeague.PlayerEdit("ACE<i>WING88", original.FirstName,
+                            original.LastName, original.Nation, original.CustomFigure);
+                        source.ApplyCurrentPlayerEdits(roster, edits, out int rejected);
+                        player = source.AllPlayerMembers.Single(m => m.Id == player.Id);
+                        require(rejected < 0 && player.Draft.PlayerIdentity.Nickname == edits[index].Nickname,
+                            "Record the edited nickname at the start of the endorsement.");
+                    }
+                    require(business.TryStart(slot, plan, player.Id, day), "Start a genuine player endorsement.");
+                }
+                var due = business.ActiveIn(1).End;
+                while (day < due)
+                    source.AdvanceManagementDay(day = day.AddDays(1));
+                require(business.Visible(day).Sum(r => r.lines.Length) == 2 && business.Visible(day).All(r => r.Pending),
+                    "Mail 204 must contain both completed plans.");
+            }
             bool settledCampaign = phase is "MobaCampaignResult" or "FpsCampaignResult";
             if (settledCampaign)
             {
@@ -52,26 +97,42 @@ namespace ESportsClub.Club
                     source.AdvanceManagementDay(day = day.AddDays(1));
                 require(publicity.HasPending && publicity.Active == null, "Deliver the result on its due date.");
             }
-            string path = Path.Combine(Application.persistentDataPath, $"legacy-opening.{Guid.NewGuid():N}.json");
-            var checkpoint = source.CaptureCheckpoint(day);
-            if (phase == "SponsorBrands")
+            if (contracts)
             {
-                // The second set deliberately repeats JIATONG with two different original contracts.
-                var data = checkpoint.cupSponsors;
-                data.firstOffers = new[] { 11, 18, 1 };
-                data.secondOffers = new[] { 22, 17, 8 };
-                data.reminderMails.Single().sponsorIds = data.firstOffers.Concat(data.secondOffers).ToArray();
+                // Exercise each date-dependent dialog without writing a checkpoint that skips the intervening season.
+                while (button("Enter Career Game") == null) yield return null;
+                yield return null;
+                careerMenu.Hide();
+                league = source;
+                source.ManagerTutorial.SetEnabled(false);
+                home = Instantiate(homePrefab, transform, false);
+                home.Show(source, day);
+                RefreshFacilityRooms();
+                yield return null;
             }
-            File.WriteAllText(path, JsonUtility.ToJson(checkpoint));
-            while (button("Enter Career Game") == null) yield return null;
-            yield return null;
-            press("Enter Career Game");
-            yield return null;
-            press("Open Career Manager Mode");
-            yield return null;
-            press("Continue Latest Career");
-            yield return null;
-            while (loadingProfile) yield return null;
+            else
+            {
+                string path = Path.Combine(Application.persistentDataPath, $"legacy-opening.{Guid.NewGuid():N}.json");
+                var checkpoint = source.CaptureCheckpoint(day);
+                if (phase == "SponsorBrands")
+                {
+                    // The second set deliberately repeats JIATONG with two different original contracts.
+                    var data = checkpoint.cupSponsors;
+                    data.firstOffers = new[] { 11, 18, 1 };
+                    data.secondOffers = new[] { 22, 17, 8 };
+                    data.reminderMails.Single().sponsorIds = data.firstOffers.Concat(data.secondOffers).ToArray();
+                }
+                File.WriteAllText(path, JsonUtility.ToJson(checkpoint));
+                while (button("Enter Career Game") == null) yield return null;
+                yield return null;
+                press("Enter Career Game");
+                yield return null;
+                press("Open Career Manager Mode");
+                yield return null;
+                press("Continue Latest Career");
+                yield return null;
+                while (loadingProfile) yield return null;
+            }
             require(home != null && league?.GameType == game && home.CurrentDate == day, "Load the test roster.");
             if (phase != "SponsorBrands" && button("Close Mailbox") != null) press("Close Mailbox");
             SetSponsorRelations(league);
@@ -90,6 +151,32 @@ namespace ESportsClub.Club
             var nav = home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n => n.name == "business");
             ClickStandalone(nav.GetComponentInChildren<Button>());
             foreach (var step in Capture("Offers")) yield return step;
+            if (contracts)
+            {
+                var player = league.PlayerTeam.Members.First();
+                long beforeContract = league.Balance;
+                press("Open Business Endorsements");
+                yield return null;
+                press("Business Slot 0");
+                yield return null;
+                press("Assign Product 3102");
+                yield return null;
+                press($"Endorser {player.Id}");
+                foreach (var step in InspectEndorserContract(player, press, button, Capture, require,
+                    phase == "EndorserListing")) yield return step;
+                press("Close Team Member");
+                foreach (var step in Capture("BackToPlan")) yield return step;
+                require(button($"Endorser {player.Id}").transform.Find("Bg/select").gameObject.activeInHierarchy &&
+                    button("Start Business Plan").IsInteractable() && league.Balance == beforeContract &&
+                    league.Endorsements.ActiveIn(0) == null, "Return to this quote without starting it.");
+                press("Cancel Business Plan");
+                yield break;
+            }
+            if (payments)
+            {
+                foreach (var step in InspectEndorsementResults(press, button, Capture, require)) yield return step;
+                yield break;
+            }
             if (settledCampaign)
             {
                 foreach (var step in InspectCampaignResult(press, button, Capture, require)) yield return step;
@@ -130,6 +217,84 @@ namespace ESportsClub.Club
             press("Close Business");
             yield return null;
             Debug.Log("Standalone sponsor navigation complete: both directions, fourteen steps.");
+        }
+
+        private IEnumerable InspectEndorsementResults(Action<string> press, Func<string, Button> button,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            long before = league.Balance;
+            var business = league.Endorsements;
+            var reports = business.Visible(home.CurrentDate).ToArray();
+            long due = reports.Sum(r => business.Total(r));
+            require(reports.Length == (league.GameType == LegacyOpeningConfig.Game.MOBA ? 1 : 2) && due == 3200,
+                "Group the actual installments by due date, independently of the collection day.");
+            press("Open Business Endorsements");
+            yield return null;
+            press("Open Business Payments");
+            foreach (var step in capture("Due")) yield return step;
+            var origin = business.Schedule(home.CurrentDate)[1];
+            var accent = new Color32(166, 240, 101, 255);
+            int line = Array.FindIndex(origin.Report.lines, entry => business.PlanFor(entry) == origin.Plan);
+            Transform SelectedRow() => GameObject.Find("Content_EndorsementResult").transform.Find("Items").GetChild(line);
+            void CheckSelection()
+            {
+                var row = SelectedRow();
+                var label = row.Find("description").GetComponent<Text>();
+                var clip = row.GetComponentInParent<ScrollRect>().viewport;
+                var location = clip.InverseTransformPoint(label.transform.position);
+                require(((Color32)label.color).Equals(accent) && clip.rect.Contains(location) &&
+                    label.text.Contains(origin.Plan.nickname), "Highlight and reveal the exact installment, including later lines.");
+            }
+            press("Business Report 1");
+            foreach (var step in capture("Mail")) yield return step;
+            CheckSelection();
+            require(reports.All(r => r.Pending) && league.Balance == before, "Opening a manual report cannot pay it.");
+            press("Confirm Endorsement Result");
+            foreach (var step in capture("Collected")) yield return step;
+            require(reports.Count(r => !r.Pending) == 1 &&
+                league.Balance == before + business.Total(reports.Single(r => !r.Pending)),
+                "Only credit the current report.");
+            if (reports.Length > 1)
+            {
+                press("Next Unclaimed Endorsement");
+                foreach (var step in capture("Next")) yield return step;
+                press("Confirm Endorsement Result");
+                foreach (var step in capture("BothPaid")) yield return step;
+            }
+            require(reports.All(r => !r.Pending) && league.Balance == before + due, "Credit both plans once.");
+            var summary = GameObject.Find("Content_EndorsementResult").transform.Find("msg").GetComponent<Text>().text;
+            press("Open Endorsement Ledger");
+            foreach (var step in capture("Ledger")) yield return step;
+            require(home.GetComponentsInChildren<Text>().Any(t => t.name.StartsWith("Finance Transaction ", StringComparison.Ordinal)
+                && t.text.StartsWith("> ", StringComparison.Ordinal)), "Locate the actual paid cash entry.");
+            press("Close Finance");
+            foreach (var step in capture("BackToReport")) yield return step;
+            require(GameObject.Find("Content_EndorsementResult").transform.Find("msg").GetComponent<Text>().text == summary,
+                "Return to the same paid report.");
+            if (reports.Length == 1) CheckSelection();
+            var repeat = reports.Length == 1 ? SelectedRow().Find("result/Repeat Report Plan").GetComponent<Button>() :
+                home.GetComponentsInChildren<Button>().Single(b => b.name == "Repeat Report Plan" && b.IsInteractable());
+            ClickStandalone(repeat);
+            foreach (var step in capture("Repeat")) yield return step;
+            press("Cancel Business Plan");
+            foreach (var step in capture("BackFromPlan")) yield return step;
+            if (reports.Length == 1) CheckSelection();
+            press("Locate Endorsement Payments");
+            foreach (var step in capture("Located")) yield return step;
+            if (reports.Length == 1)
+            {
+                var group = home.GetComponentsInChildren<Text>().Where(t => t.name.StartsWith("Business Payment ",
+                    StringComparison.Ordinal) && ((Color32)t.color).Equals(accent)).ToArray();
+                var selected = group.Single(t => t.text.StartsWith("> ", StringComparison.Ordinal));
+                require(group.Length == 2 && selected.text.Contains(origin.Plan.nickname) && !selected.supportRichText &&
+                    selected.cachedTextGenerator.characterCountVisible == selected.text.Length,
+                    "Keep the paid group highlighted and mark the original plan, including a long, literal nickname.");
+            }
+            var restored = recoverySave.Load().Restore().League;
+            require(restored.Balance == before + due && league.Balance == restored.Balance &&
+                restored.Endorsements.Visible(home.CurrentDate).All(r => !r.Pending) &&
+                business.ActiveIn(0) == null && business.ActiveIn(1) == null,
+                "Reloading the receipt must not restore claims or commit a canceled repeat.");
         }
 
         private IEnumerable InspectLeagueQuotes(Action<string> press, Func<string, Button> button,
@@ -342,6 +507,27 @@ namespace ESportsClub.Club
                     "The name under a selectable portrait must be visible.");
                 press($"Endorser {playerId}");
                 foreach (var step in capture("Profile")) yield return step;
+                var listing = home.GetComponentsInChildren<Button>()
+                    .Single(b => b.name == "btnSell" && b.transform.parent.name == "contractSelf");
+                require(!listing.IsInteractable() && league.OutgoingListingBlock(player, day).Length > 0,
+                    "An opening-day signing cannot be listed yet.");
+                var rect = (RectTransform)listing.transform;
+                var pointer = new PointerEventData(EventSystem.current)
+                {
+                    position = RectTransformUtility.WorldToScreenPoint(listing.GetComponentInParent<Canvas>().worldCamera,
+                        rect.TransformPoint(rect.rect.center))
+                };
+                var hits = new System.Collections.Generic.List<RaycastResult>();
+                EventSystem.current.RaycastAll(pointer, hits);
+                require(hits.Count > 0 && hits[0].gameObject.transform.IsChildOf(rect), "The listing control is visible.");
+                ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+                foreach (var step in capture("ListingHint")) yield return step;
+                var hint = rect.parent.Find("Contract Listing Hint");
+                var reason = hint.Find("content/content").GetComponent<Text>();
+                require(hint.gameObject.activeInHierarchy && reason.text == league.OutgoingListingBlock(player, day) &&
+                    reason.cachedTextGenerator.characterCountVisible == reason.text.Length, "Explain the disabled action.");
+                ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, pointer, ExecuteEvents.pointerExitHandler);
+                require(!hint.gameObject.activeSelf, "Hide the restriction after leaving the button.");
                 press("Close Team Member");
                 yield return null;
                 require(button($"Endorser {playerId}").transform.Find("Bg/select").gameObject.activeInHierarchy,
@@ -377,6 +563,89 @@ namespace ESportsClub.Club
                 "Restored plan keeps the selected player and the actual cost.");
             press("Close Business");
             yield return null;
+        }
+
+        private IEnumerable InspectEndorserContract(LegacyOpeningLeague.LeagueMember player,
+            Action<string> press, Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require,
+            bool testListing)
+        {
+            var day = home.CurrentDate;
+            var contract = league.ContractAt(player, day);
+            Button ActionFor(string action) => home.GetComponentsInChildren<Button>()
+                .Single(b => b.name == action && b.transform.parent.name == "contractSelf");
+            IEnumerable Reveal(string id)
+            {
+                var target = ActionFor("btnSell");
+                var scroll = target.GetComponentInParent<ScrollRect>();
+                Canvas.ForceUpdateCanvases();
+                scroll.StopMovement();
+                scroll.verticalNormalizedPosition = 1;
+                var clip = scroll.viewport;
+                float range = scroll.content.rect.height - clip.rect.height;
+                if (range > 0)
+                    scroll.verticalNormalizedPosition = 1 - Mathf.Clamp01(
+                        (clip.rect.center.y - clip.InverseTransformPoint(target.transform.position).y) / range);
+                foreach (var step in capture(id)) yield return step;
+                require(clip.rect.Contains(clip.InverseTransformPoint(target.transform.position)),
+                    "The endorser's contract actions must scroll into view.");
+            }
+            foreach (var step in Reveal("Contract")) yield return step;
+            ClickStandalone(ActionFor("btnRenewal"));
+            foreach (var step in capture("Terms")) yield return step;
+            require(testListing || button("Cancel Player Contract") != null, "Open renewal terms inside the actual window.");
+            if (button("Cancel Player Contract") != null)
+            {
+                press("Cancel Player Contract");
+                yield return null;
+            }
+            press("Close Contract Market");
+            yield return null;
+            require(league.ContractAt(player, day).EndDate == contract.EndDate, "Inspection preserves the contract.");
+            foreach (var step in Reveal("ContractReturn")) yield return step;
+            if (!testListing) yield break;
+            require(ActionFor("btnSell").IsInteractable() && league.ActiveListing(player.Id) == null,
+                "The selected endorser starts unlisted inside a transfer window.");
+            foreach (bool withdraw in new[] { false, true })
+            {
+                ClickStandalone(ActionFor("btnSell"));
+                foreach (var step in capture(withdraw ? "Withdraw" : "Sell")) yield return step;
+                if (GameObject.Find("team_member_listing_warning(Clone)") is { } warning)
+                {
+                    ClickStandalone(warning.transform.Find("Panel/btn/BtnOK").GetComponent<Button>());
+                    foreach (var step in capture("Price")) yield return step;
+                }
+                Button Withdrawal(string action) => GameObject.Find("Withdraw Player Listing").transform
+                    .Find("Animation/btn/" + action).GetComponent<Button>();
+                if (withdraw)
+                {
+                    var active = league.ActiveListing(player.Id);
+                    ClickStandalone(Withdrawal("btnCancel"));
+                    yield return null;
+                    require(league.ActiveListing(player.Id) == active, "Cancelling withdrawal keeps the listing.");
+                    foreach (var step in Reveal("CancelWithdrawal")) yield return step;
+                    ClickStandalone(ActionFor("btnSell"));
+                    yield return null;
+                    ClickStandalone(Withdrawal("btnConfirm"));
+                }
+                else
+                {
+                    var sale = GameObject.Find("List Player For Transfer").transform.Find("Panel");
+                    var tiers = sale.Find("content/Buttons").GetComponentsInChildren<Button>();
+                    bool Selected(int tier) => tiers.Length == 4 && tiers.Count(b => !b.IsInteractable()) == 1 &&
+                        !tiers[tier].IsInteractable() && tiers.Count(b =>
+                            b.targetGraphic.canvasRenderer.GetColor() == b.colors.disabledColor * b.colors.colorMultiplier) == 1;
+                    require(Selected(0), "Only the first price should be highlighted when listing opens.");
+                    ClickStandalone(tiers[2]);
+                    foreach (var step in capture("ThirdPrice")) yield return step;
+                    require(Selected(2), "Move the highlight to the chosen price immediately.");
+                    ClickStandalone(sale.Find("btn/BtnOK").GetComponent<Button>());
+                }
+                yield return null;
+                var posted = league.ActiveListing(player.Id);
+                require(withdraw ? posted == null : posted is { tier: 2 } && posted.price == league.OutgoingListingPrice(player, 2),
+                    "Post the chosen price, then withdraw the same player's listing.");
+                foreach (var step in Reveal(withdraw ? "Withdrawn" : "Listed")) yield return step;
+            }
         }
 
         private IEnumerable InspectSponsorBrands(Action<string> press, Func<string, Button> button,

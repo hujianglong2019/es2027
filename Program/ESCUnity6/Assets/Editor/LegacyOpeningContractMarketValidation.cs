@@ -4201,8 +4201,8 @@ namespace ESportsClub.Editor
             Click(home, "Withdraw Reviewed Listing");
             var view = Read(home, "contractMarketView");
             var dialog = (GameObject)Read(view, "listingDialog");
-            var confirm = dialog.transform.Find("Panel/btn/BtnOK").GetComponent<Button>();
-            dialog.transform.Find("Panel/btn/BtnCancel").GetComponent<Button>().onClick.Invoke();
+            var confirm = dialog.transform.Find("Animation/btn/btnConfirm").GetComponent<Button>();
+            dialog.transform.Find("Animation/btn/btnCancel").GetComponent<Button>().onClick.Invoke();
             Check(Invoke(league, "ActiveListing", seller.Id) != null, "Cancel must leave the reviewed listing intact.");
             Click(home, "Withdraw Reviewed Listing");
             Check((bool)Invoke(league, "TryWithdrawListing", seller, day), "The listing can change before confirmation.");
@@ -4258,7 +4258,7 @@ namespace ESportsClub.Editor
                 var view = Read(home, "contractMarketView");
                 var dialog = (GameObject)Read(view, "listingDialog");
                 Check(((Text)Read(view, "listingMessage")).text.Contains("取消"), "Withdrawal must warn about cancelling the sale.");
-                dialog.transform.Find("Panel/btn/BtnOK").GetComponent<Button>().onClick.Invoke();
+                dialog.transform.Find("Animation/btn/btnConfirm").GetComponent<Button>().onClick.Invoke();
                 DateTime delivery = day.AddDays(1);
                 Invoke(league, "AdvanceOutgoingSales", delivery);
                 var withdrawn = Restore(league, delivery);

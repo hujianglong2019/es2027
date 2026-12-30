@@ -393,7 +393,10 @@ namespace ESportsClub.Club
                 var tip = transform.Find("TipText").GetComponent<Text>();
                 tip.gameObject.SetActive(visible.Count == 0);
                 tip.text = LegacyTitleGameSettings.Localize("无匹配英雄。", "No matching heroes.");
-                if (string.IsNullOrEmpty(role))
+                // ResetCurrentSkill refreshes the grid. Keep the displayed hero when it still matches.
+                if (EditHero == null && visible.Any(entry => entry.Hero.Id == focusedHero))
+                    MarkInspected(null);
+                else if (string.IsNullOrEmpty(role))
                     ShowFirstHero(visible);
                 else
                     SelectCategory(role);
@@ -406,12 +409,7 @@ namespace ESportsClub.Club
         {
             if (tactics != null)
                 return;
-            var filter = roleFilters[Array.IndexOf(roles, role)];
-            if (!filter.isOn)
-            {
-                filter.isOn = true; // RefreshGrid also selects the matching class.
-                return;
-            }
+            // UIMemberHeroPool.OnHeroClick opens shared skills without changing either filter or scroll position.
             detailScroll.gameObject.SetActive(true);
             focusedHero = 0;
             MarkInspected(role);

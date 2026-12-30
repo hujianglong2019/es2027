@@ -214,6 +214,9 @@ namespace ESportsClub.Editor
                     home.GetComponentsInChildren<Text>().Count(t => t.name.StartsWith("Business Payment ") &&
                         t.color == (Color)new Color32(166, 240, 101, 255)) == 2,
                     "Both lines must stay highlighted after settlement moves the upcoming payment to the top.");
+                Require(!Caption("Business Payment 0").StartsWith("> ") &&
+                    (Caption("Business Payment 1").StartsWith("> ") ^ Caption("Business Payment 2").StartsWith("> ")),
+                    "Mark just the originating paid installment after sorting.");
                 SaleButton(home, "Back To Business Plans").onClick.Invoke();
                 Require(SaleButton(home, "Open Business Payments").interactable, "Back restores the original plan overview.");
                 SaleButton(home, "Endorsement Sponsors Tab").onClick.Invoke();
@@ -471,11 +474,11 @@ namespace ESportsClub.Editor
                     var dialog = ((GameObject)ReadRegionalCup(market, "listingDialog")).transform;
                     Require(((Text)ReadRegionalCup(market, "listingMessage")).text.Contains("in endorsements"),
                         "Withdrawal must disclose the conditional payment loss without promising a buyer.");
-                    dialog.Find("Panel/btn/BtnCancel").GetComponent<Button>().onClick.Invoke();
+                    dialog.Find("Animation/btn/btnCancel").GetComponent<Button>().onClick.Invoke();
                     Require(InvokeRetirement(league, "ActiveListing", playerId) != null && action.IsInteractable(),
                         "Cancelling withdrawal preserves the listing.");
                     action.onClick.Invoke();
-                    var confirm = dialog.Find("Panel/btn/BtnOK").GetComponent<Button>();
+                    var confirm = dialog.Find("Animation/btn/btnConfirm").GetComponent<Button>();
                     confirm.onClick.Invoke();
                     confirm.onClick.Invoke();
                     Require(InvokeRetirement(league, "ActiveListing", playerId) == null && league.Balance == before &&
@@ -531,7 +534,7 @@ namespace ESportsClub.Editor
                 sell.onClick.Invoke();
                 var market = ReadRegionalCup(home, "contractMarketView");
                 var dialog = (GameObject)ReadRegionalCup(market, "listingDialog");
-                dialog.transform.Find("Panel/btn/BtnCancel").GetComponent<Button>().onClick.Invoke();
+                dialog.transform.Find("Animation/btn/btnCancel").GetComponent<Button>().onClick.Invoke();
                 Require(InvokeRetirement(league, "ActiveListing", player.Id) != null,
                     "Cancelling the withdrawal keeps the original listing.");
             }

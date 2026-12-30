@@ -6,6 +6,7 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 using Receipt = ESportsClub.Club.LegacyOpeningEndorsements.Receipt;
+using Payment = ESportsClub.Club.LegacyOpeningEndorsements.Payment;
 using Email = ESportsClub.Club.LegacyOpeningSettings.EmailType;
 using static ESportsClub.Club.LegacyOpeningEndorsementView;
 
@@ -22,6 +23,8 @@ namespace ESportsClub.Club
         private Button confirmEndorsement, nextEndorsement, locateEndorsement, endorsementLedger, backToCupSponsors;
         private bool allowEndorsementActions;
         private Receipt selectedEndorsement;
+        private Color endorsementCaptionColor;
+        internal Payment? FocusedEndorsementPayment { get; private set; }
 
         internal event Action EndorsementMailChanged;
         internal event Action<Receipt> EndorsementPaymentsRequested;
@@ -65,6 +68,7 @@ namespace ESportsClub.Club
                 CreateEndorsementPaper();
 
             selectedEndorsement = receipt;
+            FocusedEndorsementPayment = null;
             var items = endorsementScroll.content.Find("Items");
             while (endorsementRows.Count < receipt.lines.Length)
                 endorsementRows.Add(Instantiate(endorsementRows[0], items, false));
@@ -74,6 +78,9 @@ namespace ESportsClub.Club
                 row.gameObject.SetActive(i < receipt.lines.Length);
                 if (i >= receipt.lines.Length)
                     continue;
+                var caption = row.Find("description").GetComponent<Text>();
+                caption.supportRichText = false;
+                caption.color = endorsementCaptionColor;
                 var line = receipt.lines[i];
                 var plan = league.Endorsements.PlanFor(line);
                 string source = plan.member == 0 ? Localize("投资", "Investment") :
@@ -105,6 +112,29 @@ namespace ESportsClub.Club
                 EndorsementMailChanged?.Invoke();
         }
 
+        internal void FocusEndorsementPayment(Payment payment, bool reveal = true)
+        {
+            if (payment.Report == null || payment.Report != selectedEndorsement)
+                return;
+            int index = Array.FindIndex(payment.Report.lines, line => line.installment == payment.Number &&
+                league.Endorsements.PlanFor(line) == payment.Plan);
+            if (index < 0)
+                return;
+            FocusedEndorsementPayment = payment;
+            var row = (RectTransform)endorsementRows[index];
+            row.Find("description").GetComponent<Text>().color = new Color32(166, 240, 101, 255);
+            if (!reveal)
+                return;
+            Canvas.ForceUpdateCanvases();
+            var content = endorsementScroll.content;
+            float overflow = content.rect.height - endorsementScroll.viewport.rect.height;
+            if (overflow <= 0)
+                return;
+            float top = content.InverseTransformPoint(row.TransformPoint(row.rect.max)).y;
+            endorsementScroll.StopMovement();
+            endorsementScroll.verticalNormalizedPosition = 1 - Mathf.Clamp01((content.rect.yMax - top) / overflow);
+        }
+
         private void CreateEndorsementPaper()
         {
             endorsementPaper = CreateMailPaper("Original Endorsement Result 204");
@@ -132,6 +162,7 @@ namespace ESportsClub.Club
             endorsementSummary.resizeTextMaxSize = 20;
             var template = body.Find("Items/item");
             endorsementRows.Add(template);
+            endorsementCaptionColor = template.Find("description").GetComponent<Text>().color;
             foreach (var text in template.GetComponentsInChildren<Text>(true))
             {
                 text.supportRichText = false;
@@ -264,6 +295,7 @@ namespace ESportsClub.Club
             var source = RestoreEndorsementSource;
             var cup = ReturnToCupSponsors;
             bool cupLedger = allowCupLedger;
+            var payment = FocusedEndorsementPayment;
             float scroll = endorsementScroll.verticalNormalizedPosition;
             float inbox = list.verticalNormalizedPosition;
             return () =>
@@ -279,6 +311,8 @@ namespace ESportsClub.Club
                 category.SetValueWithoutNotify(filter);
                 RefreshInbox(false, endorsement: report);
                 list.verticalNormalizedPosition = inbox;
+                if (payment is { } original)
+                    FocusEndorsementPayment(original, reveal: false);
                 endorsementScroll.verticalNormalizedPosition = scroll;
             };
         }
@@ -300,6 +334,7 @@ namespace ESportsClub.Club
         private void HideEndorsementMail()
         {
             selectedEndorsement = null;
+            FocusedEndorsementPayment = null;
             endorsementPaper?.gameObject.SetActive(false);
         }
     }

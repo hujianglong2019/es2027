@@ -44,8 +44,8 @@ namespace ESportsClub.Club
                 return LegacyTitleGameSettings.Localize("选手合同已到期。", "Contract expired.");
             if ((ContractMarket.PreviousSignedContract(member) is not { } previous || previous.StartDate == contract.StartDate) &&
                 (day.Date - contract.StartDate).Days < config.ContractMarketRules.SaleUnlockDays)
-                return LegacyTitleGameSettings.Localize($"签约满 {config.ContractMarketRules.SaleUnlockDays} 天后才可挂牌。", $"List after {config.ContractMarketRules.SaleUnlockDays} days.");
-            return ContractMarket.WindowOpen(day) ? "" : LegacyTitleGameSettings.Localize("转会窗口已关闭。", "Window closed.");
+                return LegacyTitleGameSettings.Localize($"签约满 {config.ContractMarketRules.SaleUnlockDays} 天后才可挂牌。", $"List after {config.ContractMarketRules.SaleUnlockDays} days under contract.");
+            return ContractMarket.WindowOpen(day) ? "" : LegacyTitleGameSettings.Localize("转会窗口已关闭。", "The transfer window is closed.");
         }
 
         internal long OutgoingListingPrice(LeagueMember member, int tier) =>

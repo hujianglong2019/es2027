@@ -1536,7 +1536,7 @@ namespace ESportsClub.Club
         private void BindEndorsementPayments()
         {
             mailbox.EndorsementPaymentsRequested += report =>
-                ShowEndorsementPayments(report, mailbox.RestoreEndorsementSource);
+                ShowEndorsementPayments(report, mailbox.RestoreEndorsementSource, mailbox.FocusedEndorsementPayment);
             mailbox.EndorsementLedgerRequested += (report, resume) =>
             {
                 if (advancing != null || DraftOpen || finance?.IsOpen == true || report.Pending ||
@@ -1577,7 +1577,8 @@ namespace ESportsClub.Club
             };
         }
 
-        private void ShowEndorsementPayments(LegacyOpeningEndorsements.Receipt report, Action restoreSource)
+        private void ShowEndorsementPayments(LegacyOpeningEndorsements.Receipt report, Action restoreSource,
+            LegacyOpeningEndorsements.Payment? original = null)
         {
             if (advancing != null || DraftOpen || !league.Endorsements.Visible(currentDate).Contains(report))
                 return;
@@ -1585,7 +1586,7 @@ namespace ESportsClub.Club
             email.SetSelected(false);
             restoreSource?.Invoke();
             OpenEndorsements();
-            endorsementView.LocatePayments(report);
+            endorsementView.LocatePayments(report, original);
         }
 
         private void OpenEndorsements()
@@ -1599,8 +1600,9 @@ namespace ESportsClub.Club
                 endorsementView = new LegacyOpeningEndorsementView(transform, funds.font, OnBusinessChanged,
                     ReturnToSponsors, OpenPublicity, ExitBusiness, OpenEndorserProfile);
                 endorsementView.ContractRequested += OpenEndorserContract;
-                endorsementView.ReportRequested += report =>
+                endorsementView.ReportRequested += payment =>
                 {
+                    var report = payment.Report;
                     if (advancing != null || DraftOpen || !endorsementView.IsOpen ||
                         !league.Endorsements.Visible(currentDate).Contains(report))
                         return;
@@ -1615,9 +1617,10 @@ namespace ESportsClub.Club
                         };
                     CloseBusiness();
                     OpenMailboxForDay(false, endorsement: report,
-                        returnToPayment: () => ShowEndorsementPayments(report, restoreSource),
+                        returnToPayment: () => ShowEndorsementPayments(report, restoreSource, payment),
                         returnToCupSponsors: backToCup);
                     mailbox.RestoreEndorsementSource = restoreSource;
+                    mailbox.FocusEndorsementPayment(payment);
                 };
             }
             endorsementView.Show(league, currentDate);

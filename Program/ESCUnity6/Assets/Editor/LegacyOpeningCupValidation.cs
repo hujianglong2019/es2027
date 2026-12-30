@@ -20,6 +20,46 @@ namespace ESportsClub.Editor
         private static readonly DateTime Final = Semi.AddDays(1);
         private static readonly DateTime Delivery = Final.AddDays(1);
 
+        public static void RunCupPreparation()
+        {
+            var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.MOBA, 2, LegacyOpeningConfig.Finance.Normal);
+            var club = new LegacyOpeningLeague.ClubIdentity("Cup Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+            var league = new LegacyOpeningLeague(config, club, 17729, 38467);
+            league.SelectLeague(config.LeagueId);
+            league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
+            league.ConfirmTeam();
+            Require((bool)Invoke(Invoke(league, "GetOpeningCup", 501), "Register", new DateTime(2017, 2, 1)),
+                "The club must register for the Youth Cup.");
+            league.AdvanceAiMatchesThrough(Semi);
+            Advance(league, Qualifier);
+            var fixture = league.GetDuePlayerFixture(Qualifier, _ => false);
+            var sponsors = Read(league, "CupSponsors");
+            Invoke(sponsors, "ProcessDay", Qualifier);
+            for (int slot = 0; slot < 2; slot++)
+            {
+                var offer = ((IEnumerable)Invoke(sponsors, "Offers", slot)).Cast<object>().First();
+                Require((bool)Invoke(sponsors, "TrySign", slot, (int)Read(offer, "Id"), Qualifier),
+                    "Sign both contracts before the qualifier.");
+            }
+            Require((bool)Invoke(sponsors, "TrySelect", fixture, 0), "Select the first sponsor.");
+            ExportSeriesSample(league, Qualifier, "MobaSponsorStart");
+            Require((bool)Invoke(sponsors, "TrySelect", fixture, 1), "Switch sponsors before kickoff.");
+            var input = Draft(league, Qualifier);
+            var clock = new LegacyMobaMatchClock(false);
+            clock.BeginTick(false, true, 0, 0);
+            Require(league.TryRecordMobaResult(input, clock, default, default), "Advance the controlled qualifier.");
+            Advance(league, Semi);
+            var next = league.GetDuePlayerFixture(Semi, _ => false);
+            Require((int)Invoke(sponsors, "Selected", next) == 1 && !(bool)Invoke(sponsors, "CanSelect", next),
+                "Keep the selected sponsor locked through the semifinal.");
+            Play(league, Semi);
+            var restored = Restore(league, Semi);
+            Require(restored.GetMobaGames(restored.GetDuePlayerFixture(Semi, _ => false)).Count == 1,
+                "Keep the played semifinal game after reloading.");
+            ExportSeriesSample(league, Semi, "MobaSponsorNext");
+            Debug.Log("Cup preparation passed with two signed sponsors and one completed semifinal game.");
+        }
+
         public static void RunCompetitionClaims()
         {
             var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.MOBA, 2, LegacyOpeningConfig.Finance.Normal);
@@ -838,7 +878,7 @@ namespace ESportsClub.Editor
             card.onClick.Invoke();
             var frame = panel.transform.Find("MOBA Lineup Profile");
             var detail = frame.GetComponentInChildren<LegacyOpeningPlayerDetail>();
-            Require(!panel.transform.Find("Attitude").gameObject.activeSelf &&
+            Require(panel.transform.Find("Attitude").gameObject.activeSelf &&
                 (int)Read(detail, "displayedMemberId") == roster[5].Id &&
                 frame.Find("Title/Text").GetComponent<Text>().text == roster[5].Draft.PlayerIdentity.Nickname &&
                 ((Text)Read(detail, "lineup")).text == (english ? "Reserve" : "替补") &&
@@ -902,11 +942,12 @@ namespace ESportsClub.Editor
                     "Keep all six localized class cards ahead of the hero grid.");
                 var sprite = ((Image)Read(category, "portrait")).sprite;
                 ((Button)Read(category, "button")).onClick.Invoke();
-                CheckKnowledge(VisibleCards()[0], -1 - i);
+                Require(roles[0].isOn && VisibleCards().SequenceEqual(all) && VisibleHeroes().SequenceEqual(heroes),
+                    "Inspecting a class must not apply a role filter or move the other cards.");
+                CheckKnowledge(VisibleCards()[i], -1 - i);
                 int shared = roster[5].Draft.Development.Skills.Count(s => s.HeroId == 0 && s.Character == classes[i]);
                 var header = (Text)Read(selector, "categoryName");
-                Require(roles[i + 1].isOn && VisibleCards().Length == VisibleHeroes().Length + 1 &&
-                    header.isActiveAndEnabled && header.text.StartsWith(captions[i]) &&
+                Require(header.isActiveAndEnabled && header.text.StartsWith(captions[i]) &&
                     sprite != null && ((Image)Read(selector, "categoryIcon")).sprite == sprite &&
                     !info.gameObject.activeSelf && (int)Read(selector, "visibleSkills") == shared &&
                     header.text.Contains(english ? "No shared skills" : "暂无该类别通用技巧") == (shared == 0),
@@ -918,6 +959,9 @@ namespace ESportsClub.Editor
                     Require(selector.transform.Find("Skill Detail/Content").GetComponent<Text>().text.Contains(
                         english ? "Select a hero" : "选择该类别的英雄"), "A class has no single hero mastery.");
                 }
+                roles[i + 1].isOn = true;
+                Require(roles[i + 1].isOn && VisibleCards().Length == VisibleHeroes().Length + 1 &&
+                    (string)Read(VisibleCards()[0], "category") == classes[i], "The role checkbox filters the grid.");
                 var matching = VisibleHeroes();
                 if (matching.Length > 0)
                 {
@@ -938,6 +982,7 @@ namespace ESportsClub.Editor
                 "Inspect a different hero from this reserve's pool.");
             roles[1].isOn = true;
             Require(VisibleHeroes().Length > 0 && VisibleHeroes().Length < heroes.Length, "Filter by hero role.");
+            ((Button)Read(VisibleCards()[0], "button")).onClick.Invoke();
             levels[1].isOn = true;
             Require((string)Read(VisibleCards().First(), "category") == classes[0] &&
                 ((Image)Read(selector, "categoryHeader")).isActiveAndEnabled && !info.gameObject.activeSelf,
@@ -2860,7 +2905,7 @@ namespace ESportsClub.Editor
         {
             var folder = Environment.GetEnvironmentVariable("ES2027_MOBA_SERIES_SAMPLES");
             if (string.IsNullOrEmpty(folder)) return;
-            if (name is not ("MobaCup" or "MobaCupNext" or "MobaBenchNext" or "MobaWorld" or "MobaWorldNext" or "MobaWorldDecider"))
+            if (name is not ("MobaCup" or "MobaCupNext" or "MobaSponsorStart" or "MobaSponsorNext" or "MobaBenchNext" or "MobaWorld" or "MobaWorldNext" or "MobaWorldDecider"))
                 throw new ArgumentException("Unknown desktop series sample.", nameof(name));
             System.IO.Directory.CreateDirectory(folder);
             string path = System.IO.Path.Combine(folder, name + ".json");

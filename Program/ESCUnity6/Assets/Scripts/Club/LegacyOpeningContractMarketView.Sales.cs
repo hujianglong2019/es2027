@@ -16,10 +16,9 @@ namespace ESportsClub.Club
         internal System.Action<Member> FindSaleCover { get; set; }
 
         private System.Action refreshListingCaptions;
-        private GameObject listingDialog;
-        private Text listingTitle, listingMessage, listingTip, listingAmount;
+        private GameObject listingDialog, priceDialog, withdrawalDialog;
+        private Text listingMessage, listingTip, listingAmount;
         private Button[] priceButtons;
-        private GameObject priceControls;
         private int priceTier;
         private bool directListing;
         private int displayedBuyer;
@@ -418,13 +417,37 @@ namespace ESportsClub.Club
 
         private void ShowListingDialog()
         {
-            if (listingDialog == null)
-                CreateListingDialog();
-            refreshListingCaptions();
             var posted = pendingWithdrawal;
             displayedBuyer = posted?.buyerId ?? 0;
             string name = listingPlayer.Draft.PlayerIdentity.Nickname;
-            listingTitle.text = posted == null ? Localize("出售选手", "Sell player") : Localize("撤销挂牌", "Withdraw listing");
+            if (posted == null)
+            {
+                if (priceDialog == null) CreatePriceDialog();
+                listingDialog = priceDialog;
+                refreshListingCaptions();
+                var pane = priceDialog.transform.Find("Panel");
+                pane.Find("title").GetComponent<Text>().text = Localize("出售选手", "Sell player");
+                listingMessage = pane.Find("msg").GetComponent<Text>();
+                listingAmount.text = Localize("设置选手挂牌价", "Set asking price");
+                for (int i = 0; i < priceButtons.Length; i++)
+                    priceButtons[i].GetComponentInChildren<Text>(true).text = Money(league.OutgoingListingPrice(listingPlayer, i));
+                SelectListingPrice(0);
+            }
+            else
+            {
+                // UITeamMemberItemContractSelf uses the common UIDialog for withdrawal, not the four price tiers.
+                if (withdrawalDialog == null) CreateWithdrawalDialog();
+                listingDialog = withdrawalDialog;
+                var box = withdrawalDialog.transform.Find("Animation");
+                box.Find("title").GetComponent<Text>().text = Localize("撤销挂牌", "Withdraw listing");
+                box.Find("btn/btnCancel/Text").GetComponent<Text>().text = Localize("取消", "Cancel");
+                box.Find("btn/btnConfirm/Text").GetComponent<Text>().text = Localize("确认", "Confirm");
+                listingMessage = box.Find("content").GetComponent<Text>();
+            }
+            listingMessage.supportRichText = false;
+            listingMessage.resizeTextForBestFit = true;
+            listingMessage.resizeTextMinSize = 12;
+            listingMessage.resizeTextMaxSize = listingMessage.fontSize;
             listingMessage.text = posted == null ? Localize("确定买家次日自动转会，确认成交邮件后收款。",
                 "Automatic transfer the day after a winning bid. Collect via mail.") :
                 posted.buyerId != 0 ? Localize($"撤销 {name} 的挂牌并取消 {Money(posted.price)} 的交易？",
@@ -439,48 +462,60 @@ namespace ESportsClub.Club
                 listingMessage.text += soldTomorrow
                     ? Localize($"\n明日交割将失去代言款 {Money(atRisk)}。", $"\nSelling tomorrow forfeits {Money(atRisk)} in endorsements.")
                     : Localize($"\n成交可能损失代言款，最多 {Money(atRisk)}。", $"\nA sale could cost up to {Money(atRisk)} in endorsements.");
-            listingAmount.text = Localize("设置选手挂牌价", "Set asking price");
-            listingTip.gameObject.SetActive(posted == null);
-            priceControls.SetActive(posted == null);
-            listingAmount.enabled = posted == null;
-            if (posted == null)
-            {
-                for (int i = 0; i < priceButtons.Length; i++)
-                    priceButtons[i].GetComponentInChildren<Text>(true).text = Money(league.OutgoingListingPrice(listingPlayer, i));
-                SelectListingPrice(0);
-            }
             listingDialog.transform.SetAsLastSibling();
             listingDialog.SetActive(true);
         }
 
-        private void CreateListingDialog()
+        private void CreateWithdrawalDialog()
         {
-            listingDialog = Object.Instantiate(Resources.Load<GameObject>("UI/Club/team_member_listing"), root, false);
-            var pane = listingDialog.transform.Find("Panel");
-            foreach (var label in pane.GetComponentsInChildren<Text>(true))
-                label.font = font;
-            listingTitle = pane.Find("title").GetComponent<Text>();
-            listingMessage = pane.Find("msg").GetComponent<Text>();
-            listingMessage.resizeTextForBestFit = true;
-            listingMessage.resizeTextMinSize = 12;
-            listingMessage.resizeTextMaxSize = listingMessage.fontSize;
+            withdrawalDialog = LegacyOpeningCareerMenu.Instantiate("Title/dialog", root, "Withdraw Player Listing", font);
+            var shade = withdrawalDialog.GetComponent<Image>();
+            shade.enabled = shade.raycastTarget = true;
+            shade.color = new Color(0, 0, 0, .6f);
+            var box = withdrawalDialog.transform.Find("Animation");
+            box.localScale = Vector3.one;
+            BindListingActions(withdrawalDialog, box.Find("btn/btnCancel"), box.Find("btn/btnConfirm"));
+        }
+
+        private void CreatePriceDialog()
+        {
+            priceDialog = LegacyOpeningCareerMenu.Instantiate("UI/Club/team_member_listing", root,
+                "List Player For Transfer", font);
+            var pane = priceDialog.transform.Find("Panel");
             listingTip = pane.Find("content/tip").GetComponent<Text>();
             listingAmount = pane.Find("content").GetComponent<Text>();
             listingAmount.text = "设置选手挂牌价";
-            priceControls = pane.Find("content/Buttons").gameObject;
-            priceButtons = Enumerable.Range(0, 4).Select(i => priceControls.transform.Find(i.ToString()).GetComponent<Button>()).ToArray();
+            var controls = pane.Find("content/Buttons");
+            priceButtons = Enumerable.Range(0, 4).Select(i => controls.Find(i.ToString()).GetComponent<Button>()).ToArray();
             for (int i = 0; i < priceButtons.Length; i++)
             {
                 int index = i;
+                // The source prefab starts on tier four. Show exactly one selected price from the first frame.
+                var colors = priceButtons[i].colors;
+                colors.fadeDuration = 0;
+                priceButtons[i].colors = colors;
                 priceButtons[i].onClick.AddListener(() => SelectListingPrice(index));
             }
-            var cancel = pane.Find("btn/BtnCancel").GetComponent<Button>();
+            var cancel = pane.Find("btn/BtnCancel");
+            var confirm = pane.Find("btn/BtnOK");
             cancel.GetComponentInChildren<Text>().text = "取消";
-            cancel.onClick.AddListener(CloseListingDialog);
-            var confirmListing = pane.Find("btn/BtnOK").GetComponent<Button>();
-            confirmListing.GetComponentInChildren<Text>().text = "确认";
-            confirmListing.onClick.AddListener(ConfirmListing);
-            refreshListingCaptions = LegacyTitleGameSettings.BindCaptions(listingDialog);
+            confirm.GetComponentInChildren<Text>().text = "确认";
+            BindListingActions(priceDialog, cancel, confirm);
+            refreshListingCaptions = LegacyTitleGameSettings.BindCaptions(priceDialog);
+        }
+
+        private void BindListingActions(GameObject dialog, Transform cancel, Transform confirm)
+        {
+            cancel.GetComponent<Button>().onClick.AddListener(() =>
+            {
+                if (listingDialog == dialog && dialog.activeInHierarchy)
+                    CloseListingDialog();
+            });
+            confirm.GetComponent<Button>().onClick.AddListener(() =>
+            {
+                if (listingDialog == dialog && dialog.activeInHierarchy)
+                    ConfirmListing();
+            });
         }
 
         private void SelectListingPrice(int index)

@@ -49,7 +49,7 @@ namespace ESportsClub.Club
         private LegacyOpeningEndorsements.Receipt focusedReport;
         private LegacyOpeningEndorsements.Plan focusedPlan;
         private int offset;
-        internal event Action<LegacyOpeningEndorsements.Receipt> ReportRequested;
+        internal event Action<Payment> ReportRequested;
         internal event Action<Member, bool> ContractRequested;
 
         internal bool IsOpen => root.gameObject.activeInHierarchy;
@@ -164,6 +164,10 @@ namespace ESportsClub.Club
                 int index = i;
                 details[i] = Label($"Business Payment {i}", panel, font, "", 18, new Vector2(.04f, top - .10f),
                     new Vector2(.62f, top), TextAnchor.MiddleLeft);
+                details[i].supportRichText = false;
+                details[i].resizeTextForBestFit = true;
+                details[i].resizeTextMinSize = 13;
+                details[i].resizeTextMaxSize = 18;
                 repeat[i] = PaymentButton($"Repeat Business Plan {i}", new Vector2(.635f, top - .089f),
                     new Vector2(.785f, top - .011f), () => PaymentAction(index, false));
                 reports[i] = PaymentButton($"Business Report {i}", new Vector2(.80f, top - .089f),
@@ -302,13 +306,17 @@ namespace ESportsClub.Club
             ShowPayments(index / details.Length * details.Length);
         }
 
-        internal void LocatePayments(LegacyOpeningEndorsements.Receipt report)
+        internal void LocatePayments(LegacyOpeningEndorsements.Receipt report, Payment? original = null)
         {
-            // Collection changes the schedule order. Locate the report again in the refreshed list.
-            int index = Array.FindIndex(schedule, row => row.Report == report);
+            // Claiming can reorder the schedule. One report can cover multiple plans due on the same day.
+            int index = original is { } payment
+                ? Array.FindIndex(schedule, row => row.Report == report && row.Plan == payment.Plan && row.Number == payment.Number)
+                : -1;
+            focusedPlan = index >= 0 ? schedule[index].Plan : null;
+            if (index < 0)
+                index = Array.FindIndex(schedule, row => row.Report == report);
             if (index >= 0)
             {
-                focusedPlan = null;
                 focusedReport = report;
                 ShowPayments(index / details.Length * details.Length);
             }
@@ -348,11 +356,13 @@ namespace ESportsClub.Club
                 var row = schedule[offset + i];
                 var plan = row.Plan;
                 var report = row.Report;
-                details[i].color = plan == focusedPlan || (focusedReport != null && report == focusedReport)
-                    ? (Color)new Color32(166, 240, 101, 255) : Color.white;
+                // Keep the settlement group together. Only the originating payment gets a pointer.
+                bool focused = focusedReport == null ? plan == focusedPlan : report == focusedReport;
+                string marker = focused && focusedReport != null && plan == focusedPlan ? "> " : "";
+                details[i].color = focused ? (Color)new Color32(166, 240, 101, 255) : Color.white;
                 string owner = plan.member == 0 ? Copy("投资", "Investment") : plan.nickname;
                 string status = PaymentStatus(row);
-                details[i].text = $"{plan.Product.DisplayName} · {owner} · " + Copy("开始 ", "Started ") +
+                details[i].text = $"{marker}{plan.Product.DisplayName} · {owner} · " + Copy("开始 ", "Started ") +
                     LegacyTitleGameSettings.FormatDate(plan.Start) + "\n" + Copy("到期 ", "Due ") +
                     LegacyTitleGameSettings.FormatDate(row.Due) + $" · {row.Number}/{plan.Product.Periods} · " +
                     LegacyTitleGameSettings.FormatMoney(plan.Product.Installment) + " · " + status;
@@ -408,9 +418,9 @@ namespace ESportsClub.Club
             if (!payments.gameObject.activeInHierarchy || offset + index >= schedule.Length)
                 return;
             var row = schedule[offset + index];
-            if (reportColumn && row.Report is { } report)
+            if (reportColumn && row.Report != null)
             {
-                ReportRequested?.Invoke(report);
+                ReportRequested?.Invoke(row);
                 return;
             }
             if (UpcomingEndorser(row) is { } player &&

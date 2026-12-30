@@ -34,7 +34,7 @@ namespace ESportsClub.Club
         private Text assignments, estimate;
         private LegacyOpeningLeague league;
         private int swapSource;
-        private RectTransform orders, profile;
+        private RectTransform profile;
         private LegacyOpeningPlayerDetail detail;
         private LegacyOpeningMobaPickSelector heroPool;
         private LegacyOpeningLeague.LeagueMember inspectedMember;
@@ -296,7 +296,6 @@ namespace ESportsClub.Club
             inspectedMember = member;
             selectedRow = rows[index];
             selectedRow.SetSelected(true);
-            orders.gameObject.SetActive(false);
             profile.SetAsLastSibling();
             profile.gameObject.SetActive(true);
             refreshProfileCaptions();
@@ -322,16 +321,26 @@ namespace ESportsClub.Club
 
         private void CreateProfile()
         {
-            // The reusable UICenterSide covers the orders column, leaving the roster available for comparison.
+            // UITeamMember occupies its own right-hand column beside UIPerGame. Keep orders visible.
             profile = (RectTransform)Instantiate(Resources.Load<GameObject>("UI/Club/fps_lineup_profile_frame"), transform, false).transform;
             profile.name = "MOBA Lineup Profile";
-            orders = (RectTransform)transform.Find("Attitude");
-            float scale = orders.rect.width / profile.rect.width;
-            profile.anchoredPosition = orders.anchoredPosition;
-            profile.localScale = Vector3.one * scale;
-            profile.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, orders.rect.height / scale);
+            PlaceMemberProfile(profile, transform);
             refreshProfileCaptions = BindMemberProfile(profile, CloseProfile, OpenHeroPool, OpenProfileSwap,
                 out detail, out profileViewport, out moreHeroes, out startReserve);
+        }
+
+        internal static void PlaceMemberProfile(RectTransform profile, Transform owner)
+        {
+            profile.sizeDelta = new Vector2(470, 875);
+            // UIPerGame and its content are offset from the club frame. Use the frame's right edge.
+            var home = owner.GetComponentInParent<LegacyOpeningHomeView>();
+            if (home != null)
+            {
+                var frame = (RectTransform)home.transform;
+                profile.position = frame.TransformPoint(new Vector3(frame.rect.xMax - 246, frame.rect.center.y - 7, 0));
+            }
+            else
+                profile.position = owner.TransformPoint(new Vector3(((RectTransform)owner).rect.xMax + 246, 29, 0));
         }
 
         internal static System.Action BindMemberProfile(RectTransform profile, UnityEngine.Events.UnityAction close,
@@ -425,10 +434,7 @@ namespace ESportsClub.Club
             if (heroPool != null)
                 heroPool.Close();
             if (profile != null)
-            {
                 profile.gameObject.SetActive(false);
-                orders.gameObject.SetActive(true);
-            }
             selectedRow?.SetSelected(false);
             selectedRow = null;
         }

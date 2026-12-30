@@ -33,7 +33,7 @@ namespace ESportsClub.Club
                 press("Close Mailbox");
             yield return null;
             var fixture = league.GetDuePlayerFixture(home.CurrentDate, _ => false);
-            int bestOf = phase.StartsWith("MobaWorld", StringComparison.Ordinal) ? 5 : 3;
+            int bestOf = phase == "MobaSponsorStart" ? 1 : phase.StartsWith("MobaWorld", StringComparison.Ordinal) ? 5 : 3;
             int previous = phase == "MobaWorldDecider" ? 4 : phase.EndsWith("Next", StringComparison.Ordinal) ? 1 : 0;
             require(fixture != null && fixture.BestOf == bestOf && league.GetMobaGames(fixture).Count == previous &&
                 league.GetMobaResult(fixture) == null, "Resume the correct incomplete series.");
@@ -46,6 +46,11 @@ namespace ESportsClub.Club
             if (phase is "MobaStatsResume" or "MobaGoldResume" or "MobaOrdersResume")
             {
                 foreach (var step in InspectRestoredCharts(phase, button, Capture, require)) yield return step;
+                yield break;
+            }
+            if (phase == "MobaTacticResumeNext")
+            {
+                foreach (var step in InspectPreparationSave(true, press, Capture, require)) yield return step;
                 yield break;
             }
             if (button("Btn_StartMatch") == null)
@@ -63,6 +68,11 @@ namespace ESportsClub.Club
             }
             var pregame = home.GetComponentInChildren<LegacyOpeningMobaOverview>();
             SingleLine(pregame.transform.Find("UICenter/Title/Text").GetComponent<Text>());
+            if (phase is "MobaSponsorStart" or "MobaSponsorNext")
+            {
+                foreach (var step in InspectCupPreparation(pregame, fixture, press, button, Capture, require)) yield return step;
+                if (phase == "MobaSponsorStart") yield break;
+            }
             if (fixture.IsWorldCup)
             {
                 press("BtnDetail");
@@ -94,6 +104,8 @@ namespace ESportsClub.Club
             {
                 var before = league.Balance;
                 newStarter = league.Reserves.Single().Id;
+                foreach (var step in InspectBenchPool(tactics, Capture, require, SingleLine))
+                    yield return step;
                 var row = tactics.GetComponentsInChildren<LegacyOpeningMobaTacticsRow>().First();
                 ClickStandalone(row.Change);
                 yield return null;
@@ -114,10 +126,14 @@ namespace ESportsClub.Club
                     "Changing the second lineup must not overwrite the first game's top laner.");
                 ClickStandalone(tactics.transform.Find("MOBA Lineup Profile/Btn_Close").GetComponent<Button>());
                 yield return null;
+                ClickStandalone(tactics.transform.Find("Attitude/Button").GetComponent<Button>());
+                foreach (var step in InspectPreparationSave(false, press, Capture, require)) yield return step;
             }
             SingleLine(tactics.GetComponentsInChildren<Text>().First(label => label.text is "射手和辅助" or "ADC & Support"));
             press("Btn_StartMatch");
             foreach (var step in Capture("Settings")) yield return step;
+            if (rotate)
+                foreach (var step in InspectPickPriority(Capture, require)) yield return step;
             press("Btn_StartMatch");
             foreach (var step in Capture("Draft")) yield return step;
             var board = home.GetComponentInChildren<LegacyOpeningMobaDraftBoard>();

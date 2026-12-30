@@ -1,0 +1,380 @@
+#if ES2027_STANDALONE_CHECK && UNITY_STANDALONE_WIN && !UNITY_EDITOR
+using System;
+using System.Collections;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace ESportsClub.Club
+{
+    public sealed partial class LegacyOpeningPreview
+    {
+        private IEnumerable InspectCupPreparation(LegacyOpeningMobaOverview pregame, LegacyOpeningLeague.PlayerFixture fixture,
+            Action<string> press, Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var day = home.CurrentDate;
+            var sponsors = league.CupSponsors;
+            var cards = GameObject.Find("MOBA Cup").transform.Find("SponsorInfo");
+            Button Choose(int slot) => cards.Find($"Sponsor{slot + 1}/BtnSelect").GetComponent<Button>();
+            bool IsSelected(int slot) => sponsors.Selected(fixture) == slot &&
+                Choose(slot).transform.Find("Image").gameObject.activeInHierarchy &&
+                !Choose(1 - slot).transform.Find("Image").gameObject.activeInHierarchy;
+            if (fixture.BestOf == 1)
+            {
+                require(IsSelected(0) && Choose(1).IsInteractable(), "First sponsor selected before the qualifier.");
+                ClickStandalone(Choose(1));
+                foreach (var step in capture("Changed")) yield return step;
+                require(IsSelected(1), "Switch to the second sponsor.");
+                ClickStandalone(Choose(1));
+                foreach (var step in capture("Off")) yield return step;
+                require(sponsors.Selected(fixture) == -1, "Allow an explicitly unsigned edition.");
+                ClickStandalone(Choose(1));
+                yield return null;
+                press("Open Match Cup Sponsors");
+                foreach (var step in capture("Signed")) yield return step;
+                press("Close Business");
+                foreach (var step in capture("Return")) yield return step;
+                var saved = recoverySave.Load().Restore().League;
+                require(IsSelected(1) && saved.CupSponsors.Selected(saved.GetDuePlayerFixture(day, _ => false)) == 1 &&
+                    league.GetMobaGames(fixture).Count == 0, "Closing business must keep the selected sponsor and the unplayed game.");
+                yield break;
+            }
+            require(IsSelected(1) && !Choose(0).IsInteractable() && !Choose(1).IsInteractable() &&
+                cards.Find("Cover").gameObject.activeInHierarchy, "Semifinal sponsor is already locked.");
+            var previous = league.GetMobaGames(fixture).Single();
+            var record = button("Cup Game 1");
+            var first = button("MOBA Cup Tab").transform;
+            var tabs = first.parent.GetComponentsInChildren<Button>()
+                .Where(b => b.transform.parent == first.parent && b.transform.GetSiblingIndex() >= first.GetSiblingIndex())
+                .Take(4).ToArray();
+            require(record != null && tabs.Length == 4 && tabs[0].name == "MOBA Cup Tab",
+                $"Four tabs and the first result. Tabs {tabs.Length}, row {record != null}.");
+            press("BtnDetail");
+            foreach (var step in capture("CupDetails")) yield return step;
+            press("Cup Schedule Tab");
+            foreach (var step in capture("CupTree")) yield return step;
+            press("Close Club Cup");
+            yield return null;
+            require(record.isActiveAndEnabled, "Details must return to the same cup.");
+
+            // Stage the due date of a short endorsement against the loaded semifinal, keeping the series intact.
+            var campaigns = league.Endorsements;
+            var product = LegacyOpeningEndorsements.Products.Single(p => p.Id == 1102);
+            var start = day.AddDays(-product.Days);
+            league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.ClubEndorsementResult, true);
+            league.Settings.SetEmailAutoConfirmed(LegacyOpeningSettings.EmailType.ClubEndorsementResult, false);
+            require(campaigns.TryUnlock(product, start) &&
+                campaigns.TryStart(0, product, league.PlayerTeam.Members[0].Id, start), "Set up a due installment.");
+            campaigns.Advance(day);
+            var report = campaigns.Visible(day).Single();
+            long balance = league.Balance;
+            press("Open Match Cup Sponsors");
+            foreach (var step in capture("Sponsors")) yield return step;
+            press("Open Business Endorsements");
+            yield return null;
+            press("Open Business Payments");
+            yield return null;
+            press("Business Report 0");
+            foreach (var step in capture("Payment")) yield return step;
+            press("Confirm Endorsement Result");
+            foreach (var step in capture("Paid")) yield return step;
+            press("Return To Match Sponsors");
+            foreach (var step in capture("SponsorsReturn")) yield return step;
+            press("Close Business");
+            foreach (var step in capture("CupReturn")) yield return step;
+            require(IsSelected(1) && record.isActiveAndEnabled && !report.Pending && league.Balance == balance + campaigns.Total(report),
+                "Collect once and return to this series.");
+            ClickStandalone(record);
+            foreach (var step in capture("FirstResult")) yield return step;
+            press("Close MOBA Result");
+            foreach (var step in capture("ReportReturn")) yield return step;
+            require(UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject == record.gameObject,
+                "Restore focus to the game that opened the report.");
+            foreach (int tab in new[] { 1, 2, 3, 0 })
+            {
+                ClickStandalone(tabs[tab]);
+                foreach (var step in capture("Tab" + tab)) yield return step;
+            }
+            require(record.isActiveAndEnabled && pregame.isActiveAndEnabled && home.CurrentDate == day &&
+                previous == league.GetMobaGames(fixture).Single() && league.Balance == balance + campaigns.Total(report),
+                "Keep the first game and receipt while switching preparation tabs.");
+        }
+
+        private IEnumerable InspectBenchPool(LegacyOpeningMobaTacticsPanel tactics, Func<string, IEnumerable> capture,
+            Action<bool, string> require, Action<Text> singleLine)
+        {
+            var reserve = league.Reserves.Single();
+            var starters = league.PlayerTeam.Members.Select(member => member.Id).ToArray();
+            var priorities = league.PlayerTeam.MobaTactics.GetPickPreferences(5).ToArray();
+            var row = tactics.GetComponentsInChildren<LegacyOpeningMobaTacticsRow>()[5];
+            var originalList = row.GetComponentInParent<ScrollRect>();
+            originalList.StopMovement();
+            originalList.verticalNormalizedPosition = 0;
+            yield return null;
+            ClickStandalone(row.GetComponent<Button>());
+            foreach (var step in capture("BenchProfile")) yield return step;
+            var frame = tactics.transform.Find("MOBA Lineup Profile");
+            require(frame.Find("Title/Text").GetComponent<Text>().text == reserve.Draft.PlayerIdentity.Nickname,
+                "Inspect the actual replacement before changing the lineup.");
+            var orders = (RectTransform)tactics.transform.Find("Attitude");
+            var corners = new Vector3[4];
+            orders.GetWorldCorners(corners);
+            float ordersRight = corners[2].x;
+            ((RectTransform)frame).GetWorldCorners(corners);
+            require(orders.gameObject.activeInHierarchy && corners[0].x >= ordersRight && corners[2].x <= Screen.width &&
+                corners[0].y >= 0 && corners[2].y <= Screen.height, "Leave the tactics settings visible beside the profile.");
+            var ability = frame.GetComponentInChildren<LegacyOpeningPlayerDetail>().TutorialAbilityTab;
+            if (ability.IsInteractable()) ClickStandalone(ability);
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            var pool = frame.GetComponentInChildren<LegacyOpeningHeroPool>();
+            var scroll = pool.GetComponentInParent<ScrollRect>();
+            scroll.StopMovement();
+            scroll.verticalNormalizedPosition = 0;
+            foreach (var step in capture("BenchAbility")) yield return step;
+            var more = pool.transform.Find("DetailBtn").GetComponent<Button>();
+            ClickStandalone(more);
+            foreach (var step in capture("BenchPool")) yield return step;
+            var selector = tactics.GetComponentInParent<Canvas>().rootCanvas
+                .GetComponentsInChildren<LegacyOpeningMobaPickSelector>().Single(p => p.name == "MOBA Lineup Hero Pool");
+            require(!selector.transform.Find("Select").gameObject.activeSelf && !row.GetComponent<Button>().IsInteractable(),
+                "Inspect the reserve without changing priorities or clicking through to the team.");
+            var filters = selector.transform.Find("TouggleType").GetComponentsInChildren<Toggle>();
+            var all = filters.Single(f => f.isOn);
+            var fighter = filters.First(f => f != all);
+            LegacyOpeningMobaPickCard[] Cards() => selector.GetComponentsInChildren<LegacyOpeningMobaPickCard>();
+            var initial = Cards();
+            var ids = initial.Select(c => c.HeroId).ToArray();
+            require(ids.Count(id => id == 0) == 6 && ids.Length > 6, "Show all class cards and the actual heroes.");
+            ClickStandalone(initial[0].GetComponentInChildren<Button>());
+            foreach (var step in capture("Category")) yield return step;
+            var header = selector.GetComponentsInChildren<Transform>(true).Single(t => t.name == "CharacterDetail");
+            require(all.isOn && header.gameObject.activeInHierarchy && ids.SequenceEqual(Cards().Select(c => c.HeroId)),
+                "Clicking a class must leave the full list and all filters intact.");
+            ClickStandalone(initial[6].GetComponentInChildren<Button>());
+            foreach (var step in capture("ClassHero")) yield return step;
+            require(!header.gameObject.activeSelf && all.isOn, "Inspect a hero directly after reading shared skills.");
+            ClickStandalone(fighter);
+            foreach (var step in capture("ClassFilter")) yield return step;
+            require(fighter.isOn && Cards().Length < ids.Length && Cards().Count(c => c.HeroId == 0) == 1,
+                "Only the role control narrows the list.");
+            ClickStandalone(all);
+            yield return null;
+            require(ids.SequenceEqual(Cards().Select(c => c.HeroId)), "Reset the role filter without losing any cards.");
+            ClickStandalone(selector.transform.Find("btnOK").GetComponent<Button>());
+            foreach (var step in capture("BenchReturn")) yield return step;
+            require(more.IsInteractable() && !ability.IsInteractable() && !selector.gameObject.activeSelf,
+                "Return to the same player and ability tab.");
+            var start = frame.Find("Profile Lineup Action").GetComponent<Button>();
+            singleLine(start.GetComponentInChildren<Text>());
+            ClickStandalone(start);
+            foreach (var step in capture("Positions")) yield return step;
+            var menu = tactics.GetComponentsInChildren<Transform>().Single(t => t.name == "PlayerSelect");
+            require(menu.GetComponentsInChildren<Button>().Count(b => b.IsInteractable()) == 5,
+                "All five starting positions must be available from the bench profile.");
+            ClickStandalone(start);
+            yield return null;
+            require(!menu.gameObject.activeSelf && league.Reserves.Single().Id == reserve.Id &&
+                starters.SequenceEqual(league.PlayerTeam.Members.Select(member => member.Id)) &&
+                priorities.SequenceEqual(league.PlayerTeam.MobaTactics.GetPickPreferences(5)),
+                "Cancel position selection without changing the lineup or BP priorities.");
+            ClickStandalone(frame.Find("Btn_Close").GetComponent<Button>());
+            yield return null;
+            originalList.verticalNormalizedPosition = 1;
+            yield return null;
+        }
+
+        private IEnumerable InspectPreparationSave(bool restored, Action<string> press, Func<string, IEnumerable> capture,
+            Action<bool, string> require)
+        {
+            var team = league.PlayerTeam;
+            var tactics = team.MobaTactics;
+            int[] Orders() => Enumerable.Range(0, LegacyOpeningMobaTactics.InstructionCount)
+                .Select(i => tactics.GetInstruction((LegacyOpeningMobaTactics.Instruction)i)).ToArray();
+            int[] prior = Orders();
+            var lanes = tactics.CustomLanes;
+            foreach (var step in capture(restored ? "Restored" : "Instructions")) yield return step;
+            var window = GameObject.Find("MOBA Preparation Tactics");
+            require(window != null, "The pending editor must be open in this series.");
+            var panel = window.transform.Find("UICenter/Tactics Panel");
+            var instructions = panel.Find("Early/Gank/Jungle").GetComponentInChildren<Dropdown>();
+            var custom = panel.Find("Late/Attack/Toggles/Custom").GetComponent<Toggle>();
+            if (!restored)
+            {
+                int next = (instructions.value + 1) % instructions.options.Count;
+                ClickStandalone(instructions);
+                yield return null;
+                ClickStandalone(instructions.transform.Find("Dropdown List").GetComponentsInChildren<Toggle>()[next]);
+                for (int i = 0; i < 60 && instructions.transform.Find("Dropdown List") != null; i++) yield return null;
+                if (!custom.isOn) ClickStandalone(custom);
+                yield return null;
+                var lane = panel.Find("Late/Attack/CustomPanel/Top/Positions");
+                ClickStandalone(lane.GetComponentsInChildren<Toggle>().First(t => !t.isOn && t.IsInteractable()));
+                foreach (var step in capture("DraftOrders")) yield return step;
+                require(instructions.value == next, "Change the jungler's draft instruction.");
+            }
+            var pending = home.GetComponentInChildren<LegacyOpeningMobaOverview>().CapturePreparation();
+            var edit = pending.pendingTactics;
+            require(custom.isOn && edit.customLanes && edit.laneMask != lanes.Mask && !edit.instructions.SequenceEqual(prior) &&
+                pending.editingStarters.SequenceEqual(team.Members.Select(p => p.Id)) && Orders().SequenceEqual(prior),
+                "The editor changes must belong to this exact starting lineup and remain unapplied.");
+            if (restored)
+            {
+                var written = save.Load().mobaPreparation;
+                require(written.pendingTactics.instructions.SequenceEqual(edit.instructions) &&
+                    written.pendingTactics.laneMask == edit.laneMask && written.editingStarters.SequenceEqual(pending.editingStarters),
+                    "The resumed editor must display the saved bench rotation, instructions and lane picks.");
+                ClickStandalone(window.transform.Find("UICenter/Button_OK").GetComponent<Button>());
+                foreach (var step in capture("Applied")) yield return step;
+                require(!window.activeInHierarchy && Orders().SequenceEqual(edit.instructions) &&
+                    tactics.CustomLanes.Enabled && tactics.CustomLanes.Mask == edit.laneMask,
+                    "Apply the restored draft to the team exactly once.");
+                foreach (var step in InspectFullLineup(capture, require)) yield return step;
+                yield break;
+            }
+
+            string previous = save.FileName;
+            press("Save Preparation As");
+            foreach (var step in capture("SaveAs")) yield return step;
+            var name = GetComponentsInChildren<InputField>().Single(f => f.name == "Manager Save Name");
+            name.text = "Draft " + Guid.NewGuid().ToString("N").Substring(0, 6);
+            yield return null;
+            press("Save Manager Career As");
+            foreach (var step in capture("Saved")) yield return step;
+            var saved = save.Load().mobaPreparation;
+            press("Close Manager Save Panel");
+            foreach (var step in capture("BackToOrders")) yield return step;
+            require(save.FileName != previous && window.activeInHierarchy && instructions.IsInteractable() &&
+                saved.pendingTactics.instructions.SequenceEqual(edit.instructions) &&
+                saved.pendingTactics.laneMask == edit.laneMask && saved.editingStarters.SequenceEqual(pending.editingStarters),
+                "The new save must contain the edited tactics and return to the open editor.");
+            File.Copy(Path.Combine(Application.persistentDataPath, save.FileName),
+                Path.Combine(Application.dataPath, "..", "Samples", "MobaTacticResumeNext.json"), true);
+            ClickStandalone(window.transform.Find("UICenter/Button_Cancel").GetComponent<Button>());
+            foreach (var step in capture("DiscardOrders")) yield return step;
+            var dialog = GameObject.Find("Cancel Confirmation").transform.Find("Animation");
+            ClickStandalone(dialog.Find("btn/btnConfirm").GetComponent<Button>());
+            foreach (var step in capture("PriorOrders")) yield return step;
+            require(!window.activeInHierarchy && Orders().SequenceEqual(prior) &&
+                tactics.CustomLanes.Enabled == lanes.Enabled && tactics.CustomLanes.Mask == lanes.Mask,
+                "Discarding the current editor must retain the previous instructions and custom lanes.");
+        }
+
+        private IEnumerable InspectFullLineup(Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var market = league.Recruitment;
+            var offer = new LegacyOpeningRecruitment.Choice(3, 0, 2, 0, 3);
+            var day = home.CurrentDate;
+            var fixture = league.GetDuePlayerFixture(day, _ => false);
+            int previous = league.GetMobaGames(fixture).Single().Statistics.Player[4].MemberId;
+            for (int i = league.AllPlayerMembers.Count(); i < LegacyOpeningRecruitment.RosterLimit; i++)
+                require(market.Market(day).Any(candidate => market.TrySign(candidate, day, offer)),
+                    "Fill the remaining bench slots through recruitment.");
+            var panel = home.GetComponentInChildren<LegacyOpeningMobaTacticsPanel>();
+            panel.ShowForDay(league, day, fixture);
+            yield return null;
+            var rows = panel.GetComponentsInChildren<LegacyOpeningMobaTacticsRow>();
+            var scroll = rows[0].GetComponentInParent<ScrollRect>();
+            require(rows.Length == 10 && scroll.content.rect.height > scroll.viewport.rect.height,
+                "The full roster must scroll to all five bench players.");
+            ClickStandalone(rows[4].Change);
+            foreach (var step in capture("TenChoices")) yield return step;
+            var menu = panel.GetComponentsInChildren<Transform>().Single(t => t.name == "PlayerSelect");
+            var choices = menu.GetComponentsInChildren<Button>();
+            var corners = new Vector3[4];
+            ((RectTransform)menu).GetWorldCorners(corners);
+            require(choices.Length == 10 && corners[0].y >= -.1f && corners[2].y <= Screen.height + .1f,
+                "Keep all ten names visible when choosing a replacement for Support.");
+            ClickStandalone(choices[4]);
+            yield return null;
+            scroll.StopMovement();
+            scroll.verticalNormalizedPosition = 0;
+            foreach (var step in capture("LastReserve")) yield return step;
+            int id = league.Reserves.Last().Id;
+            ClickStandalone(rows[9].GetComponent<Button>());
+            yield return null;
+            var profile = panel.transform.Find("MOBA Lineup Profile");
+            ClickStandalone(profile.Find("Profile Lineup Action").GetComponent<Button>());
+            yield return null;
+            ClickStandalone(menu.GetComponentsInChildren<Button>()[4]);
+            foreach (var step in capture("PromoteReserve")) yield return step;
+            require(league.PlayerTeam.Members[4].Id == id && league.GetMobaGames(fixture).Single().Statistics.Player[4].MemberId == previous,
+                "The tenth player can start at Support without changing the first game.");
+        }
+
+        private IEnumerable InspectPickPriority(Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var bp = home.GetComponentInChildren<LegacyOpeningMobaBpPanel>();
+            var modes = bp.transform.Find("BPStep/HandOrAuto");
+            var prior = modes.GetComponentsInChildren<Toggle>().Single(t => t.isOn);
+            var custom = modes.Find("Custom").GetComponent<Toggle>();
+            if (!custom.isOn) ClickStandalone(custom);
+            yield return null;
+            var starter = league.PlayerTeam.Members[0];
+            var row = bp.GetComponentsInChildren<LegacyOpeningMobaBpRow>().First().GetComponent<Button>();
+            ClickStandalone(row);
+            foreach (var step in capture("BpPlayer")) yield return step;
+            var frame = GameObject.Find("MOBA BP Member Profile").transform;
+            var corners = new Vector3[4];
+            ((RectTransform)bp.transform).GetWorldCorners(corners);
+            float right = corners[2].x;
+            ((RectTransform)frame).GetWorldCorners(corners);
+            require(corners[0].x >= right && corners[2].x <= Screen.width &&
+                frame.Find("Title/Text").GetComponent<Text>().text == starter.Draft.PlayerIdentity.Nickname,
+                "The BP profile must show the new starter beside the settings.");
+            var ability = frame.GetComponentInChildren<LegacyOpeningPlayerDetail>().TutorialAbilityTab;
+            if (ability.IsInteractable()) ClickStandalone(ability);
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            var section = frame.GetComponentInChildren<LegacyOpeningHeroPool>();
+            var scroll = section.GetComponentInParent<ScrollRect>();
+            scroll.StopMovement();
+            scroll.verticalNormalizedPosition = 0;
+            foreach (var step in capture("BpAbility")) yield return step;
+            ClickStandalone(section.transform.Find("DetailBtn").GetComponent<Button>());
+            foreach (var step in capture("BpPool")) yield return step;
+            var pool = GameObject.Find("MOBA BP Hero Pool").GetComponent<LegacyOpeningMobaPickSelector>();
+            var order = league.PlayerTeam.MobaTactics.GetPickPreferences(0).ToArray();
+            var hero = pool.GetComponentsInChildren<LegacyOpeningMobaPickCard>().First(c =>
+                c.HeroId > 0 && c.HeroId != order[0] && (order.Contains(c.HeroId) || order.Contains(0)));
+            int chosen = hero.HeroId;
+            var grid = hero.GetComponentInParent<ScrollRect>();
+            Canvas.ForceUpdateCanvases();
+            float range = grid.content.rect.height - grid.viewport.rect.height;
+            if (range > 0)
+            {
+                float y = grid.content.InverseTransformPoint(hero.transform.position).y;
+                grid.StopMovement();
+                grid.verticalNormalizedPosition = 1f - Mathf.Clamp01((grid.content.rect.yMax - y - grid.viewport.rect.height / 2) / range);
+            }
+            yield return null;
+            ClickStandalone(hero.GetComponentInChildren<Button>());
+            yield return null;
+            ClickStandalone(pool.transform.Find("Hero Priority").GetComponent<Button>());
+            foreach (var step in capture("EditPriority")) yield return step;
+            var selector = GetComponentsInChildren<LegacyOpeningMobaPickSelector>().Single(s => s.isActiveAndEnabled);
+            require(selector != pool && !pool.gameObject.activeSelf, "Open the priority editor for the inspected hero.");
+            ClickStandalone(selector.transform.Find("Hero Priority").GetComponent<Button>());
+            foreach (var step in capture("Promoted")) yield return step;
+            var updated = league.PlayerTeam.MobaTactics.GetPickPreferences(0);
+            require(updated[0] == chosen && updated.Count(h => h == chosen) == 1 &&
+                updated.Skip(1).Where(h => h != 0).SequenceEqual(order.Where(h => h != 0 && h != chosen)),
+                "Promote the selected hero without duplicates or losing the order of other heroes.");
+            ClickStandalone(selector.transform.Find("btnOK").GetComponent<Button>());
+            yield return null;
+            require(pool.gameObject.activeInHierarchy && !selector.gameObject.activeSelf,
+                "Return to the original pool before returning to the player's abilities.");
+            ClickStandalone(pool.transform.Find("btnOK").GetComponent<Button>());
+            yield return null;
+            require(frame.gameObject.activeInHierarchy && !ability.IsInteractable(), "Return to the same ability tab.");
+            ClickStandalone(frame.Find("Btn_Close").GetComponent<Button>());
+            foreach (var step in capture("BpReturn")) yield return step;
+            require(row.IsInteractable() && league.PlayerTeam.Members[0].Id == starter.Id,
+                "Return to BP after editing the correct starter.");
+            if (!prior.isOn) ClickStandalone(prior);
+            yield return null;
+        }
+    }
+}
+#endif

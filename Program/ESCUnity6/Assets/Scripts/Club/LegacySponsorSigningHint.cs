@@ -12,6 +12,7 @@ namespace ESportsClub.Club
         private Transform costCard;
         private Font costFont;
         private string costText;
+        private bool listing;
 
         internal void Bind(Transform card, Font font, string breakdown)
         {
@@ -29,6 +30,13 @@ namespace ESportsClub.Club
             }
             details.text = breakdown;
             hint.SetActive(false);
+        }
+
+        internal void BindListing(Transform panel, Font font, string reason)
+        {
+            listing = true;
+            BindCost(panel, font, reason);
+            enabled = !string.IsNullOrEmpty(reason);
         }
 
         internal void BindCost(Transform card, Font font, string text)
@@ -51,14 +59,23 @@ namespace ESportsClub.Club
             if (!hint && costCard)
             {
                 hint = LegacyOpeningCareerMenu.Instantiate("UI/Club/SponsorMail/UIHint", costCard,
-                    "Business Cost Hint", costFont);
+                    listing ? "Contract Listing Hint" : "Business Cost Hint", costFont);
                 var rect = (RectTransform)hint.transform;
                 rect.anchorMin = rect.anchorMax = new Vector2(0, 1);
                 rect.sizeDelta = new Vector2(330, 78);
-                rect.anchoredPosition = new Vector2(((RectTransform)transform.parent).anchoredPosition.x, -44);
+                rect.anchoredPosition = listing ? new Vector2(216, -89) :
+                    new Vector2(((RectTransform)transform.parent).anchoredPosition.x, -44);
+                foreach (var layer in rect.GetComponentsInChildren<Graphic>(true))
+                    layer.raycastTarget = false;
                 rect.Find("content").GetComponent<RectTransform>().sizeDelta = rect.sizeDelta;
                 details = rect.Find("content/content").GetComponent<Text>();
                 details.supportRichText = false;
+                if (listing)
+                {
+                    details.resizeTextMinSize = 14;
+                    details.resizeTextMaxSize = 20;
+                    details.resizeTextForBestFit = true;
+                }
                 details.text = costText;
             }
             if (hint)

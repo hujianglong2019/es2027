@@ -100,6 +100,9 @@ namespace ESportsClub.Club
             interactionGroup = gameObject.AddComponent<CanvasGroup>();
             close.onClick.AddListener(Close);
             startMatch.onClick.AddListener(AdvanceMatchPreparation);
+            LegacyOpeningCareerMenu.PrepareTab(overviewTab);
+            LegacyOpeningCareerMenu.PrepareTab(tacticsTab);
+            LegacyOpeningCareerMenu.PrepareTab(bpTab);
             overviewTab.onClick.AddListener(() => Visit(Preparation.Page.Overview));
             tacticsTab.onClick.AddListener(() => Visit(Preparation.Page.Tactics));
             bpTab.onClick.AddListener(() => Visit(Preparation.Page.Preferences));
@@ -172,6 +175,7 @@ namespace ESportsClub.Club
                     cupTab = Instantiate(overviewTab, overviewTab.transform.parent, false);
                     cupTab.name = "MOBA Cup Tab";
                     cupTab.transform.SetSiblingIndex(overviewTab.transform.GetSiblingIndex());
+                    LegacyOpeningCareerMenu.PrepareTab(cupTab);
                     cupTab.onClick = new Button.ButtonClickedEvent();
                     cupTab.onClick.AddListener(() => Visit(Preparation.Page.Cup));
                 }
