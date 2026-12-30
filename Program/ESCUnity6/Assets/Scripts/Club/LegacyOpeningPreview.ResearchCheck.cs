@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 
 namespace ESportsClub.Club
 {
@@ -122,7 +123,94 @@ namespace ESportsClub.Club
             require(!confirmed.PendingResearch.HasValue && confirmed.HeroUnderstanding(5) == 55 &&
                 confirmed.ResearchDraftSkills.Count(skill => skill.index == entry.Value.index) == 1,
                 "Managing a learned skill must not charge twice.");
+            foreach (var step in InspectLongSkillList(confirmed, button, Capture, require)) yield return step;
+            require(File.ReadAllText(save) == learned, "Scrolling the isolated list must not change the original slot.");
             Debug.Log("Standalone career research passed: hero 5, tier 1, 301 + 40409014, knowledge 65 -> 55, receipt reloaded.");
+        }
+
+        private IEnumerable InspectLongSkillList(LegacyPlayerCareer isolated, Func<string, Button> button,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var original = button("Close Player Career Skill Manage").GetComponentsInParent<RectTransform>()
+                .Single(t => t.name == "Original Player Career Skill Manage");
+            var font = original.GetComponentInChildren<Text>(true).font;
+            var host = new GameObject("Expanded skill list fixture", typeof(RectTransform)).GetComponent<RectTransform>();
+            host.SetParent(original.parent, false);
+            host.anchorMin = Vector2.zero;
+            host.anchorMax = Vector2.one;
+            host.offsetMin = host.offsetMax = Vector2.zero;
+            original.gameObject.SetActive(false);
+            try
+            {
+                isolated.PrepareLongSkillList();
+                var skills = isolated.ResearchDraftSkills;
+                var view = new LegacyPlayerCareerResearchView(host, font, () => { });
+                var first = skills.First();
+                var last = skills.Last();
+                require(skills.Count >= 8 && first.hero == 6 && last.hero == 5, "Expected two distinct hero skills.");
+                view.ShowSelect(isolated, last.hero, last.index);
+                foreach (var step in capture("LastSkill")) yield return step;
+                RectTransform Row(int index) => (RectTransform)button("Select Player Career Learned Skill " + index).transform;
+                var scroll = Row(last.index).GetComponentInParent<ScrollRect>();
+                bool Visible(int index)
+                {
+                    var row = Row(index);
+                    var bounds = new Vector3[4];
+                    row.GetWorldCorners(bounds);
+                    return bounds.All(corner =>
+                    {
+                        float y = scroll.viewport.InverseTransformPoint(corner).y;
+                        return y >= scroll.viewport.rect.yMin - 1 && y <= scroll.viewport.rect.yMax + 1;
+                    });
+                }
+                require(Visible(last.index) && !Visible(first.index) && Row(last.index).Find("Skill/Select").gameObject.activeSelf,
+                    "Open a long list with the equipped technique fully visible.");
+                var pointer = new PointerEventData(EventSystem.current)
+                {
+                    position = RectTransformUtility.WorldToScreenPoint(null,
+                        scroll.viewport.TransformPoint(scroll.viewport.rect.center)),
+                    scrollDelta = Vector2.up * 16
+                };
+                var hits = new System.Collections.Generic.List<RaycastResult>();
+                EventSystem.current.RaycastAll(pointer, hits);
+                require(hits.Count > 0 && hits[0].gameObject.transform.IsChildOf(scroll.transform),
+                    "The skill panel must receive the wheel even over a disabled skill.");
+                ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, pointer, ExecuteEvents.scrollHandler);
+                foreach (var step in capture("FirstSkill")) yield return step;
+                require(Visible(first.index) && !Visible(last.index), "Scroll to the first skill.");
+                pointer.scrollDelta *= -1;
+                EventSystem.current.RaycastAll(pointer, hits);
+                ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, pointer, ExecuteEvents.scrollHandler);
+                yield return null;
+                require(Visible(last.index), "Scroll back to the equipped skill.");
+                view.Hide();
+                view.ShowSelect(isolated, first.hero, first.index);
+                foreach (var step in capture("ReopenSkills")) yield return step;
+                require(Visible(first.index) && !Visible(last.index) && Row(first.index).Find("Skill/Select").gameObject.activeSelf,
+                    "Switch heroes without retaining the last hero's scroll position.");
+            }
+            finally
+            {
+                Destroy(host.gameObject);
+                original.gameObject.SetActive(true);
+            }
+        }
+    }
+
+    internal sealed partial class LegacyPlayerCareer
+    {
+        // Only on a separate, freshly restored model. Exercise UI overflow, not capacity progression.
+        internal void PrepareLongSkillList()
+        {
+            var members = current.imported.members;
+            int player = Array.FindIndex(members, member => member.id == 0);
+            members[player].skills = members.OrderBy(member => member.id != 0)
+                .SelectMany(member => member.skills ?? Array.Empty<ResearchEntry>())
+                .Take(7).Select((skill, index) =>
+                {
+                    skill.index = 1000 + index;
+                    return skill;
+                }).ToArray();
         }
     }
 }
