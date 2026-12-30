@@ -5,6 +5,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using static ESportsClub.Club.LegacyOpeningScheduleView;
 using static ESportsClub.Club.LegacyOpeningBusinessView;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 
 namespace ESportsClub.Club
 {
@@ -35,30 +36,82 @@ namespace ESportsClub.Club
             }
         }
 
+        private string MentorCondition(LegacyPlayerCareer.MentorLesson lesson)
+        {
+            static string Gold(string value) => $"<color=#FFCF39>{value}</color>";
+            string tier = LegacyPlayerCareerResearchView.MasteryName(lesson.stars);
+            string count = Gold(lesson.count.ToString());
+            string Target(LegacyPlayerCareer.TrainingPlan plan)
+            {
+                string role = career.TrainingPlanClass(plan);
+                if (!English)
+                {
+                    string skill = tier + role + (lesson.common ? "英雄通用技巧" : "英雄专用技巧");
+                    return $"{count}个{Gold(skill)}";
+                }
+                string type = lesson.common ? "class skill" : "hero-specific skill";
+                string target = tier + (plan.isAll ? "" : " " + role) + " " + type + (lesson.count == 1 ? "" : "s");
+                return $"{count} {Gold(target)}";
+            }
+
+            string separator = lesson.anyRole ? Localize("或", " or ") : Localize("和", " and ");
+            string skills = string.Join(separator, lesson.plans.Select(Target));
+            string attribute = "";
+            if (lesson.trait >= 0)
+            {
+                string name = career.StatusTrait(lesson.trait).Name;
+                string trait = Gold(Localize($"社会属性[{name[0]}]", name));
+                attribute = Localize($"，并且将{trait}提高到{lesson.rank}级", $" You'll also need level {lesson.rank} in {trait}.");
+            }
+            return Localize($"如果你能开发{skills}{attribute}，我就能给你提供新的训练方案。",
+                $"To earn a new plan, develop {skills}.{attribute}") + "\n" + career.MentorRequirements(lesson);
+        }
+
         private void VisitMentor()
         {
             int scene = selected.id;
             var lesson = career.NextMentorLesson(scene);
-            string name = LegacyPlayerCareer.MentorName(scene);
+            // Only Zhao Feng speaks with a nameplate and portrait. City coaches use subtitles.
+            void Say(string text, Action<int> next, params string[] choices)
+            {
+                Ask(text, next, choices);
+                if (scene == 2)
+                    Conversation.Speaker(career, 16);
+            }
+
             if (lesson == null)
             {
-                Ask(name + "　" + LegacyTitleGameSettings.Localize("本月的方案都给你了。", "You have all my plans for this month."), LeaveConversation);
+                Say(Localize("本月的方案都给你了。", "You have all my plans for this month."), LeaveConversation);
                 return;
             }
-            string requirements = career.MentorRequirements(lesson);
-            Ask(name + "　" + lesson.Names + "\n" + requirements, answer =>
+            string requirements = MentorCondition(lesson);
+            Say(career.MentorGreeting(lesson), _ => Say(requirements, Offer));
+
+            void Offer(int _) => Say(requirements, Answer,
+                Localize("我满足条件了", "I meet the requirements"), Localize("下次再说", "Maybe later"));
+
+            void Answer(int answer)
             {
                 if (answer != 0)
                 {
                     LeaveConversation();
                     return;
                 }
+                if (!career.CanLearnMentorLesson(lesson))
+                {
+                    Say(Localize("我看一下……不行……你还没有到达标准。",
+                        "Let me see… No, you don't meet the requirements yet."), LeaveConversation);
+                    return;
+                }
+                // Commit both roles together. A partially collected imported pair only needs one receipt.
+                var rewards = lesson.plans.Where(plan => !career.OwnsMentorPlan(plan.id)).Select(plan =>
+                    Localize($"获得训练方案　<color=#FFCF39>{plan.DisplayName}</color>\n下次晨训时可以选择。",
+                        $"Training plan unlocked   <color=#FFCF39>{plan.DisplayName}</color>\nChoose it at your next morning session.")).ToArray();
                 if (!SaveSceneChoice(() => career.TryLearnMentorLesson(scene, lesson.Id)))
                     return;
-                Ask(LegacyTitleGameSettings.Localize("获得训练方案　", "Training plans unlocked   ") + lesson.Names + "\n" +
-                    LegacyTitleGameSettings.Localize("下次晨训时可以选择。", "Choose them at your next morning session."), LeaveConversation);
-            }, LegacyTitleGameSettings.Localize("我满足条件了", "Check my progress"),
-                LegacyTitleGameSettings.Localize("下次再说", "Maybe later"));
+                Say(Localize("我看一下……不错！达到标准了，收下吧。", "Let me see… Well done! You've earned it."),
+                    _ => CityLines(() => LeaveConversation(), rewards));
+            }
         }
 
         private bool SaveSceneChoice(Func<bool> action)
@@ -67,12 +120,12 @@ namespace ESportsClub.Club
             {
                 if (action())
                     return true;
-                Ask(LegacyTitleGameSettings.Localize("还没达到要求，准备好再来吧。", "You haven't met the requirements yet. Come back later."),
+                Ask(Localize("还没达到要求，准备好再来吧。", "You haven't met the requirements yet. Come back later."),
                     LeaveConversation);
             }
             catch (Exception error) when (error is System.IO.IOException or UnauthorizedAccessException)
             {
-                Ask(LegacyTitleGameSettings.Localize("未能保存，请检查存档目录后重试。", "Could not save. Check the save folder and try again."),
+                Ask(Localize("未能保存，请检查存档目录后重试。", "Could not save. Check the save folder and try again."),
                     LeaveConversation);
             }
             return false;

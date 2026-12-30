@@ -207,6 +207,7 @@ namespace ESportsClub.Club
                 foreach (Transform section in cityReward)
                     section.gameObject.SetActive(false);
                 var panel = cityReward.Find("Value");
+                FitLabels(panel);
                 if (!panel.TryGetComponent(out cityAmount))
                     cityAmount = panel.gameObject.AddComponent<CanvasGroup>();
                 cityTrait = new LegacyPlayerCareerTraitResult(cityReward.Find("Ability"));

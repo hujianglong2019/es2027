@@ -105,14 +105,20 @@ namespace ESportsClub.Club
             }
         }
 
+        // A noon import can use that lunch. An evening import cannot backdate a visit.
+        private static int FirstPlayableNoon(Checkpoint save)
+        {
+            int day = ImportDay(save);
+            return day > 0 && save.imported.startAtNoon ? day : day + 1;
+        }
+
         private static bool ValidCityActivity(Checkpoint save)
         {
             int imported = ImportDay(save);
             int mask = save.imported?.ballotMask ?? 0;
             if (mask != 0 && (imported == 0 || mask < 0 || mask >= 1 << (Original.Starts.AddDays(imported + 2).Month - 3)))
                 return false;
-            // The noon of an imported day can still be used. An evening start cannot rewrite that lunch.
-            int firstNoon = imported > 0 && save.imported.startAtNoon ? imported : imported + 1;
+            int firstNoon = FirstPlayableNoon(save);
             var months = new HashSet<int>();
             foreach (var entry in Ballots(save))
             {

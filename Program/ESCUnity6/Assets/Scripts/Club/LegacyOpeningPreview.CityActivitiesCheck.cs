@@ -24,14 +24,28 @@ namespace ESportsClub.Club
             bool bar = phase is "BarVisit" or "BarBroke" or "BarExact";
             bool results = phase is "BallotEligible" or "BallotLoss" or "AprilWin" or "AprilLoss";
             int cash = career.Money, day = career.CareerDayOffset;
+            float stress = career.Stress;
             int[] traits = Enumerable.Range(0, 5).Select(career.OutingTrait).ToArray();
+            var artwork = GetComponentsInChildren<RawImage>().Single(item => item.name == "Scene Artwork");
             string interact = bar ? "Career Bar Special" : "Career City Ballot";
             const string next = "Advance Free Time Dialogue", choose = "Career Outing Choice ";
             string Speech() => GetComponentsInChildren<Text>().Single(t => t.name == "Free Time Dialogue").text;
+            Transform Effect() => GetComponentsInChildren<Transform>().SingleOrDefault(t => t.name == "Career City Reward");
+            void CheckValue(string title, string amount)
+            {
+                var panel = Effect()?.Find("Value");
+                require(panel != null && panel.gameObject.activeInHierarchy && panel.GetComponent<CanvasGroup>().alpha > 0 &&
+                    panel.Find("Title").GetComponent<Text>().text == title && panel.Find("Value").GetComponent<Text>().text == amount &&
+                    !panel.parent.Find("Ability").gameObject.activeSelf, "Incorrect city feedback for " + title);
+            }
             IEnumerable Step(string label)
             {
                 require(button(next) != null, "Cannot advance to " + label + " from " + Speech());
                 press(next);
+                if (label == "Relief")
+                    CheckValue(LegacyTitleGameSettings.Localize("压力减少", "Stress relief"),
+                        (-Mathf.Min(stress, LegacyPlayerCareer.BarStressRelief)).ToString("0.#;-0.#;0",
+                            System.Globalization.CultureInfo.InvariantCulture));
                 if (label == null)
                     yield return null;
                 else
@@ -89,6 +103,8 @@ namespace ESportsClub.Club
                     (phase == "AprilWin" ? outcome.Won : phase == "BallotEligible" ? outcome.roll > 35 :
                         outcome.roll == 0 && !outcome.Won), "Incorrect fan threshold, month, draw or prize.");
                 foreach (var step in Step("Result")) yield return step;
+                require(Speech().Contains(LegacyPlayerCareer.VotePrize + "G") == outcome.Won && saved.IsNoonFreeTime,
+                    "Only the winner should see the prize. Checking results must not spend lunch.");
                 foreach (var step in Step("Redeem")) yield return step;
                 foreach (var step in Step("Return")) yield return step;
                 string committed = File.ReadAllText(save);
@@ -109,16 +125,20 @@ namespace ESportsClub.Club
             press(choose + "1");
             yield return null;
             while (playerCareer.EnteringScene) yield return null;
-            require(File.ReadAllText(save) == original, "Declining an activity must not spend money or time.");
+            require(File.ReadAllText(save) == original && career.CareerDayOffset == day && career.Money == cash &&
+                button(interact) != null && Effect() == null, "Declining an activity must not spend money or time.");
             press(interact);
             yield return null;
             for (int i = 0; i < 3; i++)
                 foreach (var step in Step(null)) yield return step;
             press(choose + "0");
+            if (bar && phase != "BarBroke")
+                CheckValue(LegacyTitleGameSettings.Localize("现金", "Cash"), "-250G");
             foreach (var step in capture("Confirm")) yield return step;
             if (phase == "BarBroke")
             {
-                require(cash == 249 && Reload().Money == cash && !career.TryOrderBarSpecial(), "Insufficient funds.");
+                require(cash == 249 && Reload().Money == cash && !career.TryOrderBarSpecial() && Effect() == null &&
+                    Speech().Contains(LegacyTitleGameSettings.Localize("现金不足", "Not enough money")), "Insufficient funds.");
                 foreach (var step in Step("Return")) yield return step;
                 require(File.ReadAllText(save) == original && button(interact) != null, "Unaffordable drink consumed time.");
                 yield break;
@@ -126,8 +146,14 @@ namespace ESportsClub.Club
             var receipt = Reload();
             if (!bar)
             {
+                if (phase == "BallotNoon")
+                {
+                    var imported = JsonUtility.FromJson<LegacyPlayerCareer.Checkpoint>(original).imported;
+                    require(imported.startAtNoon && imported.day == day, "Expected an imported lunch today.");
+                }
                 require(receipt.RegisteredForVote && receipt.CurrentBallot.registered == day &&
-                    receipt.Money == cash && !receipt.IsNoonFreeTime && !receipt.TryRegisterForVote() &&
+                    artwork.color == Color.black && receipt.CareerDayOffset == day && receipt.Money == cash &&
+                    !receipt.IsNoonFreeTime && !receipt.TryRegisterForVote() &&
                     !receipt.TryCheckVoteResult(), "Registration must spend just this lunch.");
                 foreach (var step in Step("Slip")) yield return step;
                 foreach (var step in Step("Reminder")) yield return step;
@@ -137,13 +163,19 @@ namespace ESportsClub.Club
                 var drink = receipt.LastBarVisit;
                 require(receipt.CareerDayOffset == day + 1 && receipt.Money == cash - 250 &&
                     drink.day == day && receipt.OutingTrait(drink.attribute) == traits[drink.attribute] + drink.gain &&
-                    drink.gain == 3 && receipt.Stress == 0 && !receipt.TryOrderBarSpecial() &&
+                    drink.gain == 3 && Mathf.Approximately(receipt.Stress, Mathf.Max(0, stress - LegacyPlayerCareer.BarStressRelief)) &&
+                    !receipt.TryOrderBarSpecial() &&
                     (phase != "BarExact" || receipt.Money == 0), "Incorrect bar purchase or relief.");
                 foreach (var label in new[] { "Mix", null, null, "Serve", "Taste", null, "Change", "Trait", "Relief", "Late", "Home" })
                 {
                     foreach (var step in Step(label)) yield return step;
+                    if (label is "Taste" or "Change")
+                        require(artwork.color == Color.black, "The screen must darken while tasting the drink.");
                     if (label == "Trait")
-                        require(Speech().Contains(receipt.StatusTrait(drink.attribute).Name), "Missing trait reward.");
+                        require(artwork.color == Color.white && Effect()?.Find("Ability").gameObject.activeInHierarchy == true &&
+                            Speech().Contains(receipt.StatusTrait(drink.attribute).Name), "Missing trait reward.");
+                    if (label is "Mix" or "Late")
+                        require(Effect() == null, "The previous receipt obscures the next line.");
                 }
             }
             foreach (var step in Step("Return")) yield return step;
