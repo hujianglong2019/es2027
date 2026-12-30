@@ -17,7 +17,7 @@ namespace ESportsClub.Club
         private readonly GameObject namePanel, arrow, optionPanel, subtitlesPanel, stressReceipt;
         private readonly CanvasGroup blackout;
         private LegacyPlayerCareer lastCareer;
-        private float blackoutTarget;
+        private float blackoutTarget, stressTime;
         private readonly Button advance;
         private Text stressAmount, effectTitle;
         private readonly Button[] choices = new Button[6];
@@ -52,14 +52,14 @@ namespace ESportsClub.Club
             options = (RectTransform)dialogue.Find("DialogueOptionsGroup/Options");
             optionPanel = options.parent.gameObject;
             var template = options.Find("Option");
+            // Clone before attaching listeners so the copies do not inherit the template's triggers.
+            for (int index = 1; index < choices.Length; index++)
+                Object.Instantiate(template, options, false);
             for (int index = 0; index < choices.Length; index++)
             {
                 int choice = index;
-                var item = index == 0 ? template : Object.Instantiate(template, options, false);
-                var button = item.GetComponent<Button>();
-                button.name = $"Player Career Qualifier Ending Choice {index}";
-                button.onClick.AddListener(() => move(choice));
-                choices[index] = button;
+                choices[index] = LegacyPlayerCareerTrainingShopView.Choice(options.GetChild(index),
+                    $"Player Career Qualifier Ending Choice {index}", () => move(choice));
             }
             foreach (var graphic in dialogue.GetComponentsInChildren<Graphic>(true))
                 graphic.raycastTarget = Array.Exists(choices, button => button.targetGraphic == graphic);
@@ -91,6 +91,7 @@ namespace ESportsClub.Club
 
         internal void Show(LegacyPlayerCareer career, bool canResume = false)
         {
+            stressTime = 0f;
             var node = career.Node;
             if (trainingRoom != null)
                 trainingRoom.gameObject.SetActive(false);
@@ -116,7 +117,7 @@ namespace ESportsClub.Club
             if (stress)
                 stressAmount.text = april?.stress == true ? "+20" : "+" + ((LegacyPlayerCareer.InterviewNode)node).stress;
             blackoutTarget = node is LegacyPlayerCareer.InterviewNode { blackout: true } || april?.blackout == true ? 1 : 0;
-            if (lastCareer != career || node is not LegacyPlayerCareer.InterviewNode)
+            if (lastCareer != career || hasChoices || node is not LegacyPlayerCareer.InterviewNode)
                 blackout.alpha = blackoutTarget;
             lastCareer = career;
             advance.name = settlementLevelUp ? "Advance Player Career Settlement Level Up" :
@@ -146,16 +147,26 @@ namespace ESportsClub.Club
             string actorArt = node.actor == 16 ? "PlayerCareer/Coach/portrait" : $"PlayerCareer/Qualifier/actor_{node.actor}";
             portrait.sprite = node.actor == 0 ? null : Resources.Load<Sprite>(actorArt);
             portrait.gameObject.SetActive(portrait.sprite != null);
-            // These authored interview cues contain color tags and no save-dependent substitutions.
-            text.supportRichText = node.id == "salary:notice" ||
-                node is LegacyPlayerCareer.InterviewNode && node.text != null &&
-                !node.text.Contains("{", StringComparison.Ordinal) &&
-                node.text.Contains("<color=", StringComparison.Ordinal);
-            text.text = settlementLevelUp ? LegacyTitleGameSettings.Localize(node.text, "Level up!") :
-                career.Substitute(LegacyPlayerCareerView.StoryLine(node.id, node.text));
+            string prompt = node.text;
+            if (hasChoices && node is LegacyPlayerCareer.InterviewNode answers && string.IsNullOrEmpty(prompt))
+                prompt = LegacyPlayerCareer.InterviewQuestion(answers);
+            string copy = settlementLevelUp ? LegacyTitleGameSettings.Localize(node.text, "Level up!") :
+                LegacyPlayerCareerView.StoryLine(node.id, prompt);
+            if (node is LegacyPlayerCareer.InterviewNode { stress: > 0 } interviewResult)
+            {
+                // The value card expires by itself. The original dialogue still waits for input.
+                stressTime = 1.5f;
+                copy = LegacyTitleGameSettings.Localize(
+                    $"压力增加 {interviewResult.stress} 点，上限为 {career.StressLimit:0.#} 点。",
+                    $"Stress +{interviewResult.stress} (maximum {career.StressLimit:0.#}).");
+            }
+            ShowLine(career, copy, node.id == "salary:notice" ||
+                node is LegacyPlayerCareer.InterviewNode && !string.IsNullOrEmpty(copy) && !copy.Contains('{') &&
+                copy.Contains("<color=", StringComparison.Ordinal));
             stressReceipt.SetActive(stress || experience || fans);
-            subtitlesPanel.SetActive(!stress && !experience && !fans && (!hasChoices || !string.IsNullOrEmpty(node.text)));
-            arrow.SetActive(!hasChoices);
+            subtitlesPanel.SetActive(stressTime > 0 || !stress && !experience && !fans &&
+                (!hasChoices || !string.IsNullOrEmpty(prompt)));
+            arrow.SetActive(!hasChoices || interview);
             advance.gameObject.SetActive(!hasChoices);
             optionPanel.SetActive(hasChoices);
             LayoutChoices(career);
@@ -175,9 +186,11 @@ namespace ESportsClub.Club
                     ? $"Player Career April Choice {index}" : $"Player Career Qualifier Ending Choice {index}";
                 bool available = index < (node.choices?.Length ?? 0);
                 button.gameObject.SetActive(available);
-                if (available)
-                    button.GetComponentInChildren<Text>(true).text = career.Substitute(
-                        LegacyPlayerCareerView.StoryChoice(node.id, index, node.choices[index]));
+                if (!available)
+                    continue;
+                LegacyPlayerCareerTrainingShopView.Highlight(button, false);
+                button.GetComponentInChildren<Text>(true).text = career.Substitute(
+                    LegacyPlayerCareerView.StoryChoice(node.id, index, node.choices[index]));
             }
             LayoutRebuilder.ForceRebuildLayoutImmediate(options);
         }
@@ -233,15 +246,7 @@ namespace ESportsClub.Club
             portrait.gameObject.SetActive(portrait.sprite != null);
             text.name = "Player Career Line";
             string copy = ending || map ? "" : LegacyPlayerCareerView.StoryLine(caption, career.IntroductionText(caption));
-            // Color only authored tokens. Names from a player or a save must never introduce markup.
-            string line = career.Substitute(copy);
-            text.supportRichText = !line.Contains('<') && copy.Contains('{');
-            if (text.supportRichText)
-            {
-                string colored = Regex.Replace(copy, @"\{(?:npc:\d+|player|playerteam):(?:name|nickname)\}", "<color=#238BFF>$0</color>");
-                line = career.Substitute(colored);
-            }
-            text.text = line;
+            ShowLine(career, copy);
             arrow.SetActive(true);
             advance.name = "Advance Player Career Story";
             advance.gameObject.SetActive(!map && !choosing && node.action is not ("OpenUICreatePlayer" or "OpenUICreateTeam"));
@@ -249,6 +254,23 @@ namespace ESportsClub.Club
             LayoutChoices(career, canResume);
         }
 
+        private void ShowLine(LegacyPlayerCareer career, string copy, bool allowAuthoredColors = false)
+        {
+            copy ??= "";
+            string line = career.Substitute(copy);
+            // Only static cues may contain markup. Save-provided names must remain literal.
+            text.supportRichText = allowAuthoredColors;
+            if (copy.Contains('{') && !line.Contains('<'))
+            {
+                string colored = Regex.Replace(copy, @"\{(?:npc:\d+|player|playerteam):(?:name|nickname)\}", "<color=#238BFF>$0</color>");
+                if (colored != copy)
+                {
+                    text.supportRichText = true;
+                    line = career.Substitute(colored);
+                }
+            }
+            text.text = line;
+        }
         private void ShowTrainingRoom()
         {
             var location = LegacyPlayerCareer.FreeTime.locations.Single(s => s.id == 2);
@@ -290,8 +312,11 @@ namespace ESportsClub.Club
         }
         internal void Tick(float delta)
         {
-            if (root.gameObject.activeInHierarchy)
-                blackout.alpha = Mathf.MoveTowards(blackout.alpha, blackoutTarget, 2 * delta);
+            if (!root.gameObject.activeInHierarchy)
+                return;
+            blackout.alpha = Mathf.MoveTowards(blackout.alpha, blackoutTarget, 2 * delta);
+            if (stressTime > 0f && (stressTime -= delta) <= 0f)
+                stressReceipt.SetActive(false);
         }
 
         internal bool TryConfirm()

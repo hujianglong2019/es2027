@@ -1881,6 +1881,7 @@
     },
     {
       "id": "april:prelim:loss:69",
+      "blackout": true,
       "scene": 2,
       "next": [
         "april:prelim:loss:71"
@@ -1890,6 +1891,7 @@
     },
     {
       "id": "april:prelim:loss:71",
+      "blackout": true,
       "scene": 2,
       "next": [
         "april:prelim:loss:options"

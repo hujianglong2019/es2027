@@ -1595,6 +1595,7 @@
     },
     {
       "id": "may:ibox:loss:69",
+      "blackout": true,
       "scene": 2,
       "next": [
         "may:ibox:loss:71"
@@ -1604,6 +1605,7 @@
     },
     {
       "id": "may:ibox:loss:71",
+      "blackout": true,
       "scene": 2,
       "next": [
         "may:ibox:loss:options"

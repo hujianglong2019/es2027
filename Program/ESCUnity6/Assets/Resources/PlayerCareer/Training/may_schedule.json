@@ -1772,6 +1772,7 @@
     },
     {
       "id": "may:knockout:loss:69",
+      "blackout": true,
       "scene": 2,
       "next": [
         "may:knockout:loss:71"
@@ -1781,6 +1782,7 @@
     },
     {
       "id": "may:knockout:loss:71",
+      "blackout": true,
       "scene": 2,
       "next": [
         "may:knockout:loss:options"
@@ -3389,6 +3391,7 @@
     },
     {
       "id": "may:acgame:loss:69",
+      "blackout": true,
       "scene": 2,
       "next": [
         "may:acgame:loss:71"
@@ -3398,6 +3401,7 @@
     },
     {
       "id": "may:acgame:loss:71",
+      "blackout": true,
       "scene": 2,
       "next": [
         "may:acgame:loss:options"

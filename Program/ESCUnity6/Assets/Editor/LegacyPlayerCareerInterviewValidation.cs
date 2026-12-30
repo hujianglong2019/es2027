@@ -156,6 +156,15 @@ namespace ESportsClub.Editor
                     Require(Node("id") == "interview:3:start" && Roll() == expectedRoll,
                         "The authored 21-30 roll must select and persist original interview three.");
 
+                    if (fixture.Stress > 0 && Application.isBatchMode &&
+                        Environment.GetCommandLineArgs().Contains("-captureCareerInterview"))
+                    {
+                        string samples = Directory.CreateDirectory(Path.Combine("Builds",
+                            "Interview-" + Guid.NewGuid().ToString("N"))).FullName;
+                        File.Copy(path, Path.Combine(samples, "Interview.json"));
+                        Debug.Log("Career interview sample " + samples);
+                    }
+
                     bool dynamicFixtureText = false;
                     bool coloredInterviewCue = false;
                     for (int answer = 0; answer < fixture.Answers.Length; answer++)
@@ -186,6 +195,19 @@ namespace ESportsClub.Editor
                             yield return null;
                         }
                         Require(Read<bool>(Read<object>(Career(), "Node"), "blackout"), "The interview questions must use the recorded original blackout phase.");
+                        string question = host.GetComponentsInChildren<Text>().Single(label =>
+                            label.name == "Player Career Qualifier Line").text;
+                        Require(!string.IsNullOrWhiteSpace(question) && !question.Contains("{"),
+                            "Every answer list must retain the fully resolved question.");
+                        if (answer == 0)
+                        {
+                            string pending = File.ReadAllText(path);
+                            OpenSlot();
+                            yield return null;
+                            Require(File.ReadAllText(path) == pending && host.GetComponentsInChildren<Text>().Single(label =>
+                                label.name == "Player Career Qualifier Line").text == question,
+                                "Reopening an unanswered question must preserve the prompt and all interview progress.");
+                        }
                         if (englishInterview && answer == 0)
                             Require(host.GetComponentsInChildren<Button>().Single(button => button.name == "Player Career Interview Answer 0")
                                 .GetComponentInChildren<Text>().text == "They're weak. It'll be an easy win.",
@@ -468,6 +490,11 @@ namespace ESportsClub.Editor
                 Require(Node("id") == "calendar:noon:rest-stress" && Read<float>(Career(), "Stress") == afterRelax &&
                     Mathf.Approximately(Read<float>(Career(), "RestStressRelief"), pressure - afterRelax),
                     "The computer receipt must retain the actual stress change on reload.");
+                PointerClick("Advance Player Career Rest");
+                yield return null;
+                Require(Node("id") == "calendar:noon:rest-stress" &&
+                    host.GetComponentsInChildren<Text>().Any(t => t.text == "Stress relief"),
+                    "The trait award must give way to the stress card before time passes.");
                 TickDay();
                 yield return null;
                 Require(Node("id") == "calendar:noon:rest-time", "The receipt must lead to the time passage line.");
@@ -534,9 +561,13 @@ namespace ESportsClub.Editor
                     yield return null;
                     bool Has(string value) => host.GetComponentsInChildren<Text>().Any(label => label.text.Contains(value));
                     const string previous = "Previous Player Career Ladder Goal";
+                    PointerClick("Player Career Ladder Reward 5000 0");
+                    yield return null;
                     Require(Has("Reach 5000 points") && Has("after claiming"),
                         "A saved score of 4754 must expose only the next unclaimed class goal.");
                     PointerClick(previous);
+                    yield return null;
+                    PointerClick("Player Career Ladder Reward 4750 0");
                     yield return null;
                     Require(Has("Claimed") && Has("Ranked training 6") && Has("+105 base XP"),
                         "Claimed goal 4750 must show the shipped reusable plan, not the legacy payout.");

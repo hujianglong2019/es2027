@@ -157,9 +157,16 @@ namespace ESportsClub.Club
                 var capture = snapshot;
                 snapshot = name => capture("Discard" + name);
             }
-            bool champion = phase is "Preview-win" or "Preview-rollback";
-            string finalFixture = Path.Combine(Application.dataPath, "..", "Samples", "LG.json");
-            if (phase == "Preview-win")
+            bool inspectFinal = phase is "Preview-finalWin" or "Preview-finalLoss";
+            bool champion = phase is "Preview-win" or "Preview-rollback" or "Preview-finalWin";
+            string finalFixture = Path.Combine(Application.dataPath, "..", "Samples",
+                phase switch
+                {
+                    "Preview-finalLoss" => "LGRetry.json",
+                    "Preview-interview" => "Interview.json",
+                    _ => "LG.json"
+                });
+            if (phase is "Preview-win" or "Preview-interview" || inspectFinal)
             {
                 string file = Path.Combine(root, "legacy-player-career." + Guid.NewGuid().ToString("N") + ".json");
                 File.Copy(finalFixture, file);
@@ -233,7 +240,9 @@ namespace ESportsClub.Club
                 "Preview-stream" => "salary:thanks",
                 "Preview-loss" => "may:june:live:90",
                 "Preview-retry" => "may:lg:loss:options",
-                "Preview-win" => "may:lg:chess",
+                "Preview-win" or "Preview-finalWin" => "may:lg:chess",
+                "Preview-finalLoss" => "may:lg:morning:6",
+                "Preview-interview" => "interview:3:start",
                 "Preview-rollback" => "may:lg:win:options",
                 "Preview-resume" or "Preview-draft" => "invite:40",
                 _ => throw new InvalidOperationException("Unknown preview phase.")
@@ -249,6 +258,11 @@ namespace ESportsClub.Club
                 yield break;
             }
             require(saved.rosterVersion == (champion || phase == "Preview-draft" ? 3483620 : 0), "The route changed roster version.");
+            if (phase == "Preview-interview")
+            {
+                foreach (var frame in InspectInterview(career, snapshot, press, require)) yield return frame;
+                yield break;
+            }
             if (phase is "Preview-retry" or "Preview-rollback")
             {
                 if (champion)
@@ -277,11 +291,21 @@ namespace ESportsClub.Club
             for (int step = 0; step < 600; step++)
             {
                 var node = career.Node;
+                if (inspectFinal && (node.id.StartsWith("may:lg:loss:", StringComparison.Ordinal) ||
+                    node.id.StartsWith("may:lg:win:", StringComparison.Ordinal)))
+                    foreach (var frame in InspectFinalFrame(career, champion, snapshot, require))
+                        yield return frame;
                 if (node.id == "salary:notice") salary = career.CareerSalary;
                 if (node.id == "salary:thanks" && phase == "Preview-pay" ||
                     node.id == "may:june:live:90" && phase == "Preview-stream" ||
                     node.action == "QualifierEndingOptions")
                 {
+                    if (inspectFinal)
+                    {
+                        foreach (var frame in InspectFinalRetry(career, champion, money, fans, snapshot, press, require))
+                            yield return frame;
+                        yield break;
+                    }
                     bool valid = phase switch
                     {
                         "Preview-pay" => salary > 0 && career.Money == money + salary && career.CareerFans == fans + 300,

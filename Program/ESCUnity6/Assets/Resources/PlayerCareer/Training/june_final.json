@@ -1310,6 +1310,7 @@
     },
     {
       "id": "may:lg:loss:69",
+      "blackout": true,
       "scene": 2,
       "next": [
         "may:lg:loss:71"
@@ -1319,6 +1320,7 @@
     },
     {
       "id": "may:lg:loss:71",
+      "blackout": true,
       "scene": 2,
       "next": [
         "may:lg:loss:options"

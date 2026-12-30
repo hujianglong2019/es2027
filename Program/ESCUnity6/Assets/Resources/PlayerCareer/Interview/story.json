@@ -442,7 +442,7 @@
       "id": "interview:2:40",
       "blackout": true,
       "actor": 0,
-      "text": "那么作为一只成立时间还不久的战队，你们是怎么评价自己的？",
+      "text": "那么作为一支成立时间还不久的战队，你们是怎么评价自己的？",
       "next": [
         "interview:2:42"
       ]
@@ -559,7 +559,7 @@
       "id": "interview:2:82",
       "blackout": true,
       "actor": 0,
-      "text": "很对用户表达了对{playerteam:name}战队的认可，他们喜欢这种自信张扬的战队。",
+      "text": "很多用户表达了对{playerteam:name}战队的认可，他们喜欢这种自信张扬的战队。",
       "next": [
         "interview:2:84"
       ]
@@ -785,7 +785,7 @@
       "id": "interview:3:54",
       "blackout": true,
       "actor": 0,
-      "text": "你们任务什么样的战队才是最强的？",
+      "text": "你们认为什么样的战队才是最强的？",
       "next": [
         "interview:3:56"
       ]
@@ -932,7 +932,7 @@
       "id": "interview:3:108",
       "blackout": true,
       "actor": 0,
-      "text": "很对用户批评{playerteam:name}战队过于个人主义，要吃到教训的。",
+      "text": "很多用户批评{playerteam:name}战队过于个人主义，要吃到教训的。",
       "next": [
         "interview:3:110"
       ]
@@ -1241,7 +1241,7 @@
       "id": "interview:4:108",
       "blackout": true,
       "actor": 0,
-      "text": "很对用户嘲讽了{playerteam:name}战队，认为他们个人能力太弱不能打硬仗。",
+      "text": "很多用户嘲讽了{playerteam:name}战队，认为他们个人能力太弱不能打硬仗。",
       "next": [
         "interview:4:110"
       ]

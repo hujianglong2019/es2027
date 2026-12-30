@@ -58,6 +58,12 @@ namespace ESportsClub.Club
             Resources.Load<TextAsset>("PlayerCareer/Interview/salary").text));
         private static IEnumerable<StoryNode> InterviewNodes => InterviewSource.Value.story.Concat<StoryNode>(SalarySource.Value.story);
 
+        // The shipped graph keeps the question and its answer list on separate nodes.
+        // Resolve the incoming line even when resuming directly on the list.
+        internal static string InterviewQuestion(InterviewNode answers) =>
+            InterviewSource.Value.story.Single(line => line.next is { Length: 1 } &&
+                line.next[0] == answers.id).text;
+
         // Repeated questions and answers share copy across the five interviews.
         internal static string InterviewCopy(string original) => original switch
         {
@@ -84,22 +90,21 @@ namespace ESportsClub.Club
             "很多用户留言批评{playerteam:name}战队太过狂妄。" => "Many readers criticized {playerteam:name} for being arrogant.",
             "这次采访的媒体是《43舅舅》，他们的受众比较喜欢有<color=#ff7026>张扬</color>的战队。" => "Today's interview is with Uncle 43. Their readers like teams with <color=#ff7026>swagger</color>.",
             "{player:nickname}你好，我们是《43舅舅》。" => "Hi, {player:nickname}. We're from Uncle 43.",
-            "那么作为一只成立时间还不久的战队，你们是怎么评价自己的？" => "You're a fairly new team. How would you rate yourselves?",
+            "那么作为一支成立时间还不久的战队，你们是怎么评价自己的？" => "You're a fairly new team. How would you rate yourselves?",
             "那{player:nickname}你作为一个新人选手，有什么话想对广大电竞观众说的吗？" => "As a rookie, {player:nickname}, what would you like to say to esports fans?",
-            "很对用户表达了对{playerteam:name}战队的认可，他们喜欢这种自信张扬的战队。" => "Many readers praised {playerteam:name}. They like teams that show confidence.",
+            "很多用户表达了对{playerteam:name}战队的认可，他们喜欢这种自信张扬的战队。" => "Many readers praised {playerteam:name}. They like teams that show confidence.",
             "大部分用户认为{playerteam:name}战队畏畏缩缩，令人没有期待。" => "Most readers thought {playerteam:name} seemed timid and gave them little to look forward to.",
             "这次采访的媒体是《九尾狐娱乐》他们的受众比较喜欢强调<color=#ff7026>团队合作</color>的战队。" => "Nine Tails Entertainment is here. Their audience values <color=#ff7026>teamwork</color>.",
             "{player:nickname}你好，我们是《九尾狐娱乐》。" => "Hi, {player:nickname}. We're from Nine Tails Entertainment.",
             "相比{nextmatch:team}战队，你认为你们的优势在哪里？" => "Where do you have an edge over {nextmatch:team}?",
-            "你们任务什么样的战队才是最强的？" => "What makes a team the strongest?",
             "大部分用户都送上了祝福，表达了对{playerteam:name}战队的认可，认为注重团队配合的战队能走的更远。" => "Most readers wished {playerteam:name} well. They believe good teamwork will take you far.",
-            "很对用户批评{playerteam:name}战队过于个人主义，要吃到教训的。" => "Many readers thought {playerteam:name} played too much as individuals and would learn the hard way.",
+            "很多用户批评{playerteam:name}战队过于个人主义，要吃到教训的。" => "Many readers thought {playerteam:name} played too much as individuals and would learn the hard way.",
             "这次采访的媒体是《星浪围脖》，他们的受众比较喜欢<color=#ff7026>个人能力出色</color>的战队。" => "Today's interview is with Starwave. Their readers value <color=#ff7026>individual skill</color>.",
             "{player:nickname}你好，我们是《星浪围脖》。" => "Hi, {player:nickname}. We're from Starwave.",
             "你认为{nextmatch:team}战队有没有什么弱点？" => "Do you see any weaknesses in {nextmatch:team}?",
             "你们认为什么样的战队才是最强的？" => "What makes a team the strongest?",
             "大批用户在留言中表达了对{playerteam:name}战队的喜爱，认为强大的个人能力能让他们获得好成绩。" => "Readers love {playerteam:name}. They expect your individual skill to bring great results.",
-            "很对用户嘲讽了{playerteam:name}战队，认为他们个人能力太弱不能打硬仗。" => "Many readers mocked {playerteam:name}, saying the players lack the skill to win tough matches.",
+            "很多用户嘲讽了{playerteam:name}战队，认为他们个人能力太弱不能打硬仗。" => "Many readers mocked {playerteam:name}, saying the players lack the skill to win tough matches.",
             "这次采访的媒体是《有C震惊部》，他们的受众比较喜欢<color=#ff7026>跌宕起伏，双方有来有回的比赛</color>。" => "Today's interview is with C Shock News. Their readers love <color=#ff7026>close games with big swings</color>.",
             "{player:nickname}你好，我们是《有C震惊部》。" => "Hi, {player:nickname}. We're from C Shock News.",
             "如果在比赛中，你们遇到一些挫折和困难，你们会怎么处理？" => "How do you handle setbacks during a match?",
