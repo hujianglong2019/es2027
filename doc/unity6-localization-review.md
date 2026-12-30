@@ -2335,3 +2335,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L129　突破任务与领取（12 月 31 日）
 
 原英文“Task Complete”在可操作按钮上容易被理解为已经结算。改为“Complete task”对应“完成任务”。领取前后按当事人的实际状态更新。原提示“Win 16 following matches”改成“Win 16 games.”，不暗示连胜要求，另显示当前进度。双语及分辨率结果见[突破任务](unity6-potential.md)。
+
+## L130　战队要求和实际达标条件（12 月 31 日）
+
+恢复到资料页的要求复用合同条件。原“城市级级杯赛前1名”和“Got top 1 in City level Cup”对应“最近 12 个月内需赢得城市杯冠军。”与“Win a city cup in the last 12 months.”。排名按原版零起点比较的实际门槛在两种语言显示，原配置 6 对应包含第 7 名。没有按原文反过来改玩法。见[原版与实机对照](unity6-player-claims.md)。
