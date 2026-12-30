@@ -1465,40 +1465,90 @@ namespace ESportsClub.Club
                 "The sample must contain both recorded games and results without a recording.");
             ClickStandalone(home.transform.Find("Btn_Date/bg").GetComponent<Button>());
             yield return null;
-            bool sawMeeting = false;
+            bool sawMeeting = false, sawLongHistory = false;
+            int earlierMonths = 0;
             var pointer = new PointerEventData(EventSystem.current);
-            foreach (var cell in home.GetComponentsInChildren<EventTrigger>().Where(item =>
-                         item.name.StartsWith("Day ", StringComparison.Ordinal)))
+            while (true)
             {
-                ExecuteEvents.Execute(cell.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
-                var detail = home.GetComponentsInChildren<RectTransform>().FirstOrDefault(item => item.name == "Match Detail");
-                var row = detail?.Find("bg/fighthistory/Meeting 0");
-                if (row != null && row.gameObject.activeInHierarchy)
+                foreach (var cell in home.GetComponentsInChildren<EventTrigger>().Where(item =>
+                             item.name.StartsWith("Day ", StringComparison.Ordinal)))
                 {
-                    require(row.Find("vs").GetComponent<Text>().text.Length > 0 &&
-                        row.Find("leagueIcon/phase").GetComponent<Text>().text.Contains("BO") &&
-                        row.Find("Text").GetComponent<Text>().text.Length > 0 &&
-                        row.Find("Text (2)").GetComponent<Text>().text.Length > 0 &&
-                        detail.GetComponentsInChildren<Graphic>().All(graphic => !graphic.raycastTarget),
-                        "Calendar meeting must show both teams, competition and score without blocking the day.");
-                    bool scroll = detail.Find("bg/history/title").GetComponent<Text>().text.Contains("1/");
-                    if (!sawMeeting || scroll)
-                        foreach (var step in Capture(scroll ? "Meetings" : "Meeting")) yield return step;
-                    sawMeeting = true;
-                    if (scroll)
+                    ExecuteEvents.Execute(cell.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+                    var detail = home.GetComponentsInChildren<RectTransform>().FirstOrDefault(item => item.name == "Match Detail");
+                    var history = detail?.Find("bg/fighthistory/Scroll View")?.GetComponent<ScrollRect>();
+                    if (history != null && history.gameObject.activeInHierarchy)
                     {
-                        pointer.scrollDelta = Vector2.down;
-                        ExecuteEvents.Execute(cell.gameObject, pointer, ExecuteEvents.scrollHandler);
-                        require(detail.Find("bg/history/title").GetComponent<Text>().text.Contains("2/"),
-                            "Wheel must page through earlier meetings.");
-                        foreach (var step in Capture("Earlier")) yield return step;
-                        ExecuteEvents.Execute(cell.gameObject, pointer, ExecuteEvents.pointerExitHandler);
-                        break;
+                        var row = history.content.Find("Meeting 0");
+                        require(row.gameObject.activeInHierarchy && row.Find("vs").GetComponent<Text>().text.Length > 0 &&
+                            row.Find("leagueIcon/phase").GetComponent<Text>().text.Contains("BO") &&
+                            row.Find("Text").GetComponent<Text>().text.Length > 0 &&
+                            row.Find("Text (2)").GetComponent<Text>().text.Length > 0 && history.inertia &&
+                            detail.GetComponentsInChildren<Graphic>().All(graphic => !graphic.raycastTarget),
+                            "Calendar meeting must show both teams, competition and score without blocking the day.");
+                        int count = history.content.Cast<Transform>().Count(t => t.gameObject.activeSelf);
+                        if (!sawMeeting || count > 2)
+                            foreach (var step in Capture(count > 2 ? "Meetings" : "Meeting")) yield return step;
+                        var calendarRoot = detail.GetComponentInParent<LegacyOpeningModalBackdrop>().transform;
+                        int layer = calendarRoot.GetSiblingIndex();
+                        require(layer > 0 && calendarRoot.parent.GetChild(layer - 1).TryGetComponent(out RawImage sheet) &&
+                            sheet.name == "Modal Background" && sheet.texture is RenderTexture blur && blur.IsCreated(),
+                            "Blur the office directly behind the calendar while keeping the calendar sharp.");
+                        sawMeeting = true;
+                        if (count > 2)
+                        {
+                            var title = detail.Find("bg/history/title").GetComponent<Text>();
+                            require(title.text.Contains("1–2/") && history.verticalNormalizedPosition > .99f,
+                                "Start each matchup at the newest two games.");
+                            pointer.scrollDelta = Vector2.down;
+                            for (int i = 0; i < count; i++)
+                                ExecuteEvents.Execute(cell.gameObject, pointer, ExecuteEvents.scrollHandler);
+                            yield return null;
+                            var oldest = (RectTransform)history.content.GetChild(count - 1);
+                            require(history.verticalNormalizedPosition < .01f && title.text.Contains($"–{count}/{count}") &&
+                                history.viewport.rect.Contains(history.viewport.InverseTransformPoint(oldest.position)) &&
+                                oldest.Find("leagueIcon/phase").GetComponent<Text>().text !=
+                                row.Find("leagueIcon/phase").GetComponent<Text>().text,
+                                "Scroll to the oldest distinct series and bring it inside the mask.");
+                            foreach (var step in Capture("Earlier")) yield return step;
+                            pointer.scrollDelta = Vector2.up;
+                            for (int i = 0; i < count; i++)
+                                ExecuteEvents.Execute(cell.gameObject, pointer, ExecuteEvents.scrollHandler);
+                            pointer.position = RectTransformUtility.WorldToScreenPoint(null, cell.transform.position);
+                            pointer.button = PointerEventData.InputButton.Left;
+                            pointer.eligibleForClick = true;
+                            ExecuteEvents.Execute(cell.gameObject, pointer, ExecuteEvents.initializePotentialDrag);
+                            ExecuteEvents.Execute(cell.gameObject, pointer, ExecuteEvents.beginDragHandler);
+                            pointer.position += Vector2.up * 25;
+                            ExecuteEvents.Execute(cell.gameObject, pointer, ExecuteEvents.dragHandler);
+                            ExecuteEvents.Execute(cell.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+                            require(!pointer.eligibleForClick && detail.gameObject.activeInHierarchy &&
+                                history.content.anchoredPosition.y > 0, "Drag a meeting without opening or losing its day.");
+                            foreach (var step in Capture("DragMeeting")) yield return step;
+                            ExecuteEvents.Execute(cell.gameObject, pointer, ExecuteEvents.endDragHandler);
+                            require(!detail.gameObject.activeInHierarchy, "Releasing outside the day closes the panel.");
+                            ExecuteEvents.Execute(cell.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+                            yield return null;
+                            require(history.verticalNormalizedPosition > .99f && history.velocity.sqrMagnitude < .01f,
+                                "Reopening a meeting must clear drag, momentum and the old scroll position.");
+                            ExecuteEvents.Execute(cell.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+                            sawLongHistory = true;
+                            break;
+                        }
                     }
+                    ExecuteEvents.Execute(cell.gameObject, pointer, ExecuteEvents.pointerExitHandler);
                 }
-                ExecuteEvents.Execute(cell.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+                if (fps || sawLongHistory || earlierMonths == 4)
+                    break;
+                press("Previous Month");
+                earlierMonths++;
+                yield return null;
             }
-            require(sawMeeting, "The calendar should include a completed match with this opponent.");
+            require(sawMeeting && (fps || sawLongHistory), "Check a finished matchup and a multi-season MOBA history.");
+            for (int i = 0; i < earlierMonths; i++)
+            {
+                press("Next Month");
+                yield return null;
+            }
             press("Open Match Archive");
             foreach (var step in Capture("List")) yield return step;
             void VerifyRow(int index, LegacyOpeningLeague.ArchivedGame game)

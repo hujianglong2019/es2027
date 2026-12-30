@@ -69,7 +69,7 @@ namespace ESportsClub.Club
             this.showFpsResult = showFpsResult;
             var overlay = Rect("Club Schedule", parent, Vector2.zero, Vector2.one);
             root = overlay.gameObject;
-            root.AddComponent<Image>().color = new Color(0.035f, 0.05f, 0.08f, 0.74f);
+            root.AddComponent<Image>().color = Color.clear;
             LegacyOpeningHomeView.FitPageBackdrop(root.GetComponent<Image>());
 
             // UICalendar owns the six-row month. UICenter supplies the title, month arrows and close control.
@@ -217,6 +217,7 @@ namespace ESportsClub.Club
             lastMonth = MonthOf(calendarEnd > today ? calendarEnd : today);
             root.transform.SetAsLastSibling();
             root.SetActive(true);
+            LegacyOpeningModalBackdrop.Show(root.transform, 1f);
             var bounds = ((RectTransform)root.transform).rect;
             panel.localScale = Vector3.one * Mathf.Clamp(Mathf.Min(bounds.width / 1120f,
                 bounds.height / 900f), .1f, 1f);
@@ -263,11 +264,13 @@ namespace ESportsClub.Club
         }
 
         private RectTransform detail;
-        private int detailIndex = -1, historyPage;
+        private const float MeetingHeight = 65;
+        private int detailIndex = -1, hoveredDay = -1;
+        private bool draggingHistory;
         private Fixture[] meetings;
         private ILookup<int, Fixture> completedByOpponent;
-        private readonly RectTransform[] historyRows = new RectTransform[2];
-        private Text noMeetings;
+        private ScrollRect historyScroll;
+        private Text noMeetings, historyTitle;
         private Sprite[] leagueIcons;
 
         private void BindMatchDetail(RectTransform cell, int index)
@@ -279,27 +282,72 @@ namespace ESportsClub.Club
                 entry.callback.AddListener(data => handler(data));
                 trigger.triggers.Add(entry);
             }
-            Listen(EventTriggerType.PointerEnter, _ => ShowMatchDetail(index));
+            Listen(EventTriggerType.PointerEnter, _ =>
+            {
+                hoveredDay = index;
+                if (!draggingHistory)
+                    ShowMatchDetail(index);
+            });
             Listen(EventTriggerType.PointerExit, _ =>
             {
-                if (detailIndex == index)
+                if (hoveredDay == index)
+                    hoveredDay = -1;
+                if (detailIndex == index && !draggingHistory)
                     HideMatchDetail();
             });
+
+            // A tooltip cannot take over the pointer without hiding its own day. Forward
+            // gestures from that day to the original ScrollRect, leaving ordinary clicks intact.
+            bool Scrollable() => detailIndex == index && meetings.Length > 2;
             Listen(EventTriggerType.Scroll, data =>
             {
-                if (detailIndex != index || data is not PointerEventData pointer || pointer.scrollDelta.y == 0)
+                if (!Scrollable() || data is not PointerEventData pointer || pointer.scrollDelta.y == 0)
                     return;
-                historyPage = Mathf.Clamp(historyPage - Math.Sign(pointer.scrollDelta.y), 0,
-                    Math.Max(0, meetings.Length - 1) / historyRows.Length);
-                RefreshMeetings();
+                historyScroll.StopMovement();
+                float range = historyScroll.content.rect.height - historyScroll.viewport.rect.height;
+                if (range > 0)
+                    historyScroll.verticalNormalizedPosition = Mathf.Clamp01(historyScroll.verticalNormalizedPosition +
+                        Mathf.Sign(pointer.scrollDelta.y) * (2 * MeetingHeight / range));
+                UpdateHistoryTitle();
+            });
+            Listen(EventTriggerType.InitializePotentialDrag, data =>
+            {
+                if (Scrollable())
+                    historyScroll.OnInitializePotentialDrag((PointerEventData)data);
+            });
+            Listen(EventTriggerType.BeginDrag, data =>
+            {
+                if (!Scrollable() || data is not PointerEventData pointer || pointer.button != PointerEventData.InputButton.Left)
+                    return;
+                pointer.eligibleForClick = false;
+                draggingHistory = true;
+                historyScroll.OnBeginDrag(pointer);
+            });
+            Listen(EventTriggerType.Drag, data =>
+            {
+                if (detailIndex == index && draggingHistory)
+                    historyScroll.OnDrag((PointerEventData)data);
+            });
+            Listen(EventTriggerType.EndDrag, data =>
+            {
+                if (detailIndex != index || !draggingHistory)
+                    return;
+                historyScroll.OnEndDrag((PointerEventData)data);
+                draggingHistory = false;
+                if (hoveredDay != index)
+                    HideMatchDetail();
             });
         }
 
         private void HideMatchDetail()
         {
             detailIndex = -1;
+            draggingHistory = false;
             if (detail != null)
+            {
+                historyScroll.StopMovement();
                 detail.gameObject.SetActive(false);
+            }
         }
 
         private void ShowMatchDetail(int index)
@@ -314,15 +362,11 @@ namespace ESportsClub.Club
                     panel, "Match Detail", font).transform;
                 var list = detail.Find("bg/fighthistory");
                 noMeetings = Label("No meetings", list, font, "", 20, Vector2.zero, Vector2.one);
-                for (int i = 0; i < historyRows.Length; i++)
-                {
-                    var row = (RectTransform)LegacyOpeningCareerMenu.Instantiate("UI/Club/calendar_meeting",
-                        list, "Meeting " + i, font).transform;
-                    row.anchorMin = row.anchorMax = row.pivot = new Vector2(.5f, .5f);
-                    row.localScale = Vector3.one * .95f;
-                    row.anchoredPosition = new Vector2(0, i == 0 ? 32 : -32);
-                    historyRows[i] = row;
-                }
+                historyScroll = LegacyOpeningCareerMenu.Instantiate("UI/Club/calendar_history",
+                    list, "Scroll View", font).GetComponent<ScrollRect>();
+                historyScroll.onValueChanged.AddListener(_ => UpdateHistoryTitle());
+                historyTitle = detail.Find("bg/history/title").GetComponent<Text>();
+                historyTitle.rectTransform.sizeDelta = new Vector2(390, 30);
                 foreach (var label in detail.GetComponentsInChildren<Text>(true))
                 {
                     label.supportRichText = false;
@@ -365,7 +409,6 @@ namespace ESportsClub.Club
             completedByOpponent ??= league.GetMatchArchive(today).Select(game => game.Match).Distinct()
                 .Where(match => Winner(match).HasValue).ToLookup(match => match.Team2Id);
             meetings = completedByOpponent[fixture.Team2Id].ToArray();
-            historyPage = 0;
             RefreshMeetings();
         }
 
@@ -394,19 +437,50 @@ namespace ESportsClub.Club
         private Color OutcomeColor(Fixture match) => Winner(match) is not int winner ? Color.white :
             winner == league.PlayerTeam.Id ? new Color32(166, 240, 101, 255) : new Color32(232, 90, 74, 255);
 
+        private void UpdateHistoryTitle()
+        {
+            if (detailIndex < 0 || meetings == null)
+                return;
+            int total = meetings.Length;
+            int first = Mathf.Clamp(Mathf.RoundToInt(historyScroll.content.anchoredPosition.y / MeetingHeight),
+                0, Math.Max(0, total - 2));
+            string range = total > 2 ? $" {first + 1}–{first + 2}/{total}" : "";
+            historyTitle.text = Localize("已完赛交锋", "Completed meetings") + range + (total > 2
+                ? Localize(" · 滚轮或拖动", " · Scroll or drag") : "");
+        }
+
         private void RefreshMeetings()
         {
-            int pages = (meetings.Length + historyRows.Length - 1) / historyRows.Length;
-            var title = detail.Find("bg/history/title").GetComponent<Text>();
-            title.rectTransform.sizeDelta = new Vector2(390, 30);
-            title.text = Localize("已完赛交锋", "Completed meetings") + (pages > 1 ?
-                Localize($" · 滚轮翻页 {historyPage + 1}/{pages}", $" · Scroll {historyPage + 1}/{pages}") : "");
             noMeetings.gameObject.SetActive(meetings.Length == 0);
             noMeetings.text = Localize("暂无交锋记录", "No completed meetings");
-            for (int i = 0; i < historyRows.Length; i++)
+            var content = historyScroll.content;
+            while (content.childCount < Math.Max(2, meetings.Length))
             {
-                int index = historyPage * historyRows.Length + i;
-                var row = historyRows[i];
+                int index = content.childCount;
+                var item = (RectTransform)LegacyOpeningCareerMenu.Instantiate("UI/Club/calendar_meeting",
+                    content, "Meeting " + index, font).transform;
+                item.anchorMin = item.anchorMax = new Vector2(.5f, 1);
+                item.pivot = new Vector2(.5f, .5f);
+                item.localScale = Vector3.one * .95f;
+                item.anchoredPosition = new Vector2(0, -(index + .5f) * MeetingHeight);
+                foreach (var image in item.GetComponentsInChildren<Graphic>(true))
+                    image.raycastTarget = false;
+                foreach (var label in item.GetComponentsInChildren<Text>(true))
+                {
+                    label.supportRichText = false;
+                    label.resizeTextForBestFit = true;
+                    label.resizeTextMinSize = 12;
+                    label.resizeTextMaxSize = label.fontSize;
+                }
+            }
+            content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, MeetingHeight * meetings.Length);
+            historyScroll.StopMovement();
+            content.anchoredPosition = Vector2.zero;
+            historyScroll.gameObject.SetActive(meetings.Length > 0);
+            UpdateHistoryTitle();
+            for (int index = 0; index < content.childCount; index++)
+            {
+                var row = content.GetChild(index);
                 row.gameObject.SetActive(index < meetings.Length);
                 if (index >= meetings.Length)
                     continue;

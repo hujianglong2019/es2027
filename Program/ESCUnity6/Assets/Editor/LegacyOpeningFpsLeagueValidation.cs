@@ -204,10 +204,10 @@ namespace ESportsClub.Editor
                 cell.GetComponent<UnityEngine.EventSystems.EventTrigger>().OnPointerEnter(null);
                 var detail = canvas.transform.Find("Club Schedule/Schedule Panel/Match Detail");
                 Require(detail != null && detail.Find("bg/team/vs").GetComponent<Text>().text == "19-17" &&
-                    detail.Find("bg/fighthistory/Meeting 0/vs").GetComponent<Text>().text == "19-17" &&
-                    detail.Find("bg/fighthistory/Meeting 0/Text").GetComponent<Text>().text.Length > 0 &&
-                    detail.Find("bg/fighthistory/Meeting 0/Text (2)").GetComponent<Text>().text.Length > 0 &&
-                    !detail.Find("bg/fighthistory/Meeting 1").gameObject.activeInHierarchy &&
+                    detail.Find("bg/fighthistory/Scroll View/Viewport/Content/Meeting 0/vs").GetComponent<Text>().text == "19-17" &&
+                    detail.Find("bg/fighthistory/Scroll View/Viewport/Content/Meeting 0/Text").GetComponent<Text>().text.Length > 0 &&
+                    detail.Find("bg/fighthistory/Scroll View/Viewport/Content/Meeting 0/Text (2)").GetComponent<Text>().text.Length > 0 &&
+                    !detail.Find("bg/fighthistory/Scroll View/Viewport/Content/Meeting 1").gameObject.activeInHierarchy &&
                     !detail.Find("bg/fighthistory/No meetings").gameObject.activeInHierarchy && selected == null,
                     "A loaded BO1 must appear once with its round score, without opening the result on hover.");
                 cell.onClick.Invoke();

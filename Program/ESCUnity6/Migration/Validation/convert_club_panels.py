@@ -279,7 +279,9 @@ def main():
             converted[dest / "cup_schedule.prefab"] = convert(source_text, "Schedule", ("DET",))
             continue
         if args.calendar_meeting:
-            converted[dest / "calendar_meeting.prefab"] = convert(source_text, "detail/bg/fighthistory/Scroll View/Item")
+            root = "detail/bg/fighthistory/Scroll View"
+            converted[dest / "calendar_meeting.prefab"] = convert(source_text, root + "/Item")
+            converted[dest / "calendar_history.prefab"] = convert(source_text, root, ("Item",))
             continue
         if args.markets:
             for tree, output in (("PlayerMarket", "player_market"), ("FreeMarket", "free_market")):
