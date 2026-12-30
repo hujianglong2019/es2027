@@ -26,7 +26,15 @@ namespace ESportsClub.Club
             source.ManagerTutorial.SetEnabled(false);
             var day = source.OpeningDate;
             var checkpoint = source.CaptureCheckpoint(day);
-            checkpoint.rosterIdentities = null;
+            if (phase == "TwoCoaches")
+            {
+                var file = Path.Combine(Application.dataPath, "..", "Samples", "TwoCoaches.json");
+                (source, day) = JsonUtility.FromJson<LegacyOpeningSave.Checkpoint>(File.ReadAllText(file)).Restore();
+                source.ManagerTutorial.SetEnabled(false);
+                checkpoint = source.CaptureCheckpoint(day);
+            }
+            else
+                checkpoint.rosterIdentities = null;
             var path = Path.Combine(Application.persistentDataPath, $"legacy-opening.{Guid.NewGuid():N}.json");
             File.WriteAllText(path, JsonUtility.ToJson(checkpoint));
             while (button("Enter Career Game") == null) yield return null;
@@ -64,6 +72,11 @@ namespace ESportsClub.Club
             var nav = home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n => n.name == "training");
             ClickStandalone(nav.GetComponentInChildren<Button>());
             foreach (var step in Capture("Training")) yield return step;
+            if (phase == "TwoCoaches")
+            {
+                foreach (var step in InspectTwoCoaches(press, button, Capture, require)) yield return step;
+                yield break;
+            }
             if (phase is "MobaTraining" or "FpsTraining")
             {
                 foreach (var step in InspectTrainingReport(fps, Capture, require)) yield return step;

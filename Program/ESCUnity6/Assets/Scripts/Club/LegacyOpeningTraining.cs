@@ -477,12 +477,18 @@ namespace ESportsClub.Club
 
         private float CalculateCoachBonus(Member member, int coachId, int additionalTrainees)
         {
+            int others = active.Values.Count(item => item.CoachId == coachId && item.MemberId != member.Id);
+            return CoachEffectForCount(member, coachId, others + 1 + additionalTrainees);
+        }
+
+        // UIStaffHead uses the count on the card. A candidate only joins the count when selected.
+        internal float CoachEffectForCount(Member member, int coachId, int count)
+        {
             var positions = league.GameType == Game.FPS ? LegacyStarterRoster.FpsSlots : MobaPositions;
             int position = Array.IndexOf(positions, member.Draft.Positions[0]);
             if (position < 0 || league.TrainingCoach(coachId) is not { } instructor)
                 return 0f;
-            int others = active.Values.Count(item => item.CoachId == coachId && item.MemberId != member.Id);
-            return Math.Clamp(instructor.Abilities[position] * 0.003f - 0.06f * (others + additionalTrainees), 0f, 0.3f);
+            return Math.Clamp(instructor.Abilities[position] * 0.003f - 0.06f * Math.Max(0, count - 1), 0f, 0.3f);
         }
 
         private IReadOnlyList<float> Train(Member member, ActivePlan course, DateTime day, Rules rules)

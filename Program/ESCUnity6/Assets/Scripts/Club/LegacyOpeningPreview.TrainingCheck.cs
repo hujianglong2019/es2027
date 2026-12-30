@@ -10,6 +10,82 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningPreview
     {
+        private IEnumerable InspectTwoCoaches(Action<string> press, Func<string, Button> button,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var day = home.CurrentDate;
+            var training = league.Training;
+            var coaches = league.CoachesOn(day).Select(c => c.Staff).ToArray();
+            var roster = league.AllPlayerMembers.ToArray();
+            var plans = training.PlansOn(day);
+            require(coaches.Length == 2 && roster.Count(p => training.GetActive(p.Id)?.CoachId == coaches[1].Id) == 1,
+                "Expected a signed second coach with one active trainee after the city cup.");
+            int index = Array.FindIndex(roster, m =>
+                training.StartBlockWithCoach(m.Id, plans[0].Id, coaches[1].Id, day).Length == 0);
+            require(index >= 0, "Expected another player for a second coaching assignment.");
+            var member = roster[index];
+            var existing = roster.Single(m => training.GetActive(m.Id)?.CoachId == coaches[1].Id);
+            button("Add Training Plan " + index).GetComponentInParent<ScrollRect>().verticalNormalizedPosition = index < 3 ? 1 : 0;
+            yield return null;
+            press("Add Training Plan " + index);
+            yield return null;
+            int pages = (plans.Count + 1) / 2;
+            for (int page = 0; page < pages; page++)
+            {
+                if (page > 0) press("Next Original Plans");
+                yield return null;
+                for (int i = 0; i < 2 && page * 2 + i < plans.Count; i++)
+                {
+                    var card = button("Choose Training Card " + i).transform;
+                    var plan = plans[page * 2 + i];
+                    var label = card.Find("Name").GetComponent<Text>();
+                    require(label.text == LegacyOpeningCoachView.TrainingPlanName(plan) &&
+                        card.Find("Icon").GetComponent<Image>().sprite == LegacyOpeningPlayerCardArt.TrainingIcon(plan.Icon),
+                        "Each available plan must keep its original name and icon on page " + (page + 1));
+                }
+                foreach (var step in capture("Page" + (page + 1))) yield return step;
+            }
+            for (int page = pages - 1; page > 0; page--)
+            {
+                press("Previous Original Plans");
+                yield return null;
+            }
+            press("Choose Training Card 0");
+            var scroll = button("Choose Training Card 0").GetComponentInParent<ScrollRect>();
+            var summary = scroll.content.Find("Summary/Content").GetComponent<Text>();
+            scroll.verticalNormalizedPosition = 0;
+            yield return null;
+            Transform Coach(int i) => button("Choose Training Coach " + i).transform;
+            int Count(int i) => int.Parse(Coach(i).Find("TeachNum").GetComponent<Text>().text);
+            float Bar(int i) => ((RectTransform)Coach(i).Find("energy/value/valuemask")).rect.width;
+            float prior = Bar(1);
+            require(Count(0) == 0 && Count(1) == 1 && prior > 0, "Both cards must show the current load.");
+            foreach (var step in capture("Compare")) yield return step;
+            press("Choose Training Coach 1");
+            foreach (var step in capture("Second")) yield return step;
+            require(Count(1) == 2 && Bar(1) < prior && summary.text.Contains(coaches[1].Name) &&
+                summary.text.Contains(existing.Draft.PlayerIdentity.Nickname) &&
+                Coach(1).Find("Select").gameObject.activeInHierarchy, "A second trainee must reduce the selected coach's effect.");
+            press("Choose Training Coach 0");
+            foreach (var step in capture("First")) yield return step;
+            require(Count(0) == 1 && Count(1) == 1 && Mathf.Approximately(Bar(1), prior) &&
+                !Coach(1).Find("Select").gameObject.activeSelf && Coach(0).Find("Select").gameObject.activeInHierarchy &&
+                !summary.text.Contains("→") && summary.text.Contains(coaches[0].Name),
+                "Switch coaches without leaving the other coach's reduced bar or stale trainees.");
+            press("Choose Training Coach 0");
+            yield return null;
+            require(Count(0) == 0 && Count(1) == 1 && !Coach(0).Find("Select").gameObject.activeSelf &&
+                training.GetActive(member.Id) == null, "Clear the quote without starting the course.");
+            press("Choose Training Coach 1");
+            yield return null;
+            press("Confirm Training Selection");
+            foreach (var step in capture("BothAssigned")) yield return step;
+            var restored = recoverySave.Load().Restore().League;
+            require(restored.Training.GetActive(member.Id)?.CoachId == coaches[1].Id &&
+                restored.Training.GetActive(existing.Id)?.CoachId == coaches[1].Id &&
+                restored.CoachesOn(day).Count() == 2, "Reload two teammates trained by the signed coach.");
+        }
+
         private IEnumerable InspectSharedTraining(LegacyOpeningLeague fixtureState, Action<string> press,
             Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
         {

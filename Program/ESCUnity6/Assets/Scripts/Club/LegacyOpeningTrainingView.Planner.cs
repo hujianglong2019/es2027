@@ -260,8 +260,9 @@ namespace ESportsClub.Club
                 CopyText(staffCard, "Bg/TeachNumText", Localize("指导数量", "Trainees"));
                 CopyText(staffCard, "Bg/effect", Localize("训练效果", "Training effect"));
                 int guided = members.Count(m => league.Training.GetActive(m.Id)?.CoachId == staff.Id);
-                CopyText(staffCard, "TeachNum", (guided + (chosen ? 1 : 0)).ToString());
-                DrawCoach(staffCard, staff, league.Training.CoachBonus(member, staff.Id));
+                int shown = guided + (chosen ? 1 : 0);
+                CopyText(staffCard, "TeachNum", shown.ToString());
+                DrawCoach(staffCard, staff, league.Training.CoachEffectForCount(member, staff.Id, shown));
             }
             submit.interactable = false;
             if (choice == null)

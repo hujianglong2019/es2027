@@ -384,6 +384,14 @@ namespace ESportsClub.Editor
                     (long)InvokeRetirement(league, "MonthlyPayrollOn", delivery) == monthly &&
                     league.Balance == beforePosting - 6000,
                     "The signed coach, wage, campaign fee and assigned course must survive the same v1 checkpoint.");
+                var sample = Environment.GetEnvironmentVariable("ES2027_TWO_COACH_SAMPLE");
+                if (!string.IsNullOrWhiteSpace(sample))
+                {
+                    var state = InvokeRetirement(league, "CaptureCheckpoint", delivery);
+                    using var file = new System.IO.FileStream(sample, System.IO.FileMode.CreateNew, System.IO.FileAccess.Write);
+                    using var writer = new System.IO.StreamWriter(file);
+                    writer.Write(JsonUtility.ToJson(state));
+                }
                 DateTime monthEnd = new(delivery.Year, delivery.Month, DateTime.DaysInMonth(delivery.Year, delivery.Month));
                 var payroll = RetireProperty(league, "Payroll");
                 InvokeRetirement(payroll, "ProcessDay", monthEnd);
