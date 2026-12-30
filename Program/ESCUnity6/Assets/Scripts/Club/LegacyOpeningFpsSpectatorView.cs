@@ -25,6 +25,7 @@ namespace ESportsClub.Club
         private readonly LegacyFpsMatchSimulation simulation;
         private readonly LegacyFpsMatchInput input;
         private readonly LegacyOpeningFpsMatchResult archive;
+        private readonly int mapNumber;
         private LegacyOpeningFpsReplayPlayback playback;
         private LegacyOpeningFpsReplayPlayback historyPlayback;
         private readonly List<(LegacyFpsRoundResult Result, string First, string Second, int? TacticId, LegacyFpsMatchFrame End)> history = new();
@@ -43,8 +44,9 @@ namespace ESportsClub.Club
         private GameObject historyPanel;
         private bool receiptOpen;
         private LegacyFpsHistoryPage requestedHistory;
-        private readonly Button backToSpending;
-        private (int Side, int Slot, int Round, LegacyFpsHistoryPage Origin) spendingReturn;
+        private readonly Button backToHistory;
+        private (LegacyFpsHistoryPage Origin, LegacyFpsHistoryPage Page, int Round, int Side, int Slot,
+            LegacyFpsMatchEvent Fight) historyReturn;
         private Action leaveFeed;
         private readonly Button[] clipFights = new Button[2];
         private Text historyStatus;
@@ -145,6 +147,7 @@ namespace ESportsClub.Club
             this.completed = completed;
             this.close = close;
             this.archive = archive;
+            mapNumber = archive?.GameNumber ?? (fixture.BestOf > 1 ? league.GetFpsGames(fixture).Count + 1 : 1);
             this.clip = clip;
             input = IsReplay ? archive.Replay.Input :
                 clip?.Input ?? league.CreateFpsMatchInput(fixture, first, second, seed, mapId, firstOnDefense);
@@ -390,13 +393,13 @@ namespace ESportsClub.Club
             {
                 tacticButton.transform.Find("SettingDesc").gameObject.SetActive(false);
                 LegacyOpeningFpsPresentation.Label(tacticButton.transform, "Text").text = Localize("回合记录", "Round history");
-                backToSpending = UnityEngine.Object.Instantiate(tacticButton, hud, false);
-                backToSpending.name = "Back to spending";
-                ((RectTransform)backToSpending.transform).anchoredPosition += Vector2.left * 288;
-                LegacyOpeningFpsPresentation.Label(backToSpending.transform, "Text").rectTransform.sizeDelta =
+                backToHistory = UnityEngine.Object.Instantiate(tacticButton, hud, false);
+                backToHistory.name = "Back to history";
+                ((RectTransform)backToHistory.transform).anchoredPosition += Vector2.left * 288;
+                LegacyOpeningFpsPresentation.Label(backToHistory.transform, "Text").rectTransform.sizeDelta =
                     new Vector2(248, 52);
-                backToSpending.onClick.AddListener(() => BeginHistory(restoreSpending: true));
-                backToSpending.gameObject.SetActive(false);
+                backToHistory.onClick.AddListener(() => BeginHistory(restoreFeed: true));
+                backToHistory.gameObject.SetActive(false);
                 tacticButton.onClick.AddListener(OpenHistory);
                 previousRound = controller.Find("Btn_LastRound").GetComponent<Button>();
                 nextRound = controller.Find("Btn_NextRound").GetComponent<Button>();
@@ -894,7 +897,7 @@ namespace ESportsClub.Club
             SetPaused(true);
             previousRound.interactable = nextRound.interactable = play.interactable =
                 speed.interactable = tacticButton.interactable = false;
-            backToSpending.gameObject.SetActive(false);
+            backToHistory.gameObject.SetActive(false);
             roundMessage.transform.parent.gameObject.SetActive(true);
             roundMessage.text = Localize("录像与当前模拟版本不一致", "Replay and simulation versions do not match.");
             Debug.LogWarning(exception.Message);
@@ -914,14 +917,14 @@ namespace ESportsClub.Club
             OpenHistory();
         }
 
-        private void OpenHistory() => BeginHistory(restoreSpending: false);
+        private void OpenHistory() => BeginHistory(restoreFeed: false);
 
-        private void BeginHistory(bool restoreSpending)
+        private void BeginHistory(bool restoreFeed)
         {
             if (historyPanel != null || seekRound != 0 || replayFailed)
                 return;
-            if (restoreSpending)
-                requestedHistory = spendingReturn.Origin;
+            if (restoreFeed)
+                requestedHistory = historyReturn.Origin;
             resumeAfterHistory = IsReplay && !paused;
             if (IsReplay)
                 SetPaused(true);
@@ -953,16 +956,30 @@ namespace ESportsClub.Club
                 return;
             }
             // The shortcut is only offered after the full map index has been built.
-            ShowIndexedHistory(restoreSpending);
+            ShowIndexedHistory(restoreFeed);
         }
 
-        private void ShowIndexedHistory(bool restoreSpending = false)
+        private void ShowIndexedHistory(bool restoreFeed = false)
         {
-            int round = restoreSpending ? spendingReturn.Round : CaptureFrame().Round;
+            int round = restoreFeed ? historyReturn.Round : CaptureFrame().Round;
             ShowHistoryPage((round - 1) / HistoryPageSize);
             var page = historyPanel.transform.Find("Rounds/Page");
-            if (restoreSpending)
-                ShowSpending(page, (round - 1) / EventsPerPage, spendingReturn.Side, spendingReturn.Slot, round);
+            if (restoreFeed)
+            {
+                var source = historyReturn;
+                if (source.Page == LegacyFpsHistoryPage.Purchases)
+                    ShowSpending(page, (round - 1) / EventsPerPage, source.Side, source.Slot, round);
+                else if (source.Page == LegacyFpsHistoryPage.Fights)
+                {
+                    // The viewer can follow either name without losing the original player's list.
+                    if (source.Side >= 0)
+                        PinHistoryPlayer(source.Side, source.Slot);
+                    lastWatchedKill = source.Fight;
+                    ShowKills(page, source.Side < 0 ? history[round - 1].Result : null);
+                }
+                else
+                    ShowRoundPicker(page, round);
+            }
             else if (pinnedSide >= 0)
             {
                 if (requestedHistory == LegacyFpsHistoryPage.Purchases)
@@ -1026,17 +1043,7 @@ namespace ESportsClub.Club
             historyStatus = null;
             root.GetComponent<CanvasGroup>().interactable = true;
             if (target > 0)
-            {
                 SeekReplay(target, rewind: target <= CaptureFrame().Round, roundTick: roundTick);
-                // Round one starts before its recorded opening order is applied.
-                if (target == 1 && roundTick == 0 && Step())
-                {
-                    var first = CaptureFrame();
-                    Record(first);
-                    RefreshLogger();
-                    Render(first);
-                }
-            }
             else if (resumeAfterHistory)
                 SetPaused(false);
         }
@@ -1175,13 +1182,31 @@ namespace ESportsClub.Club
             seekLanding = landing;
         }
 
-        private void OpenSpending(Transform page)
+        // Store data only. The history canvas is destroyed when the replay seeks.
+        private void RememberFeed(LegacyFpsHistoryPage page, int round, int side = -1, int slot = -1,
+            LegacyFpsMatchEvent fight = null)
         {
-            int index = (CaptureFrame().Round - 1) / EventsPerPage;
+            historyReturn = (requestedHistory, page, round, side, slot, fight);
+            var (name, text) = page switch
+            {
+                LegacyFpsHistoryPage.Purchases => ("Back to spending", Localize("返回花费", "Back to spending")),
+                LegacyFpsHistoryPage.Fights => ("Back to fights", Localize("返回交火", "Back to fights")),
+                _ => ("Back to rounds", Localize("返回选局", "Back to rounds"))
+            };
+            backToHistory.name = name;
+            LegacyOpeningFpsPresentation.FitCaption(LegacyOpeningFpsPresentation.Label(backToHistory.transform, "Text"),
+                Localize($"{text} · 第 {round} 回合", $"{text} · R{round}"), 21);
+            backToHistory.gameObject.SetActive(true);
+        }
+
+        private void OpenSpending(Transform page, int anchor)
+        {
+            int index = (anchor - 1) / EventsPerPage;
             if (pinnedSide >= 0)
                 ShowSpending(page, index, pinnedSide, pinnedSlot);
             else
-                ShowHistoryRoster(page, (side, slot) => ShowSpending(page, index, side, slot));
+                ShowHistoryRoster(page, LegacyFpsHistoryPage.Purchases, anchor, -1, -1,
+                    (side, slot) => ShowSpending(page, index, side, slot));
         }
 
         private void ShowSpending(Transform page, int index, int side, int slot, int watched = 0)
@@ -1193,11 +1218,12 @@ namespace ESportsClub.Club
             var table = OpenEventFeed(page, "Spending", title, history.Count, index,
                 next => ShowSpending(page, next, side, slot, watched));
             HistoryButton(table, "Choose player", Localize("切换选手", "Switch player"), -320, 402,
-                () => ShowHistoryRoster(table, (team, number) =>
-                {
-                    leaveFeed();
-                    ShowSpending(page, index, team, number, watched);
-                }, side, slot));
+                () => ShowHistoryRoster(table, LegacyFpsHistoryPage.Purchases,
+                    Math.Min((index + 1) * EventsPerPage, history.Count), side, slot, (team, number) =>
+                    {
+                        leaveFeed();
+                        ShowSpending(page, index, team, number, watched);
+                    }));
             HistoryText(table, "Team slot", $"#{slot + 1} · {teamNames[side]}", 80, 402, 198, 50, 21)
                 .color = new Color32(255, 210, 104, 255);
             HistoryText(table, "Round side", Localize("回合 / 阵营", "Round / Side"), -607, 285, 158);
@@ -1205,10 +1231,15 @@ namespace ESportsClub.Club
             HistoryText(table, "Total", Localize("累计花费", "Total spent"), -279, 285, 166);
             HistoryText(table, "After buy", Localize("采购后余额", "After buying"), -106, 285, 168);
             HistoryText(table, "Balance", Localize("局末余额", "End cash"), 74, 285, 170);
-            HistoryText(table, "Orders", Localize("采购方案 / 明细", "Buy plan / orders"), 297, 285, 246);
-            HistoryText(table, "Hint", Localize("花费按付款人统计。点击采购方案查开局装备与代购。横线表示无明细。",
-                "Spending counts the buyer's payments. Select a buy plan to see gear and gifts. A dash means no receipt."),
-                0, -395, 890, 58, 22);
+            bool hasReceipts = history.Any(item => item.End.RoundReceipt(side) != null);
+            HistoryText(table, "Orders", hasReceipts ? Localize("采购方案 / 明细", "Buy plan / orders") :
+                Localize("无采购明细", "No receipts"), 297, 285, 246);
+            string hint = hasReceipts
+                ? Localize("花费按付款人统计。点击采购方案查开局装备与代购。横线表示无明细。",
+                    "Spending counts the buyer's payments. Select a buy plan to see gear and gifts. A dash means no receipt.")
+                : Localize("这支队伍没有逐项采购记录。可回看开局查看装备，横线表示无数据。",
+                    "No itemized purchases for this team. Watch a round start to see equipment. A dash means unavailable.");
+            HistoryText(table, "Hint", hint, 0, -395, 890, 58, 22);
 
             // The ledger selection is local. A live clip may follow the recipient of a
             // gift without moving the match pin or changing any pending orders.
@@ -1229,15 +1260,8 @@ namespace ESportsClub.Club
                     watchRound(round, 0, team, follow);
                     return;
                 }
-                spendingReturn = (side, slot, round, requestedHistory);
-                LegacyOpeningFpsPresentation.FitCaption(LegacyOpeningFpsPresentation.Label(backToSpending.transform, "Text"),
-                    Localize($"返回花费 · 第 {round} 回合", $"Back to spending · R{round}"), 21);
-                backToSpending.gameObject.SetActive(true);
-                mapAnchor = -1;
-                lastWatchedKill = null;
-                pinnedSide = team;
-                pinnedSlot = follow;
-                FocusPlayer(team, follow);
+                RememberFeed(LegacyFpsHistoryPage.Purchases, round, side, slot);
+                PinHistoryPlayer(team, follow);
                 CloseHistory(round);
             }
 
@@ -1668,7 +1692,7 @@ namespace ESportsClub.Club
         }
 
         // Only an explicit pin changes the live selection. Back from a clip keeps the source feed intact.
-        private void PinAndShowFights(int side, int slot)
+        private void PinHistoryPlayer(int side, int slot)
         {
             if (pinnedSide != side || pinnedSlot != slot)
                 lastWatchedKill = null;
@@ -1676,24 +1700,34 @@ namespace ESportsClub.Club
             pinnedSide = side;
             pinnedSlot = slot;
             FocusPlayer(side, slot);
+            if (historyPanel != null)
+                RefreshFightButton(historyPanel.transform.Find("Rounds/Page"));
+        }
+
+        private void PinAndShowFights(int side, int slot, int anchor = 1)
+        {
+            PinHistoryPlayer(side, slot);
             if (historyPanel == null)
                 OpenHistory();
             leaveFeed?.Invoke();
-            var page = historyPanel.transform.Find("Rounds/Page");
-            RefreshFightButton(page);
-            ShowKills(page, null);
+            ShowKills(historyPanel.transform.Find("Rounds/Page"), null, anchor: anchor);
         }
 
-        private void ShowHistoryRoster(Transform source, Action<int, int> spending = null, int selectedSide = -1, int selectedSlot = -1)
+        private void ChooseFighter(Transform source, int anchor) =>
+            ShowHistoryRoster(source, LegacyFpsHistoryPage.Fights, anchor, pinnedSide, pinnedSlot,
+                (side, slot) => PinAndShowFights(side, slot, anchor));
+
+        private void ShowHistoryRoster(Transform source, LegacyFpsHistoryPage purpose, int anchor,
+            int selectedSide, int selectedSlot, Action<int, int> choose)
         {
             source.gameObject.SetActive(false);
-            bool inspectOrders = spending != null;
-            if (!inspectOrders)
+            string rosterName = purpose switch
             {
-                selectedSide = pinnedSide;
-                selectedSlot = pinnedSlot;
-            }
-            var picker = Overlay(inspectOrders ? "Spending roster" : "Fight roster", source.parent);
+                LegacyFpsHistoryPage.Purchases => "Spending roster",
+                LegacyFpsHistoryPage.Rounds => "Round roster",
+                _ => "Fight roster"
+            };
+            var picker = Overlay(rosterName, source.parent);
             picker.color = Color.clear;
             picker.raycastTarget = false;
             var panel = picker.transform;
@@ -1705,12 +1739,20 @@ namespace ESportsClub.Club
                 source.gameObject.SetActive(true);
             }
             HistoryButton(panel, "Cancel", Localize("取消", "Cancel"), -580, 402, Back);
-            var frame = inspectOrders ? history[history.Count - 1].End : CaptureFrame();
-            string prompt = inspectOrders
-                ? Localize($"第 {frame.Round} 回合结算 · 选择选手查看本图逐回合花费和开局装备",
-                    $"After round {frame.Round} · Select a player to review spending and starting gear by round")
-                : Localize($"第 {frame.Round} 回合结束 · 点选手固定到实况，查看本图击杀和阵亡记录",
-                    $"After round {frame.Round} · Pin a player in the live match to see their kills and deaths on this map");
+            // Use the map's settled lineup and factions at the requested round, even
+            // if the visible replay is still paused before the side switch.
+            var frame = history[anchor - 1].End;
+            string prompt = purpose switch
+            {
+                LegacyFpsHistoryPage.Purchases => Localize($"第 {frame.Round} 回合结算 · 选择选手查看本图逐回合花费和开局装备",
+                    $"After round {frame.Round} · Select a player to review spending and starting gear by round"),
+                LegacyFpsHistoryPage.Rounds => Localize($"第 {frame.Round} 回合结算 · 选择回看时跟随的选手",
+                    $"After round {frame.Round} · Choose a player to follow at round start"),
+                _ when IsReplay => Localize($"第 {frame.Round} 回合结算 · 选择录像中跟随的选手，查看本图击杀和阵亡记录",
+                    $"After round {frame.Round} · Follow a player in the replay and review their kills and deaths"),
+                _ => Localize($"第 {frame.Round} 回合结束 · 点选手固定到实况，查看本图击杀和阵亡记录",
+                    $"After round {frame.Round} · Pin a player in the live match to see their kills and deaths on this map")
+            };
             HistoryText(panel, "Round", prompt, 0, 308, 1320, 54, 26);
 
             // Use the original two team buttons and the same player cards as the live HUD.
@@ -1768,10 +1810,7 @@ namespace ESportsClub.Club
                         IsReplay ? portrait.Figure : identity.Figure, IsReplay ? portrait.CustomFigure : identity.CustomFigure, () =>
                         {
                             Back();
-                            if (inspectOrders)
-                                spending(team, slot);
-                            else
-                                PinAndShowFights(team, slot);
+                            choose(team, slot);
                         });
                     row.Show(player, defense);
                     row.Select(team == selectedSide && slot == selectedSlot);
@@ -1784,7 +1823,7 @@ namespace ESportsClub.Club
             ShowTeam(Math.Max(0, selectedSide));
         }
 
-        private void ShowKills(Transform page, LegacyFpsRoundResult round, int index = -1)
+        private void ShowKills(Transform page, LegacyFpsRoundResult round, int index = -1, int anchor = 1)
         {
             bool personal = round == null;
             int focusTeam = pinnedSide, focusSlot = pinnedSlot;
@@ -1812,11 +1851,20 @@ namespace ESportsClub.Club
             else
                 title = Localize($"第 {round.Round} 回合 · 击杀详情", $"Round {round.Round} · Kill feed");
             if (index < 0)
-                index = personal ? Math.Max(0, entries.FindIndex(e => ReferenceEquals(e.Kill, lastWatchedKill))) / EventsPerPage : 0;
-            var table = OpenEventFeed(page, "Kill Feed", title, entries.Count, index, next => ShowKills(page, round, next));
-            if (personal && !IsReplay)
+            {
+                int watched = entries.FindIndex(e => ReferenceEquals(e.Kill, lastWatchedKill));
+                if (watched < 0 && personal && IsReplay)
+                {
+                    watched = entries.FindIndex(e => e.Round.Round >= anchor);
+                    if (watched < 0)
+                        watched = entries.Count - 1;
+                }
+                index = Math.Max(0, watched) / EventsPerPage;
+            }
+            var table = OpenEventFeed(page, "Kill Feed", title, entries.Count, index, next => ShowKills(page, round, next, anchor));
+            if (personal)
                 HistoryButton(table, "Choose player", Localize("切换选手", "Switch player"), -320, 402,
-                    () => ShowHistoryRoster(table));
+                    () => ChooseFighter(table, IsReplay && entries.Count > 0 ? entries[index * EventsPerPage].Round.Round : anchor));
             HistoryText(table, "Time", personal ? Localize("回合 / 已用时间", "Round / Elapsed") :
                 Localize("已用时间", "Elapsed"), -614, 285, 150);
             HistoryText(table, "Killer", Localize("击杀者", "Killer"), -382, 285, 300);
@@ -1842,6 +1890,9 @@ namespace ESportsClub.Club
                 HistoryText(line.transform, "Time", personal ? $"{number} / {EventClock(tick)}" : EventClock(tick), -614, 0, 150);
                 void Watch(int side, int slot)
                 {
+                    if (IsReplay)
+                        RememberFeed(LegacyFpsHistoryPage.Fights, number, personal ? focusTeam : -1,
+                            personal ? focusSlot : -1, kill);
                     lastWatchedKill = kill;
                     RefreshSelection();
                     WatchEvent(number, tick, side, slot);
@@ -1883,6 +1934,115 @@ namespace ESportsClub.Club
             HistoryText(table, "Hint", hint, 0, -395, entries.Count > EventsPerPage ? 900 : 1360, 58, 22);
         }
 
+        // Use the round-end scoreboard's two winner rows. Split at each real side
+        // switch and keep absolute numbers across regulation and repeated overtimes.
+        private void ShowRoundPicker(Transform page, int anchor)
+        {
+            int side = pinnedSide, slot = pinnedSlot;
+            int watched = anchor;
+            string mapName = LegacyOpeningFpsResearch.MapName(input.MapId);
+            string StageName(int stage) => stage == 0 ? Localize("常规时间", "Regulation") :
+                Localize($"加时 {stage}", $"Overtime {stage}");
+
+            void Stage(int stage)
+            {
+                int first = history.FindIndex(item => item.Result.Overtime == stage) + 1;
+                int last = history.FindLastIndex(item => item.Result.Overtime == stage) + 1;
+                string title = Localize($"第 {mapNumber} 图 · {mapName}", $"Map {mapNumber} · {mapName}");
+                var table = OpenEventFeed(page, "Round picker", $"{title} · {StageName(stage)}", 0, 0, null);
+                var following = HistoryText(table, "Following", "", 0, 285, 1280, 48, 24);
+                Button clear = null;
+                clear = HistoryButton(table, "Clear", Localize("取消跟随", "Stop following"), 302, 402,
+                    () => Follow(-1, -1));
+                void Follow(int team, int player)
+                {
+                    side = team;
+                    slot = player;
+                    clear.interactable = side >= 0;
+                    if (side < 0)
+                        following.text = Localize("全场视角", "Full map");
+                    else
+                    {
+                        string name = (side == 0 ? input.First : input.Second)[slot].Nickname;
+                        following.text = Localize("跟随", "Following") + $" · {teamNames[side]} · #{slot + 1} {name}";
+                    }
+                }
+                Follow(side, slot);
+                HistoryButton(table, "Choose player", Localize("选择选手", "Choose player"), -320, 402,
+                    () => ShowHistoryRoster(table, LegacyFpsHistoryPage.Rounds, Mathf.Clamp(watched, first, last),
+                        side, slot, Follow));
+
+                void Watch(int number)
+                {
+                    if (IsReplay)
+                    {
+                        RememberFeed(LegacyFpsHistoryPage.Rounds, number);
+                        PinHistoryPlayer(side, slot);
+                        CloseHistory(number);
+                        return;
+                    }
+                    // A local clip never changes the pin in the ongoing match.
+                    if (watched >= first && watched <= last)
+                        table.Find($"Round {watched}").GetComponent<Image>().color = new Color32(59, 103, 158, 255);
+                    watched = number;
+                    table.Find($"Round {number}").GetComponent<Image>().color = new Color32(43, 134, 124, 255);
+                    watchRound(number, 0, side, slot);
+                }
+
+                int half = (stage == 0 ? LegacyFpsMatchSimulation.RegulationRounds : LegacyFpsMatchSimulation.OvertimeRounds) / 2;
+                for (int part = 0; part < 2; part++)
+                {
+                    int start = first + part * half;
+                    float y = 92 - part * 282;
+                    string heading = part == 0 ? Localize("上半场", "First half") : Localize("下半场", "Second half");
+                    if (start > last)
+                    {
+                        HistoryText(table, "Pending", Localize("下半场暂无已结束回合", "No completed rounds in the second half"),
+                            0, y, 1000, 48);
+                        break;
+                    }
+                    int end = Math.Min(last, start + half - 1);
+                    HistoryText(table, $"Half {part + 1}", $"{heading} · {start}–{end}", 0, y + 116, 1100, 42, 25);
+                    for (int team = 0; team < 2; team++)
+                    {
+                        bool defense = (team == 0) == history[start - 1].Result.FirstOnDefense;
+                        var label = HistoryText(table, $"Half {part + 1} team {team + 1}",
+                            (defense ? "CT · " : "T · ") + teamNames[team], -520, y + (team == 0 ? 52 : -52), 310, 48, 22);
+                        label.color = defense ? new Color32(90, 197, 255, 255) : new Color32(255, 137, 114, 255);
+                    }
+                    for (int i = start; i <= end; i++)
+                    {
+                        var round = history[i - 1].Result;
+                        float step = 1020f / half;
+                        var button = HistoryButton(table, $"Round {i}", $"{i}\n{round.FirstScore}–{round.SecondScore}",
+                            -342 + (i - start + .5f) * step, y, () => Watch(round.Round), step - 5, 162);
+                        if (i == watched)
+                            button.image.color = new Color32(43, 134, 124, 255);
+                        var caption = LegacyOpeningFpsPresentation.Label(button.transform, "Text");
+                        caption.rectTransform.sizeDelta = new Vector2(step - 8, 54);
+                        caption.resizeTextMaxSize = caption.fontSize = 19;
+                        var icon = Token("Winner", button.transform, new Vector2(42, 42));
+                        icon.sprite = FpsSprite(LegacyOpeningFpsRoundReviewView.WinSprite(round));
+                        icon.rectTransform.anchoredPosition = new Vector2(0, round.WinnerSide == 0 ? 52 : -52);
+                    }
+                }
+                void Move(int target)
+                {
+                    leaveFeed();
+                    Stage(target);
+                }
+                if (stage > 0)
+                    HistoryButton(table, "Previous stage", Localize("返回", "Back to ") + StageName(stage - 1),
+                        -580, -395, () => Move(stage - 1));
+                if (last < history.Count)
+                    HistoryButton(table, "Next stage", Localize("查看", "View ") + StageName(stage + 1),
+                        580, -395, () => Move(stage + 1));
+                HistoryText(table, "Hint", Localize("图标标出胜方。点击回合号或比分，暂停在该回合开局。",
+                    "Icons mark the winner. Select a round or score to pause at its start."), 0, -395, 900, 54, 22);
+            }
+            Stage(history[anchor - 1].Result.Overtime);
+        }
+
         private const int HistoryPageSize = 8;
 
         private void ShowHistoryPage(int page, bool plans = false)
@@ -1901,30 +2061,22 @@ namespace ESportsClub.Club
             var table = body.transform;
             int pages = (history.Count + HistoryPageSize - 1) / HistoryPageSize;
             var commands = IsReplay ? archive.Replay.Commands : simulation.TacticCommands;
-            if (IsReplay)
-            {
-                HistoryButton(table, "Player fights", pinnedSide < 0 ? Localize("请先在录像中固定选手", "Pin a player in the replay first") :
-                    Localize("固定选手的交火", "Pinned player's fights"), -550, 402,
-                    () => ShowKills(table, null), 284).interactable = pinnedSide >= 0;
-                HistoryButton(table, "Player spending", Localize("个人花费", "Player spending"), -293, 402,
-                    () => OpenSpending(table), 198);
-            }
-            else
-            {
-                HistoryButton(table, "Choose player", Localize("选择选手", "Choose player"), -622, 402,
-                    () => ShowHistoryRoster(table), 146);
-                HistoryButton(table, "Player fights", "", -436, 402, () => ShowKills(table, null), 202);
-                HistoryButton(table, "Player spending", Localize("个人花费", "Spending"), -255, 402,
-                    () => OpenSpending(table), 140);
-                RefreshFightButton(table);
-            }
+            // Older replays can contain explicit orders even before automatic plans were tracked.
+            bool automaticPlans = input.Rules >= LegacyFpsRulesVersion.V12;
+            int current = CaptureFrame().Round;
+            int anchor = (current - 1) / HistoryPageSize == page ? current : page * HistoryPageSize + 1;
+            HistoryButton(table, "Choose player", Localize("选择选手", "Choose player"), -622, 402,
+                () => ChooseFighter(table, anchor), 146);
+            HistoryButton(table, "Player fights", "", -436, 402, () => ShowKills(table, null, anchor: anchor), 202);
+            HistoryButton(table, "Player spending", Localize("个人花费", "Spending"), -255, 402,
+                () => OpenSpending(table, anchor), 140);
+            RefreshFightButton(table);
             HistoryText(table, "Round", Localize("回合", "Round"), -622, 337, 144);
             HistoryText(table, "Score", Localize("比分", "Score"), -483, 337, 120);
             HistoryText(table, "Winner", Localize("胜方 / 原因", "Winner / reason"), -284, 337, 254);
             HistoryText(table, "First", teamNames[0], -9, 337, 282);
             HistoryText(table, "Second", teamNames[1], 287, 337, 282);
             HistoryText(table, "MVP", "MVP", 563, 337, 250);
-            int current = CaptureFrame().Round;
             int firstEvent = bombEvents.FindIndex(item => item.Round >= current);
             int focus = watchedBombIndex >= 0 && bombEvents[watchedBombIndex].Round == current
                 ? watchedBombIndex : firstEvent >= 0 ? firstEvent : bombEvents.Count - 1;
@@ -1978,6 +2130,12 @@ namespace ESportsClub.Club
                         // A frozen round can be edited several times at the same tick. Only the last
                         // order for this team applies. The route name comes from the played frame.
                         var command = commands.LastOrDefault(item => item.Side == side && item.Round == number);
+                        if (!automaticPlans && command == null)
+                        {
+                            HistoryText(row.transform, key, string.IsNullOrEmpty(tactic) ? "—" : tactic, x, 17, 282, 32, 20);
+                            HistoryText(row.transform, key + " buy", Localize("采购未记录", "Buy not recorded"), x, -17, 282, 32, 20);
+                            return;
+                        }
                         var mode = command?.BuyMode ?? LegacyFpsBuyMode.Auto;
                         string route = LegacyOpeningFpsRoundTacticsView.TacticLabel(tactic, command?.TacticId == null);
                         HistoryText(row.transform, key, route, x, 17, 282, 32, 20);
@@ -2024,15 +2182,23 @@ namespace ESportsClub.Club
                 () => ShowHistoryPage(page - 1, plans)).interactable = page > 0;
             HistoryButton(table, "Next", Localize("下一页", "Next"), 580, -393,
                 () => ShowHistoryPage(page + 1, plans)).interactable = page + 1 < pages;
-            bool showPlans = input.Rules >= LegacyFpsRulesVersion.V12;
-            if (showPlans)
-                HistoryButton(table, "Toggle plans", plans ? Localize("查看装备", "Show gear") :
-                    Localize("战术与采购", "Round plans"), -345, -365, () => ShowHistoryPage(page, !plans), 196, 42);
-            string legend = plans
-                ? canReuse ? Localize("预览采购预设，保留下局战术。不能套用自定义清单。", "Preview a buy preset and keep your tactic. Custom orders cannot be copied.")
-                    : Localize("战术选择与采购方式，按本回合最终安排显示", "Final tactic selection and buy plan for each round")
-                : Localize("队名下方为战术、阵营与开局人均装备价值", "Teams show tactic, side and average starting gear value");
-            HistoryText(table, "Legend", legend, showPlans ? 108 : 0, -365, showPlans ? 684 : 920, 36, 22);
+            bool showPlans = automaticPlans || commands.Count > 0;
+            string planLabel = !showPlans ? Localize("无采购方案", "No buy plans") :
+                plans ? Localize("查看装备", "Show gear") : Localize("战术与采购", "Round plans");
+            HistoryButton(table, "Toggle plans", planLabel, -345, -365,
+                () => ShowHistoryPage(page, !plans), 196, 42).interactable = showPlans;
+            HistoryButton(table, "Pick round", Localize("按半场选局", "Pick a round"), -137, -365,
+                () => ShowRoundPicker(table, anchor), 194, 42);
+            string legend;
+            if (!plans)
+                legend = Localize("队名下方为战术、阵营与开局人均装备价值", "Teams show tactic, side and average starting gear value");
+            else if (!automaticPlans)
+                legend = Localize("旧录像仅显示已记录的采购指令", "Only saved buy orders are shown for this replay");
+            else if (canReuse)
+                legend = Localize("预览采购预设，保留下局战术。不能套用自定义清单。", "Preview a preset and keep your tactic. Custom orders cannot be copied.");
+            else
+                legend = Localize("战术选择与采购方式，按本回合最终安排显示", "Final tactic selection and buy plan for each round");
+            HistoryText(table, "Legend", legend, 209, -365, 468, 46, 20);
             string hint = IsReplay ? Localize("点击一行，暂停在该回合开局", "Select a row to pause at round start") :
                 Localize("比赛结束，返回查看终局", "Match over. Return to the final round.");
             if (canReuse)
@@ -2108,12 +2274,21 @@ namespace ESportsClub.Club
             SetPaused(!resume);
             if (roundTick == 0 && CaptureFrame().Round >= target)
             {
+                // Rewinding constructs round one before its opening orders. Both Previous
+                // and a history jump should pause with the same bought equipment as later rounds.
+                if (!resume && target == 1 && playback.ElapsedTicks == 0)
+                {
+                    if (!Step())
+                        return;
+                    Record(CaptureFrame());
+                    RefreshLogger();
+                }
                 Render(CaptureFrame());
                 return;
             }
             seekRound = target;
             seekRoundTick = roundTick;
-            backToSpending.interactable = false;
+            backToHistory.interactable = false;
             nextRound.interactable = previousRound.interactable = play.interactable = tacticButton.interactable = false;
         }
 
@@ -2139,7 +2314,7 @@ namespace ESportsClub.Club
                     ShowLanding(seekLanding);
                 seekLanding = null;
                 seekRound = seekRoundTick = 0;
-                backToSpending.interactable = true;
+                backToHistory.interactable = true;
                 play.interactable = previousRound.interactable = tacticButton.interactable = true;
                 nextRound.interactable = !frame.WinnerSide.HasValue;
             }
