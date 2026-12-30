@@ -173,10 +173,8 @@ namespace ESportsClub.Club
             ContractText(contract, "salaryUnitl", report.FullKnowledge || reviewing
                 ? FormatMoney(terms.MonthlySalary) + Localize(" / 月\n到期 ", " / month\nExpires ") + expiry
                 : Localize("合同未知", "Unknown contract"));
-            string condition = report.CanViewEndurance ? Localize($"体力　{draft.Endurance}", $"Stamina    {draft.Endurance}")
-                : Localize("了解度达 30% 可查看体力", "Stamina visible at 30% knowledge");
-            MarketProfile.BindScoutingSide(parent, font, league, body, scroll, draft, player.Id, report, player,
-                condition, investigate);
+            MarketProfile.BindScoutingSide(parent, font, league, date, body, scroll, draft, player.Id, report, player,
+                null, investigate);
             return side;
         }
         private void ShowMarketSide(Listing quote, RectTransform parent, bool reviewing)

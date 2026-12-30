@@ -97,9 +97,9 @@ namespace ESportsClub.Club
             ContractText(other, "freeAgent", Localize("自由选手", "Free agent"));
             ContractText(other, "freeAgent/value", Localize("身价 ", "Value ") + value).fontStyle = FontStyle.Normal;
             string until = FormatDate(candidate.Expires.AddDays(-1));
-            BindScoutingSide(panel, font, league, body, scroll, draft,
+            BindScoutingSide(panel, font, league, date, body, scroll, draft,
                 league.RecruitedMemberId(candidate.Sequence), report, null,
-                Localize($"体力　{draft.Endurance}\n可签约至 {until}", $"Stamina    {draft.Endurance}\nAvailable through {until}"), investigate);
+                Localize($"可签约至 {until}", $"Available through {until}"), investigate);
             return side;
         }
 
@@ -138,10 +138,89 @@ namespace ESportsClub.Club
             contractSheet.BindProfile(side);
         }
 
+        private static void BindScoutedStatus(RectTransform body, LegacyStarterRoster.Starter draft,
+            LegacyOpeningScouting.Report report, LegacyOpeningPlayerStatus palette, Font font, string availability)
+        {
+            // UITeamMemberStatus exposes stamina at 30%. Keep the original neutral icons for other clubs.
+            var section = body.Find("status");
+            ContractText(section, "Title", Localize("状态", "Status"));
+            var state = (RectTransform)section.Find("content");
+            var emotion = state.Find("emotion").GetComponent<Image>();
+            emotion.sprite = LegacyOpeningPlayerCardArt.EmotionIcon(
+                LegacyOpeningTeamRelations.EmotionState.Calm, false, false);
+            emotion.raycastTarget = false;
+            var morale = state.Find("status").GetComponent<Image>();
+            morale.sprite = palette.MoraleArrow;
+            LegacyOpeningPlayerStatus.ApplyMorale(morale, 0f);
+            morale.raycastTarget = false;
+            var stamina = state.Find("endurance");
+            stamina.gameObject.SetActive(report.CanViewEndurance);
+            var hidden = ContractText(state, "enduranceUnknown", Localize("体力未知", "Stamina unknown"));
+            hidden.gameObject.SetActive(!report.CanViewEndurance);
+            if (report.CanViewEndurance)
+            {
+                var first = (RectTransform)stamina.Find("endurance/1");
+                int capacity = draft.Growth.Endurance;
+                float width = Mathf.Min(16, 320f / Mathf.Max(1, capacity));
+                first.gameObject.SetActive(capacity > 0);
+                var color = palette.EnduranceColorFor(draft.Endurance);
+                for (int i = 0; i < capacity; ++i)
+                {
+                    var cell = i == 0 ? first : Object.Instantiate(first, first.parent, false);
+                    cell.anchoredPosition = first.anchoredPosition + Vector2.right * (width * i);
+                    cell.sizeDelta = new Vector2(width - 2, cell.sizeDelta.y);
+                    var fill = cell.GetChild(0).GetComponent<Image>();
+                    fill.enabled = i < draft.Endurance;
+                    fill.color = color;
+                }
+            }
+
+            if (string.IsNullOrEmpty(availability))
+                return;
+            var label = LegacyOpeningScheduleView.Label("Contract Condition", state, font, availability, 18,
+                new Vector2(.03f, 0), new Vector2(.97f, 0), TextAnchor.MiddleCenter);
+            label.rectTransform.anchoredPosition = new Vector2(0, -9);
+            label.rectTransform.sizeDelta = new Vector2(0, 26);
+            section.GetComponentInChildren<LegacyRosterFoldout>(true).ResizeExpanded(228);
+        }
+
+        private static void BindScoutedTraits(RectTransform body, LegacyStarterRoster.Starter draft,
+            LegacyOpeningScouting.Report report, LegacyOpeningPlayerOverview labels)
+        {
+            var section = body.Find("characteristic");
+            ContractText(section, "Title", Localize("特性", "Traits"));
+            var content = (RectTransform)section.Find("content");
+            var entries = (RectTransform)content.Find("item");
+            var unknown = content.Find("unknown");
+            var ids = draft.Growth.Traits;
+            bool show = report.CanViewTraits && ids.Count > 0;
+            entries.gameObject.SetActive(show);
+            unknown.gameObject.SetActive(!show);
+            ContractText(unknown, "item/desc", report.CanViewTraits
+                ? Localize("无特性", "No traits") : Localize("未知", "Unknown"));
+            float height = ((RectTransform)unknown).sizeDelta.y;
+            if (show)
+            {
+                var first = (RectTransform)entries.Find("item");
+                float step = first.sizeDelta.y + 5;
+                for (int i = 0; i < ids.Count; ++i)
+                {
+                    var row = i == 0 ? first : Object.Instantiate(first, entries, false);
+                    row.anchoredPosition = Vector2.down * (i * step);
+                    ContractText(row, "desc", labels.TraitName(ids[i]));
+                }
+                height = ids.Count * step - 5;
+                entries.anchoredPosition = Vector2.down * 10;
+                LegacyRosterFoldout.SetHeight(entries, height);
+            }
+            LegacyRosterFoldout.SetHeight(content, height + 20);
+            section.GetComponentInChildren<LegacyRosterFoldout>(true).ResizeExpanded(37 + height + 20);
+        }
+
         internal static void BindScoutingSide(RectTransform panel, Font font, LegacyOpeningLeague league,
-            RectTransform body, ScrollRect scroll, LegacyStarterRoster.Starter draft, int playerId,
-            LegacyOpeningScouting.Report report, LegacyOpeningLeague.LeagueMember rival, string condition,
-            System.Action openSearch)
+            System.DateTime date, RectTransform body, ScrollRect scroll, LegacyStarterRoster.Starter draft, int playerId,
+            LegacyOpeningScouting.Report report, LegacyOpeningLeague.LeagueMember rival, string availability,
+            System.Action openSearch, LegacyOpeningLeague.LeagueMember released = null)
         {
             var scout = body.Find("investigate/Investigate");
             ContractText(scout, "Text", Localize("了解程度", "Knowledge"));
@@ -187,13 +266,15 @@ namespace ESportsClub.Club
             }
             ContractText(rating, "upgrade/futureText/futureText (1)", Localize("未来潜力", "Potential"));
             ContractText(rating, "upgrade/futureText/NoEvaluation", future);
-            var statusPanel = body.Find("status");
-            ContractText(statusPanel, "Title", Localize("状态", "Status"));
-            var playerState = statusPanel.Find("content");
-            foreach (Transform child in playerState)
-                child.gameObject.SetActive(child.name == "bg");
-            LegacyOpeningScheduleView.Label("Contract Condition", playerState, font, condition, 18,
-                new Vector2(.04f, .15f), new Vector2(.96f, .95f), TextAnchor.MiddleLeft);
+            var roster = Resources.Load<GameObject>("UI/Club/team_init").transform.Find("Detail");
+            BindScoutedStatus(body, draft, report, roster.GetComponentInChildren<LegacyOpeningPlayerStatus>(true),
+                font, availability);
+            BindScoutedTraits(body, draft, report, roster.GetComponentInChildren<LegacyOpeningPlayerOverview>(true));
+            var subject = rival ?? released;
+            var claims = (RectTransform)body.Find("claim");
+            bool hasClaims = (subject?.TeamClaims ?? draft.Growth.TeamClaims).Count > 0;
+            if (hasClaims)
+                new LegacyOpeningPlayerRequirements(claims).Show(league.ContractMarket, draft, subject, date);
             var skills = body.Find("abilitiesandstates");
             ContractText(skills, "Title", Localize("能力", "Abilities"));
             var abilities = skills.Find("content");
@@ -205,10 +286,9 @@ namespace ESportsClub.Club
 
             var overviewButton = body.Find("buttonType/Overview").GetComponent<Button>();
             var skillsButton = body.Find("buttonType/Ability").GetComponent<Button>();
-            void Layout(bool ability)
+            void Arrange()
             {
-                overviewButton.interactable = ability;
-                skillsButton.interactable = !ability;
+                bool ability = overviewButton.interactable;
                 float y = 0;
                 void Section(string path, bool show = true)
                 {
@@ -224,17 +304,23 @@ namespace ESportsClub.Club
                 Section("contract", !ability);
                 Section("evaluation", !ability);
                 Section("status", !ability);
+                Section("characteristic", !ability);
+                Section("claim", !ability && hasClaims);
                 Section("abilitiesandstates", ability);
                 body.sizeDelta = new Vector2(0, y);
+            }
+
+            void Layout(bool ability)
+            {
+                overviewButton.interactable = ability;
+                skillsButton.interactable = !ability;
+                Arrange();
                 scroll.StopMovement();
                 body.anchoredPosition = Vector2.zero;
             }
 
-            foreach (var title in new[] { evaluation, statusPanel, skills })
-            {
-                var arrow = title.Find("Title/Button");
-                if (arrow != null) arrow.gameObject.SetActive(false);
-            }
+            foreach (var section in body.GetComponentsInChildren<LegacyRosterFoldout>(true))
+                section.HeightChanged += Arrange;
             overviewButton.name = "Contract Profile Overview";
             skillsButton.name = "Contract Profile Ability";
             overviewButton.onClick.AddListener(() => Layout(false));

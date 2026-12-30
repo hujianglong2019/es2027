@@ -39,7 +39,7 @@ namespace ESportsClub.Club
         private Text taskTitle, taskDescription;
         private Button finishPotential;
         private RectTransform teamClaims;
-        private readonly System.Collections.Generic.List<RectTransform> claimRows = new();
+        private LegacyOpeningPlayerRequirements requirements;
         private bool showTeamClaims;
         private Button contractListingButton, contractRenewalButton, contractTerminationButton;
         private Text contractListingLabel, contractRenewalLabel, contractListingTip, terminationLabel;
@@ -269,37 +269,10 @@ namespace ESportsClub.Club
                 teamClaims.name = "Player Team Claims";
                 teamClaims.SetSiblingIndex(scroll.content.Find("characteristic").GetSiblingIndex() + 1);
                 teamClaims.Find("Title/Button").name = "Toggle Player Team Claims";
-                claimRows.Add((RectTransform)teamClaims.Find("content/Item"));
+                requirements = new LegacyOpeningPlayerRequirements(teamClaims);
             }
 
-            teamClaims.Find("Title").GetComponent<Text>().text = Localize("战队要求", "Team requirements");
-            var content = (RectTransform)teamClaims.Find("content");
-            float height = ((RectTransform)content.Find("empty")).sizeDelta.y;
-            while (claimRows.Count < member.TeamClaims.Count)
-                claimRows.Add(Instantiate(claimRows[0], content, false));
-            for (int i = 0; i < claimRows.Count; i++)
-            {
-                var row = claimRows[i];
-                row.gameObject.SetActive(i < member.TeamClaims.Count);
-                if (!row.gameObject.activeSelf)
-                    continue;
-                int id = member.TeamClaims[i];
-                var label = row.Find("content").GetComponent<Text>();
-                label.text = league.ContractMarket.RenewalRequirement(member, id);
-                var rect = label.rectTransform;
-                rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.up;
-                rect.anchoredPosition = new Vector2(60f, -10f);
-                rect.sizeDelta = new Vector2(360f, 30f);
-                float lines = Mathf.Max(31f, Mathf.Ceil(label.preferredHeight));
-                LegacyRosterFoldout.SetHeight(rect, lines);
-                LegacyOpeningPublicityView.ApplySprite(rect.Find("icon").GetComponent<Image>(),
-                    league.ContractMarket.ClaimAchieved(member, id, day) ? "face_1" : "face_3");
-                row.anchoredPosition = new Vector2(0, -height);
-                LegacyRosterFoldout.SetHeight(row, lines + 20f);
-                height += row.sizeDelta.y;
-            }
-            LegacyRosterFoldout.SetHeight(content, height);
-            teamClaims.GetComponentInChildren<LegacyRosterFoldout>(true).ResizeExpanded(37f + height, reset: true);
+            requirements.Show(league.ContractMarket, member.Draft, member, day);
         }
 
         internal void RefreshEmotion(LegacyOpeningLeague league, DateTime date)

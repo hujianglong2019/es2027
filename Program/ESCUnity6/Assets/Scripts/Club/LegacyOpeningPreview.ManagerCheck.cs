@@ -554,6 +554,55 @@ namespace ESportsClub.Club
                 foreach (var step in WaitForScreen(snapshot(phase + stage))) yield return step;
             }
 
+            IEnumerable InspectOverview(string sample, LegacyOpeningScouting.Report? knowledge)
+            {
+                var scroll = button("Contract Profile Ability").GetComponentInParent<ScrollRect>();
+                var status = scroll.content.Find("status/content");
+                var face = status.Find("emotion").GetComponent<Image>();
+                var direction = status.Find("status").GetComponent<Image>();
+                var reference = Resources.Load<GameObject>("UI/Club/team_init").transform.Find("Detail")
+                    .GetComponentInChildren<LegacyOpeningPlayerStatus>(true);
+                require(direction.sprite == reference.MoraleArrow, "Do not tint the old green placeholder arrow.");
+                require(face.sprite != null && face.sprite == LegacyOpeningPlayerCardArt.EmotionIcon(
+                    LegacyOpeningTeamRelations.EmotionState.Calm, false, false) && direction.sprite != null &&
+                    direction.color == new Color(1f, 1f, 0f) && Mathf.Approximately(direction.rectTransform.localEulerAngles.z, 270f),
+                    "Other clubs need the original neutral face and morale arrow, even without a scouting report.");
+                var traits = scroll.content.Find("characteristic/content");
+                var claims = (RectTransform)scroll.content.Find("claim");
+                require(traits.gameObject.activeInHierarchy && claims.gameObject.activeInHierarchy,
+                    "Show characteristics and team requirements in the market profile.");
+                if (knowledge is { } report)
+                {
+                    require(status.Find("endurance").gameObject.activeInHierarchy == report.CanViewEndurance &&
+                        status.Find("enduranceUnknown").gameObject.activeInHierarchy != report.CanViewEndurance &&
+                        traits.Find("unknown").gameObject.activeInHierarchy != report.CanViewTraits,
+                        "Stamina and traits must follow the original 30% and 50% thresholds.");
+                    var below = new LegacyOpeningScouting.Report(.499f, .5f, 0, 0);
+                    var half = new LegacyOpeningScouting.Report(.65f, .35f, 0, 0);
+                    require(!below.CanViewTraits && !below.CanViewRelations && half.CanViewTraits && half.CanViewRelations,
+                        "Do not round knowledge up to 50%.");
+                }
+                scroll.StopMovement();
+                scroll.verticalNormalizedPosition = 0;
+                foreach (var step in Capture(sample + "Overview")) yield return step;
+                var claim = claims.Find("content/Item/content").GetComponent<Text>();
+                require(!string.IsNullOrEmpty(claim.text) && claim.cachedTextGenerator.characterCountVisible >= claim.text.Length &&
+                    claim.transform.Find("icon").GetComponent<Image>().sprite.name is "face_1" or "face_3",
+                    "Visible requirements need complete text and their own decision.");
+                float height = scroll.content.rect.height;
+                var toggle = claims.Find("Title/Button").GetComponent<Button>();
+                ClickStandalone(toggle);
+                for (int frame = 0; frame < 20 && claims.rect.height > 36; frame++) yield return null;
+                foreach (var step in Capture(sample + "Fold")) yield return step;
+                require(Mathf.Approximately(claims.rect.height, 36) && scroll.content.rect.height < height,
+                    "The market profile must shrink with the folded section.");
+                ClickStandalone(toggle);
+                for (int frame = 0; frame < 20 && scroll.content.rect.height < height - .01f; frame++) yield return null;
+                require(Mathf.Approximately(scroll.content.rect.height, height), "Restore the full market overview.");
+                scroll.verticalNormalizedPosition = 1;
+                yield return null;
+            }
+
             if (letter)
             {
                 foreach (var step in InspectScoutMail(press, button, Capture, require,
@@ -691,6 +740,14 @@ namespace ESportsClub.Club
                 require(ScoutButton().IsInteractable() && TargetRow().transform.Find("value").GetComponent<Text>().text == "" &&
                     home.GetComponentsInChildren<Button>().Count(b => b.name == "Investigate Free Agent") ==
                     pool.Count(c => !market.KnownFreeAgentValue(c, day).HasValue), "Only unknown values offer a scout.");
+                ClickStandalone(TargetRow());
+                foreach (var step in Capture("PartialSide")) yield return step;
+                var knowledge = league.Scouting.ProspectReport(target, day);
+                require(button("Open Free Player Relationships").IsInteractable() == knowledge.CanViewRelations,
+                    "Only show relationship previews at 50% knowledge.");
+                foreach (var step in InspectOverview("Partial", knowledge)) yield return step;
+                press("Close Free Player Side");
+                yield return null;
                 ClickStandalone(ScoutButton());
                 foreach (var step in Capture("Scout")) yield return step;
                 var feedback = home.GetComponentsInChildren<Text>().Single(item => item.name == "Search Feedback");
@@ -741,6 +798,8 @@ namespace ESportsClub.Club
             foreach (var step in Capture("PlayerSide")) yield return step;
             require(button("Open Side Contract") != null && button("Close Free Player Side") != null &&
                 button("Market Scout Search") != null, "Opening a profile must preserve the free agent list.");
+            foreach (var step in InspectOverview("Known", new LegacyOpeningScouting.Report(1, 1, 0, 0)))
+                yield return step;
             press("Open Free Player Relationships");
             foreach (var step in Capture("Relations")) yield return step;
             press("Close Candidate Relationships");
@@ -880,6 +939,7 @@ namespace ESportsClub.Club
             require(button("Next Contract Page") != null && PlayerName() == name &&
                 button("Open Listed Player Relationships") != null && button("Scout Listed Profile") != null,
                 "Inspecting a rival must preserve the sorted list and show the live scouting desk.");
+            foreach (var step in InspectOverview("Listed", null)) yield return step;
             press("Contract Profile Ability");
             foreach (var step in Capture("ListedAbility")) yield return step;
             press("Contract Profile Overview");

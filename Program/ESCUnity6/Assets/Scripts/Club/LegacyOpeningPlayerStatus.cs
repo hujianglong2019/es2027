@@ -30,13 +30,18 @@ namespace ESportsClub.Club
         private Image emotionIcon;
         private Button emotionButton;
         private Action openEmotion;
+        internal Color EnduranceColorFor(int endurance)
+        {
+            int index = Array.FindIndex(enduranceColors, entry => endurance <= entry.max);
+            return enduranceColors[index < 0 ? enduranceColors.Length - 1 : index].color;
+        }
+
         internal void Show(LegacyStarterRoster.Starter member, float moraleAdjustment = 0f)
         {
             if (fills.Count == 0)
                 fills.Add(segment.GetChild(0).GetComponent<Image>());
             int capacity = member.Growth.Endurance;
-            int colorIndex = Array.FindIndex(enduranceColors, entry => member.Endurance <= entry.max);
-            Color color = enduranceColors[colorIndex < 0 ? enduranceColors.Length - 1 : colorIndex].color;
+            Color color = EnduranceColorFor(member.Endurance);
             while (fills.Count < capacity)
             {
                 var cell = Instantiate(segment, segment.parent, false);
@@ -85,6 +90,8 @@ namespace ESportsClub.Club
 
         internal void ShowMorale(LegacyStarterRoster.Starter member, float adjustment = 0f) =>
             ApplyMorale(moraleIcon, GetMorale(member, adjustment));
+
+        internal Sprite MoraleArrow => moraleIcon.sprite;
 
         internal static void ApplyMorale(Image icon, float morale)
         {

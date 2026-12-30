@@ -154,6 +154,14 @@ namespace ESportsClub.Club
             _ => throw new InvalidOperationException($"Missing English trait {id}.")
         };
 
+        internal string TraitName(int id)
+        {
+            int label = Array.FindIndex(traitLabels, entry => entry.id == id);
+            if (label < 0)
+                throw new InvalidOperationException($"Missing original name for characteristic {id}.");
+            return Localize(traitLabels[label].label, EnglishTrait(id));
+        }
+
         private void ShowTraits(IReadOnlyList<int> ids)
         {
             if (traits.Count == 0)
@@ -169,10 +177,7 @@ namespace ESportsClub.Club
                 if (i >= ids.Count)
                     continue;
 
-                int label = Array.FindIndex(traitLabels, entry => entry.id == ids[i]);
-                if (label < 0)
-                    throw new InvalidOperationException($"Missing original name for characteristic {ids[i]}.");
-                traits[i].text = Localize(traitLabels[label].label, EnglishTrait(ids[i]));
+                traits[i].text = TraitName(ids[i]);
                 row.anchoredPosition = new Vector2(0, -height);
                 height += row.sizeDelta.y + traitGap;
             }

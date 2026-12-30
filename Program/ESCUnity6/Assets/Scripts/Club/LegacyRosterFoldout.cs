@@ -16,8 +16,16 @@ namespace ESportsClub.Club
             toggle.onClick.AddListener(() => SetExpanded(!expanded));
         }
 
-        private void Update() =>
-            SetHeight(panel, Mathf.MoveTowards(panel.sizeDelta.y, expanded ? expandedHeight : collapsedHeight, 50f));
+        internal event System.Action HeightChanged;
+
+        private void Update()
+        {
+            float target = expanded ? expandedHeight : collapsedHeight;
+            if (panel.sizeDelta.y == target)
+                return;
+            SetHeight(panel, Mathf.MoveTowards(panel.sizeDelta.y, target, 50f));
+            HeightChanged?.Invoke();
+        }
 
         internal void ResizeExpanded(float height, bool reset = false)
         {

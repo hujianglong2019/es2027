@@ -96,9 +96,9 @@ namespace ESportsClub.Club
             ContractText(contract, "freeAgent", Localize("自由选手", "Free agent"));
             string value = FormatMoney(league.ContractMarket.SquadPlayerValue(member));
             ContractText(contract, "freeAgent/value", Localize("身价 ", "Value ") + value).fontStyle = FontStyle.Normal;
-            LegacyOpeningFreeMarketView.BindScoutingSide(overlay, font, league, body, scroll, draft, member.Id,
+            LegacyOpeningFreeMarketView.BindScoutingSide(overlay, font, league, day, body, scroll, draft, member.Id,
                 new LegacyOpeningScouting.Report(1, 1, 0, 0), null,
-                Localize($"体力　{draft.Endurance}\n30 天内不可回签", $"Stamina    {draft.Endurance}\nCannot re-sign for 30 days"), null);
+                Localize("30 天内不可回签", "Cannot re-sign for 30 days"), null, member);
             LegacyOpeningCareerMenu.Bind(side, "Btn_Close", "Close Released Member", CloseMemberSide);
             FitMemberSide(side);
             BindMemberEditor(side, overlay, member, "Edit Released Member", id =>
