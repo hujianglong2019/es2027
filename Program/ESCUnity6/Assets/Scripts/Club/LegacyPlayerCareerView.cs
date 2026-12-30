@@ -92,7 +92,11 @@ namespace ESportsClub.Club
             {
                 var later = chapter.Find("Chapter" + index);
                 later.Find("Title").GetComponent<Text>().text = index == 2 ? "故事模式-第二章" : "故事模式-第三章";
-                later.Find("Desc").gameObject.SetActive(false);
+                var description = later.Find("Desc").GetComponent<Text>();
+                description.text = index == 2
+                    ? "从地区级赛事突围而出，获得全国赛的参赛资格！"
+                    : "成为全国赛的一匹黑马，一路闯进全国赛决赛！";
+                description.gameObject.SetActive(true);
                 later.Find("BtnSelect").gameObject.SetActive(false);
                 later.Find("BtnBuyAndInstall").gameObject.SetActive(false);
                 later.Find("Lock").gameObject.SetActive(true);

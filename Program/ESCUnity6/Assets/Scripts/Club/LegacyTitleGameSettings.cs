@@ -393,6 +393,8 @@ namespace ESportsClub.Club
                     "故事模式-第二章" => "Story Mode - Chapter 2",
                     "故事模式-第三章" => "Story Mode - Chapter 3",
                     "初创战队，一路征程获得城市赛冠军，获得参加地区级赛事参赛资格！" => "Form a team and win the city championship to qualify for the regional tournament.",
+                    "从地区级赛事突围而出，获得全国赛的参赛资格！" => "Advance through the regional tournament to qualify for nationals.",
+                    "成为全国赛的一匹黑马，一路闯进全国赛决赛！" => "Defy the odds and reach the national final.",
                     "新" => "New",
                     "免费" => "Free",
                     "继续选手生涯" => "Continue career",

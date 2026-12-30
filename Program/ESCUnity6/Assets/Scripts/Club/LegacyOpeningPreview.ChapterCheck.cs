@@ -43,6 +43,17 @@ namespace ESportsClub.Club
             press("Open Player Career");
             foreach (var step in Capture("Chapter")) yield return step;
             var chapter = button("Select Player Career Chapter 1");
+            for (int i = 2; i <= 3; i++)
+            {
+                var later = chapter.transform.parent.parent.Find("Chapter" + i);
+                var description = later.Find("Desc").GetComponent<Text>();
+                require(later.Find("Lock").gameObject.activeInHierarchy && later.Find("TBC").gameObject.activeInHierarchy &&
+                    !later.Find("BtnSelect").gameObject.activeInHierarchy && !later.Find("BtnBuyAndInstall").gameObject.activeInHierarchy &&
+                    description.gameObject.activeInHierarchy && description.cachedTextGenerator.characterCountVisible > 0 &&
+                    description.preferredHeight <= description.rectTransform.rect.height + 1 &&
+                    description.text.Contains(LegacyTitleGameSettings.English ? i == 2 ? "regional" : "final" :
+                        i == 2 ? "地区级" : "全国赛决赛"), "Locked chapters must still show their own localized summaries.");
+            }
             var warning = chapter.transform.Find("Warning").GetComponent<Text>();
             require(chapter.IsInteractable() != locked && warning.gameObject.activeInHierarchy == locked,
                 "Wrong first-chapter unlock state.");
