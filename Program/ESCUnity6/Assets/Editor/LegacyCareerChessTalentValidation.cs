@@ -18,7 +18,9 @@ namespace ESportsClub.Editor
             CheckSkillMatchups();
             CheckHeroLinks();
             CheckGoldBonuses();
-            CheckAreaPreview();
+            CheckAreaPreview(false);
+            CheckAreaPreview(true);
+            CheckTalentTechniques();
             CheckRetreatAfterTalent();
             CheckDangerExit();
             CheckTowerExit();
@@ -336,9 +338,10 @@ namespace ESportsClub.Editor
             Debug.Log("Original relationship chess talents passed: 25 new casts, targeted movement lock, death reset, typed shields, and all-enemy action loss.");
         }
 
-        private static void CheckAreaPreview()
+        private static void CheckAreaPreview(bool talentTechniques)
         {
-            var test = new Fixture(Player(3, 40001), Player(14, 0), Player(9, 0, slot: 1), Player(4, 0, slot: 1));
+            var test = new Fixture(Player(3, 40001, attack: 301, effect: 40401016), Player(14, 0),
+                Player(9, 0, slot: 1), Player(4, 0, slot: 1), talentTechniques: talentTechniques);
             // The second enemy is outside the cast range but inside the area. An adjacent ally is excluded.
             var center = test.GroundCells.First(cell => test.Ground(cell - 2 * Vector2Int.right) &&
                 test.Ground(cell + Vector2Int.right) && test.Ground(cell + Vector2Int.up));
@@ -362,9 +365,50 @@ namespace ESportsClub.Editor
                 test.Piece(0).Spirit == 50 && test.Piece(2).ActionValue == 66 && test.Piece(3).Health == 5000,
                 "Hover and rejected clicks must leave spirit, rolls, health and action untouched.");
             Require(board.TryUseTalent(center) && board.LastTalent.Targets.SequenceEqual(preview) &&
-                test.Piece(0).Spirit == 0 && test.Piece(2).ActionValue == 46 && test.Piece(3).ActionValue == 52 &&
-                test.Random.Floats == 4 && board.PreviewTalentTargets(center).Count == 0,
-                "40001 must apply once to exactly the previewed recipients and clear the selection.");
+                test.Piece(0).Spirit == 0 && test.Piece(2).ActionValue == (talentTechniques ? 6 : 46) &&
+                test.Piece(3).ActionValue == 52 && test.Random.Floats == (talentTechniques ? 5 : 4) &&
+                board.PreviewTalentTargets(center).Count == 0,
+                "40001 hits both previewed recipients. Only the selected enemy may trigger General's Order.");
+        }
+
+        private static void CheckTalentTechniques()
+        {
+            // 20001 itself lowers action by 60. The pre-action condition must see the old value.
+            foreach (int action in new[] { 60, 61 })
+            {
+                var before = new Fixture(Player(4, 20001, attack: 101, effect: 40402016), Player(14, 0));
+                before.ArrangeAdjacent(Vector2Int.right);
+                before.Activate(0);
+                before.Action(1, action);
+                Require(before.Board.TryUseTalent(before.Piece(1).Location) &&
+                    before.Random.Floats == (action == 60 ? 4 : 2) && before.Piece(1).ActionValue == action - 60,
+                    "Only an eligible pre-action technique may sample its two authored effects.");
+            }
+
+            var automatic = new Fixture(Player(4, 20001, isManual: false, attack: 301, effect: 40401016), Player(14, 0));
+            automatic.ArrangeAdjacent(Vector2Int.right);
+            automatic.Activate(0);
+            automatic.Action(1, 80);
+            Require(automatic.Board.TryAutoTurn() && automatic.Board.LastTalent?.TalentId == 20001 &&
+                automatic.Piece(1).ActionValue == -20 && automatic.Piece(0).Spirit == 0,
+                "Automatic casts must use the same post-attack technique as manual casts.");
+
+            var friend = new Fixture(Player(9, 50007, effect: 40404017), Player(14, 0), Player(4, 0, 1));
+            friend.ArrangeAdjacent(Vector2Int.right);
+            friend.Place(2, friend.GroundCells.First(cell => cell != friend.Piece(0).Location && cell != friend.Piece(1).Location));
+            friend.Activate(0);
+            friend.Action(1, 35);
+            Require(!friend.Board.TryUseTalent(friend.Piece(2).Location) && friend.Random.Floats == 0 &&
+                friend.Board.TryUseTalent(friend.Piece(1).Location) && friend.Piece(1).ActionValue == 65,
+                "An ally relationship talent must trigger the equipped friendly action bonus once.");
+
+            var kill = new Fixture(Player(3, 15301, attack: 101, effect: 40402015), Player(14, 0));
+            kill.ArrangeAdjacent(Vector2Int.right);
+            kill.Health(1, 1);
+            kill.Activate(0);
+            Require(kill.Board.TryUseTalent(kill.Piece(1).Location) && kill.Board.LastAttack.Killed &&
+                kill.Piece(0).ActionValue == 50 && kill.Random.Floats == 3,
+                "A post-kill technique must install the final reset after the talent's own 80.");
         }
 
         // Two manual survivors must leave independently after an actual finishing hit.
@@ -826,9 +870,9 @@ namespace ESportsClub.Editor
                 .Invoke(piece.Participant.Combat, new object[] { index, piece.HeroLevel });
 
         private static LegacyCareerChessParticipant Player(int hero, uint talent, int slot = 0, bool isManual = true,
-            float spirit = 50, float reserve = 0, float gold = 0, uint attack = 401, bool releasedBalance = true)
+            float spirit = 50, float reserve = 0, float gold = 0, uint attack = 401, bool releasedBalance = true, uint effect = 0)
         {
-            var combat = LegacyCareerChessCombatStats.LoadOriginal(hero, 1, attack, 0, 0, entryGold: gold,
+            var combat = LegacyCareerChessCombatStats.LoadOriginal(hero, 1, attack, 0, 0, effectId: effect, entryGold: gold,
                 releasedBalance: releasedBalance);
             return new LegacyCareerChessParticipant(hero, hero, slot, new[] { 0, 0, 0, 100, 0, 0 }, 0, 0,
                 0, 0, 30, combat.MoveRange, combat.MaximumHealth, isManual, combat,
@@ -844,11 +888,13 @@ namespace ESportsClub.Editor
 
             internal Fixture(LegacyCareerChessParticipant caster, LegacyCareerChessParticipant enemy,
                 LegacyCareerChessParticipant otherAlly = null, LegacyCareerChessParticipant otherEnemy = null,
-                LegacyCareerChessEventKind kind = LegacyCareerChessEventKind.Teamfight, bool tower = false, bool quickPass = false)
+                LegacyCareerChessEventKind kind = LegacyCareerChessEventKind.Teamfight, bool tower = false, bool quickPass = false,
+                bool talentTechniques = true)
             {
                 Board = new LegacyCareerChessBoard(Random, new LegacyCareerChessEventInput(kind,
                     0, 0, otherAlly == null ? new[] { caster } : new[] { caster, otherAlly },
-                    otherEnemy == null ? new[] { enemy } : new[] { enemy, otherEnemy }, defenderHasTower: tower, quickPass: quickPass));
+                    otherEnemy == null ? new[] { enemy } : new[] { enemy, otherEnemy }, defenderHasTower: tower,
+                    quickPass: quickPass, talentTechniques: talentTechniques));
                 var frame = Board.Capture();
                 actors = (IList)typeof(LegacyCareerChessBoard).GetField("actors", Instance).GetValue(Board);
                 GroundCells = Enumerable.Range(0, frame.Width * frame.Height)

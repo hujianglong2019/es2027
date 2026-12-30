@@ -169,7 +169,7 @@ namespace ESportsClub.Simulation
             return true;
         }
 
-        private void FinishTurn(float reset)
+        private void FinishTurn(float reset, bool techniqueLast = false)
         {
             Actor actor = actors[activeIndex];
             if (actor.ResetTurns > 0)
@@ -177,13 +177,17 @@ namespace ESportsClub.Simulation
                 reset = actor.ResetValue;
                 actor.ResetTurns--;
             }
-            AdvanceTechniqueBuffs(actor, true, ref reset);
+            if (!techniqueLast)
+                AdvanceTechniqueBuffs(actor, true, ref reset);
             FinishRelationTalentBuffs(actor, ref reset);
             if (actor.TalentReset.HasValue)
             {
                 reset = actor.TalentReset.Value;
                 actor.TalentReset = null;
             }
+            // GetInitActValue uses the last installed reset. A kill technique follows the talent's own reset.
+            if (techniqueLast)
+                AdvanceTechniqueBuffs(actor, true, ref reset);
             actor.Action = Mathf.Max(MinimumAction, reset);
             actor.MoveRemaining = 0;
             actor.TurnsTaken++;

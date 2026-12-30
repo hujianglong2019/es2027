@@ -10,6 +10,7 @@ namespace ESportsClub.Club
     internal sealed partial class LegacyPlayerCareer
     {
         internal const int LadderStaminaCost = 10, LadderStressCost = 10;
+        private const int TalentTechniqueLadderRules = 7;
 
         internal enum LadderBattleKind { None, DefendGank, StartGank, Skirmish, Teamfight }
         internal enum LadderControl { None, Team, Player, Automatic }
@@ -123,7 +124,10 @@ namespace ESportsClub.Club
             if (HasPendingLadder || LadderStartBlock != null || seed <= 0 || !Training.heroes.Any(hero => hero.id == heroId))
                 return false;
             var next = current;
-            next.ladder.attempt = new LadderAttempt { hero = heroId, seed = seed, kind = BattleKind(seed), relationRules = 6 };
+            next.ladder.attempt = new LadderAttempt
+            {
+                hero = heroId, seed = seed, kind = BattleKind(seed), relationRules = TalentTechniqueLadderRules
+            };
             Commit(next, Node.id);
             return true;
         }
@@ -318,7 +322,7 @@ namespace ESportsClub.Club
             if (attempt.hero == 0)
                 return attempt.Equals(default(LadderAttempt)) && ladder.result.Equals(default(LadderReceipt));
             if (save.node != "evening3:free" || !Training.heroes.Any(hero => hero.id == attempt.hero) || attempt.seed <= 0 ||
-                attempt.kind != BattleKind(attempt.seed) || attempt.relationRules is < 0 or > 6 ||
+                attempt.kind != BattleKind(attempt.seed) || attempt.relationRules is < 0 or > TalentTechniqueLadderRules ||
                 attempt.control is < LadderControl.None or > LadderControl.Automatic)
                 return false;
             float beforeStress = ThirdEveningBaseStress(save) + history.Length * LadderStressCost;

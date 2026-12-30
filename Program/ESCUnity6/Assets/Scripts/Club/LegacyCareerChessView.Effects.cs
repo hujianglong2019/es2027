@@ -9,6 +9,72 @@ namespace ESportsClub.Club
 {
     internal sealed partial class LegacyCareerChessView
     {
+        // HeroHud/Item/Tip in Sim/MobaWarChess. Button is a transparent holder in the
+        // source prefab. Keep all picking on the board underneath the target.
+        private sealed class TargetTip
+        {
+            private readonly RectTransform root;
+            private readonly GameObject opponent, ally;
+            private bool visible;
+
+            internal TargetTip(RectTransform bar, Sprite background, Sprite attack, Sprite support)
+            {
+                RectTransform Part(string name, RectTransform parent, float width, float height, float y, Sprite sprite)
+                {
+                    var rect = LegacyOpeningScheduleView.Rect(name, parent, Vector2.one * .5f, Vector2.one * .5f);
+                    rect.gameObject.layer = parent.gameObject.layer;
+                    rect.sizeDelta = new Vector2(width, height);
+                    rect.anchoredPosition = new Vector2(0, y);
+                    if (sprite != null)
+                    {
+                        var image = rect.gameObject.AddComponent<Image>();
+                        image.sprite = sprite;
+                        image.raycastTarget = false;
+                    }
+                    return rect;
+                }
+                root = Part("Tip", bar, 61, 75, 0, background);
+                root.pivot = new Vector2(.5f, 0);
+                var holder = Part("Button", root, 107, 189, -57, null);
+                opponent = Part("Op", holder, 42, 42, 63.5f, attack).gameObject;
+                ally = Part("Self", holder, 39, 46, 63.5f, support).gameObject;
+                Hide();
+            }
+
+            internal void Hide()
+            {
+                visible = false;
+                root.localScale = new Vector3(1, 0, 1);
+                root.gameObject.SetActive(false);
+            }
+
+            internal void Aim(bool show, bool enemy, RectTransform number)
+            {
+                visible = show;
+                if (!show)
+                    return;
+                // This HUD also shows numeric health above the original four effect slots.
+                var bar = ((RectTransform)root.parent).rect;
+                float top = Mathf.LerpUnclamped(bar.yMin, bar.yMax, number.anchorMax.y) + number.anchoredPosition.y;
+                root.anchoredPosition = Vector2.up * (top + 2);
+                opponent.SetActive(enemy);
+                ally.SetActive(!enemy);
+                root.gameObject.SetActive(true);
+            }
+
+            internal void Tick(float seconds)
+            {
+                if (!root.gameObject.activeSelf)
+                    return;
+                float y = Mathf.MoveTowards(root.localScale.y, visible ? 1f : 0f, seconds / .1f);
+                root.localScale = new Vector3(1, y, 1);
+                if (y == 0 && !visible)
+                    root.gameObject.SetActive(false);
+            }
+        }
+
+        private readonly TargetTip[] targetTips = new TargetTip[10];
+
         // EMMobaWarChessHeroHud has four slots. Longer descriptions remain in the participant panel.
         private sealed class EffectStrip
         {

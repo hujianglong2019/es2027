@@ -63,7 +63,7 @@ namespace ESportsClub.Simulation
                     ApplyTalentDamage(caster, recipient, (uint)talent.id, magnitude, magic);
                     break;
                 case 14:
-                    recipient.Action = Mathf.Max(MinimumAction, recipient.Action + magnitude);
+                    ChangeTargetAction(recipient, magnitude);
                     break;
                 case 40:
                     ShiftNextTo(caster, recipient);

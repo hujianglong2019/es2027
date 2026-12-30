@@ -521,8 +521,12 @@ namespace ESportsClub.Editor
                         item.text.StartsWith("局内金币")) && resumed.CanUndoMove,
                     "New ladder saves must restore hero links, gold and skill matchups after moving.");
                 object oldAttempt = ReadRegionalCup(Career(), "ActiveLadderAttempt");
-                Require((int)ReadRegionalCup(oldAttempt, "relationRules") == 6 && (bool)ReadRegionalCup(resumed, "originalDuties"),
-                    "New encounters must resume the same duty rules after a manual move.");
+                bool WithTalentTechniques(LegacyCareerChessBoard candidate) =>
+                    (bool)ReadRegionalCup(ReadRegionalCup(candidate, "input"), "TalentTechniques");
+                Require((int)ReadRegionalCup(oldAttempt, "relationRules") == 7 && (bool)ReadRegionalCup(resumed, "originalDuties") &&
+                    WithTalentTechniques(resumed), "Resume the new talent checks after a manual move.");
+                Require(!WithTalentTechniques(CheckPreviousBattle(6)),
+                    "Version 6 must replay without additional rolls on talent casts.");
                 var beforeBalanceUpdate = CheckPreviousBattle(5);
                 Require((bool)ReadRegionalCup(beforeBalanceUpdate, "originalDuties"),
                     "Version 5 must retain the previous champion data with duty targeting.");

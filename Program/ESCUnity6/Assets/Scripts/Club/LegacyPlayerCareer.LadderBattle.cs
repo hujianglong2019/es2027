@@ -50,7 +50,7 @@ namespace ESportsClub.Club
 
             return new LegacyCareerChessEventInput(gank ? LegacyCareerChessEventKind.Gank : LegacyCareerChessEventKind.Teamfight,
                 attacker, gank ? LegacyCareerChessEventInput.RandomDefenderAttitude : 0,
-                teams[0], teams[1], defenderHasTower: gank);
+                teams[0], teams[1], defenderHasTower: gank, talentTechniques: attempt.relationRules >= TalentTechniqueLadderRules);
 
             void AddParticipant(int side, bool player = false)
             {

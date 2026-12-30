@@ -398,8 +398,7 @@ namespace ESportsClub.Club
                 if (!piece.IsAlive)
                     continue;
                 bool selectable = targets.Contains(piece.Location);
-                TintHero(i, selectable || recipients.Contains(piece.Location) ? Color.white :
-                    new Color(.45f, .45f, .45f));
+                TintHero(i, selectable ? Color.white : new Color(.4f, .4f, .4f));
                 if (selectable)
                     ShowMark(piece.Location, piece.Side == frame.ActivePiece.Side ? MoveColor : AttackColor);
             }
