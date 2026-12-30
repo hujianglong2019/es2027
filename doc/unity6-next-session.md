@@ -1,5 +1,6 @@
 # ES2027 Unity 6 后续验收交接
 2026-12-30 更新　[阶段预览包与同源 Win64 实点记录](unity6-dec30-preview.md) · [验收清单](unity6-offline-checklist.md)。
+- 15:23 [15:10 阶段包](unity6-dec30-preview.md) `a1551de` 含战棋数据、图鉴和关系页，主线、天梯和外出隔离 27 段通过。后续修复另计。
 - 15:10 代码 `844f1d9` 与 `a1551de`。[发行版战棋配置](unity6-career-hero-balance.md)与[图鉴、关系](unity6-career-catalog.md)。UI42、UI44 已验，累计 40 条已验。UI57 罗涵应邀后到错场景，继续处理。
 - 14:52 [14:41 版](unity6-dec30-preview.md) `0fdb7e0`，已含英雄池、技巧管理和手机快速翻页修正，主线及设置、社交 23 段通过。外出图鉴和战棋数值对照在其后。
 - 14:40 [选手英雄池](unity6-career-member-heroes.md) `0fdb7e0` 简英双分辨率 176 次指针、104 张图通过。UI35 已验，下一项 UI42 全英雄图鉴与关系奖励。

@@ -1,4 +1,14 @@
 # 12 月 30 日 Win64 阶段试玩
+## 15:10 版
+
+[启动普通版](../Program/ESCUnity6/Builds/Preview-20261230-1510/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261230-1510/ESportsClub-Preview-20261230-1510-Win64.zip) · [216 项校验](unity6-dec30-1510.sha256)。文件在构建机本地，清单路径相对 `Program/ESCUnity6/Builds`。
+
+版本 `a1551de`，输入 `9969e986193f8c77`。在生涯午间外出打开[英雄图鉴和人物关系](unity6-career-catalog.md)，查看英雄技能、强势期和关系奖励，再到训练或天梯试[原版发行数据校正后的战棋](unity6-career-hero-balance.md)。旧对局保留各自规则。建议用独立新档体验。
+
+- 普通版和两份隔离测试包输入一致。ZIP 149,361,882 字节，SHA-256 为 `826097fae0353a25003465d92776620faba094c3a9e1287723082626b9889ebb`。已解压至空目录，逐项核对 149 个文件。
+- 隔离 Win64 主线及 B6、F2 共 15 段、593 次指针和 73 张图。简英 720p、1080p 天梯自动对战、续局和午间外出另 12 段。合计 27 段、789 次指针和 181 张图。同输入的 20 段图鉴和奖励独立计数。
+- 之后查出早期导入生涯缺性格字段时可能首次存盘后无法继续，手机邀约目的地和晚间基地也有缺口。此包不含后续修改。常用产品目录、真人听音和最终综合回归待验，未打试玩标签。
+
 ## 14:41 版
 
 [启动普通版](../Program/ESCUnity6/Builds/Preview-20261230-1441/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261230-1441/ESportsClub-Preview-20261230-1441-Win64.zip) · [216 项校验](unity6-dec30-1441.sha256)。程序和压缩包在构建机本地，清单路径相对 `Program/ESCUnity6/Builds`。
