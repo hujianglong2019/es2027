@@ -1949,6 +1949,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 
 ### L044　导师与训练方案
 
+12 月 30 日补验。英文版导师将“如果你能开发”和 CommonFighter 混用。改成分职业和数量说明。22:54 版同一个要求在上下行分别写 Pro 与 1-star，`09cb984` 对齐研发页的 Pro，下一行改为“当前进度”或 “Progress”，显示角色数量和品格等级。原版与 22:54 版的[条件和领取实屏](unity6-city-activities.md)已归档。新版英文 720p 已查 Review-30-2313 的 MentorVisitOfferRequirements，其他组合另验。
 原版电影院五月第二段练习检查了另一场馆的战士方案 20104。按同场馆的授予顺序改查刺客方案 20404，保留成对奖励、星级和技能类别。现在领取前会同时列出要求和已有数量，晨训界面显示实际消耗的品格和压力。参见[导师与城市](unity6-city-activities.md)。
 
 ### L045　票选与酒保

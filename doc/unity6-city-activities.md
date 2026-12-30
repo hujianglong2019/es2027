@@ -42,3 +42,12 @@
 原版目录在 `NativeUI/Test/`，上表前缀选 `Chinese`、`English`，1080p 再在目录名末加 `1080`。新版文件名附 `-zh` 或 `-en` 和 `-1280x720.png` 或 `-1920x1080.png`。已逐组对照主选项、查榜结果、余额不足与减压反馈，未见挡字或截断。英文原版场景仍有中文，保留画面组织，修订对话和实际数值含义。额外五组原版 720p 中文保留高粉四五月结果、已报名、闭榜和低余额样本。原版报名和查榜用独立日期样本，六月底不在第一章自然时段内。
 
 上述版本零压力时显示“压力减少0。”，虽与数值相符，容易被理解为效果未生效。后续 `ca34701` 单独调整这条提示，不改变收费及属性规则，结果另记。
+
+## 12 月 30 日　网吧、书店和夜宵摊导师（UI58）
+
+原版独立副本 20 组、128 张图。Win64 使用 `0a8d1ce`，输入 `18c04f0714dd1bf5`，8 段 332 次点击，192 张图。两者的[357 项清单](unity6-mentor-activities.sha256)基于 `Program/ESCUnity6/Builds/Session-20261226/`。中文版 720p 的 MentorVisit、MentorTrain 取 Review-30-2250，其余组合取 Review-30-2256。原版样本使用指定日期、位置和资格，新版实际点击地点、人物和选项，走完领取与使用。核对了两种不同职业要求、单项领取、成对领取、谢绝、重复交谈、进晨训和点选英雄。
+
+- 原版 `NativeUI/Test/` 中，NetMay30E 资格不足，NetQualifiedMay30E 增加 20104，NetQualifiedDeclineMay30G 谢绝后仍只有 10001。BookQualifiedMay30E 增加 20204 与 20604。夜宵摊用 ChineseGrillMay30E、ChineseGrillMay30G1080、EnglishGrillMay30G、EnglishGrillMay30G1080。其他目录按简英前缀、1080 后缀组合，取 Line1、Choice0、Result0、Back 等实际存在的图。早先中文谢绝样本退出超时，采用 G 组重测。
+- 新版 `Standalone/Screens/` 中对照 MentorVisitOfferRequirements、MentorVisitBothRoles、MentorVisitPairRefused、MentorVisitPair20604、MentorVisitGrillRefused 和 MentorTrainReward，按语言和分辨率附加后缀。原英文版条件中仍有“如果你能开发”及无间距的 CommonFighter。已说明每项需求和已达到的条件。22:54 版同时使用 Pro 和 1-star，后续统一为 Pro，并明确显示进度，见 L044。
+
+尚未逐个对照其余导师及所有后续星级，UI58 仍为局部。

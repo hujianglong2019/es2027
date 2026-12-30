@@ -25,3 +25,11 @@
 实机路径为标题的载入游戏，以及经理暂停后的存档和载入。用测试产品现场生成两个唯一名称的槽，选中较早一份，再在首次加载或二次确认前更改其文件时间，点击原按钮。四处均显示重新选择提示，旧档文本逐次保持一致。重新选中有效文件后能继续读档并从暂停菜单返回。覆盖失败后输入框为空。未在此专项注入文件被移除、目录拒绝访问及磁盘写满。
 
 `Review-30-2245/Standalone` 下 MobaSlots 和 FpsSlots 简英 720p、1080p 共 8 段，228 次指针操作，124 张实屏。其中 StaleLoad、StaleConfirm、StaleDelete、StaleOverwrite 各 8 张。人工抽看简中标题及英文暂停覆盖。原版布局沿用上节证据。文件冲突提示为兼容多实例的新增行为。按同一证据根复查[135 项记录](unity6-manager-refresh.sha256)，含构建输入和隔离包 149 项文件清单。
+
+## 12 月 30 日后续　暂停与 Esc
+
+原版对照为 `NativeUI/Test/{ChinesePauseG30,EnglishFpsLabPauseG30}`，另有目录名附 1080 的两组。原版 4 组 28 张图，Home、Pause、Mail、Back、Resume 均保留。俱乐部顶栏和场景在菜单后一起虚化，恢复后重新清晰。更早的迁移版只叠菜单，仍能清楚读到底层顶栏。
+
+- `5f8ed70` 与 `1d023a5` 恢复分层返回及全屏模糊。Review-30-2330 隔离 Win64 基于 `3e06046`，构建输入 `1c7bb220fd1066a4`。MobaSlots 与 FpsSlots 简英 720p、1080p 各过一轮，合计 8 段、260 次指针、156 张图。见[201 项清单](unity6-pause-keyboard.sha256)，路径相对 `Program/ESCUnity6/Builds/Session-20261226/`。
+- 对照 Standalone/Screens 下的 KeyboardPause、KeyboardResume、KeyboardMail、KeyboardDiscard。检查重复打开时背景纹理在菜单正后一层、恢复无残留拦截、邮件设置和草稿逐层返回，并重走存档切换、覆盖和过期操作拦截。键盘专项调用实际返回处理，未替代普通包真人输入验收。
+- Review-30-2313 的简中 720p FPS 检查曾在等待进度截图时漏过末帧。现从渲染回调观察可见的 100%，仍要求加载结束和面板关闭，以上 8 段均已验证。
