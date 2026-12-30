@@ -105,6 +105,8 @@ namespace ESportsClub.Club
         {
             participants.Clear();
             chosenHeroes.Clear();
+            if (traineeWindow != null)
+                traineeWindow.gameObject.SetActive(false);
             targetPicker.Hide();
             panel.gameObject.SetActive(true);
             durationIndex = 0;
@@ -295,18 +297,20 @@ namespace ESportsClub.Club
             for (int i = 0; i < offer.MemberIds.Count; i++)
             {
                 int id = offer.MemberIds[i];
-                var member = roster.FirstOrDefault(m => m.Id == id);
-                if (member == null)
-                    continue;
+                var member = roster.FirstOrDefault(m => m.Id == id) ?? FormerTrainee(id);
                 var card = Clone(template, doing, $"Attendee {id}");
                 float step = Mathf.Min(90f, 475f / offer.MemberIds.Count);
                 card.localScale = Vector3.one * Mathf.Min(0.82f, step / 88);
                 Place(card, 15 + i * step, 35, 72, 87);
-                LegacyOpeningTeamBuildingView.ShowPortrait(card, member);
+                if (member != null)
+                    LegacyOpeningTeamBuildingView.ShowPortrait(card, member);
+                else
+                    foreach (var layer in card.GetComponentsInChildren<Image>(true))
+                        layer.enabled = false;
                 var names = card.GetComponentsInChildren<Text>(true);
                 foreach (var label in names)
                     label.gameObject.SetActive(label == names[0]);
-                names[0].text = MemberName(member);
+                names[0].text = MemberName(member, id);
             }
         }
 
@@ -319,13 +323,6 @@ namespace ESportsClub.Club
 
         private string Blocked(int memberId) =>
             league.Communication.TrainingMemberBlocker(memberId, LegacyOpeningCommunication.TrainingOptions[durationIndex].Days);
-
-        private void ToggleParticipant(int memberId)
-        {
-            if (!participants.Add(memberId))
-                participants.Remove(memberId);
-            Refresh();
-        }
 
         internal static string StatusLabel(Status value) => value switch
         {
@@ -351,11 +348,12 @@ namespace ESportsClub.Club
 
         private string TrainingResults(Offer offer)
         {
+            string Attendee(int id) => MemberName(league.AllPlayerMembers.FirstOrDefault(m => m.Id == id) ?? FormerTrainee(id), id);
             string attendees = string.Join("\n", offer.Selections.Select(item =>
-                MemberName(item.MemberId) + "   " + string.Join(Localize("、", ", "), item.HeroIds.Select(TargetName))));
+                Attendee(item.MemberId) + "   " + string.Join(Localize("、", ", "), item.HeroIds.Select(TargetName))));
             string rewards = offer.Status == Status.Completed && offer.Rewards.Count != 0
                 ? Localize("\n\n集训收益\n", "\n\nTraining rewards\n") + string.Join("\n", offer.Rewards.GroupBy(item => item.MemberId).Select(group =>
-                    MemberName(group.Key) + " · " + string.Join(Localize("、", ", "), group.Select(item => DescribeResource(item, false)))))
+                    Attendee(group.Key) + " · " + string.Join(Localize("、", ", "), group.Select(item => DescribeResource(item, false)))))
                 : "";
             return attendees + rewards;
         }
@@ -398,8 +396,9 @@ namespace ESportsClub.Club
             bool accepted = tab == Kind.Trade
                 ? league.Communication.TryAcceptTrade(id, day, out string error)
                 : league.Communication.TryAcceptTraining(id, day, LegacyOpeningCommunication.TrainingOptions[durationIndex].Days,
-                    participants.Select(member => new TrainingSelection(member,
-                        chosenHeroes.GetValueOrDefault(member)?.ToArray() ?? Array.Empty<int>())).ToArray(), out error);
+                    // UICommunicationTrain.Confirm walks roster slots, regardless of click order.
+                    participants.OrderBy(memberId => memberCards.FindIndex(slot => slot.MemberId == memberId))
+                        .Select(memberId => new TrainingSelection(memberId, chosenHeroes.GetValueOrDefault(memberId))).ToArray(), out error);
             Finish(accepted, error);
         }
 
