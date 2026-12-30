@@ -303,9 +303,9 @@ namespace ESportsClub.Club
                 return result;
             }
 
-            internal List<(Champion Hero, int Level)> RankHeroes(Specialization development)
+            internal List<(Champion Hero, int Level)> RankHeroes(Specialization development, bool includeHidden = true)
             {
-                var result = GetHeroPool(development);
+                var result = GetHeroPool(development, includeHidden);
                 SortOriginal(result, (left, right) => right.Level.CompareTo(left.Level));
                 return result;
             }

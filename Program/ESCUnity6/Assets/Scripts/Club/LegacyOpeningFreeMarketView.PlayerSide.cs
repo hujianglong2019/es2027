@@ -275,14 +275,8 @@ namespace ESportsClub.Club
             bool hasClaims = (subject?.TeamClaims ?? draft.Growth.TeamClaims).Count > 0;
             if (hasClaims)
                 new LegacyOpeningPlayerRequirements(claims).Show(league.ContractMarket, draft, subject, date);
-            var skills = body.Find("abilitiesandstates");
-            ContractText(skills, "Title", Localize("能力", "Abilities"));
-            var abilities = skills.Find("content");
-            foreach (Transform child in abilities)
-                child.gameObject.SetActive(false);
-            LegacyOpeningScheduleView.Label("Negotiation Abilities", abilities, font,
-                ScoutedAbilities(league, draft, playerId, report).Replace(" · ", "\n"),
-                21, new Vector2(.05f, .05f), new Vector2(.95f, .94f), TextAnchor.UpperLeft);
+            bool moba = league.GameType == LegacyOpeningConfig.Game.MOBA;
+            BindScoutedAbilities(panel, body, roster, font, league, draft, playerId, subject?.Experience ?? 0f, report);
 
             var overviewButton = body.Find("buttonType/Overview").GetComponent<Button>();
             var skillsButton = body.Find("buttonType/Ability").GetComponent<Button>();
@@ -306,7 +300,9 @@ namespace ESportsClub.Club
                 Section("status", !ability);
                 Section("characteristic", !ability);
                 Section("claim", !ability && hasClaims);
+                Section("experience", ability);
                 Section("abilitiesandstates", ability);
+                Section("heroPool", ability && moba);
                 body.sizeDelta = new Vector2(0, y);
             }
 

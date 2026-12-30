@@ -30,10 +30,40 @@ namespace ESportsClub.Club
         [SerializeField] private string[] levels;
         [SerializeField] private LegacyRosterExperienceBar depth;
 
-        internal void Show(LegacyStarterRoster.Specialization development, LegacyStarterDevelopmentRules.Catalog catalog)
+        // The transfer sheet has its own copy of the original compact pool and depth meter.
+        internal void BindScouted(Transform section, LegacyStarterRoster.Specialization development,
+            LegacyStarterDevelopmentRules.Catalog catalog)
+        {
+            var view = section.gameObject.AddComponent<LegacyOpeningHeroPool>();
+            view.names = names;
+            view.levels = levels;
+            view.depth = LegacyRosterExperienceBar.BindOriginal(section.Find("HeroPoolDeep/CurrentBar"));
+            var slots = section.Find("Heroes");
+            view.cards = new HeroCard[slots.childCount];
+            for (int i = 0; i < slots.childCount; ++i)
+            {
+                Transform card = slots.GetChild(i);
+                card.Find("Hide").gameObject.SetActive(false);
+                view.cards[i] = new HeroCard
+                {
+                    background = card.Find("Bg").GetComponent<Image>(),
+                    frame = card.Find("Bg/BgKuang").GetComponent<Image>(),
+                    portrait = card.Find("Icon").GetComponent<Image>(),
+                    level = card.Find("TextLevel").GetComponent<Text>(),
+                    displayName = card.Find("Name").GetComponent<Text>()
+                };
+            }
+            view.Draw(development, catalog, false);
+        }
+
+        internal void Show(LegacyStarterRoster.Specialization development, LegacyStarterDevelopmentRules.Catalog catalog) =>
+            Draw(development, catalog, true);
+
+        private void Draw(LegacyStarterRoster.Specialization development, LegacyStarterDevelopmentRules.Catalog catalog,
+            bool includeHidden)
         {
             depth.Show(development.SkillCost / 10f, development.Capacity / 10f);
-            var ranked = catalog.RankHeroes(development);
+            var ranked = catalog.RankHeroes(development, includeHidden);
             for (int i = 0; i < cards.Length; i++)
             {
                 var card = cards[i];

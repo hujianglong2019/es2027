@@ -729,8 +729,15 @@ namespace ESportsClub.Club
             var labels = league.GameType == LegacyOpeningConfig.Game.FPS ? LegacyOpeningPlayerAbility.FpsLabels :
                 new[] { Localize("对线", "Laning"), Localize("团战", "Teamfights"), Localize("补刀", "Farming"),
                     Localize("意识", "Awareness"), Localize("判断", "Judgment") };
+            var estimates = ScoutedAbilityValues(player, id, knowledge);
+            return string.Join(" · ", estimates.Select((value, index) => labels[index] + " " + value));
+        }
+
+        private static string[] ScoutedAbilityValues(LegacyStarterRoster.Starter player,
+            int id, LegacyOpeningScouting.Report? knowledge)
+        {
             if (knowledge is not { } report || report.Current >= 1f)
-                return string.Join(" · ", player.Abilities.Select((value, index) => labels[index] + " " + (int)value));
+                return player.Abilities.Select(value => ((int)value).ToString(System.Globalization.CultureInfo.InvariantCulture)).ToArray();
             // EMTeamMemberInvestigate seeds both bounds identically, so share their two draws per attribute.
             var values = player.Abilities;
             var order = new System.Random(id);
@@ -738,15 +745,14 @@ namespace ESportsClub.Club
             var clear = new System.Collections.Generic.HashSet<int>();
             while (clear.Count < (int)(report.Current * values.Count))
                 clear.Add(order.Next() % values.Count);
-            return string.Join(" · ", values.Select((value, index) =>
+            return values.Select((value, index) =>
             {
                 float estimate = value * (.9f + (float)bounds.NextDouble() * (1.1f - .9f));
                 int offset = bounds.Next() % 15;
-                string display = clear.Contains(index) ? ((int)value).ToString() :
+                return clear.Contains(index) ? ((int)value).ToString() :
                     report.Current + report.Potential == 0 ? Localize("未知", "Unknown") :
                     $"{Math.Max(1, (int)(estimate + (offset - 25)))}–{Math.Min(100, (int)(estimate + (offset + 5)))}";
-                return labels[index] + " " + display;
-            }));
+            }).ToArray();
         }
 
         private RectTransform ProfilePerson(Transform source, Transform shell, float x) =>

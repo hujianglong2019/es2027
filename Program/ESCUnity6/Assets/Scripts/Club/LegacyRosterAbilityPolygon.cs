@@ -9,6 +9,15 @@ namespace ESportsClub.Club
         [SerializeField] private float rotation;
         private IReadOnlyList<float> abilities;
 
+        internal void BindOriginal(Transform target, IReadOnlyList<float> values)
+        {
+            var polygon = target.gameObject.AddComponent<LegacyRosterAbilityPolygon>();
+            polygon.rotation = rotation;
+            polygon.color = color;
+            polygon.raycastTarget = false;
+            polygon.Show(values);
+        }
+
         internal void Show(IReadOnlyList<float> values)
         {
             abilities = values;

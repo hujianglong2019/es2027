@@ -70,7 +70,8 @@ namespace ESportsClub.Club
         private readonly List<LegacyOpeningMobaPickSkill> skillCards = new();
         private List<(Catalog.Champion Hero, int Level)> pool;
         private LegacyOpeningLeague league;
-        private LegacyOpeningLeague.LeagueMember inspectedMember;
+        private LegacyStarterRoster.Starter inspectedDraft;
+        private bool viewingProspect;
         private LegacyOpeningMobaSkillHint.Panel skillHint;
         private Button priorityAction;
         private Text priorityLabel;
@@ -150,21 +151,32 @@ namespace ESportsClub.Club
             ShowHeroes(state, member, -1);
         }
 
-        private void ShowHeroes(LegacyOpeningLeague state, LegacyOpeningLeague.LeagueMember member, int preferenceSlot)
+        private void ShowHeroes(LegacyOpeningLeague state, LegacyOpeningLeague.LeagueMember member, int preferenceSlot) =>
+            ShowHeroes(state, member.Id, member.Draft, preferenceSlot, false);
+
+        internal void InspectProspect(LegacyOpeningLeague state, int id, LegacyStarterRoster.Starter draft)
+        {
+            close.name = "Close Scouted Hero Pool";
+            ShowHeroes(state, id, draft, -1, true);
+        }
+
+        private void ShowHeroes(LegacyOpeningLeague state, int id, LegacyStarterRoster.Starter draft,
+            int preferenceSlot, bool prospect)
         {
             gameObject.SetActive(true);
             refreshCaptions ??= LegacyTitleGameSettings.BindCaptions(gameObject);
             refreshCaptions();
             league = state;
-            inspectedMember = member;
-            memberId = member.Id;
-            memberName = member.Draft.PlayerIdentity.Nickname;
+            inspectedDraft = draft;
+            memberId = id;
+            memberName = draft.PlayerIdentity.Nickname;
+            viewingProspect = prospect;
             position = preferenceSlot;
             tactics = position < 0 ? null : state.PlayerTeam.MobaTactics;
-            development = member.Draft.Development;
+            development = draft.Development;
             transform.Find("Select").gameObject.SetActive(tactics != null);
-            LayoutPool(member);
-            pool = league.DevelopmentRules.GetHeroPool(development);
+            LayoutPool(draft);
+            pool = league.DevelopmentRules.GetHeroPool(development, includeHidden: !viewingProspect);
             int capacity = pool.Count + (tactics == null ? roles.Length - 1 : 0);
             CreateRows((capacity + columns - 1) / columns);
             levelFilters[0].SetIsOnWithoutNotify(true);
@@ -174,7 +186,7 @@ namespace ESportsClub.Club
             transform.SetAsLastSibling();
         }
 
-        private void LayoutPool(LegacyOpeningLeague.LeagueMember member)
+        private void LayoutPool(LegacyStarterRoster.Starter draft)
         {
             bool viewing = tactics == null;
             var title = transform.Find("Tittle").GetComponent<Text>();
@@ -206,7 +218,7 @@ namespace ESportsClub.Club
             }
             var head = poolHeader.Find("Member");
             head.gameObject.SetActive(true);
-            LegacyOpeningContractPortrait.Show(head, member.Draft.PlayerIdentity);
+            LegacyOpeningContractPortrait.Show(head, draft.PlayerIdentity);
             var heading = poolHeader.Find("MemberText").GetComponent<Text>();
             heading.gameObject.SetActive(true);
             heading.supportRichText = false;
@@ -347,7 +359,8 @@ namespace ESportsClub.Club
                     {
                         var card = cards[offset++];
                         card.ShowCategory(entry, Icon(characterIcons, entry), CategoryName(entry));
-                        card.ShowKnowledge(league.Communication.HeroUnderstanding(memberId, -Array.IndexOf(roles, entry)));
+                        if (!viewingProspect)
+                            card.ShowKnowledge(league.Communication.HeroUnderstanding(memberId, -Array.IndexOf(roles, entry)));
                     }
             for (int i = offset; i < cards.Count; i++)
             {
@@ -356,7 +369,7 @@ namespace ESportsClub.Club
                     var (hero, stars) = visible[i - offset];
                     cards[i].Show(hero.Id, LegacyRosterPortraits.ResolveHero(hero.Image), Localize(hero.NameKey),
                         LegacyMobaEnglish.LevelNames(levelLabels)[stars], MasteryColor(stars));
-                    if (tactics == null)
+                    if (tactics == null && !viewingProspect)
                         cards[i].ShowKnowledge(league.Communication.HeroUnderstanding(memberId, hero.Id));
                 }
                 else
@@ -483,6 +496,8 @@ namespace ESportsClub.Club
             int count = 0;
             foreach (var skill in entries)
             {
+                if (viewingProspect && skill.HiddenUses > 0)
+                    continue;
                 if (count == skillCards.Count)
                 {
                     var card = Instantiate(skillTemplate, skills.panel, false);
@@ -499,7 +514,8 @@ namespace ESportsClub.Club
                     transform.Find("TipText").GetComponent<Text>().font, catalog, Localize,
                     key => Icon(typeIcons, key), SkillTarget);
                 var preview = focusedHero == 0 ? (0, type) :
-                    LegacyOpeningMobaDraft.PreviewMemberSkill(league, inspectedMember, true, focusedHero, skill.EffectId);
+                    LegacyOpeningMobaDraft.PreviewPlayerSkill(league, inspectedDraft, memberId, !viewingProspect,
+                        focusedHero, skill.EffectId);
                 LegacyOpeningMobaSkillHint.Bind(view, skillHint, skill, preview, focusedHero == 0);
             }
             for (int i = count; i < skillCards.Count; i++)
@@ -629,7 +645,8 @@ namespace ESportsClub.Club
             refreshCaptions ??= LegacyTitleGameSettings.BindCaptions(detailScroll.gameObject);
             refreshCaptions();
             league = state;
-            inspectedMember = member;
+            inspectedDraft = member.Draft;
+            viewingProspect = false;
             memberId = member.Id;
             development = member.Draft.Development;
             skillHint?.Hide();

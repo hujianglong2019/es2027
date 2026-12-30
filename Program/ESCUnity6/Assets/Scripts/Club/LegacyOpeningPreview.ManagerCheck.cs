@@ -554,6 +554,59 @@ namespace ESportsClub.Club
                 foreach (var step in WaitForScreen(snapshot(phase + stage))) yield return step;
             }
 
+            IEnumerable InspectAbilities(string sample, LegacyOpeningScouting.Report? report)
+            {
+                press("Contract Profile Ability");
+                yield return null;
+                var scroll = button("Contract Profile Overview").GetComponentInParent<ScrollRect>();
+                var content = scroll.content;
+                bool moba = game == LegacyOpeningConfig.Game.MOBA;
+                require(content.Find("experience").gameObject.activeInHierarchy &&
+                    !content.Find("claim").gameObject.activeInHierarchy &&
+                    content.Find("heroPool").gameObject.activeInHierarchy == moba, "Restore the sport-specific sections.");
+                scroll.StopMovement();
+                scroll.verticalNormalizedPosition = 0;
+                foreach (var step in Capture(sample + "Chart")) yield return step;
+                var chart = content.Find("abilitiesandstates/content/attribute/ability");
+                if (report is { } data)
+                {
+                    bool revealed = data.Current >= 1;
+                    var stars = content.Find("abilitiesandstates/content/rating/overall");
+                    require((chart.GetComponentInChildren<LegacyRosterAbilityPolygon>() != null) == revealed &&
+                        stars.gameObject.activeInHierarchy == (data.Knowledge > 0), "Do not reveal a concealed polygon or rating.");
+                    var values = Enumerable.Range(1, 5).Select(i =>
+                        chart.Find($"txt_abilityName{i}/txt_ability{i}").GetComponent<Text>()).ToArray();
+                    require(values.All(v => v.cachedTextGenerator.characterCountVisible >= v.text.Length &&
+                        !string.IsNullOrWhiteSpace(v.text)) && (revealed ? values.All(v => int.TryParse(v.text, out _)) :
+                        data.Knowledge == 0 ? values.All(v => v.text == LegacyTitleGameSettings.Localize("未知", "Unknown")) :
+                        values.Any(v => v.text.Contains("–"))), "Show all five values without exposing hidden estimates.");
+                }
+                if (moba && sample != "Hidden")
+                {
+                    var originalPicks = league.PlayerTeam.MobaTactics.GetPickPreferences(0).ToArray();
+                    float before = scroll.verticalNormalizedPosition;
+                    press("Inspect Scouted Heroes");
+                    foreach (var step in Capture(sample + "Pool")) yield return step;
+                    var selector = button("Close Scouted Hero Pool").GetComponentInParent<LegacyOpeningMobaPickSelector>();
+                    var cards = selector.GetComponentsInChildren<LegacyOpeningMobaPickCard>();
+                    require(cards.Count(item => item.HeroId == 0) == 6 && cards.Any(item => item.HeroId > 0) &&
+                        !selector.transform.Find("Select").gameObject.activeInHierarchy, "Open the pool without priority editing.");
+                    ClickStandalone(cards.First(item => item.HeroId > 0).GetComponentInChildren<Button>());
+                    foreach (var step in Capture(sample + "Hero")) yield return step;
+                    press("Close Scouted Hero Pool");
+                    yield return null;
+                    require(button("Close Scouted Hero Pool") == null && button("Inspect Scouted Heroes").IsInteractable() &&
+                        Mathf.Abs(before - scroll.verticalNormalizedPosition) < .02f &&
+                        originalPicks.SequenceEqual(league.PlayerTeam.MobaTactics.GetPickPreferences(0)),
+                        "Inspecting a prospect must preserve team picks and the transfer profile.");
+                }
+                scroll.verticalNormalizedPosition = 1;
+                yield return null;
+                press("Contract Profile Overview");
+                yield return null;
+                require(content.Find("claim").gameObject.activeInHierarchy, "Return to the same overview.");
+            }
+
             IEnumerable InspectOverview(string sample, LegacyOpeningScouting.Report? knowledge)
             {
                 var scroll = button("Contract Profile Ability").GetComponentInParent<ScrollRect>();
@@ -746,6 +799,25 @@ namespace ESportsClub.Club
                 require(button("Open Free Player Relationships").IsInteractable() == knowledge.CanViewRelations,
                     "Only show relationship previews at 50% knowledge.");
                 foreach (var step in InspectOverview("Partial", knowledge)) yield return step;
+                foreach (var step in InspectAbilities("Partial", knowledge)) yield return step;
+                // Reuse this panel with a strictly unknown prospect, without altering the recruitment pool.
+                var existing = (RectTransform)button("Contract Profile Ability").GetComponentInParent<ScrollRect>()
+                    .transform.parent.parent;
+                var hidden = new LegacyOpeningRecruitment.Candidate(target.Sequence, target.Player,
+                    target.AvailableSince, target.Expires, (0f, 0f));
+                var font = existing.Find("Title/Text").GetComponent<Text>().font;
+                existing.gameObject.SetActive(false);
+                var panel = (RectTransform)existing.parent;
+                var other = (RectTransform)LegacyOpeningFreeMarketView.AgentProfile(panel, panel, font, league, day,
+                    hidden, LegacyOpeningCoachView.TrainingPositionName(target.Player.Positions[0]), null, out _);
+                other.anchoredPosition = existing.anchoredPosition;
+                yield return null;
+                foreach (var step in InspectAbilities("Hidden", new LegacyOpeningScouting.Report(0, 0, 0, 0)))
+                    yield return step;
+                other.gameObject.SetActive(false);
+                Destroy(other.gameObject);
+                existing.gameObject.SetActive(true);
+                yield return null;
                 press("Close Free Player Side");
                 yield return null;
                 ClickStandalone(ScoutButton());
@@ -799,6 +871,8 @@ namespace ESportsClub.Club
             require(button("Open Side Contract") != null && button("Close Free Player Side") != null &&
                 button("Market Scout Search") != null, "Opening a profile must preserve the free agent list.");
             foreach (var step in InspectOverview("Known", new LegacyOpeningScouting.Report(1, 1, 0, 0)))
+                yield return step;
+            foreach (var step in InspectAbilities("Known", new LegacyOpeningScouting.Report(1, 1, 0, 0)))
                 yield return step;
             press("Open Free Player Relationships");
             foreach (var step in Capture("Relations")) yield return step;
@@ -940,6 +1014,7 @@ namespace ESportsClub.Club
                 button("Open Listed Player Relationships") != null && button("Scout Listed Profile") != null,
                 "Inspecting a rival must preserve the sorted list and show the live scouting desk.");
             foreach (var step in InspectOverview("Listed", null)) yield return step;
+            foreach (var step in InspectAbilities("Listed", null)) yield return step;
             press("Contract Profile Ability");
             foreach (var step in Capture("ListedAbility")) yield return step;
             press("Contract Profile Overview");

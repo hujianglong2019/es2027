@@ -120,12 +120,17 @@ namespace ESportsClub.Club
         internal static (int Level, string Type) PreviewMemberSkill(LegacyOpeningLeague league,
             LegacyOpeningLeague.LeagueMember member, bool own, int hero, int effect)
         {
+            return PreviewPlayerSkill(league, member.Draft, member.Id, own, hero, effect);
+        }
+
+        internal static (int Level, string Type) PreviewPlayerSkill(LegacyOpeningLeague league,
+            LegacyStarterRoster.Starter draft, int id, bool own, int hero, int effect)
+        {
             var rules = league.DevelopmentRules;
-            var skills = rules.GetHeroSkills(member.Draft.Development, rules.GetChampion(hero));
+            var skills = rules.GetHeroSkills(draft.Development, rules.GetChampion(hero));
             int mastery = skills.Where(skill => own || skill.HiddenUses <= 0)
                 .Select(skill => skill.Stars).DefaultIfEmpty().Max();
-            var morale = league.MobaMatchRules.GetMorale(member.Draft.Endurance,
-                own ? league.TeamMoraleAdjustment(member.Id) : 0f);
+            var morale = league.MobaMatchRules.GetMorale(draft.Endurance, own ? league.TeamMoraleAdjustment(id) : 0f);
             var state = LegacyOpeningMobaMatchInput.Rules.SkillState(morale, mastery, effect);
             return (state.Level, state.Effect == 0 ? "NONE" : rules.LaneSkill(state.Effect).Type);
         }
