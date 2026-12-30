@@ -18,6 +18,7 @@ namespace ESportsClub.Club
         private readonly RectTransform[] sections = new RectTransform[4];
         private static readonly int[] OpenHeight = { 150, 700, 230, 163 };
         private readonly bool[] collapsed = new bool[4];
+        private int summaryHeight = 100;
         private readonly Button[] cards = new Button[2], instructors = new Button[2];
         private readonly List<Button> pageButtons = new();
         private int currentPage, planTrainee;
@@ -80,9 +81,14 @@ namespace ESportsClub.Club
         private void OpenPlan(int index)
         {
             var member = members[index];
-            if (league.Training.GetActive(member.Id) != null || member.Draft.GetOverallAbility() >= member.Draft.Potential)
+            if (league.Training.GetActive(member.Id) != null)
                 return;
             SelectTrainee(index, false);
+            if (member.Draft.GetOverallAbility() >= member.Draft.Potential)
+            {
+                ShowPotentialLimit(member);
+                return;
+            }
             planTrainee = member.Id;
             if (planWindow == null)
                 CreatePlanner();
@@ -119,6 +125,8 @@ namespace ESportsClub.Club
                 var box = sections[i];
                 box.anchoredPosition = new Vector2(0, -height);
                 int size = collapsed[i] ? 40 : OpenHeight[i];
+                if (i == 3 && !collapsed[i])
+                    size += summaryHeight - 100;
                 box.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, size);
                 box.Find("Title").GetChild(0).GetChild(0).localEulerAngles = new Vector3(0, 0, collapsed[i] ? 0 : -90);
                 height += size;
@@ -252,7 +260,7 @@ namespace ESportsClub.Club
             {
                 quote.color = Color.white;
                 SetValue(quote, Localize("请选择训练计划", "Choose a training plan"));
-                CopyText(sections[3], "Content", "");
+                UpdateSummary("");
                 return;
             }
             int coachId = instructor?.Id ?? 0;
@@ -269,11 +277,32 @@ namespace ESportsClub.Club
                 $"Stamina −{choice.EnduranceCost} · XP −{choice.ExperienceCost} · Finishes {end}");
             if (instructor != null)
             {
-                var affected = members.Where(m => league.Training.GetActive(m.Id)?.CoachId == coachId).Select(Name).ToArray();
+                var affected = members.Where(m => league.Training.GetActive(m.Id)?.CoachId == coachId)
+                    .Select(m =>
+                    {
+                        float now = league.Training.CoachBonus(m, coachId);
+                        float after = league.Training.BonusWithAdditionalTrainee(m, coachId);
+                        return $"{Name(m)}    {now:P1} → {after:P1}";
+                    }).ToArray();
                 if (affected.Length > 0)
-                    summary += "\n" + Localize("也会影响以下选手的指导效果　", "Also affects coaching for ") + string.Join(", ", affected);
+                    summary += "\n" + Localize("队友指导加成（当前 → 开始后）", "Teammate bonuses (now → after start)") +
+                        "\n" + string.Join("\n", affected);
             }
-            CopyText(sections[3], "Content", summary);
+            UpdateSummary(summary);
+        }
+
+        private void UpdateSummary(string summary)
+        {
+            var text = CopyText(sections[3], "Content", summary, false);
+            int height = Math.Max(100, Mathf.CeilToInt(text.preferredHeight) + 4);
+            if (height == summaryHeight)
+                return;
+            bool atBottom = planScroll.verticalNormalizedPosition < .01f;
+            summaryHeight = height;
+            text.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
+            ArrangeSections();
+            if (atBottom)
+                planScroll.verticalNormalizedPosition = 0;
         }
 
         private void CancelPlan()

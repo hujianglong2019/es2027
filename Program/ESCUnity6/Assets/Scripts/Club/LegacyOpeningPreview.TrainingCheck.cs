@@ -1,0 +1,209 @@
+#if ES2027_STANDALONE_CHECK && UNITY_STANDALONE_WIN && !UNITY_EDITOR
+using System;
+using System.Collections;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace ESportsClub.Club
+{
+    public sealed partial class LegacyOpeningPreview
+    {
+        private IEnumerable InspectSharedTraining(LegacyOpeningLeague fixtureState, Action<string> press,
+            Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var day = home.CurrentDate;
+            var training = league.Training;
+            var course = training.PlansOn(day)[0];
+            var coach = league.CoachesOn(day).First().Staff;
+            var roster = league.AllPlayerMembers.ToArray();
+            var slots = Enumerable.Range(0, roster.Length).Where(i =>
+                training.StartBlockWithCoach(roster[i].Id, course.Id, coach.Id, day).Length == 0).Take(3).ToArray();
+            require(slots.Length == 3, "Three eligible players for a shared coach.");
+            var list = button("Add Training Plan " + slots[0]).GetComponentInParent<ScrollRect>();
+            for (int i = 0; i < slots.Length; i++)
+            {
+                int slot = slots[i];
+                var trainee = roster[slot];
+                list.verticalNormalizedPosition = slot < 3 ? 1 : 0;
+                yield return null;
+                press("Add Training Plan " + slot);
+                yield return null;
+                press("Choose Training Card 0");
+                var planner = button("Choose Training Card 0").GetComponentInParent<ScrollRect>();
+                var summary = planner.content.Find("Summary/Content").GetComponent<Text>();
+                planner.verticalNormalizedPosition = 0;
+                yield return null;
+                string solo = summary.text;
+                var teacher = button("Choose Training Coach 0").transform;
+                var count = teacher.Find("TeachNum").GetComponent<Text>();
+                require(count.text == i.ToString(), "Only count enrolled players before selection.");
+                if (i == 1)
+                    foreach (var step in capture("ShareBefore")) yield return step;
+                press("Choose Training Coach 0");
+                foreach (var step in capture("Guide" + (i + 1))) yield return step;
+                require(count.text == (i + 1).ToString() && summary.text.Contains(coach.Name) &&
+                    summary.preferredHeight <= summary.rectTransform.rect.height + 1,
+                    "Fit the full summary and count the proposed trainee exactly once.");
+                var predicted = slots.Take(i).Select(j =>
+                    training.BonusWithAdditionalTrainee(roster[j], coach.Id)).ToArray();
+                for (int n = 0; n < i; n++)
+                {
+                    var existing = roster[slots[n]];
+                    float now = training.CoachBonus(existing, coach.Id);
+                    require(summary.text.Contains($"{existing.Draft.PlayerIdentity.Nickname}    {now:P1} → {predicted[n]:P1}"),
+                        "Name each teammate and preview the change in their coaching bonus.");
+                }
+                if (i == 1)
+                {
+                    press("Choose Training Coach 0");
+                    foreach (var step in capture("ShareDeselected")) yield return step;
+                    require(count.text == "1" && summary.text == solo && training.GetActive(trainee.Id) == null,
+                        "Deselecting a coach must restore the solo quote.");
+                    press("Choose Training Coach 0");
+                    yield return null;
+                }
+                press("Confirm Training Selection");
+                foreach (var step in capture("Enrolled" + (i + 1))) yield return step;
+                require(training.GetActive(trainee.Id)?.CoachId == coach.Id &&
+                    predicted.Select((bonus, n) => Mathf.Approximately(bonus,
+                        training.CoachBonus(roster[slots[n]], coach.Id))).All(ok => ok),
+                    "Previewed bonuses must match the committed plans.");
+            }
+
+            var player = roster[slots[0]];
+            list.verticalNormalizedPosition = 1;
+            yield return null;
+            press("End Training Plan " + slots[0]);
+            yield return new WaitForSecondsRealtime(.35f);
+            foreach (var step in capture("CancelPrompt")) yield return step;
+            var stop = button("Stop Current Training");
+            require(stop != null && button("Keep Current Training") != null &&
+                stop.transform.parent.parent.name == "Animation", "Use the two-button dialog to stop training.");
+            press("Keep Current Training");
+            yield return null;
+            require(slots.All(i => training.GetActive(roster[i].Id)?.CoachId == coach.Id), "Keep all three courses.");
+            press("End Training Plan " + slots[0]);
+            yield return new WaitForSecondsRealtime(.35f);
+            press("Stop Current Training");
+            foreach (var step in capture("Stopped")) yield return step;
+            var saved = recoverySave.Load().Restore().League;
+            var stopped = saved.AllPlayerMembers.Single(m => m.Id == player.Id);
+            require(saved.Training.GetActive(player.Id) == null &&
+                stopped.Draft.Endurance == player.Draft.Endurance - course.EnduranceCost &&
+                stopped.Experience == player.Experience - course.ExperienceCost &&
+                slots.Skip(1).All(i => saved.Training.GetActive(roster[i].Id)?.CoachId == coach.Id),
+                "Stopping one course must not refund costs or stop teammates after reloading.");
+            press("Close Club Training");
+            yield return null;
+
+            // The original opening roster does not include four simultaneous cap states.
+            // Exercise the daily progression rules in a detached home, without writing those fixtures to a slot.
+            var capped = fixtureState.AllPlayerMembers.Take(4).ToArray();
+            for (int i = 0; i < capped.Length; i++)
+            {
+                var draft = capped[i].Draft;
+                var source = draft.Growth;
+                var goals = i == 0 ? Array.Empty<LegacyStarterRoster.PotentialGoal>() :
+                    new[] { new LegacyStarterRoster.PotentialGoal(210006, draft.Potential + 10) };
+                var growth = new LegacyStarterRoster.Growth(source.ExperienceMax, source.Endurance, source.Personality,
+                    source.Patience, source.ContractAttitudeId, source.ConversationPoolId,
+                    source.TeamClaims.ToArray(), source.Traits.ToArray(), goals);
+                var skills = draft.Abilities.ToArray();
+                skills[0] += draft.Potential - skills.Sum() + .01f;
+                var full = capped[i].WithDraft(new LegacyStarterRoster.Starter(draft.PlayerIdentity, draft.TemplateId,
+                    draft.Positions.ToArray(), skills, draft.Potential, draft.Fans,
+                    draft.BodyEndurance, draft.MentalEndurance, growth, draft.Development));
+                fixtureState.ReplaceOwnedMember(capped[i], full);
+            }
+            day = day.AddDays(1);
+            fixtureState.AdvanceManagementDay(day);
+            var model = fixtureState.Training;
+            foreach (var member in capped.Skip(2))
+                require(model.ReplyPotential(member.Id, model.PotentialFor(member.Id),
+                    LegacyOpeningTraining.PotentialChoice.Challenge, day), "Accept a breakthrough task.");
+            model.CheckBreakthroughWins(capped[3].Id, 16);
+            day = day.AddDays(1);
+            fixtureState.AdvanceManagementDay(day);
+            home.gameObject.SetActive(false);
+            var fixture = Instantiate(homePrefab, transform, false);
+            fixture.Show(fixtureState, day);
+            yield return null;
+            if (button("Close Mailbox") != null) press("Close Mailbox");
+            yield return null;
+            var nav = fixture.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n => n.name == "training");
+            ClickStandalone(nav.GetComponentInChildren<Button>());
+            yield return null;
+            var messages = LegacyTitleGameSettings.English
+                ? new[] { "cannot start", "choose a breakthrough", "breakthrough task", "Breakthrough complete" }
+                : new[] { "无法开始", "选择突破方式", "完成选手的突破任务", "突破任务已完成" };
+            var stages = new[] { LegacyOpeningTraining.PotentialStage.Dormant, LegacyOpeningTraining.PotentialStage.Offered,
+                LegacyOpeningTraining.PotentialStage.Active, LegacyOpeningTraining.PotentialStage.Success };
+            for (int i = 0; i < capped.Length; i++)
+            {
+                var add = button("Add Training Plan " + i);
+                add.GetComponentInParent<ScrollRect>().verticalNormalizedPosition = i < 3 ? 1 : 0;
+                yield return null;
+                int id = capped[i].Id;
+                require(model.PotentialFor(id).stage == stages[i], "Expected potential state " + stages[i]);
+                press("Add Training Plan " + i);
+                yield return new WaitForSecondsRealtime(.35f);
+                foreach (var step in capture("Cap" + stages[i])) yield return step;
+                var ok = button("Acknowledge Training Limit");
+                require(ok != null && button("Keep Current Training") == null && button("Confirm Training Selection") == null &&
+                    ((RectTransform)ok.transform).anchoredPosition == Vector2.zero &&
+                    ok.transform.parent.parent.Find("content").GetComponent<Text>().text.Contains(messages[i]),
+                    "Show one centered button and a localized reason for " + stages[i]);
+                press("Acknowledge Training Limit");
+                yield return null;
+                require(model.GetActive(id) == null && model.PotentialFor(id).stage == stages[i],
+                    "Dismissing the warning must not start training or change the goal.");
+            }
+        }
+
+        private IEnumerable InspectTrainingReport(bool fps, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var hints = home.GetComponentsInChildren<LegacyOpeningTrainingHint>()
+                .OrderBy(h => h.transform.parent.GetSiblingIndex()).ToArray();
+            require(hints.Length == 5, "Five ability names in the training report.");
+            var report = hints[0].GetComponentInParent<ScrollRect>().transform.parent;
+            var period = report.Find("Dropdown").GetComponent<Dropdown>();
+            var keywords = LegacyTitleGameSettings.English
+                ? fps ? new[] { "accuracy", "being hit", "rating", "fires first", "tactic strength" }
+                    : new[] { "duels", "teamfights", "gold", "ganks", "supports" }
+                : fps ? new[] { "命中率", "被命中", "综合评分", "先开枪", "战术强度" }
+                    : new[] { "一对一", "团战", "金币", "首波伤害", "支援队友" };
+            var popup = (RectTransform)home.GetComponentsInChildren<Transform>(true)
+                .Single(t => t.name == "Training Ability Hint");
+            var help = popup.Find("content/content").GetComponent<Text>();
+            var corners = new Vector3[4];
+            var hits = new System.Collections.Generic.List<RaycastResult>();
+            for (int i = 0; i < hints.Length; i++)
+            {
+                period.value = i % 3;
+                Canvas.ForceUpdateCanvases();
+                var target = (RectTransform)hints[i].transform;
+                var point = target.TransformPoint(new Vector2(target.rect.xMin + 20, target.rect.center.y));
+                var pointer = new PointerEventData(EventSystem.current)
+                    { position = RectTransformUtility.WorldToScreenPoint(null, point) };
+                EventSystem.current.RaycastAll(pointer, hits);
+                require(hits.Count > 0 && hits[0].gameObject == target.gameObject,
+                    $"Training ability {i} must receive the pointer.");
+                ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+                foreach (var step in capture("Ability" + i)) yield return step;
+                popup.GetWorldCorners(corners);
+                require(popup.gameObject.activeInHierarchy && help.text.Contains(keywords[i]) &&
+                    help.preferredHeight <= help.rectTransform.rect.height + 1 &&
+                    corners.All(p => p.x >= 0 && p.y >= 0 && p.x <= Screen.width && p.y <= Screen.height) &&
+                    !popup.GetComponentsInChildren<Graphic>().Any(g => g.raycastTarget),
+                    $"Fit localized training ability {i} without blocking the report.");
+                ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, pointer, ExecuteEvents.pointerExitHandler);
+                require(!popup.gameObject.activeSelf, "Leave a report name to dismiss the explanation.");
+            }
+            period.value = 0;
+            foreach (var step in capture("AbilityClosed")) yield return step;
+        }
+    }
+}
+#endif

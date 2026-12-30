@@ -15,7 +15,7 @@ namespace ESportsClub.Club
         private IEnumerator InspectPlayerEditor(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
-            bool fps = phase is "FpsIdentity" or "FpsDeparture";
+            bool fps = phase is "FpsIdentity" or "FpsDeparture" or "FpsTraining";
             var game = fps ? LegacyOpeningConfig.Game.FPS : LegacyOpeningConfig.Game.MOBA;
             var config = LegacyOpeningConfig.Load("CHN", game, 2, LegacyOpeningConfig.Finance.Normal);
             var club = new LegacyOpeningLeague.ClubIdentity("Season Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
@@ -64,6 +64,14 @@ namespace ESportsClub.Club
             var nav = home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n => n.name == "training");
             ClickStandalone(nav.GetComponentInChildren<Button>());
             foreach (var step in Capture("Training")) yield return step;
+            if (phase is "MobaTraining" or "FpsTraining")
+            {
+                foreach (var step in InspectTrainingReport(fps, Capture, require)) yield return step;
+                require(league.Balance == funds && league.AllPlayerMembers.SequenceEqual(before) &&
+                    before.All(m => league.Training.GetActive(m.Id) == null), "Reading abilities must be free.");
+                foreach (var step in InspectSharedTraining(source, press, button, Capture, require)) yield return step;
+                yield break;
+            }
             press("Inspect Trainee 0");
             yield return null;
             Edit();

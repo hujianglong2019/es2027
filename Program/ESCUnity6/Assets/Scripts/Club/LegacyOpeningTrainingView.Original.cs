@@ -13,7 +13,7 @@ namespace ESportsClub.Club
 {
     internal sealed partial class LegacyOpeningTrainingView
     {
-        private RectTransform original, nativeBase, report, stopDialog;
+        private RectTransform original, nativeBase, report, trainingDialog;
         private Transform nativeTabs, nativeResearch, counters, baseTab, actionBar;
         private LegacyOpeningTrainingSidebar sidebar;
         private LegacyOpeningMobaSkillGuide skillGuide;
@@ -23,6 +23,7 @@ namespace ESportsClub.Club
         private Font nativeFont;
         private ScrollRect rosterScroll;
         private Dropdown periodMenu;
+        private RectTransform abilityHint;
         private readonly List<RectTransform> trainingRows = new();
         private readonly RectTransform[] reportRows = new RectTransform[5];
         private static readonly Color FocusColor = new Color32(14, 72, 108, 96);
@@ -54,6 +55,7 @@ namespace ESportsClub.Club
             report = (RectTransform)page.Find("Report");
             periodMenu = report.Find("Dropdown").GetComponent<Dropdown>();
             periodMenu.onValueChanged.AddListener(_ => RefreshReport());
+            abilityHint = LegacyOpeningTrainingHint.Create(original, font);
             var trendsScroll = report.Find("Scroll View").GetComponent<ScrollRect>();
             trendsScroll.content.anchoredPosition = Vector2.zero;
             trendsScroll.content.sizeDelta = new Vector2(0, 288);
@@ -63,6 +65,9 @@ namespace ESportsClub.Club
                 row.name = $"Reported Ability {i}";
                 row.anchoredPosition = new Vector2(168, -29 - 57.5f * i);
                 row.gameObject.SetActive(true);
+                var name = row.Find("name").GetComponent<Text>();
+                name.raycastTarget = true;
+                name.gameObject.AddComponent<LegacyOpeningTrainingHint>();
                 reportRows[i] = row;
             }
 
@@ -83,7 +88,7 @@ namespace ESportsClub.Club
                 }
                 changed();
             });
-            CreateStopDialog();
+            CreateTrainingDialog();
             original.gameObject.SetActive(false);
         }
 
@@ -137,7 +142,7 @@ namespace ESportsClub.Club
                 skillGuide.gameObject.SetActive(false);
             if (planWindow != null)
                 planWindow.gameObject.SetActive(false);
-            stopDialog.gameObject.SetActive(false);
+            trainingDialog.gameObject.SetActive(false);
             bool fps = league.GameType == LegacyOpeningConfig.Game.FPS;
             counters.gameObject.SetActive(!fps);
             nativeResearch.name = research.name;
@@ -238,7 +243,9 @@ namespace ESportsClub.Club
             {
                 var row = reportRows[i];
                 float before = baseline.values[i], delta = member.Draft.Abilities[i] - before;
-                CopyText(row, "name", names[i]);
+                var name = CopyText(row, "name", names[i]);
+                name.GetComponent<LegacyOpeningTrainingHint>().Bind(abilityHint,
+                    league.GameType == LegacyOpeningConfig.Game.FPS, i);
                 CopyText(row, "Slider/num", before.ToString("0.00"));
                 var change = CopyText(row, "Slider/add", delta.ToString("+0.00;-0.00;0.00"));
                 change.color = delta > 0 ? new Color32(166, 240, 101, 255) :
@@ -283,8 +290,8 @@ namespace ESportsClub.Club
             var cancel = row.Find("End Training Plan " + index).GetComponent<Button>();
             add.gameObject.SetActive(!training);
             cancel.gameObject.SetActive(training);
-            add.interactable = member.Draft.GetOverallAbility() < member.Draft.Potential;
-            CopyText(add.transform, "Text", add.interactable ? Localize("添加训练计划", "Add training plan")
+            bool canTrain = member.Draft.GetOverallAbility() < member.Draft.Potential;
+            CopyText(add.transform, "Text", canTrain ? Localize("添加训练计划", "Add training plan")
                 : Localize("已达到当前潜力", "At potential cap"));
             CopyText(cancel.transform, "Text", Localize("取消训练计划", "Cancel training plan"));
             CopyText(coach, "training", Localize("教练", "Coach"));
@@ -376,37 +383,83 @@ namespace ESportsClub.Club
                 group.GetChild(i).gameObject.SetActive(i < count);
         }
 
-        private void CreateStopDialog()
+        private Button keepTraining, confirmTraining;
+        private int? stopMemberId;
+        private Vector2 stopButtonPosition;
+
+        private void CreateTrainingDialog()
         {
-            stopDialog = ColorPanel("Training Cancellation", original, new Color(0, 0, 0, .6f), 0, 0, 1, 1);
-            var box = ColorPanel("Confirm End", stopDialog, PanelColor, .3f, .365f, .7f, .635f);
-            Label("No Refund", box, nativeFont, "", 24, new Vector2(.06f, .38f), new Vector2(.94f, .95f), TextAnchor.MiddleCenter);
-            AddButton("Keep Current Training", box, nativeFont, "", new Vector2(.07f, .1f), new Vector2(.46f, .33f),
-                () => stopDialog.gameObject.SetActive(false));
-            AddButton("Stop Current Training", box, nativeFont, "", new Vector2(.54f, .1f), new Vector2(.93f, .33f), () =>
+            trainingDialog = (RectTransform)LegacyOpeningCareerMenu.Instantiate("Title/dialog", original,
+                "Training Dialog", nativeFont).transform;
+            var shade = trainingDialog.GetComponent<Image>();
+            shade.enabled = shade.raycastTarget = true;
+            shade.color = new Color(0, 0, 0, .15f);
+            var box = trainingDialog.Find("Animation");
+            keepTraining = LegacyOpeningCareerMenu.Bind(box, "btn/btnCancel", "Keep Current Training",
+                () => trainingDialog.gameObject.SetActive(false));
+            confirmTraining = LegacyOpeningCareerMenu.Bind(box, "btn/btnConfirm", "Stop Current Training", () =>
             {
-                if (!stopDialog.gameObject.activeInHierarchy)
+                if (!trainingDialog.gameObject.activeInHierarchy)
                     return;
-                stopDialog.gameObject.SetActive(false);
-                if (league.Training.TryStop(members[memberIndex].Id, day))
+                trainingDialog.gameObject.SetActive(false);
+                if (stopMemberId is not int id)
+                    return;
+                if (league.Training.TryStop(id, day))
                     changed();
                 RefreshRoster();
             });
+            stopButtonPosition = ((RectTransform)confirmTraining.transform).anchoredPosition;
+            trainingDialog.gameObject.SetActive(false);
+        }
+
+        private void ShowTrainingDialog(int? cancelId, string message)
+        {
+            stopMemberId = cancelId;
+            bool stopping = cancelId.HasValue;
+            var box = trainingDialog.Find("Animation");
+            CopyText(box, "title", stopping ? Localize("取消训练计划", "Cancel training plan") : "");
+            box.Find("Image (1)").gameObject.SetActive(stopping);
+            CopyText(box, "content", message);
+            keepTraining.gameObject.SetActive(stopping);
+            CopyText(keepTraining.transform, "Text", Localize("继续训练", "Keep training"));
+            confirmTraining.name = stopping ? "Stop Current Training" : "Acknowledge Training Limit";
+            CopyText(confirmTraining.transform, "Text", stopping
+                ? Localize("确认停止", "Stop training") : Localize("确定", "OK"));
+            ((RectTransform)confirmTraining.transform).anchoredPosition = stopping ? stopButtonPosition : Vector2.zero;
+            trainingDialog.SetAsLastSibling();
+            trainingDialog.gameObject.SetActive(true);
+            LegacyOpeningModalBackdrop.Show(trainingDialog, .88f);
+        }
+
+        private void ShowPotentialLimit(Member member)
+        {
+            var stage = league.Training.PotentialFor(member.Id).stage;
+            string message = stage switch
+            {
+                LegacyOpeningTraining.PotentialStage.Offered => Localize(
+                    "已达到当前潜力上限。请先在首页与选手交谈，选择突破方式。",
+                    "Potential cap reached. Talk to the player on the home screen to choose a breakthrough."),
+                LegacyOpeningTraining.PotentialStage.Active => Localize(
+                    "已达到当前潜力上限。请先完成选手的突破任务。",
+                    "Potential cap reached. Complete the player's breakthrough task before training again."),
+                LegacyOpeningTraining.PotentialStage.Success => Localize(
+                    "突破任务已完成。请先在首页与选手交谈，提升潜力上限。",
+                    "Breakthrough complete. Talk to the player on the home screen to raise their potential cap."),
+                _ => Localize("已达到当前潜力上限，无法开始新的训练计划。",
+                    "Potential cap reached. This player cannot start a new training plan.")
+            };
+            ShowTrainingDialog(null, Name(member) + "\n" + message);
         }
 
         private void ConfirmEnd(int index)
         {
-            if (league.Training.GetActive(members[index].Id) == null)
+            var member = members[index];
+            if (league.Training.GetActive(member.Id) == null)
                 return;
             SelectTrainee(index, false);
-            var box = stopDialog.GetChild(0);
-            CopyText(box, "No Refund", Name(members[index]) + "\n" + Localize(
+            ShowTrainingDialog(member.Id, Name(member) + "\n" + Localize(
                 "停止后保留已有成长，不退还体力和经验，也不结算训练房加成。",
                 "Keep gains so far. No stamina or XP refund and no training room bonus."));
-            SetValue(box.GetChild(1).GetComponentInChildren<Text>(true), Localize("继续训练", "Keep training"));
-            SetValue(box.GetChild(2).GetComponentInChildren<Text>(true), Localize("确认停止", "Stop training"));
-            stopDialog.SetAsLastSibling();
-            stopDialog.gameObject.SetActive(true);
         }
 
         private static Button BindAction(Transform target, string name, Action press)
