@@ -243,6 +243,8 @@ namespace ESportsClub.Club
                          throw new InvalidOperationException($"Missing title prefab {path}.");
             GameObject instance = Object.Instantiate(prefab, parent, false);
             instance.name = name;
+            if (path == "PlayerCareer/Room/dialogue")
+                LegacyPlayerCareerDialogueOption.Bind(instance.transform.Find("DialogueOptionsGroup/Options/Option").gameObject);
             foreach (var label in instance.GetComponentsInChildren<Text>(true))
                 label.font = font;
             return instance;

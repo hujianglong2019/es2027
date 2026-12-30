@@ -265,6 +265,7 @@ namespace ESportsClub.Editor
                 yield return null;
                 foreach (var frame in VerifyNextOpponent(false))
                     yield return frame;
+                foreach (var arrival in WaitForVisitors()) yield return arrival;
                 Click("Enter Free Time Activity");
                 yield return null;
                 for (int step = 0; step < 10 && !HasOutingChoice(); step++)
@@ -309,18 +310,18 @@ namespace ESportsClub.Editor
                     mapButton.GetComponentInChildren<Text>().text == "城市地图" &&
                     !Read<Button>(travel, "visit").gameObject.activeInHierarchy,
                     "Leaving the restaurant must open its district without a stale restaurant action.");
-                CheckMapSite(11, "菜多多快餐店", "icon_kuaican", current: true);
-                CheckMapSite(12, "康帅傅牛肉面馆", "icon_mianguan");
+                foreach (var pinFrame in CheckMapSite(11, "菜多多快餐店", "icon_kuaican", current: true)) yield return pinFrame;
+                foreach (var pinFrame in CheckMapSite(12, "康帅傅牛肉面馆", "icon_mianguan")) yield return pinFrame;
                 Require((bool)Invoke(travel, "NavigateMap") && Artwork() == "map_zhu" && Shown("Career Map Site 8"),
                     "The next Q must open the city map.");
                 Require(!Shown("Career Map Site 11") && !Shown("Career Map Site 1") && Shown("Career Map Site 6"),
                     "Hide restaurant and evening pins on the noon city map.");
-                CheckMapSite(4, "城市赛场", "icon_chenshisaichang2", background: "bg_yuan4");
-                CheckMapSite(8, "购物广场", "icon_shangchen2", district: true);
+                foreach (var pinFrame in CheckMapSite(4, "城市赛场", "icon_chenshisaichang2", background: "bg_yuan4")) yield return pinFrame;
+                foreach (var pinFrame in CheckMapSite(8, "购物广场", "icon_shangchen2", district: true)) yield return pinFrame;
                 yield return null;
                 Click("Career Map Site 8");
                 Require(Artwork() == "map_shangcheng", "Browsing the mall must not enter the bookstore.");
-                CheckMapSite(14, "闲适书馆", "icon_book");
+                foreach (var pinFrame in CheckMapSite(14, "闲适书馆", "icon_book")) yield return pinFrame;
                 Click("Open Free Time Social");
                 Require(!(bool)Invoke(travel, "NavigateMap"), "Do not exit the district behind the phone.");
                 Require(!Shown("Open Free Time Social") && !Shown("Career Map Site 14"),
@@ -342,13 +343,14 @@ namespace ESportsClub.Editor
                     mapButton.GetComponentInChildren<Text>().text == "Return to location" &&
                     mapButton.transform.Find("Image").GetComponent<Image>().sprite?.name == "Q",
                     "The city map must offer a return to the visited location.");
-                CheckMapSite(13, "Team base", "icon_jidi2", district: true, background: "bg_yuan5");
+                foreach (var pinFrame in CheckMapSite(13, "Team base", "icon_jidi2", district: true, background: "bg_yuan5")) yield return pinFrame;
                 PlayerPrefs.SetInt(languageKey, 0);
                 Click("Back to Free Time Map");
                 yield return null;
                 Require(ShopText("Free Time Location") == restaurant && Artwork() == "fastfood" &&
                     !Shown("Career Map Site 11") && File.ReadAllText(path) == beforeMap,
                     "Return to the visited restaurant without spending a turn or changing the save.");
+                foreach (var arrival in WaitForVisitors()) yield return arrival;
                 Click("Enter Free Time Activity");
                 yield return null;
                 for (int line = 0; line < 5; line++)
@@ -494,13 +496,14 @@ namespace ESportsClub.Editor
                     yield return frame;
                 Click("Career Map Site 9");
                 yield return null;
-                CheckMapSite(10, "辣出火火锅店", "icon_huoguo");
+                foreach (var pinFrame in CheckMapSite(10, "辣出火火锅店", "icon_huoguo")) yield return pinFrame;
                 yield return null;
                 Click("Career Map Site 10");
                 yield return null;
                 Require(Artwork() == "hotpot" && !Shown("Career Map Site 10") && File.ReadAllText(path) == noon,
                     "Visiting the hot pot restaurant must clear all pins and leave lunch unpaid.");
                 yield return null;
+                foreach (var arrival in WaitForVisitors()) yield return arrival;
                 Click("Enter Free Time Activity");
                 yield return null;
                 for (int line = 0; line < 5; line++)
@@ -596,6 +599,18 @@ namespace ESportsClub.Editor
                 Debug.Log($"Original career calendar Play Mode passed. Coach appointment and April 10/11 native friendlies ({firstWinner}/{secondWinner}); April 12/14 original dialogue, five choices, saved bonuses, hot pot and six ladder saves. Three meals and original buffs validated.");
 
                 // Walk back through the original district and city maps, then click the visible pin.
+                IEnumerable WaitForVisitors()
+                {
+                    var entrance = canvas.GetComponentsInChildren<MonoBehaviour>()
+                        .FirstOrDefault(m => m != null && m.GetType().Name == "LegacyPlayerCareerSceneEntrance");
+                    if (entrance == null)
+                        yield break;
+                    float deadline = Time.realtimeSinceStartup + 3f;
+                    while (Read<bool>(entrance, "Playing") && Time.realtimeSinceStartup < deadline)
+                        yield return null;
+                    Require(!Read<bool>(entrance, "Playing"), "Scene visitors did not finish entering.");
+                }
+
                 IEnumerable TravelTo(int site)
                 {
                     string pin = "Career Map Site " + site;
@@ -605,6 +620,7 @@ namespace ESportsClub.Editor
                         yield return null;
                     }
                     Click(pin);
+                    foreach (var arrival in WaitForVisitors()) yield return arrival;
                 }
 
                 IEnumerable CityMap()
@@ -612,16 +628,21 @@ namespace ESportsClub.Editor
                     yield return null;
                     Click("Back to Free Time Map");
                     yield return null;
-                    CheckMapSite(2, PlayerPrefs.GetInt(languageKey) == 1 ? "Training room" : "训练室", "icon_xunlianshi2", current: true);
+                    foreach (var pinFrame in CheckMapSite(2, PlayerPrefs.GetInt(languageKey) == 1 ? "Training room" : "训练室", "icon_xunlianshi2", current: true)) yield return pinFrame;
                     Click("Back to Free Time Map");
                     yield return null;
                 }
 
-                void CheckMapSite(int id, string label, string icon, bool current = false, bool district = false,
+                IEnumerable CheckMapSite(int id, string label, string icon, bool current = false, bool district = false,
                     string background = "bg_yuan6")
                 {
                     var pin = canvas.GetComponentsInChildren<Button>().Single(b => b.name == "Career Map Site " + id);
                     Transform At(string child) => pin.transform.Find(child);
+                    float deadline = Time.realtimeSinceStartup + 3f;
+                    var labelGroup = At("rect/Name").GetComponent<CanvasGroup>();
+                    while (labelGroup.alpha < 1f && Time.realtimeSinceStartup < deadline)
+                        yield return null;
+                    Require(labelGroup.alpha == 1f, "Map site failed to finish entering.");
                     var pointer = new PointerEventData(EventSystem.current);
                     ExecuteEvents.Execute(pin.gameObject, pointer, ExecuteEvents.pointerExitHandler);
                     Require(At("rect/Name/Name").GetComponent<Text>().text == label &&
@@ -653,16 +674,25 @@ namespace ESportsClub.Editor
                     foreach (var frame in CityMap())
                         yield return frame;
                     Require(!Shown("Career Map Site 6") && !Shown("Career Map Site 9"), "Hide noon pins after lunch.");
-                    CheckMapSite(1, "Late-night bar", "icon_jiuba2");
+                    foreach (var pinFrame in CheckMapSite(1, "Late-night bar", "icon_jiuba2")) yield return pinFrame;
                     yield return null;
                     Click("Career Map Site 13");
-                    CheckMapSite(2, "Training room", "icon_xunlianshi2", current: true);
+                    foreach (var pinFrame in CheckMapSite(2, "Training room", "icon_xunlianshi2", current: true)) yield return pinFrame;
                     yield return null;
                     Click("Career Map Site 2");
                     string room = ShopText("Free Time Location");
                     Require(room.Contains("Training room") && !Shown("Career Map Site 2"), "Enter the actual training room.");
                     yield return null;
+                    foreach (var arrival in WaitForVisitors()) yield return arrival;
                     Click("Enter Free Time Activity");
+                    yield return null;
+                    Require(!Shown("Player Career Coach Choice 1") && Shown("Player Career Coach Choice 5"),
+                        "Training-room visitors see the five release options.");
+                    Click("Player Career Coach Choice 5");
+                    yield return null;
+                    Click("Exit Career Free Time");
+                    yield return null;
+                    Click("Open Player Career Evening Coach");
                     yield return null;
                     Click("Player Career Coach Choice 1");
                     Require(ShopText("Player Career Coach Dialogue Line") == "Let's study CrazyPink today.",
@@ -684,7 +714,11 @@ namespace ESportsClub.Editor
                     Require(ShopText("Free Time Location") == room, "Finish the coach's last line back in the training room.");
                     yield return null;
                     Click("Back to Free Time Map");
-                    CheckMapSite(2, "Training room", "icon_xunlianshi2", current: true);
+                    foreach (var pinFrame in CheckMapSite(2, "Training room", "icon_xunlianshi2", current: true)) yield return pinFrame;
+                    Require(!Shown("Exit Career Free Time") && !Shown("Finish Career Free Time"),
+                        "The map must not end free time by accident.");
+                    Click("Career Map Site 2");
+                    yield return null;
                     Click("Exit Career Free Time");
                     yield return null;
                     Click("Open Player Career Evening Coach");
@@ -1042,7 +1076,11 @@ namespace ESportsClub.Editor
                     Require(!Read<bool>(dialoguePhone, "CanAdvance"), "The phone must start off screen.");
                     yield return null; // The original dialogue needs a frame to lay out its raycast target.
                     if (Read<bool>(dialoguePhone, "CanAdvance"))
+                    {
+                        // Repeated lines in an open phone retain their scroll position and do not replay entry.
+                        Invoke(dialoguePhone, "Hide");
                         Invoke(dialoguePhone, "ShowInDialogue", career);
+                    }
                     Require(!Read<bool>(dialoguePhone, "CanAdvance"), "The test click must occur during entry.");
                     string beforeSlide = File.ReadAllText(path);
                     Click(HasOutingChoice() ? "Career Outing Choice 0" : "Advance Free Time Dialogue");
@@ -1885,7 +1923,10 @@ namespace ESportsClub.Editor
                     var row = feed.content.GetChild(0);
                     string SocialText(string label) => row.Find(label).GetComponent<Text>().text;
                     string line = SocialText("Time");
-                    Require(line.StartsWith("04/17 ", StringComparison.Ordinal) && row.Find("LevelChange").gameObject.activeInHierarchy &&
+                    string stamp = april.AddSeconds(Read<int>(latest, "second")).ToString(
+                        PlayerPrefs.GetInt("timeformat", 0) is 1 or 2 ? "MM/dd HH:mm" : "dd/MM HH:mm",
+                        System.Globalization.CultureInfo.InvariantCulture);
+                    Require(line == stamp && row.Find("LevelChange").gameObject.activeInHierarchy &&
                         !row.Find("Notice").gameObject.activeSelf && SocialText("LevelChange/Text") == "升级到" &&
                         SocialText("LevelChange/LevelBg/Level") == "2" && SocialText("LevelChange/Title") == "社交新人",
                         "The social history must render the persisted interview upgrade at its original rank.");
@@ -1966,6 +2007,7 @@ namespace ESportsClub.Editor
                         yield return frame;
                     yield return null;
                     Require(!Shown("Talk to Career NPC 0"), "The forum is a PC activity, not a visitor card.");
+                    foreach (var visitFrame in WaitForVisitors()) yield return visitFrame;
                     Click("Use Original Player Career Computer");
                     yield return null;
                     Click("Career Outing Choice 0");
@@ -1991,7 +2033,7 @@ namespace ESportsClub.Editor
                             yield return null;
                             var receipt = Read<Transform>(Read<object>(travel, "relationshipResult"), "panel");
                             string At(string child) => receipt.Find(child).GetComponent<Text>().text;
-                            Require(At("Content/LevelUp/Tag/Text (5)") == "Forum troll" &&
+                            Require(At("Content/LevelUp/Tag/Text (5)") == "Mounting Pressure" &&
                                 At("Content/LevelUp/Heart/Text (4)") == "Lv. 1" &&
                                 At("Content/GetTalent/Text (1)") == "Shock Thrust" &&
                                 At("Content/GetTalent/Text (3)").Contains("Spirit cost 50") &&
@@ -2040,6 +2082,7 @@ namespace ESportsClub.Editor
                         button.name.StartsWith("Talk to Career NPC ", StringComparison.Ordinal) &&
                         button.GetComponentInChildren<Text>().text == "赵峰");
                     yield return null;
+                    foreach (var visitFrame in WaitForVisitors()) yield return visitFrame;
                     Click(coach.name);
                     Require(Read<bool>(career, "InNpcDialogue"), "The city arena must open the original coach scene.");
                     int steps = 0, choices = 0;
@@ -2264,6 +2307,7 @@ namespace ESportsClub.Editor
                     Require(ShopText("Free Time Location").Contains("Player dorm") && !Read<bool>(career, "InNpcDialogue") &&
                         File.ReadAllText(path) == before, "Travel to Monday's meeting point without starting or charging for a visit.");
                     yield return null;
+                    foreach (var visitFrame in WaitForVisitors()) yield return visitFrame;
                     Click("Use Original Player Career Computer");
                     yield return null;
                     Click("Career Outing Choice 0");

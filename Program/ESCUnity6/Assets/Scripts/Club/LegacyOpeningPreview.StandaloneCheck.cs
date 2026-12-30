@@ -1127,6 +1127,7 @@ namespace ESportsClub.Club
             bool inspectAdvice = phase == "MOBA-reload" && Environment.GetCommandLineArgs().Contains("-checkHomeAdvice");
             if (inspectSponsors || inspectManagement || inspectAdvice || phase.StartsWith("Chapter", StringComparison.Ordinal) ||
                 phase is "LadderAuto" or "LadderResume" or "ContactQueue" or "ContactReload" or
+                    "NightBed" or "NightPC" or "NightBedReload" or "NightPCReload" or "DayMap" or "NightMap" or
                     "Rank2" or "Rank3" or "Rank10" or "RankReload" or
                     "HeroCatalog" or "CareerRoster" or "CareerSettings" or "FreeNoon" or "FreeEvening" or "PhoneVisit" or "MentorVisit" or "MentorTrain" or
                     "DormNap" or "DormPC" or "DormForum" or "Restaurant" or "BookVisit" or "SocialFeed" or "FoodUse" or "FoodReturn" or "FoodPressure" or "PlanStore" or "PlanTrain" or "PlanFans" or
@@ -1414,7 +1415,8 @@ namespace ESportsClub.Club
                 : phase is "MobaArchive" or "FpsArchive" or "MobaBills" or "MobaFinance" or "FpsFinance" ? InspectClubRecords(phase, Press, ButtonFor, Snapshot, Require)
                 : phase == "ClubHistory" ? InspectClubHistory(Press, ButtonFor, Snapshot, Require)
                 : phase == "RoomReserve" ? InspectReserveRoom(Press, ButtonFor, Snapshot, Require)
-                : phase.StartsWith("Night", StringComparison.Ordinal) || phase.StartsWith("Noon", StringComparison.Ordinal)
+                : phase.StartsWith("Night", StringComparison.Ordinal) && phase.Length > 5 && char.IsDigit(phase[5]) ||
+                    phase.StartsWith("Noon", StringComparison.Ordinal) && phase.Length > 4 && char.IsDigit(phase[4])
                     ? InspectSceneResume(phase, Press, ButtonFor, Snapshot, Require)
                 : phase == "HeroResearch" ? InspectHeroResearch(Press, ButtonFor, Snapshot, Require)
                 : phase is "FpsMatch" or "FpsOpening" ? InspectFpsMatch(Press, ButtonFor, Snapshot, Require,
@@ -1424,6 +1426,7 @@ namespace ESportsClub.Club
                 : phase is "WorldEntry" or "SponsorSign"
                 ? InspectManagerMail(phase == "WorldEntry", Press, ButtonFor, Snapshot, Require)
                 : phase is "LadderAuto" or "LadderResume" or "ContactQueue" or "ContactReload" or
+                    "NightBed" or "NightPC" or "NightBedReload" or "NightPCReload" or "DayMap" or "NightMap" or
                     "Rank2" or "Rank3" or "Rank10" or "RankReload" or
                     "HeroCatalog" or "CareerRoster" or "CareerSettings" or "FreeNoon" or "FreeEvening" or "PhoneVisit" or "MentorVisit" or "MentorTrain" or
                     "DormNap" or "DormPC" or "DormForum" or "Restaurant" or "BookVisit" or "SocialFeed" or "FoodUse" or "FoodReturn" or "FoodPressure" or "PlanStore" or "PlanTrain" or "PlanFans" or

@@ -2,7 +2,6 @@ using System;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
-using UnityEngine.EventSystems;
 using Object = UnityEngine.Object;
 using static ESportsClub.Club.LegacyOpeningScheduleView;
 using static ESportsClub.Club.LegacyTitleGameSettings;
@@ -63,34 +62,12 @@ namespace ESportsClub.Club
             var button = item.GetComponent<Button>();
             button.name = name;
             button.onClick.AddListener(() => action());
-            var trigger = item.gameObject.AddComponent<EventTrigger>();
-            Bind(EventTriggerType.PointerEnter, () =>
-            {
-                if (button.navigation.mode == Navigation.Mode.Explicit)
-                    button.Select();
-                Highlight(button, true);
-            });
-            Bind(EventTriggerType.PointerExit, () => Highlight(button,
-                EventSystem.current != null && EventSystem.current.currentSelectedGameObject == button.gameObject));
-            Bind(EventTriggerType.Select, () => Highlight(button, true));
-            Bind(EventTriggerType.Deselect, () => Highlight(button, false));
+            LegacyPlayerCareerDialogueOption.Bind(item.gameObject);
             return button;
-
-            void Bind(EventTriggerType type, Action update)
-            {
-                var entry = new EventTrigger.Entry { eventID = type };
-                entry.callback.AddListener(_ => update());
-                trigger.triggers.Add(entry);
-            }
         }
 
-        // Original UICareerDialogueOption uses the upper rule and text opacity for selection.
-        internal static void Highlight(Button button, bool selected)
-        {
-            button.transform.Find("select/Image").GetComponent<Image>().color = selected
-                ? new Color32(43, 184, 170, 255) : new Color32(178, 178, 178, 255);
-            button.GetComponentInChildren<Text>(true).color = new Color32(255, 255, 255, (byte)(selected ? 255 : 166));
-        }
+        internal static void Highlight(Button button, bool selected) =>
+            LegacyPlayerCareerDialogueOption.Highlight(button, selected);
 
         internal void Show(LegacyPlayerCareer state, LegacyPlayerCareer.TrainingShop merchant)
         {

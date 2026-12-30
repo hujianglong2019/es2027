@@ -114,7 +114,8 @@ namespace ESportsClub.Club
 
         internal void SaveBedroomCopy(string directory, LegacyPlayerCareerStore.Entry target, int number)
         {
-            if (number < 1 || (Node.action is not ("Bedroom" or "Rest") && (!IsNoonFreeTime || InNpcDialogue)) || !CanResume(current) || !CanRestoreSavedLadder(current) ||
+            if (number < 1 || (Node.action is not ("Bedroom" or "Rest") && !AtEveningDorm &&
+                (!IsNoonFreeTime || InNpcDialogue)) || !CanResume(current) || !CanRestoreSavedLadder(current) ||
                 (target != null && (!target.Checkpoint.HasValue || target.Store.FileName == SaveFileName)))
                 throw new InvalidDataException("Invalid bedroom save or destination.");
 
@@ -234,6 +235,8 @@ namespace ESportsClub.Club
 
         internal bool Advance(int choice = 0)
         {
+            if (InEveningDorm)
+                return choice == 0 && AdvanceEveningDorm();
             if (InQuiz)
                 return false;
             if (InNpcDialogue)

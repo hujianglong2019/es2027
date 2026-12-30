@@ -33,7 +33,7 @@ namespace ESportsClub.Club
             press("Back to Free Time Map");
             yield return null;
             press("Career Map Site " + scene);
-            yield return null;
+            yield return new WaitForSecondsRealtime(1.05f);
             press("Open Career Training Merchant");
             foreach (var step in capture("Hello")) yield return step;
             foreach (string line in shop.greeting) { press(next); yield return null; }

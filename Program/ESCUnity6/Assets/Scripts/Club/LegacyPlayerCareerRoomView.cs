@@ -73,7 +73,7 @@ namespace ESportsClub.Club
             foreach (var art in footer.GetComponentsInChildren<Graphic>(true))
                 art.raycastTarget = false;
 
-            dialogue = Mount(AssetsPath + "dialogue", root, font);
+            dialogue = LegacyOpeningCareerMenu.Instantiate(AssetsPath + "dialogue", root, "Original Career Room Dialogue", font);
             var subtitles = dialogue.transform.Find("SubtitlesGroup");
             if (!subtitles.TryGetComponent<CanvasGroup>(out subtitleGroup))
                 subtitleGroup = subtitles.gameObject.AddComponent<CanvasGroup>();
@@ -146,13 +146,15 @@ namespace ESportsClub.Club
                 music.Play();
                 ambience.Play();
             }
-            bool firstNight = state.Node.action == "Rest";
-            background.texture = Resources.Load<Texture2D>(AssetsPath + (firstNight ? "bedroom_evening" : "bedroom_afternoon"));
+            var node = state.RoomNode;
+            bool firstNight = node.action == "Rest";
+            bool evening = firstNight || state.InEveningDorm;
+            background.texture = Resources.Load<Texture2D>(AssetsPath + (evening ? "bedroom_evening" : "bedroom_afternoon"));
             FrameDorm(background);
             traitResult.Hide();
             caption.supportRichText = false;
             effectGroup.gameObject.SetActive(true);
-            footer.SetActive(!firstNight);
+            footer.SetActive(!evening);
             choices[1].gameObject.SetActive(true);
             if (firstNight)
             {
@@ -163,11 +165,12 @@ namespace ESportsClub.Club
             if (nightActions != null)
                 nightActions.SetActive(false);
             money.text = state.Money.ToString("N0", CultureInfo.InvariantCulture);
-            date.text = LegacyTitleGameSettings.FormatDate(state.Date) + "    " + LegacyTitleGameSettings.Localize("中午", "Noon");
+            date.text = LegacyTitleGameSettings.FormatDate(state.Date) + "    " + (evening
+                ? LegacyTitleGameSettings.Localize("晚上", "Evening") : LegacyTitleGameSettings.Localize("中午", "Noon"));
             restTitle.text = LegacyTitleGameSettings.Localize("压力减少", "Stress relief");
 
-            bool free = state.Node.action == "Bedroom";
-            bool result = state.Node.action == "BedroomRestEffect";
+            bool free = node.action == "Bedroom";
+            bool result = node.action == "BedroomRestEffect";
             if (result)
                 restAmount.text = (-state.RestStressRelief).ToString("0.#;-0.#;0", CultureInfo.InvariantCulture);
             bed.gameObject.SetActive(free);
@@ -179,27 +182,27 @@ namespace ESportsClub.Club
             effectTime = 0f;
             effectGroup.alpha = 1f;
 
-            string[] answers = state.Node.choices;
+            string[] answers = node.choices;
             bool choosing = answers is { Length: > 0 };
             subtitleGroup.alpha = 1f;
             optionGroup.alpha = 1f;
             optionGroup.gameObject.SetActive(choosing);
             subtitlesWait(!choosing);
-            caption.text = LegacyPlayerCareerView.StoryLine(state.Node.id, state.Node.text);
+            caption.text = LegacyPlayerCareerView.StoryLine(node.id, node.text);
             if (choosing)
             {
                 for (int index = 0; index < choices.Length; index++)
                 {
                     choices[index].name = $"Player Career Rest Choice {index}";
                     choices[index].transform.Find("Text").GetComponent<Text>().text =
-                        LegacyPlayerCareerView.StoryChoice(state.Node.id, index, answers[index]);
+                        LegacyPlayerCareerView.StoryChoice(node.id, index, answers[index]);
                 }
                 LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)optionGroup.transform);
             }
             next.gameObject.SetActive(!free && !result && !choosing);
-            if (result && state.HasCalendarDay && state.LastNoonRest.dorm == LegacyPlayerCareer.DormActivity.Computer)
+            if (result && state.HasCalendarDay && state.RoomReceipt.dorm == LegacyPlayerCareer.DormActivity.Computer)
             {
-                var receipt = state.LastNoonRest;
+                var receipt = state.RoomReceipt;
                 footer.SetActive(false);
                 effectGroup.gameObject.SetActive(false);
                 caption.supportRichText = true;
@@ -207,6 +210,8 @@ namespace ESportsClub.Club
                 dialogue.SetActive(true);
                 next.gameObject.SetActive(true);
             }
+            else if (result && state.InEveningDorm)
+                ShowRelief();
 
             void subtitlesWait(bool show) => subtitleGroup.transform.Find("WaitInput").gameObject.SetActive(show);
         }
@@ -293,9 +298,16 @@ namespace ESportsClub.Club
         {
             traitResult.Hide();
             caption.supportRichText = false;
-            dialogue.SetActive(false);
-            next.gameObject.SetActive(false);
-            footer.SetActive(true);
+            bool evening = career.InEveningDorm;
+            dialogue.SetActive(evening);
+            next.gameObject.SetActive(evening);
+            footer.SetActive(!evening);
+            if (evening)
+            {
+                // The value panel fades out, but the original subtitle waits for input.
+                string amount = career.RestStressRelief.ToString("0.#", CultureInfo.InvariantCulture);
+                caption.text = LegacyTitleGameSettings.Localize($"压力减少 {amount}。", $"Stress decreased by {amount}.");
+            }
             effectTime = 0f;
             effectGroup.gameObject.SetActive(true);
         }
@@ -314,7 +326,7 @@ namespace ESportsClub.Club
             if (effectTime < 1.5f)
                 return;
             effectWaiting = false;
-            if (night == NightPage.Relief)
+            if (night == NightPage.Relief || career.InEveningDorm)
             {
                 restEffect.SetActive(false);
                 return;

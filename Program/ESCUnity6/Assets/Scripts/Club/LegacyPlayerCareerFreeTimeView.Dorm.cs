@@ -14,13 +14,13 @@ namespace ESportsClub.Club
             ShowAt(state, LegacyPlayerCareer.FreeTime.locations.Single(scene => scene.id == 5));
 
         private void VisitBed() =>
-            Ask(Localize("打算休息一段时间吗？", "Would you like to take a nap?"), answer =>
+            Ask(Localize("打算休息一段时间吗？", career.IsNoonFreeTime ? "Would you like to take a nap?" : "Turn in for the night?"), answer =>
             {
                 if (answer == 0)
                     StartDormActivity(false);
                 else
                     LeaveConversation();
-            }, Localize("休息一下", "Take a nap"), Localize("算了", "Cancel"));
+            }, Localize("休息一下", career.IsNoonFreeTime ? "Take a nap" : "Go to bed"), Localize("算了", "Cancel"));
 
         private void StartDormActivity(bool computer)
         {
@@ -31,7 +31,8 @@ namespace ESportsClub.Club
         private void VisitComputer()
         {
             string prompt = Localize("准备用电脑做什么？", "What would you like to do on the computer?");
-            string relax = Localize("简单放松一下（到晚上）", "Unwind until evening");
+            string relax = career.IsNoonFreeTime ? Localize("简单放松一下（到晚上）", "Unwind until evening")
+                : Localize("简单放松一下", "Unwind for the night");
             string save = Localize("保存游戏", "Save game");
             string back = Localize("什么都不做", "Back to the dorm");
             // Keep the existing manual-save extension even when the original forum visit is unavailable.

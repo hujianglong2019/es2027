@@ -44,10 +44,11 @@
       "mapY": -81,
       "mapIcon": "icon_sushe2",
       "parent": 13,
-      "label": "选手宿舍",
+      "label": "卧室",
       "image": "PlayerCareer/Room/bedroom_afternoon",
       "slots": [
-        1
+        1,
+        2
       ]
     },
     {

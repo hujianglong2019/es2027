@@ -32,6 +32,7 @@ namespace ESportsClub.Club
             IEnumerable Capture(string page)
             {
                 yield return null;
+                while (playerCareer.EnteringScene) yield return null;
                 Canvas.ForceUpdateCanvases();
                 string file = snapshot(phase + page);
                 foreach (var step in WaitForScreen(file)) yield return step;
@@ -53,6 +54,7 @@ namespace ESportsClub.Club
             yield return null;
             require(OnSite(), "Reopening free time lost the visited scene.");
             press("Back to Free Time Map");
+            yield return new WaitForSecondsRealtime(1.05f);
             foreach (var step in Capture("Map")) yield return step;
             press("Career Map Site " + scene);
             foreach (var step in Capture("Return")) yield return step;

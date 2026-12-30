@@ -21,7 +21,7 @@ namespace ESportsClub.Club
 
         private static bool ValidFreeTimeScene(Checkpoint save) => save.freeTimeScene == 0 ||
             save.node == "calendar:noon:free" && FreeTimeSite(save.freeTimeScene, 1) != null ||
-            save.node == "evening3:free" && FreeTimeSite(save.freeTimeScene, 2) != null;
+            (save.node is "evening3:free" or FriendlyCloseNode) && FreeTimeSite(save.freeTimeScene, 2) != null;
 
         internal FreeTimeLocation SavedFreeTimeLocation => CanVisitFreeTime
             ? FreeTimeSite(current.freeTimeScene, IsNoonFreeTime ? 1 : 2) : null;
@@ -66,7 +66,7 @@ namespace ESportsClub.Club
         internal static string FreeTimeCopy(string text) => !LegacyTitleGameSettings.English ? text : text switch
         {
             "烧烤摊" => "Barbecue stand", "网吧" => "Internet café", "训练室" => "Training room",
-            "选手宿舍" => "Player dorm", "深夜酒吧" => "Late-night bar", "城市赛场" => "City arena",
+            "卧室" => "Player dorm", "深夜酒吧" => "Late-night bar", "城市赛场" => "City arena",
             "辣出火火锅店" => "Blazing Hot Pot", "菜多多快餐店" => "Plenty Diner",
             "康帅傅牛肉面馆" => "Master Kang Noodles", "闲适书馆" => "Leisure Books",
             "花花健身馆" => "Bloom Gym", "星光电影院" => "Starlight Cinema",

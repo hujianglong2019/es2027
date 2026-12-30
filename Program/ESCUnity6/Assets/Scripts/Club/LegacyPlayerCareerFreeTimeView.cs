@@ -24,6 +24,7 @@ namespace ESportsClub.Club
         private LegacyPlayerCareerRelationResult relationshipResult;
         private readonly Text socialTitle, socialLevel;
         private readonly RawImage background;
+        private RawImage previousMap;
         private readonly Text caption;
         private readonly Button dormBed, dormComputer, visit, up, exit, finish, encounter, plans;
         private readonly LegacyPlayerCareerFoodView foodView;
@@ -70,7 +71,8 @@ namespace ESportsClub.Club
             menuButton.onClick.AddListener(() => OpenTeam(true));
             clock.Find("Status").GetComponent<Button>().onClick.AddListener(() => OpenTeam(true));
             FitLabels(clock);
-            var contacts = ScenePart("npcs", "Career Scene Visitors");
+            contacts = ScenePart("npcs", "Career Scene Visitors");
+            entrance = root.gameObject.AddComponent<LegacyPlayerCareerSceneEntrance>();
             card = contacts.Find("Item").GetComponent<RectTransform>();
             card.gameObject.SetActive(false);
             actions = ScenePart("actions", "Original Scene Actions");
@@ -465,6 +467,8 @@ namespace ESportsClub.Club
             }
 
             browsingMap = true;
+            exit.gameObject.SetActive(false);
+            finish.gameObject.SetActive(false);
             menu = null;
             HideActions();
             caption.text = parent == 0 ? Localize("城市地图", "City map") :
@@ -473,14 +477,35 @@ namespace ESportsClub.Club
                 ? Localize("返回原地点", "Return to location")
                 : Localize("城市地图", "City map");
             string map = parent switch { 8 => "map_shangcheng", 9 => "map_meishijie", 13 => "map_jidi", _ => "map_zhu" };
+            if (background.texture != null && background.texture.name.StartsWith("map_", StringComparison.Ordinal) &&
+                background.texture.name != map)
+            {
+                if (previousMap == null)
+                {
+                    var prior = Rect("Previous Career Map", background.transform.parent, Vector2.zero, Vector2.one);
+                    prior.SetAsFirstSibling();
+                    previousMap = prior.gameObject.AddComponent<RawImage>();
+                    previousMap.raycastTarget = false;
+                }
+                previousMap.texture = background.texture;
+                var priorFit = previousMap.GetComponent<AspectRatioFitter>() ??
+                    previousMap.gameObject.AddComponent<AspectRatioFitter>();
+                priorFit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+                priorFit.aspectRatio = background.GetComponent<AspectRatioFitter>().aspectRatio;
+                previousMap.canvasRenderer.SetAlpha(1f);
+                previousMap.CrossFadeAlpha(0f, .2f, true);
+            }
             ShowArtwork("PlayerCareer/FreeTime/" + map);
+            background.canvasRenderer.SetAlpha(0f);
+            background.CrossFadeAlpha(1f, .2f, true);
             ShowMapSites(locations);
         }
         private void ShowArtwork(string image)
         {
             background.texture = Resources.Load<Texture2D>(image);
             background.color = Color.white;
-            if (image == "PlayerCareer/Room/bedroom_afternoon" && background.texture != null)
+            if (image is "PlayerCareer/Room/bedroom_afternoon" or "PlayerCareer/Room/bedroom_evening" &&
+                background.texture != null)
             {
                 LegacyPlayerCareerRoomView.FrameDorm(background);
                 return;
@@ -492,17 +517,26 @@ namespace ESportsClub.Club
 
         private void Select(Scene scene)
         {
+            bool arriving = browsingMap || selected?.id != scene.id;
+            entrance.Stop();
             inSceneConversation = false;
             appointment?.Hide();
             selected = scene;
             career.RememberFreeTimeLocation(scene.id);
             browsingMap = false;
+            exit.gameObject.SetActive(true);
+            finish.gameObject.SetActive(endPeriod != null && career.CanVisitFreeTime);
             HideMapSites();
             up.GetComponentInChildren<Text>(true).text = scene.parent == 0 ? Localize("城市地图", "City map") :
                 LegacyPlayerCareer.FreeTime.locations.Single(place => place.id == scene.parent).DisplayName;
             caption.text = scene.DisplayName;
             string image = scene.image.StartsWith("PlayerCareer/", StringComparison.Ordinal)
                 ? scene.image : "PlayerCareer/FreeTime/" + scene.image;
+            if (scene.id == 5 && !career.IsNoonFreeTime)
+                image = "PlayerCareer/Room/bedroom_evening";
+            background.CrossFadeAlpha(1f, 0f, true);
+            if (previousMap != null)
+                previousMap.CrossFadeAlpha(0f, 0f, true);
             ShowArtwork(image);
             line = -1;
             menu = LegacyPlayerCareer.FreeTime.meals.FirstOrDefault(item => item.scene == scene.id);
@@ -511,7 +545,7 @@ namespace ESportsClub.Club
             plans.gameObject.SetActive(merchant != null);
             if (merchant != null)
                 plans.GetComponentInChildren<Text>().text = merchant.MerchantName;
-            bool inDorm = !inDialogue && scene.id == 5 && career.IsNoonFreeTime;
+            bool inDorm = !inDialogue && scene.id == 5 && career.CanVisitFreeTime;
             dormBed.gameObject.SetActive(inDorm);
             dormComputer.gameObject.SetActive(inDorm);
             dormBed.GetComponentInChildren<Text>(true).text = Localize("床", "Bed");
@@ -527,6 +561,8 @@ namespace ESportsClub.Club
             var npcs = inDialogue || startNpc == null ? Array.Empty<LegacyPlayerCareer.NpcActor>() : career.NpcsAt(scene.id).Where(actor => scene.id != 5 || actor.id != 15).ToArray();
             ShowContacts(npcs, scene);
             ArrangeActions(scene);
+            if (arriving && !inDialogue && (actions.gameObject.activeSelf || people.Any(p => p.gameObject.activeSelf)))
+                entrance.Play(contacts, actions);
             RefreshProfile();
         }
 

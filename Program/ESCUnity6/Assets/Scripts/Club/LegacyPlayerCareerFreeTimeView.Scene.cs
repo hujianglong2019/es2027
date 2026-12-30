@@ -12,7 +12,9 @@ namespace ESportsClub.Club
 {
     internal sealed partial class LegacyPlayerCareerFreeTimeView
     {
-        private readonly RectTransform clock, actions, card;
+        private readonly RectTransform clock, actions, card, contacts;
+        private readonly LegacyPlayerCareerSceneEntrance entrance;
+        internal bool EnteringScene => entrance.Playing;
         private readonly List<RectTransform> people = new();
         private readonly Dictionary<string, Sprite> artIcons =
             Resources.LoadAll<Sprite>("PlayerCareer/CareerUI2").ToDictionary(sprite => sprite.name);
@@ -120,6 +122,7 @@ namespace ESportsClub.Club
 
         private void HideActions()
         {
+            entrance.Stop();
             actions.gameObject.SetActive(false);
             foreach (var person in people)
                 person.gameObject.SetActive(false);

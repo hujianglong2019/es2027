@@ -18,7 +18,8 @@ namespace ESportsClub.Club
             public int[] priorTrainingHeroes, priorTrainingPlans;
             // One-based session index. A zero in an older save preserves all existing June training.
             public int releasePlansFrom;
-            public NoonRest[] noonRests;
+            public NoonRest[] noonRests, eveningRests;
+            public string eveningRoom;
             public OutingReceipt[] outingReceipts;
             public FoodReceipt[] foodReceipts;
             public TrainingShopPurchase[] trainingPurchases;
@@ -57,7 +58,7 @@ namespace ESportsClub.Club
         internal int CareerDayOffset => current.calendar.dayOffset;
         internal int CalendarLadderBaseline => current.calendar.ladderBaseline;
         internal TrainingProgress CalendarTraining => current.calendar.training;
-        internal bool CanVisitEveningCoach => Node.id == "evening3:free" && !HasPendingLadder && !HasPendingSettlementAllocation;
+        internal bool CanVisitEveningCoach => !InEveningDorm && Node.id == "evening3:free" && !HasPendingLadder && !HasPendingSettlementAllocation;
         // The authored offset is also the save key. Append new days without reindexing old rewards.
         private static readonly Lazy<AprilScheduleDay[]> Schedule = new(() =>
         {
@@ -115,7 +116,7 @@ namespace ESportsClub.Club
             }
         }
 
-        internal bool CanAdvanceEveningCalendar => (Node.id is "evening3:free" or FriendlyCloseNode) &&
+        internal bool CanAdvanceEveningCalendar => !InEveningDorm && (Node.id is "evening3:free" or FriendlyCloseNode) &&
             !HasPendingLadder && !HasPendingSettlementAllocation && CareerDayOffset < FinalDay &&
             !IsOfficialDay(CareerDayOffset);
         internal int DailyPracticeRemaining => current.calendar.friendlyReserved || IsEveningPractice ||
@@ -272,7 +273,7 @@ namespace ESportsClub.Club
 
         private static bool ValidCareerCalendar(Checkpoint save)
         {
-            if (!ValidNoonRests(save))
+            if (!ValidNoonRests(save) || !ValidEveningDorm(save))
                 return false;
             // All bedroom steps have the same date and training prerequisites as the entry point.
             if (IsCalendarBedroom(save.node) || IsMealReceipt(save.node))

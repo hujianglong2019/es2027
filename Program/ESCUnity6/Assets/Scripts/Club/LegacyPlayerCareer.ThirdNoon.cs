@@ -88,6 +88,13 @@ namespace ESportsClub.Club
 
         internal bool TryBeginDormActivity(bool computer)
         {
+            if (AtEveningDorm)
+            {
+                var next = current;
+                next.calendar.eveningRoom = computer ? "computer-game" : "asleep";
+                Commit(next, current.node);
+                return true;
+            }
             if (!IsNoonFreeTime || InNpcDialogue)
                 return false;
             Commit(current, computer ? "calendar:noon:rest-computer-game" : "calendar:noon:rest-asleep");
@@ -97,8 +104,10 @@ namespace ESportsClub.Club
         internal NoonRest LastNoonRest => current.calendar.noonRests?.LastOrDefault() ?? default;
 
         private static int ComputerTrait(Checkpoint save, int attribute, int lastDay) =>
-            save.calendar.noonRests?.Where(rest => rest.dorm == DormActivity.Computer &&
-                rest.day <= lastDay && rest.trait == attribute).Sum(rest => rest.gain) ?? 0;
+            (save.calendar.noonRests ?? Array.Empty<NoonRest>())
+                .Concat(save.calendar.eveningRests ?? Array.Empty<NoonRest>())
+                .Where(rest => rest.dorm == DormActivity.Computer && rest.day <= lastDay && rest.trait == attribute)
+                .Sum(rest => rest.gain);
 
         private static void RecordNoonRest(ref Checkpoint next, MealKind kind = MealKind.None,
             DormActivity dorm = DormActivity.Legacy)
@@ -106,16 +115,8 @@ namespace ESportsClub.Club
             var records = next.calendar.noonRests ?? Array.Empty<NoonRest>();
             if (records.Length != 0 && records[^1].day >= next.calendar.dayOffset)
                 throw new InvalidOperationException("A noon rest was already recorded for this date.");
-            var rest = new NoonRest
-            {
-                day = next.calendar.dayOffset, priorLadderGames = next.calendar.ladderBaseline, kind = kind, dorm = dorm
-            };
-            if (dorm == DormActivity.Computer)
-            {
-                // DT_PlayerComputer uses the local addSocialP (3) and five equal bands.
-                rest.trait = UnityEngine.Random.Range(0, 100) / 20;
-                rest.gain = Mathf.Clamp(TraitLimit - TraitValue(next, rest.trait), 0, 3);
-            }
+            var rest = DormReceipt(next, dorm, next.calendar.ladderBaseline);
+            rest.kind = kind;
             next.calendar.noonRests = records.Append(rest).ToArray();
         }
 
@@ -139,11 +140,16 @@ namespace ESportsClub.Club
             {
                 if (Node.id == "noon3:rest-stress")
                     return Mathf.Min(OpeningPracticeResult.playerStress, BedroomStressRelief);
-                if (Node.id != "calendar:noon:rest-stress" || current.calendar.noonRests is not { Length: > 0 } rests)
+                var rests = InEveningDorm ? current.calendar.eveningRests : current.calendar.noonRests;
+                if (RoomNode.id != "calendar:noon:rest-stress" || rests is not { Length: > 0 })
                     return 0f;
                 // Reconstruct the pre-rest value even when loading directly into the result.
                 var before = current;
-                before.calendar.noonRests = rests.Take(rests.Length - 1).ToArray();
+                var prior = rests.Take(rests.Length - 1).ToArray();
+                if (InEveningDorm)
+                    before.calendar.eveningRests = prior;
+                else
+                    before.calendar.noonRests = prior;
                 return Mathf.Clamp(ThirdEveningBaseStress(before) + LadderAccumulatedStress - Stress, 0f, rests[^1].Relief);
             }
         }
@@ -205,7 +211,10 @@ namespace ESportsClub.Club
                 .Select(item => (item.day, Phase: 5, Ladder: item.ladderBefore, Relief: (float)BarStressRelief));
             var quizzes = Quizzes(save).Where(round => round.day > matchDay && round.Stress > 0)
                 .Select(round => (round.day, Phase: 1, Ladder: round.ladderBefore, Relief: -(float)round.Stress));
-            var changes = morning.Concat(noon).Concat(quizzes).Concat(night).Concat(gifts).Concat(drinks);
+            // Returning to the dorm ends the day after that evening's matches, outings and drinks.
+            var bedroom = (save.calendar.eveningRests ?? Array.Empty<NoonRest>()).Where(rest => rest.day >= matchDay)
+                .Select(rest => (rest.day, Phase: 6, Ladder: rest.priorLadderGames, rest.Relief));
+            var changes = morning.Concat(noon).Concat(quizzes).Concat(night).Concat(gifts).Concat(drinks).Concat(bedroom);
             foreach (var rest in changes.OrderBy(rest => rest.day).ThenBy(rest => rest.Phase))
             {
                 stress = StoryStressThrough(save, stress, matchDay, rest.day);

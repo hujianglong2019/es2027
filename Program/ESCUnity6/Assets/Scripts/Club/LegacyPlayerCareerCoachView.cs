@@ -23,6 +23,7 @@ namespace ESportsClub.Club
         private int line;
         private Action afterLine;
         private bool appointment;
+        internal bool FromSchedule { get; set; }
 
         internal LegacyPlayerCareerCoachView(Transform parent, Font font, Action openLadder, Action openPractice,
             Action openResearch, Action openRoster, Action close)
@@ -158,7 +159,7 @@ namespace ESportsClub.Club
         private void ShowChoices(string text, string[] labels)
         {
             speech.text = text;
-            portrait.SetActive(!appointment);
+            portrait.SetActive(false);
             name.transform.parent.gameObject.SetActive(!appointment);
             arrow.SetActive(false);
             next.gameObject.SetActive(false);
@@ -166,7 +167,9 @@ namespace ESportsClub.Club
             for (int i = 0; i < choices.Length; i++)
             {
                 var button = choices[i];
-                bool available = i < labels.Length;
+                // The released DT_CommonNight_Teamclub has five options. Keep the extra
+                // pre-match review from the earlier project accessible through the schedule.
+                bool available = i < labels.Length && (i != 1 || appointment || FromSchedule);
                 button.gameObject.SetActive(available);
                 if (available)
                     button.GetComponentInChildren<Text>(true).text = Format(labels[i]);
@@ -209,6 +212,7 @@ namespace ESportsClub.Club
         private void StartLines(string[] copy, Action complete)
         {
             options.parent.gameObject.SetActive(false);
+            portrait.SetActive(true);
             next.gameObject.SetActive(true);
             next.transform.SetAsLastSibling();
             arrow.SetActive(true);

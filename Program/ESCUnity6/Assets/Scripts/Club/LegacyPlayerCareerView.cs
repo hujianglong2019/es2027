@@ -484,7 +484,7 @@ namespace ESportsClub.Club
                 return;
             }
 
-            if (node.action is "Rest" or "Bedroom" or "BedroomDialogue" or "BedroomRestEffect")
+            if (career.InEveningDorm || node.action is "Rest" or "Bedroom" or "BedroomDialogue" or "BedroomRestEffect")
             {
                 SetPanel(null, keepBedroom: true);
                 bedroom ??= new LegacyPlayerCareerRoomView(root, font, directory, move => Progress(move));
@@ -576,7 +576,9 @@ namespace ESportsClub.Club
             noonRoomButton.GetComponentInChildren<Text>(true).text = LegacyTitleGameSettings.Localize("选手宿舍", "Dorm");
             freeTimeButton.GetComponentInChildren<Text>(true).text = LegacyTitleGameSettings.Localize("外出", "Go out");
             socialButton.GetComponentInChildren<Text>(true).text = LegacyTitleGameSettings.Localize("社交", "Social");
-            eveningCoachButton.GetComponentInChildren<Text>().text = career.CoachAppointmentAvailable ? LegacyTitleGameSettings.Localize("查看教练预约", "Coach appointment") : LegacyTitleGameSettings.Localize("前往战队基地", "Go to team base");
+            eveningCoachButton.GetComponentInChildren<Text>().text = career.CoachAppointmentAvailable
+                ? LegacyTitleGameSettings.Localize("查看教练预约", "Coach appointment")
+                : LegacyTitleGameSettings.Localize("教练与赛前准备", "Coach & match prep");
             dialogue.text = node.action switch
             {
                 "OpenMap" => LegacyTitleGameSettings.Localize("战队基地", "Team base"),
@@ -1014,6 +1016,7 @@ namespace ESportsClub.Club
             SetPanel(null);
             eveningCoach ??= new LegacyPlayerCareerCoachView(root, font,
                 OpenEveningLadder, () => Progress(career.TryOpenEveningPracticeOpponents), OpenEveningResearch, OpenCoachRoster, CloseEveningCoach);
+            eveningCoach.FromSchedule = !coachFromFreeTime;
             if (career.CoachAppointmentAvailable)
                 eveningCoach.ShowAppointment(career);
             else
@@ -1031,6 +1034,7 @@ namespace ESportsClub.Club
 
         private void OpenCoachRoster()
         {
+            coachFromFreeTime = career.CanVisitFreeTime;
             SetPanel(null);
             coachRoster ??= new LegacyPlayerCareerCoachRosterView(root, font, ResumeCoachPreparation);
             coachRoster.ShowRival(career, career.UpcomingScoutOpponent);
