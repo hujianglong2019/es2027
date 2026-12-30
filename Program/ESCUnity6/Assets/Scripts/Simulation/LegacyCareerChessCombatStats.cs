@@ -19,18 +19,32 @@ namespace ESportsClub.Simulation
         public float HeroExperience { get; }
         public float EntryGold { get; private set; }
 
-        internal readonly struct Link
+        [Serializable]
+        internal struct Link
         {
-            internal readonly int Hero, Ability;
-            internal readonly float Value;
+            [SerializeField] private int hero, ability;
+            [SerializeField] private float value;
 
-            internal Link(int hero, int ability, float value) => (Hero, Ability, Value) = (hero, ability, value);
+            internal int Hero => hero;
+            internal int Ability => ability;
+            internal float Value => value;
         }
 
-        // Career/Champion/ChampionData, not the manager's Lua champions. All relation
-        // effects are flat type 10. Penetration terms are stored as fractions.
-        internal readonly Link Ally, Enemy;
-        internal IReadOnlyList<GoldStep> GoldSteps => Economy[HeroId - 1];
+        [Serializable]
+        internal struct GoldStep
+        {
+            [SerializeField] private int gold, ability;
+            [SerializeField] private float value;
+
+            internal int Gold => gold;
+            internal int Ability => ability;
+            internal float Value => value;
+        }
+
+        // Use the same champion profile for the sheet, the preview and the actual fight.
+        internal Link Ally => hero.ally;
+        internal Link Enemy => hero.enemy;
+        internal IReadOnlyList<GoldStep> GoldSteps => hero.gold;
         internal IEnumerable<(int Level, int Ability, float Value)> LevelBonuses
         {
             get
@@ -40,93 +54,14 @@ namespace ESportsClub.Simulation
             }
         }
 
-        internal static Link AllyLink(int heroId) => HeroLinks(heroId).Item1;
-
-        private static (Link, Link) HeroLinks(int id) => id switch
-        {
-            1 => (new Link(25, 2, 33f), new Link(10, 2, -16f)),
-            2 => (new Link(16, 2, 33f), new Link(13, 3, -25f)),
-            3 => (new Link(1, 1, 16f), new Link(19, 3, -15f)),
-            4 => (new Link(26, 1, 16f), new Link(15, 1, -10f)),
-            5 => (new Link(30, 1, 33f), new Link(3, 3, -25f)),
-            6 => (new Link(2, 0, 400f), default),
-            7 => (new Link(12, 1, 25f), new Link(29, 3, -37f)),
-            8 => (new Link(27, 1, 33f), default),
-            9 => (new Link(5, 0, 200f), default),
-            10 => (new Link(24, 0, 200f), default),
-            11 => (new Link(4, 2, 26f), new Link(21, 2, -16f)),
-            12 => (new Link(8, 2, 16f), default),
-            13 => (new Link(7, 4, 40f), new Link(11, 3, -25f)),
-            14 => (new Link(29, 3, 40f), default),
-            15 => (new Link(6, 2, 33f), default),
-            16 => (new Link(5, 5, 0.08f), default),
-            17 => (new Link(8, 2, 26f), new Link(27, 3, -40f)),
-            18 => (new Link(8, 2, 16f), default),
-            19 => (new Link(26, 1, 26f), new Link(2, 0, -320f)),
-            20 => (new Link(10, 1, 33f), new Link(9, 0, -260f)),
-            21 => (new Link(24, 2, 16f), new Link(23, 3, -25f)),
-            22 => (new Link(13, 1, 16f), new Link(20, 4, -25f)),
-            23 => (new Link(9, 0, 200f), new Link(3, 1, -16f)),
-            24 => (new Link(28, 5, 0.05f), new Link(23, 0, -300f)),
-            25 => (new Link(21, 5, 0.05f), default),
-            26 => (new Link(13, 6, 0.05f), default),
-            27 => (new Link(24, 0, 200f), new Link(5, 3, -25f)),
-            28 => (new Link(4, 1, 16f), new Link(9, 3, -25f)),
-            29 => (new Link(20, 0, 200f), new Link(7, 1, -16f)),
-            30 => (new Link(1, 1, 16f), new Link(8, 2, -16f)),
-            _ => throw new ArgumentOutOfRangeException(nameof(id))
-        };
-
-        // ChampionData._keyECO. Type 10 adds the evaluated term, even for percentage
-        // literals. Hero 1's last term is a raw 13, capped only by GetChampionAbility.
-        internal readonly struct GoldStep
-        {
-            internal readonly int Gold, Ability;
-            internal readonly float Value;
-
-            internal GoldStep(int gold, int ability, float value) => (Gold, Ability, Value) = (gold, ability, value);
-        }
-
-        private static readonly GoldStep[][] Economy =
-        {
-            new GoldStep[] { new(1000, 2, 12f), new(2000, 0, 300f), new(4000, 2, 46f), new(8000, 6, 13f) }, // 1
-            new GoldStep[] { new(2000, 2, 22f), new(4000, 0, 537f), new(8000, 2, 67f), new(12000, 6, 0.24f), new(15000, 6, 0.21f) }, // 2
-            new GoldStep[] { new(1000, 1, 12f), new(2000, 0, 300f), new(4000, 1, 46f), new(8000, 5, 0.13f) }, // 3
-            new GoldStep[] { new(500, 1, 12f), new(1000, 1, 9f), new(2000, 0, 288f), new(4000, 0, 48f) }, // 4
-            new GoldStep[] { new(2000, 0, 268f), new(4000, 1, 44f), new(8000, 0, 806f), new(12000, 5, 0.24f), new(15000, 5, 0.21f) }, // 5
-            new GoldStep[] { new(2000, 0, 268f), new(4000, 1, 44f), new(8000, 0, 806f), new(12000, 5, 0.24f), new(15000, 5, 0.21f) }, // 6
-            new GoldStep[] { new(1000, 1, 12f), new(2000, 0, 300f), new(4000, 1, 46f), new(8000, 0, 495f) }, // 7
-            new GoldStep[] { new(2000, 5, 0.07f), new(4000, 1, 44f), new(8000, 0, 806f), new(12000, 1, 78f), new(15000, 5, 0.21f) }, // 8
-            new GoldStep[] { new(500, 0, 144f), new(1000, 4, 14f), new(2000, 0, 288f), new(4000, 0, 48f) }, // 9
-            new GoldStep[] { new(500, 0, 144f), new(1000, 3, 14f), new(2000, 0, 288f), new(4000, 3, 6f) }, // 10
-            new GoldStep[] { new(1000, 2, 12f), new(2000, 2, 25f), new(4000, 1, 46f), new(8000, 5, 0.13f) }, // 11
-            new GoldStep[] { new(500, 2, 12f), new(1000, 2, 9f), new(2000, 2, 24f), new(4000, 6, 0.01f) }, // 12
-            new GoldStep[] { new(1000, 0, 150f), new(2000, 3, 37f), new(4000, 3, 69f), new(8000, 0, 495f) }, // 13
-            new GoldStep[] { new(1000, 2, 12f), new(2000, 0, 300f), new(4000, 4, 69f), new(8000, 0, 495f) }, // 14
-            new GoldStep[] { new(2000, 6, 0.07f), new(4000, 2, 44f), new(8000, 6, 0.21f), new(12000, 2, 78f), new(15000, 6, 0.21f) }, // 15
-            new GoldStep[] { new(1000, 2, 12f), new(2000, 1, 25f), new(4000, 1, 46f), new(8000, 5, 0.13f) }, // 16
-            new GoldStep[] { new(1000, 0, 150f), new(2000, 3, 37f), new(4000, 0, 555f), new(8000, 3, 61f) }, // 17
-            new GoldStep[] { new(500, 2, 12f), new(1000, 0, 114f), new(2000, 0, 288f), new(4000, 0, 48f) }, // 18
-            new GoldStep[] { new(1000, 5, 0.03f), new(2000, 1, 25f), new(4000, 5, 0.14f), new(8000, 1, 41f) }, // 19
-            new GoldStep[] { new(2000, 1, 22f), new(4000, 1, 44f), new(8000, 5, 0.21f), new(12000, 1, 78f), new(15000, 5, 0.21f) }, // 20
-            new GoldStep[] { new(1000, 2, 12f), new(2000, 3, 37f), new(4000, 0, 555f), new(8000, 0, 495f) }, // 21
-            new GoldStep[] { new(1000, 2, 12f), new(2000, 4, 37f), new(4000, 0, 555f), new(8000, 0, 495f) }, // 22
-            new GoldStep[] { new(2000, 1, 0.07f), new(4000, 1, 44f), new(8000, 5, 0.21f), new(12000, 1, 78f), new(15000, 1, 67f) }, // 23
-            new GoldStep[] { new(2000, 5, 0.07f), new(4000, 5, 0.14f), new(8000, 5, 0.21f), new(12000, 1, 78f), new(15000, 1, 67f) }, // 24
-            new GoldStep[] { new(1000, 4, 18f), new(2000, 1, 25f), new(4000, 1, 46f), new(8000, 1, 41f) }, // 25
-            new GoldStep[] { new(1000, 4, 18f), new(2000, 2, 25f), new(4000, 2, 46f), new(8000, 2, 41f) }, // 26
-            new GoldStep[] { new(1000, 0, 150f), new(2000, 1, 25f), new(4000, 3, 69f), new(8000, 4, 61f) }, // 27
-            new GoldStep[] { new(500, 3, 18f), new(1000, 4, 14f), new(2000, 0, 288f), new(4000, 1, 4f) }, // 28
-            new GoldStep[] { new(2000, 1, 0.07f), new(4000, 1, 44f), new(8000, 4, 100f), new(12000, 1, 78f), new(15000, 1, 67f) }, // 29
-            new GoldStep[] { new(1000, 4, 18f), new(2000, 1, 25f), new(4000, 1, 46f), new(8000, 1, 41f) }, // 30
-        };
+        internal static Link AllyLink(int heroId) => GetHero(heroId, true).ally;
 
         // Gold only increases during a match. Reconstruct the crossed steps from the
         // balance so reopening the panel or joining a later encounter cannot stack them.
-        private static float GoldBonus(int heroId, int ability, float gold)
+        private static float GoldBonus(HeroData profile, int ability, float gold)
         {
             float total = 0;
-            foreach (var step in Economy[heroId - 1])
+            foreach (var step in profile.gold)
             {
                 if (gold < step.Gold)
                     break;
@@ -136,7 +71,7 @@ namespace ESportsClub.Simulation
             return total;
         }
 
-        internal float EarnedBonus(int ability, float earned) => GoldBonus(HeroId, ability, EntryGold + earned);
+        internal float EarnedBonus(int ability, float earned) => GoldBonus(hero, ability, EntryGold + earned);
 
         public uint AttackSkillId => Attack.id;
         public float Solo { get; }
@@ -154,7 +89,6 @@ namespace ESportsClub.Simulation
             float solo, float teamfight, int? roleLevel, uint effectId)
         {
             this.hero = hero;
-            (Ally, Enemy) = HeroLinks(hero.id);
             Attack = attack;
             Technique = LegacyCareerChessTechnique.Find(effectId);
             HeroLevel = level;
@@ -166,7 +100,7 @@ namespace ESportsClub.Simulation
 
         public static LegacyCareerChessCombatStats LoadOriginal(int heroId, int heroLevel, uint attackSkillId,
             float solo, float teamfight, int? roleLevel = null, float? heroExperience = null, uint effectId = 0, float entryGold = 0,
-            float? maximumHealth = null)
+            float? maximumHealth = null, bool releasedBalance = true)
         {
             ValidateLevel(heroLevel);
             if ((maximumHealth.HasValue && (!Finite(maximumHealth.Value) || maximumHealth.Value <= 0))
@@ -176,16 +110,17 @@ namespace ESportsClub.Simulation
             AttackData attack = Array.Find(Original.Value.attacks, entry => entry.id == attackSkillId);
             if (attack == null)
                 throw new ArgumentOutOfRangeException(nameof(attackSkillId), attackSkillId, "Unknown original attack skill.");
-            return new LegacyCareerChessCombatStats(GetHero(heroId), attack, heroLevel,
+            return new LegacyCareerChessCombatStats(GetHero(heroId, releasedBalance), attack, heroLevel,
                 heroExperience ?? ExperienceThresholds[heroLevel - 1], solo, teamfight, roleLevel, effectId) { EntryGold = entryGold, entryMaximumHealth = maximumHealth };
         }
 
-        public static (float Hp, float Attack, int MoveRange) BaseStats(int heroId, int level, uint effectId = 0, float gold = 0)
+        public static (float Hp, float Attack, int MoveRange) BaseStats(int heroId, int level, uint effectId = 0,
+            float gold = 0, bool releasedBalance = true)
         {
             ValidateLevel(level);
-            HeroData hero = GetHero(heroId);
+            HeroData hero = GetHero(heroId, releasedBalance);
             var technique = LegacyCareerChessTechnique.Find(effectId);
-            float Value(int index) => Ability(hero, technique, index, level) + GoldBonus(heroId, index, gold);
+            float Value(int index) => Ability(hero, technique, index, level) + GoldBonus(hero, index, gold);
             return (Value(0), Mathf.Max(Value(1), Value(2)), hero.move);
         }
 
@@ -223,8 +158,14 @@ namespace ESportsClub.Simulation
                 throw new ArgumentOutOfRangeException(nameof(level), level, "Invalid original hero level.");
         }
 
-        private static HeroData GetHero(int heroId) => Array.Find(Original.Value.heroes, entry => entry.id == heroId)
-            ?? throw new ArgumentOutOfRangeException(nameof(heroId), heroId, "Unknown original career hero.");
+        private static HeroData GetHero(int heroId, bool releasedBalance)
+        {
+            var catalog = Original.Value;
+            if (!releasedBalance && Array.Find(catalog.previous, entry => entry.id == heroId) is { } saved)
+                return saved;
+            return Array.Find(catalog.heroes, entry => entry.id == heroId)
+                ?? throw new ArgumentOutOfRangeException(nameof(heroId), heroId, "Unknown original career hero.");
+        }
 
         private static OriginalCatalog LoadCatalog()
         {
@@ -232,7 +173,22 @@ namespace ESportsClub.Simulation
             TextAsset asset = Resources.Load<TextAsset>(path);
             if (asset == null)
                 throw new InvalidOperationException($"Missing original career chess combat configuration at {path}.");
-            return JsonUtility.FromJson<OriginalCatalog>(asset.text);
+            var catalog = JsonUtility.FromJson<OriginalCatalog>(asset.text);
+            // Only fields changed since the first Unity 6 builds are stored twice. Existing
+            // command journals need their original ranges and bonuses for deterministic replay.
+            foreach (var saved in catalog.previous)
+            {
+                var current = Array.Find(catalog.heroes, entry => entry.id == saved.id);
+                saved.magic = current.magic;
+                saved.stats = current.stats;
+                if (saved.move == 0) saved.move = current.move;
+                if (saved.range == 0) saved.range = current.range;
+                if (saved.levels == null || saved.levels.Length == 0) saved.levels = current.levels;
+                if (saved.gold == null || saved.gold.Length == 0) saved.gold = current.gold;
+                if (saved.ally.Hero == 0) saved.ally = current.ally;
+                saved.enemy = current.enemy;
+            }
+            return catalog;
         }
 
         private static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
@@ -241,6 +197,7 @@ namespace ESportsClub.Simulation
         private sealed class OriginalCatalog
         {
             public HeroData[] heroes = Array.Empty<HeroData>();
+            public HeroData[] previous = Array.Empty<HeroData>();
             public AttackData[] attacks = Array.Empty<AttackData>();
         }
 
@@ -264,6 +221,8 @@ namespace ESportsClub.Simulation
             public float range = 0;
             public Growth[] stats = Array.Empty<Growth>();
             public LevelBonus[] levels = Array.Empty<LevelBonus>();
+            public GoldStep[] gold = Array.Empty<GoldStep>();
+            public Link ally, enemy;
 
             internal float Ability(int index, int level)
             {

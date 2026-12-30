@@ -49,7 +49,7 @@ namespace ESportsClub.Club
             internal void BeginBattle(int seed)
             {
                 simulationSeed = seed;
-                battleRules = 1;
+                battleRules = 2;
             }
 
             // The preference stays fixed. A switch only affects this turn and later turns.

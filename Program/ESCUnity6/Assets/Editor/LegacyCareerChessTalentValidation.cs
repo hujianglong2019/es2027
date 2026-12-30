@@ -164,8 +164,11 @@ namespace ESportsClub.Editor
                 "The next level must incorporate the prior HP step once.");
 
             var pen = new Fixture(Player(1, 0, gold: 8000), Player(14, 0));
-            Require(Read(pen, 0, 6) == 1 && Mathf.Approximately(Read(pen, 0, 2), Stat(pen.Piece(0), 2) + 58),
-                "Hero 1's raw penetration must cap at 100% while both AP steps stack.");
+            Require(Mathf.Approximately(Read(pen, 0, 6), .13f) &&
+                Mathf.Approximately(Read(pen, 0, 2), Stat(pen.Piece(0), 2) + 58),
+                "The shipped 8000-gold step is 13 percent, with both AP steps stacked.");
+            var older = new Fixture(Player(1, 0, gold: 8000, releasedBalance: false), Player(14, 0));
+            Require(Read(older, 0, 6) == 1, "An earlier battle must retain its raw penetration term and cap.");
             foreach (int id in new[] { 23, 29 })
             {
                 var flat = new Fixture(Player(id, 0, gold: 2000), Player(14, 0));
@@ -823,9 +826,10 @@ namespace ESportsClub.Editor
                 .Invoke(piece.Participant.Combat, new object[] { index, piece.HeroLevel });
 
         private static LegacyCareerChessParticipant Player(int hero, uint talent, int slot = 0, bool isManual = true,
-            float spirit = 50, float reserve = 0, float gold = 0, uint attack = 401)
+            float spirit = 50, float reserve = 0, float gold = 0, uint attack = 401, bool releasedBalance = true)
         {
-            var combat = LegacyCareerChessCombatStats.LoadOriginal(hero, 1, attack, 0, 0, entryGold: gold);
+            var combat = LegacyCareerChessCombatStats.LoadOriginal(hero, 1, attack, 0, 0, entryGold: gold,
+                releasedBalance: releasedBalance);
             return new LegacyCareerChessParticipant(hero, hero, slot, new[] { 0, 0, 0, 100, 0, 0 }, 0, 0,
                 0, 0, 30, combat.MoveRange, combat.MaximumHealth, isManual, combat,
                 talent, spirit, spiritReserve: reserve);

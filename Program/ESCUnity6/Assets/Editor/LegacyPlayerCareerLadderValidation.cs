@@ -521,8 +521,11 @@ namespace ESportsClub.Editor
                         item.text.StartsWith("局内金币")) && resumed.CanUndoMove,
                     "New ladder saves must restore hero links, gold and skill matchups after moving.");
                 object oldAttempt = ReadRegionalCup(Career(), "ActiveLadderAttempt");
-                Require((int)ReadRegionalCup(oldAttempt, "relationRules") == 5 && (bool)ReadRegionalCup(resumed, "originalDuties"),
+                Require((int)ReadRegionalCup(oldAttempt, "relationRules") == 6 && (bool)ReadRegionalCup(resumed, "originalDuties"),
                     "New encounters must resume the same duty rules after a manual move.");
+                var beforeBalanceUpdate = CheckPreviousBattle(5);
+                Require((bool)ReadRegionalCup(beforeBalanceUpdate, "originalDuties"),
+                    "Version 5 must retain the previous champion data with duty targeting.");
                 var previous = CheckPreviousBattle(4);
                 Require((bool)ReadRegionalCup(previous, "SkillMatchupsEnabled") &&
                     !(bool)ReadRegionalCup(previous, "originalDuties"),

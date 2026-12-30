@@ -138,7 +138,7 @@ namespace ESportsClub.Club
                 }
 
                 var combat = LegacyCareerChessCombatStats.LoadOriginal(hero, level, attack, Ability(0), Ability(1), roleLevel,
-                    effectId: researchEffect);
+                    effectId: researchEffect, releasedBalance: attempt.relationRules >= 6);
                 // GetTeamMember starts a ladder participant with menu index 0 (Strike).
                 bool originalOrder = attempt.relationRules >= 5;
                 var duties = LegacyCareerChessParticipant.AssignDuty(LadderDuties.Value[hero], 0, originalOrder);

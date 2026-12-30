@@ -159,10 +159,13 @@ namespace ESportsClub.Editor
         private static Piece Player(int side, int slot, Duty duty)
         {
             int id = side * 10 + slot + 1;
-            var stats = LegacyCareerChessCombatStats.LoadOriginal(1, 1, 201, 0, 0);
+            // These lane arrangements require a two-tile ranged hero on both sides.
+            const int hero = 16; // Physical damage for skill 201, including the lethal-attack check.
+            var stats = LegacyCareerChessCombatStats.LoadOriginal(hero, 1, 201, 0, 0);
+            Require(stats.AttackRange == 2 && stats.MoveRange == 2, "Duty fixture needs a two-tile hero.");
             var roles = new int[6];
             roles[(int)duty] = 100;
-            return new Piece(id, 1, slot, roles, 0, 0, 0, 0, 30, 2, stats.MaximumHealth, false, stats, duty: duty);
+            return new Piece(id, hero, slot, roles, 0, 0, 0, 0, 30, stats.MoveRange, stats.MaximumHealth, false, stats, duty: duty);
         }
 
         private sealed class Fixture

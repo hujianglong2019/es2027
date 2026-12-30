@@ -20,13 +20,30 @@ namespace ESportsClub.Editor
 
         private static void CheckOriginalStats()
         {
+            // Values observed from the shipped career champion manager, in hero ID order.
+            int[] moves = { 2, 2, 3, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 2, 2, 2, 2, 2, 1, 1, 2, 2, 3, 3, 1, 1, 2, 2 };
+            float[] ranges = { 1.5f, 1.5f, 1f, 1f, 1f, 1f, 1.5f, 1.5f, 1f, 1f, 2f, 2f, 1.5f, 1.5f, 1.5f, 2f, 2f, 2f, 1.5f, 2f, 1.5f, 1.5f, 2f, 2f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 2f };
+            for (int hero = 1; hero <= ranges.Length; hero++)
+            {
+                var sheet = LegacyCareerChessCombatStats.LoadOriginal(hero, 1, 901, 0, 0);
+                var basics = LegacyCareerChessCombatStats.BaseStats(hero, 1);
+                Require(sheet.MoveRange == moves[hero - 1] && basics.MoveRange == sheet.MoveRange &&
+                    sheet.AttackRange == ranges[hero - 1], "Career movement or attack range changed for hero " + hero);
+            }
             var first = LegacyCareerChessCombatStats.BaseStats(4, 1);
             var third = LegacyCareerChessCombatStats.BaseStats(4, 3);
-            Require(first.Hp == 500 && first.Attack == 58 && first.MoveRange == 2, "Original career hero 4 base stats changed.");
+            Require(first.Hp == 500 && first.Attack == 58 && first.MoveRange == 3, "Career hero 4 base stats changed.");
             Require(third.Hp == 781 && third.Attack == 72, "Original career hero 4 key-level bonus was lost.");
             foreach (uint id in new uint[] { 101, 102, 201, 202, 301, 302, 401, 402, 901 })
-                Require(LegacyCareerChessCombatStats.LoadOriginal(4, 1, id, 6, 4).AttackRange == 1.5f,
-                    "An authored attack asset did not use the original hero range.");
+            {
+                Require(LegacyCareerChessCombatStats.LoadOriginal(4, 1, id, 6, 4).AttackRange == 1f,
+                    "An authored attack asset did not use the released hero range.");
+                var prior = LegacyCareerChessCombatStats.LoadOriginal(4, 1, id, 6, 4, releasedBalance: false);
+                Require(prior.AttackRange == 1.5f && prior.MoveRange == 2, "Previous journals need the old hero range.");
+            }
+            var attack = LegacyCareerChessCombatStats.BaseStats(19, 6, gold: 2000).Attack;
+            var previous = LegacyCareerChessCombatStats.BaseStats(19, 6, gold: 2000, releasedBalance: false).Attack;
+            Require(Mathf.Approximately(attack - previous, 53), "Hero 19 should receive AP from both levels and gold.");
         }
 
         private static void CheckOriginalGank(bool duties)

@@ -72,7 +72,39 @@
         }
       ],
       "move": 2,
-      "range": 2.0
+      "range": 1.5,
+      "gold": [
+        {
+          "gold": 1000,
+          "ability": 2,
+          "value": 12.0
+        },
+        {
+          "gold": 2000,
+          "ability": 0,
+          "value": 300.0
+        },
+        {
+          "gold": 4000,
+          "ability": 2,
+          "value": 46.0
+        },
+        {
+          "gold": 8000,
+          "ability": 6,
+          "value": 0.13
+        }
+      ],
+      "ally": {
+        "hero": 25,
+        "ability": 2,
+        "value": 33.0
+      },
+      "enemy": {
+        "hero": 10,
+        "ability": 2,
+        "value": -16.0
+      }
     },
     {
       "id": 2,
@@ -146,7 +178,44 @@
         }
       ],
       "move": 2,
-      "range": 2.0
+      "range": 1.5,
+      "gold": [
+        {
+          "gold": 2000,
+          "ability": 2,
+          "value": 22.0
+        },
+        {
+          "gold": 4000,
+          "ability": 0,
+          "value": 537.0
+        },
+        {
+          "gold": 8000,
+          "ability": 2,
+          "value": 67.0
+        },
+        {
+          "gold": 12000,
+          "ability": 6,
+          "value": 0.24
+        },
+        {
+          "gold": 15000,
+          "ability": 6,
+          "value": 0.21
+        }
+      ],
+      "ally": {
+        "hero": 16,
+        "ability": 2,
+        "value": 33.0
+      },
+      "enemy": {
+        "hero": 13,
+        "ability": 3,
+        "value": -25.0
+      }
     },
     {
       "id": 3,
@@ -219,8 +288,40 @@
           "value": 0.04
         }
       ],
-      "move": 2,
-      "range": 1.5
+      "move": 3,
+      "range": 1.0,
+      "gold": [
+        {
+          "gold": 1000,
+          "ability": 1,
+          "value": 12.0
+        },
+        {
+          "gold": 2000,
+          "ability": 0,
+          "value": 300.0
+        },
+        {
+          "gold": 4000,
+          "ability": 1,
+          "value": 46.0
+        },
+        {
+          "gold": 8000,
+          "ability": 5,
+          "value": 0.13
+        }
+      ],
+      "ally": {
+        "hero": 1,
+        "ability": 1,
+        "value": 16.0
+      },
+      "enemy": {
+        "hero": 19,
+        "ability": 3,
+        "value": -15.0
+      }
     },
     {
       "id": 4,
@@ -299,8 +400,40 @@
           "value": 70.0
         }
       ],
-      "move": 2,
-      "range": 1.5
+      "move": 3,
+      "range": 1.0,
+      "gold": [
+        {
+          "gold": 500,
+          "ability": 1,
+          "value": 12.0
+        },
+        {
+          "gold": 1000,
+          "ability": 1,
+          "value": 9.0
+        },
+        {
+          "gold": 2000,
+          "ability": 0,
+          "value": 288.0
+        },
+        {
+          "gold": 4000,
+          "ability": 0,
+          "value": 48.0
+        }
+      ],
+      "ally": {
+        "hero": 26,
+        "ability": 1,
+        "value": 16.0
+      },
+      "enemy": {
+        "hero": 15,
+        "ability": 1,
+        "value": -10.0
+      }
     },
     {
       "id": 5,
@@ -374,7 +507,44 @@
         }
       ],
       "move": 2,
-      "range": 1.5
+      "range": 1.0,
+      "gold": [
+        {
+          "gold": 2000,
+          "ability": 0,
+          "value": 268.0
+        },
+        {
+          "gold": 4000,
+          "ability": 1,
+          "value": 44.0
+        },
+        {
+          "gold": 8000,
+          "ability": 0,
+          "value": 806.0
+        },
+        {
+          "gold": 12000,
+          "ability": 5,
+          "value": 0.24
+        },
+        {
+          "gold": 15000,
+          "ability": 5,
+          "value": 0.21
+        }
+      ],
+      "ally": {
+        "hero": 30,
+        "ability": 1,
+        "value": 33.0
+      },
+      "enemy": {
+        "hero": 3,
+        "ability": 3,
+        "value": -25.0
+      }
     },
     {
       "id": 6,
@@ -448,7 +618,39 @@
         }
       ],
       "move": 2,
-      "range": 1.5
+      "range": 1.0,
+      "gold": [
+        {
+          "gold": 2000,
+          "ability": 0,
+          "value": 268.0
+        },
+        {
+          "gold": 4000,
+          "ability": 1,
+          "value": 44.0
+        },
+        {
+          "gold": 8000,
+          "ability": 0,
+          "value": 806.0
+        },
+        {
+          "gold": 12000,
+          "ability": 5,
+          "value": 0.24
+        },
+        {
+          "gold": 15000,
+          "ability": 5,
+          "value": 0.21
+        }
+      ],
+      "ally": {
+        "hero": 2,
+        "ability": 0,
+        "value": 400.0
+      }
     },
     {
       "id": 7,
@@ -522,7 +724,39 @@
         }
       ],
       "move": 2,
-      "range": 2.0
+      "range": 1.5,
+      "gold": [
+        {
+          "gold": 1000,
+          "ability": 1,
+          "value": 12.0
+        },
+        {
+          "gold": 2000,
+          "ability": 0,
+          "value": 300.0
+        },
+        {
+          "gold": 4000,
+          "ability": 1,
+          "value": 46.0
+        },
+        {
+          "gold": 8000,
+          "ability": 0,
+          "value": 495.0
+        }
+      ],
+      "ally": {
+        "hero": 12,
+        "ability": 1,
+        "value": 25.0
+      },
+      "enemy": {
+        "hero": 29,
+        "ability": 3,
+        "value": -37.0
+      }
     },
     {
       "id": 8,
@@ -596,7 +830,39 @@
         }
       ],
       "move": 2,
-      "range": 2.0
+      "range": 1.5,
+      "gold": [
+        {
+          "gold": 2000,
+          "ability": 5,
+          "value": 0.07
+        },
+        {
+          "gold": 4000,
+          "ability": 1,
+          "value": 44.0
+        },
+        {
+          "gold": 8000,
+          "ability": 0,
+          "value": 806.0
+        },
+        {
+          "gold": 12000,
+          "ability": 1,
+          "value": 78.0
+        },
+        {
+          "gold": 15000,
+          "ability": 5,
+          "value": 0.21
+        }
+      ],
+      "ally": {
+        "hero": 27,
+        "ability": 1,
+        "value": 33.0
+      }
     },
     {
       "id": 9,
@@ -676,7 +942,34 @@
         }
       ],
       "move": 2,
-      "range": 1.5
+      "range": 1.0,
+      "gold": [
+        {
+          "gold": 500,
+          "ability": 0,
+          "value": 144.0
+        },
+        {
+          "gold": 1000,
+          "ability": 4,
+          "value": 14.0
+        },
+        {
+          "gold": 2000,
+          "ability": 0,
+          "value": 288.0
+        },
+        {
+          "gold": 4000,
+          "ability": 0,
+          "value": 48.0
+        }
+      ],
+      "ally": {
+        "hero": 5,
+        "ability": 0,
+        "value": 200.0
+      }
     },
     {
       "id": 10,
@@ -756,7 +1049,34 @@
         }
       ],
       "move": 2,
-      "range": 1.5
+      "range": 1.0,
+      "gold": [
+        {
+          "gold": 500,
+          "ability": 0,
+          "value": 144.0
+        },
+        {
+          "gold": 1000,
+          "ability": 3,
+          "value": 14.0
+        },
+        {
+          "gold": 2000,
+          "ability": 0,
+          "value": 288.0
+        },
+        {
+          "gold": 4000,
+          "ability": 3,
+          "value": 6.0
+        }
+      ],
+      "ally": {
+        "hero": 24,
+        "ability": 0,
+        "value": 200.0
+      }
     },
     {
       "id": 11,
@@ -830,7 +1150,39 @@
         }
       ],
       "move": 2,
-      "range": 2.0
+      "range": 2.0,
+      "gold": [
+        {
+          "gold": 1000,
+          "ability": 2,
+          "value": 12.0
+        },
+        {
+          "gold": 2000,
+          "ability": 2,
+          "value": 25.0
+        },
+        {
+          "gold": 4000,
+          "ability": 1,
+          "value": 46.0
+        },
+        {
+          "gold": 8000,
+          "ability": 5,
+          "value": 0.13
+        }
+      ],
+      "ally": {
+        "hero": 4,
+        "ability": 2,
+        "value": 26.0
+      },
+      "enemy": {
+        "hero": 21,
+        "ability": 2,
+        "value": -16.0
+      }
     },
     {
       "id": 12,
@@ -910,7 +1262,34 @@
         }
       ],
       "move": 2,
-      "range": 2.0
+      "range": 2.0,
+      "gold": [
+        {
+          "gold": 500,
+          "ability": 2,
+          "value": 12.0
+        },
+        {
+          "gold": 1000,
+          "ability": 2,
+          "value": 9.0
+        },
+        {
+          "gold": 2000,
+          "ability": 2,
+          "value": 24.0
+        },
+        {
+          "gold": 4000,
+          "ability": 6,
+          "value": 0.01
+        }
+      ],
+      "ally": {
+        "hero": 8,
+        "ability": 2,
+        "value": 16.0
+      }
     },
     {
       "id": 13,
@@ -984,7 +1363,39 @@
         }
       ],
       "move": 2,
-      "range": 2.0
+      "range": 1.5,
+      "gold": [
+        {
+          "gold": 1000,
+          "ability": 0,
+          "value": 150.0
+        },
+        {
+          "gold": 2000,
+          "ability": 3,
+          "value": 37.0
+        },
+        {
+          "gold": 4000,
+          "ability": 3,
+          "value": 69.0
+        },
+        {
+          "gold": 8000,
+          "ability": 0,
+          "value": 495.0
+        }
+      ],
+      "ally": {
+        "hero": 7,
+        "ability": 4,
+        "value": 40.0
+      },
+      "enemy": {
+        "hero": 11,
+        "ability": 3,
+        "value": -25.0
+      }
     },
     {
       "id": 14,
@@ -1058,7 +1469,34 @@
         }
       ],
       "move": 2,
-      "range": 2.0
+      "range": 1.5,
+      "gold": [
+        {
+          "gold": 1000,
+          "ability": 2,
+          "value": 12.0
+        },
+        {
+          "gold": 2000,
+          "ability": 0,
+          "value": 300.0
+        },
+        {
+          "gold": 4000,
+          "ability": 4,
+          "value": 69.0
+        },
+        {
+          "gold": 8000,
+          "ability": 0,
+          "value": 495.0
+        }
+      ],
+      "ally": {
+        "hero": 29,
+        "ability": 3,
+        "value": 40.0
+      }
     },
     {
       "id": 15,
@@ -1131,8 +1569,40 @@
           "value": 32.0
         }
       ],
-      "move": 2,
-      "range": 1.5
+      "move": 3,
+      "range": 1.5,
+      "gold": [
+        {
+          "gold": 2000,
+          "ability": 6,
+          "value": 0.07
+        },
+        {
+          "gold": 4000,
+          "ability": 2,
+          "value": 44.0
+        },
+        {
+          "gold": 8000,
+          "ability": 6,
+          "value": 0.21
+        },
+        {
+          "gold": 12000,
+          "ability": 2,
+          "value": 78.0
+        },
+        {
+          "gold": 15000,
+          "ability": 6,
+          "value": 0.21
+        }
+      ],
+      "ally": {
+        "hero": 6,
+        "ability": 2,
+        "value": 33.0
+      }
     },
     {
       "id": 16,
@@ -1206,7 +1676,34 @@
         }
       ],
       "move": 2,
-      "range": 2.0
+      "range": 2.0,
+      "gold": [
+        {
+          "gold": 1000,
+          "ability": 1,
+          "value": 12.0
+        },
+        {
+          "gold": 2000,
+          "ability": 1,
+          "value": 25.0
+        },
+        {
+          "gold": 4000,
+          "ability": 1,
+          "value": 46.0
+        },
+        {
+          "gold": 8000,
+          "ability": 5,
+          "value": 0.13
+        }
+      ],
+      "ally": {
+        "hero": 5,
+        "ability": 5,
+        "value": 0.08
+      }
     },
     {
       "id": 17,
@@ -1280,7 +1777,39 @@
         }
       ],
       "move": 2,
-      "range": 2.0
+      "range": 2.0,
+      "gold": [
+        {
+          "gold": 1000,
+          "ability": 0,
+          "value": 150.0
+        },
+        {
+          "gold": 2000,
+          "ability": 3,
+          "value": 37.0
+        },
+        {
+          "gold": 4000,
+          "ability": 0,
+          "value": 555.0
+        },
+        {
+          "gold": 8000,
+          "ability": 3,
+          "value": 61.0
+        }
+      ],
+      "ally": {
+        "hero": 8,
+        "ability": 2,
+        "value": 26.0
+      },
+      "enemy": {
+        "hero": 27,
+        "ability": 3,
+        "value": -40.0
+      }
     },
     {
       "id": 18,
@@ -1360,7 +1889,34 @@
         }
       ],
       "move": 2,
-      "range": 2.0
+      "range": 2.0,
+      "gold": [
+        {
+          "gold": 500,
+          "ability": 2,
+          "value": 12.0
+        },
+        {
+          "gold": 1000,
+          "ability": 0,
+          "value": 114.0
+        },
+        {
+          "gold": 2000,
+          "ability": 0,
+          "value": 288.0
+        },
+        {
+          "gold": 4000,
+          "ability": 0,
+          "value": 48.0
+        }
+      ],
+      "ally": {
+        "hero": 8,
+        "ability": 2,
+        "value": 16.0
+      }
     },
     {
       "id": 19,
@@ -1399,42 +1955,74 @@
         {
           "level": 6,
           "kind": 10,
-          "ability": 5,
+          "ability": 6,
           "value": 0.02
         },
         {
           "level": 6,
           "kind": 10,
-          "ability": 1,
+          "ability": 2,
           "value": 28.0
         },
         {
           "level": 12,
           "kind": 10,
-          "ability": 5,
+          "ability": 2,
           "value": 0.04
         },
         {
           "level": 12,
           "kind": 10,
-          "ability": 1,
+          "ability": 2,
           "value": 54.0
         },
         {
           "level": 15,
           "kind": 10,
-          "ability": 5,
+          "ability": 6,
           "value": 0.01
         },
         {
           "level": 15,
           "kind": 10,
-          "ability": 1,
+          "ability": 2,
           "value": 16.0
         }
       ],
       "move": 2,
-      "range": 1.5
+      "range": 1.5,
+      "gold": [
+        {
+          "gold": 1000,
+          "ability": 6,
+          "value": 0.03
+        },
+        {
+          "gold": 2000,
+          "ability": 2,
+          "value": 25.0
+        },
+        {
+          "gold": 4000,
+          "ability": 6,
+          "value": 0.14
+        },
+        {
+          "gold": 8000,
+          "ability": 2,
+          "value": 41.0
+        }
+      ],
+      "ally": {
+        "hero": 26,
+        "ability": 1,
+        "value": 26.0
+      },
+      "enemy": {
+        "hero": 2,
+        "ability": 0,
+        "value": -320.0
+      }
     },
     {
       "id": 20,
@@ -1473,42 +2061,79 @@
         {
           "level": 6,
           "kind": 10,
-          "ability": 5,
+          "ability": 6,
           "value": 0.01
         },
         {
           "level": 6,
           "kind": 10,
-          "ability": 1,
+          "ability": 2,
           "value": 23.0
         },
         {
           "level": 12,
           "kind": 10,
-          "ability": 5,
+          "ability": 6,
           "value": 0.01
         },
         {
           "level": 12,
           "kind": 10,
-          "ability": 1,
+          "ability": 2,
           "value": 34.0
         },
         {
           "level": 18,
           "kind": 10,
-          "ability": 5,
+          "ability": 6,
           "value": 0.01
         },
         {
           "level": 18,
           "kind": 10,
-          "ability": 1,
+          "ability": 2,
           "value": 48.0
         }
       ],
       "move": 2,
-      "range": 2.0
+      "range": 2.0,
+      "gold": [
+        {
+          "gold": 2000,
+          "ability": 2,
+          "value": 22.0
+        },
+        {
+          "gold": 4000,
+          "ability": 2,
+          "value": 44.0
+        },
+        {
+          "gold": 8000,
+          "ability": 6,
+          "value": 0.21
+        },
+        {
+          "gold": 12000,
+          "ability": 2,
+          "value": 78.0
+        },
+        {
+          "gold": 15000,
+          "ability": 6,
+          "value": 0.21
+        }
+      ],
+      "ally": {
+        "hero": 10,
+        "ability": 2,
+        "value": 33.0
+      },
+      "enemy": {
+        "hero": 9,
+        "ability": 0,
+        "value": -260.0
+      }
     },
     {
       "id": 21,
@@ -1581,8 +2206,40 @@
           "value": 12.0
         }
       ],
-      "move": 2,
-      "range": 1.5
+      "move": 1,
+      "range": 1.5,
+      "gold": [
+        {
+          "gold": 1000,
+          "ability": 2,
+          "value": 12.0
+        },
+        {
+          "gold": 2000,
+          "ability": 3,
+          "value": 37.0
+        },
+        {
+          "gold": 4000,
+          "ability": 0,
+          "value": 555.0
+        },
+        {
+          "gold": 8000,
+          "ability": 0,
+          "value": 495.0
+        }
+      ],
+      "ally": {
+        "hero": 24,
+        "ability": 2,
+        "value": 16.0
+      },
+      "enemy": {
+        "hero": 23,
+        "ability": 3,
+        "value": -25.0
+      }
     },
     {
       "id": 22,
@@ -1655,8 +2312,40 @@
           "value": 12.0
         }
       ],
-      "move": 2,
-      "range": 1.5
+      "move": 1,
+      "range": 1.5,
+      "gold": [
+        {
+          "gold": 1000,
+          "ability": 2,
+          "value": 12.0
+        },
+        {
+          "gold": 2000,
+          "ability": 4,
+          "value": 37.0
+        },
+        {
+          "gold": 4000,
+          "ability": 0,
+          "value": 555.0
+        },
+        {
+          "gold": 8000,
+          "ability": 0,
+          "value": 495.0
+        }
+      ],
+      "ally": {
+        "hero": 13,
+        "ability": 1,
+        "value": 16.0
+      },
+      "enemy": {
+        "hero": 20,
+        "ability": 4,
+        "value": -25.0
+      }
     },
     {
       "id": 23,
@@ -1730,7 +2419,44 @@
         }
       ],
       "move": 2,
-      "range": 2.0
+      "range": 2.0,
+      "gold": [
+        {
+          "gold": 2000,
+          "ability": 1,
+          "value": 0.07
+        },
+        {
+          "gold": 4000,
+          "ability": 1,
+          "value": 44.0
+        },
+        {
+          "gold": 8000,
+          "ability": 5,
+          "value": 0.21
+        },
+        {
+          "gold": 12000,
+          "ability": 1,
+          "value": 78.0
+        },
+        {
+          "gold": 15000,
+          "ability": 1,
+          "value": 67.0
+        }
+      ],
+      "ally": {
+        "hero": 9,
+        "ability": 0,
+        "value": 200.0
+      },
+      "enemy": {
+        "hero": 3,
+        "ability": 1,
+        "value": -16.0
+      }
     },
     {
       "id": 24,
@@ -1786,7 +2512,44 @@
         }
       ],
       "move": 2,
-      "range": 2.0
+      "range": 2.0,
+      "gold": [
+        {
+          "gold": 2000,
+          "ability": 5,
+          "value": 0.07
+        },
+        {
+          "gold": 4000,
+          "ability": 5,
+          "value": 0.14
+        },
+        {
+          "gold": 8000,
+          "ability": 5,
+          "value": 0.21
+        },
+        {
+          "gold": 12000,
+          "ability": 1,
+          "value": 78.0
+        },
+        {
+          "gold": 15000,
+          "ability": 1,
+          "value": 67.0
+        }
+      ],
+      "ally": {
+        "hero": 28,
+        "ability": 5,
+        "value": 0.05
+      },
+      "enemy": {
+        "hero": 23,
+        "ability": 0,
+        "value": -300.0
+      }
     },
     {
       "id": 25,
@@ -1859,8 +2622,35 @@
           "value": 6.0
         }
       ],
-      "move": 2,
-      "range": 2.0
+      "move": 3,
+      "range": 1.5,
+      "gold": [
+        {
+          "gold": 1000,
+          "ability": 4,
+          "value": 18.0
+        },
+        {
+          "gold": 2000,
+          "ability": 1,
+          "value": 25.0
+        },
+        {
+          "gold": 4000,
+          "ability": 1,
+          "value": 46.0
+        },
+        {
+          "gold": 8000,
+          "ability": 1,
+          "value": 41.0
+        }
+      ],
+      "ally": {
+        "hero": 21,
+        "ability": 5,
+        "value": 0.05
+      }
     },
     {
       "id": 26,
@@ -1927,8 +2717,35 @@
           "value": 20.0
         }
       ],
-      "move": 2,
-      "range": 2.0
+      "move": 3,
+      "range": 1.5,
+      "gold": [
+        {
+          "gold": 1000,
+          "ability": 4,
+          "value": 18.0
+        },
+        {
+          "gold": 2000,
+          "ability": 2,
+          "value": 25.0
+        },
+        {
+          "gold": 4000,
+          "ability": 2,
+          "value": 46.0
+        },
+        {
+          "gold": 8000,
+          "ability": 2,
+          "value": 41.0
+        }
+      ],
+      "ally": {
+        "hero": 13,
+        "ability": 6,
+        "value": 0.05
+      }
     },
     {
       "id": 27,
@@ -2001,8 +2818,40 @@
           "value": 15.0
         }
       ],
-      "move": 2,
-      "range": 1.5
+      "move": 1,
+      "range": 1.5,
+      "gold": [
+        {
+          "gold": 1000,
+          "ability": 0,
+          "value": 150.0
+        },
+        {
+          "gold": 2000,
+          "ability": 1,
+          "value": 25.0
+        },
+        {
+          "gold": 4000,
+          "ability": 3,
+          "value": 69.0
+        },
+        {
+          "gold": 8000,
+          "ability": 4,
+          "value": 61.0
+        }
+      ],
+      "ally": {
+        "hero": 24,
+        "ability": 0,
+        "value": 200.0
+      },
+      "enemy": {
+        "hero": 5,
+        "ability": 3,
+        "value": -25.0
+      }
     },
     {
       "id": 28,
@@ -2041,7 +2890,7 @@
         {
           "level": 3,
           "kind": 10,
-          "ability": 1,
+          "ability": 2,
           "value": 16.0
         },
         {
@@ -2053,7 +2902,7 @@
         {
           "level": 6,
           "kind": 10,
-          "ability": 1,
+          "ability": 2,
           "value": 10.0
         },
         {
@@ -2075,8 +2924,40 @@
           "value": 70.0
         }
       ],
-      "move": 2,
-      "range": 1.5
+      "move": 1,
+      "range": 1.5,
+      "gold": [
+        {
+          "gold": 500,
+          "ability": 3,
+          "value": 18.0
+        },
+        {
+          "gold": 1000,
+          "ability": 4,
+          "value": 14.0
+        },
+        {
+          "gold": 2000,
+          "ability": 0,
+          "value": 288.0
+        },
+        {
+          "gold": 4000,
+          "ability": 2,
+          "value": 4.0
+        }
+      ],
+      "ally": {
+        "hero": 4,
+        "ability": 2,
+        "value": 16.0
+      },
+      "enemy": {
+        "hero": 9,
+        "ability": 3,
+        "value": -25.0
+      }
     },
     {
       "id": 29,
@@ -2150,7 +3031,44 @@
         }
       ],
       "move": 2,
-      "range": 1.5
+      "range": 1.5,
+      "gold": [
+        {
+          "gold": 2000,
+          "ability": 1,
+          "value": 0.07
+        },
+        {
+          "gold": 4000,
+          "ability": 1,
+          "value": 44.0
+        },
+        {
+          "gold": 8000,
+          "ability": 4,
+          "value": 100.0
+        },
+        {
+          "gold": 12000,
+          "ability": 1,
+          "value": 78.0
+        },
+        {
+          "gold": 15000,
+          "ability": 1,
+          "value": 67.0
+        }
+      ],
+      "ally": {
+        "hero": 20,
+        "ability": 0,
+        "value": 200.0
+      },
+      "enemy": {
+        "hero": 7,
+        "ability": 1,
+        "value": -16.0
+      }
     },
     {
       "id": 30,
@@ -2224,7 +3142,369 @@
         }
       ],
       "move": 2,
+      "range": 2.0,
+      "gold": [
+        {
+          "gold": 1000,
+          "ability": 4,
+          "value": 18.0
+        },
+        {
+          "gold": 2000,
+          "ability": 1,
+          "value": 25.0
+        },
+        {
+          "gold": 4000,
+          "ability": 1,
+          "value": 46.0
+        },
+        {
+          "gold": 8000,
+          "ability": 1,
+          "value": 41.0
+        }
+      ],
+      "ally": {
+        "hero": 1,
+        "ability": 1,
+        "value": 16.0
+      },
+      "enemy": {
+        "hero": 8,
+        "ability": 2,
+        "value": -16.0
+      }
+    }
+  ],
+  "previous": [
+    {
+      "id": 1,
+      "range": 2.0,
+      "gold": [
+        {
+          "gold": 1000,
+          "ability": 2,
+          "value": 12.0
+        },
+        {
+          "gold": 2000,
+          "ability": 0,
+          "value": 300.0
+        },
+        {
+          "gold": 4000,
+          "ability": 2,
+          "value": 46.0
+        },
+        {
+          "gold": 8000,
+          "ability": 6,
+          "value": 13.0
+        }
+      ]
+    },
+    {
+      "id": 2,
       "range": 2.0
+    },
+    {
+      "id": 3,
+      "move": 2,
+      "range": 1.5
+    },
+    {
+      "id": 4,
+      "move": 2,
+      "range": 1.5
+    },
+    {
+      "id": 5,
+      "range": 1.5
+    },
+    {
+      "id": 6,
+      "range": 1.5
+    },
+    {
+      "id": 7,
+      "range": 2.0
+    },
+    {
+      "id": 8,
+      "range": 2.0
+    },
+    {
+      "id": 9,
+      "range": 1.5
+    },
+    {
+      "id": 10,
+      "range": 1.5
+    },
+    {
+      "id": 13,
+      "range": 2.0
+    },
+    {
+      "id": 14,
+      "range": 2.0
+    },
+    {
+      "id": 15,
+      "move": 2
+    },
+    {
+      "id": 16,
+      "gold": [
+        {
+          "gold": 1000,
+          "ability": 2,
+          "value": 12.0
+        },
+        {
+          "gold": 2000,
+          "ability": 1,
+          "value": 25.0
+        },
+        {
+          "gold": 4000,
+          "ability": 1,
+          "value": 46.0
+        },
+        {
+          "gold": 8000,
+          "ability": 5,
+          "value": 0.13
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "levels": [
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 5,
+          "value": 0.02
+        },
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 1,
+          "value": 28.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 5,
+          "value": 0.04
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 1,
+          "value": 54.0
+        },
+        {
+          "level": 15,
+          "kind": 10,
+          "ability": 5,
+          "value": 0.01
+        },
+        {
+          "level": 15,
+          "kind": 10,
+          "ability": 1,
+          "value": 16.0
+        }
+      ],
+      "gold": [
+        {
+          "gold": 1000,
+          "ability": 5,
+          "value": 0.03
+        },
+        {
+          "gold": 2000,
+          "ability": 1,
+          "value": 25.0
+        },
+        {
+          "gold": 4000,
+          "ability": 5,
+          "value": 0.14
+        },
+        {
+          "gold": 8000,
+          "ability": 1,
+          "value": 41.0
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "levels": [
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 5,
+          "value": 0.01
+        },
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 1,
+          "value": 23.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 5,
+          "value": 0.01
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 1,
+          "value": 34.0
+        },
+        {
+          "level": 18,
+          "kind": 10,
+          "ability": 5,
+          "value": 0.01
+        },
+        {
+          "level": 18,
+          "kind": 10,
+          "ability": 1,
+          "value": 48.0
+        }
+      ],
+      "gold": [
+        {
+          "gold": 2000,
+          "ability": 1,
+          "value": 22.0
+        },
+        {
+          "gold": 4000,
+          "ability": 1,
+          "value": 44.0
+        },
+        {
+          "gold": 8000,
+          "ability": 5,
+          "value": 0.21
+        },
+        {
+          "gold": 12000,
+          "ability": 1,
+          "value": 78.0
+        },
+        {
+          "gold": 15000,
+          "ability": 5,
+          "value": 0.21
+        }
+      ],
+      "ally": {
+        "hero": 10,
+        "ability": 1,
+        "value": 33.0
+      }
+    },
+    {
+      "id": 21,
+      "move": 2
+    },
+    {
+      "id": 22,
+      "move": 2
+    },
+    {
+      "id": 25,
+      "move": 2,
+      "range": 2.0
+    },
+    {
+      "id": 26,
+      "move": 2,
+      "range": 2.0
+    },
+    {
+      "id": 27,
+      "move": 2
+    },
+    {
+      "id": 28,
+      "levels": [
+        {
+          "level": 3,
+          "kind": 10,
+          "ability": 1,
+          "value": 16.0
+        },
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 0,
+          "value": 526.0
+        },
+        {
+          "level": 6,
+          "kind": 10,
+          "ability": 1,
+          "value": 10.0
+        },
+        {
+          "level": 10,
+          "kind": 10,
+          "ability": 3,
+          "value": 29.0
+        },
+        {
+          "level": 10,
+          "kind": 10,
+          "ability": 4,
+          "value": 29.0
+        },
+        {
+          "level": 12,
+          "kind": 10,
+          "ability": 0,
+          "value": 70.0
+        }
+      ],
+      "move": 2,
+      "gold": [
+        {
+          "gold": 500,
+          "ability": 3,
+          "value": 18.0
+        },
+        {
+          "gold": 1000,
+          "ability": 4,
+          "value": 14.0
+        },
+        {
+          "gold": 2000,
+          "ability": 0,
+          "value": 288.0
+        },
+        {
+          "gold": 4000,
+          "ability": 1,
+          "value": 4.0
+        }
+      ],
+      "ally": {
+        "hero": 4,
+        "ability": 1,
+        "value": 16.0
+      }
     }
   ],
   "attacks": [
