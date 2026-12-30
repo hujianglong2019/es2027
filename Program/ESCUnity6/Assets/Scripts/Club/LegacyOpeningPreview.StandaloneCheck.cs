@@ -498,8 +498,20 @@ namespace ESportsClub.Club
             var initial = state.AllPlayerMembers.First(player => player.Draft.Growth.PotentialGoals.Count > 0 &&
                 player.Draft.Growth.PotentialGoals[0].ClaimId == 210006);
             int id = initial.Id;
-            var other = state.AllPlayerMembers.First(player => player.Id != id &&
-                player.Draft.Growth.PotentialGoals.Count > 0 && player.Draft.Growth.PotentialGoals[0].ClaimId is > 0);
+            // The starter seed only guarantees one eligible prospect. In this isolated
+            // fixture give a different player the original cup objective. Keep the real
+            // 16-win prospect, club, contracts and both players' identities intact.
+            var teammate = state.AllPlayerMembers.First(player => player.Id != id);
+            var draft = teammate.Draft;
+            var source = draft.Growth;
+            var growth = new LegacyStarterRoster.Growth(source.ExperienceMax, source.Endurance, source.Personality,
+                source.Patience, source.ContractAttitudeId, source.ConversationPoolId,
+                source.TeamClaims.ToArray(), source.Traits.ToArray(),
+                new[] { new LegacyStarterRoster.PotentialGoal(230004, draft.Potential + 10) });
+            var other = teammate.WithDraft(new LegacyStarterRoster.Starter(draft.PlayerIdentity, draft.TemplateId,
+                draft.Positions.ToArray(), draft.Abilities.ToArray(), draft.Potential, draft.Fans,
+                draft.BodyEndurance, draft.MentalEndurance, growth, draft.Development));
+            state.ReplaceOwnedMember(teammate, other);
             foreach (var candidate in new[] { initial, other })
             {
                 var skills = candidate.Draft.Abilities.ToArray();
@@ -515,7 +527,8 @@ namespace ESportsClub.Club
             if (button("Close Mailbox") != null)
                 press("Close Mailbox");
             yield return null;
-            if (button("Advice Dialogue " + other.Id) == null || button("Advice Dialogue " + id) == null)
+            if (state.Training.PotentialFor(other.Id).goal != 230004 || state.Training.PotentialFor(id).goal != 210006 ||
+                button("Advice Dialogue " + other.Id) == null || button("Advice Dialogue " + id) == null)
                 throw new InvalidOperationException("Two breakthroughs on the same day need two distinct player cards.");
             foreach (var wait in WaitForScreen(snapshot("PotentialPair"))) yield return wait;
             press("Advice Dialogue " + id);
