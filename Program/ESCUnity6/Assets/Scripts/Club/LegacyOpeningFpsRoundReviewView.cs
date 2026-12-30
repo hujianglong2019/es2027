@@ -315,7 +315,7 @@ namespace ESportsClub.Club
             }
         }
 
-        private static string WinSprite(LegacyFpsRoundResult round) => round.Reason switch
+        internal static string WinSprite(LegacyFpsRoundResult round) => round.Reason switch
         {
             LegacyFpsRoundReason.BombDefused => "win_ct_defuse",
             LegacyFpsRoundReason.BombExploded => "win_t_bomb",

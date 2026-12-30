@@ -1466,7 +1466,10 @@ namespace ESportsClub.Editor
                     "Seeking through older frames must suppress their sound and map effects.");
                 yield return null;
                 PointerClick(replay.Find("GameController/Btn_LastRound").GetComponent<Button>());
-                Require(ReplayFrame().Round == 1, "Previous round must restart the earlier round without a live match.");
+                Require(ReplayFrame().Round == 1 && ReplayFrame().RoundTick == 1 &&
+                    ReplayFrame().Players[0].RoundSpend == firstFrame.Players[0].RoundSpend &&
+                    replay.Find("Player 1-1/stat/M/View purchases").gameObject.activeInHierarchy,
+                    "Previous must apply the same opening order and receipt as a direct jump to round one.");
                 Click(replay.Find("GameController/Btn_Play").GetComponent<Button>());
                 AdvanceToEffect();
                 InvokeRegionalCup(ReadRegionalCup(replaySpectator, "mapEffects"), "Advance", .05f);
@@ -1492,6 +1495,28 @@ namespace ESportsClub.Editor
                     replayHistory.Find("Page/Round 2/Preview buy") == null, "Replay plans must be read-only and use the last instruction.");
                 yield return null;
                 PointerClick(replayHistory.Find("Page/Toggle plans").GetComponent<Button>());
+                yield return null;
+                PointerClick(replayHistory.Find("Page/Choose player").GetComponent<Button>());
+                yield return null;
+                var manual = replayHistory.Find("Fight roster");
+                PointerClick(manual.Find("TeamSwitch/Bth_Team2").GetComponent<Button>());
+                yield return null;
+                PointerClick(manual.Find("Team 2/Player 2").GetComponent<Button>());
+                yield return null;
+                Require(replay.Find("Player 2-2/selected").gameObject.activeSelf &&
+                    replayHistory.Find("Kill Feed/Round").GetComponent<Text>().text.StartsWith(ReplayFrame().Players[6].Nickname),
+                    "The replay roster must work without first pinning anyone in the HUD.");
+                PointerClick(replayHistory.Find("Kill Feed/Choose player").GetComponent<Button>());
+                yield return null;
+                manual = replayHistory.Find("Fight roster");
+                PointerClick(manual.Find("TeamSwitch/Bth_Team1").GetComponent<Button>());
+                yield return null;
+                PointerClick(manual.Find("Team 1/Player 1").GetComponent<Button>());
+                yield return null;
+                Require(replay.Find("Player 1-1/selected").gameObject.activeSelf &&
+                    replayHistory.Find("Kill Feed/Round").GetComponent<Text>().text.StartsWith(ReplayFrame().Players[0].Nickname),
+                    "Switching team in the personal feed must replace the pin and filter together.");
+                PointerClick(replayHistory.Find("Kill Feed/Rounds").GetComponent<Button>());
                 var referencePlayback = result.Replay.CreatePlayback(result.PlayerRounds, result.OpponentRounds);
                 LegacyFpsMatchEvent openingKill = null;
                 while (referencePlayback.ElapsedTicks < frozenTick && openingKill == null)
@@ -2750,6 +2775,48 @@ namespace ESportsClub.Editor
                         click(panel.Find("Round history").GetComponent<Button>());
                         var records = hud.Find("FPS Round History/Rounds");
                         yield return null;
+                        click(records.Find("Page/Pick round").GetComponent<Button>());
+                        var picker = records.Find("Round picker");
+                        var finished = simulation.Rounds.Last();
+                        var winner = picker.Find($"Round {round}/Winner").GetComponent<Image>();
+                        Require(winner.sprite != null && (winner.rectTransform.anchoredPosition.y > 0) == (finished.WinnerSide == 0) &&
+                            picker.Find($"Round {round + 1}") == null && picker.Find("Next stage") == null &&
+                            picker.Find("Following").GetComponent<Text>().text.EndsWith(simulation.Capture().Players[5].Nickname),
+                            "Show only settled rounds in this stage, on the winning team's row, following the pinned opponent.");
+                        if (!final)
+                        {
+                            yield return null;
+                            click(picker.Find("Choose player").GetComponent<Button>());
+                            yield return null;
+                            var roster = records.Find("Round roster");
+                            click(roster.Find("TeamSwitch/Bth_Team1").GetComponent<Button>());
+                            yield return null;
+                            click(roster.Find("Team 1/Player 2").GetComponent<Button>());
+                            yield return null;
+                            click(picker.Find($"Round {round}").GetComponent<Button>());
+                            var instant = parent.Find("FPS Instant Replay");
+                            Require(instant.Find("Player 1-2/selected").gameObject.activeSelf &&
+                                instant.Find("GameController/Btn_Play").GetComponent<Button>().image.sprite.name == "btn_play",
+                                "Preview the chosen player's opening without repinning the live match.");
+                            yield return null;
+                            click(instant.Find("Btn_Finish").GetComponent<Button>());
+                            yield return null;
+                            Require(picker.gameObject.activeInHierarchy && hud.Find("Player 2-1/selected").gameObject.activeSelf &&
+                                simulation.ElapsedTicks == before, "Returning must preserve the live pin and paused round review.");
+                        }
+                        else if (finished.Overtime > 0)
+                        {
+                            yield return null;
+                            click(picker.Find("Previous stage").GetComponent<Button>());
+                            yield return null;
+                            click(records.Find("Round picker/Next stage").GetComponent<Button>());
+                            picker = records.Find("Round picker");
+                            Require(picker.Find($"Round {round}") != null && picker.Find("Round 1") == null,
+                                "Returning to overtime must use absolute round numbers.");
+                        }
+                        yield return null;
+                        click(picker.Find("Rounds").GetComponent<Button>());
+                        yield return null;
                         click(records.Find("Page/Weapons").GetComponent<Button>());
                         var guns = records.Find("Gun Feed");
                         Require(guns.GetComponentsInChildren<Button>().All(button => button.name != "Assign") &&
@@ -3202,7 +3269,62 @@ namespace ESportsClub.Editor
                 hud.Find($"Player 2-{player.Slot + 1}/selected").gameObject.activeSelf,
                 "A report fight must follow the requested opponent even on a death.");
             yield return null;
-            click(hud.Find("Btn_Finish").GetComponent<Button>());
+            click(hud.Find("Back to fights").GetComponent<Button>());
+            yield return null;
+            history = hud.Find("FPS Round History/Rounds");
+            var feed = history.Find("Kill Feed");
+            if (feed.Find("Next") != null)
+            {
+                click(feed.Find("Next").GetComponent<Button>());
+                yield return null;
+                feed = history.Find("Kill Feed");
+            }
+            string time = feed.Find("Kill 1/Time").GetComponent<Text>().text;
+            string other = feed.Find("Kill 1/Victim").GetComponent<Text>().text.EndsWith(" · " + player.Nickname) ? "Killer" : "Victim";
+            click(feed.Find("Kill 1/" + other).GetComponent<Button>());
+            for (int step = 0; step < 100 && (int)ReadRegionalCup(viewer, "seekRound") != 0; step++)
+                InvokeRegionalCup(viewer, "Advance", .25f);
+            Require((int)ReadRegionalCup(viewer, "pinnedSide") == 0, "Clicking the other name must follow that opponent.");
+            yield return null;
+            click(hud.Find("Back to fights").GetComponent<Button>());
+            yield return null;
+            history = hud.Find("FPS Round History/Rounds");
+            Require(history.Find("Kill Feed/Kill 1/Time").GetComponent<Text>().text == time &&
+                ((Color32)history.Find("Kill Feed/Kill 1").GetComponent<Image>().color).Equals(new Color32(43, 94, 130, 255)) &&
+                hud.Find($"Player 2-{player.Slot + 1}/selected").gameObject.activeSelf,
+                "Restore the selected fight, its page and the profile player's pin after watching the other side.");
+            click(history.Find("Kill Feed/Rounds").GetComponent<Button>());
+            yield return null;
+            click(history.Find("Page/Pick round").GetComponent<Button>());
+            yield return null;
+            var picker = history.Find("Round picker");
+            while (picker.Find("Previous stage") != null)
+            {
+                click(picker.Find("Previous stage").GetComponent<Button>());
+                yield return null;
+                picker = history.Find("Round picker");
+            }
+            bool ct = game.Replay.Input.FirstOnDefense;
+            Require(picker.Find("Round").GetComponent<Text>().text.StartsWith("Map ") &&
+                picker.Find("Half 1 team 2").GetComponent<Text>().text.StartsWith(ct ? "T · " : "CT · ") &&
+                picker.Find("Half 2 team 2").GetComponent<Text>().text.StartsWith(ct ? "CT · " : "T · ") &&
+                picker.Find("Following").GetComponent<Text>().text.EndsWith(player.Nickname),
+                "The two halves must show their actual factions and retain the selected player.");
+            click(picker.Find("Round 16").GetComponent<Button>());
+            for (int step = 0; step < 100 && (int)ReadRegionalCup(viewer, "seekRound") != 0; step++)
+                InvokeRegionalCup(viewer, "Advance", .25f);
+            var frame = ((LegacyOpeningFpsReplayPlayback)ReadRegionalCup(viewer, "playback")).Capture();
+            Require(frame.Round == 16 && frame.RoundTick == 1 && frame.FirstOnDefense != ct &&
+                (bool)ReadRegionalCup(viewer, "paused") && hud.Find($"Player 2-{player.Slot + 1}/selected").gameObject.activeSelf,
+                "Jump to the second-half opener on the recorded team and slot.");
+            yield return null;
+            click(hud.Find("Back to rounds").GetComponent<Button>());
+            yield return null;
+            history = hud.Find("FPS Round History/Rounds");
+            Require(history.Find("Round picker/Following").GetComponent<Text>().text.EndsWith(player.Nickname) &&
+                history.Find("Return/Text").GetComponent<Text>().text == "Back to profile",
+                "Returning to the round picker must keep its originating report.");
+            click(history.Find("Return").GetComponent<Button>());
             Require(overlay.gameObject.activeInHierarchy && !ability.interactable &&
                 (int)ReadRegionalCup(detail, "displayedMemberId") == player.MemberId,
                 "Exit replay must return to the same player and tab.");
@@ -4487,6 +4609,27 @@ namespace ESportsClub.Editor
             var records = root.Find("FPS Round History/Rounds");
             for (int step = 0; step < 150 && records.Find("Page") == null; step++)
                 Advance();
+            while (records.Find("Page/Previous").GetComponent<Button>().IsInteractable())
+                click(records.Find("Page/Previous").GetComponent<Button>());
+            click(records.Find("Page/Toggle plans").GetComponent<Button>());
+            Require(records.Find("Page/Round 1/First buy").GetComponent<Text>().text == "自定义" &&
+                records.Find("Page/Round 1/Second buy").GetComponent<Text>().text == "采购未记录" &&
+                records.Find("Page/Round 1/Preview buy") == null && !records.Find("Page/Utility").GetComponent<Button>().IsInteractable(),
+                "Preserve the V2 custom command without inventing automatic plans or throw events.");
+            click(records.Find("Page/Player spending").GetComponent<Button>());
+            click(records.Find("Spending roster/Team 1/Player 1").GetComponent<Button>());
+            Require(records.Find("Spending/Round 1/Receipt/Text").GetComponent<Text>().text == "自定义" &&
+                records.Find("Spending/Round 2/Receipt") == null, "Only the first round has a saved order.");
+            click(records.Find("Spending/Choose player").GetComponent<Button>());
+            click(records.Find("Spending roster/TeamSwitch/Bth_Team2").GetComponent<Button>());
+            click(records.Find("Spending roster/Team 2/Player 1").GetComponent<Button>());
+            var ledger = records.Find("Spending");
+            var opening = ledger.Find("Round 1");
+            Require(ledger.Find("Orders").GetComponent<Text>().text == "无采购明细" &&
+                opening.Find("After buy").GetComponent<Text>().text == "—" && opening.Find("Receipt") == null &&
+                opening.Find("Watch").GetComponent<Button>().IsInteractable() && visible.ElapsedTicks == before,
+                "A legacy ledger must keep round playback available without fabricating a receipt.");
+            click(ledger.Find("Rounds").GetComponent<Button>());
             var open = records.Find("Page/C4").GetComponent<Button>();
             Require(open.GetComponentInChildren<Text>().text == "C4 记录", "Expected the Chinese C4 history entry.");
             click(open);
