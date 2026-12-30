@@ -27,3 +27,10 @@
 - 原版 `NativeUI/Test/{Chinese,English}Ready31[1080]` 4 组 24 图，记录手动、自定义、自动、结束等待及点下一步后进入职责。另见 `Review-31-0153/Standalone` 中的 `DraftReady`、`DraftDuty` 和带 Discard 前缀的对应图。简中、英文各两种分辨率，Preview-draft 经指针确认，Preview-discard 经同一回车处理函数进入职责，换英雄、返回、进入比赛合计 8 段 664 次指针、240 图。按键测试调用游戏输入处理函数，未模拟操作系统键盘信号。
 - 首次空目录直接选章两次均被正确锁定。原版 `UICareerChapter` 依赖解锁标记。按[首章规则](unity6-chapter-slots.md)先用隔离 FPS-save 解锁。没有取消门槛或触碰真实进度。首次编辑器结算检查仍期待 Morning，按原版 `UICareerNext` 改为同时验证 Daytime、April 10、Apr。实际转场文案未变。
 - 同源编辑器 CareerLive、PDraftMode、PracticeSettlement 均通过。覆盖中途切换、回车自动完成后停留、再次打开、锁定保存时重试、旧档缺字段和本局技巧带入战棋。见[校验表](unity6-career-draft-ready.sha256)，路径相对 `Program/ESCUnity6/Builds/Session-20261226`。该改动晚于 01:44 试玩包。全部技巧长列表及更多替补组合仍待验证。
+
+## 12 月 31 日　全部技巧与滚动
+
+- 从蓝方教练栏点「全部技巧」以前未传入槽位，会对已装备项再次显示可用的「装备」。`ecb6f51` 传入与禁选详情相同的槽位，装备仍以蓝方锁定英雄为准。打开时自动露出选中行，点选时保留滚动位置，跨英雄重开按新选择定位。正常容量和技巧计算不变。
+- `bb401e771c17db43` 的 PDraftMode 以真实研究和换人流程检查重开后当前技巧高亮、已装备禁用、返回不改档、另一技巧可装备，PResearch 核对正常研究、选择、遗忘和保存重试。[编辑器记录](unity6-training-detail.sha256)。
+- `24dd03e` 以五月研发样本通过英雄 5 的研究、结果和确认回读。随后在单独重读的内存对象中，将同份样本的七项起始技巧与一项新技巧组合成超出一屏的名单。使用相同管理页检查末项、滚轮命中及回到首项、再向下滚及切换至英雄 6 重新定位。未把测试名单写入存档。见 [02:29 版](unity6-dec31-preview.md) 的 HeroResearchLastSkill、FirstSkill、ReopenSkills，中英文双档。
+- 这是长列表的显示验证。尚未从普通开局自然获得扩容奖励再走完上述分支，未覆盖全部后备选手。

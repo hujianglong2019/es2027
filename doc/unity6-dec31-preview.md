@@ -1,5 +1,16 @@
 # 12 月 31 日 Win64 阶段试玩
 
+## 02:29 版
+
+[启动普通版](../Program/ESCUnity6/Builds/Preview-20261231-0229/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261231-0229/ESportsClub-Preview-20261231-0229-Win64.zip)
+
+版本 `24dd03e`，输入 `0be04f47b24707f6`。普通包 149 个文件与 ZIP 解压内容一致，149,401,300 字节，SHA-256 为 `cbfd85307092e2152710bcb2d7fc9d1f5a6f6c3aeb956c46deb3098380a52798`。
+
+- 生涯禁选结束后先确认再进职责，可换英雄和选技巧。教练栏、阵容详情两条路径均按蓝方选手识别已装备项。[禁选说明](unity6-career-bp-rows.md)
+- 经理训练可查能力、位置、正在进行的计划和上限原因，选教练可预览受影响队友的加成，停止前弹窗明确不退还消耗。[训练对照](unity6-training-native.md)
+- 同源 Visual 隔离包 `Review-31-0226` 完成 15 段主线，602 次点击、79 图。覆盖 MOBA、FPS、故事存读、经理赞助与训练、LG 胜负和重试、回退、新建、续玩和退出。HeroResearch 的简中与英文各 1280×720 和 1920×1080 另 4 段，88 次点击、76 图。共 19 段、690 次点击、155 图。[182 项校验清单](unity6-dec31-0229.sha256) 相对本机 `Program/ESCUnity6/Builds`。
+- 普通包只核对构建、文件与解压，交互在隔离产品上运行。整季和人工听音仍需验收。后续两位教练之间切换的效果条修正不在本包。
+
 ## 01:44 版
 
 [启动普通版](../Program/ESCUnity6/Builds/Preview-20261231-0144/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261231-0144/ESportsClub-Preview-20261231-0144-Win64.zip) · [校验表](unity6-dec31-0144.sha256)

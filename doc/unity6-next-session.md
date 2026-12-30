@@ -1,6 +1,6 @@
 # ES2027 Unity 6 后续验收交接
 2026-12-31 更新　[阶段版与同源 Win64 实点记录](unity6-dec31-preview.md) · [验收清单](unity6-offline-checklist.md) · [上一日预览](unity6-dec30-preview.md)。
-- 后续代码 `1f6e509` 在[禁选结束后保留换人和选技巧](unity6-career-bp-rows.md)，手动确认进入职责。8 段 Win64 和 3 套编辑器检查通过。
+- 02:29 普通包对应 `24dd03e`，含[禁选确认与已装备项](unity6-career-bp-rows.md)、[经理训练](unity6-training-native.md)。149 文件与 ZIP 核对，同源主线 15 段、长技巧列表 4 段过。普通包交互和听音仍待，教练切换效果条修正在此包之后。
 - 01:44 普通包对应 `528a857`，同源隔离 15 段主线和[市场资料](unity6-market-player-profile.md) 24 段均通过。市场身份编辑、海外读档、潜力、三位置与项目徽记已包含。未做普通包人工验收。
 - 01:08 普通包对应 `e9b452a`，隔离同源 15 段主线、601 次指针通过。包含[经理禁选](unity6-manager-draft-detail.md)、[集训记录](unity6-club-communication.md)、[战队要求](unity6-player-claims.md)和市场总览。外队的能力图和完整英雄池在此版之后。
 - 00:27 普通包对应 `50843d8`，隔离版主线及外出 23 段、战棋 4 段和 5 项检查通过。[伤病信](unity6-health-center.md)、[双人突破](unity6-potential.md)、[双诉求](unity6-team-mood.md)、[FPS 回看](unity6-fps-shop.md)、[MOBA 撤退](unity6-moba-series.md)、[餐厅和书店](unity6-city-shops.md)、[跨区与教练](unity6-career-exploration.md)按对应版本记，UI61 和 UI39 升已验。未启动普通版，听音和全部通过前不打标签。
