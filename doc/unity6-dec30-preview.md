@@ -1,4 +1,14 @@
 # 12 月 30 日 Win64 阶段试玩
+## 15:29 版
+
+[启动普通版](../Program/ESCUnity6/Builds/Preview-20261230-1529/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261230-1529/ESportsClub-Preview-20261230-1529-Win64.zip) · [224 项校验](unity6-dec30-1529.sha256)。文件在构建机本地，清单路径相对 `Program/ESCUnity6/Builds`。
+
+版本 `1b146b6`，输入 `207d97846885a613`。包含 15:10 的战棋平衡、图鉴和关系页，以及[早期导入档重存、手机双邀约和到场继续](unity6-career-invitations.md)修复。建议备份旧档并用副本体验。
+
+- 普通版和两份隔离包构建输入相同。ZIP 149,361,931 字节，SHA-256 为 `9a7ab1ccd97daa07e6203bd7fc1cc9ad7d1dc54cc8ae513a6d5d53dc59d7ddc0`。空目录解压及 149 个文件逐一验证通过。
+- 隔离 Win64 的主线、B6 及 F2 共 15 段、593 次指针和 73 张图。另跑简英 720p、1080p 的午间和晚间外出 8 段，两组合计 23 段、813 次指针和 193 张图。邀约专项另计 12 段、84 次指针和 92 张图，合并为 35 段。
+- 晚间基地地图、卧室和教练仍在修复。常用产品目录、真人听音及最终综合回归待验，未打试玩标签。
+
 ## 15:10 版
 
 [启动普通版](../Program/ESCUnity6/Builds/Preview-20261230-1510/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261230-1510/ESportsClub-Preview-20261230-1510-Win64.zip) · [216 项校验](unity6-dec30-1510.sha256)。文件在构建机本地，清单路径相对 `Program/ESCUnity6/Builds`。
