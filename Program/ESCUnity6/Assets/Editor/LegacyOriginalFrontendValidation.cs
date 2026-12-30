@@ -75,9 +75,18 @@ namespace ESportsClub.Editor
                 Click("Enter Career Game");
                 Click("Open Career Manager Mode");
                 Click("Open Career Slots");
-                Require(host.GetComponentsInChildren<Text>().Any(label => label.text == "Load Game") &&
-                    host.GetComponentsInChildren<Text>().Any(label => label.text == "Select a save"),
-                    "Manager saves must use English on a panel created before the switch.");
+                // The original info card stays hidden until a save is selected.
+                var saveList = host.GetComponentsInChildren<RectTransform>().Single(item => item.name == "Career Save Slots");
+                var placeholder = saveList.GetComponentsInChildren<Text>(true).Single(label => label.name == "Career Save Preview");
+                Require(saveList.GetComponentsInChildren<Text>().Any(label => label.text == "Load Game") &&
+                    saveList.GetComponentsInChildren<Text>().Any(label => label.text == "Open save folder") &&
+                    placeholder.text == "Select a save" && !saveList.Find("Animation/Info/info").gameObject.activeInHierarchy &&
+                    !FindButton("Confirm Career Load").IsInteractable(),
+                    "Manager saves must refresh the visible and hidden English labels without selecting a slot.");
+                Click("Career Save Slot 0");
+                Require(FindButton("Confirm Career Load").IsInteractable() &&
+                    saveList.Find("Animation/Info/info").gameObject.activeInHierarchy,
+                    "Selecting the local manager save must reveal the translated information card.");
                 Click("Cancel Career Load");
                 Click("Back To Game Modes");
                 Click("Back To Career Title");

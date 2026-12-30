@@ -232,7 +232,7 @@ namespace ESportsClub.Editor
                 var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
                 var center = Activator.CreateInstance(type, Internal, null,
                     new object[] { canvas.transform, font, (Action)(() => { }), (Action)(() => { }) }, null);
-                InvokeRetirement(center, "OpenProfile", league, day, analyst.Staff.Id, false);
+                InvokeRetirement(center, "OpenProfile", league, day, analyst.Staff.Id, false, null);
                 var scouting = canvas.GetComponentInChildren<LegacyOpeningObserverArea>();
                 Require(scouting != null && scouting.GetComponentsInChildren<LegacyOpeningObserverAreaRow>().Length ==
                     analyst.Staff.ScoutingAreas.Count && scouting.GetComponentInParent<ScrollRect>().content.Find("area") == scouting.transform &&
@@ -243,7 +243,7 @@ namespace ESportsClub.Editor
                 SaleButton(canvas.transform, "Cancel Staff Dismissal").onClick.Invoke();
                 Require(league.Balance == before && InvokeRetirement(RetireProperty(league, "StaffRecruitment"),
                     "TermsFor", analyst.Staff.Id, day) != null, "Canceling the original expense dialog must retain staff and funds.");
-                InvokeRetirement(center, "OpenProfile", league, day, coach.Staff.Id, false);
+                InvokeRetirement(center, "OpenProfile", league, day, coach.Staff.Id, false, null);
                 Require(!scouting.gameObject.activeInHierarchy, "A coach must not inherit the analyst's scouting section.");
                 SaleButton(canvas.transform, "Open Staff Renewal Offer").onClick.Invoke();
                 StaffDropdown(canvas.transform, "Staff Contract Salary").value = choice.Salary;

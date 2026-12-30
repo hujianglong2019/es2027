@@ -179,7 +179,7 @@ namespace ESportsClub.Editor
                 var coach = league.Coach.Value;
                 var observer = league.Observer.Value;
                 var centerType = typeof(LegacyOpeningLeague).Assembly.GetType("ESportsClub.Club.LegacyOpeningStaffCenterView", true);
-                var center = centerType.GetConstructors(Internal).Single().Invoke(new object[] { parent.transform, null, null, null });
+                var center = centerType.GetConstructors(Internal).Single().Invoke(new object[] { parent.transform, Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"), null, null });
                 var flag = new GameObject("Reusable staff flag", typeof(RectTransform), typeof(UnityEngine.UI.Image))
                     .GetComponent<UnityEngine.UI.Image>();
                 flag.transform.SetParent(parent.transform, false);
@@ -194,7 +194,6 @@ namespace ESportsClub.Editor
                         flag.enabled == (code == "CHN") && (flag.sprite != null) == flag.enabled,
                         "A reused staff card must clear a missing flag while preserving the country label.");
                 }
-                InvokeRegionalCup(center, "CreateProfile");
                 string[] chinese = game == Game.MOBA ? labels.Select(t => t.text).ToArray() :
                     new[] { "突击手训练能力", "辅助训练能力", "自由人训练能力", "指挥训练能力", "狙击手训练能力" };
                 foreach (int language in new[] { 1, 0, 1 })
@@ -242,15 +241,20 @@ namespace ESportsClub.Editor
                         ((UnityEngine.UI.Text)ReadRegionalCup(row, "competition")).text.Contains(english ? "Challenger League" : "乙级联赛") &&
                         ((UnityEngine.UI.Text)ReadRegionalCup(row, "expertise")).text.EndsWith(english ? " Type" : "型")),
                         "Scouting leagues and expertise must refresh together.");
-                    InvokeRegionalCup(center, "ShowStaffSpecialties", observer.Staff, false);
-                    var contractArea = (LegacyOpeningObserverArea)ReadRegionalCup(center, "scoutingArea");
-                    var ability = (UnityEngine.UI.Text)ReadRegionalCup(center, "scoutingAbilities");
-                    var scroll = (UnityEngine.UI.ScrollRect)ReadRegionalCup(center, "specialtyScroll");
+                    // The contract panel now hosts the original team-setup staff detail.
+                    // Exercise the real entry so both role tabs and their captions refresh.
+                    InvokeRegionalCup(center, "OpenProfile", league, league.OpeningDate, observer.Staff.Id, false, null);
+                    var contractDetail = (LegacyOpeningStaffDetail)ReadRegionalCup(center, "staffDetail");
+                    var contractArea = (LegacyOpeningObserverArea)ReadRegionalCup(contractDetail, "observerArea");
+                    var observerView = ReadRegionalCup(contractDetail, "observer");
+                    var scroll = (UnityEngine.UI.ScrollRect)ReadRegionalCup(observerView, "scroll");
+                    var values = (UnityEngine.UI.Text[])ReadRegionalCup(observerView, "abilityValues");
                     var contractRows = RegionalCupItems(ReadRegionalCup(contractArea, "rows"));
-                    Require(contractArea.gameObject.activeSelf && scroll.content == contractArea.transform &&
-                        ability.gameObject.activeSelf && ability.text.Contains(english ? "Scout potential" : "考察未来潜力") &&
-                        ability.text.Contains(observer.Staff.Abilities[0].ToString("0.#")) &&
-                        ability.text.Contains(observer.Staff.Abilities[1].ToString("0.#")) &&
+                    Require(contractArea.gameObject.activeInHierarchy && scroll.content.Find("area") == contractArea.transform &&
+                        scroll.content.GetComponentsInChildren<UnityEngine.UI.Text>(true)
+                            .Any(t => t.text == (english ? "Scout potential" : "考察未来潜力")) &&
+                        values.Length == observer.Staff.Abilities.Count && values.Select((label, index) =>
+                            label.text == observer.Staff.Abilities[index].ToString("G7", System.Globalization.CultureInfo.InvariantCulture)).All(match => match) &&
                         contractRows.Length == rows.Length && contractRows.Select((row, index) =>
                         {
                             var source = observer.Staff.ScoutingAreas[index];
@@ -262,9 +266,10 @@ namespace ESportsClub.Editor
                                 ((UnityEngine.UI.Text)ReadRegionalCup(row, "expertise")).text ==
                                 ((UnityEngine.UI.Text)ReadRegionalCup(rows[index], "expertise")).text;
                         }).All(matches => matches), "Analyst contract areas must match the opening roster for both games.");
-                    InvokeRegionalCup(center, "ShowStaffSpecialties", coach.Staff, true);
-                    Require(!contractArea.gameObject.activeSelf && !ability.gameObject.activeSelf &&
-                        scroll.content.name == "Original Coach Specialties" && scroll.content.gameObject.activeSelf,
+                    InvokeRegionalCup(center, "OpenProfile", league, league.OpeningDate, coach.Staff.Id, false, null);
+                    var coachScroll = (UnityEngine.UI.ScrollRect)ReadRegionalCup(ReadRegionalCup(contractDetail, "coach"), "scroll");
+                    Require(!contractArea.gameObject.activeInHierarchy && !scroll.gameObject.activeInHierarchy &&
+                        coachScroll.content.Find("Original Coach Specialties").gameObject.activeInHierarchy,
                         "Switching back to a coach must restore the activity list without stale scouting rows.");
                 }
                 Require(original.SequenceEqual(league.CaptureStaffEdits()), "Cancelled staff edits must leave the team untouched.");

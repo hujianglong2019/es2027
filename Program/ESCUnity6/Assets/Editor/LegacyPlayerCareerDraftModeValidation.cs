@@ -858,7 +858,7 @@ namespace ESportsClub.Editor
                 foreach (var move in lineup)
                 {
                     var stats = LegacyCareerChessCombatStats.LoadOriginal(Hero(move), 1, 401, 0, 0);
-                    int partner = (int)Field(Field(stats, "Ally"), "Hero");
+                    int partner = (int)Read(Read(stats, "Ally"), "Hero");
                     var ally = lineup.SingleOrDefault(other => Hero(other) == partner);
                     if (ally == null)
                         continue;
