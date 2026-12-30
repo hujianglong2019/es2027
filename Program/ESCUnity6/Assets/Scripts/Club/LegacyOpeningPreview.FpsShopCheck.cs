@@ -40,6 +40,147 @@ namespace ESportsClub.Club
             Debug.Log($"Standalone pointer drag {source.name} to {target.name}");
         }
 
+        private static IEnumerable InspectOpeningReceipt(Transform live, int[] balances,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var play = live.Find("GameController/Btn_Play").GetComponent<Button>();
+            ClickStandalone(play);
+            yield return null;
+            var orders = live.Find("Player 1-1/stat/M/View purchases").GetComponent<Button>();
+            require(orders.isActiveAndEnabled && play.image.sprite.name == "btn_play",
+                "Opening preset purchases must be inspectable while paused.");
+            ClickStandalone(orders);
+            yield return null;
+            var receipt = live.Find("FPS Purchase Receipt/Panel");
+            string Read(string path) => receipt.Find(path).GetComponent<Text>().text;
+            require(!play.IsInteractable() && receipt.Find("Lines/Repeat 0") == null &&
+                Read("Text").Contains(LegacyOpeningFpsRoundTacticsView.PurchaseLabel(LegacyFpsBuyMode.Auto)),
+                "Live pistol-round orders must be read-only.");
+            ClickStandalone(receipt.Find("BtnReset").GetComponent<Button>());
+            foreach (var step in capture("OpeningReceipt")) yield return step;
+            int[] paid = new int[5];
+            for (int page = 0; page < 10; page++)
+            {
+                for (int row = 0; row < 5 && receipt.Find($"Lines/Cost {row}") != null; row++)
+                {
+                    string cost = Read($"Lines/Cost {row}");
+                    if (!cost.StartsWith("$", StringComparison.Ordinal))
+                        continue;
+                    int from = Read($"Lines/Buyer {row}")[0] - '1';
+                    paid[from] += int.Parse(cost.Substring(1));
+                }
+                var next = receipt.Find("Lines/Next").GetComponent<Button>();
+                if (!next.IsInteractable())
+                    break;
+                ClickStandalone(next);
+                yield return null;
+            }
+            for (int slot = 0; slot < paid.Length; slot++)
+            {
+                balances[slot] = int.Parse(Read($"Player/Player{slot + 1}/money/money").TrimStart('$'));
+                require(balances[slot] + paid[slot] == 800, "Opening charges must reconcile by payer.");
+            }
+            require(paid.Sum() > 0 && Read("Lines/Spend").Contains("$" + paid.Sum()),
+                "Opening purchases must include the actual team spend.");
+            ClickStandalone(receipt.Find("BtnConfirm").GetComponent<Button>());
+            yield return null;
+            require(play.IsInteractable() && play.image.sprite.name == "btn_play",
+                "Closing an order sheet must not resume a manually paused match.");
+            ClickStandalone(play);
+        }
+
+        private static IEnumerable InspectLastRoundOrders(Transform live, Transform tactics, int[] balances,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            void Press(string path) => ClickStandalone(tactics.Find(path).GetComponent<Button>());
+            var preview = tactics.Find("Plan Preview").GetComponent<Text>();
+            Press("Reuse last tactic");
+            yield return null;
+            var selected = tactics.Find("My_Tactic/Scroll View/Viewport/Content").Cast<Transform>()
+                .Single(row => row.gameObject.activeSelf && row.Find("select").gameObject.activeSelf);
+            var review = live.Find("FPS Round Review");
+            string last = review.Find("Score/TextMeshPro Text/TextMeshPro Text team1").GetComponent<Text>().text;
+            require(selected.Find("Text").GetComponent<Text>().text == last, "Select the actual round-one tactic.");
+            string tactic = LegacyOpeningFpsRoundTacticsView.TacticLabel(last, false);
+            string buy = LegacyOpeningFpsRoundTacticsView.BuyPlanLabel(LegacyFpsBuyMode.HalfForceBuy);
+            string plan = preview.text;
+            require(plan.Contains(tactic) && plan.Contains(buy) && !tactics.Find("Reuse last tactic").GetComponent<Button>().IsInteractable(),
+                "Reuse must select last round's actual route and keep the proposed economy.");
+            Press("Last round orders");
+            foreach (var step in capture("LastOrders")) yield return step;
+            var panel = live.Find("FPS Custom Equipment/FPS Purchase Receipt/Panel");
+            require(panel.Find("Lines/Draft side") != null && !tactics.gameObject.activeSelf,
+                "Open the previous receipt with the next side's draft.");
+            for (int slot = 0; slot < balances.Length; slot++)
+                require(panel.Find($"Player/Player{slot + 1}/money/money").GetComponent<Text>().text == "$" + balances[slot],
+                    "Round rewards must not change the opening receipt.");
+            int payer = panel.Find("Lines/Buyer 0").GetComponent<Text>().text[0] - '0';
+            var shop = live.Find("FPS Custom Equipment/Panel");
+            string available = shop.Find($"Player/Player{payer}/money/money").GetComponent<Text>().text;
+            require(panel.Find("Lines/Budget 0").GetComponent<Text>().text.Contains(available),
+                "Rebuy must quote the original buyer's next-round funds, not the frozen receipt.");
+            // A surviving team can have every item covered. Exercise the first eligible
+            // rebuy if there is one, then discard it before the fixed flashbang order.
+            int repeat = Enumerable.Range(0, 5).Where(i => panel.Find($"Lines/Repeat {i}") != null)
+                .DefaultIfEmpty(-1).First();
+            ClickStandalone(panel.Find("BtnConfirm").GetComponent<Button>());
+            yield return null;
+            require(!live.Find("FPS Custom Equipment") && tactics.gameObject.activeInHierarchy && preview.text == plan,
+                "Back from a direct receipt must preserve the unsaved plan.");
+            if (repeat >= 0)
+            {
+                Press("Last round orders");
+                yield return null;
+                shop = live.Find("FPS Custom Equipment/Panel");
+                panel = shop.parent.Find("FPS Purchase Receipt/Panel");
+                string Read(string key) => panel.Find($"Lines/{key} {repeat}").GetComponent<Text>().text;
+                int from = Read("Buyer")[0] - '0', to = Read("Recipient")[0] - '0';
+                string Name(int slot) => shop.Find($"Player/Player{slot}/name/nickName").GetComponent<Text>().text;
+                int Cash() => int.Parse(shop.Find($"Player/Player{from}/money/money").GetComponent<Text>().text.TrimStart('$'));
+                int before = Cash();
+                string quote = Read("Budget");
+                ClickStandalone(panel.Find($"Lines/Repeat {repeat}").GetComponent<Button>());
+                foreach (var step in capture("RebuyDraft")) yield return step;
+                var draft = shop.parent.Find("Purchase review/Orders");
+                int cost = int.Parse(draft.Find("Cost 0").GetComponent<Text>().text.TrimStart('$'));
+                require(draft.Find("Buyer 0").GetComponent<Text>().text == Name(from) &&
+                    draft.Find("Owner 0").GetComponent<Text>().text == Name(to) &&
+                    Cash() == before - cost && quote.Contains($"→ ${Cash()}"),
+                    "A rebuy must keep both endpoints and charge exactly the previewed amount.");
+                ClickStandalone(draft.Find("Back").GetComponent<Button>());
+                yield return null;
+                ClickStandalone(shop.Find("Back to tactics").GetComponent<Button>());
+                yield return null;
+                ClickStandalone(shop.parent.Find("Equipment confirmation/Animation/btn/Accept").GetComponent<Button>());
+                yield return null;
+                require(tactics.gameObject.activeInHierarchy && preview.text == plan, "Discard must restore the preset.");
+            }
+            Press("Btn_Back");
+            foreach (var step in capture("SavedPause")) yield return step;
+            var summary = review.Find("txt_roundDesc").GetComponent<Text>();
+            var resume = review.Find("Resume countdown").GetComponent<Button>();
+            var next = review.Find("Btn_Finish/Text").GetComponent<Text>();
+            require(summary.text.Contains(tactic) && summary.text.Contains(buy) && resume.gameObject.activeInHierarchy,
+                "Save and return must keep the review paused.");
+            ClickStandalone(resume);
+            require(!resume.gameObject.activeSelf && next.text.Contains("(5)"), "Resume the suspended countdown.");
+            float deadline = Time.realtimeSinceStartup + 3;
+            while (next.text.Contains("(5)") && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            string beforePause = next.text;
+            ClickStandalone(review.Find("btn_pause").GetComponent<Button>());
+            require(resume.gameObject.activeSelf && !beforePause.Contains("(5)") && !next.text.Contains("("),
+                "Pause again with fewer than five seconds left.");
+            ClickStandalone(resume);
+            require(next.text == beforePause && next.text.Contains("("), "Resume from the remaining time.");
+            ClickStandalone(review.Find("Btn_Setting").GetComponent<Button>());
+            yield return null;
+            var reopened = live.Find("FPS Round Tactics");
+            require(reopened.Find("Plan Preview").GetComponent<Text>().text == plan, "Reopen the saved route and preset.");
+            ClickStandalone(reopened.Find("Auto Tactic").GetComponent<Button>());
+            yield return null;
+        }
+
         private static IEnumerable ConfirmEquipmentOrder(Transform live, Transform tactics,
             Func<string, IEnumerable> capture, Action<bool, string> require)
         {

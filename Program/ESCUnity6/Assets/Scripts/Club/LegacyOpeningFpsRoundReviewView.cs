@@ -20,7 +20,7 @@ namespace ESportsClub.Club
         private readonly Text finishText;
         private readonly Text planText, countdownTip;
         private readonly LegacyFpsMatchSimulation simulation;
-        private readonly Button restoreAuto;
+        private readonly Button restoreAuto, resume;
         private readonly Action finish;
         private readonly bool finalRound;
         private float remaining = 5f;
@@ -66,11 +66,10 @@ namespace ESportsClub.Club
             planText.resizeTextMaxSize = 24;
             countdownTip = LegacyOpeningFpsPresentation.Label(panel, "txt_tip");
             var tip = countdownTip.rectTransform;
-            tip.anchorMin = Vector2.zero;
-            tip.anchorMax = Vector2.right;
+            tip.anchorMin = tip.anchorMax = Vector2.zero;
             tip.pivot = new Vector2(0, .5f);
             tip.anchoredPosition = new Vector2(24, 45);
-            tip.sizeDelta = new Vector2(-1526, 54);
+            countdownTip.alignment = TextAnchor.MiddleCenter;
             countdownTip.resizeTextForBestFit = true;
             countdownTip.resizeTextMinSize = 16;
             countdownTip.resizeTextMaxSize = 24;
@@ -114,6 +113,19 @@ namespace ESportsClub.Club
                 Pause();
                 history();
             });
+            resume = UnityEngine.Object.Instantiate(tactics, panel, false);
+            resume.name = "Resume countdown";
+            var resumeRect = (RectTransform)resume.transform;
+            resumeRect.anchorMin = resumeRect.anchorMax = Vector2.zero;
+            resumeRect.anchoredPosition = new Vector2(316, 45);
+            resumeRect.sizeDelta = new Vector2(212, 57);
+            resume.onClick.AddListener(() =>
+            {
+                if (finalRound || !countdownPaused)
+                    return;
+                countdownPaused = false;
+                RefreshCountdown();
+            });
             restoreAuto = UnityEngine.Object.Instantiate(tactics, panel, false);
             restoreAuto.name = "Restore Auto";
             ((RectTransform)restoreAuto.transform).anchoredPosition += Vector2.left * 592f;
@@ -137,7 +149,7 @@ namespace ESportsClub.Club
             foreach (var graphic in panel.GetComponentsInChildren<Graphic>(true))
                 graphic.raycastTarget = graphic == next.targetGraphic || graphic == tactics.targetGraphic ||
                     graphic == restoreAuto.targetGraphic || graphic == rounds.targetGraphic || graphic == pause.targetGraphic ||
-                    graphic == replay.targetGraphic;
+                    graphic == replay.targetGraphic || graphic == resume.targetGraphic;
             ShowHistory(panel.Find("RoundHistory"), simulation.Rounds, sprite, Watch);
             ShowNextPlan();
             RefreshCountdown();
@@ -205,6 +217,17 @@ namespace ESportsClub.Club
 
         private void RefreshCountdown()
         {
+            // Pausing via the background stays idempotent. Only an explicit resume
+            // continues the remaining time after tactics, orders or instant replay.
+            bool canResume = !finalRound && countdownPaused;
+            resume.gameObject.SetActive(canResume);
+            countdownTip.rectTransform.sizeDelta = new Vector2(canResume ? 172 : 394, 54);
+            if (canResume)
+            {
+                int seconds = Mathf.CeilToInt(remaining);
+                LegacyOpeningFpsPresentation.FitCaption(LegacyOpeningFpsPresentation.Label(resume.transform, "Text"),
+                    Localize($"继续倒计时 ({seconds})", $"Resume ({seconds}s)"), 22);
+            }
             countdownTip.text = finalRound ? "" : countdownPaused
                 ? Localize("倒计时已暂停", "Countdown paused")
                 : Localize("点击空白处暂停倒计时", "Click the background to pause the countdown");

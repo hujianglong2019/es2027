@@ -37,7 +37,7 @@ namespace ESportsClub.Club
             simulation.Battlefield.GetTactic(options[selected].IsDefense, options[selected].Id);
 
         internal void OpenShop(LegacyOpeningLeague.LeagueTeam team, int owner = -1, int itemId = 0, bool planUtility = false,
-            (LegacyFpsRoundResult Round, int Slot)? previousUtility = null)
+            (LegacyFpsRoundResult Round, int Slot)? previousUtility = null, bool reviewPrevious = false)
         {
             // A queued visit is not a decision to replace the current buy preset.
             // Start from the local orders, which can differ from the saved round plan.
@@ -67,7 +67,9 @@ namespace ESportsClub.Club
                     }
                     root.SetActive(true);
                 }, simulation.RoundReceipt(0), SelectedRoute, planUtility, previousUtility);
-            if (restock && owner >= 0)
+            if (reviewPrevious)
+                shop.ReviewPrevious(returnToTactics: true);
+            else if (restock && owner >= 0)
                 shop.OfferRestock(owner, item);
             else if (selected >= 0)
                 shop.SelectCarriedGun(selected);
@@ -263,12 +265,18 @@ namespace ESportsClub.Club
             Refresh();
         }
 
-        private void ReviewPrevious()
+        private void ReviewPrevious() => ReviewPrevious(returnToTactics: false);
+
+        internal void ReviewPrevious(bool returnToTactics)
         {
             ShowReceipt(root.transform, previousBuy, names, -1, draft, message =>
             {
                 if (message == null)
+                {
+                    if (returnToTactics)
+                        CloseShop(false);
                     return;
+                }
                 Refresh();
                 ShowOrders(0, -1, message);
             });
@@ -463,8 +471,8 @@ namespace ESportsClub.Club
             int unused = draft.UnassignedSpend;
             Line("Warning", unused > 0
                 ? Localize($"未分配的采购仍会扣除 ${unused}，无人获得这些装备。", $"Unassigned purchases cost ${unused}. No player receives them.")
-                : Localize("开局时按清单扣款。取消单笔采购会重新计算护甲差价。",
-                    "Charges apply at round start. Removing an order recalculates armor upgrades."), .85f, .92f)
+                : Localize("开局只按清单采购，替换自动或预设方案。撤单会重算护甲差价。",
+                    "These orders replace automatic or preset buys at round start. Removing an order reprices armor upgrades."), .85f, .92f)
                 .color = new Color32(255, 209, 106, 255);
             void Cell(string key, string value, float left, float right, float y) =>
                 LegacyOpeningScheduleView.Label(key, card, font, value, 23, new Vector2(left, y), new Vector2(right, y + .065f));
@@ -640,12 +648,14 @@ namespace ESportsClub.Club
             foreach (string key in new[] { "Store", "Weapons", "Switcher", "TempItem" })
                 sheet.Find(key).gameObject.SetActive(false);
             var heading = LegacyOpeningFpsPresentation.Label(sheet, "Text");
+            heading.supportRichText = false;
             heading.resizeTextForBestFit = true;
             heading.resizeTextMinSize = 15;
             heading.resizeTextMaxSize = 26;
             string side = receipt.Defense ? "CT" : "T";
-            heading.text = Localize($"第 {receipt.Round} 回合 · {side} · 开局装备与采购后余额",
-                $"Round {receipt.Round} · {side} · Starting gear and cash after purchases");
+            string mode = LegacyOpeningFpsRoundTacticsView.PurchaseLabel(receipt.Mode);
+            heading.text = Localize($"第 {receipt.Round} 回合 · {side} · {mode} · 开局装备与采购后余额",
+                $"Round {receipt.Round} · {side} · {mode} · Starting gear and cash after purchases");
 
             void Close(string message)
             {
@@ -722,7 +732,9 @@ namespace ESportsClub.Club
                         int balance = next.Wallets[payer].Money;
                         var (quote, purchase) = RepeatOrder(next, gift, gear, payer);
                         Cell($"Payer {payer}", Player(payer), .02f, .32f, bottom);
-                        Cell($"Balance {payer}", Localize($"可用 ${balance}", $"Available ${balance}"), .33f, .55f, bottom);
+                        string budget = purchase == null ? Localize($"可用 ${balance}", $"Available ${balance}") :
+                            $"${balance} → ${balance - next.StorePrice(gear, payer)}";
+                        Cell($"Balance {payer}", budget, .33f, .55f, bottom);
                         PanelButton(sheet, table, $"Buy as {payer}", quote, .56f, bottom, .98f, bottom + .095f, () =>
                         {
                             if (!window.activeSelf || currentTable != table || purchase == null)
@@ -791,7 +803,8 @@ namespace ESportsClub.Club
                     Cell($"Item {row}", ItemLabel(item), .085f, .22f, y);
                     bool chooseBuyer = !picking && next != null && order.purchase && order.to >= 0 &&
                         !item.IsArmor && item.CanBuy(next.Defense);
-                    Cell($"Buyer {row}", Player(order.from), .23f, chooseBuyer ? .35f : .43f, y);
+                    float buyerRight = chooseBuyer ? .35f : .43f;
+                    var buyerName = Cell($"Buyer {row}", Player(order.from), .23f, buyerRight, y);
                     if (chooseBuyer)
                         PanelButton(sheet, table, $"Pick buyer {row}", Localize("代买", "Buyer"), .35f, y, .43f, y + .095f,
                             () => Show(slot, page, rebuy: index));
@@ -823,6 +836,18 @@ namespace ESportsClub.Club
                     if (next == null || order.to < 0)
                         continue;
                     var (label, apply) = RepeatOrder(next, order, item);
+                    if (order.purchase)
+                    {
+                        // The cards and Paid column belong to the previous round. Quote
+                        // each rebuy independently against this buyer's editable balance.
+                        int cash = next.Wallets[order.from].Money;
+                        string budget = Localize($"下局可用 ${cash}", $"Next ${cash}");
+                        if (apply != null)
+                            budget += $" → ${cash - next.StorePrice(item, order.from)}";
+                        buyerName.rectTransform.anchorMin = new Vector2(.23f, y + .044f);
+                        LegacyOpeningScheduleView.Label($"Budget {row}", table, heading.font, budget, 17,
+                            new Vector2(.23f, y), new Vector2(buyerRight, y + .044f)).color = new Color32(255, 209, 106, 255);
+                    }
                     bool spare = CanUseSpare(next, order.to, item) &&
                         next.Orders.Any(other => other.itemId == item.id && other.to < 0);
                     float repeatLeft = spare ? .87f : .76f;

@@ -27,7 +27,8 @@ namespace ESportsClub.Club
         private readonly Action<bool> closed;
         private readonly bool openingRound;
         private LegacyFpsBuyMode buyMode;
-        private readonly Button autoTactic;
+        private readonly Button autoTactic, lastTactic;
+        private readonly int lastTacticIndex = -1;
         private bool automatic;
         private int presetSourceRound;
         private int selected;
@@ -130,7 +131,9 @@ namespace ESportsClub.Club
                 name.resizeTextMaxSize = 22;
                 ShowTacticRating(row, first, 0, options[i]);
                 tactics[i] = row.GetComponent<Button>();
-                tactics[i].onClick.AddListener(() => SelectTactic(index));
+                tactics[i].onClick.AddListener(() => SelectTactic(index, reveal: false));
+                if (fromReview && options[i].Id == simulation.CurrentFirstTeamTacticId)
+                    lastTacticIndex = i;
                 if (options[i].Id == automaticRoute.Id)
                     automaticIndex = i;
                 if (options[i].Id == initialTactic)
@@ -153,6 +156,27 @@ namespace ESportsClub.Club
                 LegacyOpeningFpsPresentation.FitCaption(LegacyOpeningFpsPresentation.Label(utility.transform, "Text"),
                     Localize("按战术备货", "Plan utility"), 21);
                 utility.onClick.AddListener(() => OpenShop(first, planUtility: true));
+            }
+            if (fromReview && simulation.CanEditNextRoundEquipment)
+            {
+                // Select the route actually used, even if last round's choice was automatic.
+                // Only the existing save/start actions commit it, along with the current draft.
+                if (!simulation.CanReuseFirstTeamTactic(frame.LastRound, simulation.CurrentFirstTeamTacticId))
+                    lastTacticIndex = -1;
+                lastTactic = UnityEngine.Object.Instantiate(autoTactic, panel, false);
+                lastTactic.name = "Reuse last tactic";
+                ((RectTransform)lastTactic.transform).anchoredPosition = new Vector2(0, -36);
+                if (lastTacticIndex >= 0)
+                    lastTactic.onClick.AddListener(() => SelectTactic(lastTacticIndex));
+                if (simulation.RoundReceipt(0) != null)
+                {
+                    var orders = UnityEngine.Object.Instantiate(autoTactic, panel, false);
+                    orders.name = "Last round orders";
+                    ((RectTransform)orders.transform).anchoredPosition = new Vector2(0, -113);
+                    LegacyOpeningFpsPresentation.FitCaption(LegacyOpeningFpsPresentation.Label(orders.transform, "Text"),
+                        Localize("上局采购", "Last round's orders"), 21);
+                    orders.onClick.AddListener(() => OpenShop(first, reviewPrevious: true));
+                }
             }
             autoTactic.onClick.AddListener(() => SelectTactic(automaticIndex, useAuto: true));
             SelectTactic(initialTactic.HasValue ? selected : automaticIndex, useAuto: !initialTactic.HasValue);
@@ -237,9 +261,9 @@ namespace ESportsClub.Club
                 LegacyOpeningFpsTacticComparison.Show(parent, league, first, second, simulation, openingRound,
                     options, selected, automatic, index =>
                     {
+                        root.SetActive(true);
                         if (index.HasValue)
                             SelectTactic(index.Value);
-                        root.SetActive(true);
                     }, opponentId);
             }
             int? DraftTactic() => automatic ? null : options[selected].Id;
@@ -333,17 +357,36 @@ namespace ESportsClub.Club
             }
         }
 
-        private void SelectTactic(int index, bool useAuto = false)
+        private void SelectTactic(int index, bool useAuto = false, bool reveal = true)
         {
             selected = index;
             automatic = useAuto;
             autoTactic.interactable = !automatic;
+            if (lastTactic != null)
+            {
+                bool reused = !automatic && selected == lastTacticIndex;
+                lastTactic.interactable = lastTacticIndex >= 0 && !reused;
+                string caption = lastTacticIndex < 0 ? Localize("上局战术不可用", "Last tactic unavailable") :
+                    reused ? Localize("已沿用上局", "Last tactic selected") : Localize("沿用上局战术", "Reuse last tactic");
+                LegacyOpeningFpsPresentation.FitCaption(LegacyOpeningFpsPresentation.Label(lastTactic.transform, "Text"),
+                    caption, 21);
+            }
             LegacyOpeningFpsPresentation.FitCaption(LegacyOpeningFpsPresentation.Label(autoTactic.transform, "Text"),
                 automatic ? Localize("已自动选战术", "Auto tactic on") : Localize("自动选战术", "Use auto tactic"), 21);
             for (int i = 0; i < tactics.Length; i++)
             {
                 tactics[i].image.color = i == selected ? RowSelected : RowNormal;
                 tactics[i].transform.Find("select").gameObject.SetActive(i == selected);
+            }
+            // The list may be taller than its viewport. Reveal a restored or reused row.
+            if (reveal && options.Count > 1 && tactics[selected].GetComponentInParent<ScrollRect>() is { } scroll)
+            {
+                LayoutRebuilder.ForceRebuildLayoutImmediate(scroll.content);
+                if (scroll.content.rect.height > scroll.viewport.rect.height)
+                {
+                    scroll.StopMovement();
+                    scroll.verticalNormalizedPosition = 1f - (float)selected / (options.Count - 1);
+                }
             }
             RefreshPreview();
         }

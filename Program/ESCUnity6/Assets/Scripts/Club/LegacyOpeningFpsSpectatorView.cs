@@ -146,7 +146,7 @@ namespace ESportsClub.Club
             if (IsReplay)
                 playback = archive.Replay.CreatePlayback(archive.PlayerRounds, archive.OpponentRounds);
             else if (clip == null)
-                simulation = new LegacyFpsMatchSimulation(input);
+                simulation = new LegacyFpsMatchSimulation(input) { RecordPresetReceipts = true };
             root = LegacyOpeningFpsPresentation.Load("fps_spectator", parent);
             root.AddComponent<CanvasGroup>().ignoreParentGroups = true;
             root.name = clip != null ? "FPS Instant Replay" : IsReplay ? "FPS Replay" : "FPS Spectator";
@@ -629,7 +629,7 @@ namespace ESportsClub.Club
             {
                 try
                 {
-                    replay ??= new LegacyFpsMatchSimulation(input);
+                    replay ??= new LegacyFpsMatchSimulation(input) { RecordPresetReceipts = true };
                     // Never consume a pending order at the end boundary, even when recorded on that tick.
                     for (int step = 0; step < 128 && replay.ElapsedTicks < end; step++)
                     {
@@ -1045,7 +1045,8 @@ namespace ESportsClub.Club
                     yield return (frame.Round, frame.RoundTick, entry.Side, -1, entry.Slot, entry.WeaponName, false);
                 else if (entry.Kind == LegacyFpsMatchEventKind.WeaponTransferred)
                     yield return (frame.Round, frame.RoundTick, entry.Side, entry.Slot, entry.TargetSlot, entry.WeaponName, false);
-                else if (entry.Kind == LegacyFpsMatchEventKind.TacticApplied && frame.RoundReceipt(entry.Side) is { } receipt)
+                else if (entry.Kind == LegacyFpsMatchEventKind.TacticApplied &&
+                    frame.RoundReceipt(entry.Side) is { Mode: LegacyFpsBuyMode.Custom } receipt)
                 {
                     foreach (var order in receipt.Orders)
                     {
@@ -2165,7 +2166,7 @@ namespace ESportsClub.Club
                     string route = LegacyOpeningFpsRoundTacticsView.TacticLabel(tactic, !entry.Plan.TacticId.HasValue);
                     RichLog(frame.Round, FeedClock(frame.RoundTick) + FeedName(frame, entry.Side, teamNames[entry.Side]) +
                         $" · <color=#00ff00>{EscapeLog(route)}</color> · {EscapeLog(buy)}");
-                    if (frame.RoundReceipt(entry.Side) is { } receipt)
+                    if (frame.RoundReceipt(entry.Side) is { Mode: LegacyFpsBuyMode.Custom } receipt)
                     {
                         // CustomGet logs gifts too. Use the actual source and recipient, including utility.
                         foreach (var order in receipt.Orders)

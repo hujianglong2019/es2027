@@ -281,6 +281,8 @@ namespace ESportsClub.Club
             var call = live.Find("Btn_Setting").GetComponent<Button>();
             var hint = call.transform.Find("SettingDesc").GetComponent<Text>();
             require(!hint.gameObject.activeSelf, "No pending instruction on a new map.");
+            var openingBalances = new int[5];
+            foreach (var step in InspectOpeningReceipt(live, openingBalances, Capture, require)) yield return step;
             ClickStandalone(call);
             yield return null;
             var tacticsPanel = live.Find("FPS Round Tactics");
@@ -317,7 +319,8 @@ namespace ESportsClub.Club
             tacticsPanel = live.Find("FPS Round Tactics");
             require(tacticsPanel.gameObject.activeInHierarchy && !tacticsPanel.Find("BuyTendency_Setting/HalfForceBuy")
                 .GetComponent<Button>().interactable, "Keep the pending economy order on return from the shop.");
-            foreach (var step in ConfirmEquipmentOrder(live, tacticsPanel, Capture, require)) yield return step;
+            foreach (var step in InspectLastRoundOrders(live, tacticsPanel, openingBalances, Capture, require)) yield return step;
+            foreach (var step in ConfirmEquipmentOrder(live, live.Find("FPS Round Tactics"), Capture, require)) yield return step;
             Debug.Log($"Standalone FPS fixture passed: {day:yyyy-MM-dd}, {banned} banned, veto resumed after {turns}, {map.Name} live.");
         }
     }
