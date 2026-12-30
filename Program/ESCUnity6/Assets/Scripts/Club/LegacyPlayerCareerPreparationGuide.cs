@@ -89,7 +89,7 @@ namespace ESportsClub.Club
                 owner = career;
                 seen = 0;
             }
-            if (stage < 0 || career.IsFollowUpMatch)
+            if (stage < 0 || career.IsFollowUpMatch || !TutorialEnabled)
             {
                 Close();
                 return;
@@ -176,6 +176,16 @@ namespace ESportsClub.Club
                 image.rectTransform.anchoredPosition = new Vector2(left + right, top + bottom) * .5f;
                 image.rectTransform.sizeDelta = new Vector2(right - left, top - bottom);
             }
+        }
+
+        // Submit belongs to the text until the guide is pointing to the
+        // actual footer action. It must not both reveal a line and confirm.
+        internal bool ReadFromKeyboard()
+        {
+            if (!isActiveAndEnabled || Pointing)
+                return false;
+            ReadNext();
+            return true;
         }
 
         private void ReadNext()

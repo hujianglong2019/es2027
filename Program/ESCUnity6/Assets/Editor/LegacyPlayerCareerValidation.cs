@@ -945,6 +945,23 @@ namespace ESportsClub.Editor
                     File.ReadAllText(clubFile) == clubData,
                     "The original first tutorial must open in Hand mode and resume without simulating or awarding a match.");
                 string draftCheckpoint = File.ReadAllText(playerFile);
+                bool hadTutorial = PlayerPrefs.HasKey("tutorial");
+                int originalTutorial = PlayerPrefs.GetInt("tutorial");
+                try
+                {
+                    PlayerPrefs.SetInt("tutorial", 0);
+                    ReopenStory();
+                    Require(!host.GetComponentsInChildren<Button>().Any(b =>
+                            b.name == "Read Career Preparation Guide" || b.name.StartsWith("Coach Suggested Ban ")) &&
+                        Control<Button>("Skip Player Career Draft Tutorial").isActiveAndEnabled &&
+                        File.ReadAllText(playerFile) == draftCheckpoint,
+                        "Disabling the tutorial must hide the demonstration, keeping Skip and the saved turn.");
+                }
+                finally
+                {
+                    if (hadTutorial) PlayerPrefs.SetInt("tutorial", originalTutorial);
+                    else PlayerPrefs.DeleteKey("tutorial");
+                }
                 PlayerPrefs.SetInt(languageKey, 1);
                 ReopenStory();
                 Require(Control<Text>("Player Career First Draft Phase").text.StartsWith("Game 1") &&

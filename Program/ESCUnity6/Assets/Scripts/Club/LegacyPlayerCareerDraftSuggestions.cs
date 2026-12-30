@@ -85,11 +85,14 @@ namespace ESportsClub.Club
         internal void ShowHeroes(LegacyPlayerCareer career, Action<int> choose)
         {
             var turn = LegacyPlayerCareerDraftRules.Turn(career.ActivePracticeOpponent, career.PracticeDraftTurn);
+            bool coached = career.CoachDemonstratesBan;
             var panel = turn.IsBan ? ban : pick;
             Show(panel);
             At(panel, "Bg/Title").text = Localize("教练建议", "Coach's advice");
             if (turn.IsBan)
-                At(panel, "Title (1)").text = Localize("点击禁用，立即锁定", "Ban to lock in immediately");
+                At(panel, "Title (1)").text = coached
+                    ? Localize("教练代选 · 建议禁用", "Coach's suggested bans")
+                    : Localize("点击禁用，立即锁定", "Ban to lock in immediately");
             else
             {
                 At(panel, "Title (1)").text = Localize("位置", "Role");
@@ -120,10 +123,12 @@ namespace ESportsClub.Club
                 }
                 At(row, "Desc").text = names[hero] + "\n" + reason;
                 var button = row.GetComponentInChildren<Button>(true);
-                button.name = $"Lock Player Career Suggested Hero {hero}";
+                button.name = coached ? $"Coach Suggested Ban {hero}" : $"Lock Player Career Suggested Hero {hero}";
+                button.interactable = !coached;
                 At(button.transform, "Text").text = turn.IsBan ? Localize("禁用", "Ban") : Localize("选用", "Pick");
                 button.onClick.RemoveAllListeners();
-                button.onClick.AddListener(() => choose(hero));
+                if (!coached)
+                    button.onClick.AddListener(() => choose(hero));
             }
         }
 

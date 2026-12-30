@@ -65,7 +65,7 @@ namespace ESportsClub.Club
         internal static string GuideLine(int step) => English ? EnglishTutorial[step - 1] : step switch
         {
             5 => "在这里选择本场比赛使用的天赋，它会影响战斗结果。",
-            8 => "选择“专注自身”只操作自己的选手，选择“指挥全队”可以在战斗中操作所有队友。",
+            8 => "“专注自身”只控制自己的选手。\n“指挥全队”可控制己方所有选手。",
             9 => "这场由你指挥。准备好后，点击“开始比赛”。",
             _ => LegacyPlayerCareerDraftRules.Original.tutorial[step - 1]
         };
@@ -234,7 +234,7 @@ namespace ESportsClub.Club
 
         internal void ConfirmFromKeyboard()
         {
-            if (!frame.gameObject.activeInHierarchy || frame.GetComponentsInChildren<Dropdown>()
+            if (!frame.gameObject.activeInHierarchy || guide.ReadFromKeyboard() || frame.GetComponentsInChildren<Dropdown>()
                 .Any(dropdown => dropdown.transform.Find("Dropdown List") != null))
                 return;
             Confirm();

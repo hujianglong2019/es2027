@@ -304,6 +304,7 @@ namespace ESportsClub.Club
             backCaption.GetComponentInParent<Button>(true).gameObject.SetActive(!career.IsQualifierMatch);
             phase.text = Localize("第1场", "Game 1") + $"  BO{opponent.bestOf}   {career.TeamName} vs {opponent.name}";
             bool guided = !started && !career.IsFollowUpMatch;
+            bool coached = career.CoachDemonstratesBan && LegacyTitleGameSettings.TutorialEnabled;
             var step = (RectTransform)skip.transform;
             step.anchorMin = step.anchorMax = new Vector2(guided ? .919f : .33f, .5f);
             reviewBack.gameObject.SetActive(review);
@@ -315,9 +316,16 @@ namespace ESportsClub.Club
             skipCaption.text = started ? Localize("自动完成禁选", "Auto-finish draft") :
                 career.IsFollowUpMatch ? Localize("开始禁选", "Start draft") : Localize("跳过", "Skip");
             skip.gameObject.SetActive(!complete && (!started || career.CanSwitchDraftMode));
-            controller.gameObject.SetActive(!complete && career.CanSwitchDraftMode);
+            controller.gameObject.SetActive(!complete && (coached || career.CanSwitchDraftMode));
             if (controller.gameObject.activeSelf)
-                RefreshModes();
+            {
+                foreach (var mode in modes)
+                    mode.interactable = !coached;
+                if (coached)
+                    modes[(int)DraftMode.Hand].SetIsOnWithoutNotify(true);
+                else
+                    RefreshModes();
+            }
 
             RenderClub(0, career.TeamName, "PlayerCareer/" + career.Logo);
             RenderClub(1, opponent.name, opponent.logo);
@@ -361,7 +369,7 @@ namespace ESportsClub.Club
                     RenderPick(picks[move.Side, move.Slot], move);
             }
 
-            if (started && !complete)
+            if ((started || coached) && !complete)
             {
                 var current = CurrentTurn;
                 var marker = current.IsBan ? bans[current.Side, current.Slot].Find("select") :
@@ -381,6 +389,8 @@ namespace ESportsClub.Club
                 tip.text = $"{Side(position / 10)}{Positions[position % 10]}{Localize("选择英雄", " pick")}  {turn - config.banSides.Length + 1}/{config.pickOrder.Length}";
             }
 
+            if (coached)
+                ShowRecommendations();
             bool waitingForPlayer = !complete && career.PracticeDraftNeedsInput;
             manualChoice.gameObject.SetActive(waitingForPlayer || review);
             allHeroes.gameObject.SetActive(waitingForPlayer);
@@ -415,7 +425,10 @@ namespace ESportsClub.Club
             board.gameObject.SetActive(true);
             board.SetAsLastSibling();
             guide.Show(career, guided ? 0 : -1, skip);
-            ScheduleTurn();
+            if (coached)
+                playback.Schedule(null, CurrentTurn.Side);
+            else
+                ScheduleTurn();
         }
 
         private bool CanStep => skip.gameObject.activeInHierarchy && !combinations.gameObject.activeSelf &&
@@ -430,7 +443,7 @@ namespace ESportsClub.Club
         {
             if (!board.gameObject.activeInHierarchy)
                 return false;
-            if (!playback.TakeReturn())
+            if (!playback.TakeReturn() || guide.ReadFromKeyboard())
                 return true;
             if (CanStep)
                 Skip();

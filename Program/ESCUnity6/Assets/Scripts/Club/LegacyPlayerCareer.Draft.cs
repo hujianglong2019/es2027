@@ -459,9 +459,14 @@ namespace ESportsClub.Club
 
         // UICareerStartMatchBPSuggestion.Show. Reuse the saved seed for tied recommendations
         // so inspecting or reopening the board never consumes an AI draw or rerolls the cards.
+        // The coach explains the first ban before a draft seed exists.
+        // This view of the opponent pool grants no right to lock a choice.
+        internal bool CoachDemonstratesBan => Node.action == "PracticeTutorial" && !IsFollowUpMatch &&
+            !PracticeDraftStarted && PracticeDraftTurn == 0;
+
         internal (int Hero, int Level, int Partner)[] PracticeDraftSuggestions()
         {
-            if (!PracticeDraftNeedsInput)
+            if (!PracticeDraftNeedsInput && !CoachDemonstratesBan)
                 return Array.Empty<(int, int, int)>();
             var turn = LegacyPlayerCareerDraftRules.Turn(ActivePracticeOpponent, PracticeDraftTurn);
             var used = PracticeDraftDecisions.Select(move => move.HeroId).ToHashSet();

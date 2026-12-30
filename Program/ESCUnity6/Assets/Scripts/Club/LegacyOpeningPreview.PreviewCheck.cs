@@ -204,6 +204,19 @@ namespace ESportsClub.Club
                 if (snapshot != null)
                 {
                     while (guide.Printing) yield return null;
+                    if (page <= 2)
+                    {
+                        var board = guide.transform.parent;
+                        var recommendations = board.GetComponentsInChildren<Button>()
+                            .Where(button => button.name.StartsWith("Coach Suggested Ban ")).ToArray();
+                        var active = board.Find("BanPanel/BanBlue").GetChild(0).Find("select");
+                        var hand = board.Find("BanPanel/Controller/Hand").GetComponent<Toggle>();
+                        var clock = board.Find("BlueTimer").GetComponentInChildren<Text>();
+                        require(recommendations.Length == 3 && recommendations.All(b => !b.IsInteractable()) &&
+                            recommendations.Select(b => b.name).Distinct().Count() == 3 &&
+                            active.gameObject.activeInHierarchy && hand.isOn && !hand.IsInteractable() &&
+                            clock != null && clock.text == "3", "The coach should preview three bans and hold the first turn.");
+                    }
                     string file = snapshot("DraftGuide" + page);
                     foreach (var frame in WaitForScreen(file)) yield return frame;
                     var tip = guide.transform.Find("Animation");
@@ -217,7 +230,7 @@ namespace ESportsClub.Club
                         tip.Find("Arrow").gameObject.activeInHierarchy == guide.AwaitingCommand &&
                         tip.Find("SideArrow").gameObject.activeInHierarchy == (page == 8) &&
                         !speech.resizeTextForBestFit && speech.fontSize == 20 &&
-                    speech.cachedTextGenerator.characterCountVisible >= speech.text.TrimEnd().Length,
+                        speech.cachedTextGenerator.characterCountVisible >= speech.text.TrimEnd().Length,
                         $"Check coach, focus and complete tutorial text for page {page}.");
                 }
                 if (guide.AwaitingCommand)
