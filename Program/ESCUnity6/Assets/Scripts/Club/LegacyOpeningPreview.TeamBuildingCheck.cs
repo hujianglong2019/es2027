@@ -93,10 +93,45 @@ namespace ESportsClub.Club
             require(arrow.localRotation == prior &&
                 button("Team Relation Member 1").transform.Find("Relation Portrait/select").gameObject.activeInHierarchy,
                 "Selecting another teammate must also reset the emotion panel.");
+            var side = GameObject.Find("Relation Sidebar");
+            bool SideFor(int index) => side != null && side.activeInHierarchy &&
+                side.transform.Find("Title/Relation Member Name").GetComponent<Text>().text ==
+                LegacyOpeningCommunicationView.MemberName(players[index]);
+            require(SideFor(1), "Open the selected member beside the graph.");
             press("Team Graph Member 0");
             foreach (var step in Capture("Graph")) yield return step;
-            require(button("Team Relation Member 0").transform.Find("Relation Portrait/select").gameObject.activeInHierarchy,
-                "Graph selections must update the roster.");
+            require(SideFor(0) && home.GetComponentsInChildren<Text>().Count(t => t.name == "Relation Member Name") == 1,
+                "Selecting another node must refresh the same sidebar.");
+            var renewal = side.GetComponentsInChildren<Button>().Single(b =>
+                b.name == "btnRenewal" && b.transform.parent.name == "contractSelf");
+            var details = renewal.GetComponentInParent<ScrollRect>();
+            details.StopMovement();
+            details.verticalNormalizedPosition = 1;
+            Canvas.ForceUpdateCanvases();
+            var clip = details.viewport;
+            float range = details.content.rect.height - clip.rect.height;
+            if (range > 0)
+                details.verticalNormalizedPosition = 1 - Mathf.Clamp01(
+                    (clip.rect.center.y - clip.InverseTransformPoint(renewal.transform.position).y) / range);
+            yield return null;
+            var priorContract = league.ContractAt(players[0], day);
+            ClickStandalone(renewal);
+            foreach (var step in Capture("RelationRenewal")) yield return step;
+            if (button("Cancel Player Contract") != null)
+            {
+                press("Cancel Player Contract");
+                yield return null;
+            }
+            press("Close Contract Market");
+            foreach (var step in Capture("RelationReturn")) yield return step;
+            require(SideFor(0) && league.Balance == balance && priorContract.Equals(league.ContractAt(players[0], day)),
+                "Returning to the relationship graph must not commit changes to the player's contract.");
+            press("Close Relation Sidebar");
+            foreach (var step in Capture("RelationClosed")) yield return step;
+            require(!side.activeInHierarchy && button("Close Team Relations") != null,
+                "Close just the side sheet and leave the focused graph visible.");
+            require(button("Team Relation Member 1").transform.Find("Relation Portrait/select").gameObject.activeInHierarchy,
+                "A graph inspection must preserve the selected relationship after returning from the contract.");
             // Stage an unresolved demand in the isolated QA club; both answers come from actual controls.
             var player = players[2];
             long salary = league.SalaryOn(player, day);
@@ -328,6 +363,7 @@ namespace ESportsClub.Club
             var corners = new Vector3[4];
             var labels = graph.GetComponentsInChildren<RectTransform>().Where(t =>
                 t.name.StartsWith("Team Relation Label ", StringComparison.Ordinal)).ToArray();
+            require(button("Close Relation Sidebar") != null, "Inspect the last player on a ten-person roster.");
             require(labels.Length == last && labels.All(label =>
             {
                 label.GetWorldCorners(corners);
@@ -357,11 +393,20 @@ namespace ESportsClub.Club
             foreach (var step in capture("ZoomMax")) yield return step;
             Wheel(-25, .8f);
             foreach (var step in capture("ZoomMin")) yield return step;
+            var offset = graph.content.anchoredPosition;
             press("Team Graph Member 0");
+            foreach (var step in capture("ZoomInspect")) yield return step;
+            require(Mathf.Approximately(graph.content.localScale.x, .8f) &&
+                Vector2.Distance(offset, graph.content.anchoredPosition) < .1f &&
+                button("Team Relation Member " + last).transform.Find("Relation Portrait/select").gameObject.activeInHierarchy,
+                "Inspect another node without losing the pan, zoom or roster selection.");
+            list.horizontalNormalizedPosition = 0;
+            yield return null;
+            press("Team Relation Member 0");
             foreach (var step in capture("ZoomReset")) yield return step;
             require(graph.content.localScale.x == 1 && list.horizontalNormalizedPosition < .02f &&
                 first.transform.Find("Relation Portrait/select").gameObject.activeInHierarchy,
-                "A graph selection restores the normal zoom and brings the correct roster row back into view.");
+                "A roster selection restores the normal zoom and brings the correct roster row back into view.");
             press("Close Team Relations");
             yield return null;
             fixture.gameObject.SetActive(false);

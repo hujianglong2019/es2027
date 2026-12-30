@@ -72,7 +72,7 @@ namespace ESportsClub.Club
             {
                 int slot = i;
                 var node = nodes[i] = Clone(person, players, $"Team Graph Member {i}");
-                Wire(node, node.name, () => Focus(roster[slot].Id));
+                Wire(node, node.name, () => InspectMember(roster[slot]));
                 var head = node.Find("Head");
                 foreach (string layer in new[] { "Image", "Image (1)" })
                 {
@@ -125,7 +125,6 @@ namespace ESportsClub.Club
                 head.Find("Image (1)").GetComponent<Image>().color = center
                     ? new Color(.12f, .28f, .33f, .88f) : new Color(.11f, .12f, .18f, .76f);
                 UpdateStars(head.Find("overall"), member);
-                node.GetComponent<Button>().interactable = !center;
                 if (center)
                     continue;
                 // UITeamRelation uses the teammate's distance to the selected player, not the reverse.

@@ -25,6 +25,8 @@ namespace ESportsClub.Club
         private readonly Button findTeammate;
         private readonly Action changed;
         private LegacyOpeningFreeMarketView squadSearch;
+        private readonly LegacyOpeningTrainingSidebar profile;
+        private LegacyOpeningContractMarketView profileContract;
         private readonly Text[] activeRows = new Text[LegacyOpeningRecruitment.RosterLimit];
         private readonly Text date, relationTitle, relationStatus, matchMood;
 
@@ -34,6 +36,7 @@ namespace ESportsClub.Club
         private DateTime day;
         private Page page;
         private int focusedMember;
+        private int? inspectedMember;
 
         internal bool IsOpen => root.gameObject.activeInHierarchy;
 
@@ -114,14 +117,69 @@ namespace ESportsClub.Club
                 SwitchPage(Page.Active);
             }, () => SwitchPage(Page.Relations));
             BuildActivities();
+            profile = new LegacyOpeningTrainingSidebar(root, OpenMemberContract, id =>
+            {
+                focusedMember = id;
+                HideMember();
+                Refresh();
+            }, () =>
+            {
+                RefreshMember();
+                changed();
+            }, "Relation");
             refreshCaptions = BindCaptions(root.gameObject);
             Close();
         }
 
         private void Focus(int id)
         {
+            if (!IsOpen || page != Page.Relations || profileContract?.IsOpen == true)
+                return;
             focusedMember = id;
             Refresh();
+            InspectMember(roster.FirstOrDefault(m => m.Id == id));
+        }
+
+        // UITeamRelationPlayer refreshes the graph only for roster-strip clicks. A graph
+        // portrait opens the same profile while keeping the centre, pan and zoom intact.
+        private void InspectMember(Member member)
+        {
+            if (!IsOpen || page != Page.Relations || profileContract?.IsOpen == true)
+                return;
+            inspectedMember = member?.Id;
+            profile.Show(league, day, member);
+        }
+
+        private void RefreshMember()
+        {
+            Refresh();
+            InspectMember(roster.FirstOrDefault(m => m.Id == inspectedMember));
+        }
+
+        private void HideMember()
+        {
+            inspectedMember = null;
+            profile.ClosePool();
+            profile.Show(league, day, null);
+        }
+
+        private void OpenMemberContract(Member member, bool listing, bool terminate)
+        {
+            if (!IsOpen || page != Page.Relations || member == null || member.Id != inspectedMember ||
+                !league.AllPlayerMembers.Contains(member) || profileContract?.IsOpen == true)
+                return;
+            // A relation page can itself be opened over the club roster or the transfer market.
+            // Return to this exact selection without changing the underlying market's selection.
+            profileContract ??= new LegacyOpeningContractMarketView(root, font, changed, RefreshMember);
+            profileContract.Show(league, day, true);
+            profileContract.ShowProfileReturn();
+            profileContract.SelectRenewalMember(member);
+            if (terminate)
+                profileContract.OpenSelectedTermination();
+            else if (listing)
+                profileContract.OpenSelectedListing();
+            else
+                profileContract.OpenRenewalContract();
         }
 
         internal void Show(LegacyOpeningLeague state, DateTime currentDay) => ShowFocused(state, currentDay, 0);
@@ -141,6 +199,8 @@ namespace ESportsClub.Club
 
         internal void Close()
         {
+            profileContract?.Close();
+            HideMember();
             squadSearch?.Close();
             root.gameObject.SetActive(false);
         }
@@ -164,12 +224,14 @@ namespace ESportsClub.Club
                 if (index >= 0)
                     rosterRows[index].Select();
             }, null, null);
+            HideMember();
             panel.gameObject.SetActive(false);
             squadSearch.ShowTeammates(league, day, member, claim, null, returnToRelations: true);
         }
 
         private void SwitchPage(Page next)
         {
+            HideMember();
             page = next;
             Refresh();
         }
@@ -263,7 +325,12 @@ namespace ESportsClub.Club
         internal void RefreshConcerns()
         {
             if (IsOpen && page == Page.Relations)
-                RefreshRelations();
+            {
+                if (profile.IsOpen)
+                    RefreshMember();
+                else
+                    RefreshRelations();
+            }
         }
 
         private string MemberName(int id) => Name(roster.FirstOrDefault(member => member.Id == id), id);

@@ -48,6 +48,8 @@ namespace ESportsClub.Club
             more.onClick.AddListener(InspectTraineeHeroes);
         }
 
+        internal bool IsOpen => playerWindow.gameObject.activeInHierarchy;
+
         internal void Show(LegacyOpeningLeague state, DateTime day, Member player)
         {
             league = state;

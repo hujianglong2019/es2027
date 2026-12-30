@@ -181,9 +181,10 @@ namespace ESportsClub.Editor
                     LabelNamed("Selected Relation Status").text.Contains("士气") &&
                     LabelNamed("Selected Relation Status").text.Contains("情绪"),
                     "Changing focus must refresh actual relationship values and morale.");
-                Require(!ButtonNamed("Team Graph Member 1").IsInteractable() &&
-                    ButtonNamed("Team Graph Member 0").IsInteractable(),
-                    "Selecting the roster strip must move the graph focus.");
+                Require(ButtonNamed("Team Graph Member 1").IsInteractable() &&
+                    ButtonNamed("Team Graph Member 0").IsInteractable() &&
+                    LabelNamed("Relation Member Name").text == roster[1].Draft.PlayerIdentity.Nickname,
+                    "All portraits remain inspectable, including the centre.");
                 var graphNode = (RectTransform)ButtonNamed("Team Graph Member 1").transform;
                 var viewport = graphNode.GetComponentInParent<ScrollRect>().viewport;
                 Vector2 local = viewport.InverseTransformPoint(graphNode.TransformPoint(graphNode.rect.center));
@@ -193,9 +194,14 @@ namespace ESportsClub.Editor
                     "The selected portrait must stay near the center without double-scaling the graph.");
                 Click("Team Graph Member 0");
                 yield return null;
-                Require(LabelNamed("Selected Relation Member").text == roster[0].Draft.PlayerIdentity.Nickname &&
-                    ButtonNamed("Team Relation Member 0").transform.Find("Relation Portrait/select").gameObject.activeInHierarchy,
-                    "Selecting a graph portrait must update the roster strip and the player status.");
+                Require(LabelNamed("Selected Relation Member").text == roster[1].Draft.PlayerIdentity.Nickname &&
+                    LabelNamed("Relation Member Name").text == roster[0].Draft.PlayerIdentity.Nickname &&
+                    ButtonNamed("Team Relation Member 1").transform.Find("Relation Portrait/select").gameObject.activeInHierarchy,
+                    "Inspect the other player without changing the relationship being viewed.");
+                Click("Close Relation Sidebar");
+                Click("Team Graph Member 1");
+                Require(LabelNamed("Relation Member Name").text == roster[1].Draft.PlayerIdentity.Nickname,
+                    "Reopen the selected player from the centre of the graph.");
                 Click("Show Team Activities");
                 yield return null;
                 var planner = canvas.GetComponentsInChildren<RectTransform>().Single(item => item.name == "Original Team Building Planner");
