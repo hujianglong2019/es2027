@@ -1,4 +1,14 @@
 # 12 月 30 日 Win64 阶段试玩
+## 13:18 版
+
+[启动普通版](../Program/ESCUnity6/Builds/Preview-20261230-1318/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261230-1318/ESportsClub-Preview-20261230-1318-Win64.zip) · [294 项校验](unity6-dec30-1318.sha256)。程序与档案保存在构建机，路径相对 `Program/ESCUnity6/Builds`。
+
+版本 `0440122`，输入清单 `35314f3ec0c5683e`。在前版基础上增加[赞助收款](unity6-sponsor-payments.md)、[冠军工资结算](unity6-title-payroll.md)、[球探信内考察和签约](unity6-scout-letter.md)、[俱乐部商谈及集训成果](unity6-club-letters.md)。不含后续团建和生涯设置。建议用新档体验。
+
+- 普通版独立打包，ZIP 149,319,625 字节，SHA-256 为 `b15bb2036953737b7b11bb0c977817750a9d5c548fd781a1531537557e02d87c`。校验压缩目录和 CRC，再解压到空目录，149 个文件逐一核对 SHA-256。
+- 独立测试产品和普通版的源码输入清单相同。第一组 15 段包含 MOBA、FPS 和故事存读档、第一章继续、失败重试及回退等关键路径，共 593 次指针操作、73 张图。另 10 段检查代言、杯赛、局间换人及战术恢复。总计 25 段、869 次操作、261 张图。邮件另有 [20 段独立实测](unity6-club-letters.md)。
+- 实际输入发生在带检查入口的独立测试产品中。未在常用产品目录启动游戏，没有改动个人存档。最终同包回归、声音和剩余原版界面尚待验收，本包不打试玩标签。
+
 ## 11:54 版
 
 [启动普通版](../Program/ESCUnity6/Builds/Preview-20261230-1154/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261230-1154/ESportsClub-Preview-20261230-1154-Win64.zip) · [379 项校验](unity6-dec30-1154.sha256)。程序及档案在构建机本地，校验表相对 Program/ESCUnity6/Builds。建议使用新档体验。
