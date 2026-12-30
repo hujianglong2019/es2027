@@ -53,6 +53,73 @@ namespace ESportsClub.Club
             File.WriteAllText(destination, JsonUtility.ToJson(club));
         }
 
+        private IEnumerable InspectTitlePayroll(Action<string> press, Func<string, Button> button,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var day = home.CurrentDate;
+            var bill = league.Payroll.VisibleStatements(day).Single();
+            var player = bill.Salaries.Single(line => line.seasonBonus > 0);
+            long before = league.Balance;
+            string total = LegacyTitleGameSettings.FormatMoney(-bill.Amount);
+            string bonus = LegacyTitleGameSettings.FormatMoney(-player.seasonBonus);
+            string recipient = player.name + LegacyTitleGameSettings.Localize(" · 冠军奖", " · Title bonus");
+            require(!bill.IsPaid && bill.Amount == bill.Salaries.Sum(l => l.salary) + player.seasonBonus,
+                "The title bonus is separate from the base wages and included just once.");
+            void CheckRecipient(Transform items)
+            {
+                var row = items.Cast<Transform>().Single(item => item.gameObject.activeInHierarchy &&
+                    item.Find("title").GetComponent<Text>().text == recipient);
+                var label = row.Find("title").GetComponent<Text>();
+                var amount = row.Find("value").GetComponent<Text>();
+                require(amount.text == bonus && label.cachedTextGenerator.characterCountVisible == recipient.Length &&
+                    amount.cachedTextGenerator.characterCountVisible == bonus.Length,
+                    "The player and separate bonus must be fully visible on the same line.");
+            }
+
+            ClickStandalone(home.transform.Find("Money").GetComponent<Button>());
+            foreach (var step in capture("Current")) yield return step;
+            var caption = button("Open Payroll Bill").GetComponentInChildren<Text>();
+            require(caption.text.Contains(total) && caption.text.Contains(LegacyTitleGameSettings.Localize(
+                "工资及冠军奖", "Pay & title bonus")), "Disclose the championship payment in current finances.");
+            press("Open Payroll Bill");
+            foreach (var step in capture("Mail")) yield return step;
+            Transform Lines() => GameObject.Find("Monthly Payroll Report").GetComponent<ScrollRect>().content.Find("Items");
+            CheckRecipient(Lines());
+            require(league.Balance == before && Lines().Cast<Transform>().Last(item => item.gameObject.activeSelf)
+                .Find("value").GetComponent<Text>().text == total, "Reviewing the monthly total is free.");
+            press("Confirm Payroll");
+            foreach (var step in capture("Paid")) yield return step;
+            require(bill.IsPaid && league.Balance == before - bill.Amount && !button("Paid Payroll").IsInteractable(),
+                "The one payroll charge covers all members and the reserve bonus.");
+            press("Close Mailbox");
+            yield return null;
+            press("Open Payroll Bill");
+            foreach (var step in capture("Reopen")) yield return step;
+            CheckRecipient(Lines());
+            require(!button("Paid Payroll").IsInteractable(), "Keep the paid statement read-only.");
+            press("Close Mailbox");
+            yield return null;
+            press("Open Season Finance");
+            yield return null;
+            press("Finance Expense Payroll");
+            foreach (var step in capture("Ledger")) yield return step;
+            press("Finance Transaction 0 2");
+            foreach (var step in capture("Receipt")) yield return step;
+            CheckRecipient(GameObject.Find("Payroll Receipt Items").transform);
+            require(GameObject.Find("League Receipt Total").GetComponent<Text>().text.Contains(total),
+                "Match the whole monthly amount on the ledger receipt.");
+            press("Back To Season Report");
+            foreach (var step in capture("Return")) yield return step;
+            require(button("Finance Transaction 0 2").GetComponent<Text>().text.StartsWith("> ", StringComparison.Ordinal),
+                "Return to the payroll transaction, including the one-time bonus.");
+            press("Close Finance");
+            foreach (var step in capture("Home")) yield return step;
+            var restored = recoverySave.Load().Restore().League;
+            var paid = restored.Payroll.VisibleStatements(day).Single();
+            require(paid.IsPaid && paid.Amount == bill.Amount && league.Balance == before - bill.Amount &&
+                restored.Balance == league.Balance, "Persist the single charge across repeated views.");
+        }
+
         private IEnumerator InspectPendingBills(Action<string> press, Func<string, Button> button,
             Action<bool, string> require, Func<string, IEnumerable> capture)
         {
@@ -189,7 +256,9 @@ namespace ESportsClub.Club
                     yield return null;
                 }
                 press("Back To Season Report");
-                yield return null;
+                foreach (var step in capture(kind + "Return")) yield return step;
+                require(button("Finance Transaction 0 2").GetComponent<Text>().text.StartsWith("> ", StringComparison.Ordinal),
+                    "Mark the statement after returning from payroll or maintenance.");
                 press("Back To Finance Overview");
                 yield return null;
             }

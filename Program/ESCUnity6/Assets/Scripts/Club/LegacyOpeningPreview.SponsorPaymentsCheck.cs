@@ -10,6 +10,17 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningPreview
     {
+        private static void CheckSponsorReceipt(Func<string, Button> button, Action<bool, string> require)
+        {
+            var paid = button("Paid Sponsor Mail");
+            var details = button("Sponsor Mail Contract Details");
+            var caption = paid.GetComponentInChildren<Text>();
+            require(!paid.IsInteractable() && button("Claim Sponsor Mail") == null &&
+                caption.text == LegacyTitleGameSettings.Localize("已领取", "Claimed") &&
+                paid.transform.position.x > details.transform.position.x && details.IsInteractable(),
+                "Keep the disabled original confirmation beside the contract details.");
+        }
+
         private IEnumerable InspectRenewalPayments(bool pair, Action<string> press, Func<string, Button> button,
             Func<string, IEnumerable> capture, Action<bool, string> require)
         {
@@ -51,6 +62,7 @@ namespace ESportsClub.Club
                     "The original notice stays unclaimed until confirmed.");
                 press("Claim Sponsor Mail");
                 foreach (var step in capture("Paid905")) yield return step;
+                CheckSponsorReceipt(button, require);
                 press("Sponsor Mail Contract Details");
                 foreach (var step in capture("Statement")) yield return step;
                 press("Close Mailbox");
@@ -85,7 +97,7 @@ namespace ESportsClub.Club
                 e.SamePayment(original) && e.paid && e.LedgerDay == day.Date) == 1), "Recover distinct same-day deposits.");
         }
 
-        private IEnumerator InspectSponsorPayments(string phase, Action<string> press, Func<string, Button> button,
+        private IEnumerator InspectFinanceSample(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
             string file = $"legacy-opening.{Guid.NewGuid():N}.json";
@@ -101,7 +113,7 @@ namespace ESportsClub.Club
             press("Continue Latest Career");
             yield return null;
             while (loadingProfile) yield return null;
-            require(home != null && league != null && save != null && save.FileName == file, "Load the sponsorship sample.");
+            require(home != null && league != null && save != null && save.FileName == file, "Load the selected finance sample.");
             if (button("Close Mailbox") != null) press("Close Mailbox");
             yield return null;
             IEnumerable Capture(string stage)
@@ -112,6 +124,11 @@ namespace ESportsClub.Club
             }
 
             var day = home.CurrentDate;
+            if (phase is "MobaTitlePay" or "FpsTitlePay")
+            {
+                foreach (var step in InspectTitlePayroll(press, button, Capture, require)) yield return step;
+                yield break;
+            }
             if (phase is "MobaRenewalMail" or "MobaRenewalPair")
             {
                 foreach (var step in InspectRenewalPayments(phase == "MobaRenewalPair", press, button, Capture, require))
@@ -140,6 +157,7 @@ namespace ESportsClub.Club
                 require(team.Pending && league.Balance == balance, "Do not collect either payment on preview.");
                 press("Claim Sponsor Mail");
                 foreach (var step in Capture("BonusPaid")) yield return step;
+                CheckSponsorReceipt(button, require);
                 balance += sponsors.Amount(bonus);
                 require(league.Balance == balance && team.Pending, "Claim only the promotion payment.");
                 press("Sponsor Mail Contract Details");

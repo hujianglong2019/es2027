@@ -212,10 +212,11 @@ namespace ESportsClub.Club
             bool returning = sponsorStatementOrigin.HasValue;
             bool manualPayment = notice.Payment is { paid: false } && !league.Settings.IsEmailAutoConfirmed(notice.MailType);
             sponsorStatement.gameObject.SetActive(statement || returning || manualPayment || receipt is { paid: true });
-            // Reserve the rightmost button for collection and the middle one for the next notice.
+            // The released receipt keeps its disabled confirmation on the right after collection.
+            var nextPayment = !returning && notice.Payment.HasValue ? NextSponsorPayment(notice) : null;
             ((RectTransform)sponsorStatement.transform).anchoredPosition =
                 ((RectTransform)sponsorConfirmation.transform).anchoredPosition -
-                (!statement && notice.Payment is { paid: false } ? new Vector2(360, 0) :
+                (!statement && notice.Payment.HasValue ? new Vector2(nextPayment.HasValue ? 360 : 180, 0) :
                     !statement && !returning && notice.Signed != null ? new Vector2(180, 0) : Vector2.zero);
             sponsorStatement.GetComponentInChildren<Text>(true).text = returning
                 ? Localize("返回明细", "Back to details") : statement && notice.Signed != null
@@ -226,7 +227,6 @@ namespace ESportsClub.Club
             sponsorLeagueContent.gameObject.SetActive(!finance && notice.Cup == null);
             locateLeagueOffer.gameObject.SetActive(false);
             sponsorFinanceContent.gameObject.SetActive(finance);
-            var nextPayment = !returning && notice.Payment.HasValue ? NextSponsorPayment(notice) : null;
             nextSponsorPayment.gameObject.SetActive(nextPayment.HasValue);
             nextSponsorPayment.GetComponentInChildren<Text>(true).text =
                 nextPayment is { } next && league.Settings.IsEmailAutoConfirmed(next.MailType)
@@ -234,11 +234,13 @@ namespace ESportsClub.Club
             chooseCupSponsor.gameObject.SetActive(notice.Cup != null);
             chooseCupSponsor.GetComponentInChildren<Text>(true).text = Localize("杯赛赞助", "Cup sponsors");
             sponsorConfirmation.name = notice.Cup != null ? "Confirm Cup Sponsor Mail" :
+                notice.Payment is { paid: true } ? "Paid Sponsor Mail" :
                 notice.Payment.HasValue ? "Claim Sponsor Mail" : "Confirm League Sponsor Mail";
             var confirm = notice.Pending;
-            sponsorConfirmation.gameObject.SetActive(!statement && (notice.Payment.HasValue ? confirm : !returning));
+            sponsorConfirmation.gameObject.SetActive(!statement && (notice.Payment.HasValue || !returning));
             sponsorConfirmation.interactable = confirm;
-            sponsorConfirmationText.text = confirm ? Localize("确定", "Confirm") : Localize("已确定", "Confirmed");
+            sponsorConfirmationText.text = confirm ? Localize("确定", "Confirm") :
+                notice.Payment.HasValue ? Localize("已领取", "Claimed") : Localize("已确定", "Confirmed");
             if (confirm && notice.Cup == null)
                 sponsorConfirmationText.text = notice.Payment.HasValue
                     ? Localize("领取此款", "Claim payment") : Localize("确认签约", "Sign contract");

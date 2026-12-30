@@ -58,6 +58,7 @@ namespace ESportsClub.Club
         private readonly Button previousPayroll, nextPayroll;
         private int payrollPage;
         private LegacyOpeningPayroll.Statement payrollBill;
+        private LegacyOpeningFacilityMaintenance.Statement maintenanceBill;
         private readonly LegacyOpeningEndorsements.Receipt[] businessRows;
         private readonly RectTransform businessItems;
         private readonly Campaign[] campaignRows;
@@ -236,7 +237,7 @@ namespace ESportsClub.Club
                     ShowSponsorReceipt(bonus);
             });
             backToReport = ActionButton("Back To Season Report", receipt, "", 0.75f, 0.08f, 0.95f, 0.19f,
-                () => receipt.gameObject.SetActive(false));
+                () => Refresh());
             receipt.gameObject.SetActive(false);
             Close();
         }
@@ -249,13 +250,20 @@ namespace ESportsClub.Club
             ShowOverview();
         }
 
-        private void PreparePeriods()
+        private void ClearReceiptSelection()
         {
+            payrollBill = null;
+            maintenanceBill = null;
             highlightedPayment = focusedPayment = null;
             highlightedPrize = null;
             highlightedCup = null;
             highlightedCampaign = null;
             highlightedEndorsement = null;
+        }
+
+        private void PreparePeriods()
+        {
+            ClearReceiptSelection();
             periods = league.FinanceLedger.SeasonStarts(day);
             periodIndex = periods.Length - 1;
             seasonPicker.ClearOptions();
@@ -652,6 +660,8 @@ namespace ESportsClub.Club
                 row[0].text = LegacyTitleGameSettings.FormatShortDate(cash.Day);
                 row[1].text = CategoryName(cash.kind, IsCredit(cash));
                 bool selected = highlightedPayment is { } chosen && paymentRows[index] is { } payment && SamePayment(chosen, payment) ||
+                    payrollBill != null && payrollRows[index] == payrollBill ||
+                    maintenanceBill != null && billRows[index] == maintenanceBill ||
                     highlightedEndorsement != null && businessRows[index] == highlightedEndorsement ||
                     highlightedCampaign != null && campaignRows[index] == highlightedCampaign ||
                     highlightedPrize != null && prizeRows[index] == highlightedPrize ||
@@ -674,9 +684,7 @@ namespace ESportsClub.Club
             if (!card.gameObject.activeInHierarchy || receipt.gameObject.activeSelf ||
                 !transactions[index][2].GetComponent<Button>().isActiveAndEnabled)
                 return;
-            focusedPayment = null;
-            highlightedEndorsement = null;
-            highlightedCampaign = null;
+            ClearReceiptSelection();
             repeatCampaign.gameObject.SetActive(false);
             claimPayment.gameObject.SetActive(false);
             nextPayment.gameObject.SetActive(false);
@@ -684,6 +692,7 @@ namespace ESportsClub.Club
             archivedBonus.gameObject.SetActive(false);
             statement.gameObject.SetActive(false);
             payrollBill = payrollRows[index];
+            maintenanceBill = billRows[index];
             payrollItems.gameObject.SetActive(payrollBill != null);
             businessItems.gameObject.SetActive(businessRows[index] != null);
             previousPayroll.gameObject.SetActive(false);
@@ -699,8 +708,6 @@ namespace ESportsClub.Club
             }
             if (prizeRows[index] is { } season)
             {
-                highlightedCup = null;
-                highlightedPayment = null;
                 highlightedPrize = season;
                 if (TeamResultRequested != null && league.LeagueResultMail.VisibleTeamSeasons(day).Contains(season))
                     TeamResultRequested(season);
@@ -710,8 +717,6 @@ namespace ESportsClub.Club
             }
             if (cupRows[index].Award is { } award)
             {
-                highlightedPayment = null;
-                highlightedPrize = null;
                 highlightedCup = award;
                 cupCategory = cupRows[index].Kind;
                 cupStatements ??= new CupStatements((RectTransform)card.parent, font, () =>
@@ -726,9 +731,6 @@ namespace ESportsClub.Club
             }
             if (campaignRows[index] is { } campaign)
             {
-                highlightedPayment = null;
-                highlightedPrize = null;
-                highlightedCup = null;
                 highlightedCampaign = campaign;
                 receiptHeading.text = Localize("公关推广", "Publicity") + " · " +
                     LegacyOpeningPublicityView.PlatformName(campaign.Platform);
@@ -747,9 +749,6 @@ namespace ESportsClub.Club
             }
             if (businessRows[index] is { } report)
             {
-                highlightedPayment = null;
-                highlightedPrize = null;
-                highlightedCup = null;
                 highlightedEndorsement = report;
                 var business = league.Endorsements;
                 receiptHeading.text = LegacyOpeningEndorsements.Subject + "\n" + Localize("到期 ", "Due ") +
@@ -760,7 +759,7 @@ namespace ESportsClub.Club
                 ShowReceipt();
                 return;
             }
-            if (billRows[index] is { } bill && bill.PaidOn is { } paidOn)
+            if (maintenanceBill is { } bill && bill.PaidOn is { } paidOn)
             {
                 receiptHeading.text = Localize("每月设施维护费", "Monthly facility upkeep") + "\n" +
                     Localize("出票 ", "Issued ") + FormatDate(bill.Day) + Localize(" · 支付 ", " · Paid ") + FormatDate(paidOn);
@@ -776,8 +775,6 @@ namespace ESportsClub.Club
             }
             if (paymentRows[index] is not { } selected)
                 return;
-            highlightedCup = null;
-            highlightedPrize = null;
             highlightedPayment = selected;
             ShowSponsorReceipt(selected);
         }

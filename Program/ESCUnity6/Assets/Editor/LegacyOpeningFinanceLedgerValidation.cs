@@ -373,6 +373,11 @@ namespace ESportsClub.Editor
         private static void WriteSponsorSample(string folder, LegacyOpeningLeague club, string name, DateTime day)
         {
             club.Settings.SetEmailAutoConfirmed(LegacyOpeningSettings.EmailType.LeagueSeasonResultTeam, false);
+            WriteFinanceSample(folder, club, name, day);
+        }
+
+        private static void WriteFinanceSample(string folder, LegacyOpeningLeague club, string name, DateTime day)
+        {
             var (checkedClub, _) = Reload(club, day);
             using var file = System.IO.File.Open(System.IO.Path.Combine(folder, name + ".json"),
                 System.IO.FileMode.CreateNew, System.IO.FileAccess.Write);
@@ -2172,7 +2177,19 @@ namespace ESportsClub.Editor
             }
         }
 
-        private static void VerifyLeagueTitlePayroll(Transform parent, string language, LegacyOpeningConfig.Game game)
+        public static void ExportTitlePayroll()
+        {
+            string folder = Environment.GetEnvironmentVariable("ES2027_PAYROLL_SAMPLES");
+            if (string.IsNullOrEmpty(folder))
+                throw new InvalidOperationException("Supply a separate folder for the desktop payroll samples.");
+            System.IO.Directory.CreateDirectory(folder);
+            VerifyLeagueTitlePayroll(null, null, LegacyOpeningConfig.Game.MOBA, folder);
+            VerifyLeagueTitlePayroll(null, null, LegacyOpeningConfig.Game.FPS, folder);
+            Debug.Log("Exported title payroll samples for both games.");
+        }
+
+        private static void VerifyLeagueTitlePayroll(Transform parent, string language, LegacyOpeningConfig.Game game,
+            string samples = null)
         {
             var config = LegacyOpeningConfig.Load("CHN", game, 2, LegacyOpeningConfig.Finance.Normal);
             var league = new LegacyOpeningLeague(config,
@@ -2224,6 +2241,12 @@ namespace ESportsClub.Editor
             Require((int)ReadRegionalCup(line, "bonusMemberId") == reserve.Id && (long)ReadRegionalCup(line, "seasonBonus") == bonus &&
                 (long)ReadRegionalCup(bill, "Amount") == wages + bonus && league.Balance == before,
                 "The unpaid statement must preserve a single title bonus for the reserve after reload.");
+            if (samples != null)
+            {
+                string file = game == LegacyOpeningConfig.Game.MOBA ? "MobaTitlePay" : "FpsTitlePay";
+                WriteFinanceSample(samples, league, file, due);
+                return;
+            }
             var journal = (Array)InvokeRegionalCup(payroll, "Capture");
             var detached = (Array)ReadRegionalCup(journal.GetValue(0), "salaries");
             int index = Array.FindIndex(RegionalCupItems(detached), item => (long)ReadRegionalCup(item, "seasonBonus") > 0);

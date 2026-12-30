@@ -267,16 +267,26 @@ namespace ESportsClub.Club
                         book.isActiveAndEnabled && book.sprite != null &&
                         viewport.rect.Contains(viewport.InverseTransformPoint(center));
                 }), "four fully visible rows of hero and class knowledge");
+                LegacyOpeningMobaPickCard[] PoolCards() => pool.GetComponentsInChildren<LegacyOpeningMobaPickCard>();
+                var heroIds = cards.Select(c => c.HeroId).ToArray();
+                var roles = pool.transform.Find("TouggleType").GetComponentsInChildren<Toggle>();
+                var allRoles = roles.Single(t => t.isOn);
+                var fighterRole = roles.First(t => t != allRoles);
                 ClickStandalone(cards[0].GetComponent<Button>());
-                var fighter = Capture("RosterHeroClass");
+                var shared = Capture("RosterHeroClass");
+                while (shared.MoveNext()) yield return shared.Current;
+                Expect(allRoles.isOn && heroIds.SequenceEqual(PoolCards().Select(c => c.HeroId)) &&
+                    pool.GetComponentsInChildren<Transform>().Any(t => t.name == "CharacterDetail"),
+                    "class cards show shared skills without filtering the grid");
+                ClickStandalone(fighterRole);
+                var fighter = Capture("RosterHeroFilter");
                 while (fighter.MoveNext()) yield return fighter.Current;
-                Expect(pool.GetComponentsInChildren<LegacyOpeningMobaPickCard>().Length < cards.Length,
-                    "class selection filters the hero grid");
-                ClickStandalone(pool.transform.Find("TouggleType").GetComponentsInChildren<Toggle>()[0]);
+                Expect(fighterRole.isOn && PoolCards().Length < cards.Length && PoolCards().Count(c => c.HeroId == 0) == 1,
+                    "only the selected role filters the hero grid");
+                ClickStandalone(allRoles);
                 yield return null;
                 Canvas.ForceUpdateCanvases();
-                Expect(pool.GetComponentsInChildren<LegacyOpeningMobaPickCard>().Length == cards.Length,
-                    "return to all heroes");
+                Expect(heroIds.SequenceEqual(PoolCards().Select(c => c.HeroId)), "return to all heroes in order");
                 ClickStandalone(pool.transform.Find("btnOK").GetComponent<Button>());
                 yield return null;
                 Expect(!pool.gameObject.activeSelf && !detail.TutorialAbilityTab.interactable, "return to abilities");
@@ -1123,7 +1133,7 @@ namespace ESportsClub.Club
                     "Night1" or "Night2" or "Night7" or "Night14" or "Night15" or "Night16" or
                     "Preview-draft" or "Preview-discard" or "Preview-finalWin" or "Preview-finalLoss" or "Preview-interview" or "HeroResearch" or "FpsMatch" or "FpsOpening" or "MobaAdvance" or "FpsAdvance" or "MobaHealth" or "FpsHealth" or "MobaStaff" or "FpsStaff" or "MobaHire" or "FpsHire" or "MobaResult" or "FpsResult" or "MobaTable" or "FpsTable" or
                     "ClubCamp" or "CampRepeat" or "ClubTrade" or "ClubDecline" or "MobaTeam" or "FpsTeam" or "MobaDraw" or "FpsDraw" or "SponsorTabs" or "SponsorBrands" or "LeagueQuotes" or "BusinessDetails" or "FpsPublicity" or "MobaPublicity" or "FpsCampaignResult" or "MobaCampaignResult" or "BusinessEndorser" or "MobaEndorsementResult" or "FpsEndorsementResult" or "EndorserListing" or "EndorserRenewal" or
-                    "FpsPrizeFromBusiness" or "FpsBonusFromMail" or "MobaRenewalMail" or "MobaRenewalPair" or
+                    "FpsPrizeFromBusiness" or "FpsBonusFromMail" or "MobaRenewalMail" or "MobaRenewalPair" or "MobaTitlePay" or "FpsTitlePay" or
                     "MobaArchive" or "FpsArchive" or "MobaBills" or "MobaFinance" or "FpsFinance" or
                     "StorySlots" or "MobaSlots" or "FpsSlots" or "MobaIdentity" or "FpsIdentity" or
                     "MobaDeparture" or "FpsDeparture" or
@@ -1394,7 +1404,8 @@ namespace ESportsClub.Club
                 : phase is "MobaDraw" or "FpsDraw" ? InspectCupSchedule(phase, Press, ButtonFor, Snapshot, Require)
                 : phase is "MobaTeam" or "FpsTeam" ? InspectTeamBuilding(phase, Press, ButtonFor, Snapshot, Require)
                 : phase is "MobaFreeScout" or "FpsFreeScout" or "PlayerMarket" or "FpsMarket" or "MobaClosed" or "FpsClosed" or "PlayerTerms" or "FpsTerms" or "PlayerRenew" or "FpsRenew" ? InspectTransferMarket(phase, Press, ButtonFor, Snapshot, Require)
-                : phase is "FpsPrizeFromBusiness" or "FpsBonusFromMail" or "MobaRenewalMail" or "MobaRenewalPair" ? InspectSponsorPayments(phase, Press, ButtonFor, Snapshot, Require)
+                : phase is "FpsPrizeFromBusiness" or "FpsBonusFromMail" or "MobaRenewalMail" or "MobaRenewalPair" or
+                    "MobaTitlePay" or "FpsTitlePay" ? InspectFinanceSample(phase, Press, ButtonFor, Snapshot, Require)
                 : phase is "MobaArchive" or "FpsArchive" or "MobaBills" or "MobaFinance" or "FpsFinance" ? InspectClubRecords(phase, Press, ButtonFor, Snapshot, Require)
                 : phase == "ClubHistory" ? InspectClubHistory(Press, ButtonFor, Snapshot, Require)
                 : phase == "RoomReserve" ? InspectReserveRoom(Press, ButtonFor, Snapshot, Require)

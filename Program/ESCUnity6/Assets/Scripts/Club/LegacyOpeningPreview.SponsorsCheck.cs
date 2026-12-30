@@ -276,8 +276,41 @@ namespace ESportsClub.Club
             var summary = GameObject.Find("Content_EndorsementResult").transform.Find("msg").GetComponent<Text>().text;
             press("Open Endorsement Ledger");
             foreach (var step in capture("Ledger")) yield return step;
-            require(home.GetComponentsInChildren<Text>().Any(t => t.name.StartsWith("Finance Transaction ", StringComparison.Ordinal)
-                && t.text.StartsWith("> ", StringComparison.Ordinal)), "Locate the actual paid cash entry.");
+            Text Focus() => home.GetComponentsInChildren<Text>().Single(t =>
+                t.name.StartsWith("Finance Transaction ", StringComparison.Ordinal) &&
+                t.text.StartsWith("> ", StringComparison.Ordinal));
+            var selectedEntry = Focus();
+            string selectedTitle = selectedEntry.text;
+            ClickStandalone(selectedEntry.GetComponent<Button>());
+            foreach (var step in capture("LedgerReceipt")) yield return step;
+            void VerifyReceipt(LegacyOpeningEndorsements.Receipt report)
+            {
+                string heading = GameObject.Find("League Receipt Heading").GetComponent<Text>().text;
+                string total = GameObject.Find("League Receipt Total").GetComponent<Text>().text;
+                require(heading.Contains(LegacyTitleGameSettings.FormatDate(report.Day)) &&
+                    heading.Contains(LegacyTitleGameSettings.FormatDate(new DateTime(report.paid))) &&
+                    total.Contains(LegacyTitleGameSettings.FormatMoney(business.Total(report))),
+                    "Open the correct paid installment by due date even for equal bank deposits.");
+                var items = GameObject.Find("Endorsement Receipt Items").transform;
+                require(items.Cast<Transform>().Count(t => t.gameObject.activeSelf) == report.lines.Length,
+                    "Preserve every line of a grouped receipt.");
+                for (int i = 0; i < report.lines.Length; i++)
+                {
+                    var row = items.GetChild(i);
+                    var title = row.Find("title").GetComponent<Text>();
+                    var plan = business.PlanFor(report.lines[i]);
+                    require(!title.supportRichText && title.text.Contains(plan.nickname) &&
+                        title.cachedTextGenerator.characterCountVisible == title.text.Length &&
+                        row.Find("Product Icon").GetComponent<Image>().sprite != null &&
+                        row.Find("value").GetComponent<Text>().text == LegacyTitleGameSettings.FormatMoney(plan.Product.Installment),
+                        "Show the credited player, product and amount as literal text.");
+                }
+            }
+            var selectedReport = reports.Single(r => reports.Length == 1 || r != origin.Report);
+            VerifyReceipt(selectedReport);
+            press("Back To Season Report");
+            foreach (var step in capture("LedgerReturn")) yield return step;
+            require(Focus().text == selectedTitle && league.Balance == before + due, "Restore the same bank row.");
             press("Close Finance");
             foreach (var step in capture("BackToReport")) yield return step;
             require(GameObject.Find("Content_EndorsementResult").transform.Find("msg").GetComponent<Text>().text == summary,
@@ -301,6 +334,36 @@ namespace ESportsClub.Club
                     selected.cachedTextGenerator.characterCountVisible == selected.text.Length,
                     "Keep the paid group highlighted and mark the original plan, including a long, literal nickname.");
             }
+            press("Close Business Endorsements");
+            yield return null;
+            if (button("Close Business") != null)
+            {
+                press("Close Business");
+                yield return null;
+            }
+            ClickStandalone(home.transform.Find("Money").GetComponent<Button>());
+            yield return null;
+            press("Open Season Finance");
+            yield return null;
+            press("Finance Income ProductRevenue");
+            foreach (var step in capture("Category")) yield return step;
+            for (int i = 0; i < reports.Length; i++)
+            {
+                string key = "Finance Transaction " + i + " 2";
+                var entry = button(key).GetComponent<Text>();
+                string amount = GameObject.Find("Finance Transaction " + i + " 3").GetComponent<Text>().text;
+                var receipt = reports.Single(r => amount == LegacyTitleGameSettings.FormatMoney(business.Total(r), true) &&
+                    (reports.Count(item => business.Total(item) == business.Total(r)) == 1 ||
+                    entry.text.Contains(LegacyTitleGameSettings.FormatDate(r.Day))));
+                press(key);
+                foreach (var step in capture("Statement" + i)) yield return step;
+                VerifyReceipt(receipt);
+                press("Back To Season Report");
+                yield return null;
+                require(Focus().name == key && league.Balance == before + due, "Back to the selected category and row.");
+            }
+            press("Close Finance");
+            yield return null;
             var restored = recoverySave.Load().Restore().League;
             require(restored.Balance == before + due && league.Balance == restored.Balance &&
                 restored.Endorsements.Visible(home.CurrentDate).All(r => !r.Pending) &&
