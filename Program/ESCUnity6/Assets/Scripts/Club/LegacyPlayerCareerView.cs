@@ -346,13 +346,15 @@ namespace ESportsClub.Club
             }
         }
 
-        private bool Progress(Func<bool> move)
+        private bool Progress(Func<bool> move) => Progress(move, false);
+
+        private bool Progress(Func<bool> move, bool returnToLocation)
         {
             try
             {
                 if (!move())
                     return false;
-                RenderStory();
+                RenderStory(returnToLocation);
                 return true;
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -365,7 +367,9 @@ namespace ESportsClub.Club
 
         private bool practiceEnglish;
 
-        private void RenderStory()
+        private void RenderStory() => RenderStory(false);
+
+        private void RenderStory(bool returnToLocation)
         {
             coachFromFreeTime = false;
             // A title-language change can reopen a checkpoint in any preparation stage.
@@ -598,8 +602,15 @@ namespace ESportsClub.Club
                 }
 
             // Keep Schedule available behind the scene, after calls, matches and receipts take precedence.
+            // Resolve the destination once. Opening the default site first would overwrite the
+            // selected shop or coach office before a cancelled outing can return there.
             if (career.CanVisitFreeTime)
-                OpenFreeTime();
+            {
+                if (returnToLocation)
+                    FreeTimeView.ReturnToLocation(career);
+                else
+                    OpenFreeTime();
+            }
         }
 
         internal static string CompetitionTitle(string original) => !LegacyTitleGameSettings.English ? original : original switch
@@ -1013,10 +1024,8 @@ namespace ESportsClub.Club
         private void CloseEveningCoach()
         {
             bool returnToBase = coachFromFreeTime && career.CanVisitFreeTime && career.CanVisitEveningCoach;
-            RenderStory();
-            if (returnToBase)
-                freeTime.ReturnToLocation(career);
-            else if (story.gameObject.activeSelf)
+            RenderStory(returnToBase);
+            if (!returnToBase && story.gameObject.activeSelf)
                 freeTime?.Hide();
         }
 
@@ -1108,12 +1117,16 @@ namespace ESportsClub.Club
                         OpenEveningCoach();
                     },
                     kind => Progress(() => career.TryDine((LegacyPlayerCareer.MealKind)kind)),
-                    (site, random) => Progress(() => career.TryStartOuting(site, random)), choice =>
-                    {
-                        if (Progress(() => career.Advance(choice)) && career.CanVisitFreeTime && !career.InNpcDialogue)
-                            freeTime.ReturnToLocation(career);
-                    });
+                    (site, random) => Progress(() => career.TryStartOuting(site, random)),
+                    choice => Progress(() => career.Advance(choice), returnToLocation: true));
                 freeTime.BindStoryRefresh(RenderStory);
+            freeTime.BindCareerMenu(OpenSlot, () =>
+            {
+                freeTime.Hide();
+                Hide();
+                returnToMenu();
+                showTitle?.Invoke();
+            });
                 freeTime.BindEndPeriod(() => Progress(() => career.Advance()));
                 freeTime.BindNpcVisits((scene, npc) => Progress(() => career.TryStartNpc(scene, npc)));
                 return freeTime;

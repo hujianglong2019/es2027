@@ -639,10 +639,9 @@ namespace ESportsClub.Club
             {
                 if (key == KeyCode.H && list.gameObject.activeSelf)
                     ShowHelp();
-                else if (key == KeyCode.RightArrow && list.gameObject.activeSelf)
-                    SelectTab(true);
-                else if (key == KeyCode.LeftArrow && !list.gameObject.activeSelf)
-                    SelectTab(false);
+                else if (key is KeyCode.LeftArrow or KeyCode.RightArrow)
+                    navigation.Find(key == KeyCode.LeftArrow ? "Buttons/BtnL" : "Buttons/BtnR")
+                        .GetComponent<Button>().onClick.Invoke();
             }
             else if (detail.gameObject.activeSelf && key is KeyCode.LeftArrow or KeyCode.RightArrow)
                 Move(key == KeyCode.LeftArrow ? -1 : 1);

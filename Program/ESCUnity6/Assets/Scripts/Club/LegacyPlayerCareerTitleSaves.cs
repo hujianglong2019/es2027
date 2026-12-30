@@ -93,8 +93,7 @@ namespace ESportsClub.Club
 
         internal void ShowDestinations(IReadOnlyList<Entry> slots, LegacyPlayerCareer state, Action<Entry, int> write, Action cancel)
         {
-            activeFile = state.SaveFileName;
-            Show(slots, target => write(target, selected + 1), cancel);
+            Show(slots, target => write(target, selected + 1), cancel, state.SaveFileName);
             funds.text = state.Money.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
             date.text = LegacyTitleGameSettings.FormatDate(state.Date) + "   " +
                 LegacyPlayerCareer.TimeLabel(state.Date, state.Node.id);
@@ -120,8 +119,10 @@ namespace ESportsClub.Club
             callback?.Invoke();
         }
 
-        internal void Show(IReadOnlyList<Entry> slots, Action<Entry> openSlot, Action cancel = null)
+        internal void Show(IReadOnlyList<Entry> slots, Action<Entry> openSlot, Action cancel = null, string currentFile = null)
         {
+            // The running career can be reloaded, but must not be deleted while it is still open.
+            activeFile = currentFile;
             cancelled = cancel;
             refreshCaptions();
             open = openSlot;

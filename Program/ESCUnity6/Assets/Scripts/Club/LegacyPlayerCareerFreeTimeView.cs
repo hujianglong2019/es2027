@@ -190,9 +190,9 @@ namespace ESportsClub.Club
         {
             if (!career.CanVisitFreeTime || career.InOuting || career.InNpcDialogue)
                 return;
-            catalog ??= new LegacyPlayerCareerHeroCatalogView(root, phoneFont, OpenTeam, () => foodView.Show(career),
+            catalog ??= new LegacyPlayerCareerHeroCatalogView(root, phoneFont, OpenTeam, () => ChangePage(4),
                 GoToContact);
-            catalog.BindSettings(OpenSettings);
+            catalog.BindSettings(() => { catalog.Hide(); ChangePage(5); });
             catalog.Show(career, showRelationships);
         }
 
@@ -209,7 +209,7 @@ namespace ESportsClub.Club
         {
             OpenRosterLayer();
             scout.ShowTeam(career, member => foodView.ShowForMember(career, member), fromStatus);
-            ShowNavigation(fromStatus);
+            ShowNavigationPage(fromStatus ? 0 : 1);
         }
 
         private void OpenRosterLayer()
@@ -319,21 +319,23 @@ namespace ESportsClub.Club
 
         internal void UpdateShortcuts()
         {
-            if (settings != null || !root.gameObject.activeInHierarchy)
+            if (settings != null || !root.gameObject.activeInHierarchy || browsingSaves || leavePrompt?.Open == true)
                 return;
             if (navigation != null && navigation.gameObject.activeSelf)
             {
-                tabs.gameObject.SetActive(scout.InTeamMenu);
-                if (scout.InTeamMenu && !foodView.IsOpen)
+                bool tabVisible = activePage == 5 || (activePage == 4 ? foodView.CanSwitchPage : scout.InTeamMenu);
+                tabs.gameObject.SetActive(tabVisible);
+                if (tabVisible && (!foodView.IsOpen || foodView.InNavigation))
                 {
-                    if (Input.GetKeyDown(KeyCode.A) || showStatus && Input.GetKeyDown(KeyCode.LeftArrow))
+                    bool arrows = activePage != 1;
+                    if (Input.GetKeyDown(KeyCode.A) || arrows && Input.GetKeyDown(KeyCode.LeftArrow))
                     {
-                        ChangePage(showStatus ? 5 : 0);
+                        ChangePage(activePage - 1);
                         return;
                     }
-                    if (Input.GetKeyDown(KeyCode.D) || showStatus && Input.GetKeyDown(KeyCode.RightArrow))
+                    if (Input.GetKeyDown(KeyCode.D) || arrows && Input.GetKeyDown(KeyCode.RightArrow))
                     {
-                        ChangePage(showStatus ? 1 : 2);
+                        ChangePage(activePage + 1);
                         return;
                     }
                 }
@@ -361,6 +363,17 @@ namespace ESportsClub.Club
                 settings.GetComponent<LegacyTitleSettingsView>().Cancel();
                 return true;
             }
+            if (leavePrompt?.Open == true)
+            {
+                leavePrompt.Back();
+                return true;
+            }
+            if (browsingSaves && settingsSaves.TryBack()) return true;
+            if (settingPage != null && settingPage.gameObject.activeInHierarchy)
+            {
+                CloseNavigation();
+                return true;
+            }
             if (relationshipResult?.Visible == true)
             {
                 relationshipResult.Continue();
@@ -384,7 +397,8 @@ namespace ESportsClub.Club
             return true;
         }
 
-        private bool CanNavigate => settings == null && up.gameObject.activeInHierarchy && phone?.IsOpen != true &&
+        private bool CanNavigate => settings == null && (navigation == null || !navigation.gameObject.activeSelf) &&
+            up.gameObject.activeInHierarchy && phone?.IsOpen != true &&
             !foodView.IsOpen && !trainingShop.IsOpen && scout?.IsOpen != true && catalog?.IsOpen != true &&
             !career.InOuting && !career.InNpcDialogue && career.CanVisitFreeTime;
 

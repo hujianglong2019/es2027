@@ -15,7 +15,7 @@ namespace ESportsClub.Club
         private float savedAlpha;
         private bool waiting;
 
-        internal static void Show(Transform panel, float brightness)
+        internal static void Show(Transform panel, float brightness, float fadeIn = 0f)
         {
             if (Application.isBatchMode || SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null ||
                 !panel.gameObject.activeInHierarchy)
@@ -24,10 +24,10 @@ namespace ESportsClub.Club
                 backdrop = panel.gameObject.AddComponent<LegacyOpeningModalBackdrop>();
             if (backdrop.waiting || backdrop.frozen != null)
                 return;
-            backdrop.StartCoroutine(backdrop.Capture(brightness));
+            backdrop.StartCoroutine(backdrop.Capture(brightness, fadeIn));
         }
 
-        private IEnumerator Capture(float brightness)
+        private IEnumerator Capture(float brightness, float fadeIn)
         {
             if (blur == null)
                 blur = LegacyOpeningClubBackdrop.CreateMaterial("UI/Club/fps_round_blur");
@@ -69,6 +69,19 @@ namespace ESportsClub.Club
             // CaptureScreenshotIntoRenderTexture writes the top row first on Direct3D.
             sheet.uvRect = SystemInfo.graphicsUVStartsAtTop ? new Rect(0, 1, 1, -1) : new Rect(0, 0, 1, 1);
             sheet.gameObject.SetActive(true);
+
+            if (fadeIn > 0f)
+            {
+                // Keep the original opacity when closing or changing pages before the fade finishes.
+                waiting = true;
+                for (float time = 0; time < fadeIn; time += Time.unscaledDeltaTime)
+                {
+                    float remaining = 1f - time / fadeIn;
+                    group.alpha = savedAlpha * (1f - remaining * remaining);
+                    yield return null;
+                }
+                RestorePanel();
+            }
         }
 
         private void RestorePanel()

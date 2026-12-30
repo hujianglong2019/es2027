@@ -64,8 +64,7 @@ namespace ESportsClub.Club
         internal IEnumerable<CareerSocialNotice> CareerSocialHistory => SocialNotices(current).Reverse();
 
         internal static string SocialTime(CareerSocialNotice notice) =>
-            Original.Starts.AddDays(2 + notice.day).AddSeconds(notice.second)
-                .ToString("MM/dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+            FormatShortDate(Original.Starts.AddDays(2 + notice.day).AddSeconds(notice.second), includeTime: true);
 
         private static int SocialLevelForFans(int fans) =>
             Array.FindLastIndex(FanSalaryThresholds, threshold => Math.Max(0, fans) >= threshold) + 1;

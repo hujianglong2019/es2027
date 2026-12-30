@@ -28,7 +28,20 @@ namespace ESportsClub.Club
         private Trade trade, previousTrade;
         private Food selected, previousFood;
         private int? fixedRecipient;
+        private Action closeNavigation;
+        private Transform defaultParent;
         internal bool IsOpen => root.gameObject.activeInHierarchy;
+        internal bool InNavigation => closeNavigation != null;
+        internal bool CanSwitchPage => !confirming && !picker.gameObject.activeSelf && !acknowledge.gameObject.activeSelf;
+
+        internal void ShowNavigationBag(LegacyPlayerCareer state, Transform panels, Action close)
+        {
+            defaultParent = root.parent;
+            root.SetParent(panels, false);
+            closeNavigation = close;
+            bag.Find("Bg").gameObject.SetActive(false);
+            Open(state, 0, null);
+        }
         private int scene, quantity, recipient, previousQuantity;
         private bool confirming, tools;
         private readonly GameObject transaction, optionsGroup, waitInput;
@@ -129,7 +142,10 @@ namespace ESportsClub.Club
             question = At(subtitles, "Speech");
             question.name = "Career Store Question";
             question.supportRichText = false;
-            question.verticalOverflow = VerticalWrapMode.Overflow;
+            question.verticalOverflow = VerticalWrapMode.Truncate;
+            question.resizeTextMaxSize = question.fontSize;
+            question.resizeTextMinSize = 17;
+            question.resizeTextForBestFit = true;
             var options = dialogue.Find("DialogueOptionsGroup/Options");
             optionsGroup = options.parent.gameObject;
             optionsGroup.SetActive(true);
@@ -205,6 +221,10 @@ namespace ESportsClub.Club
         {
             var row = Object.Instantiate(template, template.parent, false);
             row.name = $"Career Food Recipient {index}";
+            // Keep two lines inside the original name plate, above the position badge.
+            var name = At(row, "Name");
+            name.resizeTextMinSize = 13;
+            name.lineSpacing = .9f;
             var highlight = row.Find("Selected").gameObject;
             highlight.SetActive(false);
             var trigger = row.gameObject.AddComponent<EventTrigger>();
@@ -214,7 +234,7 @@ namespace ESportsClub.Club
             {
                 highlight.SetActive(true);
                 int member = recipientIds[index];
-                forecast.text = MemberName(member) + "\n" + FoodForecast(member);
+                forecast.text = At(row, "Name").text + "\n" + FoodForecast(member);
             });
             BindSelection(EventTriggerType.Deselect, () =>
             {
@@ -267,11 +287,19 @@ namespace ESportsClub.Club
             acknowledge.gameObject.SetActive(false);
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);
-            LegacyOpeningModalBackdrop.Show(root, .88f);
+            if (!InNavigation) LegacyOpeningModalBackdrop.Show(root, .88f, location != 0 ? .5f : 0f);
             ChangePage(scene == 0 ? Trade.Gift : Trade.Buy);
         }
 
-        internal void Hide() => root.gameObject.SetActive(false);
+        internal void Hide()
+        {
+            root.gameObject.SetActive(false);
+            if (!InNavigation) return;
+            closeNavigation = null;
+            bag.Find("Bg").gameObject.SetActive(true);
+            root.SetParent(defaultParent, false);
+            defaultParent = null;
+        }
 
         internal void UpdateStoreShortcuts()
         {
@@ -348,6 +376,8 @@ namespace ESportsClub.Club
                     Refresh();
                 }
             }
+            else if (InNavigation)
+                closeNavigation();
             else
                 Hide();
             return true;
@@ -726,6 +756,7 @@ namespace ESportsClub.Club
                 {
                     ShowTransaction(trade == Trade.Buy);
                     question.text += "\n" + feedback.text;
+                    Caption(approve, Localize("重试", "Retry"));
                 }
             }
         }

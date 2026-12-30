@@ -45,6 +45,7 @@ def main():
         "scene_actions": convert(home, "Item"),
         "next_match": convert(home, "Match"),
         "scene_navigation": convert(source("Navigation/UICareerNavigationBar")),
+        "setting_panel": convert(source("Navigation/UICareerSettingPanel")),
         "scene_bottom": convert(source("UICareerBottomBar")),
         # The item holds both the phone and the shop dialogue. The shop uses the subtitle and choice groups.
         "store_dialogue": convert(source("UICareerDialogueCustom"), "UICareerDialogueCustomItem", ("Appointment",)),

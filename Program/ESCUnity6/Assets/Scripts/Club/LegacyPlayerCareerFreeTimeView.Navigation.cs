@@ -10,7 +10,8 @@ namespace ESportsClub.Club
         private RectTransform navigation;
         private RectTransform tabs;
         private Button[] navButtons;
-        private bool showStatus;
+        private int activePage;
+        private Button previousPage, nextPage;
         private GameObject settings;
         private Action refreshStory;
 
@@ -19,9 +20,7 @@ namespace ESportsClub.Club
         private void CreateNavigation()
         {
             navigation = ScenePart("navigation", "Career Scene Navigation");
-            // The original draws the navigation panel over an empty scene canvas.
-            // Keep the map in place for Back, but prevent its HUD showing through the tinted panel.
-            navigation.gameObject.AddComponent<Image>().color = Color.black;
+            navigation.gameObject.AddComponent<Image>().color = Color.clear;
             tabs = (RectTransform)navigation.Find("Buttons");
             tabs.Find("BtnMap").gameObject.SetActive(false);
             tabs.GetComponent<HorizontalLayoutGroup>().enabled = true;
@@ -39,62 +38,68 @@ namespace ESportsClub.Club
                 Tab("BtnHeroPool", "Open Career Hero Catalog", () => ChangePage(2)),
                 Tab("BtnRelation", "Open Career Relationships", () => ChangePage(3)),
                 Tab("BtnBag", "Open Career Food Bag", () => ChangePage(4)),
-                Tab("BtnSetting", "Open Career Settings", OpenSettings)
+                Tab("BtnSetting", "Open Career Settings", () => ChangePage(5))
             };
-            Tab("BtnL", "Previous Career Page", () => ChangePage(showStatus ? 5 : 0));
-            Tab("BtnR", "Next Career Page", () => ChangePage(showStatus ? 1 : 2));
+            previousPage = Tab("BtnL", "Previous Career Page", () => ChangePage(activePage - 1));
+            nextPage = Tab("BtnR", "Next Career Page", () => ChangePage(activePage + 1));
             FitLabels(tabs);
         }
 
-        private void ShowNavigation(bool status)
+        private void ShowNavigationPage(int page)
         {
             if (navigation == null)
                 CreateNavigation();
-            showStatus = status;
+            activePage = page;
             navigation.gameObject.SetActive(true);
             navigation.SetAsLastSibling();
             tabs.gameObject.SetActive(true);
-            scoutLayer.SetParent(navigation.Find("Panels"), false);
-            navButtons[4].interactable = career.CanOpenFoodBag;
+            tabs.SetAsLastSibling();
+            if (page < 2)
+                scoutLayer.SetParent(navigation.Find("Panels"), false);
+            previousPage.interactable = page > 0 && (page != 5 || career.CanOpenFoodBag);
+            nextPage.interactable = page < 5;
             string[] labels = English
                 ? new[] { "Status", "Team", "Heroes", "Relationships", "Bag", "Settings" }
                 : new[] { "状态", "队伍", "英雄", "关系", "背包", "设置" };
-            int selectedTab = status ? 0 : 1;
             for (int i = 0; i < navButtons.Length; i++)
             {
                 var button = navButtons[i];
-                if (i < 2)
-                    button.interactable = i != selectedTab;
+                button.interactable = i != page && (i != 4 || career.CanOpenFoodBag);
                 var label = button.GetComponentInChildren<Text>(true);
                 label.text = labels[i];
-                label.color = i == selectedTab ? Color.white : new Color(.7f, .7f, .75f);
-                button.transform.Find("Image").GetComponent<Image>().color = i == selectedTab
+                label.color = i == page ? Color.white : new Color(.7f, .7f, .75f);
+                button.transform.Find("Image").GetComponent<Image>().color = i == page
                     ? new Color(.8f, .66f, .45f) : new Color(.62f, .62f, .66f);
             }
             LayoutRebuilder.ForceRebuildLayoutImmediate(tabs);
-            tabs.Find("Select").localPosition = navButtons[selectedTab].transform.localPosition;
+            tabs.Find("Select").localPosition = navButtons[page].transform.localPosition;
+            LegacyOpeningModalBackdrop.Show(navigation, .86f);
         }
 
         private void ChangePage(int page)
         {
-            if (page == 5)
-            {
-                OpenSettings();
-                return;
-            }
-            if (page == 4 && !career.CanOpenFoodBag)
+            if (page < 0 || page >= navButtons.Length || (page == 4 && !career.CanOpenFoodBag) ||
+                settings != null || browsingSaves || leavePrompt?.Open == true ||
+                (foodView.InNavigation && !foodView.CanSwitchPage))
                 return;
             CloseNavigation();
             if (page <= 1)
                 OpenTeam(page == 0);
             else if (page <= 3)
                 OpenCatalog(page == 3);
+            else if (page == 4)
+            {
+                ShowNavigationPage(4);
+                foodView.ShowNavigationBag(career, navigation.Find("Panels"), CloseNavigation);
+            }
             else
-                foodView.Show(career);
+                ShowCareerSettings();
         }
 
         private void CloseNavigation()
         {
+            HideCareerSettings();
+            if (foodView.InNavigation) foodView.Hide();
             scout?.Hide();
             if (scoutLayer != null)
             {
@@ -106,15 +111,13 @@ namespace ESportsClub.Club
                 navigation.gameObject.SetActive(false);
         }
 
-        private void OpenSettings()
+        private void OpenSystemSettings()
         {
             if (settings != null)
                 return;
             bool priorLanguage = English;
             var priorDates = DateOrder;
             var priorCurrency = Currency;
-            bool contacts = catalog?.ShowingRelationships == true;
-            bool heroes = catalog?.IsOpen == true;
             settings = LegacyTitleSettingsView.Show(root, phoneFont, () =>
             {
                 settings = null;
@@ -128,10 +131,7 @@ namespace ESportsClub.Club
                 ShowAt(career, place);
                 if (map)
                     OpenGroup(district);
-                if (heroes)
-                    OpenCatalog(contacts);
-                else
-                    OpenTeam(showStatus);
+                ShowCareerSettings();
             });
         }
     }

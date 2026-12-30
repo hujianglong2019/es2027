@@ -11,12 +11,28 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningPreview
     {
-        private static IEnumerable InspectShops(LegacyPlayerCareer career, string phase, string path,
+        private IEnumerable InspectShops(LegacyPlayerCareer career, string phase, string path,
             Action<string> press, Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
         {
             const string next = "Advance Free Time Dialogue", enter = "Enter Free Time Activity",
                 first = "Career Outing Choice 0", second = "Career Outing Choice 1";
             bool books = phase is "BookVisit" or "SocialFeed";
+            ScrollRect timeline = null;
+            void ScrollToOldest()
+            {
+                var viewport = timeline.viewport;
+                var events = EventSystem.current;
+                var pointer = new PointerEventData(events)
+                {
+                    position = RectTransformUtility.WorldToScreenPoint(timeline.GetComponentInParent<Canvas>().worldCamera,
+                        viewport.TransformPoint(viewport.rect.center)),
+                    scrollDelta = new Vector2(0, -120)
+                };
+                var hits = new System.Collections.Generic.List<RaycastResult>();
+                events.RaycastAll(pointer, hits);
+                require(hits.Count > 0 && ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, pointer,
+                    ExecuteEvents.scrollHandler) == timeline.gameObject, "The phone must receive wheel input through the visible row.");
+            }
             string before = File.ReadAllText(path);
             int funds = career.Money, knowledge = career.OutingTrait(1);
             LegacyPlayerCareer Reopen()
@@ -30,6 +46,21 @@ namespace ESportsClub.Club
             yield return null;
             press("Back to Free Time Map");
             yield return null;
+            if (phase == "SocialFeed")
+            {
+                press("Career Map Site 5");
+                yield return null;
+                press("Open Free Time Social");
+                yield return new WaitForSecondsRealtime(1.1f);
+                foreach (var step in capture("Dorm")) yield return step;
+                press("Close Player Career Social");
+                yield return null;
+                require(button("Use Original Player Career Computer") != null && button("Use Original Player Career Bed") != null,
+                    "Closing the feed must restore the dorm actions.");
+                foreach (var step in capture("DormReturn")) yield return step;
+                press("Back to Free Time Map");
+                yield return null;
+            }
             press("Back to Free Time Map");
             yield return null;
             press("Career Map Site " + (books ? 8 : 9));
@@ -50,6 +81,46 @@ namespace ESportsClub.Club
                     Mathf.Abs(((RectTransform)close.transform).anchoredPosition.x) < .1f,
                     "The social phone or return control stopped moving before the original destination.");
                 foreach (var step in capture("Window")) yield return step;
+                var scroll = timeline = phone.Find("Scroll View").GetComponent<ScrollRect>();
+                var notices = career.CareerSocialHistory.ToArray();
+                require(notices.Length == 10 && phone.Find("Info/IconBg/Icon").GetComponent<Image>().sprite ==
+                    Resources.Load<Sprite>("PlayerCareer/Practice/player_0") &&
+                    phone.Find("Info/Title").GetComponent<Text>().text == career.CareerSocialTitle,
+                    "Use the protagonist portrait and the current social title.");
+                for (int i = 0; i < notices.Length; i++)
+                {
+                    var row = scroll.content.GetChild(i);
+                    var post = notices[i];
+                    var date = LegacyPlayerCareer.Original.Starts.AddDays(2 + post.day).AddSeconds(post.second);
+                    require(row.Find("Time").GetComponent<Text>().text == LegacyTitleGameSettings.FormatShortDate(date, true),
+                        "Social times follow the player's date order.");
+                    var body = row.Find(post.level == 0 ? "Notice/Text" : "LevelChange/Title").GetComponent<Text>();
+                    string expected = post.level == 0 ? LegacyPlayerCareer.SocialPost(post.post) :
+                        LegacyPlayerCareer.SocialTitle(post.level);
+                    require(body.gameObject.activeInHierarchy && body.text == expected &&
+                        body.cachedTextGenerator.characterCountVisible >= expected.Replace("\n", "").Length,
+                        $"Keep the complete social post or level title in row {i}.");
+                    if (post.level == 0)
+                    {
+                        var label = (RectTransform)row.Find("Notice/Fans");
+                        float bottom = body.rectTransform.TransformPoint(body.rectTransform.rect.min).y;
+                        require(bottom >= label.TransformPoint(label.rect.max).y - 1, "Post must clear its fan count.");
+                    }
+                }
+                ScrollToOldest();
+                foreach (var step in capture("Oldest")) yield return step;
+                var last = (RectTransform)scroll.content.GetChild(notices.Length - 1);
+                var edge = scroll.viewport.InverseTransformPoint(last.TransformPoint(last.rect.min));
+                require(edge.y >= scroll.viewport.rect.yMin - 1 && scroll.verticalNormalizedPosition < .02f,
+                    "Scroll to the end of the phone's ten-entry history.");
+                playerCareer.ExitPracticeMatch();
+                yield return null;
+                require(button("Career Map Site 14") != null && button("Close Player Career Social") == null,
+                    "The Escape handler must reveal the original shopping district.");
+                press("Open Free Time Social");
+                yield return new WaitForSecondsRealtime(1.1f);
+                foreach (var step in capture("Reopened")) yield return step;
+                require(scroll.verticalNormalizedPosition > .98f, "Reopen at the newest social notice.");
                 press("Close Player Career Social");
                 yield return null;
                 require(button("Career Map Site 14") != null && before == File.ReadAllText(path),
@@ -86,6 +157,12 @@ namespace ESportsClub.Club
                 else if (visit == 0)
                 {
                     press("Open Career Restaurant Shop");
+                    var shop = button("Close Career Goods").transform.parent.GetComponent<CanvasGroup>();
+                    require(shop != null && shop.alpha < 1f, "Begin the store transition on entry.");
+                    yield return new WaitForSecondsRealtime(.25f);
+                    foreach (var step in capture("FadingIn")) yield return step;
+                    yield return new WaitForSecondsRealtime(.4f);
+                    require(shop.alpha == 1f, "Finish the store transition.");
                     foreach (var step in capture("Shop")) yield return step;
                     if (phase == "FoodUse")
                     {
@@ -102,8 +179,10 @@ namespace ESportsClub.Club
                 yield return null;
                 if (visit == 0)
                 {
-                    require(button(enter) != null && career.Money == funds && career.IsNoonFreeTime &&
+                    require(career.Money == funds && career.IsNoonFreeTime &&
                         (books || before == File.ReadAllText(path)), "Cancel without spending money or time.");
+                    require(button(enter) != null, "Return to the same shop after cancelling the offer.");
+                    foreach (var step in capture("Cancelled")) yield return step;
                     if (!books)
                     {
                         press("Back to Free Time Map");
@@ -143,6 +222,12 @@ namespace ESportsClub.Club
                     require(pending == File.ReadAllText(path), "Tapping before the phone arrives consumed the dialogue.");
                     yield return new WaitForSecondsRealtime(1.1f);
                     foreach (var step in capture("Post")) yield return step;
+                    require(timeline.gameObject.activeInHierarchy && timeline.verticalNormalizedPosition > .98f &&
+                        button("Close Player Career Social") == null, "A story post starts at the top with no standalone back button.");
+                    ScrollToOldest();
+                    foreach (var step in capture("PostHistory")) yield return step;
+                    require(timeline.verticalNormalizedPosition < .02f && pending == File.ReadAllText(path),
+                        "Reading history must not advance the story or repeat the reward.");
                     for (int step = 0; step < 12 && career.InOuting; step++)
                     {
                         press(button(first) != null ? first : next);
@@ -494,10 +579,32 @@ namespace ESportsClub.Club
             }
             else
             {
-                string source = Path.Combine(Application.dataPath, "..", "Samples", phase + ".json");
+                string source = Path.Combine(Application.dataPath, "..", "Samples", (phase == "CareerSettings" ? "FreeNoon" : phase) + ".json");
                 save = Path.Combine(Application.persistentDataPath, "legacy-player-career." + Guid.NewGuid().ToString("N") + ".json");
                 File.Copy(source, save);
                 File.SetLastWriteTimeUtc(save, DateTime.UtcNow);
+            }
+            if (phase == "FoodPressure")
+            {
+                var input = JsonUtility.FromJson<LegacyPlayerCareer.Checkpoint>(File.ReadAllText(save));
+                input.nickname = LegacyTitleGameSettings.Localize("峡谷北风战队第十三号训练队长", "NorthWindTrainingCaptain");
+                File.WriteAllText(save, JsonUtility.ToJson(input));
+            }
+            if (phase == "SocialFeed")
+            {
+                // Populate an isolated copy of the noon sample. The game still reads and validates the whole slot.
+                var input = JsonUtility.FromJson<LegacyPlayerCareer.Checkpoint>(File.ReadAllText(save));
+                const string book = "参加了书店的“随机书单”分享活动，各位感觉书单上的书怎么样呢？推荐一下~";
+                const string meal = "工作餐见图！今天又在烧烤摊帮忙了挺长时间，忙到连饭都忘记吃了。";
+                input.calendar.socialNotices = Enumerable.Range(0, LegacyPlayerCareer.CareerSocialHistoryLimit)
+                    .Select(i => new LegacyPlayerCareer.CareerSocialNotice
+                    {
+                        day = input.calendar.dayOffset, second = 8 * 3600 + i * 90,
+                        level = i == 8 ? 7 : i == 1 ? 5 : 0,
+                        post = i == 8 || i == 1 ? null : i % 2 == 1 ? book : meal,
+                        change = i == 8 ? 1 : i == 1 ? -1 : i % 2 == 0 ? -3 : 11
+                    }).ToArray();
+                File.WriteAllText(save, JsonUtility.ToJson(input));
             }
             string original = File.ReadAllText(save);
             while (button("Enter Career Game") == null) yield return null;
@@ -511,6 +618,73 @@ namespace ESportsClub.Club
             yield return null;
 
             var career = playerCareer.StandaloneCareer;
+            if (phase == "CareerSettings")
+            {
+                press("Open Career Menu");
+                yield return null;
+                require(!button("Previous Career Page").interactable, "Status is the first tab, without wrapping.");
+                press("Open Career Settings");
+                foreach (var step in Capture("Menu")) yield return step;
+                require(!button("Next Career Page").interactable && button("Load From Career Settings").IsInteractable(),
+                    "Keep the three career actions on the last tab.");
+                press("Previous Career Page");
+                foreach (var step in Capture("Bag")) yield return step;
+                require(button("Career Bag Food Tab") != null && !button("Open Career Food Bag").interactable,
+                    "Show the bag inside the six-tab navigation.");
+                press("Next Career Page");
+                yield return null;
+                press("Return To Title From Career");
+                foreach (var step in Capture("ReturnPrompt")) yield return step;
+                press("Cancel Player Career Save Confirmation");
+                yield return null;
+                press("Quit From Career Settings");
+                foreach (var step in Capture("QuitPrompt")) yield return step;
+                require(button("Confirm Quit From Career").IsInteractable() &&
+                    UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject ==
+                    button("Cancel Player Career Save Confirmation").gameObject, "Default to cancel on quit.");
+                press("Cancel Player Career Save Confirmation");
+                yield return null;
+                require(button("Close Career Settings").GetComponentInChildren<Text>(true).text ==
+                    LegacyTitleGameSettings.Localize("返回", "Back"), "Display the localized label next to Esc.");
+                press("Load From Career Settings");
+                foreach (var step in Capture("Slots")) yield return step;
+                require(button("Delete Player Career Save") == null &&
+                    button("Confirm Player Career Title Load").IsInteractable(), "Protect the current career but allow reload.");
+                press("Confirm Player Career Title Load");
+                foreach (var step in Capture("LoadPrompt")) yield return step;
+                press("Cancel Player Career Save Confirmation");
+                yield return null;
+                press("Cancel Player Career Title Load");
+                yield return null;
+                press("Open Career System Settings");
+                for (int i = 0; i < 15; i++) yield return null;
+                foreach (var step in Capture("System")) yield return step;
+                press("Button_Cancel");
+                yield return null;
+                press("Load From Career Settings");
+                yield return null;
+                press("Confirm Player Career Title Load");
+                yield return null;
+                press("Load Selected Player Career");
+                yield return null;
+                while (loadingProfile) yield return null;
+                foreach (var step in Capture("Loaded")) yield return step;
+                require(playerCareer.StandaloneCareer != career && playerCareer.StandaloneCareer.Date == career.Date &&
+                    playerCareer.StandaloneCareer.SaveFileName == career.SaveFileName && File.ReadAllText(save) == original,
+                    "Load the selected career without touching its contents.");
+                press("Open Career Menu");
+                yield return null;
+                press("Open Career Settings");
+                yield return null;
+                press("Return To Title From Career");
+                yield return null;
+                press("Confirm Return From Career");
+                foreach (var step in Capture("Title")) yield return step;
+                require(button("Enter Career Game") != null && File.ReadAllText(save) == original,
+                    "Return to the title with the original save intact.");
+                yield break;
+            }
+
             if (phase is "MentorTrain" or "PlanTrain")
             {
                 int plan = phase == "PlanTrain" ? 20106 : 20105;
@@ -901,8 +1075,10 @@ namespace ESportsClub.Club
             press("Open Career Home Team");
             foreach (var step in Capture("Team")) yield return step;
             press("Open Career Settings");
-            for (int i = 0; i < 15; i++) yield return null;
             foreach (var step in Capture("Settings")) yield return step;
+            press("Open Career System Settings");
+            for (int i = 0; i < 15; i++) yield return null;
+            foreach (var step in Capture("SystemSettings")) yield return step;
             press("Button_Cancel");
             yield return null;
             press("Open Career Hero Catalog");

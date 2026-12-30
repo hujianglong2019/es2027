@@ -56,7 +56,7 @@ namespace ESportsClub.Club
 
         internal void RequestDeletion()
         {
-            if (!Open && remove.isActiveAndEnabled && remove.IsInteractable())
+            if (!Open && remove != null && remove.isActiveAndEnabled && remove.IsInteractable())
                 remove.onClick.Invoke();
         }
 

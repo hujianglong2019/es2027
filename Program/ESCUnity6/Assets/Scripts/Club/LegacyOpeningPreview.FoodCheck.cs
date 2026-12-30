@@ -37,6 +37,11 @@ namespace ESportsClub.Club
             yield return null;
             press("Use Career Food");
             foreach (var step in capture("Pick")) yield return step;
+            var self = button("Career Food Recipient " + career.TeamMembers().ToList().IndexOf(0));
+            var name = self.transform.Find("Name").GetComponent<Text>();
+            require(name.text.StartsWith(career.PlayerNickname, StringComparison.Ordinal) &&
+                name.cachedTextGenerator.characterCountVisible >= name.text.Length &&
+                name.cachedTextGenerator.lineCount <= 2, "Fit the full long name and self marker above the role.");
             int index = career.TeamMembers().ToList().IndexOf(target);
             press("Career Food Recipient " + index);
             foreach (var step in capture("Preview")) yield return step;
@@ -85,6 +90,22 @@ namespace ESportsClub.Club
                     loaded.IsNoonFreeTime && loaded.Date == career.Date,
                     $"Unexpected shop receipt: {loaded.Money}, {loaded.FoodCount(food)}, {loaded.FoodStock(food)}.");
             }
+            // Reproduce a second writer on this standalone sample only, then retry the same order.
+            IEnumerable RejectWrite(string stage)
+            {
+                string data = File.ReadAllText(path);
+                int money = career.Money, stock = career.FoodStock(food), count = career.FoodCount(food);
+                using (File.Open(path + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
+                    press(pay);
+                foreach (var step in capture(stage + "Retry")) yield return step;
+                var error = Copy("Career Store Question");
+                require(error.text.Contains(LegacyTitleGameSettings.Localize("保存失败", "Save failed")) &&
+                    error.cachedTextGenerator.characterCountVisible >= error.text.Replace("\n", "").Length &&
+                    button(pay).GetComponentInChildren<Text>().text == LegacyTitleGameSettings.Localize("重试", "Retry") &&
+                    File.ReadAllText(path) == data && career.Money == money &&
+                    career.FoodCount(food) == count && career.FoodStock(food) == stock,
+                    "A rejected " + stage + " must preserve the order, wallet, stock and saved inventory.");
+            }
             string before = File.ReadAllText(path);
             Wallet();
             require(Copy("Career Goods Title").text == LegacyTitleGameSettings.Localize("菜多多快餐店", "Plenty Diner"),
@@ -101,6 +122,7 @@ namespace ESportsClub.Club
                 "Cancelling must preserve the order and save.");
             press(pay);
             yield return null;
+            foreach (var step in RejectWrite("Buy")) yield return step;
             press(pay);
             foreach (var step in capture("SoldOut")) yield return step;
             Wallet();
@@ -109,6 +131,7 @@ namespace ESportsClub.Club
             yield return null;
             press(pay);
             foreach (var step in capture("Sell")) yield return step;
+            foreach (var step in RejectWrite("Sell")) yield return step;
             press(pay);
             yield return null;
             Receipt(start - 250, 2, 0);
@@ -135,6 +158,9 @@ namespace ESportsClub.Club
             yield return null;
             press(row);
             yield return null;
+            var previousStats = career.FoodRecipientStats(member);
+            foreach (var step in RejectWrite("Gift")) yield return step;
+            require(career.FoodRecipientStats(member) == previousStats, "A failed gift cannot change the recipient.");
             press(pay);
             foreach (var step in capture("Receipt")) yield return step;
             Receipt(start - 250, 1, 0);

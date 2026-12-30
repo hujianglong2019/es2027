@@ -93,6 +93,7 @@ namespace ESportsClub.Club
             At(info, "NextLevelText").text = Localize("下一级", "Next level");
             At(info, "NextLevel").text = career.CareerSocialNextLevel == 0 ? "—" : career.CareerSocialNextLevel.ToString();
             int bonus = (career.CareerSocialLevel - 1) * 100;
+            pay.gameObject.SetActive(bonus > 0);
             pay.text = Localize($"工资加成\n+{bonus}G", $"Salary bonus\n+{bonus}G");
 
             var posts = career.CareerSocialHistory.ToArray();
