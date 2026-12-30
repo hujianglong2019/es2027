@@ -28,3 +28,17 @@
 
 - ab013316fb4b7670 的 PCalendar、PResearch 通过。3f80e7332f1f5bb5 的 Import 逐题重开，验证全部四档、重复答题拦截、队友经验不变和晚间接续。只对发生升级的样本检查加点。
 - 22a39048fc95e991 在 Review-29-1112 下跑 QuizStart、QuizResume、MentorVisit。简英 720p 和 1080p 各一组，第一题后关进程，再次启动自动显示第二题，三题答对后结算并回到日程。共 12 进程 148 次点击 72 张图。示例为 QuizResumeQuestion2-zh-1280x720 和 QuizResumeAnswer3-en-1280x720。见[校验表](unity6-career-quiz.sha256)。逐题数据已比对，实屏覆盖随机抽取的题目。
+
+## 12 月 30 日　赛场和深夜酒吧实屏（UI59）
+
+入口为第一章午间进城市赛场与深夜去酒吧。普通预览 22:54 对应的源码 `0a8d1ce`，隔离输入 `18c04f0714dd1bf5`。原版独立副本 17 组 209 张图。Review-30-2256 对每种语言与分辨率各跑 12 段，48 段全部通过，940 次指针点击，412 张不同的实屏。两边的截图、日志、原版取样脚本和构建依据见[691 项清单](unity6-city-ballot-bar.sha256)，路径相对 `Program/ESCUnity6/Builds/Session-20261226/`。在隔离 Player 中控制日期、余额、粉丝和抽签样本，走真实界面。没有把抽签样本当作概率统计。
+
+| 操作 | 原版 Test 目录及画面 | Review-30-2256/Standalone/Screens 画面 | 核对结果 |
+| --- | --- | --- | --- |
+| 赛场报名、拒绝、再次到访、导入当天午间 | VoteApril30C/Choice0、Line0、Back | AprilVoteOffer、AprilVoteSlip、CityVoteOffer、BallotNoonOffer、BallotClosedInfo、BallotRegisteredInfo | 原舞台、上下选项、底部对话位置一致。报名会消耗午间。已登记及关闭时无重复报名按钮。 |
+| 赛场查榜、再次查榜 | VoteAprilResult30C/Result0、Back | AprilWinResult、AprilLossResult、AprilWinRepeat、BallotEligibleResult、BallotLossResult | 四月抽中加 3000G，粉丝不足直接落选。五月达到门槛仍可落选。重查沿用首次结果和已写入的金额。 |
+| 酒保报价、付款、结算、返回 | BarMay30C/Choice0、Amount0、Result2、Back | BarVisitOffer、BarBrokeConfirm、BarExactChange、BarVisitTrait、BarVisitRelief、BarVisitReturn | 柜台、人物、上下选项和底部对话对应。249G 拒付并保留时段，250G 刚好付清。实际品格 +3、压力不低于零。 |
+
+原版目录在 `NativeUI/Test/`，上表前缀选 `Chinese`、`English`，1080p 再在目录名末加 `1080`。新版文件名附 `-zh` 或 `-en` 和 `-1280x720.png` 或 `-1920x1080.png`。已逐组对照主选项、查榜结果、余额不足与减压反馈，未见挡字或截断。英文原版场景仍有中文，保留画面组织，修订对话和实际数值含义。额外五组原版 720p 中文保留高粉四五月结果、已报名、闭榜和低余额样本。原版报名和查榜用独立日期样本，六月底不在第一章自然时段内。
+
+上述版本零压力时显示“压力减少0。”，虽与数值相符，容易被理解为效果未生效。后续 `ca34701` 单独调整这条提示，不改变收费及属性规则，结果另记。

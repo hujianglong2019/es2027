@@ -1953,6 +1953,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 
 ### L045　票选与酒保
 
+12 月 30 日补验。发行版英文在四月仍写“要报名参加吗？”、“Lost -1 4月参加登记”，酒保只显示 “THE PRESSURE IS”。新版显示 “Register now? This takes your lunch break.”、实际当月结果和 “Stress reduced by 25.” 等带实际值的反馈。见[四组实屏](unity6-city-activities.md)。零压力时再将“压力减少0。”、 “Stress reduced by 0.” 改为“目前没有压力。”和 “You're already stress-free.”，浮层改报当前压力 0。
 酒保报价和扣款均为 250G，原版却只检查余额 100G。现按 250G 判断，结算显示实际压力减免和品格增长。五月 28 日起可查当月结果，英文明确报名要花掉当次午间。原版六月领取的报名物品指向了四月，按月份登记并兼容旧物品编号，不把旧四月凭证当成六月凭证。第一章六月 24 日已收尾，六月月底无自然查榜路径。
 
 ### L046　赵峰的 100 道判断题
