@@ -2409,3 +2409,9 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 - 第八步简英均直接引用屏幕上的“专注自身／指挥全队”和 “Self only / Full team”。分别说明控制自己的选手和己方全体。简中分两行，避免标签与释义混在一起。
 - 第九步将旧文案的“下一步”改为当前按钮“开始比赛 / Start Game”。四个聚焦步骤区分按高亮按钮继续和点击提示框关闭，两种操作结果不同。首轮只读建议标明教练代选，后续手动禁用仍提示立即锁定。
 - [原版与迁移版实屏核对](unity6-career-guide.md)覆盖简英两档，额外比对英文控制设置和简中字号。
+
+## L146　商谈与研发邮件的英雄理解（12 月 31 日）
+
+- 原英文商谈卡留有中文“英雄理解”，正文和部分属性以省略号截断。标题统一为 Hero Knowledge，数量标签用 Knowledge，完整列出 Power spike、Gear needs 和 Early Game 等值。说明分成两句 “Play this hero to gain knowledge. Spend it to research this hero's skills.”
+- 技巧提示中的 Base effect 指本次研发星级对应的基础效果。发信时没有选定出场阵容，不展示实战士气惩罚。通用技巧另说明选择匹配英雄以后熟练度和士气会影响效果。
+- [两种语言、两档分辨率和原版对照](unity6-hero-understanding.md)。简中说明固定 20 号，英文 18 号，检查全文和悬浮窗实际大小。
