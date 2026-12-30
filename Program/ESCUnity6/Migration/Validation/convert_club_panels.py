@@ -299,6 +299,14 @@ def main():
                         # The original competition chooser is visible only in debug mode.
                         "UICompetitionDetail": ("CompetitionSelect",),
                         "UIMobaGameEndResult": ("Record",)}.get(name, ()))
+        if name == "UICompetitionDetail":
+            # The schedule rebinds the template logo for every known club. Preserve the
+            # original UI/common question sprite here for undecided playoff places.
+            source_logo = r"(^--- !u!114 &11428996\n(?:(?!^--- ).)*?m_Sprite: )\{fileID: [^}]+\}"
+            data, count = re.subn(source_logo, r"\g<1>{fileID: 21300108, guid: 5d99c83fc9d14064d88177273bbeb0cd, type: 3}",
+                                  data, flags=re.M | re.S)
+            if count != 1:
+                raise ValueError("Missing league schedule Team/clubicon/logo image")
         if target.startswith("facility_") and name != "UIFacility":
             # UIFacilityInfoBase replaces HomeImage on every refresh. Its preview GUID
             # points at a generated file outside the original source checkout.

@@ -16,12 +16,26 @@ namespace ESportsClub.Club
             while (button("Enter Career Game") == null) yield return null;
             yield return null;
             careerMenu.Hide();
+            foreach (int level in new[] { 2, 3, 4 })
+            {
+                yield return InspectLeagueLevel(phase, level, press, button, snapshot, require);
+                if (level == 4)
+                    break;
+                Destroy(home.gameObject);
+                yield return null;
+            }
+        }
+
+        private IEnumerator InspectLeagueLevel(string phase, int level, Action<string> press, Func<string, Button> button,
+            Func<string, string> snapshot, Action<bool, string> require)
+        {
             bool fps = phase == "FpsTable";
+            phase += level == 3 ? "Middle" : level == 4 ? "Top" : "";
             var config = LegacyOpeningConfig.Load("CHN", fps ? LegacyOpeningConfig.Game.FPS : LegacyOpeningConfig.Game.MOBA,
                 2, LegacyOpeningConfig.Finance.Normal);
             var club = new LegacyOpeningLeague.ClubIdentity("Season Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
             var source = new LegacyOpeningLeague(config, club, 17729, 1729);
-            source.SelectLeague(config.LeagueId);
+            source.SelectLeague(config.LeagueOptions.Single(option => option.Level == level).Id);
             source.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
             source.ConfirmTeam();
             var day = source.RegularFixtures.Min(match => match.Date).Date;
@@ -75,6 +89,55 @@ namespace ESportsClub.Club
             yield return new WaitForSecondsRealtime(.25f);
             require(rounds.value == 0, "Select the opening round.");
             foreach (var step in Capture("RoundOne")) yield return step;
+            var stages = page.Find("Schedule/Dropdown_phase").GetComponent<Dropdown>();
+            var title = page.parent.Find("Schedule Title").GetComponent<Text>();
+            require(title.text == config.LeagueOptions.Single(option => option.Level == level).Abbreviation,
+                "Use the current league abbreviation over the original schedule.");
+            int count = level == 3 ? 3 : 2;
+            require(stages.interactable && stages.options.Count == count, "Only the middle league has both playoff phases.");
+            for (int i = 1; i <= count; i++)
+            {
+                int choice = i % count;
+                ClickStandalone(stages);
+                yield return new WaitForSecondsRealtime(.25f);
+                if (i == 1)
+                    foreach (var step in Capture("Stages")) yield return step;
+                var options = stages.GetComponentsInChildren<Toggle>().Where(t => t.name.StartsWith("Item ")).ToArray();
+                require(options.Length == count, "Open the original schedule stage picker.");
+                ClickStandalone(options[choice]);
+                yield return new WaitForSecondsRealtime(.25f);
+                bool regular = choice == 0;
+                bool relegation = level == 4 || choice == 2;
+                foreach (var step in Capture(regular ? "RegularAgain" : relegation ? "Relegation" : "Promotion"))
+                    yield return step;
+                var games = page.Find("Schedule/Scroll View").GetComponent<ScrollRect>().content;
+                var item = games.Find("League Fixture 1");
+                require(stages.value == choice && rounds.options.Count == (regular ? 22 : 1) &&
+                    rounds.interactable == regular && games.Cast<Transform>().Count(x => x.gameObject.activeSelf) == (regular ? 6 : 1),
+                    "Switch between six regular fixtures and one playoff without stale rows.");
+                foreach (string side in new[] { "Team", "Team2" })
+                {
+                    var slot = item.Find(side);
+                    var badge = slot.Find(side == "Team" ? "clubicon" : "clubicon (1)");
+                    var logo = badge.Find("logo").GetComponent<Image>();
+                    bool pending = logo.gameObject.activeInHierarchy && logo.sprite != null && logo.sprite.name == "question";
+                    var name = slot.Find("teamname").GetComponent<Text>();
+                    var division = slot.Find("cpName").GetComponent<Text>();
+                    require(badge.gameObject.activeInHierarchy && (name.text.Length > 0) == regular &&
+                        pending != regular && (regular || badge.GetComponent<Image>().color == Color.black) &&
+                        division.gameObject.activeInHierarchy != regular, "Restore the team badge and caption after leaving a playoff.");
+                    if (!regular)
+                    {
+                        int upper = relegation ? level : level + 1;
+                        var rule = config.LeagueOptions.Single(l => l.Level == (side == "Team" ? upper : upper - 1));
+                        require(division.text == rule.DisplayName && division.cachedTextGenerator.characterCountVisible >= division.text.Length &&
+                            slot.Find("rank").GetComponent<Text>().text.Length > 0, "Show both league names and pending ranks.");
+                    }
+                }
+                if (!regular)
+                    require(item.Find("VS/score").GetComponent<Text>().text == "–" &&
+                        item.Find("Time/date").GetComponent<Text>().text.Length > 0, "A future playoff cannot have a result.");
+            }
             press("Competition Stat");
             foreach (var step in Capture("Rating")) yield return step;
             for (int i = 1; i < 4; i++)

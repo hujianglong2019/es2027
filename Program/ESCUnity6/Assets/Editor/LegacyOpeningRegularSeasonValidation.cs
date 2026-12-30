@@ -418,6 +418,33 @@ namespace ESportsClub.Editor
             Require(allClubs.Count == 36, "The same 36 real domestic clubs must fill all three summer divisions.");
         }
 
+        private static void CheckOpeningPlayoffRow(LegacyOpeningLeague source, DateTime asOf,
+            LegacyOpeningLeague.PlayerFixture player, bool resolved)
+        {
+            var table = source.GetStandings(asOf);
+            var ties = (Array)typeof(LegacyOpeningLeague).GetMethod("GetTablePlayoffs", Internal).Invoke(source,
+                new object[] { table, 231, source.RegularFixtures.Last().Date.Date, player });
+            var row = ties.GetValue(0);
+            object Read(string name) => row.GetType().GetField(name, Internal).GetValue(row);
+            var upper = (LegacyOpeningLeague.LeagueTeam)Read("Upper");
+            var lower = (LegacyOpeningLeague.LeagueTeam)Read("Lower");
+            var ai = (LegacyOpeningAiMatchResult)Read("Result");
+            var match = (LegacyOpeningLeague.PlayerFixture)Read("PlayerMatch");
+            Require(ties.Length == 1 && !(bool)Read("Relegation") && (int)Read("UpperRank") == 11 &&
+                (int)Read("LowerRank") == 2 && (DateTime)Read("Date") == new DateTime(2017, 5, 31, 11, 0, 0) &&
+                upper != null && lower.Id == table.Rows[1].TeamId,
+                "The bottom league must show the actual promotion places, teams and kickoff.");
+            if (player == null)
+                Require(match == null && (ai != null) == resolved &&
+                    (!resolved || (ai.Fixture.ScheduledClub1Id == upper.OriginalSlotClubId &&
+                        ai.Fixture.ScheduledClub2Id == lower.OriginalSlotClubId)),
+                    "Inspect the recorded AI tie without predicting it or leaking the result into an earlier day.");
+            else
+                Require(ai == null && match != null && upper.Id == player.Team2Id && lower.Id == player.Team1Id &&
+                    (source.GetMobaResult(match) != null) == resolved,
+                    "The player fixture must still point at the same opponent and recorded scorecard.");
+        }
+
         private static IEnumerator ValidatePromotionRoutes()
         {
             var direct = CreateLeague();
@@ -425,8 +452,13 @@ namespace ESportsClub.Editor
             var closing = direct.RegularSeasonEndDate;
             var july = direct.NextSeasonStartDate;
             var champion = direct.GetNextSeasonMembership(closing);
+            var playoffDay = new DateTime(2017, 5, 31);
+            CheckOpeningPlayoffRow(direct, playoffDay, null, false);
             var exchanges = direct.GetPromotionExchanges(july);
+            CheckOpeningPlayoffRow(direct, playoffDay, null, true);
+            CheckOpeningPlayoffRow(direct, closing, null, false);
             var (directReload, directDay) = Reload(direct, july);
+            CheckOpeningPlayoffRow(directReload, playoffDay, null, true);
             Require(champion.HasValue && champion.Value.LeagueId == 221 &&
                 champion.Value.ReplacedClubId is >= 1020 and <= 1031 && direct.GetEnrolledLeagueId(closing) == 231 &&
                 directDay == july && directReload.GetEnrolledLeagueId(july) == 221 &&
@@ -458,6 +490,7 @@ namespace ESportsClub.Editor
                 fixture.Team2Id is >= 1020 and <= 1031 && fixture.Date == date.AddHours(11) &&
                 runnerUp.GetNextSeasonMembership(date) == null && runnerUp.GetPromotionExchanges(date).Count == 0,
                 "The runner-up must await the real 221 relegation opponent in the original May 31 BO1.");
+            CheckOpeningPlayoffRow(runnerUp, date, fixture, false);
             var (league, restoredDay) = Reload(runnerUp, closing);
             Require(restoredDay == closing && league.GetDuePlayerFixture(date, _ => false)?.Team2Id == fixture.Team2Id,
                 "Reload must preserve the unresolved playoff opponent.");
@@ -493,11 +526,13 @@ namespace ESportsClub.Editor
                     home.transform.Find("MOBA Result/Result Panel")?.gameObject.activeInHierarchy == true &&
                     league.GetStandings(date).SettledMatches == 132,
                     "The actual scorecard must open without adding a regular-season fixture.");
+                CheckOpeningPlayoffRow(league, date, fixture, true);
                 int expected = played.WinnerTeamId == fixture.Team1Id ? 221 : 231;
                 var (restored, resumed) = Reload(league, july);
                 var restoredFixture = (LegacyOpeningLeague.PlayerFixture)typeof(LegacyOpeningLeague)
                     .GetMethod("GetScheduledPlayerFixture", Internal).Invoke(restored, new object[] { date });
                 var restoredResult = restored.GetMobaResult(restoredFixture);
+                CheckOpeningPlayoffRow(restored, date, restoredFixture, true);
                 Require(resumed == july && restored.GetEnrolledLeagueId(july) == expected &&
                     restoredResult.WinnerTeamId == played.WinnerTeamId && restoredResult.Statistics != null &&
                     restored.GetPromotionExchanges(july).Count == (expected == 221 ? 2 : 1),
@@ -684,6 +719,32 @@ namespace ESportsClub.Editor
             Debug.Log("World cup career calendar passed: five-region entrants, group navigation and all completed BO5 scores after reload.");
         }
 
+        private static void CheckMiddleSchedule(LegacyOpeningLeague league, DateTime day, bool complete)
+        {
+            var regular = league.GetSummerRegularFixtures(221, day);
+            var ties = (Array)typeof(LegacyOpeningLeague).GetMethod("GetTablePlayoffs", Internal).Invoke(league,
+                new object[] { league.GetStandings(day), 221, regular.Last().Date.Date, null });
+            Require(ties.Length == 2, "A middle division has both a promotion and a relegation playoff.");
+            for (int i = 0; i < ties.Length; i++)
+            {
+                object row = ties.GetValue(i);
+                object Read(string field) => row.GetType().GetField(field, Internal).GetValue(row);
+                int upperId = i == 0 ? 211 : 221;
+                int lowerId = i == 0 ? 221 : 231;
+                var upper = (LegacyOpeningLeague.LeagueTeam)Read("Upper");
+                var lower = (LegacyOpeningLeague.LeagueTeam)Read("Lower");
+                var ai = (LegacyOpeningAiMatchResult)Read("Result");
+                Require((bool)Read("Relegation") == (i == 1) && Read("PlayerMatch") == null &&
+                    (DateTime)Read("Date") == new DateTime(2017, 11, 28, 11, 0, 0) &&
+                    upper.OriginalSlotClubId == WinterRankClub(league, upperId, day, 11) &&
+                    lower.OriginalSlotClubId == WinterRankClub(league, lowerId, day, 2) &&
+                    (ai != null) == complete && (!complete || ai.Fixture.SeasonId % 1000 == upperId &&
+                        ai.Fixture.ScheduledClub1Id == upper.OriginalSlotClubId &&
+                        ai.Fixture.ScheduledClub2Id == lower.OriginalSlotClubId),
+                    "November playoffs must use their own divisions, dates and saved AI scores.");
+            }
+        }
+
         private static void ValidateWinterDirectEntry(LegacyOpeningLeague league, DateTime close, DateTime newYear,
             int from, int to, int placement, int points)
         {
@@ -696,7 +757,19 @@ namespace ESportsClub.Editor
                 next.HasValue && next.Value.LeagueId == to && next.Value.ReplacedClubId == replaced &&
                 next.Value.StartsOn == newYear && WinterFixture(league) == null && league.GetEnrolledLeagueId(newYear.AddDays(-1)) == from,
                 "The rated summer finish must trigger its actual direct exchange on January 1.");
+            if (from == 221)
+            {
+                CheckMiddleSchedule(league, close, false);
+                WinterExchanges(league, 211, newYear);
+                WinterExchanges(league, 221, newYear);
+                CheckMiddleSchedule(league, close.AddDays(2), true);
+            }
             var (reloaded, savedDay) = Reload(league, newYear);
+            if (from == 221)
+            {
+                CheckMiddleSchedule(reloaded, close, false);
+                CheckMiddleSchedule(reloaded, close.AddDays(2), true);
+            }
             Require(savedDay == newYear && league.GetEnrolledLeagueId(newYear) == to && reloaded.GetEnrolledLeagueId(newYear) == to &&
                 reloaded.GetWinterMembership(newYear)?.ReplacedClubId == replaced &&
                 reloaded.GetSummerStandings(from, close).Rows.Single(row => row.IsPlayer).Points == points,

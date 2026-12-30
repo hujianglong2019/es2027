@@ -91,19 +91,95 @@ namespace ESportsClub.Club
             return totals;
         }
 
-        internal PlayerFixture GetTablePlayoff(LegacyOpeningStandings table, DateTime lastRound, PlayerFixture due)
+        internal sealed class TablePlayoff
         {
-            if (table.ThroughDate < lastRound || table.DueMatches != table.SettledMatches)
-                return null;
-            DateTime end = new DateTime(lastRound.Year, lastRound.Month <= 6 ? 6 : 12, 1).AddMonths(1);
-            if (due is { IsPromotionPlayoff: true } && due.Date > lastRound && due.Date < end)
-                return due;
-            // The calendar is authoritative for both promotion and relegation and uses
-            // the actual season, even when viewing a previous split after reloading.
-            for (var day = lastRound.AddDays(1); day < end && day <= table.ThroughDate; day = day.AddDays(1))
-                if (GetLeagueOrFriendlyFixture(day) is { IsPromotionPlayoff: true } playoff)
-                    return playoff;
-            return null;
+            internal bool Relegation;
+            internal DateTime Date;
+            internal string UpperDivision, LowerDivision;
+            internal int UpperRank, LowerRank;
+            internal LeagueTeam Upper, Lower;
+            internal PlayerFixture PlayerMatch;
+            internal LegacyOpeningAiMatchResult Result;
+        }
+
+        // UICompetitionSchedule shows the available phases even before teams qualify.
+        // Each tie belongs to the upper league. Browsing must never simulate the tie.
+        internal TablePlayoff[] GetTablePlayoffs(LegacyOpeningStandings table, int leagueId, DateTime lastRound,
+            PlayerFixture due)
+        {
+            var middle = GetMiddleRoster().Config;
+            var stages = new List<TablePlayoff>(2);
+            if (leagueId == config.LeagueId)
+                AddStage(config, middle);
+            else
+            {
+                var top = GetTopRoster().Config;
+                if (leagueId == middle.LeagueId)
+                {
+                    AddStage(middle, top);
+                    AddStage(config, middle);
+                }
+                else if (leagueId == top.LeagueId)
+                    AddStage(middle, top);
+            }
+            return stages.ToArray();
+
+            void AddStage(LegacyOpeningConfig lower, LegacyOpeningConfig upper)
+            {
+                if (lower.PromotionPlayoffRanks.Count == 0 || upper.RelegationPlayoffRanks.Count == 0)
+                    return;
+                var schedule = GetDomesticFixturesOn(upper.LeagueId, lastRound);
+                if (schedule.Count == 0)
+                    return;
+                var last = schedule[^1];
+                var tie = new TablePlayoff
+                {
+                    Date = last.Date.AddDays(upper.RelegationRoundGaps.Single()),
+                    Relegation = leagueId == upper.LeagueId,
+                    UpperDivision = upper.LeagueDisplayName, LowerDivision = lower.LeagueDisplayName,
+                    UpperRank = upper.RelegationPlayoffRanks.Single(), LowerRank = lower.PromotionPlayoffRanks.Single()
+                };
+                stages.Add(tie);
+                if (table.ThroughDate < lastRound || table.ThroughDate < last.Date.Date ||
+                    table.SettledMatches != table.DueMatches)
+                    return;
+
+                var day = table.ThroughDate;
+                var player = due is { IsPromotionPlayoff: true } && due.Date == tie.Date &&
+                    due.IsRelegationPlayoff == tie.Relegation ? due : null;
+                if (lastRound < NextSeasonStartDate && !StartsInHigherLeague)
+                {
+                    // The opening bottom division stores its companion's ranking and playoff separately.
+                    player ??= promotionPlayoffFixture;
+                    tie.Upper = promotionLeague.Ranking?[tie.UpperRank - 1];
+                    tie.Lower = GetMatchTeam(table.Rows[tie.LowerRank - 1].TeamId);
+                    tie.Result = promotionAiPlayoffResult;
+                }
+                else
+                {
+                    // Both game types use the same split calendars. Read the stored pairing, not the
+                    // promotion exchange calculation, which would resolve an unplayed AI match.
+                    var exchanges = lastRound < NextSeasonStartDate ? higherOpeningPlayoffs :
+                        lastRound >= FirstCareerSeasonStartDate ? ResolveCareerSeason(lastRound)?.Exchanges :
+                        GetFpsSeasonPhase(lastRound)?.Playoffs(day);
+                    if (exchanges != null && exchanges.TryGetValue(upper.LeagueId, out var entry) &&
+                        entry.Playoff.SeasonId == last.SeasonId)
+                    {
+                        player ??= entry.PlayerMatch;
+                        tie.Upper = ResolveFixtureClub(entry.Playoff.ScheduledClub1Id);
+                        tie.Lower = ResolveFixtureClub(entry.Playoff.ScheduledClub2Id);
+                        tie.Result = entry.AiResult;
+                    }
+                }
+                if (player != null)
+                {
+                    tie.PlayerMatch = player;
+                    tie.Upper = GetMatchTeam(tie.Relegation ? player.Team1Id : player.Team2Id);
+                    tie.Lower = GetMatchTeam(tie.Relegation ? player.Team2Id : player.Team1Id);
+                }
+                if (tie.Date.Date > day)
+                    tie.Result = null;
+            }
         }
 
         internal SeasonPlayer[][] GetSeasonLeaders(LegacyOpeningStandings table, out int missing)

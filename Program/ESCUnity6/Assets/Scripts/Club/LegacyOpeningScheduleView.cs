@@ -576,7 +576,7 @@ namespace ESportsClub.Club
             SetCalendarVisible(!open);
             if (open)
             {
-                standings ??= new LegacyOpeningStandingsView(panel, font, league.Teams.Count, OpenResult,
+                standings ??= new LegacyOpeningStandingsView(panel, font, league.Teams.Count, title, OpenResult,
                     fixture => enterFixture?.Invoke(fixture));
                 var monthEnd = month.AddMonths(1).AddDays(-1);
                 var tableDay = monthEnd < today ? monthEnd : today;

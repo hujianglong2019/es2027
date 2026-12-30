@@ -100,6 +100,19 @@ namespace ESportsClub.Club
             _di.sprite = sprite;
         }
 
+        // UIClubIcon.ShowCompetitionLogo uses a black backing behind the unresolved team.
+        internal void ShowUnknownClub(Sprite question)
+        {
+            _kuang.gameObject.SetActive(false);
+            _di2.gameObject.SetActive(false);
+            _di.gameObject.SetActive(true);
+            _di.sprite = null;
+            _di.color = Color.black;
+            _logo.gameObject.SetActive(true);
+            _logo.color = Color.white;
+            _logo.sprite = question;
+        }
+
         internal void ShowFigure(string figure, Color[] palette)
         {
             if (IsTeamBadge(figure))

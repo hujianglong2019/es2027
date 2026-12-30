@@ -5,7 +5,7 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 using Panel = ESportsClub.Club.LegacyOpeningSocialPanel;
-using Fixture = ESportsClub.Club.LegacyOpeningLeague.PlayerFixture;
+using Playoff = ESportsClub.Club.LegacyOpeningLeague.TablePlayoff;
 using Team = ESportsClub.Club.LegacyOpeningLeague.LeagueTeam;
 using static ESportsClub.Club.LegacyTitleGameSettings;
 
@@ -16,7 +16,8 @@ namespace ESportsClub.Club
         private Dropdown stagePicker, roundPicker;
         private ScrollRect fixtureList;
         private RectTransform[] fixtures;
-        private Fixture playoff;
+        private Playoff[] playoffs;
+        private Sprite unknownClub;
 
         private void BindSchedule()
         {
@@ -56,6 +57,7 @@ namespace ESportsClub.Club
             fixtureList.vertical = true;
             fixtureList.scrollSensitivity = 52;
             var template = fixtureList.transform.Find("ScheduleItem");
+            unknownClub = template.Find("Team/clubicon/logo").GetComponent<Image>().sprite;
             fixtures = new RectTransform[matches.Length];
             for (int i = 0; i < fixtures.Length; i++)
             {
@@ -70,8 +72,10 @@ namespace ESportsClub.Club
         private void ShowSchedule()
         {
             var phases = new List<string> { Localize("常规赛阶段", "Regular season") };
-            if (playoff != null)
-                phases.Add(playoff.PlayoffName);
+            playoffs = league.GetTablePlayoffs(standings, competition.Id, rounds[^1][^1].Date.Date, due);
+            foreach (var playoff in playoffs)
+                phases.Add(playoff.Relegation ? Localize("保级赛阶段", "Relegation Stage") :
+                    Localize("晋级赛阶段", "Promotion Stage"));
             stagePicker.ClearOptions();
             stagePicker.AddOptions(phases);
             stagePicker.SetValueWithoutNotify(0);
@@ -84,7 +88,7 @@ namespace ESportsClub.Club
             var options = stagePicker.value == 0
                 ? rounds.Select(group => group[0].RoundIndex + 1).Select(number =>
                     Localize($"第 {number} 轮", $"Round {number}")).ToList()
-                : new List<string> { Localize("附加赛", "Playoff") };
+                : new List<string> { Localize("第 1 轮", "Round 1") };
             roundPicker.ClearOptions();
             roundPicker.AddOptions(options);
             roundPicker.SetValueWithoutNotify(stagePicker.value == 0 ? roundIndex : 0);
@@ -92,9 +96,27 @@ namespace ESportsClub.Club
             RenderFixtures();
         }
 
+        private string PlayoffScore(Playoff tie)
+        {
+            if (tie.Date.Date > throughDate)
+                return "VS";
+            if (tie.PlayerMatch is { } match)
+            {
+                var score = LegacyOpeningScheduleView.FixtureScoreOrTime(league, match);
+                // The original schedule puts the defending upper-division club first.
+                int dash = score.IndexOf('-');
+                return tie.Relegation || dash < 0 ? score : score.Substring(dash + 1) + "-" + score.Substring(0, dash);
+            }
+            if (tie.Result is not { } result)
+                return "VS";
+            int wins = result.Fixture.MatchType / 2 + 1;
+            return result.WinnerSide == 0 ? $"{wins}-{result.LosingWins}" : $"{result.LosingWins}-{wins}";
+        }
+
         private void RenderFixtures()
         {
-            bool extra = stagePicker.value != 0 && playoff != null;
+            var playoff = stagePicker.value == 0 ? null : playoffs[stagePicker.value - 1];
+            bool extra = playoff != null;
             var games = rounds[roundIndex];
             int count = extra ? 1 : games.Length;
             Panel.SetHeight(fixtureList.content, 102 * count);
@@ -111,9 +133,9 @@ namespace ESportsClub.Club
                 if (extra)
                 {
                     date = playoff.Date;
-                    first = league.GetMatchTeam(playoff.Team1Id);
-                    second = league.GetMatchTeam(playoff.Team2Id);
-                    score = date.Date <= throughDate ? LegacyOpeningScheduleView.FixtureScoreOrTime(league, playoff) : "VS";
+                    first = playoff.Upper;
+                    second = playoff.Lower;
+                    score = PlayoffScore(playoff);
                 }
                 else
                 {
@@ -129,24 +151,36 @@ namespace ESportsClub.Club
                 Panel.Copy(row, "Time/date").text = FormatDate(date);
                 Panel.Copy(row, "Time/time").text = time;
                 Panel.Copy(row, "VS/score").text = score == time || score == "VS" ? "–" : score;
-                var tint = first.Id == league.PlayerTeam.Id || second.Id == league.PlayerTeam.Id;
+                var tint = first?.Id == league.PlayerTeam.Id || second?.Id == league.PlayerTeam.Id;
                 row.GetComponent<Image>().color = tint ? new Color32(34, 116, 148, 160) : new Color32(65, 83, 104, 82);
-                ShowSide(row.Find("Team"), first, "clubicon");
-                ShowSide(row.Find("Team2"), second, "clubicon (1)");
+                ShowSide(row.Find("Team"), first, "clubicon", playoff?.UpperDivision, playoff?.UpperRank);
+                ShowSide(row.Find("Team2"), second, "clubicon (1)", playoff?.LowerDivision, playoff?.LowerRank);
             }
 
-            void ShowSide(Transform side, Team team, string icon)
+            void ShowSide(Transform side, Team team, string icon, string division, int? slot)
             {
-                Panel.Copy(side, "teamname").text = team.Name;
-                var rank = standings.Rows.FirstOrDefault(item => item.TeamId == team.Id).Rank;
+                var name = Panel.Copy(side, "teamname");
+                name.supportRichText = false;
+                name.text = team?.Name ?? "";
+                LegacyOpeningExpenseDialog.FitLine(name, 11, 19);
+                var competitionName = Panel.Copy(side, "cpName");
+                competitionName.gameObject.SetActive(extra);
+                competitionName.text = division ?? "";
+                LegacyOpeningExpenseDialog.FitLine(competitionName, 10, 16);
+                int rank = slot ?? standings.Rows.FirstOrDefault(item => item.TeamId == team.Id).Rank;
                 var label = Panel.Copy(side, "rank");
-                label.text = rank == 0 ? "–" : RankName(rank);
+                label.text = rank == 0 ? "–" : extra && !English ? $"第{rank}名" : RankName(rank);
+                LegacyOpeningExpenseDialog.FitLine(label, 11, 17);
                 label.color = rank switch
                 {
                     1 => new Color32(250, 104, 68, 255), 2 => new Color32(241, 186, 58, 255),
                     3 => new Color32(170, 223, 77, 255), _ => Color.white
                 };
-                LegacyClubBadgeView.BindOriginal(side.Find(icon)).ShowFigure(team.BadgeFigure, league.IdentityEditConfig.Colors);
+                var badge = LegacyClubBadgeView.BindOriginal(side.Find(icon));
+                if (team == null)
+                    badge.ShowUnknownClub(unknownClub);
+                else
+                    badge.ShowFigure(team.BadgeFigure, league.IdentityEditConfig.Colors);
             }
         }
     }

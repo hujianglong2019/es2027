@@ -17,7 +17,8 @@ namespace ESportsClub.Club
         private static readonly Color PlayerText = new Color32(111, 255, 243, 255);
 
         private readonly RectTransform root;
-        private readonly Text coverage, seasonResult, rankingTitle;
+        private readonly Text coverage, seasonResult, rankingTitle, scheduleTitle;
+        private string overviewTitle;
         private readonly Text[][] rows;
         private readonly Text[] header;
         private static readonly string[] Chinese = { "排名", "俱乐部", "胜", "平", "负", "积分", "胜率" };
@@ -33,10 +34,11 @@ namespace ESportsClub.Club
         private DateTime throughDate;
         private Fixture due, current;
 
-        internal LegacyOpeningStandingsView(Transform parent, Font font, int teamCount,
+        internal LegacyOpeningStandingsView(Transform parent, Font font, int teamCount, Text title,
             Action<Fixture> openReport, Action<Fixture> enter)
         {
             this.font = font;
+            scheduleTitle = title;
             root = Panel.LoadPanel("league_competition", parent, "League Standings", font);
             root.anchoredPosition = Vector2.zero;
             tabs = parent.Find("UICenter/TabsBg");
@@ -164,6 +166,7 @@ namespace ESportsClub.Club
         private void SelectTab(int index)
         {
             tabIndex = index;
+            scheduleTitle.text = index == 0 ? overviewTitle : competition.Abbreviation;
             for (int i = 0; i < pages.Length; i++)
                 pages[i].SetActive(i == index);
             LegacyOpeningBusinessView.AlignBusinessTab(tabs, "Competition " + pages[index].name);
@@ -277,6 +280,7 @@ namespace ESportsClub.Club
             LegacyOpeningLeague.RegularSeasonResult? result, string nextSeason, bool summerComplete)
         {
             this.standings = standings;
+            overviewTitle = scheduleTitle.text;
             competition = state.LeagueOptions.Single(x => x.Id == state.GetEnrolledLeagueId(standings.ThroughDate));
             root.gameObject.SetActive(true);
             ShowRounds(state, standings, pending, action);
@@ -336,7 +340,6 @@ namespace ESportsClub.Club
                 int decided = entry.Wins + entry.Losses;
                 fields[6].text = (decided == 0 ? 0 : entry.Wins * 100 / decided).ToString(CultureInfo.InvariantCulture) + "%";
             }
-            playoff = league.GetTablePlayoff(standings, last.Date, due);
             ShowLeaders();
             SelectTab(0);
 
