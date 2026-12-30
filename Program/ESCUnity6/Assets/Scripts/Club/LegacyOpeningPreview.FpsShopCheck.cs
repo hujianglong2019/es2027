@@ -271,6 +271,7 @@ namespace ESportsClub.Club
             foreach (var step in capture("ShopIssued")) yield return step;
             ClickStandalone(orders);
             foreach (var step in capture("ShopReceipt")) yield return step;
+            CheckShopScreen((RectTransform)live.Find("FPS Purchase Receipt/Panel"), require);
             var sheet = live.Find("FPS Purchase Receipt/Panel");
             require(sheet != null, "Open round 2 purchases from the live scoreboard.");
             string Read(string path) => sheet.Find(path).GetComponent<Text>().text;
@@ -282,6 +283,20 @@ namespace ESportsClub.Club
             ClickStandalone(sheet.Find("BtnConfirm").GetComponent<Button>());
             yield return null;
             require(!live.Find("FPS Purchase Receipt"), "Return to the running match from purchases.");
+        }
+
+        private static void CheckShopScreen(RectTransform panel, Action<bool, string> require, bool dialog = false)
+        {
+            var corners = new Vector3[4];
+            panel.GetWorldCorners(corners);
+            var camera = panel.GetComponentInParent<Canvas>().worldCamera;
+            var min = RectTransformUtility.WorldToScreenPoint(camera, corners[0]);
+            var max = RectTransformUtility.WorldToScreenPoint(camera, corners[2]);
+            require(min.x >= -.5f && min.y >= -.5f && max.x <= Screen.width + .5f && max.y <= Screen.height + .5f,
+                $"{panel.name} out of bounds at {min} to {max}.");
+            if (Screen.width == 640 && Screen.height == 480)
+                require(max.x - min.x >= (dialog ? .52f : .93f) * Screen.width,
+                    $"Keep {panel.name} readable at 640x480. Measured {max - min}.");
         }
 
         private static IEnumerable InspectEquipmentShop(Transform shop, Func<string, IEnumerable> capture,
@@ -300,6 +315,7 @@ namespace ESportsClub.Club
             yield return null;
             Click("Player/Player5");
             foreach (var step in capture("Store")) yield return step;
+            CheckShopScreen((RectTransform)panel, require);
             bool defense = Player(5).Find("Other/Grenade/DefuseKit").gameObject.activeInHierarchy;
             string[] groups = { "Sniper", "Rifle", "SMG", "Pistol", "ShotGun", "LMG", "Item", "Grenade" };
             for (int i = 0; i < groups.Length; i++)
@@ -357,6 +373,7 @@ namespace ESportsClub.Club
             foreach (var step in capture("Unassigned")) yield return step;
             Click("BtnReset");
             foreach (var step in capture("ShopReset")) yield return step;
+            CheckShopScreen((RectTransform)shop.Find("Equipment confirmation/Animation"), require, dialog: true);
             ClickStandalone(shop.Find("Equipment confirmation/Animation/btn/Accept").GetComponent<Button>());
             yield return null;
             require(start.SequenceEqual(Balances()) && !Equipped(first) && !Equipped(next) &&

@@ -144,6 +144,21 @@ namespace ESportsClub.Club
         private readonly LegacyFpsPurchaseReceipt previousBuy;
         private (int Owner, int Item)? focusedGun;
 
+        private static bool SmallDisplay => Screen.width < 1152 || Screen.height < 648;
+
+        // At 640 x 480 the width-scaled HUD leaves over a quarter of the screen empty.
+        // Scale the original panel as one unit to preserve the drag targets, toggles and scroll masks.
+        private static void FitEquipmentWindow(RectTransform root, RectTransform panel, float maxZoom)
+        {
+            var available = root.rect.size;
+            if (available.x <= 0 || available.y <= 0)
+                return;
+            float fit = Mathf.Min(available.x / panel.rect.width, available.y / panel.rect.height);
+            float zoom = SmallDisplay ? Mathf.Lerp(maxZoom, 1f,
+                Mathf.InverseLerp(640, 1152, Mathf.Min(Screen.width, Screen.height * (16f / 9f)))) : 1f;
+            panel.localScale = Vector3.one * Mathf.Min(zoom, SmallDisplay ? fit * .97f : fit);
+        }
+
         private static RectTransform PreparePanel(GameObject root)
         {
             root.SetActive(true);
@@ -156,9 +171,17 @@ namespace ESportsClub.Club
             panel.anchorMin = panel.anchorMax = new Vector2(.5f, .5f);
             panel.sizeDelta = new Vector2(1435, 880);
             panel.anchoredPosition = Vector2.zero;
-            var available = ((RectTransform)root.transform).rect.size;
-            if (available.x > 0 && available.y > 0)
-                panel.localScale = Vector3.one * Mathf.Min(1f, available.x / panel.rect.width, available.y / panel.rect.height);
+            FitEquipmentWindow((RectTransform)root.transform, panel, 1.32f);
+            if (SmallDisplay)
+            {
+                foreach (var label in panel.GetComponentsInChildren<Text>(true))
+                {
+                    if (label.fontSize >= 24) continue;
+                    label.resizeTextForBestFit = true;
+                    label.resizeTextMinSize = Mathf.Min(14, label.fontSize);
+                    label.fontSize = label.resizeTextMaxSize = 24;
+                }
+            }
             return panel;
         }
 
@@ -999,9 +1022,7 @@ namespace ESportsClub.Club
             dialog.GetComponent<Image>().color = new Color(0, 0, 0, .55f);
             dialog.GetComponent<Image>().enabled = true;
             var box = (RectTransform)dialog.transform.Find("Animation");
-            var size = ((RectTransform)root.transform).rect.size;
-            if (size.x > 0 && size.y > 0)
-                box.localScale = Vector3.one * Mathf.Min(1f, size.x / box.rect.width, size.y / box.rect.height);
+            FitEquipmentWindow((RectTransform)root.transform, box, 1.7f);
             void Caption(string path, string value)
             {
                 var text = box.Find(path).GetComponent<Text>();
@@ -1457,7 +1478,7 @@ namespace ESportsClub.Club
             label.transform.parent.gameObject.SetActive(true);
             label.resizeTextForBestFit = true;
             label.resizeTextMinSize = 12;
-            label.resizeTextMaxSize = 20;
+            label.resizeTextMaxSize = SmallDisplay ? 24 : 20;
             label.text = ItemLabel(item);
         }
 
