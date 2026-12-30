@@ -37,6 +37,7 @@ namespace ESportsClub.Club
             var headings = content.Find("RoundTitle");
             var pieces = draw.Find("Elements");
             var advancing = new Team[pairs * 2];
+            bool hasReports = false;
             // Qualifying winners are reseeded. No fixed link exists across that phase boundary.
             HideRows(tree, stages + 1);
             HideRows(headings, stages + 1);
@@ -67,6 +68,7 @@ namespace ESportsClub.Club
                     pair.sizeDelta = new Vector2(width, spacing);
                     ((RectTransform)pair.Find("LineDown")).sizeDelta = new Vector2(spacing / 2 + 1, 1.9f);
                     var match = gameFor(round, j);
+                    hasReports |= match.Report != null;
                     var first = match.First ?? advancing[j * 2];
                     var second = match.Second ?? advancing[j * 2 + 1];
                     ShowSeed(pair, "Team1", first, match.Score.First, -spacing / 4, i > 0, match.Report);
@@ -74,6 +76,7 @@ namespace ESportsClub.Club
                     advancing[j] = match.Winner;
                 }
             }
+            SetReportHint(hasReports);
             var winners = Column(stages, qualifiers ? Localize("晋级", "Qualified") : Localize("冠军", "Champion"));
             int number = qualifiers ? pairs : 1;
             HideRows(winners, number);
@@ -103,20 +106,20 @@ namespace ESportsClub.Club
         }
 
         private void ShowSeed(RectTransform pair, string path, Team team, int score, float offset, bool inbound,
-            LegacyOpeningFpsMatchResult report)
+            UnityEngine.Events.UnityAction report)
         {
             var row = (RectTransform)pair.Find(path);
             row.anchoredPosition = new Vector2(-12.2f, offset);
             row.Find(path == "Team1" ? "LineLeft1" : "LineLeft2").gameObject.SetActive(inbound);
             row.Find("IsPlayer").gameObject.SetActive(team?.Id == league.PlayerTeam.Id);
             ShowSide(row, team, "ClubIcon", "Text");
-            ScheduleText(row, "Score", score.ToString());
+            DrawScore(row, score.ToString(), report != null);
             var button = row.GetComponent<Button>() ?? row.gameObject.AddComponent<Button>();
             button.targetGraphic = row.Find("Bg").GetComponent<Image>();
             button.targetGraphic.raycastTarget = true;
             button.onClick.RemoveAllListeners();
             button.interactable = team != null;
-            if (report != null && OpenReport != null) button.onClick.AddListener(() => OpenReport(report));
+            if (report != null) button.onClick.AddListener(report);
             else if (team != null) button.onClick.AddListener(() => ShowTeamFixtures(team));
         }
     }

@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 
 namespace ESportsClub.Club
 {
@@ -16,6 +17,150 @@ namespace ESportsClub.Club
 
     public sealed partial class LegacyOpeningPreview
     {
+        private IEnumerable InspectWorldNews(LegacyOpeningLeague.PlayerFixture fixture, Action<string> press,
+            Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var nav = home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n => n.name == "email");
+            ClickStandalone(nav.GetComponentInChildren<Button>());
+            yield return null;
+            foreach (bool personal in new[] { false, true })
+            {
+                string scene = personal ? "Secretary" : "Official";
+                string name = "Cup " + (personal ? "CupSecretaryBegin" : "CupOfficialBegin") + " 37";
+                var group = home.GetComponentsInChildren<LegacyOpeningMailGroup>(true).Single(item =>
+                    item.name == name && item.Row != null && item.Row.gameObject.activeInHierarchy);
+                ScrollTo(group.Row);
+                yield return null;
+                ClickStandalone(group.Row.GetComponent<Button>());
+                foreach (var step in capture(scene)) yield return step;
+                var paper = home.GetComponentsInChildren<RectTransform>().Single(t => t.name == "Cup Announcement");
+                var info = paper.GetComponent<ScrollRect>().content;
+                var detail = info.Find(personal ? "CupInfo/Detail" : "CupInformation/Detail").GetComponent<Button>();
+                ClickStandalone(detail);
+                foreach (var step in capture(scene + "Overview")) yield return step;
+                var window = button("Close Club Cup").transform.parent;
+                require(window.GetComponentsInChildren<Button>().Count(b => b.name.StartsWith("Cup Entrant ")) == 10,
+                    "The season in the original announcement must show all ten qualifiers.");
+                press("Cup Schedule Tab");
+                foreach (var step in capture(scene + "Tree")) yield return step;
+                if (personal)
+                {
+                    var phases = window.Find("Schedule/Phase").GetComponent<Dropdown>();
+                    ClickStandalone(phases);
+                    yield return null;
+                    ClickStandalone(phases.GetComponentsInChildren<Toggle>().First());
+                    for (int i = 0; i < 60 && phases.transform.Find("Dropdown List") != null; i++) yield return null;
+                    var pool = window.GetComponentsInChildren<Button>().Where(b => b.name.StartsWith("Cup Pool Match ")).ToArray();
+                    require(pool.Length == 45 && pool.Count(b => b.IsInteractable()) == 9,
+                        "Only the nine played matches of our team should have reports.");
+                    var source = pool.First(b => b.IsInteractable());
+                    ScrollTo((RectTransform)source.transform);
+                    foreach (var step in capture("Group")) yield return step;
+                    ClickStandalone(source);
+                    foreach (var step in capture("GroupReport")) yield return step;
+                    require(button("Leave MOBA Result") == null && button("Previous Game") == null, "Group report must be read-only BO1.");
+                    press("Close MOBA Result");
+                    foreach (var step in capture("GroupReturn")) yield return step;
+                    require(source.IsInteractable() && source.isActiveAndEnabled, "Return to the same pool row.");
+                }
+                else
+                    foreach (var step in InspectKnockoutReport(fixture, press, button, capture, require)) yield return step;
+                press("Close Club Cup");
+                foreach (var step in capture(scene + "Return")) yield return step;
+                require(detail.isActiveAndEnabled && paper.GetComponent<ScrollRect>().content == info,
+                    "Restore the exact source announcement.");
+            }
+            press("Close Mailbox");
+            require(league.GetMobaGames(fixture).Count == 4 && league.GetMobaResult(fixture) == null,
+                "Browsing news must leave the deciding game pending.");
+        }
+
+        private IEnumerable InspectPregameCupReport(LegacyOpeningLeague.PlayerFixture fixture, Action<string> press,
+            Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            press("BtnDetail");
+            yield return null;
+            press("Cup Schedule Tab");
+            foreach (var step in capture("ReportTree")) yield return step;
+            foreach (var step in InspectKnockoutReport(fixture, press, button, capture, require)) yield return step;
+            if (!fixture.IsWorldCup)
+            {
+                press("Cup Schedule All");
+                foreach (var step in capture("ReportList")) yield return step;
+                var reports = home.GetComponentsInChildren<Button>().Where(b => b.name == "Cup Report").ToArray();
+                require(reports.Length > 0, "List the played cup maps.");
+                ClickStandalone(reports.Last());
+                foreach (var step in capture("ListReport")) yield return step;
+                press("Close MOBA Result");
+                yield return null;
+                require(reports.Last().isActiveAndEnabled, "Return to the same page of matches.");
+            }
+            press("Close Club Cup");
+            foreach (var step in capture("ReportPregame")) yield return step;
+            require(button("Btn_StartMatch")?.IsInteractable() == true && league.GetMobaResult(fixture) == null,
+                "Return to pregame without starting the next game.");
+        }
+
+        private IEnumerable InspectKnockoutReport(LegacyOpeningLeague.PlayerFixture fixture, Action<string> press,
+            Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var games = league.GetMobaGames(fixture);
+            int count = games.Count;
+            var score = league.GetMobaSeriesScore(fixture);
+            var window = button("Close Club Cup").transform.parent;
+            var tip = window.Find("Tips");
+            var pointer = DraftPointerAt(tip);
+            require(pointer.pointerCurrentRaycast.gameObject == tip.gameObject, "The original cup rule icon is blocked.");
+            ExecuteEvents.Execute(tip.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+            foreach (var step in capture("RuleHint")) yield return step;
+            var text = window.Find("Cup Rule Hint/content/content").GetComponent<Text>();
+            require(text.isActiveAndEnabled && text.text.Length > 0 &&
+                text.cachedTextGenerator.characterCountVisible >= text.text.Length &&
+                (!fixture.IsWorldCup || text.text.Contains("BO5")), "Show the full rules of the selected event.");
+            ExecuteEvents.Execute(tip.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+            require(!text.isActiveAndEnabled, "Dismiss the rules on exit.");
+            var tree = window.Find("Schedule/KnockOut");
+            var row = tree.GetComponentsInChildren<Button>().Last(b => (b.name is "Team1" or "Team2") &&
+                b.transform.Find("IsPlayer").gameObject.activeInHierarchy);
+            var hint = window.Find("Cup Report Hint").GetComponent<Text>();
+            require(hint.isActiveAndEnabled && hint.text.Length > 0 && hint.color == row.transform.Find("Score").GetComponent<Text>().color,
+                "Report links must be identifiable before opening them.");
+            ClickStandalone(row);
+            foreach (var step in capture("TreeReport")) yield return step;
+            var board = button("Close MOBA Result").transform.parent.Find("MOBA Scoreboard");
+            void Check(int game)
+            {
+                var expected = league.GetMobaScoreThrough(fixture, game);
+                require(board.Find("Score1").GetComponent<Text>().text == expected.Blue.ToString() &&
+                    board.Find("Score2").GetComponent<Text>().text == expected.Red.ToString() &&
+                    button("Leave MOBA Result") == null, "Open a read-only report through the selected map.");
+            }
+            Check(count);
+            if (count > 1)
+            {
+                press("Previous Game");
+                foreach (var step in capture("TreeEarlier")) yield return step;
+                Check(count - 1);
+                press("Next Game");
+                yield return null;
+                Check(count);
+            }
+            if (games[^1].CanReplay)
+            {
+                press("Watch MOBA Replay");
+                float limit = Time.realtimeSinceStartup + 25;
+                while (button("Btn_Finish") == null && Time.realtimeSinceStartup < limit) yield return null;
+                foreach (var step in capture("TreeReplay")) yield return step;
+                press("Btn_Finish");
+                foreach (var step in capture("TreeReplayReturn")) yield return step;
+                Check(count);
+            }
+            press("Close MOBA Result");
+            foreach (var step in capture("TreeReturn")) yield return step;
+            require(row.isActiveAndEnabled && row.IsInteractable() && league.GetMobaGames(fixture).Count == count &&
+                league.GetMobaSeriesScore(fixture) == score, "Replay must restore the draw without affecting the series.");
+        }
+
         private IEnumerator InspectCupSchedule(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {

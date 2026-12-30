@@ -34,7 +34,8 @@ namespace ESportsClub.Club
             yield return null;
             var fixture = league.GetDuePlayerFixture(home.CurrentDate, _ => false);
             int bestOf = phase == "MobaSponsorStart" ? 1 : phase.StartsWith("MobaWorld", StringComparison.Ordinal) ? 5 : 3;
-            int previous = phase == "MobaWorldDecider" ? 4 : phase.EndsWith("Next", StringComparison.Ordinal) ? 1 : 0;
+            int previous = phase is "MobaWorldDecider" or "MobaWorldNews" ? 4 :
+                phase == "MobaCupReports" || phase.EndsWith("Next", StringComparison.Ordinal) ? 1 : 0;
             require(fixture != null && fixture.BestOf == bestOf && league.GetMobaGames(fixture).Count == previous &&
                 league.GetMobaResult(fixture) == null, "Resume the correct incomplete series.");
             IEnumerable Capture(string scene)
@@ -42,6 +43,11 @@ namespace ESportsClub.Club
                 yield return null;
                 Canvas.ForceUpdateCanvases();
                 foreach (var step in WaitForScreen(snapshot(phase + scene))) yield return step;
+            }
+            if (phase == "MobaWorldNews")
+            {
+                foreach (var step in InspectWorldNews(fixture, press, button, Capture, require)) yield return step;
+                yield break;
             }
             if (phase is "MobaStatsResume" or "MobaGoldResume" or "MobaOrdersResume")
             {
@@ -68,6 +74,11 @@ namespace ESportsClub.Club
             }
             var pregame = home.GetComponentInChildren<LegacyOpeningMobaOverview>();
             SingleLine(pregame.transform.Find("UICenter/Title/Text").GetComponent<Text>());
+            if (phase == "MobaCupReports")
+            {
+                foreach (var step in InspectPregameCupReport(fixture, press, button, Capture, require)) yield return step;
+                yield break;
+            }
             if (phase is "MobaSponsorStart" or "MobaSponsorNext")
             {
                 foreach (var step in InspectCupPreparation(pregame, fixture, press, button, Capture, require)) yield return step;
@@ -269,6 +280,8 @@ namespace ESportsClub.Club
                     "Continue to the correct next game.");
             }
             if (phase == "MobaCup") SaveChartSample("MobaChartsNext");
+            if (phase is "MobaCup" or "MobaWorld")
+                foreach (var step in InspectPregameCupReport(fixture, press, button, Capture, require)) yield return step;
             require(league.GetMobaSeriesScore(fixture) == score, "Reviewing a game must never score twice.");
             Debug.Log($"Standalone MOBA series verified: {phase}, BO{bestOf}, {score.Blue}-{score.Red}.");
         }

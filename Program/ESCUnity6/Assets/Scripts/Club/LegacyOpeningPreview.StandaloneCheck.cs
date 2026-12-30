@@ -1232,7 +1232,7 @@ namespace ESportsClub.Club
                     "MobaArchive" or "FpsArchive" or "MobaBills" or "MobaFinance" or "FpsFinance" or
                     "StorySlots" or "MobaSlots" or "FpsSlots" or "AdvicePriority" or "TwoCoaches" or "MobaTraining" or "FpsTraining" or "MobaIdentity" or "FpsIdentity" or
                     "MobaDeparture" or "FpsDeparture" or
-                    "MobaCup" or "MobaCupNext" or "MobaSponsorNext" or "MobaSponsorStart" or "MobaBenchNext" or "MobaStatsResume" or "MobaGoldResume" or "MobaOrdersResume" or "MobaChartsNext" or "MobaTacticResumeNext" or "MobaBattle" or "MobaSkills" or "MobaWorld" or "MobaWorldNext" or "MobaWorldDecider")
+                    "MobaCup" or "MobaCupNext" or "MobaSponsorNext" or "MobaSponsorStart" or "MobaBenchNext" or "MobaStatsResume" or "MobaGoldResume" or "MobaOrdersResume" or "MobaChartsNext" or "MobaTacticResumeNext" or "MobaBattle" or "MobaSkills" or "MobaWorld" or "MobaWorldNext" or "MobaWorldDecider" or "MobaWorldNews" or "MobaCupReports")
                 PlayerPrefs.SetInt(LegacyTitleGameSettings.LanguageKey, Environment.GetCommandLineArgs().Contains("-checkEnglish") ? 1 : 0);
 
             string Snapshot(string page)
@@ -1495,7 +1495,7 @@ namespace ESportsClub.Club
                         ? InspectPlayerEditor(phase, Press, ButtonFor, Snapshot, Require)
                 : phase is "MobaHealth" or "FpsHealth" ? InspectHealth(phase, Press, ButtonFor, Snapshot, Require)
                 : phase is "ClubCamp" or "CampRepeat" or "ClubTrade" or "ClubDecline" or "TradeMail" or "TrainMail" or "CampEndMail" ? InspectCommunication(phase, Press, ButtonFor, Snapshot, Require)
-                : phase is "MobaCup" or "MobaCupNext" or "MobaSponsorNext" or "MobaSponsorStart" or "MobaBenchNext" or "MobaStatsResume" or "MobaGoldResume" or "MobaOrdersResume" or "MobaChartsNext" or "MobaTacticResumeNext" or "MobaBattle" or "MobaSkills" or "MobaWorld" or "MobaWorldNext" or "MobaWorldDecider"
+                : phase is "MobaCup" or "MobaCupNext" or "MobaSponsorNext" or "MobaSponsorStart" or "MobaBenchNext" or "MobaStatsResume" or "MobaGoldResume" or "MobaOrdersResume" or "MobaChartsNext" or "MobaTacticResumeNext" or "MobaBattle" or "MobaSkills" or "MobaWorld" or "MobaWorldNext" or "MobaWorldDecider" or "MobaWorldNews" or "MobaCupReports"
                     ? InspectMobaSeries(phase, Press, ButtonFor, Snapshot, Require)
                 : phase is "SponsorTabs" or "SponsorBrands" or "LeagueQuotes" or "BusinessDetails" or "FpsPublicity" or "MobaPublicity" or "FpsCampaignResult" or "MobaCampaignResult" or "BusinessEndorser" or "MobaEndorsementResult" or "FpsEndorsementResult" or "EndorserListing" or "EndorserRenewal" ? InspectSponsorTabs(phase, Press, ButtonFor, Snapshot, Require)
                 : phase is "MobaDraw" or "FpsDraw" ? InspectCupSchedule(phase, Press, ButtonFor, Snapshot, Require)

@@ -1856,7 +1856,8 @@ namespace ESportsClub.Club
                 cupView.ResumeSettlement();
             }),
             OpenLedger = OpenCupLedger,
-            OpenReport = game => ShowSavedFpsResult(game)
+            OpenReport = game => ShowSavedFpsResult(game),
+            OpenMobaReport = game => ShowMobaResultPage(game, nowPlaying: false, readOnly: true)
         };
 
         private void OpenCup()

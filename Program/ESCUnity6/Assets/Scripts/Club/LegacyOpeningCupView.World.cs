@@ -107,18 +107,23 @@ namespace ESportsClub.Club
                 _ => Localize("受邀参赛", "By invitation")
             };
             teams.Find("CupRule/Title").GetComponent<Text>().text = Localize("赛程规则", "Competition rules");
+            overviewRules.text = WorldRules(definition);
+            var entrants = world.Groups.SelectMany((pool, index) => pool.Select(team => (team, index))).ToArray();
+            BindEntrants(teams, definition.DrawSize, entrants, true);
+        }
+
+        private static string WorldRules(LegacyOpeningWorldCup definition)
+        {
             int count = definition.PoolCount;
             int advance = definition.Qualifiers(0);
             int format = definition.KnockoutBestOf;
             bool twice = definition.PoolGames(0) > definition.PoolSize(0) - 1;
             string rounds = twice ? Localize("双循环", "double round robin") : Localize("单循环", "single round robin");
-            overviewRules.text = count == 1
+            return count == 1
                 ? Localize($"{definition.DrawSize} 支队伍进行 BO1 {rounds}，前 {advance} 名进入 BO{format} 淘汰赛。",
                     $"{definition.DrawSize} teams play a BO1 {rounds}. The top {advance} advance to the BO{format} knockout stage.")
                 : Localize($"{definition.DrawSize} 支队伍分为 {count} 组进行 BO1 {rounds}，每组前 {advance} 名进入 BO{format} 淘汰赛。",
                     $"{count} groups play a BO1 {rounds}. The top {advance} in each group advance to the BO{format} knockout stage.");
-            var entrants = world.Groups.SelectMany((pool, index) => pool.Select(team => (team, index))).ToArray();
-            BindEntrants(teams, definition.DrawSize, entrants, true);
         }
 
         private DrawGame WorldGame(Match match, IReadOnlyDictionary<int, Team> teams, LegacyOpeningAiMatchResult ai)
@@ -128,6 +133,7 @@ namespace ESportsClub.Club
             int needed = match.BestOf / 2 + 1;
             (int First, int Second) score = default;
             LegacyOpeningFpsMatchResult report = null;
+            LegacyOpeningMobaResult moba = null;
             if (ai != null)
                 score = ai.WinnerSide == 0 ? (needed, ai.LosingWins) : (ai.LosingWins, needed);
             else if ((first.Id == league.PlayerTeam.Id || second.Id == league.PlayerTeam.Id) &&
@@ -135,7 +141,8 @@ namespace ESportsClub.Club
                     match.Id) is { } fixture)
             {
                 report = league.GetFpsGames(fixture).LastOrDefault();
-                if (report != null || league.GetLatestMobaGame(fixture) != null)
+                moba = report == null ? league.GetLatestMobaGame(fixture) : null;
+                if (report != null || moba != null)
                 {
                     var (player, opponent) = report != null ? league.GetFpsSeriesScore(fixture) : league.GetMobaSeriesScore(fixture);
                     score = league.WorldCupPlayerOnOriginalFirst(fixture) ? (player, opponent) : (opponent, player);
@@ -145,7 +152,7 @@ namespace ESportsClub.Club
             if (report != null && match.BestOf == 1)
                 score = first.Id == league.PlayerTeam.Id ? (report.PlayerRounds, report.OpponentRounds) :
                     (report.OpponentRounds, report.PlayerRounds);
-            return new DrawGame(match.Date, match.BestOf, first, second, score, winner, report);
+            return new DrawGame(match.Date, match.BestOf, first, second, score, winner, SavedReport(report, moba));
         }
     }
 }

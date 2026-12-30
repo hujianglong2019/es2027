@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.Events;
 using static ESportsClub.Club.LegacyTitleGameSettings;
 using static ESportsClub.Club.LegacyOpeningScheduleView;
 using Cup = ESportsClub.Club.LegacyOpeningLeague.OpeningCup;
@@ -14,14 +15,31 @@ namespace ESportsClub.Club
     {
         private RectTransform draw;
         private Dropdown phases, groups;
-        private Text drawTitle;
+        private Text drawTitle, reportHint;
+        private LegacyOpeningTrainingHint rules;
+        private RectTransform rulePopup;
         private Button drawList, drawGroup, drawPrizes;
         private bool selectingDraw;
 
         private void PrepareSchedule(Font font)
         {
             draw = (RectTransform)LegacyOpeningCareerMenu.Instantiate("UI/Club/cup_schedule", shell, "Schedule", font).transform;
-            draw.Find("Tips").gameObject.SetActive(false);
+            // UICupSchedule's original rule icon would overlap the extra Prizes button.
+            var tip = (RectTransform)draw.Find("Tips");
+            tip.SetParent(shell, false);
+            tip.anchorMin = tip.anchorMax = new Vector2(.86f, .962f);
+            tip.pivot = Vector2.one * .5f;
+            tip.anchoredPosition = Vector2.zero;
+            tip.sizeDelta = new Vector2(32, 32);
+            var icon = tip.GetComponent<Image>();
+            icon.color = Color.white;
+            icon.raycastTarget = true;
+            rules = tip.gameObject.AddComponent<LegacyOpeningTrainingHint>();
+            rulePopup = LegacyOpeningTrainingHint.Create(shell, font);
+            rulePopup.name = "Cup Rule Hint";
+            reportHint = Label("Cup Report Hint", shell, font, "", 18, new Vector2(.525f, .938f), new Vector2(.831f, .985f));
+            reportHint.color = new Color32(252, 210, 131, 255);
+            reportHint.raycastTarget = false;
             draw.Find("Elements").gameObject.SetActive(false);
             phases = draw.Find("Phase").GetComponent<Dropdown>();
             groups = draw.Find("Group").GetComponent<Dropdown>();
@@ -73,6 +91,8 @@ namespace ESportsClub.Club
         {
             bool original = !showingPrizes && mode is ScheduleMode.Table or ScheduleMode.Knockout;
             draw.gameObject.SetActive(visible && original);
+            rules.gameObject.SetActive(visible && original);
+            reportHint.gameObject.SetActive(visible && original);
             schedule.gameObject.SetActive(visible && !original);
         }
 
@@ -108,6 +128,20 @@ namespace ESportsClub.Club
             var page = DrawPage(table, count, mixed, split);
             if (table) ShowTable(page, cup);
             else ShowBracket(page, cup);
+        }
+
+        private void SetReportHint(bool available)
+        {
+            reportHint.text = available ? Localize("点金色比分查看战报", "Select a gold score for the report") : "";
+            rules.BindText(rulePopup, world != null ? WorldRules(world.Definition) :
+                CompetitionRules(cups[selection]), null);
+        }
+
+        private void DrawScore(Transform row, string value, bool hasReport)
+        {
+            var score = row.Find("Score").GetComponent<Text>();
+            score.text = value;
+            score.color = hasReport ? reportHint.color : Color.white;
         }
 
         private Transform DrawPage(bool table, int count, bool mixed, bool split)
@@ -149,10 +183,10 @@ namespace ESportsClub.Club
             internal readonly DateTime Date;
             internal readonly int Format;
             internal readonly (int First, int Second) Score;
-            internal readonly LegacyOpeningFpsMatchResult Report;
+            internal readonly UnityAction Report;
 
             internal DrawGame(DateTime day, int format, Team first = null, Team second = null,
-                (int First, int Second) score = default, Team winner = null, LegacyOpeningFpsMatchResult report = null)
+                (int First, int Second) score = default, Team winner = null, UnityAction report = null)
             {
                 Date = day;
                 Format = format;
@@ -181,7 +215,17 @@ namespace ESportsClub.Club
             }
             else SelectSchedule(ScheduleMode.Club, team: team);
         }
-        private (int First, int Second) Score(Cup.Match match, out LegacyOpeningFpsMatchResult report)
+        // Archive and pregame links open the latest completed map. The report owns navigation within the series.
+        private UnityAction SavedReport(LegacyOpeningFpsMatchResult fps, LegacyOpeningMobaResult moba)
+        {
+            if (fps != null && OpenReport != null)
+                return () => OpenReport(fps);
+            if (moba != null && OpenMobaReport != null)
+                return () => OpenMobaReport(moba);
+            return null;
+        }
+
+        private (int First, int Second) Score(Cup.Match match, out UnityAction report)
         {
             report = null;
             if (match?.AiResult is { } ai)
@@ -191,8 +235,9 @@ namespace ESportsClub.Club
             }
             if (match?.Player is not { } player) return default;
             var fpsGames = league.GetFpsGames(player);
-            report = fpsGames.LastOrDefault();
-            if (fpsGames.Count == 0 && league.GetMobaGames(player).Count == 0) return default;
+            var moba = fpsGames.Count == 0 ? league.GetLatestMobaGame(player) : null;
+            if (fpsGames.Count == 0 && moba == null) return default;
+            report = SavedReport(fpsGames.LastOrDefault(), moba);
             var (blue, red) = fpsGames.Count == 0 ? league.GetMobaSeriesScore(player) :
                 player.BestOf == 1 ? (fpsGames[0].PlayerRounds, fpsGames[0].OpponentRounds) : league.GetFpsSeriesScore(player);
             return match.First.Id == player.Team1Id ? (blue, red) : (red, blue);

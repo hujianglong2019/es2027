@@ -27,6 +27,7 @@ namespace ESportsClub.Club
         private readonly Text[] rows = new Text[8];
         private readonly RectTransform[] records = new RectTransform[8];
         internal Action<LegacyOpeningFpsMatchResult> OpenReport { get; set; }
+        internal Action<LegacyOpeningMobaResult> OpenMobaReport { get; set; }
         private readonly Button prizes, settlement;
         private LegacyOpeningCupRegistration.Mail invitation;
         private Action<int> toggleChoice;
@@ -187,7 +188,8 @@ namespace ESportsClub.Club
             league = state;
             world = edition;
             shell.anchoredPosition = world != null ? Vector2.zero : new Vector2(-76, -8);
-            root.GetComponent<Image>().color = world != null ? new Color(.035f, .05f, .08f, .92f) : Color.clear;
+            // The pregame and cup shells share the same title bar. Don't let inactive pregame tabs show through.
+            root.GetComponent<Image>().color = new Color(.035f, .05f, .08f, .92f);
             today = day.Date;
             showingPrizes = false;
             displayedCup = null;
@@ -234,7 +236,7 @@ namespace ESportsClub.Club
         }
 
         private void BindRecord(int index, LegacyOpeningLeague.OpeningCup.Match match, string phase,
-            string score, LegacyOpeningFpsMatchResult report)
+            string score, UnityEngine.Events.UnityAction report)
         {
             var record = records[index];
             record.gameObject.SetActive(true);
@@ -256,11 +258,11 @@ namespace ESportsClub.Club
             record.Find("Time").GetComponent<Text>().text = FormatShortDate(match.Fixture.Date, true);
             record.Find("System").GetComponent<Text>().text = $"{phase}  BO{match.Fixture.MatchType}";
             var button = record.Find("Cup Report").GetComponent<Button>();
-            button.gameObject.SetActive(report != null && OpenReport != null);
+            button.gameObject.SetActive(report != null);
             button.onClick.RemoveAllListeners();
             button.GetComponentInChildren<Text>(true).text = Localize("查看战报", "Report");
-            if (report != null && OpenReport != null)
-                button.onClick.AddListener(() => OpenReport(report));
+            if (report != null)
+                button.onClick.AddListener(report);
         }
 
         private void ShowOverview(bool visible)

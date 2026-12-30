@@ -26,6 +26,7 @@ namespace ESportsClub.Club
         private void FillTable(Transform page, int count, int promotion, int gamesPerTeam,
             (Team Team, int Wins, int Losses)[] standings, DrawGame[] fixtures, int paid = 0)
         {
+            SetReportHint(fixtures.Any(match => match.Report != null));
             var ranks = page.Find("Ranking");
             var games = page.Find("Record");
             var header = ranks.Find("Bg");
@@ -84,7 +85,7 @@ namespace ESportsClub.Club
                 var report = match.Report;
                 ShowSide(row, match.First, "Club1Icon", "No1");
                 ShowSide(row, match.Second, "Club2Icon", "No2");
-                ScheduleText(row, "Score", $"{match.Score.First}-{match.Score.Second}");
+                DrawScore(row, $"{match.Score.First}-{match.Score.Second}", report != null);
                 ScheduleText(row, "Time", FormatDate(match.Date));
                 ScheduleText(row, "System", $"BO{match.Format}");
                 row.Find("Kuang").gameObject.SetActive(match.First?.Id == league.PlayerTeam.Id ||
@@ -95,8 +96,8 @@ namespace ESportsClub.Club
                 stripe.raycastTarget = true;
                 button.targetGraphic = stripe;
                 button.onClick.RemoveAllListeners();
-                button.interactable = report != null && OpenReport != null;
-                if (button.interactable) button.onClick.AddListener(() => OpenReport(report));
+                button.interactable = report != null;
+                if (button.interactable) button.onClick.AddListener(report);
             }
         }
 

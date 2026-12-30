@@ -220,6 +220,7 @@ namespace ESportsClub.Club
                 "IC" => "IsICCup", "WORLD" => "IsWorldCup", "AREA" => "IsAERACup", _ => "IsMINICup"
             };
             var text = page.Find("CupInformation").GetComponent<Text>();
+            text.color = new Color32(224, 229, 238, 255);
             if (!notice.Ended)
             {
                 var detail = page.Find(notice.Personal ? "CupInfo/Detail" : "CupInformation/Detail").GetComponent<Button>();
