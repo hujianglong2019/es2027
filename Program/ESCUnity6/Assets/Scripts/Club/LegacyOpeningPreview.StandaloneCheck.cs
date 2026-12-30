@@ -498,9 +498,14 @@ namespace ESportsClub.Club
             var initial = state.AllPlayerMembers.First(player => player.Draft.Growth.PotentialGoals.Count > 0 &&
                 player.Draft.Growth.PotentialGoals[0].ClaimId == 210006);
             int id = initial.Id;
-            var skills = initial.Draft.Abilities.ToArray();
-            skills[0] += initial.Draft.Potential - skills.Sum() + .01f;
-            state.ReplaceTrainingMember(initial, initial.Experience, skills, initial.Draft.Endurance);
+            var other = state.AllPlayerMembers.First(player => player.Id != id &&
+                player.Draft.Growth.PotentialGoals.Count > 0 && player.Draft.Growth.PotentialGoals[0].ClaimId is > 0);
+            foreach (var candidate in new[] { initial, other })
+            {
+                var skills = candidate.Draft.Abilities.ToArray();
+                skills[0] += candidate.Draft.Potential - skills.Sum() + .01f;
+                state.ReplaceTrainingMember(candidate, candidate.Experience, skills, candidate.Draft.Endurance);
+            }
             day = day.AddDays(1);
             state.AdvanceManagementDay(day);
             home.gameObject.SetActive(false);
@@ -510,6 +515,9 @@ namespace ESportsClub.Club
             if (button("Close Mailbox") != null)
                 press("Close Mailbox");
             yield return null;
+            if (button("Advice Dialogue " + other.Id) == null || button("Advice Dialogue " + id) == null)
+                throw new InvalidOperationException("Two breakthroughs on the same day need two distinct player cards.");
+            foreach (var wait in WaitForScreen(snapshot("PotentialPair"))) yield return wait;
             press("Advice Dialogue " + id);
             float until = Time.realtimeSinceStartup + 12;
             while (button("Player Dialogue Reply 0") == null && Time.realtimeSinceStartup < until)
@@ -529,8 +537,17 @@ namespace ESportsClub.Club
             foreach (var wait in WaitForScreen(reply)) yield return wait;
             press("Confirm Player Dialogue");
             yield return null;
-            if (state.Training.PotentialFor(id).stage != LegacyOpeningTraining.PotentialStage.Active)
-                throw new InvalidOperationException("Accepting the potential challenge did not take effect.");
+            if (state.Training.PotentialFor(id).stage != LegacyOpeningTraining.PotentialStage.Active ||
+                state.Training.PotentialFor(other.Id).stage != LegacyOpeningTraining.PotentialStage.Offered ||
+                button("Close Team Member") == null ||
+                !fixture.GetComponentsInChildren<Text>().Any(text => text.name == "request" && text.text == goal))
+                throw new InvalidOperationException("Refresh the speaker's profile without answering the other player.");
+            foreach (var wait in WaitForScreen(snapshot("PotentialProfile"))) yield return wait;
+            press("Close Team Member");
+            yield return null;
+            yield return null;
+            if (button("Close Mailbox") != null || button("Advice Dialogue " + other.Id) == null)
+                throw new InvalidOperationException("Return to the club with the unanswered breakthrough still available.");
             press("Advice Potential " + id);
             yield return null;
             var detail = fixture.GetComponentInChildren<LegacyOpeningPlayerDetail>();
@@ -546,6 +563,13 @@ namespace ESportsClub.Club
                     text.cachedTextGenerator.characterCountVisible >= goal.Length) ||
                 LegacyTitleGameSettings.English && labels.Any(text => text.text.Any(ch => ch >= '\u4e00' && ch <= '\u9fff')))
                 throw new InvalidOperationException("Missing player-specific 16-win progress.");
+            press("Close Team Member");
+            yield return null;
+            yield return null;
+            if (button("Close Mailbox") != null || button("Advice Potential " + id) == null ||
+                button("Advice Dialogue " + other.Id) == null)
+                throw new InvalidOperationException("Profile advice must return home rather than opening the inbox.");
+            foreach (var wait in WaitForScreen(snapshot("PotentialReturn"))) yield return wait;
             fixture.gameObject.SetActive(false);
             Destroy(fixture.gameObject);
             home.gameObject.SetActive(true);

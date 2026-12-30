@@ -16,6 +16,15 @@ namespace ESportsClub.Club
             {
                 OnClubMailSettlement();
                 teamRelations?.RefreshConcerns();
+                // The reply can replace the player or change their potential challenge.
+                if (roster != null && roster.ProfileOnly && roster.gameObject.activeInHierarchy &&
+                    !returnToRetirementMail && !returnToTeamHome && roster.ProfileMemberId is int id)
+                    foreach (var member in league.AllPlayerMembers)
+                        if (member.Id == id)
+                        {
+                            roster.ShowProfileOverview(member);
+                            break;
+                        }
             });
 
         private void OpenSalaryDialogue(int memberId)

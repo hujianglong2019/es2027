@@ -1084,7 +1084,6 @@ namespace ESportsClub.Club
             OpenRosterPanel(() => roster.ShowMailMemberDetail(member));
             roster.AllowTeamSelection(teamHome.MemberViewport);
             teamHome.SelectMember(member.Id);
-            returnToRetirementMail = false;
             returnToTeamHome = true;
             roster.ShowProfileTutorial(funds.font, () => CheckpointChanged?.Invoke(currentDate));
         }
@@ -1102,14 +1101,14 @@ namespace ESportsClub.Club
         }
 
         private void OpenRetiredProfile(LegacyOpeningLeague.RetirementNotice notice) =>
-            OpenRosterPanel(() => roster.ShowRetiredMemberDetail(notice));
+            OpenRosterPanel(() => roster.ShowRetiredMemberDetail(notice), fromMail: true);
 
         private void OpenMailPlayerProfile(LegacyOpeningLeague.LeagueMember player) =>
-            OpenRosterPanel(() => roster.ShowMailMemberDetail(player));
+            OpenRosterPanel(() => roster.ShowMailMemberDetail(player), fromMail: true);
 
         private bool returnToRetirementMail;
 
-        private void OpenRosterPanel(Action showMailProfile)
+        private void OpenRosterPanel(Action showProfile, bool fromMail = false)
         {
             if (advancing != null || DraftOpen)
                 return;
@@ -1143,14 +1142,14 @@ namespace ESportsClub.Club
                     player => OpenRosterContract(player, false, terminate: true));
                 roster.BindPlayerEmotion(OpenTeamRelationsForPlayer);
             }
-            returnToRetirementMail = showMailProfile != null;
+            returnToRetirementMail = fromMail;
             roster.transform.SetAsLastSibling();
             int leagueId = league.GetEnrolledLeagueId(currentDate);
             roster.ShowConfirmedRoster(league, league.LeagueOptions.Single(option => option.Id == leagueId).Abbreviation, currentDate);
-            if (showMailProfile != null)
+            if (showProfile != null)
             {
                 roster.UseProfileSidebar();
-                showMailProfile();
+                showProfile();
             }
             else
                 roster.ShowManagerTutorial(funds.font, () => CheckpointChanged?.Invoke(currentDate));
@@ -1634,7 +1633,6 @@ namespace ESportsClub.Club
                 return;
             endorsementView.SuspendAssignment();
             OpenRosterPanel(() => roster.ShowEndorser(player));
-            returnToRetirementMail = false;
         }
 
         private void OnBusinessChanged()

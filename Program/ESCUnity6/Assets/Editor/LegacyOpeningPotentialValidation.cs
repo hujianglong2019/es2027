@@ -79,6 +79,10 @@ namespace ESportsClub.Editor
                 yield return null;
             Click("Confirm Player Dialogue");
             yield return null;
+            Click("Close Team Member");
+            yield return null;
+            Require(CareerButton(home, "Close Mailbox") == null && CareerButton(home, "Advice Potential " + id) != null,
+                "Closing the accepted challenge should return to club advice, without opening mail.");
             Require(Stage(league) == "Active" && !Answer(league, pending, "Fixed", day),
                 "Accepting the challenge must close the original offer.");
             InvokeRegionalCup(preview, "ReleaseHome");

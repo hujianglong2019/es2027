@@ -104,6 +104,8 @@ namespace ESportsClub.Club
                     card = AdviceCard(rows, index++, "Dialogue " + memberId, AdviceIcon("communication"),
                         Localize("我有话想和你说。", "I'd like to talk."), () =>
                         {
+                            // UIGameAdvisePlayer keeps the sender's profile under the conversation.
+                            OpenRosterPanel(() => roster.ShowProfileOverview(player));
                             appearanceDialogue ??= CreatePlayerDialogueView();
                             appearanceDialogue.OpenAdvice(league, memberId);
                         });
