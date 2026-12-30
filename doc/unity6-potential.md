@@ -23,3 +23,12 @@
 `Review-31-0012`，Ledger 输入 `1e49abcc47e3e0d8`。先建立独立经理档，再依次重启简英 720p、1080p。模拟赛果档里只有一位满足条件，第二人在检查用副本设为另一项杯赛目标并达到上限。5 段、279 次指针和 72 张图。PotentialPair、PotentialOffer、PotentialAccepted、PotentialProfile、PotentialReturn、PotentialProgress 记录两张建议同屏、点中一位接受挑战、保留另一位的建议、资料显示目标和关资料回建议。旧轮次中，换入另一场实战后档位校验拦住了重开，不计通过。
 
 原版 `NativeUI/Test/{Chinese,English}PotentialB31{,1080}` 实机 4 组、28 张图。隔离旧包的首轮对话字典为空，A 组报错。B 组只在测试副本从同份原工程 DialogData 文件加载九项对话，再调用原版目标和建议按钮。四组一位进行中，另一位仍可接取。Pair、Offer、Accepted、Return 与新版同阶段核对，旧版对话背景模糊，新版保留资料并压暗。此为受控边界，尚未证明自然赛季双达标与所有长目标。见 [118 项清单](unity6-potential-pair.sha256)，相对 `Program/ESCUnity6/Builds/Session-20261226`。
+
+## 12 月 31 日，从资料页完成任务
+
+`3a97598` 补回原来只在下方“未来潜力”中能查到的突破目标。接受挑战后，资料页最上方显示原版任务框、目标与进度。达标后出现“完成任务”，点击打开该队员的完成对话。确认才结算并刷新当前资料，未达标、过期、已经结算和离队玩家不会保留可领按钮。原来的首页对话入口也保留。对话背景恢复模糊。
+
+- 迁入 `UITeamMember/Scroll View/Viewport/Content/upgrade`（原物件 22411684）为 `UI/Club/player_potential_task.prefab`，含原版金框、字号、遮罩和完成按钮。用当前训练状态代替旧脚本，避免同时有薪资或出场对话时误开其他消息。英文行动使用 Complete task，目标与胜局计数分开显示。详见 L129。
+- 原版隔离 `NativeUI/Test/{Chinese,English}PotentialC31{,1080}`。四组共 40 张，Offer、Return、Finish、Success、After。延用上文同份对话数据，接受后将原版测试成员置为成功并发原事件，直接点击原完成与确认。四组均从 Doing 到 No，另一个人仍为 Avaliable（原版枚举拼写）。
+- Win64 `Review-31-0037/Standalone/Screens/Potential*`，输入 `aae2194ec6ca52d4`。MOBA 保存一次，分别用简中、英文的 1280×720 和 1920×1080 重启，共 5 段、303 次指针、84 图。核对原建议、个人资料与任务卡完整显示，未来潜力滚动和返回，训练侧栏 Finish、Success、Reward。测试只在另一个内存俱乐部通过现有胜场计数添加 16 胜，走次日判断。四组确认前 200，确认后 245，同一次奖励不可再领，保留另一人的待办。UI53 以此同场交互为已验范围，未跑完整自然赛季及全部目标文案。
+- 同源 Potential、PlayerTraining 编辑器通过。第一轮两个构建被字符串换行编译错误拦下，修正后重建。以前的目标对照记录未覆盖顶部任务框。见[145 项清单](unity6-potential-task.sha256)，以 `Program/ESCUnity6/Builds/Session-20261226` 为根。

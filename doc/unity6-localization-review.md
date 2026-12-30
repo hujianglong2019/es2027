@@ -2331,3 +2331,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L128　伤病邮件和调整训练（12 月 31 日）
 
 原版简中与英文同场均显示 `WORD.CHANGETRAINING`，中文样本正文可见未替换的伤病词条，且跳转到首名选手。现显示“调整训练”或“Change training”，正文用当前语言的伤病名称，进入训练聚焦当事人。查看状态保持信件未确认，确认仅处理这一封。原版正文和个别提示有差异，保留新版针对当前伤病及训练影响的短说明。[实屏和检查范围](unity6-health-center.md)。
+
+## L129　突破任务与领取（12 月 31 日）
+
+原英文“Task Complete”在可操作按钮上容易被理解为已经结算。改为“Complete task”对应“完成任务”。领取前后按当事人的实际状态更新。原提示“Win 16 following matches”改成“Win 16 games.”，不暗示连胜要求，另显示当前进度。双语及分辨率结果见[突破任务](unity6-potential.md)。
