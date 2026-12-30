@@ -37,8 +37,15 @@ namespace ESportsClub.Club
                 }
             }
             source.ConfirmTeam();
+            if (reuse)
+            {
+                var offerTerms = new LegacyOpeningRecruitment.Choice(3, 0, 2, 0, 3);
+                for (int i = source.AllPlayerMembers.Count(); i < LegacyOpeningRecruitment.RosterLimit; i++)
+                    require(source.Recruitment.Market(source.OpeningDate).Any(candidate =>
+                        source.Recruitment.TrySign(candidate, source.OpeningDate, offerTerms)), "Fill the bench for camp selection.");
+            }
 
-            // Use actual scheduled requests. Only the date and an earlier camp for the repeat test are staged.
+            // Use actual scheduled requests, including the earlier camp for the repeat test.
             var day = source.OpeningDate;
             Group.Offer invite = null;
             for (int i = 0; i < 35; i++)
@@ -157,6 +164,7 @@ namespace ESportsClub.Club
                 {
                     press("Reuse Communication Plan");
                     foreach (var step in Capture("Reused")) yield return step;
+                    foreach (var step in InspectCampParticipants(slot, press, button, Capture, require)) yield return step;
                     press($"Communication Member Heroes {slot} Slot 1");
                     yield return null;
                     press("Cancel Communication Heroes");
@@ -189,9 +197,10 @@ namespace ESportsClub.Club
                 foreach (var step in Capture("Scheduled")) yield return step;
                 var restored = recoverySave.Load().Restore().League;
                 var saved = restored.Communication.Offers.Single(o => o.Id == offer.Id);
+                int[] expected = reuse ? new[] { player.Id, league.Reserves.Last().Id } : new[] { player.Id };
                 require(saved.Status == Status.Active && saved.TrainingDays == (reuse ? 3 : 5) &&
-                    saved.Selections.Single().MemberId == player.Id &&
-                    saved.Selections.Single().HeroIds.SequenceEqual(reuse ? new[] { -1, -2 } : new[] { -1, -2, league.DevelopmentRules.Champions[0].Id }) &&
+                    saved.MemberIds.SequenceEqual(expected) &&
+                    saved.Selections[0].HeroIds.SequenceEqual(reuse ? new[] { -1, -2 } : new[] { -1, -2, league.DevelopmentRules.Champions[0].Id }) &&
                     restored.PlayerTeam.Members[slot].Draft.Endurance == stamina - (reuse ? 7 : 11) &&
                     restored.Balance == cash, "Camp duration, participants, ordered targets and cost must survive reload.");
                 Debug.Log($"Standalone joint training: {phase}, {saved.TrainingDays} days, {stamina} to {restored.PlayerTeam.Members[slot].Draft.Endurance}.");
@@ -202,7 +211,8 @@ namespace ESportsClub.Club
                 press("Communication Offer 0");
                 foreach (var step in Capture("Progress")) yield return step;
                 require(button("Accept Communication Offer") == null && button("Reuse Communication Plan") == null &&
-                    button("Communication Member 0")?.IsInteractable() == false && button("Delete") == null &&
+                    button("Close Communication Trainee") == null && button("Delete") == null &&
+                    button("Communication Member 0")?.IsInteractable() == false &&
                     button("Communication Member Heroes 0").transform.Find("Icon").gameObject.activeInHierarchy,
                     "An active camp cannot be accepted or charged twice.");
                 press("Back To Communication Offers");
@@ -211,6 +221,114 @@ namespace ESportsClub.Club
             press("Close Club Communication");
             yield return null;
             require(button("Close Club Communication") == null, "Return to the club.");
+            if (reuse)
+                foreach (var step in InspectCampHistory(offer.Id, press, button, Capture, require)) yield return step;
+        }
+
+        private IEnumerable InspectCampParticipants(int slot, Action<string> press, Func<string, Button> button,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var players = league.AllPlayerMembers.ToArray();
+            int last = players.Length - 1;
+            Button Card(int index) => button("Communication Member " + index);
+            var scroll = Card(slot).GetComponentInParent<ScrollRect>();
+            var feedback = home.GetComponentsInChildren<Text>().Single(label => label.name == "Communication Feedback");
+            var target = button($"Communication Member Heroes {slot} Slot 1");
+            var icon = target.transform.Find("Icon").GetComponent<Image>();
+            var original = icon.sprite;
+            const string close = "Close Communication Trainee";
+            void Pick(int index, bool selected)
+            {
+                press("Communication Member " + index);
+                var frame = button(close).transform.parent;
+                string name = LegacyOpeningCommunicationView.MemberName(players[index]);
+                string action = selected ? LegacyTitleGameSettings.Localize("已选择", "Selected") :
+                    LegacyTitleGameSettings.Localize("已取消选择", "Deselected");
+                require(frame.Find("Title/Text").GetComponent<Text>().text == name && feedback.text == $"{action} {name}" &&
+                    Card(index).transform.Find("Bg/Selected").gameObject.activeInHierarchy == selected &&
+                    frame.GetComponentInChildren<LegacyOpeningPlayerDetail>().TutorialAbilityTab.IsInteractable(),
+                    "The side sheet and selection must follow the same participant.");
+            }
+
+            Pick(slot, false);
+            yield return null;
+            require(!button("Accept Communication Offer").IsInteractable() && !target.enabled && !target.IsInteractable() &&
+                icon.gameObject.activeInHierarchy && original != null && icon.sprite == original &&
+                !icon.transform.Find("Delete").gameObject.activeInHierarchy, "Keep the draft targets on a deselected card.");
+            scroll.StopMovement();
+            scroll.verticalNormalizedPosition = 0;
+            yield return null;
+            Pick(last, true);
+            foreach (var step in capture("Bench")) yield return step;
+            var profile = button(close).transform.parent.GetComponentInChildren<LegacyOpeningPlayerDetail>();
+            ClickStandalone(profile.TutorialAbilityTab);
+            yield return null;
+            require(profile.TutorialOverviewTab.IsInteractable(), "Inspect the reserve's abilities before confirming.");
+            press(close);
+            yield return null;
+            require(button(close) == null && scroll.verticalNormalizedPosition < .01f &&
+                Card(last).transform.Find("Bg/Selected").gameObject.activeInHierarchy, "Closing the profile keeps the last row selected.");
+            scroll.verticalNormalizedPosition = 1;
+            yield return null;
+            Pick(slot, true);
+            foreach (var step in capture("Reselected")) yield return step;
+            require(target.enabled && target.IsInteractable() && icon.sprite == original &&
+                Card(last).transform.Find("Bg/Selected").gameObject.activeSelf,
+                "Reselect the starter with the original plan and leave the reserve selected.");
+        }
+
+        private IEnumerable InspectCampHistory(int offerId, Action<string> press, Func<string, Button> button,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            // Change the roster only on a detached copy. The second home has no save handler.
+            var state = recoverySave.Load().Restore().League;
+            var offer = state.Communication.Offers.Single(item => item.Id == offerId);
+            var finish = offer.CompletesOn;
+            state.Communication.AdvanceThrough(finish);
+            int slot = Array.FindIndex(state.PlayerTeam.Members.ToArray(), player => player.Id == offer.MemberIds[0]);
+            var first = state.PlayerTeam.Members[slot];
+            var reserve = state.Reserves.Single(player => player.Id == offer.MemberIds[1]);
+            require(state.TryStartReserve(reserve, slot) &&
+                state.TryTerminatePlayer(first, finish, state.ContractAt(first, finish).Penalty),
+                "Replace the first attendee after training ends.");
+            state = JsonUtility.FromJson<LegacyOpeningSave.Checkpoint>(JsonUtility.ToJson(state.CaptureCheckpoint(finish))).Restore().League;
+            home.gameObject.SetActive(false);
+            var review = Instantiate(homePrefab, transform, false);
+            review.Show(state, finish);
+            yield return null;
+            if (button("Close Mailbox") != null) press("Close Mailbox");
+            yield return null;
+            ClickStandalone(review.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(nav =>
+                nav.name == "communication").GetComponentInChildren<Button>());
+            yield return null;
+            press("Communication Training");
+            yield return null;
+            var completed = state.Communication.Offers.Single(item => item.Id == offerId && item.Status == Status.Completed);
+            var row = review.GetComponentsInChildren<Text>().Single(label => label.name == "TextTime" &&
+                label.text == LegacyOpeningCommunicationView.StatusText(completed)).transform.parent;
+            ClickStandalone(row.GetComponentsInChildren<Button>().Single(control =>
+                control.name.StartsWith("Communication Offer ", StringComparison.Ordinal)));
+            foreach (var step in capture("FormerParticipant")) yield return step;
+            var former = button("Communication Member 0");
+            var current = button("Communication Member 1");
+            var departed = former.transform.Find("Former Trainee").GetComponent<Text>();
+            string firstName = LegacyOpeningCommunicationView.MemberName(first);
+            string report = review.GetComponentsInChildren<Text>().Single(label => label.name == "Communication Results").text;
+            require(!former.IsInteractable() && !current.IsInteractable() && button("Close Communication Trainee") == null &&
+                former.transform.Find("Person/nickName").GetComponent<Text>().text == firstName &&
+                report.StartsWith(firstName, StringComparison.Ordinal) &&
+                departed.gameObject.activeInHierarchy && departed.text == LegacyTitleGameSettings.Localize("已离队", "Left the club") &&
+                !former.transform.Find("Training Stamina").gameObject.activeSelf &&
+                current.transform.Find("Person/nickName").GetComponent<Text>().text == LegacyOpeningCommunicationView.MemberName(reserve) &&
+                button("Communication Member Heroes 0").transform.Find("Icon").gameObject.activeInHierarchy &&
+                !button("Communication Member Heroes 1").transform.Find("Icon").gameObject.activeInHierarchy,
+                "Preserve the signed order, former identity and targets without attaching them to the new starter.");
+            press("Back To Communication Offers");
+            yield return null;
+            press("Close Club Communication");
+            review.gameObject.SetActive(false);
+            Destroy(review.gameObject);
+            home.gameObject.SetActive(true);
         }
     }
 }

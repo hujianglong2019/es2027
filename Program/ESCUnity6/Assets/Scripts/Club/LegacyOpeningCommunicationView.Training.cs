@@ -13,8 +13,20 @@ namespace ESportsClub.Club
 {
     internal sealed partial class LegacyOpeningCommunicationView
     {
-        private RectTransform trainingContent;
-        private readonly List<RectTransform> memberCards = new();
+        private sealed class TraineeSlot
+        {
+            internal readonly RectTransform Card;
+            internal int MemberId;
+
+            internal TraineeSlot(RectTransform card) => Card = card;
+        }
+
+        private static readonly string[] TraineeStats = { "expBar", "enduranceBar", "Training XP", "Training Stamina" };
+        private RectTransform trainingContent, traineeWindow;
+        private LegacyOpeningPlayerDetail traineeProfile;
+        private Text traineeTitle;
+        private System.Action refreshTraineeCaptions;
+        private readonly List<TraineeSlot> memberCards = new();
         private readonly Toggle[] duration = new Toggle[3];
         private Button acceptTraining, refuseTraining, backTraining, reuseTraining;
         private Text trainingFeedback, trainingTerms, trainingReport;
@@ -73,6 +85,54 @@ namespace ESportsClub.Club
             trainingFeedback.resizeTextForBestFit = true;
             trainingFeedback.resizeTextMinSize = 13;
             trainingFeedback.resizeTextMaxSize = 17;
+        }
+
+        // UITeamQuickTraining.Player invokes both UITeamMemberHead.ShowUITeamMember
+        // and UICommunicationTrain.SelectMember. Closing the side sheet keeps the draft.
+        private void ToggleParticipant(int memberId)
+        {
+            if (!trainingPanel.gameObject.activeInHierarchy || Selected is not { Status: Status.Waiting } ||
+                Blocked(memberId).Length != 0)
+                return;
+            var member = league.AllPlayerMembers.First(player => player.Id == memberId);
+            trainingContent.GetComponentInParent<ScrollRect>().StopMovement();
+            bool selected = participants.Add(memberId);
+            if (!selected)
+                participants.Remove(memberId);
+            Refresh();
+            ShowTrainee(member);
+            string name = MemberName(member);
+            trainingFeedback.text = selected ? Localize($"已选择 {name}", $"Selected {name}") :
+                Localize($"已取消选择 {name}", $"Deselected {name}");
+        }
+
+        private void ShowTrainee(Member member)
+        {
+            if (traineeProfile == null)
+            {
+                traineeProfile = LegacyOpeningFpsTacticManagerView.CreateProfile(trainingPanel, out var window);
+                traineeWindow = (RectTransform)window.transform;
+                window.name = "Communication Trainee Profile";
+                // UICenterSide is authored relative to the full canvas, not the invitation.
+                traineeWindow.anchoredPosition -= panel.anchoredPosition;
+                var scroll = (RectTransform)traineeProfile.GetComponentInParent<ScrollRect>(true).transform;
+                scroll.anchoredPosition = new Vector2(232.5f, -460);
+                scroll.sizeDelta = new Vector2(435, 803);
+                LegacyOpeningCareerMenu.Bind(traineeWindow, "Btn_Close", "Close Communication Trainee",
+                    () => window.SetActive(false)).transform.SetAsLastSibling();
+                traineeTitle = Copy(traineeWindow, "Title/Text");
+                LegacyOpeningPlayerDetail.FitIdentity(traineeTitle);
+                refreshTraineeCaptions = BindCaptions(window);
+            }
+
+            traineeWindow.gameObject.SetActive(true);
+            refreshTraineeCaptions();
+            traineeTitle.text = MemberName(member);
+            traineeProfile.SetVisible(true);
+            traineeProfile.SetClubAndLeague(league.PlayerClub, league.GetDomesticLeagueName(league.GetEnrolledLeagueId(day)),
+                league.IdentityEditConfig.Colors);
+            traineeProfile.Show(member, league, LegacyOpeningCoachView.TrainingPositionName, day);
+            traineeProfile.ShowOverview();
         }
 
         private void ReusePlan()
@@ -135,17 +195,21 @@ namespace ESportsClub.Club
 
         private int DrawTrainees(Transform section, Member[] members, int cost, Offer report = null)
         {
-            while (memberCards.Count < members.Length)
+            // UICommunicationNewTrainItem renders the signed IDs in order, even after a lineup change.
+            int count = report?.Selections.Count ?? members.Length;
+            while (memberCards.Count < count)
                 AddMemberCard(section, memberCards.Count);
             for (int i = 0; i < memberCards.Count; i++)
             {
-                memberCards[i].gameObject.SetActive(i < members.Length);
-                if (i >= members.Length) continue;
-                var member = members[i];
-                var targets = report?.Selections.First(s => s.MemberId == member.Id).HeroIds;
-                ShowMemberCard(memberCards[i], member, cost, targets);
+                var slot = memberCards[i];
+                slot.Card.gameObject.SetActive(i < count);
+                if (i >= count) continue;
+                var saved = report?.Selections[i];
+                slot.MemberId = saved?.MemberId ?? members[i].Id;
+                var member = saved.HasValue ? members.FirstOrDefault(m => m.Id == slot.MemberId) : members[i];
+                ShowMemberCard(slot, member, cost, saved?.HeroIds);
             }
-            int height = 48 + (members.Length + 2) / 3 * 198;
+            int height = 48 + (count + 2) / 3 * 198;
             int top = report == null ? 282 : 106;
             Place(section, 0, top, 1038, height);
             return top + height + 8;
@@ -154,20 +218,16 @@ namespace ESportsClub.Club
         private void ShowTrainingRecord(Offer offer, Transform section)
         {
             int top = 124;
-            if (offer.Status is Status.Active or Status.Completed)
+            if ((offer.Status is Status.Active or Status.Completed) && offer.Selections.Count > 0)
             {
-                var members = Roster().Where(m => offer.MemberIds.Contains(m.Id)).ToArray();
-                if (members.Length > 0)
-                {
-                    section.gameObject.SetActive(true);
-                    int days = Mathf.Max(0, (offer.CompletesOn - day).Days);
-                    string left = days == 1 ? "1 day left" : $"{days} days left";
-                    Copy(section, "Title").text = offer.Status == Status.Completed
-                        ? Localize($"已完成 {offer.TrainingDays} 天集训", $"{offer.TrainingDays} days of training completed")
-                        : Localize($"参加选手 · 共 {offer.TrainingDays} 天，剩余 {days} 天",
-                            $"Participants · {offer.TrainingDays} days · {left}");
-                    top = DrawTrainees(section, members, 0, offer);
-                }
+                section.gameObject.SetActive(true);
+                int days = Mathf.Max(0, (offer.CompletesOn - day).Days);
+                string left = days == 1 ? "1 day left" : $"{days} days left";
+                Copy(section, "Title").text = offer.Status == Status.Completed
+                    ? Localize($"已完成 {offer.TrainingDays} 天集训", $"{offer.TrainingDays} days of training completed")
+                    : Localize($"参加选手 · 共 {offer.TrainingDays} 天，剩余 {days} 天",
+                        $"Participants · {offer.TrainingDays} days · {left}");
+                top = DrawTrainees(section, Roster(), 0, offer);
             }
             trainingReport.text = TrainingResults(offer);
             Place(trainingReport.transform, 32, top, 977, 100);
@@ -179,9 +239,10 @@ namespace ESportsClub.Club
         private void AddMemberCard(Transform section, int index)
         {
             var card = Clone(section.Find("Player"), section, $"Communication Member {index}");
-            memberCards.Add(card);
+            var trainee = new TraineeSlot(card);
+            memberCards.Add(trainee);
             Place(card, 8 + index % 3 * 342, 44 + index / 3 * 198, 334, 192);
-            Wire(card, card.name, () => ToggleParticipant(Roster()[index].Id));
+            Wire(card, card.name, () => ToggleParticipant(trainee.MemberId));
             card.Find("Person/id").gameObject.SetActive(false);
             card.Find("Person/nickName").gameObject.SetActive(true);
             Place(card.Find("Person/nickName"), -5, 86, 112, 25);
@@ -192,17 +253,19 @@ namespace ESportsClub.Club
                 int slot = j;
                 var node = card.Find($"Heroes/{slot}");
                 string name = $"Communication Member Heroes {index}" + (slot == 0 ? "" : $" Slot {slot}");
-                Wire(node, name, () => OpenHeroSelection(Roster()[index].Id, slot));
+                Wire(node, name, () => OpenHeroSelection(trainee.MemberId, slot));
                 Wire(node.Find("Icon/Delete"), "Delete", () =>
                 {
-                    int id = Roster()[index].Id;
-                    if (chosenHeroes.TryGetValue(id, out var targets) && slot < targets.Count)
+                    int id = trainee.MemberId;
+                    if (participants.Contains(id) && chosenHeroes.TryGetValue(id, out var targets) && slot < targets.Count)
                     {
                         targets.RemoveAt(slot);
                         Refresh();
                     }
                 });
             }
+            var departed = Label("Former Trainee", card, font, "", 16, Vector2.zero, Vector2.one);
+            Place(departed.transform, 12, 122, 310, 49);
             var summary = Label("Training Stamina", card, font, "", 15, Vector2.zero, Vector2.one);
             Place(summary.transform, 228, 146, 65, 25);
             var exp = Label("Training XP", card, font, "", 15, Vector2.zero, Vector2.one);
@@ -211,14 +274,24 @@ namespace ESportsClub.Club
             card.Find("Warning").SetAsLastSibling();
         }
 
-        private void ShowMemberCard(Transform card, Member member, int cost, IReadOnlyList<int> savedTargets)
+        private Member FormerTrainee(int id)
         {
+            var former = league.RetiredPlayers.LastOrDefault(entry => entry.Member.Id == id)?.Member ??
+                league.ContractDepartures.LastOrDefault(entry => entry.Member.Id == id)?.Member;
+            if (former != null) return former;
+            var sale = league.OutgoingSaleReceipts.SelectMany(group => group).LastOrDefault(entry => entry.memberId == id);
+            return sale == null ? null : league.SoldPlayerProfile(sale);
+        }
+
+        private void ShowMemberCard(TraineeSlot slot, Member member, int cost, IReadOnlyList<int> savedTargets)
+        {
+            var card = slot.Card;
             bool editing = savedTargets == null;
-            string block = editing ? Blocked(member.Id) : "";
-            bool busy = editing && league.Communication.IsTraining(member.Id);
-            bool selected = !editing || participants.Contains(member.Id);
+            string block = editing ? Blocked(slot.MemberId) : "";
+            bool busy = editing && league.Communication.IsTraining(slot.MemberId);
+            bool selected = !editing || participants.Contains(slot.MemberId);
             bool enabled = editing && block.Length == 0;
-            var targets = savedTargets ?? chosenHeroes.GetValueOrDefault(member.Id);
+            var targets = savedTargets ?? chosenHeroes.GetValueOrDefault(slot.MemberId);
             card.GetComponent<Button>().interactable = enabled;
             card.Find("Bg/Selected").gameObject.SetActive(selected);
             card.Find("Busy").gameObject.SetActive(busy);
@@ -226,27 +299,45 @@ namespace ESportsClub.Club
             card.Find("Warning").gameObject.SetActive(editing && !busy && !enabled);
             Copy(card, "Warning/enduranceWarning/Text").text = block;
             var portrait = card.Find("Person");
-            LegacyOpeningTeamBuildingView.ShowPortrait(portrait, member);
-            Copy(portrait, "nickName").text = MemberName(member);
-            Copy(card, "expBar").text = Localize("经验", "XP");
-            int maximum = member.Draft.Growth.ExperienceMax;
-            int stamina = member.Draft.Endurance;
-            int capacity = member.Draft.Growth.Endurance;
-            Copy(card, "Training XP").text = $"{member.Experience:0.#}/{maximum}";
-            Copy(card, "Training Stamina").text = enabled ? $"{stamina}→{stamina - cost}" : $"{stamina}/{capacity}";
-            DrawBar(card.Find("expBar/UISizeBar"), false, member.Experience, maximum);
-            DrawBar(card.Find("enduranceBar/UISizeBar"), true, stamina, capacity, enabled ? cost : 0);
+            var player = member ?? FormerTrainee(slot.MemberId);
+            portrait.gameObject.SetActive(player != null);
+            if (player != null)
+            {
+                LegacyOpeningTeamBuildingView.ShowPortrait(portrait, player);
+                Copy(portrait, "nickName").text = MemberName(player);
+            }
+            // Departure records are not snapshots of stamina and XP on the training date.
+            var departed = Copy(card, "Former Trainee");
+            departed.gameObject.SetActive(member == null);
+            foreach (string field in TraineeStats)
+                card.Find(field).gameObject.SetActive(member != null);
+            if (member == null)
+                departed.text = (player == null ? MemberName(null, slot.MemberId) + " · " : "") + Localize("已离队", "Left the club");
+            else
+            {
+                Copy(card, "expBar").text = Localize("经验", "XP");
+                int maximum = member.Draft.Growth.ExperienceMax;
+                int stamina = member.Draft.Endurance;
+                int capacity = member.Draft.Growth.Endurance;
+                Copy(card, "Training XP").text = $"{member.Experience:0.#}/{maximum}";
+                Copy(card, "Training Stamina").text = enabled ? $"{stamina}→{stamina - cost}" : $"{stamina}/{capacity}";
+                DrawBar(card.Find("expBar/UISizeBar"), false, member.Experience, maximum);
+                DrawBar(card.Find("enduranceBar/UISizeBar"), true, stamina, capacity, enabled ? cost : 0);
+            }
             var heroes = card.Find("Heroes");
             heroes.GetComponent<Text>().text = Localize("集训目标", "Training targets");
             for (int i = 0; i < 3; i++)
             {
                 var node = heroes.GetChild(i);
-                node.GetComponent<Button>().interactable = selected && enabled;
+                // The original disables the target button itself so an unselected slot clicks through to Player.
+                var pick = node.GetComponent<Button>();
+                pick.enabled = selected;
+                pick.interactable = selected && enabled;
                 var icon = node.Find("Icon").GetComponent<Image>();
-                bool assigned = selected && targets != null && i < targets.Count;
+                bool assigned = !busy && targets != null && i < targets.Count;
                 icon.gameObject.SetActive(assigned);
                 node.Find("Add").gameObject.SetActive(editing && !assigned);
-                node.Find("Icon/Delete").gameObject.SetActive(editing);
+                node.Find("Icon/Delete").gameObject.SetActive(selected && enabled);
                 if (assigned)
                     icon.sprite = TargetIcon(targets[i]);
             }
