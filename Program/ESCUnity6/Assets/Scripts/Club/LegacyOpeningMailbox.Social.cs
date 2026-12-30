@@ -46,7 +46,7 @@ namespace ESportsClub.Club
         private SocialMail showingSocial;
         private RectTransform socialPanel;
         private Text socialTitle, socialBody, socialAcknowledgeLabel;
-        private Button socialViewOffer, socialAcknowledge;
+        private Button socialAcknowledge;
         internal event Action SocialNoticeChanged;
         internal event Action<int> SocialOfferRequested, SocialResearchRequested;
         internal event Action<LegacyOpeningScouting.Seek> ScoutReportRequested;
@@ -144,9 +144,9 @@ namespace ESportsClub.Club
                 {
                     float experience = offer.Rewards.Where(item => item.Kind == ResourceKind.Experience).Sum(item => item.Amount);
                     float understanding = offer.Rewards.Where(item => item.Kind == ResourceKind.HeroUnderstanding).Sum(item => item.Amount);
-                    yield return new SocialMail(Email.QuickTrainingEnd, offer.Id, offer.CompletesOn, Localize("俱乐部集训完成", "Joint training completed"), offer.ClubName,
+                    yield return new SocialMail(Email.QuickTrainingEnd, offer.Id, offer.CompletesOn, Localize("集训成果", "Joint training results"), SecretaryName,
                         LegacyOpeningCommunicationView.TrainingFocus(offer) +
-                        Localize($"\n参加选手 {offer.MemberIds.Count} 人\n合计 {experience:0.##} 经验 · {understanding:0.##} 英雄理解", $"\nPlayers: {offer.MemberIds.Count}\nTotal: {experience:0.##} XP · {understanding:0.##} hero knowledge"),
+                        Localize($"\n参加选手 {offer.MemberIds.Count} 人 · 合计 {experience:0.##} 经验 · {understanding:0.##} 英雄理解", $"\nPlayers: {offer.MemberIds.Count} · Total: {experience:0.##} XP · {understanding:0.##} hero knowledge"),
                         () => offer.IsCompletionRead, () => !offer.IsCompletionAcknowledged &&
                             !league.Settings.IsEmailAutoConfirmed(Email.QuickTrainingEnd),
                         () => league.Communication.MarkCompletionRead(offer.Id),
@@ -198,7 +198,8 @@ namespace ESportsClub.Club
                 string date = item.Day == currentDate.Date ? todayLabel :
                     string.Format(CultureInfo.InvariantCulture, daysAgoFormat, (currentDate.Date - item.Day).Days);
                 var portrait = item.ScoutReport is { } report
-                    ? LegacyRosterPortraits.ResolveStaff(league.Scouting.ScoutFor(report).Portrait) : ResearchSender(item);
+                    ? LegacyRosterPortraits.ResolveStaff(league.Scouting.ScoutFor(report).Portrait)
+                    : item.Key.Type == Email.QuickTrainingEnd ? SecretaryPortrait : ResearchSender(item);
                 group.Show(true, date, item.Title, item.Sender, portrait);
                 group.SetReadState(item.IsRead(), selected: false);
             }
@@ -220,6 +221,7 @@ namespace ESportsClub.Club
             if (showingSocial != null)
                 socialGroups[showingSocial.Key].SetReadState(showingSocial.IsRead(), selected: false);
             showingSocial = null;
+            HideCommunicationLetter();
             HideScoutLetter();
             if (researchPaper != null)
                 researchPaper.gameObject.SetActive(false);
@@ -247,7 +249,15 @@ namespace ESportsClub.Club
             bool changed = !item.IsRead();
             item.MarkRead();
             if (item.ScoutReport == null) HideScoutLetter();
-            if (item.ScoutReport is { } report)
+            if (!item.OfferId.HasValue) HideCommunicationLetter();
+            if (item.OfferId is int offerId)
+            {
+                if (researchPaper != null) researchPaper.gameObject.SetActive(false);
+                if (socialPanel != null) socialPanel.gameObject.SetActive(false);
+                var offer = league.Communication.Offers.Single(o => o.Id == offerId);
+                ShowCommunicationLetter(offer, item.Key.Type == Email.QuickTrainingEnd);
+            }
+            else if (item.ScoutReport is { } report)
             {
                 if (researchPaper != null) researchPaper.gameObject.SetActive(false);
                 if (socialPanel != null) socialPanel.gameObject.SetActive(false);
@@ -297,8 +307,6 @@ namespace ESportsClub.Club
         {
             socialTitle.text = showingSocial.Title;
             socialBody.text = showingSocial.Body;
-            socialViewOffer.gameObject.SetActive(showingSocial.OfferId.HasValue);
-            socialViewOffer.GetComponentInChildren<Text>(true).text = Localize("查看外交", "Relations");
             socialAcknowledgeLabel.text = showingSocial.AcknowledgeLabel;
             socialAcknowledge.gameObject.SetActive(showingSocial.Acknowledge != null && showingSocial.Pending());
             socialGroups[showingSocial.Key].SetReadState(showingSocial.IsRead(), selected: true);
@@ -321,12 +329,6 @@ namespace ESportsClub.Club
             socialBody.resizeTextForBestFit = true;
             socialBody.resizeTextMinSize = 14;
             socialBody.resizeTextMaxSize = 19;
-            socialViewOffer = AddButton("View Communication Offer From Mail", socialPanel, sender.font, "查看外交",
-                new Vector2(0.40f, 0.055f), new Vector2(0.67f, 0.17f), () =>
-                {
-                    if (showingSocial?.OfferId is int id)
-                        SocialOfferRequested?.Invoke(id);
-                });
             socialAcknowledge = AddButton("Acknowledge Social Mail", socialPanel, sender.font, "确认",
                 new Vector2(0.70f, 0.055f), new Vector2(0.94f, 0.17f), () =>
                 {

@@ -254,11 +254,19 @@ namespace ESportsClub.Club
             SetHeight(content, top + 8);
         }
 
-        private LegacyOpeningLeague.LeagueTeam OfferTeam(Offer offer) =>
+        private LegacyOpeningLeague.LeagueTeam OfferTeam(Offer offer) => OfferTeam(league, offer);
+
+        private static LegacyOpeningLeague.LeagueTeam OfferTeam(LegacyOpeningLeague league, Offer offer) =>
             league.GetCupDomesticTeams(league.CommunicationDivisionLevel(offer.OfferedOn), offer.OfferedOn)
                 .FirstOrDefault(team => team.ClubId == offer.ClubId);
 
-        private void ShowClub(Transform badge, LegacyOpeningLeague.LeagueTeam team, string name)
+        internal static void ShowOfferClub(LegacyOpeningLeague league, Transform badge, Offer offer) =>
+            ShowClub(league, badge, OfferTeam(league, offer), offer.ClubName);
+
+        private void ShowClub(Transform badge, LegacyOpeningLeague.LeagueTeam team, string name) =>
+            ShowClub(league, badge, team, name);
+
+        private static void ShowClub(LegacyOpeningLeague league, Transform badge, LegacyOpeningLeague.LeagueTeam team, string name)
         {
             if (team != null)
                 LegacyClubBadgeView.BindOriginal(badge).ShowNamedBadge(name, team.BadgeFigure, league.IdentityEditConfig.Colors);
@@ -334,7 +342,7 @@ namespace ESportsClub.Club
             Localize($"经验重点 {Positions[offer.TargetPosition]} · 英雄理解重点 {Role(offer.TargetHeroRole)}",
                 $"XP focus: {LegacyMobaEnglish.LaneNames(Positions)[offer.TargetPosition]} · Knowledge: {Role(offer.TargetHeroRole)}");
 
-        private static string StatusText(Offer offer) => offer.Status switch
+        internal static string StatusText(Offer offer) => offer.Status switch
         {
             Status.Waiting => Localize($"有效至 {offer.ExpiresOn:yyyy-MM-dd}", $"Expires {offer.ExpiresOn:yyyy-MM-dd}"),
             Status.Active or Status.Completed => $"{StatusLabel(offer.Status)} · {offer.CompletesOn:yyyy-MM-dd}",

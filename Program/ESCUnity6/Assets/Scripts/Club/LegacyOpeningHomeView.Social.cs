@@ -58,6 +58,8 @@ namespace ESportsClub.Club
                 }
         }
 
+        private bool communicationFromMail;
+
         private void OpenCommunication() => OpenCommunication(null);
 
         private void OpenCommunication(int? offerId)
@@ -65,9 +67,11 @@ namespace ESportsClub.Club
             if (advancing != null || DraftOpen || communication?.IsOpen == true)
                 return;
 
+            bool fromMail = offerId.HasValue && mailbox != null && mailbox.gameObject.activeInHierarchy;
             PrepareSocialPanel();
+            communicationFromMail = fromMail;
             communication ??= new LegacyOpeningCommunicationView(transform, funds.font, draftBoardPrefab.Localize,
-                OnClubMailSettlement, CloseSocialPanels);
+                OnClubMailSettlement, CloseCommunicationPage);
             communication.Show(league, currentDate, offerId);
             communicationNav.SetSelected(true);
         }
@@ -91,8 +95,19 @@ namespace ESportsClub.Club
             pregameNav.SetSelected(false);
         }
 
+        private void CloseCommunicationPage()
+        {
+            bool restoreLetter = communicationFromMail;
+            CloseSocialPanels();
+            if (!restoreLetter || mailbox == null) return;
+            mailbox.gameObject.SetActive(true);
+            mailbox.RefreshCommunicationLetter();
+            email.SetSelected(true);
+        }
+
         private void CloseSocialPanels()
         {
+            communicationFromMail = false;
             teamRelations?.Close();
             communication?.Close();
             teamRelationsNav?.SetSelected(false);

@@ -17,12 +17,25 @@ namespace ESportsClub.Club
         private IEnumerator InspectCommunication(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
-            bool trade = phase is "ClubTrade" or "ClubDecline", reuse = phase == "CampRepeat";
+            bool trade = phase is "ClubTrade" or "ClubDecline" or "TradeMail", reuse = phase == "CampRepeat";
+            bool letter = phase is "TradeMail" or "TrainMail" or "CampEndMail";
             var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.MOBA, 2, LegacyOpeningConfig.Finance.Normal);
             var club = new LegacyOpeningLeague.ClubIdentity("Season Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
             var source = new LegacyOpeningLeague(config, club, 17729, 1729);
             source.SelectLeague(config.LeagueId);
             source.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
+            if (letter)
+            {
+                foreach (var type in new[] { LegacyOpeningSettings.EmailType.Communication_Trade,
+                    LegacyOpeningSettings.EmailType.Communication_Train, LegacyOpeningSettings.EmailType.QuickTrainingEnd })
+                {
+                    bool selected = type == (trade ? LegacyOpeningSettings.EmailType.Communication_Trade :
+                        phase == "TrainMail" ? LegacyOpeningSettings.EmailType.Communication_Train :
+                        LegacyOpeningSettings.EmailType.QuickTrainingEnd);
+                    source.Settings.SetEmailEnabled(type, selected);
+                    source.Settings.SetEmailAutoConfirmed(type, false);
+                }
+            }
             source.ConfirmTeam();
 
             // Use actual scheduled requests. Only the date and an earlier camp for the repeat test are staged.
@@ -51,6 +64,15 @@ namespace ESportsClub.Club
                 if (!reuse || source.Communication.Offers.Any(o => o.Status == Status.Completed)) break;
             }
             require(invite != null && invite.Status == Status.Waiting, "No pending original club invitation.");
+            if (phase == "CampEndMail")
+            {
+                var attendees = source.PlayerTeam.Members.Where(m => source.Communication.TrainingMemberBlocker(m.Id, 3).Length == 0)
+                    .Select(m => new Group.TrainingSelection(m.Id, new[] { -1, -2 })).ToArray();
+                require(source.Communication.TryAcceptTraining(invite.Id, day, 3, attendees, out string error), error);
+                day = invite.CompletesOn;
+                source.Communication.AdvanceThrough(day);
+                require(invite.Status == Status.Completed && invite.Rewards.Count > 0, "Complete an actual joint camp.");
+            }
             string path = Path.Combine(Application.persistentDataPath, $"legacy-opening.{Guid.NewGuid():N}.json");
             File.WriteAllText(path, JsonUtility.ToJson(source.CaptureCheckpoint(day)));
             while (button("Enter Career Game") == null) yield return null;
@@ -75,6 +97,11 @@ namespace ESportsClub.Club
 
             void Toggle(string id) => ClickStandalone(home.GetComponentsInChildren<Toggle>().Single(t => t.name == id));
             var offer = league.Communication.Offers.Single(o => o.Id == invite.Id);
+            if (letter)
+            {
+                foreach (var step in InspectClubLetter(offer, press, button, Capture, require)) yield return step;
+                yield break;
+            }
             var players = league.PlayerTeam.Members;
             long cash = league.Balance;
             ClickStandalone(home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n =>

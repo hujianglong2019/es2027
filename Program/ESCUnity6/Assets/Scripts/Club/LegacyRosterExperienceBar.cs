@@ -8,6 +8,27 @@ namespace ESportsClub.Club
         [SerializeField] private GridLayoutGroup front, background;
         [SerializeField] private RectTransform frontTemplate, backgroundTemplate, backgroundMask;
 
+        internal static LegacyRosterExperienceBar BindOriginal(Transform panel)
+        {
+            var bar = panel.gameObject.AddComponent<LegacyRosterExperienceBar>();
+            bar.front = panel.Find("UIbarFront").GetComponent<GridLayoutGroup>();
+            bar.background = panel.Find("UIbarBG").GetComponent<GridLayoutGroup>();
+            bar.frontTemplate = (RectTransform)panel.Find("frontItem");
+            bar.backgroundTemplate = (RectTransform)panel.Find("bgItem");
+            return bar;
+        }
+
+        internal void ShowGain(float current, float capacity, float amount)
+        {
+            Show(current, capacity);
+            for (int i = 0; i < front.transform.childCount; i++)
+            {
+                var cell = front.transform.GetChild(i).GetComponent<Image>();
+                cell.color = i >= Mathf.Max(0, current - amount)
+                    ? new Color32(145, 240, 36, 255) : frontTemplate.GetComponent<Image>().color;
+            }
+        }
+
         internal void Show(float current, float capacity)
         {
             int totalCells = Mathf.CeilToInt(capacity);

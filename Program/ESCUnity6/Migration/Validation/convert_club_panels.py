@@ -181,6 +181,14 @@ def cup_mail(source, index, destination):
     return {destination / "SponsorMail" / (name + ".prefab"): convert(text, name) for name in CUP_MAIL}
 
 
+def communication_mail(source, index, destination):
+    text = email_content(source, index)
+    return {destination / ("mail_content_" + name + ".prefab"): convert(text, child)
+            for name, child in (("quick_training", "Content_QuickTrainingEndResult"),
+                                ("trade_request", "Content_TradeRequest"),
+                                ("train_request", "Content_TrainRequest"))}
+
+
 def research_mail(source, index, destination):
     text = email_content(source, index)
     return {destination / ("mail_content_research_" + game + ".prefab"):
@@ -209,6 +217,7 @@ def main():
     group.add_argument("--moba-battle-stars", action="store_true", help="Extract the original battle rating strip")
     group.add_argument("--cup-mail", action="store_true", help="Only extract original cup mail screens")
     group.add_argument("--research-mail", action="store_true", help="Extract both skill and map research result letters")
+    group.add_argument("--communication-mail", action="store_true", help="Extract club requests and joint training results")
     group.add_argument("--scout-mail", action="store_true", help="Extract the player market search results letter")
     args = parser.parse_args()
     app = Path(__file__).resolve().parents[2]
@@ -217,6 +226,7 @@ def main():
         index = {row["file_name"]: row for row in csv.DictReader(fp) if row["kind"] == "prefab"}
     converted = ({dest / "mail_content_player_market.prefab":
                   convert(email_content(args.assets, index), "Content_PlayerMarketView")} if args.scout_mail else
+                 communication_mail(args.assets, index, dest) if args.communication_mail else
                  cup_mail(args.assets, index, dest) if args.cup_mail else
                  research_mail(args.assets, index, dest) if args.research_mail else {})
     panels = ({"UICareerPreMatch": "pre_match", "UICareerPlayerSelect": "player_select"} if args.career_prematch else
