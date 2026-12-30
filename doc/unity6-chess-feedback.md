@@ -58,3 +58,13 @@
 `5b65a23` 并入 `50843d8`。主动天赋触发已学技巧，区分敌人和友军，处理自动出招、范围技能主目标和击杀后的重置。恢复选人时的目标标记、技巧触发条件及行动值反馈。旧对局沿用原规则。
 
 输入 `5a3f233e3dbb7985`，ProbeQA 的 ChessTalents、ChessCombat、ChessView、CareerLadder、PracticeFull 均通过。同源 `Review-31-0027/Standalone/Screens/Chess*` 在简英 720p 和 1080p 通过 ChessFX，4 段、108 次指针、112 图。核对 TechniqueHint、TechniqueAim、TechniqueHit 和 ShieldAim，含敌方、友方与切换。测试用实际结算和受控配置，未穷举全部英雄组合及长战局。见 [125 项清单](unity6-chess-techniques.sha256)，以 `Program/ESCUnity6/Builds/Session-20261226` 为根。
+
+## 12 月 31 日　战果卡片、入场和回看成员
+
+代码 `372f6f4`。从 `Assets/Resources/Sim/MobaWarChess.prefab` 的 Canvas_Top/BattleResult 重新提取两队原生模板，保留 battle_result.prefab.meta。转换器校验原文件与素材索引，校验时共 90 个文件。移除原控制器已注释停用的 Notice。沿用原版红蓝不同边框、位置标、选手头像、英雄图标、等级、经验和局内金币。无登记信息的对手和天梯匿名选手用剪影。阵亡置灰，撤退只标存活的进攻方。按原版两侧 ±700、0.2 秒、同列间隔 0.1 秒滑入，卡片高 141、行距 15。
+
+保留迁移扩展。标明胜方，点击卡片可查看成员，关闭后不重新播放入场。双方显示血量或阵亡、精神与压力前后值。原版只单列蓝方精神及压力变化。局内收益与天梯积分分开确认。
+
+- 本机根目录 `Program/ESCUnity6/Builds/Session-20261226`。[121 项校验清单](unity6-chess-result-cards.sha256)含原版 `NativeUI/Test/{Chinese,English}ResultC31[1080]` 的 4 组 60 图。原工程隔离副本在真实三人遭遇时将快速结算开关置为真，走 StartBattle。ScoreOpening、ScoreEntering、ScoreFinal 的偏移记录从左右滑入到 0，AfterResult 返回比赛。辅助脚本直接控制原版入口，未修改原工程。较早 B 组手动转快速结算出现回调异常，未计入。
+- `Review-31-0259/Standalone` 输入 `732bde33697b477c`，原版与迁移版均采简中、英文各 1280×720、1920×1080。迁移版 LadderAuto 在隔离检查中从真实匹配规则选出十人种子，恢复全局随机状态，不改比赛数值。4 段、72 次点击、44 张图。Entering、Battle、Member、BattleBack、Opponent、Receipt 查双向顺序、停靠、每行图文、末位可点、切回与积分。原版三人遭遇和新版满员天梯使用同款卡片，阵容和场景背景有差异。
+- 同输入 Main 的 CareerLive、ChessView、CareerLadder 通过。覆盖真实遭遇停靠后点击、红方详情、撤退压力、读档重试及最后一人离场。最初编辑器在入场中点到背景，改为等候实际停靠。早期 `5dc5ab4684bb8dbc` 在名单外参战者上查找失败，已修复回退并重新验证。此处未验所有角色与全赛季。

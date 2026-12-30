@@ -53,3 +53,11 @@
 - `TwoCoaches` 编辑器用中国区 MOBA 经理档经城市杯 6 号两次获胜解锁第二个席位，招聘、签约、开训、发薪并重读。测试专用导出使用新建文件，不能覆盖已有样本。输入 `c4168f7b30d6a6fd`，本机 `CoachInputs/TwoCoaches.json` 的 SHA-256 为 `7514ea2b80d57cdc44857e46b463afea74e94b737c845469ce3cfcbef526d098`。测试档未提交。
 - `Review-31-0233/Standalone`，输入 `bc5e874603b4b5e9`。简中、英语各 1280×720 和 1920×1080，TwoCoaches 从 Page1 翻至 Page6，核对图文，再翻回第一页。Compare、Second、First、BothAssigned 检查切换、退选、恢复、相关学员提示。确认后重读，两位学员均由第二位教练指导。
 - 同输入 Training 编辑器及 MobaTraining、FpsTraining 各 4 段桌面复测通过。含双教练共 12 段、352 次指针点击、236 张图。[254 项校验清单](unity6-training-two-coaches.sha256)采用上文的本机证据根目录。双教练仅用上述 MOBA 样本，其他赛区和计划组合未穷举。02:29 普通包早于效果条修正。
+
+## 12 月 31 日　训练侧栏与英雄池
+
+从经理训练点首位选手，切到能力页，滚至底部。MOBA 点英雄池的更多，弹窗开启时禁止操作底层选手。确认后仍停在刚才的能力页，可回总览继续选计划。FPS 的原版 `UITeamMemberItem.ShowAbility` 明确设置 `_mapPoolGO.SetActive(false)`，保留雷达图和能力详情，地图研发另有入口。原版测试图名 MapPool 是对隐藏状态的记录。
+
+- 原版隔离 `NativeUI/Test/{Chinese,English}[FpsLab]TrainingPoolB31[1080]` 调用能力切页、OpenHeroPool 和 Close，8 组 56 图。核对 Profile、HeroPool 或 MapPool、ProfileBack。测试档首位选手不同。
+- 代码 `d9803b3`，`Review-31-0259/Standalone`，输入 `732bde33697b477c`。MobaTraining、FpsTraining 各简英双尺寸，8 段 296 次点击 212 图。由选手行进入能力页、英雄池、返回总览、选教练和开训，读取资料不扣费、不改变学员。并覆盖三人共用教练、下方计划悬停、停止与上限提示。[289 项校验清单](unity6-training-pool.sha256)采用上文的本机证据目录。
+- UI13 的指定训练入口已完成对照和操作。对比页是迁移扩展，原版没有独立的训练报价窗。技巧研发、伤员治疗、转会和自然长期训练进度各自核算。

@@ -1,5 +1,16 @@
 # 12 月 31 日 Win64 阶段试玩
 
+## 03:00 版
+
+[启动普通版](../Program/ESCUnity6/Builds/Preview-20261231-0300/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261231-0300/ESportsClub-Preview-20261231-0300-Win64.zip)
+
+版本 `d9803b3`，输入 `732bde33697b477c`。149 个文件已解压核对，ZIP 共 149,413,209 字节，SHA-256 为 `16bc187d01b4ad97b22e39b8af0cf6d71b34e50cff9e546677642ea97a7e1eef`。
+
+- [战果卡片](unity6-chess-feedback.md)恢复蓝红两队的原版卡框、入场、选手头像、位置、英雄与等级、经验和金币。可查两侧成员并返回，阵亡置灰，未登记的选手显示剪影。保留双方精神、压力与血量显示。
+- [经理训练](unity6-training-native.md)修正两位教练之间切换时的效果预估。补验能力页、英雄池、返回及 FPS 原版隐藏项。
+- 普通包由 Release 构建，仅做构建、文件和 ZIP 核对。实点使用同输入的独立产品 `Review-31-0259`，15 段主线 602 次指针点击、79 图。另有 4 段十人战果 72 次点击、44 图，8 段训练 296 次点击、212 图。共 27 段、970 次点击、335 图。[370 项校验清单](unity6-dec31-0300.sha256)相对本机 `Program/ESCUnity6/Builds`。
+- 本版尚不包含后续的首页多诉求倒计时和战果音效。长档、人工视听及最终包整体验收仍待完成。
+
 ## 02:29 版
 
 [启动普通版](../Program/ESCUnity6/Builds/Preview-20261231-0229/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261231-0229/ESportsClub-Preview-20261231-0229-Win64.zip)
