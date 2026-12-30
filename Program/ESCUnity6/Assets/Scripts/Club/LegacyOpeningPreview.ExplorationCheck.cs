@@ -919,6 +919,125 @@ namespace ESportsClub.Club
             foreach (var step in capture("Shop")) yield return step;
         }
 
+        private IEnumerable InspectDraftClock(LegacyPlayerCareer career, bool manual, string save,
+            Action<string> press, Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            press("Enter Free Time Activity");
+            foreach (var frame in capture("Coach")) yield return frame;
+            press("Player Career Coach Choice 3");
+            yield return null;
+            for (int i = 0; i < 20 && button("Advance Player Career Coach Dialogue") != null; i++)
+            {
+                press("Advance Player Career Coach Dialogue");
+                yield return null;
+            }
+            foreach (var frame in capture("Opponents")) yield return frame;
+            press("Select Player Career Evening Opponent 103");
+            yield return null;
+            press("Confirm Player Career Evening Opponent");
+            yield return null;
+            press("Confirm Player Career Practice Lineup");
+            yield return null;
+            press(manual ? "Set Player Career Draft Hand" : "Set Player Career Draft CustomAuto");
+            yield return null;
+            if (!manual)
+            {
+                press("Edit Player Career Ban Priorities");
+                yield return null;
+                press("Select Player Career Draft Hero 1");
+                press("Select Player Career Draft Hero 3");
+                press("Confirm Player Career Hero Priorities");
+                yield return null;
+            }
+            press("Proceed to Player Career Draft Tutorial");
+            yield return null;
+            press("Skip Player Career Draft Tutorial");
+            yield return null;
+            var board = GetComponentInChildren<LegacyPlayerCareerDraftPlayback>().transform;
+            int Clock(string side)
+            {
+                var timer = board.Find(side + "Timer");
+                var label = timer.GetComponentInChildren<Text>(true);
+                var art = timer.GetComponent<Image>();
+                require(!art.raycastTarget && !label.raycastTarget && art.sprite != null, "The clock must not block the board.");
+                return timer.gameObject.activeInHierarchy ? int.Parse(label.text) : 0;
+            }
+
+            void CheckMarker(int side = -1, int slot = -1, bool ban = true)
+            {
+                var visible = board.GetComponentsInChildren<Image>().Where(image =>
+                    image.name == "select" && image.transform.parent.name.Contains(" Ban ") ||
+                    image.name == "Select" && image.transform.parent.name == "Hero" &&
+                    image.transform.parent.parent.name.Contains(" Pick ")).ToArray();
+                if (side < 0)
+                {
+                    require(visible.Length == 0, "Remove the acting slot after the final pick.");
+                    return;
+                }
+                string row = $"Player Career Draft {side} {(ban ? "Ban" : "Pick")} {slot}";
+                var target = visible.Single();
+                require(target.sprite != null && !target.raycastTarget && target.color.g > target.color.r &&
+                    (ban ? target.transform.parent : target.transform.parent.parent).name == row,
+                    "Highlight only the acting slot with the original green frame.");
+            }
+            require(Clock("Blue") == 3 && Clock("Red") == 0 && career.PracticeDraftTurn == 0, "Begin with blue at three.");
+            CheckMarker(0, 0);
+            string initial = File.ReadAllText(save);
+            foreach (var frame in capture("Blue3")) yield return frame;
+            if (manual)
+            {
+                yield return new WaitForSecondsRealtime(3.25f);
+                require(career.PracticeDraftNeedsInput && Clock("Blue") == 3 && File.ReadAllText(save) == initial,
+                    "Manual BP must wait past the automatic deadline.");
+                press("Open Player Career Manual Draft Heroes");
+                yield return null;
+                press("Select Player Career Manual Draft Hero 1");
+                foreach (var frame in capture("Manual")) yield return frame;
+                press("Lock Player Career Draft Hero");
+                yield return null;
+            }
+            else
+            {
+                while (Clock("Blue") == 3) yield return null;
+                require(Clock("Blue") == 2, "Blue countdown must show two.");
+                foreach (var frame in capture("Blue2")) yield return frame;
+                press("BtnCollocationView");
+                foreach (var frame in capture("Synergy")) yield return frame;
+                yield return new WaitForSecondsRealtime(3.1f);
+                require(Clock("Blue") == 0 && Clock("Red") == 0 && File.ReadAllText(save) == initial,
+                    "Do not advance beneath the synergy list.");
+                press("BtnHeroView");
+                require(Clock("Blue") == 2, "Resume the remaining time.");
+                while (Clock("Blue") == 2) yield return null;
+                require(Clock("Blue") == 1, "Blue countdown must show one.");
+                foreach (var frame in capture("Blue1")) yield return frame;
+                while (career.PracticeDraftTurn == 0) yield return null;
+            }
+            require(career.PracticeDraftTurn == 1 && Clock("Blue") == 0 && Clock("Red") == 3 &&
+                career.PracticeDraftDecisions.Single().HeroId == 1, "Commit the chosen blue ban once, then start red.");
+            CheckMarker(1, 0);
+            foreach (var frame in capture("Red3")) yield return frame;
+            if (!manual)
+            {
+                while (career.PracticeDraftTurn < 6) yield return null;
+                CheckMarker(0, 0, false);
+                foreach (var frame in capture("BluePick")) yield return frame;
+                while (career.PracticeDraftTurn < 7) yield return null;
+                CheckMarker(1, 0, false);
+                require(career.PracticeDraftDecisions.Count(move => move.IsBan) == 6 && Clock("Red") == 3,
+                    "Complete both teams' bans and the first blue pick.");
+                foreach (var frame in capture("FirstPick")) yield return frame;
+            }
+            var previous = career.PracticeDraftDecisions.Select(move => move.HeroId).ToArray();
+            press("BtnStep");
+            foreach (var frame in capture("Complete")) yield return frame;
+            CheckMarker();
+            var heroes = career.PracticeDraftDecisions.Select(move => move.HeroId).ToArray();
+            require(career.AwaitingDraftConfirmation && Clock("Blue") == 0 && Clock("Red") == 0 &&
+                heroes.Length == 16 && heroes.Distinct().Count() == 16 && heroes.Take(previous.Length).SequenceEqual(previous),
+                "Fast completion must keep prior decisions and remove both timers.");
+        }
+
         private IEnumerator InspectExploration(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
@@ -945,7 +1064,7 @@ namespace ESportsClub.Club
                 string fixture = rank > 0 || phase is "CareerSettings" or "CareerRoster" or "HeroCatalog"
                     ? "FreeNoon" : phase == "ContactQueue" ? "PhoneVisit" : phase switch
                     {
-                        "NightBed" or "NightPC" or "NightMap" => "FreeEvening",
+                        "NightBed" or "NightPC" or "NightMap" or "DraftClock" or "DraftHand" => "FreeEvening",
                         "DayMap" => "FreeNoon",
                         _ => phase
                     };
@@ -1018,6 +1137,12 @@ namespace ESportsClub.Club
 
             var career = playerCareer.StandaloneCareer;
             while (playerCareer.EnteringScene) yield return null;
+            if (phase is "DraftClock" or "DraftHand")
+            {
+                foreach (var frame in InspectDraftClock(career, phase == "DraftHand", save, press, button, Capture, require))
+                    yield return frame;
+                yield break;
+            }
             if (phase == "CareerSettings")
             {
                 press("Open Career Menu");

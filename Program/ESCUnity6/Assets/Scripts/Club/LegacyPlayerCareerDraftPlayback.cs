@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 namespace ESportsClub.Club
 {
@@ -27,12 +28,77 @@ namespace ESportsClub.Club
         }
 
         private Action next;
-        private float time;
+        private const int RoundSeconds = 3;
+        private readonly Text[] timers = new Text[2];
+        private AudioSource source;
+        private AudioClip clock, ban, pick, click;
+        private Text display;
+        private float due;
+        private float? pausedAt;
+        private int seconds;
 
-        internal void Schedule(Action turn, float delay = .12f)
+        private void Awake()
         {
+            timers[0] = transform.Find("BlueTimer").GetComponentInChildren<Text>(true);
+            timers[1] = transform.Find("RedTimer").GetComponentInChildren<Text>(true);
+            source = gameObject.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            clock = Resources.Load<AudioClip>("PlayerCareer/Practice/clock_1");
+            ban = Resources.Load<AudioClip>("PlayerCareer/Practice/ban_1");
+            pick = Resources.Load<AudioClip>("PlayerCareer/Practice/pick_1");
+            click = Resources.Load<AudioClip>("PlayerCareer/Practice/UI_通用确定");
+        }
+
+        private void Play(AudioClip clip)
+        {
+            if (clip != null && source.isActiveAndEnabled && LegacyTitleSettingsView.EffectVolume > 0)
+                source.PlayOneShot(clip, LegacyTitleSettingsView.EffectVolume);
+        }
+
+        internal void PlayClick() => Play(click);
+        internal void PlayDecision(bool isBan) => Play(isBan ? ban : pick);
+
+        internal void Cancel()
+        {
+            next = null;
+            pausedAt = null;
+            if (display != null)
+                display.transform.parent.gameObject.SetActive(false);
+            display = null;
+        }
+
+        // The opening tutorial is already being skipped. A normal manual turn keeps
+        // the clock visible but has no deadline and cannot pick on the player's behalf.
+        internal void Schedule(Action turn, int side)
+        {
+            Cancel();
             next = turn;
-            time = Time.unscaledTime + delay;
+            due = Time.unscaledTime + (side < 0 ? .12f : RoundSeconds);
+            if (side < 0)
+                return;
+            display = timers[side];
+            display.transform.parent.gameObject.SetActive(true);
+            ShowSeconds(RoundSeconds);
+        }
+
+        private void ShowSeconds(int value)
+        {
+            seconds = value;
+            display.text = value.ToString();
+            Play(clock);
+        }
+
+        internal void ShowSynergy(bool visible)
+        {
+            if (display != null)
+                display.transform.parent.gameObject.SetActive(!visible);
+            if (visible)
+                pausedAt ??= Time.unscaledTime;
+            else if (pausedAt.HasValue)
+            {
+                due += Time.unscaledTime - pausedAt.Value;
+                pausedAt = null;
+            }
         }
 
         private void Update()
@@ -50,10 +116,17 @@ namespace ESportsClub.Club
                 ClearSelection();
                 OpenHeroes?.Invoke();
             }
-            if (next == null || Time.unscaledTime < time)
+            if (next == null || pausedAt.HasValue)
                 return;
+            float left = due - Time.unscaledTime;
+            if (left > 0)
+            {
+                if (display != null && Mathf.CeilToInt(left) < seconds)
+                    ShowSeconds(Mathf.CeilToInt(left));
+                return;
+            }
             var turn = next;
-            next = null;
+            Cancel();
             turn();
         }
 
@@ -67,7 +140,7 @@ namespace ESportsClub.Club
 
         private void OnDisable()
         {
-            next = null;
+            Cancel();
             stepFrame = -1;
         }
     }

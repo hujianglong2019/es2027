@@ -89,10 +89,20 @@ namespace ESportsClub.Editor
                 OpenDraft(103, "Hand");
                 UnityEngine.Random.InitState(7729);
                 Click("Skip Player Career Draft Tutorial");
-                double pause = Time.realtimeSinceStartupAsDouble + .4;
+                int ClockValue(string side)
+                {
+                    var root = host.GetComponentsInChildren<RectTransform>()
+                        .Single(item => item.name == "Original Player Career Draft Board");
+                    var timer = root.Find(side + "Timer");
+                    var label = timer.GetComponentInChildren<Text>(true);
+                    Require(!label.raycastTarget && timer.GetComponent<Image>().sprite != null, "Original BP clock art.");
+                    return timer.gameObject.activeInHierarchy ? int.Parse(label.text) : 0;
+                }
+                Require(ClockValue("Blue") == 3 && ClockValue("Red") == 0, "Show only the acting team's clock.");
+                double pause = Time.realtimeSinceStartupAsDouble + 3.25;
                 while (Time.realtimeSinceStartupAsDouble < pause)
                     yield return null;
-                Require(Turn() == 0 && (bool)Read(Model(), "PracticeDraftNeedsInput") &&
+                Require(Turn() == 0 && (bool)Read(Model(), "PracticeDraftNeedsInput") && ClockValue("Blue") == 3 &&
                     !(bool)Call(Model(), "AdvancePracticeDraft"),
                     "The first real hand turn must wait for a blue action and reject auto-completion.");
                 string beforePreview = File.ReadAllText(path);
@@ -133,6 +143,13 @@ namespace ESportsClub.Editor
                     "Previewing, filtering and closing must leave the checkpoint untouched.");
                 PlayerPrefs.SetInt(language, 0);
                 Lock(30);
+                foreach (int seconds in new[] { 3, 2, 1 })
+                {
+                    var tick = Until(() => ClockValue("Red") == seconds, $"Red ban must show {seconds}.");
+                    while (tick.MoveNext())
+                        yield return null;
+                    Require(Turn() == 1 && ClockValue("Blue") == 0, "Only red may act before this ban finishes.");
+                }
                 var nextTurn = Until(() => Turn() == 2, "The first red ban must advance itself.");
                 while (nextTurn.MoveNext())
                     yield return null;
@@ -361,7 +378,7 @@ namespace ESportsClub.Editor
                 string customStart = File.ReadAllText(path);
                 Require(!host.GetComponentsInChildren<Button>().Any(b => b.name.StartsWith("Lock Player Career Suggested Hero ")),
                     "Custom automatic BP must not accept coach locks.");
-                nextTurn = Until(() => Turn() == 16, "The custom draft must finish without manual input.", 8);
+                nextTurn = Until(() => Turn() == 16, "The custom draft must finish without manual input.", 60);
                 while (nextTurn.MoveNext())
                     yield return null;
                 var custom = Decisions();
@@ -746,7 +763,7 @@ namespace ESportsClub.Editor
                 "The real draft must keep all six bans and ten picks unique and in their original order.");
         }
 
-        private static IEnumerator Until(Func<bool> completed, string message, double timeout = 5)
+        private static IEnumerator Until(Func<bool> completed, string message, double timeout = 10)
         {
             double until = Time.realtimeSinceStartupAsDouble + timeout;
             while (!completed() && Time.realtimeSinceStartupAsDouble < until)

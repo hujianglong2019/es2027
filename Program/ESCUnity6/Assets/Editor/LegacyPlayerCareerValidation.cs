@@ -945,7 +945,7 @@ namespace ESportsClub.Editor
                 UnityEngine.Random.InitState(20170409);
                 PointerClick("Skip Player Career Draft Tutorial");
                 UnityEngine.Random.state = originalRandom;
-                var draftTimeout = EditorApplication.timeSinceStartup + 10;
+                var draftTimeout = EditorApplication.timeSinceStartup + 20;
                 int Turn() => (int)ReadRegionalCup(CurrentCareer(), "PracticeDraftTurn");
                 string[] Decisions() => RegionalCupItems(ReadRegionalCup(CurrentCareer(), "PracticeDraftDecisions"))
                     .Select(item => $"{ReadRegionalCup(item, "IsBan")}:{ReadRegionalCup(item, "Side")}:" +
@@ -963,7 +963,7 @@ namespace ESportsClub.Editor
                 Require(Turn() == pausedTurn && Decisions().SequenceEqual(pausedHistory) &&
                     File.ReadAllText(playerFile) == pausedCheckpoint,
                     "Reloading a partially played BP must retain the exact committed turns.");
-                draftTimeout = EditorApplication.timeSinceStartup + 10;
+                draftTimeout = EditorApplication.timeSinceStartup + 48;
                 while (Turn() < 16 && EditorApplication.timeSinceStartup < draftTimeout)
                     yield return null;
                 var completed = Decisions();
@@ -1710,7 +1710,7 @@ namespace ESportsClub.Editor
                         Control<Button>("BtnStep").GetComponentInChildren<Text>().text == "Auto-finish draft" &&
                         ReadRegionalCup(CurrentCareer(), "PreferredDraftMode").ToString() == "Hand",
                         "Reload must resume the live mode without replacing preferences or rerolling earlier turns.");
-                    deadline = EditorApplication.timeSinceStartup + 10;
+                    deadline = EditorApplication.timeSinceStartup + 20;
                     while (Turn() < 6 && EditorApplication.timeSinceStartup < deadline)
                         yield return null;
                     Pointer<Toggle>("Hand");

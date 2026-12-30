@@ -353,12 +353,12 @@ namespace ESportsClub.Club
                     FitCaption(lane);
                     lane.text = Positions[slot];
                     row.Find("Hero/Empty").gameObject.SetActive(true);
-                    Hide(row, "Hero/Hero", "Skill");
+                    Hide(row, "Hero/Hero", "Hero/Select", "Skill");
                 }
                 for (int slot = 0; slot < 3; slot++)
                 {
                     var ban = bans[side, slot];
-                    Hide(ban, "Hero", "suo");
+                    Hide(ban, "Hero", "suo", "select");
                     ban.Find("add").gameObject.SetActive(true);
                 }
             }
@@ -370,6 +370,14 @@ namespace ESportsClub.Club
                     RenderPick(picks[move.Side, move.Slot], move);
             }
 
+            if (started && !complete)
+            {
+                var current = CurrentTurn;
+                var marker = current.IsBan ? bans[current.Side, current.Slot].Find("select") :
+                    picks[current.Side, current.Slot].Find("Hero/Select");
+                marker.GetComponent<Image>().raycastTarget = false;
+                marker.gameObject.SetActive(true);
+            }
             int turn = career.PracticeDraftTurn;
             var config = career.ActivePracticeOpponent;
             if (complete)
@@ -449,7 +457,7 @@ namespace ESportsClub.Club
         {
             if (active && CanStep && career.CanSwitchDraftMode && mode != career.EffectivePracticeDraftMode)
             {
-                playback.Schedule(null);
+                playback.Cancel();
                 if (act(() => career.SwitchPracticeDraftMode(mode)))
                     return;
                 ShowDraftError(retryCurrent: !career.PracticeDraftNeedsInput);
@@ -457,11 +465,18 @@ namespace ESportsClub.Club
             RefreshModes();
         }
 
+        private (bool IsBan, int Side, int Slot) CurrentTurn =>
+            LegacyPlayerCareerDraftRules.Turn(career.ActivePracticeOpponent, career.PracticeDraftTurn);
+
         private void ScheduleTurn()
         {
-            bool advance = !retryTurn && career.PracticeDraftStarted && !reviewBack.gameObject.activeSelf &&
-                !career.PracticeDraftNeedsInput;
-            playback.Schedule(advance ? AdvanceTurn : null, career.CanSwitchDraftMode ? .32f : .12f);
+            if (retryTurn || !career.PracticeDraftStarted || reviewBack.gameObject.activeSelf)
+            {
+                playback.Cancel();
+                return;
+            }
+            int side = career.CanSwitchDraftMode ? CurrentTurn.Side : -1;
+            playback.Schedule(career.PracticeDraftNeedsInput ? null : AdvanceTurn, side);
         }
 
         private void ToggleLinks(bool visible)
@@ -469,6 +484,8 @@ namespace ESportsClub.Club
             if (manualPicker?.Open == true || detail?.Open == true || playerSkillPicker?.IsOpen == true || exchangePanel.gameObject.activeSelf)
                 return;
             bool review = reviewBack.gameObject.activeSelf;
+            playback.PlayClick();
+            playback.ShowSynergy(visible);
             bool manual = !review && career.PracticeDraftNeedsInput;
             board.Find("PickPanel").gameObject.SetActive(!visible);
             combinations.gameObject.SetActive(visible);
@@ -485,11 +502,9 @@ namespace ESportsClub.Club
                     ShowRecommendations();
                 else if (review && career.CanExchangePracticeHeroes)
                     OpenSkillPicker(inspectedSlot);
-                ScheduleTurn();
                 return;
             }
 
-            playback.Schedule(null);
             CloseSuggestions();
             pickTip = tip.text;
             tip.text = Localize("同队搭配 · 两名英雄须同场存活", "Synergy requires both allies alive in battle");
@@ -648,7 +663,16 @@ namespace ESportsClub.Club
                 detail.ShowTurn(career, manualPicker?.Open == true ? manualPicker.Choice : 0, LockHero);
         }
 
-        private bool LockHero(int hero) => act(() => career.TryLockPracticeHero(hero));
+        private bool LockHero(int hero)
+        {
+            if (!career.PracticeDraftNeedsInput)
+                return false;
+            bool ban = CurrentTurn.IsBan;
+            if (!act(() => career.TryLockPracticeHero(hero)))
+                return false;
+            playback.PlayDecision(ban);
+            return true;
+        }
 
         private void OpenManualPicker()
         {
@@ -675,7 +699,7 @@ namespace ESportsClub.Club
             {
                 if (manualPicker?.Open == true || detail?.Open == true || career.PracticeDraftTurn != turn || !career.CanLockPracticeHero(hero))
                     return;
-                if (!act(() => career.TryLockPracticeHero(hero)))
+                if (!LockHero(hero))
                     tip.text = Localize("未能保存禁选，请重试", "Draft not saved. Try again.");
             });
         }
@@ -769,7 +793,7 @@ namespace ESportsClub.Club
         {
             if (!CanStep)
                 return;
-            playback.Schedule(null);
+            playback.Cancel();
             if (!career.PracticeDraftStarted)
             {
                 if (!act(() => career.BeginPracticeDraft()))
@@ -783,9 +807,12 @@ namespace ESportsClub.Club
 
         private void AdvanceTurn()
         {
-            if (act(() => career.AdvancePracticeDraft()))
-                return;
-            ShowDraftError(retryCurrent: true);
+            bool audible = career.CanSwitchDraftMode;
+            bool ban = CurrentTurn.IsBan;
+            if (!act(() => career.AdvancePracticeDraft()))
+                ShowDraftError(retryCurrent: true);
+            else if (audible)
+                playback.PlayDecision(ban);
         }
 
         private void ShowDraftError(bool retryCurrent = false)
