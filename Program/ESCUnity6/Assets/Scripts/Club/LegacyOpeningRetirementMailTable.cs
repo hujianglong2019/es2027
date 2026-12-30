@@ -146,12 +146,12 @@ namespace ESportsClub.Club
                 team.Name, team.BadgeFigure, league.IdentityEditConfig.Colors);
             row.GetComponentInChildren<LegacyRosterStars>(true).Show(player.GetPotentialRating(league.RatingMagnification),
                 player.GetOverallRating(league.RatingMagnification));
-            BindTags(row.Find("Position"), player.Positions, PositionName);
+            LegacyOpeningRoleTags.Bind(row.Find("Position"), player.Positions, PositionName);
             var styles = (RectTransform)row.Find("Style");
             styles.gameObject.SetActive(true);
             styles.anchoredPosition = new Vector2(458, 0);
             ((RectTransform)styles.Find("Position1")).SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 48);
-            BindTags(styles, new[] { player.Development.Styles.Count.ToString(CultureInfo.InvariantCulture) }, key => key);
+            LegacyOpeningRoleTags.Bind(styles, new[] { player.Development.Styles.Count.ToString(CultureInfo.InvariantCulture) }, key => key);
             row.Find("follow").gameObject.SetActive(false);
             row.Find("Dropdown").gameObject.SetActive(false);
             row.GetComponent<Image>().color = index % 2 == 0 ? new Color(0.4117647f, 0.62352943f, 0.67058825f, 0.2509804f)
@@ -165,26 +165,5 @@ namespace ESportsClub.Club
 
         private string PositionName(string key) => league.GameType == LegacyOpeningConfig.Game.FPS
             ? LegacyOpeningFpsPresentation.RoleLabel(key) : LegacyOpeningCoachView.TrainingPositionName(key);
-
-        private static void BindTags(Transform root, IReadOnlyList<string> list, Func<string, string> label)
-        {
-            // The original stacked tags must not take the retirement row's profile click.
-            if (!root.TryGetComponent<LegacyOpeningRoleTags>(out var tags))
-                tags = root.gameObject.AddComponent<LegacyOpeningRoleTags>();
-            tags.Collapse();
-            for (int index = 0; index < root.childCount; index++)
-            {
-                var tag = root.Find("Position" + (index + 1));
-                bool active = index < list.Count;
-                tag.gameObject.SetActive(active);
-                if (!active)
-                    continue;
-                var text = tag.Find("Text").GetComponent<Text>();
-                text.resizeTextMaxSize = text.fontSize;
-                text.resizeTextMinSize = 12;
-                text.resizeTextForBestFit = true;
-                text.text = label(list[index]);
-            }
-        }
     }
 }

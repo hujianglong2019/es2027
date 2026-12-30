@@ -130,10 +130,21 @@ namespace ESportsClub.Club
 
         internal void SetVisible(bool visible) => scroll.gameObject.SetActive(visible);
 
+        internal static void ShowGameIcon(Transform person, LegacyOpeningLeague league)
+        {
+            var game = person.Find("gameType").GetComponent<Image>();
+            game.sprite = Resources.Load<GameObject>("UI/Club/create_club").transform
+                .Find("Info/Foucs/Toggle" + league.GameType + "/Background").GetComponent<Image>().sprite;
+            game.gameObject.SetActive(true);
+            game.preserveAspect = true;
+            game.raycastTarget = false;
+        }
+
         internal void Show(LegacyOpeningLeague.LeagueMember member, LegacyOpeningLeague league,
             Func<string, string> positionLabel, DateTime date, bool retired = false)
         {
             LocalizeSections();
+            ShowGameIcon(scroll.content.Find("person"), league);
             displayedMemberId = member.Id;
             var person = member.Draft.PlayerIdentity;
             heading.text = person.Nickname;
@@ -159,13 +170,7 @@ namespace ESportsClub.Club
                 (state.Starter ? Localize(startingLabel, "Starter") : Localize("替补", "Reserve")) :
                 member.TeamId == 0 || member.TeamId == league.PlayerTeam.Id ? Localize("自由选手", "Free agent") : Localize("已转会", "Transferred");
             face.Show(person.Figure, person.CustomFigure);
-            for (int i = 0; i < positions.Length; i++)
-            {
-                bool show = i < member.Draft.Positions.Count;
-                positions[i].transform.parent.gameObject.SetActive(show);
-                if (show)
-                    positions[i].text = positionLabel(member.Draft.Positions[i]);
-            }
+            LegacyOpeningRoleTags.Bind(positions[0].transform.parent.parent, member.Draft.Positions, positionLabel, true);
 
             var contract = state.Contract;
             salaryAndExpiration.text = retired ? FormatDate(date) + Localize(" 退役", " Retired") :

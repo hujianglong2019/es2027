@@ -86,7 +86,7 @@ namespace ESportsClub.Club
                 ? LegacyOpeningFpsPresentation.RoleLabel(draft.Positions[0])
                 : LegacyOpeningCoachView.TrainingPositionName(draft.Positions[0]);
             var division = league.LeagueOptions.First(item => item.Id == league.GetEnrolledLeagueId(day));
-            var body = PrepareProfile(side, font, league, day, draft, role, division.Abbreviation, out var scroll);
+            var body = PrepareProfile(side, font, league, day, draft, role, division.DisplayName, out var scroll);
             var deal = body.Find("contract");
             deal.Find("contractSelf").gameObject.SetActive(false);
             var contract = deal.Find("contract");
@@ -138,7 +138,7 @@ namespace ESportsClub.Club
             }
 
             var side = (RectTransform)LegacyOpeningContractMarketView.RivalProfile(overlay, font, league,
-                day, team, member, report, quote, division.Abbreviation, false, Investigate, out var contract);
+                day, team, member, report, quote, division.DisplayName, false, Investigate, out var contract);
             side.name = "Rival Team Member";
             LegacyOpeningCareerMenu.Bind(side, "Btn_Close", "Close Rival Member", CloseMemberSide);
             FitMemberSide(side);

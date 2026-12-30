@@ -641,6 +641,9 @@ namespace ESportsClub.Club
             IEnumerable InspectOverview(string sample, LegacyOpeningScouting.Report? knowledge)
             {
                 var scroll = button("Contract Profile Ability").GetComponentInParent<ScrollRect>();
+                var icon = scroll.content.Find("person/gameType").GetComponent<Image>();
+                require(icon.gameObject.activeInHierarchy && icon.sprite != null && icon.sprite.name == league.GameType.ToString(),
+                    "Show the original game icon beside the player.");
                 var status = scroll.content.Find("status/content");
                 var face = status.Find("emotion").GetComponent<Image>();
                 var direction = status.Find("status").GetComponent<Image>();
@@ -852,22 +855,88 @@ namespace ESportsClub.Club
                     "A scouted free agent should retain identity and knowledge after reloading.");
                 foreach (var step in InspectOverview("Partial", knowledge)) yield return step;
                 foreach (var step in InspectAbilities("Partial", knowledge)) yield return step;
-                // Reuse this panel with a strictly unknown prospect, without altering the recruitment pool.
+                // Exercise the original two-target evaluation at disclosure boundaries without changing the pool.
                 var existing = (RectTransform)button("Contract Profile Ability").GetComponentInParent<ScrollRect>()
                     .transform.parent.parent;
-                var hidden = new LegacyOpeningRecruitment.Candidate(target.Sequence, target.Player,
-                    target.AvailableSince, target.Expires, (0f, 0f));
                 var font = existing.Find("Title/Text").GetComponent<Text>().font;
                 existing.gameObject.SetActive(false);
                 var panel = (RectTransform)existing.parent;
-                var other = (RectTransform)LegacyOpeningFreeMarketView.AgentProfile(panel, panel, font, league, day,
-                    hidden, LegacyOpeningCoachView.TrainingPositionName(target.Player.Positions[0]), null, out _);
-                other.anchoredPosition = existing.anchoredPosition;
-                yield return null;
-                foreach (var step in InspectAbilities("Hidden", new LegacyOpeningScouting.Report(0, 0, 0, 0)))
-                    yield return step;
-                other.gameObject.SetActive(false);
-                Destroy(other.gameObject);
+                var basis = target.Player;
+                var info = basis.Growth;
+                var fixtureGrowth = new LegacyStarterRoster.Growth(info.ExperienceMax, info.Endurance, info.Personality,
+                    info.Patience, info.ContractAttitudeId, info.ConversationPoolId, info.TeamClaims.ToArray(), info.Traits.ToArray(),
+                    new[] { new LegacyStarterRoster.PotentialGoal(210006, 245), new LegacyStarterRoster.PotentialGoal(230004, 385) });
+                var tags = game == LegacyOpeningConfig.Game.FPS ? new[] { "EntryFragger", "Support", "Sniper" }
+                    : new[] { "Top", "Jungle", "Mid" };
+                var withGoals = new LegacyStarterRoster.Starter(basis.PlayerIdentity, basis.TemplateId, tags,
+                    basis.Abilities.ToArray(), basis.Potential, basis.Fans, basis.BodyEndurance, basis.MentalEndurance,
+                    fixtureGrowth, basis.Development);
+                foreach (int percent in new[] { 0, 9, 10, 50, 100 })
+                {
+                    float gain = percent / 100f;
+                    var sample = new LegacyOpeningRecruitment.Candidate(target.Sequence, withGoals,
+                        target.AvailableSince, target.Expires, (gain, gain));
+                    var other = (RectTransform)LegacyOpeningFreeMarketView.AgentProfile(panel, panel, font, league, day,
+                        sample, LegacyOpeningCoachView.TrainingPositionName(tags[0]), null, out _);
+                    other.anchoredPosition = existing.anchoredPosition;
+                    yield return null;
+                    var viewport = button("Contract Profile Ability").GetComponentInParent<ScrollRect>();
+                    var evaluation = viewport.content.Find("evaluation/content");
+                    var goals = evaluation.Find("upgrade/futureContent");
+                    var unknown = LegacyTitleGameSettings.Localize("未知", "Unknown");
+                    require(evaluation.Find("current/overall").gameObject.activeInHierarchy == (percent > 0) &&
+                        (percent > 0 || evaluation.Find("current/Unknown Rating").GetComponent<Text>().text == unknown) &&
+                        !evaluation.Find("upgrade/futureText/NoEvaluation").gameObject.activeInHierarchy &&
+                        goals.Cast<Transform>().Count(t => t.gameObject.activeInHierarchy) == 2,
+                        "Show the original goals without exposing a zero-knowledge rating.");
+                    for (int i = 0; i < 2; i++)
+                    {
+                        var goal = goals.GetChild(i).Find("main");
+                        var revealed = percent >= (i + 1) * 50;
+                        require(goal.Find("overall").gameObject.activeInHierarchy == (percent >= 10) &&
+                            (percent >= 10 || goal.Find("Unknown Rating").GetComponent<Text>().text == unknown) &&
+                            (goal.Find("type").GetComponent<Text>().text != unknown) == revealed &&
+                            (goal.Find("difficulty").GetComponent<Text>().text != unknown) == revealed &&
+                            !goals.GetChild(i).Find("request").gameObject.activeInHierarchy,
+                            $"Show goal {i} value and condition independently at {percent}%.");
+                    }
+                    if (percent == 50)
+                    {
+                        var group = viewport.content.Find("person/Position/Position");
+                        var front = (RectTransform)group.Find("Position1");
+                        var second = (RectTransform)group.Find("Position2");
+                        var third = (RectTransform)group.Find("Position3");
+                        var resting = (second.anchoredPosition, third.anchoredPosition);
+                        var pointer = new PointerEventData(EventSystem.current)
+                        {
+                            position = RectTransformUtility.WorldToScreenPoint(null, front.TransformPoint(front.rect.center))
+                        };
+                        var hits = new System.Collections.Generic.List<RaycastResult>();
+                        EventSystem.current.RaycastAll(pointer, hits);
+                        require(hits.Count != 0 && hits[0].gameObject.transform.IsChildOf(group),
+                            "The front role must receive the pointer on the scouted side.");
+                        ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+                        foreach (var step in Capture("ExpandedRoles")) yield return step;
+                        var caption = viewport.content.Find("person/competition").GetComponent<CanvasGroup>();
+                        require(caption != null && caption.alpha == 0 &&
+                            second.anchoredPosition.x >= front.anchoredPosition.x + front.rect.width - .1f &&
+                            third.anchoredPosition.x <= front.anchoredPosition.x - front.rect.width + .1f &&
+                            new[] { front, second, third }.All(t => t.gameObject.activeInHierarchy &&
+                                !string.IsNullOrEmpty(t.Find("Text").GetComponent<Text>().text)),
+                            "Reveal all three positions without overlaying each other.");
+                        ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, pointer, ExecuteEvents.pointerExitHandler);
+                        foreach (var step in Capture("CollapsedRoles")) yield return step;
+                        require(caption.alpha == 1 && (second.anchoredPosition, third.anchoredPosition).Equals(resting),
+                            "Restore the original position stack on pointer exit.");
+                    }
+                    viewport.verticalNormalizedPosition = .53f;
+                    foreach (var step in Capture("Goals" + percent)) yield return step;
+                    if (percent == 0)
+                        foreach (var step in InspectAbilities("Hidden", new LegacyOpeningScouting.Report(0, 0, 0, 0)))
+                            yield return step;
+                    other.gameObject.SetActive(false);
+                    Destroy(other.gameObject);
+                }
                 existing.gameObject.SetActive(true);
                 yield return null;
                 press("Close Free Player Side");
@@ -1037,7 +1106,11 @@ namespace ESportsClub.Club
             foreach (var step in Capture("Teammate")) yield return step;
             string ProfileName(string side) => home.GetComponentsInChildren<Transform>().Single(t => t.name == side)
                 .Find("Title/Text").GetComponent<Text>().text;
-            require(ProfileName("Market Teammate Profile") == own.Draft.PlayerIdentity.Nickname, "Own profile in the list.");
+            var ownIcon = home.GetComponentsInChildren<Transform>().Single(t => t.name == "Market Teammate Profile")
+                .GetComponentInChildren<ScrollRect>().content.Find("person/gameType").GetComponent<Image>();
+            require(ProfileName("Market Teammate Profile") == own.Draft.PlayerIdentity.Nickname &&
+                ownIcon.gameObject.activeInHierarchy && ownIcon.sprite.name == league.GameType.ToString(),
+                "Own profile must use the current game icon in the list.");
             foreach (var step in EditMarketIdentity(false, own.Draft.PlayerIdentity.Nickname, "Ours45", "Own")) yield return step;
             require(ProfileName("Market Teammate Profile") == "Ours45" &&
                 Row("Market Teammate").transform.Find("nickName").GetComponent<Text>().text == "Ours45" &&

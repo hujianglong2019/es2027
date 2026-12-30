@@ -286,31 +286,12 @@ namespace ESportsClub.Club
 
             var evaluation = body.Find("evaluation");
             ContractText(evaluation, "Title", Localize("潜力", "Potential"));
-            var rating = evaluation.Find("content");
-            rating.Find("current").gameObject.SetActive(true);
-            rating.Find("upgrade").gameObject.SetActive(true);
-            rating.Find("upgrade/futureContent").gameObject.SetActive(false);
-            rating.Find("upgrade/futureText").gameObject.SetActive(true);
-            rating.Find("upgrade/futureText/NoEvaluation").gameObject.SetActive(true);
-            var current = report.Current >= 1 ? draft.GetOverallRating(league.RatingMagnification).ToString("0.0") :
-                LegacyOpeningScoutingView.Percent(report.Current) + Localize(" 已了解", " known");
-            var future = report.Potential >= 1 ? draft.GetPotentialRating(league.RatingMagnification).ToString("0.0") :
-                LegacyOpeningScoutingView.Percent(report.Potential) + Localize(" 已了解", " known");
-            ContractText(rating, "current", Localize($"当前评分　{current}", $"Current rating    {current}"));
-            var stars = rating.Find("current/overall");
-            stars.gameObject.SetActive(report.Current >= 1);
-            if (stars.gameObject.activeSelf)
-            {
-                float overall = draft.GetOverallRating(league.RatingMagnification);
-                float potential = report.Potential >= 1 ? draft.GetPotentialRating(league.RatingMagnification) : overall;
-                LegacyRosterStars.Bind(stars).Show(potential, overall);
-            }
-            ContractText(rating, "upgrade/futureText/futureText (1)", Localize("未来潜力", "Potential"));
-            ContractText(rating, "upgrade/futureText/NoEvaluation", future);
             var roster = Resources.Load<GameObject>("UI/Club/team_init").transform.Find("Detail");
+            var reference = roster.GetComponentInChildren<LegacyOpeningPlayerOverview>(true);
+            reference.BindScoutedEvaluation(evaluation, font, draft, league, report);
             BindScoutedStatus(body, draft, report, roster.GetComponentInChildren<LegacyOpeningPlayerStatus>(true),
                 font, availability);
-            BindScoutedTraits(body, draft, report, roster.GetComponentInChildren<LegacyOpeningPlayerOverview>(true));
+            BindScoutedTraits(body, draft, report, reference);
             var subject = rival ?? released;
             var claims = (RectTransform)body.Find("claim");
             bool hasClaims = (subject?.TeamClaims ?? draft.Growth.TeamClaims).Count > 0;

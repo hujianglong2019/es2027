@@ -68,35 +68,103 @@ namespace ESportsClub.Club
                 row.stars.Show((float)goal.Target / member.Abilities.Count * magnification, 0);
                 row.rect.Find("request").gameObject.SetActive(false);
                 row.progress.text = string.Empty;
-                Fit(row.category);
-                Fit(row.difficulty);
-                if (goal.ClaimId is int id)
-                {
-                    var claim = growth.GetClaimDisplay(id);
-                    int category = Array.FindIndex(claimLabels, label => label.category == claim.Category);
-                    if (category < 0 || claim.Difficulty < 0 || claim.Difficulty >= difficultyLabels.Length)
-                        throw new InvalidOperationException($"Missing original label for potential goal {id}.");
-                    row.category.text = Localize(claimLabels[category].label, claim.Category switch
-                    {
-                        "PersonalData" => "Stats",
-                        "TeamMember" => "Player",
-                        _ => claim.Category
-                    });
-                    row.difficulty.text = Localize(difficultyLabels[claim.Difficulty], EnglishDifficulty[claim.Difficulty]);
-                    row.difficultyBackground.color = difficultyColors[claim.Difficulty];
-                }
-                else
-                {
-                    // The old generator leaves ID 0 when there is no candidate; retain the rating, not a fictional task.
-                    row.category.text = row.difficulty.text = Localize(unknown, "Unknown");
-                    row.difficultyBackground.color = difficultyColors[2];
-                }
+                ShowGoalLabels(row, goal.ClaimId, growth);
             }
             noPotential.SetActive(goals.Count == 0);
             SetHeight(goalRows, goalHeight);
             Layout(goalsSection);
             evaluation.ResizeExpanded(headerHeight + Layout(evaluationContent));
             ShowTraits(member.Growth.Traits);
+        }
+
+        private void ShowGoalLabels(GoalRow row, int? claimId, LegacyStarterGrowthRules.Catalog growth)
+        {
+            Fit(row.category);
+            Fit(row.difficulty);
+            if (claimId is int id)
+            {
+                var claim = growth.GetClaimDisplay(id);
+                int category = Array.FindIndex(claimLabels, label => label.category == claim.Category);
+                if (category < 0 || claim.Difficulty < 0 || claim.Difficulty >= difficultyLabels.Length)
+                    throw new InvalidOperationException($"Missing original label for potential goal {id}.");
+                row.category.text = Localize(claimLabels[category].label, claim.Category switch
+                {
+                    "PersonalData" => "Stats",
+                    "TeamMember" => "Player",
+                    _ => claim.Category
+                });
+                row.difficulty.text = Localize(difficultyLabels[claim.Difficulty], EnglishDifficulty[claim.Difficulty]);
+                row.difficultyBackground.color = difficultyColors[claim.Difficulty];
+            }
+            else
+            {
+                // A hidden goal and an empty generated claim both use the original unknown labels.
+                row.category.text = row.difficulty.text = Localize(unknown, "Unknown");
+                row.difficultyBackground.color = difficultyColors[2];
+            }
+        }
+
+        internal void BindScoutedEvaluation(Transform section, Font font, LegacyStarterRoster.Starter draft,
+            LegacyOpeningLeague league, LegacyOpeningScouting.Report report)
+        {
+            var content = (RectTransform)section.Find("content");
+            var upgrade = (RectTransform)content.Find("upgrade");
+            var list = (RectTransform)upgrade.Find("futureContent");
+            var goals = draft.Growth.PotentialGoals;
+            var scale = league.RatingMagnification;
+            var current = content.Find("current");
+            current.GetComponent<Text>().text = Localize("当前评分", "Current rating");
+            ShowRating(current.Find("overall"), report.Knowledge > 0,
+                draft.GetPotentialRating(scale), draft.GetOverallRating(scale));
+            upgrade.Find("futureText/futureText (1)").GetComponent<Text>().text = Localize("未来潜力", "Potential rating");
+            var empty = upgrade.Find("futureText/NoEvaluation").GetComponent<Text>();
+            empty.gameObject.SetActive(goals.Count == 0);
+            empty.text = Localize("无潜力", "No further growth");
+            Fit(empty);
+
+            // UITeamMemberEvaluation reveals the value and the condition independently.
+            int known = (int)(report.Potential * goals.Count);
+            float height = 0;
+            for (int i = 0; i < list.childCount || i < goals.Count; i++)
+            {
+                var row = i < list.childCount ? (RectTransform)list.GetChild(i) :
+                    (RectTransform)Instantiate(list.GetChild(0), list, false);
+                row.gameObject.SetActive(i < goals.Count);
+                if (i >= goals.Count)
+                    continue;
+                var goal = goals[i];
+                var main = row.Find("main");
+                row.anchoredPosition = new Vector2(0, -height);
+                height += row.sizeDelta.y;
+                row.Find("request").gameObject.SetActive(false);
+                main.Find("tip").GetComponent<Text>().text = string.Empty;
+                ShowRating(main.Find("overall"), report.Potential >= .1f,
+                    (float)goal.Target / draft.Abilities.Count * scale, 0);
+                ShowGoalLabels(new GoalRow
+                {
+                    category = main.Find("type").GetComponent<Text>(),
+                    difficulty = main.Find("difficulty").GetComponent<Text>(),
+                    difficultyBackground = main.Find("bg").GetComponent<Image>()
+                }, i < known ? goal.ClaimId : null, league.GrowthRules);
+            }
+            SetHeight(list, height);
+            Layout(upgrade);
+            section.GetComponentInChildren<LegacyRosterFoldout>(true).ResizeExpanded(headerHeight + Layout(content));
+
+            void ShowRating(Transform strip, bool visible, float potential, float value)
+            {
+                strip.gameObject.SetActive(visible);
+                if (visible)
+                {
+                    LegacyRosterStars.Bind(strip).Show(potential, value);
+                    return;
+                }
+                var original = (RectTransform)strip;
+                var text = LegacyOpeningScheduleView.Label("Unknown Rating", strip.parent, font,
+                    Localize("未知", "Unknown"), 18, original.anchorMin, original.anchorMax, TextAnchor.MiddleCenter);
+                text.rectTransform.sizeDelta = new Vector2(133, 30);
+                text.rectTransform.anchoredPosition = original.anchoredPosition;
+            }
         }
 
         internal void ShowPotential(LegacyOpeningTraining training, LegacyOpeningLeague.LeagueMember member)

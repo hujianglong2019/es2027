@@ -349,16 +349,14 @@ namespace ESportsClub.Club
             ContractText(person, "age/age", (date.Year - identity.BirthDate.Year).ToString());
             ContractText(person, "age/birth", FormatDate(identity.BirthDate));
             ContractText(person, "fans/value", Localize($"{draft.Fans:N0} 粉丝", $"{draft.Fans:N0} fans"));
-            ContractText(person, "competition/Name", team);
+            LegacyOpeningPlayerDetail.FitIdentity(ContractText(person, "competition/Name", team));
             ContractText(person, "Position");
-            person.Find("Position/Position/Position2").gameObject.SetActive(false);
-            person.Find("Position/Position/Position3").gameObject.SetActive(false);
-            ContractText(person, "Position/Position/Position1/Text", role);
+            LegacyOpeningRoleTags.Bind(person.Find("Position/Position"), draft.Positions,
+                key => key == draft.Positions[0] ? role : league.GameType == LegacyOpeningConfig.Game.FPS
+                    ? LegacyOpeningFpsPresentation.RoleLabel(key) : LegacyOpeningCoachView.TrainingPositionName(key), true);
             person.Find("start").gameObject.SetActive(false);
             person.Find("editBtn").gameObject.SetActive(false);
-            person.Find("gameType").gameObject.SetActive(false);
-            LegacyOpeningScheduleView.Label("Contract Game", person, font, league.GameType.ToString(),
-                18, new Vector2(.755f, .45f), new Vector2(.99f, .77f));
+            LegacyOpeningPlayerDetail.ShowGameIcon(person, league);
             return body;
         }
 

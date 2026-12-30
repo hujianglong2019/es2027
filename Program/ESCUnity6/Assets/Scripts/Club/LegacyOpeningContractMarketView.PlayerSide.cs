@@ -147,7 +147,7 @@ namespace ESportsClub.Club
             previousColor = row.color;
             row.color = ListingRowColor(0, true);
             playerSide = RivalProfile(panel, font, league, date, entry.Rival, entry.Player,
-                MarketKnowledge(entry), null, entry.Division.LeagueAbbreviation, false,
+                MarketKnowledge(entry), null, entry.Division.LeagueDisplayName, false,
                 () => ScoutMarketPlayer(entry), out var contract);
             contract.Find("btnNegotiateTransfer").gameObject.SetActive(false);
             BindMarketEditor(playerSide, entry);
@@ -217,7 +217,7 @@ namespace ESportsClub.Club
             var player = quote.Player;
             Transform side = null;
             side = playerSide = RivalProfile(parent, font, league, date, quote.Seller, player,
-                league.Scouting.GetSpectatorReport(player.Id, date), quote, quote.Division.LeagueAbbreviation, reviewing,
+                league.Scouting.GetSpectatorReport(player.Id, date), quote, quote.Division.LeagueDisplayName, reviewing,
                 () =>
                 {
                     if (reviewing)
