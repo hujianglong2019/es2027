@@ -28,8 +28,8 @@ namespace ESportsClub.Club
         private readonly Transform[] clubs;
         private readonly Dictionary<int, Sprite> heroArt;
         private readonly Dictionary<int, string> heroNames;
-        private readonly Text phase, tip, tutorial, skipCaption, backCaption, readyCaption;
-        private readonly Image tutorialPanel;
+        private readonly Text phase, tip, skipCaption, backCaption, readyCaption;
+        private readonly LegacyPlayerCareerPreparationGuide guide;
         private readonly Button skip, reviewBack, manualChoice, allHeroes;
         private readonly Transform controller;
         private readonly Toggle[] modes = new Toggle[3];
@@ -202,16 +202,8 @@ namespace ESportsClub.Club
             tip.resizeTextForBestFit = true;
             tip.resizeTextMinSize = 18;
             tip.resizeTextMaxSize = 30;
-            var tutorialSurface = Rect("Player Career Draft Tutorial", board, new Vector2(.38f, .28f),
-                new Vector2(.62f, .69f));
-            tutorialPanel = tutorialSurface.gameObject.AddComponent<Image>();
-            tutorialPanel.color = new Color32(17, 25, 40, 249);
-            tutorialPanel.raycastTarget = false;
-            tutorial = Label("Player Career Draft Tutorial Dialogue", tutorialSurface, font, "", 22, new Vector2(.08f, .53f),
-                new Vector2(.92f, .94f));
-            tutorial.resizeTextForBestFit = true;
-            tutorial.resizeTextMinSize = 16;
-            tutorial.resizeTextMaxSize = 23;
+            guide = LegacyPlayerCareerPreparationGuide.Create(board, font, true);
+
             exchangePanel = (RectTransform)Object.Instantiate(
                 Resources.Load<GameObject>("PlayerCareer/Practice/draft_exchange"), board, false).transform;
             exchangePanel.name = "HeroExchangePanel";
@@ -311,10 +303,9 @@ namespace ESportsClub.Club
             backCaption.text = career.IsEveningPractice ? Localize("返回", "Back") : Localize("主菜单", "Main Menu");
             backCaption.GetComponentInParent<Button>(true).gameObject.SetActive(!career.IsQualifierMatch);
             phase.text = Localize("第1场", "Game 1") + $"  BO{opponent.bestOf}   {career.TeamName} vs {opponent.name}";
-            tutorial.text = started || career.IsFollowUpMatch ? "" : string.Join("\n", LegacyPlayerCareerPreparationView.Tutorial.Take(2));
-            tutorialPanel.gameObject.SetActive(!started && !career.IsFollowUpMatch);
-            tutorial.rectTransform.anchorMin = new Vector2(.08f, .12f);
-            tutorial.rectTransform.anchorMax = new Vector2(.92f, .88f);
+            bool guided = !started && !career.IsFollowUpMatch;
+            var step = (RectTransform)skip.transform;
+            step.anchorMin = step.anchorMax = new Vector2(guided ? .919f : .33f, .5f);
             reviewBack.gameObject.SetActive(review);
             reviewBack.name = career.AwaitingDraftConfirmation ? "Confirm Player Career Draft" : "Return to Player Career Preparation";
             readyCaption.text = career.AwaitingDraftConfirmation ? Localize("下一步", "Next") : Localize("返回", "Back");
@@ -423,6 +414,7 @@ namespace ESportsClub.Club
                 OpenSkillPicker(0);
             board.gameObject.SetActive(true);
             board.SetAsLastSibling();
+            guide.Show(career, guided ? 0 : -1, skip);
             ScheduleTurn();
         }
 

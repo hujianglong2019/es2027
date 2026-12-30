@@ -553,8 +553,20 @@ namespace ESportsClub.Editor
                         control.onClick.Invoke();
                     control.onClick.Invoke();
                 }
+                void ReadGuide(string name)
+                {
+                    // Exercise the guide through its real panels before editing the lineup.
+                    const string readGuide = "Read Career Preparation Guide", dismissGuide = "Dismiss Career Preparation Guide";
+                    bool Visible(string id) => host.GetComponentsInChildren<Button>().Any(item => item.name == id);
+                    for (int i = 0; i < 5 && Visible(readGuide); i++)
+                        Pointer<Button>(readGuide);
+                    if (Visible(dismissGuide) && name is not ("Skip Player Career Draft Tutorial" or
+                        "Continue Player Career Preparation" or "Start Player Career Practice Match"))
+                        Pointer<Button>(dismissGuide);
+                }
                 void PointerClick(string name)
                 {
+                    ReadGuide(name);
                     if (name == "Advance Player Career Story" && host.GetComponentInChildren<LegacyPlayerCareerDialogueReveal>()?.Printing == true)
                         Pointer<Button>(name);
                     Pointer<Button>(name);
@@ -936,7 +948,7 @@ namespace ESportsClub.Editor
                 PlayerPrefs.SetInt(languageKey, 1);
                 ReopenStory();
                 Require(Control<Text>("Player Career First Draft Phase").text.StartsWith("Game 1") &&
-                    Control<Text>("Player Career Draft Tutorial Dialogue").text.Contains("Skip") &&
+                    Control<Text>("Player Career Draft Tutorial Dialogue").text.Contains("draft") &&
                     File.ReadAllText(playerFile) == draftCheckpoint, "Translating the draft must not advance it.");
                 PlayerPrefs.SetInt(languageKey, 0);
                 ReopenStory();
@@ -1215,6 +1227,7 @@ namespace ESportsClub.Editor
                 yield return null;
                 Require(TabCaption("Tactic") == "战术" && TacticLabel("Late/Attack/Title") == "进攻分路" &&
                     TacticLabel("Early/Lane/Title") == "线上态度", "Returning to Chinese must restore the authored strategy headings.");
+                ReadGuide("Player Career Tactic Control 0");
                 Pointer<Toggle>("Player Career Tactic Control 0");
                 Pointer<Toggle>("Player Career Tactic KeyPeriod 1");
                 Control<Dropdown>("Player Career Tactic MidRoam").value = 0;

@@ -311,6 +311,7 @@ namespace ESportsClub.Club
             string Saved() => JsonUtility.ToJson(LegacyPlayerCareerStore.Discover(root).First().Checkpoint.Value);
             string checkpoint = Saved();
             yield return null;
+            foreach (var frame in InspectPreparationGuide(press, require, snapshot, dismiss: true)) yield return frame;
             foreach (var frame in WaitForScreen(snapshot("DraftDuty"))) yield return frame;
             press("Player Career Preparation Tab BP");
             yield return null;
@@ -431,10 +432,12 @@ namespace ESportsClub.Club
             press("Continue Player Career Preparation");
             yield return null;
             require(career.Node.action == "PracticeTalents", "Duty selection must open the talents stage.");
+            foreach (var frame in InspectPreparationGuide(press, require, snapshot)) yield return frame;
             foreach (var frame in WaitForScreen(snapshot("DraftTalents"))) yield return frame;
             press("Continue Player Career Preparation");
             yield return null;
             require(career.Node.action == "PracticeTactics", "Move from talents to match tactics.");
+            foreach (var frame in InspectPreparationGuide(press, require, snapshot)) yield return frame;
             foreach (var frame in WaitForScreen(snapshot("DraftTactics"))) yield return frame;
             press("Start Player Career Practice Match");
             yield return null;

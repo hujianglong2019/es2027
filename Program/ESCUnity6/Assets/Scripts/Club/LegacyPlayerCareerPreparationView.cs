@@ -59,12 +59,19 @@ namespace ESportsClub.Club
             "Choose a talent to use in this match. It can change the outcome of a fight.",
             "Keep the default talent and select Next.",
             "Set the team's tactical priorities and style here.",
-            "Focus on yourself to let teammates act independently, or command the team to control everyone.",
-            "You can lead this match. Select Start Game when ready."
+            "Self only lets you control your player in fights. Full team lets you control everyone on your side.",
+            "You lead this match. Select Start Game when ready."
         };
-        internal static string[] Tutorial => English ? EnglishTutorial : LegacyPlayerCareerDraftRules.Original.tutorial;
+        internal static string GuideLine(int step) => English ? EnglishTutorial[step - 1] : step switch
+        {
+            5 => "在这里选择本场比赛使用的天赋，它会影响战斗结果。",
+            8 => "选择“专注自身”只操作自己的选手，选择“指挥全队”可以在战斗中操作所有队友。",
+            9 => "这场由你指挥。准备好后，点击“开始比赛”。",
+            _ => LegacyPlayerCareerDraftRules.Original.tutorial[step - 1]
+        };
         private readonly RectTransform frame, duty, talents, tactics;
-        private readonly Text tutorial, backCaption;
+        private readonly Text backCaption;
+        private readonly LegacyPlayerCareerPreparationGuide guide;
         private static LegacyOpeningMobaPickSelector masteryLegend;
         private readonly Button[] tabs;
         private readonly Button next, start;
@@ -130,11 +137,7 @@ namespace ESportsClub.Club
                 new Vector2(.11f, .035f), new Vector2(.24f, .088f), close.Invoke);
             backCaption = back.GetComponentInChildren<Text>();
 
-            tutorial = Label("Player Career Preparation Tutorial Dialogue", frame, font, "", 21,
-                new Vector2(.26f, .023f), new Vector2(.75f, .1f));
-            tutorial.resizeTextForBestFit = true;
-            tutorial.resizeTextMinSize = 16;
-            tutorial.resizeTextMaxSize = 22;
+            guide = LegacyPlayerCareerPreparationGuide.Create(frame, font, false);
 
             var dutyTitle = TextAt(duty, "Right/Title/Text");
             dutyTitle.name = "Player Career Practice Duty Assignments";
@@ -262,23 +265,19 @@ namespace ESportsClub.Club
             ShowStage(tabs, stage, career.PracticeSetupUnlocked);
             next.gameObject.SetActive(stage < 3);
             start.gameObject.SetActive(stage == 3);
-            tutorial.gameObject.SetActive(!career.IsFollowUpMatch);
             backCaption.text = career.IsEveningPractice ? Localize("返回", "Back") : Localize("主菜单", "Main Menu");
             backCaption.GetComponentInParent<Button>(true).gameObject.SetActive(!career.IsQualifierMatch);
 
-            var steps = Tutorial;
+            guide.Show(career, stage, stage < 3 ? next : start);
             switch (stage)
             {
                 case 1:
-                    tutorial.text = string.Join("\n", steps.Skip(2).Take(2));
                     RenderDuties();
                     break;
                 case 2:
-                    tutorial.text = string.Join("\n", steps.Skip(4).Take(2));
                     RenderTalents();
                     break;
                 case 3:
-                    tutorial.text = string.Join("\n", steps.Skip(6));
                     tacticEditor.Render(career.PracticeTactics, career.PracticeCustomLanes);
                     break;
             }

@@ -149,6 +149,93 @@ namespace ESportsClub.Club
             throw new InvalidOperationException($"Pointer cannot reach {button.name}, hit {blocker} at {Screen.width}x{Screen.height}.");
         }
 
+        // A correctly populated panel can still be clipped by the camera. Check
+        // the two long gold edges in the captured frame, independently of uGUI.
+        private static bool GuideFrameVisible(string file, RectTransform background)
+        {
+            var image = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            try
+            {
+                if (!image.LoadImage(File.ReadAllBytes(file)))
+                    return false;
+                var corners = new Vector3[4];
+                background.GetWorldCorners(corners);
+                var camera = background.GetComponentInParent<Canvas>().worldCamera;
+                Vector2 a = RectTransformUtility.WorldToScreenPoint(camera, corners[0]);
+                Vector2 b = RectTransformUtility.WorldToScreenPoint(camera, corners[2]);
+                int left = Mathf.Max(0, Mathf.CeilToInt(a.x) + 6);
+                int right = Mathf.Min(image.width, Mathf.FloorToInt(b.x) - 6);
+                var pixels = image.GetPixels32();
+                bool Edge(float height)
+                {
+                    int count = 0;
+                    int y = Mathf.RoundToInt(height);
+                    for (int x = left; x < right; x += 3)
+                        for (int row = Mathf.Max(0, y - 4); row < Mathf.Min(image.height, y + 5); row++)
+                        {
+                            Color32 c = pixels[row * image.width + x];
+                            if (c.r < 130 || c.g < 94 || c.r < c.b + 65 || c.g < c.b + 35) continue;
+                            count++;
+                            break;
+                        }
+                    return count * 3 > (right - left) * .35f;
+                }
+                return right - left > 200 && b.y - a.y > 60 && Edge(a.y) && Edge(b.y);
+            }
+            finally { Destroy(image); }
+        }
+
+        private IEnumerable InspectPreparationGuide(Action<string> press, Action<bool, string> require,
+            Func<string, string> snapshot, bool dismiss = false)
+        {
+            var guide = GetComponentInChildren<LegacyPlayerCareerPreparationGuide>();
+            if (guide == null)
+                yield break;
+
+            for (int i = 0; i < 3; i++)
+            {
+                int page = guide.Step;
+                yield return null;
+                if (!guide.AwaitingCommand && guide.Printing)
+                {
+                    press("Read Career Preparation Guide");
+                    require(guide.Step == page && !guide.Printing, "A first click must reveal one complete line.");
+                }
+                if (snapshot != null)
+                {
+                    while (guide.Printing) yield return null;
+                    string file = snapshot("DraftGuide" + page);
+                    foreach (var frame in WaitForScreen(file)) yield return frame;
+                    var tip = guide.transform.Find("Animation");
+                    var card = (RectTransform)tip.Find("Dismiss Career Preparation Guide");
+                    require(GuideFrameVisible(file, card), $"Missing rendered guide frame at step {page}.");
+                    var portrait = card.Find("Head").GetComponent<Image>();
+                    var outline = guide.transform.Find("TargetRect/shan").GetComponent<Image>();
+                    var speech = guide.GetComponentInChildren<LegacyPlayerCareerDialogueReveal>().GetComponent<Text>();
+                    require(portrait.sprite != null && portrait.material.shader.name == "Custom/UIGradientAlpha" &&
+                        outline.sprite != null && outline.gameObject.activeInHierarchy == (guide.AwaitingCommand || page == 8) &&
+                        tip.Find("Arrow").gameObject.activeInHierarchy == guide.AwaitingCommand &&
+                        tip.Find("SideArrow").gameObject.activeInHierarchy == (page == 8) &&
+                        !speech.resizeTextForBestFit && speech.fontSize == 20 &&
+                    speech.cachedTextGenerator.characterCountVisible >= speech.text.TrimEnd().Length,
+                        $"Check coach, focus and complete tutorial text for page {page}.");
+                }
+                if (guide.AwaitingCommand)
+                {
+                    if (dismiss)
+                    {
+                        press("Dismiss Career Preparation Guide");
+                        yield return null;
+                        require(!guide.gameObject.activeInHierarchy, "The guide must close without advancing setup.");
+                    }
+                    yield break;
+                }
+                press("Read Career Preparation Guide");
+                require(guide.Step == page + 1, "Advance only one page at a time.");
+            }
+            throw new InvalidOperationException("Too many guide pages before the next preparation command.");
+        }
+
         private IEnumerator CheckPreview(string phase, Action<string> press, Action<bool, string> require,
             Func<string, string> snapshot)
         {
@@ -374,6 +461,15 @@ namespace ESportsClub.Club
                         GetComponentsInChildren<Button>().Any(button => button.name == "Continue Player Career Preparation"),
                         "One confirmation opens duties without skipping them or rerolling a pick.");
                     continue;
+                }
+                if (node.action == "PracticeTutorial" && !career.PracticeDraftStarted)
+                {
+                    foreach (var frame in InspectPreparationGuide(press, require, phase == "Preview-draft" ? snapshot : null))
+                        yield return frame;
+                }
+                else if (phase != "Preview-draft" && node.action is "PracticeDuty" or "PracticeTalents" or "PracticeTactics")
+                {
+                    foreach (var frame in InspectPreparationGuide(press, require, null)) yield return frame;
                 }
                 if (phase == "Preview-draft" && node.action == "PracticeDuty")
                 {
