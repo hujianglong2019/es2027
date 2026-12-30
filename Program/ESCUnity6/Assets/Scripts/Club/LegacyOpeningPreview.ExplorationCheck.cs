@@ -617,6 +617,156 @@ namespace ESportsClub.Club
             require(button("Confirm Player Career Ladder Result") == null, "Leave the ladder after claiming.");
         }
 
+        private IEnumerable InspectMentors(LegacyPlayerCareer career, string save, string original, Action<string> press,
+            Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            const string next = "Advance Free Time Dialogue", accept = "Career Outing Choice 0",
+                later = "Career Outing Choice 1", visit = "Visit Career Mentor ", map = "Back to Free Time Map";
+            int day = career.CareerDayOffset, cash = career.Money, stamina = career.Stamina;
+            float stress = career.Stress;
+            int[] traits = Enumerable.Range(0, 5).Select(career.OutingTrait).ToArray();
+            var store = LegacyPlayerCareerStore.Discover(Application.persistentDataPath)
+                .Single(item => item.Store.FileName == Path.GetFileName(save)).Store;
+            string Speech() => GetComponentsInChildren<Text>().Single(t => t.name == "Free Time Dialogue").text;
+            LegacyPlayerCareer Reload()
+            {
+                var checkpoint = store.Load();
+                require(checkpoint.imported.startAtNoon && checkpoint.imported.day == day,
+                    "Exercise the first lunch of the imported day.");
+                return new LegacyPlayerCareer(store, checkpoint);
+            }
+            void CheckLunch(LegacyPlayerCareer state)
+            {
+                require(state.IsNoonFreeTime && state.CareerDayOffset == day && state.Money == cash &&
+                    state.Stamina == stamina && state.Stress == stress &&
+                    traits.SequenceEqual(Enumerable.Range(0, 5).Select(state.OutingTrait)),
+                    "Visiting a mentor must not use lunch or charge morning training costs.");
+            }
+            IEnumerable Offer(int scene, string page)
+            {
+                var lesson = career.NextMentorLesson(scene);
+                string before = File.ReadAllText(save);
+                press(visit + scene);
+                if (scene == 2)
+                {
+                    foreach (var step in capture(page == "CoachPlan" ? "Coach" : "CoachAgain")) yield return step;
+                    press(next);
+                    foreach (var step in capture(page == "CoachPlan" ? "Topics" : "TopicsAgain")) yield return step;
+                    press(later); // Zhao Feng's second topic is training plans.
+                }
+                foreach (var step in capture(page + "Greeting")) yield return step;
+                require(lesson != null && button(accept) == null && Speech() == career.MentorGreeting(lesson) &&
+                    lesson.plans.All(plan => plan.isAll || Speech().Contains(career.TrainingPlanClass(plan))),
+                    "Start with the mentor's role-specific greeting.");
+                press(next);
+                foreach (var step in capture(page + "Requirements")) yield return step;
+                string requirements = Speech();
+                require(button(accept) == null && requirements.Contains("/" + lesson.count) &&
+                    requirements.Contains("<color=") && requirements.Contains(LegacyPlayerCareerResearchView.MasteryName(lesson.stars)) &&
+                    (lesson.trait < 0 || requirements.Contains(career.StatusTrait(lesson.trait).Name)),
+                    "Show the highlighted requirements and current progress before offering choices.");
+                press(next);
+                foreach (var step in capture(page)) yield return step;
+                require(button(next) == null && Speech() == requirements && button(accept).IsInteractable() &&
+                    button(later).IsInteractable() && File.ReadAllText(save) == before, "Premature mentor award.");
+                require(button(accept).GetComponentInChildren<Text>().text ==
+                    LegacyTitleGameSettings.Localize("我满足条件了", "I meet the requirements") &&
+                    button(later).GetComponentInChildren<Text>().text == LegacyTitleGameSettings.Localize("下次再说", "Maybe later"),
+                    "Missing localized mentor choices.");
+            }
+            IEnumerable Claim(int scene, int id, string page)
+            {
+                var lesson = career.NextMentorLesson(scene);
+                require(lesson?.Id == id, "Unexpected mentor stage at " + page);
+                press(accept);
+                foreach (var step in capture(page + "Approved")) yield return step;
+                var loaded = Reload();
+                CheckLunch(loaded);
+                require(loaded.SavedFreeTimeLocation?.id == scene && !loaded.TryLearnMentorLesson(scene, id) &&
+                    lesson.plans.All(plan => loaded.OwnsMentorPlan(plan.id) &&
+                        loaded.AvailableCareerTrainingPlans.All(choice => choice.id != plan.id)),
+                    "Save all awarded roles once without changing this morning's options.");
+                string committed = File.ReadAllText(save);
+                foreach (var plan in lesson.plans)
+                {
+                    press(next);
+                    foreach (var step in capture(plan.id == id ? page : page + plan.id)) yield return step;
+                    require(Speech().Contains(plan.DisplayName), "Missing localized plan receipt.");
+                }
+                press(next);
+                yield return null;
+                require(button(visit + scene) != null && File.ReadAllText(save) == committed, "Receipt changed the save.");
+            }
+            IEnumerable Reject(int scene, int id, string page)
+            {
+                string before = File.ReadAllText(save);
+                press(accept);
+                foreach (var step in capture(page)) yield return step;
+                require(Speech().Contains(LegacyTitleGameSettings.Localize("没有到达标准", "don't meet the requirements")),
+                    "The mentor must explain the failed check.");
+                press(next);
+                yield return null;
+                CheckLunch(career);
+                require(button(visit + scene) != null && career.NextMentorLesson(scene)?.Id == id &&
+                    Reload().NextMentorLesson(scene)?.Id == id && File.ReadAllText(save) == before,
+                    "Failed requirements must keep the same lesson available.");
+            }
+
+            foreach (var step in capture("Training")) yield return step;
+            foreach (var step in Offer(2, "CoachPlan")) yield return step;
+            press(later);
+            yield return null;
+            CheckLunch(career);
+            require(File.ReadAllText(save) == original && button(visit + 2) != null, "Declining a lesson changed the save.");
+            foreach (var step in Offer(2, "CoachRetry")) yield return step;
+            foreach (var step in Claim(2, 40201, "CoachReward")) yield return step;
+            press(map);
+            yield return null;
+            press(map);
+            yield return null;
+            press("Career Map Site 7");
+            foreach (var step in capture("Grill")) yield return step;
+            foreach (var step in Offer(7, "Marksman")) yield return step;
+            foreach (var step in Reject(7, 20504, "GrillRefused")) yield return step;
+            press(map);
+            yield return null;
+            press("Career Map Site 8");
+            yield return null;
+            press("Career Map Site 14");
+            foreach (var step in capture("Library")) yield return step;
+            foreach (var step in Offer(14, "EitherRole")) yield return step;
+            foreach (var step in Claim(14, 20204, "Pair")) yield return step;
+            foreach (var step in Offer(14, "BothRoles")) yield return step;
+            foreach (var step in Reject(14, 20205, "PairRefused")) yield return step;
+            press(map);
+            yield return null;
+            press(map);
+            yield return null;
+            press("Career Map Site 6");
+            foreach (var step in capture("Netbar")) yield return step;
+            require(button("Open Career Training Merchant") != null && button("Enter Free Time Activity") != null &&
+                button("Talk to Career NPC 0") != null, "Missing location, stranger or weekend visitor.");
+            foreach (var step in Offer(6, "Offer")) yield return step;
+            foreach (var step in Claim(6, 20104, "Reward")) yield return step;
+            require(Reload().NextMentorLesson(6)?.Id == 20105, "Reload the second lesson.");
+            foreach (var step in Offer(6, "Second")) yield return step;
+            foreach (var step in Claim(6, 20105, "SecondReward")) yield return step;
+            string complete = File.ReadAllText(save);
+            press(visit + 6);
+            foreach (var step in capture("Complete")) yield return step;
+            var final = Reload();
+            require(button(accept) == null && final.NextMentorLesson(6) == null &&
+                new[] { 40201, 20104, 20105, 20204, 20604 }.All(final.OwnsMentorPlan) &&
+                !final.OwnsMentorPlan(20504) && !final.OwnsMentorPlan(20205) && !final.OwnsMentorPlan(20605),
+                "Keep only the earned stages across visits and do not repeat completed lessons.");
+            press(next);
+            yield return null;
+            CheckLunch(career);
+            require(File.ReadAllText(save) == complete, "Revisiting a completed mentor changed the save.");
+            press("Open Career Training Merchant");
+            foreach (var step in capture("Shop")) yield return step;
+        }
+
         private IEnumerator InspectExploration(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
@@ -654,6 +804,23 @@ namespace ESportsClub.Club
             }
             if (phase == "ContactQueue")
                 PrepareContactQueue(save);
+            if (mentor)
+            {
+                // Use only the isolated Saturday sample. Start the import at this lunch instead of Friday night.
+                var input = JsonUtility.FromJson<LegacyPlayerCareer.Checkpoint>(File.ReadAllText(save));
+                input.imported.day = input.calendar.dayOffset;
+                input.imported.startAtNoon = true;
+                input.imported.traits[4] = 0; // Force the grill's Diligence check to fail.
+                require(LegacyPlayerCareer.CanResume(input), "Invalid same-day mentor fixture.");
+                File.WriteAllText(save, JsonUtility.ToJson(input));
+
+                input.node = "evening3:free";
+                input.freeTimeScene = 0;
+                input.imported.startAtNoon = false;
+                require(LegacyPlayerCareer.CanResume(input), "Invalid evening control.");
+                input.calendar.mentorAwards = new[] { new LegacyPlayerCareer.MentorAward { day = input.imported.day, plan = 20104 } };
+                require(!LegacyPlayerCareer.CanResume(input), "Evening imports cannot claim a past lunch.");
+            }
             if (rank > 0 && phase != "RankReload")
                 PrepareRelationship(save, rank);
             if (phase == "CareerRoster")
@@ -768,8 +935,15 @@ namespace ESportsClub.Club
 
             if (phase is "MentorTrain" or "PlanTrain")
             {
-                int plan = phase == "PlanTrain" ? 20106 : 20105;
+                bool earned = phase == "MentorTrain";
+                int plan = earned ? 20105 : 20106;
+                int cost = earned ? 5 : 12, understanding = earned ? 13 : 16;
                 require(career.Node.action == "TrainingPlan", "Expected a Monday training session.");
+                if (earned)
+                    require(new[] { 20104, 20105, 20204, 20604, 40201 }.All(id =>
+                        career.AvailableCareerTrainingPlans.Count(choice => choice.id == id) == 1) &&
+                        career.AvailableCareerTrainingPlans.All(choice => choice.id is not (20205 or 20605)),
+                        "Monday must offer both fighter stages and exactly the earned paired and coach plans.");
                 press("Select Player Career Training Plan " + plan);
                 foreach (var step in Capture("Plan")) yield return step;
                 require(button("Confirm Player Career Training Plan").interactable, "Cannot select the earned plan.");
@@ -777,57 +951,58 @@ namespace ESportsClub.Club
                 foreach (var step in Capture("Heroes")) yield return step;
                 require(career.Node.action == "TrainingHero" && career.ActiveCareerTrainingPlan.id == plan &&
                     career.CanTrainHero(1), "The awarded fighter plan must reach compatible hero selection.");
-                if (phase == "PlanTrain")
+                const string hero = "Select Player Career Training Hero 1";
+                int before = career.HeroUnderstanding(1), trait = career.OutingTrait(0);
+                float xp = career.AccumulatedExperience(0), expectedStress = career.Stress + (earned ? 5 : 0);
+                string pending = File.ReadAllText(save);
+                press(hero);
+                foreach (var step in Capture("Pick")) yield return step;
+                press("Remove Player Career Training Hero");
+                yield return null;
+                require(File.ReadAllText(save) == pending && button("Confirm Player Career Training Hero") == null,
+                    "Previewing a fighter must not spend stamina, trait points or XP.");
+                press(hero);
+                yield return null;
+                press("Confirm Player Career Training Hero");
+                yield return null;
+                for (int i = 0; i < 48 && career.Node.action != "TrainingResult"; i++)
                 {
-                    const string hero = "Select Player Career Training Hero 1";
-                    int before = career.HeroUnderstanding(1), trait = career.OutingTrait(0);
-                    float xp = career.AccumulatedExperience(0);
-                    string pending = File.ReadAllText(save);
-                    press(hero);
-                    foreach (var step in Capture("Pick")) yield return step;
-                    press("Remove Player Career Training Hero");
-                    yield return null;
-                    require(File.ReadAllText(save) == pending && button("Confirm Player Career Training Hero") == null,
-                        "Previewing a fighter must not spend stamina, trait points or XP.");
-                    press(hero);
-                    yield return null;
-                    press("Confirm Player Career Training Hero");
-                    yield return null;
-                    for (int i = 0; i < 48 && career.Node.action != "TrainingResult"; i++)
+                    string advance = career.Node.action == LegacyPlayerCareer.SettlementLevelUpAction
+                        ? "Advance Player Career Settlement Level Up" : career.IsAprilNarrative
+                        ? "Advance Player Career April Story" : career.IsQualifierNarrative
+                        ? "Advance Player Career Qualifier Story" : "Advance Player Career Story";
+                    if (career.Node.choices is { Length: > 0 })
                     {
-                        string advance = career.Node.action == LegacyPlayerCareer.SettlementLevelUpAction
-                            ? "Advance Player Career Settlement Level Up" : career.IsAprilNarrative
-                            ? "Advance Player Career April Story" : career.IsQualifierNarrative
-                            ? "Advance Player Career Qualifier Story" : "Advance Player Career Story";
-                        if (career.Node.choices is { Length: > 0 })
-                        {
-                            advance = career.IsAprilNarrative && career.Node.action != "QualifierEndingOptions"
-                                ? "Player Career April Choice 0" : "Player Career Qualifier Ending Choice 0";
-                            foreach (var step in Capture("Choice" + i)) yield return step;
-                        }
-                        else if (i == 0)
-                            foreach (var step in Capture("Start")) yield return step;
-                        require(button(advance) != null, "Expected " + advance + " at " + career.Node.id +
-                            " with buttons " + string.Join(", ", GetComponentsInChildren<Button>()
-                                .Where(item => item.IsInteractable()).Select(item => item.name).Take(15)));
-                        press(advance);
-                        yield return null;
+                        advance = career.IsAprilNarrative && career.Node.action != "QualifierEndingOptions"
+                            ? "Player Career April Choice 0" : "Player Career Qualifier Ending Choice 0";
+                        foreach (var step in Capture("Choice" + i)) yield return step;
                     }
-                    foreach (var step in Capture("Reward")) yield return step;
-                    require(career.Node.action == "TrainingResult" && career.Stamina == 0 && career.OutingTrait(0) == trait - 12,
-                        "Charge the displayed 90 stamina and 12 trait points only when training.");
-                    float reward = career.AprilTrainingReward(0);
-                    press("Confirm Player Career Training Result");
+                    else if (i == 0)
+                        foreach (var step in Capture("Start")) yield return step;
+                    require(button(advance) != null, "Expected " + advance + " at " + career.Node.id +
+                        " with buttons " + string.Join(", ", GetComponentsInChildren<Button>()
+                            .Where(item => item.IsInteractable()).Select(item => item.name).Take(15)));
+                    press(advance);
                     yield return null;
-                    var file = LegacyPlayerCareerStore.Discover(Application.persistentDataPath)
-                        .Single(entry => entry.Store.FileName == Path.GetFileName(save));
-                    var loaded = new LegacyPlayerCareer(file.Store, file.Store.Load());
-                    require(loaded.HeroUnderstanding(1) == before + 16 && reward > 0 &&
-                        Mathf.Approximately(loaded.AccumulatedExperience(0), xp + reward) &&
-                        loaded.OutingTrait(0) == trait - 12 && loaded.Stamina == 0 && !loaded.SettleTraining(),
-                        "The next morning's reward must survive reloading without a second payment or claim.");
-                    Debug.Log($"Standalone May paid training passed: XP {xp} to {loaded.AccumulatedExperience(0)}, hero +16.");
                 }
+                foreach (var step in Capture("Reward")) yield return step;
+                string costs = GetComponentsInChildren<Text>().Single(t => t.name == "Career Training Costs Paid").text;
+                require(career.Node.action == "TrainingResult" && career.Stamina == 0 && career.OutingTrait(0) == trait - cost &&
+                    Mathf.Approximately(career.Stress, expectedStress) && costs.Contains(career.ActiveCareerTrainingPlan.DisplayName) &&
+                    costs.Contains(career.StatusTrait(0).Name + " -" + cost) && (!earned || costs.Contains("+5")),
+                    "Charge and display the selected plan's stamina, stress and trait costs only when training.");
+                float reward = career.AprilTrainingReward(0);
+                press("Confirm Player Career Training Result");
+                yield return null;
+                var file = LegacyPlayerCareerStore.Discover(Application.persistentDataPath)
+                    .Single(entry => entry.Store.FileName == Path.GetFileName(save));
+                var loaded = new LegacyPlayerCareer(file.Store, file.Store.Load());
+                require(loaded.HeroUnderstanding(1) == before + understanding && reward > 0 &&
+                    Mathf.Approximately(loaded.AccumulatedExperience(0), xp + reward) &&
+                    Mathf.Approximately(loaded.Stress, expectedStress) && loaded.OutingTrait(0) == trait - cost &&
+                    loaded.Stamina == 0 && !loaded.SettleTraining(),
+                    "The next morning's reward must survive reloading without a second payment or claim.");
+                Debug.Log($"Standalone May training {plan} passed: XP {xp} to {loaded.AccumulatedExperience(0)}, hero +{understanding}.");
                 yield break;
             }
             if (phase is "LadderAuto" or "LadderResume")
@@ -1027,45 +1202,8 @@ namespace ESportsClub.Club
             }
             if (mentor)
             {
-                foreach (var step in Capture("Training")) yield return step;
-                press("Visit Career Mentor 2");
-                foreach (var step in Capture("Coach")) yield return step;
-                press("Advance Free Time Dialogue");
-                foreach (var step in Capture("Topics")) yield return step;
-                press("Career Outing Choice 1");
-                foreach (var step in Capture("CoachPlan")) yield return step;
-                press("Career Outing Choice 1");
-                yield return null;
-                require(File.ReadAllText(save) == original, "Declining a lesson changed the save.");
-                press("Back to Free Time Map");
-                yield return null;
-                press("Back to Free Time Map");
-                yield return null;
-                press("Career Map Site 6");
-                foreach (var step in Capture("Netbar")) yield return step;
-                require(button("Open Career Training Merchant") != null && button("Enter Free Time Activity") != null &&
-                    button("Talk to Career NPC 0") != null, "Missing location, stranger or weekend visitor.");
-                press("Visit Career Mentor 6");
-                foreach (var step in Capture("Offer")) yield return step;
-                press("Career Outing Choice 0");
-                foreach (var step in Capture("Reward")) yield return step;
-                require(career.NextMentorLesson(6)?.Id == 20105, "The first reward did not unlock the next lesson.");
-                press("Advance Free Time Dialogue");
-                yield return null;
-                press("Visit Career Mentor 6");
-                foreach (var step in Capture("Second")) yield return step;
-                press("Career Outing Choice 0");
-                yield return null;
-                press("Advance Free Time Dialogue");
-                yield return null;
-                require(career.NextMentorLesson(6) == null && career.OutingTrait(0) == 125,
-                    "A free lesson must not consume training costs.");
-                press("Visit Career Mentor 6");
-                foreach (var step in Capture("Complete")) yield return step;
-                press("Advance Free Time Dialogue");
-                yield return null;
-                press("Open Career Training Merchant");
-                foreach (var step in Capture("Shop")) yield return step;
+                foreach (var step in InspectMentors(career, save, original, press, button, Capture, require))
+                    yield return step;
                 yield break;
             }
             foreach (var step in Capture("Training")) yield return step;

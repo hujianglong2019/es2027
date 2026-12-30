@@ -15,7 +15,6 @@ namespace ESportsClub.Club
             public bool common, anyRole;
             public TrainingPlan[] plans;
             public int Id => plans[0].id;
-            public string Names => string.Join(" / ", plans.Select(plan => plan.DisplayName));
         }
 
         [Serializable]
@@ -71,6 +70,8 @@ namespace ESportsClub.Club
         internal bool CanVisitMentor(int scene) => IsNoonFreeTime && !InNpcDialogue &&
             MentorLessons.Value.Any(lesson => lesson.scene == scene && lesson.month == Date.Month);
 
+        internal bool OwnsMentorPlan(int id) => HasMentorPlan(current, id, CareerDayOffset + 1);
+
         internal MentorLesson NextMentorLesson(int scene)
         {
             if (!CanVisitMentor(scene))
@@ -79,7 +80,7 @@ namespace ESportsClub.Club
             // Follow the plans actually awarded in this branch for both stages.
             return MentorLessons.Value.FirstOrDefault(lesson =>
                 lesson.scene == scene && lesson.month == Date.Month &&
-                lesson.plans.Any(plan => !HasMentorPlan(current, plan.id, CareerDayOffset + 1)));
+                lesson.plans.Any(plan => !OwnsMentorPlan(plan.id)));
         }
 
         // Match an exact star tier and distinguish class techniques from hero-specific
@@ -99,6 +100,14 @@ namespace ESportsClub.Club
             return result;
         }
 
+        internal string MentorGreeting(MentorLesson lesson)
+        {
+            if (lesson.scene == 2)
+                return Localize("想试试我新设计的训练方案吗？", "Want to try my new training plan?");
+            string roles = string.Join(Localize("和", " and "), lesson.plans.Select(TrainingPlanClass));
+            return Localize($"哦，你在寻找{roles}用的训练方案吗？", $"Oh, looking for training plans for {roles} heroes?");
+        }
+
         internal string MentorRequirements(MentorLesson lesson)
         {
             string type = lesson.common ? Localize("通用技巧", "class skills") : Localize("英雄专用技巧", "hero skills");
@@ -107,9 +116,8 @@ namespace ESportsClub.Club
                 (plan.isAll ? "" : TrainingPlanClass(plan) + " ") + MentorSkillCount(lesson, plan) + "/" + lesson.count));
             if (lesson.trait >= 0)
             {
-                int rank = TraitLevels.Count(level => TraitValue(current, lesson.trait) >= level);
-                string name = (English ? EnglishTraits : TraitNames)[lesson.trait];
-                progress += Localize($"，{name}等级 {rank}/{lesson.rank}", $", {name} level {rank}/{lesson.rank}");
+                var trait = StatusTrait(lesson.trait);
+                progress += Localize($"，{trait.Name}等级 {trait.Level}/{lesson.rank}", $", {trait.Name} level {trait.Level}/{lesson.rank}");
             }
             return Localize($"{lesson.stars} 星{type}　{progress}", $"{lesson.stars}-star {type}   {progress}");
         }
@@ -139,13 +147,13 @@ namespace ESportsClub.Club
         {
             var initial = ImportedMentorPlans(save);
             var known = new HashSet<int>(initial);
-            int day = ImportDay(save);
             if (known.Count != initial.Length || known.Any(id => !MentorsByPlan.Value.TryGetValue(id, out var lesson) ||
-                    lesson.month > Original.Starts.AddDays(day + 2).Month))
+                    lesson.month > Original.Starts.AddDays(ImportDay(save) + 2).Month))
                 return false;
+            int day = FirstPlayableNoon(save);
             foreach (var entry in MentorAwards(save))
             {
-                if (entry.day <= ImportDay(save) || entry.day < day || entry.day > save.calendar.dayOffset ||
+                if (entry.day < day || entry.day > save.calendar.dayOffset ||
                     !MentorsByPlan.Value.TryGetValue(entry.plan, out var lesson) || lesson.Id != entry.plan ||
                     lesson.month != Original.Starts.AddDays(entry.day + 2).Month ||
                     lesson.plans.All(plan => known.Contains(plan.id)) ||
