@@ -35,6 +35,93 @@ namespace ESportsClub.Club
             require(!detail.gameObject.activeInHierarchy, "Release the previous skill on exit.");
         }
 
+        private IEnumerable InspectProjectReplacement(int slot, Research.Project project, Action<string> press,
+            Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            const string learn = "Learn MOBA Research", accept = "Original Skill Removal Accept";
+            var draft = league.PreparedMobaDraft;
+            var pick = draft.PlayerPicks[slot].Value;
+            var before = league.PlayerTeam.Members[slot].Draft.Development.Skills.ToArray();
+            Text Field(string name) => home.GetComponentsInChildren<Text>().Single(t => t.name == name);
+            var row = button("Review Research Project " + project.Id);
+            ScrollTo((RectTransform)row.transform);
+            yield return null;
+            ClickStandalone(row);
+            foreach (var step in capture("AtCapacity")) yield return step;
+            string details = Field("Research Project Details").text;
+            require(button(learn).GetComponentInChildren<Text>().text == LegacyTitleGameSettings.Localize("腾出容量", "Make room"),
+                "Offer replacement on a ready project when the player is full.");
+            press("Next Mastered Skills");
+            yield return null;
+            press("Mastered Skill 0");
+            yield return null;
+            string selected = button("Mastered Skill 0").GetComponentInChildren<Text>().text;
+            press(learn);
+            yield return null;
+            require(!button(accept).IsInteractable() && button("Original Skill Removal Player 1") == null,
+                "Lock the project owner and require a selection.");
+            press("Mark Skill 0");
+            yield return null;
+            press("Mark Skill 1");
+            yield return null;
+            require(!button(accept).IsInteractable(), "Two one-point skills cannot pay for a three-point result.");
+            var equipped = button("Mark Skill " + (pick.SkillIndex - 1));
+            ScrollTo((RectTransform)equipped.transform);
+            yield return null;
+            require(equipped.transform.Find("Equipped Skill").GetComponent<Text>().text ==
+                LegacyTitleGameSettings.Localize("本局已选", "Equipped"), "Identify the deployed copy before removal.");
+            ClickStandalone(equipped);
+            yield return null;
+            press(accept);
+            foreach (var step in capture("ReplaceWarning")) yield return step;
+            var note = Field("Original Skill Removal Note");
+            require(note.text.Contains(LegacyTitleGameSettings.Localize("本局已装备", "equipped")) &&
+                note.cachedTextGenerator.characterCountVisible >= note.text.Length,
+                "Keep the equipped warning visible through replacement confirmation.");
+            press("Original Skill Removal Cancel");
+            foreach (var step in capture("ReplaceCancel")) yield return step;
+            require(Field("Research Project Details").text == details && button(learn).IsInteractable() &&
+                button("Mastered Skill 0").GetComponentInChildren<Text>().text == selected &&
+                button("Forget MOBA Skill").IsInteractable() && project.Status == Research.State.Ready &&
+                before.SequenceEqual(league.PlayerTeam.Members[slot].Draft.Development.Skills) &&
+                draft.PlayerPicks[slot].Value.Equals(pick), "Cancel back to the same project with the inventory and pick intact.");
+
+            press(learn);
+            yield return null;
+            require(!button(accept).IsInteractable(), "Discard the previous removal confirmation.");
+            for (int i = 0; i < 3; i++)
+            {
+                press("Mark Skill " + i);
+                yield return null;
+            }
+            press(accept);
+            foreach (var step in capture("ReplaceConfirm")) yield return step;
+            require(project.Status == Research.State.Ready && before.SequenceEqual(league.PlayerTeam.Members[slot].Draft.Development.Skills),
+                "First confirmation must leave all old skills intact.");
+            press(accept);
+            foreach (var step in capture("Learned")) yield return step;
+            var skills = league.PlayerTeam.Members[slot].Draft.Development.Skills;
+            var current = draft.PlayerPicks[slot].Value;
+            var learned = (RectTransform)button("Review Skill " + (skills.Count - 1)).transform;
+            var list = learned.GetComponentInParent<ScrollRect>();
+            var viewport = list.viewport ?? (RectTransform)list.transform;
+            var usage = Field("Skill Capacity Usage");
+            require(viewport.rect.Contains(viewport.InverseTransformPoint(learned.TransformPoint(learned.rect.center))) &&
+                usage.text.StartsWith(LegacyTitleGameSettings.Localize("已学会", "Learned"), StringComparison.Ordinal) &&
+                usage.cachedTextGenerator.characterCountVisible >= usage.text.Length,
+                "Reveal the new skill and the complete capacity feedback without another scroll.");
+            require(project.Status == Research.State.Learned && !league.MobaResearch.HasPending &&
+                skills.SequenceEqual(before.Skip(3).Append(project.Skill)) &&
+                current.SkillIndex == pick.SkillIndex - 3 && current.SkillEffectId == pick.SkillEffectId &&
+                button("Skill Player " + slot).transform.Find("Image").gameObject.activeInHierarchy &&
+                button("Selected Skill Action").IsInteractable(),
+                "Return to the owner, preview the appended copy and keep the surviving pick.");
+            press("Selected Skill Action");
+            foreach (var step in capture("ReplacementEquipped")) yield return step;
+            require(draft.PlayerPicks[slot].Value.SkillIndex == skills.Count && !button("Selected Skill Action").IsInteractable(),
+                "Equip the new copy, not the first one with the same effect.");
+        }
+
         private IEnumerable InspectParkedResearch(Action<string> press, Func<string, Button> button,
             Func<string, IEnumerable> capture, Action<bool, string> require)
         {
@@ -44,30 +131,49 @@ namespace ESportsClub.Club
             require(draft != null && draft.IsComplete && !home.IsMobaMatchRunning &&
                 league.PreparedMobaDraft == draft, "Park the completed draft without changing its picks.");
 
-            // In the isolated cup sample only, stage a result for a hero actually picked by the team.
+            // Two results for the same starter. Claim the newer one directly, then review the older one at capacity.
             var model = league.MobaResearch;
             require(model.Projects.Count == 0, "This sample requires a fresh research ledger.");
             var first = Enumerable.Range(0, draft.PlayerPicks.Count)
                 .Where(i => model.SkillTypes(draft.PlayerPicks[i].Value.HeroId).Count > 0)
-                .OrderByDescending(i => draft.PlayerPicks[i].Value.SkillIndex != 0)
-                .ThenByDescending(i => league.PlayerTeam.Members[i].Draft.Development.Capacity -
-                    league.PlayerTeam.Members[i].Draft.Development.SkillCost).First();
+                .OrderByDescending(i => model.SkillTypes(draft.PlayerPicks[i].Value.HeroId).Count > 1)
+                .ThenBy(i => league.PlayerTeam.Members[i].Draft.Development.Capacity).First();
             var pick = draft.PlayerPicks[first].Value;
-            int runs = pick.SkillIndex == 0 ? 2 : 1;
-            var start = home.CurrentDate.AddDays(-runs * Research.Days(1));
-            require(start >= league.OpeningDate, "Research needs at least one prior week.");
+            var hero = league.DevelopmentRules.GetChampion(pick.HeroId);
+            int role = Enumerable.Range(1, 6).First(i => hero.Roles.Contains(LegacyOpeningCommunication.TrainingRole(i)));
+            var targets = new[] { -role, pick.HeroId };
+            var start = home.CurrentDate.AddDays(-targets.Length * Research.Days(1));
+            require(start >= league.OpeningDate, "Allow enough time for two research projects.");
             model.Restore(null, start);
-            for (int n = 0; n < runs; n++)
+            foreach (int target in targets)
             {
-                var types = model.SkillTypes(pick.HeroId);
-                league.Communication.AddMatchUnderstanding(pick.MemberId, pick.HeroId, Research.Cost(1));
-                require(model.TryStart(pick.MemberId, pick.HeroId, types[n % types.Count], 1, start, out var reason),
+                var types = model.SkillTypes(target);
+                string type = types.FirstOrDefault(t => t != model.Projects.FirstOrDefault()?.Skill.Type) ?? types[0];
+                league.Communication.AddMatchUnderstanding(pick.MemberId, target, Research.Cost(1));
+                require(model.TryStart(pick.MemberId, target, type, 1, start, out var reason),
                     "Schedule a targeted skill: " + reason);
                 start = model.Projects[^1].DueOn;
                 model.AdvanceThrough(start);
-                if (n + 1 < runs)
-                    require(model.TryLearn(n + 1, out _), "First skill must fill the previously empty slot.");
             }
+            var sample = model.Capture();
+            int capacity = league.PlayerTeam.Members[first].Draft.Development.Capacity;
+            require(model.SkillPoints(model.Projects[0].Skill) == 3 && model.SkillPoints(model.Projects[1].Skill) == 1 &&
+                capacity >= 7, "This sample requires the original one- and three-point skills.");
+            // Leave one point free and at least three removable one-point copies before the equipped slot.
+            int general = (capacity - 4) / 3;
+            int specific = capacity - 1 - 3 * general;
+            sample.roster = new[]
+            {
+                new Research.SavedRoster
+                {
+                    member = pick.MemberId,
+                    skills = Enumerable.Repeat(sample.projects[1].skill, specific)
+                        .Concat(Enumerable.Repeat(sample.projects[0].skill, general)).ToArray()
+                }
+            };
+            model.Restore(sample, home.CurrentDate);
+            draft.RefreshPlayerSkills(pick.MemberId);
+            draft.SetPlayerSkill(first, 1);
             var result = model.Projects[^1];
             require(model.LearnBlocker(result.Id).Length == 0 && model.HasPending, "Prepare a claimable result.");
             var email = home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(item => item.name == "email");
@@ -105,13 +211,42 @@ namespace ESportsClub.Club
                 stored.draft.playerHeroes[first] == pick.HeroId, "Record the parked pick and its one-based skill.");
             press("Close MOBA Research");
             yield return null;
+            require(mail.ResultRow(false, result.Id).gameObject.activeInHierarchy &&
+                button("View MOBA Research From Mail") != null && button("Make Room From Research Mail") == null,
+                "Closing the overview must return to the original letter without offering a second claim.");
             press("Close Mailbox");
+            yield return null;
+
+            var older = model.Projects[0];
+            require(model.CanMakeRoom(older), "Claiming the newer result must fill the player's capacity.");
+            var training = home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(item => item.name == "training");
+            ClickStandalone(training.GetComponentInChildren<Button>());
+            yield return null;
+            press("Open MOBA Skill Research");
+            yield return null;
+            foreach (var step in InspectProjectReplacement(first, older, press, button, capture, require))
+                yield return step;
+            index = league.PlayerTeam.Members[first].Draft.Development.Skills.Count;
+            stored = recoverySave.Load();
+            var restored = stored.Restore();
+            var restoredDraft = LegacyOpeningMobaDraft.RestoreCompleted(restored.League, restored.Day, stored.draft);
+            var restoredPick = restoredDraft.PlayerPicks[first].Value;
+            require(stored.draftAtHome && restoredPick.MemberId == pick.MemberId && restoredPick.HeroId == pick.HeroId &&
+                restoredPick.SkillIndex == index && restoredPick.SkillEffectId == older.Skill.EffectId &&
+                restored.League.PlayerTeam.Members[first].Draft.Development.Skills.SequenceEqual(
+                    league.PlayerTeam.Members[first].Draft.Development.Skills) &&
+                restored.League.MobaResearch.Projects.Count == 2 &&
+                restored.League.MobaResearch.Projects.All(project => project.Status == Research.State.Learned),
+                "Restore both results, the exact inventory and the explicitly equipped copy.");
+            press("Close MOBA Research");
+            yield return null;
+            press("Close Club Training");
             yield return null;
             ClickStandalone(home.CheckContinueButton);
             foreach (var step in capture("Resumed")) yield return step;
             var starter = draft.CreateMatchInput(1).Player.Starters[first];
             require(league.PreparedMobaDraft == draft && button("BtnPass") != null && starter.MemberId == pick.MemberId &&
-                starter.SkillIndex == index && starter.SelectedSkillEffectId == result.Skill.EffectId,
+                starter.SkillIndex == index && starter.SelectedSkillEffectId == older.Skill.EffectId,
                 "Pass the chosen effect to the same starter without rerunning the draft.");
         }
     }
