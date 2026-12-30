@@ -13,7 +13,13 @@ namespace ESportsClub.Club
         private readonly LegacyCareerPracticeMatch match;
         private readonly Action closed;
         private readonly GameObject root, discard;
-        private readonly Button apply, cancel;
+        private readonly Button apply, cancel, advance, yes, no;
+        private readonly Text speech;
+        private readonly AudioSource cue;
+        private readonly GameObject arrow;
+        private readonly CanvasGroup choices;
+        private string question;
+        private float elapsed;
         private readonly CanvasGroup settings;
         private readonly LegacyPlayerCareerPreparationView.TacticEditor editor;
         private int[] plan, lanes;
@@ -36,22 +42,32 @@ namespace ESportsClub.Club
                 "Discard Career Tactics Dialogue", font);
             var subtitles = discard.transform.Find("SubtitlesGroup");
             subtitles.gameObject.SetActive(true);
-            foreach (string item in new[] { "NameBG", "Portrait", "WaitInput" })
-                subtitles.Find(item).gameObject.SetActive(false);
-            subtitles.Find("Speech").GetComponent<Text>().text = Localize("确定要放弃本次战术调整吗？",
-                "Discard these tactical changes?");
+            subtitles.Find("NameBG").gameObject.SetActive(false);
+            subtitles.Find("Portrait").gameObject.SetActive(false);
+            speech = subtitles.Find("Speech").GetComponent<Text>();
+            arrow = subtitles.Find("WaitInput").gameObject;
             var options = discard.transform.Find("DialogueOptionsGroup/Options");
-            options.parent.gameObject.SetActive(true);
+            choices = options.parent.GetComponent<CanvasGroup>() ?? options.parent.gameObject.AddComponent<CanvasGroup>();
             var first = options.Find("Option");
             var second = UnityEngine.Object.Instantiate(first, options, false);
-            var yes = LegacyPlayerCareerTrainingShopView.Choice(first, "Discard Career Live Tactics", () => Finish(false));
-            var no = LegacyPlayerCareerTrainingShopView.Choice(second, "Keep Editing Career Tactics", () => Ask(false));
-            yes.GetComponentInChildren<Text>(true).text = Localize("确定", "Discard");
-            no.GetComponentInChildren<Text>(true).text = Localize("取消", "Keep editing");
-            LegacyPlayerCareerTrainingShopView.Highlight(yes, true);
-            LegacyPlayerCareerTrainingShopView.Highlight(no, false);
+            yes = LegacyPlayerCareerTrainingShopView.Choice(first, "Discard Career Live Tactics", () => Finish(false));
+            no = LegacyPlayerCareerTrainingShopView.Choice(second, "Keep Editing Career Tactics", () => Ask(false));
+            yes.GetComponentInChildren<Text>(true).text = Localize("放弃调整", "Discard changes");
+            no.GetComponentInChildren<Text>(true).text = Localize("继续编辑", "Keep editing");
             foreach (var graphic in discard.GetComponentsInChildren<Graphic>(true))
                 graphic.raycastTarget = graphic == yes.targetGraphic || graphic == no.targetGraphic;
+            var input = LegacyOpeningScheduleView.Rect("Advance Career Tactic Question", discard.transform,
+                Vector2.zero, Vector2.one);
+            var area = input.gameObject.AddComponent<Image>();
+            area.color = Color.clear;
+            area.canvasRenderer.cullTransparentMesh = false;
+            advance = input.gameObject.AddComponent<Button>();
+            advance.targetGraphic = area;
+            advance.navigation = new Navigation { mode = Navigation.Mode.None };
+            advance.onClick.AddListener(NextQuestion);
+            cue = discard.AddComponent<AudioSource>();
+            cue.playOnAwake = false;
+            cue.clip = Resources.Load<AudioClip>("PlayerCareer/FreeTime/UI_字幕出现");
             root.SetActive(false);
 
             Button Bind(string path, string name, string label, Action action)
@@ -106,6 +122,60 @@ namespace ESportsClub.Club
             cancel.gameObject.SetActive(!visible);
             settings.interactable = !visible;
             discard.SetActive(visible);
+            if (!visible)
+                return;
+
+            question = Localize("要放弃本次战术调整吗？放弃后，比赛将沿用原战术。",
+                "Discard your changes and resume the match with the previous tactics?");
+            elapsed = 0;
+            speech.text = "";
+            arrow.SetActive(false);
+            choices.gameObject.SetActive(false);
+            advance.gameObject.SetActive(true);
+            cue.volume = LegacyTitleSettingsView.EffectVolume;
+            cue.Play();
+        }
+
+        // UICareerDialogueCustomItem separates the subtitle, the input prompt and the choice list.
+        internal void Advance(float delta)
+        {
+            if (!match.TacticsOpen || !discard.activeSelf)
+                return;
+            if (choices.gameObject.activeSelf)
+            {
+                choices.alpha = Mathf.Min(1, choices.alpha + delta * 2f);
+                return;
+            }
+            if (Input.GetKeyDown(KeyCode.Space))
+            {
+                NextQuestion();
+                return;
+            }
+            if (arrow.activeSelf)
+                return;
+            elapsed += delta;
+            int count = Mathf.Min(question.Length, Mathf.FloorToInt(elapsed / .05f));
+            if (count != speech.text.Length)
+                speech.text = question.Substring(0, count);
+            if (count == question.Length)
+                arrow.SetActive(true);
+        }
+
+        private void NextQuestion()
+        {
+            if (!arrow.activeSelf)
+            {
+                speech.text = question;
+                arrow.SetActive(true);
+                return;
+            }
+            arrow.SetActive(false);
+            advance.gameObject.SetActive(false);
+            LegacyPlayerCareerTrainingShopView.Highlight(yes, false);
+            LegacyPlayerCareerTrainingShopView.Highlight(no, false);
+            choices.alpha = 0;
+            choices.gameObject.SetActive(true);
+            LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)choices.transform);
         }
 
         internal bool TryBack()
@@ -121,8 +191,12 @@ namespace ESportsClub.Club
         {
             if (!match.TacticsOpen)
                 return false;
-            if (!editor.DropdownOpen && !discard.activeSelf)
+            if (editor.DropdownOpen)
+                return true;
+            if (!discard.activeSelf)
                 Finish(true);
+            else if (advance.gameObject.activeSelf)
+                NextQuestion();
             return true;
         }
 

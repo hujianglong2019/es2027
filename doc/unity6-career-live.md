@@ -24,3 +24,9 @@
 - Preview-draft 首战调整分路、继续编辑、应用、进遭遇与战棋，简英 720p、1080p 四组。Preview-discard 简中 720p、英文 1080p 两组。逐项检查十个地图图标、战报、经济排序、伤害筛选、分路高亮、冷却、存档不提前变化。含前置共 7 次启动、731 次点击、144 张画面。
 - 同输入 Career、PracticeMap、PracticeStart、PracticeFull、MobaDetails、MobaSpectate 通过。模拟测试覆盖 300 秒内两次遭遇、冷却结束再次打开并放弃、整场落盘与重读。UI 索引 62 项，8 已验、54 局部、定位异常 0。
 - 同输入 Practice 在晚间 R.O.S.E 友谊赛后遇到升级分支，测试直接索要继续按钮而失败。修订后先确认加点页、暂缓、重开核点数与首胜现金，再进入第二天。快照 `a7d8229e2fb35bf9` 仅改变 Editor/LegacyPlayerCareerSettlementValidation.cs。19:14:47 覆盖升级，19:15:30 覆盖未升级，均通过。
+
+## 12 月 31 日　战术暂停中的放弃提示
+
+- 更正上文“直接显示两项选择”。对照原 `UIMobaDynamicTacticSetting.OnCancel` 与 `UICareerDialogueCustomItem`，接回字幕、等待箭头和 0.5 秒选项淡入。以每字 0.05 秒展示，点击、回车或空格可补全，再推进才可选择。退出键先返回编辑。战术稿、分路和计时仍与实况分离，到明确选择后才关闭。原 `UI_字幕出现.wav` 来自原对话条目的音效引用，按音效音量播放。资源转换器核对音效与元数据摘要。
+- 原版隔离副本 LiveTacticsC31 简英 720p、1080p 共 4 组 64 图。前两轮探针把选项容器可见和箭头激活误作文字完成条件。此轮等待字数稳定并核对选项生成前无可点答案，推进调用旧对话 NextDialog，再分别触发两项原按钮。原版使用受控比赛并收起教学层，未模拟物理按键。
+- 输入 `73c8749612cd6317`。PracticeMap、PracticeStart、PracticeFull 通过。隔离 `Review-31-0539` 第一次未建经理档而停在锁章页。完成 FPS-save 后，Preview-draft 与 Preview-discard 简英两档均通过，含前置共 9 段、691 次指针与 256 图。覆盖字幕快进、等待、键盘确认和返回处理函数、继续编辑、应用、丢弃、冷却与开战。空格实体键和扬声器听感未验。[343 项清单](unity6-live-tactic-prompt.sha256)含首次失败记录，路径相对 `Program/ESCUnity6/Builds/Session-20261226`。

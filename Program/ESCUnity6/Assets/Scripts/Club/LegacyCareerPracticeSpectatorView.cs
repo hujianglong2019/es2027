@@ -163,6 +163,8 @@ namespace ESportsClub.Club
             FocusPlayer(Math.Max(0, localPlayer));
         }
 
+        internal void AdvanceTacticPrompt(float delta) => tactics?.Advance(delta);
+
         internal bool TryConfirm() => tactics?.TryConfirm() == true;
 
         internal bool TryClosePanel()

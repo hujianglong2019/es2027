@@ -237,6 +237,46 @@ namespace ESportsClub.Club
             foreach (var item in WaitForScreen(snapshot("LiveLanes"))) yield return item;
             press("Cancel Career Live Tactics");
             yield return null;
+            var prompt = Panel("Discard Career Tactics Dialogue");
+            var speech = prompt.Find("SubtitlesGroup/Speech").GetComponent<Text>();
+            var arrow = prompt.Find("SubtitlesGroup/WaitInput");
+            var options = prompt.Find("DialogueOptionsGroup").GetComponent<CanvasGroup>();
+            var sound = prompt.GetComponent<AudioSource>();
+            require(sound.clip != null && sound.clip.name == "UI_字幕出现" && !options.gameObject.activeSelf &&
+                !arrow.gameObject.activeSelf && Mathf.Approximately(sound.volume, LegacyTitleSettingsView.EffectVolume),
+                "The original subtitle cue plays before any answer can be selected.");
+            press("Advance Career Tactic Question");
+            require(arrow.gameObject.activeInHierarchy && !options.gameObject.activeSelf && speech.text.Length >= 16,
+                "The first pointer should only finish the subtitle.");
+            playerCareer.ExitPracticeMatch();
+            yield return null;
+            require(match.TacticsOpen && !prompt.gameObject.activeSelf && Panel("Cancel Career Live Tactics").GetComponent<Button>().IsInteractable(),
+                "Escape from the question must keep the current edit.");
+            press("Cancel Career Live Tactics");
+            yield return null;
+            float promptEnd = Time.realtimeSinceStartup + 14;
+            while (speech.text.Length < 3 && Time.realtimeSinceStartup < promptEnd)
+                yield return null;
+            require(speech.text.Length >= 3 && !arrow.gameObject.activeSelf && !options.gameObject.activeSelf,
+                "A partial line is visible before the advance arrow and choices.");
+            foreach (var item in WaitForScreen(snapshot("LiveTyping"))) yield return item;
+            if (discard && !arrow.gameObject.activeSelf)
+                playerCareer.ConfirmPreparationFromKeyboard();
+            while (!arrow.gameObject.activeInHierarchy && Time.realtimeSinceStartup < promptEnd)
+                yield return null;
+            require(!options.gameObject.activeSelf && arrow.gameObject.activeInHierarchy &&
+                speech.text.Contains(LegacyTitleGameSettings.Localize("沿用原战术", "previous tactics")),
+                "A complete subtitle must wait for input before enabling the choices.");
+            foreach (var item in WaitForScreen(snapshot("LivePrompt"))) yield return item;
+            if (discard)
+                press("Advance Career Tactic Question");
+            else
+                playerCareer.ConfirmPreparationFromKeyboard();
+            while (options.alpha < .999f && Time.realtimeSinceStartup < promptEnd)
+                yield return null;
+            require(options.gameObject.activeInHierarchy && options.alpha >= .999f && !arrow.gameObject.activeSelf &&
+                match.TacticsOpen && match.TickCount == tick && match.Instructions.SequenceEqual(before) &&
+                match.LaneAssignments.SequenceEqual(lanes), "Opening the choices must not change the live match.");
             foreach (var item in WaitForScreen(snapshot("LiveDiscard"))) yield return item;
             if (discard)
                 press("Discard Career Live Tactics");

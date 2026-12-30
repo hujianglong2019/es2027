@@ -2392,3 +2392,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L142　搜寻与考察的任务状态（12 月 31 日）
 
 旧版英文把两种业务都叫 Mission，空列只说 No Mission，容易和职业剧情任务混淆。转会中心用 Analyst tasks，左列 Player searches 表示找新选手，右列 Player investigations 表示考察具体人。空列用 No active tasks，与未雇分析师的 No analysts employed 分开。取消弹窗继续区分 Stop search 和 Cancel investigation。见[原版与双项目实机](unity6-analyst-desk.md)。
+
+## L143　生涯战术暂停的放弃提示（12 月 31 日）
+
+原版英文问句有 “WAN TO” 拼写错误，回答 “Confirm / Cancel” 时也很难判断取消的是战术草稿还是放弃操作。改成 “Discard your changes and resume the match with the previous tactics?”，并使用 “Discard changes / Keep editing”。中文说明放弃后沿用原战术，按钮用“放弃调整 / 继续编辑”。[简英双档实测](unity6-career-live.md)核对两种选择的落点和保存结果。

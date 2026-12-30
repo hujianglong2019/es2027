@@ -19,7 +19,8 @@ def main():
     app = Path(__file__).resolve().parents[2]
     dest = app / "Assets/Resources/PlayerCareer/FreeTime"
     with (app / "Migration/ArtAssetIndex.csv").open(encoding="utf-8-sig", newline="") as handle:
-        index = {row["legacy_resources_key"]: row for row in csv.DictReader(handle) if row["legacy_resources_key"]}
+        rows = list(csv.DictReader(handle))
+        index = {row["legacy_resources_key"]: row for row in rows if row["legacy_resources_key"]}
 
     def checked(key):
         row = index[key]
@@ -123,6 +124,23 @@ def main():
         files[dest / f"{name}.png"] = image.read_bytes()
         files[dest / f"{name}.png.meta"] = re.sub(rb"[ \t]+(?=\r?$)", b"", meta, flags=re.M)
 
+    # UICareerDialogueCustomItem plays one subtitle cue before revealing the text.
+    subtitle = source("UICareerDialogueCustom")
+    cue = re.search(r"typingSounds:\s+- \{fileID: 8300000, guid: (\w+),", subtitle)
+    if not cue:
+        raise ValueError("Missing the original subtitle cue")
+    audio, = [row for row in rows if row["guid"] == cue[1] and row["kind"] == "audio"]
+    if audio["file_name"] != "UI_字幕出现.wav":
+        raise ValueError("Unexpected subtitle sound")
+    sound = args.assets / "Assets/Sound/Career" / audio["file_name"]
+    for original, field in ((sound, "sha256"), (Path(str(sound) + ".meta"), "meta_sha256")):
+        data = original.read_bytes()
+        if sha256(data).hexdigest() != audio[field].lower():
+            raise ValueError(f"Unexpected subtitle sound revision at {original.name}")
+        if field == "meta_sha256":
+            data = re.sub(rb"[ \t]+(?=\r?$)", b"", data, flags=re.M)
+        files[dest / original.name] = data
+
     for target, data in files.items():
         if target.is_file() and target.read_bytes() == data:
             continue
@@ -134,7 +152,7 @@ def main():
             meta.write_text(f"fileFormatVersion: 2\nguid: {uuid.uuid4().hex}\nPrefabImporter:\n"
                             "  externalObjects: {}\n  userData:\n  assetBundleName:\n  assetBundleVariant:\n",
                             encoding="utf-8", newline="\n")
-    print(f"Verified {len(output) + 3} panels, one battlefield, {len(assigned)} map heroes, {len(icons)} visitor and {len(heads)} phone portraits, {len(portraits)} scene icons.")
+    print(f"Verified {len(output) + 3} panels, one battlefield, {len(assigned)} map heroes, {len(icons)} visitor and {len(heads)} phone portraits, {len(portraits)} scene icons and the subtitle cue.")
 
 
 if __name__ == "__main__":

@@ -80,6 +80,7 @@ namespace ESportsClub.Club
                 }
                 return;
             }
+            practiceSpectator.AdvanceTacticPrompt(animationDelta);
             if (practiceSpectator.Paused)
                 return;
 
