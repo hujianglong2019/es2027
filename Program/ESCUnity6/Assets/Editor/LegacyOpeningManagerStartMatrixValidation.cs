@@ -290,8 +290,7 @@ namespace ESportsClub.Editor
             {
                 ("CreateCenter", "职员中心", "Staff", "招聘分析师", "Recruit Analyst"),
                 ("CreateRecruitment", "招聘方式", "Recruit channel", "费用", "Cost"),
-                ("CreateOffer", "协商耐心", "Patience", "合同时长", "Contract Length"),
-                ("CreateProfile", "续约", "Renew", "解约", "Dismiss")
+                ("CreateOffer", "协商耐心", "Patience", "合同时长", "Contract Length")
             };
             foreach (var (create, title, translated, action, translatedAction) in panels)
             {
@@ -325,7 +324,13 @@ namespace ESportsClub.Editor
             {
                 PlayerPrefs.SetInt("ESC2027.Language", language);
                 bool english = language == 1;
-                InvokeRegionalCup(view, "OpenProfile", league, league.OpeningDate, analyst.Staff.Id, false);
+                // These labels are populated when the contract is bound to a staff member.
+                InvokeRegionalCup(view, "OpenProfile", league, league.OpeningDate, analyst.Staff.Id, false, null);
+                string ActionLabel(string buttonName) => root.GetComponentsInChildren<UnityEngine.UI.Button>()
+                    .Single(button => button.name == buttonName).GetComponentInChildren<UnityEngine.UI.Text>().text;
+                Require(ActionLabel("Open Staff Renewal Offer") == (english ? "Renew" : "续约") &&
+                    ActionLabel("Open Staff Dismissal Expense") == (english ? "Dismiss" : "解约"),
+                    "Reopening the active analyst profile must translate renewal and dismissal.");
                 ClickExpense("Open Staff Dismissal Expense");
                 Require(Caption("dismissal", "title") == (english ? "Dismiss staff" : "职员解约") &&
                     Caption("dismissal", row + "name") == analyst.Staff.Name + (english ? " · Termination fee" : " 终止合同赔偿违约金") &&
