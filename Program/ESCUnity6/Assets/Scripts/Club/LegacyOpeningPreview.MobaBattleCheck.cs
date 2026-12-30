@@ -126,6 +126,10 @@ namespace ESportsClub.Club
                     else if (button("AIGiveup") != null) press("AIGiveup");
                     else if (home.GetComponentInChildren<LegacyOpeningMobaBattlePlayback>() is { } page)
                     {
+                        // The result can be instantiated by the previous click in this frame.
+                        // Wait for the new panel to render before checking the real raycast.
+                        yield return null;
+                        Canvas.ForceUpdateCanvases();
                         var skip = page.transform.Find("Btn_QuickFinish").GetComponent<Button>();
                         if (skip.isActiveAndEnabled)
                         {

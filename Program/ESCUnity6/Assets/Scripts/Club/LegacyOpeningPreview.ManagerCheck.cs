@@ -562,6 +562,52 @@ namespace ESportsClub.Club
             }
             Button Row(string name) => home.GetComponentsInChildren<Button>().First(b => b.name == name);
             string PlayerName() => Row("Contract Candidate").transform.Find("nickName").GetComponent<Text>().text;
+            IEnumerable CheckDispatch(int player, string nickname, bool registered)
+            {
+                string rowName = registered ? "Registered Rival" : "Contract Candidate";
+                string action = registered ? "Investigate Registered Rival" : "Investigate Transfer Player";
+                Button Scout() => Row(rowName).transform.Find("value/" + action).GetComponent<Button>();
+                bool Assigned(LegacyOpeningLeague state) => state.Scouting.ActiveInvestigator(player, day).HasValue;
+                var list = Row(rowName).GetComponentInParent<ScrollRect>();
+                var offset = list.content.anchoredPosition;
+                var previous = league.Scouting.ActiveCount(day);
+                require(!Assigned(league) && Scout().IsInteractable(), "Start with an available analyst action.");
+                ClickStandalone(Scout());
+                foreach (var step in Capture("PickAnalyst")) yield return step;
+                require(home.GetComponentsInChildren<Transform>().Single(t => t.name == "UIObserverTaskPanel")
+                        .Find("Investigate/TargetPlayer/Name").GetComponent<Text>().text == nickname &&
+                    !Row(rowName).IsInteractable(), "Cover the roster and show the clicked opponent.");
+                press("Back From Scout Search");
+                yield return null;
+                require(!Assigned(league) && Scout().IsInteractable() && list.content.anchoredPosition == offset,
+                    "Returning from the picker must keep the same roster without spending a slot.");
+                ClickStandalone(Scout());
+                yield return null;
+                press("Confirm Scout Search");
+                foreach (var step in Capture("Scouting")) yield return step;
+                require(Assigned(league) && Assigned(recoverySave.Load().Restore().League) &&
+                    league.Scouting.ActiveCount(day) == previous + 1 && !Scout().IsInteractable() &&
+                    Scout().GetComponentInChildren<Text>().text == LegacyTitleGameSettings.Localize("考察中", "Scouting") &&
+                    list.content.anchoredPosition == offset && (!registered || market.IsFollowed(player)),
+                    "Dispatch exactly once and keep selection, follow filter, page and offset.");
+                ClickStandalone(Row(rowName));
+                foreach (var step in Capture("ScoutProgress")) yield return step;
+                press("Scout Listed Profile");
+                yield return null;
+                press("Confirm Scout Search");
+                foreach (var step in Capture("StopScouting")) yield return step;
+                press("Keep Scout Search");
+                yield return null;
+                require(Assigned(league), "Dismissing the stop prompt must preserve the assignment.");
+                press("Confirm Scout Search");
+                yield return null;
+                press("Stop Scout Search");
+                foreach (var step in Capture("ScoutReturned")) yield return step;
+                require(!Assigned(league) && !Assigned(recoverySave.Load().Restore().League) &&
+                    league.Scouting.ActiveCount(day) == previous && Scout().IsInteractable() &&
+                    league.Balance == cash && league.CupPoints == points && (!registered || market.IsFollowed(player)),
+                    "Stop without creating an offer, losing the followed player or charging the club.");
+            }
             if (phase != "PlayerRenew")
             {
                 ClickStandalone(home.GetComponentsInChildren<LegacyOpeningHomeNav>()
@@ -598,6 +644,7 @@ namespace ESportsClub.Club
                 foreach (var step in Capture("Followed")) yield return step;
                 require(market.IsFollowed(target.Id) && !button("Closed Transfer").IsInteractable() &&
                     market.FindOffer(target.TeamId, target.Id, day) == null, "Following a rival does not create a quote.");
+                foreach (var step in CheckDispatch(target.Id, target.Draft.PlayerIdentity.Nickname, true)) yield return step;
                 press("Registered Rival");
                 foreach (var step in Capture("Side")) yield return step;
                 require(home.GetComponentsInChildren<Text>().Single(t => t.name == "Listed Name").text ==
@@ -722,6 +769,7 @@ namespace ESportsClub.Club
             string name = PlayerName();
             var first = market.Listings(day).First().Player;
             require(name == first.Draft.PlayerIdentity.Nickname, "The first offer must match the displayed name.");
+            foreach (var step in CheckDispatch(first.Id, name, false)) yield return step;
             press("Market Conditions");
             foreach (var step in Capture("Conditions")) yield return step;
             press("Choose Market Age");

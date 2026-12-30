@@ -1014,7 +1014,11 @@ namespace ESportsClub.Editor
             Check(!home.GetComponentsInChildren<Transform>().Any(t => t.name == "Scout Search") &&
                 (int)Invoke(scouting, "ActiveCount", day) == 1, "The disabled list action cannot reopen or duplicate a task.");
             Row().onClick.Invoke();
-            Click(home, "Scout Listed Profile");
+            // The disabled scouting desk beneath the market also has a player profile.
+            var progress = panel.GetComponentsInChildren<Button>().Single(b => b.name == "Scout Listed Profile");
+            Check(progress.IsInteractable() && progress.GetComponentInChildren<Text>().text == "查看进度",
+                "The player's transfer profile must show the active investigation.");
+            progress.onClick.Invoke();
             Click(home, "Confirm Scout Search");
             Click(home, "Keep Scout Search");
             Click(home, "Confirm Scout Search");
