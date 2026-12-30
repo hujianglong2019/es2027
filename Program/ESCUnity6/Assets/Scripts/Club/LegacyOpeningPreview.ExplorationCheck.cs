@@ -1478,7 +1478,7 @@ namespace ESportsClub.Club
                 var sample = new LadderAttempt
                 {
                     hero = hero, seed = seed, kind = LadderBattleKind.Teamfight,
-                    control = LadderControl.Automatic, relationRules = TalentTechniqueLadderRules
+                    control = LadderControl.Automatic, relationRules = RoleAttributeLadderRules
                 };
                 var board = BuildLadderBoard(sample, Array.Empty<Simulation.LegacyCareerChessBoard.Command>(), out _);
                 if (board?.Capture().Pieces.Count == 10)

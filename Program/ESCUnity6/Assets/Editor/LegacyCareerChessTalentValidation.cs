@@ -21,6 +21,8 @@ namespace ESportsClub.Editor
             CheckAreaPreview(false);
             CheckAreaPreview(true);
             CheckTalentTechniques();
+            CheckRoleAttributes(false);
+            CheckRoleAttributes(true);
             CheckRetreatAfterTalent();
             CheckDangerExit();
             CheckTowerExit();
@@ -578,6 +580,45 @@ namespace ESportsClub.Editor
                 "A single gank retreat must preserve damage and talent spending and settle both sides once.");
         }
 
+        private static void CheckRoleAttributes(bool current)
+        {
+            // The defender applies the one-turn armor and resistance reduction. Fire the ready
+            // tower before the attacker takes a turn and the temporary technique expires.
+            var test = new Fixture(Player(4, 0), Player(14, 0, effect: 40404015),
+                kind: LegacyCareerChessEventKind.Duel, tower: true, roleAttributes: current);
+            var board = test.Board;
+            var target = test.GroundCells.First(cell => board.InTowerRange(cell) && test.Ground(cell + Vector2Int.left));
+            test.Place(0, test.GroundCells.First(cell => !board.InTowerRange(cell)));
+            test.Place(1, target + Vector2Int.left);
+            test.Health(0, 5000);
+            test.Activate(1);
+            test.Place(0, target);
+            float baseArmor = Stat(test.Piece(0), 3);
+            Require(board.TryAttack(target) && Mathf.Abs(Read(test, 0, 3) - baseArmor * .7f) < .001f,
+                "Technique 40404015 must expose the temporary 30% armor reduction before target activation.");
+            float health = test.Piece(0).Health;
+            board.Advance(0);
+            board.Advance(0);
+            float towerDamage = 10000f / (100 + baseArmor * (current ? .7f : 1));
+            Require(board.LastAttack is { IsTower: true } hit && Mathf.Abs(hit.Damage - towerDamage) < .001f &&
+                Mathf.Abs(test.Piece(0).Health - (health - towerDamage)) < .001f,
+                $"Tower damage under role attributes {current} should be {towerDamage}, got {board.LastAttack?.Damage}.");
+            test.Activate(0);
+            Require(Mathf.Abs(Read(test, 0, 3) - baseArmor) < .001f, "Expired armor penalties must leave the panel.");
+
+            var offense = new Fixture(Player(4, 0), Player(14, 0, effect: 40404014), roleAttributes: current);
+            offense.ArrangeAdjacent(Vector2Int.left);
+            offense.Health(0, 5000);
+            offense.Activate(1);
+            float attack = Stat(offense.Piece(0), 1);
+            float power = Stat(offense.Piece(0), 2);
+            Require(offense.Board.TryAttack(offense.Piece(0).Location) &&
+                Mathf.Abs(Read(offense, 0, 1) - attack * (current ? .7f : 1)) < .001f &&
+                Mathf.Abs(Read(offense, 0, 2) - power * (current ? .7f : 1)) < .001f,
+                "The temporary attack change must be visible on the new panel without rewriting previous saves.");
+            Debug.Log($"Career attributes {current}, base armor {baseArmor}, tower damage {towerDamage}.");
+        }
+
         private static void CheckDefense()
         {
             var test = new Fixture(Player(14, 30001), Player(4, 0, slot: 3));
@@ -889,12 +930,12 @@ namespace ESportsClub.Editor
             internal Fixture(LegacyCareerChessParticipant caster, LegacyCareerChessParticipant enemy,
                 LegacyCareerChessParticipant otherAlly = null, LegacyCareerChessParticipant otherEnemy = null,
                 LegacyCareerChessEventKind kind = LegacyCareerChessEventKind.Teamfight, bool tower = false, bool quickPass = false,
-                bool talentTechniques = true)
+                bool talentTechniques = true, bool roleAttributes = true)
             {
                 Board = new LegacyCareerChessBoard(Random, new LegacyCareerChessEventInput(kind,
                     0, 0, otherAlly == null ? new[] { caster } : new[] { caster, otherAlly },
                     otherEnemy == null ? new[] { enemy } : new[] { enemy, otherEnemy }, defenderHasTower: tower,
-                    quickPass: quickPass, talentTechniques: talentTechniques));
+                    quickPass: quickPass, talentTechniques: talentTechniques, roleAttributes: roleAttributes));
                 var frame = Board.Capture();
                 actors = (IList)typeof(LegacyCareerChessBoard).GetField("actors", Instance).GetValue(Board);
                 GroundCells = Enumerable.Range(0, frame.Width * frame.Height)

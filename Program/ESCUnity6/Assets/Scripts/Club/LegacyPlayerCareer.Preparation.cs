@@ -280,6 +280,11 @@ namespace ESportsClub.Club
         internal bool UsesTalentTechniques => current.practice.simulationSeed == 0 ||
             current.practice.battleRules >= TalentTechniqueBattleRules;
 
+        // A replay may already include a tower strike or a technique with a timed attribute change.
+        private const int RoleAttributeBattleRules = 4;
+        internal bool UsesRoleAttributes => current.practice.simulationSeed == 0 ||
+            current.practice.battleRules >= RoleAttributeBattleRules;
+
         internal int PreparePracticeSimulationSeed()
         {
             if (Node.action != "PracticeChess")
@@ -391,7 +396,7 @@ namespace ESportsClub.Club
             if (state.draftAwaitingConfirmation && (stage != FirstSetupStage || state.setupUnlocked != 0 ||
                 state.draftTurn != LegacyPlayerCareerDraftRules.TurnCount))
                 return false;
-            if (state.battleRules is < 0 or > TalentTechniqueBattleRules || state.simulationSeed == 0 && state.battleRules != 0 ||
+            if (state.battleRules is < 0 or > RoleAttributeBattleRules || state.simulationSeed == 0 && state.battleRules != 0 ||
                 state.simulationSeed < 0 || stage != ChessStage && state.simulationSeed != 0)
                 return false;
             if (stage == 0)

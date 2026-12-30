@@ -125,10 +125,15 @@ namespace ESportsClub.Simulation
 
         private float TechniqueAdjustedAbility(Actor actor, int ability, float baseValue)
         {
+            float multiplier = 1f, delta = 0f;
+            SumTechniqueModifiers(actor, ability, ref multiplier, ref delta);
+            return baseValue * multiplier + delta;
+        }
+
+        private void SumTechniqueModifiers(Actor actor, int ability, ref float multiplier, ref float delta)
+        {
             if (!techniqueBuffs.TryGetValue(actor, out var buffs))
-                return baseValue;
-            float multiplier = 1f;
-            float delta = 0f;
+                return;
             foreach (var buff in buffs)
             {
                 if (buff.Ability != ability)
@@ -138,7 +143,6 @@ namespace ESportsClub.Simulation
                 else
                     multiplier += buff.Value;
             }
-            return baseValue * multiplier + delta;
         }
 
         private void AdvanceTechniqueBuffs(Actor actor, bool atTurnEnd, ref float reset)

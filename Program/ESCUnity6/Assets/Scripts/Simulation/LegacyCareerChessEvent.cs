@@ -117,6 +117,7 @@ namespace ESportsClub.Simulation
         public bool IsLateTeamfight { get; }
         public bool QuickPass { get; }
         internal bool TalentTechniques { get; }
+        internal bool RoleAttributes { get; }
         public float BlueDefenseAttitude { get; }
         public float RedDefenseAttitude { get; }
         public IReadOnlyList<LegacyCareerChessParticipant> Blue { get; }
@@ -126,7 +127,7 @@ namespace ESportsClub.Simulation
             IReadOnlyList<LegacyCareerChessParticipant> blue, IReadOnlyList<LegacyCareerChessParticipant> red,
             LegacyCareerChessLane lane = LegacyCareerChessLane.Middle, bool defenderHasTower = false,
             bool isLateTeamfight = false, float blueDefenseAttitude = 0, float redDefenseAttitude = 0, bool quickPass = false,
-            bool talentTechniques = true)
+            bool talentTechniques = true, bool roleAttributes = true)
         {
             if ((uint)kind > (uint)LegacyCareerChessEventKind.Teamfight || (uint)attackingSide >= 2
                 || defenderAttitude is < RandomDefenderAttitude or >= 3 || (uint)lane > (uint)LegacyCareerChessLane.Bottom
@@ -147,6 +148,7 @@ namespace ESportsClub.Simulation
                 throw new ArgumentException("Quick battles require automatic participants outside deep late game.");
             QuickPass = quickPass;
             TalentTechniques = talentTechniques;
+            RoleAttributes = roleAttributes;
         }
 
         private static IReadOnlyList<LegacyCareerChessParticipant> CopyTeam(IReadOnlyList<LegacyCareerChessParticipant> team)

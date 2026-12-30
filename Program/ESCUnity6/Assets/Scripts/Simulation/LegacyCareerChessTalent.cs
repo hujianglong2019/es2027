@@ -577,15 +577,22 @@ namespace ESportsClub.Simulation
             }
         }
 
-        private float ChessDefense(Actor actor, int ability) => Mathf.Max(0,
-            TalentAdjustedAbility(actor, ability, TechniqueAdjustedAbility(actor, ability, actor.BaseAbility(ability, actor.Level)))
-            + LinkBonus(actor, ability));
+        private float ChessDefense(Actor actor, int ability) => input.RoleAttributes
+            ? RoleAbility(actor, ability)
+            : Mathf.Max(0, TalentAdjustedAbility(actor, ability, TechniqueAdjustedAbility(actor, ability,
+                actor.BaseAbility(ability, actor.Level))) + LinkBonus(actor, ability));
 
         private float TalentAdjustedAbility(Actor actor, int ability, float baseline)
         {
-            if (!talentBuffs.TryGetValue(actor, out var buffs))
-                return baseline;
             float delta = 0, scale = 1;
+            SumTalentModifiers(actor, ability, ref scale, ref delta);
+            return baseline * scale + delta;
+        }
+
+        private void SumTalentModifiers(Actor actor, int ability, ref float scale, ref float delta)
+        {
+            if (!talentBuffs.TryGetValue(actor, out var buffs))
+                return;
             foreach (var buff in buffs)
             {
                 if (buff.Ability != ability)
@@ -595,7 +602,6 @@ namespace ESportsClub.Simulation
                 else if (buff.Kind == TalentBuffKind.AttributeScale)
                     scale += buff.Value;
             }
-            return baseline * scale + delta;
         }
 
         private void PushFromOrigin(Actor actor)

@@ -57,7 +57,7 @@ namespace ESportsClub.Simulation
             // Original tower firing suspends the queue during its animation. Only the damage and ready gauge survive it.
             towerAction = 0;
             actionChanges.Clear();
-            float defense = Mathf.Max(0,
+            float defense = input.RoleAttributes ? RoleAbility(towerTarget, 3) : Mathf.Max(0,
                 TalentAdjustedAbility(towerTarget, 3, towerTarget.BaseAbility(3, towerTarget.Level)) + LinkBonus(towerTarget, 3));
             float incoming = TowerPower * (100 / (100 + defense));
             float damage = DamageAfterTalentShields(towerTarget, incoming, false);

@@ -552,8 +552,14 @@ namespace ESportsClub.Editor
                 object oldAttempt = ReadRegionalCup(Career(), "ActiveLadderAttempt");
                 bool WithTalentTechniques(LegacyCareerChessBoard candidate) =>
                     (bool)ReadRegionalCup(ReadRegionalCup(candidate, "input"), "TalentTechniques");
-                Require((int)ReadRegionalCup(oldAttempt, "relationRules") == 7 && (bool)ReadRegionalCup(resumed, "originalDuties") &&
-                    WithTalentTechniques(resumed), "Resume the new talent checks after a manual move.");
+                bool WithRoleAttributes(LegacyCareerChessBoard candidate) =>
+                    (bool)ReadRegionalCup(ReadRegionalCup(candidate, "input"), "RoleAttributes");
+                Require((int)ReadRegionalCup(oldAttempt, "relationRules") == 8 && (bool)ReadRegionalCup(resumed, "originalDuties") &&
+                    WithTalentTechniques(resumed) && WithRoleAttributes(resumed),
+                    "Resume the new attribute and talent rules after a manual move.");
+                var beforeAttributes = CheckPreviousBattle(7);
+                Require(WithTalentTechniques(beforeAttributes) && !WithRoleAttributes(beforeAttributes),
+                    "Version 7 must keep its skill triggers without changing previous mitigation.");
                 Require(!WithTalentTechniques(CheckPreviousBattle(6)),
                     "Version 6 must replay without additional rolls on talent casts.");
                 var beforeBalanceUpdate = CheckPreviousBattle(5);

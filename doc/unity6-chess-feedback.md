@@ -84,3 +84,12 @@
 - 编辑器 5f721ff709d06bc4 的 CareerLive、CareerLadder 和 d40d265e2aa95855 的 ChessView、CareerLadder 通过。覆盖中途读档、两层返回、查看后仍可撤销、未改棋局和存档。2261eda165d5f97d 的 PResearch 通过。
 - Review-31-0325 截图发现英文底栏混入中文，截图时已将头像白底限制在头像范围。修订底栏后的 Review-31-0330（2261eda165d5f97d）在简中、英文 1280×720 和 1920×1080 的 LadderAuto 全过，124 次指针操作，76 张图。实点十人战果、主角快捷行、对方资料、头像、详情和返回，核对原选手、英雄、已学技巧、遮罩及结算。等原版式淡入完成后采图。[证据校验表](unity6-chess-member-pool.sha256)以 Builds/Session-20261226 为基准。
 - 本次未穷举职业、星级、键盘组合和所有遭遇战，UI27 保留局部。
+
+## 12 月 31 日　塔伤、临时属性和旧战斗
+
+原版 `MobaCorePlayer.DamageInWarChess` 两个重载都从 `EMMobaWarChessRole.GetChampionAbility` 取防御。战棋先将技巧和天赋的百分比相加，再给基础值乘一次，最后加固定值、搭档效果，穿透最多 100%。原 `MobaCorePlayerChampionNew.TakeTalentSkillEffect` 和 `MobaDataConfig` 读取基础攻击，包含常驻能力与金币，不把面板的临时攻击再加一次。
+
+- 处理前防御塔漏算技巧减防，临时攻击改动也没有完全显示在资料页。现在防御塔、普通受击、穿透与资料共用角色属性。暂时降低物攻法强时，面板与技能基础伤害保留各自来源。
+- `40404015` 降低两项防御一回合。实测基础护甲 14，减防 30% 后为 9.8，塔伤为 91.07468。下次行动时恢复 14。旧算法同一测试仍为 87.7193。另验 `40404014` 在新面板降低两种攻击 30%。位置由测试安排，随后走真实攻击、推进、塔击和下一回合。
+- 天梯新局保存规则 8，7 仍在天赋前后触发技巧，并保留原塔伤。训练赛和正式赛新种子记录战斗规则 4，已有 0 至 3 继续按原版本。保留旧天梯和训练赛的技能触发、职责与英雄平衡分界，不重写文件。
+- 输入 `79c6017b845bcce1`，见[本机九项清单](unity6-chess-attributes.sha256)。Main 的 ChessTalents、ChessCombat、ChessBoard、Duties 和 Ledger 的 CareerLadder、PracticeFull、PracticeStart 全部通过。天梯检查 8 及既有版本重建，训练赛为仓库旧规则固定样本，未据此认定所有版本及正式赛实屏均通过。

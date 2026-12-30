@@ -246,13 +246,29 @@ namespace ESportsClub.Simulation
             return bonus;
         }
 
-        // TakeTalentSkillEffect reads base attack, while the battle panel reads
-        // GetChampionAbility. Do not feed the panel's collocation bonus into power.
-        private float ChessAttack(Actor actor, int ability) => Mathf.Max(0,
-            TalentAdjustedAbility(actor, ability, actor.BaseAbility(ability, actor.Level)));
+        // EMMobaWarChessRole.GetChampionAbility applies one combined percentage to base stats,
+        // followed by flat bonuses. Penetration is capped, even if a temporary effect stacks.
+        private float RoleAbility(Actor actor, int ability)
+        {
+            float scale = 1, flat = 0;
+            SumTechniqueModifiers(actor, ability, ref scale, ref flat);
+            SumTalentModifiers(actor, ability, ref scale, ref flat);
+            float value = actor.BaseAbility(ability, actor.Level) * scale + flat + LinkBonus(actor, ability);
+            return ability is 5 or 6 ? Mathf.Clamp01(value) : Mathf.Max(0, value);
+        }
+
+        // TakeTalentSkillEffect reads GetBaseAbility. Timed effects belong to the panel,
+        // resistance and penetration, not to the attack power in the original formula.
+        private float ChessAttack(Actor actor, int ability)
+        {
+            float power = actor.BaseAbility(ability, actor.Level);
+            return input.RoleAttributes ? power : Mathf.Max(0, TalentAdjustedAbility(actor, ability, power));
+        }
 
         private float ChessPenetration(Actor actor, int ability)
         {
+            if (input.RoleAttributes)
+                return RoleAbility(actor, ability);
             float value = TechniqueAdjustedAbility(actor, ability, actor.BaseAbility(ability, actor.Level));
             return HeroLinksEnabled ? Mathf.Clamp01(value + LinkBonus(actor, ability)) : value;
         }
@@ -261,6 +277,9 @@ namespace ESportsClub.Simulation
             InspectCombat(LegacyCareerChessPiece piece)
         {
             var actor = actors.Find(item => item.Side == piece.Side && item.Participant == piece.Participant);
+            if (input.RoleAttributes)
+                return (RoleAbility(actor, 1), RoleAbility(actor, 2), RoleAbility(actor, 3),
+                    RoleAbility(actor, 4), RoleAbility(actor, 5), RoleAbility(actor, 6));
             return (Mathf.Max(0, ChessAttack(actor, 1) + LinkBonus(actor, 1)),
                 Mathf.Max(0, ChessAttack(actor, 2) + LinkBonus(actor, 2)), ChessDefense(actor, 3), ChessDefense(actor, 4),
                 ChessPenetration(actor, 5), ChessPenetration(actor, 6));
