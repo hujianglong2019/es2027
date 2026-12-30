@@ -17,3 +17,9 @@
 - `Review-28-1504/Standalone`，9d46b2987fb1be5f。Win64 隔离存档及简中、英文的 1280×720 和 1920×1080 重开均通过。16 张图包括每组的球员建议、选择前、选择后和详情。可见字符检查覆盖挑战目标、英文评估与特性混语。复看简英 720 的详情和英文选择页。三次快照的差别仅在编辑器验证代码。
 - 最终 9c121bc8ed4aa385 补上首次上场标记的转换断言，同版 `Main/20261228-150838-ManagerImport.log` 及 `Main/20261228-151027-Potential.log` 均通过。
 - 待验自然养成到上限后完整联赛赛果、长期 KDA 排名并列、多名球员同时满足条件，以及原版相同状态的逐屏对照。该项未作为最终试玩标签依据。
+
+## 12 月 31 日，两位选手同日达到上限
+
+`Review-31-0012`，Ledger 输入 `1e49abcc47e3e0d8`。先建立独立经理档，再依次重启简英 720p、1080p。模拟赛果档里只有一位满足条件，第二人在检查用副本设为另一项杯赛目标并达到上限。5 段、279 次指针和 72 张图。PotentialPair、PotentialOffer、PotentialAccepted、PotentialProfile、PotentialReturn、PotentialProgress 记录两张建议同屏、点中一位接受挑战、保留另一位的建议、资料显示目标和关资料回建议。旧轮次中，换入另一场实战后档位校验拦住了重开，不计通过。
+
+原版 `NativeUI/Test/{Chinese,English}PotentialB31{,1080}` 实机 4 组、28 张图。隔离旧包的首轮对话字典为空，A 组报错。B 组只在测试副本从同份原工程 DialogData 文件加载九项对话，再调用原版目标和建议按钮。四组一位进行中，另一位仍可接取。Pair、Offer、Accepted、Return 与新版同阶段核对，旧版对话背景模糊，新版保留资料并压暗。此为受控边界，尚未证明自然赛季双达标与所有长目标。见 [118 项清单](unity6-potential-pair.sha256)，相对 `Program/ESCUnity6/Builds/Session-20261226`。

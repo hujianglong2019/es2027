@@ -51,3 +51,7 @@
 - 新版 `Standalone/Screens/` 中对照 MentorVisitOfferRequirements、MentorVisitBothRoles、MentorVisitPairRefused、MentorVisitPair20604、MentorVisitGrillRefused 和 MentorTrainReward，按语言和分辨率附加后缀。原英文版条件中仍有“如果你能开发”及无间距的 CommonFighter。已说明每项需求和已达到的条件。22:54 版同时使用 Pro 和 1-star，后续统一为 Pro，并明确显示进度，见 L044。
 
 尚未逐个对照其余导师及所有后续星级，UI58 仍为局部。
+
+## 12 月 31 日，导师进度和零压力
+
+`Review-30-2353/Standalone/Screens` 的 MentorVisitOfferRequirements 将导师要求和实际进度分开，去掉重复评级，保留真实的达标数量。BarExactRelief 在压力为零时显示“目前没有压力。”或“You're already stress-free.”。简中和英文各 720p、1080p 实测，含相邻 MentorTrain、BarVisit。[本机证据范围](unity6-city-shops.md)覆盖此次四组截图。其他星级、分支和长名待核。

@@ -25,3 +25,9 @@
 - 版本 `e8e18d6`、输入 `c61bb369cba193c6`。[构建与实屏](unity6-dec30-0752.sha256)的 Review-30-0752/Standalone 下，MobaIdentity 和 FpsIdentity 各四组，共 8 段、464 次指针、304 张图。原版沿用上表八组。原版和 Win64 简中、英文 720p、1080p 均有对照。
 - 按原版 UICenter 偏移战队框，主页资金和导航保持可见，仅基地模糊。打开本队选手、教练或对手时给侧栏留出空间，退出恢复滚动和位置。720p 核对主面板左上角约为 (225, 77)。对照 ClubHome、ClubCoach 与 CoachSide、Mood、Morale、MoodMember、LineupBack 和 TeamReturn。
 - 在本队重新进入招募页与 42 格日历，返回同一战队，编辑后的昵称仍在。对照 ClubMarket、ClubCalendar 与 TeamMarket、TeamCalendar。队徽、人员和赛程来自各自的开档数据，表头保留短译。专题范围不含逐赛季全量转会和谈判规则。
+
+## 12 月 31 日，按队员分别答复薪资和出场诉求
+
+`7c29cd9` 以发生顺序列出同一队员的诉求。选一项答复后，原队员仍选中，其他诉求继续可用。调解完成只处理最早还在观望的一项。薪资变化和日程推进按原状态读回，普通团建重复推进不重复收费。
+
+`Review-31-0012`，Ledger 输入 `1e49abcc47e3e0d8`，MobaTeam 和 FpsTeam 简英 720p 和 1080p 共 8 段、312 次指针、184 张图。MOBA 使用实际赛果和受控成长样本，核对 TwoConcerns、SalaryReply、OneConcern、AnsweredLineup 及存读。FPS 核对普通团建。首次测试对话仍逐字打出时点到背景，此次等待答复可见再点。[196 项清单](unity6-team-concerns.sha256)相对 `Program/ESCUnity6/Builds/Session-20261226`。自然同日触发和全部回复组合未穷举。

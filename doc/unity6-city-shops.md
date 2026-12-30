@@ -35,3 +35,11 @@ UI16。从餐厅对话进入商店，半秒淡入。购买、出售或送餐失�
 | 长名和交易复验 | `Review-30-1403/Standalone/Screens/FoodPressurePick*`、`FoodUse*` 和 `FoodReturn*`。输入 `fd84725b0e4f5552`，12 段、220 次指针、88 张图。[102 项校验](unity6-food-long-name.sha256) |
 
 不把上述样本推断到所有历史储物栏或任意字符长度。
+
+## 12 月 31 日，三家餐厅和读书会
+
+UI61 核对简中与英文各 1280×720、1920×1080，16 组原版共 280 图。原版 `NativeUI/Test/{Chinese,English}{HotPot,Diner,Noodles,Books}DineK30{,1080}` 取 Choice0、Result0，读书会另取 Choice1、Result1，终点 Back。实拍保留店面、居中选项和底部对白。英文原版的部分选项实际仍显示中文，读书会奖励英文截图只采到部分数字，无法排除逐字显示的影响。新版按脚本和结算值展示，见 L048。
+
+- `Review-30-2353/Standalone/Screens`，输入 `bbea6a223fd46868`。Noon10、11、12 的 Order、Paid、Recovery、Receipt 和 BookVisit 的 Options0、Paid、Discussion、Reward、Return 与原版对照。按键无遮挡，取消可重选，三店各付 50G，读书会报名与讨论扣款一次，讨论加智力 10。Noon14 为另一书单事件，含余额不足和发布，不能用它代替报名对照。连同酒吧、导师、食物和社交共 44 段、1464 次指针、636 图。
+- 首轮跨店时面馆还在滑入，指针落空。等场景可点后在 `Review-31-0000` 输入 `b123548c993ee57b` 复跑 Restaurant 四组，128 次指针和 48 图，含售罄、取消和跨店。UI61 通过范围为上述点餐、报名、讨论与离开，随机日期和所有库存组合没有穷举。
+- [1040 项清单](unity6-city-meals.sha256)相对 `Program/ESCUnity6/Builds/Session-20261226`。含原版脚本、两次构建、失败日志、PCalendar、PResearch 和对应实屏。

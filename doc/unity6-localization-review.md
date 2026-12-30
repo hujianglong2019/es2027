@@ -1949,10 +1949,14 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 
 ### L044　导师与训练方案
 
+12 月 31 日，导师条件与进度分行，英文不再重复星级和 Pro。四组实屏见 [MentorVisitOfferRequirements](unity6-city-activities.md)。
+
 12 月 30 日补验。英文版导师将“如果你能开发”和 CommonFighter 混用。改成分职业和数量说明。22:54 版同一个要求在上下行分别写 Pro 与 1-star，`09cb984` 对齐研发页的 Pro，下一行改为“当前进度”或 “Progress”，显示角色数量和品格等级。原版与 22:54 版的[条件和领取实屏](unity6-city-activities.md)已归档。新版英文 720p 已查 Review-30-2313 的 MentorVisitOfferRequirements，其他组合另验。
 原版电影院五月第二段练习检查了另一场馆的战士方案 20104。按同场馆的授予顺序改查刺客方案 20404，保留成对奖励、星级和技能类别。现在领取前会同时列出要求和已有数量，晨训界面显示实际消耗的品格和压力。参见[导师与城市](unity6-city-activities.md)。
 
 ### L045　票选与酒保
+
+12 月 31 日，零压力时显示目前没有压力，英文用自然提示。见 [BarExactRelief](unity6-city-activities.md)。
 
 12 月 30 日补验。发行版英文在四月仍写“要报名参加吗？”、“Lost -1 4月参加登记”，酒保只显示 “THE PRESSURE IS”。新版显示 “Register now? This takes your lunch break.”、实际当月结果和 “Stress reduced by 25.” 等带实际值的反馈。见[四组实屏](unity6-city-activities.md)。零压力时再将“压力减少0。”、 “Stress reduced by 0.” 改为“目前没有压力。”和 “You're already stress-free.”，浮层改报当前压力 0。
 酒保报价和扣款均为 250G，原版却只检查余额 100G。现按 250G 判断，结算显示实际压力减免和品格增长。五月 28 日起可查当月结果，英文明确报名要花掉当次午间。原版六月领取的报名物品指向了四月，按月份登记并兼容旧物品编号，不把旧四月凭证当成六月凭证。第一章六月 24 日已收尾，六月月底无自然查榜路径。
@@ -1966,6 +1970,8 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 简英都从电脑进入论坛。原版五月 20 日的电脑菜单有逛论坛、放松和离开三项。为兼容现有手动存档，另保留“保存游戏 / Save game”，离开仍在末项。英文 Unwind until evening 明示占用午间。人物对话取当前语言的昵称，旁白和不具名选项不显示虚构姓名。
 
 ### L048　餐厅和书店
+
+12 月 31 日，英语环境原版部分选项仍为中文，英文快照只采到智力奖励的部分数字，未据此判为原版错误。新版按活动区分报名、讨论和书单，核对讨论实际增加 10。[同场简英图](unity6-city-shops.md)。
 
 原版英文界面在部分餐厅沿用中文选项。补上 Special dishes、Special lunch boxes、Takeout 和 Cancel。面馆保留吃面提示，读书会在选择时继续显示提问。修正“这辣刺激的你食欲大开”和“非常的和你的口味”两处病句，只改显示，保留导入键和脚本编号。
 

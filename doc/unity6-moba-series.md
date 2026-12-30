@@ -46,3 +46,11 @@ Review-29-1618 使用输入 b188aa9f0356dfa3，交锋中英双分辨率与中文
 ## 12 月 30 日　战报逐局核对
 
 [世界赛决胜局的选手肖像和出场历史](unity6-world-mvp.md)已覆盖五张卡、第三局替补、第四局换回、未出场禁用、士气跳转和单人录像回看。新增简英超宽屏样本。
+
+## 12 月 31 日，手动交锋与撤退
+
+用局间换人后的比赛切入手动交锋。恢复原版两列两行指令和撤退按钮右侧几率。移到几率旁可看基础值、战力差和最终值，改选或重开不执行指令。新版另保留预选与执行、固定选手和战报回放入口。
+
+- 原版 `NativeUI/Test/{ChineseMobaRetreatH30,EnglishMobaRetreatJ30,ChineseMobaRetreatJ301080,EnglishMobaRetreatJ301080}` 的 Odds 和 Success。每组 21 图，记录的 0.6879559 四舍五入到 69%，四场均撤退成功。早期英文 H 组中断，补采 J 组替代。
+- Win64 `2defc50`，Visual 输入 `b123548c993ee57b`，`Review-31-0000/Standalone/Screens/MobaBattle*`。简中、英文各 1280×720、1920×1080，共 4 段、267 次指针和 120 张图。核对 RetreatOdds 的指令次序、几率、提示框及换行。三组 EscapeSuccess，一组英文 1080p EscapeFail，均可返回或回看。两版队伍和战力有别，不直接比较取胜率。
+- 此前快进时按钮还没显示，随后发现 1080p 提示框截断末行，第一次修正只让文字露出，背景仍短。最后修正补齐底框与文字包围检查。旧失败和最终证据见 [223 项清单](unity6-moba-retreat.sha256)，以 `Program/ESCUnity6/Builds/Session-20261226` 为根。范围限本次交锋，UI45 未据此整项通过。
