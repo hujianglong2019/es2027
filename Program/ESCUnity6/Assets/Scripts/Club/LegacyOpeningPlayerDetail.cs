@@ -38,6 +38,9 @@ namespace ESportsClub.Club
         private RectTransform potentialTask;
         private Text taskTitle, taskDescription;
         private Button finishPotential;
+        private RectTransform teamClaims;
+        private readonly System.Collections.Generic.List<RectTransform> claimRows = new();
+        private bool showTeamClaims;
         private Button contractListingButton, contractRenewalButton, contractTerminationButton;
         private Text contractListingLabel, contractRenewalLabel, contractListingTip, terminationLabel;
         private GameObject contractCover;
@@ -78,6 +81,8 @@ namespace ESportsClub.Club
                 section.SetActive(!show);
             foreach (var section in abilitySections)
                 section.SetActive(show && (hasHeroes || !ability.IsHeroSection(section)));
+            if (teamClaims != null)
+                teamClaims.gameObject.SetActive(!show && showTeamClaims);
             LayoutSections();
         }
 
@@ -190,6 +195,7 @@ namespace ESportsClub.Club
             if (owned)
                 overview.ShowPotential(league.Training, member);
             ShowPotentialTask(owned ? member : null, league, positionLabel, date);
+            ShowTeamClaims(state.Confirmed && !state.Retired ? member : null, league, date);
             hasHeroes = league.GameType == LegacyOpeningConfig.Game.MOBA;
             ability.Show(member, league);
             ShowAbility(!abilityTab.interactable);
@@ -248,6 +254,52 @@ namespace ESportsClub.Club
                         Show(updated, league, positionLabel, day);
                 });
             });
+        }
+
+        private void ShowTeamClaims(LegacyOpeningLeague.LeagueMember member, LegacyOpeningLeague league, DateTime day)
+        {
+            // UITeamMember shows the player's requirements against the manager's club, including transfer candidates.
+            showTeamClaims = member != null && member.TeamClaims.Count > 0;
+            if (!showTeamClaims)
+                return;
+            if (teamClaims == null)
+            {
+                var prefab = Resources.Load<GameObject>("UI/Club/player_team_claims");
+                teamClaims = (RectTransform)Instantiate(prefab, scroll.content, false).transform;
+                teamClaims.name = "Player Team Claims";
+                teamClaims.SetSiblingIndex(scroll.content.Find("characteristic").GetSiblingIndex() + 1);
+                teamClaims.Find("Title/Button").name = "Toggle Player Team Claims";
+                claimRows.Add((RectTransform)teamClaims.Find("content/Item"));
+            }
+
+            teamClaims.Find("Title").GetComponent<Text>().text = Localize("战队要求", "Team requirements");
+            var content = (RectTransform)teamClaims.Find("content");
+            float height = ((RectTransform)content.Find("empty")).sizeDelta.y;
+            while (claimRows.Count < member.TeamClaims.Count)
+                claimRows.Add(Instantiate(claimRows[0], content, false));
+            for (int i = 0; i < claimRows.Count; i++)
+            {
+                var row = claimRows[i];
+                row.gameObject.SetActive(i < member.TeamClaims.Count);
+                if (!row.gameObject.activeSelf)
+                    continue;
+                int id = member.TeamClaims[i];
+                var label = row.Find("content").GetComponent<Text>();
+                label.text = league.ContractMarket.RenewalRequirement(member, id);
+                var rect = label.rectTransform;
+                rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.up;
+                rect.anchoredPosition = new Vector2(60f, -10f);
+                rect.sizeDelta = new Vector2(360f, 30f);
+                float lines = Mathf.Max(31f, Mathf.Ceil(label.preferredHeight));
+                LegacyRosterFoldout.SetHeight(rect, lines);
+                LegacyOpeningPublicityView.ApplySprite(rect.Find("icon").GetComponent<Image>(),
+                    league.ContractMarket.ClaimAchieved(member, id, day) ? "face_1" : "face_3");
+                row.anchoredPosition = new Vector2(0, -height);
+                LegacyRosterFoldout.SetHeight(row, lines + 20f);
+                height += row.sizeDelta.y;
+            }
+            LegacyRosterFoldout.SetHeight(content, height);
+            teamClaims.GetComponentInChildren<LegacyRosterFoldout>(true).ResizeExpanded(37f + height, reset: true);
         }
 
         internal void RefreshEmotion(LegacyOpeningLeague league, DateTime date)

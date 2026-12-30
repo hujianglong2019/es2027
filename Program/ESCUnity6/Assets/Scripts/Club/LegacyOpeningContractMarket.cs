@@ -853,10 +853,17 @@ namespace ESportsClub.Club
                 return currentLevel > level;
             var standings = league.GetStandings(day);
             var row = Player(standings);
-            DateTime previous = Before(day);
-            if (row.Wins == 0 && threshold != standings.Rows.Count && Before(previous) >= league.OpeningDate &&
-                league.GetEnrolledLeagueId(previous) == league.GetEnrolledLeagueId(day))
-                row = Player(league.GetStandings(previous));
+            if (row.Wins == 0 && threshold != standings.Rows.Count)
+            {
+                // EMTeam.GetLastRank only supplies a result after two seasons in the same league.
+                // Without one, a provisional place (often first on opening day) cannot meet a rank claim.
+                DateTime previous = Before(day);
+                if (Before(previous) < league.OpeningDate ||
+                    league.GetEnrolledLeagueId(previous) != league.GetEnrolledLeagueId(day))
+                    return false;
+                if (Meets(Player(league.GetStandings(previous))))
+                    return true;
+            }
             return Meets(row);
         }
 

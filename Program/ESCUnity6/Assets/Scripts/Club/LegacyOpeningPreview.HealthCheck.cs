@@ -91,12 +91,89 @@ namespace ESportsClub.Club
                 portrait.transform.Find("Eyes").GetComponent<Image>().sprite == layers.Eyes &&
                 portrait.transform.Find("Eyebrow").GetComponent<Image>().sprite == layers.Brows,
                 "Generated senders must not display just the base head.");
+            var profile = home.GetComponentInChildren<LegacyOpeningPlayerDetail>();
+            var list = profile.GetComponentInParent<ScrollRect>();
+            var claims = list.content.Find("Player Team Claims") as RectTransform;
+            require(claims != null && sender.TeamClaims.Count > 0 && claims.gameObject.activeInHierarchy,
+                "Show the team requirements on the player's original overview.");
+            list.StopMovement();
+            list.verticalNormalizedPosition = 0f;
+            foreach (var step in Capture("Claims")) yield return step;
+            void VerifyClaims(LegacyOpeningLeague.LeagueMember person)
+            {
+                var requirements = claims.Find("content").Cast<Transform>().Where(item =>
+                    item.name.StartsWith("Item", StringComparison.Ordinal) && item.gameObject.activeInHierarchy).ToArray();
+                require(requirements.Length == person.TeamClaims.Count, "Show one row per requirement.");
+                for (int i = 0; i < requirements.Length; i++)
+                {
+                    int id = person.TeamClaims[i];
+                    var label = requirements[i].Find("content").GetComponent<Text>();
+                    bool met = source.ContractMarket.ClaimAchieved(person, id, day);
+                    require(label.text == source.ContractMarket.RenewalRequirement(person, id) &&
+                        label.cachedTextGenerator.characterCountVisible >= label.text.Length &&
+                        label.transform.Find("icon").GetComponent<Image>().sprite.name == (met ? "face_1" : "face_3"),
+                        "Verify the full requirement and the same decision used by contract negotiations.");
+                }
+            }
+            VerifyClaims(sender);
+            float fullHeight = claims.rect.height;
+            press("Toggle Player Team Claims");
+            for (int i = 0; i < 20 && claims.rect.height > 36f; i++) yield return null;
+            list.verticalNormalizedPosition = 0f;
+            foreach (var step in Capture("ClaimsFold")) yield return step;
+            require(Mathf.Approximately(claims.rect.height, 36f), "Fold the team requirements.");
+            press("Toggle Player Team Claims");
+            for (int i = 0; i < 20 && claims.rect.height < fullHeight; i++) yield return null;
+            list.verticalNormalizedPosition = 0f;
+            foreach (var step in Capture("ClaimsReopen")) yield return step;
+            require(Mathf.Approximately(claims.rect.height, fullHeight) && source.Balance == funds && !notice.IsAcknowledged,
+                "Reading requirements must not change the letter or charge a fee.");
+            list.verticalNormalizedPosition = 1f;
+            yield return null;
+            ClickStandalone(profile.TutorialAbilityTab);
+            yield return null;
+            require(!claims.gameObject.activeInHierarchy, "Overview requirements leaked to the ability tab.");
+            ClickStandalone(profile.TutorialOverviewTab);
+            yield return null;
+            require(claims.gameObject.activeInHierarchy, "Return to the player's requirements.");
             press("Close Injury Sidebar");
             yield return null;
             require(button("Close Injury Sidebar") == null, "Leaving the profile must keep the letter open.");
+            // This isolated club also exercises the original three-row view and a reused sidebar.
+            LegacyOpeningLeague.LeagueMember WithClaims(params int[] idsForPlayer) =>
+                new(sender.Id, sender.TeamId, sender.Draft, sender.Contract, sender.Experience, sender.Personality,
+                    idsForPlayer, sender.Relations);
+            var multiple = WithClaims(100001, 100002, 101001);
+            source.ReplaceOwnedMember(sender, multiple);
             press("Open Injury Player");
             foreach (var step in Capture("InjuryReopen")) yield return step;
             require(Caption("Injury Member Name") == senderName, "Reopen the same sender from the portrait.");
+            list.StopMovement();
+            list.verticalNormalizedPosition = 0f;
+            foreach (var step in Capture("ClaimsMultiple")) yield return step;
+            VerifyClaims(multiple);
+            require(source.ContractMarket.ClaimAchieved(multiple, 100001, day) &&
+                !source.ContractMarket.ClaimAchieved(multiple, 100002, day) &&
+                !source.ContractMarket.ClaimAchieved(multiple, 101001, day) && claims.rect.height > fullHeight,
+                "The club meets the division requirement, but has neither a cup win nor a qualifying league record.");
+            press("Close Injury Sidebar");
+            yield return null;
+            var none = WithClaims();
+            source.ReplaceOwnedMember(multiple, none);
+            press("Open Injury Player");
+            yield return null;
+            require(!claims.gameObject.activeInHierarchy, "A player without any requirements must leave no stale rows.");
+            press("Close Injury Sidebar");
+            yield return null;
+            source.ReplaceOwnedMember(none, sender);
+            press("Open Injury Player");
+            yield return null;
+            list.StopMovement();
+            list.verticalNormalizedPosition = 0f;
+            foreach (var step in Capture("ClaimsRestored")) yield return step;
+            VerifyClaims(sender);
+            require(Mathf.Approximately(claims.rect.height, fullHeight) && !notice.IsAcknowledged && source.Balance == funds,
+                "Restoring one requirement must discard extra rows and leave the notice pending.");
             press("View Health From Mail");
             foreach (var step in Capture("InjuryList")) yield return step;
             require(!notice.IsAcknowledged && button("Close Mailbox") == null && source.Balance == funds,

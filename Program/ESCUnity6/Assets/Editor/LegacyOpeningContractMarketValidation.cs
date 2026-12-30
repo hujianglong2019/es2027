@@ -136,6 +136,11 @@ namespace ESportsClub.Editor
                 var league = CreateClub(config, club, 1729);
                 var day = league.OpeningDate;
                 var market = Read(league, "ContractMarket");
+                var table = league.GetStandings(day);
+                bool Ranked(int limit) => (bool)Invoke(market, "LeagueRankMet", day, 2, limit, 0);
+                Check(table.Rows.Single(row => row.IsPlayer).Wins == 0 && !Ranked(6) &&
+                    !Ranked(table.Rows.Count - 1) && Ranked(table.Rows.Count),
+                    "An opening placeholder cannot fulfill a rank claim. Whole-division membership remains valid.");
                 object[] Pool(string method) => ((IEnumerable)Invoke(market, method, day)).Cast<object>().ToArray();
                 int Id(object offer) => ((Member)Read(offer, "Player")).Id;
                 var local = Pool("Listings");
