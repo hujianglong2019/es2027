@@ -1,5 +1,17 @@
 # 12 月 31 日 Win64 阶段试玩
 
+## 06:31 版
+
+[启动普通版](../Program/ESCUnity6/Builds/Preview-20261231-0631/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261231-0631/ESportsClub-Preview-20261231-0631-Win64.zip)
+
+源码 `effd36cb`，输入 `25c146022f71869e`。ZIP 共 150,035,378 字节，SHA-256 为 `61ecc2b795ec53cb32b59fbdd6e2c5cd7e0762fcad43f6d5b94e8a5b46fd8b81`。149 个文件解压后逐一核对通过。
+
+- [球探和人员中心](unity6-analyst-slots.md)可同时追踪三名考察对象，逐项查看或取消。
+- [联赛积分榜](unity6-league-competition.md)补回相应级别的附加赛阶段。开季先看名额条件，出结果后才显示对应队伍和赛果。
+- [生涯开场](unity6-chapter-opening.md)恢复逐字对白。点击一次显示整句，再点进入下一句。
+- 普通版只构建并核对压缩内容。Ledger 隔离版 `Review-31-0631` 的源码清单与其相同，经理 MOBA、FPS、生涯存读和训练、输赢、重试、回退、新开、恢复及退出等 15 段通过，共 611 次指针、79 图。[校验表](unity6-dec31-0631.sha256)相对本机 `Program/ESCUnity6/Builds`。
+- 后续首夜手动档检查修正和生涯禁选倒计时未进本包。普通版人工体验、同版集中回归和试玩标签仍待完成。
+
 ## 05:59 版
 
 [启动普通版](../Program/ESCUnity6/Builds/Preview-20261231-0559/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261231-0559/ESportsClub-Preview-20261231-0559-Win64.zip)
