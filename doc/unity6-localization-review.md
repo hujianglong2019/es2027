@@ -2538,3 +2538,7 @@ FPS 的“胜场奖金 / Win bonuses”保留各自的合同金额。选替补�
 ## L171　职员解锁信的岗位和费用（12 月 31 日）
 
 人员解锁 → 打开席位或招聘方式信。原版 Can Recruit More Coach 改为 Coach slot unlocked，分析师方式用 Analyst recruitment method unlocked，区分空位与可用招募渠道。原版招聘卡可见 WORD.TIME、WORD.COST，改为“用时、费用”及 Duration、Cost。发布后改为剩余天数，英文区分 day 和 days。[实屏与范围](unity6-staff-unlock.md)包含双项目的分析师席位和两种岗位的地区招聘卡，未单测剩余 1 天。
+
+## L172　完工信的等级和维护费（12 月 31 日）
+
+邮件 → 建设。原版英文标题栏中的 Level1 改用房间名和等级，如 Training room · Lv. 2。Monthly fee 显示实际每月维护费，下方 Construction cost 单列一次性建设费用及完工日期。原版英文邮箱抬头仍出现“邮件”，迁移版使用 Mail。媒体渠道说明按语言显示，参见[设施实屏](unity6-facility-rooms.md)。

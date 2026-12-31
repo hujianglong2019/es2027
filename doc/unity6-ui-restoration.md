@@ -104,6 +104,7 @@
 | UI81 | 经营 | MOBA 与 FPS 研发完成信 → 领取前后查看实际研发者 → 返回信件 | Email_Content,UITeamMember | LegacyOpeningMailbox.ResearchResults、LegacyOpeningMailbox.Injuries | ResearchPlayer + ShowLetterMember + CloseLetterMember | 已验 | [原版与 Win64 简中、英文 720p 与 1080p 实屏](unity6-champion.md)，每项目三封，保留选择和领取状态。 |
 | UI82 | 经营 | 全队训练报告 → 五项能力、逐人资料与结训明细 → 确认或训练计划 | Email_Content,UITeamMember | LegacyOpeningMailbox.Training、LegacyOpeningTraining | @UI/Club/mail_content_training#players/item/Head + Training Table Row + Open Training Plan From Report | 已验 | [原版与 Win64 简中、英文 720p 与 1080p 实屏](unity6-training-table.md)。含十人滚动和读档。 |
 | UI83 | 人员 | 解锁信 → 现任职员或新席位 → 地区招聘 → 取消或确认费用 → 回信 | Email_Content,UIStaffCenter,UIStaffRecruit,UIFinanceExpense | LegacyOpeningMailbox.StaffUnlocks、LegacyOpeningStaffCenterView | @UI/Club/mail_content_staff_recruit#Item/Bg/Icon + Fill Unlocked Slot + Recruit From Unlock | 已验 | [原版与 Win64 简中、英文 720p、1080p 实屏](unity6-staff-unlock.md)，分析师席位和两种地区招聘，教练席位未单测。 |
+| UI84 | 经营 | 建设信 → 逐项查看等级、设施效果与媒体悬停 → 确认 → 建设管理 | Email_Content,UIFacility | LegacyOpeningMailbox.Facilities、Club/Facility/LegacyOpeningConstruction | @UI/Club/mail_content_facility#Info/Icon/Icon + Confirm Facility Completion + Manage Completed Facility | 已验 | [原版与 Win64 简中、英文 720p、1080p 实屏](unity6-facility-rooms.md)，双项目建设时钟受控，含新旧存档回执。 |
 
 ### 23 时专项反馈
 
