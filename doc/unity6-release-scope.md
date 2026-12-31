@@ -4,7 +4,7 @@
 
 | 项目 | 首发决定 | 工程现状与验收环境 |
 | --- | --- | --- |
-| 语言 | 简体中文首发。其他语言延期 | 标题设置固定简体中文。Windows 常规包以 1280×720 和 1920×1080 检查标题、经营设置、邮件、赛报与生涯文字截断和缺字。分辨率与窗口选项保存到本机 |
+| 语言 | 简体中文和英文纳入离线验收，其他语言延期 | 标题设置可切换简体中文和 English，默认简中，确认后保存在本机。Windows 常规包以 1280×720 和 1920×1080 检查标题、经营设置、邮件、赛报与生涯文字截断和缺字。分辨率与窗口选项保存到本机 |
 | 安装 | Windows x64 ZIP 首发。其他系统和商店安装延期 | 完整解压后启动 `ESportsClub.exe`，同目录保留 `ESportsClub_Data`、`MonoBleedingEdge`、`UnityPlayer.dll` 和 `UnityCrashHandler64.exe`。`cd14667` 的常规包已在独立目录核对运行文件和应用标识，首发以 F2 的清洁环境结果为准 |
 | 崩溃记录 | 本机 Unity 日志首发。CrashSight 与远程收集延期 | `ProjectSettings.asset` 开启 Player 日志。常规构建的应用标识为 `DefaultCompany/ESCUnity6`。核对 `%USERPROFILE%\AppData\LocalLow\DefaultCompany\ESCUnity6\Player.log` 及上一次的 `Player-prev.log`。常规包包含 Unity 崩溃处理器。F2 记录异常时可取得的本机文件。CrashSight 的应用配置、提交内容与接收端均需另验 |
 | 存档与云存档 | 三种模式按现有流程使用本机存档。云存档延期 | 核对手动与自动存档、关闭进程后在标题读回、旧档备份与失败恢复。独立验证包更换产品标识以隔离测试存档，正式包使用固定标识 |

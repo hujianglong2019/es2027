@@ -2542,3 +2542,7 @@ FPS 的“胜场奖金 / Win bonuses”保留各自的合同金额。选替补�
 ## L172　完工信的等级和维护费（12 月 31 日）
 
 邮件 → 建设。原版英文标题栏中的 Level1 改用房间名和等级，如 Training room · Lv. 2。Monthly fee 显示实际每月维护费，下方 Construction cost 单列一次性建设费用及完工日期。原版英文邮箱抬头仍出现“邮件”，迁移版使用 Mail。媒体渠道说明按语言显示，参见[设施实屏](unity6-facility-rooms.md)。
+
+## L173　训练商人商品名与单位（2027 年 1 月 1 日）
+
+生涯 → 酒吧 → 训练商人。原版英文货架仍含“角落的卡座”和“粉丝驱动战士训练2”，价格为 4000 follower，说明为 privateFighter hero understanding 和 Action force。新版实屏为 Corner booth、Fighter fan training 2、4000 fans、Fighter knowledge 和 Stamina。Per session 另列每次训练扣除的 50 fans，避免误以为解锁当场扣两次。简中同步区分两笔成本。[原版与迁移版对照](unity6-training-merchant.md)

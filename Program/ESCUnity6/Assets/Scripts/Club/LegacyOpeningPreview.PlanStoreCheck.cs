@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace ESportsClub.Club
@@ -68,6 +69,12 @@ namespace ESportsClub.Club
             press("Accept Career Training Merchant");
             yield return null;
             foreach (string line in shop.approved) { press(next); yield return null; }
+            var stock = button(buy).GetComponentsInParent<CanvasGroup>()
+                .Single(group => group.name == "Career Restaurant Shop and Bag");
+            float until = Time.realtimeSinceStartup + 3;
+            while (stock.alpha < .999f && Time.realtimeSinceStartup < until)
+                yield return null;
+            require(stock.alpha >= .999f, "The store must finish fading in before reviewing or using the stock.");
             foreach (var step in capture("Stock")) yield return step;
             press("Career Goods Sell Tab");
             foreach (var step in capture("Sell")) yield return step;
@@ -77,17 +84,43 @@ namespace ESportsClub.Club
             foreach (var step in capture("Bag")) yield return step;
             press("Close Career Goods");
             yield return null;
+            IEnumerable ConfirmFromKeyboard(string action)
+            {
+                var events = EventSystem.current;
+                events.SetSelectedGameObject(null);
+                yield return null;
+                yield return null;
+                var chosen = events.currentSelectedGameObject;
+                require(chosen != null && chosen == button(action).gameObject &&
+                    chosen.GetComponent<Button>().IsInteractable(), $"Restore Return on {action} after a blank click.");
+                require(ExecuteEvents.Execute(chosen, new BaseEventData(events), ExecuteEvents.submitHandler),
+                    "The selected control must accept a single Submit.");
+            }
             press("Select Career Training Offer 0");
             yield return null;
-            press(buy);
+            if (april || june)
+                foreach (var step in ConfirmFromKeyboard(buy)) yield return step;
+            else
+                press(buy);
             foreach (var step in capture("Confirm")) yield return step;
             CheckQuote(button(buy));
-            press("Cancel Career Goods Confirmation");
+            const string cancel = "Cancel Career Goods Confirmation";
+            if (april || june)
+            {
+                EventSystem.current.SetSelectedGameObject(button(cancel).gameObject);
+                yield return null;
+                require(EventSystem.current.currentSelectedGameObject == button(cancel).gameObject,
+                    "Do not take Return away from Cancel.");
+            }
+            press(cancel);
             yield return null;
             require(File.ReadAllText(path) == unchanged, "Canceling must preserve the original save.");
             press(buy);
             yield return null;
-            press(buy);
+            if (april || june)
+                foreach (var step in ConfirmFromKeyboard(buy)) yield return step;
+            else
+                press(buy);
             foreach (var step in capture("Unlocked")) yield return step;
             var receipt = button("Continue Career Plan Result");
             CheckQuote(receipt);
@@ -106,7 +139,10 @@ namespace ESportsClub.Club
             require((!april || supporters == 1 && !loaded.CanPayTrainingFans(item.plan)) &&
                 (!june || balance == 1 && !loaded.CanPayTrainingTrait(item.plan)),
                 "Unlocking must not waive or prematurely charge the cost of the first session.");
-            press("Continue Career Plan Result");
+            if (april || june)
+                foreach (var step in ConfirmFromKeyboard("Continue Career Plan Result")) yield return step;
+            else
+                press("Continue Career Plan Result");
             foreach (var step in capture(fans ? "Remaining" : "SoldOut")) yield return step;
             if (fans)
             {

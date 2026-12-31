@@ -303,8 +303,9 @@ namespace ESportsClub.Club
 
         internal void UpdateStoreShortcuts()
         {
-            // Clicking empty space can clear the EventSystem selection while the dialogue is still open.
-            if (trade == Trade.Gift && EventSystem.current != null && EventSystem.current.currentSelectedGameObject == null)
+            // A blank click clears uGUI selection on the stock, quote and receipt too.
+            // Restore Submit without overriding the player's selection (especially Cancel).
+            if (IsOpen && EventSystem.current != null && EventSystem.current.currentSelectedGameObject == null)
                 FocusConfirm();
             if (!store.gameObject.activeInHierarchy || confirming || acknowledge.gameObject.activeSelf)
                 return;
