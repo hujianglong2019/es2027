@@ -88,11 +88,43 @@ namespace ESportsClub.Club
         }
 
         private IEnumerator InspectChessFeedback(Action<string> press, Func<string, Button> button,
-            Func<string, string> snapshot, Action<bool, string> require)
+            Func<string, string> snapshot, Action<bool, string> require, bool lowQuality)
         {
             while (button("Enter Career Game") == null) yield return null;
             yield return null;
             LegacyTitleSettingsView.SetTitleAudioActive(false);
+            int previous = QualitySettings.GetQualityLevel();
+            try
+            {
+                if (lowQuality)
+                {
+                    // Match the title settings' Low preset, without writing a preference.
+                    QualitySettings.SetQualityLevel(1);
+                    yield return null;
+                    require(QualitySettings.GetQualityLevel() == 1 && QualitySettings.shadows == ShadowQuality.Disable,
+                        "Run with the actual low preset and no realtime shadows.");
+                }
+                var test = RunChessFeedback(press, button, snapshot, require);
+                while (test.MoveNext()) yield return test.Current;
+                Debug.Log($"Chess preset: {QualitySettings.names[QualitySettings.GetQualityLevel()]}, shadows {QualitySettings.shadows}.");
+            }
+            finally
+            {
+                if (lowQuality)
+                    QualitySettings.SetQualityLevel(previous);
+            }
+        }
+
+        private IEnumerator RunChessFeedback(Action<string> press, Func<string, Button> button,
+            Func<string, string> snapshot, Action<bool, string> require)
+        {
+            void Command(string name)
+            {
+                int before = LegacyTitleSettingsView.PlayedClicks;
+                press("Player Career Chess " + name);
+                require(LegacyTitleSettingsView.PlayedClicks == before + 1, "One click1 per chess command: " + name);
+            }
+
             const string path = "PlayerCareer/Chess/Feedback/";
             foreach (string effect in new[] { "Hit", "Die_Blue", "Die_Red", "BulletBlue", "BulletRed", "MagicChargeBlue" })
             {
@@ -322,7 +354,7 @@ namespace ESportsClub.Club
             require(GameObject.Find("Distant Chess Terrain") != null && board.Capture().ActivePiece.Location == active.Location,
                 "The camera lost its terrain or committed an action.");
             var destination = board.GetLegalMoves().OrderByDescending(cell => board.GetMovePath(cell).Count).First();
-            press("Player Career Chess Move");
+            Command("Move");
             yield return null;
             CheckChessSelection(button("Player Career Chess Move").transform, require);
             var previewPath = board.GetMovePath(destination);
@@ -368,7 +400,7 @@ namespace ESportsClub.Club
             yield return null;
             require(board.CanUndoMove && board.Capture().ActivePiece.Location == destination,
                 "Combatant details consumed a pending action.");
-            press("Player Career Chess Undo");
+            Command("Undo");
             yield return null;
             require(board.Capture().ActivePiece.Location == active.Location && hero.position == origin,
                 "Undo left the portrait in motion.");
@@ -666,7 +698,7 @@ namespace ESportsClub.Club
             float Opacity(int side, int slot) => GameObject.Find($"Career Chess Hero {side} {slot}")
                 .GetComponent<SpriteRenderer>().color.a;
             bool Sheet() => GameObject.Find("Player Career Chess Results") != null;
-            press("Player Career Chess Retreat");
+            Command("Retreat");
             require(board.Outcome is { AttackerEscaped: true, WinnerSide: 1 } && !Sheet() && sound.isPlaying,
                 "Retreat must decide the battle and play the cue before the result sheet.");
             yield return new WaitForSecondsRealtime(.55f);
@@ -712,12 +744,13 @@ namespace ESportsClub.Club
                 var row = button("Player Career Chess Attack");
                 Canvas.ForceUpdateCanvases();
                 CheckChessAttack(row.transform, board.Capture().ActivePiece.Participant.Combat, require);
-                press(row.name);
+                Command("Attack");
                 yield return null;
                 CheckChessSelection(row.transform, require);
                 var actingPiece = board.Capture().ActivePiece;
                 CheckCircle("Original Chess Cast Range", actingPiece.Location, actingPiece.Participant.Combat.AttackRange);
                 foreach (var item in WaitForScreen(snapshot("ChessCommand" + mode))) yield return item;
+                Command("Wait");
                 view.Hide();
             }
             Debug.Log($"Standalone chess effects passed: impact, talent, both resets, tower, retreat and quick pass. AudioSource={audioPlayed}.");

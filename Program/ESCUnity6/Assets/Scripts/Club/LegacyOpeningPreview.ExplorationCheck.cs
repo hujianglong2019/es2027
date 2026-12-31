@@ -860,7 +860,10 @@ namespace ESportsClub.Club
                 yield return null;
                 press("Resume Player Career Chess");
                 yield return null;
+                var resultAudio = finish.GetComponentInParent<LegacyPlayerCareerInterfaceAudio>();
+                int beforeReturn = resultAudio.Played;
                 press("Finish Player Career Chess Encounter");
+                require(resultAudio.Played == beforeReturn + 1, "Return from the battle result with one confirmation.");
                 foreach (var step in capture("Receipt")) yield return step;
                 var saved = Reload();
                 require(saved.PendingLadderResult is { hero: 1 } &&

@@ -219,7 +219,11 @@ namespace ESportsClub.Club
             save.gameObject.SetActive(false);
             actorCard = new ParticipantCard(this, font, false);
             targetCard = new ParticipantCard(this, font, true);
-            retreat = LoadCommand("retreat", "Player Career Chess Retreat", font, Retreat);
+            retreat = LoadCommand("retreat", "Player Career Chess Retreat", font, () =>
+            {
+                LegacyTitleSettingsView.PlayClick();
+                Retreat();
+            });
             Place(retreat.transform, .624f, .015f, .719f, .08f);
             Place(retreat.transform.Find("Image"), .04f, .2f, .29f, .8f);
             Place(retreat.transform.Find("Text"), .3f, 0, 1, 1);
@@ -280,6 +284,7 @@ namespace ESportsClub.Club
             towerCaption.resizeTextMaxSize = 19;
             results = new Results(this, font);
             finish = results.Back;
+            LegacyPlayerCareerInterfaceAudio.Bind(finish);
             finish.onClick.AddListener(Finish);
 
             void Finish()
@@ -327,6 +332,7 @@ namespace ESportsClub.Club
                     label.text = caption;
                     label.raycastTarget = false;
                 }
+                button.onClick.AddListener(LegacyTitleSettingsView.PlayClick);
                 button.onClick.AddListener(update);
                 return button;
             }
