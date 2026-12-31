@@ -11,6 +11,8 @@ namespace ESportsClub.Club
         {
             Color.red, new(1, .5586207f, 0), new(.9034482f, 1, 0), new(0, 1, .6689656f), new(.1586206f, 1, 0)
         };
+        internal static Color RelationColor(int state) => RelationColors[state + 2];
+
         private readonly RectTransform[] nodes = new RectTransform[LegacyOpeningRecruitment.RosterLimit];
         private readonly RectTransform[] arrows = new RectTransform[LegacyOpeningRecruitment.RosterLimit - 1];
         private readonly RectTransform[] marks = new RectTransform[LegacyOpeningRecruitment.RosterLimit - 1];
@@ -143,7 +145,7 @@ namespace ESportsClub.Club
                 var ticks = arrow.Find("Rects");
                 while (ticks.childCount < segments)
                     Clone(ticks.GetChild(0), ticks, "Rect");
-                var color = RelationColors[state + 2];
+                var color = RelationColor(state);
                 for (int tick = 0; tick < ticks.childCount; tick++)
                 {
                     var part = (RectTransform)ticks.GetChild(tick);

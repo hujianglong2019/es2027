@@ -30,6 +30,7 @@ namespace ESportsClub.Club
 
         private readonly GameObject root;
         private readonly RectTransform panel, grid, weekdays;
+        private readonly Vector2 authoredPosition;
         private readonly Font font;
         private readonly Text title, monthTitle, standingsToggleLabel;
         private readonly Button previous, next, close, resumeFixture;
@@ -74,7 +75,7 @@ namespace ESportsClub.Club
 
             // UICalendar owns the six-row month. UICenter supplies the title, month arrows and close control.
             panel = LegacyOpeningSocialPanel.LoadPanel("club_calendar", overlay, "Schedule Panel", font);
-            panel.anchoredPosition = Vector2.zero;
+            authoredPosition = panel.anchoredPosition;
             LegacyOpeningSocialPanel.Shell(panel, font, "俱乐部赛程", "Schedule Title", "Close Schedule", () =>
             {
                 var resume = OnDismissed;
@@ -217,10 +218,9 @@ namespace ESportsClub.Club
             lastMonth = MonthOf(calendarEnd > today ? calendarEnd : today);
             root.transform.SetAsLastSibling();
             root.SetActive(true);
-            LegacyOpeningModalBackdrop.Show(root.transform, 1f);
             var bounds = ((RectTransform)root.transform).rect;
-            panel.localScale = Vector3.one * Mathf.Clamp(Mathf.Min(bounds.width / 1120f,
-                bounds.height / 900f), .1f, 1f);
+            float scale = Mathf.Clamp(Mathf.Min(bounds.width / 1120f, bounds.height / 900f), .1f, 1f);
+            LegacyOpeningSocialPanel.PlacePanel(panel, authoredPosition, bounds.size, scale);
             SetStandingsOpen((careerEnd ?? summer2023End ?? spring2023End ?? summer2022End ?? spring2022End ?? summer2021End ?? spring2021End ?? summer2020End ?? spring2020End ?? summer2019End ?? spring2019End ?? summer2018End ?? spring2018End) is { } end ? today == end :
                 today >= league.RegularSeasonEndDate && (!summerScheduleActive || today >= league.GetSummerSeasonEndDate(today)));
         }

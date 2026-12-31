@@ -193,7 +193,6 @@ namespace ESportsClub.Club
             refreshCaptions();
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);
-            LegacyOpeningModalBackdrop.Show(root, 1f);
             SwitchPage(Page.Relations);
         }
 

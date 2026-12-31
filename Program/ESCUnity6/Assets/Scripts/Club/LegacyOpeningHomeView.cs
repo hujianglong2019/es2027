@@ -115,7 +115,7 @@ namespace ESportsClub.Club
             return true;
         }
         internal bool BlurFacility => (fpsPregame != null && fpsPregame.activeInHierarchy) || fpsResult != null ||
-            (pregame != null && pregame.gameObject.activeInHierarchy) || ResearchOpen || training?.IsOpen == true || facility?.IsOpen == true || business?.IsOpen == true || leagueBusiness?.IsOpen == true ||
+            schedule?.IsOpen == true || (pregame != null && pregame.gameObject.activeInHierarchy) || ResearchOpen || training?.IsOpen == true || facility?.IsOpen == true || business?.IsOpen == true || leagueBusiness?.IsOpen == true ||
             publicityView?.IsOpen == true || endorsementView?.IsOpen == true || recruitment?.IsOpen == true ||
             finance?.IsOpen == true || scouting?.IsOpen == true || contractMarketView?.IsOpen == true ||
             cupView?.IsOpen == true || staffCenter?.IsOpen == true || teamHome?.IsOpen == true || SocialPanelOpen ||

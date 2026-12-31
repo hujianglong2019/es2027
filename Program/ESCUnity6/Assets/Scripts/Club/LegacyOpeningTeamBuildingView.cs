@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using static ESportsClub.Club.LegacyTitleGameSettings;
@@ -14,6 +15,8 @@ namespace ESportsClub.Club
     internal sealed class LegacyOpeningTeamBuildingView
     {
         private readonly RectTransform root, content;
+        private readonly Vector2 authoredPosition;
+        private Action resetSections;
         private readonly ScrollRect scroll;
         private readonly Transform[] cards, organizers, guests;
         private readonly Transform organizerRow, guestRow, chooseOrganizer, chooseGuests, locked, noConcern;
@@ -36,7 +39,7 @@ namespace ESportsClub.Club
             this.started = started;
             this.close = close;
             root = (RectTransform)Instantiate("UI/Club/team_building", parent, "Original Team Building Planner", font).transform;
-            root.anchoredPosition = Vector2.zero;
+            authoredPosition = root.anchoredPosition;
             scroll = root.Find("Scroll View").GetComponent<ScrollRect>();
             content = scroll.content;
             var catalog = content.Find("Activities");
@@ -72,7 +75,8 @@ namespace ESportsClub.Club
             Bind(root, "Btn/btnCancel", "Cancel Team Building", () => this.close());
             confirm = Bind(root, "Btn/btnConfirm", "Start Team Activity", Start);
             BindSection(catalog);
-            BindSection(playerOne);
+            // UITeamBuilding uses the expanded panel height, not Row1's initial size.
+            BindSection(playerOne, 214);
             BindSection(playerTwo);
             BindSection(content.Find("Summary"));
             Hide();
@@ -90,7 +94,17 @@ namespace ESportsClub.Club
             root.gameObject.SetActive(true);
             var bounds = ((RectTransform)root.parent).rect;
             float scale = Mathf.Clamp(Mathf.Min(bounds.width / 1115f, bounds.height / 890f), 0.1f, 1f);
-            root.localScale = new Vector3(scale, scale, 1f);
+            LegacyOpeningSocialPanel.PlacePanel(root, authoredPosition, bounds.size, scale);
+            resetSections();
+            Reflow();
+            var heading = root.Find("UICenter/Title/Text").GetComponent<Text>();
+            heading.text = Localize("团建活动", "Team Building Activities");
+            // UICenter has a 20-unit inset and a slanted end cap beyond the text.
+            ((RectTransform)heading.transform.parent).SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,
+                Mathf.Ceil(heading.preferredWidth) + 74);
+            confirm.GetComponentInChildren<Text>().text = Localize("确定", "Confirm");
+            LegacyOpeningTeamActivityCard.Text(content, "Player1/Title", Localize("选择活动发起者", "Select Organizer"));
+            LegacyOpeningTeamActivityCard.Text(content, "Player2/Title", Localize("选择活动参与者", "Select Participants"));
             SetPage(0);
             RefreshPlayers();
             Canvas.ForceUpdateCanvases();
@@ -100,35 +114,73 @@ namespace ESportsClub.Club
 
         internal void Hide() => root.gameObject.SetActive(false);
 
-        private void BindSection(Transform section)
+        private void Reflow()
+        {
+            float y = 0;
+            foreach (RectTransform item in content)
+            {
+                item.anchoredPosition = new Vector2(item.anchoredPosition.x, -y);
+                y += item.sizeDelta.y;
+            }
+            content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, y);
+        }
+
+        private void BindSection(Transform section, float expandedHeight = 0)
         {
             var bounds = (RectTransform)section;
-            float originalHeight = bounds.sizeDelta.y;
+            if (expandedHeight <= 0) expandedHeight = bounds.sizeDelta.y;
             var caption = section.Find("Title/Button").GetComponent<Button>();
+            var arrow = caption.transform.Find("Image (1)");
+            var groups = new List<CanvasGroup>();
+            // Keep the header available while the mask clips the moving rows.
+            for (int i = 2; i < section.childCount; i++)
+            {
+                var row = section.GetChild(i);
+                if (!row.TryGetComponent<CanvasGroup>(out var group))
+                    group = row.gameObject.AddComponent<CanvasGroup>();
+                groups.Add(group);
+            }
+            bool expanded = true;
+            Coroutine animation = null;
+            void SetExpanded(bool show)
+            {
+                expanded = show;
+                arrow.localEulerAngles = new Vector3(0, 0, show ? 270 : 0);
+                foreach (var group in groups)
+                {
+                    if (show) group.alpha = 1;
+                    group.interactable = group.blocksRaycasts = show;
+                }
+            }
+            IEnumerator Resize(float target)
+            {
+                while (!Mathf.Approximately(bounds.sizeDelta.y, target))
+                {
+                    bounds.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,
+                        Mathf.MoveTowards(bounds.sizeDelta.y, target, 50));
+                    Reflow();
+                    yield return null;
+                }
+                if (!expanded)
+                    foreach (var group in groups) group.alpha = 0;
+                animation = null;
+            }
+            resetSections += () =>
+            {
+                if (animation != null) scroll.StopCoroutine(animation);
+                animation = null;
+                SetExpanded(true);
+                bounds.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, expandedHeight);
+            };
+            caption.name = "Toggle Team Building " + section.name;
             caption.onClick.RemoveAllListeners();
             caption.onClick.AddListener(() =>
             {
                 LegacyTitleSettingsView.PlayClick();
-                bool collapse = bounds.sizeDelta.y > 38;
-                bounds.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, collapse ? 38 : originalHeight);
-                for (int index = 2; index < section.childCount; index++)
-                {
-                    var graphic = section.GetChild(index);
-                    if (!graphic.TryGetComponent<CanvasGroup>(out var group))
-                        group = graphic.gameObject.AddComponent<CanvasGroup>();
-                    group.alpha = collapse ? 0 : 1;
-                    group.blocksRaycasts = group.interactable = !collapse;
-                }
-                float y = 0;
-                foreach (RectTransform item in content)
-                {
-                    if (item != content.Find("Activities") && item != content.Find("Player1") &&
-                        item != content.Find("Player2") && item != content.Find("Summary"))
-                        continue;
-                    item.anchoredPosition = new Vector2(item.anchoredPosition.x, -y);
-                    y += item.sizeDelta.y;
-                }
-                content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, y);
+                scroll.StopMovement();
+                if (animation != null) scroll.StopCoroutine(animation);
+                SetExpanded(!expanded);
+                animation = scroll.StartCoroutine(Resize(expanded ? expandedHeight : 36));
             });
         }
 
@@ -292,12 +344,18 @@ namespace ESportsClub.Club
                 card.Find("select").gameObject.SetActive(picked);
                 card.Find("busy").gameObject.SetActive(busy);
                 card.Find("waring").gameObject.SetActive(unavailable && !busy);
+                if (unavailable && !busy)
+                    LegacyOpeningTeamActivityCard.Text(card, "waring/Text", !organizer && first == member.Id
+                        ? Localize("不可选", "Organizer") : Localize("不可选", "Unavailable"));
                 var relation = card.Find("other");
                 bool showRelation = !organizer && hasOrganizer && member.Id != first;
                 relation.gameObject.SetActive(showRelation);
                 if (showRelation)
-                    LegacyOpeningTeamActivityCard.Text(relation, "relation",
-                        LegacyOpeningTeamActivityCard.RelationName((int)model.GetRelation(member.Id, first)));
+                {
+                    int state = (int)model.GetRelation(member.Id, first);
+                    relation.Find("relationBg").GetComponent<Image>().color = LegacyOpeningTeamRelationsView.RelationColor(state);
+                    LegacyOpeningTeamActivityCard.Text(relation, "relation", LegacyOpeningTeamActivityCard.RelationName(state));
+                }
                 LegacyOpeningTeamActivityCard.Text(card, "head/nickname", Name(member));
                 ShowPortrait(card, member);
             }

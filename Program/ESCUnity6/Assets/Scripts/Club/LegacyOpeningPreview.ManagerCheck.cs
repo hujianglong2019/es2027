@@ -1852,11 +1852,9 @@ namespace ESportsClub.Club
                         int count = history.content.Cast<Transform>().Count(t => t.gameObject.activeSelf);
                         if (!sawMeeting || count > 2)
                             foreach (var step in Capture(count > 2 ? "Meetings" : "Meeting")) yield return step;
-                        var calendarRoot = detail.GetComponentInParent<LegacyOpeningModalBackdrop>().transform;
-                        int layer = calendarRoot.GetSiblingIndex();
-                        require(layer > 0 && calendarRoot.parent.GetChild(layer - 1).TryGetComponent(out RawImage sheet) &&
-                            sheet.name == "Modal Background" && sheet.texture is RenderTexture blur && blur.IsCreated(),
-                            "Blur the office directly behind the calendar while keeping the calendar sharp.");
+                        require(home.BlurFacility && backdrop != null && backdrop.isActiveAndEnabled &&
+                            backdrop.BlurBackground && detail.GetComponentInParent<LegacyOpeningModalBackdrop>() == null,
+                            "Blur only the office camera behind the calendar, leaving the main controls usable.");
                         sawMeeting = true;
                         if (count > 2)
                         {

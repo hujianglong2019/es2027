@@ -21,6 +21,14 @@ namespace ESportsClub.Club
             return panel;
         }
 
+        // The original calendar and planner sit left of center to allow for the side panel.
+        internal static void PlacePanel(RectTransform panel, Vector2 position, Vector2 bounds, float scale)
+        {
+            panel.localScale = new Vector3(scale, scale, 1);
+            var limit = Vector2.Max(Vector2.zero, (bounds - panel.rect.size * scale) * .5f);
+            panel.anchoredPosition = Vector2.Min(limit, Vector2.Max(-limit, position * scale));
+        }
+
         internal static Transform Shell(RectTransform panel, Font font, string title, string titleName,
             string closeName, Action close)
         {

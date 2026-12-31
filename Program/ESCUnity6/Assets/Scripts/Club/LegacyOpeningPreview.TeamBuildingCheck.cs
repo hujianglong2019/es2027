@@ -95,6 +95,23 @@ namespace ESportsClub.Club
             ClickStandalone(home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n =>
                 n.name == "teamrelationmanager").GetComponentInChildren<Button>());
             foreach (var step in Capture("Relations")) yield return step;
+            require(home.BlurFacility && backdrop != null && backdrop.isActiveAndEnabled && backdrop.BlurBackground,
+                "Blur the office camera, not the manager controls.");
+            ClickStandalone(home.transform.Find("Btn_UILast").GetComponent<Button>());
+            yield return null;
+            require(home.CheckCurrentPage == "Home" && !home.BlurFacility, "Back must leave the graph and restore the office.");
+            ClickStandalone(home.transform.Find("Btn_UINext").GetComponent<Button>());
+            yield return null;
+            require(home.CheckCurrentPage == "Relations", "Forward must reopen the graph.");
+            ClickStandalone(home.transform.Find("Btn_Date/bg").GetComponent<Button>());
+            foreach (var step in Capture("PartyCalendar")) yield return step;
+            require(home.CheckCurrentPage == "Calendar" && home.BlurFacility && backdrop.BlurBackground,
+                "The date must still open the calendar above a blurred office.");
+            ClickStandalone(home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n =>
+                n.name == "teamrelationmanager").GetComponentInChildren<Button>());
+            yield return null;
+            require(home.CheckCurrentPage == "Relations" && home.CurrentDate == day && league.Balance == balance,
+                "Return from the calendar via the lower bar without changing the day or finances.");
             var mood = button("Toggle Player Salary Emotion");
             require(mood != null && mood.transform.Find("Title/Image").GetComponent<Image>().sprite != null,
                 "Display the emotion strip even before a salary or lineup dispute.");
@@ -194,8 +211,15 @@ namespace ESportsClub.Club
             }
             Debug.Log($"Standalone team salary persisted: {phase} {salary} to {league.SalaryOn(player, day)}.");
             press("Add Team Activity 0");
+            yield return new WaitForSecondsRealtime(button("Start Team Activity").colors.fadeDuration);
             foreach (var step in Capture("Plan")) yield return step;
-            require(!button("Start Team Activity").IsInteractable(), "No empty activities.");
+            var start = button("Start Team Activity");
+            var title = start.transform.parent.parent.Find("UICenter/Title/Text").GetComponent<Text>();
+            require(!start.IsInteractable() && start.GetComponentInChildren<Text>().text ==
+                LegacyTitleGameSettings.Localize("确定", "Confirm"), "No empty activities. Check the localized action.");
+            require(title.preferredWidth + 65 <= ((RectTransform)title.transform.parent).rect.width &&
+                title.cachedTextGenerator.characterCountVisible >= title.text.Length,
+                "Keep the full activity title on the dark portion of its tab.");
             var plan = (activity: -1, organizer: -1, guests: Array.Empty<int>());
             for (int i = 0; i < model.Activities.Count && plan.activity < 0; i++)
             {
@@ -234,14 +258,60 @@ namespace ESportsClub.Club
                 require(!string.IsNullOrWhiteSpace(name.text) &&
                     name.cachedTextGenerator.characterCountVisible >= name.text.Length, "The organizer's name must fit the card.");
             }
-            Pick("Team Activity Organizer " + plan.organizer);
-            yield return null;
-            foreach (int index in plan.guests)
+            var planner = button("Team Activity Organizer 0").GetComponentInParent<ScrollRect>();
+            var summary = planner.content.Find("Summary/Content").GetComponent<Text>();
+            bool CanStart() => button("Start Team Activity").IsInteractable();
+            void VerifyGuests(int organizer)
             {
-                Pick("Team Activity Member " + index);
-                yield return null;
+                for (int i = 0; i < players.Length; i++)
+                {
+                    var guest = button("Team Activity Member " + i);
+                    var relation = guest.transform.Find("other");
+                    bool show = organizer >= 0 && organizer != i;
+                    require(relation.gameObject.activeInHierarchy == show, "Only other players display a relationship.");
+                    if (!show)
+                    {
+                        require(!guest.IsInteractable(), "Block self-selection and guests without an organizer.");
+                        continue;
+                    }
+                    int level = (int)model.GetRelation(players[i].Id, players[organizer].Id);
+                    var label = relation.Find("relation").GetComponent<Text>();
+                    require(label.text == LegacyOpeningTeamActivityCard.RelationName(level) &&
+                        label.cachedTextGenerator.characterCountVisible >= label.text.Length &&
+                        relation.Find("relationBg").GetComponent<Image>().color == LegacyOpeningTeamRelationsView.RelationColor(level),
+                        "Each visible relationship must fit and match the graph color for the selected organizer.");
+                }
             }
+            void SelectGroup()
+            {
+                Pick("Team Activity Organizer " + plan.organizer);
+                foreach (int index in plan.guests) Pick("Team Activity Member " + index);
+                planner.StopMovement();
+                planner.verticalNormalizedPosition = 0;
+            }
+            SelectGroup();
+            yield return new WaitForSecondsRealtime(button("Start Team Activity").colors.fadeDuration);
             foreach (var step in Capture("Participants")) yield return step;
+            require(CanStart() && summary.text.Length > 0, "A complete selection must be ready to confirm.");
+            VerifyGuests(plan.organizer);
+            string ready = summary.text;
+            int replacement = plan.guests[0];
+            Pick("Team Activity Organizer " + replacement);
+            foreach (var step in Capture("PartyChanged")) yield return step;
+            VerifyGuests(replacement);
+            require(!CanStart() && summary.text.Length == 0 && !button("Team Activity Member " + replacement)
+                .transform.Find("select").gameObject.activeSelf, "Changing the organizer must clear the invitation.");
+            Pick("Team Activity Organizer " + replacement);
+            foreach (var step in Capture("PartyCleared")) yield return step;
+            VerifyGuests(-1);
+            require(!CanStart() && summary.text.Length == 0 && planner.content.Find("Player2/Locked").gameObject.activeInHierarchy,
+                "Deselecting the organizer must restore the participant lock.");
+            SelectGroup();
+            yield return null;
+            foreach (var step in InspectPlannerSections(planner, Pick, button, Capture, require)) yield return step;
+            require(ready == summary.text && CanStart() && league.Balance == balance && model.ActivePlans.Count == 0,
+                "Changing the presentation must preserve the selection and never book an activity.");
+            VerifyGuests(plan.organizer);
             press("Start Team Activity");
             foreach (var step in Capture("Started")) yield return step;
             var loaded = recoverySave.Load().Restore().League;
@@ -281,7 +351,7 @@ namespace ESportsClub.Club
                 "Settle every pair once, without charging for a second visit to the completion day.");
             Debug.Log($"Standalone team plan persisted: {phase} activity {running.Activity.Id}, members {running.MemberIds.Count}.");
 
-            foreach (var step in InspectFullRelations(identity, game, press, button, Capture, require))
+            foreach (var step in InspectFullRelations(identity, game, press, button, Pick, Capture, require))
                 yield return step;
             foreach (var step in InspectTwoTeamConcerns(identity, game, press, button, Pick, Capture, require))
                 yield return step;
@@ -427,8 +497,46 @@ namespace ESportsClub.Club
         private static LegacyOpeningLeague ReloadTeam(LegacyOpeningLeague source, DateTime date) =>
             JsonUtility.FromJson<LegacyOpeningSave.Checkpoint>(JsonUtility.ToJson(source.CaptureCheckpoint(date))).Restore().League;
 
+        private static IEnumerable InspectPlannerSections(ScrollRect scroll, Action<string> pick,
+            Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            foreach (var (section, height) in new[] { ("Activities", 540), ("Player1", 214), ("Player2", 230), ("Summary", 163) })
+            {
+                string id = "Toggle Team Building " + section;
+                var bounds = (RectTransform)scroll.content.Find(section);
+                var arrow = button(id).transform.Find("Image (1)");
+                var group = bounds.GetChild(2).GetComponent<CanvasGroup>();
+                void Check(bool open)
+                {
+                    require(Mathf.Approximately(bounds.sizeDelta.y, open ? height : 36) &&
+                        Mathf.Approximately(scroll.content.sizeDelta.y, open ? 1147 : 1147 - height + 36) &&
+                        Mathf.Abs(Mathf.DeltaAngle(arrow.localEulerAngles.z, open ? 270 : 0)) < 1 &&
+                        group.blocksRaycasts == open && group.interactable == open && group.alpha == (open ? 1 : 0),
+                        "Incorrect planner height, arrow or input state for " + section + " open=" + open);
+                }
+                Check(true);
+                pick(id);
+                require(!group.blocksRaycasts && bounds.sizeDelta.y > 36, "Disable input during animated folding.");
+                for (int frame = 0; frame < 14; frame++) yield return null;
+                Check(false);
+                if (section == "Activities")
+                    foreach (var step in capture("PartyFold")) yield return step;
+                pick(id);
+                for (int frame = 0; frame < 14; frame++) yield return null;
+                Check(true);
+            }
+            pick("Toggle Team Building Activities");
+            yield return null;
+            pick("Toggle Team Building Activities");
+            for (int frame = 0; frame < 14; frame++) yield return null;
+            require(Mathf.Approximately(scroll.content.sizeDelta.y, 1147), "Rapidly reversing a fold must restore the catalog.");
+            scroll.StopMovement();
+            scroll.verticalNormalizedPosition = 0;
+            foreach (var step in capture("PartyUnfold")) yield return step;
+        }
+
         private IEnumerable InspectFullRelations(LegacyOpeningLeague.ClubIdentity identity, LegacyOpeningConfig.Game game,
-            Action<string> press, Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+            Action<string> press, Func<string, Button> button, Action<string> pick, Func<string, IEnumerable> capture, Action<bool, string> require)
         {
             var config = LegacyOpeningConfig.Load("CHN", game, 2, LegacyOpeningConfig.Finance.Rich);
             var state = new LegacyOpeningLeague(config, identity, 17729, 1729);
@@ -443,8 +551,10 @@ namespace ESportsClub.Club
                     "Fill the team from the free market.");
             state = ReloadTeam(state, day);
             int last = LegacyOpeningRecruitment.RosterLimit - 1;
-            home.gameObject.SetActive(false);
-            var fixture = Instantiate(homePrefab, transform, false);
+            var primary = home;
+            primary.gameObject.SetActive(false);
+            // LateUpdate binds the office camera to the active manager home.
+            var fixture = home = Instantiate(homePrefab, transform, false);
             fixture.Show(state, day);
             yield return null;
             if (button("Close Mailbox") != null) press("Close Mailbox");
@@ -471,8 +581,9 @@ namespace ESportsClub.Club
                 label.GetWorldCorners(corners);
                 return corners.All(corner => graph.viewport.rect.Contains(graph.viewport.InverseTransformPoint(corner)));
             }), "All nine relation labels must fit the initial view of a full roster.");
-            require(fixture.GetComponentsInChildren<RawImage>().Any(i => i.name == "Modal Background" &&
-                i.texture is RenderTexture texture && texture.IsCreated()), "Blur the office behind the team graph.");
+            require(fixture.BlurFacility && backdrop.isActiveAndEnabled && backdrop.BlurBackground &&
+                !fixture.GetComponentsInChildren<RawImage>().Any(i => i.name == "Modal Background"),
+                "The full roster must leave both manager navigation bars clear.");
             var focus = button("Team Graph Member " + last);
             var camera = graph.GetComponentInParent<Canvas>().worldCamera;
             Vector2 Center() => RectTransformUtility.WorldToScreenPoint(camera,
@@ -509,10 +620,37 @@ namespace ESportsClub.Club
             require(graph.content.localScale.x == 1 && list.horizontalNormalizedPosition < .02f &&
                 first.transform.Find("Relation Portrait/select").gameObject.activeInHierarchy,
                 "A roster selection restores the normal zoom and brings the correct roster row back into view.");
+            press("Add Team Activity 0");
+            yield return null;
+            pick("Team Activity 0");
+            yield return null;
+            pick("Team Activity Organizer " + last);
+            yield return null;
+            pick("Team Activity Member 0");
+            var planner = button("Team Activity Member 0").GetComponentInParent<ScrollRect>();
+            planner.verticalNormalizedPosition = 0;
+            yield return new WaitForSecondsRealtime(button("Start Team Activity").colors.fadeDuration);
+            foreach (var step in capture("FullParty")) yield return step;
+            require(button("Team Activity Organizer " + last).transform.Find("select").gameObject.activeInHierarchy &&
+                !button("Team Activity Member " + last).IsInteractable() &&
+                button("Team Activity Member 0").transform.Find("select").gameObject.activeInHierarchy,
+                "An organizer in the tenth slot must be able to invite the first player.");
+            pick("Toggle Team Building Activities");
+            yield return null;
+            press("Cancel Team Building");
+            yield return null;
+            press("Add Team Activity 0");
+            yield return null;
+            require(Mathf.Approximately(planner.content.sizeDelta.y, 1147) && planner.verticalNormalizedPosition > .99f &&
+                !button("Start Team Activity").IsInteractable() && state.TeamRelations.ActivePlans.Count == 0,
+                "Reopening mid-animation must restore the catalog and discard the unconfirmed plan.");
+            press("Cancel Team Building");
+            yield return null;
             press("Close Team Relations");
             yield return null;
             fixture.gameObject.SetActive(false);
             Destroy(fixture.gameObject);
+            home = primary;
             home.gameObject.SetActive(true);
             yield return null;
         }
@@ -567,8 +705,10 @@ namespace ESportsClub.Club
                 "Both independently triggered requests must survive a reload.");
             long cash = state.Balance;
             long wage = state.SalaryOn(prospect, day);
-            home.gameObject.SetActive(false);
-            var fixture = Instantiate(homePrefab, transform, false);
+            var primary = home;
+            primary.gameObject.SetActive(false);
+            // LateUpdate binds the office camera to the active manager home.
+            var fixture = home = Instantiate(homePrefab, transform, false);
             fixture.Show(state, day);
             yield return null;
             if (button("Close Mailbox") != null) press("Close Mailbox");
@@ -689,6 +829,7 @@ namespace ESportsClub.Club
                 "Apply one 12-day extension to the older event only, without changing payroll, cash or pair distance.");
             fixture.gameObject.SetActive(false);
             Destroy(fixture.gameObject);
+            home = primary;
             home.gameObject.SetActive(true);
             Debug.Log("Standalone natural dual concerns passed: separate replies, return, mediation and reload.");
         }
