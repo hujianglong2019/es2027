@@ -392,8 +392,14 @@ namespace ESportsClub.Club
             appearanceHint.enabled = true;
         }
 
-        internal void SetPlayerClub(LegacyOpeningLeague.LeagueTeam club, Color[] badgePalette) =>
-            badge.ShowNamedBadge(club.Name, club.BadgeFigure, badgePalette);
+        internal void SetPlayerClub(LegacyOpeningLeague.LeagueTeam club, Color[] badgePalette)
+        {
+            badge.gameObject.SetActive(club != null);
+            if (club != null)
+                badge.ShowNamedBadge(club.Name, club.BadgeFigure, badgePalette);
+            else
+                leagueName.text = Localize("自由选手", "Free agent");
+        }
 
         internal void SetMatchTeam(LegacyOpeningLeague.LeagueTeam team, Color[] palette, string competition, bool starter)
         {
@@ -407,6 +413,7 @@ namespace ESportsClub.Club
 
         internal void SetClubAndLeague(LegacyOpeningLeague.ClubIdentity club, string competition, Color[] badgePalette)
         {
+            badge.gameObject.SetActive(true);
             badge.ShowNamedBadge(club.Name, club.BadgeFigure, badgePalette);
             leagueName.text = competition;
             scroll.StopMovement();

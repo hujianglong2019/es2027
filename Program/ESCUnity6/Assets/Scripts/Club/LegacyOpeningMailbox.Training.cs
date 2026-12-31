@@ -291,10 +291,7 @@ namespace ESportsClub.Club
             button.image.color = selected ? new Color32(54, 104, 146, 170) :
                 row.parent.Find("item").GetComponent<Image>().color;
             var head = row.Find("Head");
-            var member = league.AllPlayerMembers.FirstOrDefault(player => player.Id == record.id);
-            var retired = member == null ? league.RetiredPlayers.FirstOrDefault(item =>
-                item.Member.Id == record.id && item.Day <= currentDate) : null;
-            var face = member ?? retired?.Member;
+            var (face, open, _) = LetterPlayer(record.id);
             if (face != null)
                 LegacyOpeningTeamBuildingView.ShowPortrait(head, face);
             else
@@ -303,9 +300,7 @@ namespace ESportsClub.Club
             var portrait = LegacyOpeningSocialPanel.Wire(head, "Head", () =>
             {
                 if (showingTraining != report || !row.gameObject.activeInHierarchy) return;
-                var current = league.AllPlayerMembers.FirstOrDefault(player => player.Id == record.id);
-                if (current != null) ShowLetterMember(current);
-                else if (retired != null) RetiredProfileRequested?.Invoke(retired);
+                open?.Invoke();
             });
             portrait.interactable = face != null;
             var nickname = head.GetComponentsInChildren<Text>(true).First(label => label.gameObject.activeSelf);

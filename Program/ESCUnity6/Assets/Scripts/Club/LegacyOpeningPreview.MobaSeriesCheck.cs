@@ -146,6 +146,8 @@ namespace ESportsClub.Club
                 restored.GetMobaGames(restored.MatchMail.FindFixture(saved)).SelectMany(g => g.Development)
                     .Sum(d => d.HeroGain + d.RoleGain) == games.SelectMany(g => g.Development).Sum(d => d.HeroGain + d.RoleGain),
                 "The five-game receipt, growth and amount persist once.");
+            foreach (var step in InspectFormerParticipants(restored, saved, press, button, capture, require))
+                yield return step;
             Debug.Log($"MOBA result mail settled once: 5 games, {rewards.Length} knowledge rewards, net {mail.finance.Net}.");
         }
 

@@ -55,22 +55,18 @@ namespace ESportsClub.Club
                 var head = person.Find("Head");
                 foreach (string slot in new[] { "Style", "potential", "value", "Head/id" })
                     person.Find(slot).gameObject.SetActive(false);
-                var member = league.AllPlayerMembers.FirstOrDefault(item => item.Id == player.id);
-                var retired = member == null ? league.RetiredPlayers.FirstOrDefault(r =>
-                    r.Member.Id == player.id && r.Day <= currentDate.Date) : null;
-                if (member != null || retired != null)
-                    LegacyOpeningTeamBuildingView.ShowPortrait(head, member ?? retired.Member);
+                var (member, open, owned) = LetterPlayer(player.id);
+                if (member != null)
+                    LegacyOpeningTeamBuildingView.ShowPortrait(head, member);
                 else
                     foreach (string layer in new[] { "head", "hair", "glass", "bread" })
                         head.Find(layer).gameObject.SetActive(false);
                 var profile = LegacyOpeningSocialPanel.Wire(head, "Champion Portrait " + i, () =>
                 {
                     if (paper != championPaper || showingSocial?.Champion != letter) return;
-                    var current = league.AllPlayerMembers.FirstOrDefault(item => item.Id == player.id);
-                    if (current != null) ShowLetterMember(current);
-                    else if (retired != null) RetiredProfileRequested?.Invoke(retired);
+                    open?.Invoke();
                 });
-                profile.interactable = member != null || retired != null;
+                profile.interactable = open != null;
                 var name = ClubLetterText(person, "Name", player.name, 11);
                 name.alignment = TextAnchor.MiddleLeft;
                 var position = person.Find("Position/Position");
@@ -92,7 +88,7 @@ namespace ESportsClub.Club
                     ? Localize($"潜力上限 +{starGain:0.###} 星", $"Potential limit\n+{starGain:0.###} stars")
                     : Localize($"基础士气 +{letter.Morale:0.##}", $"Base morale +{letter.Morale:0.##}");
                 var value = ClubLetterText(row, "TextMeshPro Text",
-                    member == null && letter.Pending ? Localize("已离队", "Left the club") : gain);
+                    !owned && letter.Pending ? Localize("已离队", "Left the club") : gain);
                 value.fontSize = value.resizeTextMaxSize = 19;
                 value.alignment = TextAnchor.MiddleLeft;
                 value.horizontalOverflow = HorizontalWrapMode.Wrap;
@@ -103,11 +99,11 @@ namespace ESportsClub.Club
                     layer.raycastTarget = false;
                 var select = choices[i] = LegacyOpeningSocialPanel.Wire(row, "Champion Choice " + i, () =>
                 {
-                    if (paper != championPaper || !letter.Pending || member == null) return;
+                    if (paper != championPaper || !letter.Pending || !owned) return;
                     selected = index + 1;
                     Refresh();
                 });
-                select.interactable = letter.Pending && member != null;
+                select.interactable = letter.Pending && owned;
                 if (select.interactable && (selected == 0 || selected > i + 1)) selected = i + 1;
             }
             give = CreateFinanceMailConfirmation(paper, "Give Champion Award", () => Decide(selected));

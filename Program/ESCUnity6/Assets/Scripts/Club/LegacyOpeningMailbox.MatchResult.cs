@@ -49,19 +49,9 @@ namespace ESportsClub.Club
         internal event Action<LegacyOpeningLeague.LeagueMember> MatchParticipantRequested;
         private readonly Dictionary<int, Action> receiptLinks = new();
 
-        private Action MatchParticipantLink(int id)
-        {
-            // A substitute may have played only one map. Resolve the recorded ID, never a lineup slot or nickname.
-            var (club, member) = league.CurrentMatchParticipant(league.MatchMail.FindFixture(shownMatchMail), id, currentDate);
-            if (member == null)
-            {
-                var retired = league.RetiredPlayers.FirstOrDefault(item => item.Member.Id == id && item.Day <= currentDate.Date);
-                return retired == null ? null : () => RetiredProfileRequested?.Invoke(retired);
-            }
-            if (club != league.PlayerTeam)
-                return () => MatchParticipantRequested?.Invoke(member);
-            return () => ShowLetterMember(member);
-        }
+        // Use the historical id, including substitutes who only appeared on one map.
+        private Action MatchParticipantLink(int id) =>
+            LetterPlayer(id, league.MatchMail.FindFixture(shownMatchMail)).Open;
 
         private void BindReceiptPlayer(Text label, int id)
         {

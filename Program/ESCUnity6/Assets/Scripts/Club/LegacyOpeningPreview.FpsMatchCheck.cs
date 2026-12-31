@@ -433,6 +433,8 @@ namespace ESportsClub.Club
                 saved.SeriesMorale == result.SeriesMorale && saved.MatchMorale.Length == result.MatchMorale.Length &&
                 result.MatchMorale.All(row => Mathf.Approximately(restored.TeamRelations.GetBaseMorale(row.memberId),
                     league.TeamRelations.GetBaseMorale(row.memberId))), "Reopen the receipt without any second payment.");
+            foreach (var step in InspectFormerParticipants(restored, letter, press, button, capture, require))
+                yield return step;
             Debug.Log($"FPS decider settled once: {result.PlayerRounds}-{result.OpponentRounds}, " +
                 $"won {won}, bonus {bill.bonus}, net {bill.Net}, credit +3, uses {uses}->{remaining}, " +
                 $"series morale {result.SeriesMorale} for {result.MatchMorale.Length} players.");

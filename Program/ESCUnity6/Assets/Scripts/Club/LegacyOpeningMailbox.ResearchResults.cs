@@ -65,7 +65,7 @@ namespace ESportsClub.Club
 
         private void ResearchPlayer(Transform head, int id, string name)
         {
-            var player = league.AllPlayerMembers.FirstOrDefault(member => member.Id == id);
+            var (player, open, _) = LetterPlayer(id);
             head.gameObject.SetActive(player != null);
             if (player == null)
                 return;
@@ -76,8 +76,7 @@ namespace ESportsClub.Club
             LegacyOpeningSocialPanel.Wire(head, head.name, () =>
             {
                 if (showingSocial != letter || !head.gameObject.activeInHierarchy) return;
-                var owner = league.AllPlayerMembers.FirstOrDefault(member => member.Id == id);
-                if (owner != null) ShowLetterMember(owner);
+                open?.Invoke();
             });
         }
 

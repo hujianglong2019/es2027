@@ -328,7 +328,7 @@ namespace ESportsClub.Club
             selectedDetail = Detail.Player;
             staffDetail.gameObject.SetActive(false);
             playerDetail.SetVisible(true);
-            var club = member.TeamId == 0 ? league.PlayerTeam : league.GetMatchTeam(member.TeamId);
+            var club = member.TeamId == 0 ? null : league.GetMatchTeam(member.TeamId);
             playerDetail.SetPlayerClub(club, league.IdentityEditConfig.Colors);
             playerDetail.Show(member, league, PositionLabel, viewDate);
             BindMemberHeroes(member);

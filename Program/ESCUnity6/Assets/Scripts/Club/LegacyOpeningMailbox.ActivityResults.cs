@@ -215,7 +215,7 @@ namespace ESportsClub.Club
                 item.gameObject.SetActive(true);
                 int id = result.MemberIds[index];
                 var card = morale ? item.Find("member") : item;
-                var member = league.AllPlayerMembers.FirstOrDefault(m => m.Id == id);
+                var (member, open, _) = LetterPlayer(id);
                 if (member != null)
                     LegacyOpeningTeamBuildingView.ShowPortrait(card, member);
                 else
@@ -223,15 +223,11 @@ namespace ESportsClub.Club
                         card.Find(layer).gameObject.SetActive(false);
 
                 // The morale item wraps the original head. The other two mail types put the button on the item.
-                var retired = member == null ? league.RetiredPlayers.FirstOrDefault(r =>
-                    r.Member.Id == id && r.Day <= currentDate.Date) : null;
                 var inspect = LegacyOpeningSocialPanel.Wire(card, card.name, () =>
                 {
-                    if (showingSocial?.Activity != result) return;
-                    if (member != null) ShowLetterMember(member);
-                    else if (retired != null) RetiredProfileRequested?.Invoke(retired);
+                    if (showingSocial?.Activity == result) open?.Invoke();
                 });
-                inspect.interactable = member != null || retired != null;
+                inspect.interactable = open != null;
                 inspect.targetGraphic.raycastTarget = inspect.interactable;
 
                 var names = card.GetComponentsInChildren<Text>(true).Where(label => label.name == "name").ToArray();

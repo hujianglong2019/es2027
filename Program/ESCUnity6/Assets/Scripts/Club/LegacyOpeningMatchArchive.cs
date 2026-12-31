@@ -20,8 +20,9 @@ namespace ESportsClub.Club
 
             // Transfers to a third club are recorded in its roster timeline. Do not generate
             // extra leagues or substitute today's occupant of the recorded starting slot.
-            var opponent = GetMatchTeam(fixture.Team2Id);
-            foreach (var club in aiRosterTimelines.Values.Select(history => history.Initial).Prepend(opponent))
+            var clubs = aiRosterTimelines.Values.Select(history => history.Initial);
+            if (fixture != null) clubs = clubs.Prepend(GetMatchTeam(fixture.Team2Id));
+            foreach (var club in clubs)
             {
                 var roster = GetAiRosterOn(club, day);
                 var player = roster.Members.FirstOrDefault(member => member.Id == id);
