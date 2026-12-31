@@ -2478,3 +2478,9 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 - 旧版介绍中负场分值与 EMSeason.RankData.points 矛盾，保留胜 3 分、平 1 分、负 0 分，英文同步为 Win 3 pts、Draw 1 pt、Loss 0 pts。
 - 升降级按所在联赛拆开。低级只写晋级，顶级只写保级，中级并列。直升、直降和附加赛分别写出名次、对阵和比赛日期。两期转会窗口写出起止日，日期和奖金跟随本地设置。
 - [原版及两项目实屏](unity6-league-competition.md)覆盖简英、720p 和 1080p。概览改用联赛缩写，赛季标题移回左栏，不占用页签区域。
+
+## L158　研发成果与容量不足（12 月 31 日）
+
+原版隔离实屏发现两处风险。FPS 英文地图和技巧容量不足时，弹窗正文为空，只见 Cancel 和 Confirm。中文把取消与放弃成果绑定，玩家可能误丢研发结果。可查[原版图索引](unity6-research-overflow-original.sha256)中 EnglishFpsLabOverflow31 与 ChineseFpsLabOverflow31 的 Overflow0、Overflow1 及 1080p 对应图。
+
+两个项目都把“取消”保留为安全返回，另设放弃确认。简中与英文分别说明所缺地图或技巧容量、下一步的遗忘选择、放弃的对象与实际损失。MOBA 的英雄理解消耗与规则取值一致。两种语言在 720p 和 1080p 检查了取消、替换、放弃和重新读信。[复核结果与范围](unity6-research-mail.md)

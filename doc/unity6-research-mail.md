@@ -17,3 +17,18 @@
 Win64 测试与 MobaResearch、PlayerTraining 使用同一输入 `b5545b16b78c18f2`。独立的 MailboxTimeline 使用 `9e436bdb8c04fe04`，验证周日、下周一及跨月历史记录。摘要见 [SHA-256](unity6-research-mail.sha256)，相对路径从 Program/ESCUnity6/Builds/Session-20261226 起算，原图、日志与测试档留在本机。复建时在隔离检验版执行 MobaResult 与 FpsResult，检查每个项目的 Letter、Progress、Materials、Pending、Collected、Overview 与 Home 节点。
 
 原版申请页另见 [MOBA](unity6-moba-research-native.md) 和 [FPS](unity6-fps-research-native.md)。额外的研发对比、放弃确认仍使用适配布局。本次没有覆盖 MOBA 当局装备、选手转会后所有历史邮件、常规包的完整鼠标操作及全部旧档来源。UI11、UI12 保持局部通过。
+
+## 12 月 31 日复核 · 满容量、放弃和装备
+
+源码 `bdce41f7`。两个项目都沿用原研发总览、完成信和遗忘窗口。点待领取的卡片可对比，MOBA 展示基础效果，FPS 可以前后查看同一选手的历史卡。查看记录不会再次结算。对比与放弃说明沿用原卡片、标题、模糊底和确认框，是为区分后果增加的适配内容。
+
+- 直接从完成信领取或进入对比页。容量不足时先按地图、FPS 技巧、MOBA 技巧各自的单位说明缺口，确认后选择遗忘项。取消仍可从原信领取。
+- 放弃单独确认，标明选手、项目及损失，涉及英雄理解时列出实际消耗。取消不会丢成果。确认后不能重复领取。原版对话框的文字与分支差异见 [L158](unity6-localization-review.md)。
+- 旧 `Train/UITraining.prefab` 的研发入口绑定 SkillAdd 和 OpenResearch。`UITeamTacticsDevelopResearch.Show` 读取 researchesNew，ResearchNew.IsSkillResearch 为真，旧理解研发发信路径也已停用。核对原版 ResearchBase 实屏后，训练页保留技巧申请、英雄理解数值和实际消耗，未把旧理解研发脚本当成单独的可用按钮。
+
+证据位于 `Program/ESCUnity6/Builds/Session-20261226`，下列各流程均含简中、英文的 1280×720 和 1920×1080。
+
+- [原版](unity6-research-overflow-original.sha256)在 NativeUI/Test 下以 Chinese 或 English 开头，目录为 Overflow31 或 FpsLabOverflow31，高清目录另加 1080。隔离副本构造满容量，八组 72 图，检查 Result、Overflow、Cancelled 和 Forget。代表界面分支，不计自然养成。
+- [Win64 完成信](unity6-research-confirm.sha256)来自 Review-31-1254/Standalone，指纹 `2f64bec8900a4332`。MobaResult、FpsResult、MobaDiscard、FpsDiscard 共 16 段 440 次指针操作、316 图，含 Compare、Capacity、Choose、Confirm、Collected、Warning、History 等状态。同源 MobaResearch、PlayerTraining 编辑器专项通过。
+- [本局装备](unity6-research-equipped.sha256)同一隔离包 MobaSkills 四段 216 次指针操作、116 图，复核选手学习、满容量替换、装备带入、录像和下一局。
+- 申请入口另见 [FPS 原版对照](unity6-fps-research-native.md)、[MOBA 原版对照](unity6-moba-research-native.md)，技巧装备见[操作记录](unity6-equipped-skills.md)。
