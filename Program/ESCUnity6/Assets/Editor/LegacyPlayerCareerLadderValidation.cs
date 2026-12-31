@@ -571,9 +571,14 @@ namespace ESportsClub.Editor
                     (bool)ReadRegionalCup(ReadRegionalCup(candidate, "input"), "RoleAttributes");
                 bool WithFinishing(LegacyCareerChessBoard candidate) =>
                     (bool)ReadRegionalCup(ReadRegionalCup(candidate, "input"), "PredictShields");
-                Require((int)ReadRegionalCup(oldAttempt, "relationRules") == 9 && (bool)ReadRegionalCup(resumed, "originalDuties") &&
-                    WithTalentTechniques(resumed) && WithRoleAttributes(resumed) && WithFinishing(resumed),
-                    "Resume the new attribute and talent rules after a manual move.");
+                bool WithGuardPriorities(LegacyCareerChessBoard candidate) =>
+                    (bool)ReadRegionalCup(ReadRegionalCup(candidate, "input"), "GuardPriorities");
+                Require((int)ReadRegionalCup(oldAttempt, "relationRules") == 10 && (bool)ReadRegionalCup(resumed, "originalDuties") &&
+                    WithTalentTechniques(resumed) && WithRoleAttributes(resumed) && WithFinishing(resumed) && WithGuardPriorities(resumed),
+                    "Resume the new guard priorities after a manual move.");
+                var beforeGuards = CheckPreviousBattle(9);
+                Require(WithFinishing(beforeGuards) && !WithGuardPriorities(beforeGuards),
+                    "Version 9 must keep the previous guard targets and its finishing decisions.");
                 var beforeFinishing = CheckPreviousBattle(8);
                 Require(WithRoleAttributes(beforeFinishing) && !WithFinishing(beforeFinishing),
                     "Version 8 must keep role attributes and its previous finishing decisions.");

@@ -134,7 +134,9 @@ namespace ESportsClub.Simulation
             bool backRow = actors.Exists(other => other.IsAlive && other.Side == side && other.Participant.Duty == Duty.Back);
             if (!support && !backRow)
                 return false;
-            var threat = Penetration(actor, _ => true, true);
+            // The original front sorts intruders by distance. Support keeps GetMenace's
+            // home-edge order, intercepting the enemy who has pushed in the farthest.
+            var threat = Penetration(actor, _ => true, nearest: !support || !input.GuardPriorities);
             if (threat != null)
                 return Pursue(actor, threat);
             if (!backRow)
@@ -152,6 +154,10 @@ namespace ESportsClub.Simulation
                     var enemy = Occupant(next + new Vector2Int(direction, 0));
                     if (enemy == null || enemy.Side == side)
                         continue;
+                    // With the guard square already occupied, engage the attacker two tiles
+                    // in front of our backliner instead of switching to a low-health target.
+                    if (input.GuardPriorities && Occupant(next) != null)
+                        return Pursue(actor, enemy);
                 }
                 if (!terrain.CanEnter(next) || Occupant(next) != null)
                     continue;

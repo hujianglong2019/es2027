@@ -55,6 +55,8 @@ namespace ESportsClub.Editor
                 guard.Act();
                 Require(guard.Board.LastAttack?.TargetSlot == 0, "Front must intercept a threat to its backline.");
 
+                CheckGuardPriorities(side);
+
                 var support = new Fixture(side, Duty.Support, Duty.Back, Duty.Strike);
                 support.SetUp(4, 1, 5);
                 support.Act();
@@ -96,6 +98,33 @@ namespace ESportsClub.Editor
             }
             Debug.Log($"Career chess duty decisions passed. Five menu mappings, six mirrored finishing checks and twelve duty situations, " +
                 $"48 replay pairs including {retreats} retreats. Longest {longest} turns.");
+        }
+
+        private static void CheckGuardPriorities(int side)
+        {
+            foreach (bool current in new[] { false, true })
+            {
+                var intruders = new[] { Duty.Strike, Duty.Disturb };
+                var support = new Fixture(side, Duty.Support, Duty.Front, intruders, 0, 0, true, current);
+                support.SetUp(2, 5, 3, 0);
+                support.Act();
+                Require(support.At(0, 2) && support.Board.LastAttack?.TargetSlot == (current ? 1 : 0),
+                    "Support must stop the deepest intruder while old matches keep the nearest one.");
+
+                var front = new Fixture(side, Duty.Front, Duty.Back, intruders, 0, 0, true, current);
+                front.SetUp(4, 0, 3, 2);
+                front.Health(3, 1);
+                front.Act();
+                Require(front.At(0, 4) && front.Board.LastAttack?.TargetSlot == 0,
+                    "Front must still stop the nearest intruder even if the deeper one is weak.");
+
+                var screen = new Fixture(side, Duty.Front, Duty.Back, intruders, 0, 0, true, current);
+                screen.SetUp(2, 1, 3, 4);
+                screen.Health(3, 1);
+                screen.Act();
+                Require(screen.At(0, 2) && screen.Board.LastAttack?.TargetSlot == (current ? 0 : 1),
+                    "Guard an occupied lane before looking for a weaker opponent in current matches.");
+            }
         }
 
         private static void CheckFinishing(int side, float damage)
@@ -228,7 +257,8 @@ namespace ESportsClub.Editor
             internal Fixture(int side, Duty actor, Duty? ally, params Duty[] foes)
                 : this(side, actor, ally, foes, 0, 0, true) { }
 
-            internal Fixture(int side, Duty actor, Duty? ally, Duty[] foes, uint talent, float reserve, bool current)
+            internal Fixture(int side, Duty actor, Duty? ally, Duty[] foes, uint talent, float reserve, bool current,
+                bool guardPriorities = true)
             {
                 this.side = side;
                 var team = ally.HasValue ? new[] { Player(side, 0, actor), Player(side, 1, ally.Value) } :
@@ -237,7 +267,8 @@ namespace ESportsClub.Editor
                 own = team.Length;
                 offset = side == 0 ? 0 : foes.Length;
                 var input = new LegacyCareerChessEventInput(LegacyCareerChessEventKind.Teamfight, 0, 0,
-                    side == 0 ? team : opponents, side == 0 ? opponents : team, predictShields: current);
+                    side == 0 ? team : opponents, side == 0 ? opponents : team, predictShields: current,
+                    guardPriorities: guardPriorities);
                 for (int seed = 0; seed < 32; seed++)
                 {
                     Board = new LegacyCareerChessBoard(new System.Random(17729 + seed), input);

@@ -52,7 +52,8 @@ namespace ESportsClub.Club
                 attacker, gank ? LegacyCareerChessEventInput.RandomDefenderAttitude : 0,
                 teams[0], teams[1], defenderHasTower: gank, talentTechniques: attempt.relationRules >= TalentTechniqueLadderRules,
                 roleAttributes: attempt.relationRules >= RoleAttributeLadderRules,
-                predictShields: attempt.relationRules >= FinishingLadderRules);
+                predictShields: attempt.relationRules >= FinishingLadderRules,
+                guardPriorities: attempt.relationRules >= GuardLadderRules);
 
             void AddParticipant(int side, bool player = false)
             {

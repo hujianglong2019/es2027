@@ -295,6 +295,11 @@ namespace ESportsClub.Club
         internal bool UsesFinishingPrediction => current.practice.simulationSeed == 0 ||
             current.practice.battleRules >= FinishingBattleRules;
 
+        // Keep earlier protection targets for encounters already recorded in a practice match.
+        private const int GuardBattleRules = 6;
+        internal bool UsesGuardPriorities => current.practice.simulationSeed == 0 ||
+            current.practice.battleRules >= GuardBattleRules;
+
         internal int PreparePracticeSimulationSeed()
         {
             if (Node.action != "PracticeChess")
@@ -406,7 +411,7 @@ namespace ESportsClub.Club
             if (state.draftAwaitingConfirmation && (stage != FirstSetupStage || state.setupUnlocked != 0 ||
                 state.draftTurn != LegacyPlayerCareerDraftRules.TurnCount))
                 return false;
-            if (state.battleRules is < 0 or > FinishingBattleRules || state.simulationSeed == 0 && state.battleRules != 0 ||
+            if (state.battleRules is < 0 or > GuardBattleRules || state.simulationSeed == 0 && state.battleRules != 0 ||
                 state.simulationSeed < 0 || stage != ChessStage && state.simulationSeed != 0)
                 return false;
             if (stage == 0)
