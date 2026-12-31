@@ -2508,3 +2508,7 @@ FPS 的“胜场奖金 / Win bonuses”保留各自的合同金额。选替补�
 ## L164　交锋英雄熟练度（12 月 31 日）
 
 交锋头像沿用禁选六档熟练度。英文依次为 Amateur、Pro、Expert Pro、Elite Pro、Master、Legendary，避免同一熟练度在两个页面使用不同称呼。中文沿用原等级名。局内等级另标 Lv.，战果不再用局内等级覆盖熟练度。见[交锋同场对照](unity6-moba-series.md)。
+
+## L165　签约前关系与心情（12 月 31 日）
+
+关系入口按实际了解度注明 50% 门槛。沿用原版 Team Building 和 Relationship Map，中心身份用 Candidate 或 Club player，区分候选人和队员。首轮关系色框内有文本值但画面没字，补回文字区域与字号缩放，检查每个标签能在一行画完。情绪随名单的中心选手切换，只有查阅头像时保留原中心。见[签约前的队内关系预览](unity6-scout-desk.md)。

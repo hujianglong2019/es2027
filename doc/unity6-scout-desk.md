@@ -34,3 +34,13 @@
 - c58be601 为现有退役换人和考察任务增加跨季回归，未修改玩家规则。MOBA 开档购入一名对手替补，控制本队赛季结果，按人员续约流程留住 2017 年 12 月到期的球探。进入 2018 年，23 名 AI 选手提出退役，23 人得到接替，其中 18 人来自境外队伍。
 - 5 月 31 日派球探考察一名次日将退役的 AI 选手，保存、读档后仍占一个名额。6 月 1 日完成退役后立即检查，再读档复查。球探空闲，旧编号无法再派单，接替者不继承考察报告。这名选手与前条转会测试的目标分开取样。
 - 编辑器 LegacyOpeningRegularSeasonValidation.ValidateAiRetirement 通过。[源码清单与日志校验](unity6-scout-retired.sha256)相对 Program/ESCUnity6/Builds/Session-20261226 的 Ledger 目录及其父目录。首次未续约没有可用球探的运行未计入。此项未覆盖 FPS 退役当天的相同组合或玩家界面。
+
+## 12 月 31 日，签约前的队内关系预览
+
+在球探报告、自由市场、挂牌及其他球队球员资料中点“查看关系”。当前能力与潜力了解程度平均达到 50% 就能进。头部名单的第一格是候选人，后接本队首发和替补。点名单切换图中心、右侧资料和情绪，点关系网头像只换资料。名单和关系图分别支持横向滚动和光标处缩放。未完全了解时遮住候选人的潜力。未签约时四项团建都上锁，薪资和出场诉求可收起，不能从预览发起谈判。
+
+- 原版对照为 UITeamMemberInvestigate.ViewRelation、UITeamRelation.Show 和 ResetEmotion、UITeamRelationActivityItem.Show、UITeamRelationPlayer.OnClick。保留独立 Target 槽、选中标记、星级、从 150 度展开的连线、每五点一段、关系文字、情绪条和原资料页。原版关窗时右栏可能停在刚查过的队员，本次关窗回发起预览的球员，保留报价和考察上下文。
+- 隔离原版在简中、英文各 1280×720 和 1920×1080 跑 MOBA 和 FPS。把了解度分别设为 33.5% 和 50%，通过原入口触发名单、图中头像和关闭。NativeUI/Test 下 Chinese 或 English，FPS 追加 FpsLab，接 MarketRelation31，1080p 追加 1080。查看 Locked、Half、Candidate、ClubMember、CandidateAgain、GraphMember、Close。[原版 56 张截图、8 份日志及采集代码校验](unity6-candidate-relation-original.sha256)。
+- 11cbdf2e，输入 0babf9a5111c80bf。Review-31-1553/Standalone/Screens 下 MobaRelationFull、FpsRelationFull、PlayerMarket、FpsMarket、MobaIdentity 和 FpsIdentity。简英双尺寸 24 段，1,640 次指针、952 图。另在相同输入通过编辑器 TransferScreens。满员档签满十人，当天市场耗尽后等次日补货，核对候选人加十名队员、最后一名替补、缩放、返回、资金、杯赛积分及关系数据不变。
+- 858f9b11，输入 6a0594fb340f6fb0。逐图检查发现还漏了原情绪条，补回同一原版控件。外队和自由选手与资料页一致使用平静表情，不按市场编号套本队诉求。本队成员绑定真实情绪，跟随关系图中心。Review-31-1558/Standalone/Screens 同名满员两项目简英双尺寸 8 段，另加英文 720p 自由市场、中文 1080p FPS 市场、英文 1080p MOBA 资料及中文 720p FPS 资料，共 12 段、516 次指针、286 图。复核标题、表情、两次收折和只读限制。
+- [两轮 Win64、编辑器与输入共 1,282 项校验](unity6-candidate-relations.sha256)。两份清单均相对 Program/ESCUnity6/Builds/Session-20261226。早期的空关系标签、空市场及滚轮方向写反的检查均未计入。此次名单未自然触发双诉求，未把主列表及所有跨季的人事路径计为通过。
