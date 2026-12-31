@@ -16,14 +16,12 @@ namespace ESportsClub.Club
         private readonly Dictionary<(Email Type, long Ticks, int Season, int Match), LegacyOpeningMailGroup> matchMailGroups = new();
         private readonly List<Transform> matchMailRecentRows = new();
         private readonly List<Transform> matchMailGameRows = new();
-        private readonly List<Button> fpsBonusRows = new();
-        private RectTransform matchMailPanel, matchMailAnalysis, matchMailResult, matchMailCash, matchMailFans, matchMailMorale;
+        private RectTransform matchMailPanel, matchMailAnalysis, matchMailResult;
         private ScrollRect matchMailScroll;
         private Button matchMailConfirm, matchMailNext;
         private Action enterNextMatch;
         internal Func<Fixture, (string Caption, Action Enter)> NextMatchFromReceipt;
         private Notice shownMatchMail;
-        private bool matchMailResultExpanded;
 
         internal event Action MatchMailChanged;
         internal event Action<LegacyOpeningMobaResult> MatchMailStatisticsRequested, MatchMailReplayRequested;
@@ -133,8 +131,7 @@ namespace ESportsClub.Club
         private void SetMatchMailConfirmState()
         {
             matchMailConfirm.interactable = shownMatchMail.Pending;
-            bool fpsBill = league.GameType == LegacyOpeningConfig.Game.FPS && shownMatchMail.finance != null;
-            matchMailConfirm.GetComponentInChildren<Text>().text = fpsBill
+            matchMailConfirm.GetComponentInChildren<Text>().text = shownMatchMail.finance != null
                 ? (shownMatchMail.Pending ? Localize("确认结算", "Settle") : Localize("已结算", "Settled"))
                 : (shownMatchMail.Pending ? Localize("确定", "OK") : Localize("已确定", "Confirmed"));
             matchMailConfirm.transform.GetChild(1).gameObject.SetActive(shownMatchMail.Pending);
@@ -216,57 +213,23 @@ namespace ESportsClub.Club
         private void ShowMatchMailResult(Fixture fixture)
         {
             var section = matchMailResult.Find("GameResult");
-            MatchMailText(section, "title0/Text", Localize("比赛结果", "Result"));
-            var settlement = shownMatchMail.finance;
-            foreach (var button in fpsBonusRows)
-            {
-                button.onClick.RemoveAllListeners();
-                button.gameObject.SetActive(false);
-            }
-            matchMailCash.gameObject.SetActive(settlement != null);
-            if (settlement != null)
-            {
-                string Money(long amount) => LegacyTitleGameSettings.FormatMoney(amount);
-                var cash = matchMailCash.GetComponent<Text>();
-                string credits = settlement.credit == 1 ? "Credit" : "Credits";
-                cash.text = English
-                    ? $"Revenue {Money(settlement.revenue)}    Win bonus cost {Money(settlement.bonus)}\n" +
-                      $"Net {Money(settlement.Net)}    {credits} +{settlement.credit}"
-                    : $"比赛收入 {Money(settlement.revenue)}    胜场奖金支出 {Money(settlement.bonus)}\n" +
-                      $"净额 {Money(settlement.Net)}    信用币 +{settlement.credit}";
-                if (settlement.mobaBonuses is { Length: > 0 } rows)
-                    cash.text += Localize("\n出场选手 · 胜场奖金", "\nParticipants · Win bonuses") + "\n" +
-                        string.Join("\n", rows.Select(row => $"{row.name}    {Money(-row.amount)}"));
-                if (settlement.fpsBonuses is { Length: > 0 })
-                    cash.text += Localize("\n胜场奖金 · 每人只计一次，点击查看首次出场战报",
-                        "\nOne bonus per player · Select a row to view their first map");
-                cash.supportRichText = false;
-                cash.horizontalOverflow = HorizontalWrapMode.Wrap;
-                float height = Mathf.Max(46, cash.preferredHeight + 4);
-                if (settlement.fpsBonuses is { Length: > 0 } bonuses)
-                    height = ShowFpsBonuses(fixture, bonuses, height);
-                matchMailCash.sizeDelta = new Vector2(0, height);
-            }
-            ShowMatchFollowers();
-            ShowMatchMorale(fixture);
             var body = section.Find("Mask0");
             var items = body.Find("Items");
             var games = league.GetMobaGames(fixture);
             var fpsGames = league.GetFpsGames(fixture);
             int gameCount = fpsGames.Count > 0 ? fpsGames.Count : games.Count;
             EnsureMatchMailRows(matchMailGameRows, items, gameCount);
-            var first = league.GetMatchTeam(fixture.Team1Id);
-            var second = league.GetMatchTeam(fixture.Team2Id);
             for (int index = 0; index < gameCount; index++)
             {
                 var fps = fpsGames.Count > 0 ? fpsGames[index] : null;
                 var game = fps == null ? games[index] : null;
                 var row = matchMailGameRows[index];
                 var score = row.Find("GameObject");
-                MatchMailClub(score.Find("clubicon1"), fps?.Statistics?.FirstTeam.Name ?? fps?.Replay?.FirstTeam.Name ?? first.Name,
-                    fps?.Statistics?.FirstTeam.BadgeFigure ?? fps?.Replay?.FirstTeam.BadgeFigure ?? first.BadgeFigure);
-                MatchMailClub(score.Find("clubicon2"), fps?.Statistics?.SecondTeam.Name ?? fps?.Replay?.SecondTeam.Name ?? second.Name,
-                    fps?.Statistics?.SecondTeam.BadgeFigure ?? fps?.Replay?.SecondTeam.BadgeFigure ?? second.BadgeFigure);
+                var archived = fps == null ? new LegacyOpeningLeague.ArchivedGame(game) : new LegacyOpeningLeague.ArchivedGame(fps);
+                var first = archived.Club(league, 0);
+                var second = archived.Club(league, 1);
+                MatchMailClub(score.Find("clubicon1"), first.name, first.badge);
+                MatchMailClub(score.Find("clubicon2"), second.name, second.badge);
                 MatchMailText(score, "Text", fps != null
                     ? FormattableString.Invariant($"{fps.PlayerRounds} - {fps.OpponentRounds}")
                     : game.WinnerSide == 0 ? "1 - 0" : "0 - 1");
@@ -278,13 +241,13 @@ namespace ESportsClub.Club
                 score.localPosition = new Vector3(!showData && !canReplay ? 150 : 0, 0, 0);
                 var video = row.Find("GameVideo").GetComponent<Button>();
                 video.gameObject.SetActive(canReplay);
-                MatchMailText(video.transform, "Text", Localize("比赛录像", "Game Recording"));
+                ClubLetterText(video.transform, "Text", Localize("比赛录像", "Replay"));
                 video.onClick.RemoveAllListeners();
                 if (fps != null)
                     video.onClick.AddListener(() => MatchMailFpsReplayRequested?.Invoke(fps));
                 else
                     video.onClick.AddListener(() => MatchMailReplayRequested?.Invoke(game));
-                MatchMailText(data.transform, "Text", Localize("比赛数据", "Game Stats"));
+                ClubLetterText(data.transform, "Text", Localize("比赛数据", "Stats"));
                 data.onClick.RemoveAllListeners();
                 if (fps != null)
                     data.onClick.AddListener(() => MatchMailFpsResultRequested?.Invoke(fps));
@@ -292,113 +255,7 @@ namespace ESportsClub.Club
                     data.onClick.AddListener(() => MatchMailStatisticsRequested?.Invoke(game));
             }
 
-            matchMailResultExpanded = true;
-            var toggle = section.Find("title0/Button").GetComponent<Button>();
-            toggle.onClick.RemoveAllListeners();
-            toggle.onClick.AddListener(() =>
-            {
-                matchMailResultExpanded = !matchMailResultExpanded;
-                ResizeMatchMailResult(body, toggle.transform, gameCount);
-            });
-            ResizeMatchMailResult(body, toggle.transform, gameCount);
-        }
-
-        private float ShowFpsBonuses(Fixture fixture, LegacyOpeningMatchMail.PlayerBonus[] bonuses, float top)
-        {
-            var first = league.FpsFirstAppearances(fixture);
-            int index = 0;
-            foreach (var row in bonuses.OrderBy(item => first[item.memberId].GameNumber))
-            {
-                var map = first[row.memberId];
-                if (index == fpsBonusRows.Count)
-                {
-                    var area = LegacyOpeningScheduleView.Rect("FPS Bonus", matchMailCash, Vector2.up, Vector2.one);
-                    area.pivot = new Vector2(.5f, 1);
-                    area.sizeDelta = new Vector2(0, 32);
-                    var image = area.gameObject.AddComponent<Image>();
-                    image.color = new Color32(35, 85, 118, 255);
-                    var control = area.gameObject.AddComponent<Button>();
-                    control.targetGraphic = image;
-                    LegacyOpeningScheduleView.Label("Player", area, sender.font, "", 17,
-                        new Vector2(.02f, 0), new Vector2(.4f, 1), TextAnchor.MiddleLeft);
-                    LegacyOpeningScheduleView.Label("Cost", area, sender.font, "", 17,
-                        new Vector2(.41f, 0), new Vector2(.73f, 1), TextAnchor.MiddleRight);
-                    LegacyOpeningScheduleView.Label("Map", area, sender.font, "", 17,
-                        new Vector2(.74f, 0), new Vector2(.99f, 1));
-                    fpsBonusRows.Add(control);
-                }
-                var button = fpsBonusRows[index++];
-                button.name = $"FPS Bonus {row.memberId}";
-                button.gameObject.SetActive(true);
-                ((RectTransform)button.transform).anchoredPosition = new Vector2(0, -top);
-                MatchMailText(button.transform, "Player", row.name);
-                MatchMailText(button.transform, "Cost", FormatMoney(-row.amount));
-                MatchMailText(button.transform, "Map", Localize($"查看第 {map.GameNumber} 图", $"View map {map.GameNumber}"));
-                button.onClick.AddListener(() => MatchMailFpsResultRequested?.Invoke(map));
-                top += 36;
-            }
-            return top;
-        }
-
-        private void ResizeMatchMailResult(Transform body, Transform arrow, int games)
-        {
-            body.gameObject.SetActive(matchMailResultExpanded);
-            arrow.localEulerAngles = new Vector3(0, 0, matchMailResultExpanded ? 0 : 180);
-            float height = 42 * games + 5 * Math.Max(0, games - 1);
-            ((RectTransform)body).SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
-            float contentHeight = 36 + (matchMailResultExpanded ? height : 0);
-            matchMailCash.anchoredPosition = new Vector2(0, -contentHeight - 8);
-            if (matchMailCash.gameObject.activeSelf)
-                contentHeight += matchMailCash.rect.height + 8;
-            matchMailFans.anchoredPosition = new Vector2(0, -contentHeight - 8);
-            if (matchMailFans.gameObject.activeSelf)
-                contentHeight += matchMailFans.rect.height + 12;
-            matchMailMorale.anchoredPosition = new Vector2(0, -contentHeight - 8);
-            if (matchMailMorale.gameObject.activeSelf)
-                contentHeight += matchMailMorale.rect.height + 12;
-            ResizeMatchMailScroll(contentHeight);
-        }
-
-        private void ShowMatchMorale(Fixture fixture)
-        {
-            bool visible = league.GameType == LegacyOpeningConfig.Game.MOBA &&
-                league.GetMobaResult(fixture)?.MatchMorale.Length > 0;
-            matchMailMorale.gameObject.SetActive(visible);
-            if (!visible)
-                return;
-
-            var text = matchMailMorale.GetComponent<Text>();
-            text.supportRichText = false;
-            text.horizontalOverflow = HorizontalWrapMode.Wrap;
-            text.text = Localize("基础士气变化（已结算） · 首次出场", "Base morale changes (applied) · First appearance") +
-                (league.GetMobaResult(fixture).MatchMorale[0].hasMood ? Localize(" · 赛后情绪", " · Post-match mood") : "") +
-                "\n" + string.Join("\n", league.MobaMoraleRows(fixture).Select(row =>
-                {
-                    string amount = row.Amount.ToString("+0.00;-0.00;0", CultureInfo.InvariantCulture);
-                    string line = Localize($"{row.Name}    {amount}    第{row.Game}局", $"{row.Name}    {amount}    Game {row.Game}");
-                    return row.Mood.Length == 0 ? line : $"{line}    {row.Mood}";
-                }));
-            matchMailMorale.sizeDelta = new Vector2(0, text.preferredHeight + 4);
-        }
-
-        private void ShowMatchFollowers()
-        {
-            var changes = shownMatchMail.followers;
-            matchMailFans.gameObject.SetActive(changes is { Length: > 0 });
-            if (changes is not { Length: > 0 })
-                return;
-
-            static string Signed(int amount) => amount.ToString("+#,0;-#,0;0", CultureInfo.InvariantCulture);
-            string total = league.ClubFollowers(currentDate).ToString("N0", CultureInfo.InvariantCulture);
-            var lines = changes.Select(row =>
-            {
-                int amount = shownMatchMail.acknowledged ? row.applied : row.Quoted;
-                string audience = row.audienceAmount == 0 ? "" : $"    {Localize("观众好感", "Audience approval")} {Signed(row.audienceAmount)}";
-                return $"{row.name}    {Signed(amount)}{audience}";
-            });
-            matchMailFans.GetComponent<Text>().text = (English ? $"Club fans {total}   Player fan changes\n" :
-                $"战队粉丝 {total}   选手粉丝变化\n") + string.Join("\n", lines);
-            matchMailFans.sizeDelta = new Vector2(0, 23 * (changes.Length + 1));
+            ShowReceipt(fixture, gameCount);
         }
 
         private void EnsureMatchMailRows(List<Transform> rows, Transform collection, int count)
@@ -491,21 +348,6 @@ namespace ESportsClub.Club
         private void ResizeMatchMailScroll(float height) =>
             matchMailScroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
 
-        private RectTransform CreateResultSummary(string name)
-        {
-            var summary = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
-            summary.SetParent(matchMailResult, false);
-            summary.anchorMin = new Vector2(0.07f, 1);
-            summary.anchorMax = new Vector2(0.93f, 1);
-            summary.pivot = new Vector2(0.5f, 1);
-            summary.sizeDelta = new Vector2(0, 32);
-            MatchMailLabel(summary, "", 17);
-            var text = summary.GetComponent<Text>();
-            text.color = sender.color;
-            text.alignment = TextAnchor.UpperLeft;
-            return summary;
-        }
-
         private void CreateMatchMailPanel()
         {
             matchMailPanel = CreateMailPaper("Original Match Mail");
@@ -526,9 +368,6 @@ namespace ESportsClub.Club
             matchMailAnalysis = InstantiateMatchMailPart("UI/Club/MatchMail/Content_PreGameAnelyze", content);
             matchMailResult = InstantiateMatchMailPart("UI/Club/MatchMail/Content_GameEndResult", content);
             matchMailResult.anchoredPosition = Vector2.zero;
-            matchMailCash = CreateResultSummary("Match Finance Summary");
-            matchMailFans = CreateResultSummary("Match Followers Summary");
-            matchMailMorale = CreateResultSummary("Match Morale Summary");
 
             var footer = InstantiateMatchMailPart("UI/Club/SponsorMail/SponsorMailControls", matchMailPanel);
             footer.anchorMin = Vector2.zero;

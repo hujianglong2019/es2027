@@ -170,11 +170,8 @@ namespace ESportsClub.Club
                 understanding.TryAdd((memberId, target), HeroUnderstanding(memberId, target));
         }
 
-        internal void AddMatchUnderstanding(int memberId, int target, int amount)
-        {
-            if (amount > 0 && IsTarget(target))
-                ChangeUnderstanding(memberId, target, amount);
-        }
+        internal int AddMatchUnderstanding(int memberId, int target, int amount) =>
+            amount > 0 && IsTarget(target) ? ChangeUnderstanding(memberId, target, amount) : 0;
 
         internal IReadOnlyList<Offer> AdvanceThrough(DateTime day)
         {

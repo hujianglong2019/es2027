@@ -88,9 +88,12 @@ namespace ESportsClub.Editor
                 Require(home.GetComponentsInChildren<Text>().Any(label => label.text == $"{friendly.PlayerRounds} - {friendly.OpponentRounds}"),
                     "801 must show the restored round score.");
                 Require(ButtonNamed("Confirm Match Result Mail").IsInteractable(), "801 must offer settlement.");
-                Require(home.GetComponentsInChildren<Text>().Any(label => label.name == "Match Finance Summary" &&
-                        label.text.Contains("信用币 +1") && label.text.Contains(friendlyRevenue.ToString(CultureInfo.InvariantCulture))),
-                    "801 must show the original revenue and credit token.");
+                var receipt = home.GetComponentsInChildren<Transform>().Single(t => t.name == "Content_GameEndResult");
+                Require(receipt.Find("Credit/Content/Text").GetComponent<Text>().text == "× 1" &&
+                    receipt.Find("Account/Mask1/Root/Match Revenue/Cost").GetComponent<Text>().text
+                        .Contains(friendlyRevenue.ToString(CultureInfo.InvariantCulture)) &&
+                    !receipt.Find("Exp").gameObject.activeSelf && !receipt.Find("SkillItem").gameObject.activeSelf,
+                    "Show revenue and credit without inventing player growth for a score-only map.");
                 Require(ButtonNamed("GameStat").IsInteractable() &&
                         !home.GetComponentsInChildren<Button>().Any(button => button.name == "GameVideo"),
                     "801 must offer archived statistics and hide recording when only the final score was saved.");

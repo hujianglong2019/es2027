@@ -20,6 +20,8 @@ namespace ESportsClub.Club
         public LegacyOpeningFpsScorecard Statistics { get; }
         public IReadOnlyList<LegacyOpeningMatchDevelopment> Development { get; internal set; } =
             Array.Empty<LegacyOpeningMatchDevelopment>();
+        internal bool SeriesMorale { get; set; }
+        internal LegacyOpeningMobaResult.MoraleEntry[] MatchMorale { get; set; } = Array.Empty<LegacyOpeningMobaResult.MoraleEntry>();
         public int WinnerTeamId => PlayerRounds > OpponentRounds ? Fixture.Team1Id : Fixture.Team2Id;
         private LegacyOpeningFpsScorecard replayStatistics;
         private bool attemptedReplayStatistics;
@@ -281,6 +283,8 @@ namespace ESportsClub.Club
             public LegacyOpeningFpsReplay.Saved replay;
             public LegacyOpeningFpsScorecard.Saved statistics;
             public LegacyOpeningMatchDevelopment[] development;
+            public bool seriesMorale, hasMatchMorale;
+            public LegacyOpeningMobaResult.MoraleEntry[] matchMorale;
 
             internal SavedFpsMatch(LegacyOpeningFpsMatchResult result, int[] maps)
             {
@@ -294,6 +298,9 @@ namespace ESportsClub.Club
                 replay = result.Replay?.CaptureCheckpoint() ?? result.UnsupportedRecording;
                 statistics = result.Statistics?.CaptureCheckpoint();
                 development = result.Development.ToArray();
+                seriesMorale = result.SeriesMorale;
+                hasMatchMorale = result.MatchMorale.Length > 0;
+                matchMorale = result.MatchMorale.ToArray();
             }
         }
 
@@ -565,13 +572,21 @@ namespace ESportsClub.Club
                 !GetScheduledPlayerFixtures(fixture.Date).Contains(fixture) ||
                 !TryStoreFpsMatch(fixture, seed, playerRounds, opponentRounds, mapId, replay, statistics, out var result))
                 return false;
+            // EMMatch.SimMatch returns before changing morale until the series is decided.
+            // Earlier saves already paid morale per map. Finish such a series under its original rule.
+            var games = GetFpsGames(fixture);
+            result.SeriesMorale = result.GameNumber == 1 || games[0].SeriesMorale;
             if (statistics != null)
-            {
                 result.Development = Training.RecordGame(result);
+            if (result.SeriesMorale)
+            {
+                if (GetFpsMatchResult(fixture) != null && games.Any(game => game.Statistics != null))
+                    result.MatchMorale = TeamRelations.RecordSeriesMorale(fixture, result.WinnerTeamId == PlayerTeam.Id);
+            }
+            else if (statistics != null)
                 TeamRelations.RecordMatchMorale(fixture, result.WinnerTeamId == PlayerTeam.Id,
                     statistics.Players.Where(line => line.Side == 0)
                         .Select(line => (line.MemberId, LegacyOpeningTraining.MatchRating(line.Kills, line.Deaths, line.Assists))));
-            }
             FpsTactics.AwardMapExperience(fixture, seed, mapId);
             if (GetFpsMatchResult(fixture) != null)
             {
@@ -673,6 +688,17 @@ namespace ESportsClub.Club
                     throw new InvalidDataException("The saved FPS result is invalid or has no matching fixture.");
                 result.UnsupportedRecording = unsupported;
                 result.Development = development;
+                result.SeriesMorale = saved.seriesMorale;
+                if (result.GameNumber > 1 && result.SeriesMorale != GetFpsGames(fixture)[0].SeriesMorale)
+                    throw new InvalidDataException("Inconsistent FPS series morale rule.");
+                if (saved.hasMatchMorale || saved.matchMorale is { Length: > 0 })
+                {
+                    if (!result.SeriesMorale || !saved.hasMatchMorale || GetFpsMatchResult(fixture) != result ||
+                        saved.matchMorale is not { Length: > 0 } || saved.matchMorale.Any(row => !row.hasMood))
+                        throw new InvalidDataException("Missing or misplaced FPS match morale receipt.");
+                    result.MatchMorale = LegacyOpeningTeamRelations.RestoreMatchMorale(this, fixture,
+                        result.WinnerTeamId == PlayerTeam.Id, saved.matchMorale);
+                }
             }
         }
 

@@ -612,14 +612,15 @@ namespace ESportsClub.Club
             bool recorded = RecordMobaGame(result);
             if (recorded && statistics != null)
             {
-                MobaResearch.RecordGame(input, finish.WinnerSide);
-                result.Development = Training.RecordGame(result);
+                var gains = MobaResearch.RecordGame(input, finish.WinnerSide);
+                result.Development = Training.RecordGame(result).Select(entry =>
+                    gains.TryGetValue(entry.MemberId, out var gain) ? entry.WithUnderstanding(gain) : entry).ToArray();
                 if (matchResults.ContainsKey(input.Fixture))
                 {
                     Injuries.RecordSeries(input.Fixture);
                     bool won = result.WinnerTeamId == PlayerTeam.Id;
                     if (GetMobaGames(input.Fixture).All(game => game.Statistics != null))
-                        result.MatchMorale = TeamRelations.RecordMobaMorale(input.Fixture, won);
+                        result.MatchMorale = TeamRelations.RecordSeriesMorale(input.Fixture, won);
                     else
                         // A totals-only game cannot establish first appearances. Keep the legacy decider rule.
                         TeamRelations.RecordMatchMorale(input.Fixture, won, statistics.Player.Select(line =>

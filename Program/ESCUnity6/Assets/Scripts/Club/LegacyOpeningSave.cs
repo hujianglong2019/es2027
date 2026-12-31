@@ -237,24 +237,8 @@ namespace ESportsClub.Club
                         league.GetMobaGames(fixture).Any(game => game.Statistics == null) ||
                         matchMorale is not { Length: > 0 })
                         throw new InvalidDataException("Missing or misplaced MOBA match morale receipt.");
-                    var ranks = league.MatchFollowerRanks(fixture);
-                    if (matchMorale.Length != ranks.Count)
-                        throw new InvalidDataException("Incomplete MOBA match morale receipt.");
-                    foreach (var row in matchMorale)
-                    {
-                        // The dining room can add one point. Allow for subtraction of rounded base morale.
-                        if (row.hasMood != matchMorale[0].hasMood ||
-                            !Enum.IsDefined(typeof(LegacyOpeningTeamRelations.EmotionState), row.beforeMood) ||
-                            !Enum.IsDefined(typeof(LegacyOpeningTeamRelations.EmotionState), row.afterMood) ||
-                            (!row.hasMood && (row.beforeMood != default || row.afterMood != default)))
-                            throw new InvalidDataException("Invalid MOBA match mood receipt.");
-                        if (!ranks.Remove(row.memberId, out int rank) || !float.IsFinite(row.amount) ||
-                            (row.amount != 0f && (winnerSide == 0
-                                ? row.amount < 0.99999f || row.amount > 2.50001f
-                                : rank < 3 || Math.Abs(row.amount + 1f) > 0.00001f)))
-                            throw new InvalidDataException("Invalid MOBA match morale participant or amount.");
-                    }
-                    result.MatchMorale = matchMorale.ToArray();
+                    result.MatchMorale = LegacyOpeningTeamRelations.RestoreMatchMorale(
+                        league, fixture, winnerSide == 0, matchMorale);
                 }
             }
         }

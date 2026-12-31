@@ -2596,15 +2596,20 @@ namespace ESportsClub.Editor
                 var resultRow = (Button)Read(group, "row");
                 Require(resultRow.isActiveAndEnabled && resultRow.IsInteractable(), "The result must be selectable under its date.");
                 resultRow.onClick.Invoke();
-                var summary = home.GetComponentsInChildren<Text>().Single(label => label.name == "Match Finance Summary");
-                var morale = home.GetComponentsInChildren<Text>().Single(label => label.name == "Match Morale Summary");
+                var receipt = home.GetComponentsInChildren<Transform>().Single(t => t.name == "Content_GameEndResult");
+                var morale = receipt.Find("Morale/title0/Text").GetComponent<Text>();
+                var row = receipt.Find("Morale/MoraleMask/Match Morale " + reserve.Id);
                 Require(morale.text.Contains(language == 1 ? "Base morale changes (applied)" : "基础士气变化（已结算）") &&
                     morale.text.Contains(language == 1 ? "Post-match mood" : "赛后情绪") &&
-                    morale.text.Split('\n').Single(line => line.EndsWith((language == 1 ? "Game 2" : "第2局") + "    " + mood))
-                        .Contains(reserve.Draft.PlayerIdentity.Nickname), "801 must distinguish applied morale from pending fees.");
-                Require(summary.text.Contains(language == 1 ? "Credits +3" : "信用币 +3") &&
-                    summary.text.Contains(language == 1 ? "Participants · Win bonuses" : "出场选手 · 胜场奖金") &&
-                    summary.text.Contains(reserve.Draft.PlayerIdentity.Nickname) && league.Balance == balance,
+                    row.Find("tip").GetComponent<Text>().text.StartsWith(language == 1 ? "Game 2" : "第2局") &&
+                    row.Find("name (2)").GetComponent<Text>().text == reserve.Draft.PlayerIdentity.Nickname &&
+                    mood.StartsWith(row.Find("morale/EmotionOrg/Type").GetComponent<Text>().text) &&
+                    mood.EndsWith(row.Find("morale/EmotionNow/Type").GetComponent<Text>().text),
+                    "801 must distinguish applied morale from pending fees.");
+                Require(receipt.Find("Credit/Content/Text").GetComponent<Text>().text == "× 3" &&
+                    receipt.Find("Account/title1/Text").GetComponent<Text>().text.Contains(language == 1 ? "win bonus" : "胜场奖金") &&
+                    receipt.Find($"Account/Mask1/Root/MOBA Bonus {reserve.Id}/Player").GetComponent<Text>().text ==
+                        reserve.Draft.PlayerIdentity.Nickname && league.Balance == balance,
                     "Reading either language must show the substitute without settling the bill.");
             }
             FindButton(home, "Confirm Match Result Mail").onClick.Invoke();

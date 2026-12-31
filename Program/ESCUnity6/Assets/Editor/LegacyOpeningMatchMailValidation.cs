@@ -94,9 +94,15 @@ namespace ESportsClub.Editor
                 int beforeCredit = MatchMailCredit(league);
                 long beforeFans = MatchClubFollowers(league, matchDay);
                 var fans = MatchFollowerRows(letter);
-                Require(fans.Length == 5 && home.GetComponentsInChildren<Text>().Any(label =>
-                    label.name == "Match Followers Summary" && label.text.Contains("选手粉丝变化")),
-                    "The native MOBA result must show its five pending followers changes.");
+                var receipt = home.GetComponentsInChildren<Transform>().Single(t => t.name == "Content_GameEndResult");
+                Require(fans.Length == 5 && receipt.Find("FansChange/title2/Text").GetComponent<Text>().text.Contains("选手粉丝变化") &&
+                    receipt.Find("FansChange/Mask2").GetComponentsInChildren<Text>().Length == 10,
+                    "The native MOBA result must show all five pending follower changes.");
+                Require(receipt.Find("Endurance/Mask0").GetComponentsInChildren<LegacyRosterExperienceBar>().Length == 5 &&
+                    receipt.Find("Exp/Mask0").GetComponentsInChildren<LegacyRosterExperienceBar>().Length == 5 &&
+                    receipt.Find("SkillItem/Mask0").GetComponentsInChildren<Transform>()
+                        .Any(t => t.name.StartsWith("Match Knowledge Gain ", StringComparison.Ordinal)),
+                    "Show the five players' actual stamina, match XP and hero knowledge.");
                 long revenue = result.WinnerSide == 0 ? 500 : 200;
                 Require(MatchMailAmounts(letter) == (revenue, 0L, 1),
                     "The native MOBA result must preserve the level-two receipt before confirmation.");

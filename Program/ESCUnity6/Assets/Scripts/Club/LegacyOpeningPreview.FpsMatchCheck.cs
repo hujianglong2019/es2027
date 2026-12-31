@@ -21,14 +21,18 @@ namespace ESportsClub.Club
             if (best.Rating == 0 && best.Kills == 0)
                 best = winners.Last();
             var member = league.CurrentFpsParticipant(result.Fixture, best.MemberId, home.CurrentDate).Member;
-            require(member != null && best.Positions.Count == 0 && string.IsNullOrEmpty(best.Nation),
-                "Use the older map fixture without saved roles or nationality.");
-            var identity = member.Draft.PlayerIdentity;
+            bool archived = best.Positions.Count > 0 && !string.IsNullOrEmpty(best.Nation);
+            require(result.SeriesMorale ? archived : member != null && best.Positions.Count == 0 && string.IsNullOrEmpty(best.Nation),
+                "Run both fixtures: map-time identity on new maps, member-ID lookup on the older recordings.");
+            var identity = member?.Draft.PlayerIdentity ?? default;
+            string nation = archived ? best.Nation : identity.Nation;
+            string region = archived ? best.Region : identity.Region;
+            string position = archived ? best.Positions[0] : member.Draft.Positions[0];
             string Caption(Transform parent, string path) => parent.Find(path).GetComponent<Text>().text;
             require(Caption(mvp, "nation/img_nation/nationName") == LegacyRegionLabels.Origin(
-                league.IdentityEditConfig.DisplayNation(identity.Nation, identity.Nation), identity.Nation, identity.Region) &&
+                league.IdentityEditConfig.DisplayNation(nation, nation), nation, region) &&
                 mvp.Find("nation/img_nation").GetComponent<Image>().sprite != null &&
-                Caption(mvp, "Position/Position/Position1/Text") == LegacyOpeningFpsPresentation.RoleLabel(member.Draft.Positions[0]) &&
+                Caption(mvp, "Position/Position/Position1/Text") == LegacyOpeningFpsPresentation.RoleLabel(position) &&
                 Caption(mvp, "start/Text") == LegacyTitleGameSettings.Localize("首发", "Starter") &&
                 Caption(common, "MvpKDA/Kill/Value") == best.Kills.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture),
                 "Recover the winning player by ID with the correct native captions.");
@@ -247,6 +251,164 @@ namespace ESportsClub.Club
             require(Starts(outgoing.Member.Id) && funds == league.Balance, "Restoring the lineup must not charge the estimate.");
             press("FPS Cup Tab");
             yield return null;
+        }
+
+        private IEnumerable CheckFpsCupSettlement(LegacyOpeningLeague.PlayerFixture match, Action<string> press,
+            Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var day = home.CurrentDate;
+            const LegacyOpeningSettings.EmailType resultMail = LegacyOpeningSettings.EmailType.MatchResult;
+            league.Settings.SetEmailEnabled(resultMail, true);
+            league.Settings.SetEmailAutoConfirmed(resultMail, false);
+            var lineup = league.ProjectFpsBonuses(match).ToArray();
+            var reserve = lineup.Last();
+            var outgoing = lineup.First();
+            int uses = league.CupSponsors.Active(0).Remaining;
+            long bonus = lineup.Where(row => row.FirstMap > 0).Sum(row => row.Bonus) + reserve.Bonus;
+            var before = league.AllPlayerMembers.ToDictionary(m => m.Id, m => league.TeamRelations.GetBaseMorale(m.Id));
+            press("FPS Bonus Tab");
+            yield return null;
+            press("Bonus Player " + reserve.Member.Id);
+            yield return null;
+            press("Bonus Player " + outgoing.Member.Id);
+            yield return null;
+            press("Start Reserve");
+            yield return null;
+            press("FPS Cup Tab");
+            yield return null;
+            press("Btn_StartMatch");
+            yield return null;
+            foreach (var step in InspectManagerMatchLoading(match, true, capture, require)) yield return step;
+            var knife = transform.Find("FPS Knife Round");
+            var play = knife.Find("ChooseSidePanel/Start").GetComponent<Button>();
+            float deadline = Time.realtimeSinceStartup + 35;
+            while (!(play.isActiveAndEnabled && play.IsInteractable()) && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            yield return new WaitForSecondsRealtime(.6f);
+            ClickStandalone(play);
+            deadline = Time.realtimeSinceStartup + 12;
+            while (transform.Find("FPS Spectator") == null && Time.realtimeSinceStartup < deadline) yield return null;
+            var viewer = transform.Find("FPS Spectator");
+            require(viewer != null, "Enter the actual third map.");
+            yield return new WaitForSecondsRealtime(.8f);
+            foreach (var step in capture("Decider")) yield return step;
+            ClickStandalone(viewer.Find("Btn_Finish").GetComponent<Button>());
+            deadline = Time.realtimeSinceStartup + 80;
+            while (transform.Find("FPS Match Result") == null && Time.realtimeSinceStartup < deadline) yield return null;
+            yield return null;
+            var result = league.GetFpsMatchResult(match);
+            var games = league.GetFpsGames(match);
+            require(result != null && games.Count == 3 && games[2] == result && result.Replay != null &&
+                result.Statistics.Players.Any(p => p.Side == 0 && p.MemberId == reserve.Member.Id) &&
+                !result.Statistics.Players.Any(p => p.Side == 0 && p.MemberId == outgoing.Member.Id) &&
+                league.NextFpsSeriesMap(match) == null, "The live map must use the confirmed replacement.");
+            bool won = result.WinnerTeamId == match.Team1Id;
+            if (result.SeriesMorale)
+            {
+                require(games.Take(2).All(g => g.MatchMorale.Length == 0) &&
+                    result.MatchMorale.Select(row => row.memberId).OrderBy(id => id)
+                        .SequenceEqual(league.FpsFirstAppearances(match).Keys.OrderBy(id => id)) &&
+                    result.MatchMorale.Length == 6, "Settle all six known players once on the final map.");
+                foreach (var change in result.MatchMorale)
+                    require(Mathf.Approximately(before[change.memberId] + change.amount,
+                        league.TeamRelations.GetBaseMorale(change.memberId)), "Series morale was applied twice.");
+            }
+            else
+                require(result.MatchMorale.Length == 0 &&
+                    league.TeamRelations.GetBaseMorale(outgoing.Member.Id) == before[outgoing.Member.Id],
+                    "Do not pay old per-map morale a second time to an outgoing starter.");
+            int remaining = uses - (league.CupSponsors.RecordedRank(match.CompetitionId, day).HasValue ? 1 : 0);
+            require(league.CupSponsors.Active(0).Remaining == remaining, "Only a cup result can consume a sponsor use.");
+            LegacyOpeningMatchMail.Notice Receipt(LegacyOpeningLeague state) => state.MatchMail.Visible(day)
+                .Single(m => m.type == resultMail && m.fixtureTicks == match.Date.Ticks &&
+                    m.seasonId == match.SeasonId && m.matchId == match.MatchId);
+            var pending = Receipt(league);
+            var bill = pending.finance;
+            int credit = league.MatchMail.EarnedCredit;
+            long balance = league.Balance;
+            require(pending.Pending && bill.credit == 3 && bill.bonus == (won ? bonus : 0) &&
+                bill.revenue == league.MatchRevenue(match, won) && (!won || bill.fpsBonuses.Length == 6) &&
+                Receipt(recoverySave.Load().Restore().League).Pending, "Preserve the unclaimed three-map settlement.");
+            foreach (var step in capture("FinalMap")) yield return step;
+            ClickStandalone(transform.Find("FPS Match Result/Btn_Finish").GetComponent<Button>());
+            yield return null;
+            if (button("Close Mailbox") == null)
+            {
+                var nav = home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n => n.name == "email");
+                ClickStandalone(nav.GetComponentInChildren<Button>());
+                yield return null;
+            }
+            var group = home.GetComponentsInChildren<LegacyOpeningMailGroup>(true).Single(item =>
+                item.name == "Match Result Mail Row" && item.Row != null && item.Row.gameObject.activeInHierarchy);
+            ScrollTo(group.Row);
+            yield return null;
+            ClickStandalone(group.Row.GetComponent<Button>());
+            yield return null;
+            var receipt = home.GetComponentsInChildren<Transform>().Single(t => t.name == "Content_GameEndResult");
+            var scroll = receipt.GetComponentInParent<ScrollRect>();
+            foreach (var step in capture("Receipt")) yield return step;
+            CheckMatchReceiptActions(receipt, require);
+            require(receipt.Find("Credit/Content/Text").GetComponent<Text>().text == "× 3" &&
+                receipt.Find("Account/Mask1/Root/Match Total/Cost").GetComponent<Text>().text ==
+                    LegacyTitleGameSettings.FormatMoney(bill.Net, true) &&
+                receipt.Find("Morale").gameObject.activeSelf == result.SeriesMorale &&
+                receipt.Find("Endurance/Mask0/Match Stamina " + outgoing.Member.Id) != null &&
+                receipt.Find("Exp/Mask0/Match XP " + reserve.Member.Id) != null, "Show archived participants and net.");
+            scroll.StopMovement();
+            scroll.verticalNormalizedPosition = .52f;
+            yield return null;
+            foreach (var step in capture("PlayerChanges")) yield return step;
+            scroll.verticalNormalizedPosition = 0;
+            yield return null;
+            foreach (var step in capture("Account")) yield return step;
+            var toggle = receipt.Find("Account/title1/Button").GetComponent<Button>();
+            var costs = receipt.Find("Account/Mask1");
+            ClickStandalone(toggle);
+            yield return null;
+            require(!costs.gameObject.activeInHierarchy, "Collapse the balance sheet.");
+            foreach (var step in capture("Collapsed")) yield return step;
+            ClickStandalone(toggle);
+            yield return null;
+            require(costs.gameObject.activeInHierarchy && league.Balance == balance && pending.Pending,
+                "Expanding the bill must never pay it.");
+            scroll.verticalNormalizedPosition = 0;
+            yield return null;
+            if (won)
+            {
+                var link = button("FPS Bonus " + reserve.Member.Id);
+                require(link.transform.Find("Map").GetComponent<Text>().text == LegacyTitleGameSettings.Localize(
+                    "查看第 3 图", "View map 3"), "The paid reserve first appears on the deciding map.");
+                ScrollTo((RectTransform)link.transform);
+                yield return null;
+                ClickStandalone(link);
+                yield return null;
+                var history = transform.Find("FPS Match Result");
+                require(!history.Find("FPS Report Map 3").GetComponent<Button>().IsInteractable(),
+                    "Open the substitute's first actual map.");
+                foreach (var step in capture("ReserveHistory")) yield return step;
+                ClickStandalone(history.Find("Btn_Finish").GetComponent<Button>());
+                yield return null;
+                require(pending.Pending && league.Balance == balance && receipt.gameObject.activeInHierarchy,
+                    "Read-only review must return to the same unpaid bill.");
+            }
+            press("Confirm Match Result Mail");
+            yield return null;
+            foreach (var step in capture("Settled")) yield return step;
+            require(!pending.Pending && !button("Confirm Match Result Mail").IsInteractable() &&
+                league.Balance == balance + bill.Net && league.MatchMail.EarnedCredit == credit + 3 &&
+                !league.MatchMail.TryAcknowledgeOn(pending, day), "Settle the three-map final bill exactly once.");
+            var restored = recoverySave.Load().Restore().League;
+            var letter = Receipt(restored);
+            var saved = restored.GetFpsMatchResult(restored.MatchMail.FindFixture(letter));
+            require(!letter.Pending && !restored.MatchMail.TryAcknowledgeOn(letter, day) &&
+                restored.Balance == balance + bill.Net && restored.MatchMail.EarnedCredit == credit + 3 &&
+                restored.CupSponsors.Active(0).Remaining == remaining &&
+                saved.SeriesMorale == result.SeriesMorale && saved.MatchMorale.Length == result.MatchMorale.Length &&
+                result.MatchMorale.All(row => Mathf.Approximately(restored.TeamRelations.GetBaseMorale(row.memberId),
+                    league.TeamRelations.GetBaseMorale(row.memberId))), "Reopen the receipt without any second payment.");
+            Debug.Log($"FPS decider settled once: {result.PlayerRounds}-{result.OpponentRounds}, " +
+                $"won {won}, bonus {bill.bonus}, net {bill.Net}, credit +3, uses {uses}->{remaining}, " +
+                $"series morale {result.SeriesMorale} for {result.MatchMorale.Length} players.");
         }
 
         private IEnumerable InspectManagerMatchLoading(LegacyOpeningLeague.PlayerFixture fixture, bool fps,

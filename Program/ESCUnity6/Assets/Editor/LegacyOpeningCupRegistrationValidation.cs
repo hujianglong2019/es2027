@@ -711,13 +711,22 @@ namespace ESportsClub.Editor
                 Check(league.TryRecordFpsMatch(earlier, 1729, 16, 9), "Unfinished friendly.");
             int[] order = { 1, 2, 3 };
             Check((bool)Invoke(league, "TrySetFpsSeriesMaps", semi, order), "Cannot set semifinal maps.");
+            float[] Morale(LegacyOpeningLeague state, LegacyOpeningLeague.PlayerFixture match) =>
+                state.GetFpsLineups(match).Player.Select(player =>
+                    (float)Invoke(Read(state, "TeamRelations"), "GetBaseMorale", player.Id)).ToArray();
+            var morale = Morale(league, semi);
             bool won = RecordNativeMap(league, semi, order[0], rules: LegacyFpsRulesVersion.V19);
+            Check(morale.SequenceEqual(Morale(league, semi)), "Map one must not pay series morale.");
             RecordNativeMap(league, semi, order[1], !won, LegacyFpsRulesVersion.V19);
             var loaded = Restore(league, day);
             var next = ClubFixtures(loaded, day, cupId).Single();
             Check(Equals(Invoke(loaded, "GetFpsSeriesScore", next), (1, 1)) &&
                 (int)Invoke(loaded, "NextFpsSeriesMap", next) == order[2] &&
                 !(bool)Invoke(Read(loaded, "CupSponsors"), "CanSelect", next), "The saved decider changed.");
+            Check(morale.SequenceEqual(Morale(loaded, next)) &&
+                ((IEnumerable)Invoke(loaded, "GetFpsGames", next)).Cast<object>().All(game =>
+                    (bool)Read(game, "SeriesMorale") && ((Array)Read(game, "MatchMorale")).Length == 0),
+                "A tied series carries no morale payment or receipt through a save.");
             System.IO.File.WriteAllText(path, JsonUtility.ToJson(Invoke(loaded, "CaptureCheckpoint", day)));
             Debug.Log("FPS desktop decider ready with two native maps and locked sponsor.");
         }
@@ -1085,11 +1094,25 @@ namespace ESportsClub.Editor
             var loss = Restore(league, day);
             Check(loss.TryRecordFpsMatch(ClubFixtures(loss, day, cupId).Single(), 1731, 9, 16, third),
                 "The losing branch finishes 1–2.");
+            void CheckSeriesMorale(LegacyOpeningLeague state, bool won)
+            {
+                var match = ClubFixtures(state, day, cupId).Single();
+                var games = ((IEnumerable)Invoke(state, "GetFpsGames", match)).Cast<object>().ToArray();
+                var receipt = ((IEnumerable)Read(games.Last(), "MatchMorale")).Cast<object>().ToArray();
+                var ids = receipt.Select(item => (int)Field(item, "memberId")).ToArray();
+                Check(games.Length == 3 && games.Take(2).All(game => ((Array)Read(game, "MatchMorale")).Length == 0) &&
+                    ids.Length == 6 && ids.Distinct().Count() == 6 && ids.Contains(original.Id) && ids.Contains(reserve.Id) &&
+                    receipt.All(item => (bool)Field(item, "hasMood") &&
+                        (won ? (float)Field(item, "amount") >= 0 : (float)Field(item, "amount") <= 0)),
+                    "Exactly one series mood receipt for all six known starters on either result.");
+            }
+            CheckSeriesMorale(Restore(loss, day), false);
             var lostBill = Field(Letter(loss), "finance");
             Check((long)Field(lostBill, "bonus") == 0 && !(bool)Field(lostBill, "hasFpsBonuses"),
                 "Winning one map does not earn a series bonus.");
             Check(league.TryRecordFpsMatch(semi, 1731, 16, 9, third), "The winning branch finishes 2–1.");
             league = Restore(league, day);
+            CheckSeriesMorale(league, true);
             var letter = Letter(league);
             var bill = Field(letter, "finance");
             var rows = ((IEnumerable)Field(bill, "fpsBonuses")).Cast<object>().ToArray();

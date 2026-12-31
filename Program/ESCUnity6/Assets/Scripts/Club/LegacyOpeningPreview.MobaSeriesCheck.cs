@@ -10,6 +10,108 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningPreview
     {
+        private static void CheckMatchReceiptActions(Transform receipt, Action<bool, string> require)
+        {
+            foreach (var action in receipt.Find("GameResult/Mask0").GetComponentsInChildren<Button>())
+            {
+                if (action.name is not ("GameStat" or "GameVideo")) continue;
+                var text = action.transform.Find("Text").GetComponent<Text>();
+                require(text.cachedTextGenerator.lineCount == 1 &&
+                    text.cachedTextGenerator.characterCountVisible >= text.text.Length,
+                    "The result letter must show the complete link: " + text.text);
+            }
+        }
+
+        private IEnumerable InspectMobaReceipt(LegacyOpeningLeague.PlayerFixture fixture, Action<string> press,
+            Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            LegacyOpeningMatchMail.Notice Letter(LegacyOpeningLeague state) => state.MatchMail.Visible(home.CurrentDate)
+                .Single(mail => mail.type == LegacyOpeningSettings.EmailType.MatchResult && mail.matchId == fixture.MatchId &&
+                    mail.seasonId == fixture.SeasonId && mail.fixtureTicks == fixture.Date.Ticks);
+            var mail = Letter(league);
+            var games = league.GetMobaGames(fixture);
+            require(games.Count == 5 && mail.Pending && mail.finance.credit == 5 &&
+                games[^1].MatchMorale.Length >= 5, "The fifth game issues one complete match mail.");
+            long balance = league.Balance;
+            int credit = league.MatchMail.EarnedCredit;
+            if (button("Close Mailbox") == null)
+            {
+                var nav = home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n => n.name == "email");
+                ClickStandalone(nav.GetComponentInChildren<Button>());
+                yield return null;
+            }
+            var group = home.GetComponentsInChildren<LegacyOpeningMailGroup>(true).Single(item =>
+                item.name == "Match Result Mail Row" && item.Row != null && item.Row.gameObject.activeInHierarchy);
+            ScrollTo(group.Row);
+            yield return null;
+            ClickStandalone(group.Row.GetComponent<Button>());
+            yield return null;
+            var receipt = home.GetComponentsInChildren<Transform>().Single(t => t.name == "Content_GameEndResult");
+            var scroll = receipt.GetComponentInParent<ScrollRect>();
+            foreach (var frame in capture("Receipt")) yield return frame;
+            var body = receipt.Find("GameResult/Mask0");
+            require(body.GetComponentsInChildren<Button>().Count(b => b.name == "GameStat") == 5,
+                "The letter should keep five map links.");
+            CheckMatchReceiptActions(receipt, require);
+            var lastGame = body.GetComponentsInChildren<Button>().Last(b => b.name == "GameStat");
+            ClickStandalone(lastGame);
+            yield return null;
+            require(button("Close MOBA Result") != null && mail.Pending, "Open the archived fifth map.");
+            press("Close MOBA Result");
+            yield return null;
+            require(receipt.gameObject.activeInHierarchy && mail.Pending && league.Balance == balance,
+                "Return to the same letter without settling.");
+            ClickStandalone(receipt.Find("GameResult/title0/Button").GetComponent<Button>());
+            yield return null;
+            require(!body.gameObject.activeSelf, "Collapse the match reports independently.");
+            foreach (var frame in capture("Growth")) yield return frame;
+            foreach (var change in games[^1].Development)
+            {
+                var all = games.SelectMany(game => game.Development).Where(d => d.MemberId == change.MemberId).ToArray();
+                var xp = receipt.Find("Exp/Mask0/Match XP " + change.MemberId);
+                var stamina = receipt.Find("Endurance/Mask0/Match Stamina " + change.MemberId);
+                require(xp.Find("tip").GetComponent<Text>().text ==
+                    FormattableString.Invariant($"{all[0].ExperienceBefore:0.##} → {change.ExperienceAfter:0.##}") &&
+                    stamina.Find("Change").GetComponent<Text>().text == $"{all[0].EnduranceBefore} → {change.EnduranceAfter}",
+                    "Use the first and last recorded values across the series.");
+            }
+            scroll.StopMovement();
+            scroll.verticalNormalizedPosition = .57f;
+            foreach (var frame in capture("Knowledge")) yield return frame;
+            var rewards = receipt.Find("SkillItem/Mask0").GetComponentsInChildren<Transform>()
+                .Where(t => t.name.StartsWith("Match Knowledge Gain ", StringComparison.Ordinal)).ToArray();
+            int recorded = games.Count(g => g.Development.Any(d => d.ExperienceLimit > 0));
+            string caption = receipt.Find("SkillItem/title0/Text").GetComponent<Text>().text;
+            require(recorded == games.Count || caption.Contains(LegacyTitleGameSettings.Localize(
+                $"{recorded}/{games.Count} 局", $"{recorded} of {games.Count} games")), "Mark incomplete older recordings.");
+            require(rewards.Length > 0 && rewards.All(t => t.Find("Hero").GetComponent<Image>().sprite != null) &&
+                rewards.Sum(t => int.Parse(t.Find("Number").GetComponent<Text>().text)) ==
+                games.SelectMany(g => g.Development).Sum(d => d.HeroGain + d.RoleGain),
+                "Use actual capped hero and class knowledge awards.");
+            scroll.verticalNormalizedPosition = .31f;
+            foreach (var frame in capture("ReceiptMorale")) yield return frame;
+            scroll.verticalNormalizedPosition = 0;
+            foreach (var frame in capture("Amount")) yield return frame;
+            var toggle = receipt.Find("Credit/title1/Button").GetComponent<Button>();
+            ClickStandalone(toggle);
+            yield return null;
+            require(!receipt.Find("Credit/Content").gameObject.activeSelf && mail.Pending && league.Balance == balance,
+                "Reading the breakdown never settles it.");
+            ClickStandalone(toggle);
+            yield return null;
+            press("Confirm Match Result Mail");
+            yield return null;
+            foreach (var frame in capture("Paid")) yield return frame;
+            var restored = recoverySave.Load().Restore().League;
+            var saved = Letter(restored);
+            require(!mail.Pending && !saved.Pending && !restored.MatchMail.TryAcknowledgeOn(saved, home.CurrentDate) &&
+                restored.MatchMail.EarnedCredit == credit + 5 && restored.Balance == balance + mail.finance.Net &&
+                restored.GetMobaGames(restored.MatchMail.FindFixture(saved)).SelectMany(g => g.Development)
+                    .Sum(d => d.HeroGain + d.RoleGain) == games.SelectMany(g => g.Development).Sum(d => d.HeroGain + d.RoleGain),
+                "The five-game receipt, growth and amount persist once.");
+            Debug.Log($"MOBA result mail settled once: 5 games, {rewards.Length} knowledge rewards, net {mail.finance.Net}.");
+        }
+
         private IEnumerator InspectMobaSeries(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
@@ -38,6 +140,12 @@ namespace ESportsClub.Club
                 phase == "MobaCupReports" || phase.EndsWith("Next", StringComparison.Ordinal) ? 1 : 0;
             require(fixture != null && fixture.BestOf == bestOf && league.GetMobaGames(fixture).Count == previous &&
                 league.GetMobaResult(fixture) == null, "Resume the correct incomplete series.");
+            if (phase == "MobaWorldDecider")
+            {
+                const LegacyOpeningSettings.EmailType type = LegacyOpeningSettings.EmailType.MatchResult;
+                league.Settings.SetEmailEnabled(type, true);
+                league.Settings.SetEmailAutoConfirmed(type, false);
+            }
             if (phase == "MobaBattle")
             {
                 // The isolated series must take the same edited names into orders, combat and replays.
@@ -306,6 +414,12 @@ namespace ESportsClub.Club
                 foreach (var step in Capture("NextGame")) yield return step;
                 require(button("Btn_StartMatch") != null && league.GetNextMobaGameNumber(fixture) == games.Count + 1,
                     "Continue to the correct next game.");
+            }
+            if (phase == "MobaWorldDecider")
+            {
+                press("Close MOBA Result");
+                yield return null;
+                foreach (var frame in InspectMobaReceipt(fixture, press, button, Capture, require)) yield return frame;
             }
             if (phase == "MobaCup") SaveChartSample("MobaChartsNext");
             if (phase is "MobaCup" or "MobaWorld")

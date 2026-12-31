@@ -312,8 +312,9 @@ namespace ESportsClub.Club
             return true;
         }
 
-        internal void RecordGame(LegacyOpeningMobaMatchInput input, int winSide)
+        internal Dictionary<int, (int Hero, int Role, int Common)> RecordGame(LegacyOpeningMobaMatchInput input, int winSide)
         {
+            var gains = new Dictionary<int, (int Hero, int Role, int Common)>();
             var random = For(input.Seed, input.Fixture.Date.Date, input.GameNumber);
             foreach (var starter in input.Player.Starters)
             {
@@ -330,7 +331,9 @@ namespace ESportsClub.Club
                     amount += Roll(random, reward.Win);
                 if (Stars(member) >= RequiredStars(level) + 0.5f)
                     amount += Roll(random, reward.Star);
-                league.Communication.AddMatchUnderstanding(member.Id, starter.HeroId, amount);
+                // Report the amount actually credited after the 1,000 point cap, without another roll.
+                int heroGain = league.Communication.AddMatchUnderstanding(member.Id, starter.HeroId, amount);
+                int role = 0, shared = 0;
 
                 if (won && (float)random.NextDouble() <= 0.25f)
                 {
@@ -338,17 +341,19 @@ namespace ESportsClub.Club
                     if (common > 0)
                     {
                         var roles = league.DevelopmentRules.GetChampion(starter.HeroId).Roles;
-                        int target = -Array.IndexOf(Roles, roles[Next(random, 0, roles.Length)]);
-                        league.Communication.AddMatchUnderstanding(member.Id, target, common);
+                        role = -Array.IndexOf(Roles, roles[Next(random, 0, roles.Length)]);
+                        shared = league.Communication.AddMatchUnderstanding(member.Id, role, common);
                     }
                 }
 
+                gains[member.Id] = (heroGain, role, shared);
                 if (starter.SelectedSkillEffectId == 0 || !skills.Any(skill =>
                         skill.EffectId == starter.SelectedSkillEffectId && skill.HiddenUses > 0))
                     continue;
                 SetSkills(member, skills.Select(skill => skill.EffectId == starter.SelectedSkillEffectId && skill.HiddenUses > 0
                     ? skill.WithHiddenUses(skill.HiddenUses - 1) : skill));
             }
+            return gains;
         }
 
         private void SetSkills(Member member, IEnumerable<HeroSkill> skills)

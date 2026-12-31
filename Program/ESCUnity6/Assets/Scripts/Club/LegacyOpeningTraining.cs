@@ -566,7 +566,7 @@ namespace ESportsClub.Club
                 float nextExperience = Math.Min(member.Draft.Growth.ExperienceMax, member.Experience + experience);
                 int nextEndurance = Math.Max(0, member.Draft.Endurance - 1);
                 changes.Add(new LegacyOpeningMatchDevelopment(member.Id, member.Draft.Endurance, nextEndurance,
-                    member.Experience, nextExperience));
+                    member.Experience, nextExperience, member.Draft.Growth.Endurance, member.Draft.Growth.ExperienceMax));
                 league.ReplaceTrainingMember(member, nextExperience, member.Draft.Abilities, nextEndurance);
             }
             return changes.AsReadOnly();

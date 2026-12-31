@@ -2314,6 +2314,7 @@ namespace ESportsClub.Club
             require(league.GetFpsSeriesScore(fixture) == (1, 1) && league.NextFpsSeriesMap(fixture) == map &&
                 league.CupSponsors.Active(0).Remaining == uses && !league.CupSponsors.CanSelect(fixture),
                 "Bonus previews must not settle the cup, change the next map or free a locked sponsor.");
+            foreach (var step in CheckFpsCupSettlement(fixture, press, button, CalendarCapture, require)) yield return step;
         }
 
         private IEnumerator InspectManagerMail(bool original, Action<string> press, Func<string, Button> button,
