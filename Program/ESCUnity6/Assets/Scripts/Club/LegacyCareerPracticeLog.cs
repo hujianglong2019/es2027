@@ -33,6 +33,9 @@ namespace ESportsClub.Club
             Summary.resizeTextMinSize = 14;
             Summary.resizeTextMaxSize = 21;
             scroll = root.Find("Detail").GetComponent<ScrollRect>();
+            // A wheel notch can span most of this short viewport. Keep the first and last
+            // rows on screen when the wheel overshoots the ends of a long history.
+            scroll.movementType = ScrollRect.MovementType.Clamped;
             history = scroll.content.Find("TextMeshPro Text").GetComponent<Text>();
             history.resizeTextForBestFit = false;
             history.supportRichText = false;
@@ -88,6 +91,7 @@ namespace ESportsClub.Club
             float height = Mathf.Max(scroll.viewport.rect.height, history.preferredHeight + 12);
             history.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
             scroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
+            scroll.StopMovement();
             scroll.verticalNormalizedPosition = 0;
         }
     }

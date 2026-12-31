@@ -11,13 +11,13 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningPreview
     {
-        private static IEnumerable ScrollReceiptToEnd(ScrollRect scroll, Action<bool, string> require)
+        private static IEnumerable ScrollReceiptToEnd(ScrollRect scroll, Action<bool, string> require, bool toTop = false)
         {
             var viewport = scroll.viewport;
             var point = RectTransformUtility.WorldToScreenPoint(null, viewport.TransformPoint(viewport.rect.center));
-            for (int i = 0; i < 50 && scroll.verticalNormalizedPosition > .01f; i++)
+            for (int i = 0; i < 100 && (toTop ? scroll.verticalNormalizedPosition < .99f : scroll.verticalNormalizedPosition > .01f); i++)
             {
-                var pointer = new PointerEventData(EventSystem.current) { position = point, scrollDelta = Vector2.down * 3 };
+                var pointer = new PointerEventData(EventSystem.current) { position = point, scrollDelta = (toTop ? Vector2.up : Vector2.down) * 3 };
                 var hits = new System.Collections.Generic.List<RaycastResult>();
                 EventSystem.current.RaycastAll(pointer, hits);
                 require(hits.Count > 0 &&
@@ -26,7 +26,8 @@ namespace ESportsClub.Club
                 yield return null;
             }
             scroll.StopMovement();
-            require(scroll.verticalNormalizedPosition <= .01f, "Could not scroll to the last career row.");
+            require(toTop ? scroll.verticalNormalizedPosition >= .99f : scroll.verticalNormalizedPosition <= .01f,
+                "Could not reach the end of the career list.");
         }
 
         private IEnumerable WaitForCareerReceipt(LegacyPlayerCareer career, string prefix,
@@ -116,6 +117,40 @@ namespace ESportsClub.Club
 
         // Use the live map, both original encounter buttons and the visible scorecard.
         // Only the interval between encounters is accelerated. No outcome is supplied.
+        private static IEnumerable InspectLiveHistory(Func<string, string> snapshot, Action<bool, string> require)
+        {
+            var root = GameObject.Find("Career Match Log").transform;
+            var scroll = root.Find("Detail").GetComponent<ScrollRect>();
+            var expand = root.Find("ButtonShow").GetComponent<Button>();
+            var fold = root.Find("ButtonHide").GetComponent<Button>();
+            var pause = GameObject.Find("Btn_Play").GetComponent<Button>();
+            ClickStandalone(pause);
+            yield return null;
+            ClickStandalone(expand);
+            yield return null;
+            var history = scroll.content.GetComponentInChildren<Text>();
+            int length = history.text.Length;
+            require(scroll.gameObject.activeInHierarchy && scroll.content.rect.height > scroll.viewport.rect.height &&
+                scroll.verticalNormalizedPosition <= .01f && history.text.EndsWith(
+                    root.Find("Simple/SimpleText").GetComponent<Text>().text, StringComparison.Ordinal),
+                "The expanded report must end with the current summary.");
+            foreach (var frame in WaitForScreen(snapshot("LiveHistoryLatest"))) yield return frame;
+            foreach (var frame in ScrollReceiptToEnd(scroll, require, true)) yield return frame;
+            require(Mathf.Abs(scroll.content.anchoredPosition.y) < 1f,
+                "Wheel overshoot must not leave an empty space above the first career event.");
+            foreach (var frame in WaitForScreen(snapshot("LiveHistoryFirst"))) yield return frame;
+            foreach (var frame in ScrollReceiptToEnd(scroll, require)) yield return frame;
+            require(Mathf.Abs(scroll.content.anchoredPosition.y + scroll.viewport.rect.height - scroll.content.rect.height) < 1f,
+                "Wheel overshoot must not hide the latest career event.");
+            require(history.text.Length == length, "Reading the paused match report must not advance play.");
+            ClickStandalone(fold);
+            yield return null;
+            require(!scroll.gameObject.activeSelf && expand.gameObject.activeInHierarchy, "The summary did not return.");
+            ClickStandalone(pause);
+            yield return null;
+            Debug.Log($"Standalone career history {length} characters, {history.text.Count(ch => ch == '\n') + 1} events.");
+        }
+
         private IEnumerable PlayLiveFinal(LegacyPlayerCareer career, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require, ManualPlan plan)
         {
@@ -189,6 +224,8 @@ namespace ESportsClub.Club
                     !match.TryApplyChessOutcome(board.Outcome), "A live result must apply exactly once.");
                 yield return null;
                 foreach (var frame in Capture("Return")) yield return frame;
+                if (!fast && manual == 1)
+                    foreach (var frame in InspectLiveHistory(snapshot, require)) yield return frame;
                 Debug.Log($"Standalone {leg} applied once at tick {tick}.");
             }
             require(match.Result.HasValue && manual > 0 && quick > 0 && turns > 0,
