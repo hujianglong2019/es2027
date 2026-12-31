@@ -271,7 +271,7 @@ namespace ESportsClub.Club
         private ILookup<int, Fixture> completedByOpponent;
         private ScrollRect historyScroll;
         private Text noMeetings, historyTitle;
-        private Sprite[] leagueIcons;
+        private static Sprite[] leagueIcons;
 
         private void BindMatchDetail(RectTransform cell, int index)
         {
@@ -386,33 +386,39 @@ namespace ESportsClub.Club
             detail.localScale = Vector3.one * Mathf.Min(1, panel.rect.width * .39f / detail.sizeDelta.x,
                 panel.rect.height * .96f / detail.sizeDelta.y);
 
-            var icon = detail.Find("bg/competition/leagueIcon").GetComponent<Image>();
-            BindCompetition(icon, fixture, $"{FixturePhase(league, fixture)} · BO{fixture.BestOf}");
+            BindFixtureCard(league, detail, fixture);
             detail.Find("bg/bg/title").GetComponent<Text>().text = FormatShortDate(fixture.Date, includeTime: true);
-            void Badge(string path, int id)
-            {
-                var team = league.GetMatchTeam(id);
-                LegacyClubBadgeView.BindOriginal(detail.Find("bg/team/" + path))
-                    .ShowNamedBadge(team.Name, team.BadgeFigure, league.IdentityEditConfig.Colors);
-            }
-            Badge("clubicon", fixture.Team1Id);
-            Badge("clubicon (1)", fixture.Team2Id);
-            var score = detail.Find("bg/team/vs").GetComponent<Text>();
-            score.rectTransform.sizeDelta = new Vector2(125, 54);
-            bool started = league.GetFpsGames(fixture).Count > 0 || league.GetLatestMobaGame(fixture) != null;
-            score.text = started ? FixtureScoreOrTime(league, fixture) : "VS";
-            if (started && !Winner(fixture).HasValue)
-                score.text += Localize("\n未完赛", "\nIn progress");
-            score.color = OutcomeColor(fixture);
 
             // Archive rows represent maps/games. Count a completed series only once.
             completedByOpponent ??= league.GetMatchArchive(today).Select(game => game.Match).Distinct()
-                .Where(match => Winner(match).HasValue).ToLookup(match => match.Team2Id);
+                .Where(match => Winner(league, match).HasValue).ToLookup(match => match.Team2Id);
             meetings = completedByOpponent[fixture.Team2Id].ToArray();
             RefreshMeetings();
         }
 
-        private void BindCompetition(Image icon, Fixture fixture, string phase)
+        internal static void BindFixtureCard(LegacyOpeningLeague league, RectTransform card, Fixture fixture)
+        {
+            var icon = card.Find("bg/competition/leagueIcon").GetComponent<Image>();
+            string phase = fixture.IsFriendly ? $"BO{fixture.BestOf}" : $"{FixturePhase(league, fixture)} · BO{fixture.BestOf}";
+            BindCompetition(league, icon, fixture, phase);
+            void Badge(string path, int id)
+            {
+                var team = league.GetMatchTeam(id);
+                LegacyClubBadgeView.BindOriginal(card.Find("bg/team/" + path))
+                    .ShowNamedBadge(team.Name, team.BadgeFigure, league.IdentityEditConfig.Colors);
+            }
+            Badge("clubicon", fixture.Team1Id);
+            Badge("clubicon (1)", fixture.Team2Id);
+            var score = card.Find("bg/team/vs").GetComponent<Text>();
+            score.rectTransform.sizeDelta = new Vector2(125, 54);
+            bool started = league.GetFpsGames(fixture).Count > 0 || league.GetLatestMobaGame(fixture) != null;
+            score.text = started ? FixtureScoreOrTime(league, fixture) : "VS";
+            if (started && !Winner(league, fixture).HasValue)
+                score.text += Localize("\n未完赛", "\nIn progress");
+            score.color = OutcomeColor(league, fixture);
+        }
+
+        private static void BindCompetition(LegacyOpeningLeague league, Image icon, Fixture fixture, string phase)
         {
             var option = league.LeagueOptions.FirstOrDefault(item => item.Id == fixture.CompetitionId);
             if (fixture.IsCup)
@@ -431,10 +437,10 @@ namespace ESportsClub.Club
                 fixture.IsFriendly ? Localize("友谊赛", "Friendly") : option?.DisplayName ?? Localize("联赛", "League");
             icon.transform.Find("phase").GetComponent<Text>().text = phase;
         }
-        private int? Winner(Fixture match) =>
+        private static int? Winner(LegacyOpeningLeague league, Fixture match) =>
             league.GetFpsMatchResult(match)?.WinnerTeamId ?? league.GetMobaResult(match)?.WinnerTeamId;
 
-        private Color OutcomeColor(Fixture match) => Winner(match) is not int winner ? Color.white :
+        private static Color OutcomeColor(LegacyOpeningLeague league, Fixture match) => Winner(league, match) is not int winner ? Color.white :
             winner == league.PlayerTeam.Id ? new Color32(166, 240, 101, 255) : new Color32(232, 90, 74, 255);
 
         private void UpdateHistoryTitle()
@@ -488,9 +494,9 @@ namespace ESportsClub.Club
                 row.Find("Text").GetComponent<Text>().text = league.GetMatchTeam(match.Team1Id).Name;
                 row.Find("Text (2)").GetComponent<Text>().text = league.GetMatchTeam(match.Team2Id).Name;
                 var score = row.Find("vs").GetComponent<Text>();
-                score.color = OutcomeColor(match);
+                score.color = OutcomeColor(league, match);
                 score.text = FixtureScoreOrTime(league, match);
-                BindCompetition(row.Find("leagueIcon").GetComponent<Image>(), match,
+                BindCompetition(league, row.Find("leagueIcon").GetComponent<Image>(), match,
                     $"{FormatDate(match.Date)} · BO{match.BestOf}");
             }
         }
@@ -925,6 +931,7 @@ namespace ESportsClub.Club
                 {
                     int settled = fixtures.Count(match => isFps ? league.GetFpsMatchResult(match) != null :
                         league.GetMobaResult(match) != null);
+                    artwork[index].League.text = string.Join("/", fixtures.Select(item => $"BO{item.BestOf}").Distinct());
                     cell.Opponent.text = Localize($"当日 {fixtures.Length} 场", $"{fixtures.Length} matches");
                     cell.Kickoff.text = Localize("已完赛 ", "Completed ") + $"{settled}/{fixtures.Length}";
                 }

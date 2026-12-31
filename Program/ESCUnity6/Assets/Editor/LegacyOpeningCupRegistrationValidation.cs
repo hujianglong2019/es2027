@@ -178,10 +178,16 @@ namespace ESportsClub.Editor
                         Invoke(ai, "Show", league, league.RegularFixtures[0].Date.Date);
                         Invoke(daily, "Show", league, (object)new[] { fixture });
                         var labels = host.GetComponentsInChildren<Text>();
+                        var dayRow = host.GetComponentsInChildren<Button>().Single(b => b.name == "Match Day Row 1");
+                        string Field(string path) => dayRow.transform.Find(path).GetComponent<Text>().text;
                         Check(labels.Any(text => text.transform.parent.name == "AI Match Header" &&
                                 text.text == (english ? "Result" : "赛果")) &&
-                            labels.Any(text => text.name == "Opponent" && text.text.Contains(english ? "Friendly BO" : "友谊赛 BO")) &&
-                            labels.Any(text => text.name == "Score" && text.text == (english ? "Upcoming" : "待赛")),
+                            Field("bg/competition/leagueIcon/name") == (english ? "Friendly" : "友谊赛") &&
+                            Field("bg/competition/leagueIcon/phase") == $"BO{fixture.BestOf}" &&
+                            Field("bg/team/clubicon/name") == ((LegacyOpeningLeague.LeagueTeam)Invoke(league, "GetMatchTeam", fixture.Team1Id)).Name &&
+                            Field("bg/team/clubicon (1)/name") == ((LegacyOpeningLeague.LeagueTeam)Invoke(league, "GetMatchTeam", fixture.Team2Id)).Name &&
+                            Field("bg/team/vs") == "VS" && !dayRow.IsInteractable() &&
+                            Field("Score") == (english ? "Upcoming" : "待赛"),
                             "Daily fixtures and AI results must localize pending scores without settling a match.");
                         Invoke(ai, "Close");
                         Invoke(daily, "Close");

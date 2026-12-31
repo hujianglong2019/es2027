@@ -124,7 +124,42 @@ namespace ESportsClub.Club
             yield return null;
             if (matches.Length > 1)
             {
+                for (int i = 0; i < matches.Length; i++)
+                {
+                    var match = matches[i];
+                    var row = button("Match Day Row " + (i + 1));
+                    var team = row.transform.Find("bg/team");
+                    var icon = row.transform.Find("bg/competition/leagueIcon");
+                    require(row.isActiveAndEnabled &&
+                        team.Find("clubicon/name").GetComponent<Text>().text == league.GetMatchTeam(match.Team1Id).Name &&
+                        team.Find("clubicon (1)/name").GetComponent<Text>().text == league.GetMatchTeam(match.Team2Id).Name &&
+                        team.Find("clubicon/logo").GetComponent<Image>().sprite != null &&
+                        team.Find("clubicon (1)/logo").GetComponent<Image>().sprite != null &&
+                        icon.Find("phase").GetComponent<Text>().text.Contains($"BO{match.BestOf}") &&
+                        (!match.IsCup || icon.GetComponent<Image>().sprite == badge.sprite),
+                        $"Missing the original badges or competition in fixture {i}.");
+                }
                 foreach (var step in capture("DualMatches")) yield return step;
+                if (league.GameType == LegacyOpeningConfig.Game.FPS && position > 0 &&
+                    league.GetFpsMatchResult(matches[0]) is { } report)
+                {
+                    var first = button("Match Day Row 1");
+                    require(first.transform.Find("bg/team/vs").GetComponent<Text>().text ==
+                        $"{report.PlayerRounds}-{report.OpponentRounds}", "Missing the completed friendly score.");
+                    press("Match Day Row 1");
+                    yield return null;
+                    require(button("Btn_Finish") != null, "The earlier fixture must open its own report.");
+                    foreach (var step in capture("EarlierReport")) yield return step;
+                    press("Btn_Finish");
+                    yield return null;
+                    ClickStandalone(home.transform.Find("Btn_Date/bg").GetComponent<Button>());
+                    yield return null;
+                    ClickStandalone(button("Day " + index));
+                    yield return null;
+                    require(home.CurrentDate.Date == day && league.Balance == openingBalance &&
+                        league.GetDuePlayerFixture(day, _ => false) == fixture, "A report changed the pending match.");
+                    foreach (var step in capture("DualReopen")) yield return step;
+                }
                 press("Match Day Row " + (position + 1));
                 yield return null;
             }

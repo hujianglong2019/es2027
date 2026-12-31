@@ -44,6 +44,7 @@ namespace ESportsClub.Club
             internal readonly LegacyClubBadgeView Badge;
             internal Cup Edition;
             private readonly Button cupButton;
+            private readonly Image cupBacking;
             private readonly Vector2 iconSize, iconPosition, nameSize, namePosition;
 
             internal CalendarArt(RectTransform cell, Action<Cup> openCup)
@@ -57,6 +58,11 @@ namespace ESportsClub.Club
                 CupName = cell.Find("cup/Name").GetComponent<Text>();
                 CupIcon = cell.Find("cup/Icon").GetComponent<Image>();
                 CupIcon.preserveAspect = true;
+                cupBacking = Rect("Cup Backing", CupStrip.transform, Vector2.one * .5f, Vector2.one * .5f)
+                    .gameObject.AddComponent<Image>();
+                cupBacking.transform.SetAsFirstSibling();
+                cupBacking.raycastTarget = false;
+                cupBacking.color = new Color32(197, 211, 224, 255);
                 iconSize = CupIcon.rectTransform.sizeDelta;
                 iconPosition = CupIcon.rectTransform.anchoredPosition;
                 nameSize = CupName.rectTransform.sizeDelta;
@@ -111,6 +117,9 @@ namespace ESportsClub.Club
                 CupIcon.enabled = CupIcon.sprite != null;
                 CupIcon.rectTransform.sizeDelta = hasMatch ? Vector2.one * 38 : iconSize;
                 CupIcon.rectTransform.anchoredPosition = hasMatch ? Vector2.zero : iconPosition;
+                cupBacking.enabled = CupIcon.enabled;
+                cupBacking.rectTransform.sizeDelta = CupIcon.rectTransform.sizeDelta + Vector2.one * 2;
+                cupBacking.rectTransform.anchoredPosition = CupIcon.rectTransform.anchoredPosition;
                 CupName.enabled = !hasMatch || !CupIcon.enabled;
                 CupName.rectTransform.sizeDelta = hasMatch ? link.sizeDelta : nameSize;
                 CupName.rectTransform.anchoredPosition = hasMatch ? Vector2.zero : namePosition;
@@ -124,7 +133,7 @@ namespace ESportsClub.Club
             art.Match.SetActive(match != null && !match.IsCup);
             art.CupMatch.SetActive(match != null && match.IsCup);
             art.Crest.SetActive(count == 1);
-            art.Score.gameObject.SetActive(count == 1 && Winner(match).HasValue);
+            art.Score.gameObject.SetActive(count == 1 && Winner(league, match).HasValue);
             art.League.text = "";
             if (match == null)
                 return;
@@ -137,7 +146,7 @@ namespace ESportsClub.Club
             var opponent = league.GetMatchTeam(match.Team2Id);
             art.Badge.ShowFigure(opponent.BadgeFigure, league.IdentityEditConfig.Colors);
             art.Score.text = FixtureScoreOrTime(league, match);
-            art.Score.color = OutcomeColor(match);
+            art.Score.color = OutcomeColor(league, match);
         }
     }
 }
