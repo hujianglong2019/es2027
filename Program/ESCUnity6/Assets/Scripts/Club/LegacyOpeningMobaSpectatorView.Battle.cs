@@ -91,12 +91,16 @@ namespace ESportsClub.Club
                 Localize("\n撤退失败则正常交战。", "\nIf retreat fails, fight normally.");
         }
 
-        private void ShowBattleHero(Transform icon, int slot, string label)
+        private void ShowBattleHero(Transform icon, int slot, LegacyOpeningMobaDraftBoard copy)
         {
-            var color = LegacyOpeningMobaPickSelector.MasteryColor(Mathf.Clamp(mastery[slot], 0, 5));
+            // UIHeroPoolItem uses the player's mastery of this champion in both phases of the encounter.
+            int rank = Mathf.Clamp(mastery[slot], 0, 5);
+            var color = LegacyOpeningMobaPickSelector.MasteryColor(rank);
             icon.Find("Bg").GetComponent<Image>().color = color;
             icon.Find("Bg/BgKuang").GetComponent<Image>().color = color;
-            FitPlayerName(icon.Find("TextLevel").GetComponent<Text>(), label);
+            var strip = icon.Find("TextLevel").GetComponent<Text>();
+            strip.resizeTextMinSize = 12;
+            strip.text = copy.MasteryName(rank);
             var image = icon.Find("Icon").GetComponent<Image>();
             image.sprite = portraits[slot];
             image.preserveAspect = true;
@@ -151,7 +155,7 @@ namespace ESportsClub.Club
                     var starter = hero.Starter;
                     int slot = side * LegacyOpeningMobaTactics.StarterCount + (int)hero.Role;
                     var icon = card.Find("HeroIcon");
-                    ShowBattleHero(icon, slot, playerNames[slot]);
+                    ShowBattleHero(icon, slot, copy);
                     card.Find("Level").GetComponent<Text>().text = $"Lv.{hero.ChampionLevel}";
                     card.Find("HP/sVlue").localScale = new Vector3(Mathf.Clamp01(hero.CurrentHealth / hero.MaximumHealth), 1, 1);
                     var selected = icon.Find("select").gameObject;
@@ -416,6 +420,7 @@ namespace ESportsClub.Club
             var report = frame.Battle;
             var order = frame.BattleOrder.Value;
             var title = panel.Find("Bg/Title").GetComponent<Text>();
+            var copy = Resources.Load<LegacyOpeningMobaDraftBoard>("UI/Club/moba_active_draft");
             for (int side = 0; side < 2; side++)
             {
                 string team = side == 0 ? "Self" : "Op";
@@ -432,7 +437,7 @@ namespace ESportsClub.Club
                     item.name = "Combatant " + lane;
                     item.anchoredPosition += Vector2.down * ((template.sizeDelta.y + 20) * row++);
                     var icon = item.Find("Champion/HeroIcon");
-                    ShowBattleHero(icon, slot, "");
+                    ShowBattleHero(icon, slot, copy);
                     var label = UnityEngine.Object.Instantiate(title, item, false);
                     label.name = "Player";
                     label.rectTransform.anchoredPosition = new Vector2(side == 0 ? -36 : 36, 4);

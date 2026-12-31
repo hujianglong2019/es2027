@@ -282,10 +282,20 @@ namespace ESportsClub.Club
                 SetPaused(true, pinned == slot && pinnedEffect == Effect.None ? -1 : slot);
             });
             var champion = (RectTransform)root.Find("Champion");
+            // The changing in-match level must not replace mastery on the hero portrait.
+            var level = Instantiate(icon.Find("TextLevel").GetComponent<Text>(), root, false);
+            level.name = "Match Level";
+            level.rectTransform.anchoredPosition = ((RectTransform)root.Find("HPRect")).anchoredPosition;
+            level.rectTransform.sizeDelta = new Vector2(104, 26);
+            level.fontSize = level.resizeTextMaxSize = 18;
+            level.color = Color.white;
+            level.raycastTarget = false;
+            var shadow = level.GetComponent<Shadow>() ?? level.gameObject.AddComponent<Shadow>();
+            shadow.effectDistance = new Vector2(1, -1);
             rows[slot] = new Row
             {
                 Champion = champion, Origin = champion.anchoredPosition, Name = root.Find("Player").GetComponent<Text>(),
-                Level = icon.Find("TextLevel").GetComponent<Text>(), Dead = icon.Find("Image").gameObject,
+                Level = level, Dead = icon.Find("Image").gameObject,
                 Attack = icon.Find("select").gameObject, Target = root.Find("Champion/Select").gameObject,
                 Reward = root.Find("Result")?.gameObject, Health = root.Find("HPRect/Kuang/HP")
             };

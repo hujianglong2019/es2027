@@ -340,6 +340,10 @@ namespace ESportsClub.Editor
             void CheckParticipant(Transform owner, Transform icon, LegacyOpeningMobaMatchInput.Starter player)
             {
                 var card = owner.Find("Detail");
+                var ranks = english ? new[] { "Amateur", "Pro", "Expert Pro", "Elite Pro", "Master", "Legendary" } :
+                    new[] { "路人", "普通职业", "职业高手", "职业顶级", "王者级", "传奇级" };
+                Require(icon.Find("TextLevel").GetComponent<Text>().text == ranks[player.HeroSkillLevel],
+                    "The portrait must show the player's mastery of this hero, not their in-game level.");
                 Require(card.gameObject.activeInHierarchy && card.GetComponentsInChildren<Graphic>().All(g => !g.raycastTarget) &&
                     card.Find("Champion/HeroIcon/Icon").GetComponent<Image>().sprite == icon.Find("Icon").GetComponent<Image>().sprite &&
                     (string.IsNullOrWhiteSpace(player.Nickname) || CardText(owner, "Player/name/name") == player.Nickname) &&
@@ -375,10 +379,12 @@ namespace ESportsClub.Editor
             var blue = prompt.Find("Champions/Self/Champion/HeroIcon");
             var red = prompt.Find("Champions/Op/Champion/HeroIcon");
             Hover(blue, true);
+            string blueName = CardText(prompt, "Player/name/name");
+            string blueEffects = BuffText(prompt);
             Require(prompt.Find("Detail").gameObject.activeInHierarchy && Pinned() == 0 &&
                 prompt.Find("BuffDetail").gameObject.activeInHierarchy &&
                 prompt.Find("BuffDetail").GetComponentsInChildren<Graphic>().All(g => !g.raycastTarget) &&
-                BuffText(prompt).Contains(red.Find("TextLevel").GetComponent<Text>().text),
+                !string.IsNullOrEmpty(blueName) && !string.IsNullOrEmpty(blueEffects),
                 "Preview opening effects against the opposing lineup without changing the pending order.");
             Hover(blue, false);
             Require(!prompt.Find("Detail").gameObject.activeSelf && !prompt.Find("BuffDetail").gameObject.activeSelf,
@@ -387,7 +393,8 @@ namespace ESportsClub.Editor
             int rival = Pinned();
             string opening = BuffText(prompt);
             Require(opening.Contains(english ? "HP from gold +" : "金币提供的生命值 +") &&
-                opening.Contains(blue.Find("TextLevel").GetComponent<Text>().text) && PinnedEffect() == "None",
+                opening.Contains(blueName) && blueEffects.Contains(CardText(prompt, "Player/name/name")) &&
+                PinnedEffect() == "None",
                 "Use each side's own opener. A pending portrait is not a pinned strike effect.");
             Require(rival is >= 6 and <= 10, "Use the opponent's lineup slot, not the compact row number.");
             CheckParticipant(prompt, red, input.Opponent.Starters[rival - 6]);
@@ -417,7 +424,7 @@ namespace ESportsClub.Editor
             Hover(blue, false);
             CheckParticipant(prompt, red, input.Opponent.Starters[rival - 6]);
             Require(red.Find("select").gameObject.activeInHierarchy &&
-                prompt.Find("Combatant").GetComponent<Text>().text.Contains(red.Find("TextLevel").GetComponent<Text>().text),
+                prompt.Find("Combatant").GetComponent<Text>().text.Contains(CardText(prompt, "Player/name/name")),
                 "Inspect a real opponent before issuing an order.");
             var options = prompt.Find("Options/OptionItem").GetComponentsInChildren<Button>();
             Require(options.Length is >= 2 and <= 4, "Use the active encounter's option row.");

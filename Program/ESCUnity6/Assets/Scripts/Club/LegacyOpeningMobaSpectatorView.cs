@@ -284,7 +284,7 @@ namespace ESportsClub.Club
         // Best Fit alone can still put two lines in the controller's tall text box.
         private static void FitPlayerName(Text label, string name)
         {
-            // Keep the full name in the selected profile and in the log. A portrait strip has just 82 units.
+            // Keep the full name in the selected profile and in the log if it outgrows the live roster.
             label.supportRichText = false;
             label.verticalOverflow = VerticalWrapMode.Truncate;
             label.horizontalOverflow = HorizontalWrapMode.Wrap;

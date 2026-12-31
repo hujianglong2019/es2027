@@ -43,9 +43,10 @@ namespace ESportsClub.Club
             var prompt = home.GetComponentsInChildren<RectTransform>().Single(t => t.name == "BeginPanel" && t.parent.name == "Battle Orders");
             Button Portrait(string side) => prompt.Find("Champions/" + side + "/Champion/HeroIcon").GetComponent<Button>();
             var strips = prompt.Find("Champions").GetComponentsInChildren<Text>().Where(t => t.name == "TextLevel").ToArray();
-            require(strips.Length >= 2 && strips.All(t => t.text.Contains("…") && t.text.Length > 4 &&
-                t.cachedTextGenerator.lineCount == 1 && t.cachedTextGenerator.characterCountVisible >= t.text.Length),
-                "Keep each abbreviated name readable in its own portrait strip.");
+            var ranks = Resources.Load<LegacyOpeningMobaDraftBoard>("UI/Club/moba_active_draft");
+            bool IsRank(Text value) => Enumerable.Range(0, 6).Any(rank => value.text == ranks.MasteryName(rank)) &&
+                value.cachedTextGenerator.lineCount == 1 && value.cachedTextGenerator.characterCountVisible >= value.text.Length;
+            require(strips.Length >= 2 && strips.All(IsRank), "Keep each localized mastery readable on its portrait.");
             var rating = prompt.Find("Detail/Player/overall");
             var unknown = prompt.Find("Detail/Player/Unknown");
             ClickStandalone(Portrait("Self"));
@@ -134,6 +135,12 @@ namespace ESportsClub.Club
             var names = page.transform.Find("Champions").GetComponentsInChildren<Text>().Where(t => t.name == "Player").ToArray();
             require(names.Length == heroes.Length && names.All(t => t.text.Length >= 14 && !t.text.Contains("…") &&
                 t.cachedTextGenerator.characterCountVisible >= t.text.Length), "Show the full name and defeat status by the result bars.");
+            var battleRows = page.transform.Find("Champions").GetComponentsInChildren<Text>();
+            var levels = battleRows.Where(t => t.name == "Match Level").ToArray();
+            var shown = battleRows.Where(t => t.name == "TextLevel").ToArray();
+            require(levels.Length == names.Length && levels.All(t => !t.raycastTarget && t.text.StartsWith("Lv.") &&
+                t.cachedTextGenerator.characterCountVisible >= t.text.Length) &&
+                shown.Length == strips.Length && shown.All(IsRank), "Keep match levels separate from mastery in both teams.");
             ClickStandalone(Control("Replay Battle"));
             until = Time.realtimeSinceStartup + 5;
             while (!Moved() && Time.realtimeSinceStartup < until) yield return null;

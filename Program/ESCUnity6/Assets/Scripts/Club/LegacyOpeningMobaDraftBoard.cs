@@ -673,7 +673,7 @@ namespace ESportsClub.Club
         {
             var hero = state.DevelopmentRules.GetChampion(id);
             view.Show(id, LegacyRosterPortraits.ResolveHero(hero.Image), Localize(hero.NameKey),
-                LegacyMobaEnglish.LevelNames(levelLabels)[level], LegacyOpeningMobaPickSelector.MasteryColor(level));
+                MasteryName(level), LegacyOpeningMobaPickSelector.MasteryColor(level));
         }
 
         internal Sprite SkillTarget(LegacyStarterRoster.HeroSkill skill) =>
@@ -694,5 +694,6 @@ namespace ESportsClub.Club
         internal Sprite SkillClassIcon(string character) => FindIcon(characterIcons, character);
         private string Copy(string key) => Localize(CopyRoot + key);
         internal string Localize(string key) => LocalizedCopy.Resolve(labels, key);
+        internal string MasteryName(int level) => LegacyMobaEnglish.LevelNames(levelLabels)[level];
     }
 }
