@@ -76,6 +76,21 @@ namespace ESportsClub.Club
             picker.gameObject.SetActive(false);
         }
 
+        private static string MissingResource(Resource item, Member member)
+        {
+            if (item.MemberId > 0 && member == null)
+                return Localize("选手已离队", "Player left");
+            return item.Kind switch
+            {
+                ResourceKind.Money => Localize("资金不足", "Not enough funds"),
+                ResourceKind.Experience => Localize("经验不足", "Not enough XP"),
+                ResourceKind.HeroUnderstanding => Localize("理解不足", "Not enough knowledge"),
+                ResourceKind.Credit => Localize("信用币不足", "Not enough credits"),
+                ResourceKind.CupPoints => Localize("杯赛积分不足", "Not enough cup points"),
+                _ => Localize("条件不满足", "Unavailable")
+            };
+        }
+
         private void ShowTrade(Offer offer)
         {
             picker.gameObject.SetActive(false);
@@ -111,12 +126,19 @@ namespace ESportsClub.Club
                     var row = Clone(tradeContent.Find("Content/Item"), section, $"Trade {item.Kind} {i}");
                     tradeRows.Add(row);
                     Place(row, 0, 64 + 128 * i, 1035, 128);
-                    row.Find("Invalid").gameObject.SetActive(outgoing && waiting && !league.Communication.Afford(item));
                     row.Find("AI/Member").gameObject.SetActive(false);
                     ShowClub(row.Find("AI/clubicon"), other, offer.ClubName);
                     var player = row.Find("Player");
                     player.Find("BtnMember").gameObject.SetActive(false);
                     var member = Roster().FirstOrDefault(m => m.Id == item.MemberId);
+                    var invalid = row.Find("Invalid");
+                    invalid.gameObject.SetActive(outgoing && waiting && !league.Communication.Afford(item));
+                    if (invalid.gameObject.activeSelf)
+                    {
+                        // Keep the original red marker, but allow inspecting the hero underneath.
+                        invalid.Find("Image").GetComponent<Image>().raycastTarget = false;
+                        Copy(invalid, "Text").text = MissingResource(item, member);
+                    }
                     player.Find("clubicon").gameObject.SetActive(member == null);
                     if (member == null)
                         ShowClub(player.Find("clubicon"), ours, ours.Name);
@@ -125,7 +147,10 @@ namespace ESportsClub.Club
                     if (member != null)
                     {
                         LegacyOpeningTeamBuildingView.ShowPortrait(person, member);
-                        Copy(person, "name").text = MemberName(member);
+                        var name = Copy(person, "name");
+                        name.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 166);
+                        name.rectTransform.anchoredPosition += new Vector2(10, 0);
+                        name.text = MemberName(member);
                         Copy(person, "position").text = LegacyOpeningCoachView.TrainingPositionName(member.Draft.Positions[0]);
                         LegacyOpeningScoutSearchView.Stars(person.Find("overall"),
                             member.Draft.GetOverallRating(league.RatingMagnification));
@@ -186,7 +211,8 @@ namespace ESportsClub.Club
             int columns = Mathf.CeilToInt(roster.Length / (float)Math.Max(1, rows));
             picker.gameObject.SetActive(true);
             Vector2 point = picker.InverseTransformPoint(change.position);
-            float width = columns * 255, height = rows * 38 + 8;
+            const int columnWidth = 330;
+            float width = columns * columnWidth, height = rows * 38 + 8;
             float x = Mathf.Clamp(point.x - picker.rect.xMin + 35 - width, 0, Mathf.Max(0, picker.rect.width - width));
             float y = Mathf.Clamp(picker.rect.yMax - point.y - 15, 0, Mathf.Max(0, picker.rect.height - height));
             Place(list, x, y, width, height);
@@ -196,13 +222,16 @@ namespace ESportsClub.Club
             {
                 var member = roster[i];
                 var button = Clone(template, list, $"Trade Recipient {i}");
-                Place(button, i / rows * 255 + 5, 5 + i % rows * 38, 245, 35);
-                Copy(button, "nickname").text = MemberName(member);
+                Place(button, i / rows * columnWidth + 5, 5 + i % rows * 38, columnWidth - 10, 35);
+                var nickname = Copy(button, "nickname");
+                Place(nickname.transform, 6, 0, 184, 35);
+                nickname.text = MemberName(member);
                 var item = offer.Offered[index];
                 var position = Copy(button, "position");
+                Place(position.transform, 196, 0, 118, 35);
                 position.text = LegacyOpeningCoachView.TrainingPositionName(member.Draft.Positions[0]);
                 if (item.MemberId == member.Id)
-                    position.color = Copy(button, "nickname").color = new Color(.64f, .9f, .27f);
+                    position.color = nickname.color = new Color(.64f, .9f, .27f);
                 Wire(button, button.name, () =>
                 {
                     if (league.Communication.TryChooseTradeRecipient(offer.Id, day, index, member.Id))

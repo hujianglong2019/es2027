@@ -59,10 +59,131 @@ namespace ESportsClub.Club
             require(!info.gameObject.activeInHierarchy, "Hero knowledge must disappear on pointer exit.");
         }
 
+        private const string TradeClubName = "Northwestern Wolves Academy";
+        private const string TradeNickname = "WWWWWWWWWW12";
+
+        // Keep a scheduled invitation and its club. Control the mix of resources to cover rare combinations.
+        private static void PrepareTradeBundle(LegacyOpeningLeague source, Group.Offer invite, DateTime day,
+            bool receiveCash, bool shortfall, Action<bool, string> require)
+        {
+            var roster = source.EditableRoster(null, null).ToArray();
+            var first = receiveCash ? source.PlayerTeam.Members.First(m => m.Experience >= 1) : source.PlayerTeam.Members[0];
+            var edits = roster.Select(m => new LegacyOpeningLeague.PlayerEdit(m.Draft.PlayerIdentity)).ToArray();
+            int index = Array.FindIndex(roster, m => m.Id == first.Id);
+            var original = edits[index];
+            edits[index] = new LegacyOpeningLeague.PlayerEdit(TradeNickname, original.FirstName, original.LastName,
+                original.Nation, original.CustomFigure);
+            source.ApplyCurrentPlayerEdits(roster, edits, out int rejected);
+            require(rejected < 0, "Use a valid 12-character trade nickname.");
+            int hero = source.DevelopmentRules.GetHeroPool(first.Draft.Development).First().Hero.Id;
+            if (!shortfall)
+            {
+                source.EarnCupPoints(90);
+                source.Communication.AddMatchUnderstanding(first.Id, hero, 60);
+            }
+            var data = source.Communication.Capture();
+            var terms = data.offers.Single(row => row.id == invite.Id);
+            terms.name = TradeClubName;
+            var knowledge = new Group.SavedResource { kind = Resource.HeroUnderstanding, amount = 60, member = first.Id, hero = hero };
+            var points = new Group.SavedResource { kind = Resource.CupPoints, amount = 37 };
+            var money = new Group.SavedResource { kind = Resource.Money, amount = 12000 };
+            var experience = new Group.SavedResource { kind = Resource.Experience, amount = 1, member = first.Id };
+            var credit = new Group.SavedResource { kind = Resource.Credit, amount = 2 };
+            terms.requested = receiveCash ? new[] { experience, knowledge, points } : new[] { money, knowledge, credit, points };
+            terms.offered = receiveCash ? new[] { money } : new[] { experience };
+            source.Communication.Restore(data, day);
+            require((source.Communication.TradeBlocker(invite.Id, day).Length > 0) == shortfall, "Check the offer's initial cost.");
+        }
+
+        private IEnumerable InspectTradeBundle(Group.Offer offer, bool receiveCash, bool shortfall, Action<string> press,
+            Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var cost = offer.Requested.Single(e => e.Kind == Resource.HeroUnderstanding);
+            int knowledge = league.Communication.HeroUnderstanding(cost.MemberId, cost.HeroId);
+            int credit = league.Communication.AvailableCredit;
+            int points = league.CupPoints;
+            long funds = league.Balance;
+            var roster = league.PlayerTeam.Members;
+            var first = roster.Single(m => m.Id == cost.MemberId);
+            int slot = receiveCash ? Array.IndexOf(roster.ToArray(), first) :
+                Array.FindIndex(roster.ToArray(), m => m.Id != first.Id && m.Experience < m.Draft.Growth.ExperienceMax);
+            int recipient = roster[slot].Id;
+            float xp = roster[slot].Experience;
+            var panel = home.GetComponentsInChildren<Transform>().Single(t => t.name == "UICommunicationNewTrade");
+            var scroll = panel.Find("ScrollView").GetComponent<ScrollRect>();
+            var list = scroll.content;
+            void Complete(Text line, string target)
+            {
+                require(line.text.Contains(target) && line.cachedTextGenerator.characterCountVisible >= line.text.Length &&
+                    !line.supportRichText, $"Keep the entire trade caption visible: {line.text}");
+            }
+            Complete(list.Find("In/Title/Text").GetComponent<Text>(), TradeClubName);
+            if (!receiveCash)
+            {
+                press("Change Trade Recipient 0");
+                foreach (var step in capture("Chooser")) yield return step;
+                var nickname = button("Trade Recipient " + Array.IndexOf(roster.ToArray(), first)).transform.Find("nickname")
+                    .GetComponent<Text>();
+                Complete(nickname, TradeNickname);
+                require(nickname.cachedTextGenerator.lineCount == 1, "Keep the nickname in one row next to the position.");
+                press("Trade Recipient " + slot);
+                foreach (var step in capture("Selected")) yield return step;
+                require(offer.Offered[0].MemberId == recipient, "Only the experience recipient can be changed.");
+            }
+            scroll.StopMovement();
+            scroll.verticalNormalizedPosition = 0;
+            foreach (var step in capture("Costs")) yield return step;
+            var costs = list.Find("Out");
+            var hero = costs.Find("Trade HeroUnderstanding 1");
+            Complete(hero.Find("Player/Member/name").GetComponent<Text>(), TradeNickname);
+            var cup = costs.Find("Trade CupPoints " + (offer.Requested.Count - 1));
+            Complete(cup.Find("Detail/CupPoints/Text").GetComponent<Text>(), "37");
+            if (!receiveCash)
+                Complete(costs.Find("Trade Credit 2/Detail/Credit/Text").GetComponent<Text>(), "2");
+            require(button("Accept Communication Offer").IsInteractable() != shortfall &&
+                costs.GetComponentsInChildren<Transform>().Count(t => t.name == "Invalid") == (shortfall ? 2 : 0),
+                "Only mark the resources that are missing, including after recipient changes.");
+            if (shortfall)
+            {
+                Complete(hero.Find("Invalid/Text").GetComponent<Text>(), LegacyTitleGameSettings.Localize("理解不足", "Not enough knowledge"));
+                Complete(cup.Find("Invalid/Text").GetComponent<Text>(), LegacyTitleGameSettings.Localize("杯赛积分不足", "Not enough cup points"));
+            }
+            foreach (var step in InspectHeroKnowledge("Given", capture, require)) yield return step;
+            require(league.Balance == funds && league.CupPoints == points && league.Communication.AvailableCredit == credit &&
+                league.Communication.HeroUnderstanding(cost.MemberId, cost.HeroId) == knowledge,
+                "Changing recipients and checking an outgoing hero must not spend anything.");
+            press(shortfall ? "Decline Communication Offer" : "Accept Communication Offer");
+            foreach (var step in capture("Settled")) yield return step;
+            require(button("Accept Communication Offer") == null, "A settled bundle cannot be paid twice.");
+            press("Acknowledge Trade Result");
+            yield return null;
+            var restored = recoverySave.Load().Restore().League;
+            foreach (var state in new[] { league, restored })
+            {
+                var saved = state.Communication.Offers.Single(o => o.Id == offer.Id);
+                if (shortfall)
+                {
+                    require(saved.Status == Status.Declined && state.Balance == funds && state.CupPoints == points &&
+                        state.Communication.AvailableCredit == credit &&
+                        state.Communication.HeroUnderstanding(cost.MemberId, cost.HeroId) == knowledge &&
+                        state.PlayerTeam.Members.Single(m => m.Id == recipient).Experience == xp,
+                        "Declining a blocked trade must leave both parties' resources untouched.");
+                    continue;
+                }
+                require(saved.Status == Status.Accepted && saved.ClubName == TradeClubName &&
+                    state.Balance == funds + (receiveCash ? 12000 : -12000) && state.CupPoints == points - 37 &&
+                    state.Communication.AvailableCredit == credit - (receiveCash ? 0 : 2) &&
+                    state.Communication.HeroUnderstanding(cost.MemberId, cost.HeroId) == knowledge - 60 &&
+                    Mathf.Approximately(state.PlayerTeam.Members.Single(m => m.Id == recipient).Experience,
+                        xp + (receiveCash ? -1 : 1)), "Settle each resource on its own side exactly once, including reload.");
+            }
+        }
+
         private IEnumerator InspectCommunication(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
-            bool trade = phase is "ClubKnowledge" or "ClubTrade" or "ClubDecline" or "TradeMail", reuse = phase == "CampRepeat";
+            bool bundle = phase is "ClubBundle" or "ClubCash" or "ClubShort";
+            bool trade = bundle || phase is "ClubKnowledge" or "ClubTrade" or "ClubDecline" or "TradeMail", reuse = phase == "CampRepeat";
             bool letter = phase is "TradeMail" or "TrainMail" or "CampEndMail";
             var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.MOBA, 2, LegacyOpeningConfig.Finance.Normal);
             var club = new LegacyOpeningLeague.ClubIdentity("Season Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
@@ -120,6 +241,8 @@ namespace ESportsClub.Club
                 if (!reuse || source.Communication.Offers.Any(o => o.Status == Status.Completed)) break;
             }
             require(invite != null && invite.Status == Status.Waiting, "No pending original club invitation.");
+            if (bundle)
+                PrepareTradeBundle(source, invite, day, phase == "ClubCash", phase == "ClubShort", require);
             if (phase == "CampEndMail")
             {
                 var attendees = source.PlayerTeam.Members.Where(m => source.Communication.TrainingMemberBlocker(m.Id, 3).Length == 0)
@@ -173,7 +296,12 @@ namespace ESportsClub.Club
             foreach (var step in Capture("Terms")) yield return step;
             require(offer.IsRead && offer.Status == Status.Waiting && button("Accept Communication Offer") != null,
                 "Opening a pending request must mark just that request as read.");
-            if (phase == "ClubKnowledge")
+            if (bundle)
+            {
+                foreach (var step in InspectTradeBundle(offer, phase == "ClubCash", phase == "ClubShort", press, button, Capture, require))
+                    yield return step;
+            }
+            else if (phase == "ClubKnowledge")
             {
                 foreach (var step in InspectHeroKnowledge("Hero", Capture, require)) yield return step;
                 var gain = offer.Offered.First(r => r.Kind == Resource.HeroUnderstanding);
