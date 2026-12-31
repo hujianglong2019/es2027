@@ -2435,3 +2435,9 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 | 40404012、40404013 | 两条能力转移的译文完全相同 | 分开写单杀和团战，Solo Kill 和 Teamfight。 |
 
 范围限制。文字说明按已发行配置展示。原版战棋路径中部分即时修正和能力转移不会登记持续增益，模拟层沿用该兼容行为。本轮没有给这些条目另加增益，也不以界面验收证明 38 项全部在实战触发。[实屏与验证范围](unity6-career-research-pool.md)。
+
+## L149　天梯对白和指挥方式（12 月 31 日）
+
+原版英语选择页第一项仍是“指挥全队”，另两项为 “handle it seriously” 和 “Perfunctory”，玩家很难从字面判断自己能控制谁。保留中文版的三个原有选项。英语继续使用 “Control the team”、“Control my player” 和 “Play automatically”，与实际三条操作路径一一对应。两句训练提示按英文句式显示，局部战斗与团战分别用 skirmish 和 teamfight。未改选项顺序、战斗类型和奖励。
+
+原版简英双尺寸及新版三条模式均有[实屏记录](unity6-ladder-goals.md)。新版这批手动实测固定为团战，另外三种事件的组句还需各自的实屏覆盖。

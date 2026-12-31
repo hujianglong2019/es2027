@@ -113,3 +113,11 @@
 
 - `6dffe3f802e095c4` 的 ChessView 和 ChessTalents 通过。CareerLive 指出施法文字也被延迟。修复后输入 `4067abbeb2032278` 的 CareerLive、ChessView 均通过，原即时文字及存档检查未改。
 - `Review-31-0655` 和 `Review-31-0657` 分别对应上述两次输入。独立 Win64 各跑 ChessFX 简英两档 4 组，均为 112 次指针、132 图。分帧复查蓄力、护盾、受击闪光和两次行动值变化，并检查重开不重放。前后结果见[285 项证据](unity6-chess-cast.sha256)，相对本机 `Program/ESCUnity6/Builds/Session-20261226`。不据此推断其他技能、被动及全部镜头等价。
+
+## 12 月 31 日　当前指令、攻击技能和爆发标记
+
+`888ff11d`。原版 `MobaWarChess/Operate/Buttons/Select` 的图片和忽略布局设置已接回，选中框跟随移动、攻击或天赋，不能拦截点击。攻击栏及瞄准提示读当前选手的技巧名称与图标。按 `EMMobaWarChessUI` 的额外效果判定显示爆发标记。原版初始 BurstCD 为零，本次未调整伤害、冷却或存档字段。
+
+- `Review-31-0902` 复现连续打开不同局但沿用同一技能时静态标题回写。现将技能名排除在静态翻译刷新之外。ChessFX 连测 101 加 40402012、101 无该效果和 901 普通技巧。逐项检查实际图标、文本可见字符、标记开关、选中框位置和穿透点击。天梯读档后也核对行动者的技能图标、射程和有无目标。
+- 原版 `NativeUI/Test/*LadderUIBoard31*` 四组共 40 图，首轮 901 有图标且无爆发标记。隔离 Win64 `Review-31-0909` 输入 `fcb44b871063ae03`，ChessFX、LadderTeam、LadderPlayer、LadderAuto、LadderResume 各四组，共 20 段、760 次指针、480 图，全部通过。编辑器输入 `724460ed32c3ea60` 的 ChessView、ChessCombat、CareerLadder、PracticeSettlement 都通过。两份清单唯一差异为编辑器文件 `LegacyPlayerCareerLadderValidation.cs` 的读档断言。
+- [555 项 SHA-256](unity6-ladder-commands.sha256) 以 `Program/ESCUnity6/Builds/Session-20261226` 为基准，含采集器、日志、截图和输入清单。失败样本留本机。地形、镜头、走位指示和完整比赛另计。
