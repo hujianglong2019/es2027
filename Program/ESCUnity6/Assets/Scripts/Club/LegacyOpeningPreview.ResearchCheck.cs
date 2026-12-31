@@ -79,6 +79,14 @@ namespace ESportsClub.Club
             }
             var sheet = Background();
             var texture = sheet.texture;
+            void CheckDescription(string part, params string[] expected)
+            {
+                var section = GetComponentsInChildren<RectTransform>().Single(t => t.name == "Original Player Career Research");
+                var label = section.Find(part).GetComponent<Text>();
+                require(label.isActiveAndEnabled && label.cachedTextGenerator.characterCountVisible >= label.text.Length &&
+                    expected.All(value => label.text.Contains(value)), $"Missing or clipped research text on {part}: {label.text}");
+            }
+            bool english = LegacyTitleGameSettings.English;
             void CheckStage(string current)
             {
                 foreach (string name in new[] { "Hero", "Level", "Type", "Effect", "Preview" })
@@ -161,14 +169,22 @@ namespace ESportsClub.Club
             press("Select Player Career Research Attack 301");
             foreach (var step in Capture("Attack")) yield return step;
             CheckStage("Type");
+            string enemy = english ? "One enemy" : "敌方单体";
+            string reach = english ? "Hero attack range" : "英雄攻击距离";
+            string damage = english ? "physical attack × mastery factor" : "物攻 × 熟练度系数";
+            CheckDescription("TypePanel/Deail/Content/ContentDesc/Desc", enemy, reach, damage);
             press(next);
             yield return null;
             press("Select Player Career Research Effect 40409014");
             foreach (var step in Capture("Effect")) yield return step;
             CheckStage("Effect");
+            string self = english ? "Self" : "自身";
+            CheckDescription("EffectPanel/Deail/Content/ContentDesc/Desc", self, "+10%");
             press(next);
             foreach (var step in Capture("Preview")) yield return step;
             CheckStage("Preview");
+            CheckDescription("PreviewPanel/Content/Desc", enemy, reach, damage);
+            CheckDescription("PreviewPanel/Content/EffectDesc", self, "+10%");
             require(File.ReadAllText(save) == original && career.HeroUnderstanding(5) == 65,
                 "Viewing the preview must not spend hero knowledge.");
             press("Start Player Career Research");

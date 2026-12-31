@@ -646,6 +646,7 @@ namespace ESportsClub.Club
             var panel = panels[4];
             Label(panel, "Content/Name/Bg/Name", FullName(action.DisplayName, bonus.DisplayName));
             Label(panel, "Content/Desc", action.DisplayDescription);
+            LegacyPlayerCareerHeroCatalogView.Fit(Child(panel, "Content/Desc").GetComponent<Text>());
             Label(panel, "Content/Effect/Bg/Name", bonus.DisplayName);
             Label(panel, "Content/EffectDesc", EffectDescription(bonus, action.type));
             LegacyPlayerCareerHeroCatalogView.Fit(Child(panel, "Content/EffectDesc").GetComponent<Text>());

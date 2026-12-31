@@ -26,66 +26,130 @@ namespace ESportsClub.Club
                 ? EnglishTrainingClasses[character] : name;
         }
 
+        private static string SkillTarget(int target) => target switch
+        {
+            0 => LegacyTitleGameSettings.Localize("目标  任意单体", "Target  One ally or enemy"),
+            1 => LegacyTitleGameSettings.Localize("目标  敌方单体", "Target  One enemy"),
+            2 => LegacyTitleGameSettings.Localize("目标  友方单体", "Target  One ally"),
+            3 => LegacyTitleGameSettings.Localize("目标  自身", "Target  Self"),
+            _ => throw new ArgumentOutOfRangeException(nameof(target))
+        };
+
         [Serializable]
         internal sealed class ResearchAttack
         {
-            public int id, type, tag;
+            public int id, type, tag, target, range;
             public string name, description, icon;
             internal string DisplayName => AttackName(id, name);
-            internal string DisplayDescription => !LegacyTitleGameSettings.English ? description : id switch
+
+            // UICareerResearchPreviewPanel gets both the target and the range from the attack,
+            // independently of the additional effect. A zero range uses the hero's attack range.
+            internal string DisplayDescription
             {
-                901 => "Basic attack", 101 => "Burst physical attack", 102 => "Burst magic attack",
-                301 => "Melee physical attack", 302 => "Melee magic attack",
-                401 => "Physical support attack", 402 => "Magic support attack",
-                201 => "Ranged physical attack", 202 => "Ranged magic attack", _ => description
-            };
+                get
+                {
+                    bool en = LegacyTitleGameSettings.English;
+                    string reach = range > 0 ? range.ToString() : en ? "Hero attack range" : "英雄攻击距离";
+                    string damage = tag switch
+                    {
+                        0 => en ? "Damage = total attack × 4.8" : "伤害 = 英雄总攻击 × 4.8",
+                        1 => en ? "Physical damage = physical attack × mastery factor" : "物理伤害 = 物攻 × 熟练度系数",
+                        2 => en ? "Magic damage = magic attack × mastery factor" : "魔法伤害 = 魔攻 × 熟练度系数",
+                        _ => description
+                    };
+                    if (target == 0)
+                        damage += en ? "\nAllies take no damage." : "\n不会对友方造成伤害。";
+                    return $"{SkillTarget(target)}\n{(en ? "Range" : "范围")}  {reach}\n{damage}";
+                }
+            }
         }
 
         [Serializable]
         internal sealed class ResearchEffect
         {
-            public int id;
+            public int id, target, condition;
+            public float playerCountRange;
             public string name, description, icon;
             public int[] types;
             public bool initial;
             internal string DisplayName => EffectName(id, name);
-            internal string DisplayDescription => !LegacyTitleGameSettings.English ? description : id switch
+            internal string Detail => $"{SkillTarget(target)}\n{DisplayDescription}";
+            internal string DisplayDescription => id switch
             {
-                40409011 => "In battle, physical and magic attack +5.",
-                40409012 => "In battle, physical and magic attack +10%.",
-                40409013 => "In battle, physical and magic defense +2.",
-                40409014 => "In battle, physical and magic defense +10%.",
-                40409015 => "In battle, physical and magic penetration +10%.",
-                40409501 => "In battle, physical and magic attack +10.",
-                40409502 => "In battle, physical and magic attack +15%.",
-                40409503 => "In battle, physical and magic defense +4.",
-                40409504 => "In battle, physical and magic defense +15%.",
-                40409505 => "In battle, physical and magic penetration +15%.",
-                40402011 => "After attacking with at most 2 units in range, own action value +50 for 1 turn.",
-                40402012 => "Enter burst mode in battle.",
-                40402013 => "After attacking a target at 50% HP or less, own action value +50 for 1 turn.",
-                40402014 => "Before attacking a target at 50% HP or less, physical and magic attack +25% for this attack.",
-                40402015 => "After defeating the target, own action value +50 for 1 turn.",
-                40402016 => "Before attacking a target with action value 60 or less, physical and magic attack +25% for this attack.",
-                40402017 or 40401017 or 40403017 =>
-                    "Before attacking a matching skill type, physical and magic attack +25% for this attack.",
-                40401012 => "After attacking at 50% HP or less, target action value -40.",
-                40401013 => "After attacking at 75% HP or more, target physical and magic attack -25% for 1 turn.",
-                40401014 => "After attacking at 50% HP or less, target physical and magic defense +25% for 1 turn.",
-                40401015 => "After attacking with at least 3 units in range, target action value -40.",
-                40401016 or 40404011 => "After attacking with at most 2 units in range, target action value -40.",
-                40401011 => "After attacking at 75% HP or more, target action value -40.",
-                40404012 or 40404013 => "After attacking, transfer 50% of your player ability to an ally for 1 turn.",
-                40404014 => "After attacking, target physical and magic attack -30% for 1 turn.",
-                40404015 => "After attacking, target physical and magic defense -30% for 1 turn.",
-                40404016 => "After attacking a target at 60% HP or more, target action value +50.",
-                40404017 => "After attacking, target action value +30.",
-                40403011 => "After attacking with 0 units in range, own action value +35 for 1 turn.",
-                40403012 => "After attacking from a distance of at least 2, physical and magic attack +10% for 3 turns.",
-                40403013 => "After attacking at 50% HP or more, physical penetration +5% for 3 turns.",
-                40403014 => "After attacking from a distance of at least 2, own action value +35 for 1 turn.",
-                40403015 => "After attacking a matching skill type, magic attack +7% for 3 turns.",
-                40403016 => "After attacking a matching skill type, physical attack +7% for 3 turns.",
+                40409011 => LegacyTitleGameSettings.Localize("战斗中，物攻和魔攻 +5。",
+                    "In battle, physical and magic attack +5."),
+                40409012 => LegacyTitleGameSettings.Localize("战斗中，物攻和魔攻 +10%。",
+                    "In battle, physical and magic attack +10%."),
+                40409013 => LegacyTitleGameSettings.Localize("战斗中，物防和魔防 +2。",
+                    "In battle, physical and magic defense +2."),
+                40409014 => LegacyTitleGameSettings.Localize("战斗中，物防和魔防 +10%。",
+                    "In battle, physical and magic defense +10%."),
+                40409015 => LegacyTitleGameSettings.Localize("战斗中，物穿和法穿 +10%。",
+                    "In battle, physical and magic penetration +10%."),
+                40409501 => LegacyTitleGameSettings.Localize("战斗中，物攻和魔攻 +10。",
+                    "In battle, physical and magic attack +10."),
+                40409502 => LegacyTitleGameSettings.Localize("战斗中，物攻和魔攻 +15%。",
+                    "In battle, physical and magic attack +15%."),
+                40409503 => LegacyTitleGameSettings.Localize("战斗中，物防和魔防 +4。",
+                    "In battle, physical and magic defense +4."),
+                40409504 => LegacyTitleGameSettings.Localize("战斗中，物防和魔防 +15%。",
+                    "In battle, physical and magic defense +15%."),
+                40409505 => LegacyTitleGameSettings.Localize("战斗中，物穿和法穿 +15%。",
+                    "In battle, physical and magic penetration +15%."),
+                40402011 => LegacyTitleGameSettings.Localize("攻击后，1.5 范围内至多有 2 名敌人时，接下来 1 回合的初始行动值变为 50。",
+                    "After attacking with at most 2 enemies within 1.5, set starting action to 50 for 1 turn."),
+                40402012 => LegacyTitleGameSettings.Localize("战斗中进入爆发状态。",
+                    "Enter burst mode in battle."),
+                40402013 => LegacyTitleGameSettings.Localize("攻击后，目标生命值不高于 50% 时，接下来 1 回合的初始行动值变为 50。",
+                    "If the target has 50% HP or less after the attack, set starting action to 50 for 1 turn."),
+                40402014 => LegacyTitleGameSettings.Localize("攻击生命值不高于 50% 的目标时，本次物攻和魔攻 +25%。",
+                    "Attacking a target at 50% HP or less grants +25% physical and magic attack for this hit."),
+                40402015 => LegacyTitleGameSettings.Localize("击败目标后，接下来 1 回合的初始行动值变为 50。",
+                    "After defeating the target, set starting action to 50 for 1 turn."),
+                40402016 => LegacyTitleGameSettings.Localize("攻击行动值不高于 60 的目标时，本次物攻和魔攻 +25%。",
+                    "Attacking a target with 60 action or less grants +25% physical and magic attack for this hit."),
+                40402017 => LegacyTitleGameSettings.Localize("攻击远程系目标时，本次物攻和魔攻 +25%。",
+                    "Gain +25% physical and magic attack for this hit against a Ranged target."),
+                40401012 => LegacyTitleGameSettings.Localize("攻击后，自身生命值不高于 50% 时，目标行动值 -40。",
+                    "After attacking at 50% HP or less, target action -40."),
+                40401013 => LegacyTitleGameSettings.Localize("攻击后，自身生命值不低于 75% 时，目标物攻和魔攻 -25%，持续 1 回合。",
+                    "After attacking at 75% HP or more, target physical and magic attack -25% for 1 turn."),
+                40401014 => LegacyTitleGameSettings.Localize("攻击后，自身生命值不高于 50% 时，目标物防和魔防 +25%，持续 1 回合。",
+                    "After attacking at 50% HP or less, target physical and magic defense +25% for 1 turn."),
+                40401015 => LegacyTitleGameSettings.Localize("攻击后，1.5 范围内至少有 3 名友方单位时，目标行动值 -40。",
+                    "After attacking with at least 3 allies within 1.5, target action -40."),
+                40401016 or 40404011 => LegacyTitleGameSettings.Localize("攻击后，1.5 范围内至多有 2 名敌人时，目标行动值 -40。",
+                    "After attacking with at most 2 enemies within 1.5, target action -40."),
+                40401017 => LegacyTitleGameSettings.Localize("攻击爆发系目标时，本次物攻和魔攻 +25%。",
+                    "Gain +25% physical and magic attack for this hit against a Burst target."),
+                40401011 => LegacyTitleGameSettings.Localize("攻击后，自身生命值不低于 75% 时，目标行动值 -40。",
+                    "After attacking at 75% HP or more, target action -40."),
+                40404012 => LegacyTitleGameSettings.Localize("攻击后，将自身单杀能力的 50% 转移给目标，持续 1 回合。",
+                    "After attacking, transfer 50% of your Solo Kill to the target for 1 turn."),
+                40404013 => LegacyTitleGameSettings.Localize("攻击后，将自身团战能力的 50% 转移给目标，持续 1 回合。",
+                    "After attacking, transfer 50% of your Teamfight to the target for 1 turn."),
+                40404014 => LegacyTitleGameSettings.Localize("攻击后，目标物攻和魔攻 -30%，持续 1 回合。",
+                    "After attacking, target physical and magic attack -30% for 1 turn."),
+                40404015 => LegacyTitleGameSettings.Localize("攻击后，目标物防和魔防 -30%，持续 1 回合。",
+                    "After attacking, target physical and magic defense -30% for 1 turn."),
+                40404016 => LegacyTitleGameSettings.Localize("攻击后，目标生命值不低于 60% 时，目标行动值 +50。",
+                    "After attacking a target with at least 60% HP, target action +50."),
+                40404017 => LegacyTitleGameSettings.Localize("攻击后，目标行动值 +30。",
+                    "After attacking, target action +30."),
+                40403011 => LegacyTitleGameSettings.Localize("攻击后，1 范围内敌人数为 0时，接下来 1 回合的初始行动值变为 35。",
+                    "After attacking with 0 enemies within 1, set starting action to 35 for 1 turn."),
+                40403012 => LegacyTitleGameSettings.Localize("攻击距离不小于 2 时，攻击后物攻和魔攻 +10%，持续 3 回合。",
+                    "After attacking from at least 2 away, gain 10% physical and magic attack for 3 turns."),
+                40403013 => LegacyTitleGameSettings.Localize("攻击后，自身生命值不低于 50% 时，物穿 +5%，持续 3 回合。",
+                    "After attacking at 50% HP or more, gain 5% physical penetration for 3 turns."),
+                40403014 => LegacyTitleGameSettings.Localize("攻击距离不小于 2 时，接下来 1 回合的初始行动值变为 35。",
+                    "After attacking from at least 2 away, set starting action to 35 for 1 turn."),
+                40403015 => LegacyTitleGameSettings.Localize("攻击近身系目标后，魔攻 +7%，持续 3 回合。",
+                    "After attacking a Melee target, gain 7% magic attack for 3 turns."),
+                40403016 => LegacyTitleGameSettings.Localize("攻击近身系目标后，物攻 +7%，持续 3 回合。",
+                    "After attacking a Melee target, gain 7% physical attack for 3 turns."),
+                40403017 => LegacyTitleGameSettings.Localize("攻击近身系目标时，本次物攻和魔攻 +25%。",
+                    "Gain +25% physical and magic attack for this hit against a Melee target."),
                 _ => description
             };
         }

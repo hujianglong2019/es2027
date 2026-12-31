@@ -221,14 +221,46 @@ namespace ESportsClub.Editor
                 effects.Single(item => (int)ReadRegionalCup(item, "id") == id), type });
             Require(Describe(40401012, 2).Contains("Incompatible. Requires <color=#FF3333>[Melee]") &&
                 Describe(40401012, 1).Contains("Compatible with <color=#73D617>[Melee]") &&
-                Describe(40409011, 4) == "In battle, physical and magic attack +5.",
+                Describe(40409011, 4) == "Target  Self\nIn battle, physical and magic attack +5.",
                 "Effect inspection must distinguish matching, disabled and unrestricted techniques.");
             // A shared English modifier can cover both physical and magic stats.
-            string[] Numbers(string text) => Regex.Matches(text, @"[+-]?\d+%?").Cast<Match>()
+            string[] Numbers(string text) => Regex.Matches(text, @"[+-]?\d+(?:\.\d+)?%?").Cast<Match>()
                 .Select(match => match.Value.TrimStart('+')).Distinct().OrderBy(value => value).ToArray();
+            foreach (var action in attacks)
+            {
+                int target = (int)ReadRegionalCup(action, "target");
+                int tag = (int)ReadRegionalCup(action, "tag");
+                string info = Label(action, "DisplayDescription");
+                Require(info.StartsWith(target == 0 ? "Target  One ally or enemy" : "Target  One enemy") &&
+                    info.Contains("Range  Hero attack range") && info.Contains(tag switch
+                    {
+                        0 => "total attack × 4.8",
+                        1 => "physical attack × mastery factor",
+                        _ => "magic attack × mastery factor"
+                    }) && info.Contains("Allies take no damage.") == (target == 0),
+                    "Attack details must preserve reach, damage source and friendly targeting.");
+            }
+            string[] ExpectedNumbers(object effect)
+            {
+                string expected = Label(effect, "description");
+                if ((int)ReadRegionalCup(effect, "condition") == 13)
+                    expected += " " + ((float)ReadRegionalCup(effect, "playerCountRange"))
+                        .ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+                return Numbers(expected);
+            }
             foreach (var effect in effects)
-                Require(Numbers(Label(effect, "description")).SequenceEqual(Numbers(Label(effect, "DisplayDescription"))),
-                    $"Research effect {ReadRegionalCup(effect, "id")} lost a threshold, modifier or duration.");
+            {
+                string target = (int)ReadRegionalCup(effect, "target") switch
+                {
+                    1 => "One enemy",
+                    2 => "One ally",
+                    3 => "Self",
+                    _ => throw new InvalidOperationException("Unknown research target.")
+                };
+                Require(Label(effect, "Detail").StartsWith("Target  " + target + "\n") &&
+                    ExpectedNumbers(effect).SequenceEqual(Numbers(Label(effect, "DisplayDescription"))),
+                    $"Research effect {ReadRegionalCup(effect, "id")} lost a target, threshold, modifier or duration.");
+            }
             string Description(int id) => Label(effects.Single(item => (int)ReadRegionalCup(item, "id") == id), "DisplayDescription");
             Require(Description(40401012).Contains("-40") && Description(40401014).Contains("defense +25%"),
                 "Same-name effects must keep their different targets and signs.");
@@ -499,7 +531,28 @@ namespace ESportsClub.Editor
                     301 => "近身物攻",
                     302 => "近身魔攻",
                     _ => Label(item, "name")
-                })) && attacks.Concat(effects).All(item => Label(item, "DisplayDescription") == Label(item, "description")),
+                })) && attacks.All(item =>
+                {
+                    string detail = Label(item, "DisplayDescription");
+                    return detail.Contains((int)ReadRegionalCup(item, "target") == 0 ? "任意单体" : "敌方单体") &&
+                        detail.Contains("英雄攻击距离") && detail.Contains((int)ReadRegionalCup(item, "tag") switch
+                        {
+                            0 => "英雄总攻击 × 4.8",
+                            1 => "物攻 × 熟练度系数",
+                            _ => "魔攻 × 熟练度系数"
+                        });
+                }) && effects.All(item =>
+                {
+                    string target = (int)ReadRegionalCup(item, "target") switch
+                    {
+                        1 => "敌方单体",
+                        2 => "友方单体",
+                        _ => "自身"
+                    };
+                    string description = Label(item, "DisplayDescription");
+                    return Label(item, "Detail").StartsWith("目标  " + target + "\n") && !Translated(description) &&
+                        ExpectedNumbers(item).SequenceEqual(Numbers(description));
+                }),
                 "Switching back must restore the Chinese research names, melee corrections and all descriptions.");
             Require(coachLines.All(line => Coach(line) == (line switch
             {

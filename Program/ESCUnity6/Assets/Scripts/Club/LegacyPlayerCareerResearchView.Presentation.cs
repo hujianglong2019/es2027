@@ -136,7 +136,7 @@ namespace ESportsClub.Club
         private static string EffectDescription(ResearchEffect option, int type)
         {
             if (option.types is not { Length: > 0 })
-                return option.DisplayDescription;
+                return option.Detail;
             string Requirement(int required)
             {
                 string name = required switch
@@ -153,7 +153,7 @@ namespace ESportsClub.Club
             string prefix = EffectOrder(option, type) == 0
                 ? LegacyTitleGameSettings.Localize("适用类型 ", "Compatible with ")
                 : LegacyTitleGameSettings.Localize("类型不符，需 ", "Incompatible. Requires ");
-            return option.DisplayDescription + "\n" + prefix + choices;
+            return option.Detail + "\n" + prefix + choices;
         }
 
         private static void ShowDetail(Transform panel, string name, string description)
