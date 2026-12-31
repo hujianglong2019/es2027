@@ -362,11 +362,9 @@ namespace ESportsClub.Club
                 ResolveSave(cancelSave);
                 return true;
             }
-            if (chess?.TryCloseRoster() == true)
+            if (chess?.TryBack() == true)
                 return true;
-            if (reviewingBattle)
-                OpenReceipt();
-            else if (heroes.IsOpen)
+            if (heroes.IsOpen)
                 heroes.Back();
             else if (finish.gameObject.activeInHierarchy)
                 finish.onClick.Invoke();

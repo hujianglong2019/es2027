@@ -180,7 +180,7 @@ namespace ESportsClub.Club
         {
             if (chapterSaves?.TryBack() == true || titleSaves?.TryBack() == true ||
                 social?.TryClose() == true || practice?.TryBack() == true || draft?.TryBack() == true ||
-                practiceEncounter?.TryCloseDetails() == true || practiceChess?.TryCloseRoster() == true ||
+                practiceEncounter?.TryCloseDetails() == true || practiceChess?.TryBack() == true ||
                 practiceSpectator?.TryClosePanel() == true)
                 return;
             if (schedule != null && schedule.gameObject.activeInHierarchy && !freeTime.Visible)
@@ -207,11 +207,6 @@ namespace ESportsClub.Club
             {
                 Hide();
                 returnToMenu();
-                return;
-            }
-            if (practiceBoard?.Outcome != null)
-            {
-                ReturnFromPracticeEncounter();
                 return;
             }
             if (freeTime?.TryBack() != true && eveningLadder?.TryClose() != true && eveningOpponents?.TryBack() != true &&

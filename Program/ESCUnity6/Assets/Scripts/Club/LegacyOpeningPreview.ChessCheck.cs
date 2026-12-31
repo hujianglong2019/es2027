@@ -146,7 +146,8 @@ namespace ESportsClub.Club
                 new[] { "UI_战斗结束界面", "UI_战斗胜利欢呼", "UI_战斗失败倒彩", "UI_撤退" }.All(id => clips.Any(c => c.name == id)),
                 "Original chess sound cues are incomplete.");
 
-            var view = new LegacyCareerChessView(transform, status.font, () => { });
+            int returns = 0;
+            var view = new LegacyCareerChessView(transform, status.font, () => returns++);
             string commandSample = null;
             LegacyCareerChessParticipant Player(int member, int hero, int slot, uint skill, int stars, float solo,
                 float team, float awareness, float judgement, int[] duties, bool manual, uint talent = 0, uint technique = 0)
@@ -702,6 +703,7 @@ namespace ESportsClub.Club
             require(board.Outcome is { AttackerEscaped: true, WinnerSide: 1 } && !Sheet() && sound.isPlaying,
                 "Retreat must decide the battle and play the cue before the result sheet.");
             yield return new WaitForSecondsRealtime(.55f);
+            require(view.TryBack() && returns == 0, "Escape must not leave while the retreat is still playing.");
             float fading = Opacity(0, 3);
             Show(board);
             require(GameObject.Find("Player Career Chess Action") == null && fading > 0 && fading < 1 &&
@@ -714,7 +716,9 @@ namespace ESportsClub.Club
             while (!Sheet() && Time.realtimeSinceStartupAsDouble < cutoff) yield return null;
             require(Sheet() && Opacity(0, 1) == 0 && Opacity(0, 3) == 0 && Opacity(0, 4) == 0 &&
                 Opacity(1, 3) == 1 && Opacity(1, 4) == 1 && !Floating(), "Retreat left the wrong combatants visible.");
+            require(view.TryBack() && returns == 1, "Escape should return once when the result is visible.");
             view.Hide();
+            require(!view.TryBack() && returns == 1, "A hidden battle must not consume the next Escape.");
             Show(board);
             require(Sheet() && Opacity(0, 3) == 0 && Silent(), "A recorded retreat must not play the departure again.");
             view.Hide();

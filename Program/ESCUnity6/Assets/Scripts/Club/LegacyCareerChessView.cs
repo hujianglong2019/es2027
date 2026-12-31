@@ -568,16 +568,12 @@ namespace ESportsClub.Club
             if (roster.Open)
             {
                 roster.Fit();
-                if (Input.GetKeyDown(KeyCode.LeftArrow))
-                    roster.Shortcut(KeyCode.LeftArrow);
-                else if (Input.GetKeyDown(KeyCode.RightArrow))
-                    roster.Shortcut(KeyCode.RightArrow);
-                else if (Input.GetKeyDown(KeyCode.Q))
-                    roster.Shortcut(KeyCode.Q);
-                else if (Input.GetKeyDown(KeyCode.T))
-                    roster.Shortcut(KeyCode.T);
-                else if (Input.GetKeyDown(KeyCode.Space))
-                    roster.Shortcut(KeyCode.Space);
+                foreach (var key in RosterKeys)
+                    if (Input.GetKeyDown(key))
+                    {
+                        TryRosterShortcut(key);
+                        break;
+                    }
                 return;
             }
             if (board == null)
@@ -1174,7 +1170,28 @@ namespace ESportsClub.Club
             save.interactable = retreat.interactable = exitMove.interactable = towerTarget.interactable = false;
         }
 
-        internal bool TryCloseRoster() => Teaching || roster.TryCloseProfile() || CloseRoster();
+        private static readonly KeyCode[] RosterKeys =
+            { KeyCode.LeftArrow, KeyCode.RightArrow, KeyCode.Q, KeyCode.T, KeyCode.Space };
+
+        internal bool TryRosterShortcut(KeyCode key) =>
+            root.gameObject.activeInHierarchy && !Teaching && roster.Open && roster.Shortcut(key);
+
+        private bool TryCloseRoster() => Teaching || roster.TryCloseProfile() || CloseRoster();
+
+        internal bool TryBack()
+        {
+            if (!root.gameObject.activeInHierarchy)
+                return false;
+            if (TryCloseRoster())
+                return true;
+            if (board?.Outcome == null)
+                return false;
+            // The outcome exists before the retreat animation ends. Wait for the result
+            // button and use its normal confirmation cue and return path exactly once.
+            if (finish.isActiveAndEnabled && finish.IsInteractable())
+                finish.onClick.Invoke();
+            return true;
+        }
 
         private bool CloseRoster()
         {

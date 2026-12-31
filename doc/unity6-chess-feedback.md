@@ -1,5 +1,14 @@
 # 生涯战棋表现与参战资料
 
+## 2027 年 1 月 1 日　Esc 与战果、参战资料
+
+原版 `EMMobaWarChessUIResult.Update` 在 Esc 时调用返回。迁移版先处理教学和当前覆盖层。撤退动画中已产生胜负、但返回按钮尚未可用时，Esc 不结算。战果显示后按 Esc 与点击返回走相同按钮，只播一次确认音，回到地图或天梯回执。离开战棋后不拦下一次返回。
+
+- 隔离 Win64 输入 `59dc29bcd6f9c0bf`，Review-01-0022。LadderTeam、LadderPlayer 和 ChessFX 覆盖简中及英文 1280×720、1920×1080，12 段，596 次指针、408 张截图。ChessView、ChessCombat、CareerLadder 同输入通过。[本机 428 项校验值](unity6-chess-shortcuts.sha256)。
+- LadderTeam 从十人战果打开参战详情，验证末位与首位双向切换、Q 换队、Space 切换基础与战斗属性或天赋与英雄池、T 切换玩家和英雄。按 Esc 从英雄详情逐层返回直到领取，验证重新读取不重复发放。LadderPlayer 保留点击路径。键盘分支调用与按键相同的处理函数，Esc 走外层 HandleEscape。未向桌面注入物理按键。
+- 画面示例见 `Standalone/Screens/LadderTeamAllyBase-zh-1280x720.png`、`LadderTeamOpponentTalents-zh-1280x720.png`、`LadderTeamOpponentReturn-en-1920x1080.png`、`ChessRetreat-en-1280x720.png`。ChessFX 单独覆盖撤退时提前返回、战果出现后离开和关闭后再按 Esc。音效核对触发次数，人工听感未验。
+- 同时复核原版 `UICareerChampionScroll.OnHeroPointExit` 与 `UICareerHeroPool.ChampionDetailCheck`。移出卡片会清空悬停序号，空白处无需全局右键入口。正式比赛按 `UICareerHeroAndSkillItem.OpenHeroPool` 保留限制。
+
 2026-12-29，`7d4a467`，输入 `cb83a2d7934cdf4d`。对应 A07、A08、A17、UI27、L051。[13:16 试玩版](unity6-dec29-preview.md) · [本机校验索引](unity6-chess-feedback.sha256)。
 
 ## 操作

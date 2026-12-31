@@ -796,6 +796,14 @@ namespace ESportsClub.Club
                 CheckBackdrop(finish.transform.parent.parent, 1);
                 require(career.PendingLadderResult is { hero: 1 } && career.Stamina < stamina,
                     "Automatic play must finish a real battle and charge for training.");
+                bool keyboard = phase == "LadderTeam";
+                void Back(string name)
+                {
+                    if (keyboard)
+                        HandleEscape();
+                    else
+                        press(name);
+                }
                 IEnumerable InspectPool(Transform source, string label)
                 {
                     var portrait = source.Find("HeroIcon/Icon").GetComponent<Button>();
@@ -822,12 +830,12 @@ namespace ESportsClub.Club
                         button("Manage Career Member Skills") == null, "Show the selected hero and learned skills in a read-only pool.");
                     press("Inspect Career Member Hero");
                     foreach (var step in capture(label + "Details")) yield return step;
-                    press("Back from Career Hero Catalog");
+                    Back("Back from Career Hero Catalog");
                     foreach (var step in FullyVisible("Return")) yield return step;
                     require(panel.gameObject.activeInHierarchy && panel.Find("Detail/PlayerHead").GetComponent<Image>().sprite == face &&
                         panel.Find("Detail/Hero/Icon").GetComponent<Image>().sprite == portrait.GetComponent<Image>().sprite,
                         "Restore the chosen player and hero.");
-                    press("Close Career Member Heroes");
+                    Back("Close Career Member Heroes");
                     yield return null;
                     require(!panel.gameObject.activeInHierarchy && source.gameObject.activeInHierarchy,
                         "Return to the same hero row.");
@@ -850,19 +858,55 @@ namespace ESportsClub.Club
                 foreach (var step in capture("Opponent")) yield return step;
                 press("Player Career Chess Full Profile");
                 yield return null;
-                press("Inspect Career Combatant");
+                if (keyboard)
+                {
+                    var view = playerCareer.LadderCheckView;
+                    void Key(KeyCode code) => require(view.TryRosterShortcut(code), $"Missing roster shortcut {code}.");
+                    var identity = chessRoot.GetComponentsInChildren<Text>().Single(t => t.name == "Career Combatant Identity");
+                    string enemy = identity.text;
+                    Key(KeyCode.RightArrow);
+                    require(identity.text != enemy, "Right should wrap the last opponent to the first.");
+                    Key(KeyCode.LeftArrow);
+                    require(identity.text == enemy, "Left should restore the last opponent.");
+                    Key(KeyCode.Q);
+                    require(identity.text.StartsWith(LegacyTitleGameSettings.English ? "Allies" : "我方"),
+                        "Q should change the combatant and its team.");
+                    Key(KeyCode.Space);
+                    require(button("Show Career Combatant Battle") != null &&
+                        button("Show Career Combatant Base") == null, "Space should switch to base attributes.");
+                    foreach (var step in capture("AllyBase")) yield return step;
+                    Key(KeyCode.Space);
+                    require(button("Show Career Combatant Base") != null, "Space should restore the battle attributes.");
+                    Key(KeyCode.T);
+                    Key(KeyCode.Q);
+                    Key(KeyCode.Space);
+                    require(button("Show Chess Player Heroes") != null && button("Show Chess Player Talents") == null,
+                        "Switch back to the opponents and toggle their talents without closing the roster.");
+                    foreach (var step in capture("OpponentTalents")) yield return step;
+                    Key(KeyCode.Space);
+                    Key(KeyCode.T);
+                    require(identity.gameObject.activeInHierarchy &&
+                        identity.text.StartsWith(LegacyTitleGameSettings.English ? "Enemies" : "敌方"),
+                        "T should reopen the selected opponent's hero.");
+                    Key(KeyCode.T);
+                }
+                else
+                    press("Inspect Career Combatant");
                 foreach (var step in capture("OpponentProfile")) yield return step;
                 var first = finish.GetComponentInParent<Canvas>().GetComponentsInChildren<RectTransform>()
                     .Single(t => t.name == "Chess Player Profile").Find("HeroPanel/Scroll/Viewport/HeroPool")
                     .Cast<Transform>().First(t => t.gameObject.activeInHierarchy);
                 foreach (var step in InspectPool(first, "Opponent")) yield return step;
-                press("Close Chess Player Profile");
+                Back("Close Chess Player Profile");
                 yield return null;
-                press("Resume Player Career Chess");
+                require(button("Resume Player Career Chess") != null && !finish.IsInteractable(),
+                    "Leaving the profile should keep the roster over the result.");
+                Back("Resume Player Career Chess");
                 yield return null;
+                require(finish.IsInteractable(), "Leaving the roster should restore the result.");
                 var resultAudio = finish.GetComponentInParent<LegacyPlayerCareerInterfaceAudio>();
                 int beforeReturn = resultAudio.Played;
-                press("Finish Player Career Chess Encounter");
+                Back("Finish Player Career Chess Encounter");
                 require(resultAudio.Played == beforeReturn + 1, "Return from the battle result with one confirmation.");
                 foreach (var step in capture("Receipt")) yield return step;
                 var saved = Reload();
