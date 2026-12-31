@@ -1223,7 +1223,7 @@ namespace ESportsClub.Club
                     "DormNap" or "DormPC" or "DormForum" or "Restaurant" or "BookVisit" or "SocialFeed" or "FoodUse" or "FoodReturn" or "FoodPressure" or "PlanStore" or "PlanTrain" or "PlanFans" or
                     "QuizStart" or "QuizResume" or "CityVote" or "BarVisit" or "BallotEligible" or "BallotLoss" or
                     "BallotRegistered" or "BallotClosed" or "BallotNoon" or "AprilWin" or "AprilLoss" or
-                    "AprilVote" or "BarExact" or "BarBroke" or "WorldEntry" or "SponsorSign" or "FpsCupDecider" or "RoomReserve" or "ClubHistory" or "CupClaims" or "MobaScoutMail" or "FpsScoutMail" or "MobaFreeScout" or "FpsFreeScout" or "PlayerMarket" or "FpsMarket" or "MobaClosed" or "FpsClosed" or "PlayerTerms" or "FpsTerms" or "PlayerRenew" or "FpsRenew" or "FullEncounter" or "ChessFX" or
+                    "AprilVote" or "BarExact" or "BarBroke" or "WorldEntry" or "SponsorSign" or "FpsCupDecider" or "RoomReserve" or "ClubHistory" or "CupClaims" or "MobaScoutMail" or "FpsScoutMail" or "MobaFreeScout" or "FpsFreeScout" or "PlayerMarket" or "FpsMarket" or "MobaScoutMove" or "FpsScoutMove" or "MobaClosed" or "FpsClosed" or "PlayerTerms" or "FpsTerms" or "PlayerRenew" or "FpsRenew" or "FullEncounter" or "ChessFX" or
                     "Noon2" or "Noon4" or "Noon5" or "Noon6" or "Noon7" or "Noon10" or "Noon11" or "Noon12" or "Noon14" or "Noon15" or "Noon16" or
                     "Night1" or "Night2" or "Night7" or "Night14" or "Night15" or "Night16" or
                     "Preview-draft" or "Preview-discard" or "Preview-live" or "Preview-finalWin" or "Preview-finalLoss" or "Preview-interview" or "HeroResearch" or "FpsPlayoff" or "FpsPeriods" or "FpsMatch" or "FpsOpening" or "FpsSpareShop" or "MobaAdvance" or "FpsAdvance" or "MobaHealth" or "FpsHealth" or "MobaHealthFull" or "FpsHealthFull" or "RoomMax" or "MobaStaff" or "FpsStaff" or "MobaHire" or "FpsHire" or "MobaResult" or "FpsResult" or "MobaTable" or "FpsTable" or
@@ -1504,7 +1504,7 @@ namespace ESportsClub.Club
                 : phase is "MobaDraw" or "FpsDraw" ? InspectCupSchedule(phase, Press, ButtonFor, Snapshot, Require)
                 : phase is "MobaActivity" or "FpsActivity" ? InspectActivityMail(phase, Press, ButtonFor, Snapshot, Require)
                 : phase is "MobaTeam" or "FpsTeam" ? InspectTeamBuilding(phase, Press, ButtonFor, Snapshot, Require)
-                : phase is "MobaScoutMail" or "FpsScoutMail" or "MobaFreeScout" or "FpsFreeScout" or "PlayerMarket" or "FpsMarket" or "MobaClosed" or "FpsClosed" or "PlayerTerms" or "FpsTerms" or "PlayerRenew" or "FpsRenew" ? InspectTransferMarket(phase, Press, ButtonFor, Snapshot, Require)
+                : phase is "MobaScoutMail" or "FpsScoutMail" or "MobaFreeScout" or "FpsFreeScout" or "PlayerMarket" or "FpsMarket" or "MobaScoutMove" or "FpsScoutMove" or "MobaClosed" or "FpsClosed" or "PlayerTerms" or "FpsTerms" or "PlayerRenew" or "FpsRenew" ? InspectTransferMarket(phase, Press, ButtonFor, Snapshot, Require)
                 : phase is "FpsPrizeFromBusiness" or "FpsBonusFromMail" or "MobaRenewalMail" or "MobaRenewalPair" or
                     "MobaTitlePay" or "FpsTitlePay" ? InspectFinanceSample(phase, Press, ButtonFor, Snapshot, Require)
                 : phase is "MobaArchive" or "FpsArchive" or "MobaBills" or "MobaFinance" or "FpsFinance" ? InspectClubRecords(phase, Press, ButtonFor, Snapshot, Require)

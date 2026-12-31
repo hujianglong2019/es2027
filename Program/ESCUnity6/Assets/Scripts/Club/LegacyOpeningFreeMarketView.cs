@@ -752,7 +752,7 @@ namespace ESportsClub.Club
                     });
                     if (active)
                     {
-                        line.text = name;
+                        line.text = player == null ? name : LegacyOpeningScoutingView.InvestigationName(league, player, date);
                         Remaining(item, "Market Investigation Deadline " + key, task.Remaining);
                         LegacyOpeningSocialPanel.Copy(cancel, "cancel").text = Localize("取消", "Cancel");
                         LegacyOpeningSocialPanel.Wire(cancel, "Cancel Market Investigation " + key,
@@ -847,7 +847,10 @@ namespace ESportsClub.Club
                     : offer == null ? market.UnavailableReason(id, date)
                     : offer.Direct ? Localize($"未挂牌 · 可直接洽谈至 {FormatDate(closing)}", $"Unlisted · Approach by {FormatDate(closing)}")
                     : Localize($"已挂牌 · 窗口截止 {FormatDate(closing)}", $"Listed · Window closes {FormatDate(closing)}");
-                hint.text = club + " · " + (offer == null ? "" : offer.Division.LeagueDisplayName + "\n") + availability;
+                string change = LegacyOpeningScoutingView.InvestigationMove(league, rival, date);
+                hint.text = change == null
+                    ? club + " · " + (offer == null ? "" : offer.Division.LeagueDisplayName + "\n") + availability
+                    : change + "\n" + availability;
             }
             var controls = ProfileControls(profile);
             bool Visible() => profile != null && profile.gameObject.activeInHierarchy && controls.interactable;

@@ -172,7 +172,8 @@ namespace ESportsClub.Club
             shell.Find("Title/Text").GetComponent<Text>().text = Localize("考察资料", "Scouting profile");
             LegacyOpeningCareerMenu.Bind(shell, "Btn_Close", "Close Scouting Profile", CloseProfile);
             LegacyOpeningFreeMarketView.FillInvestigationProfile(shell, font, league, date, draft, member.Id, report, member);
-            Label("Scouting Profile Club", shell, division.text + " · " + opponents[teamIndex].Name,
+            string change = InvestigationMove(league, member, date);
+            Label("Scouting Profile Club", shell, change ?? division.text + " · " + opponents[teamIndex].Name,
                 19, TextAnchor.MiddleCenter, .04f, .85f, .96f, .92f).color = Muted;
             bool Current() => shell != null && shell == profile && shell.gameObject.activeInHierarchy &&
                 controls.interactable && opponents[teamIndex].Members.ElementAtOrDefault(memberIndex)?.Id == member.Id;
@@ -438,6 +439,7 @@ namespace ESportsClub.Club
                 var player = local ? opponents[targetTeam].Members[targetMember] : scouting.TaskRival(task.MemberId, date);
                 if (player == null)
                     continue;
+                string caption = InvestigationName(league, player, date);
                 AddTask(task.Remaining > 0 ? "Active Investigation" : "Completed Investigation",
                     taskIndex++, task, player.Draft.PlayerIdentity.Nickname, player.Draft.PlayerIdentity.Nation, false, () =>
                     {
@@ -456,18 +458,33 @@ namespace ESportsClub.Club
                         }
                         else
                             RivalReportRequested?.Invoke(analystId, task.MemberId);
-                    });
+                    }, caption: caption);
             }
             while (taskIndex < investigationRows.Length)
                 LegacyOpeningScoutSearchView.EmptyInvestigation(investigationRows[taskIndex++]);
         }
 
+        internal static string InvestigationName(LegacyOpeningLeague league, LegacyOpeningLeague.LeagueMember player,
+            DateTime day) => player.Draft.PlayerIdentity.Nickname +
+            (league.Scouting.MoveSinceAssignment(player, day) != null ? Localize("\n已转会", "\nTransferred") : "");
+
+        internal static string InvestigationMove(LegacyOpeningLeague league, LegacyOpeningLeague.LeagueMember player,
+            DateTime day)
+        {
+            var move = league.Scouting.MoveSinceAssignment(player, day);
+            if (move == null)
+                return null;
+            string from = league.GetMatchTeam(move.sellerId).Name;
+            string to = league.GetMatchTeam(move.buyerId).Name;
+            return FormatDate(move.Delivery) + Localize($" · 从 {from} 转至 {to}", $" · Moved from {from} to {to}");
+        }
+
         private void AddTask(string key, int index, (int MemberId, int Remaining) task,
-            string name, string nation, bool freeAgent, Action open, string report = null)
+            string name, string nation, bool freeAgent, Action open, string report = null, string caption = null)
         {
             var row = investigationRows[index];
             LegacyOpeningScoutSearchView.ShowInvestigation(row,
-                freeAgent ? name + Localize("\n自由选手", "\nFree agent") : name,
+                freeAgent ? name + Localize("\n自由选手", "\nFree agent") : caption ?? name,
                 nation, task.Remaining, league.Scouting.Duration,
                 freeAgent && task.Remaining > 0 ? "\n" + FormatDate(date.AddDays(task.Remaining)) : null,
                 report ?? Localize("查看报告", "View report"));

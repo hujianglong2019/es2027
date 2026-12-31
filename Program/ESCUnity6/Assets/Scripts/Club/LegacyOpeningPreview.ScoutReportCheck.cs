@@ -9,6 +9,119 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningPreview
     {
+        private static LegacyOpeningLeague.SavedAiReserveDeal PrepareScoutMove(LegacyOpeningLeague source,
+            out DateTime day, Action<bool, string> require)
+        {
+            var market = source.ContractMarket;
+            var last = market.WindowCloses(source.OpeningDate).Value;
+            var date = source.OpeningDate;
+            LegacyOpeningLeague.SavedAiReserveDeal bid = null;
+            while (date <= last)
+            {
+                source.AdvanceAiReserveDeals(date);
+                var listed = market.Listings(date).Select(item => item.Player.Id).ToHashSet();
+                bid = source.CaptureAiReserveDeals().FirstOrDefault(deal =>
+                    !deal.settled && !deal.cancelled && listed.Contains(deal.memberId));
+                if (bid != null) break;
+                date = date.AddDays(1);
+            }
+            require(bid != null && source.Scouting.InvestigateRival(bid.memberId, date, 0),
+                "Assign a scout to a real pending AI bid.");
+            int id = bid.memberId;
+            day = bid.Delivery;
+            var original = source.Scouting.TaskRival(id, date);
+            require(original?.TeamId == bid.sellerId && source.Scouting.MoveSinceAssignment(original, date) == null,
+                "A pending bid must not appear as a transfer.");
+
+            // Fork only the isolated checkpoint. A purchase by our manager cancels the
+            // AI bid and the now redundant assignment, including after reopening the save.
+            var fork = JsonUtility.FromJson<LegacyOpeningSave.Checkpoint>(
+                JsonUtility.ToJson(source.CaptureCheckpoint(date))).Restore().League;
+            var quote = fork.ContractMarket.Listings(date).Single(item => item.Player.Id == id);
+            fork.EarnCupPoints(fork.ContractMarket.CupPointsFor(quote, date));
+            require(fork.ContractMarket.TryBuy(quote, date), "Preempt a pending bid through the normal purchase.");
+            fork.AdvanceAiReserveDeals(day);
+            var bought = fork.CaptureCheckpoint(day).Restore().League;
+            require(bought.AllPlayerMembers.Count(item => item.Id == id) == 1 &&
+                bought.Scouting.ActiveCount(day) == 0 && !bought.Scouting.Capture().Any(item => item.memberId == id) &&
+                bought.CaptureAiReserveDeals().Any(item => item.memberId == id && item.cancelled && !item.settled),
+                "Player preemption must free the scout and deliver exactly one player.");
+
+            source.SettleDueAiReserveDeals(day);
+            var moved = source.Scouting.TaskRival(id, day);
+            require(moved?.TeamId == bid.buyerId && source.Scouting.MoveSinceAssignment(moved, day) != null,
+                "Follow the player on delivery rather than the seller's replacement.");
+            return bid;
+        }
+
+        private IEnumerable InspectScoutMove(LegacyOpeningLeague.SavedAiReserveDeal bid, Action<string> press,
+            Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            int id = bid.memberId;
+            var date = home.CurrentDate;
+            long balance = league.Balance;
+            int points = league.CupPoints;
+            var scouting = league.Scouting;
+            var player = scouting.TaskRival(id, date);
+            string seller = league.GetMatchTeam(bid.sellerId).Name;
+            string buyer = league.GetMatchTeam(bid.buyerId).Name;
+            string nickname = player.Draft.PlayerIdentity.Nickname;
+            require(date == bid.Delivery && player.TeamId == bid.buyerId && scouting.ActiveCount(date) == 1 &&
+                scouting.GetReport(id, date).Remaining == scouting.Duration - 1 &&
+                league.ContractMarket.FindOffer(bid.sellerId, id, date) == null, "Reopen the delivered transfer and original countdown.");
+
+            press("Market Analyst Tasks");
+            foreach (var step in capture("Tasks")) yield return step;
+            var target = button("Market Investigations 0").GetComponent<Text>();
+            require(target.text.Contains(nickname) && target.text.Contains(LegacyTitleGameSettings.Localize("已转会", "Transferred")) &&
+                target.cachedTextGenerator.characterCountVisible >= target.text.Length, "Show a readable move on the active task.");
+            press("Market Investigations 0");
+            foreach (var step in capture("Profile")) yield return step;
+            Text Field(string key) => home.GetComponentsInChildren<Text>().Single(label => label.name == key);
+            var hint = Field("Investigation Offer Status");
+            require(Field("Investigation Name").text == nickname && hint.text.Contains(buyer) && hint.text.Contains(seller) &&
+                hint.text.Contains(LegacyTitleGameSettings.FormatDate(date)) &&
+                hint.cachedTextGenerator.characterCountVisible >= hint.text.Length, "The report must show the actual delivery and both clubs.");
+            if (league.ContractMarket.FindOffer(bid.buyerId, id, date) == null)
+            {
+                press("Review Investigation Offer");
+                foreach (var step in capture("Unavailable")) yield return step;
+                require(button("Close Investigation Profile") != null && Field("Investigation Name").text == nickname,
+                    "An unavailable listing must never redirect to the old seller.");
+                press("Close Investigation Profile");
+            }
+            else
+            {
+                press("Review Investigation Offer");
+                foreach (var step in capture("Offer")) yield return step;
+                require(Field("Contract Costs").text.StartsWith(buyer + " · ", StringComparison.Ordinal),
+                    "The quote from the report must name the current seller.");
+                press("Review Transfer Terms");
+                foreach (var step in capture("Terms")) yield return step;
+                var form = home.GetComponentsInChildren<RectTransform>().Single(item => item.name == "UIContractTransfer");
+                require(form.Find("Member/Head/name").GetComponent<Text>().text == nickname,
+                    "Review the transferred player on the original contract.");
+                press("Cancel Transfer Review");
+                yield return null;
+                require(Field("Contract Costs").text.StartsWith(buyer + " · ", StringComparison.Ordinal),
+                    "Return to the same seller after cancelling.");
+            }
+            yield return null;
+            require(league.Balance == balance && league.CupPoints == points && home.CurrentDate == date,
+                "Viewing the transfer cannot change the day or spend funds.");
+
+            var due = bid.BidDay.AddDays(scouting.Duration);
+            var report = league.CaptureCheckpoint(due).Restore().League;
+            var arrived = report.Scouting.TaskRival(id, due);
+            require(report.Scouting.ActiveCount(due) == 0 && report.Scouting.GetReport(id, due).Completed == 1 &&
+                arrived.TeamId == bid.buyerId && report.Scouting.MoveSinceAssignment(arrived, due) != null,
+                "Complete the original assignment exactly once and free the slot in the loaded report.");
+            if (!report.Scouting.GetReport(id, due).FullKnowledge)
+                require(report.Scouting.InvestigateRival(id, due, 0) &&
+                    report.Scouting.MoveSinceAssignment(arrived, due) == null, "A new assignment cannot repeat an older transfer.");
+            Debug.Log($"Scout move verified {bid.sellerId} to {bid.buyerId} with one report. Purchase path also passed.");
+        }
+
         private IEnumerable InspectScoutMail(Action<string> press, Func<string, Button> button,
             Func<string, IEnumerable> capture, Action<bool, string> require, Func<IEnumerator> contract)
         {

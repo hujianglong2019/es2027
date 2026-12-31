@@ -499,7 +499,7 @@ namespace ESportsClub.Club
         private IEnumerator InspectTransferMarket(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
-            var game = phase is "FpsMarket" or "FpsTerms" or "FpsRenew" or "FpsClosed" or "FpsFreeScout" or "FpsScoutMail"
+            var game = phase is "FpsMarket" or "FpsScoutMove" or "FpsTerms" or "FpsRenew" or "FpsClosed" or "FpsFreeScout" or "FpsScoutMail"
                 ? LegacyOpeningConfig.Game.FPS : LegacyOpeningConfig.Game.MOBA;
             var config = LegacyOpeningConfig.Load("CHN", game, 2, LegacyOpeningConfig.Finance.Normal);
             var club = new LegacyOpeningLeague.ClubIdentity("Season Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
@@ -518,6 +518,8 @@ namespace ESportsClub.Club
             }
             bool testTerms = phase is "PlayerTerms" or "FpsTerms" || scout || letter;
             var fixtureDay = source.OpeningDate;
+            var moved = phase is "MobaScoutMove" or "FpsScoutMove"
+                ? PrepareScoutMove(source, out fixtureDay, require) : null;
             bool renewal = phase is "PlayerRenew" or "FpsRenew";
             if (renewal)
                 source = CreateRenewalClub(config, club, out fixtureDay);
@@ -764,6 +766,11 @@ namespace ESportsClub.Club
                 yield return null;
                 require(button("Close Scouting") == null && button("Browse Rival Clubs") != null,
                     "The scouting icon must enter the original free market directly.");
+            }
+            if (moved != null)
+            {
+                foreach (var step in InspectScoutMove(moved, press, button, Capture, require)) yield return step;
+                yield break;
             }
             if (renewal)
             {

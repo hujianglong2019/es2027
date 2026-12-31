@@ -106,6 +106,19 @@ namespace ESportsClub.Club
         internal LegacyOpeningLeague.LeagueMember TaskRival(int id, DateTime date) =>
             IsRival(id) ? league.FindScoutingRival(id, date) : null;
 
+        // An accepted AI bid changes ownership on delivery, before that day's dispatches.
+        // A new assignment is about the current club, not a move from an earlier report.
+        internal LegacyOpeningLeague.SavedAiReserveDeal MoveSinceAssignment(LegacyOpeningLeague.LeagueMember member,
+            DateTime date)
+        {
+            int today = Day(date);
+            int start = -1;
+            foreach (var task in assignments)
+                if (!task.freeAgent && task.memberId == member.Id && task.startedDay <= today)
+                    start = Math.Max(start, task.startedDay);
+            return start < 0 ? null : league.LatestAiMove(member.Id, member.TeamId, league.OpeningDate.AddDays(start), date);
+        }
+
         // UITransferMarket allows investigations even when a transfer is unavailable.
         // Resolve visiting players from the same registered rosters on dispatch and replay.
         internal bool InvestigateRival(int id, DateTime date, int observerId)

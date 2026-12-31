@@ -447,6 +447,6 @@ namespace ESportsClub.Editor
             (DateTime)candidate.GetType().GetField("Expires", Internal).GetValue(candidate);
 
         private static LegacyStarterRoster.Starter PublicDraft(object candidate) =>
-            (LegacyStarterRoster.Starter)candidate.GetType().GetField("Player", Internal).GetValue(candidate);
+            (LegacyStarterRoster.Starter)ReadRegionalCup(candidate, "Player");
     }
 }

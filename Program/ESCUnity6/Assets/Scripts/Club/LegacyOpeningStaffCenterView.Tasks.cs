@@ -79,7 +79,8 @@ namespace ESportsClub.Club
                 var rival = scouting.TaskRival(task.MemberId, day);
                 var identity = prospect != null ? prospect.Player.PlayerIdentity : rival?.Draft.PlayerIdentity;
                 string player = identity?.Nickname ?? Localize("选手已离队", "Player unavailable");
-                var label = LegacyOpeningScoutSearchView.ShowInvestigation(active, player, identity?.Nation,
+                string caption = rival == null ? player : LegacyOpeningScoutingView.InvestigationName(league, rival, day);
+                var label = LegacyOpeningScoutSearchView.ShowInvestigation(active, caption, identity?.Nation,
                     task.Remaining, scouting.Duration);
                 var link = label.GetComponent<Button>() ?? label.gameObject.AddComponent<Button>();
                 link.onClick.RemoveAllListeners();

@@ -34,6 +34,10 @@ namespace ESportsClub.Club
 
         internal bool HasAiReserveDeals => aiReserveDeals.Count != 0;
 
+        internal SavedAiReserveDeal LatestAiMove(int memberId, int buyerId, DateTime since, DateTime day) =>
+            aiReserveDeals.LastOrDefault(deal => deal.settled && !deal.cancelled && deal.memberId == memberId &&
+                deal.buyerId == buyerId && deal.Delivery > since.Date && deal.Delivery <= day.Date);
+
         internal bool HasAiTradeSold(int sellerId, int memberId, DateTime day)
         {
             var start = ContractMarket.WindowStart(day);
