@@ -841,6 +841,13 @@ namespace ESportsClub.Club
                         "Even the last card should remain clear of the return button.");
                 }
                 foreach (var step in capture("Battle")) yield return step;
+                foreach (var row in rows)
+                {
+                    var summary = row.Find("Summary").GetComponent<Text>();
+                    require(!summary.supportRichText && summary.text.Contains("\n") &&
+                        summary.cachedTextGenerator.characterCountVisible >= summary.text.Length,
+                        $"Show the full participant, hero and outcome in {row.name}.");
+                }
                 var chessRoot = finish.transform.parent.parent.parent;
                 void CheckBackdrop(Transform modal, int expected)
                 {
