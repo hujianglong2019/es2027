@@ -133,10 +133,7 @@ namespace ESportsClub.Club
             effects.gameObject.SetActive(false);
             foreach (var graphic in effects.GetComponentsInChildren<Graphic>(true))
                 graphic.raycastTarget = false;
-            var heading = effects.Find("Title").GetComponent<Text>();
-            var content = effects.Find("Content").GetComponent<Text>();
             SetBattleFont(effects);
-            content.alignment = TextAnchor.MiddleLeft;
             Action pinned = null;
             GameObject highlight = null;
             for (int side = 0; side < 2; side++)
@@ -180,9 +177,9 @@ namespace ESportsClub.Club
                     {
                         participant.Show(slot, hero.ChampionLevel, hero.CurrentHealth, hero.MaximumHealth);
                         effects.anchoredPosition = new Vector2(slot < 5 ? 552 : -552, 60);
-                        heading.text = playerNames[slot] + Localize(" · 交锋前", " · Before battle");
-                        content.text = LegacyOpeningMobaBattlePlayback.Preview(battle.Effects[slot], playerNames);
-                        effects.gameObject.SetActive(true);
+                        LegacyOpeningMobaBattlePlayback.ShowEffects(effects,
+                            playerNames[slot] + Localize(" · 交锋前", " · Before battle"),
+                            LegacyOpeningMobaBattlePlayback.Preview(battle.Effects[slot], playerNames));
                     }
                     void Pin()
                     {

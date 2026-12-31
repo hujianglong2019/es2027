@@ -672,8 +672,14 @@ namespace ESportsClub.Club
                 var player = At(root, "Player");
                 At(player, "Head").sizeDelta = new Vector2(69, 92);
                 At(player, "Head").anchoredPosition = new Vector2(79, -51);
-                At(player, "name").anchoredPosition = new Vector2(79, -121);
-                At(player, "name/name").sizeDelta = new Vector2(144, 31);
+                // Leave the full two lines between the portrait and the rating strip.
+                At(player, "name").anchoredPosition = new Vector2(79, -115);
+                var nickname = At(player, "name/name").GetComponent<Text>();
+                nickname.rectTransform.sizeDelta = new Vector2(144, 33);
+                nickname.horizontalOverflow = HorizontalWrapMode.Wrap;
+                nickname.verticalOverflow = VerticalWrapMode.Truncate;
+                nickname.lineSpacing = .9f;
+                nickname.resizeTextMinSize = 11;
                 var strip = UnityEngine.Object.Instantiate(Resources.Load<RectTransform>("UI/Club/moba_battle_overall"), player, false);
                 strip.name = "overall";
                 strip.anchorMin = strip.anchorMax = Vector2.up;

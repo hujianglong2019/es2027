@@ -519,21 +519,86 @@ namespace ESportsClub.Club
                 Localize("实际攻击按当时存活的参战者计算。", "Each hit counts only participants still alive at that point.");
         }
 
+        // Keep the original frame and title fixed. Only long content accepts pointer input,
+        // so a short hover card can never cover a portrait or block its click.
+        internal static void ShowEffects(RectTransform panel, string heading, string description)
+        {
+            panel.gameObject.SetActive(true);
+            var caption = panel.Find("Title").GetComponent<Text>();
+            var viewport = (RectTransform)panel.Find("Effect Viewport");
+            if (viewport == null)
+            {
+                var original = panel.Find("Content").GetComponent<Text>();
+                caption.rectTransform.sizeDelta = new Vector2(339, 46);
+                caption.rectTransform.anchoredPosition = new Vector2(0, 148);
+                viewport = LegacyOpeningScheduleView.Rect("Effect Viewport", panel, Vector2.zero, Vector2.one);
+                viewport.offsetMin = new Vector2(14, 14);
+                viewport.offsetMax = new Vector2(-14, -60);
+                viewport.gameObject.AddComponent<RectMask2D>();
+                viewport.gameObject.AddComponent<Image>().color = Color.clear;
+                var scroll = viewport.gameObject.AddComponent<ScrollRect>();
+                scroll.horizontal = false;
+                scroll.movementType = ScrollRect.MovementType.Clamped;
+                scroll.scrollSensitivity = 45;
+                scroll.viewport = viewport;
+                scroll.content = original.rectTransform;
+                scroll.content.SetParent(viewport, false);
+                scroll.content.anchorMin = Vector2.up;
+                scroll.content.anchorMax = Vector2.one;
+                scroll.content.pivot = new Vector2(.5f, 1);
+                scroll.content.anchoredPosition = Vector2.zero;
+                scroll.content.sizeDelta = Vector2.zero;
+                original.raycastTarget = false;
+                original.resizeTextForBestFit = false;
+                original.fontSize = 18;
+                original.horizontalOverflow = HorizontalWrapMode.Wrap;
+                original.verticalOverflow = VerticalWrapMode.Overflow;
+                original.alignment = TextAnchor.MiddleLeft;
+
+                var track = LegacyOpeningScheduleView.Rect("Effect Scrollbar", panel, Vector2.right, Vector2.one);
+                track.offsetMin = new Vector2(-19, 14);
+                track.offsetMax = new Vector2(-9, -60);
+                var handle = LegacyOpeningScheduleView.Rect("Handle", track, Vector2.zero, Vector2.one);
+                track.gameObject.AddComponent<Image>().color = new Color32(44, 51, 69, 255);
+                var bar = track.gameObject.AddComponent<Scrollbar>();
+                bar.direction = Scrollbar.Direction.BottomToTop;
+                bar.targetGraphic = handle.gameObject.AddComponent<Image>();
+                bar.targetGraphic.color = new Color32(161, 192, 216, 255);
+                bar.handleRect = handle;
+                scroll.verticalScrollbar = bar;
+                scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+            }
+
+            var list = viewport.GetComponent<ScrollRect>();
+            var content = list.content.GetComponent<Text>();
+            if (caption.text == heading && content.text == description)
+                return;
+            caption.text = heading;
+            content.text = description;
+            viewport.offsetMax = new Vector2(-14, -60);
+            bool overflow = content.preferredHeight > viewport.rect.height;
+            if (overflow)
+                viewport.offsetMax = new Vector2(-25, -60);
+            viewport.GetComponent<Image>().raycastTarget = overflow;
+            // ScrollRect controls handle visibility. Permanent would re-enable a hidden
+            // scrollbar on the first LateUpdate after switching to a short description.
+            float height = overflow ? Mathf.Ceil(content.preferredHeight) : viewport.rect.height;
+            list.content.sizeDelta = new Vector2(0, height);
+            list.StopMovement();
+            list.content.anchoredPosition = Vector2.zero;
+        }
+
         private void Inspect(int slot, Effect kind)
         {
             if (!frame.Battle.HasEffect(slot, kind, current))
                 return;
             participant.Hide();
             detail.anchoredPosition = new Vector2(slot < 5 ? 744 : -744, 40);
-            var heading = detail.Find("Title").GetComponent<Text>();
-            var content = detail.Find("Content").GetComponent<Text>();
-            content.alignment = TextAnchor.MiddleLeft;
-            detail.gameObject.SetActive(true);
             if (kind != Effect.Hit)
             {
                 var entry = frame.Battle.Effects[slot];
-                heading.text = names[slot] + Localize(" · 交锋开始时", " · At battle start");
-                content.text = kind switch
+                string heading = names[slot] + Localize(" · 交锋开始时", " · At battle start");
+                ShowEffects(detail, heading, kind switch
                 {
                     Effect.Economy => Economy(entry),
                     Effect.Matchups => Matchups(entry, names),
@@ -543,17 +608,17 @@ namespace ESportsClub.Club
                     Effect.FirstTrait => TraitDescription(entry.Traits[0]),
                     Effect.SecondTrait => TraitDescription(entry.Traits[1]),
                     _ => throw new System.ArgumentOutOfRangeException(nameof(kind))
-                };
+                });
                 return;
             }
             var hit = frame.Battle.Hits[current - 1];
             bool attack = hit.Attacker == slot;
-            heading.text = names[slot] + (attack ? Localize(" · 本击进攻", " · This hit · Attack") :
+            string titleText = names[slot] + (attack ? Localize(" · 本击进攻", " · This hit · Attack") :
                 Localize(" · 本击防守", " · This hit · Defense"));
             if (attack)
             {
                 var a = hit.Attack;
-                content.text = string.Join("\n",
+                ShowEffects(detail, titleText, string.Join("\n",
                     Value("选手能力", "Player ability", a.PlayerAttributes),
                     Value("  其中队友影响", "  Includes teammate effect", a.TeammateContribution),
                     Value("英雄特性与指令", "Traits and orders", a.ChampionRole),
@@ -561,14 +626,14 @@ namespace ESportsClub.Club
                     Value("强势期", "Power spike", a.StrongPeriod),
                     Value("阵容配合与克制", "Synergy and counters", a.Coordination),
                     Value("熟练度压制", "Mastery disadvantage", a.Mastery),
-                    Value("技巧克制", "Skill counter", a.SkillCounter));
+                    Value("技巧克制", "Skill counter", a.SkillCounter)));
             }
             else
             {
                 var d = hit.Defense;
-                content.text = Value("保护", "Protection", d.Protection) + "\n" +
+                ShowEffects(detail, titleText, Value("保护", "Protection", d.Protection) + "\n" +
                     (d.IsRestrained ? Localize("受到压制，本击保护不生效。", "Countered. Protection is ignored for this hit.") :
-                        Localize("本击按该比例减伤。负值会增加伤害。", "Reduces damage from this hit. Negative protection increases damage."));
+                        Localize("本击按该比例减伤。负值会增加伤害。", "Reduces damage from this hit. Negative protection increases damage.")));
             }
         }
 

@@ -41,12 +41,25 @@ namespace ESportsClub.Club
                 rating.Find("starMask").childCount == 5 && ((RectTransform)rating.Find("starMask")).sizeDelta.x > 0,
                 "The first pinned portrait must show the actual home player's overall rating.");
             foreach (var step in capture("HomeStars")) yield return step;
+            string homeEffects = prompt.Find("BuffDetail/Effect Viewport/Content").GetComponent<Text>().text;
             ClickStandalone(Portrait("Op"));
             yield return null;
             require(rating.gameObject.activeInHierarchy != unknown.gameObject.activeInHierarchy,
                 "A pinned opponent must show either scouted stars or the unknown caption.");
             foreach (var step in capture("RivalStars")) yield return step;
-            ClickStandalone(Portrait("Op"));
+            var effects = (RectTransform)prompt.Find("BuffDetail");
+            foreach (var step in InspectLongEffects(effects, capture, require)) yield return step;
+            ClickStandalone(Portrait("Self"));
+            yield return null;
+            var reset = effects.Find("Effect Viewport").GetComponent<ScrollRect>();
+            foreach (var step in capture("EffectsReturn")) yield return step;
+            require(reset.content.GetComponent<Text>().text == homeEffects,
+                "The reopened effect list belongs to a different combatant.");
+            require(Mathf.Abs(reset.content.anchoredPosition.y) < .5f,
+                $"The restored effect list was scrolled by {reset.content.anchoredPosition.y}.");
+            require(reset.verticalScrollbar.gameObject.activeSelf == (reset.content.rect.height > reset.viewport.rect.height + .01f),
+                $"Incorrect scrollbar on {reset.content.rect.height} units of text in {reset.viewport.rect.height}.");
+            ClickStandalone(Portrait("Self"));
             yield return null;
             press("Fight");
             foreach (var step in capture("Orders")) yield return step;
@@ -103,6 +116,46 @@ namespace ESportsClub.Club
             press("Btn_Battle");
             require(home.IsMobaMatchRunning && !home.CaptureCompletedDraft().manualBattles,
                 "Return to automatic spectating without settling the whole match.");
+        }
+
+        private static IEnumerable InspectLongEffects(RectTransform panel, Func<string, IEnumerable> capture,
+            Action<bool, string> require)
+        {
+            // Display-only stress case. Do not change the active roster, battle or saved order.
+            var list = panel.Find("Effect Viewport").GetComponent<ScrollRect>();
+            var caption = panel.Find("Title").GetComponent<Text>();
+            var body = list.content.GetComponent<Text>();
+            var nickname = panel.parent.Find("Detail/Player/name/name").GetComponent<Text>();
+            var original = nickname.text;
+            nickname.text = Localize("海岸职业竞技俱乐部第十三号选手", "NorthWindTrainingCaptain");
+            var name = nickname.text + Localize(" · 交锋前", " · Before battle");
+            var example = body.text + "\n" + string.Join("\n", Enumerable.Range(1, 5).Select(i =>
+                Localize($"海岸职业竞技俱乐部第{i}号练习生 · 熟练度压制 -35% · 无视保护",
+                    $"NorthWindAcademyReserve{i} · Mastery -35% · Ignores protection")));
+            LegacyOpeningMobaBattlePlayback.ShowEffects(panel, name, example);
+            foreach (var step in capture("LongEffects")) yield return step;
+            require(nickname.cachedTextGenerator.characterCountVisible >= nickname.text.Length,
+                "The full nickname must fit above the rating strip.");
+            require(list.verticalScrollbar.gameObject.activeInHierarchy &&
+                list.content.rect.height > list.viewport.rect.height && list.verticalNormalizedPosition > .99f &&
+                caption.cachedTextGenerator.characterCountVisible >= name.Length &&
+                body.cachedTextGenerator.characterCountVisible >= example.Length,
+                "The complete matchup list must fit its scroll content and retain the full title.");
+            var target = RectTransformUtility.WorldToScreenPoint(null, list.viewport.TransformPoint(list.viewport.rect.center));
+            for (int i = 0; i < 18 && list.verticalNormalizedPosition > .01f; i++)
+            {
+                var pointer = new PointerEventData(EventSystem.current) { position = target, scrollDelta = Vector2.down };
+                var hits = new System.Collections.Generic.List<RaycastResult>();
+                EventSystem.current.RaycastAll(pointer, hits);
+                require(hits.Count > 0 &&
+                    ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, pointer, ExecuteEvents.scrollHandler) == list.gameObject,
+                    "A wheel event over the pinned matchup must reach the effect list.");
+                yield return null;
+            }
+            require(list.verticalNormalizedPosition < .01f && caption.text == name && body.text == example,
+                "The pinned detail must stay open through its last matchup.");
+            foreach (var step in capture("LastEffect")) yield return step;
+            nickname.text = original;
         }
 
         private IEnumerable InspectManualRetreat(Action<string> press, Func<string, Button> button,

@@ -327,7 +327,7 @@ namespace ESportsClub.Editor
             string title = prompt.Find("Text").GetComponent<Text>().text;
             int Pinned() => (int)Read(Draft(), "pinnedBattlePlayer");
             string PinnedEffect() => Read(Draft(), "pinnedBattleEffect").ToString();
-            string BuffText(Transform owner) => owner.Find("BuffDetail/Content").GetComponent<Text>().text;
+            string BuffText(Transform owner) => owner.Find("BuffDetail/Effect Viewport/Content").GetComponent<Text>().text;
             string CardText(Transform owner, string path) => owner.Find("Detail/" + path).GetComponent<Text>().text;
             void Hover(Transform icon, bool enter)
             {
@@ -524,7 +524,7 @@ namespace ESportsClub.Editor
                     bool attacking = button.transform.parent.parent.Find("Champion/HeroIcon/select").gameObject.activeSelf;
                     string label = attacking ? (english ? "Player ability" : "选手能力") : (english ? "Protection" : "保护");
                     Require(Page().Find("BuffDetail").gameObject.activeInHierarchy &&
-                        Page().Find("BuffDetail/Content").GetComponent<Text>().text.Contains(label),
+                        Page().Find("BuffDetail/Effect Viewport/Content").GetComponent<Text>().text.Contains(label),
                         "Inspect the actual damage modifiers of both combatants.");
                 }
                 Require(PausedHit() == 1 && PinnedEffect() == "Hit" && !ActionButton("Previous Hit").IsInteractable(),
