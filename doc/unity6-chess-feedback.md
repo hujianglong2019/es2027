@@ -121,3 +121,14 @@
 - `Review-31-0902` 复现连续打开不同局但沿用同一技能时静态标题回写。现将技能名排除在静态翻译刷新之外。ChessFX 连测 101 加 40402012、101 无该效果和 901 普通技巧。逐项检查实际图标、文本可见字符、标记开关、选中框位置和穿透点击。天梯读档后也核对行动者的技能图标、射程和有无目标。
 - 原版 `NativeUI/Test/*LadderUIBoard31*` 四组共 40 图，首轮 901 有图标且无爆发标记。隔离 Win64 `Review-31-0909` 输入 `fcb44b871063ae03`，ChessFX、LadderTeam、LadderPlayer、LadderAuto、LadderResume 各四组，共 20 段、760 次指针、480 图，全部通过。编辑器输入 `724460ed32c3ea60` 的 ChessView、ChessCombat、CareerLadder、PracticeSettlement 都通过。两份清单唯一差异为编辑器文件 `LegacyPlayerCareerLadderValidation.cs` 的读档断言。
 - [555 项 SHA-256](unity6-ladder-commands.sha256) 以 `Program/ESCUnity6/Builds/Session-20261226` 为基准，含采集器、日志、截图和输入清单。失败样本留本机。地形、镜头、走位指示和完整比赛另计。
+
+## 12 月 31 日　十人战场、指挥轨迹和双范围圈
+
+`dd6c1fd0`。从原版天梯选人进入团战。在隔离采集器调用选人确认前固定一次随机源为 1，按原版 `Utility.Random` 选择第 4 种遭遇。四组均记录团战字幕、镜头、材质和首轮攻击。参照物为 `NativeUI/Test/*LadderUIWorld31*`，每组 10 图，含教学、首轮和攻击。两版同为十人，队员、位置和装饰随机数未强求相同。
+
+- 依据 `EMMobaWarChessBackGroundManager` 与原预制体，用约六分之一泥地、场外约五分之一树林和原树高区间，场外按草地、泥地、树林批量合并。采用独立随机流，不消耗战斗随机数。原版地形与树木分层受光，新版使用隔离图层的方向光和软阴影，未改全局画质。原版上下渐暗参数用单列透明度贴图表现，保留界面亮度。
+- 使用原版俯角及 30° 视场，按存活者、生命条和可选格拉远。发光界线使用原 `line_1` 和白色底线。保留迁移版查看全盘和手动缩放。早期全盘视角左上角露底，已扩大场外地形，采集时对四角发射视线检查与地面的交点。
+- 依据 `EMMobaWarChessMap.FindPath` 和 `EMMobaWarChessManager.GetMoveRangeCantMove`，红格用不穿过队友的路径，终点按临时解除阻挡处理，移除终点后核距离。岩石和塔仍不可穿越。预览不写棋盘，也不扩大合法目标。移动范围恢复 `bg_white_yuanjiao`、`kuang_12/13` 和四段 `path_0…3`，鼠标离开或换指令清除。
+- 原 `MapCircle.shader` 与元数据随资源迁入，仅规范空白。红色施法范围与黄色效果区共用着色器，各用独立的参数。天赋 40001 实测红圈 2.5 格和黄圈 1.5 格，移出目标只留红圈，切回移动不扣精神、不发动攻击。保留目标格高亮和人物明暗提示。
+
+隔离 `Review-31-0931` 输入 `f8d57b08c1831596`，ChessFX、LadderTeam、LadderPlayer 简英各 720p、1080p 全部通过。共 12 段、616 次指针、400 图。覆盖四次旋转、路径预览与落点相同、撤销、射程、技能、塔伤、回执和返回。旧版英文一次在截图写盘后未观察到塔命中，已先检查弹道消失和命中粒子，再等待截图写完，保留伤害数字核对。编辑器输入 `04363e1386582c04` 的 ChessView、CareerLadder、ChessCombat 通过，清单只差独立包 `ChessCheck`。见[466 项校验清单](unity6-chess-terrain.sha256)，基准为 `Program/ESCUnity6/Builds/Session-20261226`。未覆盖每种技能、极端站位、低画质阴影和人工听音。
