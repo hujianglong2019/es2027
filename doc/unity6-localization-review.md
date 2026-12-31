@@ -2571,3 +2571,9 @@ FPS 的“胜场奖金 / Win bonuses”保留各自的合同金额。选替补�
 ## L179　考察历史（2027 年 1 月 1 日）
 
 历史页标题改为“考察与历史报告”与 “Investigations and past reports”。姓名下方单列“已完成”与 “Completed”，逐份显示报告日，避免与在办的剩余天数混淆。简中和英文在两档分辨率均可滚到最早一批并打开资料，见[考察报告](unity6-scout-desk.md)。
+
+## L180　转会筛选的联赛和国籍（2027 年 1 月 1 日）
+
+- 原版两项目的联赛选项来自本项目的完整赛事表。菜单与已选项显示全名，英文高级筛选的窄摘要保留简称。FPS 11、12、13 的简中名称补“区”，与原版语言表及同页非洲及中东区对应。两种语言均按实测的编号显示，未登记和跨项目的联赛不混入。
+- 58 个国籍改按当前可见名称排序，读档用代码重找选项。英文保留原版常用的 North Korea 和 South Korea。对照原版英文，Columbia、Danmark、Unites States 分别采用 Colombia、Denmark、United States of America，Czech 用国家全名 Czech Republic。简中名称不改。仅调整可见文本和顺序，原有国籍、地区和联赛标识不变。
+- 隔离 Win64 输入 `918382fe6a8a2fac`，对照原版 `NativeUI/Test/*League01A*` 与 `Review-01-0257/Standalone` 的 PlayerMarket、FpsMarket。简中及英文 720p、1080p 的 MOBA 20 项、FPS 16 项联赛逐项比对名称和编号相同。简中 58 项与原版一致，英文只有上述四项差异。普通版见[02:57 体验包](unity6-jan01-preview.md)。
