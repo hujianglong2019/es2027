@@ -16,7 +16,9 @@ namespace ESportsClub.Club
         {
             bool fans = !career.IsNoonFreeTime;
             int scene = fans ? 1 : 6;
-            int good = fans ? 12107 : 12002, plan = fans ? 30101 : 20106;
+            bool april = career.Date.Month == 4, june = career.Date.Month == 6;
+            int good = april ? 12101 : june ? 12003 : fans ? 12107 : 12002;
+            int plan = april ? 30001 : june ? 20109 : fans ? 30101 : 20106;
             const string buy = "Buy Career Training Plan";
             const string next = "Advance Career Training Merchant";
             string unchanged = File.ReadAllText(path);
@@ -24,8 +26,22 @@ namespace ESportsClub.Club
             int followers = career.CareerFans;
             var shop = career.TrainingShopAt(scene);
             var item = shop.goods.Single(entry => entry.id == good);
-            require(item.plan.id == plan && career.CanBuyTraining(shop, item) && cash == 12000 &&
-                !career.AvailableCareerTrainingPlans.Any(entry => entry.id == plan), "Unexpected May merchant fixture.");
+            require(item.plan.id == plan && career.CanBuyTraining(shop, item) && cash == (june ? 6001 : 12000) &&
+                !career.AvailableCareerTrainingPlans.Any(entry => entry.id == plan), "Unexpected merchant fixture.");
+            void CheckQuote(Button action)
+            {
+                var label = action.transform.root.GetComponentsInChildren<Text>().Single(t => t.name == "Career Store Question");
+                string amount = april ? LegacyTitleGameSettings.Localize("1 粉丝", "1 fan") :
+                    june ? "1G" : fans ? "2500" : "6000G";
+                string use = april ? LegacyTitleGameSettings.Localize("还差 49 名粉丝", "49 more fans") :
+                    june ? LegacyTitleGameSettings.Localize("还差 12 点德行", "12 more Integrity") :
+                    fans ? LegacyTitleGameSettings.Localize("消耗 50 名粉丝", "50 fans per session") :
+                        LegacyTitleGameSettings.Localize("消耗 12 点德行", "12 Integrity per session");
+                require(label.text.Contains(amount) && label.text.Contains(use) &&
+                    label.cachedTextGenerator.lineCount >= 2 && label.cachedTextGenerator.characterCountVisible >=
+                        System.Text.RegularExpressions.Regex.Replace(label.text, "<[^>]+>", "").Replace("\n", "").Length,
+                    "Show the balance and any remaining training requirement on confirmation and receipt.");
+            }
             require(button("Finish Career Free Time") != null, "Open the original scene directly from the schedule.");
             yield return null;
             press("Back to Free Time Map");
@@ -65,6 +81,7 @@ namespace ESportsClub.Club
             yield return null;
             press(buy);
             foreach (var step in capture("Confirm")) yield return step;
+            CheckQuote(button(buy));
             press("Cancel Career Goods Confirmation");
             yield return null;
             require(File.ReadAllText(path) == unchanged, "Canceling must preserve the original save.");
@@ -73,6 +90,7 @@ namespace ESportsClub.Club
             press(buy);
             foreach (var step in capture("Unlocked")) yield return step;
             var receipt = button("Continue Career Plan Result");
+            CheckQuote(receipt);
             require(receipt != null && receipt.gameObject == UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject &&
                 button(buy) == null, "The unlock receipt must take focus before another purchase.");
             var file = LegacyPlayerCareerStore.Discover(Application.persistentDataPath)
@@ -85,11 +103,14 @@ namespace ESportsClub.Club
                 loaded.IsNoonFreeTime == !fans &&
                 !loaded.AvailableCareerTrainingPlans.Any(entry => entry.id == plan),
                 "One purchase must persist, without enabling the plan on the same day.");
+            require((!april || supporters == 1 && !loaded.CanPayTrainingFans(item.plan)) &&
+                (!june || balance == 1 && !loaded.CanPayTrainingTrait(item.plan)),
+                "Unlocking must not waive or prematurely charge the cost of the first session.");
             press("Continue Career Plan Result");
             foreach (var step in capture(fans ? "Remaining" : "SoldOut")) yield return step;
             if (fans)
             {
-                require(followers == 6500 && supporters == 2500 && button("Select Career Training Offer 0") == null &&
+                require(followers == (april ? 4001 : 6500) && supporters == (april ? 1 : 2500) && button("Select Career Training Offer 0") == null &&
                     button("Select Career Training Offer 5") != null && !button(buy).interactable,
                     "Keep five plans visible and prevent a second exchange without enough fans.");
                 press("Select Career Training Offer 5");
@@ -113,7 +134,7 @@ namespace ESportsClub.Club
             press(next);
             yield return null;
             require(button("Open Career Training Merchant") != null, "Finish the sold-out line and return to the scene.");
-            Debug.Log("Standalone May training shop passed: paid once, stock persisted, plan gated until next morning.");
+            Debug.Log("Standalone training shop passed: paid once, stock persisted, plan gated until next morning.");
         }
     }
 }

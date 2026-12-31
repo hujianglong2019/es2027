@@ -608,7 +608,8 @@ namespace ESportsClub.Club
             }
             else if (BrowsingPlans)
                 question.text = Localize($"支付 {PlanPrice(offer.price)} 解锁「{offer.plan.DisplayName}」？",
-                    $"Spend {PlanPrice(offer.price)} to unlock {offer.plan.DisplayName}?");
+                    $"Spend {PlanPrice(offer.price)} to unlock {offer.plan.DisplayName}?") +
+                    "\n" + TrainingBalance(offer);
             else
             {
                 int total = quantity * (buying ? selected.cost : selected.cost / 2);
@@ -619,6 +620,27 @@ namespace ESportsClub.Club
         }
 
         private string PlanPrice(int price) => merchant.CostsFans ? Localize($"{price} 粉丝", price == 1 ? "1 fan" : $"{price} fans") : $"{price}G";
+
+        private string TrainingBalance(LegacyPlayerCareer.TrainingOffer item)
+        {
+            // The merchant charges the unlock price now. A morning session draws from the new balance.
+            var plan = item.plan;
+            int remaining = (merchant.CostsFans ? career.CareerFans : career.Money) - item.price;
+            string balance = Localize($"解锁后剩余 {PlanPrice(remaining)}", $"{PlanPrice(remaining)} left after unlock");
+            if (merchant.CostsFans)
+            {
+                int gap = plan.fans - remaining;
+                return balance + " · " + (gap > 0
+                    ? Localize($"晨训还差 {gap} 名粉丝", gap == 1 ? "Training needs 1 more fan" : $"Training needs {gap} more fans")
+                    : Localize($"晨训每次消耗 {plan.fans} 名粉丝", $"Training costs {plan.fans} fans per session"));
+            }
+            var trait = career.StatusTrait(plan.roleCharacter);
+            int missing = plan.roleCharacterAbility - trait.Available;
+            return balance + " · " + (missing > 0
+                ? Localize($"晨训还差 {missing} 点{trait.Name}进度", $"Training needs {missing} more {trait.Name}")
+                : Localize($"晨训每次消耗 {plan.roleCharacterAbility} 点{trait.Name}进度",
+                    $"Training costs {plan.roleCharacterAbility} {trait.Name} per session"));
+        }
 
         private void RefreshPlans()
         {
@@ -694,10 +716,11 @@ namespace ESportsClub.Club
             }
 
             string purchased = offer.plan.DisplayName;
+            string balance = TrainingBalance(offer);
             bool applied = career.TryBuyTraining(scene, offer.id);
             confirming = false;
             feedback.text = applied ? Localize($"解锁 <color=#ffc600>{purchased}</color> 训练计划",
-                $"Unlocked <color=#ffc600>{purchased}</color>.") :
+                $"Unlocked <color=#ffc600>{purchased}</color>.") + "\n" + balance :
                 Localize("商品或余额已变化。", "The offer or balance has changed.");
             acknowledge.gameObject.SetActive(true);
             Refresh();

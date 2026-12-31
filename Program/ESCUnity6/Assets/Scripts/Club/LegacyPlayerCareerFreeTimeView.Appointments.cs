@@ -70,7 +70,7 @@ namespace ESportsClub.Club
         private string MentorReceipt(LegacyPlayerCareer.TrainingPlan plan)
         {
             string name = $"<color=#FFCF39>{plan.DisplayName}</color>";
-            string usage = Localize($"晨训消耗　体力 -{plan.stamina}", $"Training cost　Stamina -{plan.stamina}");
+            string usage = Localize($"晨训消耗　行动力 -{plan.stamina}", $"Training cost　Stamina -{plan.stamina}");
             string trait = career.TrainingPlanTraitCost(plan);
             if (trait.Length > 0)
                 usage += " · " + trait;

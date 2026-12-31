@@ -970,7 +970,7 @@ namespace ESportsClub.Club
                     press(next);
                     foreach (var step in capture(plan.id == id ? page : page + plan.id)) yield return step;
                     string receipt = Speech();
-                    require(receipt.Contains(plan.DisplayName) && receipt.Contains($"-{plan.stamina}") &&
+                    require(receipt.Contains(plan.DisplayName) && receipt.Contains(LegacyTitleGameSettings.Localize($"行动力 -{plan.stamina}", $"Stamina -{plan.stamina}")) &&
                         receipt.Contains(career.TrainingPlanTraitCost(plan)) &&
                         receipt.Contains("+" + plan.exp) && receipt.Contains("+" + plan.understand) &&
                         (plan.stress == 0 || receipt.Contains("+" + plan.stress)) &&
@@ -1403,7 +1403,7 @@ namespace ESportsClub.Club
             bool bar = phase is "BarVisit" or "BarBroke" or "BarExact";
             bool dorm = phase is "DormNap" or "DormPC" or "DormForum";
             bool shopping = phase is "Restaurant" or "BookVisit" or "SocialFeed" or "FoodUse" or "FoodReturn";
-            bool noon = shopping || phase is "FoodPressure" or "PlanStore" || dorm || mentor || incoming || vote || phase is "HeroCatalog" or "CareerRoster" or "FreeNoon" or "QuizStart";
+            bool noon = shopping || phase is "FoodPressure" or "PlanStore" or "PlanJuneStore" || dorm || mentor || incoming || vote || phase is "HeroCatalog" or "CareerRoster" or "FreeNoon" or "QuizStart";
             bool quizStart = phase == "QuizStart", quizResume = phase == "QuizResume";
             string save;
             int rank = InspectRankLevel(phase);
@@ -1421,6 +1421,8 @@ namespace ESportsClub.Club
                         "NightBed" or "NightPC" or "NightMap" or "DraftClock" or "DraftHand" or "DraftBench0" or "DraftBench1" or "DraftBench2" or "DraftBench3" or "DraftBench4" or "DraftEquipped" => "FreeEvening",
                         "DayMap" => "FreeNoon",
                         "MentorApril" or "MentorJune" or "MentorPair" => "MentorVisit",
+                        "PlanAprilFans" => "PlanFans",
+                        "PlanJuneStore" => "PlanStore",
                         _ => phase
                     };
                 string source = Path.Combine(Application.dataPath, "..", "Samples", fixture + ".json");
@@ -1430,6 +1432,19 @@ namespace ESportsClub.Club
             }
             if (phase == "ContactQueue")
                 PrepareContactQueue(save);
+            if (phase is "PlanAprilFans" or "PlanJuneStore")
+            {
+                bool june = phase == "PlanJuneStore";
+                var input = JsonUtility.FromJson<LegacyPlayerCareer.Checkpoint>(File.ReadAllText(save));
+                input.imported.day = input.calendar.dayOffset = june ? 62 : 20;
+                input.imported.startAtNoon = june;
+                input.thirdEvening.mayUnlocked = input.thirdEvening.juneUnlocked = june;
+                input.imported.money = june ? 6001 : 12000;
+                input.imported.fans = june ? 0 : 4001;
+                input.imported.traits[0] = 180; // Exactly level 3 with no spendable progress.
+                require(LegacyPlayerCareer.CanResume(input), "Invalid training store date.");
+                File.WriteAllText(save, JsonUtility.ToJson(input));
+            }
             if (mentor)
             {
                 // Use the isolated copy to enter directly at lunch.
@@ -1699,7 +1714,8 @@ namespace ESportsClub.Club
                 career.Date == (aprilResult ? new DateTime(2017, 4, 28) : results ? new DateTime(2017, 5, 29) :
                     phase == "AprilVote" ? new DateTime(2017, 4, 14) :
                     phase is "BarExact" or "BarBroke" ? new DateTime(2017, 5, 20) :
-                    bookshop ? (phase == "MentorApril" ? new DateTime(2017, 4, 30) : new DateTime(2017, 6, 11)) :
+                    bookshop || phase is "PlanAprilFans" or "PlanJuneStore" ?
+                        (phase is "MentorApril" or "PlanAprilFans" ? new DateTime(2017, 4, 30) : new DateTime(2017, 6, 11)) :
                     incoming || mentor || vote || quizStart || quizResume || phase is "FoodPressure" or "PlanStore" or "PlanFans" or "DormForum" ? new DateTime(2017, 5, 20) : new DateTime(2017, 4, 14)), "Incorrect free-time slot.");
             string Location() => GetComponentsInChildren<Text>().Single(t => t.name == "Free Time Location").text;
             IEnumerable Capture(string page)
@@ -1722,7 +1738,7 @@ namespace ESportsClub.Club
                 foreach (var step in InspectCareerRoster(career, save, press, button, Capture, require)) yield return step;
                 yield break;
             }
-            if (phase is "PlanStore" or "PlanFans")
+            if (phase is "PlanStore" or "PlanFans" or "PlanAprilFans" or "PlanJuneStore")
             {
                 foreach (var step in InspectPlanStore(career, save, press, button, Capture, require))
                     yield return step;
