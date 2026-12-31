@@ -1083,8 +1083,8 @@ namespace ESportsClub.Club
             foreach (var step in capture("Shop")) yield return step;
         }
 
-        private IEnumerable InspectDraftClock(LegacyPlayerCareer career, bool manual, string save,
-            Action<string> press, Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        private IEnumerable SelectDraftOpponent(Action<string> press, Func<string, Button> button,
+            Func<string, IEnumerable> capture)
         {
             press("Enter Free Time Activity");
             foreach (var frame in capture("Coach")) yield return frame;
@@ -1100,6 +1100,127 @@ namespace ESportsClub.Club
             yield return null;
             press("Confirm Player Career Evening Opponent");
             yield return null;
+        }
+
+        private IEnumerable InspectDraftBench(LegacyPlayerCareer career, string phase, Action<string> press,
+            Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            foreach (var step in SelectDraftOpponent(press, button, capture)) yield return step;
+            bool equipped = phase == "DraftEquipped";
+            int slot = equipped ? 0 : phase[^1] - '0';
+            int[] reservePicks = equipped ? new[] { 9, 27, 28 } : new[] { 2 };
+            int starter = career.TeamMembers()[slot], reserve = career.TeamMembers()[5];
+            string Name(int id) => id == 0 ? career.PlayerNickname : career.PracticeMember(id).nickname;
+            LegacyPlayerCareer Reload()
+            {
+                var entry = LegacyPlayerCareerStore.Discover(Application.persistentDataPath)
+                    .Single(item => item.Store.FileName == career.SaveFileName);
+                return new LegacyPlayerCareer(entry.Store, entry.Store.Load());
+            }
+            IEnumerable Choose(params int[] heroes)
+            {
+                press("Edit Player Career Pick Priorities " + slot);
+                yield return null;
+                foreach (int hero in heroes)
+                {
+                    string choice = "Select Player Career Draft Hero " + hero;
+                    var card = (RectTransform)button(choice).transform;
+                    var list = card.GetComponentInParent<ScrollRect>();
+                    var viewport = list.viewport;
+                    Canvas.ForceUpdateCanvases();
+                    var local = viewport.InverseTransformPoint(card.TransformPoint(card.rect.center));
+                    if (!viewport.rect.Contains(local))
+                    {
+                        var camera = viewport.GetComponentInParent<Canvas>().worldCamera;
+                        Vector2 point = RectTransformUtility.WorldToScreenPoint(camera, viewport.TransformPoint(viewport.rect.center));
+                        var wheel = new PointerEventData(EventSystem.current)
+                        {
+                            position = point, scrollDelta = Vector2.up * ((local.y - viewport.rect.center.y) / list.scrollSensitivity)
+                        };
+                        var hits = new System.Collections.Generic.List<RaycastResult>();
+                        EventSystem.current.RaycastAll(wheel, hits);
+                        require(hits.Count > 0 &&
+                            ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, wheel, ExecuteEvents.scrollHandler) == list.gameObject,
+                            "The wheel must reach the original hero grid.");
+                        yield return null;
+                        foreach (var step in capture("Scroll" + hero)) yield return step;
+                    }
+                    press(choice);
+                    yield return null;
+                }
+                press("Confirm Player Career Hero Priorities");
+                yield return null;
+            }
+            IEnumerable Swap(int expected, string label)
+            {
+                press("Reopen Player Career Lineup");
+                yield return null;
+                press("Swap Player Career Starter " + slot);
+                yield return null;
+                press("Choose Player Career Lineup Slot 5");
+                foreach (var step in capture(label + "Lineup")) yield return step;
+                press("Open Player Career BP Settings");
+                foreach (var step in capture(label)) yield return step;
+                var row = button("Edit Player Career Pick Priorities " + slot).transform.parent;
+                var name = row.Find("Player/Name").GetComponent<Text>();
+                var icon = row.Find("Pick").GetChild(0).Find("Icon").GetComponent<Image>();
+                var restored = Reload();
+                require(restored.TeamMembers()[slot] == expected && name.text == Name(expected) &&
+                    name.cachedTextGenerator.characterCountVisible >= name.text.Length &&
+                    icon.gameObject.activeInHierarchy == restored.PracticePicks(expected).Any(),
+                    "The returning starter must own the visible name and pick priority: " + label);
+            }
+            press("Confirm Player Career Practice Lineup");
+            yield return null;
+            press("Set Player Career Draft CustomAuto");
+            yield return null;
+            foreach (var step in Choose(1)) yield return step;
+            foreach (var step in Swap(reserve, "Reserve")) yield return step;
+            require(!career.PracticePicks(reserve).Any(), "The replacement cannot inherit the starter's picks.");
+            foreach (var step in Choose(reservePicks)) yield return step;
+            foreach (var step in Swap(starter, "Returned")) yield return step;
+            foreach (var step in Swap(reserve, "Recalled")) yield return step;
+            var saved = Reload();
+            require(saved.PracticePicks(starter).SequenceEqual(new[] { 1 }) &&
+                saved.PracticePicks(reserve).SequenceEqual(reservePicks), "Both lists must survive repeated swaps and a reload.");
+            press("Proceed to Player Career Draft Tutorial");
+            yield return null;
+            press("Skip Player Career Draft Tutorial");
+            yield return null;
+            press("BtnStep");
+            foreach (var step in capture("Locked")) yield return step;
+            var pick = career.PracticePick(0, slot);
+            var used = career.PracticeDraftDecisions.TakeWhile(move => move.IsBan || move.Side != 0 || move.Slot != slot)
+                .Select(move => move.HeroId).ToArray();
+            int available = reservePicks.FirstOrDefault(hero => !used.Contains(hero));
+            require((available == 0 || pick.HeroId == available) && (!equipped || available > 0),
+                "Custom auto must use the incoming starter's first available choice.");
+            press("Confirm Player Career Draft");
+            yield return null;
+            press("Player Career Preparation Tab BP");
+            yield return null;
+            string target = "Change Player Career Draft Skill " + slot;
+            var member = button(target).transform.parent;
+            require(member.Find("Role/Name").GetComponent<Text>().text == Name(reserve) &&
+                Reload().PracticePick(0, slot).HeroId == pick.HeroId, "Show the new starter on the locked draft.");
+            press(target);
+            foreach (var step in capture("Skills")) yield return step;
+            var skill = career.PracticeMatchSkill(0, slot);
+            var options = career.PracticeDraftSkills(slot);
+            if (equipped)
+                require(skill != null && options.Count == 1, "The real reserve must equip his compatible technique.");
+            require(options.All(choice => button("Choose Player Career Draft Skill " + choice.index)?.IsInteractable() ==
+                (choice.index != skill?.index)) && (skill == null || options.Any(item => item.index == skill.index)),
+                "Only the reserve's actual choices may appear. Its equipped technique cannot be equipped twice.");
+            press("Close Player Career Draft Skills");
+            yield return null;
+            require(Reload().PracticeMatchSkill(0, slot)?.index == skill?.index, "Closing the inspector must preserve the match skill.");
+        }
+
+        private IEnumerable InspectDraftClock(LegacyPlayerCareer career, bool manual, string save,
+            Action<string> press, Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            foreach (var step in SelectDraftOpponent(press, button, capture)) yield return step;
             press("Confirm Player Career Practice Lineup");
             yield return null;
             press(manual ? "Set Player Career Draft Hand" : "Set Player Career Draft CustomAuto");
@@ -1228,7 +1349,7 @@ namespace ESportsClub.Club
                 string fixture = rank > 0 || phase is "CareerSettings" or "CareerRoster" or "HeroCatalog"
                     ? "FreeNoon" : phase == "ContactQueue" ? "PhoneVisit" : phase switch
                     {
-                        "NightBed" or "NightPC" or "NightMap" or "DraftClock" or "DraftHand" => "FreeEvening",
+                        "NightBed" or "NightPC" or "NightMap" or "DraftClock" or "DraftHand" or "DraftBench0" or "DraftBench1" or "DraftBench2" or "DraftBench3" or "DraftBench4" or "DraftEquipped" => "FreeEvening",
                         "DayMap" => "FreeNoon",
                         _ => phase
                     };
@@ -1312,10 +1433,12 @@ namespace ESportsClub.Club
 
             var career = playerCareer.StandaloneCareer;
             while (playerCareer.EnteringScene) yield return null;
-            if (phase is "DraftClock" or "DraftHand")
+            if (phase is "DraftClock" or "DraftHand" or "DraftBench0" or "DraftBench1" or "DraftBench2" or "DraftBench3" or "DraftBench4" or "DraftEquipped")
             {
-                foreach (var frame in InspectDraftClock(career, phase == "DraftHand", save, press, button, Capture, require))
-                    yield return frame;
+                var checks = phase.StartsWith("DraftBench", StringComparison.Ordinal) || phase == "DraftEquipped"
+                    ? InspectDraftBench(career, phase, press, button, Capture, require)
+                    : InspectDraftClock(career, phase == "DraftHand", save, press, button, Capture, require);
+                foreach (var frame in checks) yield return frame;
                 yield break;
             }
             if (phase == "CareerSettings")
