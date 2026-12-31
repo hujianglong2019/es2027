@@ -1,5 +1,13 @@
 # 选手生涯比赛中的地图、战报和战术暂停
 
+## 1 月 1 日　按当前战棋规则打完城市赛并重试
+
+原版 `MobaUIController` 根据 `_loseEndDialogue` 把失败送入剧情，失利不弹出胜者的结算。迁移版 `LegacyPlayerCareer.Settlement` 从 `ArchiveQualifier` 进入 `ArchiveFinal`，本场写到 `may.june.lg.result`。结算后 `practiceResult` 可能指向更早的训练赛。首轮 `0346` 在输掉比赛后等待奖励页，验收条件与原版相反。保留首轮日志单独说明，修正验收后复测。
+
+- 隔离 Win64 `0352`，输入 `4981952a8ed9aeaa`，同一份赛前夹具 `Prepared-Dec31/LG.json` 使用第 4 版战斗规则，随机种子 1071936507。两条路线均由比赛引擎推演，只加快遭遇之间的等待。简中、英文各 720p 和 1080p，共 8 段，812 次指针，492 张图。[507 项校验表](unity6-city-retry.sha256)相对 `Program/ESCUnity6/Builds/Session-20261226`。
+- 集火路线走 655 步，两次手动、九次自动，12 比 9 获胜。结算等待五人经验显示，滚动到底，检查 500 奖金，确认后进入胜利剧情。防守路线走 678 步，两次手动、九次自动，包含 15 次待机，直接进入失败剧情。此次没有出现可以撤退的时机。
+- 两条路线均检查资金、粉丝和冠军头衔，推进到结局菜单。读取最近存档后回到 6 月 24 日早晨 `may:lg:morning:6`，核对赛前数据。
+
 ## 还原依据
 
 - 对照 UIMobaSimMainCareer、MobaUIPlayerInfo、UIMobaGameControllerCareer、MobaUIController、UIMobaDynamicTacticSettingCareer 与 UICareerStartMatchTactic。隔离原版 EnglishHudA1080、ChineseHudB 对照控制条、统计、经济、战术、取消弹窗。ChineseHudC 为看清底图在测试副本中关闭模糊并收起遮罩，不能作为原版模糊、动画的验收依据。

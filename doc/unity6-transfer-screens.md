@@ -1,5 +1,9 @@
 # 转会中心与自由市场还原
 
+## 1 月 1 日　两项目交易及重读补测
+
+[五轮长测及三份输入](unity6-market-long.sha256)相对 `Program/ESCUnity6/Builds/Session-20261226`。编辑器 `ProbeQA 44f24468c5cedd7e`、`Ledger 29126c6c2dfe0623` 各通过 TransferScreens 和 ListedTransferFilters。包含市场界面、球探派单、挂牌筛选、购买和读档。比较页返回合同修复后的 `Visual 301a7ceb54049656` 另通过 ListedTransferFilters。前两组早于比较页改动，比较和签约的桌面证据见下节。
+
 ## 1 月 1 日　比较页与自由签约的返回路径
 
 `2fc233ee`。原版 `UIContractPlayer` 的七项条款、要求、回复、按钮和右侧选手资料见 [PlayerTerms01C 与 MarketRenewal01C](unity6-market-menu.sha256)。比较表属于迁移扩展。此前从自由市场行内会谈能见到该合同，从比较表签约却落到简化报价，套用昵称排序也会保留旧年龄箭头。

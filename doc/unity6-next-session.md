@@ -1,5 +1,9 @@
 # ES2027 Unity 6 后续验收交接
 
+## 1 月 1 日 04:01 普通体验版
+
+[普通版及同源隔离主线](unity6-jan01-preview.md)基于 `7b716e4d`，输入 `d680b6309386e573`，ZIP 解压核对 149 项，隔离主线 15 段通过。[城市赛胜负及重试](unity6-career-live.md)和[转会长测](unity6-transfer-screens.md)另列各自输入。正式桌面验收仍需在最终版本重做，不沿用历史标签。
+
 2027-01-01 更新　[01:24 体验包与同源 Win64 主线](unity6-jan01-preview.md) · [离线验收](unity6-offline-checklist.md) · [原版对照](unity6-ui-restoration.md)。
 - `550071a0` 包含战棋快捷键、两店与六地导师、晨练压力、熟练度、手动禁选和训练天梯的升级结算。普通包 149 文件核对，隔离主线 15 段通过。未打新标签。
 

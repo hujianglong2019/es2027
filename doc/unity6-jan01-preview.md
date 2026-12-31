@@ -1,5 +1,13 @@
 # 1 月 1 日 Win64 阶段试玩
 
+## 04:01 版
+
+[本机启动](../Program/ESCUnity6/Builds/Preview-20270101-0401/Win64/ESportsClub.exe) · [本机 ZIP](../Program/ESCUnity6/Builds/Preview-20270101-0401/ESportsClub-Preview-20270101-0401-Win64.zip) · [102 项校验表](unity6-jan01-preview-0401.sha256)
+
+- 代码 `7b716e4d`，普通包和隔离版使用相同源码清单 `d680b6309386e573`。ZIP 153,300,363 字节，SHA-256 为 `4fb1f8b0a6841939065db3ddf323ff4507207b931bbe4ea2a3a0cdeb5007f2a7`。解压至独立目录，149 个文件与构建产物逐一比对通过。校验表路径相对 `Program/ESCUnity6/Builds`。
+- 新增[比较自由选手后进入正式合同](unity6-transfer-screens.md)、战棋选人和换队、FPS 长昵称显示及录像定位。可在战报选中一笔采购，切换跟随队员后回到原记录。生涯城市赛同时覆盖夺冠和失利重试。
+- 隔离 Win64 `Session-20261226/Review-01-0401` 通过 15 段，611 次指针、79 张图。覆盖 MOBA 和 FPS 建档、重读、赞助、经营、录像，以及生涯练习、直播、失败、重试、获胜、回退、新游戏、继续与退出。普通版仅核包，未启动或写入个人存档。保留此前各版本。尚未打新试玩标签。
+
 ## 02:57 版
 
 [本机启动](../Program/ESCUnity6/Builds/Preview-20270101-0257/Win64/ESportsClub.exe) · [本机 ZIP](../Program/ESCUnity6/Builds/Preview-20270101-0257/ESportsClub-Preview-20270101-0257-Win64.zip) · [102 项校验表](unity6-jan01-preview-0257.sha256)
