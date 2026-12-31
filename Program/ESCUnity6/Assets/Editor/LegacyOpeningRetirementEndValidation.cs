@@ -28,7 +28,7 @@ namespace ESportsClub.Editor
             var market = RetireProperty(league, "Recruitment");
             var available = ((IEnumerable)InvokeRetirement(market, "Market", league.OpeningDate)).Cast<object>().ToArray();
             Require(available.Length == 5 && available.All(item =>
-                ((LegacyStarterRoster.Starter)item.GetType().GetField("Player", Internal).GetValue(item)).TemplateId == 1999999),
+                (PublicDraft(item)).TemplateId == 1999999),
                 "The FPS transfer centre must provide the five original free-agent slots.");
 
             var end = league.RegularSeasonEndDate;

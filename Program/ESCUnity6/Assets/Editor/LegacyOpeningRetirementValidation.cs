@@ -38,7 +38,7 @@ namespace ESportsClub.Editor
             var candidate = ((IEnumerable)InvokeRetirement(market, "Market", signing)).Cast<object>()
                 .Single(item => (int)item.GetType().GetField("Sequence", Internal).GetValue(item) == sequence);
             int id = (int)InvokeRetirement(league, "RecruitedMemberId", sequence);
-            var player = (LegacyStarterRoster.Starter)candidate.GetType().GetField("Player", Internal).GetValue(candidate);
+            var player = PublicDraft(candidate);
             var choiceType = market.GetType().GetNestedType("Choice", BindingFlags.NonPublic);
             var choice = Activator.CreateInstance(choiceType, Internal, null, new object[] { 3, 3, 0, 0 }, null);
             Require((bool)InvokeRetirement(market, "TrySign", candidate, signing, choice),
@@ -114,8 +114,8 @@ namespace ESportsClub.Editor
             object restoredMarket = RetireProperty(restored, "Recruitment");
             object youth = ((IEnumerable)InvokeRetirement(market, "UndiscoveredYouth", day)).Cast<object>().Single();
             object reloaded = ((IEnumerable)InvokeRetirement(restoredMarket, "UndiscoveredYouth", day)).Cast<object>().Single();
-            var candidate = (LegacyStarterRoster.Starter)youth.GetType().GetField("Player", Internal).GetValue(youth);
-            var actual = (LegacyStarterRoster.Starter)reloaded.GetType().GetField("Player", Internal).GetValue(reloaded);
+            var candidate = PublicDraft(youth);
+            var actual = PublicDraft(reloaded);
             var expires = (DateTime)reloaded.GetType().GetField("Expires", Internal).GetValue(reloaded);
             Require(candidate.TemplateId == former.Draft.TemplateId && actual.PlayerIdentity.Name == candidate.PlayerIdentity.Name &&
                 actual.PlayerIdentity.BirthDate == candidate.PlayerIdentity.BirthDate && actual.Abilities.SequenceEqual(candidate.Abilities) &&
