@@ -339,7 +339,7 @@ namespace ESportsClub.Editor
                 ClickExpense("Cancel Staff Dismissal");
                 foreach (bool coach in new[] { true, false })
                 {
-                    InvokeRegionalCup(view, "OpenRecruitment", coach ? LegacyOpeningStaff.Role.Coach : LegacyOpeningStaff.Role.Observer);
+                    InvokeRegionalCup(view, "OpenRecruitment", coach ? LegacyOpeningStaff.Role.Coach : LegacyOpeningStaff.Role.Observer, null);
                     ClickExpense(coach ? "Select City Coach Recruitment" : "Select City Observer Recruitment");
                     ClickExpense(coach ? "Post Coach Recruitment" : "Post City Observer Recruitment");
                     var method = ReadRegionalCup(view, "selectedMethod");

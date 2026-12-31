@@ -2528,10 +2528,14 @@ namespace ESportsClub.Editor
                                 "Zoom out must stop at the overview limit.");
                             yield return null;
                             PointerClick(reset);
+                            // The fitted camera can pull back beyond the logical zoom to keep the corners in frame.
+                            var focus = lens.WorldToViewportPoint(centre);
                             Require(Quaternion.Angle(initial, lens.transform.rotation) < .1f &&
                                 !(bool)ReadRegionalCup(stage, "frameAction") &&
-                                Vector3.Distance(centre, lens.transform.position + lens.transform.forward * fullDistance) < .001f &&
-                                Control<Text>(hint).text == "Loud Cheer · Self · Select a target" &&
+                                Mathf.Approximately((float)ReadRegionalCup(stage, "distance"), fullDistance) &&
+                                focus.z >= fullDistance - .001f && Vector2.Distance(focus, Vector2.one * .5f) < .001f,
+                                $"Reset must centre the full board at overview zoom (projection {focus}, zoom {fullDistance}).");
+                            Require(Control<Text>(hint).text == "Loud Cheer · Self · Select a target" &&
                                 battle.LastTalent == null && battle.Capture().Pieces[0].Spirit == 50,
                                 "Reset must clear hover but preserve the pending talent and its spirit.");
                             yield return null;
