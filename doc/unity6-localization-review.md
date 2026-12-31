@@ -2518,3 +2518,7 @@ FPS 的“胜场奖金 / Win bonuses”保留各自的合同金额。选替补�
 - 原缩窄按钮中的英文在低分辨率裁字。改用 Replay、Stats 对应录像和数据，Win64-Test 在 720p 和 1080p 检查单行及可见字符。
 - 旧局只保存部分成长信息，理解区增加“已记录 1/5 局”或“1 of 5 games recorded”。单人无流水显示“未记录”或“Not recorded”，避免与实际增长 0 混淆。
 - 分开说明已生效的基础士气、赛后情绪和待确认收支。简中与英文的折叠、地图与结算见[赛后邮件](unity6-match-result-mail.md)。
+
+## L167　个人理解和历史记录（12 月 31 日）
+
+原版 FPS 的字段与 MOBA 共用。FPS 采用“个人理解增长”与 Individual knowledge gained，六名选手逐一显示“无”与 None。MOBA 无历史流水时继续用“未记录”与 Not recorded，实际没有增长才显示“无”。[双语实机对照](unity6-match-result-mail.md)包含点名、换人和收折后的返回位置。
