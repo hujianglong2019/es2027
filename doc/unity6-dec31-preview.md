@@ -1,5 +1,15 @@
 # 12 月 31 日 Win64 阶段试玩
 
+## 16:30 版
+
+[启动普通版](../Program/ESCUnity6/Builds/Preview-20261231-1630/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261231-1630/ESportsClub-Preview-20261231-1630-Win64.zip) · [102 项校验表](unity6-dec31-1630.sha256)
+
+源码 `dae0a3bd`，输入 `d9cafc9f2635f102`。普通包经干净解压，149 个文件逐一比对通过。ZIP 共 150,855,305 字节，SHA-256 为 `3f56390b012cfd031dcd0d714a6b7291c7624a2216cc7ecf12c3dbdd8d1e8aff`。
+
+- 相对 15:20 版，补齐战棋拦截规则与五种命令音效、满员签约前的关系及心情、系列赛成长与分项收支。新 FPS 系列赛只结算一次出场士气。赛果邮件的姓名侧栏与 FPS 个人理解栏在此版之后。
+- 同源隔离产品 Review-31-1630 的 15 段主线通过，611 次指针、79 张画面，包括 MOBA、FPS 和生涯建档与读回、练习、失利重试、取胜、回退、新建、恢复和退出。普通版未直接运行。校验表相对本机 Program/ESCUnity6/Builds。
+- 最终同版集中回归和人工体验、听音待验，暂不打试玩标签。
+
 ## 15:20 版
 
 [启动普通版](../Program/ESCUnity6/Builds/Preview-20261231-1520/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261231-1520/ESportsClub-Preview-20261231-1520-Win64.zip) · [102 项校验表](unity6-dec31-1520.sha256)
