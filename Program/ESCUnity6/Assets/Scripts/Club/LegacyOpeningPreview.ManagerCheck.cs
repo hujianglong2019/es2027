@@ -491,6 +491,39 @@ namespace ESportsClub.Club
             require(savedDay == day && restored.Balance == league.Balance &&
                 restored.AllPlayerMembers.Count(m => m.Id == id) == 1 && restored.Recruitment.WasSigned(candidate),
                 "Recovery must contain the paid contract exactly once.");
+            if (fromLetter && nickname == "Scout27")
+            {
+                var older = recoverySave.Load();
+                int slot = Array.FindIndex(older.recruitment, e => e.candidate == candidate.Sequence && !e.refused);
+                require(slot >= 0 && older.recruitment[slot].hasReceiptName && older.recruitment[slot].receiptName == nickname &&
+                    older.financeLedger.entries.Any(e => e.title == "签约自由选手 · " + nickname && e.amount == -fee),
+                    "Keep the name on the actual signing receipt.");
+                older.recruitment[slot].hasReceiptName = false;
+                older.recruitment[slot].receiptName = null;
+                var migrated = older.Restore().League;
+                require(migrated.Balance == cash - fee && migrated.AllPlayerMembers.Single(m => m.Id == id)
+                    .Draft.PlayerIdentity.Nickname == nickname, "Read an older edited signing without duplicating the fee.");
+                var people = migrated.EditableRoster(null, null).ToArray();
+                var edits = people.Select(m => new LegacyOpeningLeague.PlayerEdit(m.Draft.PlayerIdentity)).ToArray();
+                int position = Array.FindIndex(people, m => m.Id == id);
+                var before = people[position].Draft.PlayerIdentity;
+                edits[position] = new LegacyOpeningLeague.PlayerEdit("Pro27", before.FirstName, before.LastName,
+                    before.Nation, before.CustomFigure);
+                require(migrated.ApplyCurrentPlayerEdits(people, edits, out _) == LegacyOpeningLeague.PlayerEditRejection.None,
+                    "Rename the signed member independently of the receipt.");
+                var next = migrated.CaptureCheckpoint(day);
+                var twice = next.Restore().League;
+                require(twice.AllPlayerMembers.Single(m => m.Id == id).Draft.PlayerIdentity.Nickname == "Pro27" &&
+                    next.recruitment[slot].receiptName == nickname && twice.Balance == cash - fee,
+                    "Keep the original charge after a second rename.");
+                int receipt = Array.FindIndex(next.financeLedger.entries, e => e.title == "签约自由选手 · " + nickname);
+                next.financeLedger.entries[receipt].amount--;
+                bool rejected = false;
+                try { next.Restore(); }
+                catch (InvalidDataException) { rejected = true; }
+                require(rejected, "An edited transfer debit must still fail ledger validation.");
+                Debug.Log("Standalone renamed signing and legacy receipt verified.");
+            }
             if (fromLetter)
             {
                 require(button("Scout Report Options") != null && button("Start Signed Player")?.IsInteractable() == true &&

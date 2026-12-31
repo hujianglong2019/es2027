@@ -596,7 +596,7 @@ namespace ESportsClub.Club
                 league.BeginAiFreeAgentSigningReplay(aiFreeAgentSignings, day);
                 league.BeginAiReserveDealsReplay(aiReserveDeals, day);
                 if (recruitment is { Length: > 0 })
-                    league.Recruitment.Restore(recruitment, day);
+                    league.Recruitment.Restore(recruitment, day, rosterIdentities, financeLedger);
                 if (earnedCupPoints < 0)
                     throw new InvalidDataException("Invalid earned cup points in checkpoint.");
                 league.EarnCupPoints(earnedCupPoints);
@@ -800,7 +800,7 @@ namespace ESportsClub.Club
                     while (signed < signings.Length && signings[signed].signedTicks <= end.Ticks)
                         signed++;
                     if (signed > firstSigning)
-                        league.Recruitment.Restore(signings[firstSigning..signed], end);
+                        league.Recruitment.Restore(signings[firstSigning..signed], end, rosterIdentities, financeLedger);
 
                     int first = consumed;
                     while (consumed < transfers.Length && transfers[consumed].dayTicks <= end.Ticks)

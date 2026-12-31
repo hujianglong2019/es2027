@@ -312,6 +312,7 @@ namespace ESportsClub.Club
                     new LegacyOpeningScoutSearchView(panel, controls, sender.font, league, currentDate,
                         scoutNotice.observerId, _ =>
                         {
+                            RefreshScoutRows(false);
                             ShowScoutProfile(candidate);
                             SocialNoticeChanged?.Invoke();
                         }, candidate);

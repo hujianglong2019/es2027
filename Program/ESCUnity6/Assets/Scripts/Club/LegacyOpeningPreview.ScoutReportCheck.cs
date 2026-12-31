@@ -54,6 +54,69 @@ namespace ESportsClub.Club
             return bid;
         }
 
+        private IEnumerable InspectObserverSide(string name, LegacyOpeningScouting.Report report, bool rival,
+            Action<string> press, Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var opener = button("View Investigation Target");
+            var picker = opener.transform.parent.parent;
+            var selected = picker.Cast<Transform>().Single(t => t.name.StartsWith("Search Analyst ", StringComparison.Ordinal) &&
+                t.Find("SelectBtn").gameObject.activeSelf);
+            var active = league.Scouting.ActiveCount(home.CurrentDate);
+            var funds = league.Balance;
+            press("View Investigation Target");
+            foreach (var step in capture("Side")) yield return step;
+            var side = (RectTransform)button("Return To Analyst Selection").transform.parent;
+            var body = side.Find("Free Agent Information/Scroll View").GetComponent<ScrollRect>();
+            var row = body.content;
+            var title = side.Find(rival ? "Title/Listed Name" : "Title/Text").GetComponent<Text>();
+            require(opener.isActiveAndEnabled && title.text == name &&
+                title.cachedTextGenerator.characterCountVisible >= name.Length && row.Find("contract").gameObject.activeInHierarchy,
+                "Keep the investigation and full contract visible for the same player.");
+            press("Edit Investigation Target");
+            foreach (var step in capture("SideEdit")) yield return step;
+            var nickname = button("Cancel Player Identity").GetComponentInParent<LegacyOpeningPlayerEditView>()
+                .GetComponentsInChildren<TMPro.TMP_InputField>().Single(input => input.name == "NickNameInput");
+            require(nickname.text == name && !opener.IsInteractable(), "Only the focused player editor takes input.");
+            nickname.text = "Discard";
+            press("Cancel Player Identity");
+            yield return null;
+            require(opener.IsInteractable() && title.text == name && button("Apply Player Identity") == null,
+                "Discard an edit without closing the investigation or the profile.");
+            var corners = new Vector3[4];
+            var camera = side.GetComponentInParent<Canvas>().rootCanvas.worldCamera;
+            ((RectTransform)picker.parent).GetWorldCorners(corners);
+            float right = RectTransformUtility.WorldToScreenPoint(camera, corners[2]).x;
+            side.GetWorldCorners(corners);
+            require(corners.All(c =>
+            {
+                var at = RectTransformUtility.WorldToScreenPoint(camera, c);
+                return at.x >= right && at.x <= Screen.width && at.y >= 0 && at.y <= Screen.height;
+            }), "The player sheet must fit beside the investigation.");
+            var view = row.Find("investigate/Investigate");
+            var graph = view.Find(rival ? "Open Listed Player Relationships" : "Open Free Player Relationships").GetComponent<Button>();
+            require(graph.IsInteractable() == report.CanViewRelations &&
+                view.Find("ProgressText").GetComponent<Text>().text == LegacyOpeningScoutingView.Percent(report.Knowledge),
+                "Show only the available relationship knowledge.");
+            if (report.CanViewRelations)
+            {
+                ClickStandalone(graph);
+                foreach (var step in capture("SideGraph")) yield return step;
+                press("Close Candidate Relationships");
+                yield return null;
+            }
+            ClickStandalone(row.Find("buttonType/Contract Profile Ability").GetComponent<Button>());
+            foreach (var step in capture("SideAbility")) yield return step;
+            require(row.Find("abilitiesandstates").gameObject.activeInHierarchy && !row.Find("contract").gameObject.activeInHierarchy,
+                "Switch from overview to the actual skill panels.");
+            body.verticalNormalizedPosition = 0;
+            foreach (var step in capture("SideBottom")) yield return step;
+            press("Return To Analyst Selection");
+            foreach (var step in capture("SideReturn")) yield return step;
+            require(selected.Find("SelectBtn").gameObject.activeInHierarchy && button("Return To Analyst Selection") == null &&
+                button("View Investigation Target") == opener && league.Scouting.ActiveCount(home.CurrentDate) == active &&
+                league.Balance == funds, "Return to the selected analyst without changing the assignment.");
+        }
+
         private IEnumerable InspectRetiringTarget(Action<string> press, Func<string, Button> button,
             Func<string, IEnumerable> capture, Action<bool, string> require)
         {
@@ -84,6 +147,8 @@ namespace ESportsClub.Club
             require(warning.text.Contains(LegacyTitleGameSettings.Localize("名额释放", "slot opens")) &&
                 warning.cachedTextGenerator.characterCountVisible >= warning.text.Length,
                 "Tell the manager what will happen to the slot.");
+            foreach (var step in InspectObserverSide(nickname, league.Scouting.GetSpectatorReport(id, day), true,
+                press, button, capture, require)) yield return step;
             press("Back From Scout Search");
             yield return null;
             press("Close Investigation Profile");
@@ -254,9 +319,46 @@ namespace ESportsClub.Club
             require(!Assigned(league), "Only an explicit assignment starts scouting.");
             press("Contract Scout Player");
             foreach (var step in capture("Investigate")) yield return step;
+            foreach (var step in InspectObserverSide(nickname, league.Scouting.ProspectReport(candidate, day), false,
+                press, button, capture, require)) yield return step;
             press("Back From Scout Search");
             yield return null;
             require(!Assigned(league), "Cancel the investigation without leaving the player.");
+            press("Contract Scout Player");
+            yield return null;
+            press("View Investigation Target");
+            yield return null;
+            press("Edit Investigation Target");
+            yield return null;
+            nickname = "Scout27";
+            button("Apply Player Identity").GetComponentInParent<LegacyOpeningPlayerEditView>()
+                .GetComponentsInChildren<TMPro.TMP_InputField>().Single(input => input.name == "NickNameInput").text = nickname;
+            press("Apply Player Identity");
+            foreach (var step in capture("Renamed")) yield return step;
+            var renamed = button("Return To Analyst Selection").transform.parent;
+            var restored = recoverySave.Load().Restore().League;
+            require(renamed.Find("Title/Text").GetComponent<Text>().text == nickname &&
+                button("View Investigation Target").transform.parent.Find("Name").GetComponent<Text>().text == nickname &&
+                restored.Scouting.SeekResults(restored.Scouting.VisibleSeeks(day).Single()).Single(c => c.Sequence == candidate.Sequence)
+                    .Player.PlayerIdentity.Nickname == nickname && !Assigned(restored) && restored.Balance == balance,
+                "Persist an edit in both panels without ordering an investigation.");
+            // Exercise the same profile at zero knowledge without changing the scout or its report.
+            var evaluation = renamed.Find("Free Agent Information/Scroll View").GetComponent<ScrollRect>().content.Find("evaluation");
+            var reference = Resources.Load<GameObject>("UI/Club/team_init").transform.Find("Detail")
+                .GetComponentInChildren<LegacyOpeningPlayerOverview>(true);
+            reference.BindScoutedEvaluation(evaluation, evaluation.GetComponentInChildren<Text>(true).font,
+                candidate.Player, league, new LegacyOpeningScouting.Report(0, 0, 0, 0));
+            var upgrade = evaluation.Find("content/upgrade");
+            var unknown = upgrade.Find("futureText/NoEvaluation").GetComponent<Text>();
+            require(unknown.gameObject.activeSelf && unknown.text == LegacyTitleGameSettings.Localize("未知", "Unknown") &&
+                !upgrade.Find("futureContent").Cast<Transform>().Any(t => t.gameObject.activeSelf),
+                "Unknown potential cannot reveal the number of goals.");
+            press("Return To Analyst Selection");
+            yield return null;
+            press("Close Scout Search");
+            foreach (var step in capture("EditedReturn")) yield return step;
+            require(first.Find("nickName").GetComponent<Text>().text == nickname && !Assigned(league),
+                "Refresh the sorted report after an edit without dispatching the analyst.");
             press("Contract Scout Player");
             yield return null;
             press("Confirm Scout Search");

@@ -118,19 +118,21 @@ namespace ESportsClub.Club
                 draft.GetPotentialRating(scale), draft.GetOverallRating(scale));
             upgrade.Find("futureText/futureText (1)").GetComponent<Text>().text = Localize("未来潜力", "Potential rating");
             var empty = upgrade.Find("futureText/NoEvaluation").GetComponent<Text>();
-            empty.gameObject.SetActive(goals.Count == 0);
-            empty.text = Localize("无潜力", "No further growth");
+            int goalCount = report.Knowledge > 0 ? goals.Count : 0;
+            empty.gameObject.SetActive(goalCount == 0);
+            empty.text = report.Knowledge > 0 ? Localize("暂无潜力目标", "No potential goals") :
+                Localize("未知", "Unknown");
             Fit(empty);
 
             // UITeamMemberEvaluation reveals the value and the condition independently.
-            int known = (int)(report.Potential * goals.Count);
+            int known = (int)(report.Potential * goalCount);
             float height = 0;
-            for (int i = 0; i < list.childCount || i < goals.Count; i++)
+            for (int i = 0; i < list.childCount || i < goalCount; i++)
             {
                 var row = i < list.childCount ? (RectTransform)list.GetChild(i) :
                     (RectTransform)Instantiate(list.GetChild(0), list, false);
-                row.gameObject.SetActive(i < goals.Count);
-                if (i >= goals.Count)
+                row.gameObject.SetActive(i < goalCount);
+                if (i >= goalCount)
                     continue;
                 var goal = goals[i];
                 var main = row.Find("main");

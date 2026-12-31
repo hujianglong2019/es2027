@@ -80,6 +80,7 @@ namespace ESportsClub.Club
         private string ContinueCaption => LegacyTitleGameSettings.Localize(continueText, "Continue");
         private static string DraftCaption => LegacyTitleGameSettings.Localize("返回选禁", "Back to draft");
         internal event Action<DateTime> CheckpointChanged;
+        internal void SavePlayerIdentity() => CheckpointChanged?.Invoke(currentDate);
         internal event Action ManagerMatchCompleted;
         internal event Action<DateTime, DateTime> CalendarDayAdvanced;
         public bool IsMobaMatchRunning => matchRun != null;

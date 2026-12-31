@@ -26,6 +26,9 @@ namespace ESportsClub.Club
             public bool starter;
             // Existing entries are signings. A refusal uses the same date and seven terms, without a debit.
             public bool refused;
+            // As with purchases and renewals, a later rename must not rewrite the receipt.
+            public bool hasReceiptName;
+            public string receiptName;
             internal Choice Terms => new(wage, length, penalty, fee, matchBonus, starter, seasonBonus);
         }
 
@@ -417,17 +420,23 @@ namespace ESportsClub.Club
             return true;
         }
 
-        internal bool TrySign(Candidate candidate, DateTime day, Choice choice)
+        internal bool TrySign(Candidate candidate, DateTime day, Choice choice) =>
+            SignAtQuote(candidate, day, choice, null);
+
+        private const string SigningTitle = "签约自由选手 · ";
+
+        private bool SignAtQuote(Candidate candidate, DateTime day, Choice choice, string receiptName)
         {
             if (!CanNegotiate(candidate, day, choice))
                 return false;
             var offer = Quote(candidate, day, choice);
+            receiptName ??= candidate.Player.PlayerIdentity.Nickname;
             if (!offer.Accepted || !CanAfford(offer) ||
                 (offer.SigningFee > 0 && !league.TrySpend(offer.SigningFee, day, LegacyOpeningFinanceLedger.Kind.Transfer,
-                    "签约自由选手 · " + candidate.Player.PlayerIdentity.Nickname)))
+                    SigningTitle + receiptName)))
                 return false;
 
-            AddSigned(candidate, day.Date, choice, offer);
+            AddSigned(candidate, day.Date, choice, offer, receiptName);
             return true;
         }
 
@@ -435,7 +444,7 @@ namespace ESportsClub.Club
 
         internal IReadOnlyList<LegacyOpeningTransferHistory.Entry> CompletedSignings => completedSignings;
 
-        private void AddSigned(Candidate candidate, DateTime day, Choice choice, Offer offer)
+        private void AddSigned(Candidate candidate, DateTime day, Choice choice, Offer offer, string receiptName)
         {
             var player = candidate.Player;
             var member = new LegacyOpeningLeague.LeagueMember(league.RecruitedMemberId(candidate.Sequence),
@@ -447,16 +456,17 @@ namespace ESportsClub.Club
             if (issuedMarket.ContainsKey(candidate.Sequence))
                 RemoveAiMarketCandidate(candidate);
             completedSignings.Add(new LegacyOpeningTransferHistory.Entry(member, day, null, offer.SigningFee));
-            Record(candidate, day, choice, refused: false);
+            Record(candidate, day, choice, refused: false, receiptName);
         }
 
-        private void Record(Candidate candidate, DateTime day, Choice choice, bool refused)
+        private void Record(Candidate candidate, DateTime day, Choice choice, bool refused, string receiptName = null)
         {
             journal.Add(new Entry
             {
                 candidate = candidate.Sequence, signedTicks = day.Ticks, starter = choice.Starter, refused = refused,
                 wage = choice.Wage, length = choice.Length, penalty = choice.Penalty, fee = choice.Fee,
-                matchBonus = choice.MatchBonus, seasonBonus = choice.SeasonBonus
+                matchBonus = choice.MatchBonus, seasonBonus = choice.SeasonBonus,
+                hasReceiptName = receiptName != null, receiptName = receiptName
             });
         }
 
@@ -496,7 +506,26 @@ namespace ESportsClub.Club
 
         internal Entry[] Capture() => journal.ToArray();
 
-        internal void Restore(Entry[] entries, DateTime day)
+        // Older saves applied roster edits after rebuilding the journal. Use the edited
+        // name only when this exact fee was posted under it instead of the original name.
+        private string EarlierReceiptName(Candidate candidate, DateTime day, Choice choice,
+            LegacyOpeningLeague.RosterIdentity[] identities, LegacyOpeningFinanceLedger.Saved ledger)
+        {
+            if (candidate == null || identities == null || ledger?.entries == null) return null;
+            int id = league.RecruitedMemberId(candidate.Sequence);
+            var edited = identities.FirstOrDefault(row => row != null && row.memberId == id && !row.freeAgent && !row.rival);
+            if (edited == null) return null;
+            string original = candidate.Player.PlayerIdentity.Nickname;
+            string name = edited.player.nickname;
+            if (string.IsNullOrEmpty(name) || name == original) return null;
+            long cost = Quote(candidate, day, choice).SigningFee;
+            bool Posted(string nick) => ledger.entries.Any(line => line.dateTicks == day.Ticks &&
+                line.kind == LegacyOpeningFinanceLedger.Kind.Transfer && line.amount == -cost && line.title == SigningTitle + nick);
+            return cost > 0 && !Posted(original) && Posted(name) ? name : null;
+        }
+
+        internal void Restore(Entry[] entries, DateTime day, LegacyOpeningLeague.RosterIdentity[] identities = null,
+            LegacyOpeningFinanceLedger.Saved ledger = null)
         {
             if (entries == null || entries.Length == 0)
                 return;
@@ -516,7 +545,8 @@ namespace ESportsClub.Club
                         !TrySubmitOffer(candidate, signedDay, choice))
                         throw new InvalidDataException("The saved free-agent refusal could not be restored.");
                 }
-                else if (!TrySign(candidate, signedDay, choice))
+                else if (!SignAtQuote(candidate, signedDay, choice, entry.hasReceiptName ? entry.receiptName :
+                    EarlierReceiptName(candidate, signedDay, choice, identities, ledger)))
                     throw new InvalidDataException("The saved free-agent signing could not be restored.");
             }
         }

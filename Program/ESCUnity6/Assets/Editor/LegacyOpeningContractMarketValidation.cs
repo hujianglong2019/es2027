@@ -615,10 +615,15 @@ namespace ESportsClub.Editor
                 !investigatePage.Find("TargetPlayer/Overall").gameObject.activeSelf,
                 "The original investigation page shows the target and assigned analyst without disclosing hidden stars.");
             Click(home, "View Investigation Target");
-            ValidateCandidateRelations(Control<RectTransform>(home, "Scout Target Profile"), league, knowledge, false);
-            Check(Control<Text>(home, "Investigation Name").text == name &&
-                Control<Text>(home, "Investigation Attributes").text.Length > 0,
-                "The target card opens the same scouted profile.");
+            var targetSide = Control<RectTransform>(home, "Scout Target Profile");
+            ValidateCandidateRelations(targetSide, league, knowledge, false);
+            Check(investigatePage.gameObject.activeInHierarchy &&
+                targetSide.Find("Investigation Player Side/Title/Listed Name").GetComponent<Text>().text == name,
+                "Show the full rival profile beside the same analyst.");
+            var info = targetSide.GetComponentInChildren<ScrollRect>().content;
+            info.Find("buttonType/Contract Profile Ability").GetComponent<Button>().onClick.Invoke();
+            Check(info.Find("abilitiesandstates").gameObject.activeInHierarchy &&
+                !info.Find("contract").gameObject.activeInHierarchy, "The scouted ability tab must replace the overview.");
             Click(home, "Return To Analyst Selection");
             Check(!ButtonByName(home, "Use Listed Slot").IsInteractable() &&
                 Control<Text>(home, "Search Details").text.Contains(name) &&
@@ -1007,7 +1012,9 @@ namespace ESportsClub.Editor
                 picker.Find("Investigate/Search Analyst 0/SelectBtn").gameObject.activeSelf,
                 "Open one original investigation picker for the clicked player and cover the list.");
             Click(home, "View Investigation Target");
-            Check(Control<Text>(home, "Investigation Name").text == name, "Check the target before dispatch.");
+            var targetTitle = Control<RectTransform>(home, "Scout Target Profile").Find("Investigation Player Side/Title");
+            Check((targetTitle.Find("Listed Name") ?? targetTitle.Find("Text")).GetComponent<Text>().text == name &&
+                picker.gameObject.activeInHierarchy, "Check the target beside the picker before dispatch.");
             Click(home, "Return To Analyst Selection");
             Click(home, "Back From Scout Search");
             Check(SameList() && (int)Invoke(scouting, "ActiveCount", day) == 0, "Back leaves the slot free.");
@@ -1659,11 +1666,16 @@ namespace ESportsClub.Editor
 
         private static string[] ValidateCandidateRelations(Transform profile, LegacyOpeningLeague league, object report, bool english)
         {
-            var open = profile.Find("View Candidate Relationships").GetComponent<Button>();
+            var side = profile.Find("Investigation Player Side");
+            var open = side == null ? profile.Find("View Candidate Relationships").GetComponent<Button>() :
+                side.GetComponentsInChildren<Button>().Single(b => b.name is "Open Listed Player Relationships" or "Open Free Player Relationships");
             float known = ((float)Read(report, "Current") + (float)Read(report, "Potential")) / 2;
             string caption = open.GetComponentInChildren<Text>().text;
-            Check(open.IsInteractable() == (known >= .5f) && caption.Contains((int)(known * 100) + "%") &&
-                caption.Contains(english ? "Relationships" : "查看关系"), "The profile must explain its actual knowledge gate.");
+            string percent = (int)(known * 100) + "%";
+            Check(open.IsInteractable() == (known >= .5f) && (side == null
+                ? caption.Contains(percent) && caption.Contains(english ? "Relationships" : "查看关系")
+                : open.transform.parent.Find("ProgressText").GetComponent<Text>().text == percent),
+                "The profile must explain its actual knowledge gate.");
             long balance = league.Balance;
             int points = league.CupPoints;
             var model = Read(league, "TeamRelations");

@@ -933,6 +933,13 @@ namespace ESportsClub.Club
                         : Localize($"已安排再次考察 {name}，预计 {due} 完成。", $"Investigating {name} again. Due {due}.");
                     changed();
                 }, prospect, rival);
+                searchPicker.PlayerEdited = () =>
+                {
+                    CloseComparison();
+                    RefreshTasks();
+                    if (Current()) OpenTaskPlayer(analyst, id, prospect, rival);
+                    changed();
+                };
             }, .31f, .055f, .62f, .15f);
             investigate.interactable = active || !knowledge.FullKnowledge;
             var review = Button("Review Investigation Offer", profile, prospect != null ? Localize("查看合同报价", "Review contract offer") :

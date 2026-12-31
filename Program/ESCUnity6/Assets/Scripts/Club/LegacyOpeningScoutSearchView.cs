@@ -11,6 +11,9 @@ namespace ESportsClub.Club
     internal sealed class LegacyOpeningScoutSearchView
     {
         private readonly RectTransform overlay, panel;
+        private RectTransform targetProfile;
+        private bool targetEdited;
+        internal Action PlayerEdited { private get; set; }
         private readonly CanvasGroup sourceControls, pickerControls;
         private readonly bool replaceList;
         private readonly LegacyOpeningLeague league;
@@ -52,7 +55,7 @@ namespace ESportsClub.Club
             overlay.anchorMin = Vector2.zero;
             overlay.anchorMax = Vector2.one;
             overlay.offsetMin = overlay.offsetMax = Vector2.zero;
-            overlay.GetComponent<Image>().color = new Color(0, 0, 0, .76f);
+            overlay.GetComponent<Image>().color = new Color(0, 0, 0, .35f);
             panel = (RectTransform)LegacyOpeningCareerMenu.Instantiate("UI/Club/observer_search",
                 overlay, "UIObserverTaskPanel", font).transform;
             pickerControls = panel.gameObject.AddComponent<CanvasGroup>();
@@ -74,14 +77,16 @@ namespace ESportsClub.Club
             title.text = rival != null ?
                 Localize("考察其他俱乐部选手", "Investigate rival player") : Searching
                 ? Localize("搜寻自由选手", "Scout free agents") : Localize("考察自由选手", "Investigate free agent");
-            LegacyOpeningCareerMenu.Bind(panel.Find("UICenter"), "Btn_Close", "Close Scout Search", Close);
+            ((RectTransform)title.transform.parent).SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,
+                Mathf.Max(241f, Mathf.Min(228f, Mathf.Ceil(title.preferredWidth)) + 74));
+            LegacyOpeningCareerMenu.Bind(panel.Find("UICenter"), "Btn_Close", "Close Scout Search", BackToSource);
             panel.Find("Seek").gameObject.SetActive(Searching);
             panel.Find("Investigate").gameObject.SetActive(!Searching);
             var page = panel.Find(Searching ? "Seek" : "Investigate");
             page.Find(Searching ? "Text (3)" : "Text (2)").GetComponent<Text>().text = Localize("选择分析师", "Choose an analyst");
             if (!Searching)
                 BindTarget(page);
-            LegacyOpeningCareerMenu.Bind(page, "CancelBtn", "Back From Scout Search", Close)
+            LegacyOpeningCareerMenu.Bind(page, "CancelBtn", "Back From Scout Search", BackToSource)
                 .GetComponentInChildren<Text>().text = Localize("返回", "Back");
             confirm = LegacyOpeningCareerMenu.Bind(page, "OKButton", "Confirm Scout Search", Submit);
             feedback = Caption(page, "Search Feedback", -245, -394, 525, 64);
@@ -139,16 +144,31 @@ namespace ESportsClub.Club
             if (replaceList)
                 LegacyOpeningTransferWindow.Cover((RectTransform)sourceControls.transform, true);
             else
+            {
                 sourceControls.interactable = false;
+                LegacyOpeningModalBackdrop.Show(panel, .9f);
+            }
         }
 
         private void BindTarget(Transform page)
         {
             page.Find("Text (3)").GetComponent<Text>().text = Localize("考察对象 · 点击选手查看资料", "Investigation target · Click the player to view profile");
             var target = page.Find("TargetPlayer");
+            var report = rival != null ? league.Scouting.GetSpectatorReport(rival.Id, date) : league.Scouting.ProspectReport(prospect, date);
+            RefreshTarget(target, report);
+            foreach (var graphic in target.GetComponentsInChildren<Graphic>(true))
+                graphic.raycastTarget = false;
+            LegacyOpeningCareerMenu.Bind(target, "Button", "View Investigation Target", () =>
+            {
+                if (panel.gameObject.activeInHierarchy && pickerControls.interactable && targetProfile == null)
+                    OpenTarget(report);
+            });
+        }
+
+        private void RefreshTarget(Transform target, LegacyOpeningScouting.Report report)
+        {
             var draft = rival != null ? league.ContractMarket.PlayerAfterAgingOn(rival, date).Draft : prospect.Player;
             var identity = draft.PlayerIdentity;
-            var report = rival != null ? league.Scouting.GetSpectatorReport(rival.Id, date) : league.Scouting.ProspectReport(prospect, date);
             target.Find("Head").GetComponent<LegacyRosterFaceView>().Show(identity.Figure, identity.CustomFigure ?? "");
             target.Find("Name").GetComponent<Text>().text = identity.Nickname;
             int age = date.Year - identity.BirthDate.Year;
@@ -161,25 +181,62 @@ namespace ESportsClub.Club
             stars.gameObject.SetActive(report.FullKnowledge);
             if (report.FullKnowledge)
                 Stars(stars, draft.GetOverallRating(league.RatingMagnification));
-            foreach (var graphic in target.GetComponentsInChildren<Graphic>(true))
-                graphic.raycastTarget = false;
-            LegacyOpeningCareerMenu.Bind(target, "Button", "View Investigation Target", () =>
+        }
+
+        private void OpenTarget(LegacyOpeningScouting.Report report)
+        {
+            // UIObserverTaskPanel stays open on the left when UITeamMember is requested.
+            // Some callers are nested under a scaled contract form, not the root canvas.
+            var canvas = (RectTransform)overlay.GetComponentInParent<Canvas>().rootCanvas.transform;
+            var position = panel.anchoredPosition;
+            var scale = panel.localScale;
+            float fit = Mathf.Min(1, canvas.rect.width / 1920, canvas.rect.height / 1080);
+            panel.localScale = Vector3.one * (fit * canvas.lossyScale.x / overlay.lossyScale.x);
+            panel.position = canvas.TransformPoint(canvas.rect.center + new Vector2(-76, -8) * fit);
+            var profile = targetProfile = (RectTransform)new GameObject("Scout Target Profile", typeof(RectTransform)).transform;
+            profile.SetParent(panel, false);
+            profile.sizeDelta = new Vector2(1920, 1080);
+            profile.anchoredPosition = new Vector2(76, 8);
+            void Back()
             {
-                if (!panel.gameObject.activeInHierarchy || !pickerControls.interactable)
-                    return;
-                panel.gameObject.SetActive(false);
-                var profile = LegacyOpeningFreeMarketView.ComparisonShell("Scout Target Profile", overlay, overlay, font);
-                profile.Find("TabsBg").gameObject.SetActive(false);
-                profile.Find("Title/Text").GetComponent<Text>().text = Localize("考察资料", "Scouting profile");
-                int id = rival != null ? rival.Id : league.RecruitedMemberId(prospect.Sequence);
-                LegacyOpeningFreeMarketView.FillInvestigationProfile(profile, font, league, date, draft, id, report, rival);
-                LegacyOpeningCareerMenu.Bind(profile, "Btn_Close", "Return To Analyst Selection", () =>
-                {
-                    profile.gameObject.SetActive(false);
-                    Object.Destroy(profile.gameObject);
-                    panel.gameObject.SetActive(true);
-                });
-                LegacyOpeningFreeMarketView.FitLabels(profile);
+                if (profile == null || profile != targetProfile) return;
+                profile.gameObject.SetActive(false);
+                Object.Destroy(profile.gameObject);
+                targetProfile = null;
+                panel.localScale = scale;
+                panel.anchoredPosition = position;
+            }
+
+            Transform side;
+            if (rival != null)
+            {
+                var team = league.GetMatchTeam(rival.TeamId);
+                var offer = league.ContractMarket.FindOffer(team.Id, rival.Id, date);
+                side = LegacyOpeningContractMarketView.RivalProfile(profile, font, league, date, team, rival, report,
+                    offer, team.Name, false, Back, out _, Vector2.zero);
+            }
+            else
+            {
+                string role = LegacyOpeningFreeMarketView.InvestigationRole(league, prospect.Player.Positions[0]);
+                side = LegacyOpeningFreeMarketView.AgentProfile(profile, profile, font, league, date, prospect, role, Back, out _);
+            }
+            side.name = "Investigation Player Side";
+            LegacyOpeningCareerMenu.Bind(side, "Btn_Close", "Return To Analyst Selection", Back);
+            if (rival != null ? !league.EditableRoster(rival.TeamId, null).Any(m => m.Id == rival.Id)
+                : !league.Recruitment.Market(date).Contains(prospect))
+                return;
+            LegacyOpeningFreeMarketView.BindProfileEditor(side, panel, "Edit Investigation Target", editor =>
+            {
+                if (rival != null) editor.ShowCurrentTeam(league, rival.Id, rival.TeamId);
+                else editor.ShowProspect(league, prospect, date);
+            }, () =>
+            {
+                targetEdited = true;
+                overlay.GetComponentInParent<LegacyOpeningHomeView>()?.SavePlayerIdentity();
+                Back();
+                RefreshTarget(panel.Find("Investigate/TargetPlayer"), report);
+                Select(selected);
+                OpenTarget(report);
             });
         }
 
@@ -442,6 +499,16 @@ namespace ESportsClub.Club
             })
                 .GetComponentInChildren<Text>().text = stop;
             return dialog;
+        }
+
+        private void BackToSource()
+        {
+            if (overlay == null || !overlay.gameObject.activeSelf) return;
+            Close();
+            if (!targetEdited) return;
+            // A profile edit needs a refresh but must not report an assignment or cancellation.
+            if (PlayerEdited != null) PlayerEdited();
+            else changed(analysts.Length > 0 ? analysts[selected].Staff.Id : 0);
         }
 
         internal void Close()

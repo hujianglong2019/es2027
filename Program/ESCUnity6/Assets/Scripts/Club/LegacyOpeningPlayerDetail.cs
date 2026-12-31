@@ -103,7 +103,7 @@ namespace ESportsClub.Club
             Caption("evaluation/Title", "潜力", "Potential");
             Caption("evaluation/content/current", "当前评分", "Current rating");
             Caption("evaluation/content/upgrade/futureText/futureText (1)", "未来潜力", "Potential rating");
-            Caption("evaluation/content/upgrade/futureText/NoEvaluation", "无潜力", "No further growth");
+            Caption("evaluation/content/upgrade/futureText/NoEvaluation", "暂无潜力目标", "No potential goals");
             Caption("status/Title", "状态", "Condition");
             Caption("characteristic/Title", "特性", "Traits");
             Caption("abilitiesandstates/Title", "能力", "Abilities");
