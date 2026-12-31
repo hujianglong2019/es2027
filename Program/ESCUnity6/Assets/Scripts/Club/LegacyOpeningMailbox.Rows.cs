@@ -206,7 +206,7 @@ namespace ESportsClub.Club
                 list.verticalNormalizedPosition = 1f - Mathf.Clamp01(desired / scrollHeight);
         }
 
-        private void CollectMailRows(LegacyOpeningConstruction.Project facility, LegacyOpeningWinterTransfer transfer)
+        private void CollectMailRows(LegacyOpeningWinterTransfer transfer)
         {
             mailRows.Clear();
             foreach (var group in groups)
@@ -219,8 +219,6 @@ namespace ESportsClub.Club
 
             if (welcomeGroup >= 0)
                 Add(groups[welcomeGroup], league.WelcomeMail.Date, 0);
-            if (facility != null)
-                Add(facilityGroup, facility.CompletionDay, FacilityCategory);
             if (transfer != null)
                 Add(winterTransferGroup, transfer.OpensOn, TransferCategory, () => !transfer.Acknowledged);
             foreach (var notice in league.FinanceLedger.RiskNotices(currentDate))

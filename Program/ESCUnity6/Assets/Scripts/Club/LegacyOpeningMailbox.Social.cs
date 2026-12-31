@@ -30,10 +30,12 @@ namespace ESportsClub.Club
             internal readonly ActivityResult Activity;
             internal LegacyOpeningCupChampion.Letter Champion;
             internal LegacyOpeningStaffRecruitment.Unlock StaffUnlock;
+            internal LegacyOpeningConstruction.Project Construction;
             internal int Category => Key.Type switch
             {
                 Email.PlayerResearch or Email.PlayerFpsMapResearch or Email.PlayerExtraPotential => PlayerCategory,
                 Email.PlayerMarket => TransferCategory,
+                Email.ClubFacilityRomeLevelUp => FacilityCategory,
                 _ => TeamCategory
             };
 
@@ -74,6 +76,16 @@ namespace ESportsClub.Club
                         if (league.Settings.IsEmailAutoConfirmed(Email.PlayerMarket))
                             league.Scouting.TryConfirmSeek(report);
                     }, () => league.Scouting.TryConfirmSeek(report), scoutReport: report);
+            }
+
+            foreach (var project in league.Construction.ReportsOn(currentDate))
+            {
+                const Email type = Email.ClubFacilityRomeLevelUp;
+                yield return new SocialMail(type, (project.CompletionDay - league.OpeningDate).Days, project.CompletionDay,
+                    FacilitySubject(project) + " · " + LegacyOpeningFacilityCatalog.DisplayName(project.Quote.RoomId),
+                    SecretaryName, "", () => project.ReportRead, () => project.ReportPending,
+                    () => project.ReadReport(league.Settings.IsEmailAutoConfirmed(type)), project.ConfirmReport)
+                    { Construction = project };
             }
 
             foreach (var unlock in league.StaffRecruitment.VisibleUnlocks(currentDate))
@@ -185,7 +197,7 @@ namespace ESportsClub.Club
         {
             foreach (var group in socialGroups.Values)
                 group.gameObject.SetActive(false);
-            visibleSocial = category.value is 0 or TeamCategory or PlayerCategory or TransferCategory ? SocialMailOnDate()
+            visibleSocial = category.value is 0 or TeamCategory or PlayerCategory or TransferCategory or FacilityCategory ? SocialMailOnDate()
                 .Where(item => category.value == 0 || category.value == item.Category)
                 .OrderByDescending(item => item.Day).ThenBy(item => item.Key.Type).ThenByDescending(item => item.Key.Id)
                 .ToArray() : Array.Empty<SocialMail>();
@@ -195,7 +207,8 @@ namespace ESportsClub.Club
                 if (!socialGroups.TryGetValue(key, out var group))
                 {
                     group = Instantiate(groupTemplate, list.content, false);
-                    group.name = item.StaffUnlock != null ? "Staff Unlock " + item.Key.Type + " " + item.Key.Id :
+                    group.name = item.Construction != null ? "Facility Mail " + item.Key.Id :
+                        item.StaffUnlock != null ? "Staff Unlock " + item.Key.Type + " " + item.Key.Id :
                         item.Champion == null ? "Club Social Mail" : "Champion Player Mail " + item.Champion.Data.cupId;
                     var rect = (RectTransform)group.transform;
                     rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.up;
@@ -241,6 +254,7 @@ namespace ESportsClub.Club
             HideActivityLetter();
             HideChampionLetter();
             HideStaffUnlock();
+            HideConstructionLetter();
             HideScoutLetter();
             if (researchPaper != null)
                 researchPaper.gameObject.SetActive(false);
@@ -257,22 +271,26 @@ namespace ESportsClub.Club
             HideCupReward();
             HidePayroll();
             message.SetActive(false);
-            showingFacility = false;
-            if (facilityReceipt != null)
-                facilityReceipt.transform.parent.gameObject.SetActive(false);
-            if (facilityGroup != null && league.FacilityMail is { } facility)
-                facilityGroup.SetReadState(facility.ReportRead, selected: false);
             if (welcomeGroup >= 0)
                 groups[welcomeGroup].SetReadState(league.WelcomeMail.IsRead, selected: false);
             showingSocial = item;
             bool changed = !item.IsRead();
+            bool wasPending = item.Pending();
             item.MarkRead();
+            changed |= wasPending != item.Pending();
             if (item.ScoutReport == null) HideScoutLetter();
             if (!item.OfferId.HasValue) HideCommunicationLetter();
             HideActivityLetter();
             HideChampionLetter();
             HideStaffUnlock();
-            if (item.StaffUnlock is { } unlock)
+            HideConstructionLetter();
+            if (item.Construction is { } project)
+            {
+                if (researchPaper != null) researchPaper.gameObject.SetActive(false);
+                if (socialPanel != null) socialPanel.gameObject.SetActive(false);
+                ShowConstructionLetter(project);
+            }
+            else if (item.StaffUnlock is { } unlock)
             {
                 if (researchPaper != null) researchPaper.gameObject.SetActive(false);
                 if (socialPanel != null) socialPanel.gameObject.SetActive(false);

@@ -585,10 +585,7 @@ namespace ESportsClub.Club
                     league.CupRewards.Restore(cupRewards, day);
                 if (construction != null && construction.Length > 0)
                 {
-                    league.Construction.Restore(construction, day);
-                    var completed = league.Construction.LastCompleted;
-                    if (completed != null && completed.CompletionDay.Ticks == readConstructionReportTicks)
-                        completed.ReportRead = true;
+                    league.Construction.Restore(construction, day, readConstructionReportTicks);
                 }
                 league.BeginRetirementReplay(retiredPlayers, day);
                 league.BeginContractDepartureReplay(contractDepartures, day);
@@ -776,9 +773,7 @@ namespace ESportsClub.Club
                 league.RestoreLeagueSponsors(leagueSponsors, day);
                 if (construction is { Length: > 0 })
                 {
-                    league.Construction.Restore(construction, day);
-                    if (league.Construction.LastCompleted is { } completed && completed.CompletionDay.Ticks == readConstructionReportTicks)
-                        completed.ReportRead = true;
+                    league.Construction.Restore(construction, day, readConstructionReportTicks);
                 }
                 league.Payroll.Restore(payroll, day);
                 league.StaffRecruitment.RestoreUnlocks(staffRecruitment, day);

@@ -116,20 +116,9 @@ namespace ESportsClub.Club
             bool building = model.Active?.Quote.RoomId == current;
             bool full = quote.Level == 0;
             var icon = page.Find("Info/HomeImage").GetComponent<Image>();
-            int block = isBase ? home : Math.Max(home, model.Catalog.UnlockLevel(current));
-            string key = current switch
-            {
-                "Gym" => "GYMRoom",
-                "HealthCenter" => "HealthCenterRoom",
-                "Media" => "MediaRoom",
-                "PeripheralProducts" => "PeripheralProductsRoom",
-                _ => current
-            };
-            string asset = block + key + (isBase ? "" : Math.Max(1, level).ToString());
-            icon.sprite = Resources.Load<Sprite>("Build/Facility/Icon/" + asset) ??
-                throw new InvalidOperationException($"Missing preview for {asset}.");
+            icon.sprite = RoomIcon(model, current, home, level);
             icon.preserveAspect = true;
-            Copy(page, "Info/HomeDesc").text = Description(model, home);
+            Copy(page, "Info/HomeDesc").text = Description(model, current, home);
             next.gameObject.SetActive(!full);
             if (isBase)
             {
@@ -271,7 +260,24 @@ namespace ESportsClub.Club
             }
         }
 
-        private string Description(Construction model, int home)
+        internal static Sprite RoomIcon(Construction model, string current, int home, int level)
+        {
+            bool isBase = current == Catalog.Home;
+            int block = isBase ? home : Math.Max(home, model.Catalog.UnlockLevel(current));
+            string key = current switch
+            {
+                "Gym" => "GYMRoom",
+                "HealthCenter" => "HealthCenterRoom",
+                "Media" => "MediaRoom",
+                "PeripheralProducts" => "PeripheralProductsRoom",
+                _ => current
+            };
+            string asset = block + key + (isBase ? "" : Math.Max(1, level).ToString());
+            return Resources.Load<Sprite>("Build/Facility/Icon/" + asset) ??
+                throw new InvalidOperationException($"Missing preview for {asset}.");
+        }
+
+        internal static string Description(Construction model, string current, int home)
         {
             if (current == Catalog.Home)
             {
@@ -293,7 +299,7 @@ namespace ESportsClub.Club
             };
         }
 
-        private static string RoomEffect(Construction construction, string id, int level)
+        internal static string RoomEffect(Construction construction, string id, int level)
         {
             var (chance, gain) = construction.RoomEffect(id, level);
             return id switch

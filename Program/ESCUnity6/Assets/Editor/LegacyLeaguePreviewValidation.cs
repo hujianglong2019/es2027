@@ -1125,23 +1125,26 @@ namespace ESportsClub.Editor
             try
             {
                 reports.Show(completed, completionDay);
-                var receipt = reports.GetComponentsInChildren<Text>().Single(label => label.name == "Facility Completion Details");
-                Require(receipt.text.Contains("设施建造完成") && receipt.text.Contains("休息室 · 1 级") &&
-                    receipt.text.Contains("22/01/2017") && receipt.text.Contains("$2,500") && receipt.text.Contains("$313") &&
+                Text Receipt() => reports.GetComponentsInChildren<Text>().SingleOrDefault(label => label.name == "Facility Completion Details");
+                var receipt = Receipt();
+                var reportCard = reports.GetComponentsInChildren<RectTransform>().Single(t => t.name == "Content_ClubFacilityRoomLevelUp");
+                Require(reportCard.Find("Bg/title/Level").GetComponent<Text>().text.Contains("休息室 · 1 级") &&
+                    receipt.text.Contains("22/01/2017") && receipt.text.Contains("$2,500") &&
+                    reportCard.Find("Bg/Fee/Text").GetComponent<Text>().text.Contains("$313") &&
                     Bound<Text>(reports, "unreadCount").text == "0",
                     "The original construction category needs a readable receipt with the actual finished room and costs.");
                 Bound<Dropdown>(reports, "category").value = 9;
-                Require(receipt.gameObject.activeInHierarchy && !Bound<GameObject>(reports, "message").activeSelf,
+                Require(Receipt() != null && !Bound<GameObject>(reports, "message").activeSelf,
                     "Filtering to construction must show the completion receipt.");
                 Bound<Dropdown>(reports, "category").value = 0;
                 var welcome = reports.GetComponentsInChildren<LegacyOpeningMailGroup>().Single(group =>
-                    Bound<Button>(group, "row").gameObject.activeSelf && Bound<Text>(group, "title").text != "设施建造完成");
+                    Bound<Button>(group, "row").gameObject.activeSelf && !Bound<Text>(group, "title").text.StartsWith("设施建造完成"));
                 Click(Bound<Button>(welcome, "row"));
-                Require(Bound<GameObject>(reports, "message").activeInHierarchy && !receipt.gameObject.activeInHierarchy,
+                Require(Bound<GameObject>(reports, "message").activeInHierarchy && Receipt() == null,
                     "The original welcome letter must still be selectable from the same mailbox.");
                 var readState = Reload(completed, completionDay);
                 reports.Show(readState, completionDay);
-                Require(receipt.gameObject.activeInHierarchy && Bound<Text>(reports, "unreadCount").text == "0",
+                Require(Receipt() != null && Bound<Text>(reports, "unreadCount").text == "0",
                     "Reopening the original inbox must select the latest read mail without marking it unread.");
             }
             finally
@@ -1557,7 +1560,8 @@ namespace ESportsClub.Editor
             var schedule = home.transform.Find("Club Schedule/Schedule Panel");
             var cells = schedule.Find("Days");
             var played = cells.GetChild(friendly.Fixture.Date.Day - 1);
-            Require(played.Find("Kickoff").GetComponent<Text>().text == "1-0 · 友谊赛" &&
+            var friendlyScore = played.GetComponentsInChildren<Text>().Single(label => label.name == "Text_Score");
+            Require(friendlyScore.text == "1-0" && played.Find("Kickoff").GetComponent<Text>().text == "08:00 · 友谊赛" &&
                 played.Find("Opponent").GetComponent<Text>().text == league.Teams.Single(team => team.Id == friendly.Fixture.Team2Id).Name,
                 "The calendar must retain the played friendly and display the actual BO1 score.");
             Click(schedule.Find("Close Schedule").GetComponent<Button>());

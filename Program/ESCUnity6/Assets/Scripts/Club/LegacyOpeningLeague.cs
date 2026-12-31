@@ -238,11 +238,9 @@ namespace ESportsClub.Club
         public long Balance { get; private set; }
         private LegacyOpeningConstruction construction;
         internal LegacyOpeningConstruction Construction => construction ??= new LegacyOpeningConstruction(this);
-        internal LegacyOpeningConstruction.Project FacilityMail =>
-            Settings.IsEmailEnabled(LegacyOpeningSettings.EmailType.ClubFacilityRomeLevelUp) ? construction?.LastCompleted : null;
         private LegacyOpeningPayroll payroll;
         internal LegacyOpeningPayroll Payroll => payroll ??= new LegacyOpeningPayroll(this);
-        internal bool MandatoryClubMailPending => (financeLedger?.HasPendingRisk ?? false) ||
+        internal bool MandatoryClubMailPending => construction?.HasPendingReport == true || (financeLedger?.HasPendingRisk ?? false) ||
             (facilityMaintenance?.HasPending ?? false) || publicity?.HasPending == true || endorsements?.HasPending == true || Payroll.HasPending || championAwards?.Pending == true || HasPendingCupRewards || HasPendingCupRegistration || HasPendingCupNotices ||
             HasPendingWinterTransfer || training?.HasPending == true || injuries?.HasPending == true ||
             mobaResearch?.HasPending == true || fpsResearch?.HasPending == true ||
@@ -250,7 +248,7 @@ namespace ESportsClub.Club
             staffRecruitment?.HasPending == true || leagueResultMail?.HasPendingTeamSeason == true || scouting?.HasPendingSeek == true ||
             memberEvents?.HasPending == true || HasPendingRetirementMail || HasPendingContractDeparture || UnpaidOutgoingSaleReceipts != 0 || UnconfirmedContractReminders != 0;
         internal int UnreadMailCount => (WelcomeMail is { IsRead: false } ? 1 : 0) +
-            (FacilityMail is { ReportRead: false } ? 1 : 0) + (payroll?.UnreadCount ?? 0) + (financeLedger?.UnreadRiskCount ?? 0) +
+            (construction?.UnreadReports ?? 0) + (payroll?.UnreadCount ?? 0) + (financeLedger?.UnreadRiskCount ?? 0) +
             (facilityMaintenance?.UnreadCount ?? 0) + (publicity?.UnreadCount ?? 0) + (endorsements?.UnreadCount ?? 0) +
             (championAwards?.Unread ?? 0) + CupRewardsUnread + CupRegistrationUnread + CupNoticeUnread +
             WinterTransferUnread + LeagueSponsorUnread + (training?.UnreadCount ?? 0) + (injuries?.UnreadCount ?? 0) + (mobaResearch?.UnreadCount ?? 0) +

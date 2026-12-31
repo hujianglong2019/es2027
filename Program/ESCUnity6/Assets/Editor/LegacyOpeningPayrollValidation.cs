@@ -79,7 +79,15 @@ namespace ESportsClub.Editor
                 var paid = Restore(pending, firstDue);
                 Invoke(Property(paid, "Payroll"), "ProcessDay", firstDue);
                 Check(!Pending(paid) && paid.Balance == pending.Balance, "reload and reprocess the day do not charge twice");
-                Check(home.TryShowMatchDay(firstDue.AddDays(3), _ => false), "paying releases the calendar gate");
+                Check((bool)Property(Property(pending, "Construction"), "HasPendingReport") &&
+                    !home.TryShowMatchDay(firstDue.AddDays(3), _ => false),
+                    "paying wages does not acknowledge a separate completed project");
+                var completion = mailbox.GetComponentsInChildren<Button>().Single(button =>
+                    button.name == "emailItem" && button.transform.Find("title").GetComponent<Text>().text.StartsWith("设施建造完成"));
+                completion.onClick.Invoke();
+                Check(!(bool)Property(Property(pending, "Construction"), "HasPendingReport") &&
+                    pending.Balance == paid.Balance && home.TryShowMatchDay(firstDue.AddDays(3), _ => false),
+                    "reading the auto-confirmed letter releases the calendar without a second charge");
             }
             finally
             {

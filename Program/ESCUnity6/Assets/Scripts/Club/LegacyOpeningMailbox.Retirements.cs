@@ -144,11 +144,6 @@ namespace ESportsClub.Club
             HideMemberEvent();
             HideRetirementMail();
             message.SetActive(false);
-            showingFacility = false;
-            if (facilityReceipt != null)
-                facilityReceipt.transform.parent.gameObject.SetActive(false);
-            if (facilityGroup != null && league.FacilityMail is { } facility)
-                facilityGroup.SetReadState(facility.ReportRead, selected: false);
             if (welcomeGroup >= 0)
                 groups[welcomeGroup].SetReadState(league.WelcomeMail.IsRead, selected: false);
 

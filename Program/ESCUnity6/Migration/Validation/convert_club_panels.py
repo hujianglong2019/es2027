@@ -227,6 +227,7 @@ def main():
     group.add_argument("--cup-mail", action="store_true", help="Only extract original cup mail screens")
     group.add_argument("--champion-mail", action="store_true", help="Extract the five player award choices from the cup champion letter")
     group.add_argument("--training-mail", action="store_true", help="Extract the team training report from Email_Content")
+    group.add_argument("--facility-mail", action="store_true", help="Extract the facility completion report")
     group.add_argument("--staff-unlock-mail", action="store_true", help="Extract staff position and recruitment notifications")
     group.add_argument("--match-mail", action="store_true", help="Extract the live match result letter and its player rows")
     group.add_argument("--research-mail", action="store_true", help="Extract both skill and map research result letters")
@@ -240,6 +241,8 @@ def main():
         index = {row["file_name"]: row for row in csv.DictReader(fp) if row["kind"] == "prefab"}
     converted = ({dest / "mail_content_player_market.prefab":
                   convert(email_content(args.assets, index), "Content_PlayerMarketView")} if args.scout_mail else
+                 {dest / "mail_content_facility.prefab":
+                  convert(email_content(args.assets, index), "Content_ClubFacilityRoomLevelUp")} if args.facility_mail else
                  {dest / ("mail_content_staff_" + kind.lower() + ".prefab"):
                   convert(email_content(args.assets, index), "Content_Staff" + kind + "Unlock")
                   for kind in ("Position", "Recruit")} if args.staff_unlock_mail else
@@ -360,6 +363,13 @@ def main():
             if count != 4:
                 raise ValueError("Unexpected transfer background references")
         converted[dest / (target + ".prefab")] = data
+    if args.facility_mail:
+        # UIEmailContentFacilityComplete replaces this sample image with the room and level in the letter.
+        panel = dest / "mail_content_facility.prefab"
+        sample = "m_Sprite: {fileID: 21300000, guid: ab93414d0ea649a4695ba1920a1526d9, type: 3}"
+        if converted[panel].count(sample) != 1:
+            raise ValueError("Unexpected facility preview sprite")
+        converted[panel] = converted[panel].replace(sample, "m_Sprite: {fileID: 0}")
     # Resolve every external image dependency before changing any files.
     pending = {guid for data in converted.values()
                for guid in re.findall(r"m_Sprite: \{fileID: -?\d+, guid: (\w+), type: 3\}", data)}

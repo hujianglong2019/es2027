@@ -90,11 +90,6 @@ namespace ESportsClub.Club
             if (cupRewardPanel == null)
                 CreateCupRewardPanel();
 
-            if (facilityReceipt != null)
-                facilityReceipt.transform.parent.gameObject.SetActive(false);
-            if (facilityGroup != null && league.FacilityMail is { } facility)
-                facilityGroup.SetReadState(facility.ReportRead, selected: false);
-            showingFacility = false;
             if (welcomeGroup >= 0)
                 groups[welcomeGroup].SetReadState(league.WelcomeMail.IsRead, selected: false);
             message.SetActive(false);

@@ -636,7 +636,7 @@ namespace ESportsClub.Club
 
         private void ShowDetails(Transform source, Platform platform) => ShowPlatformHint(detail, source, platform);
 
-        private static void FillDetails(Transform detail, Platform platform)
+        internal static void FillDetails(Transform detail, Platform platform)
         {
             var box = detail.Find("bg");
             box.Find("competition/mediaIcon").GetComponent<Image>().sprite = Logo(platform);
@@ -649,8 +649,9 @@ namespace ESportsClub.Club
             var graph = box.GetComponentsInChildren<RectTransform>(true).First(item => item.name == "Impression");
             for (int i = 0; i < Audiences.Length; i++)
             {
-                var column = graph.Find((i + 1).ToString());
-                Label(column, $"{i + 1}{i + 1}", Audiences[i]);
+                // Email_Content keeps the original duplicated "1 (n)" columns and their "11" captions.
+                var column = graph.Find((i + 1).ToString()) ?? graph.Find($"1 ({i})");
+                Label(column, column.name.StartsWith("1 (") ? "11" : $"{i + 1}{i + 1}", Audiences[i]);
                 column.Find("value").localScale = new Vector3(1, platform.Factors[i], 1);
             }
         }
@@ -764,13 +765,13 @@ namespace ESportsClub.Club
             }
         }
 
-        private static void Card(Transform card, Platform platform)
+        internal static void Card(Transform card, Platform platform)
         {
             Label(card, "productname", PlatformName(platform));
             card.Find("productIcon").GetComponent<Image>().sprite = Logo(platform);
         }
 
-        private static void Hover(Transform target, Action enter, Action exit)
+        internal static void Hover(Transform target, Action enter, Action exit)
         {
             var trigger = target.gameObject.AddComponent<EventTrigger>();
             var onEnter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };

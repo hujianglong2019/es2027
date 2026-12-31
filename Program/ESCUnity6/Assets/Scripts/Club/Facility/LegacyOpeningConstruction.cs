@@ -13,7 +13,11 @@ namespace ESportsClub.Club
         {
             public string roomId;
             public int day;
+            public ReportState report;
         }
+
+        // Zero is reserved for active work and orders saved before individual completion letters.
+        internal enum ReportState { Unknown, Suppressed, Unread, Read, Confirmed, ArchivedUnread }
 
         internal readonly struct Quote
         {
@@ -36,7 +40,23 @@ namespace ESportsClub.Club
         {
             internal readonly Quote Quote;
             internal readonly DateTime CompletionDay;
-            internal bool ReportRead { get; set; }
+            internal ReportState Report;
+            internal bool ReportRead => Report is ReportState.Read or ReportState.Confirmed;
+            internal bool ReportPending => Report is ReportState.Unread or ReportState.Read;
+
+            internal bool ConfirmReport()
+            {
+                if (!ReportPending) return false;
+                Report = ReportState.Confirmed;
+                return true;
+            }
+
+            internal void ReadReport(bool autoConfirm)
+            {
+                if (Report == ReportState.ArchivedUnread) Report = ReportState.Confirmed;
+                if (!ReportPending) return;
+                Report = autoConfirm ? ReportState.Confirmed : ReportState.Read;
+            }
 
             internal Project(Quote quote, DateTime completionDay)
             {
@@ -55,6 +75,11 @@ namespace ESportsClub.Club
         internal event Action LevelsChanged;
         internal Project Active { get; private set; }
         internal Project LastCompleted { get; private set; }
+        internal bool HasPendingReport => completedProjects.Any(p => p.ReportPending);
+        internal int UnreadReports => completedProjects.Count(p => p.Report is ReportState.Unread or ReportState.ArchivedUnread);
+        internal IEnumerable<Project> ReportsOn(DateTime day) => completedProjects.Where(p =>
+            p.CompletionDay <= day.Date && (p.ReportPending || p.Report is ReportState.ArchivedUnread ||
+                p.Report == ReportState.Confirmed && (day.Date - p.CompletionDay).Days <= 30));
 
         internal LegacyOpeningConstruction(LegacyOpeningLeague league)
         {
@@ -179,6 +204,8 @@ namespace ESportsClub.Club
         {
             if (Active == null || date.Date < Active.CompletionDay)
                 return;
+            Active.Report = league.Settings.IsEmailEnabled(LegacyOpeningSettings.EmailType.ClubFacilityRomeLevelUp)
+                ? ReportState.Unread : ReportState.Suppressed;
             LastCompleted = Active;
             levels[Active.Quote.RoomId] = Active.Quote.Level;
             completedProjects.Add(Active);
@@ -186,9 +213,15 @@ namespace ESportsClub.Club
             LevelsChanged?.Invoke();
         }
 
-        internal Order[] Capture() => orders.ToArray();
+        internal Order[] Capture()
+        {
+            var saved = orders.ToArray();
+            for (int i = 0; i < completedProjects.Count; i++)
+                saved[i].report = completedProjects[i].Report;
+            return saved;
+        }
 
-        internal void Restore(Order[] saved, DateTime date)
+        internal void Restore(Order[] saved, DateTime date, long lastRead = 0)
         {
             if (saved == null)
                 return;
@@ -203,6 +236,23 @@ namespace ESportsClub.Club
                     throw new InvalidDataException($"Invalid construction order for {order.roomId}.");
             }
             AdvanceThrough(date);
+            for (int i = 0; i < saved.Length; i++)
+            {
+                var status = saved[i].report;
+                if (!Enum.IsDefined(typeof(ReportState), status) ||
+                    i >= completedProjects.Count && status != ReportState.Unknown)
+                    throw new InvalidDataException("Invalid construction letter state.");
+                if (i >= completedProjects.Count) continue;
+                var project = completedProjects[i];
+                // Older saves only recorded the most recent read date. Never create new mandatory replies on import.
+                if (status == ReportState.Unknown)
+                {
+                    if (project.Report == ReportState.Suppressed) continue;
+                    status = project == LastCompleted && project.CompletionDay.Ticks != lastRead
+                        ? ReportState.ArchivedUnread : ReportState.Confirmed;
+                }
+                project.Report = status;
+            }
         }
     }
 }

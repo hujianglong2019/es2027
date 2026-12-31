@@ -38,16 +38,11 @@ namespace ESportsClub.Club
 
         private LegacyOpeningMailGroup[] groups;
         private Action refreshMailCaptions;
-        private LegacyOpeningMailGroup facilityGroup;
-        private Text facilityReceipt;
         private LegacyOpeningLeague league;
         private DateTime currentDate;
         private int welcomeGroup;
-        private bool showingFacility;
 
-        internal event Action FacilityReportRead;
         internal event Action FacilityRequested;
-        private Button openCompletedFacility;
         private static string FacilitySubject(LegacyOpeningConstruction.Project report) =>
             report.Quote.Level == 1 ? Localize("设施建造完成", "Construction complete") : Localize("设施升级完成", "Upgrade complete");
 
@@ -168,9 +163,6 @@ namespace ESportsClub.Club
                 financeBill ? FinanceCategory : sponsor.HasValue ? SponsorCategory :
                 teamOnly || teamResult != null ? TeamCategory : 0);
             message.SetActive(false);
-            if (facilityReceipt != null)
-                facilityReceipt.transform.parent.gameObject.SetActive(false);
-            showingFacility = false;
             HidePayroll();
             RefreshInbox(preferPending, bill, endorsement, trainee, campaign, registration, reward,
                 sponsor: sponsor, teamResult: teamResult, payroll: payroll);
@@ -213,25 +205,6 @@ namespace ESportsClub.Club
                 groups[i].Show(i == welcomeGroup, dateLabel);
             if (welcomeGroup >= 0)
                 groups[welcomeGroup].SetReadState(letter.IsRead, selected: false);
-            var report = league.FacilityMail;
-            bool facilityVisible = report != null && (category.value == 0 || category.value == FacilityCategory);
-            if (facilityVisible)
-            {
-                if (facilityGroup == null)
-                {
-                    facilityGroup = Instantiate(groupTemplate, list.content, false);
-                    var rect = (RectTransform)facilityGroup.transform;
-                    rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.up;
-                    facilityGroup.Initialize("建设", OpenFacilityReport);
-                }
-                facilityGroup.gameObject.SetActive(true);
-                string date = report.CompletionDay == currentDate.Date ? todayLabel :
-                    string.Format(CultureInfo.InvariantCulture, daysAgoFormat, (currentDate - report.CompletionDay).Days);
-                facilityGroup.Show(true, date, FacilitySubject(report), Localize("俱乐部设施", "Club facilities"));
-                facilityGroup.SetReadState(report.ReportRead, showingFacility);
-            }
-            else if (facilityGroup != null)
-                facilityGroup.gameObject.SetActive(false);
             RefreshFinanceRiskGroups();
             RefreshFacilityMaintenanceGroups();
             RefreshPublicityGroups();
@@ -254,7 +227,7 @@ namespace ESportsClub.Club
             RefreshStaffContractGroups();
             RefreshMatchMailGroups();
             RefreshLeagueResultGroups();
-            CollectMailRows(facilityVisible ? report : null, transfer);
+            CollectMailRows(transfer);
             noMessage.gameObject.SetActive(mailRows.Count == 0);
             LayoutGroups(true);
             list.StopMovement();
@@ -357,11 +330,6 @@ namespace ESportsClub.Club
                 throw new InvalidOperationException("Welcome mail requires both scheduled friendlies.");
             for (int i = 0; i < friendlies.Length; i++)
                 friendlies[i].Show(league.FriendlyFixtures[i], league, league.IdentityEditConfig.Colors);
-            showingFacility = false;
-            if (facilityReceipt != null)
-                facilityReceipt.transform.parent.gameObject.SetActive(false);
-            if (facilityGroup != null && league.FacilityMail is { } report)
-                facilityGroup.SetReadState(report.ReportRead, selected: false);
             groups[welcomeGroup].SetExpanded(true);
             message.SetActive(true);
             LayoutRebuilder.ForceRebuildLayoutImmediate(welcomeLayout);
@@ -371,59 +339,6 @@ namespace ESportsClub.Club
             letter.MarkRead();
             groups[welcomeGroup].SetReadState(letter.IsRead, selected: true);
             RefreshUnreadCount();
-        }
-
-        private void OpenFacilityReport()
-        {
-            var report = league.FacilityMail;
-            if (report == null)
-                return;
-            HidePlayerReports();
-            HideSponsor();
-            HideWinterTransfer();
-            HideRegistration();
-            HideCupReward();
-            HidePayroll();
-            if (facilityReceipt == null)
-            {
-                var rect = CreateMailPaper("Facility Completion Report");
-                openCompletedFacility = CreateFinanceMailConfirmation(rect, "Manage Completed Facility",
-                    () => FacilityRequested?.Invoke());
-                var content = new GameObject("Facility Completion Details", typeof(RectTransform), typeof(Text));
-                var body = (RectTransform)content.transform;
-                body.SetParent(rect, false);
-                body.anchorMin = Vector2.zero;
-                body.anchorMax = Vector2.one;
-                body.offsetMin = new Vector2(28, 22);
-                body.offsetMax = new Vector2(-28, -30);
-                facilityReceipt = content.GetComponent<Text>();
-                facilityReceipt.font = sender.font;
-                facilityReceipt.fontSize = 26;
-                facilityReceipt.lineSpacing = 1.4f;
-                facilityReceipt.color = new Color(0.93f, 0.96f, 1f, 1f);
-                facilityReceipt.raycastTarget = false;
-            }
-            showingFacility = true;
-            message.SetActive(false);
-            if (welcomeGroup >= 0)
-                groups[welcomeGroup].SetReadState(league.WelcomeMail.IsRead, selected: false);
-            facilityReceipt.transform.parent.gameObject.SetActive(true);
-            openCompletedFacility.gameObject.SetActive(FacilityRequested != null);
-            openCompletedFacility.transform.GetChild(0).GetComponent<Text>().text = Localize("俱乐部建设", "Facilities");
-            var quote = report.Quote;
-            string room = LegacyOpeningFacilityCatalog.DisplayName(quote.RoomId);
-            facilityReceipt.text = FacilitySubject(report) + "\n\n" + room + Localize($" · {quote.Level} 级\n", $" · Lv. {quote.Level}\n") +
-                Localize("完工日期：", "Completed  ") + FormatDate(report.CompletionDay) + "\n" +
-                Localize("建设费用：", "Construction cost  ") + FormatMoney(quote.Terms.Price) + "\n" +
-                Localize("每月维护费：", "Monthly upkeep  ") +
-                FormatMoney(LegacyOpeningFacilityMaintenance.RoomFee(quote.RoomId, quote.Terms.MonthlyFee));
-            bool changed = !report.ReportRead;
-            report.ReportRead = true;
-            facilityGroup.SetExpanded(true);
-            facilityGroup.SetReadState(read: true, selected: true);
-            RefreshUnreadCount();
-            if (changed)
-                FacilityReportRead?.Invoke();
         }
 
         private void RefreshUnreadCount()

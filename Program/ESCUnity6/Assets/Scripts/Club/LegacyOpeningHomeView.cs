@@ -989,11 +989,6 @@ namespace ESportsClub.Club
                 mailbox.SocialResearchRequested += OpenResearchFromMail;
                 mailbox.ResearchSpaceRequested += OpenResearchRemoval;
                 mailbox.WinterMarketRequested += OpenWinterMarket;
-                mailbox.FacilityReportRead += () =>
-                {
-                    UpdateUnread();
-                    CheckpointChanged?.Invoke(currentDate);
-                };
             }
             if (!overlay)
             {
