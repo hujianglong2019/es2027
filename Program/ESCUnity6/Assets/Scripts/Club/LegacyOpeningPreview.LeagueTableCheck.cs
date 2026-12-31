@@ -59,18 +59,7 @@ namespace ESportsClub.Club
                 int at = Array.FindIndex(leaders, other => other.TeamId == fixture.Team2Id);
                 bool win = losses[at] == 0;
                 if (!win) losses[at]--;
-                if (source.GameType == LegacyOpeningConfig.Game.FPS)
-                    require(source.TryRecordFpsMatch(fixture, 1729, win ? 16 : 9, win ? 9 : 16), "Complete the FPS fixture.");
-                else
-                {
-                    var draft = source.CreateDueMobaDraft(day, _ => false);
-                    draft.PassRemainingTurns();
-                    var random = new System.Random(fixture.Team2Id);
-                    while (!draft.IsComplete) draft.AdvanceAutomatic(random);
-                    var clock = new LegacyMobaMatchClock(false);
-                    clock.BeginTick(!win, win, 0, 0);
-                    require(source.TryRecordMobaResult(draft.CreateMatchInput(1), clock, default, default), "Complete the MOBA fixture.");
-                }
+                RecordTableGame(source, fixture, win, require);
                 yield return null;
             }
             require(source.GetStandings(close).Rows.Single(row => row.IsPlayer).Rank == rank, "Finish at the required rank.");
@@ -83,6 +72,24 @@ namespace ESportsClub.Club
                 require(new[] { 3, 2, 1, 0 }.Any(length => market.TryRenew(member, close,
                     new LegacyOpeningRecruitment.Choice(3, length, 2, 0, 2, true, 2), true)),
                     "Renew a promoted starter before advancing to summer.");
+            }
+        }
+
+        private static void RecordTableGame(LegacyOpeningLeague source, LegacyOpeningLeague.PlayerFixture fixture,
+            bool win, Action<bool, string> require)
+        {
+            if (source.GameType == LegacyOpeningConfig.Game.FPS)
+                require(source.TryRecordFpsMatch(fixture, 1729, win ? 16 : 9, win ? 9 : 16,
+                    source.NextFpsSeriesMap(fixture) ?? LegacyOpeningLeague.OriginalFpsTrainMapId), "Complete the FPS fixture.");
+            else
+            {
+                var draft = source.CreateDueMobaDraft(fixture.Date.Date, _ => false);
+                draft.PassRemainingTurns();
+                var random = new System.Random(fixture.Team2Id);
+                while (!draft.IsComplete) draft.AdvanceAutomatic(random);
+                var clock = new LegacyMobaMatchClock(false);
+                clock.BeginTick(!win, win, 0, 0);
+                require(source.TryRecordMobaResult(draft.CreateMatchInput(1), clock, default, default), "Complete the MOBA fixture.");
             }
         }
 
@@ -129,6 +136,69 @@ namespace ESportsClub.Club
             require(league.GetDuePlayerFixture(home.CurrentDate, _ => false)?.MatchId == match.MatchId &&
                 league.GetStandings(home.CurrentDate).Rows.Single(row => row.IsPlayer).Rank == rank,
                 "Reading the final table cannot play the pending match.");
+        }
+
+        private IEnumerable InspectDecidedPromotion(Action<string> press, Func<string, Button> button,
+            Func<string, IEnumerable> capture, Action<bool, string> require, bool defending)
+        {
+            var initial = league;
+            var day = home.CurrentDate;
+            int current = initial.GetEnrolledLeagueId(day);
+            bool en = LegacyTitleGameSettings.English;
+            foreach (bool won in new[] { true, false })
+            {
+                Destroy(home.gameObject);
+                yield return null;
+                var branch = ReloadTeam(initial, day);
+                var fixture = branch.GetDuePlayerFixture(day, _ => false);
+                bool fps = branch.GameType == LegacyOpeningConfig.Game.FPS;
+                int best = fixture.BestOf;
+                if (fps && best > 1)
+                    require(branch.TrySetFpsSeriesMaps(fixture, Enumerable.Range(1, best).ToArray()), "Choose the playoff maps.");
+                for (int i = 0; i < best; i++)
+                    RecordTableGame(branch, fixture, (i % 2 == 0) == won, require);
+                league = ReloadTeam(branch, day);
+                var entry = defending ? league.GetWinterMembership(day) : league.GetNextSeasonMembership(day);
+                require(entry.HasValue && (entry.Value.LeagueId == current) == (defending == won),
+                    "The result must award the right division after a reload.");
+                home = Instantiate(homePrefab, transform, false);
+                home.Show(league, day);
+                RefreshFacilityRooms();
+                yield return null;
+                if (button("Close Mailbox") != null) press("Close Mailbox");
+                yield return null;
+                ClickStandalone((Button)typeof(LegacyOpeningHomeView).GetField("dateButton",
+                    BindingFlags.NonPublic | BindingFlags.Instance).GetValue(home));
+                string tag = won ? "Won" : "Lost";
+                foreach (var step in capture(tag)) yield return step;
+                var page = home.transform.Find("Club Schedule/Schedule Panel/League Standings");
+                var result = page.Find("Regular Season Result").GetComponent<Text>();
+                string expected = defending
+                    ? en ? won ? "Avoided relegation" : "Relegated" : won ? "保级成功" : "降级"
+                    : en ? won ? "Promoted" : "Missed promotion" : won ? "晋级成功" : "未能晋级";
+                int high = fps && best == 1 ? 16 : best / 2 + 1;
+                int low = fps && best == 1 ? 9 : best / 2;
+                string Score(bool firstWon) => firstWon ? $"{high}-{low}" : $"{low}-{high}";
+                require(result.gameObject.activeInHierarchy && result.text.Contains(expected) &&
+                    result.text.Contains("(" + Score(won) + ")") && result.cachedTextGenerator.characterCountVisible >= result.text.Length,
+                    "The summary must show the outcome and player-first score: " + result.text);
+                press("Competition Schedule");
+                yield return null;
+                var select = page.Find("Schedule/Dropdown_phase").GetComponent<Dropdown>();
+                ClickStandalone(select);
+                yield return new WaitForSecondsRealtime(.25f);
+                ClickStandalone(select.GetComponentsInChildren<Toggle>().Where(t => t.name.StartsWith("Item "))
+                    .ElementAt(defending ? 2 : 1));
+                yield return new WaitForSecondsRealtime(.25f);
+                foreach (var step in capture(tag + "Schedule")) yield return step;
+                var score = page.Find("Schedule/Scroll View").GetComponent<ScrollRect>().content
+                    .Find("League Fixture 1/VS/score").GetComponent<Text>();
+                require(score.text == Score(won == defending), "The upper division must stay on the left: " + score.text);
+                press("Competition Home");
+                yield return null;
+                require(result.text.Contains(expected) && league.GetDuePlayerFixture(day, _ => false)?.IsPromotionPlayoff != true,
+                    "Returning to the summary must keep the settled result.");
+            }
         }
 
         private IEnumerator InspectLeagueTable(string phase, Action<string> press, Func<string, Button> button,
@@ -222,6 +292,8 @@ namespace ESportsClub.Club
             if (last)
             {
                 foreach (var step in InspectPromotion(press, Capture, require, page, table, clubName))
+                    yield return step;
+                foreach (var step in InspectDecidedPromotion(press, button, Capture, require, winter))
                     yield return step;
                 yield break;
             }

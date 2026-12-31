@@ -101,6 +101,9 @@ namespace ESportsClub.Club
             coverage.resizeTextMaxSize = 17;
             seasonResult = Footer("Regular Season Result", 698, 87);
             seasonResult.color = PlayerText;
+            seasonResult.resizeTextMinSize = 15;
+            seasonResult.resizeTextMaxSize = 19;
+            seasonResult.resizeTextForBestFit = true;
             var fixtures = root.Find("Home/Matchs");
             var controls = fixtures.Find("Time_Round");
             previous = Panel.Wire(controls.Find("BtnLastRound"), "Previous League Round", () => MoveRound(-1));
@@ -310,9 +313,23 @@ namespace ESportsClub.Club
                 $"截至 {LegacyTitleGameSettings.FormatShortDate(standings.ThroughDate)}   联赛已结算 {standings.SettledMatches}/{standings.DueMatches} 场   AI 已结算 {standings.SettledAiMatches}/{standings.DueAiMatches} 场");
             string RankLabel(int rank) => Localize($"常规赛结束   本队第 {rank} 名", $"Regular season complete   Your rank {rank}");
 
-            if (summerComplete)
+            playoffs = hasResult
+                ? league.GetTablePlayoffs(standings, competition.Id, last.Date, due) : null;
+            if (playoffs?.FirstOrDefault(tie => tie.PlayerWon.HasValue) is { } settledTie)
+            {
+                string outcome = (settledTie.Relegation, settledTie.PlayerWon.Value) switch
+                {
+                    (true, true) => Localize("保级成功", "Avoided relegation"),
+                    (true, false) => Localize("降级", "Relegated"),
+                    (false, true) => Localize("晋级成功", "Promoted"),
+                    _ => Localize("未能晋级", "Missed promotion")
+                };
+                string score = FixtureScoreOrTime(league, settledTie.PlayerMatch);
+                seasonResult.text = RankLabel(standings.Rows.Single(row => row.IsPlayer).Rank) + $"   {outcome} ({score})";
+            }
+            else if (summerComplete)
                 seasonResult.text = RankLabel(standings.Rows.Single(row => row.IsPlayer).Rank);
-            if (result is { } final)
+            else if (result is { } final)
             {
                 string qualification = final.Qualification switch
                 {

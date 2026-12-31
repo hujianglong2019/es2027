@@ -99,6 +99,7 @@ namespace ESportsClub.Club
             internal int UpperRank, LowerRank;
             internal LeagueTeam Upper, Lower;
             internal PlayerFixture PlayerMatch;
+            internal bool? PlayerWon;
             internal LegacyOpeningAiMatchResult Result;
         }
 
@@ -174,6 +175,8 @@ namespace ESportsClub.Club
                 if (player != null)
                 {
                     tie.PlayerMatch = player;
+                    if (player.Date.Date <= day && OpeningPromotionWinner(player) is int winner)
+                        tie.PlayerWon = winner == PlayerTeam.Id;
                     tie.Upper = GetMatchTeam(tie.Relegation ? player.Team1Id : player.Team2Id);
                     tie.Lower = GetMatchTeam(tie.Relegation ? player.Team2Id : player.Team1Id);
                 }

@@ -72,7 +72,7 @@ namespace ESportsClub.Club
         private void ShowSchedule()
         {
             var phases = new List<string> { Localize("常规赛阶段", "Regular season") };
-            playoffs = league.GetTablePlayoffs(standings, competition.Id, rounds[^1][^1].Date.Date, due);
+            playoffs ??= league.GetTablePlayoffs(standings, competition.Id, rounds[^1][^1].Date.Date, due);
             foreach (var playoff in playoffs)
                 phases.Add(playoff.Relegation ? Localize("保级赛阶段", "Relegation Stage") :
                     Localize("晋级赛阶段", "Promotion Stage"));
