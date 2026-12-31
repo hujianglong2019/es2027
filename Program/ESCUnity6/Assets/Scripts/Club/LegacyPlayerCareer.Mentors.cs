@@ -124,6 +124,29 @@ namespace ESportsClub.Club
             return Localize($"当前进度　{progress}", $"Progress   {progress}");
         }
 
+        internal string MentorShortfall(MentorLesson lesson)
+        {
+            var needed = new List<string>();
+            var deficits = lesson.plans.Select(plan => (plan, count: lesson.count - MentorSkillCount(lesson, plan)))
+                .Where(item => item.count > 0).ToArray();
+            // One qualified role is enough in the April bookshop. In June show only the missing roles.
+            if (deficits.Length > 0 && (!lesson.anyRole || deficits.Length == lesson.plans.Length))
+            {
+                string tier = LegacyPlayerCareerResearchView.MasteryName(lesson.stars);
+                string type = lesson.common ? Localize("通用技巧", "class skills") : Localize("英雄专用技巧", "hero skills");
+                string separator = lesson.anyRole ? Localize(" 或 ", " or ") : Localize(" 和 ", " and ");
+                string roles = string.Join(separator, deficits.Select(item =>
+                    (item.plan.isAll ? "" : TrainingPlanClass(item.plan) + " ") + "×" + item.count));
+                needed.Add($"{tier} {type}  {roles}");
+            }
+            if (lesson.trait >= 0 && TraitValue(current, lesson.trait) < TraitLevels[lesson.rank - 1])
+            {
+                var trait = StatusTrait(lesson.trait);
+                needed.Add(Localize($"{trait.Name}升到{lesson.rank}级", $"{trait.Name} Lv. {lesson.rank}"));
+            }
+            return needed.Count == 0 ? "" : Localize("还需要　", "Still needed   ") + string.Join("  ·  ", needed);
+        }
+
         internal bool CanLearnMentorLesson(MentorLesson lesson)
         {
             if (lesson == null || NextMentorLesson(lesson.scene) != lesson ||

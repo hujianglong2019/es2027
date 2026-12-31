@@ -74,8 +74,11 @@ namespace ESportsClub.Club
             string trait = career.TrainingPlanTraitCost(plan);
             if (trait.Length > 0)
                 usage += " · " + trait;
-            return Localize($"解锁训练方案　{name}\n下次晨训时可选。", $"Training plan unlocked   {name}\nAvailable next morning.") +
-                "\n" + usage;
+            if (plan.stress != 0)
+                usage += Localize($" · 压力 +{plan.stress}", $" · Stress +{plan.stress}");
+            string gains = Localize($"下次晨训可选　选手经验 +{plan.exp} · 英雄理解 +{plan.understand}",
+                $"Next morning   Player XP +{plan.exp} · Hero knowledge +{plan.understand}");
+            return Localize($"解锁训练方案　{name}", $"Training plan unlocked   {name}") + "\n" + gains + "\n" + usage;
         }
 
         private void VisitMentor()
@@ -111,7 +114,8 @@ namespace ESportsClub.Club
                 if (!career.CanLearnMentorLesson(lesson))
                 {
                     Say(Localize("我看一下……不行……你还没有到达标准。",
-                        "Let me see… No, you don't meet the requirements yet."), LeaveConversation);
+                        "Let me see… No, you don't meet the requirements yet.") + "\n" +
+                        career.MentorShortfall(lesson), LeaveConversation);
                     return;
                 }
                 // Commit both roles together. A partially collected imported pair only needs one receipt.

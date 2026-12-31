@@ -893,7 +893,7 @@ namespace ESportsClub.Club
             require(button("Confirm Player Career Ladder Result") == null, "Leave the ladder after claiming.");
         }
 
-        private IEnumerable InspectMentors(LegacyPlayerCareer career, bool cinema, string save, string original, Action<string> press,
+        private IEnumerable InspectMentors(LegacyPlayerCareer career, string phase, string save, string original, Action<string> press,
             Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
         {
             const string next = "Advance Free Time Dialogue", accept = "Career Outing Choice 0",
@@ -972,6 +972,8 @@ namespace ESportsClub.Club
                     string receipt = Speech();
                     require(receipt.Contains(plan.DisplayName) && receipt.Contains($"-{plan.stamina}") &&
                         receipt.Contains(career.TrainingPlanTraitCost(plan)) &&
+                        receipt.Contains("+" + plan.exp) && receipt.Contains("+" + plan.understand) &&
+                        (plan.stress == 0 || receipt.Contains("+" + plan.stress)) &&
                         (!LegacyTitleGameSettings.English || !receipt.Any(c => c >= '一' && c <= '鿿')),
                         "Show each plan's localized name and the cost of using it.");
                 }
@@ -984,7 +986,9 @@ namespace ESportsClub.Club
                 string before = File.ReadAllText(save);
                 press(accept);
                 foreach (var step in capture(page)) yield return step;
-                require(Speech().Contains(LegacyTitleGameSettings.Localize("没有到达标准", "don't meet the requirements")),
+                var gap = career.MentorShortfall(career.NextMentorLesson(scene));
+                require(gap.Length > 0 && Speech().Contains(gap) &&
+                    Speech().Contains(LegacyTitleGameSettings.Localize("没有到达标准", "don't meet the requirements")),
                     "The mentor must explain the failed check.");
                 press(next);
                 yield return null;
@@ -994,7 +998,39 @@ namespace ESportsClub.Club
                     "Failed requirements must keep the same lesson available.");
             }
 
-            if (cinema)
+            if (phase is "MentorApril" or "MentorJune" or "MentorPair")
+            {
+                press(map);
+                yield return null;
+                press(map);
+                yield return null;
+                press("Career Map Site 8");
+                yield return null;
+                press("Career Map Site 14");
+                foreach (var step in capture("Library")) yield return step;
+                bool april = phase == "MentorApril";
+                int first = april ? 20201 : 20207;
+                require(career.NextMentorLesson(14)?.anyRole == april, "Check either role in April and both in June.");
+                foreach (var step in Offer(14, "First")) yield return step;
+                foreach (var step in Claim(14, first, "Pair")) yield return step;
+                foreach (var step in Offer(14, "Second")) yield return step;
+                var second = career.NextMentorLesson(14);
+                if (phase == "MentorPair")
+                {
+                    foreach (var step in Claim(14, first + 1, "Final")) yield return step;
+                    require(Reload().NextMentorLesson(14) == null, "Both paired rewards should persist.");
+                }
+                else
+                {
+                    string gap = career.MentorShortfall(second);
+                    require(gap.Contains(career.TrainingPlanClass(second.plans[1])) &&
+                        gap.Contains(career.TrainingPlanClass(second.plans[0])) == april,
+                        "Give both alternatives in April and only missing Support skills in June.");
+                    foreach (var step in Reject(14, first + 1, "Missing")) yield return step;
+                }
+                yield break;
+            }
+            if (phase == "MentorCinema")
             {
                 // The training room opens inside the base. Leave both levels before visiting the mall.
                 press(map);
@@ -1359,7 +1395,8 @@ namespace ESportsClub.Club
             Func<string, string> snapshot, Action<bool, string> require)
         {
             bool incoming = phase == "PhoneVisit";
-            bool mentor = phase is "MentorVisit" or "MentorCinema";
+            bool bookshop = phase is "MentorApril" or "MentorJune" or "MentorPair";
+            bool mentor = bookshop || phase is "MentorVisit" or "MentorCinema";
             bool aprilResult = phase is "AprilWin" or "AprilLoss";
             bool results = phase is "BallotEligible" or "BallotLoss" or "BallotClosed";
             bool vote = results || aprilResult || phase is "CityVote" or "AprilVote" or "BallotRegistered" or "BallotNoon";
@@ -1383,6 +1420,7 @@ namespace ESportsClub.Club
                     {
                         "NightBed" or "NightPC" or "NightMap" or "DraftClock" or "DraftHand" or "DraftBench0" or "DraftBench1" or "DraftBench2" or "DraftBench3" or "DraftBench4" or "DraftEquipped" => "FreeEvening",
                         "DayMap" => "FreeNoon",
+                        "MentorApril" or "MentorJune" or "MentorPair" => "MentorVisit",
                         _ => phase
                     };
                 string source = Path.Combine(Application.dataPath, "..", "Samples", fixture + ".json");
@@ -1394,11 +1432,29 @@ namespace ESportsClub.Club
                 PrepareContactQueue(save);
             if (mentor)
             {
-                // Use only the isolated Saturday sample. Start the import at this lunch instead of Friday night.
+                // Use the isolated copy to enter directly at lunch.
                 var input = JsonUtility.FromJson<LegacyPlayerCareer.Checkpoint>(File.ReadAllText(save));
                 input.imported.day = input.calendar.dayOffset;
                 input.imported.startAtNoon = true;
-                if (phase == "MentorCinema")
+                if (bookshop)
+                {
+                    bool april = phase == "MentorApril";
+                    input.imported.day = input.calendar.dayOffset = april ? 20 : 62; // 30 April follows the qualifier and is importable.
+                    input.thirdEvening.mayUnlocked = input.thirdEvening.juneUnlocked = !april;
+                    if (!april)
+                        input.imported.traits[1] = 180; // Bookshop lessons in June require Intelligence level 3.
+                    // 21 and 22 have both Tank and Support roles. Skills count once for each matching role.
+                    int[] heroes = april ? new[] { 5, 6, 13, 14, 9 } :
+                        new[] { 21, 5, 9, phase == "MentorPair" ? 22 : 6, 1 };
+                    var skills = input.imported.members.Single(member => member.id == 0).skills;
+                    require(skills.Length == heroes.Length, "Expected the five-skill sample.");
+                    for (int i = 0; i < heroes.Length; i++)
+                    {
+                        skills[i].hero = heroes[i];
+                        skills[i].level = april ? 1 : 2;
+                    }
+                }
+                else if (phase == "MentorCinema")
                 {
                     // On an isolated copy only, use the same five one-star class skills to
                     // qualify for both cinema lessons and just the first gym lesson.
@@ -1417,7 +1473,7 @@ namespace ESportsClub.Club
                 input.freeTimeScene = 0;
                 input.imported.startAtNoon = false;
                 require(LegacyPlayerCareer.CanResume(input), "Invalid evening control.");
-                input.calendar.mentorAwards = new[] { new LegacyPlayerCareer.MentorAward { day = input.imported.day, plan = 20104 } };
+                input.calendar.mentorAwards = new[] { new LegacyPlayerCareer.MentorAward { day = input.imported.day, plan = bookshop ? (phase == "MentorApril" ? 20201 : 20207) : 20104 } };
                 require(!LegacyPlayerCareer.CanResume(input), "Evening imports cannot claim a past lunch.");
             }
             if (rank > 0 && phase != "RankReload")
@@ -1643,6 +1699,7 @@ namespace ESportsClub.Club
                 career.Date == (aprilResult ? new DateTime(2017, 4, 28) : results ? new DateTime(2017, 5, 29) :
                     phase == "AprilVote" ? new DateTime(2017, 4, 14) :
                     phase is "BarExact" or "BarBroke" ? new DateTime(2017, 5, 20) :
+                    bookshop ? (phase == "MentorApril" ? new DateTime(2017, 4, 30) : new DateTime(2017, 6, 11)) :
                     incoming || mentor || vote || quizStart || quizResume || phase is "FoodPressure" or "PlanStore" or "PlanFans" or "DormForum" ? new DateTime(2017, 5, 20) : new DateTime(2017, 4, 14)), "Incorrect free-time slot.");
             string Location() => GetComponentsInChildren<Text>().Single(t => t.name == "Free Time Location").text;
             IEnumerable Capture(string page)
@@ -1809,7 +1866,7 @@ namespace ESportsClub.Club
             }
             if (mentor)
             {
-                foreach (var step in InspectMentors(career, phase == "MentorCinema", save, original, press, button, Capture, require))
+                foreach (var step in InspectMentors(career, phase, save, original, press, button, Capture, require))
                     yield return step;
                 yield break;
             }
