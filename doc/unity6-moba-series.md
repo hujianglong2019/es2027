@@ -87,3 +87,9 @@ Review-29-1618 使用输入 b188aa9f0356dfa3，交锋中英双分辨率与中文
 | 普通命中 | 英文 1080p，icon_attack_ordinary |
 
 输入 `66f339c855c79ca8`，Review-31-1447，MobaBattle 简英 720p 与 1080p。附共用加载页 FpsMatch 简中 720p 和英文 1080p。总计 6 段、509 次指针、240 张画面。[249 项实机校验](unity6-moba-long-names.sha256)。对应画面见 Loading、Prompt、Impact、Summary、Finish、Report、Performance 与 Replay。Main 的 MobaSpectate 和 MobaDetails 均通过，[编辑器及之前失败日志校验](unity6-moba-name-checks.sha256)。十人均在实况栏出现，首击按实际参战人数排版。满员同时交锋、音效另核。
+
+## 12 月 31 日，交锋操作音
+
+`7b1350dd`。原版 `UIMobaSimBattleOptionItem` 的七个选项与 `UIMobaSimBattle`、`UIMobaSimBattleNew` 的确认、快速结束、返回、撤退提示使用 click1。原 click1 预制体引用的 Click12 与迁入的标题和生涯点击音逐字节相同。交锋复用 `LegacyTitleSettingsView.PlayClick` 和现有音量设置，读档恢复待确认状态只预览。
+
+`Review-31-1503`，同源输入 `77c78ed5083cc143`，两种语言各 1280×720 与 1920×1080，共 4 段、287 次指针输入、131 张截图。每种受测操作只触发一次，隔离用例临时静音跳过时为零次，随后还原。按日志中的 `Battle click1 confirmed` 判断，未做人工听感验收。本次画面早于熟练度色条修订。见 [校验清单](unity6-moba-click-sound.sha256)。
