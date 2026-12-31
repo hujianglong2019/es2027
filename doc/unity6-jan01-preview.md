@@ -1,0 +1,11 @@
+# 1 月 1 日 Win64 阶段试玩
+
+## 01:24 版
+
+[本机启动](../Program/ESCUnity6/Builds/Preview-20270101-0124/Win64/ESportsClub.exe) · [本机 ZIP](../Program/ESCUnity6/Builds/Preview-20270101-0124/ESportsClub-Preview-20270101-0124-Win64.zip) · [102 项校验表](unity6-jan01-preview.sha256)
+
+运行时代码 `550071a0`。普通包与隔离包输入均为 `9442a6aeec7145f8`，此提交比打包时多一处 Editor 测试修正，不影响 Player。ZIP 共 153,291,884 字节，SHA-256 为 `fbb42ef25a5df62366d2b79fc5921bb3d58ce70a80e4af9307f5602cea3a02d5`。解压全部目录后运行 Win64 中的 ESportsClub.exe。已全新解压逐文件比对 149 项，未在真实用户档案下启动。校验表路径相对 Program/ESCUnity6/Builds，包含构建输入、日志、截图和清单的摘要，安装文件留本机。
+
+- 新增[六地导师与跨月课程](unity6-city-activities.md)、[两店、压力上限、英雄熟练度、晨训与天梯结算](unity6-training-merchant.md)，修正战棋返回、手动禁选与资料返回。建议从生涯晨训切换计划进入选人，比较资料后撤选，再从天梯结算退出并读档确认。
+- 同源隔离 Win64 的 Review-01-0124 通过 15 段、611 次指针、79 张图。覆盖 MOBA、FPS 经理建档及读取，生涯练习、直播、失败重试、获胜、回退、新档续玩与退出。另见[生涯专项](unity6-career-training-receipts.sha256)。
+- 此版是阶段体验包。用户存档、最终全量回归和剩余实屏验收仍需分别核对，不打新试玩标签。

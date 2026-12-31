@@ -1,4 +1,8 @@
 # ES2027 Unity 6 后续验收交接
+
+2027-01-01 更新　[01:24 体验包与同源 Win64 主线](unity6-jan01-preview.md) · [离线验收](unity6-offline-checklist.md) · [原版对照](unity6-ui-restoration.md)。
+- `550071a0` 包含战棋快捷键、两店与六地导师、晨练压力、熟练度、手动禁选和训练天梯的升级结算。普通包 149 文件核对，隔离主线 15 段通过。未打新标签。
+
 2026-12-31 更新　[阶段版与同源 Win64 实点记录](unity6-dec31-preview.md) · [验收清单](unity6-offline-checklist.md) · [上一日预览](unity6-dec30-preview.md)。
 - [23 点集中回归](unity6-dec31-regression.md)基于 22:50 包源码，13 套通过，其中 3 套按现有接口、镜头和转会文案修订测试后复跑。
 - 23:16 [普通体验包与校验表](unity6-dec31-preview.md)对应 `a214d91b`。新增设施完工信、按项目查看和确认。普通包 149 文件核对，同源隔离主线 15 段通过。
