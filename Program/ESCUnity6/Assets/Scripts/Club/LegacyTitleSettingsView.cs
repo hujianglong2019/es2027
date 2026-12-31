@@ -428,6 +428,17 @@ namespace ESportsClub.Club
         internal static int PlayedExpense { get; private set; }
         internal static int PlayedDays { get; private set; }
 #endif
+        // Menu navigation can disable the originating page in the same frame as the click.
+        internal static bool PlayInterfaceEffect(AudioClip clip)
+        {
+            if (titleSound == null)
+            {
+                EnsureAudio();
+                ReadSettings().ApplyAudio();
+            }
+            return PlayEffect(clip);
+        }
+
         private static bool PlayEffect(AudioClip clip)
         {
             if (titleSound == null || clip == null || titleSound.mute || titleSound.volume <= 0 || AudioListener.volume <= 0)

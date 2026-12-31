@@ -12,14 +12,12 @@ namespace ESportsClub.Club
 #if ES2027_STANDALONE_CHECK && UNITY_STANDALONE_WIN && !UNITY_EDITOR
         internal int Played { get; private set; }
 #endif
-        private AudioSource source;
+        private int lastHeroFrame = -1;
         private AudioClip confirm, hover, select, prematch, startMatch, heroRole, hero;
 
         private void Awake()
         {
             const string path = "PlayerCareer/Practice/";
-            source = gameObject.AddComponent<AudioSource>();
-            source.playOnAwake = false;
             confirm = Resources.Load<AudioClip>(path + "UI_通用确定");
             hover = Resources.Load<AudioClip>(path + "UI_鼠标光标移动");
             select = Resources.Load<AudioClip>(path + "Click12");
@@ -50,9 +48,13 @@ namespace ESportsClub.Club
                 Cue.Hero => audio.hero,
                 _ => audio.confirm
             };
-            if (clip == null)
+            // A draft update can fill several slots before a new frame is rendered.
+            if (cue == Cue.Hero && audio.lastHeroFrame == Time.frameCount)
                 return;
-            audio.source.PlayOneShot(clip, volume);
+            if (!LegacyTitleSettingsView.PlayInterfaceEffect(clip))
+                return;
+            if (cue == Cue.Hero)
+                audio.lastHeroFrame = Time.frameCount;
 #if ES2027_STANDALONE_CHECK && UNITY_STANDALONE_WIN && !UNITY_EDITOR
             audio.Played++;
             Debug.Log($"Career interface cue: {cue} {clip.name} {volume:0.###}");
