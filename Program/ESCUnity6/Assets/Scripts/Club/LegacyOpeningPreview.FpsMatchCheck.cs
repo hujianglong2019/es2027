@@ -73,6 +73,11 @@ namespace ESportsClub.Club
                 require(history != null && !report.gameObject.activeInHierarchy, "Open the selected player's history.");
                 yield return new WaitForSecondsRealtime(.45f);
                 foreach (var step in Capture(tab)) yield return step;
+                if (result.SeriesMorale)
+                {
+                    foreach (var step in CheckFpsReplayLogs(viewer, tab, Capture, require)) yield return step;
+                    history = viewer.Find("FPS Round History/Rounds");
+                }
                 ClickStandalone(history.Find("Return").GetComponent<Button>());
                 yield return null;
                 require(detail.gameObject.activeInHierarchy && Selected() == best.Nickname && cell.text == units,
@@ -80,6 +85,19 @@ namespace ESportsClub.Club
             }
             ClickStandalone(detail.Find("Current Player/Btn_Close").GetComponent<Button>());
             yield return null;
+            if (result.SeriesMorale)
+            {
+                ClickStandalone(stats.Find("team1/player1/AvgDamage").GetComponent<Button>());
+                yield return null;
+                var replay = GetComponentsInChildren<Transform>().Single(t => t.name == "FPS Replay");
+                double deadline = Time.realtimeSinceStartupAsDouble + 16;
+                while (replay.Find("FPS Round History/Rounds/Spending") == null &&
+                    Time.realtimeSinceStartupAsDouble < deadline) yield return null;
+                foreach (var step in CheckFpsReplayLogs(replay, "Spending", Capture, require)) yield return step;
+                require(report.gameObject.activeInHierarchy && cell.text == units &&
+                    !report.Find("FPS Report Map 1").GetComponent<Button>().IsInteractable(),
+                    "The spending receipt must return to the originating map and accuracy units.");
+            }
             ClickStandalone(stats.Find("team2/title/Accuracy").GetComponent<Button>());
             yield return null;
             require(cell.text.Contains("%"), "The other team header restores percentages.");
@@ -97,6 +115,133 @@ namespace ESportsClub.Club
                 var current = report.Find("FPS Report Map " + number).GetComponent<Button>();
                 require(!current.IsInteractable() && current.GetComponentInChildren<Text>().color == (Color)new Color32(255, 210, 104, 255) &&
                     report.Find("Prepare Next FPS Map") == null, "Indicate just the active map on the archived report.");
+            }
+        }
+
+        private IEnumerable CheckFpsReplayLogs(Transform viewer, string tab, Func<string, IEnumerable> capture,
+            Action<bool, string> require)
+        {
+            Transform Find(string path) => viewer.Find("FPS Round History/Rounds/" + path);
+            string Read(string path) => Find(path).GetComponent<Text>().text;
+            void Press(string path)
+            {
+                var button = Find(path)?.GetComponent<Button>();
+                require(button != null && button.isActiveAndEnabled && button.IsInteractable(), "Unavailable: " + path);
+                ClickStandalone(button);
+            }
+            IEnumerable Watch(string target, string back, string label, string source, bool landing = false)
+            {
+                string original = Read(source);
+                Press(target);
+                yield return null;
+                double end = Time.realtimeSinceStartupAsDouble + 14;
+                var button = viewer.Find(back)?.GetComponent<Button>();
+                require(button != null && button.isActiveAndEnabled, "Missing replay return: " + back);
+                while (!button.IsInteractable() && Time.realtimeSinceStartupAsDouble < end) yield return null;
+                require(button.IsInteractable() && viewer.Find("FPS Round History") == null, "Failed replay seek: " + label);
+                if (landing)
+                    require(viewer.Find("Battlefield/Utility landing")?.gameObject.activeInHierarchy == true,
+                        "Stop on the frame with the grenade landing.");
+                foreach (var step in capture(label + "View")) yield return step;
+                ClickStandalone(button);
+                yield return null;
+                require(Find(source) != null && Read(source) == original, "Wrong page or player on return to " + label);
+                foreach (var step in capture(label + "Back")) yield return step;
+            }
+            if (tab == "Spending")
+            {
+                const string basket = "FPS Round History/FPS Purchase Receipt/Panel";
+                foreach (var step in capture("Spending")) yield return step;
+                Press("Spending/Round 1/Receipt");
+                yield return null;
+                var receipt = viewer.Find(basket);
+                require(receipt != null && receipt.Find("Lines/Repeat 0") == null,
+                    "Purchases in the recorded round are read-only.");
+                foreach (var step in capture("Orders")) yield return step;
+                ClickStandalone(receipt.Find("BtnConfirm").GetComponent<Button>());
+                yield return null;
+                Press("Spending/Next");
+                yield return null;
+                Press("Spending/Choose player");
+                yield return null;
+                Press("Spending roster/TeamSwitch/Bth_Team2");
+                yield return null;
+                Press("Spending roster/Team 2/Player 1");
+                yield return null;
+                string opponent = Read("Spending/Round");
+                string cost = Read("Spending/Round 16/Spend");
+                require(Read("Spending/Round 16/After buy") != "—", "Missing second-half receipt.");
+                foreach (var step in capture("OpponentCost")) yield return step;
+                Press("Spending/Round 16/Receipt");
+                yield return null;
+                receipt = viewer.Find(basket);
+                ClickStandalone(receipt.Find("Player/Player2").GetComponent<Button>());
+                yield return null;
+                ClickStandalone(receipt.Find("Watch opening").GetComponent<Button>());
+                yield return null;
+                var back = viewer.Find("Back to spending").GetComponent<Button>();
+                double deadline = Time.realtimeSinceStartupAsDouble + 14;
+                while (!back.IsInteractable() && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
+                require(back.IsInteractable() && viewer.Find("Player 2-2/selected").gameObject.activeInHierarchy,
+                    "Follow the second player from the selected receipt.");
+                foreach (var step in capture("OpponentStart")) yield return step;
+                ClickStandalone(back);
+                yield return null;
+                require(Read("Spending/Round") == opponent && Read("Spending/Round 16/Spend") == cost,
+                    "Return to the original buyer and spending page, not the followed teammate.");
+                foreach (var step in capture("OpponentBack")) yield return step;
+                Press("Return");
+                yield return null;
+                yield break;
+            }
+            if (tab == "Fights")
+            {
+                Press("Kill Feed/Next");
+                yield return null;
+                foreach (var step in Watch("Kill Feed/Kill 1/Watch", "Back to fights", "Fight", "Kill Feed/Kill 1/Time"))
+                    yield return step;
+                yield break;
+            }
+            Press("Utility Feed/Next");
+            yield return null;
+            string first = Read("Utility Feed/Event 1/Time");
+            string personal = Read("Utility Feed/Round");
+            foreach (var step in Watch("Utility Feed/Event 1/Locate", "Back to utility log", "Landing",
+                "Utility Feed/Event 1/Time", true)) yield return step;
+            Press("Utility Feed/Loadouts");
+            yield return null;
+            Press("Utility Loadouts/Switch team");
+            yield return null;
+            if (Find("Utility Loadouts/Round 11") == null)
+            {
+                Press("Utility Loadouts/Next");
+                yield return null;
+            }
+            foreach (var step in Watch("Utility Loadouts/Round 11/Watch", "Back to loadouts", "Carried",
+                "Utility Loadouts/Round")) yield return step;
+            require(Find("Utility Loadouts/Round 11") != null, "Restore the selected team's second loadout page.");
+            Press("Utility Loadouts/Log");
+            yield return null;
+            require(Read("Utility Feed/Round") == personal && Read("Utility Feed/Event 1/Time") == first,
+                "Browsing the other team's loadout must preserve the original thrower's log and page.");
+            Press("Utility Feed/Filter");
+            yield return null;
+            require(Read("Utility Feed/Round") != personal, "Switch to all throws.");
+            foreach (var step in Watch("Utility Feed/Event 1/Watch", "Back to utility log", "Throw",
+                "Utility Feed/Event 1/Time")) yield return step;
+            require(Read("Utility Feed/Round") != personal, "Do not filter by a player just watched.");
+            Press("Utility Feed/Rounds");
+            yield return null;
+            foreach (var key in new[] { "Weapons", "C4" })
+            {
+                Press("Page/" + key);
+                yield return null;
+                string feed = key == "Weapons" ? "Gun Feed" : "C4 Feed";
+                string row = feed + "/Event 1/";
+                foreach (var step in Watch(row + (key == "Weapons" ? "To" : "Watch"),
+                    key == "Weapons" ? "Back to weapons" : "Back to C4", key, row + "Time")) yield return step;
+                Press(feed + "/Rounds");
+                yield return null;
             }
         }
 

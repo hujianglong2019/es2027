@@ -12,7 +12,7 @@ using static ESportsClub.Club.LegacyTitleGameSettings;
 
 namespace ESportsClub.Club
 {
-    internal enum LegacyFpsHistoryPage { Rounds, Fights, Purchases, Utility }
+    internal enum LegacyFpsHistoryPage { Rounds, Fights, Purchases, Utility, Loadouts, Weapons, Bomb }
 
     internal sealed class LegacyOpeningFpsSpectatorView
     {
@@ -47,6 +47,8 @@ namespace ESportsClub.Club
         private readonly Button backToHistory;
         private (LegacyFpsHistoryPage Origin, LegacyFpsHistoryPage Page, int Round, int Side, int Slot,
             LegacyFpsMatchEvent Fight) historyReturn;
+        // The viewed loadout need not belong to the player pinned in its parent log.
+        private (int Index, bool Personal, int ViewedSide, int ViewedSlot, int LogIndex) eventReturn;
         private Action leaveFeed;
         private readonly Button[] clipFights = new Button[2];
         private Text historyStatus;
@@ -991,8 +993,28 @@ namespace ESportsClub.Club
                     lastWatchedKill = source.Fight;
                     ShowKills(page, source.Side < 0 ? history[round - 1].Result : null);
                 }
-                else
+                else if (source.Page == LegacyFpsHistoryPage.Rounds)
                     ShowRoundPicker(page, round);
+                else
+                {
+                    PinHistoryPlayer(source.Side, source.Slot);
+                    var log = eventReturn;
+                    switch (source.Page)
+                    {
+                        case LegacyFpsHistoryPage.Utility:
+                            ShowThrows(page, log.Personal, log.Index);
+                            break;
+                        case LegacyFpsHistoryPage.Loadouts:
+                            ShowUtilityLoadouts(page, log.ViewedSide, log.ViewedSlot, log.Index, log.Personal, log.LogIndex);
+                            break;
+                        case LegacyFpsHistoryPage.Weapons:
+                            ShowGunEvents(page, log.Personal, log.Index);
+                            break;
+                        case LegacyFpsHistoryPage.Bomb:
+                            ShowBombEvents(page, log.Index);
+                            break;
+                    }
+                }
             }
             else if (pinnedSide >= 0)
             {
@@ -1196,6 +1218,16 @@ namespace ESportsClub.Club
             seekLanding = landing;
         }
 
+        private void RememberEventLog(LegacyFpsHistoryPage page, int round, int index, bool personal = false,
+            int viewedSide = -1, int viewedSlot = -1, int logIndex = -1)
+        {
+            // Live clips keep the existing panel underneath and have their own close action.
+            if (!IsReplay)
+                return;
+            eventReturn = (index, personal, viewedSide, viewedSlot, logIndex);
+            RememberFeed(page, round, pinnedSide, pinnedSlot);
+        }
+
         // Store data only. The history canvas is destroyed when the replay seeks.
         private void RememberFeed(LegacyFpsHistoryPage page, int round, int side = -1, int slot = -1,
             LegacyFpsMatchEvent fight = null)
@@ -1205,6 +1237,10 @@ namespace ESportsClub.Club
             {
                 LegacyFpsHistoryPage.Purchases => ("Back to spending", Localize("返回花费", "Back to spending")),
                 LegacyFpsHistoryPage.Fights => ("Back to fights", Localize("返回交火", "Back to fights")),
+                LegacyFpsHistoryPage.Utility => ("Back to utility log", Localize("返回投掷记录", "Back to utility log")),
+                LegacyFpsHistoryPage.Loadouts => ("Back to loadouts", Localize("返回携带与投掷", "Back to loadouts")),
+                LegacyFpsHistoryPage.Weapons => ("Back to weapons", Localize("返回枪械记录", "Back to weapons")),
+                LegacyFpsHistoryPage.Bomb => ("Back to C4", Localize("返回 C4 记录", "Back to C4 events")),
                 _ => ("Back to rounds", Localize("返回选局", "Back to rounds"))
             };
             backToHistory.name = name;
@@ -1422,6 +1458,7 @@ namespace ESportsClub.Club
                 bool ct = (entry.Side == 0) == history[number - 1].Result.FirstOnDefense;
                 void Watch(bool exact)
                 {
+                    RememberEventLog(LegacyFpsHistoryPage.Utility, number, index, personal);
                     watchedThrow = eventIndex;
                     Highlight();
                     lastWatchedKill = null;
@@ -1471,6 +1508,11 @@ namespace ESportsClub.Club
 
         private void ShowUtilityLoadouts(Transform page, int side, int slot, int index, bool personal, int logIndex)
         {
+            void Watch(int round, int tick, LegacyFpsMatchEvent landing = null)
+            {
+                RememberEventLog(LegacyFpsHistoryPage.Loadouts, round, index, personal, side, slot, logIndex);
+                WatchEvent(round, tick, side, slot, landing);
+            }
             // Browsing is local to this table. Keep the original pin and log page until a replay is requested.
             void Browse(int team, int player, int next) => ShowUtilityLoadouts(page, team, player, next, personal, logIndex);
             void Select(int team, int player)
@@ -1521,7 +1563,7 @@ namespace ESportsClub.Club
                 line.color = i % 2 == 0 ? new Color32(50, 63, 83, 255) : new Color32(41, 53, 73, 255);
                 bool ct = (side == 0) == round.FirstOnDefense;
                 HistoryButton(line.transform, "Watch", $"{number} / {(ct ? "CT" : "T")}", -594, 0,
-                    () => WatchEvent(number, 1, side, slot), 192, 46).targetGraphic.color = ct ? Defense : Attack;
+                    () => Watch(number, 1), 192, 46).targetGraphic.color = ct ? Defense : Attack;
                 void Cell(LegacyFpsUtility type, int carried, float x)
                 {
                     var used = throws[(number, type)];
@@ -1533,7 +1575,7 @@ namespace ESportsClub.Club
                     {
                         var first = used.First();
                         HistoryButton(line.transform, type.ToString(), value, x, 0,
-                            () => WatchEvent(number, first.Tick, side, slot, first.Event), 200, 46);
+                            () => Watch(number, first.Tick, first.Event), 200, 46);
                     }
                 }
                 Cell(LegacyFpsUtility.Flashbang, start.Flashbangs, -330);
@@ -1602,7 +1644,8 @@ namespace ESportsClub.Club
                     var player = (side == 0 ? input.First : input.Second)[slot];
                     HistoryButton(row, key, $"{slot + 1} · {player.Nickname}", x, 0, () =>
                     {
-                        watchedGunIndex = eventIndex;
+                        RememberEventLog(LegacyFpsHistoryPage.Weapons, number, index, personal);
+                    watchedGunIndex = eventIndex;
                         RefreshSelection();
                         lastWatchedKill = null;
                         WatchEvent(number, tick, side, slot);
@@ -1666,6 +1709,7 @@ namespace ESportsClub.Club
                 }
                 HistoryButton(line.transform, "Watch", Localize("回看", "Watch"), 575, 0, () =>
                 {
+                    RememberEventLog(LegacyFpsHistoryPage.Bomb, number, index);
                     watchedBombIndex = eventIndex;
                     lastWatchedKill = null;
                     WatchEvent(number, tick, explosion ? -1 : entry.Side, explosion ? -1 : entry.Slot);
