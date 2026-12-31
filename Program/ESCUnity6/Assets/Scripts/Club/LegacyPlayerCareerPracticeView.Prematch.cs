@@ -109,8 +109,11 @@ namespace ESportsClub.Club
                 row.gameObject.SetActive(true);
                 row.Find("Selected").gameObject.SetActive(false);
                 replacementLabels[i] = TextAt(row, "Name");
-                replacementLabels[i].supportRichText = false;
-                FitCaption(replacementLabels[i]);
+                FitNickname(replacementLabels[i]);
+                replacementLabels[i].rectTransform.sizeDelta = new Vector2(116, 31);
+                var position = (RectTransform)row.Find("Position");
+                position.anchoredPosition = new Vector2(115, -50);
+                position.sizeDelta = new Vector2(102, 24);
                 replacementChoices[i] = row.GetComponent<Button>();
                 row.name = $"Choose Player Career Lineup Slot {slot}";
                 LegacyPlayerCareerInterfaceAudio.Bind(replacementChoices[i], LegacyPlayerCareerInterfaceAudio.Cue.Select);

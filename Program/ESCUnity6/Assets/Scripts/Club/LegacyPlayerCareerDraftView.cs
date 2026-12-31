@@ -342,12 +342,7 @@ namespace ESportsClub.Club
                     var member = career.PracticeMember(id);
                     var row = picks[side, slot];
                     row.Find("Role/Icon").GetComponent<Image>().sprite = Resources.Load<Sprite>(member.portrait);
-                    var nickname = TextAt(row, "Role/Name");
-                    nickname.text = Name(id);
-                    nickname.supportRichText = false;
-                    nickname.resizeTextMaxSize = nickname.fontSize;
-                    nickname.resizeTextMinSize = 12;
-                    nickname.resizeTextForBestFit = true;
+                    LegacyPlayerCareerPracticeView.DraftNickname(row.Find("Role"), Name(id));
                     int level = career.IsFollowUpMatch && id >= 0 ? career.SettledMemberLevel(id) : member.level;
                     var levelLabel = TextAt(row, "Role/Level");
                     levelLabel.text = $"Lv. {level}";

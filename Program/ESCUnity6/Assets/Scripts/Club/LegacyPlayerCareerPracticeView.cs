@@ -88,6 +88,7 @@ namespace ESportsClub.Club
             }
             reserve = Label("Player Career Practice Reserve", overview, font, "", 19,
                 new Vector2(.204f, .02f), new Vector2(.48f, .075f), TextAnchor.MiddleLeft);
+            FitNickname(reserve);
             overviewBack = Back(overview, "Return from Player Career Practice Overview", font, close);
             swapPanel = (RectTransform)LegacyOpeningCareerMenu.Instantiate("PlayerCareer/Practice/player_select",
                 overview, "Player Career Lineup Swap", font).transform;
@@ -191,7 +192,9 @@ namespace ESportsClub.Club
             swapCover.gameObject.SetActive(false);
             swapPanel.gameObject.SetActive(false);
             TextAt(overview, "Middle/VS/Date").text = LegacyTitleGameSettings.FormatDate(career.Date);
-            TextAt(overview, "Middle/Team1/Team/Text").text = career.TeamName;
+            var team = TextAt(overview, "Middle/Team1/Team/Text");
+            FitNickname(team);
+            team.text = career.TeamName;
             overview.Find("Middle/Team1/Team").GetComponent<Image>().sprite = Resources.Load<Sprite>("PlayerCareer/" + career.Logo);
             var opponentTeam = career.ActivePracticeOpponent;
             TextAt(overview, "Middle/Team2/Team/Text").text = opponentTeam.name;
@@ -280,13 +283,38 @@ namespace ESportsClub.Club
             }
         }
 
+        internal static void FitNickname(Text label)
+        {
+            label.supportRichText = false;
+            label.resizeTextMaxSize = label.fontSize;
+            label.resizeTextMinSize = 11;
+            label.resizeTextForBestFit = true;
+            label.horizontalOverflow = HorizontalWrapMode.Wrap;
+            label.verticalOverflow = VerticalWrapMode.Truncate;
+            label.lineSpacing = .92f;
+        }
+
+        internal static void DraftNickname(Transform role, string name)
+        {
+            // The two original text boxes overlap. Leave room for a second line between role and level.
+            var nickname = role.Find("Name").GetComponent<Text>();
+            FitNickname(nickname);
+            nickname.rectTransform.anchoredPosition = new Vector2(nickname.rectTransform.anchoredPosition.x, -9);
+            nickname.rectTransform.sizeDelta = new Vector2(124, 35);
+            nickname.text = name;
+            var level = (RectTransform)role.Find("Level");
+            level.anchoredPosition = new Vector2(level.anchoredPosition.x, -40);
+            level.sizeDelta = new Vector2(98, 25);
+        }
+
         private void RenderMember(Transform card, Player member, string name)
         {
             if (!portraits.TryGetValue(member.id, out var portrait))
                 portraits[member.id] = portrait = Resources.Load<Sprite>(member.portrait);
             card.Find("Role").GetComponent<Image>().sprite = portrait;
-            TextAt(card, "Name").text = name;
-            TextAt(card, "Name").supportRichText = false;
+            var nickname = TextAt(card, "Name");
+            FitNickname(nickname);
+            nickname.text = name;
             int level = career.IsFollowUpMatch && member.id >= 0 ? career.SettledMemberLevel(member.id) : member.level;
             TextAt(card, "Level").text = $"Lv. {level}";
             int position = member.id == 0 ? career.PlayerRole.position : member.position;

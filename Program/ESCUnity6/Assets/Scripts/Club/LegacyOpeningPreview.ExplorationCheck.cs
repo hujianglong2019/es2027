@@ -1142,8 +1142,9 @@ namespace ESportsClub.Club
             Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
         {
             foreach (var step in SelectDraftOpponent(press, button, capture)) yield return step;
-            bool equipped = phase == "DraftEquipped";
-            int slot = equipped ? 0 : phase[^1] - '0';
+            bool equipped = phase == "DraftEquipped", library = phase == "DraftLibrary";
+            int slot = library ? Array.IndexOf(career.TeamMembers().ToArray(), 0) : equipped ? 0 : phase[^1] - '0';
+            int[] starterPicks = library ? new[] { 5, 6, 22 } : new[] { 1 };
             int[] reservePicks = equipped ? new[] { 9, 27, 28 } : new[] { 2 };
             int starter = career.TeamMembers()[slot], reserve = career.TeamMembers()[5];
             string Name(int id) => id == 0 ? career.PlayerNickname : career.PracticeMember(id).nickname;
@@ -1193,6 +1194,13 @@ namespace ESportsClub.Club
                 yield return null;
                 press("Swap Player Career Starter " + slot);
                 yield return null;
+                if (library && expected == 0)
+                {
+                    foreach (var frame in capture("Replacement")) yield return frame;
+                    var replacement = button("Choose Player Career Lineup Slot 5").transform.Find("Name").GetComponent<Text>();
+                    require(replacement.text == career.PlayerNickname && replacement.cachedTextGenerator.characterCountVisible >= replacement.text.Length,
+                        "The reserve selector must display the complete player nickname.");
+                }
                 press("Choose Player Career Lineup Slot 5");
                 foreach (var step in capture(label + "Lineup")) yield return step;
                 press("Open Player Career BP Settings");
@@ -1210,14 +1218,15 @@ namespace ESportsClub.Club
             yield return null;
             press("Set Player Career Draft CustomAuto");
             yield return null;
-            foreach (var step in Choose(1)) yield return step;
+            foreach (var step in Choose(starterPicks)) yield return step;
             foreach (var step in Swap(reserve, "Reserve")) yield return step;
             require(!career.PracticePicks(reserve).Any(), "The replacement cannot inherit the starter's picks.");
             foreach (var step in Choose(reservePicks)) yield return step;
             foreach (var step in Swap(starter, "Returned")) yield return step;
-            foreach (var step in Swap(reserve, "Recalled")) yield return step;
+            if (!library)
+                foreach (var step in Swap(reserve, "Recalled")) yield return step;
             var saved = Reload();
-            require(saved.PracticePicks(starter).SequenceEqual(new[] { 1 }) &&
+            require(saved.PracticePicks(starter).SequenceEqual(starterPicks) &&
                 saved.PracticePicks(reserve).SequenceEqual(reservePicks), "Both lists must survive repeated swaps and a reload.");
             press("Proceed to Player Career Draft Tutorial");
             yield return null;
@@ -1228,7 +1237,7 @@ namespace ESportsClub.Club
             var pick = career.PracticePick(0, slot);
             var used = career.PracticeDraftDecisions.TakeWhile(move => move.IsBan || move.Side != 0 || move.Slot != slot)
                 .Select(move => move.HeroId).ToArray();
-            int available = reservePicks.FirstOrDefault(hero => !used.Contains(hero));
+            int available = (library ? starterPicks : reservePicks).FirstOrDefault(hero => !used.Contains(hero));
             require((available == 0 || pick.HeroId == available) && (!equipped || available > 0),
                 "Custom auto must use the incoming starter's first available choice.");
             press("Confirm Player Career Draft");
@@ -1237,11 +1246,78 @@ namespace ESportsClub.Club
             yield return null;
             string target = "Change Player Career Draft Skill " + slot;
             var member = button(target).transform.parent;
-            require(member.Find("Role/Name").GetComponent<Text>().text == Name(reserve) &&
+            require(member.Find("Role/Name").GetComponent<Text>().text == Name(library ? starter : reserve) &&
                 Reload().PracticePick(0, slot).HeroId == pick.HeroId, "Show the new starter on the locked draft.");
             press(target);
             foreach (var step in capture("Skills")) yield return step;
             var skill = career.PracticeMatchSkill(0, slot);
+            if (library)
+            {
+                void CheckRows()
+                {
+                    var labels = GetComponentsInChildren<Text>().Where(t => t.name == "Name" &&
+                        t.transform.parent.name == "Role" && t.transform.parent.parent.Find("Skill/Name") != null).ToArray();
+                    require(labels.Length >= 2, "Inspect both active sides of the draft.");
+                    foreach (var text in labels)
+                    {
+                        var row = text.transform.parent.parent;
+                        Bounds Box(Transform child) => RectTransformUtility.CalculateRelativeRectTransformBounds(row, child);
+                        var name = Box(text.transform);
+                        require(!name.Intersects(Box(row.Find("Skill/Name"))) && !name.Intersects(Box(row.Find("Role/Level"))) &&
+                            text.cachedTextGenerator.characterCountVisible >= text.text.Length,
+                            "Keep nickname, level and skill separate on both sides: " + row.name);
+                    }
+                }
+                CheckRows();
+                var nickname = member.Find("Role/Name").GetComponent<Text>();
+                require(nickname.cachedTextGenerator.characterCountVisible >= nickname.text.Length &&
+                    nickname.cachedTextGenerator.lineCount <= 2, "Fit the nickname between the position and the level.");
+                var optionsByLevel = career.CompatibleResearchSkills(pick.HeroId).OrderByDescending(s => s.level).ToArray();
+                require(optionsByLevel.Length == 5 && skill?.index == optionsByLevel[0].index,
+                    "Show the whole list, with the highest level equipped.");
+                string last = "Choose Player Career Draft Skill " + optionsByLevel[^1].index;
+                var bottom = button(last);
+                var list = bottom.GetComponentInParent<ScrollRect>();
+                var viewport = list.viewport;
+                var wheel = new PointerEventData(EventSystem.current)
+                {
+                    position = RectTransformUtility.WorldToScreenPoint(viewport.GetComponentInParent<Canvas>().worldCamera,
+                        viewport.TransformPoint(viewport.rect.center)),
+                    scrollDelta = Vector2.down * 40
+                };
+                var hits = new System.Collections.Generic.List<RaycastResult>();
+                EventSystem.current.RaycastAll(wheel, hits);
+                require(hits.Count > 0 && list.content.rect.height > viewport.rect.height &&
+                    ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, wheel, ExecuteEvents.scrollHandler) == list.gameObject,
+                    "Wheel over the list must reach the last match skill.");
+                yield return null;
+                foreach (var frame in capture("Last")) yield return frame;
+                press(last);
+                foreach (var frame in capture("Changed")) yield return frame;
+                require(!button(last).IsInteractable() && Reload().PracticeMatchSkill(0, slot)?.index == optionsByLevel[^1].index,
+                    "Changing from the best skill to the last one must update the match save.");
+                press("Close Player Career Draft Skills");
+                yield return null;
+                press(target);
+                foreach (var frame in capture("Restored")) yield return frame;
+                var summary = list.transform.parent.Find("Title (2)").GetComponent<Text>();
+                require(summary.text.Contains("5/5") && summary.cachedTextGenerator.characterCountVisible >= summary.text.Length,
+                    "Identify the equipped skill in the full list.");
+                require(!button(last).IsInteractable() &&
+                    viewport.rect.Contains(viewport.InverseTransformPoint(button(last).transform.position)),
+                    "Reopening must scroll the equipped skill back into view.");
+                press("Close Player Career Draft Skills");
+                yield return null;
+                press("Open Player Career Draft Details");
+                foreach (var frame in capture("Details")) yield return frame;
+                CheckRows();
+                var captions = GetComponentsInChildren<Text>().Where(t => t.text == career.PlayerNickname).ToArray();
+                require(captions.Length > 0 && captions.All(t => t.cachedTextGenerator.characterCountVisible >= t.text.Length),
+                    "Keep the long name visible when comparing heroes.");
+                press("Draft Detail BtnBack");
+                foreach (var frame in capture("Back")) yield return frame;
+                yield break;
+            }
             var options = career.PracticeDraftSkills(slot);
             if (equipped)
                 require(skill != null && options.Count == 1, "The real reserve must equip his compatible technique.");
@@ -1420,7 +1496,7 @@ namespace ESportsClub.Club
                     {
                         "NightBed" or "NightPC" or "NightMap" or "DraftClock" or "DraftHand" or "DraftBench0" or "DraftBench1" or "DraftBench2" or "DraftBench3" or "DraftBench4" or "DraftEquipped" => "FreeEvening",
                         "DayMap" => "FreeNoon",
-                        "MentorApril" or "MentorJune" or "MentorPair" => "MentorVisit",
+                        "MentorApril" or "MentorJune" or "MentorPair" or "DraftLibrary" => "MentorVisit",
                         "PlanAprilFans" => "PlanFans",
                         "PlanJuneStore" => "PlanStore",
                         _ => phase
@@ -1493,12 +1569,27 @@ namespace ESportsClub.Club
             }
             if (rank > 0 && phase != "RankReload")
                 PrepareRelationship(save, rank);
-            if (phase == "CareerRoster")
+            if (phase is "CareerRoster" or "DraftLibrary")
             {
                 var input = JsonUtility.FromJson<LegacyPlayerCareer.Checkpoint>(File.ReadAllText(save));
                 input.name = LegacyTitleGameSettings.Localize("峡谷北风战队训练选手", "Training Team Member");
                 input.nickname = LegacyTitleGameSettings.Localize("峡谷北风战队第十三号训练队长", "NorthWindTrainingCaptain");
                 input.team = LegacyTitleGameSettings.Localize("北风职业电子竞技俱乐部", "North Wind Esports Club");
+                if (phase == "DraftLibrary")
+                {
+                    input.node = "evening3:free";
+                    input.freeTimeScene = 0;
+                    // Five imported melee tank skills have distinct effects, with the weakest option last.
+                    int[] effects = { 40401012, 40401013, 40401015, 40401016, 40401011 };
+                    var skills = input.imported.members.Single(person => person.id == 0).skills;
+                    for (int i = 0; i < skills.Length; i++)
+                    {
+                        skills[i].character = 4;
+                        skills[i].effect = effects[i];
+                        skills[i].level = 5 - i;
+                    }
+                    require(LegacyPlayerCareer.CanResume(input), "Invalid practice skill list.");
+                }
                 File.WriteAllText(save, JsonUtility.ToJson(input));
             }
             if (phase == "FoodPressure")
@@ -1536,9 +1627,9 @@ namespace ESportsClub.Club
 
             var career = playerCareer.StandaloneCareer;
             while (playerCareer.EnteringScene) yield return null;
-            if (phase is "DraftClock" or "DraftHand" or "DraftBench0" or "DraftBench1" or "DraftBench2" or "DraftBench3" or "DraftBench4" or "DraftEquipped")
+            if (phase is "DraftClock" or "DraftHand" or "DraftBench0" or "DraftBench1" or "DraftBench2" or "DraftBench3" or "DraftBench4" or "DraftEquipped" or "DraftLibrary")
             {
-                var checks = phase.StartsWith("DraftBench", StringComparison.Ordinal) || phase == "DraftEquipped"
+                var checks = phase.StartsWith("DraftBench", StringComparison.Ordinal) || phase is "DraftEquipped" or "DraftLibrary"
                     ? InspectDraftBench(career, phase, press, button, Capture, require)
                     : InspectDraftClock(career, phase == "DraftHand", save, press, button, Capture, require);
                 foreach (var frame in checks) yield return frame;

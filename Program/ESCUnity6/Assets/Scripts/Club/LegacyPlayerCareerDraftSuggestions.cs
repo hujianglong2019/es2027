@@ -49,7 +49,7 @@ namespace ESportsClub.Club
             empty.rectTransform.sizeDelta = new Vector2(275, 220);
             empty.color = Color.black;
             scroll = skill.Find("Scroll View").GetComponent<ScrollRect>();
-            scroll.movementType = ScrollRect.MovementType.Clamped;
+            LegacyPlayerCareerHeroCatalogView.EnableScroll(scroll);
             scroll.scrollSensitivity = 32;
             var template = scroll.content.Find("Item/Button").GetComponent<Button>();
             exchange = Footer("Exchange From Draft Skills", -94);
@@ -140,7 +140,8 @@ namespace ESportsClub.Club
             heading.text = position + " · " + names[hero];
             At(skill, "Title (1)").text = Localize("位置", "Role");
             At(skill, "PositionBg/position").text = position;
-            At(skill, "Title (2)").text = Localize("本局技巧", "Match skills");
+            var summary = At(skill, "Title (2)");
+            summary.text = Localize("本局技巧", "Match skills");
             empty.gameObject.SetActive(options.Count == 0);
             empty.text = Localize("该选手没有适用于此英雄的技巧。可交换英雄，或返回保留当前阵容。",
                 "This player has no compatible skill for this hero. Swap heroes or go back to keep the lineup.");
@@ -192,7 +193,11 @@ namespace ESportsClub.Club
                 row.sizeDelta = new Vector2(303, 135 + lines);
                 row.GetComponent<LayoutElement>().preferredHeight = row.sizeDelta.y;
                 if (option.index == equipped)
+                {
                     selectedTop = height;
+                    if (options.Count > 1)
+                        summary.text = Localize($"已装备\n第 {i + 1}/{options.Count} 项", $"Equipped\n{i + 1}/{options.Count}");
+                }
                 height += row.sizeDelta.y + spacing;
                 var button = row.GetComponentInChildren<Button>(true);
                 var action = (RectTransform)button.transform;

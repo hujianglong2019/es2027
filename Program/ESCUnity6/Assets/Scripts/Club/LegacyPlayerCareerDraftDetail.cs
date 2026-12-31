@@ -464,7 +464,9 @@ namespace ESportsClub.Club
                 menu.gameObject.SetActive(false);
                 var state = owner.career;
                 var club = panel.Find("Club");
-                At(club, "name").text = side == 0 ? state.TeamName : state.ActivePracticeOpponent.name;
+                var clubName = At(club, "name");
+                LegacyPlayerCareerPracticeView.FitNickname(clubName);
+                clubName.text = side == 0 ? state.TeamName : state.ActivePracticeOpponent.name;
                 var logo = club.Find("logo").GetComponent<Image>();
                 logo.color = Color.white;
                 logo.sprite = Resources.Load<Sprite>(side == 0 ? "PlayerCareer/" + state.Logo : state.ActivePracticeOpponent.logo);
@@ -500,7 +502,7 @@ namespace ESportsClub.Club
                 int id = side == 0 ? state.TeamMembers()[slot] : state.ActivePracticeOpponent.opponents[slot].id;
                 var member = state.PracticeMember(id);
                 row.Find("Role/Icon").GetComponent<Image>().sprite = Resources.Load<Sprite>(member.portrait);
-                At(row, "Role/Name").text = id == 0 ? state.PlayerNickname : member.nickname;
+                LegacyPlayerCareerPracticeView.DraftNickname(row.Find("Role"), id == 0 ? state.PlayerNickname : member.nickname);
                 int playerLevel = side == 0 && state.IsFollowUpMatch ? state.SettledMemberLevel(id) : member.level;
                 At(row, "Role/Level").text = $"Lv. {playerLevel}";
                 At(row, "Role/Position/Text").text = LegacyPlayerCareerPreparationView.Positions[slot];
