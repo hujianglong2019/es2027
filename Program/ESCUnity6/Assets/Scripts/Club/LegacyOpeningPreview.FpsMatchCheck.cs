@@ -287,7 +287,7 @@ namespace ESportsClub.Club
                     var name = head.Find("name").GetComponent<Text>();
                     var identity = (fps ? side == 1 ? lineups.Player[i] : lineups.Opponent[i] : team.Members[i]).Draft.PlayerIdentity;
                     require(name.text == (string.IsNullOrWhiteSpace(identity.Nickname) ? identity.Name : identity.Nickname) &&
-                        name.cachedTextGenerator.characterCountVisible > 0 && head.Find("head").GetComponent<Image>().sprite != null,
+                        name.cachedTextGenerator.characterCountVisible >= name.text.Length && head.Find("head").GetComponent<Image>().sprite != null,
                         $"Loading lineup mismatch for team {side}, slot {i}.");
                 }
             }

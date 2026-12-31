@@ -42,15 +42,28 @@ namespace ESportsClub.Club
                 name.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 48);
                 name.resizeTextMaxSize = name.fontSize = 31;
                 Field(statistics, $"clubicon{side + 1}/name").alignment = TextAnchor.MiddleLeft;
-                // The original columns are 60 units apart. Leave a gutter between Deaths and Assists.
-                foreach (string key in new[] { "Kill", "Death", "A" })
-                    Field(statistics, $"team{side + 1}/title/{key}").rectTransform
-                        .SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 54);
+                // Share the gap before the hero column with long nicknames. The title starts 3.5 units
+                // to the right of each row in the original prefab. Leave a gutter between K/D/A headings.
+                var team = statistics.Find($"team{side + 1}");
+                Position(team.Find("title"), -3.5f, "Kill", "Death", "A");
                 for (int slot = 0; slot < LegacyOpeningMobaTactics.StarterCount; slot++)
                 {
-                    var player = Field(statistics, $"team{side + 1}/player{slot + 1}/name");
+                    var row = team.Find($"player{slot + 1}");
+                    Position(row, 0, "k", "d", "a");
+                    var player = Field(row, "name");
                     player.alignment = TextAnchor.MiddleLeft;
+                    player.rectTransform.offsetMax += Vector2.right * 40;
                     BindPlayer(player, side, slot);
+                }
+            }
+
+            static void Position(Transform row, float offset, params string[] columns)
+            {
+                for (int i = 0; i < columns.Length; i++)
+                {
+                    var cell = Field(row, columns[i]).rectTransform;
+                    cell.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 46);
+                    cell.anchoredPosition = new Vector2(238 + i * 51 + offset, cell.anchoredPosition.y);
                 }
             }
 

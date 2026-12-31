@@ -117,6 +117,8 @@ namespace ESportsClub.Club
             view.transform.SetAsLastSibling();
             foreach (var label in view.GetComponentsInChildren<Text>(true))
                 label.font = font;
+            foreach (var player in view.playerNames)
+                LegacyOpeningMatchLoading.FitMemberName(player, true);
             var versus = view.board.Find("txt_vs").GetComponent<Text>();
             versus.resizeTextMaxSize = versus.fontSize;
             versus.resizeTextMinSize = 36;

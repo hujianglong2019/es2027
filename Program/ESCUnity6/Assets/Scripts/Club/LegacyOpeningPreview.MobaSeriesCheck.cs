@@ -38,6 +38,25 @@ namespace ESportsClub.Club
                 phase == "MobaCupReports" || phase.EndsWith("Next", StringComparison.Ordinal) ? 1 : 0;
             require(fixture != null && fixture.BestOf == bestOf && league.GetMobaGames(fixture).Count == previous &&
                 league.GetMobaResult(fixture) == null, "Resume the correct incomplete series.");
+            if (phase == "MobaBattle")
+            {
+                // The isolated series must take the same edited names into orders, combat and replays.
+                Rename(null);
+                Rename(fixture.Team1Id == league.PlayerTeam.Id ? fixture.Team2Id : fixture.Team1Id);
+                void Rename(int? rival)
+                {
+                    var members = league.EditableRoster(rival, null).ToArray();
+                    var edits = members.Select((member, i) =>
+                    {
+                        var old = member.Draft.PlayerIdentity;
+                        string prefix = rival.HasValue ? "B" : "A";
+                        string name = prefix + (i + 1) + LegacyTitleGameSettings.Localize("海岸职业竞技俱乐部训练队长", "NorthWindTrainingCaptain");
+                        return new LegacyOpeningLeague.PlayerEdit(name, old.FirstName, old.LastName, old.Nation, old.CustomFigure);
+                    }).ToArray();
+                    require(league.ApplyCurrentPlayerEdits(members, edits, out _, rival) == LegacyOpeningLeague.PlayerEditRejection.None,
+                        "Apply the long player names before the series.");
+                }
+            }
             IEnumerable Capture(string scene)
             {
                 yield return null;
@@ -223,7 +242,12 @@ namespace ESportsClub.Club
             }
             foreach (var step in Capture("Finish")) yield return step;
             if (transition != null)
+            {
                 SingleLine(transition.transform.Find("GameBoard/txt_vs").GetComponent<Text>());
+                var names = transition.GetComponentsInChildren<Text>().Where(t => t.name == "name" && t.transform.parent.name == "Head").ToArray();
+                require(names.Length == 10 && names.All(t => t.cachedTextGenerator.characterCountVisible >= t.text.Length),
+                    "Show all ten starter names under their portraits while simulating.");
+            }
             limit = Time.realtimeSinceStartup + 120;
             while (home.IsMobaMatchRunning && Time.realtimeSinceStartup < limit) yield return null;
             foreach (var step in Capture("Score")) yield return step;

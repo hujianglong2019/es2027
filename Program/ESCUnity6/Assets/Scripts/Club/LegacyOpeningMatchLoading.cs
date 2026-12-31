@@ -78,7 +78,21 @@ namespace ESportsClub.Club
         {
             var head = board.Find($"players_team{side}").GetChild(index).Find("Head");
             LegacyRosterFaceView.Bind(head).Show(figure, custom ?? "");
-            Caption(head, "name", name);
+            FitMemberName(Caption(head, "name", name), false);
+        }
+
+        internal static void FitMemberName(Text label, bool simulating)
+        {
+            // The loading and simulation prefabs space portraits 136 and 115 units apart respectively.
+            label.rectTransform.anchoredPosition = new Vector2(0, simulating ? -84 : -90);
+            label.rectTransform.sizeDelta = new Vector2(simulating ? 110 : 128, 48);
+            label.supportRichText = false;
+            label.resizeTextForBestFit = true;
+            label.resizeTextMinSize = 12;
+            label.resizeTextMaxSize = 16;
+            label.horizontalOverflow = HorizontalWrapMode.Wrap;
+            label.verticalOverflow = VerticalWrapMode.Truncate;
+            label.lineSpacing = .94f;
         }
 
         private static Text Caption(Transform parent, string path, string message)

@@ -15,6 +15,7 @@ namespace ESportsClub.Club
         private IEnumerable InspectManualBattle(Action<string> press, Func<string, Button> button,
             Func<string, IEnumerable> capture, Action<bool, string> require)
         {
+            CheckEditedBattleRoster(require);
             press("Btn_Battle");
             yield return null;
             Canvas.ForceUpdateCanvases();
@@ -33,6 +34,10 @@ namespace ESportsClub.Club
             foreach (var step in capture("Prompt")) yield return step;
             var prompt = home.GetComponentsInChildren<RectTransform>().Single(t => t.name == "BeginPanel" && t.parent.name == "Battle Orders");
             Button Portrait(string side) => prompt.Find("Champions/" + side + "/Champion/HeroIcon").GetComponent<Button>();
+            var strips = prompt.Find("Champions").GetComponentsInChildren<Text>().Where(t => t.name == "TextLevel").ToArray();
+            require(strips.Length >= 2 && strips.All(t => t.text.Contains("…") && t.text.Length > 4 &&
+                t.cachedTextGenerator.lineCount == 1 && t.cachedTextGenerator.characterCountVisible >= t.text.Length),
+                "Keep each abbreviated name readable in its own portrait strip.");
             var rating = prompt.Find("Detail/Player/overall");
             var unknown = prompt.Find("Detail/Player/Unknown");
             ClickStandalone(Portrait("Self"));
@@ -118,6 +123,9 @@ namespace ESportsClub.Club
             }
             ClickStandalone(Control("Btn_QuickFinish"));
             foreach (var step in capture("Summary")) yield return step;
+            var names = page.transform.Find("Champions").GetComponentsInChildren<Text>().Where(t => t.name == "Player").ToArray();
+            require(names.Length == heroes.Length && names.All(t => t.text.Length >= 14 && !t.text.Contains("…") &&
+                t.cachedTextGenerator.characterCountVisible >= t.text.Length), "Show the full name and defeat status by the result bars.");
             ClickStandalone(Control("Replay Battle"));
             until = Time.realtimeSinceStartup + 5;
             while (!Moved() && Time.realtimeSinceStartup < until) yield return null;
@@ -133,16 +141,28 @@ namespace ESportsClub.Club
                 "Return to automatic spectating without settling the whole match.");
         }
 
+        private void CheckEditedBattleRoster(Action<bool, string> require)
+        {
+            Canvas.ForceUpdateCanvases();
+            var hud = home.GetComponentsInChildren<Transform>().Single(t => t.name == "MOBA Spectator");
+            var labels = hud.GetComponentsInChildren<Text>().Where(t => t.name == "txt_name" &&
+                t.transform.parent.name.StartsWith("PlayerInfo", StringComparison.Ordinal)).ToArray();
+            string ending = Localize("海岸职业竞技俱乐部训练队长", "NorthWindTrainingCaptain");
+            require(labels.Length == 10 && labels.All(t => t.text.EndsWith(ending, StringComparison.Ordinal) &&
+                t.cachedTextGenerator.lineCount == 1 && t.cachedTextGenerator.characterCountVisible >= t.text.Length),
+                "Display all ten edited nicknames in single rows without covering the hero portraits.");
+        }
+
         private static IEnumerable InspectLongEffects(RectTransform panel, Func<string, IEnumerable> capture,
             Action<bool, string> require)
         {
-            // Display-only stress case. Do not change the active roster, battle or saved order.
+            // Keep the real opponent's name. Only extend the list of effects to exercise the scrollbar.
             var list = panel.Find("Effect Viewport").GetComponent<ScrollRect>();
             var caption = panel.Find("Title").GetComponent<Text>();
             var body = list.content.GetComponent<Text>();
             var nickname = panel.parent.Find("Detail/Player/name/name").GetComponent<Text>();
-            var original = nickname.text;
-            nickname.text = Localize("海岸职业竞技俱乐部第十三号选手", "NorthWindTrainingCaptain");
+            require(nickname.text.StartsWith("B", StringComparison.Ordinal) && nickname.text.Length >= 14,
+                "The pinned opponent must retain the full edited nickname.");
             var name = nickname.text + Localize(" · 交锋前", " · Before battle");
             var example = body.text + "\n" + string.Join("\n", Enumerable.Range(1, 5).Select(i =>
                 Localize($"海岸职业竞技俱乐部第{i}号练习生 · 熟练度压制 -35% · 无视保护",
@@ -170,7 +190,6 @@ namespace ESportsClub.Club
             require(list.verticalNormalizedPosition < .01f && caption.text == name && body.text == example,
                 "The pinned detail must stay open through its last matchup.");
             foreach (var step in capture("LastEffect")) yield return step;
-            nickname.text = original;
         }
 
         private IEnumerable InspectManualRetreat(Action<string> press, Func<string, Button> button,
@@ -299,6 +318,7 @@ namespace ESportsClub.Club
         private IEnumerable InspectRetreatReplay(LegacyOpeningMobaResult game, Action<string> press, Func<string, Button> button,
             Func<string, IEnumerable> capture, Action<bool, string> require)
         {
+            CheckEditedBattleRoster(require);
             var decisions = game.Replay.CaptureDecisions();
             require(decisions.Length > 1 && decisions[^1].kind == Option.Escape, "The replay must include the final retreat.");
             float deadline = Time.realtimeSinceStartup + 15;

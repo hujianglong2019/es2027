@@ -96,7 +96,7 @@ namespace ESportsClub.Club
             var color = LegacyOpeningMobaPickSelector.MasteryColor(Mathf.Clamp(mastery[slot], 0, 5));
             icon.Find("Bg").GetComponent<Image>().color = color;
             icon.Find("Bg/BgKuang").GetComponent<Image>().color = color;
-            icon.Find("TextLevel").GetComponent<Text>().text = label;
+            FitPlayerName(icon.Find("TextLevel").GetComponent<Text>(), label);
             var image = icon.Find("Icon").GetComponent<Image>();
             image.sprite = portraits[slot];
             image.preserveAspect = true;

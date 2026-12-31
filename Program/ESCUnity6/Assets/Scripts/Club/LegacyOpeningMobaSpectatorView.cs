@@ -282,7 +282,40 @@ namespace ESportsClub.Club
         }
 
         // Best Fit alone can still put two lines in the controller's tall text box.
-        private static void SetSingleLine(Text label, string caption)
+        private static void FitPlayerName(Text label, string name)
+        {
+            // Keep the full name in the selected profile and in the log. A portrait strip has just 82 units.
+            label.supportRichText = false;
+            label.verticalOverflow = VerticalWrapMode.Truncate;
+            label.horizontalOverflow = HorizontalWrapMode.Wrap;
+            label.resizeTextMinSize = 13;
+            label.resizeTextMaxSize = label.fontSize;
+            label.resizeTextForBestFit = true;
+            var settings = label.GetGenerationSettings(Vector2.zero);
+            settings.resizeTextForBestFit = false;
+            settings.fontSize = label.resizeTextMinSize;
+            float room = (label.rectTransform.rect.width - 2) * label.pixelsPerUnit;
+            bool Fits(string value) => label.cachedTextGeneratorForLayout.GetPreferredWidth(value, settings) <= room;
+            if (Fits(name))
+            {
+                label.text = name;
+                return;
+            }
+
+            // Keep a distinguishing number at the end and avoid splitting surrogate pairs or combining marks.
+            int[] offsets = System.Globalization.StringInfo.ParseCombiningCharacters(name);
+            string tail = offsets.Length > 3 ? name.Substring(offsets[^2]) : "";
+            for (int count = Mathf.Min(32, offsets.Length - 3); count > 0; count--)
+            {
+                string shortened = name.Substring(0, offsets[count]) + "…" + tail;
+                if (!Fits(shortened)) continue;
+                label.text = shortened;
+                return;
+            }
+            label.text = "…";
+        }
+
+        internal static void SetSingleLine(Text label, string caption)
         {
             label.text = caption;
             var settings = label.GetGenerationSettings(Vector2.zero);
@@ -652,7 +685,11 @@ namespace ESportsClub.Club
                 bool compactLevel = false)
             {
                 this.compactLevel = compactLevel;
-                row.Find("txt_name").GetComponent<Text>().text = name;
+                var nickname = row.Find("txt_name").GetComponent<Text>();
+                // Use the spare strip above the level, stopping before the economy column.
+                if (!compactLevel)
+                    nickname.rectTransform.offsetMax += Vector2.right * 60;
+                FitPlayerName(nickname, name);
                 SetSingleLine(row.Find("lv/position").GetComponent<Text>(), position);
                 row.Find("tip/txt_tip").GetComponent<Text>().text = "";
                 row.Find(champion).GetComponent<Image>().sprite = portrait;

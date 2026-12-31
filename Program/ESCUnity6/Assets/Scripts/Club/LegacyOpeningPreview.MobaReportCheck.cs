@@ -236,6 +236,10 @@ namespace ESportsClub.Club
             foreach (var step in capture("Performance")) yield return step;
             require(!common.gameObject.activeInHierarchy && panel.Find("Game Performance").gameObject.activeInHierarchy,
                 "Show detailed stats without covering the native summary.");
+            var performance = panel.Find("Game Performance");
+            for (int side = 1; side <= 2; side++)
+                for (int slot = 1; slot <= 5; slot++)
+                    singleLine(performance.Find($"team{side}/player{slot}/name").GetComponent<Text>());
             press("Show Game Performance");
             yield return null;
         }

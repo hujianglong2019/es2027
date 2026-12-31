@@ -677,7 +677,9 @@ namespace ESportsClub.Club
             }
             if (paused || hover >= 0)
                 return;
-            elapsed += Time.unscaledDeltaTime;
+            // A long frame while loading the panel must not consume the entire wind-up or hit flash.
+            // Only the presentation clock is limited. The encounter is already resolved.
+            elapsed += Mathf.Min(.1f, Time.unscaledDeltaTime);
             if (elapsed < 0) return;
             if (motion.Sample(elapsed))
                 DisplayHealth(frame.Battle.Hits[current - 1], true);

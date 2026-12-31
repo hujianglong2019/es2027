@@ -397,6 +397,21 @@ namespace ESportsClub.Club
             foreach (var text in team.GetComponentsInChildren<Text>(true))
                 text.font = performanceLegend.font;
             var first = (RectTransform)team.Find("player1");
+            // Leave room for the MVP prefix. The detailed table scales in anchors, unlike the fixed summary.
+            var nickname = (RectTransform)first.Find("name");
+            nickname.anchorMax = new Vector2(.182f, nickname.anchorMax.y);
+            AlignStats(team.Find("title"), "Kill", "Death", "A");
+            AlignStats(first, "k", "d", "a");
+            static void AlignStats(Transform row, params string[] fields)
+            {
+                for (int i = 0; i < fields.Length; i++)
+                {
+                    var rect = (RectTransform)row.Find(fields[i]);
+                    float center = .204f + .039f * i;
+                    rect.anchorMin = new Vector2(center - .016f, rect.anchorMin.y);
+                    rect.anchorMax = new Vector2(center + .016f, rect.anchorMax.y);
+                }
+            }
             for (int i = 1; i < LegacyOpeningMobaTactics.StarterCount; i++)
             {
                 var row = UnityEngine.Object.Instantiate(first, team, false);
@@ -468,7 +483,10 @@ namespace ESportsClub.Club
                     void Cell(string column, string value, int leader = -1)
                     {
                         var text = row.Find(column).GetComponent<Text>();
-                        text.text = value;
+                        if (summary == null && column == "name")
+                            LegacyOpeningMobaSpectatorView.SetSingleLine(text, value);
+                        else
+                            text.text = value;
                         text.color = column == "name" ? Blue : index == leader ? Color.yellow : Color.white;
                     }
                 }
