@@ -948,6 +948,7 @@ namespace ESportsClub.Club
                 mailbox.CupSponsorBusinessRequested += OpenBusinessFromCupMail;
                 mailbox.TrainingReportChanged += OnClubMailSettlement;
                 mailbox.TrainingResultRequested += OpenTrainingResult;
+            mailbox.TrainingPlanRequested += OpenTraining;
                 mailbox.StaffRecruitmentChanged += OnClubMailSettlement;
                 mailbox.StaffCandidateRequested += OpenStaffCandidateContract;
             mailbox.StaffCandidateDetailsRequested += OpenStaffCandidateDetails;

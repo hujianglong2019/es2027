@@ -385,7 +385,7 @@ namespace ESportsClub.Club
             return $"{result.MemberName}  ·  {planName}";
         }
 
-        private static IReadOnlyList<string> AbilityNames(LegacyOpeningLeague state) =>
+        internal static IReadOnlyList<string> AbilityNames(LegacyOpeningLeague state) =>
             state.GameType == LegacyOpeningConfig.Game.FPS
                 ? LegacyOpeningPlayerAbility.FpsLabels : LegacyOpeningCoachView.TrainingAbilityNames;
 

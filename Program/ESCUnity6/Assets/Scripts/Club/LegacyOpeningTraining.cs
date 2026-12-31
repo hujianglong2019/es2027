@@ -122,21 +122,64 @@ namespace ESportsClub.Club
                 (id, name, planId, started, before, after, facilityBonus, agingReduction);
         }
 
+        // Report order is the lineup at delivery, even if a player later leaves. A finisher's
+        // before/after values already live in Completion and are not duplicated in the checkpoint.
+        [Serializable]
+        internal struct ReportPlayer
+        {
+            public int id;
+            public string name;
+            public float[] attributes;
+            public bool training;
+
+            internal ReportPlayer Copy()
+            {
+                var result = this;
+                if (attributes != null) result.attributes = (float[])attributes.Clone();
+                return result;
+            }
+        }
+
         internal sealed class Report
         {
             internal const int HistoryDays = 30;
             internal bool IsRecent(DateTime day) => Day <= day.Date && Day >= day.Date.AddDays(-HistoryDays);
             internal DateTime Day { get; }
             internal IReadOnlyList<Completion> Completions { get; }
+            internal IReadOnlyList<ReportPlayer> Players { get; }
             internal bool IsRead { get; set; }
             internal bool IsAcknowledged { get; set; }
 
             internal bool HistoryOnly { get; }
 
             internal Report(DateTime day, Completion[] completions, bool read = false, bool acknowledged = false,
-                bool historyOnly = false) =>
+                bool historyOnly = false, ReportPlayer[] players = null)
+            {
                 (Day, Completions, IsRead, IsAcknowledged, HistoryOnly) =
-                (day, Array.AsReadOnly(completions), read, acknowledged, historyOnly);
+                    (day, Array.AsReadOnly(completions), read, acknowledged, historyOnly);
+                // Older reports have no roster. Never fill past results with today's lineup.
+                if (players == null || players.Length == 0)
+                    players = completions.Select(item => new ReportPlayer { id = item.MemberId }).ToArray();
+                var ids = players.Select(player => player.id).ToHashSet();
+                if (ids.Count != players.Length || completions.Any(result => !ids.Contains(result.MemberId)))
+                    throw new InvalidDataException("Invalid training report lineup.");
+                var finished = completions.Select(item => item.MemberId).ToHashSet();
+                var snapshot = new ReportPlayer[players.Length];
+                for (int i = 0; i < players.Length; ++i)
+                {
+                    var player = players[i];
+                    if (finished.Contains(player.id))
+                        snapshot[i] = new ReportPlayer { id = player.id };
+                    else
+                    {
+                        if (string.IsNullOrWhiteSpace(player.name))
+                            throw new InvalidDataException("Invalid training report player.");
+                        snapshot[i] = player;
+                        snapshot[i].attributes = SavedAbilities(player.attributes).ToArray();
+                    }
+                }
+                Players = Array.AsReadOnly(snapshot);
+            }
         }
 
         [Serializable]
@@ -211,6 +254,7 @@ namespace ESportsClub.Club
             public long dayTicks;
             public bool read, acknowledged, historyOnly;
             public CompletionEntry[] completions;
+            public ReportPlayer[] players;
         }
 
         [Serializable]
@@ -398,7 +442,13 @@ namespace ESportsClub.Club
                 if (completions.Count != 0)
                 {
                     bool muted = !league.Settings.IsEmailEnabled(Email.PlayerTrainingResult);
-                    reports.Add(new Report(through, completions.ToArray(), read: muted, acknowledged: muted, historyOnly: muted));
+                    var players = muted ? null : league.AllPlayerMembers.Select(member => new ReportPlayer
+                    {
+                        id = member.Id, name = PlayerName(member), training = active.ContainsKey(member.Id),
+                        attributes = member.Draft.Abilities.ToArray()
+                    }).ToArray();
+                    reports.Add(new Report(through, completions.ToArray(), read: muted, acknowledged: muted,
+                        historyOnly: muted, players: players));
                 }
                 foreach (var course in active.Values)
                     if (course.WithCoach && league.StaffRecruitment.RetiresOn(course.CoachId, through))
@@ -637,6 +687,7 @@ namespace ESportsClub.Club
                 {
                     dayTicks = report.Day.Ticks, read = report.IsRead, acknowledged = report.IsAcknowledged,
                     historyOnly = report.HistoryOnly,
+                    players = report.Players.Select(player => player.Copy()).ToArray(),
                     completions = report.Completions.Select(result => new CompletionEntry
                     {
                         id = result.MemberId, planId = result.PlanId, name = result.MemberName,
@@ -732,7 +783,7 @@ namespace ESportsClub.Club
                 foreach (var result in completions)
                     if (owned.ContainsKey(result.MemberId) && lastTraining.GetValueOrDefault(result.MemberId) < delivered)
                         lastTraining[result.MemberId] = delivered;
-                reports.Add(new Report(delivered, completions, entry.read, entry.acknowledged, entry.historyOnly));
+                reports.Add(new Report(delivered, completions, entry.read, entry.acknowledged, entry.historyOnly, entry.players));
             }
             through = restoredThrough;
             recovery = saved.recovery;

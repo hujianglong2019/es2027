@@ -90,6 +90,7 @@ namespace ESportsClub.Club
             {
                 if (showingSocial?.Activity != null || showingSocial?.Champion != null || showingSocial?.ResearchId != null)
                     SocialNoticeChanged?.Invoke();
+                else if (showingTraining != null) TrainingReportChanged?.Invoke();
                 else if (shownMatchMail != null) MatchMailChanged?.Invoke();
             });
             letterMember.Show(league, currentDate, member);
