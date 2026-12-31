@@ -12,6 +12,14 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningPreview
     {
+        private static void CheckBattleSound(Action click, Action<bool, string> require)
+        {
+            int before = LegacyTitleSettingsView.PlayedClicks;
+            click();
+            require(LegacyTitleSettingsView.PlayedClicks == before + 1,
+                "Each battle button must play exactly one click1 sound.");
+        }
+
         private IEnumerable InspectManualBattle(Action<string> press, Func<string, Button> button,
             Func<string, IEnumerable> capture, Action<bool, string> require)
         {
@@ -66,10 +74,10 @@ namespace ESportsClub.Club
                 $"Incorrect scrollbar on {reset.content.rect.height} units of text in {reset.viewport.rect.height}.");
             ClickStandalone(Portrait("Self"));
             yield return null;
-            press("Fight");
+            CheckBattleSound(() => press("Fight"), require);
             foreach (var step in capture("Orders")) yield return step;
             require(button("Confirm")?.IsInteractable() == true, "Review the selected order before confirming.");
-            press("Confirm");
+            CheckBattleSound(() => press("Confirm"), require);
             until = Time.realtimeSinceStartup + 10;
             var page = home.GetComponentInChildren<LegacyOpeningMobaBattlePlayback>();
             while (page == null && Time.realtimeSinceStartup < until)
@@ -121,7 +129,7 @@ namespace ESportsClub.Club
                 yield return null;
                 require(history.text == initialLog && currentLine.text == resolved, "Stepping back must rewind the log and HP.");
             }
-            ClickStandalone(Control("Btn_QuickFinish"));
+            CheckBattleSound(() => ClickStandalone(Control("Btn_QuickFinish")), require);
             foreach (var step in capture("Summary")) yield return step;
             var names = page.transform.Find("Champions").GetComponentsInChildren<Text>().Where(t => t.name == "Player").ToArray();
             require(names.Length == heroes.Length && names.All(t => t.text.Length >= 14 && !t.text.Contains("…") &&
@@ -131,9 +139,20 @@ namespace ESportsClub.Club
             while (!Moved() && Time.realtimeSinceStartup < until) yield return null;
             require(Moved() && currentLine.text == windup && history.text == initialLog,
                 "A replay must restart at opening health with a clean history.");
-            ClickStandalone(Control("Btn_QuickFinish"));
+            int beforeMute = LegacyTitleSettingsView.PlayedClicks;
+            float volume = AudioListener.volume;
+            try
+            {
+                AudioListener.volume = 0;
+                ClickStandalone(Control("Btn_QuickFinish"));
+                require(LegacyTitleSettingsView.PlayedClicks == beforeMute, "Muted quick finish must remain silent.");
+            }
+            finally
+            {
+                AudioListener.volume = volume;
+            }
             yield return null;
-            ClickStandalone(Control("Btn_Back"));
+            CheckBattleSound(() => ClickStandalone(Control("Btn_Back")), require);
             yield return null;
             foreach (var step in InspectManualRetreat(press, button, capture, require)) yield return step;
             press("Btn_Battle");
@@ -277,7 +296,7 @@ namespace ESportsClub.Club
             require(!tip.gameObject.activeSelf && prompt.Find("Detail").gameObject.activeSelf &&
                 before.pinnedBattlePlayer == after.pinnedBattlePlayer && before.pendingBattle.Equals(after.pendingBattle) &&
                 before.battleCount == after.battleCount, "Leaving the tooltip must restore the pin and keep the original order.");
-            ClickStandalone(escape);
+            CheckBattleSound(() => ClickStandalone(escape), require);
             require(prompt.Find("Effect").GetComponent<Text>().text.Contains(chance.text),
                 "The selected retreat must quote the same probability as the tooltip.");
             press("Confirm");
@@ -297,7 +316,8 @@ namespace ESportsClub.Club
                     (failed ? Localize("撤退失败", "Retreat failed") : Localize("撤退成功", "Retreat successful")),
                 "Commit one decision and wait behind the original feedback panel.");
             foreach (var step in capture(notice.name)) yield return step;
-            ClickStandalone(notice);
+            CheckBattleSound(() => ClickStandalone(notice), require);
+            Debug.Log("Battle click1 confirmed for orders, confirmation, skip, back and retreat. Muted skip stayed silent.");
             if (failed)
             {
                 var battle = home.GetComponentInChildren<LegacyOpeningMobaBattlePlayback>();

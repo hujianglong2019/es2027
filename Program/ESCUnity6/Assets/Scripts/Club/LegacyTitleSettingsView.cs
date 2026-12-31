@@ -421,10 +421,17 @@ namespace ESportsClub.Club
             ownedListener.enabled = true;
         }
 
+#if ES2027_STANDALONE_CHECK && UNITY_STANDALONE_WIN && !UNITY_EDITOR
+        internal static int PlayedClicks { get; private set; }
+#endif
         internal static void PlayClick()
         {
-            if (titleSound != null && titleSound.clip != null && titleSound.volume > 0 && AudioListener.volume > 0)
-                titleSound.PlayOneShot(titleSound.clip);
+            if (titleSound == null || titleSound.clip == null || titleSound.volume <= 0 || AudioListener.volume <= 0)
+                return;
+            titleSound.PlayOneShot(titleSound.clip);
+#if ES2027_STANDALONE_CHECK && UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            PlayedClicks++;
+#endif
         }
 
         [Serializable]

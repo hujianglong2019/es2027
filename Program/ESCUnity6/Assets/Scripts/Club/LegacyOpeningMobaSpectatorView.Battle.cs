@@ -224,6 +224,7 @@ namespace ESportsClub.Club
             {
                 if (selection < 0 || playback.BattleIndex >= 0)
                     return;
+                LegacyTitleSettingsView.PlayClick();
                 playback.ChooseBattle(selection);
                 cover.gameObject.SetActive(false);
                 UnityEngine.Object.Destroy(cover.gameObject);
@@ -330,6 +331,8 @@ namespace ESportsClub.Club
                         RestoreCard();
                     }, Preview);
                 }
+                // A restored pending order previews silently. Only a deliberate click plays click1.
+                button.onClick.AddListener(LegacyTitleSettingsView.PlayClick);
                 if (playback.PendingBattle.index == index)
                     Preview();
                 if (i == 0 || playback.PendingBattle.index == index)
@@ -493,6 +496,7 @@ namespace ESportsClub.Club
                 refreshPlayback();
                 RefreshTacticsButton(frame.GameSeconds);
             }
+            back.onClick.AddListener(LegacyTitleSettingsView.PlayClick);
             back.onClick.AddListener(Close);
             battle.Bind(frame, playback, playerNames, new BattleCard(details, panel, 740));
             // Only a newly issued order gets the original acknowledgement. Saved
@@ -548,6 +552,7 @@ namespace ESportsClub.Club
             {
                 if (!notice.gameObject.activeInHierarchy)
                     return;
+                LegacyTitleSettingsView.PlayClick();
                 notice.gameObject.SetActive(false);
                 UnityEngine.Object.Destroy(notice.gameObject);
                 if (!showPanel)

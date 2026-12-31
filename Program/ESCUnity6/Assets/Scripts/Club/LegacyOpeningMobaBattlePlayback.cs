@@ -154,6 +154,7 @@ namespace ESportsClub.Club
             next.onClick.AddListener(() => Step(1));
             SetLabel(replay, Localize("回看交锋", "Replay battle"));
             SetLabel(quick, Localize("快速结束交锋", "Skip to result"));
+            quick.onClick.AddListener(LegacyTitleSettingsView.PlayClick);
             quick.onClick.AddListener(() => ShowSummary());
             replay.onClick.AddListener(() => StartPlayback(0));
             pause.onClick.AddListener(() => SetPaused(!paused));
