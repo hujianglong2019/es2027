@@ -580,8 +580,8 @@ namespace ESportsClub.Club
             if (overflow)
                 viewport.offsetMax = new Vector2(-25, -60);
             viewport.GetComponent<Image>().raycastTarget = overflow;
-            // ScrollRect controls handle visibility. Permanent would re-enable a hidden
-            // scrollbar on the first LateUpdate after switching to a short description.
+            // Apply before the next pointer event, then let AutoHide keep it in sync on later frames.
+            list.verticalScrollbar.gameObject.SetActive(overflow);
             float height = overflow ? Mathf.Ceil(content.preferredHeight) : viewport.rect.height;
             list.content.sizeDelta = new Vector2(0, height);
             list.StopMovement();
