@@ -47,6 +47,8 @@ namespace ESportsClub.Editor
                 Require(execute.At(0, 2) && execute.Board.LastAttack?.Killed == true,
                     "A lethal attack must precede the back step.");
 
+                CheckFinishing(side, execute.Board.LastAttack.Damage);
+
                 var guard = new Fixture(side, Duty.Front, Duty.Back, Duty.Strike, Duty.Front);
                 guard.SetUp(2, 0, 1, 3);
                 guard.Health(3, 1);
@@ -92,8 +94,54 @@ namespace ESportsClub.Editor
                     retreats++;
                 longest = Math.Max(longest, board.Capture().Turn);
             }
-            Debug.Log($"Career chess duty decisions passed. Five menu mappings, twelve mirrored situations, " +
+            Debug.Log($"Career chess duty decisions passed. Five menu mappings, six mirrored finishing checks and twelve duty situations, " +
                 $"48 replay pairs including {retreats} retreats. Longest {longest} turns.");
+        }
+
+        private static void CheckFinishing(int side, float damage)
+        {
+            Fixture Back(uint talent = 0, float reserve = 0, bool current = true)
+            {
+                var test = new Fixture(side, Duty.Back, null, new[] { Duty.Front }, talent, reserve, current);
+                test.SetUp(2, 3);
+                test.Health(1, 1);
+                return test;
+            }
+
+            var shielded = Back();
+            var remaining = shielded.Shield(1, "PhysicalShield", damage + 3);
+            shielded.Act();
+            Require(shielded.At(0, 1) && shielded.Board.LastAttack?.Damage == 0 && Mathf.Approximately(remaining(), 3),
+                "Back must step away before firing. Only the shot may spend the physical shield.");
+
+            var mixed = Back();
+            mixed.Shield(1, "Shield", damage / 2);
+            mixed.Shield(1, "PhysicalShield", damage / 2);
+            mixed.Act();
+            Require(mixed.At(0, 1), "A universal and physical shield together cover an exact hit in the forecast.");
+
+            var wrongType = Back();
+            var untouched = wrongType.Shield(1, "MagicShield", damage + 3);
+            wrongType.Act();
+            Require(wrongType.At(0, 2) && wrongType.Board.LastAttack?.Killed == true && untouched() == damage + 3,
+                "A magic shield cannot stop a physical finish.");
+
+            var legacy = Back(current: false);
+            legacy.Shield(1, "PhysicalShield", damage + 3);
+            legacy.Act();
+            Require(legacy.At(0, 2) && legacy.Board.LastAttack?.Damage == 0,
+                "Old commands must fire before moving even when a shield prevents the predicted kill.");
+
+            var assassin = Back(10005);
+            assassin.Act();
+            Require(assassin.At(0, 2) && assassin.Board.LastTalent?.TalentId == 10005 &&
+                assassin.Board.LastAttack?.Killed == true && assassin.Board.LastTalent.SpiritCost == 50,
+                "A lethal relationship talent must take priority over the ordinary hit.");
+
+            var reserved = Back(10005, 51);
+            reserved.Act();
+            Require(reserved.At(0, 2) && reserved.Board.LastTalent == null && reserved.Board.LastAttack?.Killed == true,
+                "Do not spend reserved spirit even for a lethal talent.");
         }
 
         // Sweep different ranges, assigned duties, skills, obstacles and approach directions. No
@@ -156,7 +204,7 @@ namespace ESportsClub.Editor
             Debug.Log($"Duty coverage passed. {count} battles, {escapes} retreats. Longest {longest} turns.");
         }
 
-        private static Piece Player(int side, int slot, Duty duty)
+        private static Piece Player(int side, int slot, Duty duty, uint talent = 0, float reserve = 0)
         {
             int id = side * 10 + slot + 1;
             // These lane arrangements require a two-tile ranged hero on both sides.
@@ -165,7 +213,8 @@ namespace ESportsClub.Editor
             Require(stats.AttackRange == 2 && stats.MoveRange == 2, "Duty fixture needs a two-tile hero.");
             var roles = new int[6];
             roles[(int)duty] = 100;
-            return new Piece(id, hero, slot, roles, 0, 0, 0, 0, 30, stats.MoveRange, stats.MaximumHealth, false, stats, duty: duty);
+            return new Piece(id, hero, slot, roles, 0, 0, 0, 0, 30, stats.MoveRange, stats.MaximumHealth, false, stats,
+                talentId: talent, spiritReserve: reserve, duty: duty);
         }
 
         private sealed class Fixture
@@ -177,15 +226,18 @@ namespace ESportsClub.Editor
             private readonly int side;
 
             internal Fixture(int side, Duty actor, Duty? ally, params Duty[] foes)
+                : this(side, actor, ally, foes, 0, 0, true) { }
+
+            internal Fixture(int side, Duty actor, Duty? ally, Duty[] foes, uint talent, float reserve, bool current)
             {
                 this.side = side;
                 var team = ally.HasValue ? new[] { Player(side, 0, actor), Player(side, 1, ally.Value) } :
-                    new[] { Player(side, 0, actor) };
+                    new[] { Player(side, 0, actor, talent, reserve) };
                 var opponents = foes.Select((role, slot) => Player(1 - side, slot, role)).ToArray();
                 own = team.Length;
                 offset = side == 0 ? 0 : foes.Length;
                 var input = new LegacyCareerChessEventInput(LegacyCareerChessEventKind.Teamfight, 0, 0,
-                    side == 0 ? team : opponents, side == 0 ? opponents : team);
+                    side == 0 ? team : opponents, side == 0 ? opponents : team, predictShields: current);
                 for (int seed = 0; seed < 32; seed++)
                 {
                     Board = new LegacyCareerChessBoard(new System.Random(17729 + seed), input);
@@ -221,6 +273,18 @@ namespace ESportsClub.Editor
 
             internal bool At(int slot, int cell) => Board.Capture().Pieces[Index(slot)].Location == row[cell];
             internal void Health(int slot, float value) => Set(slot, "Health", value);
+
+            internal Func<float> Shield(int slot, string kind, float capacity)
+            {
+                var install = typeof(LegacyCareerChessBoard).GetMethod("AddTalentBuff", Instance);
+                Type buff = install.GetParameters()[1].ParameterType;
+                var ctor = buff.GetConstructors(Instance).Single();
+                var member = buff.GetField("Shield", Instance);
+                object value = ctor.Invoke(new[] { (object)(-1), 0f, 0f, Enum.Parse(ctor.GetParameters()[3].ParameterType, kind) });
+                member.SetValue(value, capacity);
+                install.Invoke(Board, new[] { actors[Index(slot)], value });
+                return () => (float)member.GetValue(value);
+            }
 
             internal void PlaceOutsideRow(int slot)
             {

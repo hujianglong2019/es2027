@@ -50,6 +50,7 @@ namespace ESportsClub.Simulation
             ReleasedBalance = career.UsesReleasedHeroStats;
             TalentTechniques = career.UsesTalentTechniques;
             RoleAttributes = career.UsesRoleAttributes;
+            PredictShields = career.UsesFinishingPrediction;
             blueStressAtStart = setup.Blue.Select(member => career.MatchOpeningStress(member.MemberId)).ToArray();
             blueSpiritAtStart = setup.Blue.Select(member => career.MatchOpeningSpirit(member.MemberId, member.SpiritLimit)).ToArray();
             learnedTechniques = setup.Blue.Where(member => member.LearnedEffectId != 0)
@@ -63,6 +64,7 @@ namespace ESportsClub.Simulation
         internal bool ReleasedBalance { get; }
         internal bool TalentTechniques { get; }
         internal bool RoleAttributes { get; }
+        internal bool PredictShields { get; }
         internal Input Input { get; }
         internal IReadOnlyList<int> OpponentLevels { get; }
         internal LegacyMobaBattlefield Battlefield => runtime.Match.Battlefield;
@@ -244,7 +246,8 @@ namespace ESportsClub.Simulation
                 red.Select(actor => ChessPlayer(actor, setup.Red[(int)actor.Role], false)).ToArray(),
                 (LegacyCareerChessLane)active.Lane, defenderHasTower: tower, isLateTeamfight: lateFight,
                 blueDefenseAttitude: runtime.GetSide(0).DefenseAttitude, redDefenseAttitude: runtime.GetSide(1).DefenseAttitude,
-                quickPass: !requiresPlayerControl, talentTechniques: TalentTechniques, roleAttributes: RoleAttributes);
+                quickPass: !requiresPlayerControl, talentTechniques: TalentTechniques, roleAttributes: RoleAttributes,
+                predictShields: PredictShields);
             PendingEncounter = new Encounter(board, active.ScheduledSeconds, TickCount,
                 Battlefield.GetLaneFront(active.AttackingSide, active.Lane), requiresPlayerControl);
         }

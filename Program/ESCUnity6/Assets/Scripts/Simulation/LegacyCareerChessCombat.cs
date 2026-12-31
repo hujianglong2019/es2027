@@ -306,14 +306,15 @@ namespace ESportsClub.Simulation
             return (ChessAttack(attacker, magic ? 2 : 1) * factor, factor, magic);
         }
 
-        private float CalculateDamage(Actor attacker, Actor target, float? matchup = null)
+        private float CalculateDamage(Actor attacker, Actor target, float? matchup = null, bool forecast = false)
         {
             var from = attacker.Participant.Combat;
             if (from.Attack.kind != 0 && attacker.Side == target.Side)
                 return 0;
             var formula = AttackFormula(attacker);
-            return ScaleChessDamage(attacker, target, formula.Power, formula.Magic,
+            float incoming = ScaleChessDamage(attacker, target, formula.Power, formula.Magic,
                 matchup ?? MatchupMultiplier(from, target.Participant.Combat));
+            return forecast ? ExpectedAfterShields(target, incoming, formula.Magic) : incoming;
         }
 
         private float ScaleChessDamage(Actor attacker, Actor target, float power, bool magic, float restraint)

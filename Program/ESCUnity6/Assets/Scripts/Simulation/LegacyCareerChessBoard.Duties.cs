@@ -238,7 +238,56 @@ namespace ESportsClub.Simulation
 
         private bool TryFinishingBlow(Actor actor)
         {
-            // A prediction must not roll hit chance, consume a shield or debit spirit.
+            // AutoAction checks the same victim for both attacks before withdrawing. Neither
+            // forecast may spend spirit, trigger passives, consume a shield or roll hit chance.
+            if (!input.PredictShields)
+                return TryLegacyFinishingBlow(actor);
+
+            Actor target = FindAutoTalentTarget(actor, actor.Location);
+            if (target != null && target.Side != actor.Side &&
+                TryTalent(actor.Participant.TalentId, out var talent))
+            {
+                if (ExpectedTalentDamage(actor, target, talent) >= target.Health)
+                    return TryUseTalent(target.Location);
+            }
+            else
+                target = LowestHealth(actor, enemy => CanTarget(actor, enemy, actor.Location));
+
+            return target != null && CanTarget(actor, target, actor.Location) &&
+                CalculateDamage(actor, target, forecast: true) >= target.Health &&
+                TryAttack(target.Location);
+        }
+
+        private float ExpectedTalentDamage(Actor actor, Actor target, Talent talent)
+        {
+            if (talent.Relation == null)
+            {
+                if (talent.DamageFactor == 0)
+                    return 0;
+                int score = HeroRoleScore(actor.Participant.HeroId, (int)talent.Role);
+                bool magic = actor.Participant.Combat.IsMagic;
+                float power = TalentPower(TalentAttack(actor), talent, score);
+                return ExpectedAfterShields(target, ScaleChessDamage(actor, target, power, magic, 1), magic);
+            }
+
+            // ExpectDamageOnTarget counts direct damage only. Death riders require a real kill.
+            float physical = 0, magical = 0;
+            foreach (var effect in talent.Relation.effects)
+            {
+                if (effect.kind != 0)
+                    continue;
+                bool magic = IsMagicDamage(actor, effect);
+                float damage = ScaleChessDamage(actor, target, RelationValue(actor, effect.value), magic, 1);
+                if (magic)
+                    magical += damage;
+                else
+                    physical += damage;
+            }
+            return ExpectedAfterShields(target, physical, false) + ExpectedAfterShields(target, magical, true);
+        }
+
+        private bool TryLegacyFinishingBlow(Actor actor)
+        {
             var target = FindAutoTalentTarget(actor, actor.Location);
             if (target != null && target.Side != actor.Side && TryTalent(actor.Participant.TalentId, out var talent)
                 && talent.Relation == null && talent.DamageFactor != 0)

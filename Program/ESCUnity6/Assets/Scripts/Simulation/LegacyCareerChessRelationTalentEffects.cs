@@ -52,6 +52,9 @@ namespace ESportsClub.Simulation
 
         private static bool RelationEffectTargetsCaster(int kind) => kind is 12 or 19 or 21 or 31;
 
+        private static bool IsMagicDamage(Actor caster, Relation.Effect effect) =>
+            effect.damageType == 2 || effect.damageType == 0 && caster.Participant.Combat.IsMagic;
+
         private void ApplyRelationTalentEffect(Actor caster, Actor recipient, Relation.Definition talent, Relation.Effect effect)
         {
             float magnitude = RelationValue(caster, effect.value);
@@ -59,7 +62,7 @@ namespace ESportsClub.Simulation
             switch (effect.kind)
             {
                 case 0:
-                    bool magic = effect.damageType == 2 || effect.damageType == 0 && caster.Participant.Combat.IsMagic;
+                    bool magic = IsMagicDamage(caster, effect);
                     ApplyTalentDamage(caster, recipient, (uint)talent.id, magnitude, magic);
                     break;
                 case 14:
@@ -133,6 +136,21 @@ namespace ESportsClub.Simulation
             }
         }
 
+        private static bool Absorbs(TalentBuff buff, bool magic) => buff.Kind == TalentBuffKind.Shield ||
+            buff.Kind == (magic ? TalentBuffKind.MagicShield : TalentBuffKind.PhysicalShield);
+
+        // GetShieldValue sums the remaining capacity for each damage type independently.
+        // The forecast floors damage at zero even on exact equality. Only the hit can break a shield.
+        private float ExpectedAfterShields(Actor actor, float damage, bool magic)
+        {
+            float capacity = 0;
+            if (talentBuffs.TryGetValue(actor, out var buffs))
+                foreach (var buff in buffs)
+                    if (Absorbs(buff, magic))
+                        capacity += buff.Shield;
+            return Math.Max(0, damage - capacity);
+        }
+
         private float DamageAfterTalentShields(Actor actor, float damage, bool magic)
         {
             if (!talentBuffs.TryGetValue(actor, out var buffs))
@@ -140,8 +158,7 @@ namespace ESportsClub.Simulation
             for (int index = 0; index < buffs.Count; index++)
             {
                 var buff = buffs[index];
-                if (buff.Kind != TalentBuffKind.Shield &&
-                    buff.Kind != (magic ? TalentBuffKind.MagicShield : TalentBuffKind.PhysicalShield))
+                if (!Absorbs(buff, magic))
                     continue;
                 if (buff.Shield > damage)
                 {

@@ -403,7 +403,8 @@ namespace ESportsClub.Club
             {
                 var opening = new DateTime(day.Year, 1, 1).AddDays(startDay - 1);
                 var closing = source.ContractMarket.WindowCloses(opening);
-                require(closing.HasValue && !source.ContractMarket.WindowOpen(closing.Value.AddDays(1)) &&
+                require(closing.HasValue && source.ContractMarket.WindowOpen(closing.Value) &&
+                    !source.ContractMarket.WindowOpen(closing.Value.AddDays(1)) &&
                     intro.text.Contains(LegacyTitleGameSettings.FormatDate(opening)) &&
                     intro.text.Contains(LegacyTitleGameSettings.FormatDate(closing.Value)),
                     "Use both dates from the actual inclusive transfer window.");

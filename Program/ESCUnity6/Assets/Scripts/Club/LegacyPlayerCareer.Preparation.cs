@@ -290,6 +290,11 @@ namespace ESportsClub.Club
         internal bool UsesRoleAttributes => current.practice.simulationSeed == 0 ||
             current.practice.battleRules >= RoleAttributeBattleRules;
 
+        // A different finishing decision can change both movement and all later replay commands.
+        private const int FinishingBattleRules = 5;
+        internal bool UsesFinishingPrediction => current.practice.simulationSeed == 0 ||
+            current.practice.battleRules >= FinishingBattleRules;
+
         internal int PreparePracticeSimulationSeed()
         {
             if (Node.action != "PracticeChess")
@@ -401,7 +406,7 @@ namespace ESportsClub.Club
             if (state.draftAwaitingConfirmation && (stage != FirstSetupStage || state.setupUnlocked != 0 ||
                 state.draftTurn != LegacyPlayerCareerDraftRules.TurnCount))
                 return false;
-            if (state.battleRules is < 0 or > RoleAttributeBattleRules || state.simulationSeed == 0 && state.battleRules != 0 ||
+            if (state.battleRules is < 0 or > FinishingBattleRules || state.simulationSeed == 0 && state.battleRules != 0 ||
                 state.simulationSeed < 0 || stage != ChessStage && state.simulationSeed != 0)
                 return false;
             if (stage == 0)
