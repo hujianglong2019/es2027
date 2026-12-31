@@ -436,8 +436,9 @@ namespace ESportsClub.Club
                 require(button("Close Schedule") == null && button(close) != null,
                     "Open the actual result of the first league game from the table.");
                 var played = league.GetScheduledPlayerFixtures(day).Single(game => game.RegularFixture != null);
-                var stats = home.GetComponentsInChildren<Transform>().Single(row =>
-                    row.name == "Statistics" && row.Find("team1/player1/name") != null);
+                var report = fps ? GetComponentsInChildren<Transform>().Single(view => view.name == "FPS Match Result")
+                    : button(close).transform.parent.Find("MOBA Scoreboard");
+                var stats = report.Find("Common/Statistics");
                 var names = fps
                     ? league.GetFpsMatchResult(played).DisplayStatistics().Players.OrderBy(row => row.Side)
                         .ThenBy(row => row.Slot).Select(row => row.Nickname).ToArray()
@@ -446,9 +447,10 @@ namespace ESportsClub.Club
                 require(names.Length == 10, "Record both starting fives before loading their match report.");
                 for (int i = 0; i < names.Length; i++)
                 {
-                    var field = stats.Find($"team{1 + i / 5}/player{1 + i % 5}/name").GetComponent<Text>();
-                    require(field.isActiveAndEnabled && !string.IsNullOrWhiteSpace(field.text) &&
-                        (string.IsNullOrWhiteSpace(names[i]) || field.text == names[i]),
+                    var field = stats.Find($"team{1 + i / 5}/player{1 + i % 5}/name");
+                    var label = fps ? field.GetComponent<TMPro.TMP_Text>().text : field.GetComponent<Text>().text;
+                    require(field.gameObject.activeInHierarchy && !string.IsNullOrWhiteSpace(label) &&
+                        (string.IsNullOrWhiteSpace(names[i]) || label == names[i]),
                         $"League report row {i} must come from the recorded lineup.");
                 }
                 press(close);
