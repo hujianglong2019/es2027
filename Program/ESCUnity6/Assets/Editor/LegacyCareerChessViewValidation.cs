@@ -153,7 +153,12 @@ namespace ESportsClub.Editor
             var actionCorners = new Vector3[4];
             turnLabel.rectTransform.GetWorldCorners(turnCorners);
             actionLabel.rectTransform.GetWorldCorners(actionCorners);
-            Require(attackLabel.isActiveAndEnabled && attackLabel.text == "普攻" && attackLabel.cachedTextGenerator.vertexCount > 4 &&
+            var attackIcon = attackLabel.transform.parent.Find("icon").GetComponent<Image>();
+            Require(frame.ActivePiece.Participant.Combat.AttackSkillId == 901 &&
+                attackIcon.isActiveAndEnabled && attackIcon.sprite == Resources.Load<Sprite>("PlayerCareer/Research/AttackIcons/901") &&
+                attackIcon.sprite != null && !attackIcon.raycastTarget &&
+                attackLabel.isActiveAndEnabled && attackLabel.text == "普通技巧" &&
+                attackLabel.cachedTextGenerator.characterCountVisible >= attackLabel.text.Length &&
                 actionCorners[1].y < turnCorners[0].y,
                 "The basic attack label must render, and the damage line must sit below the turn and result badge.");
             Vector2Int destination = board.GetLegalMoves().First();
@@ -162,7 +167,7 @@ namespace ESportsClub.Editor
             ClickCell(destination);
             Require(board.Capture().ActivePiece.Location == destination && board.CanUndoMove &&
                 root.GetComponentsInChildren<Text>().Single(item => item.name == "Player Career Chess Target Hint")
-                    .text.StartsWith("普攻 · 射程 "),
+                    .text.StartsWith("普通技巧 · 射程 "),
                 "The original legal world cell must physically reach the Move handler.");
             var moved = board.Capture();
             ClickCell(destination, PointerEventData.InputButton.Right);
@@ -177,7 +182,7 @@ namespace ESportsClub.Editor
             Require(board.CanUndoMove && board.Capture().ActiveIndex == moved.ActiveIndex &&
                 board.Capture().Pieces.Select(ClockState).SequenceEqual(moved.Pieces.Select(ClockState)) &&
                 root.GetComponentsInChildren<Text>().Single(item => item.name == "Player Career Chess Target Hint")
-                    .text.StartsWith("普攻 · 射程 "),
+                    .text.StartsWith("普通技巧 · 射程 "),
                 "Back must resume targeting on the same turn, preserving movement and undo.");
             ClickButton("Player Career Chess Undo");
             Require(board.Capture().ActivePiece.Location == origin && !board.CanUndoMove,

@@ -563,6 +563,78 @@ namespace ESportsClub.Club
         }
 
         // Calendar and original-import fixtures are only reachable through CheckStandalone.
+        private IEnumerable PlayManualLadder(LegacyPlayerCareer career, bool team, Action<string> press,
+            Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            string mode = team ? "Team" : "Player";
+            press("Player Career Ladder Control " + mode);
+            yield return null;
+            for (int page = 1; page <= 3 && button("Confirm Chess Tutorial") != null; page++)
+            {
+                foreach (var step in capture("Guide" + page)) yield return step;
+                press("Confirm Chess Tutorial");
+                yield return null;
+            }
+            require(button("Confirm Chess Tutorial") == null, "Close the introductory guide before moving.");
+            var board = career.LadderCheckBoard;
+            var view = playerCareer.LadderCheckView;
+            var pieces = board.Capture().Pieces;
+            require(pieces.Count == 10 && pieces.Count(piece => piece.Participant.IsManual) == (team ? 5 : 1) &&
+                pieces.All(piece => !piece.Participant.IsManual || piece.Side == 0),
+                "Ladder control must only affect our chosen side or own player.");
+            foreach (var step in capture("Board")) yield return step;
+            float limit = Time.realtimeSinceStartup + 240;
+            int walks = 0, attacks = 0, waits = 0;
+            while (!board.IsComplete && Time.realtimeSinceStartup < limit)
+            {
+                yield return null;
+                if (!view.LadderCheckReady || button("Player Career Chess Wait") == null) continue;
+                var frame = board.Capture();
+                var active = frame.ActivePiece;
+                if (active == null || !active.Participant.IsManual) continue;
+                // The command row has just been enabled. Wait for its first drawn frame.
+                yield return null;
+                if (walks + attacks + waits == 0)
+                    foreach (var step in capture("FirstTurn")) yield return step;
+                CheckChessAttack(button("Player Career Chess Attack").transform, active.Participant.Combat, require);
+                var enemies = frame.Pieces.Where(piece => piece.IsAlive && piece.Side != active.Side).ToArray();
+                var targets = board.GetLegalAttackTargets().Where(cell => enemies.Any(enemy => enemy.Location == cell)).ToArray();
+                if (targets.Length > 0)
+                {
+                    press("Player Career Chess Attack");
+                    yield return null;
+                    if (attacks == 0)
+                        foreach (var step in capture("Attack")) yield return step;
+                    var previous = board.LastAttack;
+                    TapChessCell(view, targets[0], false, require);
+                    require(board.LastAttack != previous, "A legal attack must resolve on the selected enemy.");
+                    attacks++;
+                    continue;
+                }
+                float Nearest(Vector2Int cell) => enemies.Min(enemy => Vector2Int.Distance(enemy.Location, cell));
+                var moves = board.GetLegalMoves();
+                if (enemies.Length != 0 && moves.Count > 0)
+                {
+                    var destination = moves.OrderBy(Nearest).First();
+                    if (Nearest(destination) < Nearest(active.Location))
+                    {
+                        press("Player Career Chess Move");
+                        yield return null;
+                        if (walks == 0)
+                            foreach (var step in capture("Move")) yield return step;
+                        TapChessCell(view, destination, false, require);
+                        require(board.LastMovePath.Last() == destination, "Move the active piece to the chosen tile.");
+                        walks++;
+                        continue;
+                    }
+                }
+                press("Player Career Chess Wait");
+                waits++;
+            }
+            require(board.IsComplete && attacks > 0, "Finish the manual ladder with a real attack.");
+            Debug.Log($"Standalone ladder {mode} completed with {walks} moves, {attacks} attacks and {waits} waits.");
+        }
+
         private IEnumerable InspectLadder(LegacyPlayerCareer career, string phase, string save,
             Action<string> press, Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
         {
@@ -573,7 +645,7 @@ namespace ESportsClub.Club
                 return new LegacyPlayerCareer(entry.Store, entry.Store.Load());
             }
 
-            if (phase == "LadderAuto")
+            if (phase != "LadderResume")
             {
                 require(career.CanVisitFreeTime && !career.IsNoonFreeTime && career.LadderStartBlock == null,
                     "A fresh evening with enough action points must allow ladder training.");
@@ -620,8 +692,45 @@ namespace ESportsClub.Club
                 {
                     UnityEngine.Random.state = randomState;
                 }
+                const string advance = "Advance Player Career Ladder Intro";
+                string offer = File.ReadAllText(save);
+                for (int index = 0; index < 2; index++)
+                {
+                    yield return null;
+                    var next = button(advance);
+                    require(next != null && button("Player Career Ladder Control Team") == null,
+                        "Both ladder subtitles must precede the control choice.");
+                    var talk = next.transform.parent;
+                    var arrow = talk.Find("SubtitlesGroup/WaitInput");
+                    var line = talk.Find("SubtitlesGroup/Speech").GetComponent<Text>();
+                    if (index == 0 && phase == "LadderAuto")
+                    {
+                        float deadline = Time.realtimeSinceStartup + 8;
+                        while (!arrow.gameObject.activeInHierarchy && Time.realtimeSinceStartup < deadline) yield return null;
+                    }
+                    else if (!arrow.gameObject.activeInHierarchy)
+                    {
+                        press(advance);
+                        yield return null;
+                    }
+                    string expected = LegacyTitleGameSettings.English
+                        ? (index == 0 ? "Ladder training in progress…" : "A teamfight breaks out!")
+                        : (index == 0 ? "天梯训练进行中……" : "团战爆发了!");
+                    foreach (var step in capture("Intro" + (index + 1))) yield return step;
+                    var room = talk.Find("Ladder Office").GetComponent<RawImage>();
+                    require(room.texture != null && !room.raycastTarget && line.text == expected &&
+                        arrow.gameObject.activeInHierarchy && line.cachedTextGenerator.characterCountVisible >= expected.Length,
+                        $"Ladder intro {index} should show the office, caption and arrow. Got {line.text}.");
+                    press(advance);
+                }
+                require(File.ReadAllText(save) == offer && button(advance) == null,
+                    "The saved offer cannot change while presenting it.");
                 foreach (var step in capture("Controls")) yield return step;
-                press("Player Career Ladder Control Automatic");
+                if (phase == "LadderAuto")
+                    press("Player Career Ladder Control Automatic");
+                else
+                    foreach (var step in PlayManualLadder(career, phase == "LadderTeam", press, button, capture, require))
+                        yield return step;
                 float limit = Time.realtimeSinceStartup + 40;
                 while (button("Finish Player Career Chess Encounter") == null && Time.realtimeSinceStartup < limit)
                     yield return null;
@@ -746,11 +855,15 @@ namespace ESportsClub.Club
                 require(saved.PendingLadderResult is { hero: 1 } &&
                     saved.PendingLadderResult.Value.points == career.PendingLadderResult.Value.points &&
                     saved.LadderScore == career.LadderScore, "The unclaimed score must be saved exactly once.");
-                press("Return From Saved Ladder");
-                yield break;
+                if (phase == "LadderAuto")
+                {
+                    press("Return From Saved Ladder");
+                    yield break;
+                }
             }
 
-            foreach (var step in capture("Restored")) yield return step;
+            if (phase == "LadderResume")
+                foreach (var step in capture("Restored")) yield return step;
             require(career.PendingLadderResult is { hero: 1 }, "Resume directly at the original unclaimed result.");
             var receipt = career.PendingLadderResult.Value;
             int score = Math.Max(0, career.LadderScore + receipt.points);
@@ -1282,7 +1395,7 @@ namespace ESportsClub.Club
                 Debug.Log($"Standalone May training {plan} passed: XP {xp} to {loaded.AccumulatedExperience(0)}, hero +{understanding}.");
                 yield break;
             }
-            if (phase is "LadderAuto" or "LadderResume")
+            if (phase is "LadderAuto" or "LadderResume" or "LadderTeam" or "LadderPlayer")
             {
                 foreach (var step in InspectLadder(career, phase, save, press, button, Capture, require)) yield return step;
                 yield break;
@@ -1604,8 +1717,26 @@ namespace ESportsClub.Club
         }
     }
 
+    internal sealed partial class LegacyCareerChessView
+    {
+        internal bool LadderCheckReady => !stage.Striking && !ChargingTalent;
+    }
+
+    internal sealed partial class LegacyPlayerCareerEveningLadderView
+    {
+        internal LegacyCareerChessView LadderCheckView => chess;
+    }
+
+    internal sealed partial class LegacyPlayerCareerView
+    {
+        internal LegacyCareerChessView LadderCheckView => eveningLadder.LadderCheckView;
+    }
+
     internal sealed partial class LegacyPlayerCareer
     {
+        internal Simulation.LegacyCareerChessBoard LadderCheckBoard => ladderBoard;
+
+
         // Test product only. Reproduce a full layout without editing the offer, save or participants.
         internal int FullTeamfightSample(int hero)
         {

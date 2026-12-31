@@ -56,7 +56,13 @@ namespace ESportsClub.Club
         private Vector2Int? suggestedExit;
         private readonly bool ladder;
         private readonly Text talentName, talentCost, talentEmpty;
-        private readonly Image talentIcon;
+        private readonly Image talentIcon, attackIcon;
+        private readonly Text attackName;
+        private readonly RectTransform commandSelection;
+        private readonly GameObject attackMark;
+        private readonly float attackRight;
+        private uint displayedAttack = uint.MaxValue;
+        private bool attackLanguage;
         private LegacyCareerChessTalentUse lastTalent, chargingTalent;
         internal bool ChargingTalent => chargingTalent != null;
         private LegacyCareerChessAttack lastAttack;
@@ -168,8 +174,10 @@ namespace ESportsClub.Club
             operate.anchorMin = operate.anchorMax = new Vector2(.5f, 0);
             operate.anchoredPosition = new Vector2(0, 540);
             var buttons = operate.Find("Buttons");
+            commandSelection = (RectTransform)buttons.Find("Select");
             move = Wire("Button_Move", "Player Career Chess Move", "移动", () => Choose(Selection.Move));
-            attack = Wire("Button_Attack", "Player Career Chess Attack", "普攻", () => Choose(Selection.Attack));
+            // Leave dynamic skill names out of the static caption refresh on re-entry.
+            attack = Wire("Button_Attack", "Player Career Chess Attack", null, () => Choose(Selection.Attack));
             var originalTalent = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/Chess/talent_button", buttons,
                 "Player Career Chess Talent", font);
             originalTalent.transform.SetSiblingIndex(attack.transform.GetSiblingIndex() + 1);
@@ -188,7 +196,17 @@ namespace ESportsClub.Club
             wait = Wire("Button_Wait", "Player Career Chess Wait", null, () => Run(() => board.EndTurn()));
             undo = Wire("Button_Undo", "Player Career Chess Undo", null, () => Run(() => board.TryUndoMove()));
             HideNode(move.transform, "Red", "Text_SP", "Lock");
-            HideNode(attack.transform, "Red", "Text_SP", "Text_None", "Mark", "Lock");
+            HideNode(attack.transform, "Red", "Text_SP", "Text_None", "Lock");
+            attackName = attack.transform.Find("Text_NAME").GetComponent<Text>();
+            attackName.resizeTextForBestFit = true;
+            attackName.resizeTextMinSize = 12;
+            attackName.resizeTextMaxSize = 18;
+            attackName.horizontalOverflow = HorizontalWrapMode.Wrap;
+            attackRight = attackName.rectTransform.offsetMax.x;
+            attackIcon = attack.transform.Find("icon").GetComponent<Image>();
+            attackIcon.raycastTarget = false;
+            attackMark = attack.transform.Find("Mark").gameObject;
+            attackMark.GetComponent<Image>().raycastTarget = false;
             save = AddButton("Save Player Career Chess Progress", root, font, "保存并返回",
                 new Vector2(.025f, .696f), new Vector2(.15f, .752f), () => onSave?.Invoke());
             save.gameObject.SetActive(false);
@@ -505,8 +523,20 @@ namespace ESportsClub.Club
             popText.Clear();
         }
 
+        private void PositionSelection()
+        {
+            if (!actionPanel.activeInHierarchy)
+                return;
+            var command = selection == Selection.Talent ? talent : selection == Selection.Attack ? attack : move;
+            var position = ((RectTransform)command.transform).anchoredPosition;
+            if (commandSelection.anchoredPosition != position)
+                commandSelection.anchoredPosition = position;
+        }
+
         private void Tick(float seconds)
         {
+            // The original action row lays out again when the equipped talent changes.
+            PositionSelection();
             if (Teaching)
             {
                 if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
@@ -816,6 +846,7 @@ namespace ESportsClub.Club
 
         private void RefreshTargets()
         {
+            PositionSelection();
             bool manual = !board.IsComplete && frame.ActivePiece?.Participant.IsManual == true;
             targets = !manual ? Array.Empty<Vector2Int>() : selection switch
             {
@@ -866,7 +897,7 @@ namespace ESportsClub.Club
                 if (hovered.HasValue)
                     recipients = casting ? board.PreviewTalentTargets(hovered.Value) : new[] { hovered.Value };
                 stage.HighlightSkill(frame, range, targets, hovered, area, recipients);
-                string action = casting ? talentName.text : Localize("普攻", "Attack");
+                string action = casting ? talentName.text : attackName.text;
                 string prompt = targets.Count == 0 ? Localize("无可选目标", "No valid targets") :
                     !hovered.HasValue ? Localize("选择目标", "Select a target") :
                     Localize($"目标 {recipients.Count} 人", recipients.Count == 1 ? "1 target" : $"{recipients.Count} targets");
@@ -2575,6 +2606,27 @@ namespace ESportsClub.Club
                 $"\n{PlayerName(ally)}  {ally.SafeRounds}/{LegacyCareerChessBoard.RetreatSafeRounds}";
         }
 
+        private void RenderAttack(LegacyCareerChessCombatStats combat)
+        {
+            uint id = combat?.AttackSkillId ?? 0;
+            if (displayedAttack != id || attackLanguage != English)
+            {
+                displayedAttack = id;
+                attackLanguage = English;
+                var action = Array.Find(LegacyPlayerCareer.ResearchRules.attacks, entry => entry.id == id);
+                attackName.text = action?.DisplayName ?? Localize("普攻", "Attack");
+                attackIcon.sprite = string.IsNullOrEmpty(action?.icon) ? null : Resources.Load<Sprite>(action.icon);
+                attackIcon.gameObject.SetActive(attackIcon.sprite != null);
+            }
+            // EMMobaWarChessUI checks the additional effect, not the attack's skill family.
+            // The released role starts with BurstCD == 0. Its damage formula has no burst multiplier.
+            bool marked = combat?.Technique?.changes?.Any(change =>
+                change.type == LegacyCareerChessTechnique.ChangeKind.BurstState) == true;
+            attackMark.SetActive(marked);
+            attackName.rectTransform.offsetMax = new Vector2(marked ? attackRight - 25 : attackRight,
+                attackName.rectTransform.offsetMax.y);
+        }
+
         private void RenderControls()
         {
             if (ChargingTalent)
@@ -2597,6 +2649,7 @@ namespace ESportsClub.Club
             if (manual)
             {
                 move.interactable = active.MovesRemaining > 0 && board.GetLegalMoves().Count > 0;
+                RenderAttack(active.Participant.Combat);
                 attack.interactable = board.CanFight;
                 var source = LegacyPlayerCareerDraftRules.QualifierTalent(board.ActiveTalentId);
                 bool equipped = source != null;

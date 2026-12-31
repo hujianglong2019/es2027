@@ -348,7 +348,7 @@ namespace ESportsClub.Editor
                 var eventData = new PointerEventData(EventSystem.current);
                 ExecuteEvents.Execute(effectButton.gameObject, eventData, ExecuteEvents.pointerEnterHandler);
                 Require(!Visible("Previous Player Career Ladder Goal") && Visible("Player Career Ladder Effect Hint") &&
-                    host.GetComponentsInChildren<Text>().Any(label => label.text.Contains("物防 +10%")),
+                    host.GetComponentsInChildren<Text>().Any(label => label.text.Contains("物防和魔防 +10%")),
                     "The 2250 effect must be a preview only. An unranked slot has no claim history.");
                 ExecuteEvents.Execute(effectButton.gameObject, eventData, ExecuteEvents.pointerExitHandler);
                 Require(!Visible("Player Career Ladder Effect Hint"), "The reward hint must close on pointer exit.");
@@ -403,7 +403,8 @@ namespace ESportsClub.Editor
                 Click("Proceed to Player Career Draft Tutorial");
                 if (!(bool)ReadRegionalCup(career, "PracticeDraftStarted"))
                     Click("Skip Player Career Draft Tutorial");
-                deadline = Time.realtimeSinceStartupAsDouble + 12;
+                // Automatic evening drafts now play each ban and pick on a three-second clock.
+                deadline = Time.realtimeSinceStartupAsDouble + 75;
                 while (!Visible("Confirm Player Career Draft") && Time.realtimeSinceStartupAsDouble < deadline)
                     yield return null;
                 Require(Visible("Confirm Player Career Draft"), "Evening BP must stop before the duties screen.");

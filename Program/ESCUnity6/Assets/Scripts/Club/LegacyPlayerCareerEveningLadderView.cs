@@ -12,7 +12,7 @@ using Reward = ESportsClub.Club.LegacyPlayerCareer.ThirdEveningReward;
 
 namespace ESportsClub.Club
 {
-    internal sealed class LegacyPlayerCareerEveningLadderView
+    internal sealed partial class LegacyPlayerCareerEveningLadderView
     {
         private static readonly string[] Positions = { "上单", "打野", "中单", "射手", "辅助" };
         private static readonly string[] Offer = { "", "遭遇了一场Gank!", "对敌方实施了一次Gank!", "局部战斗爆发了!", "团战爆发了!" };
@@ -23,6 +23,11 @@ namespace ESportsClub.Club
         private readonly Transform content, rewardItems, template;
         private readonly RectTransform choices;
         private readonly Text goal, score, condition, speech;
+        private readonly Button advanceIntro;
+        private readonly GameObject waitInput;
+        private string line;
+        private int lineIndex, lastInput;
+        private float lineStart;
         private readonly GameObject quickPass;
         private readonly Button start, close, again, finish;
         private readonly Button earlierGoal, laterGoal;
@@ -121,10 +126,16 @@ namespace ESportsClub.Club
             heroes = new LegacyPlayerCareerTrainingHeroes(picker.transform, font, null, SelectHero, ShowGoals);
             dialogue = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/Room/dialogue", host,
                 "Original Player Career Ladder Encounter Offer", font);
+            var office = Rect("Ladder Office", dialogue.transform, Vector2.zero, Vector2.one);
+            office.SetAsFirstSibling();
+            var background = office.gameObject.AddComponent<RawImage>();
+            background.texture = Resources.Load<Texture2D>("PlayerCareer/Coach/base");
+            background.raycastTarget = false;
             var subtitles = dialogue.transform.Find("SubtitlesGroup");
             subtitles.Find("NameBG").gameObject.SetActive(false);
             subtitles.Find("Portrait").gameObject.SetActive(false);
-            subtitles.Find("WaitInput").gameObject.SetActive(false);
+            waitInput = subtitles.Find("WaitInput").gameObject;
+            waitInput.SetActive(false);
             speech = subtitles.Find("Speech").GetComponent<Text>();
             speech.resizeTextForBestFit = true;
             speech.resizeTextMinSize = 18;
@@ -154,6 +165,14 @@ namespace ESportsClub.Club
             foreach (var graphic in dialogue.GetComponentsInChildren<Graphic>(true))
                 graphic.raycastTarget = graphic == again.targetGraphic || graphic == finish.targetGraphic ||
                     Array.Exists(controls, button => button.targetGraphic == graphic);
+            var surface = Rect("Advance Player Career Ladder Intro", dialogue.transform, Vector2.zero, Vector2.one);
+            var hit = surface.gameObject.AddComponent<Image>();
+            hit.color = Color.clear;
+            advanceIntro = surface.gameObject.AddComponent<Button>();
+            advanceIntro.transition = Selectable.Transition.None;
+            advanceIntro.targetGraphic = hit;
+            advanceIntro.onClick.AddListener(AdvanceIntro);
+            surface.gameObject.AddComponent<LegacyCareerChessViewDriver>().Bind(PrintIntro, null, null, null);
             var modal = Rect("Running Player Career Ladder Match", host, Vector2.zero, Vector2.one);
             running = modal.gameObject;
             quickPass = Object.Instantiate(Resources.Load<GameObject>("PlayerCareer/Chess/quick_pass"), modal, false);
@@ -371,7 +390,9 @@ namespace ESportsClub.Club
             if (root.activeInHierarchy && Input.GetKeyDown(KeyCode.Return) &&
                 (goalChangedFrame == Time.frameCount || LegacyPlayerCareerTrainingHeroes.HasButtonFocus(root.transform)))
                 return true;
-            if (finish.gameObject.activeInHierarchy)
+            if (advanceIntro.gameObject.activeInHierarchy)
+                AdvanceIntro();
+            else if (finish.gameObject.activeInHierarchy)
                 (again.gameObject.activeInHierarchy ? again : finish).onClick.Invoke();
             else if (start.gameObject.activeInHierarchy && start.IsInteractable())
                 start.onClick.Invoke();
@@ -392,6 +413,8 @@ namespace ESportsClub.Club
             root.SetActive(false);
             heroes.Hide();
             picker.SetActive(false);
+            advanceIntro.gameObject.SetActive(false);
+            waitInput.SetActive(false);
             dialogue.SetActive(false);
             running.SetActive(false);
             returnSaved.gameObject.SetActive(false);
@@ -426,10 +449,62 @@ namespace ESportsClub.Club
                     () => SaveHero(hero, seed), () => picker.SetActive(true), Localize("返回选人", "Back to heroes"));
                 return;
             }
-            ShowOffer();
+            // The encounter has already been saved. The two subtitles only present that
+            // draw, so returning from the title or a failed save can resume at the choices.
+            ResetPanels();
+            foreach (var button in controls)
+                button.gameObject.SetActive(false);
+            again.gameObject.SetActive(false);
+            finish.gameObject.SetActive(false);
+            dialogue.SetActive(true);
+            ShowSavedExit();
+            advanceIntro.gameObject.SetActive(true);
+            BeginLine(0);
         }
 
-        private void ShowOffer()
+        private void BeginLine(int index)
+        {
+            lineIndex = index;
+            line = index == 0 ? Localize("天梯训练进行中……", "Ladder training in progress…") : EncounterCaption();
+            lineStart = Time.unscaledTime;
+            lastInput = Time.frameCount;
+            speech.text = "";
+            waitInput.SetActive(false);
+        }
+
+        private string EncounterCaption() => (English ? EnglishOffers : Offer)[(int)career.ActiveLadderAttempt.kind];
+
+        private void PrintIntro(float delta)
+        {
+            if (Input.anyKeyDown && !Input.GetMouseButtonDown(0) && !Input.GetKeyDown(KeyCode.Escape))
+                AdvanceIntro();
+            if (!advanceIntro.gameObject.activeInHierarchy || waitInput.activeSelf)
+                return;
+            int count = Mathf.Min(line.Length, Mathf.FloorToInt((Time.unscaledTime - lineStart) / .05f));
+            if (count > speech.text.Length)
+                speech.text = line.Substring(0, count);
+            waitInput.SetActive(count == line.Length);
+        }
+
+        private void AdvanceIntro()
+        {
+            if (!advanceIntro.gameObject.activeInHierarchy || lastInput == Time.frameCount)
+                return;
+            lastInput = Time.frameCount;
+            if (!waitInput.activeSelf)
+            {
+                speech.text = line;
+                waitInput.SetActive(true);
+            }
+            else if (lineIndex == 0)
+                BeginLine(1);
+            else
+                ShowChoices(false);
+        }
+
+        private void ShowOffer() => ShowChoices(true);
+
+        private void ShowChoices(bool resumed)
         {
             ResetPanels();
             again.gameObject.SetActive(false);
@@ -439,8 +514,9 @@ namespace ESportsClub.Club
             dialogue.SetActive(true);
             var attempt = career.ActiveLadderAttempt;
             string hero = LegacyPlayerCareer.Training.heroes.Single(item => item.id == attempt.hero).DisplayName;
-            speech.text = hero + " · " + (English ? EnglishOffers : Offer)[(int)attempt.kind] +
-                Localize("\n请选择指挥方式。", "\nChoose how to play.");
+            speech.text = resumed
+                ? hero + " · " + EncounterCaption() + Localize("\n请选择指挥方式。", "\nChoose how to play.")
+                : EncounterCaption();
             LayoutRebuilder.ForceRebuildLayoutImmediate(choices);
             ShowSavedExit();
         }

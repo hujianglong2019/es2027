@@ -281,6 +281,14 @@ namespace ESportsClub.Editor
                 Click("Start Player Career Ladder");
                 Click("Select Player Career Ladder Hero 1");
                 Click("Confirm Player Career Ladder Hero");
+                string beforeIntro = File.ReadAllText(file);
+                for (int step = 0; step < 4 && Visible("Advance Player Career Ladder Intro"); step++)
+                {
+                    yield return null;
+                    Click("Advance Player Career Ladder Intro");
+                }
+                Require(Visible("Player Career Ladder Control Player") && beforeIntro == File.ReadAllText(file),
+                    "Completing the two ladder subtitles must not redraw the match.");
                 yield return null;
                 Click("Player Career Ladder Control Player");
                 var manual = (LegacyCareerChessBoard)ReadRegionalCup(ReadRegionalCup(view, "eveningLadder"), "board");
@@ -362,7 +370,14 @@ namespace ESportsClub.Editor
 
                 const string targetHint = "Player Career Chess Target Hint";
                 string postMove = host.GetComponentsInChildren<Text>().Single(item => item.name == targetHint).text;
-                Require(postMove.StartsWith("普攻 · 射程 ") &&
+                var attackCommand = host.GetComponentsInChildren<Button>()
+                    .Single(item => item.name == "Player Career Chess Attack").transform;
+                string savedAttack = attackCommand.Find("Text_NAME").GetComponent<Text>().text;
+                var savedIcon = attackCommand.Find("icon").GetComponent<Image>().sprite;
+                Require(!string.IsNullOrWhiteSpace(savedAttack) && savedIcon != null &&
+                    savedIcon == Resources.Load<Sprite>("PlayerCareer/Research/AttackIcons/" +
+                        resumedFrame.ActivePiece.Participant.Combat.AttackSkillId) &&
+                    postMove.StartsWith(savedAttack + " · 射程 ") &&
                     postMove.EndsWith(targets.Length == 0 ? "无可选目标" : "选择目标"),
                     "Reloading an already moved piece must restore attack mode, even without a target.");
                 Click("Player Career Chess Current Hero");

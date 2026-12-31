@@ -1216,7 +1216,7 @@ namespace ESportsClub.Club
             bool inspectManagement = phase == "MOBA-reload" && Environment.GetCommandLineArgs().Contains("-checkManagement");
             bool inspectAdvice = phase == "MOBA-reload" && Environment.GetCommandLineArgs().Contains("-checkHomeAdvice");
             if (inspectSponsors || inspectManagement || inspectAdvice || phase.StartsWith("Chapter", StringComparison.Ordinal) ||
-                phase is "LadderAuto" or "LadderResume" or "ContactQueue" or "ContactReload" or
+                phase is "LadderAuto" or "LadderResume" or "LadderTeam" or "LadderPlayer" or "ContactQueue" or "ContactReload" or
                     "NightBed" or "NightPC" or "NightBedReload" or "NightPCReload" or "DayMap" or "NightMap" or
                     "Rank2" or "Rank3" or "Rank10" or "RankReload" or
                     "HeroCatalog" or "CareerRoster" or "CareerSettings" or "FreeNoon" or "FreeEvening" or "DraftClock" or "DraftHand" or "PhoneVisit" or "MentorVisit" or "MentorTrain" or
@@ -1522,7 +1522,7 @@ namespace ESportsClub.Club
                 : phase == "FpsCupDecider" ? InspectFpsDecider(Press, ButtonFor, Snapshot, Require)
                 : phase is "WorldEntry" or "SponsorSign"
                 ? InspectManagerMail(phase == "WorldEntry", Press, ButtonFor, Snapshot, Require)
-                : phase is "LadderAuto" or "LadderResume" or "ContactQueue" or "ContactReload" or
+                : phase is "LadderAuto" or "LadderResume" or "LadderTeam" or "LadderPlayer" or "ContactQueue" or "ContactReload" or
                     "NightBed" or "NightPC" or "NightBedReload" or "NightPCReload" or "DayMap" or "NightMap" or
                     "Rank2" or "Rank3" or "Rank10" or "RankReload" or
                     "HeroCatalog" or "CareerRoster" or "CareerSettings" or "FreeNoon" or "FreeEvening" or "DraftClock" or "DraftHand" or "PhoneVisit" or "MentorVisit" or "MentorTrain" or

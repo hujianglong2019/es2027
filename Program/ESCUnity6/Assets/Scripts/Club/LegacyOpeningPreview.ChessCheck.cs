@@ -13,6 +13,52 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningPreview
     {
+        private static void CheckChessSelection(Transform command, Action<bool, string> require)
+        {
+            var cursor = command.parent.Find("Select").GetComponent<Image>();
+            require(cursor.isActiveAndEnabled && cursor.sprite != null && !cursor.raycastTarget &&
+                cursor.GetComponent<LayoutElement>().ignoreLayout &&
+                Vector3.Distance(cursor.transform.position, command.position) < .5f,
+                "Wrong chess command highlight: " + command.name);
+        }
+
+        private static void CheckChessAttack(Transform row, LegacyCareerChessCombatStats combat, Action<bool, string> require)
+        {
+            var action = LegacyPlayerCareer.ResearchRules.attacks.Single(item => item.id == combat.AttackSkillId);
+            var icon = row.Find("icon").GetComponent<Image>();
+            var title = row.Find("Text_NAME").GetComponent<Text>();
+            var mark = row.Find("Mark").GetComponent<Image>();
+            bool burst = combat.Technique?.id == 40402012u;
+            require(icon.isActiveAndEnabled && icon.sprite != null && icon.sprite == Resources.Load<Sprite>(action.icon) &&
+                title.text == action.DisplayName && title.cachedTextGenerator.characterCountVisible >= title.text.Length &&
+                mark.isActiveAndEnabled == burst && (!burst || mark.sprite != null) &&
+                !icon.raycastTarget && !mark.raycastTarget, $"Wrong chess attack {action.DisplayName}: " +
+                $"text={title.text} visible={title.cachedTextGenerator.characterCountVisible} " +
+                $"icon={icon.sprite?.name} burst={mark.isActiveAndEnabled}/{burst}");
+        }
+
+        private void TapChessCell(LegacyCareerChessView view, Vector2Int cell, bool inspect, Action<bool, string> require)
+        {
+            Canvas.ForceUpdateCanvases();
+            var driver = GetComponentsInChildren<LegacyCareerChessViewDriver>()
+                .Single(item => item.name == "Player Career Chess Viewport");
+            var viewport = (RectTransform)driver.transform;
+            Vector2 local = Rect.NormalizedToPoint(viewport.rect, view.CellViewport(cell));
+            var input = new PointerEventData(EventSystem.current)
+            {
+                button = inspect ? PointerEventData.InputButton.Right : PointerEventData.InputButton.Left,
+                position = RectTransformUtility.WorldToScreenPoint(
+                    viewport.GetComponentInParent<Canvas>().worldCamera, viewport.TransformPoint(local))
+            };
+            var hits = new List<RaycastResult>();
+            EventSystem.current.RaycastAll(input, hits);
+            require(hits.Count > 0 && ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject)
+                == driver.gameObject, "Cell blocked: " + cell + " by " + hits.FirstOrDefault().gameObject);
+            input.pointerPressRaycast = input.pointerCurrentRaycast = hits[0];
+            Debug.Log($"Standalone pointer chess {cell} at {input.position}");
+            ExecuteEvents.Execute(driver.gameObject, input, ExecuteEvents.pointerClickHandler);
+        }
+
         private IEnumerator InspectChessFeedback(Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
@@ -41,9 +87,15 @@ namespace ESportsClub.Club
                 "Original chess sound cues are incomplete.");
 
             var view = new LegacyCareerChessView(transform, status.font, () => { });
+            string commandSample = null;
             LegacyCareerChessParticipant Player(int member, int hero, int slot, uint skill, int stars, float solo,
                 float team, float awareness, float judgement, int[] duties, bool manual, uint talent = 0, uint technique = 0)
             {
+                if (commandSample != null)
+                {
+                    skill = commandSample == "Normal" ? 901u : 101u;
+                    technique = commandSample == "Burst" ? 40402012u : 0u;
+                }
                 var combat = LegacyCareerChessCombatStats.LoadOriginal(hero, 1, skill, solo, team, effectId: technique);
                 return new LegacyCareerChessParticipant(member, hero, slot, duties, stars, 0, awareness, judgement,
                     30 + judgement / 5, combat.MoveRange, combat.MaximumHealth, manual, combat, talent, 50);
@@ -66,26 +118,7 @@ namespace ESportsClub.Club
             }
             void Show(LegacyCareerChessBoard value) => view.Show(value, "Blue", "Red",
                 (side, id) => "Player " + id);
-            void Tap(Vector2Int cell, bool inspect = false)
-            {
-                Canvas.ForceUpdateCanvases();
-                var driver = GetComponentInChildren<LegacyCareerChessViewDriver>();
-                var viewport = (RectTransform)driver.transform;
-                Vector2 local = Rect.NormalizedToPoint(viewport.rect, view.CellViewport(cell));
-                var input = new PointerEventData(EventSystem.current)
-                {
-                    button = inspect ? PointerEventData.InputButton.Right : PointerEventData.InputButton.Left,
-                    position = RectTransformUtility.WorldToScreenPoint(
-                        viewport.GetComponentInParent<Canvas>().worldCamera, viewport.TransformPoint(local))
-                };
-                var hits = new List<RaycastResult>();
-                EventSystem.current.RaycastAll(input, hits);
-                require(hits.Count > 0 && ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject)
-                    == driver.gameObject, "Cell blocked: " + cell + " by " + hits.FirstOrDefault().gameObject);
-                input.pointerPressRaycast = input.pointerCurrentRaycast = hits[0];
-                Debug.Log($"Standalone pointer chess {cell} at {input.position}");
-                ExecuteEvents.Execute(driver.gameObject, input, ExecuteEvents.pointerClickHandler);
-            }
+            void Tap(Vector2Int cell, bool inspect = false) => TapChessCell(view, cell, inspect, require);
 
             var board = new LegacyCareerChessBoard(new Random(1729), Gank(true));
             Show(board);
@@ -255,6 +288,7 @@ namespace ESportsClub.Club
             var destination = board.GetLegalMoves().OrderByDescending(cell => board.GetMovePath(cell).Count).First();
             press("Player Career Chess Move");
             yield return null;
+            CheckChessSelection(button("Player Career Chess Move").transform, require);
             Tap(destination);
             require(board.CanUndoMove && board.LastMovePath[0] == active.Location &&
                 board.LastMovePath.Last() == destination, "Wrong walk path.");
@@ -284,6 +318,7 @@ namespace ESportsClub.Club
             int caster = board.Capture().ActiveIndex;
             press("Player Career Chess Talent");
             yield return null;
+            CheckChessSelection(button("Player Career Chess Talent").transform, require);
             press("Player Career Chess Current Hero");
             yield return null;
             require(button("Show Career Combatant Base") != null, "Current hero did not open the original battle panel.");
@@ -571,6 +606,23 @@ namespace ESportsClub.Club
             require(crowd.timeSamples >= sample, "Redrawing the same result must not restart the crowd.");
             view.Hide();
             require(!crowd.isPlaying, "Leaving the board must stop the result cue.");
+            // Keep the attack unchanged when removing the burst effect, then change the skill as well.
+            foreach (string mode in new[] { "Burst", "NoBurst", "Normal" })
+            {
+                commandSample = mode;
+                board = new LegacyCareerChessBoard(new Random(1729), Gank(true));
+                Show(board);
+                while (board.Capture().ActivePiece == null) yield return null;
+                yield return null;
+                var row = button("Player Career Chess Attack");
+                Canvas.ForceUpdateCanvases();
+                CheckChessAttack(row.transform, board.Capture().ActivePiece.Participant.Combat, require);
+                press(row.name);
+                yield return null;
+                CheckChessSelection(row.transform, require);
+                foreach (var item in WaitForScreen(snapshot("ChessCommand" + mode))) yield return item;
+                view.Hide();
+            }
             Debug.Log($"Standalone chess effects passed: impact, talent, both resets, tower, retreat and quick pass. AudioSource={audioPlayed}.");
         }
     }
