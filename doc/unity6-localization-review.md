@@ -2554,3 +2554,8 @@ FPS 的“胜场奖金 / Win bonuses”保留各自的合同金额。选替补�
 ## L175　英雄熟练度和训练门槛（2027 年 1 月 1 日）
 
 晨练与天梯英雄卡、双队候选和手动禁选筛选。本作英文统一按从低到高使用 Amateur、Pro、Expert Pro、Elite Pro、Master、Legendary。简中为路人、普通职业、职业高手、职业顶级、王者级、传奇级。技巧数值和英雄理解分开显示。导师计划 20105 的原版英文误把压力写成团建改善关系，迁移版一度在压力为零时也报中文“当前压力过大，无法选择”。现在为 Stress +5，仅到达或超出上限时显示“训练后压力须低于上限”或 Stress must stay below the limit。已验 89、90、91 三种结果，英文训练路径另查可见中文残留。[对照与失败记录](unity6-training-merchant.md)
+
+## L176　团建选人与标题（2027 年 1 月 1 日）
+
+- 英文页签原来只写 Team building，标题背景未随长度扩展。恢复 Team Building Activities，确认键由 OK 细化为 Confirm。选择活动发起者和参与者改为 Select Organizer 和 Select Participants。发起人自己在参与区显示 Organizer，其余受限人员为 Unavailable。关系与不可选标签可缩字。
+- 沿用已缩短的活动条件和正确单复数，避免照抄原版的截断字段与 1 days。[原版及实屏](unity6-team-building.md)中英文、两个项目和两个分辨率已复查。

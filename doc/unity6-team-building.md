@@ -1,5 +1,23 @@
 # 队内关系与团建
 
+## 1 月 1 日　团建选人、收折和日程导航
+
+`8c0a388b`。原版 UITeamBuilding、UITeamRelationText、UIScalePanel 中，选完发起人，参与者按与他的关系着色。旧版只写了文字，关系框全白，四段箭头也都向下。现在关系图与选人使用同一套五档颜色，发起人不能兼任参与者，换人即清空邀请与总结，取消发起人恢复锁定。四段收起至 36，展开为 540、214、230、163。收折中可反向点击，隐藏内容不再接收输入。面板按原位置摆放，窄屏限制在窗口内。
+
+- 关系页和日程原先把办公室、资金栏、日历和底部导航一起模糊。改为只让办公室相机虚化，保留两栏输入。实点关系 → 后退 → 前进 → 日期 → 底栏队内关系，日期和余额不变。另核日程历史的双方、赛事、首尾场和录像。
+- 满员档用自由市场签满十人后读档，由第十人邀请第一人，折叠过程中取消再开。普通组切换发起人、重选、折叠四段、展开、连续反向点击、确认和读取后核对队员与费用，再尝试复用忙碌队员。另实走出场和加薪、各自回复和调解。两项诉求并存的检查有受控能力成长，未视为无干预赛季的自然双诉求。
+- 原版使用隔离拷贝。证据根为 `Program/ESCUnity6/Builds/Session-20261226`。简中、英文各 1280×720 和 1920×1080，分别走 MOBA 和 FPS。表中左列取 `NativeUI/Test/{Chinese,English}[FpsLab]BuildParty01B[1080]/`，右列为 `Review-01-0143` 与 `Review-01-0144` 的 `Standalone/Screens/{Moba,Fps}Team` 后接所列名称、语言、尺寸。比赛项目、初始阵容与资金分别按各档，迁移版保留上方页签和薪资入口。
+
+| 原版步骤 | Win64 步骤 |
+| --- | --- |
+| Graph、Catalog、Choose | Relations、Plan、Organizer |
+| Organizer、Guests、Changed、Cleared | Participants、PartyChanged、PartyCleared、FullParty |
+| Fold、Unfold | PartyFold、PartyUnfold、Started、Busy、Blocked |
+
+[团建终验 474 项](unity6-team-planning.sha256)含原版 8 组 96 张、输入 `d3f50d625466106f` 的 8 段 668 次指针与 352 张图。英文标题随字宽扩展，底板与确认键复查通过。右下角隔离包偶见 trial version 字样，未删除该标识，未见覆盖按钮文字。0133 上下栏模糊，0138、0139 的十人临时主页未接管相机，均以后两组团建截图为准。
+
+[日程导航和交锋记录 473 项](unity6-team-calendar.sha256)为 `aa2bfa38397f1ee3` 的 0138、0139 共 16 段、820 次指针、432 张图及 Relations、RelationsPlay。看 PartyCalendar、MobaArchiveMeeting、FpsArchiveMeeting。原版 `ChineseCalendarB31` 和 `EnglishFpsLabCalendarB311080` 中 Calendar、Earlier、Latest，合计 14 图。原版日历此处只取两组对照。
+
 ## 12 月 31 日　从关系图签下替补的新合同
 
 接续此前只验取消的入口。MOBA、FPS 各用进入续约窗口的替补，经主页的队内关系选中该人，右侧合同点续约。先提交低报价、查拒绝意见并取消，读回拒绝记录与剩余耐心，再开续约核对上次条件。调好条件获同意时余额未变，最终签字只扣一次签字费。当前替补席和本期合同不变，下期首发合同在恢复存档中有效。关市场回到同一人的侧栏。
