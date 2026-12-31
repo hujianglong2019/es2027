@@ -117,6 +117,96 @@ namespace ESportsClub.Club
                 league.Balance == funds, "Return to the selected analyst without changing the assignment.");
         }
 
+        private static DateTime PrepareReportHistory(LegacyOpeningLeague source, Action<bool, string> require)
+        {
+            var day = source.OpeningDate;
+            var desk = source.Scouting;
+            int analyst = source.DefaultObserverId(day);
+            var used = new System.Collections.Generic.HashSet<int>();
+            for (int batch = 0; batch < 4; batch++)
+            {
+                int needed = batch < 3 ? LegacyOpeningScouting.Capacity : 1;
+                foreach (var player in source.Teams.SelectMany(t => t.Members))
+                {
+                    if (used.Contains(player.Id) || !desk.InvestigateRival(player.Id, day, analyst)) continue;
+                    used.Add(player.Id);
+                    if (--needed == 0) break;
+                }
+                require(needed == 0, "Find distinct players for three completed batches and one current assignment.");
+                if (batch == 3) break;
+                for (int d = 0; d < desk.Duration; d++)
+                {
+                    day = day.AddDays(1);
+                    source.AdvanceManagementDay(day);
+                }
+            }
+            return day;
+        }
+
+        private IEnumerable InspectReportHistory(Action<string> press, Func<string, Button> button,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var day = home.CurrentDate;
+            int analyst = league.DefaultObserverId(day);
+            var desk = league.Scouting;
+            var reports = desk.InvestigationsFor(day, analyst).ToArray();
+            long balance = league.Balance;
+            require(reports.Length == 10 && reports[0].Remaining > 0 && reports.Skip(1).All(r => r.Remaining == 0) &&
+                reports.Select(r => r.Due).SequenceEqual(reports.Select(r => r.Due).OrderByDescending(d => d)),
+                "One live assignment followed by nine distinct reports in descending order.");
+            ClickStandalone(home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n =>
+                n.name == "scouting").GetComponentInChildren<Button>());
+            yield return null;
+            press("Market Analyst Tasks");
+            foreach (var step in capture("Active")) yield return step;
+            require(button("Market Investigations 0") != null && button("Market Investigations 0 1") == null,
+                "The original task view shows active assignments only.");
+            press("Toggle Market Task History");
+            foreach (var step in capture("Reports")) yield return step;
+            var first = button("Market Investigations 0").transform;
+            var live = first.GetComponentInParent<ScrollRect>();
+            var card = live.content.Find("Analyst Investigations 0");
+            require(card.Find("Task2/Empty").gameObject.activeInHierarchy &&
+                card.Find("Task3/Empty").gameObject.activeInHierarchy && button("Cancel Market Investigation 0 0") != null,
+                "Completed reports must not occupy the two free slots.");
+            var labels = live.content.GetComponentsInChildren<Text>().Where(t => t.name == "Completed Reports").ToArray();
+            require(labels.Length == 3 && labels.All(t => t.cachedTextGenerator.characterCountVisible == t.text.Length) &&
+                card.Find("Icon/Overall").gameObject.activeInHierarchy, "Separate the three report groups from the live analyst.");
+            for (int i = 1; i < reports.Length; i++)
+            {
+                var text = button("Market Investigations 0 " + i).GetComponent<Text>();
+                require(text.text.Contains(LegacyTitleGameSettings.FormatDate(reports[i].Due)) &&
+                    button("Cancel Market Investigation 0 " + i) == null,
+                    "Every report shows the actual completion date without a cancel button.");
+            }
+            live.verticalNormalizedPosition = 0;
+            foreach (var step in capture("Oldest")) yield return step;
+            int id = reports.Last().MemberId;
+            var name = desk.TaskRival(id, day).Draft.PlayerIdentity.Nickname;
+            var link = button("Market Investigations 0 9").GetComponent<Text>();
+            require(link.text.Contains(name) && link.cachedTextGenerator.characterCountVisible >= link.text.Length - 1,
+                "The oldest report must fit at the bottom of the original scroll view.");
+            float offset = live.content.anchoredPosition.y;
+            bool prior = league.ContractMarket.IsFollowed(id);
+            press("Market Investigations 0 9");
+            foreach (var step in capture("Read")) yield return step;
+            require(home.GetComponentsInChildren<Text>().Single(t => t.name == "Investigation Name").text == name,
+                "Open a report outside the three-slot summary.");
+            press("Follow Investigation Player");
+            yield return null;
+            press("Close Investigation Profile");
+            foreach (var step in capture("Return")) yield return step;
+            var saved = recoverySave.Load().Restore().League;
+            require(saved.ContractMarket.IsFollowed(id) != prior && saved.Balance == balance &&
+                saved.Scouting.ActiveCountFor(day, analyst) == 1 && saved.Scouting.InvestigationsFor(day, analyst).Count() == 10 &&
+                Mathf.Abs(live.content.anchoredPosition.y - offset) < 1,
+                "Keep report position and save only the follow change.");
+            press("Toggle Market Task History");
+            foreach (var step in capture("Back")) yield return step;
+            require(button("Market Investigations 0 9") == null && button("Cancel Market Investigation 0 0") != null,
+                "Return to the one active assignment.");
+        }
+
         private IEnumerable InspectScoutYear(Action<string> press, Func<string, Button> button,
             Func<string, IEnumerable> capture, Action<bool, string> require)
         {

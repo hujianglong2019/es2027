@@ -591,7 +591,7 @@ namespace ESportsClub.Club
             Func<string, string> snapshot, Action<bool, string> require)
         {
             bool fullPreview = phase is "MobaRelationFull" or "FpsRelationFull";
-            var game = phase is "FpsMarket" or "FpsRelationRenew" or "FpsRelationFull" or "FpsScoutMove" or "FpsTerms" or "FpsRenew" or "FpsClosed" or "FpsFreeScout" or "FpsScoutMail"
+            var game = phase is "FpsMarket" or "FpsRelationRenew" or "FpsRelationFull" or "FpsScoutMove" or "FpsScoutHistory" or "FpsTerms" or "FpsRenew" or "FpsClosed" or "FpsFreeScout" or "FpsScoutMail"
                 ? LegacyOpeningConfig.Game.FPS : LegacyOpeningConfig.Game.MOBA;
             var config = LegacyOpeningConfig.Load("CHN", game, 2,
                 fullPreview ? LegacyOpeningConfig.Finance.Rich : LegacyOpeningConfig.Finance.Normal);
@@ -625,6 +625,8 @@ namespace ESportsClub.Club
                 fixtureDay = fixtureDay.AddDays(1);
                 source.AdvanceManagementDay(fixtureDay);
             }
+            bool history = phase is "MobaScoutHistory" or "FpsScoutHistory";
+            if (history) fixtureDay = PrepareReportHistory(source, require);
             var moved = phase is "MobaScoutMove" or "FpsScoutMove"
                 ? PrepareScoutMove(source, out fixtureDay, require) : null;
             bool renewal = phase is "PlayerRenew" or "FpsRenew" or "MobaRelationRenew" or "FpsRelationRenew";
@@ -670,6 +672,12 @@ namespace ESportsClub.Club
                 yield return null;
                 Canvas.ForceUpdateCanvases();
                 foreach (var step in WaitForScreen(snapshot(phase + stage))) yield return step;
+            }
+
+            if (history)
+            {
+                foreach (var step in InspectReportHistory(press, button, Capture, require)) yield return step;
+                yield break;
             }
 
             IEnumerable EditMarketIdentity(bool free, string original, string rename, string stage = null)

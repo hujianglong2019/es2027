@@ -591,11 +591,12 @@ namespace ESportsClub.Club
 
         private bool includeIdleAnalysts;
         private const int AnalystHeight = 160;
-        private (ScrollRect Scroll, int[] Analysts) searchList, investigationList;
+        private (ScrollRect Scroll, (int Staff, int Report)[] Analysts) searchList, investigationList;
 
         // Rebuilding one task must not move the other list. Track staff rather than row numbers
         // because cancelling a last task may also remove a card above the current viewport.
-        private static float AnalystOffset((ScrollRect Scroll, int[] Analysts) previous, int[] next)
+        private static float AnalystOffset((ScrollRect Scroll, (int Staff, int Report)[] Analysts) previous,
+            (int Staff, int Report)[] next)
         {
             if (!previous.Scroll || next.Length == 0)
                 return 0;
@@ -616,12 +617,27 @@ namespace ESportsClub.Club
             {
                 a.Staff,
                 Search = scouting.CurrentSeek(a.Staff.Id),
-                Tasks = scouting.TasksFor(date, a.Staff.Id).Where(t => includeIdleAnalysts || t.Remaining > 0).ToArray()
+                Tasks = scouting.InvestigationsFor(date, a.Staff.Id).Where(t => includeIdleAnalysts || t.Remaining > 0).ToArray()
             }).ToArray();
             var searchesBy = analysts.Where(a => includeIdleAnalysts || a.Search != null)
-                .Select(a => a.Staff.Id).ToArray();
-            var investigationsBy = analysts.Where(a => includeIdleAnalysts || a.Tasks.Length > 0)
-                .Select(a => a.Staff.Id).ToArray();
+                .Select(a => (a.Staff.Id, 0)).ToArray();
+            // Keep every analyst's live slots above the historical groups. A finished
+            // report never occupies an available slot and there is no three-report cutoff.
+            var rows = new List<(int Analyst, int Start, int Count, bool History)>();
+            for (int i = 0; i < analysts.Length; i++)
+            {
+                int active = analysts[i].Tasks.Count(t => t.Remaining > 0);
+                if (includeIdleAnalysts || active > 0) rows.Add((i, 0, active, false));
+            }
+            if (includeIdleAnalysts)
+                for (int i = 0; i < analysts.Length; i++)
+                {
+                    var all = analysts[i].Tasks;
+                    for (int j = all.Count(t => t.Remaining > 0); j < all.Length; j += LegacyOpeningScouting.Capacity)
+                        rows.Add((i, j, Math.Min(LegacyOpeningScouting.Capacity, all.Length - j), true));
+                }
+            var investigationsBy = rows.Select(r => (analysts[r.Analyst].Staff.Id,
+                r.History ? analysts[r.Analyst].Tasks[r.Start].MemberId : 0)).ToArray();
             float searchOffset = AnalystOffset(searchList, searchesBy);
             float investigationOffset = AnalystOffset(investigationList, investigationsBy);
             Clear(taskBody);
@@ -663,39 +679,54 @@ namespace ESportsClub.Club
             }
 
             // UITransferTask lists only assigned staff, independently in each column.
-            int searches = 0, investigations = 0;
+            int searches = 0;
             var seeking = Column("Seek", 19, "Search Tasks", Localize("搜寻选手任务", "Player searches"),
                 searchesBy.Length, searchOffset);
             var investigating = Column("Investigate", 557, "Investigation Tasks",
-                includeIdleAnalysts ? Localize("考察与近期报告", "Investigations and recent reports") :
+                includeIdleAnalysts ? Localize("考察与历史报告", "Investigations and past reports") :
                     Localize("考察选手任务", "Player investigations"),
                 investigationsBy.Length, investigationOffset);
             searchList = (seeking, searchesBy);
             investigationList = (investigating, investigationsBy);
+            RectTransform Card(ScrollRect owner, string key, int row, int analyst, bool report = false)
+            {
+                var staff = analysts[analyst].Staff;
+                var card = LegacyOpeningSocialPanel.Clone(owner.transform.parent.Find("Item"), owner.content, key);
+                LegacyOpeningSocialPanel.Place(card, 0, AnalystHeight * row + 2, 508, AnalystHeight - 4);
+                var icon = card.Find("Icon");
+                icon.GetComponent<Image>().sprite = LegacyRosterPortraits.ResolveStaff(staff.Portrait);
+                var name = LegacyOpeningSocialPanel.Copy(icon, "Name");
+                name.supportRichText = false;
+                name.resizeTextForBestFit = true;
+                name.resizeTextMinSize = 10;
+                name.resizeTextMaxSize = name.fontSize;
+                name.horizontalOverflow = HorizontalWrapMode.Wrap;
+                name.text = staff.Name;
+                name.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 90);
+                if (report)
+                {
+                    // Keep the full name above the report label, clear of the third row.
+                    icon.Find("Overall").gameObject.SetActive(false);
+                    var caption = UnityEngine.Object.Instantiate(name, icon, false);
+                    caption.name = "Completed Reports";
+                    caption.rectTransform.anchoredPosition = new Vector2(0, -87);
+                    caption.rectTransform.sizeDelta = new Vector2(90, 19);
+                    caption.color = new Color32(133, 213, 255, 255);
+                    caption.text = Localize("已完成", "Completed");
+                }
+                else
+                    LegacyOpeningScoutSearchView.Stars(icon.Find("Overall"), staff.Abilities.Average());
+                return card;
+            }
+
             for (int i = 0; i < analysts.Length; i++)
             {
                 var staff = analysts[i].Staff;
-                RectTransform Card(ScrollRect owner, string key, int row)
-                {
-                    var card = LegacyOpeningSocialPanel.Clone(owner.transform.parent.Find("Item"), owner.content, key);
-                    LegacyOpeningSocialPanel.Place(card, 0, AnalystHeight * row + 2, 508, AnalystHeight - 4);
-                    var icon = card.Find("Icon");
-                    icon.GetComponent<Image>().sprite = LegacyRosterPortraits.ResolveStaff(staff.Portrait);
-                    var name = LegacyOpeningSocialPanel.Copy(icon, "Name");
-                    name.supportRichText = false;
-                    name.resizeTextForBestFit = true;
-                    name.resizeTextMinSize = 10;
-                    name.resizeTextMaxSize = name.fontSize;
-                    name.horizontalOverflow = HorizontalWrapMode.Wrap;
-                    name.text = staff.Name;
-                    LegacyOpeningScoutSearchView.Stars(icon.Find("Overall"), staff.Abilities.Average());
-                    return card;
-                }
 
                 var search = analysts[i].Search;
                 if (includeIdleAnalysts || search != null)
                 {
-                    var seek = Card(seeking, $"Analyst Search {i}", searches++).Find("Task");
+                    var seek = Card(seeking, $"Analyst Search {i}", searches++, i).Find("Task");
                     var manage = LegacyOpeningSocialPanel.Wire(seek, "Manage Market Search " + i, () => OpenSearchFor(staff.Id));
                     var action = LegacyOpeningSocialPanel.Copy(seek, "title");
                     action.name = "Market Search Status " + i;
@@ -718,26 +749,29 @@ namespace ESportsClub.Club
                     LegacyOpeningScoutSearchView.TaskProgress(seek, search == null ? 0 :
                         (float)(date - search.Start).TotalDays / scouting.SeekDays);
                 }
-
+            }
+            for (int row = 0; row < rows.Count; row++)
+            {
+                var (i, first, count, history) = rows[row];
+                var staff = analysts[i].Staff;
                 var tasks = analysts[i].Tasks;
-                if (!includeIdleAnalysts && tasks.Length == 0)
-                    continue;
-                var investigation = Card(investigating, $"Analyst Investigations {i}", investigations++);
+                var investigation = Card(investigating, history ? $"Analyst Reports {i} {first}" :
+                    $"Analyst Investigations {i}", row, i, history);
                 for (int slot = 0; slot < LegacyOpeningScouting.Capacity; slot++)
                 {
                     var cell = investigation.Find($"Task{slot + 1}");
                     var item = cell.Find("Task");
                     var blank = LegacyOpeningSocialPanel.Copy(cell, "Empty");
-                    bool filled = slot < tasks.Length;
-                    if (!includeIdleAnalysts)
+                    bool filled = slot < count;
+                    if (history || !includeIdleAnalysts)
                     {
                         cell.gameObject.SetActive(filled);
                         if (!filled) continue;
                         // UITransferTaskItem centres one or two assignments against the analyst portrait.
                         var rect = (RectTransform)cell;
-                        if (tasks.Length < 3)
+                        if (count < 3 && (history || !includeIdleAnalysts))
                             rect.anchoredPosition = new Vector2(rect.anchoredPosition.x,
-                                tasks.Length == 1 ? 18.2f : slot == 0 ? 39f : -19f);
+                                count == 1 ? 18.2f : slot == 0 ? 39f : -19f);
                     }
                     item.gameObject.SetActive(filled);
                     blank.gameObject.SetActive(!filled);
@@ -746,12 +780,13 @@ namespace ESportsClub.Club
                     LegacyOpeningSocialPanel.Place(blank.transform, 36, 9, 274, 34);
                     if (!filled)
                         continue;
-                    var task = tasks[slot];
-                    string key = i + " " + slot;
+                    int index = first + slot;
+                    var task = tasks[index];
+                    string key = i + " " + index;
                     var player = scouting.TaskRival(task.MemberId, date);
                     var prospect = scouting.Prospect(task.MemberId);
                     var line = LegacyOpeningSocialPanel.Copy(item, "Name");
-                    line.name = "Market Investigations " + i + (slot == 0 ? "" : " " + slot);
+                    line.name = "Market Investigations " + i + (index == 0 ? "" : " " + index);
                     line.supportRichText = false;
                     line.resizeTextForBestFit = true;
                     line.resizeTextMinSize = 13;
@@ -766,7 +801,7 @@ namespace ESportsClub.Club
                     flag.gameObject.SetActive(available);
                     item.Find("Left").gameObject.SetActive(active && available);
                     LegacyOpeningScoutSearchView.TaskProgress(item, 1f - (float)task.Remaining / scouting.Duration);
-                    LegacyOpeningSocialPanel.Place(line.transform, 82, 4, active ? 124 : 298, 43);
+                    LegacyOpeningSocialPanel.Place(line.transform, 82, active ? 4 : 2, active ? 124 : 315, active ? 43 : 46);
                     if (!available)
                     {
                         line.text = Localize("选手已离开考察名单", "Player no longer available to scout");
@@ -800,7 +835,7 @@ namespace ESportsClub.Club
                         var report = prospect != null ? scouting.ProspectReport(prospect, date) : scouting.GetReport(task.MemberId, date);
                         string ability = LegacyOpeningScoutingView.Percent(report.Current);
                         string potential = LegacyOpeningScoutingView.Percent(report.Potential);
-                        line.text = name + "\n" + Localize($"能力了解 {ability} · 潜力了解 {potential}",
+                        line.text = name + " · " + FormatDate(task.Due) + "\n" + Localize($"能力了解 {ability} · 潜力了解 {potential}",
                             $"Ability known {ability} · Potential known {potential}");
                     }
                 }
@@ -847,7 +882,7 @@ namespace ESportsClub.Club
             var scouting = league.Scouting;
             bool Current() => (prospect != null || rival != null && scouting.TaskRival(id, date) == rival) &&
                 league.ObserverOn(analyst, date) != null && scouting.Prospect(id) == prospect &&
-                scouting.TasksFor(date, analyst).Any(task => task.MemberId == id);
+                scouting.InvestigationsFor(date, analyst).Any(task => task.MemberId == id);
             void Expired()
             {
                 CloseComparison();

@@ -301,7 +301,11 @@ namespace ESportsClub.Club
 
         internal IEnumerable<(int MemberId, int Remaining)> RecentTasks(DateTime date) => TasksFor(date, league.DefaultObserverId(date));
 
-        internal IEnumerable<(int MemberId, int Remaining)> TasksFor(DateTime date, int observerId)
+        internal IEnumerable<(int MemberId, int Remaining)> TasksFor(DateTime date, int observerId) =>
+            InvestigationsFor(date, observerId).Take(Capacity).Select(item => (item.MemberId, item.Remaining));
+
+        // The assignment limit applies to active slots, not to the report archive.
+        internal IEnumerable<(int MemberId, int Remaining, DateTime Due)> InvestigationsFor(DateTime date, int observerId)
         {
             int today = Day(date);
             return assignments.Where(item => item.startedDay <= today && StaffId(item.observerId) == StaffId(observerId) &&
@@ -311,8 +315,7 @@ namespace ESportsClub.Club
                 .Select(group => (MemberId: group.Key, Due: group.Max(item => item.startedDay) + rules.Days))
                 .OrderByDescending(item => item.Due > today)
                 .ThenByDescending(item => item.Due)
-                .Take(Capacity)
-                .Select(item => (item.MemberId, Math.Max(0, item.Due - today)));
+                .Select(item => (item.MemberId, Math.Max(0, item.Due - today), league.OpeningDate.AddDays(item.Due)));
         }
 
         internal void Restore(Assignment[] saved, DateTime date)
