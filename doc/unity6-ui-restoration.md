@@ -102,6 +102,7 @@
 | UI79 | 经营 | 团建结果信 → 发起人、参加者 → 返回确认并读档 | Email_Content,UITeamMember | LegacyOpeningMailbox.ActivityResults、LegacyOpeningMailbox.Injuries | Activity Member + ShowLetterMember + ShowActivityMembers + Acknowledge Social Mail | 已验 | [原版与 Win64 简中、英文 720p 与 1080p 实屏](unity6-mail-players.md)，关系、士气及谈心三类。 |
 | UI80 | 经营 | 冠军信 → 选择首发 → 选手资料 → 奖励或放弃 → 已结算重开 | Email_Content,UITeamMember | LegacyOpeningMailbox.CupChampion、LegacyOpeningCupChampion | @UI/Club/mail_content_champion#Members/0/person1/Head + Champion Choice + Give Champion Award + Decline Champion Award | 已验 | [原版与 Win64 简中、英文 720p 与 1080p 实屏](unity6-champion.md)，潜力和基础士气分别检查。 |
 | UI81 | 经营 | MOBA 与 FPS 研发完成信 → 领取前后查看实际研发者 → 返回信件 | Email_Content,UITeamMember | LegacyOpeningMailbox.ResearchResults、LegacyOpeningMailbox.Injuries | ResearchPlayer + ShowLetterMember + CloseLetterMember | 已验 | [原版与 Win64 简中、英文 720p 与 1080p 实屏](unity6-champion.md)，每项目三封，保留选择和领取状态。 |
+| UI82 | 经营 | 全队训练报告 → 五项能力、逐人资料与结训明细 → 确认或训练计划 | Email_Content,UITeamMember | LegacyOpeningMailbox.Training、LegacyOpeningTraining | @UI/Club/mail_content_training#players/item/Head + Training Table Row + Open Training Plan From Report | 已验 | [原版与 Win64 简中、英文 720p 与 1080p 实屏](unity6-training-table.md)。含十人滚动和读档。 |
 
 ### 23 时专项反馈
 

@@ -2530,3 +2530,7 @@ FPS 的“胜场奖金 / Win bonuses”保留各自的合同金额。选替补�
 ## L169　夺冠奖励的单位和确认结果（12 月 31 日）
 
 原版区域杯把 2.5 作为显示基数，实际发放前却截断为 2。按原逻辑增加 10 点，复用选手面板的倍率，简中“潜力上限 +0.135 星”和英文“Potential limit +0.135 stars”均与实际增量相符。其余选手标明“基础士气”和 Base morale。选中、确认、放弃分开表述，明确确认后不可再改。参见[原版与 Win64](unity6-champion.md)。
+
+## L170　训练报告的两种变化（12 月 31 日）
+
+明确“净变化”已包含年龄衰减。英文使用 Net change includes aging loss. 并区分 In training 和 No training。保留原版的训练计划入口，另用“查看明细”和 Details 进入所选结训者的完整数据。参见[全队训练报告](unity6-training-table.md)。
