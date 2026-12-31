@@ -20,3 +20,11 @@
 - 原按钮用禁用图表示当前阶段。未开放阶段现用原灰底和遮盖，不能提前跳转。晚间研发采用原一楼办公室素材，英雄、等级、类型、效果、预览、结果和管理共用一次虚化。保留装备与队员管理自己的背景。旧版画面对照见本页上方的原始证据。
 - 修复后 Review-31-0433 输入 `d440b385ecd5759b`，简英 720p 与 1080p 四次 HeroResearch 通过，136 次指针，108 图。从 2290 积分的晚间样本退到已领 2250 奖励，点效果直达研发，关闭回相同奖励与提示，不写档。返回教练再次进研发，战士、右键看英雄、前后翻看、原筛选、全部、按理解排序、五个阶段、费用、实际扣费、回执回读、管理、取消遗忘和长列表滚动通过。验证当前页金色与背景纹理复用。
 - PResearch 修复前后均过，PracticeSettlement 通过于修复前的 `2545d8156a2475e6`。这也说明脚本直接设置筛选值无法代替点击控件。尚未穷尽所有技能、长队名、天梯奖励组合或动态场景逐帧对照。[134 项证据](unity6-research-roles.sha256)相对本机 `Program/ESCUnity6/Builds/Session-20261226`。
+
+## 12 月 31 日　原版四组补拍
+
+此前 ChineseResearchUIB 只是一组简中对照。现已补到原版 NativeUI/Test/{ChineseResearchUI31,EnglishResearchUI31B,ChineseResearchUI311080,EnglishResearchUI311080}。依次检查 Hero、Filter、Sort、Hero5、Level、Attack、Effect、Preview、Result。简中与英文各 1280×720 和 1920×1080，2017 年 5 月 19 日晚间、英雄 5、一级、301、40409014。额外的 ChineseResearchUIDesc31B、EnglishResearchUIDesc31B 在同场景逐项读取 9 种攻击、38 项效果的原版动态说明。
+
+Win64 Review-31-0433/Standalone/Screens/HeroResearch{页面}-{zh,en}-{1280x720,1920x1080}.png 与原版同一选择链。补拍发现两处差异。原版英文仍有中文技能名，防御加成误作解锁条件。迁移版已有简英文本，但攻击只显示了短名，缺目标、范围和伤害算法。后续修正与实测单列。
+
+[原版 64 项校验表](unity6-research-reference.sha256)相对 Program/ESCUnity6/Builds/Session-20261226。
