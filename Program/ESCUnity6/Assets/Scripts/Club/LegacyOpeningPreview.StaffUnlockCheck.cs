@@ -1,0 +1,162 @@
+#if ES2027_STANDALONE_CHECK && UNITY_STANDALONE_WIN && !UNITY_EDITOR
+using System;
+using ESportsClub.Simulation;
+using Role = ESportsClub.Club.LegacyOpeningStaff.Role;
+using Unlock = ESportsClub.Club.LegacyOpeningStaffRecruitment.Unlock;
+using System.Collections;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UI;
+using Email = ESportsClub.Club.LegacyOpeningSettings.EmailType;
+
+namespace ESportsClub.Club
+{
+    public sealed partial class LegacyOpeningPreview
+    {
+        private IEnumerator InspectStaffUnlock(string phase, Action<string> press, Func<string, Button> button,
+            Func<string, string> snapshot, Action<bool, string> require)
+        {
+            bool fps = phase == "FpsStaffUnlock";
+            var game = fps ? LegacyOpeningConfig.Game.FPS : LegacyOpeningConfig.Game.MOBA;
+            var config = LegacyOpeningConfig.Load("CHN", game, 2, LegacyOpeningConfig.Finance.Normal);
+            var club = new LegacyOpeningLeague.ClubIdentity("Season Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+            var source = new LegacyOpeningLeague(config, club, 1729, 1729);
+            source.SelectLeague(config.LeagueId);
+            source.Settings.SetEmailEnabled(Email.Welcome, false);
+            foreach (var type in new[] { Email.StaffPositionUnlock, Email.StaffRecruitStyleUnlock })
+            {
+                source.Settings.SetEmailEnabled(type, true);
+                source.Settings.SetEmailAutoConfirmed(type, false);
+            }
+            source.ConfirmTeam();
+            source.ManagerTutorial.SetEnabled(false);
+            var day = source.NextSeasonStartDate;
+            if (fps)
+            {
+                for (var date = source.OpeningDate; date <= day; date = date.AddDays(1))
+                {
+                    source.AdvanceAiMatchesThrough(date);
+                    source.AdvancePromotionThrough(date);
+                    var next = source.GetDuePlayerFixture(date, _ => false);
+                    if (next != null)
+                        require(source.TryRecordFpsMatch(next, 443, 16, 9), "Record the controlled FPS win.");
+                    source.StaffRecruitment.AdvanceStaffUnlocks(date);
+                }
+            }
+            else
+            {
+                foreach (var date in source.RegularFixtures.Select(f => f.Date.Date).Distinct().ToArray())
+                {
+                    source.AdvanceAiMatchesThrough(date);
+                    var draft = source.CreateDueMobaDraft(date, _ => false);
+                    draft.PassRemainingTurns();
+                    var random = new System.Random(draft.Fixture.Team2Id);
+                    while (!draft.IsComplete) draft.AdvanceAutomatic(random);
+                    var clock = new LegacyMobaMatchClock(false);
+                    clock.BeginTick(false, true, 0, 0);
+                    require(source.TryRecordMobaResult(draft.CreateMatchInput(1), clock, default, default),
+                        "Record the controlled MOBA win.");
+                    source.StaffRecruitment.AdvanceStaffUnlocks(date);
+                }
+                source.AdvancePromotionThrough(day);
+            }
+            source.StaffRecruitment.AdvanceStaffUnlocks(day);
+            var data = source.CaptureCheckpoint(day);
+            string path = Path.Combine(Application.persistentDataPath, $"legacy-opening.{Guid.NewGuid():N}.json");
+            File.WriteAllText(path, JsonUtility.ToJson(data));
+            while (button("Enter Career Game") == null) yield return null;
+            yield return null;
+            press("Enter Career Game");
+            yield return null;
+            press("Open Career Manager Mode");
+            yield return null;
+            press("Continue Latest Career");
+            yield return null;
+            while (loadingProfile) yield return null;
+            require(home != null && league?.GameType == game && home.CurrentDate == day, "Load the promotion letters.");
+            IEnumerable Capture(string page)
+            {
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                foreach (var step in WaitForScreen(snapshot(phase + page))) yield return step;
+            }
+            IEnumerable Open(Unlock notice)
+            {
+                if (button("Close Mailbox") == null)
+                {
+                    var nav = home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n => n.name == "email");
+                    ClickStandalone(nav.GetComponentInChildren<Button>());
+                    yield return null;
+                }
+                var mail = home.GetComponentsInChildren<LegacyOpeningMailGroup>(true).Single(item =>
+                    item.name == "Staff Unlock " + notice.Type + " " + notice.MailId && item.Row != null && item.Row.gameObject.activeInHierarchy);
+                ScrollTo(mail.Row);
+                yield return null;
+                ClickStandalone(mail.Row.GetComponent<Button>());
+                yield return null;
+                require(notice.read && notice.Pending, "Opening a letter does not acknowledge it.");
+            }
+
+            var model = league.StaffRecruitment;
+            var notices = model.VisibleUnlocks(day).Where(n => n.Day == day).ToArray();
+            require(notices.Length == 3, "One seat and two regional recruitment methods after promotion.");
+            var seats = notices.Single(n => n.methodId == 0);
+            foreach (var step in Open(seats)) yield return step;
+            foreach (var step in Capture("Seats")) yield return step;
+            press("Unlock Staff Profile 0");
+            foreach (var step in Capture("Profile")) yield return step;
+            press("Close Staff Contract Profile");
+            yield return null;
+            press("Fill Unlocked Slot 3");
+            foreach (var step in Capture("Center")) yield return step;
+            press("Close Staff Center");
+            yield return null;
+            require(seats.Pending && button("Fill Unlocked Slot 3") != null, "Return to the pending seat notice.");
+            press("Acknowledge Social Mail");
+            yield return null;
+            require(!seats.Pending && !seats.Confirm(), "A slot can only be acknowledged once.");
+            var funds = league.Balance;
+            foreach (var notice in notices.Where(n => n.methodId != 0))
+            {
+                var method = model.Methods.Single(m => m.Id == notice.methodId);
+                var role = notice.role;
+                string post = role == Role.Coach ? "Post Coach Recruitment" : "Post City Observer Recruitment";
+                foreach (var step in Open(notice)) yield return step;
+                foreach (var step in Capture(role + "Method")) yield return step;
+                press("Recruit From Unlock");
+                foreach (var step in Capture(role + "Selected")) yield return step;
+                require(button(post).IsInteractable(), "Preselect the new method for the correct role.");
+                press("Cancel Staff Recruitment");
+                yield return null;
+                require(model.ActiveFor(role) == null && league.Balance == funds && notice.Pending, "No posting on cancel.");
+                press("Recruit From Unlock");
+                yield return null;
+                press(post);
+                foreach (var step in Capture(role + "Expense")) yield return step;
+                CheckVisibleCharge(button("Confirm Staff Recruitment Expense"), method.Cost, require);
+                press("Cancel Staff Recruitment Expense");
+                yield return null;
+                require(model.ActiveFor(role) == null && league.Balance == funds && button(post).IsInteractable(),
+                    "No charge when declining the expense.");
+                press(post);
+                yield return null;
+                press("Confirm Staff Recruitment Expense");
+                foreach (var step in Capture(role + "Active")) yield return step;
+                funds -= method.Cost;
+                require(league.Balance == funds && model.MethodFor(model.ActiveFor(role)).Id == method.Id &&
+                    model.EndsOn(model.ActiveFor(role)) == day.AddDays(method.Days) && notice.Pending &&
+                    !button("Recruit From Unlock").IsInteractable(), "Only one campaign per role, billed once.");
+                press("Acknowledge Social Mail");
+                yield return null;
+                require(!notice.Pending && !notice.Confirm(), "One reply per recruitment letter.");
+            }
+            var restored = recoverySave.Load().Restore().League;
+            var saved = restored.StaffRecruitment;
+            require(restored.Balance == funds && saved.VisibleUnlocks(day).Count(n => n.Day == day && n.confirmed) == 3 &&
+                notices.Where(n => n.methodId != 0).All(n => saved.MethodFor(saved.ActiveFor(n.role)).Id == n.methodId),
+                "Reload both campaigns and the three responses together.");
+        }
+    }
+}
+#endif

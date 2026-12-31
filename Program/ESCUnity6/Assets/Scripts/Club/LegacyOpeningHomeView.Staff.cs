@@ -14,6 +14,7 @@ namespace ESportsClub.Club
             {
                 OnClubMailSettlement();
                 mailbox?.RefreshStaffCandidates();
+                mailbox?.RefreshStaffUnlock();
             }, OpenScouting)
             {
                 OfferVisibilityChanged = visible =>
@@ -72,6 +73,14 @@ namespace ESportsClub.Club
             if (advancing != null || DraftOpen)
                 return;
             GetStaffCenter().OpenOffer(league, currentDate, recruitment, staffId);
+        }
+
+        private void OpenUnlockedStaff(LegacyOpeningStaffRecruitment.Method method)
+        {
+            if (advancing != null || DraftOpen) return;
+            var center = GetStaffCenter();
+            if (method == null) center.Show(league, currentDate);
+            else center.ShowRecruitment(league, currentDate, method.Role, method.Id);
         }
 
         private void OpenStaffContractProfile(int staffId)

@@ -29,6 +29,7 @@ namespace ESportsClub.Club
             internal readonly LegacyOpeningScouting.Seek ScoutReport;
             internal readonly ActivityResult Activity;
             internal LegacyOpeningCupChampion.Letter Champion;
+            internal LegacyOpeningStaffRecruitment.Unlock StaffUnlock;
             internal int Category => Key.Type switch
             {
                 Email.PlayerResearch or Email.PlayerFpsMapResearch or Email.PlayerExtraPotential => PlayerCategory,
@@ -84,7 +85,7 @@ namespace ESportsClub.Club
                         unlock.read = true;
                         if (league.Settings.IsEmailAutoConfirmed(unlock.Type))
                             unlock.Confirm();
-                    }, unlock.Confirm);
+                    }, unlock.Confirm) { StaffUnlock = unlock };
             }
 
             foreach (var project in league.MobaResearch.Visible(currentDate))
@@ -194,7 +195,8 @@ namespace ESportsClub.Club
                 if (!socialGroups.TryGetValue(key, out var group))
                 {
                     group = Instantiate(groupTemplate, list.content, false);
-                    group.name = item.Champion == null ? "Club Social Mail" : "Champion Player Mail " + item.Champion.Data.cupId;
+                    group.name = item.StaffUnlock != null ? "Staff Unlock " + item.Key.Type + " " + item.Key.Id :
+                        item.Champion == null ? "Club Social Mail" : "Champion Player Mail " + item.Champion.Data.cupId;
                     var rect = (RectTransform)group.transform;
                     rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.up;
                     group.Initialize(category.options[item.Category].text, () =>
@@ -238,6 +240,7 @@ namespace ESportsClub.Club
             HideCommunicationLetter();
             HideActivityLetter();
             HideChampionLetter();
+            HideStaffUnlock();
             HideScoutLetter();
             if (researchPaper != null)
                 researchPaper.gameObject.SetActive(false);
@@ -268,7 +271,14 @@ namespace ESportsClub.Club
             if (!item.OfferId.HasValue) HideCommunicationLetter();
             HideActivityLetter();
             HideChampionLetter();
-            if (item.Champion is { } champion)
+            HideStaffUnlock();
+            if (item.StaffUnlock is { } unlock)
+            {
+                if (researchPaper != null) researchPaper.gameObject.SetActive(false);
+                if (socialPanel != null) socialPanel.gameObject.SetActive(false);
+                ShowStaffUnlock(unlock);
+            }
+            else if (item.Champion is { } champion)
             {
                 if (researchPaper != null) researchPaper.gameObject.SetActive(false);
                 if (socialPanel != null) socialPanel.gameObject.SetActive(false);

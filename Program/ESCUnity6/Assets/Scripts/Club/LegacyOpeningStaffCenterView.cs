@@ -314,20 +314,23 @@ namespace ESportsClub.Club
             recruiting.Find("Bg/Progress").localScale = new Vector3(1f - remaining / (float)model.MethodFor(active).Days, 1, 1);
         }
 
-        internal void ShowRecruitment(LegacyOpeningLeague state, DateTime date, Role role)
+        private bool recruitmentFromLetter;
+
+        internal void ShowRecruitment(LegacyOpeningLeague state, DateTime date, Role role, int? methodId = null)
         {
             league = state;
             day = date.Date;
             center ??= CreateCenter();
-            OpenRecruitment(role);
+            OpenRecruitment(role, methodId);
         }
 
-        private void OpenRecruitment(Role role)
+        private void OpenRecruitment(Role role, int? methodId = null)
         {
             var model = league.StaffRecruitment;
             if (model.ActiveFor(role) != null)
                 return;
             recruitment ??= CreateRecruitment();
+            recruitmentFromLetter = methodId.HasValue;
             recruitmentRole = role;
             selectedMethod = null;
             Activate(recruitment);
@@ -384,6 +387,7 @@ namespace ESportsClub.Club
                 pick.interactable = unlocked;
                 pick.onClick.AddListener(() => SelectMethod(method, pick));
                 row.gameObject.SetActive(true);
+                if (method.Id == methodId && unlocked) SelectMethod(method, pick);
             }
             recruitRows.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, rowIndex * (recruitTemplate.sizeDelta.y + 10));
         }
@@ -414,7 +418,7 @@ namespace ESportsClub.Club
         private GameObject CreateRecruitment()
         {
             var panel = LoadPane("staff_city_recruit", "Original Staff Recruitment");
-            void Back() { Activate(center); ShowCenter(); }
+            void Back() => ReturnFromRecruitment();
             Bind(panel.transform, "UICenter/Btn_Close", "Close City Observer Recruitment", Back);
             var view = panel.transform.Find("Recruit");
             Bind(view, "CancelBtn", "Cancel Staff Recruitment", Back);
@@ -477,9 +481,19 @@ namespace ESportsClub.Club
             if (!expense.activeSelf || !league.StaffRecruitment.TryStartMethod(selectedMethod, day))
                 return;
             expense.SetActive(false);
+            ReturnFromRecruitment();
+            changed();
+        }
+
+        private void ReturnFromRecruitment()
+        {
+            if (recruitmentFromLetter)
+            {
+                Close();
+                return;
+            }
             Activate(center);
             ShowCenter();
-            changed();
         }
 
         private GameObject CreateOffer()

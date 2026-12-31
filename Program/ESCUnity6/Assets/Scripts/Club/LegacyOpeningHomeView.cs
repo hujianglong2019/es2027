@@ -953,6 +953,7 @@ namespace ESportsClub.Club
                 mailbox.StaffCandidateRequested += OpenStaffCandidateContract;
             mailbox.StaffCandidateDetailsRequested += OpenStaffCandidateDetails;
                 mailbox.StaffContractProfileRequested += OpenStaffContractProfile;
+            mailbox.UnlockStaffRequested += OpenUnlockedStaff;
                 mailbox.MemberEventChanged += OnClubMailSettlement;
                 mailbox.RetirementMailChanged += OnClubMailSettlement;
                 mailbox.PublicityMailChanged += OnClubMailSettlement;
