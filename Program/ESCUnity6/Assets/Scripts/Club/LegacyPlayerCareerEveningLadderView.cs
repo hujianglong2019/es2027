@@ -351,7 +351,11 @@ namespace ESportsClub.Club
             }
         }
 
-        internal void UpdateShortcuts() => heroes.UpdateShortcuts();
+        internal void Tick(float delta)
+        {
+            heroes.UpdateShortcuts();
+            result?.Tick(delta);
+        }
 
         internal bool TryClose()
         {

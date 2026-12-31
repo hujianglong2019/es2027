@@ -646,6 +646,33 @@ namespace ESportsClub.Club
             Debug.Log($"Standalone {route} completed with {walks} moves, {attacks} attacks and {waits} waits.");
         }
 
+        private static void CheckCareerHeroTier(LegacyPlayerCareer career, string context,
+            Func<string, Button> button, Action<bool, string> require)
+        {
+            string tier = LegacyPlayerCareerResearchView.MasteryName(career.PlayerHeroMastery(1));
+            var card = button($"Select Player Career {context} Hero 1").transform.parent;
+            var slot = button($"Remove Player Career {context} Hero").transform.Find("Item");
+            foreach (var item in new[] { card, slot })
+            {
+                var label = item.Find("Level").GetComponent<Text>();
+                require(label.isActiveAndEnabled && label.text == tier && label.cachedTextGenerator.characterCountVisible >= tier.Length,
+                    $"Show the same readable mastery name in the {context} pool and selected slot.");
+            }
+            require(card.Find("UnderstandCount").GetComponent<Text>().text == career.HeroUnderstanding(1).ToString(),
+                "Keep hero knowledge separate from mastery.");
+            var footer = card.GetComponentsInParent<RectTransform>()
+                .Select(parent => parent.Find($"Original Player Career {context} Footer/Content")).First(t => t != null);
+            var money = footer.Find("Money").GetComponent<Text>();
+            var date = footer.Find("Date").GetComponent<Text>();
+            var period = context == "Training" ? LegacyTitleGameSettings.Localize("白天", "Daytime") :
+                LegacyTitleGameSettings.Localize("晚上", "Evening");
+            require(money.text == career.Money.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) &&
+                date.text == LegacyTitleGameSettings.FormatDate(career.Date) + "    " + period &&
+                new[] { money, date }.All(t => t.isActiveAndEnabled && t.cachedTextGenerator.characterCountVisible >= t.text.Length) &&
+                footer.GetComponentsInChildren<Graphic>().All(g => !g.raycastTarget),
+                $"Keep money, date and period visible without blocking {context} selection.");
+        }
+
         private IEnumerable InspectLadder(LegacyPlayerCareer career, string phase, string save,
             Action<string> press, Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
         {
@@ -693,6 +720,7 @@ namespace ESportsClub.Club
                 yield return null;
                 press("Select Player Career Ladder Hero 1");
                 foreach (var step in capture("Hero")) yield return step;
+                CheckCareerHeroTier(career, "Ladder", button, require);
                 var randomState = UnityEngine.Random.state;
                 try
                 {
@@ -908,7 +936,12 @@ namespace ESportsClub.Club
                 int beforeReturn = resultAudio.Played;
                 Back("Finish Player Career Chess Encounter");
                 require(resultAudio.Played == beforeReturn + 1, "Return from the battle result with one confirmation.");
+                foreach (var step in WaitForCareerReceipt(career, "Ladder Receipt",
+                    id => career.LadderReceiptExperience(career.PendingLadderResult.Value, id), require)) yield return step;
                 foreach (var step in capture("Receipt")) yield return step;
+                var receiptList = GetComponentInChildren<LegacyPlayerCareerExperienceBar>().GetComponentInParent<ScrollRect>();
+                foreach (var step in ScrollReceiptToEnd(receiptList, require)) yield return step;
+                foreach (var step in capture("ReceiptLast")) yield return step;
                 var saved = Reload();
                 require(saved.PendingLadderResult is { hero: 1 } &&
                     saved.PendingLadderResult.Value.points == career.PendingLadderResult.Value.points &&
@@ -921,17 +954,34 @@ namespace ESportsClub.Club
             }
 
             if (phase == "LadderResume")
+            {
+                foreach (var step in WaitForCareerReceipt(career, "Ladder Receipt",
+                    id => career.LadderReceiptExperience(career.PendingLadderResult.Value, id), require)) yield return step;
                 foreach (var step in capture("Restored")) yield return step;
+            }
             require(career.PendingLadderResult is { hero: 1 }, "Resume directly at the original unclaimed result.");
             var receipt = career.PendingLadderResult.Value;
             int score = Math.Max(0, career.LadderScore + receipt.points);
+            var footer = button("Confirm Player Career Ladder Result").transform.parent;
+            var date = footer.Find("Date").GetComponent<Text>();
+            var money = footer.Find("Money").GetComponent<Text>();
+            require(date.text == LegacyTitleGameSettings.FormatDate(career.Date) +
+                    LegacyTitleGameSettings.Localize("    晚上", "    Evening") &&
+                money.text == career.Money.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) &&
+                new[] { money, date }.All(t => t.isActiveAndEnabled && t.cachedTextGenerator.characterCountVisible >= t.text.Length) &&
+                GetComponentsInChildren<Text>().Single(t => t.name == "Player Career Ladder Result Score").text == score.ToString(),
+                "Show the final ladder score above the evening footer without changing the saved total.");
             int staminaAfterBattle = career.Stamina;
             int mastery = career.HeroUnderstanding(1) + career.LadderReceiptUnderstanding(receipt);
             require(GetComponentsInChildren<Text>().Single(item => item.name == "Player Career Ladder Result Points").text ==
                 receipt.points.ToString("+0;-0;0"), "The receipt must display the saved point change.");
+            var growth = career.TeamMembers().ToDictionary(id => id, id =>
+                career.MemberProgress(id, career.LadderReceiptExperience(receipt, id)));
             press("Confirm Player Career Ladder Result");
             foreach (var step in capture("Claimed")) yield return step;
             var settled = Reload();
+            require(growth.All(pair => settled.LadderMemberProgress(pair.Key) == pair.Value),
+                "Reload exactly the levels and remaining experience displayed on the ladder receipt.");
             require(settled.LadderScore == score && settled.Stamina == staminaAfterBattle &&
                 settled.HeroUnderstanding(1) == mastery && !settled.PendingLadderResult.HasValue &&
                 !settled.TryConfirmLadderResult(), "Reloaded ladder points and understanding must be awarded only once.");
@@ -1571,6 +1621,39 @@ namespace ESportsClub.Club
                 yield return null;
                 press("Select Player Career Manual Draft Hero 1");
                 foreach (var frame in capture("Manual")) yield return frame;
+                var tier = button("Select Player Career Manual Draft Hero 1").transform.parent.Find("Level").GetComponent<Text>();
+                var filter = GetComponentsInChildren<Dropdown>().Single(menu => menu.name == "Player Career Draft Mastery Filter");
+                require(tier.cachedTextGenerator.characterCountVisible >= tier.text.Length &&
+                    Enumerable.Range(0, 6).All(i => filter.options[i + 2].text == LegacyPlayerCareerResearchView.MasteryName(5 - i)) &&
+                    filter.options.Skip(2).Take(6).Any(entry => entry.text == tier.text),
+                    "Manual draft filters and hero cards must show the same six named tiers.");
+                void CheckBackdrop(string name)
+                {
+                    var panel = board.Find(name);
+                    var index = panel.GetSiblingIndex();
+                    require(panel.gameObject.activeInHierarchy && index > 0 &&
+                        board.GetChild(index - 1).TryGetComponent<RawImage>(out var sheet) &&
+                        sheet.name == "Modal Background" && sheet.isActiveAndEnabled && sheet.raycastTarget &&
+                        sheet.texture is RenderTexture texture && texture.IsCreated(),
+                        $"Freeze and block the lower draft layer behind {name}.");
+                }
+                const string picker = "Original Player Career Manual Draft Heroes";
+                const string pools = "Compare Player Career Draft Pools";
+                CheckBackdrop(picker);
+                var key = (RectTransform)button(pools).transform.Find("Image");
+                var label = button(pools).GetComponentInChildren<Text>().rectTransform;
+                require(key.TransformVector(Vector3.right).x > 0 &&
+                    key.TransformPoint(key.rect.max).x < label.TransformPoint(label.rect.min).x,
+                    "Show the Space key without mirroring or overlapping the caption.");
+                press(pools);
+                foreach (var frame in capture("ManualDetails")) yield return frame;
+                CheckBackdrop("Career Draft Details");
+                press("Draft Detail BtnBack");
+                foreach (var frame in capture("ManualReturn")) yield return frame;
+                CheckBackdrop(picker);
+                require(button("Lock Player Career Draft Hero").IsInteractable() && Clock("Blue") == 3 &&
+                    career.PracticeDraftTurn == 0 && File.ReadAllText(save) == initial,
+                    "Keep the selected hero and draft clock while comparing both pools.");
                 press("Lock Player Career Draft Hero");
                 yield return null;
             }
@@ -1673,6 +1756,7 @@ namespace ESportsClub.Club
                         "DayMap" => "FreeNoon",
                         _ when tour => "MentorVisit",
                         "MentorApril" or "MentorJune" or "MentorPair" or "DraftLibrary" => "MentorVisit",
+                        "MentorLimit" or "MentorNear" or "MentorOver" => "MentorTrain",
                         "PlanAprilFans" => "PlanFans",
                         "PlanJuneStore" => "PlanStore",
                         _ => phase
@@ -1684,6 +1768,14 @@ namespace ESportsClub.Club
             }
             if (phase == "ContactQueue")
                 PrepareContactQueue(save);
+            if (phase is "MentorLimit" or "MentorNear" or "MentorOver")
+            {
+                var input = JsonUtility.FromJson<LegacyPlayerCareer.Checkpoint>(File.ReadAllText(save));
+                int player = Array.FindIndex(input.imported.members, member => member.id == 0);
+                input.imported.members[player].stress = phase == "MentorNear" ? 84 : phase == "MentorOver" ? 86 : 85;
+                require(LegacyPlayerCareer.CanResume(input), "Invalid pressure boundary sample.");
+                File.WriteAllText(save, JsonUtility.ToJson(input));
+            }
             if (phase is "PlanAprilFans" or "PlanJuneStore")
             {
                 bool june = phase == "PlanJuneStore";
@@ -1880,9 +1972,9 @@ namespace ESportsClub.Club
                 yield break;
             }
 
-            if (phase is "MentorTrain" or "PlanTrain")
+            if (phase is "MentorTrain" or "MentorLimit" or "MentorNear" or "MentorOver" or "PlanTrain")
             {
-                bool earned = phase == "MentorTrain";
+                bool earned = phase != "PlanTrain";
                 int plan = earned ? 20105 : 20106;
                 int cost = earned ? 5 : 12, understanding = earned ? 13 : 16;
                 require(career.Node.action == "TrainingPlan", "Expected a Monday training session.");
@@ -1891,9 +1983,51 @@ namespace ESportsClub.Club
                         career.AvailableCareerTrainingPlans.Count(choice => choice.id == id) == 1) &&
                         career.AvailableCareerTrainingPlans.All(choice => choice.id is not (20205 or 20605)),
                         "Monday must offer both fighter stages and exactly the earned paired and coach plans.");
+                var planSort = button("Confirm Player Career Training Plan").GetComponentsInParent<RectTransform>()
+                    .Select(t => t.Find("Left/Sort")).First(t => t != null).GetComponent<Dropdown>();
+                foreach (int direction in new[] { 1, 0 })
+                {
+                    ClickStandalone(planSort);
+                    yield return null;
+                    ClickStandalone(planSort.GetComponentsInChildren<Toggle>()[direction]);
+                    float deadline = Time.realtimeSinceStartup + 3;
+                    while (planSort.transform.Find("Dropdown List") != null && Time.realtimeSinceStartup < deadline)
+                        yield return null;
+                    var option = career.AvailableCareerTrainingPlans;
+                    int id = direction == 1 ? option.Last().id : option.First().id;
+                    var first = button("Select Player Career Training Plan " + id);
+                    require(planSort.value == direction && first != null &&
+                        first.transform.GetSiblingIndex() == 0, "The selected order must reorder the first plan.");
+                    if (direction == 1)
+                        foreach (var step in Capture("Sorted")) yield return step;
+                }
                 press("Select Player Career Training Plan " + plan);
                 foreach (var step in Capture("Plan")) yield return step;
-                require(button("Confirm Player Career Training Plan").interactable, "Cannot select the earned plan.");
+                const string proceed = "Confirm Player Career Training Plan";
+                var panel = button(proceed).GetComponentsInParent<RectTransform>()
+                    .Select(t => t.Find("Right/Detail")).First(t => t != null);
+                var warning = panel.Find("Stress/Warning").GetComponentInChildren<Text>(true);
+                bool blocked = phase is "MentorLimit" or "MentorOver";
+                require(warning.isActiveAndEnabled == blocked && button(proceed).interactable != blocked,
+                    "The stress warning and the selected plan must agree.");
+                if (blocked)
+                {
+                    require(career.Stress == (phase == "MentorLimit" ? 85 : 86) && career.StressLimit == 90 &&
+                        warning.text == LegacyTitleGameSettings.Localize("训练后压力须低于上限", "Stress must stay below the limit") &&
+                        warning.cachedTextGenerator.characterCountVisible >= warning.text.Length &&
+                        !career.ChooseTrainingPlan(plan) && File.ReadAllText(save) == original,
+                        "Reject the exact cap and overflow without accepting a hidden confirmation or changing the file.");
+                    const string alternative = "Select Player Career Training Plan 10001";
+                    var plans = button(alternative).GetComponentInParent<ScrollRect>();
+                    foreach (var step in ScrollReceiptToEnd(plans, require)) yield return step;
+                    press(alternative);
+                    foreach (var step in Capture("Alternative")) yield return step;
+                    require(!warning.isActiveAndEnabled && button(proceed).interactable && File.ReadAllText(save) == original,
+                        "A no-stress alternative must immediately clear the warning and restore confirmation.");
+                    yield break;
+                }
+                if (phase == "MentorNear")
+                    require(career.Stress == 84 && career.StressLimit == 90, "Check one point below the cap.");
                 press("Confirm Player Career Training Plan");
                 foreach (var step in Capture("Heroes")) yield return step;
                 require(career.Node.action == "TrainingHero" && career.ActiveCareerTrainingPlan.id == plan &&
@@ -1904,6 +2038,14 @@ namespace ESportsClub.Club
                 string pending = File.ReadAllText(save);
                 press(hero);
                 foreach (var step in Capture("Pick")) yield return step;
+                CheckCareerHeroTier(career, "Training", button, require);
+                press("Inspect Player Career Training Hero");
+                foreach (var step in Capture("Details")) yield return step;
+                press("Next Career Catalog Hero");
+                yield return null;
+                press("Back from Career Hero Catalog");
+                foreach (var step in Capture("Return")) yield return step;
+                CheckCareerHeroTier(career, "Training", button, require);
                 press("Remove Player Career Training Hero");
                 yield return null;
                 require(File.ReadAllText(save) == pending && button("Confirm Player Career Training Hero") == null,
@@ -1932,7 +2074,16 @@ namespace ESportsClub.Club
                     press(advance);
                     yield return null;
                 }
+                var growth = career.TeamMembers().ToDictionary(id => id, id => career.MemberProgress(id, career.AprilTrainingReward(id)));
+                foreach (var step in WaitForCareerReceipt(career, "Training Receipt", career.AprilTrainingReward, require))
+                    yield return step;
                 foreach (var step in Capture("Reward")) yield return step;
+                var scroll = GetComponentInChildren<LegacyPlayerCareerExperienceBar>().GetComponentInParent<ScrollRect>();
+                foreach (var step in ScrollReceiptToEnd(scroll, require)) yield return step;
+                foreach (var step in Capture("RewardLast")) yield return step;
+                var last = GetComponentsInChildren<LegacyPlayerCareerExperienceBar>().Last().transform;
+                require(scroll.viewport.rect.Contains(scroll.viewport.InverseTransformPoint(last.position)),
+                    "The last teammate must be visible after scrolling to the end of training.");
                 string costs = GetComponentsInChildren<Text>().Single(t => t.name == "Career Training Costs Paid").text;
                 require(career.Node.action == "TrainingResult" && career.Stamina == 0 && career.OutingTrait(0) == trait - cost &&
                     Mathf.Approximately(career.Stress, expectedStress) && costs.Contains(career.ActiveCareerTrainingPlan.DisplayName) &&
@@ -1944,6 +2095,8 @@ namespace ESportsClub.Club
                 var file = LegacyPlayerCareerStore.Discover(Application.persistentDataPath)
                     .Single(entry => entry.Store.FileName == Path.GetFileName(save));
                 var loaded = new LegacyPlayerCareer(file.Store, file.Store.Load());
+                require(growth.All(pair => loaded.LadderMemberProgress(pair.Key) == pair.Value),
+                    "Reload exactly the levels and remaining experience displayed on the training receipt.");
                 require(loaded.HeroUnderstanding(1) == before + understanding && reward > 0 &&
                     Mathf.Approximately(loaded.AccumulatedExperience(0), xp + reward) &&
                     Mathf.Approximately(loaded.Stress, expectedStress) && loaded.OutingTrait(0) == trait - cost &&
@@ -1996,6 +2149,14 @@ namespace ESportsClub.Club
                 Canvas.ForceUpdateCanvases();
                 string file = snapshot(phase + page);
                 foreach (var step in WaitForScreen(file)) yield return step;
+                if (LegacyTitleGameSettings.English && phase is "MentorTrain" or "MentorLimit" or "MentorNear" or
+                    "MentorOver" or "PlanTrain")
+                {
+                    var untranslated = GetComponentsInChildren<Text>().FirstOrDefault(t => t.isActiveAndEnabled &&
+                        !t.canvasRenderer.cull && t.canvasRenderer.GetInheritedAlpha() > .01f &&
+                        t.text.Any(ch => ch >= '一' && ch <= '鿿'));
+                    require(untranslated == null, $"Unexpected Chinese label on {phase}/{page}: {untranslated?.name}");
+                }
             }
 
             if (phase == "HeroCatalog")

@@ -11,6 +11,69 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningPreview
     {
+        private static IEnumerable ScrollReceiptToEnd(ScrollRect scroll, Action<bool, string> require)
+        {
+            var viewport = scroll.viewport;
+            var point = RectTransformUtility.WorldToScreenPoint(null, viewport.TransformPoint(viewport.rect.center));
+            for (int i = 0; i < 50 && scroll.verticalNormalizedPosition > .01f; i++)
+            {
+                var pointer = new PointerEventData(EventSystem.current) { position = point, scrollDelta = Vector2.down * 3 };
+                var hits = new System.Collections.Generic.List<RaycastResult>();
+                EventSystem.current.RaycastAll(pointer, hits);
+                require(hits.Count > 0 &&
+                    ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, pointer, ExecuteEvents.scrollHandler) == scroll.gameObject,
+                    "The visible career list must receive wheel events.");
+                yield return null;
+            }
+            scroll.StopMovement();
+            require(scroll.verticalNormalizedPosition <= .01f, "Could not scroll to the last career row.");
+        }
+
+        private IEnumerable WaitForCareerReceipt(LegacyPlayerCareer career, string prefix,
+            Func<int, float> reward, Action<bool, string> require)
+        {
+            var bars = GetComponentsInChildren<LegacyPlayerCareerExperienceBar>();
+            int count = prefix == "Match Reward" ? 5 : career.TeamMembers().Count();
+            require(bars.Length == count, $"Missing a {prefix} receipt row.");
+            float deadline = Time.realtimeSinceStartup + 12;
+            while (bars.Any(bar => bar.enabled))
+            {
+                require(Time.realtimeSinceStartup < deadline, $"The {prefix} bar did not settle.");
+                yield return null;
+            }
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            foreach (int id in career.TeamMembers().Take(count))
+            {
+                var panel = bars.Single(bar => bar.transform.parent.name == $"Player Career {prefix} {id}").transform;
+                var result = career.MemberProgress(id, reward(id));
+                bool LeveledUp() => result.Level > career.SettledMemberLevel(id);
+                void CheckText(string path, string expected)
+                {
+                    var text = panel.Find(path).GetComponent<Text>();
+                    require(text.isActiveAndEnabled && text.text == expected &&
+                        text.cachedTextGenerator.characterCountVisible >= expected.Length,
+                        $"Unreadable {prefix} {id} {path} ({text.text}, expected {expected}).");
+                }
+                CheckText("Level", $"Lv.{result.Level}");
+                CheckText("EXP/Text", "EXP");
+                CheckText("EXP/ExpText", $"+{Mathf.FloorToInt(reward(id))}");
+                var arrow = panel.Find("EXP/LevelUp");
+                require(arrow.gameObject.activeInHierarchy == LeveledUp() && arrow.localScale.x > 0 &&
+                    panel.parent.GetComponent<CanvasGroup>().alpha >= .999f, "Show the promotion only on a level gain.");
+                float Width(string part) => ((RectTransform)panel.Find("EXP/ProgressBg/" + part)).rect.width;
+                float filled = Width("Base") + Width("Add");
+                require(Mathf.Abs(filled - 476 * result.Experience / LegacyPlayerCareer.ExperienceForLevel(result.Level)) < .1f &&
+                    (!LeveledUp() || Width("Base") < .01f), $"Incorrect {prefix} experience remaining for {id}: {filled}.");
+                if (panel.Find("Hero").gameObject.activeInHierarchy)
+                {
+                    int hero = prefix == "Training Receipt" ? career.TrainedHero.id :
+                        prefix == "Ladder Receipt" ? career.PendingLadderResult.Value.hero : career.PracticeRewardHero;
+                    CheckText("Hero/Specific/Hero/Level", LegacyPlayerCareerResearchView.MasteryName(career.PlayerHeroMastery(hero)));
+                }
+            }
+        }
+
         private IEnumerable CheckLiveReceipt(LegacyPlayerCareer career, Func<string, string> snapshot,
             Action<bool, string> require)
         {
@@ -35,23 +98,15 @@ namespace ESportsClub.Club
                     content.Find("EXP/ExpText").GetComponent<Text>().text == $"+{reward}",
                     $"The receipt is missing the portrait or earned experience of member {members[i]}.");
             }
+            foreach (var step in WaitForCareerReceipt(career, "Match Reward", career.PracticeExperienceReward, require))
+                yield return step;
             var money = items.Find("Money");
             require(money.gameObject.activeInHierarchy && money.GetComponent<CanvasGroup>().alpha > .999f &&
                 money.Find("Content/Count").GetComponent<Text>().text == career.PracticeMoneyReward.ToString() &&
                 scroll.verticalNormalizedPosition > .99f, "Open the city final receipt at its money reward.");
             foreach (var frame in WaitForScreen(snapshot("LiveScorecard"))) yield return frame;
             var viewport = scroll.viewport;
-            var point = RectTransformUtility.WorldToScreenPoint(null, viewport.TransformPoint(viewport.rect.center));
-            for (int i = 0; i < 35 && scroll.verticalNormalizedPosition > .01f; i++)
-            {
-                var pointer = new PointerEventData(EventSystem.current) { position = point, scrollDelta = Vector2.down };
-                var hits = new System.Collections.Generic.List<RaycastResult>();
-                EventSystem.current.RaycastAll(pointer, hits);
-                require(hits.Count > 0 &&
-                    ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, pointer, ExecuteEvents.scrollHandler) == scroll.gameObject,
-                    "The visible result viewport must receive wheel events.");
-                yield return null;
-            }
+            foreach (var step in ScrollReceiptToEnd(scroll, require)) yield return step;
             var last = (RectTransform)receipts.Last();
             require(scroll.verticalNormalizedPosition <= .01f &&
                 viewport.rect.Contains(viewport.InverseTransformPoint(last.TransformPoint(last.rect.center))),

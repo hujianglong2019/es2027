@@ -1219,7 +1219,7 @@ namespace ESportsClub.Club
                 phase.StartsWith("MentorTour", StringComparison.Ordinal) || phase is "LadderAuto" or "LadderResume" or "LadderTeam" or "LadderPlayer" or "ContactQueue" or "ContactReload" or
                     "NightBed" or "NightPC" or "NightBedReload" or "NightPCReload" or "DayMap" or "NightMap" or
                     "Rank2" or "Rank3" or "Rank10" or "RankReload" or
-                    "HeroCatalog" or "CareerRoster" or "CareerSettings" or "FreeNoon" or "FreeEvening" or "DraftClock" or "DraftHand" or "DraftBench0" or "DraftBench1" or "DraftBench2" or "DraftBench3" or "DraftBench4" or "DraftEquipped" or "DraftLibrary" or "PhoneVisit" or "MentorVisit" or "MentorCinema" or "MentorTrain" or "MentorApril" or "MentorJune" or "MentorPair" or
+                    "HeroCatalog" or "CareerRoster" or "CareerSettings" or "FreeNoon" or "FreeEvening" or "DraftClock" or "DraftHand" or "DraftBench0" or "DraftBench1" or "DraftBench2" or "DraftBench3" or "DraftBench4" or "DraftEquipped" or "DraftLibrary" or "PhoneVisit" or "MentorVisit" or "MentorCinema" or "MentorTrain" or "MentorLimit" or "MentorNear" or "MentorOver" or "MentorApril" or "MentorJune" or "MentorPair" or
                     "DormNap" or "DormPC" or "DormForum" or "Restaurant" or "BookVisit" or "SocialFeed" or "FoodUse" or "FoodReturn" or "FoodPressure" or "PlanStore" or "PlanTrain" or "PlanFans" or "PlanAprilFans" or "PlanJuneStore" or
                     "QuizStart" or "QuizResume" or "CityVote" or "BarVisit" or "BallotEligible" or "BallotLoss" or
                     "BallotRegistered" or "BallotClosed" or "BallotNoon" or "AprilWin" or "AprilLoss" or
@@ -1532,7 +1532,7 @@ namespace ESportsClub.Club
                 : phase.StartsWith("MentorTour", StringComparison.Ordinal) || phase is "LadderAuto" or "LadderResume" or "LadderTeam" or "LadderPlayer" or "ContactQueue" or "ContactReload" or
                     "NightBed" or "NightPC" or "NightBedReload" or "NightPCReload" or "DayMap" or "NightMap" or
                     "Rank2" or "Rank3" or "Rank10" or "RankReload" or
-                    "HeroCatalog" or "CareerRoster" or "CareerSettings" or "FreeNoon" or "FreeEvening" or "DraftClock" or "DraftHand" or "DraftBench0" or "DraftBench1" or "DraftBench2" or "DraftBench3" or "DraftBench4" or "DraftEquipped" or "DraftLibrary" or "PhoneVisit" or "MentorVisit" or "MentorCinema" or "MentorTrain" or "MentorApril" or "MentorJune" or "MentorPair" or
+                    "HeroCatalog" or "CareerRoster" or "CareerSettings" or "FreeNoon" or "FreeEvening" or "DraftClock" or "DraftHand" or "DraftBench0" or "DraftBench1" or "DraftBench2" or "DraftBench3" or "DraftBench4" or "DraftEquipped" or "DraftLibrary" or "PhoneVisit" or "MentorVisit" or "MentorCinema" or "MentorTrain" or "MentorLimit" or "MentorNear" or "MentorOver" or "MentorApril" or "MentorJune" or "MentorPair" or
                     "DormNap" or "DormPC" or "DormForum" or "Restaurant" or "BookVisit" or "SocialFeed" or "FoodUse" or "FoodReturn" or "FoodPressure" or "PlanStore" or "PlanTrain" or "PlanFans" or "PlanAprilFans" or "PlanJuneStore" or
                     "QuizStart" or "QuizResume" or "CityVote" or "BarVisit" or "BallotEligible" or "BallotLoss" or
                     "BallotRegistered" or "BallotClosed" or "BallotNoon" or "AprilWin" or "AprilLoss" or

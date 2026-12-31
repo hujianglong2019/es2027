@@ -31,7 +31,7 @@ namespace ESportsClub.Club
         private readonly bool ladder;
         private readonly Text heading;
         private readonly RectTransform draftLayer;
-        private readonly Text draftMoney, draftDate;
+        private readonly Text footerMoney, footerDate;
         private LegacyPlayerCareer career;
         private int chosen, category, returnedFrame;
 
@@ -163,18 +163,15 @@ namespace ESportsClub.Club
                     .Single(sprite => sprite.name == "icon_hero");
                 selected = slot.Find("Item");
             }
-            if (draft)
-            {
-                var footer = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/Practice/receipt_bottom", root,
-                    "Original Player Career Draft Footer", font).transform.Find("Content");
-                footer.Find("BtnBack").gameObject.SetActive(false);
-                draftMoney = footer.Find("Money").GetComponent<Text>();
-                draftDate = footer.Find("Date").GetComponent<Text>();
-                FitCaption(draftMoney);
-                FitCaption(draftDate);
-                foreach (var decoration in footer.GetComponentsInChildren<Graphic>(true))
-                    decoration.raycastTarget = false;
-            }
+            var footer = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/Practice/receipt_bottom", root,
+                $"Original Player Career {context} Footer", font).transform.Find("Content");
+            footer.Find("BtnBack").gameObject.SetActive(false);
+            footerMoney = footer.Find("Money").GetComponent<Text>();
+            footerDate = footer.Find("Date").GetComponent<Text>();
+            FitCaption(footerMoney);
+            FitCaption(footerDate);
+            foreach (var decoration in footer.GetComponentsInChildren<Graphic>(true))
+                decoration.raycastTarget = false;
             Hide();
         }
 
@@ -190,10 +187,6 @@ namespace ESportsClub.Club
         {
             draftLayer.gameObject.SetActive(true);
             draftLayer.SetAsLastSibling();
-            draftMoney.text = state.Money.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
-            draftDate.text = FormatDate(state.Date) + "    " +
-                (state.IsQualifierMatch ? Localize("上午", "Morning") : state.UsesOpeningSchedule && state.Node.id == "practice:preferences"
-                    ? Localize("自由时间", "Free time") : Localize("晚上", "Evening"));
             draftMember = member;
             priorities.Clear();
             priorities.AddRange(member == -1 ? state.PracticeBans : state.PracticePicks(member));
@@ -216,6 +209,12 @@ namespace ESportsClub.Club
         {
             details?.Hide();
             career = state;
+            footerMoney.text = state.Money.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+            string period = !draft && !ladder ? Localize("白天", "Daytime") :
+                draft && state.IsQualifierMatch ? Localize("上午", "Morning") :
+                draft && state.UsesOpeningSchedule && state.Node.id == "practice:preferences"
+                    ? Localize("自由时间", "Free time") : Localize("晚上", "Evening");
+            footerDate.text = FormatDate(state.Date) + "    " + period;
             root.Find("Bg (1)/Title").GetComponent<Text>().text = Localize("英雄选择", "Hero selection");
             heading.text = ladder ? Localize("选择天梯英雄", "Select a ranked hero") : Localize("选择训练英雄", "Select a training hero");
             confirm.GetComponentInChildren<Text>(true).text = ladder
@@ -224,7 +223,7 @@ namespace ESportsClub.Club
             inspect.GetComponentInChildren<Text>(true).text = Localize("查看详情", "View details");
             string mastery = Localize("熟练度", "Mastery");
             SetOptions(filter, new[] { Localize("全部", "All") }.Concat(Enumerable.Range(0, 6)
-                .Select(index => $"{mastery} {5 - index}")).ToArray());
+                .Select(index => LegacyPlayerCareerResearchView.MasteryName(5 - index))).ToArray());
             SetOptions(sort, Localize("默认排序", "Default"), mastery, Localize("英雄理解", "Hero knowledge"));
             int seat = draft && draftMember > 0 ? Array.IndexOf(state.TeamMembers().ToArray(), draftMember) : -1;
             foreach (var hero in LegacyPlayerCareer.Training.heroes)
@@ -400,17 +399,9 @@ namespace ESportsClub.Club
             confirm.gameObject.SetActive(true);
         }
 
-        private void ShowMastery(Transform card, Transform background, int level)
-        {
-            card.Find("Level").GetComponent<Text>().text = draft ?
-                LegacyPlayerCareerResearchView.MasteryName(level) : level.ToString();
-            Color color = LegacyOpeningMobaPickSelector.MasteryColor(level);
-            foreach (var image in background.GetComponentsInChildren<Image>(true))
-            {
-                color.a = image.color.a;
-                image.color = color;
-            }
-        }
+        // Bind renames the clickable background, so keep the original frame reference.
+        private static void ShowMastery(Transform card, Transform background, int level) =>
+            LegacyPlayerCareerPreparationView.ShowMastery(card, level, background: background);
 
         private static Button Bind(Transform target, string name, UnityEngine.Events.UnityAction action)
         {

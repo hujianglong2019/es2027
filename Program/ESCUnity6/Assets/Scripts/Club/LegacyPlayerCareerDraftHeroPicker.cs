@@ -44,7 +44,12 @@ namespace ESportsClub.Club
             heading.resizeTextMaxSize = 24;
             var controls = root.Find("Buttons");
             details = Bind(controls.Find("BtnDetail"), "Compare Player Career Draft Pools", openDetail.Invoke);
-            details.transform.Find("Image").GetComponent<Image>().sprite =
+            // BtnDetail mirrors the mouse icon in the original prefab. A key cap must read left to right.
+            var key = (RectTransform)details.transform.Find("Image");
+            key.pivot = new Vector2(.5f, .5f);
+            key.anchoredPosition = new Vector2(42, 0);
+            key.localScale = Vector3.one;
+            key.GetComponent<Image>().sprite =
                 Resources.LoadAll<Sprite>("PlayerCareer/CareerUI2").Single(sprite => sprite.name == "space");
             LegacyPlayerCareerHeroCatalogView.Fit(details.GetComponentInChildren<Text>(true));
             confirm = Bind(controls.Find("BtnConfirm"), "Lock Player Career Draft Hero", () =>
@@ -103,6 +108,7 @@ namespace ESportsClub.Club
                 card.Find("Icon").GetComponent<Image>().sprite = art[id];
                 card.Find("Level").gameObject.SetActive(true);
                 card.Find("UnderstandCount").gameObject.SetActive(false);
+                card.Find("Image").gameObject.SetActive(false);
                 foreach (var graphic in card.GetComponentsInChildren<Graphic>(true))
                     graphic.raycastTarget = graphic == button.targetGraphic;
                 heroes.Add(id, (button, card.Find("Lock").gameObject));
@@ -166,10 +172,9 @@ namespace ESportsClub.Club
                         .Select(talent => talent.DisplayName).ToArray();
             }
             heading.supportRichText = false;
-            string mastery = Localize("熟练度", "Mastery");
             filter.ClearOptions();
             filter.AddOptions(new[] { Localize("全部", "All"), Localize("可选英雄", "Available") }
-                .Concat(Enumerable.Range(0, 6).Select(i => $"{mastery} {5 - i}")).ToList());
+                .Concat(Enumerable.Range(0, 6).Select(i => LegacyPlayerCareerResearchView.MasteryName(5 - i))).ToList());
             if (!isBan)
                 filter.AddOptions(new List<string> { Localize("匹配天赋", "Talent match"), Localize("技巧和天赋", "Skill + talent") });
             sort.ClearOptions();
@@ -179,6 +184,7 @@ namespace ESportsClub.Club
             category = 0;
             root.gameObject.SetActive(true);
             root.SetAsLastSibling();
+            LegacyOpeningModalBackdrop.Show(root, .55f);
             Canvas.ForceUpdateCanvases();
             var grid = cards.GetComponent<GridLayoutGroup>();
             float width = scroll.viewport.rect.width - grid.padding.horizontal;
@@ -193,7 +199,7 @@ namespace ESportsClub.Club
                 label.resizeTextMinSize = 12;
                 label.resizeTextMaxSize = 18;
                 label.text = hero.DisplayName;
-                card.Find("Level").GetComponent<Text>().text = Mastery(hero.id).ToString();
+                LegacyPlayerCareerPreparationView.ShowMastery(card, Mastery(hero.id), background: button.transform);
             }
             choice = 0;
             RefreshPool();
@@ -271,7 +277,7 @@ namespace ESportsClub.Club
                     string.Join(" / ", matchingTalents[id]);
             summary.text = id == 0 ? Localize("选择英雄，对比双方技巧", "Select a hero to compare skills")
                 : LegacyPlayerCareer.Training.heroes.Single(hero => hero.id == id).DisplayName + " · " +
-                    Localize($"熟练度 {Mastery(id)}", $"Mastery {Mastery(id)}");
+                    LegacyPlayerCareerResearchView.MasteryName(Mastery(id));
             for (int index = 0; index < pools.Length; index++)
             {
                 var skill = id == 0 ? null : pools[index][id];

@@ -72,7 +72,6 @@ namespace ESportsClub.Club
         private readonly RectTransform frame, duty, talents, tactics;
         private readonly Text backCaption;
         private readonly LegacyPlayerCareerPreparationGuide guide;
-        private static LegacyOpeningMobaPickSelector masteryLegend;
         private readonly Button[] tabs;
         private readonly Button next, start;
         private readonly Transform[] dutyRows, talentRows, dutyMarkers;
@@ -463,21 +462,23 @@ namespace ESportsClub.Club
             row.Find("HeroIcon/CharacterIcon").gameObject.SetActive(false);
         }
 
-        internal static void ShowMastery(Transform card, int level, Font font = null)
+        internal static void ShowMasteryLabel(Text label, int level, Font font = null)
         {
-            if (!masteryLegend)
-                masteryLegend = Resources.Load<LegacyOpeningMobaPickSelector>("UI/Club/moba_pick_preferences");
-            var label = (card.Find("Level") ?? card.Find("TextLevel")).GetComponent<Text>();
             if (font != null)
                 label.font = font;
             label.resizeTextForBestFit = true;
             label.resizeTextMinSize = 12;
             label.resizeTextMaxSize = 20;
-            label.text = masteryLegend.MasteryName(level);
+            label.text = LegacyPlayerCareerResearchView.MasteryName(level);
+        }
+
+        internal static void ShowMastery(Transform card, int level, Font font = null, Transform background = null)
+        {
+            ShowMasteryLabel((card.Find("Level") ?? card.Find("TextLevel")).GetComponent<Text>(), level, font);
             // Role cards group their frames. Exchange and synergy cards use the root image.
             Color rank = LegacyOpeningMobaPickSelector.MasteryColor(level);
             void Tint(Image image) => image.color = new Color(rank.r, rank.g, rank.b, image.color.a);
-            var group = card.Find("Bg") ?? card.Find("Bg (1)");
+            var group = background ?? card.Find("Bg") ?? card.Find("Bg (1)");
             if (group != null)
                 foreach (var image in group.GetComponentsInChildren<Image>(true))
                     Tint(image);

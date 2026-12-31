@@ -13,7 +13,6 @@ namespace ESportsClub.Club
         private const string ResourcesPath = "PlayerCareer/Practice/";
         private const float RevealInterval = .5f;
         private const float RevealDuration = 1f;
-        private const float ExperienceWidth = 476f;
 
         private readonly RectTransform root;
         private readonly Font font;
@@ -259,14 +258,9 @@ namespace ESportsClub.Club
         private void BindPlayer(Transform player, int memberId)
         {
             var info = career.PracticeMember(memberId);
-            int level = career.IsFollowUpMatch ? career.SettledMemberLevel(memberId) :
-                memberId == 0 ? career.PlayerRole.level : info.level;
-            TextAt(player, "Level").color = new Color32(255, 207, 57, 255);
-            TextAt(player, "Level").text = $"Lv.{level}";
             player.Find("Icon").GetComponent<Image>().sprite = Resources.Load<Sprite>(info.portrait);
-
-            BindExperience(player.Find("EXP"), level, career.AccumulatedExperience(memberId),
-                career.PracticeExperienceReward(memberId));
+            LegacyPlayerCareerExperienceBar.Show(player, career, memberId, career.PracticeExperienceReward(memberId),
+                rows.Count, revealRow: false);
 
             var heroes = player.Find("Hero");
             var specific = heroes.Find("Specific");
@@ -281,25 +275,20 @@ namespace ESportsClub.Club
             TextAt(specific, "Hero/Name").text = hero.DisplayName;
             TextAt(specific, "Hero/UnderstandCount").text = career.HeroUnderstanding(hero.id).ToString(CultureInfo.InvariantCulture);
             specific.Find("Hero/Icon").GetComponent<Image>().sprite = Resources.Load<Sprite>(hero.portrait);
-            specific.Find("Hero/Level").gameObject.SetActive(false);
-            specific.Find("Hero/Select").gameObject.SetActive(false);
+            ShowRewardHero(specific, career, hero.id);
         }
 
-        internal static void BindExperience(Transform experience, int level, float current, float reward)
+        internal static void ShowRewardHero(Transform specific, LegacyPlayerCareer career, int heroId)
         {
-            float goal = LegacyPlayerCareer.ExperienceForLevel(level);
-            var caption = TextAt(experience, "Text");
-            caption.gameObject.SetActive(true);
-            caption.enabled = true;
-            caption.text = "EXP";
-            TextAt(experience, "ExpText").text = $"+{Mathf.FloorToInt(reward)}";
-            var baseBar = (RectTransform)experience.Find("ProgressBg/Base");
-            var rewardBar = (RectTransform)experience.Find("ProgressBg/Add");
-            float initial = Mathf.Clamp01(current / goal);
-            baseBar.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, initial * ExperienceWidth);
-            rewardBar.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,
-                (Mathf.Clamp01((current + reward) / goal) - initial) * ExperienceWidth);
-            experience.Find("LevelUp").gameObject.SetActive(current + reward >= goal);
+            var card = specific.Find("Hero");
+            card.Find("Select").gameObject.SetActive(false);
+            card.Find("Level").gameObject.SetActive(true);
+            LegacyPlayerCareerPreparationView.ShowMastery(card, career.PlayerHeroMastery(heroId));
+            var title = TextAt(card, "Name");
+            title.resizeTextForBestFit = true;
+            title.resizeTextMinSize = 11;
+            title.resizeTextMaxSize = 17;
+            title.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 101);
         }
 
         private GameObject Mount(string path, string name, Transform parent)

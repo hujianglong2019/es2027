@@ -110,9 +110,12 @@ namespace ESportsClub.Editor
                 Require(Visible("Original Player Career Ladder Heroes"), "Ladder Start must use the original champion picker.");
                 Click("Filter Player Career Ladder Role 1");
                 Click("Filter Player Career Ladder Role 0");
-                int previewStars = int.Parse(host.GetComponentsInChildren<Button>()
+                int previewStars = ValueWithArg<int>("PlayerHeroMastery", 1);
+                var ranks = new[] { "路人", "普通职业", "职业高手", "职业顶级", "王者级", "传奇级" };
+                Require(host.GetComponentsInChildren<Button>()
                     .Single(button => button.name == "Select Player Career Ladder Hero 1")
-                    .transform.parent.Find("Level").GetComponent<Text>().text);
+                    .transform.parent.Find("Level").GetComponent<Text>().text == ranks[previewStars],
+                    "The original ladder card must display the advertised mastery tier.");
                 Click("Select Player Career Ladder Hero 1");
                 Click("Filter Player Career Ladder Role 2");
                 var ladderPicker = ReadRegionalCup(ReadRegionalCup(view, "eveningLadder"), "heroes");

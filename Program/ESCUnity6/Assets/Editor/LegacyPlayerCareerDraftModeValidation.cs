@@ -64,6 +64,10 @@ namespace ESportsClub.Editor
             EditorApplication.ExitPlaymode();
         }
 
+        private static readonly string[] ChineseRanks = { "路人", "普通职业", "职业高手", "职业顶级", "王者级", "传奇级" };
+        private static readonly string[] EnglishRanks = { "Amateur", "Pro", "Expert Pro", "Elite Pro", "Master", "Legendary" };
+        private static string[] Ranks => PlayerPrefs.GetInt("ESC2027.Language") == 1 ? EnglishRanks : ChineseRanks;
+
         private static IEnumerator Validate()
         {
             var host = Object.FindFirstObjectByType<LegacyOpeningPreview>();
@@ -498,7 +502,13 @@ namespace ESportsClub.Editor
             Button[] Cards() => host.GetComponentsInChildren<Button>()
                 .Where(item => item.name.StartsWith("Select Player Career Manual Draft Hero ", StringComparison.Ordinal))
                 .OrderBy(item => item.transform.parent.GetSiblingIndex()).ToArray();
-            int Level(Button card) => int.Parse(card.transform.parent.Find("Level").GetComponent<Text>().text);
+            int Level(Button card)
+            {
+                string caption = card.transform.parent.Find("Level").GetComponent<Text>().text;
+                int rank = Array.IndexOf(Ranks, caption);
+                Require(rank >= 0, $"Unknown mastery rank on {card.name}: {caption}");
+                return rank;
+            }
             string Caption(string name) => host.GetComponentsInChildren<Text>().Single(item => item.name == name).text;
 
             int[] SuggestedHeroes(string action)
@@ -536,7 +546,7 @@ namespace ESportsClub.Editor
                     "Ban cards must be sorted by the opposing starters' highest mastery.");
                 Click(Cards()[0].name);
                 Require(Enumerable.Range(5, 5).Any(index => Caption($"Draft Technique {index}").StartsWith($"Lv. {levels[0]} · ")) &&
-                    Caption("Draft Hero Preview").EndsWith($"Mastery {levels[0]}"),
+                    Caption("Draft Hero Preview").EndsWith(" · " + Ranks[levels[0]]),
                     "The strongest opposing skill must match the highlighted card.");
                 filter.value = 7;
                 Require(Cards().All(card => Level(card) == 0) && !Button("Lock Player Career Draft Hero").IsInteractable(),
@@ -579,7 +589,7 @@ namespace ESportsClub.Editor
                     CheckTalentFilters(turn == 6 ? 0 : 4);
                 Click($"Select Player Career Manual Draft Hero {hero}");
                 int level = Level(Button($"Select Player Career Manual Draft Hero {hero}"));
-                Require(Caption("Draft Hero Preview").EndsWith($"熟练度 {level}") &&
+                Require(Caption("Draft Hero Preview").EndsWith(" · " + Ranks[level]) &&
                     Button("Lock Player Career Draft Hero").GetComponentInChildren<Text>().text == (turn < 6 ? "确认禁用" : "确认选用"),
                     "The preview must describe the action and mastery before committing.");
                 if (turn is 6 or 14)
@@ -803,7 +813,7 @@ namespace ESportsClub.Editor
                 foreach (int id in pool.Keys)
                 {
                     var card = Key($"Draft Detail {color} Hero {id}").transform;
-                    string mastery = pool[id] == null ? "—" : $"Lv. {Field(pool[id], "level")}";
+                    string mastery = Ranks[pool[id] == null ? 0 : (int)Field(pool[id], "level")];
                     Require(card.Find("Level").GetComponent<Text>().text == mastery &&
                         card.Find("Disable").gameObject.activeSelf == locked.Contains(id),
                         "Mastery belongs to the inspected starter. The six bans and ten picks are marked on both sides.");

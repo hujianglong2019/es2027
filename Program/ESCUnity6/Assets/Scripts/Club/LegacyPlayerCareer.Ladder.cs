@@ -106,14 +106,7 @@ namespace ESportsClub.Club
             }
         }
 
-        internal (int Level, float Experience) LadderMemberProgress(int member)
-        {
-            int level = SettledMemberLevel(member);
-            float experience = AccumulatedExperience(member);
-            for (int previous = OriginalMemberLevel(member); previous < level; previous++)
-                experience -= ExperienceForLevel(previous);
-            return (level, experience);
-        }
+        internal (int Level, float Experience) LadderMemberProgress(int member) => MemberProgress(member, 0f);
 
         private static bool HasLadderStressCapacity(Checkpoint save, float stress) => stress + LadderStressCost <= StressLimitFor(save);
 

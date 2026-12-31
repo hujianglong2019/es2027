@@ -178,14 +178,19 @@ namespace ESportsClub.Club
         internal static int CheckpointMemberLevel(Checkpoint save, int member) =>
             LevelAfterExperience(OriginalMemberLevel(save, member), AccumulatedExperience(save, member));
 
-        private static int LevelAfterExperience(int level, float experience)
+        private static int LevelAfterExperience(int level, float experience) => LevelProgress(level, experience).Level;
+
+        internal (int Level, float Experience) MemberProgress(int member, float pending) =>
+            LevelProgress(OriginalMemberLevel(member), AccumulatedExperience(member) + pending);
+
+        private static (int Level, float Experience) LevelProgress(int level, float experience)
         {
             while (experience >= ExperienceForLevel(level))
             {
                 experience -= ExperienceForLevel(level);
                 level++;
             }
-            return level;
+            return (level, experience);
         }
 
         private static float PracticeExperienceFor(PracticeDefinition opponent, bool won, PracticeProgress practice,

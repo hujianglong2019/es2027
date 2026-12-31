@@ -88,8 +88,12 @@ namespace ESportsClub.Club
                 LegacyPlayerCareerDraftRules.Original.champions.Any(hero => hero.id == id && hero.characters.Contains(plan.character)));
         private static bool TrainingHeroAllowed(int plan, int id) => TrainingHeroAllowed(TrainingPlanFor(plan), id);
         internal bool CanTrainHero(int id) => TrainingHeroAllowed(ActiveCareerTrainingPlan, id);
+        // UICareerTrainPlanSelect blocks a positive stress cost even at exact equality.
+        internal bool CanPayTrainingStress(TrainingPlan plan) =>
+            plan.stress <= 0 || Stress + plan.stress < StressLimit;
         internal bool CanPayTraining(TrainingPlan plan) =>
-            Stamina >= plan.stamina && CanPayTrainingFans(plan) && CanPayTrainingTrait(plan);
+            Stamina >= plan.stamina && CanPayTrainingFans(plan) && CanPayTrainingTrait(plan) &&
+            CanPayTrainingStress(plan);
 
         // The old June migration awarded 265/315 XP. Retain those definitions only for
         // sessions already chosen before the first selection under the shipped rules.

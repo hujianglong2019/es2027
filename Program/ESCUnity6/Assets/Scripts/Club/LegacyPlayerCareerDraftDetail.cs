@@ -101,7 +101,9 @@ namespace ESportsClub.Club
                 var key = (RectTransform)bottom.Find(name);
                 key.anchorMin = key.anchorMax = new Vector2(1, .5f);
                 key.anchoredPosition = new Vector2(-135 - order * 265, 0);
-                ((RectTransform)key.Find("Image")).anchoredPosition = Vector2.zero;
+                var icon = (RectTransform)key.Find("Image");
+                icon.pivot = new Vector2(.5f, .5f);
+                icon.anchoredPosition = new Vector2(37.5f, 0);
                 At(key, "Text (1)").text = caption;
                 return Bind(key, "Draft Detail " + name, click);
             }
@@ -136,6 +138,7 @@ namespace ESportsClub.Club
             career = state;
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);
+            LegacyOpeningModalBackdrop.Show(root, .7f);
             frame.gameObject.SetActive(true);
             Resize();
             bottom.sizeDelta = new Vector2(Manual ? 1060 : 800, 82);
@@ -391,7 +394,8 @@ namespace ESportsClub.Club
                     });
                 }
 
-                level = Filter("Level", Localize("熟练度", "Mastery"), Enumerable.Range(0, 6).Select(i => (5 - i).ToString()));
+                level = Filter("Level", Localize("熟练度", "Mastery"), Enumerable.Range(0, 6)
+                    .Select(i => LegacyPlayerCareerResearchView.MasteryName(5 - i)));
                 role = Filter("Character", Localize("职业", "Class"), Enumerable.Range(1, 6)
                     .Select(id => LegacyPlayerCareer.ResearchRules.roles.Single(item => item.character == id).DisplayName));
 
@@ -547,7 +551,7 @@ namespace ESportsClub.Club
                     if (!match)
                         continue;
                     Visible.Add(id);
-                    At(card, "Level").text = mastery == 0 ? "—" : $"Lv. {mastery}";
+                    LegacyPlayerCareerPreparationView.ShowMasteryLabel(At(card, "Level"), mastery);
                 }
                 empty.gameObject.SetActive(Visible.Count == 0);
                 LayoutRebuilder.ForceRebuildLayoutImmediate(scroll.content);

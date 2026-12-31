@@ -529,12 +529,15 @@ namespace ESportsClub.Editor
                 PlayerPrefs.SetInt(language, 1);
                 Click("Continue Player Career");
                 career = ReadRegionalCup(view, "career");
-                Require(host.GetComponentsInChildren<Text>().Any(label => label.text.StartsWith("Ladder · ")) &&
-                    Button("Confirm Player Career Ladder Result").GetComponentInChildren<Text>(true).text == "OK",
-                    "A restored ladder receipt must refresh its title and confirmation button.");
+                Require(host.GetComponentsInChildren<Text>().Any(label => label.text.StartsWith("Ladder · ")),
+                    "A restored ladder receipt must refresh its title.");
+                var ladderBack = Button("Confirm Player Career Ladder Result");
+                Require(ladderBack.IsInteractable() && ladderBack.GetComponentInChildren<Text>().text == "Back",
+                    "The restored ladder receipt must localize its active footer action.");
                 Require(Visible("Original Player Career Ladder Result") && ladderReceipt == File.ReadAllText(path),
                     "The result checkpoint must resume the receipt with no replay or second charge.");
-                InvokeRegionalCup(view, "ExitPracticeMatch");
+                yield return null;
+                PointerClick("Confirm Player Career Ladder Result");
                 Require((int)ReadRegionalCup(career, "LadderScore") == 2000 + points &&
                     (int)InvokeRegionalCup(career, "HeroUnderstanding", 28) == ladderUnderstanding + (points > 0 ? 1 : 0),
                     "Confirming the receipt must apply exactly the actual point change and hero understanding.");

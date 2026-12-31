@@ -34,6 +34,9 @@ namespace ESportsClub.Club
         {
             plan = Load("plan", parent);
             planScroll = plan.Find("Left/Scroll View").GetComponent<ScrollRect>();
+            // The plan prefab defaults to one unit per notch, versus 50 on the hero grid.
+            planScroll.scrollSensitivity = 50;
+            planScroll.movementType = ScrollRect.MovementType.Clamped;
             planList = planScroll.content;
             planSort = plan.Find("Left/Sort").GetComponent<Dropdown>();
             planSort.onValueChanged.AddListener(_ => BindPlans(false));
@@ -135,7 +138,7 @@ namespace ESportsClub.Club
                     resultCosts.text = PaidCosts();
                     resultMoney.text = state.Money.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
                     resultDate.text = LegacyTitleGameSettings.FormatDate(state.Date) +
-                        (LegacyPlayerCareer.IsThirdDay(state.Node.id) ? Localize("    上午", "    Morning") : Localize("    中午", "    Noon"));
+                        (LegacyPlayerCareer.IsThirdDay(state.Node.id) ? Localize("    白天", "    Daytime") : Localize("    中午", "    Noon"));
                     BindResult();
                     break;
                 case "ResearchTutorial":
@@ -215,6 +218,7 @@ namespace ESportsClub.Club
             TextAt(info, "Stamina/Value").text = $"- {choice.stamina}";
             info.Find("Stamina/Warning").gameObject.SetActive(career.Stamina < choice.stamina);
             info.Find("Stress").gameObject.SetActive(choice.stress != 0);
+            info.Find("Stress/Warning").gameObject.SetActive(!career.CanPayTrainingStress(choice));
             if (choice.stress != 0)
             {
                 TextAt(info, "Stress/Info").text = Localize("压力", "Stress");
@@ -246,6 +250,8 @@ namespace ESportsClub.Club
             var info = plan.Find("Right/Detail");
             TextAt(info, "Hero/Info").text = Localize("最多训练英雄数量", "Hero limit");
             TextAt(info, "Stamina/Info").text = Localize("行动力", "Stamina");
+            info.Find("Stress/Warning").GetComponentInChildren<Text>(true).text =
+                Localize("训练后压力须低于上限", "Stress must stay below the limit");
             info.Find("Stamina/Warning").GetComponentInChildren<Text>(true).text =
                 Localize("当前行动力不足，无法选择", "Not enough stamina");
             info.Find("Fans/Warning").GetComponentInChildren<Text>(true).text =
@@ -336,16 +342,9 @@ namespace ESportsClub.Club
                 row.gameObject.SetActive(true);
                 shownRows.Add(row.gameObject);
                 var panel = row.Find("Content");
-                var text = TextAt(panel, "Level");
                 var player = career.PracticeMember(member);
-                int level = member == 0 ? career.PlayerRole.level : player.level;
-                text.gameObject.SetActive(true);
-                text.enabled = true;
-                text.text = $"Lv.{level}";
-                text.color = new Color32(255, 207, 57, 255);
                 panel.Find("Icon").GetComponent<Image>().sprite = Resources.Load<Sprite>(player.portrait);
-                LegacyPlayerCareerSettlementView.BindExperience(panel.Find("EXP"), level,
-                    career.AccumulatedExperience(member), career.AprilTrainingReward(member));
+                LegacyPlayerCareerExperienceBar.Show(panel, career, member, career.AprilTrainingReward(member), shownRows.Count - 1);
                 panel.Find("Hero").gameObject.SetActive(member == 0);
                 panel.Find("Hero/Common").gameObject.SetActive(false);
                 panel.Find("Hero/Hero").gameObject.SetActive(false);
@@ -358,9 +357,9 @@ namespace ESportsClub.Club
                 var trained = career.TrainedHero;
                 TextAt(specific, "Hero/Name").text = trained.DisplayName;
                 specific.Find("Hero/Icon").GetComponent<Image>().sprite = Resources.Load<Sprite>(trained.portrait);
-                specific.Find("Hero/Level").gameObject.SetActive(false);
+                LegacyPlayerCareerSettlementView.ShowRewardHero(specific, career, trained.id);
                 specific.Find("Hero/UnderstandCount").gameObject.SetActive(false);
-                specific.Find("Hero/Select").gameObject.SetActive(false);
+                specific.Find("Hero/Bg/Image").gameObject.SetActive(false);
             }
             LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)resultRows);
         }

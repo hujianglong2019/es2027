@@ -648,7 +648,7 @@ namespace ESportsClub.Club
                 FitRow(Read(row, "Skill/Name"), 19, 159, 59, 5, 9);
                 FitRow(Read(row, "Skill/Level"), 17, 145, 27, 5, -34);
                 Read(row, "HeroIcon/Name").text = champion.DisplayName;
-                Read(row, "HeroIcon/TextLevel").text = skill.level.ToString();
+                LegacyPlayerCareerPreparationView.ShowMasteryLabel(Read(row, "HeroIcon/TextLevel"), skill.level);
                 Icon(row, "HeroIcon/Icon", champion.portrait);
                 Icon(row, "Skill/Icon", champion.portrait);
                 Read(row, "Skill/Name").text = string.IsNullOrEmpty(skill.DisplayEffect) ? skill.DisplayName : $"{skill.DisplayName}·{skill.DisplayEffect}";

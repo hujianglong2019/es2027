@@ -12,7 +12,9 @@ namespace ESportsClub.Club
         private readonly GameObject root;
         private readonly Action refreshCaptions;
         private readonly Transform rows, template, rewards;
-        private readonly Text heading, score, delta, goalRewards;
+        private readonly Text heading, score, delta, goalRewards, money, date;
+        private int initialScore, finalScore;
+        private float scoreTime;
         private readonly List<GameObject> players = new();
 
         internal LegacyPlayerCareerLadderResultView(Transform parent, Font font, Action confirmed)
@@ -45,12 +47,13 @@ namespace ESportsClub.Club
             template.gameObject.SetActive(false);
             var bar = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/Practice/receipt_bottom", root.transform,
                 "Original Player Career Ladder Result Footer", font);
-            bar.transform.Find("Content/Money").gameObject.SetActive(false);
-            bar.transform.Find("Content/Date").gameObject.SetActive(false);
+            money = At(bar.transform, "Content/Money");
+            date = At(bar.transform, "Content/Date");
+            LegacyPlayerCareerHeroCatalogView.Fit(date);
             var button = bar.GetComponentInChildren<Button>(true);
             button.name = "Confirm Player Career Ladder Result";
             button.gameObject.SetActive(true);
-            button.GetComponentInChildren<Text>(true).text = "确定";
+            button.GetComponentInChildren<Text>(true).text = "返回";
             button.onClick.AddListener(confirmed.Invoke);
             refreshCaptions = LegacyTitleGameSettings.BindCaptions(root);
             Hide();
@@ -68,7 +71,13 @@ namespace ESportsClub.Club
                 : career.PendingLadderRetreat ? LegacyTitleGameSettings.Localize("天梯结算　撤退判负", "Ladder · Defeat (retreat)") :
                 receipt.Won ? LegacyTitleGameSettings.Localize("天梯结算　胜利", "Ladder · Victory") :
                 LegacyTitleGameSettings.Localize("天梯结算　失败", "Ladder · Defeat");
-            score.text = Math.Max(0, career.LadderScore + receipt.points).ToString();
+            money.text = career.Money.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+            date.text = LegacyTitleGameSettings.FormatDate(career.Date) +
+                LegacyTitleGameSettings.Localize("    晚上", "    Evening");
+            initialScore = career.LadderScore;
+            finalScore = Math.Max(0, initialScore + receipt.points);
+            score.text = initialScore.ToString();
+            scoreTime = 0;
             delta.text = receipt.points.ToString("+0;-0;0");
             delta.color = receipt.Won ? new Color32(115, 214, 23, 255) : new Color32(255, 51, 51, 255);
             score.transform.parent.Find("Add").gameObject.SetActive(receipt.Won);
@@ -96,17 +105,9 @@ namespace ESportsClub.Club
                 players.Add(row.gameObject);
                 var panel = row.Find("Content");
                 var player = career.PracticeMember(member);
-                var (level, experience) = career.LadderMemberProgress(member);
-                var playerLevel = At(panel, "Level");
-                playerLevel.text = $"Lv.{level}";
-                playerLevel.verticalOverflow = VerticalWrapMode.Overflow;
-                playerLevel.gameObject.SetActive(true);
-                playerLevel.enabled = true;
-                playerLevel.color = new Color32(255, 207, 57, 255);
                 panel.Find("Icon").GetComponent<Image>().sprite = Resources.Load<Sprite>(player.portrait);
-                LegacyPlayerCareerSettlementView.BindExperience(panel.Find("EXP"), level, experience, career.LadderReceiptExperience(receipt, member));
-                At(panel, "EXP/Text").verticalOverflow = VerticalWrapMode.Overflow;
-                At(panel, "EXP/ExpText").verticalOverflow = VerticalWrapMode.Overflow;
+                LegacyPlayerCareerExperienceBar.Show(panel, career, member, career.LadderReceiptExperience(receipt, member),
+                    players.Count + (rewards.gameObject.activeSelf ? 1 : 0));
                 panel.Find("Hero").gameObject.SetActive(member == 0 && receipt.understanding > 0);
                 panel.Find("Hero/Common").gameObject.SetActive(false);
                 var specific = panel.Find("Hero/Specific");
@@ -118,11 +119,21 @@ namespace ESportsClub.Club
                 At(specific, "Understand").text = $"+ {career.LadderReceiptUnderstanding(receipt)}";
                 At(specific, "Hero/Name").text = hero.DisplayName;
                 specific.Find("Hero/Icon").GetComponent<Image>().sprite = Resources.Load<Sprite>(hero.portrait);
-                foreach (var part in new[] { "Level", "UnderstandCount", "Select" })
-                    specific.Find("Hero/" + part).gameObject.SetActive(false);
+                LegacyPlayerCareerSettlementView.ShowRewardHero(specific, career, hero.id);
+                specific.Find("Hero/UnderstandCount").gameObject.SetActive(false);
+                specific.Find("Hero/Bg/Image").gameObject.SetActive(false);
             }
             LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)rows);
             root.transform.Find("Content").GetComponent<ScrollRect>().verticalNormalizedPosition = 1;
+        }
+
+        internal void Tick(float elapsed)
+        {
+            if (!IsOpen || scoreTime >= 2)
+                return;
+            scoreTime = Mathf.Min(2, scoreTime + elapsed);
+            int shown = initialScore + (int)((finalScore - initialScore) * (scoreTime * .5f));
+            score.text = shown.ToString();
         }
 
         internal void Hide() => root.SetActive(false);
