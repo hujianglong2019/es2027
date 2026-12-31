@@ -893,7 +893,7 @@ namespace ESportsClub.Club
             require(button("Confirm Player Career Ladder Result") == null, "Leave the ladder after claiming.");
         }
 
-        private IEnumerable InspectMentors(LegacyPlayerCareer career, string save, string original, Action<string> press,
+        private IEnumerable InspectMentors(LegacyPlayerCareer career, bool cinema, string save, string original, Action<string> press,
             Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
         {
             const string next = "Advance Free Time Dialogue", accept = "Career Outing Choice 0",
@@ -934,6 +934,8 @@ namespace ESportsClub.Club
                 require(lesson != null && button(accept) == null && Speech() == career.MentorGreeting(lesson) &&
                     lesson.plans.All(plan => plan.isAll || Speech().Contains(career.TrainingPlanClass(plan))),
                     "Start with the mentor's role-specific greeting.");
+                if (scene != 2)
+                    require(Speech().Contains($"{lesson.stage}/2"), "Show the current stage for this month.");
                 press(next);
                 foreach (var step in capture(page + "Requirements")) yield return step;
                 string requirements = Speech();
@@ -967,7 +969,11 @@ namespace ESportsClub.Club
                 {
                     press(next);
                     foreach (var step in capture(plan.id == id ? page : page + plan.id)) yield return step;
-                    require(Speech().Contains(plan.DisplayName), "Missing localized plan receipt.");
+                    string receipt = Speech();
+                    require(receipt.Contains(plan.DisplayName) && receipt.Contains($"-{plan.stamina}") &&
+                        receipt.Contains(career.TrainingPlanTraitCost(plan)) &&
+                        (!LegacyTitleGameSettings.English || !receipt.Any(c => c >= '一' && c <= '鿿')),
+                        "Show each plan's localized name and the cost of using it.");
                 }
                 press(next);
                 yield return null;
@@ -986,6 +992,39 @@ namespace ESportsClub.Club
                 require(button(visit + scene) != null && career.NextMentorLesson(scene)?.Id == id &&
                     Reload().NextMentorLesson(scene)?.Id == id && File.ReadAllText(save) == before,
                     "Failed requirements must keep the same lesson available.");
+            }
+
+            if (cinema)
+            {
+                // The training room opens inside the base. Leave both levels before visiting the mall.
+                press(map);
+                yield return null;
+                press(map);
+                yield return null;
+                press("Career Map Site 8");
+                yield return null;
+                press("Career Map Site 16");
+                foreach (var step in capture("Cinema")) yield return step;
+                foreach (var step in Offer(16, "Assassin")) yield return step;
+                foreach (var step in Claim(16, 20404, "CinemaPlan")) yield return step;
+                require(Reload().NextMentorLesson(16)?.Id == 20405 && !Reload().OwnsMentorPlan(20104),
+                    "The second cinema lesson must not depend on the internet cafe.");
+                foreach (var step in Offer(16, "AssassinNext")) yield return step;
+                foreach (var step in Claim(16, 20405, "CinemaNext")) yield return step;
+                require(Reload().NextMentorLesson(16) == null && Reload().NextMentorLesson(6)?.Id == 20104,
+                    "Completing the cinema must leave the internet cafe at stage one.");
+                press(map);
+                yield return null;
+                press("Career Map Site 15");
+                foreach (var step in capture("Gym")) yield return step;
+                foreach (var step in Offer(15, "Mage")) yield return step;
+                foreach (var step in Claim(15, 20304, "GymPlan")) yield return step;
+                foreach (var step in Offer(15, "MageNext")) yield return step;
+                foreach (var step in Reject(15, 20305, "GymRefused")) yield return step;
+                var after = Reload();
+                require(after.OwnsMentorPlan(20404) && after.OwnsMentorPlan(20405) && after.OwnsMentorPlan(20304) &&
+                    !after.OwnsMentorPlan(20305), "Preserve the three earned plans after the refusal.");
+                yield break;
             }
 
             foreach (var step in capture("Training")) yield return step;
@@ -1035,6 +1074,7 @@ namespace ESportsClub.Club
                 new[] { 40201, 20104, 20105, 20204, 20604 }.All(final.OwnsMentorPlan) &&
                 !final.OwnsMentorPlan(20504) && !final.OwnsMentorPlan(20205) && !final.OwnsMentorPlan(20605),
                 "Keep only the earned stages across visits and do not repeat completed lessons.");
+            require(final.NextMentorLesson(16)?.Id == 20404, "Visiting the cafe cannot skip a cinema lesson.");
             press(next);
             yield return null;
             CheckLunch(career);
@@ -1166,7 +1206,7 @@ namespace ESportsClub.Club
             Func<string, string> snapshot, Action<bool, string> require)
         {
             bool incoming = phase == "PhoneVisit";
-            bool mentor = phase == "MentorVisit";
+            bool mentor = phase is "MentorVisit" or "MentorCinema";
             bool aprilResult = phase is "AprilWin" or "AprilLoss";
             bool results = phase is "BallotEligible" or "BallotLoss" or "BallotClosed";
             bool vote = results || aprilResult || phase is "CityVote" or "AprilVote" or "BallotRegistered" or "BallotNoon";
@@ -1205,7 +1245,18 @@ namespace ESportsClub.Club
                 var input = JsonUtility.FromJson<LegacyPlayerCareer.Checkpoint>(File.ReadAllText(save));
                 input.imported.day = input.calendar.dayOffset;
                 input.imported.startAtNoon = true;
-                input.imported.traits[4] = 0; // Force the grill's Diligence check to fail.
+                if (phase == "MentorCinema")
+                {
+                    // On an isolated copy only, use the same five one-star class skills to
+                    // qualify for both cinema lessons and just the first gym lesson.
+                    var skills = input.imported.members.Single(member => member.id == 0).skills;
+                    require(skills.Length == 5 && skills.All(skill => skill.hero == 0 && skill.level == 1),
+                        "Expected a five-skill city sample.");
+                    for (int i = 0; i < skills.Length; i++)
+                        skills[i].character = i < 3 ? 3 : 2;
+                }
+                else
+                    input.imported.traits[4] = 0; // Force the grill's Diligence check to fail.
                 require(LegacyPlayerCareer.CanResume(input), "Invalid same-day mentor fixture.");
                 File.WriteAllText(save, JsonUtility.ToJson(input));
 
@@ -1603,7 +1654,7 @@ namespace ESportsClub.Club
             }
             if (mentor)
             {
-                foreach (var step in InspectMentors(career, save, original, press, button, Capture, require))
+                foreach (var step in InspectMentors(career, phase == "MentorCinema", save, original, press, button, Capture, require))
                     yield return step;
                 yield break;
             }

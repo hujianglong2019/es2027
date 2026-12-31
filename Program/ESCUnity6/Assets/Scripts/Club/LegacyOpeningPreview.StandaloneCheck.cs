@@ -1219,7 +1219,7 @@ namespace ESportsClub.Club
                 phase is "LadderAuto" or "LadderResume" or "LadderTeam" or "LadderPlayer" or "ContactQueue" or "ContactReload" or
                     "NightBed" or "NightPC" or "NightBedReload" or "NightPCReload" or "DayMap" or "NightMap" or
                     "Rank2" or "Rank3" or "Rank10" or "RankReload" or
-                    "HeroCatalog" or "CareerRoster" or "CareerSettings" or "FreeNoon" or "FreeEvening" or "DraftClock" or "DraftHand" or "PhoneVisit" or "MentorVisit" or "MentorTrain" or
+                    "HeroCatalog" or "CareerRoster" or "CareerSettings" or "FreeNoon" or "FreeEvening" or "DraftClock" or "DraftHand" or "PhoneVisit" or "MentorVisit" or "MentorCinema" or "MentorTrain" or
                     "DormNap" or "DormPC" or "DormForum" or "Restaurant" or "BookVisit" or "SocialFeed" or "FoodUse" or "FoodReturn" or "FoodPressure" or "PlanStore" or "PlanTrain" or "PlanFans" or
                     "QuizStart" or "QuizResume" or "CityVote" or "BarVisit" or "BallotEligible" or "BallotLoss" or
                     "BallotRegistered" or "BallotClosed" or "BallotNoon" or "AprilWin" or "AprilLoss" or
@@ -1526,7 +1526,7 @@ namespace ESportsClub.Club
                 : phase is "LadderAuto" or "LadderResume" or "LadderTeam" or "LadderPlayer" or "ContactQueue" or "ContactReload" or
                     "NightBed" or "NightPC" or "NightBedReload" or "NightPCReload" or "DayMap" or "NightMap" or
                     "Rank2" or "Rank3" or "Rank10" or "RankReload" or
-                    "HeroCatalog" or "CareerRoster" or "CareerSettings" or "FreeNoon" or "FreeEvening" or "DraftClock" or "DraftHand" or "PhoneVisit" or "MentorVisit" or "MentorTrain" or
+                    "HeroCatalog" or "CareerRoster" or "CareerSettings" or "FreeNoon" or "FreeEvening" or "DraftClock" or "DraftHand" or "PhoneVisit" or "MentorVisit" or "MentorCinema" or "MentorTrain" or
                     "DormNap" or "DormPC" or "DormForum" or "Restaurant" or "BookVisit" or "SocialFeed" or "FoodUse" or "FoodReturn" or "FoodPressure" or "PlanStore" or "PlanTrain" or "PlanFans" or
                     "QuizStart" or "QuizResume" or "CityVote" or "BarVisit" or "BallotEligible" or "BallotLoss" or
                     "BallotRegistered" or "BallotClosed" or "BallotNoon" or "AprilWin" or "AprilLoss" or

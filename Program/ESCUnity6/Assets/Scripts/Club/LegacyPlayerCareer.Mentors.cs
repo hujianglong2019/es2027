@@ -105,7 +105,10 @@ namespace ESportsClub.Club
             if (lesson.scene == 2)
                 return Localize("想试试我新设计的训练方案吗？", "Want to try my new training plan?");
             string roles = string.Join(Localize("和", " and "), lesson.plans.Select(TrainingPlanClass));
-            return Localize($"哦，你在寻找{roles}用的训练方案吗？", $"Oh, looking for training plans for {roles} heroes?");
+            int total = MentorLessons.Value.Count(other => other.scene == lesson.scene && other.month == lesson.month);
+            string stage = Localize($"本月第 {lesson.stage}/{total} 阶段", $"This month: stage {lesson.stage}/{total}");
+            return Localize($"哦，你在寻找{roles}用的训练方案吗？", $"Oh, looking for training plans for {roles} heroes?") +
+                "\n" + stage;
         }
 
         internal string MentorRequirements(MentorLesson lesson)

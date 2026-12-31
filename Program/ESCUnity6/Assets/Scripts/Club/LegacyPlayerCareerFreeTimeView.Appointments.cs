@@ -67,6 +67,17 @@ namespace ESportsClub.Club
                 $"To earn a new plan, develop {skills}.{attribute}") + "\n" + career.MentorRequirements(lesson);
         }
 
+        private string MentorReceipt(LegacyPlayerCareer.TrainingPlan plan)
+        {
+            string name = $"<color=#FFCF39>{plan.DisplayName}</color>";
+            string usage = Localize($"晨训消耗　体力 -{plan.stamina}", $"Training cost　Stamina -{plan.stamina}");
+            string trait = career.TrainingPlanTraitCost(plan);
+            if (trait.Length > 0)
+                usage += " · " + trait;
+            return Localize($"解锁训练方案　{name}\n下次晨训时可选。", $"Training plan unlocked   {name}\nAvailable next morning.") +
+                "\n" + usage;
+        }
+
         private void VisitMentor()
         {
             int scene = selected.id;
@@ -104,9 +115,7 @@ namespace ESportsClub.Club
                     return;
                 }
                 // Commit both roles together. A partially collected imported pair only needs one receipt.
-                var rewards = lesson.plans.Where(plan => !career.OwnsMentorPlan(plan.id)).Select(plan =>
-                    Localize($"获得训练方案　<color=#FFCF39>{plan.DisplayName}</color>\n下次晨训时可以选择。",
-                        $"Training plan unlocked   <color=#FFCF39>{plan.DisplayName}</color>\nChoose it at your next morning session.")).ToArray();
+                var rewards = lesson.plans.Where(plan => !career.OwnsMentorPlan(plan.id)).Select(MentorReceipt).ToArray();
                 if (!SaveSceneChoice(() => career.TryLearnMentorLesson(scene, lesson.Id)))
                     return;
                 Say(Localize("我看一下……不错！达到标准了，收下吧。", "Let me see… Well done! You've earned it."),
