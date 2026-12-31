@@ -2468,3 +2468,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 
 - 研发入口因容量已满而转入管理时，显示“技巧已满，请先遗忘一项。”或“Full. Forget a skill to continue.”。原版提示区域横跨计数标签，现给数字预留固定宽度，满额和腾出一格后均检查实际文字范围。
 - 确认时显示列表中的序号、技巧名、效果，并提示理解不会返还。第 6 项和第 4 项同为近身物攻及钢铁之肤，序号用显示行，存档操作仍按技巧标识。[简英双档及真实扩容](unity6-career-research-pool.md)。
+
+## L156　区分参赛资格、赛后结果和回合分（12 月 31 日）
+
+赛前取得附加赛资格不能当作已经晋级。赛后按本队结果显示「晋级成功／Promoted」「未能晋级／Missed promotion」「保级成功／Avoided relegation」或「降级／Relegated」。概览括号中本队在前，查看赛程时按照原版上级队在左。FPS 的积分榜只列地图胜场，单图日历详情保留回合数。已核[简中与英文双分辨率](unity6-league-competition.md)，含长队名、成功和失利两种读档结果。
