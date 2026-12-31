@@ -2441,3 +2441,11 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 原版英语选择页第一项仍是“指挥全队”，另两项为 “handle it seriously” 和 “Perfunctory”，玩家很难从字面判断自己能控制谁。保留中文版的三个原有选项。英语继续使用 “Control the team”、“Control my player” 和 “Play automatically”，与实际三条操作路径一一对应。两句训练提示按英文句式显示，局部战斗与团战分别用 skirmish 和 teamfight。未改选项顺序、战斗类型和奖励。
 
 原版简英双尺寸及新版三条模式均有[实屏记录](unity6-ladder-goals.md)。新版这批手动实测固定为团战，另外三种事件的组句还需各自的实屏覆盖。
+
+## L150　杯赛日期格和同日多场（12 月 31 日）
+
+英文青年杯在受限宽度下曾只显示 China Youth，扩大后仍缺 Competition。无 AI 按钮时按需分两行显示全称。AI 占右侧时用杯赛类别与赛制，完整赛事名保留在详情。同日多场按实际赛制去重并列，避免把第一场 BO1 当作当日唯一赛制。分列显示“查看战报 / Match report”“赛前准备 / Pregame”和“待赛 / Upcoming”。见[日历实屏](unity6-calendar-meeting.md)。
+
+## L151　影院和健身馆导师（12 月 31 日）
+
+原版英文电影院的问候、门槛和奖励里仍有中文。新版按具体角色显示 Mage、Assassin，区分 class skill 和 hero-specific skill。回执采用实际方案名，如 Assassin XP training 5，并列出使用时的体力和属性成本。社会属性达标条件与具体方案消耗可能不同，按各自配置呈现。原版五月影院第二阶段错查网吧方案的行为未照搬，两个顺序均已实测。见[六处导师](unity6-city-activities.md)。
