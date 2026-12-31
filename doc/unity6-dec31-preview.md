@@ -1,5 +1,15 @@
 # 12 月 31 日 Win64 阶段试玩
 
+## 09:41 版
+
+[启动普通版](../Program/ESCUnity6/Builds/Preview-20261231-0941/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261231-0941/ESportsClub-Preview-20261231-0941-Win64.zip) · [102 项校验表](unity6-dec31-0941.sha256)
+
+源码 `a5654758`，输入 `31aa805fe64bd3c8`。普通包经干净解压，149 个文件逐一比对通过。ZIP 共 150,291,178 字节，SHA-256 为 `2d985b85fe3a3f7b3fe43afe4c5b7f856a2472aa4b9a5665ca7d4c50983826fb`。
+
+- 此版包含晚间天梯对白、三种控制模式、爆发标记和原图标。战棋恢复原视角、地形阴影、移动和攻击区、连续四段路线及两色范围圈。详见[战棋操作](unity6-chess-feedback.md)。
+- 同源隔离产品 Review-31-0941 的 15 段主线通过，611 次指针、79 张画面，包括 MOBA、FPS 和生涯建档与读回、练习、失利重试、取胜、回退、新建、恢复和退出。另见[城市决赛](unity6-career-live.md)。普通版未直接运行。校验表相对本机 Program/ESCUnity6/Builds。
+- 尚不含其后的同日杯赛日历修订。最终同版集中回归和人工体验、听音待验，暂不打试玩标签。
+
 ## 08:45 版
 
 [启动普通版](../Program/ESCUnity6/Builds/Preview-20261231-0845/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261231-0845/ESportsClub-Preview-20261231-0845-Win64.zip) · [102 项校验表](unity6-dec31-0845.sha256)

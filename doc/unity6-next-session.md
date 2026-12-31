@@ -1,5 +1,6 @@
 # ES2027 Unity 6 后续验收交接
 2026-12-31 更新　[阶段版与同源 Win64 实点记录](unity6-dec31-preview.md) · [验收清单](unity6-offline-checklist.md) · [上一日预览](unity6-dec30-preview.md)。
+- 09:41 [普通体验包与校验表](unity6-dec31-preview.md)对应 `a5654758`。含天梯与战棋场景、路线、范围修订。同源隔离主线 15 段及普通包 149 文件核对通过。之后的同日杯赛入口需新版。
 - 08:45 [普通体验包与校验表](unity6-dec31-preview.md)对应 `14786684`。集训职业资料、安包双表和生涯研发说明已在包中，同源隔离 15 段与 149 个文件核对通过。
 - 08:03 [普通包与校验表](unity6-dec31-preview.md)对应 `0e31da54`。新增[球探长名单](unity6-scout-desk.md)、[商谈缺额](unity6-club-communication.md)、[理解与研发邮件悬停](unity6-hero-understanding.md)。同源 32 段交流及 15 段主线通过。集训职业面板调整晚于本包。
 - 07:22 [普通包与校验表](unity6-dec31-preview.md)对应 `7d38c078`，含[九步引导](unity6-career-guide.md)、[禁选时钟](unity6-career-draft-clock.md)和[施法反馈](unity6-chess-feedback.md)。同源隔离 15 段通过，复核英文赞助与报价页。球探滚动晚于本包。
