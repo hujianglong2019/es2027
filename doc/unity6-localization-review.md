@@ -2581,3 +2581,7 @@ FPS 的“胜场奖金 / Win bonuses”保留各自的合同金额。选替补�
 ## L181　FPS 录像返回目标（2027 年 1 月 1 日）
 
 四个入口按返回目标区分。投掷记录用 Back to utility log，携带与投掷用 Back to loadouts，枪械记录用 Back to weapons，C4 记录用 Back to C4 events。均在原返回按钮上追加回合号。原版没有这四个细分记录页。此前录像定位后会丢失返回处或沿用上一个入口，现由实际回看操作决定，不改变原版常规回放文案。简中、英文 720p/1080p 实测见[录像返回](unity6-fps-observer.md)。
+
+## L182　查看耐力、情绪和士气（2027 年 1 月 1 日）
+
+耐力格沿用原版“耐力(当前/上限)”与“Endurance(current/max)”的表达。不可查看的资料统一为“耐力未知 / Endurance unknown”，不显示数值浮窗。MOBA 战术页复用队伍页已有的情绪和士气翻译。简英两档分辨率已核对[实际显示和返回](unity6-manager-tactics.md)。
