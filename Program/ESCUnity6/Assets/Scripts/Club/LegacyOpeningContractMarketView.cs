@@ -599,7 +599,7 @@ namespace ESportsClub.Club
                 league.NeedsStartingPlayers ? Localize("签约后自动补入首发 · ", "The signing fills the vacancy at ") + AssignedRole(member, players.Length) :
                 planPurchase.GetComponentInChildren<Text>(true).text;
             Label("Listed Plan Hint", shell, hint, 17, .03f, .15f, .69f, .205f, TextAnchor.MiddleCenter);
-            MarketProfile.BindCandidateRelations(shell, font, league, arriving, member.Id, report, member, .7f, .15f);
+            MarketProfile.BindCandidateRelations(shell, font, league, date, arriving, member.Id, report, member, .7f, .15f);
             Button("Back To Listing", shell, Localize("查看报价", "View quote"), CloseListedProfile, .04f, .055f, .25f, .145f);
             var controls = MarketProfile.ProfileControls(shell);
             Button investigate = null;

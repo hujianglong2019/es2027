@@ -261,7 +261,7 @@ namespace ESportsClub.Club
         internal static void BindScoutingSide(RectTransform panel, Font font, LegacyOpeningLeague league,
             System.DateTime date, RectTransform body, ScrollRect scroll, LegacyStarterRoster.Starter draft, int playerId,
             LegacyOpeningScouting.Report report, LegacyOpeningLeague.LeagueMember rival, string availability,
-            System.Action openSearch, LegacyOpeningLeague.LeagueMember released = null)
+            System.Action openSearch, LegacyOpeningLeague.LeagueMember released = null, bool preview = false)
         {
             var scout = body.Find("investigate/Investigate");
             ContractText(scout, "Text", Localize("了解程度", "Knowledge"));
@@ -272,16 +272,21 @@ namespace ESportsClub.Club
             progress.rectTransform.offsetMax = Vector2.zero;
             ContractText(scout, "ViewText", Localize("人际关系预测", "Team relationships"));
             var see = scout.Find("BtnView").GetComponent<Button>();
-            ConnectRelationships(panel, font, league, draft, playerId, report, rival, see);
+            if (preview)
+                see.interactable = false;
+            else
+                ConnectRelationships(panel, font, league, date, draft, playerId, report, rival, see);
             ContractText(scout, "BtnView/Text", report.CanViewRelations ? Localize("查看", "View") :
                 Localize("需了解 50%", "Need 50%"));
-            see.name = rival == null ? "Open Free Player Relationships" : "Open Listed Player Relationships";
+            see.name = preview ? "Viewing Candidate Relationships" :
+                rival == null ? "Open Free Player Relationships" : "Open Listed Player Relationships";
             ContractText(scout, "InvestigateText", Localize("考察选手", "Scouting"));
             var investigate = scout.Find("BtnInvestigate").GetComponent<Button>();
-            investigate.interactable = !report.FullKnowledge;
+            investigate.interactable = !preview && !report.FullKnowledge;
             ContractText(scout, "BtnInvestigate/Text", report.FullKnowledge ? Localize("考察完成", "Complete") :
                 report.Remaining > 0 ? Localize("查看进度", "Progress") : Localize("考察", "Scout"));
-            investigate.name = rival == null ? "Contract Scout Player" : "Scout Listed Profile";
+            investigate.name = preview ? "Relationship Scouting Status" :
+                rival == null ? "Contract Scout Player" : "Scout Listed Profile";
             investigate.onClick.AddListener(() => openSearch?.Invoke());
 
             var evaluation = body.Find("evaluation");
@@ -317,7 +322,7 @@ namespace ESportsClub.Club
                 Section("investigate");
                 Section("person");
                 Section("buttonType");
-                Section("contract", !ability);
+                Section("contract", !ability && !preview);
                 Section("evaluation", !ability);
                 Section("status", !ability);
                 Section("characteristic", !ability);

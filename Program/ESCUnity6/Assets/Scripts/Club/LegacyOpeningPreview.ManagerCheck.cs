@@ -529,14 +529,24 @@ namespace ESportsClub.Club
         private IEnumerator InspectTransferMarket(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
-            var game = phase is "FpsMarket" or "FpsScoutMove" or "FpsTerms" or "FpsRenew" or "FpsClosed" or "FpsFreeScout" or "FpsScoutMail"
+            bool fullPreview = phase is "MobaRelationFull" or "FpsRelationFull";
+            var game = phase is "FpsMarket" or "FpsRelationFull" or "FpsScoutMove" or "FpsTerms" or "FpsRenew" or "FpsClosed" or "FpsFreeScout" or "FpsScoutMail"
                 ? LegacyOpeningConfig.Game.FPS : LegacyOpeningConfig.Game.MOBA;
-            var config = LegacyOpeningConfig.Load("CHN", game, 2, LegacyOpeningConfig.Finance.Normal);
+            var config = LegacyOpeningConfig.Load("CHN", game, 2,
+                fullPreview ? LegacyOpeningConfig.Finance.Rich : LegacyOpeningConfig.Finance.Normal);
             var club = new LegacyOpeningLeague.ClubIdentity("Season Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
-            var source = new LegacyOpeningLeague(config, club, gameSeed: 1729, unitySeed: 1729);
+            var source = new LegacyOpeningLeague(config, club, gameSeed: fullPreview ? 17729 : 1729, unitySeed: 1729);
             source.SelectLeague(config.LeagueId);
             source.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
             source.ConfirmTeam();
+            if (fullPreview)
+            {
+                source.ManagerTutorial.SetEnabled(false);
+                var terms = new LegacyOpeningRecruitment.Choice(3, 0, 2, 0, 3);
+                for (int i = source.AllPlayerMembers.Count(); i < LegacyOpeningRecruitment.RosterLimit; i++)
+                    require(source.Recruitment.Market(source.OpeningDate).Any(c =>
+                        source.Recruitment.TrySign(c, source.OpeningDate, terms)), "Sign five real reserves for the preview.");
+            }
             string path = Path.Combine(Application.persistentDataPath, $"legacy-opening.{Guid.NewGuid():N}.json");
             bool closed = phase is "MobaClosed" or "FpsClosed";
             bool scout = phase is "MobaFreeScout" or "FpsFreeScout";
@@ -548,6 +558,12 @@ namespace ESportsClub.Club
             }
             bool testTerms = phase is "PlayerTerms" or "FpsTerms" || scout || letter;
             var fixtureDay = source.OpeningDate;
+            if (fullPreview && !source.Recruitment.Market(fixtureDay).Any())
+            {
+                // The five signings consumed the opening pool. Use the next public market refill.
+                fixtureDay = fixtureDay.AddDays(1);
+                source.AdvanceManagementDay(fixtureDay);
+            }
             var moved = phase is "MobaScoutMove" or "FpsScoutMove"
                 ? PrepareScoutMove(source, out fixtureDay, require) : null;
             bool renewal = phase is "PlayerRenew" or "FpsRenew";
@@ -796,6 +812,31 @@ namespace ESportsClub.Club
                 yield return null;
                 require(button("Close Scouting") == null && button("Browse Rival Clubs") != null,
                     "The scouting icon must enter the original free market directly.");
+            }
+            if (fullPreview)
+            {
+                var rows = home.GetComponentsInChildren<Button>().Where(b => b.name == "Free Agent").ToArray();
+                var known = league.Recruitment.Market(day).Where(c => league.Scouting.ProspectReport(c, day).CanViewRelations)
+                    .Select(c => c.Player.PlayerIdentity.Nickname).ToArray();
+                var candidate = rows.First(r => known.Contains(r.transform.Find("nickName").GetComponent<Text>().text));
+                var candidates = candidate.GetComponentInParent<ScrollRect>();
+                candidates.StopMovement();
+                candidates.content.anchoredPosition = Vector2.up * Mathf.Clamp(
+                    -((RectTransform)candidate.transform).anchoredPosition.y - 90, 0,
+                    Mathf.Max(0, candidates.content.rect.height - candidates.viewport.rect.height));
+                yield return null;
+                ClickStandalone(candidate);
+                foreach (var step in Capture("Before")) yield return step;
+                bool canNegotiate = button("Open Side Contract").IsInteractable();
+                press("Open Free Player Relationships");
+                foreach (var step in Capture("Full")) yield return step;
+                foreach (var step in CheckMarketRelationships(press, button, Capture, require, "Full")) yield return step;
+                press("Close Candidate Relationships");
+                foreach (var step in Capture("Back")) yield return step;
+                require(league.AllPlayerMembers.Count() == 10 && button("Open Free Player Relationships").IsInteractable() &&
+                    button("Open Side Contract").IsInteractable() == canNegotiate && cash == league.Balance && points == league.CupPoints,
+                    "Return to the candidate on a full roster without offering a contract.");
+                yield break;
             }
             if (moved != null)
             {
@@ -1207,6 +1248,7 @@ namespace ESportsClub.Club
                 yield return step;
             press("Open Free Player Relationships");
             foreach (var step in Capture("Relations")) yield return step;
+            foreach (var step in CheckMarketRelationships(press, button, Capture, require, "FreeRelation")) yield return step;
             press("Close Candidate Relationships");
             yield return null;
             press("Open Side Contract");

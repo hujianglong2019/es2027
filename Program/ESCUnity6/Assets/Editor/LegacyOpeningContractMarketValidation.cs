@@ -1659,7 +1659,9 @@ namespace ESportsClub.Editor
             string Before() => JsonUtility.ToJson(Invoke(model, "Capture"));
             string before = Before();
             open.onClick.Invoke();
-            var graph = profile.Find("Relationship Preview/Candidate Relationships/Relationship Graph");
+            var layer = profile.Find("Relationship Preview");
+            var sheet = layer?.Find("Candidate Relationships");
+            var graph = sheet?.Find("Relation/Relation/Scroll View/Viewport/Content/Relationship Graph");
             if (known < .5f)
             {
                 Check(graph == null && caption.Contains("50%"), "A disabled button must never disclose relationships.");
@@ -1682,11 +1684,20 @@ namespace ESportsClub.Editor
                     "The relationship belongs to the displayed teammate.");
                 return row.Find("Relation/Text").GetComponent<Text>().text;
             }).ToArray();
+            var list = sheet.Find("Relation/Member/ScrollView/Viewport/Content");
+            Check(list.Cast<Transform>().Count(row => row.gameObject.activeSelf) == team.Length + 1 &&
+                sheet.Find("Relation/Activity/Items").GetComponentsInChildren<Button>().All(action => !action.IsInteractable()),
+                "Include the candidate separately and lock team activities in a preview.");
             Node(1).GetComponent<Button>().onClick.Invoke();
+            Check(layer.Find("Relationship Club Profile").gameObject.activeSelf &&
+                Node(0).Find("Head/Image (1)").gameObject.activeSelf, "Map inspection must preserve the centre.");
+            list.Find("Relationship Roster 1").GetComponent<Button>().onClick.Invoke();
             Check(Node(1).Find("Head/Image (1)").gameObject.activeSelf && !Node(0).Find("Head/Image (1)").gameObject.activeSelf &&
-                Node(0).GetComponent<Button>().IsInteractable(), "A teammate can become the focus without losing the candidate.");
-            Node(0).GetComponent<Button>().onClick.Invoke();
-            graph.parent.Find("Close Candidate Relationships").GetComponent<Button>().onClick.Invoke();
+                Node(0).GetComponent<Button>().IsInteractable(), "Choose a teammate from the original roster strip.");
+            list.Find("Relationship Roster 0").GetComponent<Button>().onClick.Invoke();
+            Check(layer.Find("Relationship Candidate Profile").gameObject.activeSelf &&
+                Node(0).Find("Head/Image (1)").gameObject.activeSelf, "Restore the candidate without a second preview.");
+            sheet.Find("UICenter/Close Candidate Relationships").GetComponent<Button>().onClick.Invoke();
             Check(open.IsInteractable() && !graph.gameObject.activeInHierarchy && league.Balance == balance &&
                 league.CupPoints == points && Before() == before, "Preview cannot mutate team relationships or charge for a transfer.");
             return labels;

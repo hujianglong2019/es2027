@@ -12,6 +12,97 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningPreview
     {
+        private IEnumerable CheckMarketRelationships(Action<string> press, Func<string, Button> button,
+            Func<string, IEnumerable> capture, Action<bool, string> require, string prefix)
+        {
+            var top = button("Relationship Roster 0").transform;
+            var panel = top.GetComponentInParent<ScrollRect>().transform.parent.parent;
+            var layer = panel.parent.parent;
+            var pan = panel.Find("Relation/Scroll View").GetComponent<ScrollRect>();
+            Transform Node(int i) => pan.content.Find("Relationship Graph/Relationship Player " + i);
+            bool Selected(int i) => Node(i).Find("Head/Image (1)").gameObject.activeSelf;
+            var team = league.AllPlayerMembers.ToArray();
+            long cash = league.Balance;
+            int points = league.CupPoints;
+            string before = JsonUtility.ToJson(league.TeamRelations.Capture());
+            require(top.parent.Cast<Transform>().Count(t => t.gameObject.activeSelf) == team.Length + 1 &&
+                Selected(0) && layer.Find("Relationship Candidate Profile").gameObject.activeInHierarchy,
+                "Keep the candidate in its own slot before every starter and reserve.");
+            void CheckLabels()
+            {
+                foreach (int i in Enumerable.Range(0, team.Length + 1))
+                {
+                    var caption = Node(i).Find("Relation/Text").GetComponent<Text>();
+                    require(caption.isActiveAndEnabled && caption.text.Length > 0 &&
+                        caption.cachedTextGenerator.characterCountVisible >= caption.text.Length &&
+                        caption.cachedTextGenerator.lineCount == 1, "Render every relationship label: " + i + " " + caption.text);
+                }
+            }
+            CheckLabels();
+            var locks = panel.Find("Activity/Items").Cast<Transform>()
+                .Select(t => t.Find("Empty/Add").GetComponent<Button>()).ToArray();
+            require(locks.Length == 4 && locks.All(b => b.isActiveAndEnabled && !b.IsInteractable() &&
+                b.GetComponent<Image>().sprite.name == "lock2"), "No team activities before signing.");
+            press("Relationship Roster 1");
+            foreach (var step in capture(prefix + "ClubMember")) yield return step;
+            CheckLabels();
+            var side = layer.Find("Relationship Club Profile");
+            require(side.gameObject.activeInHierarchy && Selected(1) && !Selected(0) &&
+                side.Find("Title/Text").GetComponent<Text>().text == LegacyOpeningCommunicationView.MemberName(team[0]),
+                "Inspect the teammate and centre the map from the roster.");
+            press("Relationship Roster 0");
+            foreach (var step in capture(prefix + "Candidate")) yield return step;
+            if (team.Length == LegacyOpeningRecruitment.RosterLimit)
+            {
+                var strip = top.GetComponentInParent<ScrollRect>();
+                void Wheel(Transform pivot, int delta)
+                {
+                    var pointer = new PointerEventData(EventSystem.current)
+                    {
+                        position = RectTransformUtility.WorldToScreenPoint(null, pivot.position),
+                        scrollDelta = Vector2.up * delta
+                    };
+                    var hits = new System.Collections.Generic.List<RaycastResult>();
+                    EventSystem.current.RaycastAll(pointer, hits);
+                    require(hits.Count > 0 && ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, pointer,
+                        ExecuteEvents.scrollHandler) != null, "Wheel must reach the relationship page.");
+                }
+                // The original horizontal ScrollRect advances on positive vertical wheel ticks.
+                Wheel(button("Relationship Roster 1").transform.Find("Head"), 14);
+                yield return null;
+                require(strip.horizontalNormalizedPosition > .98f, "Reach the last reserve with the wheel.");
+                press("Relationship Roster " + team.Length);
+                foreach (var step in capture(prefix + "Last")) yield return step;
+                CheckLabels();
+                require(Selected(team.Length) && side.Find("Title/Text").GetComponent<Text>().text ==
+                    LegacyOpeningCommunicationView.MemberName(team.Last()), "Focus the last reserve and open his profile.");
+                Wheel(Node(team.Length), 5);
+                foreach (var step in capture(prefix + "Zoom")) yield return step;
+                require(Mathf.Approximately(pan.content.localScale.x, 1.5f), "Zoom from the centre portrait.");
+                press("Relationship Player " + team.Length);
+                yield return null;
+                require(Mathf.Approximately(pan.content.localScale.x, 1.5f) && Selected(team.Length),
+                    "Inspecting a portrait must not reset zoom.");
+                Wheel(button("Relationship Roster 9").transform.Find("Head"), -14);
+                yield return null;
+                press("Relationship Roster 0");
+                yield return null;
+                require(Selected(0) && Mathf.Approximately(pan.content.localScale.x, 1),
+                    "Switch back to the candidate and reset zoom.");
+            }
+            var origin = pan.content.anchoredPosition;
+            press("Relationship Player 2");
+            foreach (var step in capture(prefix + "Inspect")) yield return step;
+            require(Selected(0) && !Selected(2) && side.gameObject.activeInHierarchy &&
+                side.Find("Title/Text").GetComponent<Text>().text == LegacyOpeningCommunicationView.MemberName(team[1]) &&
+                (pan.content.anchoredPosition - origin).sqrMagnitude < 1, "Inspect from the map without recentering it.");
+            press("Relationship Player 0");
+            yield return null;
+            require(layer.Find("Relationship Candidate Profile").gameObject.activeInHierarchy &&
+                !side.gameObject.activeInHierarchy && cash == league.Balance && points == league.CupPoints &&
+                before == JsonUtility.ToJson(league.TeamRelations.Capture()), "Return to the unmodified candidate.");
+        }
+
         private IEnumerator InspectPlayerEditor(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
@@ -352,6 +443,7 @@ namespace ESportsClub.Club
             {
                 press("Open Listed Player Relationships");
                 foreach (var step in Capture("RivalRelations")) yield return step;
+                foreach (var step in CheckMarketRelationships(press, button, Capture, require, "RivalRelation")) yield return step;
                 press("Close Candidate Relationships");
                 yield return null;
             }

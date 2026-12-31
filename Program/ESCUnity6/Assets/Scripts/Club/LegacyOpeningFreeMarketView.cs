@@ -988,7 +988,7 @@ namespace ESportsClub.Club
             DateTime date, LegacyStarterRoster.Starter draft, int id, LegacyOpeningScouting.Report knowledge,
             LegacyOpeningLeague.LeagueMember rival)
         {
-            BindCandidateRelations(profile, font, league, draft, id, knowledge, rival, .035f, .53f);
+            BindCandidateRelations(profile, font, league, date, draft, id, knowledge, rival, .035f, .53f);
             var source = Resources.Load<GameObject>("UI/Club/team_init").transform
                 .Find("Detail/Member/Scroll View/Viewport/Content/person");
             var slots = league.GameType == LegacyOpeningConfig.Game.FPS ? LegacyStarterRoster.FpsSlots : LegacyStarterRoster.MobaSlots;
