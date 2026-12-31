@@ -2268,6 +2268,10 @@ namespace ESportsClub.Club
                 league.NextFpsSeriesMap(fixture) == map && league.GetFpsSeriesScore(fixture) == (1, 1),
                 "Lineup changes must not settle the deciding map.");
             Debug.Log("Standalone FPS cup locked sponsor and two read-only map reports passed.");
+            foreach (var step in CheckFpsBonusTab(fixture, press, button, CalendarCapture, require)) yield return step;
+            require(league.GetFpsSeriesScore(fixture) == (1, 1) && league.NextFpsSeriesMap(fixture) == map &&
+                league.CupSponsors.Active(0).Remaining == uses && !league.CupSponsors.CanSelect(fixture),
+                "Bonus previews must not settle the cup, change the next map or free a locked sponsor.");
         }
 
         private IEnumerator InspectManagerMail(bool original, Action<string> press, Func<string, Button> button,

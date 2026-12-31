@@ -333,7 +333,8 @@ namespace ESportsClub.Club
             Action saved, string feedback)
         {
             var root = LegacyOpeningScheduleView.Rect("FPS Bonus Preview", parent, new Vector2(.025f, .025f), new Vector2(.975f, .975f));
-            root.gameObject.AddComponent<Image>().color = new Color32(10, 19, 32, 248);
+            root.gameObject.AddComponent<Image>().color = new Color32(10, 19, 32, 130);
+            var portrait = (RectTransform)parent.Find("FPS Overview/TeamMembers/Scroll View/Item/person/Head");
             var gold = new Color32(255, 210, 104, 255);
             Text Line(string key, string text, float bottom, float top, int size) =>
                 LegacyOpeningScheduleView.Label(key, root, font, text, size, new Vector2(.025f, bottom), new Vector2(.975f, top));
@@ -353,12 +354,14 @@ namespace ESportsClub.Club
                 : Localize("下表金额为合同约定的胜场奖金。", "Amounts shown are contractual win bonuses."), .856f, .914f, 21);
 
             var rows = new RectTransform[players.Length];
+            var replacementCosts = new long[LegacyStarterRoster.FpsSlots.Length];
             int target = -1;
             void Cells(Transform row, string name, string role, string first, string amount, string action)
             {
                 void Cell(string key, string value, float left, float right) =>
                     LegacyOpeningScheduleView.Label(key, row, font, value, 20, new Vector2(left, .04f), new Vector2(right, .96f));
-                Cell("Player", name, .01f, .25f);
+                Cell("Player", name, .06f, .25f);
+                Label(row, "Player").alignment = TextAnchor.MiddleLeft;
                 Cell("Role", role, .26f, .43f);
                 Cell("First Map", first, .44f, .6f);
                 Cell("Bonus", amount, .61f, .8f);
@@ -414,7 +417,18 @@ namespace ESportsClub.Club
                         target = slot;
                     Preview();
                 });
-                Cells(row, player.Member.Draft.PlayerIdentity.Nickname,
+                var identity = player.Member.Draft.PlayerIdentity;
+                var face = UnityEngine.Object.Instantiate(portrait, row, false);
+                face.name = "Head";
+                face.anchorMin = face.anchorMax = new Vector2(.03f, .5f);
+                face.anchoredPosition = Vector2.zero;
+                face.localScale = Vector3.one * .84f;
+                face.gameObject.SetActive(true);
+                face.GetComponent<LegacyRosterFaceView>().Show(identity.Figure, identity.CustomFigure);
+                foreach (var graphic in face.GetComponentsInChildren<Graphic>(true))
+                    graphic.raycastTarget = false;
+
+                Cells(row, identity.Nickname,
                     player.Starts ? RoleLabel(LegacyStarterRoster.FpsSlots[slot]) : Localize("替补", "Bench"),
                     player.FirstMap > 0 ? Localize($"第 {player.FirstMap} 图", $"Map {player.FirstMap}") : "—",
                     FormatMoney(player.Bonus), !button.interactable ? Localize("合同已到期", "Contract expired") : player.Starts ? Localize("调整首发", "Edit starter") :
@@ -428,13 +442,28 @@ namespace ESportsClub.Club
 
             Button Control(string key, string caption, float left, UnityEngine.Events.UnityAction click)
             {
-                var box = LegacyOpeningScheduleView.Rect(key, root, new Vector2(left, .025f), new Vector2(left + .135f, .117f));
-                var image = box.gameObject.AddComponent<Image>();
-                image.color = new Color32(35, 85, 118, 255);
-                var button = box.gameObject.AddComponent<Button>();
-                button.targetGraphic = image;
+                var template = parent.parent.Find("Btn_StartMatch").GetComponent<Button>();
+                var button = UnityEngine.Object.Instantiate(template, root, false);
+                button.name = key;
+                button.onClick = new Button.ButtonClickedEvent();
                 button.onClick.AddListener(click);
-                LegacyOpeningScheduleView.Label("Label", box, font, caption, 19, Vector2.zero, Vector2.one);
+                button.interactable = true;
+                var box = (RectTransform)button.transform;
+                box.anchorMin = new Vector2(left, .07f);
+                box.anchorMax = new Vector2(left + .135f, .07f);
+                box.anchoredPosition = Vector2.zero;
+                box.sizeDelta = new Vector2(0, box.sizeDelta.y);
+                var fill = box.Find("bg").GetComponent<Image>();
+                if (key == "Cancel Reserve")
+                    fill.color = new Color32(64, 88, 115, 215);
+                button.targetGraphic = fill;
+                var label = Label(box, "Text");
+                label.rectTransform.anchorMin = Vector2.zero;
+                label.rectTransform.anchorMax = Vector2.one;
+                label.rectTransform.offsetMin = new Vector2(5, 2);
+                label.rectTransform.offsetMax = new Vector2(-5, -2);
+                FitCaption(label, caption, 19);
+                button.gameObject.SetActive(true);
                 return button;
             }
 
@@ -444,6 +473,8 @@ namespace ESportsClub.Club
                 cancel.gameObject.SetActive(true);
                 confirm.gameObject.SetActive(true);
                 confirm.interactable = target >= 0;
+                if (enabled)
+                    Label(header, "Action").text = Localize("奖金差额 / 操作", "Bonus change / Action");
                 for (int i = 0; i < players.Length; i++)
                 {
                     var player = players[i];
@@ -451,9 +482,28 @@ namespace ESportsClub.Club
                     rows[i].Find("Selected").GetComponent<Image>().enabled = selected;
                     if (!rows[i].GetComponent<Button>().interactable)
                         continue;
-                    Label(rows[i], "Action").text = player.Starts
-                        ? (i == target ? Localize("将被换下", "Coming off") : Localize("换下此人", "Replace"))
-                        : (selected ? Localize("将上场", "Coming on") : Localize("改选", "Select"));
+                    var action = Label(rows[i], "Action");
+                    if (!player.Starts)
+                    {
+                        action.text = selected ? Localize("将上场", "Coming on") : Localize("改选", "Select");
+                        continue;
+                    }
+
+                    var position = Label(rows[i], "Role");
+                    bool fits = LegacyOpeningLeague.MatchesFpsRole(reserve, i);
+                    position.text = RoleLabel(LegacyStarterRoster.FpsSlots[i]) + (fits ? "" : "  −10%");
+                    position.color = fits ? Label(rows[i], "Player").color : gold;
+                    action.text = selected ? Localize("将被换下", "Coming off") : Localize("换下此人", "Replace");
+                    if (!enabled)
+                        continue;
+
+                    // A benched player who already played still earns one bonus for the series.
+                    long projected = replacementCosts[i] = league.ProjectFpsBonuses(fixture, player.Member, reserve)
+                        .Where(p => p.Starts || p.FirstMap > 0).Sum(p => p.Bonus);
+                    long change = projected - total;
+                    action.text = change == 0 ? Localize("不变", "No change") : FormatMoney(change, true);
+                    action.color = change > 0 ? new Color32(255, 158, 133, 255) :
+                        change < 0 ? new Color32(124, 230, 182, 255) : Label(rows[i], "Player").color;
                 }
                 string name = reserve.Draft.PlayerIdentity.Nickname;
                 if (target < 0)
@@ -468,10 +518,10 @@ namespace ESportsClub.Club
                     summary.text += Localize("（五项能力 −10%）", " (all five abilities −10%)");
                 if (enabled)
                 {
-                    long after = league.ProjectFpsBonuses(fixture, outgoing, reserve)
-                        .Where(p => p.Starts || p.FirstMap > 0).Sum(p => p.Bonus);
+                    long after = replacementCosts[target];
                     summary.text += "\n" + Localize("预计胜场奖金支出", "Estimated win bonuses") +
-                        $"  {FormatMoney(total)} → {FormatMoney(after)}";
+                        $"  {FormatMoney(total)} → {FormatMoney(after)}" +
+                        Localize("    胜后净额 ", "    Net if won ") + FormatMoney(win - after, true);
                 }
             }
 

@@ -157,6 +157,98 @@ namespace ESportsClub.Club
             require(!report || !report.gameObject.activeInHierarchy, "Return from the intermission to preparation.");
         }
 
+        private IEnumerable CheckFpsBonusTab(LegacyOpeningLeague.PlayerFixture fixture, Action<string> press,
+            Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var day = home.CurrentDate;
+            var terms = new LegacyOpeningRecruitment.Choice(3, 0, 2, 0, 3);
+            for (int i = league.AllPlayerMembers.Count(); i < LegacyOpeningRecruitment.RosterLimit; i++)
+                require(league.Recruitment.Market(day).Any(c => league.Recruitment.TrySign(c, day, terms)),
+                    "Fill the FPS bench from the free market.");
+
+            var before = league.ProjectFpsBonuses(fixture).ToArray();
+            var reserve = before.Last();
+            var outgoing = before[0];
+            long funds = league.Balance;
+            string Row(int id) => "Bonus Player " + id;
+            string Value(int id, string label) => button(Row(id)).transform.Find(label).GetComponent<Text>().text;
+            string Money(long amount) => LegacyTitleGameSettings.FormatMoney(amount, true);
+            bool Starts(int id) => league.GetFpsLineups(fixture).Player[0].Id == id;
+            require(reserve.FirstMap == 0 && reserve.Bonus > 0 && outgoing.FirstMap == 1, "Expected an unused paid reserve.");
+            const LegacyOpeningSettings.EmailType resultMail = LegacyOpeningSettings.EmailType.MatchResult;
+            bool originalMail = league.Settings.IsEmailEnabled(resultMail);
+            league.Settings.SetEmailEnabled(resultMail, false);
+            foreach (string tab in new[] { "Cup", "Overview", "Tactic", "Bonus" })
+            {
+                press("FPS " + tab + " Tab");
+                yield return null;
+                var active = (RectTransform)button("FPS " + tab + " Tab").transform;
+                var marker = (RectTransform)active.parent.Find("Btn_Select");
+                require(Vector2.Distance(active.anchoredPosition, marker.anchoredPosition) < 1f, "Wrong FPS tab highlight.");
+            }
+            press(Row(reserve.Member.Id));
+            yield return null;
+            require(button("Start Reserve").transform.parent.Find("Estimated Net").GetComponent<Text>().text ==
+                LegacyOpeningFpsPresentation.BlockedResultMessage &&
+                Value(outgoing.Member.Id, "Action") == LegacyTitleGameSettings.Localize("换下此人", "Replace"),
+                "Blocked result mail must hide any net and bonus changes.");
+            foreach (var frame in capture("Blocked")) yield return frame;
+            press("Cancel Reserve");
+            yield return null;
+            league.Settings.SetEmailEnabled(resultMail, true);
+            press("FPS Overview Tab");
+            yield return null;
+            press("FPS Bonus Tab");
+            yield return null;
+            foreach (var frame in capture("Budget")) yield return frame;
+            foreach (var entry in before)
+            {
+                var card = button(Row(entry.Member.Id));
+                var face = card.transform.Find("Head");
+                require(face.GetComponent<LegacyRosterFaceView>().isActiveAndEnabled &&
+                    face.GetComponentsInChildren<Graphic>().All(g => !g.raycastTarget) &&
+                    card.transform.Find("Player").GetComponent<Text>().text == entry.Member.Draft.PlayerIdentity.Nickname,
+                    "Each bonus row needs its own non-blocking lineup portrait and name.");
+            }
+            press(Row(reserve.Member.Id));
+            yield return null;
+            require(!button("Start Reserve").interactable && before.Take(5).All(p =>
+                Value(p.Member.Id, "Action") == Money(reserve.Bonus)), "Keep all previous participants in the estimate.");
+            for (int i = 0; i < 5; i++)
+                require(Value(before[i].Member.Id, "Role").Contains("−10%") != LegacyOpeningLeague.MatchesFpsRole(reserve.Member, i),
+                    "Show a position penalty only where the selected reserve has one.");
+            foreach (var frame in capture("Compare")) yield return frame;
+            press(Row(outgoing.Member.Id));
+            foreach (var frame in capture("Replace")) yield return frame;
+            string Summary() => button("Start Reserve").transform.parent.Find("Change Summary").GetComponent<Text>().text;
+            long projected = before.Where(p => p.Starts || p.FirstMap > 0).Sum(p => p.Bonus) + reserve.Bonus;
+            require(Starts(outgoing.Member.Id) && Summary().Contains(Money(league.MatchRevenue(fixture, true) - projected)),
+                "Preview the new net before committing.");
+            press("Cancel Reserve");
+            yield return null;
+            require(Starts(outgoing.Member.Id) && button("Start Reserve") == null, "Cancel must discard the choice.");
+            press(Row(reserve.Member.Id));
+            yield return null;
+            press(Row(outgoing.Member.Id));
+            yield return null;
+            press("Start Reserve");
+            yield return null;
+            require(Starts(reserve.Member.Id), "Confirm the reserved starting slot.");
+            press(Row(outgoing.Member.Id));
+            yield return null;
+            require(Value(reserve.Member.Id, "Action") == Money(-reserve.Bonus) &&
+                Value(before[1].Member.Id, "Action") == LegacyTitleGameSettings.Localize("不变", "No change"),
+                "Only replacing the unused reserve may reduce the bonus.");
+            press(Row(reserve.Member.Id));
+            foreach (var frame in capture("Restore")) yield return frame;
+            press("Start Reserve");
+            yield return null;
+            league.Settings.SetEmailEnabled(resultMail, originalMail);
+            require(Starts(outgoing.Member.Id) && funds == league.Balance, "Restoring the lineup must not charge the estimate.");
+            press("FPS Cup Tab");
+            yield return null;
+        }
+
         private IEnumerable InspectManagerMatchLoading(LegacyOpeningLeague.PlayerFixture fixture, bool fps,
             Func<string, IEnumerable> capture, Action<bool, string> require)
         {
