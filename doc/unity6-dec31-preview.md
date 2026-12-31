@@ -1,5 +1,17 @@
 # 12 月 31 日 Win64 阶段试玩
 
+## 08:45 版
+
+[启动普通版](../Program/ESCUnity6/Builds/Preview-20261231-0845/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261231-0845/ESportsClub-Preview-20261231-0845-Win64.zip) · [102 项校验表](unity6-dec31-0845.sha256)
+
+源码 `14786684`，输入 `b070b496454fc13b`。149 个文件逐个比对通过。ZIP 共 150,287,306 字节，SHA-256 为 `05ae24dcef3d953f31305ce27434496eda1d92e1283473dacf004932cd9acbb3`。
+
+- [集训职业资料](unity6-club-communication.md)恢复职业图和名称，选具体英雄时还原资料。集训保留三目标，研发保留单选。
+- [FPS 实况](unity6-fps-observer.md)安包后上方切到炸弹倒计时，下方保持回合余时。简英两档各实测三轮加时、跨阶段回看再回原选手。
+- [生涯研发](unity6-career-research-pool.md)在详情、预览和已学技巧中显示攻击目标、射程、伤害算法及附加效果目标。调整简英文案，见 L148。
+- 同版隔离产品 Review-31-0845 的 15 段主线通过，611 次按钮指针、79 张图。包括 MOBA、FPS 和生涯建档与读回、练习、失利重试、取胜、回退、新建、恢复、退出。普通产品只构建、解压和核对。校验表相对本机 Program/ESCUnity6/Builds。上述专题各自的输入以对应报告为准。
+- 不含其后的天梯场景补齐。最终同版集中回归、人工操作与听音未完成，未打试玩标签。
+
 ## 08:03 版
 
 [启动普通版](../Program/ESCUnity6/Builds/Preview-20261231-0803/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261231-0803/ESportsClub-Preview-20261231-0803-Win64.zip) · [102 项校验表](unity6-dec31-0803.sha256)
