@@ -93,3 +93,10 @@ Review-29-1618 使用输入 b188aa9f0356dfa3，交锋中英双分辨率与中文
 `7b1350dd`。原版 `UIMobaSimBattleOptionItem` 的七个选项与 `UIMobaSimBattle`、`UIMobaSimBattleNew` 的确认、快速结束、返回、撤退提示使用 click1。原 click1 预制体引用的 Click12 与迁入的标题和生涯点击音逐字节相同。交锋复用 `LegacyTitleSettingsView.PlayClick` 和现有音量设置，读档恢复待确认状态只预览。
 
 `Review-31-1503`，同源输入 `77c78ed5083cc143`，两种语言各 1280×720 与 1920×1080，共 4 段、287 次指针输入、131 张截图。每种受测操作只触发一次，隔离用例临时静音跳过时为零次，随后还原。按日志中的 `Battle click1 confirmed` 判断，未做人工听感验收。本次画面早于熟练度色条修订。见 [校验清单](unity6-moba-click-sound.sha256)。
+
+## 12 月 31 日，交锋的熟练度、局内等级和选手姓名
+
+`b75a53b7`，输入 `2d138292926da419`。更正上文的昵称小条处理。原版 `UIMobaSimBattleHero.Show` 调用 `UIHeroPoolItem.Show`，头像色条显示选手对英雄的熟练度，局内等级在单独的 Level。双方下令和结算现在沿用禁选的六档文字和颜色，把动态 Lv. 放在血量条。名字仍见于中央资料、详情、战果和记录。战果等级层不接收点击。
+
+- UI45 对照目录为 `NativeUI/Test/{ChineseMobaRetreatH30,EnglishMobaRetreatJ30,ChineseMobaRetreatJ301080,EnglishMobaRetreatJ301080}/Odds.png`。新版见 `Review-31-1507/Standalone/Screens/MobaBattle{Prompt,RetreatOdds,RetreatReplay}-语言-分辨率.png`。简中、英文各 1280×720 和 1920×1080。英文 1080p 撤退回看含十人、两队多档熟练度及不同局内等级。核过色条整行、战果血条、点击详情与返回。队名、中央详情、撤退解释和战果导航保留移植版补充，非像素复刻。
+- 隔离 Win64 共 4 段、299 次指针、132 张图。编辑器 MobaSpectate、MobaDetails 同源通过，核对选手英雄熟练度与对位关系。结合前述三种命中、长姓名、效果滚动、撤退、战报回看和返回，UI45 所列入口按本轮实屏验收。此项不代替 MOBA 赛季长测。见[校验记录](unity6-moba-battle-mastery.sha256)。
