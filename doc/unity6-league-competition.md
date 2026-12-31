@@ -32,3 +32,10 @@
 
 - `17d2241c` 恢复测试中候选人资料的读取，使用现有 Candidate.Player 属性。Ledger 输入 `beee227abd87ecdb`，Retirement、RetireEnd 编辑器通过。[校验](unity6-winter-vacancy.sha256)相对本机 Program/ESCUnity6/Builds/Session-20261226。
 - 开局退役样本、再生青年与重载，以及无替补时的首发空缺。退役后保留原四人及注册顺序，读回四人时仍可签自由选手，补满后重载保留五人。另核对 FPS 夏季 22 场玩家赛、110 场 AI 赛和升降级附加赛。只覆盖这些受控赛季与编辑器流程，未据此认定全赛区和全部历史存档通过。
+
+## 12 月 31 日，常规赛亚军的五月附加赛
+
+- `533bc616`。原版 UICompetitionDetail.Show 中的跨联赛选择仅在 _debugMode 时显示，普通经理仍按所在联赛查看。保留原榜单和末轮赛程，扩充排行榜中队名的竖向空间，长名允许换行，队名中的符号按原文显示。保留原排名与积分。
+- Review-31-1059，Ledger 输入 `78a86ca41916d3c0`，MobaTableEnd 和 FpsTableEnd 简英各 720p、1080p。8 段、92 次指针、48 图。[59 项校验记录](unity6-league-finish.sha256)相对本机 Program/ESCUnity6/Builds/Session-20261226。中文使用“星河远征电子竞技俱乐部”，英文 North River Athletics。
+- AI 赛果正常模拟，玩家仅在该测试控制常规赛胜负至第二名。Automatic、Calendar、Overview、LastRound、Schedule、Promotion 分别核赛末自动打开、返回并再进榜单、末轮切换和附加赛。实队出现在原位置，升入方在右，附加赛前不显示虚假比分。退出后待打比赛和排名不变。首轮 Review-31-1056 误将已经打开的榜单关闭，进入无效按钮检查后终止，未计通过。
+- 这八组覆盖五月晋级实屏，冬季保级赛仍只有编辑器验收。其他联赛名称、个人榜长昵称并未穷举。
