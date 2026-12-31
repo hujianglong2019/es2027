@@ -1226,7 +1226,7 @@ namespace ESportsClub.Club
                     "AprilVote" or "BarExact" or "BarBroke" or "WorldEntry" or "SponsorSign" or "FpsCupDecider" or "RoomReserve" or "ClubHistory" or "CupClaims" or "MobaScoutMail" or "FpsScoutMail" or "MobaFreeScout" or "FpsFreeScout" or "PlayerMarket" or "FpsMarket" or "MobaClosed" or "FpsClosed" or "PlayerTerms" or "FpsTerms" or "PlayerRenew" or "FpsRenew" or "FullEncounter" or "ChessFX" or
                     "Noon2" or "Noon4" or "Noon5" or "Noon6" or "Noon7" or "Noon10" or "Noon11" or "Noon12" or "Noon14" or "Noon15" or "Noon16" or
                     "Night1" or "Night2" or "Night7" or "Night14" or "Night15" or "Night16" or
-                    "Preview-draft" or "Preview-discard" or "Preview-finalWin" or "Preview-finalLoss" or "Preview-interview" or "HeroResearch" or "FpsPlayoff" or "FpsPeriods" or "FpsMatch" or "FpsOpening" or "FpsSpareShop" or "MobaAdvance" or "FpsAdvance" or "MobaHealth" or "FpsHealth" or "MobaHealthFull" or "FpsHealthFull" or "RoomMax" or "MobaStaff" or "FpsStaff" or "MobaHire" or "FpsHire" or "MobaResult" or "FpsResult" or "MobaTable" or "FpsTable" or
+                    "Preview-draft" or "Preview-discard" or "Preview-live" or "Preview-finalWin" or "Preview-finalLoss" or "Preview-interview" or "HeroResearch" or "FpsPlayoff" or "FpsPeriods" or "FpsMatch" or "FpsOpening" or "FpsSpareShop" or "MobaAdvance" or "FpsAdvance" or "MobaHealth" or "FpsHealth" or "MobaHealthFull" or "FpsHealthFull" or "RoomMax" or "MobaStaff" or "FpsStaff" or "MobaHire" or "FpsHire" or "MobaResult" or "FpsResult" or "MobaTable" or "FpsTable" or
                     "ClubCamp" or "CampRepeat" or "ClubBundle" or "ClubCash" or "ClubShort" or "ClubKnowledge" or "ClubTrade" or "ClubDecline" or "TradeMail" or "TrainMail" or "CampEndMail" or "MobaActivity" or "FpsActivity" or "MobaTeam" or "FpsTeam" or "MobaDraw" or "FpsDraw" or "SponsorTabs" or "SponsorBrands" or "LeagueQuotes" or "BusinessDetails" or "FpsPublicity" or "MobaPublicity" or "FpsCampaignResult" or "MobaCampaignResult" or "BusinessEndorser" or "MobaEndorsementResult" or "FpsEndorsementResult" or "EndorserListing" or "EndorserRenewal" or
                     "FpsPrizeFromBusiness" or "FpsBonusFromMail" or "MobaRenewalMail" or "MobaRenewalPair" or "MobaTitlePay" or "FpsTitlePay" or
                     "MobaArchive" or "FpsArchive" or "MobaBills" or "MobaFinance" or "FpsFinance" or
@@ -1248,7 +1248,8 @@ namespace ESportsClub.Club
                 return path;
             }
 
-            float deadline = Time.realtimeSinceStartup + 100f;
+            float budget = phase == "Preview-live" ? 325f : 100f;
+            float deadline = Time.realtimeSinceStartup + budget;
             string lastAction = "startup";
             Button ButtonFor(string id) => GetComponentsInChildren<Button>().SingleOrDefault(b => b.name == id);
             void Press(string id)
@@ -1532,13 +1533,13 @@ namespace ESportsClub.Club
                     "AprilVote" or "BarExact" or "BarBroke"
                 ? InspectExploration(phase, Press, ButtonFor, Snapshot, Require)
                 : phase.StartsWith("Preview-", StringComparison.Ordinal)
-                ? CheckPreview(phase, Press, Require, Snapshot) : Run();
+                ? CheckPreview(phase, Press, Require, Snapshot, ButtonFor) : Run();
             while (true)
             {
                 try
                 {
                     Application.runInBackground = true;
-                    Require(Time.realtimeSinceStartup < deadline, $"Standalone {phase} exceeded 100 seconds. Last requested action: {lastAction}.");
+                    Require(Time.realtimeSinceStartup < deadline, $"Standalone {phase} exceeded {budget} seconds. Last requested action: {lastAction}.");
                     if (!run.MoveNext()) break;
                 }
                 catch (Exception error)

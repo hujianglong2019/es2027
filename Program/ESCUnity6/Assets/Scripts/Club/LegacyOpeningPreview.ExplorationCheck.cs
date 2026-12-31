@@ -582,13 +582,21 @@ namespace ESportsClub.Club
             require(pieces.Count == 10 && pieces.Count(piece => piece.Participant.IsManual) == (team ? 5 : 1) &&
                 pieces.All(piece => !piece.Participant.IsManual || piece.Side == 0),
                 "Ladder control must only affect our chosen side or own player.");
+            foreach (var step in PlayManualTurns(board, view, press, button, capture, require,
+                "ladder " + mode, true)) yield return step;
+        }
+
+        private IEnumerable PlayManualTurns(Simulation.LegacyCareerChessBoard board, LegacyCareerChessView view,
+            Action<string> press, Func<string, Button> button, Func<string, IEnumerable> capture,
+            Action<bool, string> require, string route, bool requireAttack)
+        {
             foreach (var step in capture("Board")) yield return step;
             float limit = Time.realtimeSinceStartup + 240;
             int walks = 0, attacks = 0, waits = 0;
             while (!board.IsComplete && Time.realtimeSinceStartup < limit)
             {
                 yield return null;
-                if (!view.LadderCheckReady || button("Player Career Chess Wait") == null) continue;
+                if (!view.ReadyForChessInput || button("Player Career Chess Wait") == null) continue;
                 var frame = board.Capture();
                 var active = frame.ActivePiece;
                 if (active == null || !active.Participant.IsManual) continue;
@@ -634,8 +642,8 @@ namespace ESportsClub.Club
                 press("Player Career Chess Wait");
                 waits++;
             }
-            require(board.IsComplete && attacks > 0, "Finish the manual ladder with a real attack.");
-            Debug.Log($"Standalone ladder {mode} completed with {walks} moves, {attacks} attacks and {waits} waits.");
+            require(board.IsComplete && (!requireAttack || attacks > 0), "Incomplete combat input on " + route);
+            Debug.Log($"Standalone {route} completed with {walks} moves, {attacks} attacks and {waits} waits.");
         }
 
         private IEnumerable InspectLadder(LegacyPlayerCareer career, string phase, string save,
@@ -1722,7 +1730,7 @@ namespace ESportsClub.Club
 
     internal sealed partial class LegacyCareerChessView
     {
-        internal bool LadderCheckReady => !stage.Striking && !ChargingTalent;
+        internal bool ReadyForChessInput => !stage.Striking && !ChargingTalent;
     }
 
     internal sealed partial class LegacyPlayerCareerEveningLadderView

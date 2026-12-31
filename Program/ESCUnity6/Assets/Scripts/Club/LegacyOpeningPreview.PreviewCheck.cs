@@ -48,6 +48,8 @@ namespace ESportsClub.Club
         internal bool StandaloneMatchReady => practiceMatch != null && practiceLoading == null;
         internal bool StandaloneHasBoard => practiceBoard != null;
         internal LegacyCareerPracticeMatch StandaloneMatch => practiceMatch;
+        internal LegacyCareerChessBoard StandaloneBoard => practiceBoard;
+        internal LegacyCareerChessView StandaloneChess => practiceChess;
 
         internal void PlayStandaloneFinal(bool champion)
         {
@@ -250,7 +252,7 @@ namespace ESportsClub.Club
         }
 
         private IEnumerator CheckPreview(string phase, Action<string> press, Action<bool, string> require,
-            Func<string, string> snapshot)
+            Func<string, string> snapshot, Func<string, Button> buttonFor)
         {
             string root = Application.persistentDataPath;
             bool discard = phase == "Preview-discard";
@@ -269,7 +271,7 @@ namespace ESportsClub.Club
                     "Preview-interview" => "Interview.json",
                     _ => "LG.json"
                 });
-            if (phase is "Preview-win" or "Preview-interview" || inspectFinal)
+            if (phase is "Preview-win" or "Preview-live" or "Preview-interview" || inspectFinal)
             {
                 string file = Path.Combine(root, "legacy-player-career." + Guid.NewGuid().ToString("N") + ".json");
                 File.Copy(finalFixture, file);
@@ -344,7 +346,7 @@ namespace ESportsClub.Club
                 "Preview-stream" => "salary:thanks",
                 "Preview-loss" => "may:june:live:90",
                 "Preview-retry" => "may:lg:loss:options",
-                "Preview-win" or "Preview-finalWin" => "may:lg:chess",
+                "Preview-win" or "Preview-finalWin" or "Preview-live" => "may:lg:chess",
                 "Preview-finalLoss" => "may:lg:morning:6",
                 "Preview-interview" => "interview:3:start",
                 "Preview-rollback" => "may:lg:win:options",
@@ -359,6 +361,13 @@ namespace ESportsClub.Club
                 require(saved.rosterVersion == 3483620 && saved.nickname == "Pilot", "New character not restored.");
                 PressStoryLine(press, "Advance Player Career Story");
                 require(career.Node.id != expected, "New character cannot advance.");
+                yield break;
+            }
+            if (phase == "Preview-live")
+            {
+                require(saved.rosterVersion == 3483620, "Use the completed LG draft and its original roster.");
+                foreach (var frame in PlayLiveFinal(career, press, buttonFor, snapshot, require))
+                    yield return frame;
                 yield break;
             }
             require(saved.rosterVersion == (champion || phase == "Preview-draft" ? 3483620 : 0), "The route changed roster version.");

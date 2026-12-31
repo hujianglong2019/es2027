@@ -11,6 +11,106 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningPreview
     {
+        // Use the live map, both original encounter buttons and the visible scorecard.
+        // Only the interval between encounters is accelerated. No outcome is supplied.
+        private IEnumerable PlayLiveFinal(LegacyPlayerCareer career, Action<string> press, Func<string, Button> button,
+            Func<string, string> snapshot, Action<bool, string> require)
+        {
+            while (!playerCareer.StandaloneMatchReady) yield return null;
+            var match = playerCareer.StandaloneMatch;
+            var root = Application.persistentDataPath;
+            var checkpoint = LegacyPlayerCareerStore.Discover(root).First().Checkpoint.Value;
+            int balance = career.Money, fans = career.CareerFans;
+            int manual = 0, quick = 0, turns = 0;
+            foreach (var frame in WaitForScreen(snapshot("LiveKickoff"))) yield return frame;
+            while (match.Result == null && match.TickCount < 2400)
+            {
+                if (match.PendingEncounter == null)
+                {
+                    playerCareer.AdvancePracticeMatch(8);
+                    yield return null;
+                    continue;
+                }
+                var pending = match.PendingEncounter;
+                int tick = match.TickCount;
+                bool fast = pending.BoardInput.QuickPass;
+                string leg = fast ? $"LiveAuto{++quick:00}" : $"LiveManual{++manual:00}";
+                IEnumerable Capture(string label) => WaitForScreen(snapshot(leg + label));
+                playerCareer.AdvancePracticeMatch(1);
+                yield return null;
+                var window = GameObject.Find("Original Player Career Encounter");
+                require(window != null && !playerCareer.StandaloneHasBoard, "Missing live encounter at " + tick);
+                var start = window.transform.Find("Buttons/" + (pending.CanRetreat ? "BtnAttack" : "BtnConfirm"))
+                    .GetComponent<Button>();
+                while (!start.IsInteractable()) yield return null;
+                foreach (var frame in Capture("Join")) yield return frame;
+                ClickStandalone(start);
+                yield return null;
+                var board = playerCareer.StandaloneBoard;
+                require(board != null && board.QuickPass == fast &&
+                    board.Capture().Pieces.Count == pending.BoardInput.Blue.Count + pending.BoardInput.Red.Count,
+                    "Wrong live lineup or control mode at " + tick);
+                if (fast)
+                {
+                    foreach (var frame in Capture("Resolving")) yield return frame;
+                    while (!board.IsComplete) yield return null;
+                }
+                else
+                {
+                    for (int page = 1; page <= 3 && button("Confirm Chess Tutorial") != null; page++)
+                    {
+                        press("Confirm Chess Tutorial");
+                        yield return null;
+                    }
+                    void Command(string id)
+                    {
+                        if (id is "Player Career Chess Wait" or "Player Career Chess Attack" or "Player Career Chess Move")
+                            turns++;
+                        press(id);
+                    }
+                    foreach (var frame in PlayManualTurns(board, playerCareer.StandaloneChess, Command, button,
+                        Capture, require, leg, false)) yield return frame;
+                }
+                const string finish = "Finish Player Career Chess Encounter";
+                while (button(finish)?.IsInteractable() != true) yield return null;
+                yield return new WaitForSecondsRealtime(.85f);
+                foreach (var frame in Capture("Result")) yield return frame;
+                var record = LegacyPlayerCareerStore.Discover(root).First().Checkpoint.Value;
+                require(match.PendingEncounter == pending && match.TickCount == tick && career.Money == balance &&
+                    career.CareerFans == fans && record.node == checkpoint.node &&
+                    record.practice.simulationSeed == checkpoint.practice.simulationSeed,
+                    "The map advanced or the pre-match checkpoint changed while looking at " + leg);
+                press(finish);
+                require(!playerCareer.StandaloneHasBoard && match.PendingEncounter == null &&
+                    !match.TryApplyChessOutcome(board.Outcome), "A live result must apply exactly once.");
+                yield return null;
+                foreach (var frame in Capture("Return")) yield return frame;
+                Debug.Log($"Standalone {leg} applied once at tick {tick}.");
+            }
+            require(match.Result.HasValue && manual > 0 && quick > 0 && turns > 0,
+                $"Missing live branches. Manual {manual}, auto {quick}, player commands {turns}.");
+            yield return null;
+            var result = LegacyPlayerCareerStore.Discover(root).First().Checkpoint.Value;
+            require(career.Node.action == "PracticeResult" && result.node == "may:lg:result" &&
+                result.practiceResult.tick == match.TickCount &&
+                result.practiceResult.winnerSide == match.Result.Value.WinnerSide,
+                "The completed city final must first save its actual scorecard.");
+            foreach (var frame in WaitForScreen(snapshot("LiveScorecard"))) yield return frame;
+            press("Confirm Player Career Match Result");
+            yield return null;
+            string branch = match.Result.Value.WinnerSide == 0 ? "may:lg:win:" : "may:lg:loss:";
+            var saved = LegacyPlayerCareerStore.Discover(root).First().Checkpoint.Value;
+            require(career.Node.id.StartsWith(branch, StringComparison.Ordinal) &&
+                saved.node.StartsWith(branch, StringComparison.Ordinal) &&
+                saved.may.june.lg.result.tick == result.practiceResult.tick &&
+                saved.may.june.lg.result.winnerSide == result.practiceResult.winnerSide &&
+                button("Confirm Player Career Match Result") == null,
+                $"Live final result did not persist. Expected {branch}, got {career.Node.id} and {saved.node}.");
+            foreach (var frame in WaitForScreen(snapshot("LivePostmatch"))) yield return frame;
+            Debug.Log($"Standalone live final tick={match.TickCount} winner={match.Result.Value.WinnerSide} " +
+                $"manual={manual} auto={quick} commands={turns}.");
+        }
+
         private IEnumerator InspectFullEncounter(Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
