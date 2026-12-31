@@ -781,8 +781,20 @@ namespace ESportsClub.Club
                 select.GetComponentInChildren<Text>(true).text = equipped ? Localize("已装备", "Equipped") : Localize("装备", "Equip");
             }
             else
-                Label(manage, "Top/ForgetTitle/Title (1)", LegacyTitleGameSettings.Localize(
-                    "选中技巧后可选择遗忘。", "Select a skill to forget."));
+            {
+                // The original subtitle spans the entire screen, including the separate capacity counter.
+                var hint = manage.Find("Top/ForgetTitle/Title (1)").GetComponent<Text>();
+                var count = (RectTransform)manage.Find("Top/ForgetTitle/Count");
+                float y = hint.rectTransform.anchoredPosition.y;
+                count.anchoredPosition = new Vector2(count.anchoredPosition.x, y);
+                count.sizeDelta = new Vector2(108, 46);
+                hint.rectTransform.anchoredPosition = new Vector2(-54, y);
+                hint.rectTransform.sizeDelta = new Vector2(480, 46);
+                hint.text = manageFromResearch && skills.Count >= career.ResearchCapacity
+                    ? Localize("技巧已满，请先遗忘一项。", "Full. Forget a skill to continue.")
+                    : Localize("选中技巧后可选择遗忘。", "Select a skill to forget.");
+                LegacyPlayerCareerHeroCatalogView.Fit(hint);
+            }
             Label(manage, "Top/ForgetTitle/Count", $"{skills.Count}/{career.ResearchCapacity}");
             Set(manage, "Top/ForgetTitle", selectHero == 0);
             Set(manage, "Top/SelectTitle", selectHero > 0);
@@ -868,7 +880,15 @@ namespace ESportsClub.Club
 
         private void OpenConfirmation()
         {
-            Label(confirmation, "SubtitlesGroup/Speech", Localize("确定要遗忘这项技巧吗？", "Forget this skill?"));
+            var skills = career.ResearchDraftSkills;
+            int row = skills.TakeWhile(candidate => candidate.index != selected).Count();
+            if (row == skills.Count)
+                return;
+            var skill = skills[row];
+            string name = $"{skill.DisplayName} · {skill.DisplayEffect}";
+            Label(confirmation, "SubtitlesGroup/Speech",
+                Localize($"遗忘第 {row + 1} 项「{name}」吗？\n已消耗的理解不会返还。",
+                    $"Forget #{row + 1} ({name})?\nSpent knowledge will not be refunded."));
             confirmation.SetAsLastSibling();
             confirmation.gameObject.SetActive(true);
 

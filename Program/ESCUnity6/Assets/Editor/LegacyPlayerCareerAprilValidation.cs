@@ -171,7 +171,93 @@ namespace ESportsClub.Editor
                 "The next day's checkpoint must reload after the dinner.");
         }
 
-        private static void Reach(object career, DateTime day, string destination, string path)
+        public static void RunCapacity()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "es2027-career-slots-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                string path = (string)typeof(LegacyPlayerCareerInterviewValidation).GetMethod("WriteWonWeekend", Static)
+                    .Invoke(null, new object[] { directory });
+                object career = Load(path);
+                Require(Read<int>(career, "ResearchCapacity") == 5, "No expansion before the first rank reward.");
+                DateTime lastVisit = default;
+                int level = 0;
+                ReachWithVisits(career, April16.AddDays(12), "ThirdEveningFree", path, Visit);
+                Require(level == 4 && Read<int>(Load(path), "ResearchCapacity") == 6,
+                    $"The fourth relationship rank must unlock one extra skill slot. Last level: {level}.");
+                var attacks = ((System.Collections.IEnumerable)Call(career, "ResearchAttacks", 5, 0))
+                    .Cast<object>().Select(attack => Read<int>(attack, "id")).ToArray();
+                int Count() => ((System.Collections.IEnumerable)Read<object>(career, "ResearchDraftSkills")).Cast<object>().Count();
+                int FreePoints() => (int)Call(career, "HeroUnderstanding", 5);
+                int initial = Count(), knowledge = FreePoints();
+                Require(initial is > 0 and <= 5 && attacks.Length > 0 && knowledge >= (6 - initial) * 10,
+                    $"Expected enough morning practice for the sixth slot, got {initial} skills, {knowledge} points.");
+                for (int index = initial; index < 6; index++)
+                {
+                    int attack = attacks[(index - initial) / 2 % attacks.Length];
+                    int effect = index % 2 == 0 ? 40409011 : 40409013;
+                    Require(Call(career, "ResearchBlock", 5, 0, 1, attack, effect) == null,
+                        $"Available skill {index + 1} for hero 5 should be usable.");
+                    Do(career, "TryStartResearch", 5, 0, 1, attack, effect);
+                    career = Load(path);
+                    Require(Count() == index + 1 && FreePoints() == knowledge - (index + 1 - initial) * 10,
+                        "The pending skill should occupy one slot and deduct knowledge once.");
+                    Do(career, "TryConfirmResearch");
+                    career = Load(path);
+                }
+                string full = File.ReadAllText(path);
+                Require(Count() == 6 && !(bool)Call(career, "TryStartResearch", 5, 0, 1, attacks[0], 40409011) &&
+                    File.ReadAllText(path) == full, "A seventh skill must not overwrite the sixth or spend more knowledge.");
+                string sample = Environment.GetEnvironmentVariable("ES2027_CAPACITY_SAMPLE");
+                if (!string.IsNullOrEmpty(sample)) File.Copy(path, sample);
+                Debug.Log($"Career skills {initial} -> 6. Knowledge {knowledge} -> {FreePoints()}.");
+                Debug.Log("Original relationship skill capacity passed.");
+
+                bool Visit()
+                {
+                    DateTime today = Read<DateTime>(career, "Date");
+                    if (level >= 4 || today == lastVisit || !Read<bool>(career, "CanVisitFreeTime") ||
+                        !Read<bool>(career, "IsNoonFreeTime"))
+                        return false;
+                    lastVisit = today;
+                    if ((bool)Call(career, "TryStartNpcAppointment")) Finish();
+                    if (!(bool)Call(career, "TryStartNpc", 2, 17)) return false;
+                    Finish();
+                    Debug.Log($"Career visit {today:MM/dd} rank {level} capacity {Read<int>(career, "ResearchCapacity")}.");
+                    return true;
+                }
+
+                void Finish()
+                {
+                    for (int step = 0; Read<bool>(career, "InNpcDialogue"); step++)
+                    {
+                        Require(step < 160, "The authored conversation must finish.");
+                        int earned = Read<int>(career, "PendingRelationshipLevel");
+                        if (earned > 0)
+                        {
+                            Require(earned == level + 1, "Only one rank per reward.");
+                            level = earned;
+                            var saved = Load(path);
+                            Require(Read<int>(saved, "PendingRelationshipLevel") == earned &&
+                                Read<int>(saved, "ResearchCapacity") == (level < 4 ? 5 : 6),
+                                "Reloading an unacknowledged reward must not grant another slot.");
+                        }
+                        Do(career, "Advance", 0);
+                    }
+                }
+            }
+            finally
+            {
+                foreach (string file in Directory.GetFiles(directory)) File.Delete(file);
+                Directory.Delete(directory);
+            }
+        }
+
+        private static void Reach(object career, DateTime day, string destination, string path) =>
+            ReachWithVisits(career, day, destination, path, null);
+
+        private static void ReachWithVisits(object career, DateTime day, string destination, string path, Func<bool> visit)
         {
             for (int step = 0; step < 640; step++)
             {
@@ -181,6 +267,8 @@ namespace ESportsClub.Editor
                 string action = Node(career, "action"), id = Node(career, "id");
                 if (date == day && action == destination)
                     return;
+                if (visit?.Invoke() == true)
+                    continue;
                 switch (action)
                 {
                     case "CareerCalendarTransition": Do(career, "TryContinueCareerCalendarTransition"); break;

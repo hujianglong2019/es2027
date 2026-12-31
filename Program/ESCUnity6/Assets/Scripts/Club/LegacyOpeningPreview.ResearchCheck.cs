@@ -11,10 +11,83 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningPreview
     {
-        private IEnumerator InspectHeroResearch(Action<string> press, Func<string, Button> button,
+        private IEnumerable InspectResearchSlots(LegacyPlayerCareer career, string save, Action<string> press,
+            Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            string original = File.ReadAllText(save);
+            var before = career.ResearchDraftSkills;
+            var last = before[^1];
+            int knowledge = career.HeroUnderstanding(5);
+            require(career.CanOpenResearch && before.Count == 6 && career.ResearchCapacity == 6 &&
+                last.hero == 5 && career.Date == new DateTime(2017, 4, 28), "Use the rank-four April playthrough.");
+            yield return new WaitForSecondsRealtime(1.2f);
+            foreach (var step in capture("Evening")) yield return step;
+            press("Enter Free Time Activity");
+            foreach (var step in capture("Coach")) yield return step;
+            press("Player Career Coach Choice 4");
+            foreach (var step in capture("Full")) yield return step;
+            var manage = GetComponentsInChildren<RectTransform>().Single(t => t.name == "Original Player Career Skill Manage");
+            var count = manage.Find("Top/ForgetTitle/Count").GetComponent<Text>();
+            var hint = manage.Find("Top/ForgetTitle/Title (1)").GetComponent<Text>();
+            bool english = LegacyTitleGameSettings.English;
+            bool SeparateLabels()
+            {
+                var label = hint.rectTransform;
+                var number = count.rectTransform;
+                float right = label.TransformPoint(label.rect.max).x;
+                float left = number.TransformPoint(number.rect.min).x;
+                return right < left && hint.cachedTextGenerator.characterCountVisible >= hint.text.Length &&
+                    count.cachedTextGenerator.characterCountVisible >= count.text.Length;
+            }
+            const string forget = "Forget Selected Player Career Skill";
+            require(SeparateLabels() && count.text == "6/6" && hint.text.Contains(english ? "Full" : "已满") &&
+                !button(forget).IsInteractable(), "The full skill list must explain why research paused.");
+            string select = "Select Player Career Learned Skill " + last.index;
+            var scroll = button(select).GetComponentInParent<ScrollRect>();
+            var pointer = new PointerEventData(EventSystem.current)
+            {
+                position = RectTransformUtility.WorldToScreenPoint(null, scroll.viewport.TransformPoint(scroll.viewport.rect.center)),
+                scrollDelta = Vector2.down * 16
+            };
+            var hits = new System.Collections.Generic.List<RaycastResult>();
+            EventSystem.current.RaycastAll(pointer, hits);
+            require(hits.Count > 0 && hits[0].gameObject.transform.IsChildOf(scroll.transform), "Scroll to skill six.");
+            ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, pointer, ExecuteEvents.scrollHandler);
+            yield return null;
+            press(select);
+            foreach (var step in capture("Sixth")) yield return step;
+            require(button(forget).IsInteractable(), "The last learned skill must be selectable.");
+            press(forget);
+            foreach (var step in capture("Confirm")) yield return step;
+            var speech = GetComponentsInChildren<RectTransform>()
+                .Single(t => t.name == "Original Player Career Forget Skill Confirmation")
+                .Find("SubtitlesGroup/Speech").GetComponent<Text>();
+            require(speech.text.Contains(last.DisplayName) && speech.text.Contains(last.DisplayEffect) &&
+                speech.text.Contains(english ? "#6" : "第 6 项") && speech.text.Contains(english ? "not be refunded" : "不会返还") &&
+                speech.preferredHeight <= speech.rectTransform.rect.height + 1, "Identify the exact row, skill, effect and cost.");
+            press("Cancel Forget Player Career Skill");
+            foreach (var step in capture("Cancel")) yield return step;
+            require(File.ReadAllText(save) == original && count.text == "6/6" && button(forget).IsInteractable(),
+                "Cancelling keeps the selected skill and leaves the save intact.");
+            press(forget);
+            yield return null;
+            press("Confirm Forget Player Career Skill");
+            foreach (var step in capture("Freed")) yield return step;
+            var store = LegacyPlayerCareerStore.Discover(Application.persistentDataPath)
+                .Single(item => item.Store.FileName == Path.GetFileName(save)).Store;
+            var restored = new LegacyPlayerCareer(store, store.Load());
+            require(SeparateLabels() && count.text == "5/6" && !button(forget).IsInteractable() && !hint.text.Contains(english ? "Full" : "已满") &&
+                restored.ResearchCapacity == 6 && restored.HeroUnderstanding(5) == knowledge &&
+                restored.ResearchDraftSkills.Select(item => item.index).SequenceEqual(before.Take(5).Select(item => item.index)),
+                "Keep the awarded slot and remove only the selected skill, without a refund.");
+            press("Close Player Career Skill Manage");
+            foreach (var step in capture("Research")) yield return step;
+            require(button("Next Player Career Research Step") != null, "Return to research once a slot is free.");
+        }
+
+        private IEnumerator InspectHeroResearch(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
-            const string phase = "HeroResearch";
             string source = Path.Combine(Application.dataPath, "..", "Samples", phase + ".json");
             string save = Path.Combine(Application.persistentDataPath, "legacy-player-career." + Guid.NewGuid().ToString("N") + ".json");
             File.Copy(source, save);
@@ -37,6 +110,11 @@ namespace ESportsClub.Club
                 Canvas.ForceUpdateCanvases();
                 string file = snapshot(phase + page);
                 foreach (var step in WaitForScreen(file)) yield return step;
+            }
+            if (phase == "ResearchSlots")
+            {
+                foreach (var step in InspectResearchSlots(career, save, press, button, Capture, require)) yield return step;
+                yield break;
             }
             require(career.CanOpenResearch && career.HeroUnderstanding(5) == 65 &&
                 career.HeroUnderstanding(6) == 63 && career.ResearchHeroSkillLevel(5) == 0 &&
