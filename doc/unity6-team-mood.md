@@ -31,3 +31,11 @@
 `7c29cd9` 以发生顺序列出同一队员的诉求。选一项答复后，原队员仍选中，其他诉求继续可用。调解完成只处理最早还在观望的一项。薪资变化和日程推进按原状态读回，普通团建重复推进不重复收费。
 
 `Review-31-0012`，Ledger 输入 `1e49abcc47e3e0d8`，MobaTeam 和 FpsTeam 简英 720p 和 1080p 共 8 段、312 次指针、184 张图。MOBA 使用实际赛果和受控成长样本，核对 TwoConcerns、SalaryReply、OneConcern、AnsweredLineup 及存读。FPS 核对普通团建。首次测试对话仍逐字打出时点到背景，此次等待答复可见再点。[196 项清单](unity6-team-concerns.sha256)相对 `Program/ESCUnity6/Builds/Session-20261226`。自然同日触发和全部回复组合未穷举。
+
+## 12 月 31 日，FPS 月度出场和薪资
+
+- `c0724e5c`。原版 EMCompetitionMatch 中的 EMMatch.SimMatch 在整个系列赛结束才调用 EMTeam.EndMatch，队伍和当时的前五名各记一次。EMEventManager.Continue 对全队检查成员事件，CfgEvent 的 MemberLowAppearance 限每月 1 日且入队满 30 天，MemberSalaryLow 限每月抽查时工资不超过预期的 60%。没有按项目排除 FPS。
+- 此前 FPS 可以答复测试数据中的诉求，实际月度检查却跳过 FPS。现在取已完赛的决定局，FPS 优先用战报、其次取录像中的五人输入。无比赛或末图资料不足的月份不以现阵容代替。薪资复核、承诺、调解与 MOBA 共用逻辑。
+- Win64 Review-31-1058，Main 输入 `e0ff2b1df6d365bd`。FpsTeam 与 MobaTeam 简英 720p、1080p，8 段、460 次指针、304 图。真实签约、二月赛果、三月一日前后、未让约定首发出场产生诉求。给该队员受控能力成长，再由月度检查触发加薪。普通薪资折叠测试仍含独立注入。未把这当作无干预赛季或同日触发。
+- 画面 TwoConcerns → AnsweredSalary1 → Mediation → AnsweredLineup0 → BothWaiting → AnsweredSalary0，确认待处理顺序、单独答复、拒收过期按钮、回原人、两种处理分支、12 天调解延期、保存后延续和工资只记一次。回复提示已核实际比例、截止日和另一项未处理诉求。
+- [校验记录](unity6-fps-playing-time.sha256)相对本机 Program/ESCUnity6/Builds/Session-20261226。Review-31-1047 缺月度加薪、编辑器最初用字段读取候选人，均未计通过。修正后 Ledger 输入 `8a5e7e5f9ea06fde` 的 Appearance、Salary 通过，含无比赛、仅录像读回、缺名单三种 FPS 边界。
