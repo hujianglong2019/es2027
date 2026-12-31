@@ -677,6 +677,41 @@ namespace ESportsClub.Club
 
             var attacker = Player(1, 4, 1, 301, 1, 6, 4, 5, 6, new[] { 0, 0, 0, 104, 6, 0 }, true);
             var defender = Player(2, 23, 3, 201, 0, 10, 10, 10, 20, new[] { 0, 0, 9, 100, 0, 1 }, true);
+            var solo = new LegacyCareerChessBoard(new Random(1729), new LegacyCareerChessEventInput(
+                LegacyCareerChessEventKind.Duel, 0, 0, new[] { attacker }, new[] { defender }, defenderHasTower: true));
+            string allyName = LegacyTitleGameSettings.Localize("深蓝海岸战术分析师九号", "ThunderWolves_2027");
+            string rivalName = LegacyTitleGameSettings.Localize("北方临海竞技俱乐部中路替补", "NorthernCoastReserve_2017");
+            view.Show(solo, "Blue", "Red", (side, _) => side == 0 ? allyName : rivalName);
+            yield return null;
+            press("Player Career Chess Roster");
+            yield return null;
+            var soloName = GetComponentsInChildren<Text>().Single(label => label.name == "Career Combatant Identity");
+            bool ShowsName(string expected) => soloName.isActiveAndEnabled && soloName.text.Contains(expected) &&
+                soloName.cachedTextGenerator.characterCountVisible >= soloName.text.Length;
+            require(ShowsName(allyName) && button("Previous Career Catalog Hero") == null &&
+                button("Next Career Catalog Hero") == null, "One combatant per side must hide the cycle controls.");
+            foreach (var step in WaitForScreen(snapshot("ChessSoloAlly"))) yield return step;
+            var savedSolo = solo.Capture();
+            foreach (var key in new[] { KeyCode.LeftArrow, KeyCode.RightArrow })
+                require(view.TryRosterShortcut(key) && soloName.text.Contains(allyName),
+                    "A member shortcut cannot move across teams.");
+            require(view.TryRosterShortcut(KeyCode.Q), "A duel still has another team to inspect.");
+            yield return null;
+            foreach (var step in WaitForScreen(snapshot("ChessSoloOpponent"))) yield return step;
+            require(ShowsName(rivalName), "Display the entire opposing player's name.");
+            require(view.TryRosterShortcut(KeyCode.Space), "Switch to duel attributes.");
+            yield return null;
+            foreach (var step in WaitForScreen(snapshot("ChessSoloAttributes"))) yield return step;
+            press("Switch Career Combatant Team");
+            yield return null;
+            require(ShowsName(allyName), "The team button must return to the ally without changing the roster.");
+            press("Back from Career Hero Catalog");
+            yield return null;
+            foreach (var step in WaitForScreen(snapshot("ChessSoloResume"))) yield return step;
+            require(!soloName.isActiveAndEnabled && solo.Capture().ActiveIndex == savedSolo.ActiveIndex &&
+                solo.Capture().Pieces.Select(p => p.Location).SequenceEqual(savedSolo.Pieces.Select(p => p.Location)),
+                "Return to the same duel with no movement or turn consumed.");
+            view.Hide();
             board = new LegacyCareerChessBoard(new Random(1729), new LegacyCareerChessEventInput(
                 LegacyCareerChessEventKind.Duel, 0, 0, new[] { attacker }, new[] { defender }, defenderHasTower: true));
             for (int step = 0; step < 3000 && board.TowerTargetIndex < 0; ++step)
