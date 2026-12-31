@@ -383,7 +383,7 @@ namespace ESportsClub.Club
             var closing = league.ContractMarket.WindowCloses(date);
             bool retiring = league.IsAiPendingRetirement(member.Id, date);
             checkListing.interactable = ListingRequested != null && closing.HasValue && !retiring;
-            listingStatus.text = retiring ? Localize("选手即将退役，无法转会。", "Retiring soon. Transfer unavailable.") :
+            listingStatus.text = retiring ? league.ContractMarket.UnavailableReason(member.Id, date) :
                 closing is DateTime end
                 ? Localize($"转会截止 {FormatDate(end)}", $"Window closes {FormatDate(end)}")
                 : Localize("转会窗口已关闭，仍可考察。", "Window closed. Scouting is still available.");
@@ -466,7 +466,8 @@ namespace ESportsClub.Club
 
         internal static string InvestigationName(LegacyOpeningLeague league, LegacyOpeningLeague.LeagueMember player,
             DateTime day) => player.Draft.PlayerIdentity.Nickname +
-            (league.Scouting.MoveSinceAssignment(player, day) != null ? Localize("\n已转会", "\nTransferred") : "");
+            (league.IsAiPendingRetirement(player.Id, day) ? Localize("\n即将退役", "\nRetiring") :
+             league.Scouting.MoveSinceAssignment(player, day) != null ? Localize("\n已转会", "\nTransferred") : "");
 
         internal static string InvestigationMove(LegacyOpeningLeague league, LegacyOpeningLeague.LeagueMember player,
             DateTime day)

@@ -54,6 +54,67 @@ namespace ESportsClub.Club
             return bid;
         }
 
+        private IEnumerable InspectRetiringTarget(Action<string> press, Func<string, Button> button,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var day = home.CurrentDate;
+            int id = league.Scouting.RecentTasks(day).Single(task => task.Remaining > 0).MemberId;
+            require(league.IsAiPendingRetirement(id, day), "Load a scout assigned before a real retirement.");
+            var nickname = league.Scouting.TaskRival(id, day).Draft.PlayerIdentity.Nickname;
+            long cash = league.Balance;
+            ClickStandalone(home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n =>
+                n.name == "scouting").GetComponentInChildren<Button>());
+            yield return null;
+            press("Market Analyst Tasks");
+            foreach (var step in capture("Tasks")) yield return step;
+            var target = button("Market Investigations 0").GetComponent<Text>();
+            require(target.text.Contains(nickname) && target.text.Contains(LegacyTitleGameSettings.Localize("即将退役", "Retiring")) &&
+                target.cachedTextGenerator.characterCountVisible >= target.text.Length, "Fit both target identity and retirement status.");
+            press("Market Investigations 0");
+            foreach (var step in capture("Profile")) yield return step;
+            Text Field(string name) => home.GetComponentsInChildren<Text>().Single(label => label.name == name);
+            var hint = Field("Investigation Offer Status");
+            require(!button("Review Investigation Offer").IsInteractable() && button("Manage Report Investigation").IsInteractable() &&
+                hint.text.Contains(LegacyTitleGameSettings.Localize("即将退役", "retiring")) &&
+                hint.cachedTextGenerator.characterCountVisible >= hint.text.Length,
+                "Explain retirement before the transfer window and leave the investigation manageable.");
+            press("Manage Report Investigation");
+            foreach (var step in capture("Manage")) yield return step;
+            var warning = Field("Search Feedback");
+            require(warning.text.Contains(LegacyTitleGameSettings.Localize("名额释放", "slot opens")) &&
+                warning.cachedTextGenerator.characterCountVisible >= warning.text.Length,
+                "Tell the manager what will happen to the slot.");
+            press("Back From Scout Search");
+            yield return null;
+            press("Close Investigation Profile");
+            foreach (var step in capture("Return")) yield return step;
+            require(button("Market Investigations 0") != null && league.Balance == cash &&
+                league.Scouting.ActiveCount(day) == 1, "Browsing must not cancel the report or spend money.");
+
+            var next = day.AddDays(1);
+            var advanced = ReloadTeam(league, day);
+            advanced.AdvanceManagementDay(next);
+            foreach (var state in new[] { advanced, ReloadTeam(advanced, next) })
+            {
+                int replacement = state.CaptureAiRetirements().Single(entry => entry.memberId == id &&
+                    entry.retiredTicks == next.Ticks).replacementId;
+                require(state.Scouting.ActiveCount(next) == 0 && state.Scouting.TaskRival(id, next) == null &&
+                    !state.Scouting.RecentTasks(next).Any(item => item.MemberId == id || item.MemberId == replacement) &&
+                    !state.Scouting.InvestigateRival(id, next, state.DefaultObserverId(next)),
+                    "Release the scout without assigning knowledge or an active task to a replacement.");
+            }
+            press("Market Investigations 0");
+            yield return null;
+            press("Manage Report Investigation");
+            yield return null;
+            press("Confirm Scout Search");
+            foreach (var step in capture("Stop")) yield return step;
+            press("Stop Scout Search");
+            foreach (var step in capture("Cancelled")) yield return step;
+            require(league.Scouting.ActiveCount(day) == 0 && league.Balance == cash &&
+                ReloadTeam(league, day).Scouting.ActiveCount(day) == 0, "Allow explicit cancellation before retirement.");
+        }
+
         private IEnumerable InspectScoutMove(LegacyOpeningLeague.SavedAiReserveDeal bid, Action<string> press,
             Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
         {

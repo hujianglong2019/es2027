@@ -871,6 +871,7 @@ namespace ESportsClub.Club
             LegacyOpeningCareerMenu.Bind(profile, "Btn_Close", "Close Investigation Profile", CloseComparison);
             FillInvestigationProfile(profile, font, league, date, draft, id, knowledge, rival);
             var hint = Label("Investigation Offer Status", profile, "", 18, .04f, .16f, .96f, .23f, TextAnchor.MiddleCenter);
+            bool retiring = rival != null && league.IsAiPendingRetirement(id, date);
             if (rival != null)
             {
                 string club = league.GetMatchTeam(rival.TeamId).Name;
@@ -879,7 +880,8 @@ namespace ESportsClub.Club
                 if (offer != null)
                     Label("Investigation Transfer Price", profile, LegacyOpeningScoutingView.InvestigationPrice(market, offer, date),
                         18, .04f, .85f, .96f, .92f, TextAnchor.MiddleCenter);
-                string availability = market.WindowCloses(date) is not { } closing
+                string availability = retiring ? market.UnavailableReason(id, date)
+                    : market.WindowCloses(date) is not { } closing
                     ? Localize("转会窗口已关闭", "Transfer window closed")
                     : offer == null ? market.UnavailableReason(id, date)
                     : offer.Direct ? Localize($"未挂牌 · 可直接洽谈至 {FormatDate(closing)}", $"Unlisted · Approach by {FormatDate(closing)}")
@@ -933,7 +935,7 @@ namespace ESportsClub.Club
                 }, prospect, rival);
             }, .31f, .055f, .62f, .15f);
             investigate.interactable = active || !knowledge.FullKnowledge;
-            Button("Review Investigation Offer", profile, prospect != null ? Localize("查看合同报价", "Review contract offer") :
+            var review = Button("Review Investigation Offer", profile, prospect != null ? Localize("查看合同报价", "Review contract offer") :
                 Localize("查看转会报价", "Review transfer offer"), () =>
             {
                 if (!Visible()) return;
@@ -973,6 +975,7 @@ namespace ESportsClub.Club
                 CloseComparison();
                 TaskListingRequested(listing);
             }, .64f, .055f, .96f, .15f);
+            review.interactable = !retiring;
             FitLabels(profile);
         }
 

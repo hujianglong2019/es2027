@@ -280,6 +280,9 @@ namespace ESportsClub.Club
 
         private string RivalNotice(DateTime due)
         {
+            if (league.IsAiPendingRetirement(rival.Id, date))
+                return Localize("选手已申请退役。退役时考察中止，名额释放。",
+                    "Retirement pending. Scouting stops and the slot opens when the player retires.");
             var market = league.ContractMarket;
             if (market.WindowCloses(date) is { } closing && market.FindOffer(rival.TeamId, rival.Id, date) is { } offer)
                 return due > closing

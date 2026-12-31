@@ -2559,3 +2559,7 @@ FPS 的“胜场奖金 / Win bonuses”保留各自的合同金额。选替补�
 
 - 英文页签原来只写 Team building，标题背景未随长度扩展。恢复 Team Building Activities，确认键由 OK 细化为 Confirm。选择活动发起者和参与者改为 Select Organizer 和 Select Participants。发起人自己在参与区显示 Organizer，其余受限人员为 Unavailable。关系与不可选标签可缩字。
 - 沿用已缩短的活动条件和正确单复数，避免照抄原版的截断字段与 1 days。[原版及实屏](unity6-team-building.md)中英文、两个项目和两个分辨率已复查。
+
+## L177　考察中退役（2027 年 1 月 1 日）
+
+在关窗与退役同时发生时，优先提示退役。任务行用“即将退役”和 Retiring，资料页说明不可转会，选分析师时提示考察将于退役时终止并空出名额。没有把预计报告日写成退役日。已核两项目双语两档，[记录及限制](unity6-scout-desk.md)。

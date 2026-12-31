@@ -379,10 +379,10 @@ namespace ESportsClub.Club
 
         internal string UnavailableReason(int playerId, DateTime day)
         {
-            if (!WindowOpen(day))
-                return LegacyTitleGameSettings.Localize("转会窗口已关闭。", "The transfer window is closed.");
             if (league.IsAiPendingRetirement(playerId, day))
                 return LegacyTitleGameSettings.Localize("选手即将退役，无法转会。", "This player is retiring and cannot transfer.");
+            if (!WindowOpen(day))
+                return LegacyTitleGameSettings.Localize("转会窗口已关闭。", "The transfer window is closed.");
             if (ListedAiReserves(day).Contains(playerId))
                 return LegacyTitleGameSettings.Localize("这名选手已挂牌，请在所有选手中查看最新报价。",
                     "This player is listed. Check All players for the current offer.");
