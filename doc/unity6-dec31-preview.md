@@ -1,5 +1,15 @@
 # 12 月 31 日 Win64 阶段试玩
 
+## 23:16 版
+
+[启动普通版](../Program/ESCUnity6/Builds/Preview-20261231-2316/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261231-2316/ESportsClub-Preview-20261231-2316-Win64.zip) · [102 项校验表](unity6-dec31-2316.sha256)
+
+源码 `a214d91b`，输入 `3ee9c6b11d051dbf`。普通版干净解压，149 文件逐份一致。ZIP 共 153,290,465 字节，SHA-256 为 `ea203745381dc45196e44a247546f2db54c814e8e1e719dd4a4f9127f579d4b4`。
+
+- 相对 22:50 新增[设施完工信](unity6-facility-rooms.md)。可逐封确认、查看各级预览、费用和新增渠道，进入建设页。媒体卡可悬停查看受众和介绍。
+- Review-31-2316 同源隔离 Win64 实点 15 段，611 次指针、79 图，包括 MOBA、FPS、故事建档与读回，练习、直播、败局重试、获胜、回退、新档续玩与退出。编号 2316 的校验表相对 Program/ESCUnity6/Builds。
+- 普通版未直接启动，人工听音、常规包手动验收与最终整体验收仍待完成。未打试玩标签。
+
 ## 22:50 版
 
 [启动普通版](../Program/ESCUnity6/Builds/Preview-20261231-2250/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261231-2250/ESportsClub-Preview-20261231-2250-Win64.zip) · [102 项校验表](unity6-dec31-2250.sha256)
