@@ -101,12 +101,8 @@ namespace ESportsClub.Club
             if (tie.Date.Date > throughDate)
                 return "VS";
             if (tie.PlayerMatch is { } match)
-            {
-                var score = LegacyOpeningScheduleView.FixtureScoreOrTime(league, match);
                 // The original schedule puts the defending upper-division club first.
-                int dash = score.IndexOf('-');
-                return tie.Relegation || dash < 0 ? score : score.Substring(dash + 1) + "-" + score.Substring(0, dash);
-            }
+                return LeagueScoreOrTime(match, opponentFirst: !tie.Relegation);
             if (tie.Result is not { } result)
                 return "VS";
             int wins = result.Fixture.MatchType / 2 + 1;

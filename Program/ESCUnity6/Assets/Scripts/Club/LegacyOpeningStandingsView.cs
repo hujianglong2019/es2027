@@ -216,6 +216,16 @@ namespace ESportsClub.Club
             MoveRound(0);
         }
 
+        private string LeagueScoreOrTime(Fixture fixture, bool opponentFirst = false)
+        {
+            // As in UICompetitionScheduleItem, compare games won, even for single-map FPS matches.
+            var (own, other) = league.GameType == LegacyOpeningConfig.Game.FPS
+                ? league.GetFpsSeriesScore(fixture) : league.GetMobaSeriesScore(fixture);
+            if (own == 0 && other == 0)
+                return fixture.Date.ToString("HH:mm", CultureInfo.InvariantCulture);
+            return opponentFirst ? FormattableString.Invariant($"{other}-{own}") : FormattableString.Invariant($"{own}-{other}");
+        }
+
         private void MoveRound(int step)
         {
             roundIndex = Math.Clamp(roundIndex + step, 0, rounds.Length - 1);
@@ -259,7 +269,7 @@ namespace ESportsClub.Club
                         current = league.FindScheduledPlayerFixture(match.Date, match.SeasonId, match.MatchId);
                         if (current != null)
                         {
-                            score = FixtureScoreOrTime(league, current);
+                            score = LeagueScoreOrTime(current);
                             hasReport = fps ? league.GetFpsMatchResult(current) != null : league.GetLatestMobaGame(current) != null;
                             bool playing = fps ? !hasReport && league.GetFpsGames(current).Count > 0 :
                                 hasReport && league.GetMobaResult(current) == null;
@@ -324,7 +334,7 @@ namespace ESportsClub.Club
                     (false, true) => Localize("晋级成功", "Promoted"),
                     _ => Localize("未能晋级", "Missed promotion")
                 };
-                string score = FixtureScoreOrTime(league, settledTie.PlayerMatch);
+                string score = LeagueScoreOrTime(settledTie.PlayerMatch);
                 seasonResult.text = RankLabel(standings.Rows.Single(row => row.IsPlayer).Rank) + $"   {outcome} ({score})";
             }
             else if (summerComplete)

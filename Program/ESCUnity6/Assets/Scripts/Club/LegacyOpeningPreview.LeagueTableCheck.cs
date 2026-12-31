@@ -111,6 +111,10 @@ namespace ESportsClub.Club
             foreach (var step in capture("LastRound")) yield return step;
             var side = page.GetComponentsInChildren<Text>().Single(t => (t.name is "First Club" or "Second Club") && t.text == name);
             visible &= Readable(side);
+            var regularScore = side.transform.parent.Find("Round Score").GetComponent<Text>();
+            require(regularScore.text.EndsWith("1-0", StringComparison.Ordinal) ||
+                regularScore.text.EndsWith("0-1", StringComparison.Ordinal),
+                "The final regular round must use game wins, not round totals: " + regularScore.text);
             press("Competition Schedule");
             foreach (var step in capture("Schedule")) yield return step;
             var select = page.Find("Schedule/Dropdown_phase").GetComponent<Dropdown>();
@@ -157,6 +161,9 @@ namespace ESportsClub.Club
                     require(branch.TrySetFpsSeriesMaps(fixture, Enumerable.Range(1, best).ToArray()), "Choose the playoff maps.");
                 for (int i = 0; i < best; i++)
                     RecordTableGame(branch, fixture, (i % 2 == 0) == won, require);
+                if (fps && best == 1)
+                    require(LegacyOpeningScheduleView.FixtureScoreOrTime(branch, fixture) == (won ? "16-9" : "9-16"),
+                        "Calendar details still show the round score for a single FPS map.");
                 league = ReloadTeam(branch, day);
                 var entry = defending ? league.GetWinterMembership(day) : league.GetNextSeasonMembership(day);
                 require(entry.HasValue && (entry.Value.LeagueId == current) == (defending == won),
@@ -176,8 +183,8 @@ namespace ESportsClub.Club
                 string expected = defending
                     ? en ? won ? "Avoided relegation" : "Relegated" : won ? "保级成功" : "降级"
                     : en ? won ? "Promoted" : "Missed promotion" : won ? "晋级成功" : "未能晋级";
-                int high = fps && best == 1 ? 16 : best / 2 + 1;
-                int low = fps && best == 1 ? 9 : best / 2;
+                int high = best / 2 + 1;
+                int low = best / 2;
                 string Score(bool firstWon) => firstWon ? $"{high}-{low}" : $"{low}-{high}";
                 require(result.gameObject.activeInHierarchy && result.text.Contains(expected) &&
                     result.text.Contains("(" + Score(won) + ")") && result.cachedTextGenerator.characterCountVisible >= result.text.Length,
