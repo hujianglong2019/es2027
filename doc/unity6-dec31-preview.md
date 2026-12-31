@@ -1,5 +1,16 @@
 # 12 月 31 日 Win64 阶段试玩
 
+## 12:17 版
+
+[启动普通版](../Program/ESCUnity6/Builds/Preview-20261231-1217/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261231-1217/ESportsClub-Preview-20261231-1217-Win64.zip) · [102 项校验表](unity6-dec31-1217.sha256)
+
+源码 `813dc13e`，输入 `c2528cc8320c4618`。普通包经干净解压，149 个文件逐一比对通过。ZIP 共 149,680,803 字节，SHA-256 为 `a3d2c46558f3705905344fbb14d80c53fa7fc2c475c98a10cf23d842e10fea84`。
+
+- 相对 11:11 版增加[合同出场率和实际轮换](unity6-team-mood.md)、[技巧扩容与遗忘确认](unity6-career-research-pool.md)、[替补和跨场禁选偏好](unity6-career-bp-rows.md)、[升降级结果和地图胜场](unity6-league-competition.md)。
+- 同源隔离产品 Review-31-1217 的 15 段主线通过，611 次指针、79 张画面，包括 MOBA、FPS 和生涯建档与读回、练习、失利重试、取胜、回退、新建、恢复和退出。普通版未直接运行。校验表相对本机 Program/ESCUnity6/Builds。
+- 15 段后的附加检查中，MOBA 从积分榜打开完整战报通过，FPS 实屏显示 16 比 6 和双方名单。12:17 的检查代码在错误的父节点查找 FPS 控件，未通过这条自动断言。修订检查不影响普通包，该项另行归档。
+- 最终同版集中回归和人工体验、听音待验，暂不打试玩标签。
+
 ## 11:11 版
 
 [启动普通版](../Program/ESCUnity6/Builds/Preview-20261231-1111/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261231-1111/ESportsClub-Preview-20261231-1111-Win64.zip) · [102 项校验表](unity6-dec31-1111.sha256)
