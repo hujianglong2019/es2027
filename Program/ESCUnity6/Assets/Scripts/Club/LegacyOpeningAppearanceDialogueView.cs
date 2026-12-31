@@ -94,12 +94,12 @@ namespace ESportsClub.Club
                 "选手解除不满情绪，获得兴奋状态." => "Salary concern resolved. Monthly pay on the current contract has changed.",
                 "可以尝试通过团建活动有机会消除不满，减低涨薪幅度." => "Team mediation may lower the requested salary or resolve the concern.",
                 "选手维持不满情绪，不满的情绪会慢慢感染和影响全队，影响队伍的士气." => "The player is still unhappy with their pay. You can talk again. Renewal remains on hold.",
-                "最近这段时间我的出场机会太少，希望可以增加我的出场率." => "I didn't get to play in that many games recently. I hope that I can play more often.",
+                "最近这段时间我的出场机会太少，希望可以增加我的出场率." => "I haven't played much lately. Can I get more time in the starting lineup?",
                 "下个月会尽力安排你出场，希望你能有好的发挥." => "We'll let you play more often next month.",
                 "我需要考虑一下，我们下次再谈." => "I'll need to think about this. Let's talk about this later.",
-                "好的，谢谢您的信任，我非常期待后面的比赛." => "Thank you. I look forward to the games that are coming.",
-                "好吧，希望不要让我等太久." => "Okay. I hope that I will not have to wait for too long.",
-                "选手从不满变成观望，下月安排足够的比赛，将消除不满情绪，如果不满足，很可能转化为愤怒的情绪." => "The player is reconsidering. Meet the playing time target for the previous month before the deadline to avoid anger.",
+                "好的，谢谢您的信任，我非常期待后面的比赛." => "Thanks for believing in me. I'm ready for the next match.",
+                "好吧，希望不要让我等太久." => "Okay. I hope I won't have to wait too long.",
+                "选手从不满变成观望，下月安排足够的比赛，将消除不满情绪，如果不满足，很可能转化为愤怒的情绪." => "The player expects more starts. The club reviews playing time on the first of each month.",
                 "选手维持不满情绪，不满的情绪会慢慢影响全队." => "The player still wants more playing time. Talk again in Team relationships. Renewal remains on hold.",
                 _ => original
             };
@@ -574,6 +574,8 @@ namespace ESportsClub.Club
                 };
                 if (applied)
                 {
+                    if (current.Kind == Concern.Appearance && answer == 0 && current.Potential is null)
+                        text = league.TeamRelations.RenewalPromise(current.Member, league.TeamRelations.CurrentConcernDate);
                     if (fromRelations)
                     {
                         var (lineup, pay) = league.TeamRelations.ConcernSummaries(current.Member.Id);

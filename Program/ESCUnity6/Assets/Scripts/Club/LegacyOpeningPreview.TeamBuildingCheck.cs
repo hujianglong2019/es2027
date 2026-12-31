@@ -268,9 +268,8 @@ namespace ESportsClub.Club
 
             foreach (var step in InspectFullRelations(identity, game, press, button, Capture, require))
                 yield return step;
-            if (game == LegacyOpeningConfig.Game.MOBA)
-                foreach (var step in InspectTwoTeamConcerns(identity, press, button, Pick, Capture, require))
-                    yield return step;
+            foreach (var step in InspectTwoTeamConcerns(identity, game, press, button, Pick, Capture, require))
+                yield return step;
         }
 
         private static (LegacyOpeningLeague.LeagueMember Member, float[] Skills) SignTeamProspect(
@@ -305,6 +304,30 @@ namespace ESportsClub.Club
                 .Concat(state.RegularFixtures.Select(item => item.Date.Date)).Distinct().Where(day => day < month).OrderBy(day => day))
             {
                 state.AdvanceAiMatchesThrough(date);
+                if (state.GameType == LegacyOpeningConfig.Game.FPS)
+                {
+                    var fixture = state.GetScheduledPlayerFixtures(date).First();
+                    var (first, second) = state.GetFpsLineups(fixture);
+                    int seed = 1729 + date.DayOfYear;
+                    const int map = LegacyOpeningLeague.OriginalFpsTrainMapId;
+                    var inputFps = state.CreateFpsMatchInput(fixture, first, second, seed, map, null);
+                    var simulation = new LegacyFpsMatchSimulation(inputFps);
+                    var frame = simulation.Capture();
+                    for (int tick = 0; tick < 25000 && !frame.WinnerSide.HasValue; tick++)
+                    {
+                        simulation.AdvanceTick();
+                        if (simulation.Rounds.Count > (frame.LastRound?.Round ?? 0))
+                            frame = simulation.Capture();
+                    }
+                    var a = state.GetMatchTeam(fixture.Team1Id);
+                    var b = state.GetMatchTeam(fixture.Team2Id);
+                    var statistics = LegacyOpeningFpsScorecard.Capture(frame, a, b);
+                    require(frame.WinnerSide.HasValue && state.TryRecordFpsMatch(fixture, seed, frame.FirstScore,
+                        frame.SecondScore, map, statistics: statistics), "Record a real FPS final-game lineup.");
+                    state.TeamRelations.AdvanceThrough(date);
+                    yield return null;
+                    continue;
+                }
                 var draft = state.CreateDueMobaDraft(date, _ => false);
                 draft.PassRemainingTurns();
                 var random = new System.Random(draft.Fixture.Team2Id);
@@ -415,13 +438,14 @@ namespace ESportsClub.Club
             yield return null;
         }
 
-        private IEnumerable InspectTwoTeamConcerns(LegacyOpeningLeague.ClubIdentity identity, Action<string> press,
-            Func<string, Button> button, Action<string> pick, Func<string, IEnumerable> capture, Action<bool, string> require)
+        private IEnumerable InspectTwoTeamConcerns(LegacyOpeningLeague.ClubIdentity identity, LegacyOpeningConfig.Game game,
+            Action<string> press, Func<string, Button> button, Action<string> pick, Func<string, IEnumerable> capture,
+            Action<bool, string> require)
         {
             // Like the appearance and salary editor checks, use real final-game lineups and a progressed
             // training snapshot. Neither complaint is injected. This home has no disk save handler.
             const int seed = 17729;
-            var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.MOBA, 2, LegacyOpeningConfig.Finance.Normal);
+            var config = LegacyOpeningConfig.Load("CHN", game, 2, LegacyOpeningConfig.Finance.Normal);
             var state = new LegacyOpeningLeague(config, identity, seed, 38467);
             state.SelectLeague(config.LeagueId);
             state.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
@@ -432,6 +456,11 @@ namespace ESportsClub.Club
             var model = state.TeamRelations;
             DateTime month = new(2017, 3, 1);
             foreach (var step in RecordTeamLineups(state, month, require)) yield return step;
+            model.AdvanceThrough(month.AddDays(-1));
+            require(!model.AppearanceDialogues.Any(), "Do not raise next month's complaint a day early.");
+            var lineups = state.GetLastMonthLineups(month);
+            require(lineups is { Length: > 0 } && lineups.All(slots => slots.Length == 5 && !slots.Contains(id)),
+                "Use only the recorded starters of completed series.");
             model.AdvanceThrough(month);
             require(prospect.Contract.IsStarting && model.LineupDialogueFor(id)?.Kind == LegacyOpeningTeamRelations.Concern.Appearance &&
                 !model.SalaryConcernOn(id).Active, "The signed starter missed the February finals and objects to playing time first.");
@@ -495,6 +524,16 @@ namespace ESportsClub.Club
                     yield return null;
                 }
                 foreach (var step in capture("Answered" + issue + option)) yield return step;
+                if (talk == lineup && option == 0)
+                {
+                    string promise = model.RenewalPromise(prospect, day);
+                    var hint = fixture.GetComponentsInChildren<TMPro.TMP_Text>().Single(text =>
+                        text.text.StartsWith(promise, StringComparison.Ordinal));
+                    require(promise.Contains("%") && promise.Contains(LegacyTitleGameSettings.FormatDate(day.AddDays(60))) &&
+                        hint.text.Contains(LegacyTitleGameSettings.Localize("另一项诉求", "Still open")) &&
+                        !hint.isTextTruncated && !hint.isTextOverflowing,
+                        "Show the promised monthly rate, deadline and other issue without clipping.");
+                }
                 require(button("Confirm Player Dialogue").GetComponentInChildren<Text>().text ==
                     LegacyTitleGameSettings.Localize("返回队内关系", "Back to relationships"), "Return to the selected member.");
                 press("Confirm Player Dialogue");

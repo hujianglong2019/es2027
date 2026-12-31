@@ -116,8 +116,6 @@ namespace ESportsClub.Club
 
         private void UpdateSalaryConcerns(IReadOnlyDictionary<int, Member> owned)
         {
-            if (league.GameType != LegacyOpeningConfig.Game.MOBA)
-                return;
             foreach (int departed in salaryConcerns.Keys.Where(id => !owned.ContainsKey(id)).ToArray())
                 salaryConcerns.Remove(departed);
             foreach (var salary in salaryConcerns.Values)

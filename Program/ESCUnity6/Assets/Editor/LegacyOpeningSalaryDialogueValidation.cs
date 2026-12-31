@@ -81,7 +81,7 @@ namespace ESportsClub.Editor
             object signed = null;
             foreach (var candidate in candidates)
             {
-                var draft = (LegacyStarterRoster.Starter)DialogueField(candidate, "Player");
+                var draft = PublicDraft(candidate);
                 float developed = Math.Min(95, draft.Potential / (float)draft.Abilities.Count);
                 if (developed <= draft.Abilities.Average())
                     continue;

@@ -67,8 +67,31 @@ namespace ESportsClub.Editor
 
     internal static partial class LegacyOpeningRegularSeasonValidation
     {
+        private static void ValidateFpsAppearanceRecords()
+        {
+            var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.FPS, 2, LegacyOpeningConfig.Finance.Normal);
+            var club = new LegacyOpeningLeague.ClubIdentity("Monthly lineup", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+            var league = new LegacyOpeningLeague(config, club, 17729, 38467);
+            league.SelectLeague(31);
+            league.ConfirmTeam();
+            var days = league.FriendlyFixtures.Select(fixture => fixture.Date.Date).OrderBy(day => day).ToArray();
+            var month = new DateTime(days[0].Year, days[0].Month, 1).AddMonths(1);
+            int[][] Lineups() => (int[][])InvokeRegionalCup(league, "GetLastMonthLineups", month);
+            Require(Lineups().Length == 0, "An unplayed fixture is not a missed start.");
+            var original = RetirementLineup(league).Select(member => member.Id).ToArray();
+            var game = PlayFpsMailFixture(league, days[0], 20273, managerInput: true);
+            Require(game.Statistics == null && game.Replay != null && Lineups().Single().SequenceEqual(original),
+                "A replay-only match provides the actual five from the original FPS input.");
+            (league, _) = Reload(league, days[0]);
+            Require(Lineups().Single().SequenceEqual(original), "Keep replay-only starters through a save.");
+            PlayFpsMailFixture(league, days[1], 20274);
+            Require(Lineups() == null, "An incomplete month must not invent starters or trigger an appearance complaint.");
+            Debug.Log("FPS appearance records passed: no match, replay-only reload and incomplete final lineup.");
+        }
+
         internal static IEnumerator ValidateAppearanceDialogue()
         {
+            ValidateFpsAppearanceRecords();
             var state = CreateLeague();
             var starter = RetirementLineup(state)[0];
             var market = ReadRegionalCup(state, "Recruitment");

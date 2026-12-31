@@ -30,9 +30,8 @@ namespace ESportsClub.Club
         private const int AppearanceCooldown = 30;
         private const int ConcernDuration = 60;
 
-        internal IEnumerable<AppearanceDialogue> AppearanceDialogues => league.GameType != LegacyOpeningConfig.Game.MOBA
-            ? Enumerable.Empty<AppearanceDialogue>()
-            : league.AllPlayerMembers.Where(member => players.TryGetValue(member.Id, out var state) &&
+        internal IEnumerable<AppearanceDialogue> AppearanceDialogues =>
+            league.AllPlayerMembers.Where(member => players.TryGetValue(member.Id, out var state) &&
                     state.appearancePending && !state.angry && state.concern == Concern.Appearance)
                 .Select(member => new AppearanceDialogue(member, new DateTime(players[member.Id].appearanceComplaintTicks)))
                 .OrderByDescending(item => item.Day).ThenByDescending(item => item.Member.Id);
@@ -57,13 +56,13 @@ namespace ESportsClub.Club
         private static string AppearanceTarget(LegacyOpeningContracts.Terms terms) =>
             FormattableString.Invariant($"{ExpectedAppearance(terms) * 100:0.##}%");
 
-        private static int StartsInFinalGames(LegacyOpeningMobaResult.Scorecard[] lineups, int id) =>
-            lineups.Count(card => card.Player.Any(player => player.MemberId == id));
+        private static int StartsInFinalGames(int[][] lineups, int id) =>
+            lineups.Count(starters => starters.Contains(id));
 
         private string AppearanceProgress(Member member)
         {
             string target = AppearanceTarget(league.ContractAt(member, through));
-            var cards = league.GetLastMonthMobaLineups(through);
+            var cards = league.GetLastMonthLineups(through);
             string count = cards == null ? Localize("记录不全", "Incomplete records") :
                 cards.Length == 0 ? Localize("无比赛", "No matches") : $"{StartsInFinalGames(cards, member.Id)}/{cards.Length}";
             return Localize($"上月系列赛末局首发 {count} · 至少 {target}",
@@ -72,11 +71,10 @@ namespace ESportsClub.Club
 
         private void UpdateAppearanceConcerns(IReadOnlyDictionary<int, Member> owned)
         {
-            if (league.GameType != LegacyOpeningConfig.Game.MOBA ||
-                (through.Day != 1 && !players.Any(item => owned.ContainsKey(item.Key) &&
-                    item.Value is { concern: Concern.Appearance, appearancePromise: true, angry: false })))
+            if (through.Day != 1 && !players.Any(item => owned.ContainsKey(item.Key) &&
+                    item.Value is { concern: Concern.Appearance, appearancePromise: true, angry: false }))
                 return;
-            var lineups = league.GetLastMonthMobaLineups(through);
+            var lineups = league.GetLastMonthLineups(through);
             // A legacy result without the deciding lineup cannot prove the promised appearance rate.
             if (lineups == null || lineups.Length == 0)
                 return;
@@ -124,13 +122,22 @@ namespace ESportsClub.Club
 
     public sealed partial class LegacyOpeningLeague
     {
-        internal LegacyOpeningMobaResult.Scorecard[] GetLastMonthMobaLineups(DateTime day)
+        // EMMatch.SimMatch calls EMTeam.EndMatch only after a series is decided.
+        // Both result dictionaries hold the deciding game. A replay can supply the
+        // original five for older FPS scores, without reconstructing a battle.
+        internal int[][] GetLastMonthLineups(DateTime day)
         {
             var current = new DateTime(day.Year, day.Month, 1);
             var previous = current.AddMonths(-1);
-            var lineups = matchResults.Values.Where(result => result.Fixture.Date >= previous && result.Fixture.Date < current)
-                .Select(result => result.Statistics).ToArray();
-            return lineups.Any(card => card == null) ? null : lineups;
+            bool Played(PlayerFixture fixture) => fixture.Date >= previous && fixture.Date < current;
+            var lineups = GameType == LegacyOpeningConfig.Game.FPS
+                ? fpsPlayerResults.Values.Where(result => Played(result.Fixture))
+                    .Select(result => result.Statistics?.Players.Where(player => player.Side == 0)
+                        .Select(player => player.MemberId).ToArray() ??
+                        result.Replay?.Input.First.Select(player => player.MemberId).ToArray()).ToArray()
+                : matchResults.Values.Where(result => Played(result.Fixture))
+                    .Select(result => result.Statistics?.Player.Select(player => player.MemberId).ToArray()).ToArray();
+            return lineups.Any(starters => starters == null || starters.Length != 5) ? null : lineups;
         }
     }
 }

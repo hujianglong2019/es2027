@@ -338,7 +338,7 @@ namespace ESportsClub.Club
             if (!players.TryGetValue(memberId, out var player) || player.angry || player.waitingUntilTicks != 0 ||
                 player.discontentUntilTicks <= through.Ticks || FindMember(memberId) is not { } member)
                 return null;
-            if (player.concern == Concern.Appearance && league.GameType == LegacyOpeningConfig.Game.MOBA &&
+            if (player.concern == Concern.Appearance &&
                 player.appearanceComplaintTicks != 0 && !player.appearancePromise)
                 return new AppearanceDialogue(member, new DateTime(player.appearanceComplaintTicks),
                     reopened: !player.appearancePending);
@@ -391,8 +391,8 @@ namespace ESportsClub.Club
             if (PromisedPlayingTime(member.Id))
             {
                 string ratio = AppearanceTarget(league.ContractAt(member, day));
-                return Localize($"出场承诺截止 {deadline}，上月系列赛最后一局首发占比须达 {ratio}。",
-                    $"By {deadline}: start the final game in at least {ratio} of the previous month's series.");
+                return Localize($"每月 1 日统计上月系列赛，末局首发比例达到 {ratio} 即兑现。承诺截止日 {deadline}。",
+                    $"Start the final game in at least {ratio} of a month's series. Checked on the 1st through {deadline}.");
             }
             if (player.concern != Concern.Teammate)
                 return "";
