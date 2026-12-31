@@ -15,3 +15,9 @@
 - 滚轮经真实命中的行向下滚动，选末队，滚到最后一名选手。对其关注、恢复关注状态，检查未跳到队长，再点末名打开匹配的资料卡。验证姓名与关注控件纵向对齐，回首队可见第一名选手。
 - 这些样本包含首发和替补。超长自定义名与其他季节的数据不从本次 Win64 的结果外推。跨赛区与升降级另查 ListedTransferFilters。
 - [549 项校验表](unity6-scout-desk.sha256)相对本机 `Program/ESCUnity6/Builds/Session-20261226`。
+
+## 12 月 31 日　赛区和合同补测
+
+同一输入 `725d28dd7b53305b` 的 ListedTransferFilters 在 Play Mode 跑完 MOBA 和 FPS 的名单、球探、跨赛区接洽、自由选手与预签、宣传、空缺及续约检查。挂牌筛选、购买与重读通过。Tutorial 另核经营赞助、训练研发、报告及已完成引导读回。属于流程检查，桌面范围沿用上文。
+
+[源文件清单和两份日志校验](unity6-scout-divisions.sha256)相对 Program/ESCUnity6/Builds/Session-20261226。

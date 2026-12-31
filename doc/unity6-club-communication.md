@@ -43,3 +43,12 @@
 | ClubShort | 缺理解和积分，只有两行标红。更换经验接收人仍不能接受，拒绝及重读不增减任一项。 |
 
 [172 项校验表](unity6-club-trade.sha256)相对 Program/ESCUnity6/Builds/Session-20261226。覆盖全部五类资源和两种方向的资金、经验，以及不足时的阻止。三条受控组合没有穷举随机报价。
+
+## 12 月 31 日　交流入口、集训职业和英雄切换
+
+隔离原版 CampSelector31 载入真实邀约，分别打开商谈和集训，进入人员、目标选择、职业、具体英雄，再逐级返回。商谈也检查改人和拒绝反馈。简中、英文各 1280×720 和 1920×1080，四组各 13 帧。原版 NativeUI/Test/{Chinese,English}CampSelector31{,1080}/Role.png 对照新版 Review-31-0819/Standalone/Screens/ClubCampRole-{zh,en}-{1280x720,1920x1080}.png，HeroDetail、Back 与新版选目标、回到计划页分别检查。双方人选和英雄池会变化。
+
+- `63499a78` 复用 UICommunicationTrainHeroSelect 中的 CharacterDetail。核对原版 UIMemberHeroPool 和集训的同尺寸资料区，保留职业图、职业名、原背景、切英雄后的详情。单目标研发与集训共用选择逻辑，集训保留三目标和沿用。新增的未学通用技巧提示放在职业图和名称下方。
+- 对照中发现首版有双重底色、职业文字离图太近的问题。修正后检查只出现一个背景、职业图与标题不相交，职业切回英雄后资料正确。简英对照均为实际窗口截图。
+- Review-31-0803 输入 `ea2c95904e5d470a` 的 ClubTrade、ClubDecline、ClubCamp、CampRepeat、ClubKnowledge 共 20 段，308 次指针、160 帧。Review-31-0814 输入 `75bf7676014ee6c6` 为中间版。Review-31-0819 输入 `3dc60f564ecdf72b` 为修正版，后两版各重走 ClubCamp 和 CampRepeat，简英双档各合计 8 段、184 次指针、96 帧。两版的 CupPreparation、MobaResearch、ClubSocial 通过。
+- [463 项校验表](unity6-club-targets.sha256)相对 Program/ESCUnity6/Builds/Session-20261226。结合上文商谈专项，UI07 的交流入口、商谈、集训、选目标、反馈和返回已验。范围限表中界面，随机邀约分布与其他训练入口另计。
