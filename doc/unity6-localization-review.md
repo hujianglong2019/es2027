@@ -2484,3 +2484,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 原版隔离实屏发现两处风险。FPS 英文地图和技巧容量不足时，弹窗正文为空，只见 Cancel 和 Confirm。中文把取消与放弃成果绑定，玩家可能误丢研发结果。可查[原版图索引](unity6-research-overflow-original.sha256)中 EnglishFpsLabOverflow31 与 ChineseFpsLabOverflow31 的 Overflow0、Overflow1 及 1080p 对应图。
 
 两个项目都把“取消”保留为安全返回，另设放弃确认。简中与英文分别说明所缺地图或技巧容量、下一步的遗忘选择、放弃的对象与实际损失。MOBA 的英雄理解消耗与规则取值一致。两种语言在 720p 和 1080p 检查了取消、替换、放弃和重新读信。[复核结果与范围](unity6-research-mail.md)
+
+## L159　生涯日程与初级用户工资加成（12 月 31 日）
+
+初级用户的“工资加成”原来没有值，容易被误解为尚未加载。对照原版 RosterA30 的 Status，零加成显示“无 / None”，实际薪资不变。日程左上角由 Esc 改为“主菜单 / Menu”，右下角标明“外出 / Go out”，避免同一按键指向两个去处。午间宿舍与晚间备战分别显示“选手宿舍 / Dorm”和“教练与备战 / Match prep”。[两档简英对照与操作](unity6-career-schedule.md)。
