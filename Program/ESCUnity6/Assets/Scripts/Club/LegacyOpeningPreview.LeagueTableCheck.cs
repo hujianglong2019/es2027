@@ -394,6 +394,68 @@ namespace ESportsClub.Club
             press("Close Schedule");
             yield return null;
             require(source.GetStandings(day).Rows.SequenceEqual(table.Rows), "Inspecting the competition must not settle games.");
+            if (level == 2)
+            {
+                // Check the actual game-day actions without using a prepared result to open pregame.
+                var recorded = ReloadTeam(source, day);
+                ClickStandalone(date);
+                yield return null;
+                press("Toggle Standings");
+                yield return null;
+                require(button("Round Pregame") != null && button("Round Report") == null,
+                    "The first unplayed league round must lead to pregame.");
+                press("Round Pregame");
+                foreach (var step in Capture("EnteredPregame")) yield return step;
+                require(button("Close Schedule") == null && (fps ? button("Close FPS Pregame") != null
+                    : home.GetComponentInChildren<LegacyOpeningMobaOverview>() != null),
+                    "Enter the actual match preparation page from the standings.");
+
+                // Settle a separate copy of the very same fixture, then load it through the regular save format.
+                var fixture = recorded.GetDuePlayerFixture(day, _ => false);
+                require(fixture?.RegularFixture != null && fixture.BestOf == 1, "Use the opening league BO1.");
+                foreach (var step in RecordTeamLineups(recorded, day.AddDays(1), require, true, day)) yield return step;
+                Destroy(home.gameObject);
+                yield return null;
+                league = ReloadTeam(recorded, day);
+                home = Instantiate(homePrefab, transform, false);
+                home.Show(league, day);
+                RefreshFacilityRooms();
+                yield return null;
+                if (button("Close Mailbox") != null) press("Close Mailbox");
+                yield return null;
+                ClickStandalone((Button)typeof(LegacyOpeningHomeView).GetField("dateButton",
+                    BindingFlags.NonPublic | BindingFlags.Instance).GetValue(home));
+                yield return null;
+                press("Toggle Standings");
+                foreach (var step in Capture("Played")) yield return step;
+                require(button("Round Report") != null && button("Round Pregame") == null,
+                    "A settled fixture offers its report without another pregame.");
+                press("Round Report");
+                foreach (var step in Capture("OpenedReport")) yield return step;
+                var close = fps ? "Btn_Finish" : "Close MOBA Result";
+                require(button("Close Schedule") == null && button(close) != null,
+                    "Open the actual result of the first league game from the table.");
+                var played = league.GetScheduledPlayerFixtures(day).Single(game => game.RegularFixture != null);
+                var stats = home.GetComponentsInChildren<Transform>().Single(row =>
+                    row.name == "Statistics" && row.Find("team1/player1/name") != null);
+                var names = fps
+                    ? league.GetFpsMatchResult(played).DisplayStatistics().Players.OrderBy(row => row.Side)
+                        .ThenBy(row => row.Slot).Select(row => row.Nickname).ToArray()
+                    : league.GetLatestMobaGame(played).Statistics.Player.Concat(league.GetLatestMobaGame(played).Statistics.Opponent)
+                        .Select(row => row.Nickname).ToArray();
+                require(names.Length == 10, "Record both starting fives before loading their match report.");
+                for (int i = 0; i < names.Length; i++)
+                {
+                    var field = stats.Find($"team{1 + i / 5}/player{1 + i % 5}/name").GetComponent<Text>();
+                    require(field.isActiveAndEnabled && !string.IsNullOrWhiteSpace(field.text) &&
+                        (string.IsNullOrWhiteSpace(names[i]) || field.text == names[i]),
+                        $"League report row {i} must come from the recorded lineup.");
+                }
+                press(close);
+                yield return null;
+                require(button(close) == null && league.GetDuePlayerFixture(day, _ => false) == null,
+                    "Closing the report cannot replay the completed game.");
+            }
             Debug.Log($"Standalone league table passed: {phase} AI {table.SettledAiMatches}, kills {ranking[1][0].Kills}, " +
                 $"assists {ranking[2][0].Assists}, deaths {ranking[3][0].Deaths}, rating {ranking[0][0].Rating:0.00}.");
         }

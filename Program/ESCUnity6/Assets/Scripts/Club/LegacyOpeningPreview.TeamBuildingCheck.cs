@@ -373,10 +373,11 @@ namespace ESportsClub.Club
         }
 
         private static IEnumerable RecordTeamLineups(LegacyOpeningLeague state, DateTime month, Action<bool, string> require,
-            bool recordReplay = false)
+            bool recordReplay = false, DateTime? from = null)
         {
             foreach (var date in state.FriendlyFixtures.Select(item => item.Date.Date)
-                .Concat(state.RegularFixtures.Select(item => item.Date.Date)).Distinct().Where(day => day < month).OrderBy(day => day))
+                .Concat(state.RegularFixtures.Select(item => item.Date.Date)).Distinct()
+                .Where(day => day < month && (!from.HasValue || day >= from.Value)).OrderBy(day => day))
             {
                 state.AdvanceAiMatchesThrough(date);
                 if (state.GameType == LegacyOpeningConfig.Game.FPS)
