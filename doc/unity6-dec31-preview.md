@@ -1,5 +1,17 @@
 # 12 月 31 日 Win64 阶段试玩
 
+## 08:03 版
+
+[启动普通版](../Program/ESCUnity6/Builds/Preview-20261231-0803/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261231-0803/ESportsClub-Preview-20261231-0803-Win64.zip) · [102 项校验表](unity6-dec31-0803.sha256)
+
+源码 `0e31da54`，输入 `ea2c95904e5d470a`。149 个文件逐个比对通过。ZIP 共 150,286,076 字节，SHA-256 为 `3c1044e32634344660b3759fca0af50c371203a34e729e16702e285e88d454e0`。
+
+- [球探](unity6-scout-desk.md)整列滚动，关注开关和对应选手同行。卡片切换后回到可见位置。
+- [俱乐部交流](unity6-club-communication.md)更换接收人时 12 位宽昵称保持一行。缺少资源时在对应行标明原因。隔离产品 Review-31-0803 的 12 段组合交换与 20 段集训、成交或拒绝及理解到账均通过。
+- [研发、商谈与集训](unity6-hero-understanding.md)可分别查看英雄理解、技巧基础效果和升级前后英雄搭配。角色头像中央的隐藏图标不再拦住悬停。
+- 普通产品只构建和校验。专项已写入隔离测试档，所以另用同一份源码构建全新隔离产品 Review-31-0810，核实两份输入清单逐字节一致。MOBA、FPS、生涯新档与恢复、练习、输赢、重试、回退及退出等 15 段全部通过，611 次按钮指针、79 张图。校验表相对本机 Program/ESCUnity6/Builds。
+- 本包不含随后接回的集训职业面板。仍需同一最终版本的集中回归、普通版人工体验和听音，未打试玩标签。
+
 ## 07:22 版
 
 [启动普通版](../Program/ESCUnity6/Builds/Preview-20261231-0722/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261231-0722/ESportsClub-Preview-20261231-0722-Win64.zip)
