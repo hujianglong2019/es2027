@@ -117,9 +117,7 @@ namespace ESportsClub.Club
             if (CareerDayOffset != QualifierDayOffset || QualifierCompleted)
                 return false;
             var next = current;
-            SaveOpeningMatch(ref next);
-            next.practice = new PracticeProgress { opponent = QualifierOpponentId, lineup = EveningPracticeLineup() };
-            next.practiceResult = default;
+            BeginFollowUpMatch(ref next, QualifierOpponentId, EveningPracticeLineup());
             Commit(next, QualifierLineup);
             return true;
         }

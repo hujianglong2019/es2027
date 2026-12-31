@@ -69,6 +69,7 @@ namespace ESportsClub.Club
             public TrainingProgress training, morningTraining;
             public int researchStep;
             public PracticeProgress practice;
+            public DraftPreferences nextDraft;
             // The club keeps its instructions between matches. Draft progress belongs to one match.
             public int[] teamInstructions, teamLanes;
             public PracticeResultProgress practiceResult;

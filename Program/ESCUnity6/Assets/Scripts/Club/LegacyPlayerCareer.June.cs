@@ -60,13 +60,7 @@ namespace ESportsClub.Club
                 current.may.june.ibox.seed != 0)
                 return false;
             var next = current;
-            SaveOpeningMatch(ref next);
-            next.practice = new PracticeProgress
-            {
-                opponent = JuneIBoxOpponentId,
-                lineup = ScheduledLineup(MayAcGameDay, current.may.acGame)
-            };
-            next.practiceResult = default;
+            BeginFollowUpMatch(ref next, JuneIBoxOpponentId, ScheduledLineup(MayAcGameDay, current.may.acGame));
             Commit(next, JuneIBoxLineup);
             return true;
         }

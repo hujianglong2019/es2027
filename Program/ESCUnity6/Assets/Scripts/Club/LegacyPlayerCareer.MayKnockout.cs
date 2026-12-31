@@ -55,13 +55,7 @@ namespace ESportsClub.Club
                 current.may.knockout.seed != 0)
                 return false;
             var next = current;
-            SaveOpeningMatch(ref next);
-            next.practice = new PracticeProgress
-            {
-                opponent = MayKnockoutOpponentId,
-                lineup = ScheduledLineup(AprilPrelimDay, current.april.preliminary)
-            };
-            next.practiceResult = default;
+            BeginFollowUpMatch(ref next, MayKnockoutOpponentId, ScheduledLineup(AprilPrelimDay, current.april.preliminary));
             Commit(next, MayKnockoutLineup);
             return true;
         }

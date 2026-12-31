@@ -623,11 +623,14 @@ namespace ESportsClub.Editor
         {
             UnityEngine.Random.InitState(trial);
             Invoke(career, "ConfirmPracticeLineup");
-            if (bans is { Length: > 0 } || prefer28)
+            // Reproduce the recorded route's inputs explicitly. In particular, an evening practice
+            // with hero 28 did not use the bans saved for the preceding tournament match.
+            bool custom = bans is { Length: > 0 } || prefer28;
+            Invoke(career, "SetPracticeDraftMode", Enum.Parse(Property(career, "PreferredDraftMode").GetType(),
+                custom ? "CustomAuto" : "FullAuto"));
+            if (custom)
             {
-                Invoke(career, "SetPracticeDraftMode", Enum.Parse(Property(career, "PreferredDraftMode").GetType(), "CustomAuto"));
-                if (bans is { Length: > 0 })
-                    Invoke(career, "SavePracticeBans", bans);
+                Invoke(career, "SavePracticeBans", bans ?? Array.Empty<int>());
                 if (prefer28)
                     Invoke(career, "SavePracticePicks", 0, new[] { 28 });
             }

@@ -64,9 +64,7 @@ namespace ESportsClub.Club
                 current.april.preliminary.seed != 0)
                 return false;
             var next = current;
-            SaveOpeningMatch(ref next);
-            next.practice = new PracticeProgress { opponent = AprilPrelimOpponentId, lineup = EveningPracticeLineup() };
-            next.practiceResult = default;
+            BeginFollowUpMatch(ref next, AprilPrelimOpponentId, EveningPracticeLineup());
             Commit(next, AprilPrelimLineup);
             return true;
         }

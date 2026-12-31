@@ -63,8 +63,9 @@ namespace ESportsClub.Editor
                     career = Reopen();
                     FinishLadder(ref career);
                 }
-                Require(Call<bool>(career, "SelectPracticeOpponent", 101) &&
-                    Call<bool>(Reopen(), "CancelEveningPractice") && !(bool)Property(Reopen(), "IsEveningPractice"),
+                Require(Call<bool>(career, "SelectPracticeOpponent", 101), "Select a practice team to configure the player lists.");
+                int[] squad = CheckBenchPriorities(career, Reopen);
+                Require(Call<bool>(Reopen(), "CancelEveningPractice") && !(bool)Property(Reopen(), "IsEveningPractice"),
                     "The late pregame must be cancellable after reload, with the original Gaint practice restored.");
                 bool verifiedFirstWin = false, verifiedRepeatWin = false;
                 int games = 0;
@@ -76,7 +77,10 @@ namespace ESportsClub.Editor
                     bool previouslyDefeated = Call<bool>(career, "HasDefeatedEveningTeam", opponent);
                     Require(Call<bool>(career, "SelectPracticeOpponent", opponent), "An authored team must be selectable.");
                     career = Reopen();
-                    Require(Call<bool>(career, "ConfirmPracticeLineup") && Call<bool>(career, "EnterPracticeTutorial") &&
+                    CheckPriorities(career, squad, games == 0 ? "CustomAuto" : "FullAuto");
+                    Require(Call<bool>(career, "ConfirmPracticeLineup") &&
+                        Call<bool>(career, "SetPracticeDraftMode", Enum.Parse(Property(career, "PreferredDraftMode").GetType(), "FullAuto")) &&
+                        Call<bool>(career, "EnterPracticeTutorial") &&
                         Call<bool>(career, "BeginPracticeDraft", 1729), "The original lineup and deliberate draft must open.");
                     for (int turn = 0; turn < 16; turn++)
                     {
@@ -245,6 +249,46 @@ namespace ESportsClub.Editor
                 Call<bool>(career, "RecordPracticeResult", match) && !Call<bool>(career, "RecordPracticeResult", match),
                 "Real simulation combat must produce, bind and record one terminal result.");
             return result;
+        }
+
+        private static int[] CheckBenchPriorities(object career, Func<object> reload)
+        {
+            var squad = Items(Call<object>(career, "TeamMembers")).Cast<int>().ToArray();
+            var mode = Enum.Parse(Property(career, "PreferredDraftMode").GetType(), "CustomAuto");
+            Require(squad.Length == 6 && Call<bool>(career, "ConfirmPracticeLineup") &&
+                Call<bool>(career, "SetPracticeDraftMode", mode) &&
+                Call<bool>(career, "SavePracticeBans", new[] { 8, 7 }), "Set two bans in custom auto.");
+            for (int slot = 0; slot < 5; slot++)
+                Require(Call<bool>(career, "SavePracticePicks", squad[slot], new[] { slot + 1 }),
+                    "Set a distinct pick for each starter.");
+            for (int slot = 0; slot < 5; slot++)
+            {
+                Require(Call<bool>(career, "ReopenPracticeLineup") && Call<bool>(career, "SwapPracticeLineup", slot, 5) &&
+                    Call<bool>(career, "ConfirmPracticeLineup"), "Bring the reserve into a new position.");
+                career = reload();
+                Require(!Call<bool>(career, "SavePracticePicks", squad[slot], new[] { 6 }) &&
+                    !Call<bool>(career, "SavePracticePicks", 999999, new[] { 6 }),
+                    "A benched or unknown player cannot change the starting five's picks.");
+                if (slot == 0)
+                    Require(Call<bool>(career, "SavePracticePicks", squad[5], new[] { 6 }), "The sixth player owns a separate list.");
+                CheckPriorities(reload(), squad, "CustomAuto");
+                Require(Call<bool>(career, "ReopenPracticeLineup") && Call<bool>(career, "SwapPracticeLineup", slot, 5) &&
+                    Call<bool>(career, "ConfirmPracticeLineup"), "Restore the original five.");
+                career = reload();
+                CheckPriorities(career, squad, "CustomAuto");
+            }
+            Debug.Log("Career BP retained all six pick lists across five bench swaps, returns and reloads.");
+            return squad;
+        }
+
+        private static void CheckPriorities(object career, int[] squad, string mode)
+        {
+            Require(Property(career, "PreferredDraftMode").ToString() == mode &&
+                Items(Property(career, "PracticeBans")).Cast<int>().SequenceEqual(new[] { 8, 7 }),
+                "The pre-match mode and bans must survive the bench, cancellation and a completed practice.");
+            for (int i = 0; i < squad.Length; i++)
+                Require(Items(Call<object>(career, "PracticePicks", squad[i])).Cast<int>().SequenceEqual(new[] { i + 1 }),
+                    $"Keep the original owner's pick at index {i}.");
         }
 
         private static T Call<T>(object target, string name, params object[] args) =>

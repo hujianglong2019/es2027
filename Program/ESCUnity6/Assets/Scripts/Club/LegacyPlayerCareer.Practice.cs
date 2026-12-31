@@ -30,6 +30,25 @@ namespace ESportsClub.Club
             public Skill[] skills;
         }
 
+        // UICareerPreMatchBP keeps bans on the player and each pick list on its owner.
+        // Take a separate snapshot when leaving a match. The opening match may still be replayed.
+        [Serializable]
+        internal struct DraftPreferences
+        {
+            public bool saved;
+            public DraftMode mode;
+            public int[] bans;
+            public HeroPreferences[] picks;
+
+            internal DraftPreferences(PracticeProgress match)
+            {
+                saved = true;
+                mode = match.mode;
+                bans = match.bans;
+                picks = match.picks;
+            }
+        }
+
         [Serializable]
         internal struct PracticeProgress
         {
@@ -128,8 +147,6 @@ namespace ESportsClub.Club
             (lineup[first], lineup[second]) = (lineup[second], lineup[first]);
             var next = current;
             next.practice.lineup = lineup;
-            if (next.practice.picks != null)
-                next.practice.picks = next.practice.picks.Where(row => lineup.Take(5).Contains(row.member)).ToArray();
             Commit(next, Node.id);
             return true;
         }
@@ -194,8 +211,20 @@ namespace ESportsClub.Club
             return true;
         }
 
+        private static bool ValidPriorities(DraftMode mode, int[] bans, HeroPreferences[] selections)
+        {
+            var picks = selections ?? Array.Empty<HeroPreferences>();
+            return Enum.IsDefined(typeof(DraftMode), mode) && ValidHeroes(bans ?? Array.Empty<int>()) &&
+                picks.Length <= Original.roster.Length + 1 &&
+                picks.Select(entry => entry.member).Distinct().Count() == picks.Length &&
+                picks.All(entry => (entry.member == 0 || Original.roster.Contains(entry.member)) && ValidHeroes(entry.heroes));
+        }
+
         private static bool ValidPractice(Checkpoint save)
         {
+            var plan = save.nextDraft;
+            if (plan.saved && !ValidPriorities(plan.mode, plan.bans, plan.picks))
+                return false;
             var state = save.practice;
             if (ImportDay(save) > 0 && !IsFollowUpMatchNode(save.node))
                 return state.lineup != null && state.lineup.SequenceEqual(save.imported.lineup) &&
@@ -211,13 +240,10 @@ namespace ESportsClub.Club
                     state.draftSeed == 0 && state.draftTurn == 0 && ValidPracticePreparation(save);
             if (!ValidMatchOpponent(save) || state.lineup == null ||
                 !state.lineup.OrderBy(id => id).SequenceEqual(Original.roster.Append(0).OrderBy(id => id)) ||
-                !Enum.IsDefined(typeof(DraftMode), state.mode) || !ValidHeroes(state.bans ?? Array.Empty<int>()) ||
                 !ValidPracticeDraft(save.node, state) || !ValidPracticePreparation(save))
                 return false;
-            // Returning from BP preserves bans and picks belonging to the current starters.
-            var picks = state.picks ?? Array.Empty<HeroPreferences>();
-            return picks.Select(entry => entry.member).Distinct().Count() == picks.Length &&
-                picks.All(entry => state.lineup.Take(5).Contains(entry.member) && ValidHeroes(entry.heroes));
+            // A substitute keeps their own priorities, but only the five starters can edit or use them.
+            return ValidPriorities(state.mode, state.bans, state.picks);
         }
 
         private static bool ValidMatchOpponent(Checkpoint save)

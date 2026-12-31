@@ -78,9 +78,7 @@ namespace ESportsClub.Club
                 return false;
             var next = current;
             next.calendar.friendlyReserved = true;
-            SaveOpeningMatch(ref next);
-            next.practice = new PracticeProgress { opponent = opponent, lineup = EveningPracticeLineup() };
-            next.practiceResult = default;
+            BeginFollowUpMatch(ref next, opponent, EveningPracticeLineup());
             Commit(next, "evening3:lineup");
             return true;
         }
@@ -140,14 +138,24 @@ namespace ESportsClub.Club
             return true;
         }
 
-        private static void SaveOpeningMatch(ref Checkpoint next)
+        private static void BeginFollowUpMatch(ref Checkpoint next, int opponent, int[] lineup)
         {
             next.eveningPractice.openingPractice = next.practice;
             next.eveningPractice.openingResult = next.practiceResult;
+            var plan = next.nextDraft.saved ? next.nextDraft : new DraftPreferences(next.practice);
+            next.practice = new PracticeProgress
+            {
+                opponent = opponent, lineup = lineup,
+                mode = plan.mode, bans = plan.bans, picks = plan.picks
+            };
+            next.nextDraft = default;
+            next.practiceResult = default;
         }
 
         private void RestoreOpeningMatch(Checkpoint next, string destination, AllocationSource allocation = AllocationSource.None)
         {
+            // Never carry a one-off manual lock, timer, exchanged hero or equipped skill into the next draft.
+            next.nextDraft = new DraftPreferences(next.practice);
             next.practice = next.eveningPractice.openingPractice;
             next.practiceResult = next.eveningPractice.openingResult;
             next.eveningPractice.openingPractice = default;
