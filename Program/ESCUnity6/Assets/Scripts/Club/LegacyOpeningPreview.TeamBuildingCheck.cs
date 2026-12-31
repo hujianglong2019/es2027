@@ -549,8 +549,18 @@ namespace ESportsClub.Club
             for (int i = state.AllPlayerMembers.Count(); i < LegacyOpeningRecruitment.RosterLimit; i++)
                 require(state.Recruitment.Market(day).Any(c => state.Recruitment.TrySign(c, day, terms)),
                     "Fill the team from the free market.");
-            state = ReloadTeam(state, day);
             int last = LegacyOpeningRecruitment.RosterLimit - 1;
+            var roster = state.AllPlayerMembers.ToArray();
+            var edits = roster.Select(m => new LegacyOpeningLeague.PlayerEdit(m.Draft.PlayerIdentity)).ToArray();
+            var original = edits[last];
+            string nickname = LegacyTitleGameSettings.Localize("深蓝海岸战术分析师九号", "ThunderWolves_2027");
+            edits[last] = new LegacyOpeningLeague.PlayerEdit(nickname, original.FirstName, original.LastName,
+                original.Nation, original.CustomFigure);
+            require(state.ApplyCurrentPlayerEdits(roster, edits, out _) == LegacyOpeningLeague.PlayerEditRejection.None,
+                "Edit the final reserve through the roster rules.");
+            state = ReloadTeam(state, day);
+            require(state.AllPlayerMembers.Last().Draft.PlayerIdentity.Nickname == nickname,
+                "Retain the long nickname on a full roster after reopening.");
             var primary = home;
             primary.gameObject.SetActive(false);
             // LateUpdate binds the office camera to the active manager home.
@@ -576,6 +586,20 @@ namespace ESportsClub.Club
             var labels = graph.GetComponentsInChildren<RectTransform>().Where(t =>
                 t.name.StartsWith("Team Relation Label ", StringComparison.Ordinal)).ToArray();
             require(button("Close Relation Sidebar") != null, "Inspect the last player on a ten-person roster.");
+            var lastRow = button("Team Relation Member " + last);
+            var lastName = lastRow.GetComponentsInChildren<Text>().Single(label => label.name == "nickname");
+            var nodeNames = graph.GetComponentsInChildren<Text>().Where(label => label.name == "nickname").ToArray();
+            require(lastName.text == nickname && lastName.cachedTextGenerator.characterCountVisible >= nickname.Length &&
+                nodeNames.Length == last + 1 && nodeNames.All(label =>
+                    label.cachedTextGenerator.characterCountVisible >= label.text.Length),
+                "Show the full name on the final roster portrait and every graph node.");
+            var nameBounds = nodeNames.Select(label =>
+                RectTransformUtility.CalculateRelativeRectTransformBounds(graph.viewport, label.transform)).ToArray();
+            require(labels.All(label =>
+            {
+                var tag = RectTransformUtility.CalculateRelativeRectTransformBounds(graph.viewport, label);
+                return !nameBounds.Any(name => name.Intersects(tag));
+            }), "A relationship tag must not obscure another player's nickname.");
             require(labels.Length == last && labels.All(label =>
             {
                 label.GetWorldCorners(corners);
@@ -652,6 +676,71 @@ namespace ESportsClub.Club
             Destroy(fixture.gameObject);
             home = primary;
             home.gameObject.SetActive(true);
+            yield return null;
+        }
+
+        private IEnumerable InspectNaturalConcerns(Action<string> press, Func<string, Button> button,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            // Normal signings, completed matches with statistics, training and a change of starters.
+            // Both requests are already present in the career loaded through the title.
+            var model = league.TeamRelations;
+            var member = league.AllPlayerMembers.Single(m =>
+                model.SalaryDialogueFor(m.Id).HasValue &&
+                model.LineupDialogueFor(m.Id)?.Kind == LegacyOpeningTeamRelations.Concern.Appearance);
+            int id = member.Id;
+            var pay = model.SalaryDialogueFor(id).Value;
+            var day = home.CurrentDate;
+            long cash = league.Balance;
+            require(member.Contract.IsStarting && league.Reserves.Contains(member) &&
+                league.GetLastMonthLineups(day) is { Length: > 0 } lineups && lineups.All(row => !row.Contains(id)) &&
+                league.SalaryOn(member, day) < pay.Salary, "Load an underpaid starter benched for the last month.");
+            ClickStandalone(home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n =>
+                n.name == "teamrelationmanager").GetComponentInChildren<Button>());
+            yield return null;
+            string rowName = "Team Relation Member " + Array.IndexOf(league.AllPlayerMembers.ToArray(), member);
+            press(rowName);
+            foreach (var frame in capture("Two")) yield return frame;
+            const string salary = "Discuss Player Salary Again", lineup = "Discuss Player Lineup Again";
+            Button Item(string name) => button(name).transform.parent.parent.GetComponent<Button>();
+            bool first = Item(lineup).transform.GetSiblingIndex() < Item(salary).transform.GetSiblingIndex();
+            require(first == model.LineupPrecedesSalary(id) && Item(lineup).IsInteractable() && Item(salary).IsInteractable(),
+                "Keep both requests clickable and in event order.");
+            foreach (string stage in new[] { "Raise", "Decline", "Promise" })
+            {
+                bool raise = stage == "Raise", promise = stage == "Promise";
+                ClickStandalone(Item(raise ? salary : lineup));
+                string reply = "Player Dialogue Reply " + (stage == "Decline" ? 1 : 0);
+                float timeout = Time.realtimeSinceStartup + 20;
+                while (button(reply) == null)
+                {
+                    require(Time.realtimeSinceStartup < timeout, "Open the selected concern.");
+                    yield return null;
+                }
+                foreach (var frame in capture(stage + "Offer")) yield return frame;
+                press(reply);
+                timeout = Time.realtimeSinceStartup + 20;
+                while (button("Confirm Player Dialogue") == null)
+                {
+                    require(Time.realtimeSinceStartup < timeout, "Confirm the selected answer.");
+                    yield return null;
+                }
+                foreach (var frame in capture(stage + "Answer")) yield return frame;
+                press("Confirm Player Dialogue");
+                foreach (var frame in capture(stage + "Back")) yield return frame;
+                require(button(rowName).transform.Find("Relation Portrait/select").gameObject.activeInHierarchy &&
+                    button(salary) == null && Item(lineup).IsInteractable() == !promise, "Retain the remaining concern and focus.");
+                var restored = recoverySave.Load().Restore().League;
+                var target = restored.AllPlayerMembers.Single(m => m.Id == id);
+                require(restored.SalaryOn(target, day) == pay.Salary && restored.Balance == cash &&
+                    !restored.TeamRelations.SalaryConcernOn(id).Active &&
+                    restored.TeamRelations.LineupConcernOn(id).Waiting == promise &&
+                    restored.TeamRelations.PromisedPlayingTime(id) == promise &&
+                    (promise ? !restored.TeamRelations.LineupDialogueFor(id).HasValue :
+                        restored.TeamRelations.LineupDialogueFor(id)?.Reopened == !raise),
+                    "Reopen the corrected salary without losing or re-answering the separate appearance concern.");
+            }
+            press("Close Team Relations");
             yield return null;
         }
 

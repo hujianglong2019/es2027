@@ -453,6 +453,18 @@ namespace ESportsClub.Club
                 }
                 else
                 {
+                    press("Compare Free Agents");
+                    yield return null;
+                    var exhaustedRow = button("Compare Candidate " + rejected.Sequence);
+                    ClickStandalone(exhaustedRow.transform.Find("signbtn").GetComponent<Button>());
+                    foreach (var step in Capture("CompareExhausted")) yield return step;
+                    require(!button("Send Player Terms").IsInteractable() &&
+                        Enumerable.Range(0, 7).All(i => !Menu(i).IsInteractable()),
+                        "An exhausted comparison opens the contract for review only.");
+                    press("Cancel Player Contract");
+                    yield return null;
+                    require(market.OffersLeft(rejected, day) == 0 && league.Balance == cash &&
+                        !OfferButton().IsInteractable(), "Reviewing a refusal cannot restore a chance.");
                     press("Toggle Scout Candidates");
                     yield return null;
                     candidate = market.Market(day).First(c => !c.ScoutKnowledge.HasValue);
@@ -587,6 +599,62 @@ namespace ESportsClub.Club
             Debug.Log($"Standalone player terms passed: {phase}, {nickname}, patience {patience}, fee {fee}.");
         }
 
+        private IEnumerable InspectFreeComparison(Action<string> press, Func<string, Button> button,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            long money = league.Balance;
+            var day = home.CurrentDate;
+            var prospects = league.Recruitment.Market(day).ToArray();
+            int[] attempts = prospects.Select(p => league.Recruitment.OffersLeft(p, day)).ToArray();
+            Button[] Entries() => home.GetComponentsInChildren<Button>()
+                .Where(item => item.name.StartsWith("Compare Candidate ", StringComparison.Ordinal)).ToArray();
+            Button[] MarketRows() => home.GetComponentsInChildren<Button>().Where(item => item.name == "Free Agent").ToArray();
+            string Name(Button row) => row.transform.Find("nickName").GetComponent<Text>().text;
+            Button Column(string field) => Entries()[0].transform.parent.parent.parent.parent
+                .Find("title/" + field).GetComponent<Button>();
+            press("Sort Free Agent age");
+            yield return null;
+            press("Compare Free Agents");
+            foreach (var frame in capture("Table")) yield return frame;
+            ClickStandalone(Column("id"));
+            foreach (var frame in capture("Names")) yield return frame;
+            string[] names = Entries().Select(Name).ToArray();
+            require(names.Length > 1 && names.SequenceEqual(names.OrderBy(n => n)),
+                "Rank available players by nickname.");
+            press("Apply Free Agent Order");
+            foreach (var frame in capture("Applied")) yield return frame;
+            bool ActiveArrow(string field) => button("Sort Free Agent " + field).transform.Find("Image").gameObject.activeInHierarchy;
+            require(MarketRows().Select(Name).SequenceEqual(names) && ActiveArrow("id") && !ActiveArrow("age"),
+                "Show the selected comparison order and clear the previous header arrow.");
+            press("Compare Free Agents");
+            yield return null;
+            var row = Entries()[1];
+            string name = Name(row);
+            string salary = row.transform.Find("salary").GetComponent<Text>().text;
+            ClickStandalone(row.transform.Find("signbtn").GetComponent<Button>());
+            foreach (var frame in capture("Terms")) yield return frame;
+            require(button("Cancel Player Contract") != null &&
+                home.GetComponentsInChildren<Dropdown>().Count(d => d.name.StartsWith("Player Clause ")) == 7 &&
+                home.GetComponentsInChildren<Text>().Any(t => t.text == name) &&
+                home.GetComponentsInChildren<Dropdown>().Single(d => d.name == "Player Clause 1").captionText.text.Contains(salary),
+                "Open the original contract with seven terms for the chosen comparison row.");
+            press("Cancel Player Contract");
+            foreach (var frame in capture("Back")) yield return frame;
+            press("Compare Free Agents");
+            yield return null;
+            ClickStandalone(Entries()[1]);
+            foreach (var frame in capture("Profile")) yield return frame;
+            press("Review Profile Offer");
+            foreach (var frame in capture("FromProfile")) yield return frame;
+            require(button("Cancel Player Contract") != null &&
+                home.GetComponentsInChildren<Text>().Any(t => t.text == name), "Route the profile to the same contract.");
+            press("Cancel Player Contract");
+            yield return null;
+            require(league.Balance == money && MarketRows().Select(Name).SequenceEqual(names) &&
+                prospects.Select(p => league.Recruitment.OffersLeft(p, day)).SequenceEqual(attempts),
+                "Cancelling must retain the market order, all offers and the balance.");
+        }
+
         private IEnumerable InspectMarketMenus(Action<string> press, Func<string, IEnumerable> Capture,
             Action<bool, string> require)
         {
@@ -657,7 +725,7 @@ namespace ESportsClub.Club
             Func<string, string> snapshot, Action<bool, string> require)
         {
             bool fullPreview = phase is "MobaRelationFull" or "FpsRelationFull";
-            var game = phase is "FpsMarket" or "FpsRelationRenew" or "FpsRelationFull" or "FpsScoutMove" or "FpsScoutHistory" or "FpsTerms" or "FpsRenew" or "FpsClosed" or "FpsFreeScout" or "FpsScoutMail"
+            var game = phase is "FpsCompare" or "FpsMarket" or "FpsRelationRenew" or "FpsRelationFull" or "FpsScoutMove" or "FpsScoutHistory" or "FpsTerms" or "FpsRenew" or "FpsClosed" or "FpsFreeScout" or "FpsScoutMail"
                 ? LegacyOpeningConfig.Game.FPS : LegacyOpeningConfig.Game.MOBA;
             var config = LegacyOpeningConfig.Load("CHN", game, 2,
                 fullPreview ? LegacyOpeningConfig.Finance.Rich : LegacyOpeningConfig.Finance.Normal);
@@ -947,6 +1015,11 @@ namespace ESportsClub.Club
                 yield return null;
                 require(button("Close Scouting") == null && button("Browse Rival Clubs") != null,
                     "The scouting icon must enter the original free market directly.");
+            if (phase is "MobaCompare" or "FpsCompare")
+            {
+                foreach (var step in InspectFreeComparison(press, button, Capture, require)) yield return step;
+                yield break;
+            }
             }
             if (fullPreview)
             {
@@ -1862,6 +1935,11 @@ namespace ESportsClub.Club
                 yield return null;
                 Canvas.ForceUpdateCanvases();
                 foreach (var frame in WaitForScreen(snapshot(phase + page))) yield return frame;
+            }
+            if (phase is "MobaNat" or "FpsNat")
+            {
+                foreach (var step in InspectNaturalConcerns(press, button, Capture, require)) yield return step;
+                yield break;
             }
             if (phase is "MobaObserverYear" or "FpsObserverYear")
             {

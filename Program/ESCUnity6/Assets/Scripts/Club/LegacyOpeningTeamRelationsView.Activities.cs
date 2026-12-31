@@ -125,7 +125,7 @@ namespace ESportsClub.Club
                     if (member == null || detail)
                         continue;
                     LegacyOpeningTeamBuildingView.ShowPortrait(person, member);
-                    Copy(person, "nickname").text = Name(member);
+                    SetNickname(person, member);
                 }
                 Copy(doing, "Name").text = ActivityName(activity);
                 Copy(doing, "Bg/Text").text = Remaining(plan);
@@ -184,7 +184,7 @@ namespace ESportsClub.Club
                 if (member == null)
                     continue;
                 LegacyOpeningTeamBuildingView.ShowPortrait(person, member);
-                Copy(person, "nickname").text = Name(member);
+                SetNickname(person, member);
             }
             activityInfo.Find("MemberRow2").gameObject.SetActive(plan.MemberIds.Count > 5);
             activityInfo.gameObject.SetActive(true);

@@ -273,8 +273,7 @@ namespace ESportsClub.Club
                 row.transform.Find("Relation Portrait/select").gameObject.SetActive(selected);
                 var head = portraits[i];
                 LegacyOpeningTeamBuildingView.ShowPortrait(head, member);
-                Copy(head, "nickname").text = Name(member);
-                Copy(head, "nickname").color = selected ? new Color(1, .85f, .46f) : Color.white;
+                SetNickname(head, member).color = selected ? new Color(1, .85f, .46f) : Color.white;
                 UpdateStars(head.Find("Overall"), member);
             }
             if (focused == null)
@@ -333,6 +332,16 @@ namespace ESportsClub.Club
         }
 
         private string MemberName(int id) => Name(roster.FirstOrDefault(member => member.Id == id), id);
+
+        private static Text SetNickname(Transform head, Member member)
+        {
+            var label = Copy(head, "nickname");
+            label.supportRichText = false;
+            label.resizeTextForBestFit = true;
+            label.resizeTextMinSize = 10;
+            label.text = Name(member);
+            return label;
+        }
 
         private static string Name(Member member, int fallback = 0)
         {

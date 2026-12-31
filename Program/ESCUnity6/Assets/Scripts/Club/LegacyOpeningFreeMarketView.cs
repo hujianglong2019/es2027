@@ -1256,6 +1256,8 @@ namespace ESportsClub.Club
             reportAnalystId = source?.observerId ?? 0;
             showFreeList = CanBrowseAgents;
             freeSort = null;
+            freeDescending = false;
+            freeSort = null;
             if (agentRows != null) agentRows.anchoredPosition = Vector2.zero;
             scoutedOnly = followedFreeAgents = false;
             useMarketFilters = report == null && requester == null && FreeAgentFiltersRequested != null &&

@@ -41,13 +41,13 @@ namespace ESportsClub.Club
             fromReportRow = contractSheet != null && offeredAgent == candidate;
         }
 
-        private void OpenPlayerContract(Candidate candidate)
+        private void OpenPlayerContract(Candidate candidate, bool keepComparedTerms = false)
         {
             if (contractSheet != null || (!CanBrowseAgents && report == null) || !Available().Contains(candidate))
                 return;
             ShowAgentTerms(candidate);
             // UIContractPlayerNew uses the first option for each untried clause.
-            if (!negotiated && !league.Recruitment.LastRefusal(candidate, date).HasValue)
+            if (!keepComparedTerms && !negotiated && !league.Recruitment.LastRefusal(candidate, date).HasValue)
             {
                 contractRole.SetValueWithoutNotify(0);
                 Array.Clear(options, 0, options.Length);

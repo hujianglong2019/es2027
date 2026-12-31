@@ -111,6 +111,9 @@ namespace ESportsClub.Club
             float height = 533 - 620 * reserved;
             Place(graph.transform, 0, 84 + 620 * reserved, 736, height);
             var offsets = new Vector2[roster.Length];
+            // On a crowded ring a nearby player's caption can cover the next player's name.
+            // Account for the 210-wide portrait and its relation tag before fitting the graph.
+            float innerRadius = roster.Length >= 8 ? 165f / Mathf.Sin(Mathf.PI / (roster.Length - 1)) : 0;
             Vector2 min = Vector2.zero, max = Vector2.zero;
             int others = 0;
             for (int i = 0; i < nodes.Length; i++)
@@ -123,7 +126,7 @@ namespace ESportsClub.Club
                 bool center = member.Id == focusedMember;
                 var head = node.Find("Head");
                 LegacyOpeningTeamBuildingView.ShowPortrait(head.Find("Image"), member);
-                Copy(head, "nickname").text = Name(member);
+                SetNickname(head, member);
                 head.Find("Image (1)").GetComponent<Image>().color = center
                     ? new Color(.12f, .28f, .33f, .88f) : new Color(.11f, .12f, .18f, .76f);
                 UpdateStars(head.Find("overall"), member);
@@ -135,7 +138,7 @@ namespace ESportsClub.Club
                 int segments = 1 + (int)(value / 5);
                 float angle = 150f - others * 360f / (roster.Length - 1);
                 Vector2 direction = new(Mathf.Cos(angle * Mathf.Deg2Rad), Mathf.Sin(angle * Mathf.Deg2Rad));
-                offsets[i] = direction * (270 + 24 * segments);
+                offsets[i] = direction * Mathf.Max(innerRadius, 270 + 24 * segments);
                 min = Vector2.Min(min, offsets[i]);
                 max = Vector2.Max(max, offsets[i]);
                 var arrow = arrows[others];

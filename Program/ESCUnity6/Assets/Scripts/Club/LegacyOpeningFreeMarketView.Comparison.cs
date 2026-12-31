@@ -120,6 +120,14 @@ namespace ESportsClub.Club
             comparisonRanks = sortColumn == null ? null : displayedCandidates
                 .Select((candidate, rank) => (candidate, rank)).ToDictionary(pair => pair.candidate, pair => pair.rank);
             followOrder = FollowOrder.Default;
+            // A comparison rank is frozen. Only show an arrow when the list has that column.
+            freeSort = sortColumn switch
+            {
+                "rating" => "potential",
+                "id" or "age" or "position" or "nation" or "value" or "follow" => sortColumn,
+                _ => null
+            };
+            freeDescending = !ascending;
             CloseComparison();
             var available = Available();
             int position = Array.IndexOf(available, selected);
@@ -295,6 +303,7 @@ namespace ESportsClub.Club
             {
                 if (!row.gameObject.activeInHierarchy)
                     return;
+                bool fromList = showFreeList && CanBrowseAgents;
                 CloseComparison();
                 showFreeList = false;
                 var available = Available();
@@ -316,7 +325,10 @@ namespace ESportsClub.Club
                 }
                 else
                     Refresh();
-                ScrollToOffer(position);
+                if (fromList)
+                    OpenPlayerContract(candidate, keepComparedTerms: true);
+                else
+                    ScrollToOffer(position);
             }
             row.GetComponent<Button>().onClick.AddListener(() =>
             {
