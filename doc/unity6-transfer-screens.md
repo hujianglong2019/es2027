@@ -1,5 +1,13 @@
 # 转会中心与自由市场还原
 
+## 1 月 1 日　比较页与自由签约的返回路径
+
+`2fc233ee`。原版 `UIContractPlayer` 的七项条款、要求、回复、按钮和右侧选手资料见 [PlayerTerms01C 与 MarketRenewal01C](unity6-market-menu.sha256)。比较表属于迁移扩展。此前从自由市场行内会谈能见到该合同，从比较表签约却落到简化报价，套用昵称排序也会保留旧年龄箭头。
+
+现在从自由市场经比较表、候选人资料套用档位时，进入同一份合同，保留候选与已比较的条款。只取消时不扣资金、不消耗次数。次数用尽仍能查阅，不能再次出价。带回排序时仅对应列表列显示箭头，没有对应列的排名清除箭头。阵容管理中的选槽、补位和高级补强入口保留。
+
+Win64-Test 简中、英文各 1280×720、1920×1080。[校验清单](unity6-free-compare.sha256)按证据根的相对路径记录。Review-01-0313 保留原失败，0316 初修 8 段，0319 输入 `72d0a78db150c033`，MobaCompare、FpsCompare、PlayerTerms、FpsTerms 共 16 段、368 次指针操作、176 图。可按 CompareNames、CompareApplied、CompareTerms、CompareFromProfile、CompareExhausted 检查。跨季自由流动、旧档兼容另计。下方旧记录中的简化报价待办以本节和原版谈判实测为准。
+
 ## 2027 年 1 月 1 日　联赛筛选、报价及解约
 
 - 代码 `9e5ef17b`，输入 `918382fe6a8a2fac`。原版副本在 `Builds/Session-20261226/NativeUI/Test` 下，分别用 Chinese、English，加 FPS 的 FpsLab 和 1080p 的 1080 后缀。League01A 记录联赛与国籍首、中、末选项及筛后列表。ListingSide01C 记录挂牌侧栏和报价。PlayerTerms01C、MarketRenewal01C 记录自由签约和续约的条款与回复。共 32 组 232 图，含开档过程。参考合同由原程序打开指定谈判类型，未把原版探针当作人工操作。
