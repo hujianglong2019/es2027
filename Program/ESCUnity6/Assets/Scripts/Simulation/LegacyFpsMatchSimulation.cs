@@ -203,7 +203,7 @@ namespace ESportsClub.Simulation
                     players[5 * side + player.Slot] = CapturePlayer(player);
 
             return new LegacyFpsMatchFrame(rounds.Count + (roundEnded ? 0 : 1), roundTick,
-                bombPlanted ? bombTime : roundTime, score[0], score[1], overtime, defenseSide == 0,
+                roundTime, bombPlanted ? bombTime : roundTime, score[0], score[1], overtime, defenseSide == 0,
                 bombPlanted, bombPosition.x, bombPosition.y, winner, rounds.Count == 0 ? null : rounds[rounds.Count - 1],
                 players, events.ToArray(), tacticNames[0], tacticNames[1], CaptureBombAction(), receipts[0], receipts[1]);
         }

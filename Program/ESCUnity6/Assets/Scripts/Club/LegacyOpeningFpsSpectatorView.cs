@@ -764,6 +764,11 @@ namespace ESportsClub.Club
                 SetPaused(true);
         }
 
+#if ES2027_STANDALONE_CHECK && UNITY_STANDALONE_WIN && !UNITY_EDITOR
+        internal LegacyFpsMatchFrame DisplayedRound => displayedFrame;
+        internal bool ReviewingRound => roundReview != null;
+#endif
+
         internal void Advance(float delta)
         {
             if (receiptOpen)
@@ -2549,8 +2554,10 @@ namespace ESportsClub.Club
             bool reset = !continuous || displayedFrame == null || displayedFrame.Round != frame.Round;
             if (landingMarker != null)
                 landingMarker.gameObject.SetActive(false);
-            int seconds = frame.BombPlanted ? frame.TicksRemaining * 40 / 80 : frame.TicksRemaining * 115 / 230;
-            mainClock.text = $"{seconds / 60:00}'{seconds % 60:00}''";
+            int seconds = frame.RoundTicksRemaining * 115 / LegacyFpsMatchSimulation.RoundDurationTicks;
+            int scoreboard = frame.BombPlanted
+                ? frame.TicksRemaining * 40 / LegacyFpsMatchSimulation.BombDurationTicks : seconds;
+            mainClock.text = $"{scoreboard / 60:00}'{scoreboard % 60:00}''";
             playbackClock.text = IsReplay
                 ? Localize($"{frame.Round}局 ", $"R{frame.Round} ") + $"{seconds / 60:00}:{seconds % 60:00}"
                 : $"{seconds / 60:00}:{seconds % 60:00}";

@@ -204,16 +204,170 @@ namespace ESportsClub.Club
                 yield return null;
             require(screen == null || !screen.gameObject.activeInHierarchy, "Loading must give input back to the match.");
         }
-        private static LegacyOpeningLeague CreateShopClub()
+        private static LegacyOpeningLeague CreateShopClub(int teamSeed = 17729, int playerSeed = 1729)
         {
             var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.FPS,
                 2, LegacyOpeningConfig.Finance.Normal);
             var club = new LegacyOpeningLeague.ClubIdentity("Season Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
-            var source = new LegacyOpeningLeague(config, club, 17729, 1729);
+            var source = new LegacyOpeningLeague(config, club, teamSeed, playerSeed);
             source.SelectLeague(config.LeagueId);
             source.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
             source.ConfirmTeam();
             return source;
+        }
+
+        private IEnumerator InspectFpsPeriods(Action<string> press, Func<string, Button> button,
+            Func<string, string> snapshot, Action<bool, string> require)
+        {
+            while (button("Enter Career Game") == null) yield return null;
+            careerMenu.Hide();
+            league = CreateShopClub(17740, 1740);
+            league.ManagerTutorial.SetEnabled(false);
+            var fixture = league.GetNextPlayerFixture(league.OpeningDate, _ => false);
+            home = Instantiate(homePrefab, transform, false);
+            home.Show(league, fixture.Date);
+            RefreshFacilityRooms();
+            yield return null;
+            if (button("Close Mailbox") != null) press("Close Mailbox");
+            yield return null;
+            var (first, second) = league.GetFpsLineups(fixture);
+            const int map = LegacyFpsBattlefield.DefaultMapId;
+            // These two generated lineups reach 15-15 with the normal rules.
+            const int seed = 38474;
+            int settlements = 0;
+            var viewer = new LegacyOpeningFpsSpectatorView(home.transform, league, fixture, first, second,
+                seed, map, _ => settlements++, () => { });
+            var hud = home.transform.Find("FPS Spectator");
+            void Click(string path) => ClickStandalone(hud.Find(path).GetComponent<Button>());
+            IEnumerable Capture(string page)
+            {
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                foreach (var step in WaitForScreen(snapshot("FpsPeriods" + page))) yield return step;
+            }
+            IEnumerable WatchRound(int round)
+            {
+                const string picker = "FPS Round History/Rounds/Round picker";
+                Click(picker + "/Round " + round);
+                for (int i = 0; i < 160 && home.transform.Find("FPS Instant Replay") == null; i++)
+                {
+                    viewer.Advance(0.1f);
+                    yield return null;
+                }
+                var clip = home.transform.Find("FPS Instant Replay");
+                string label = LegacyTitleGameSettings.Localize($"回看第 {round} 回合", $"Replay R{round}");
+                require(clip != null && clip.Find("Player 2-1/selected").gameObject.activeSelf &&
+                    clip.Find("GameController/txt_timer").GetComponent<Text>().text.StartsWith(label),
+                    "Replay must follow the pinned opponent in round " + round);
+                foreach (var item in Capture("Replay" + round)) yield return item;
+                ClickStandalone(clip.Find("Btn_Finish").GetComponent<Button>());
+                yield return null;
+                require(hud.Find(picker).gameObject.activeInHierarchy && hud.Find("Player 2-1/selected").gameObject.activeSelf,
+                    "Return to the round picker with the live selection unchanged.");
+            }
+            void CheckClocks(LegacyFpsMatchFrame frame)
+            {
+                int round = frame.RoundTicksRemaining / 2, board = frame.TicksRemaining / 2;
+                require(hud.Find("GameController/txt_timer").GetComponent<Text>().text == $"{round / 60:00}:{round % 60:00}" &&
+                    hud.Find("GameScoreBoard/txt_roundTime").GetComponent<Text>().text == $"{board / 60:00}'{board % 60:00}''",
+                    $"Both FPS clocks must follow their own counters in round {frame.Round}.");
+            }
+            try
+            {
+                yield return null;
+                Click("Player 2-1");
+                bool clockChecked = false, startedOnDefense = viewer.DisplayedRound.FirstOnDefense;
+                for (int round = 1; round <= 120; round++)
+                {
+                    for (int step = 0; step < 48 && !viewer.ReviewingRound; step++)
+                    {
+                        viewer.Advance(3f);
+                        var frame = viewer.DisplayedRound;
+                        if (step == 0)
+                        {
+                            CheckClocks(frame);
+                            if (round is 16 or 31 or 34)
+                            {
+                                require(frame.Round == round && frame.FirstOnDefense == (round == 34 ? startedOnDefense : !startedOnDefense) &&
+                                    frame.Overtime == (round > 30 ? 1 : 0), "Switch at 16 and 34 and retain sides into round 31.");
+                                foreach (var item in Capture("Live" + round)) yield return item;
+                            }
+                        }
+                        if (clockChecked || !frame.BombPlanted || frame.TicksRemaining < 24 ||
+                            frame.LastRound?.Round == round || viewer.ReviewingRound) continue;
+                        CheckClocks(frame);
+                        Click("GameController/Btn_Play");
+                        viewer.Advance(2f);
+                        require(viewer.DisplayedRound.RoundTick == frame.RoundTick, "Pause must stop both clocks.");
+                        foreach (var item in Capture("Plant")) yield return item;
+                        Click("GameController/Btn_Play");
+                        viewer.Advance(1f);
+                        var next = viewer.DisplayedRound;
+                        if (next.LastRound?.Round == round) continue;
+                        CheckClocks(next);
+                        require(frame.RoundTicksRemaining == next.RoundTicksRemaining && next.TicksRemaining < frame.TicksRemaining,
+                            "The bomb countdown runs while the regulation clock stays at planting time.");
+                        foreach (var item in Capture("Running")) yield return item;
+                        clockChecked = true;
+                    }
+                    require(viewer.ReviewingRound && viewer.DisplayedRound.Round == round, "Missing review for round " + round);
+                    var score = viewer.DisplayedRound;
+                    var review = hud.Find("FPS Round Review");
+                    if (round is 15 or 30 or 33)
+                    {
+                        foreach (var item in Capture("Reset" + round)) yield return item;
+                        string phase = round == 30 ? LegacyTitleGameSettings.Localize("加时", "Overtime")
+                            : LegacyTitleGameSettings.Localize("换边", "Side switch");
+                        var summary = review.Find("txt_roundDesc").GetComponent<Text>();
+                        require(summary.text.Contains(phase) && summary.text.Contains("$800") &&
+                            summary.cachedTextGenerator.characterCountVisible >= summary.text.Length,
+                            $"Next-round economy missing at {round}: {summary.text}");
+                    }
+                    bool final = score.WinnerSide.HasValue;
+                    if (final)
+                    {
+                        require(clockChecked && round >= 34 && score.Overtime > 0, "Complete an overtime map with a plant.");
+                        foreach (var item in Capture("Final")) yield return item;
+                        Click("FPS Round Review/Round history");
+                        yield return null;
+                        const string records = "FPS Round History/Rounds/";
+                        Click(records + "Page/Pick round");
+                        foreach (var item in Capture("Overtime")) yield return item;
+                        require(hud.Find(records + "Round picker/Round " + round) != null, "Keep absolute overtime round numbers.");
+                        for (int stage = score.Overtime - 1; stage >= 0; stage--)
+                        {
+                            Click(records + "Round picker/Previous stage");
+                            yield return null;
+                            int firstRound = stage == 0 ? 1 : 31 + (stage - 1) * LegacyFpsMatchSimulation.OvertimeRounds;
+                            require(hud.Find(records + "Round picker/Round " + firstRound) != null,
+                                "Return through every overtime period back to regulation.");
+                        }
+                        foreach (var item in Capture("Previous")) yield return item;
+                        foreach (var item in WatchRound(16)) yield return item;
+                        for (int stage = 1; stage <= score.Overtime; stage++)
+                        {
+                            Click(records + "Round picker/Next stage");
+                            yield return null;
+                            int firstRound = 31 + (stage - 1) * LegacyFpsMatchSimulation.OvertimeRounds;
+                            foreach (var item in WatchRound(firstRound)) yield return item;
+                        }
+                        Click(records + "Round picker/Rounds");
+                        yield return null;
+                        Click(records + "Return");
+                        yield return null;
+                        require(settlements == 0 && viewer.DisplayedRound == score, "History cannot settle or advance the match.");
+                    }
+                    yield return null;
+                    Click("FPS Round Review/Btn_Finish");
+                    yield return null;
+                    if (!final) continue;
+                    require(settlements == 1, "Settle the last overtime round once.");
+                    Debug.Log($"Standalone overtime completed {score.FirstScore}-{score.SecondScore} in {round} rounds");
+                    yield break;
+                }
+                require(false, "The seeded overtime fixture did not settle.");
+            }
+            finally { viewer.Dispose(); }
         }
 
         private IEnumerator InspectFpsMatch(Action<string> press, Func<string, Button> button,

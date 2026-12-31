@@ -307,6 +307,8 @@ namespace ESportsClub.Simulation
         public int Round { get; }
         public int RoundTick { get; }
         public int TicksRemaining { get; }
+        // CSUIGameController keeps the round clock when the scoreboard switches to the planted bomb.
+        public int RoundTicksRemaining { get; }
         public int FirstScore { get; }
         public int SecondScore { get; }
         public int Overtime { get; }
@@ -325,7 +327,7 @@ namespace ESportsClub.Simulation
         private readonly LegacyFpsPurchaseReceipt firstReceipt, secondReceipt;
         internal LegacyFpsPurchaseReceipt RoundReceipt(int side) => side == 0 ? firstReceipt : secondReceipt;
 
-        internal LegacyFpsMatchFrame(int round, int roundTick, int ticksRemaining, int firstScore, int secondScore,
+        internal LegacyFpsMatchFrame(int round, int roundTick, int roundTicksRemaining, int ticksRemaining, int firstScore, int secondScore,
             int overtime, bool firstOnDefense, bool bombPlanted, int bombX, int bombY, int? winnerSide,
             LegacyFpsRoundResult lastRound, LegacyFpsPlayerFrame[] players, LegacyFpsMatchEvent[] events,
             string firstTactic, string secondTactic, LegacyFpsBombAction? bombAction,
@@ -336,6 +338,7 @@ namespace ESportsClub.Simulation
             BombAction = bombAction;
             Round = round;
             RoundTick = roundTick;
+            RoundTicksRemaining = roundTicksRemaining;
             TicksRemaining = ticksRemaining;
             FirstScore = firstScore;
             SecondScore = secondScore;
