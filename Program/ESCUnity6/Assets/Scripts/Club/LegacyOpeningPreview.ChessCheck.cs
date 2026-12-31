@@ -556,11 +556,27 @@ namespace ESportsClub.Club
             yield return null;
             CheckCircle("Original Chess Cast Range", beforeAim.Location, 2.5f);
             CheckCircle("Original Chess Effect Area", aimCell, 1.5f);
+            yield return new WaitForSecondsRealtime(.6f);
+            int aimedIndex = board.Capture().Pieces.ToList().FindIndex(p => p.IsAlive && p.Location == aimCell);
+            string arrowName = "Original Chess Target Arrows " + aimedIndex;
+            var groundMarkers = GameObject.Find(arrowName);
+            var planes = groundMarkers.GetComponentsInChildren<MeshRenderer>();
+            var selectedTile = GameObject.Find($"Career Chess Terrain {aimCell.x} {aimCell.y}").transform.position;
+            require(planes.Length == 4 && planes.All(m => m.enabled && m.gameObject.layer == 31 &&
+                    m.sharedMaterial.shader.isSupported && m.sharedMaterial.mainTexture.name == "bg_sanjiao") &&
+                groundMarkers.GetComponentsInChildren<Collider>().Length == 0 &&
+                Mathf.Approximately(groundMarkers.transform.localScale.x, .1f) &&
+                Mathf.Abs(groundMarkers.transform.position.x - selectedTile.x) < .001f &&
+                Mathf.Abs(groundMarkers.transform.position.y - selectedTile.y - .53f) < .001f &&
+                Mathf.Abs(groundMarkers.transform.position.z - selectedTile.z) < .001f,
+                "The four original selector meshes belong to the direct target only.");
             foreach (var item in WaitForScreen(snapshot("ChessAreaRange"))) yield return item;
             field.OnPointerExit(cursor);
             yield return null;
             CheckCircle("Original Chess Cast Range", beforeAim.Location, 2.5f);
             require(GameObject.Find("Original Chess Effect Area") == null, "Area preview survived pointer exit.");
+            yield return new WaitForSecondsRealtime(.15f);
+            require(!groundMarkers.activeSelf && groundMarkers.transform.localScale == Vector3.zero, "Target arrows survived pointer exit.");
             press("Player Career Chess Move");
             require(GameObject.Find("Original Chess Cast Range") == null && board.LastTalent == null &&
                 board.LastAttack == null && board.Capture().ActivePiece.Spirit == beforeAim.Spirit,
@@ -590,12 +606,15 @@ namespace ESportsClub.Club
             ExecuteEvents.Execute(attackButton, cursor, ExecuteEvents.pointerExitHandler);
             press("Player Career Chess Talent");
             Aim(enemy.Location);
-            yield return new WaitForSecondsRealtime(.15f);
+            yield return new WaitForSecondsRealtime(.6f);
             RequireTip(enemyIndex, true);
+            require(GameObject.Find("Original Chess Target Arrows " + enemyIndex) != null,
+                "Single-target attacks also need the original marker.");
             foreach (var item in WaitForScreen(snapshot("ChessTechniqueAim"))) yield return item;
             field.OnPointerExit(cursor);
             yield return new WaitForSecondsRealtime(.15f);
-            require(!Tip(enemyIndex).gameObject.activeSelf && board.LastTalent == null && board.LastAttack == null &&
+            require(GameObject.Find("Original Chess Target Arrows " + enemyIndex) == null &&
+                !Tip(enemyIndex).gameObject.activeSelf && board.LastTalent == null && board.LastAttack == null &&
                 board.LastActionChanges.Count == 0 && board.Capture().ActivePiece.Spirit == start.ActivePiece.Spirit &&
                 board.Capture().Pieces[enemyIndex].ActionValue == enemy.ActionValue,
                 "Leaving the target must not spend spirit or trigger the attached effect.");

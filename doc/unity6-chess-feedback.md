@@ -1,5 +1,13 @@
 # 生涯战棋表现与参战资料
 
+## 1 月 1 日　鼠标指向棋子时的四枚箭头
+
+原版 `EMMobaWarChessRoleRender.MouseEnter/MouseExit` 驱动棋子下的 Select，另有头顶的敌我提示。`MobaWarChess.prefab` 中有多个同名对象，按角色的序列化引用提取四块平面、WarChessTarget 材质、bg_sanjiao 纹理。未加载旧脚本和碰撞体。Attack 图形渲染器在实测时关闭，不额外叠加。转入原场景时补回地格中心到表面的半格高度差，直接目标用原版箭头，保留其他范围受影响者的辅助色块。缩放在 0 与 0.1 之间，进出各 0.1 秒。初版的亮黄格和过高位置已修正。
+
+- 原版隔离副本 `NativeUI/Test/{Chinese,English}Aim01[1080]` 各有 Ready、Select、Exit。英文两档从可选技能取得合法目标。简中两档首回合没有现成的合法目标，调用原版 ShowCanAttack 后走原鼠标进入、移出，只作表现对照，不计技能判定。四组记录均为 0.1 → 0，Attack 渲染器关闭。
+- Win64 `3308ce05c89103ee` 的 `Review-01-0232/Standalone`、`Review-01-0233/Standalone` 以 ChessFX 和 ChessFXLow 各跑简中、英文 1280×720 和 1920×1080，共 8 段、296 次指针、320 图。复核单体与范围、箭头贴地和移出清除、无多余点击层、悬停未扣精神或触发命中。原生动画使用原技能 UI，迁移版操作检查使用隔离战局，非同种子逐帧对比。
+- 转换器核对索引和 104 份输出文件。同一最终输入 ChessView 通过。早期输入 `229fbe61eb6c1fe6` 的 ChessView、ChessTalents 编辑器通过，Player 测试脚本当时有重名变量，未计为 Win64 通过。见 [401 项校验表](unity6-chess-targets.sha256)，根目录 `Program/ESCUnity6/Builds/Session-20261226/`，其中原版 56 图、Win64 320 图。
+
 ## 2027 年 1 月 1 日　Esc 与战果、参战资料
 
 原版 `EMMobaWarChessUIResult.Update` 在 Esc 时调用返回。迁移版先处理教学和当前覆盖层。撤退动画中已产生胜负、但返回按钮尚未可用时，Esc 不结算。战果显示后按 Esc 与点击返回走相同按钮，只播一次确认音，回到地图或天梯回执。离开战棋后不拦下一次返回。

@@ -17,7 +17,6 @@ namespace ESportsClub.Club
         private static readonly Color AttackColor = new Color(1f, .2f, .26f, .48f);
         private static readonly Color RangeColor = new Color(1f, .091f, 0);
         private static readonly Color AreaColor = new Color(1f, .8482758f, 0);
-        private static readonly Color FocusColor = new Color(1f, .95f, .48f, .96f);
         private static readonly Color PathColor = new Color(.94f, .78f, .33f, .72f);
 
         private readonly GameObject stage;
@@ -38,6 +37,53 @@ namespace ESportsClub.Club
         private readonly Dictionary<Vector2Int, SpriteRenderer> marks = new Dictionary<Vector2Int, SpriteRenderer>();
         private GameObject dangerZones;
         private SpriteRenderer[] heroes;
+        private TargetArrows[] selections;
+        private readonly GameObject selectionPrefab = Resources.Load<GameObject>(AssetsPath + "Feedback/Select");
+
+        // EMMobaWarChessRoleRender tweens the four ground arrows, separately from the HUD.
+        // Attack on that prefab is a disabled renderer with a hit box. The board handles picking.
+        private sealed class TargetArrows
+        {
+            private readonly Transform mark;
+            private readonly Vector3 size;
+            private bool shown;
+            private float scale, start, time;
+
+            internal TargetArrows(GameObject prefab, Transform parent, int index)
+            {
+                mark = Object.Instantiate(prefab, parent, false).transform;
+                mark.name = "Original Chess Target Arrows " + index;
+                size = mark.localScale;
+                Hide();
+            }
+
+            internal void Hide()
+            {
+                mark.gameObject.SetActive(false);
+                mark.localScale = Vector3.zero;
+                scale = 0;
+                shown = false;
+            }
+
+            internal void Aim(bool visible, Vector3 position)
+            {
+                if (visible) mark.position = position;
+                if (visible == shown) return;
+                shown = visible;
+                start = scale;
+                time = 0;
+                if (visible) mark.gameObject.SetActive(true);
+            }
+
+            internal void Tick(float seconds)
+            {
+                if (!mark.gameObject.activeSelf || time >= 1) return;
+                time = Mathf.Min(1, time + seconds / .1f);
+                scale = Mathf.Lerp(start, shown ? 1 : 0, 1 - (1 - time) * (1 - time));
+                mark.localScale = size * scale;
+                if (!shown && time >= 1) Hide();
+            }
+        }
         private SpriteRenderer[] rings;
         private SpriteRenderer towerPortrait;
         private readonly List<Mesh> background = new List<Mesh>();
@@ -136,7 +182,12 @@ namespace ESportsClub.Club
             TintHero(index, new Color(1, 1, 1, alpha));
         }
 
-        internal bool Animate(float seconds) => feedback.Animate(seconds);
+        internal bool Animate(float seconds)
+        {
+            if (selections != null)
+                foreach (var arrows in selections) arrows?.Tick(seconds);
+            return feedback.Animate(seconds);
+        }
 
         internal Vector2 PortraitViewport(int index, float offset = 0f) =>
             camera.WorldToViewportPoint(heroes[index].transform.position + Vector3.up * offset);
@@ -219,6 +270,7 @@ namespace ESportsClub.Club
             pins = new SpriteRenderer[heroes.Length];
             borders = new SpriteRenderer[heroes.Length];
             turnPointers = new GameObject[heroes.Length];
+            selections = new TargetArrows[heroes.Length];
             var pieces = NewObject("Original Chess Hero Portraits", content.transform, StageOrigin).transform;
             for (int index = 0; index < frame.Pieces.Count; index++)
             {
@@ -465,7 +517,10 @@ namespace ESportsClub.Club
                 heroes[index].gameObject.SetActive(visible);
                 rings[index].gameObject.SetActive(visible);
                 if (!visible)
+                {
+                    selections[index]?.Hide();
                     continue;
+                }
                 turnPointers[index].SetActive(index == frame.ActiveIndex);
                 heroes[index].transform.position = Point(piece.Location, LegacyCareerChessFeedback.Height);
                 var ring = rings[index];
@@ -477,6 +532,7 @@ namespace ESportsClub.Club
         internal void HighlightMoves(Vector2Int? origin, IReadOnlyList<Vector2Int> cells,
             IReadOnlyList<Vector2Int> warnings, IReadOnlyList<Vector2Int> path, bool showDanger)
         {
+            foreach (var arrows in selections) arrows?.Hide();
             dangerZones.SetActive(showDanger);
             castRange.gameObject.SetActive(false);
             effectArea.gameObject.SetActive(false);
@@ -535,14 +591,19 @@ namespace ESportsClub.Club
                 if (!piece.IsAlive)
                     continue;
                 bool selectable = targets.Contains(piece.Location);
+                bool aim = selectable && focus == piece.Location;
+                if (aim && selections[i] == null)
+                    selections[i] = new TargetArrows(selectionPrefab, content.transform, i);
+                // The original tile pivot is half a unit under the playing surface.
+                // RoleRender.Spwan adds .01 above that pivot before applying Select's local offset.
+                selections[i]?.Aim(aim, Point(piece.Location, -.5f + .01f + selectionPrefab.transform.localPosition.y));
                 TintHero(i, selectable ? Color.white : new Color(.4f, .4f, .4f));
-                if (selectable)
+                if (selectable && !aim)
                     ShowMark(piece.Location, piece.Side == frame.ActivePiece.Side ? MoveColor : AttackColor);
             }
             foreach (var cell in recipients)
-                ShowMark(cell, PathColor);
-            if (focus.HasValue)
-                ShowMark(focus.Value, FocusColor);
+                if (cell != focus)
+                    ShowMark(cell, PathColor);
         }
 
         private SpriteRenderer MakeCircle(string name, Color tint, int order)

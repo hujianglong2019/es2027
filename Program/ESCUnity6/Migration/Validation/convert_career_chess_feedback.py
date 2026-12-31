@@ -37,11 +37,15 @@ def modernize(body):
     return re.sub(r'  m_PrefabInternal: .*', '  m_PrefabInstance: {fileID: 0}\n  m_PrefabAsset: {fileID: 0}', body)
 
 
-def prefab(blocks, name):
-    # Only Transform and particle components cross the boundary. In particular,
-    # old MonoBehaviours, pool managers and SelfDestruct must never be loaded.
-    root, = [uid for uid, (kind, data) in blocks.items()
-             if kind == 1 and f'  m_Name: {name}\n' in data]
+def prefab(blocks, name, selector=None):
+    # Keep only rendering components, never the old scripts, colliders or pools.
+    if selector is None:
+        root, = [uid for uid, (kind, data) in blocks.items()
+                 if kind == 1 and f'  m_Name: {name}\n' in data]
+    else:
+        root = re.search(r'm_GameObject: {fileID: (\d+)}', blocks[selector][1])[1]
+        if f'  m_Name: {name}\n' not in blocks[root][1]:
+            raise ValueError(f'Unexpected role selector {name}')
     parts = {}
 
     def visit(uid):
@@ -59,9 +63,13 @@ def prefab(blocks, name):
             if f'  m_GameObject: {{fileID: {root}}}' in body:
                 body = re.sub('  m_Father: .*', '  m_Father: {fileID: 0}', body)
                 body = re.sub('  m_RootOrder: .*', '  m_RootOrder: 0', body)
-                body = re.sub('  m_LocalPosition: .*', '  m_LocalPosition: {x: 0, y: 0, z: 0}', body)
+                if selector is None:
+                    body = re.sub('  m_LocalPosition: .*', '  m_LocalPosition: {x: 0, y: 0, z: 0}', body)
             for child in re.findall(r'  - {fileID: (\d+)}', body):
                 visit(re.search(r'm_GameObject: {fileID: (\d+)}', blocks[child][1])[1])
+        elif selector is not None:
+            if kind not in (23, 33):
+                raise ValueError(f'Unexpected selector component {kind}')
         elif kind == 198:
             body = body.replace('  playOnAwake: 1', '  playOnAwake: 0')
         elif kind != 199:
@@ -171,6 +179,17 @@ def convert(assets):
     path = DEST.parent / "turn_tip.FBX"
     generated[path] = tip.read_bytes()
     generated[meta(path)] = norm(meta(tip).read_text(encoding="utf-8-sig"))
+
+    # Several objects are named Select. Follow the chess role's serialized transform reference.
+    role, = [body for kind, body in blocks.values() if kind == 114 and '  _heroSprite:' in body
+             and '  _attack:' in body and '  _select:' in body]
+    selector = re.search(r'_select: {fileID: (\d+)}', role)[1]
+    path = DEST / 'Select.prefab'
+    generated[path] = prefab(blocks, 'Select', selector)
+    if generated[path].count(b'MeshRenderer:') != 4:
+        raise ValueError('Expected four original arrows around the target')
+    generated[meta(path)] = generated_meta('Feedback/' + path.name)
+    collect(generated[path])
 
     for name in EFFECTS:
         path = DEST / (name + '.prefab')
