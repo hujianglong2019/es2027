@@ -2415,3 +2415,9 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 - 原英文商谈卡留有中文“英雄理解”，正文和部分属性以省略号截断。标题统一为 Hero Knowledge，数量标签用 Knowledge，完整列出 Power spike、Gear needs 和 Early Game 等值。说明分成两句 “Play this hero to gain knowledge. Spend it to research this hero's skills.”
 - 技巧提示中的 Base effect 指本次研发星级对应的基础效果。发信时没有选定出场阵容，不展示实战士气惩罚。通用技巧另说明选择匹配英雄以后熟练度和士气会影响效果。
 - [两种语言、两档分辨率和原版对照](unity6-hero-understanding.md)。简中说明固定 20 号，英文 18 号，检查全文和悬浮窗实际大小。
+
+## L147　商谈资源不足（12 月 31 日）
+
+原版的“条件不满足”没有指出原因。英文在行末只能看到 “Requireme…” 等残句。迁移版原先只有红底和底部总说明。现在每行标出资金、经验、英雄理解、信用币、杯赛积分中的具体缺口。选手已不在队则显示“选手已离队 / Player left”。保留接受按钮禁用和底部提醒。
+
+[原版与迁移版](unity6-club-communication.md)简中、英文两档实屏核实“理解不足 / Not enough knowledge”和“杯赛积分不足 / Not enough cup points”，以及 12 位宽昵称在改人列表中保持一行。其余不足说明走同一组件，未逐项造缺额实屏。
