@@ -80,6 +80,7 @@ namespace ESportsClub.Club
 
         private void OnDisable()
         {
+            masteryHint?.Hide();
             injurySidebar?.ClosePool();
             SetPreparationOverlay(false);
             returnToSponsor = null;
@@ -432,6 +433,7 @@ namespace ESportsClub.Club
 
         private void LateUpdate()
         {
+            masteryHint?.Follow();
             if (league != null)
                 LayoutGroups(false);
         }

@@ -9,6 +9,8 @@ namespace ESportsClub.Club
     internal sealed class LegacyOpeningMobaDraftHeroHint : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
     {
         private LegacyOpeningMobaDraftBoard board;
+        private Panel summary;
+        private Catalog rules;
         private int hero;
 
         internal static void BindCard(Transform card, LegacyOpeningMobaDraftBoard board, int hero)
@@ -35,13 +37,31 @@ namespace ESportsClub.Club
             if (!source.TryGetComponent<LegacyOpeningMobaDraftHeroHint>(out var hint))
                 hint = source.gameObject.AddComponent<LegacyOpeningMobaDraftHeroHint>();
             hint.board = board;
+            hint.summary = null;
+            hint.hero = hero;
+        }
+
+        // UIHeroPoolItem also opens UIHeroDetail with no member outside of a match.
+        internal static void BindSummary(Transform source, Panel panel, Catalog catalog, int hero)
+        {
+            if (!source.TryGetComponent<LegacyOpeningMobaDraftHeroHint>(out var hint))
+                hint = source.gameObject.AddComponent<LegacyOpeningMobaDraftHeroHint>();
+            hint.Hide();
+            hint.board = null;
+            hint.summary = panel;
+            hint.rules = catalog;
             hint.hero = hero;
         }
 
         public void OnPointerEnter(PointerEventData pointer)
         {
-            if (!pointer.dragging && board != null && isActiveAndEnabled)
-                board.ShowHeroHint((RectTransform)transform, hero);
+            if (pointer.dragging || !isActiveAndEnabled)
+                return;
+            var source = (RectTransform)transform;
+            if (board != null)
+                board.ShowHeroHint(source, hero);
+            else
+                summary?.Show(source, source, rules, hero);
         }
 
         public void OnPointerExit(PointerEventData pointer) => Hide();
@@ -51,6 +71,8 @@ namespace ESportsClub.Club
         {
             if (board != null)
                 board.HideHeroHint((RectTransform)transform);
+            else
+                summary?.Hide((RectTransform)transform);
         }
 
         internal sealed class Panel
@@ -60,10 +82,10 @@ namespace ESportsClub.Club
             private readonly Vector3[] corners = new Vector3[4];
             private RectTransform owner, anchor;
 
-            internal Panel(RectTransform parent, Font font)
+            internal Panel(RectTransform parent, Font font, string windowName = "BP Hero Detail")
             {
                 this.parent = parent;
-                root = (RectTransform)new GameObject("BP Hero Detail", typeof(RectTransform), typeof(Image)).transform;
+                root = (RectTransform)new GameObject(windowName, typeof(RectTransform), typeof(Image)).transform;
                 root.SetParent(parent, false);
                 root.anchorMin = root.anchorMax = parent.pivot;
                 root.sizeDelta = new Vector2(359, 736);

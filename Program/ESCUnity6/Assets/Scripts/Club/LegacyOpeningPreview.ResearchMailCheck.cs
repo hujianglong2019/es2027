@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 using Moba = ESportsClub.Club.LegacyOpeningMobaResearch;
 using Fps = ESportsClub.Club.LegacyOpeningFpsResearch;
 using Mail = ESportsClub.Club.LegacyOpeningSettings.EmailType;
@@ -19,6 +20,60 @@ namespace ESportsClub.Club
 
     public sealed partial class LegacyOpeningPreview
     {
+        private static PointerEventData LetterPointer<T>(T hint, Action<bool, string> require) where T : Component
+        {
+            var pointer = new PointerEventData(EventSystem.current);
+            var area = (RectTransform)hint.transform;
+            pointer.position = RectTransformUtility.WorldToScreenPoint(area.GetComponentInParent<Canvas>().worldCamera,
+                area.TransformPoint(area.rect.center));
+            var hits = new System.Collections.Generic.List<RaycastResult>();
+            EventSystem.current.RaycastAll(pointer, hits);
+            require(hits.Count > 0 && hits[0].gameObject.GetComponentInParent<T>() == hint,
+                $"Cannot hover {hint.transform.parent.name} at {pointer.position} through the letter. " +
+                $"Hit {hits.FirstOrDefault().gameObject?.name ?? "nothing"}.");
+            return pointer;
+        }
+
+        private IEnumerable InspectMasteryPair(Transform progress, int id, Func<string, IEnumerable> capture,
+            Action<bool, string> require)
+        {
+            var hints = progress.GetComponentsInChildren<LegacyOpeningMobaDraftHeroHint>();
+            var changes = league.MobaResearch.Projects[id - 1].Progress;
+            require(hints.Length > 0 && hints.Length == changes.Length * 2,
+                "Both portraits should open details for every mastery change.");
+            // Include a late row in the scrolling class report, as well as both sides of a single gain.
+            foreach (int index in new[] { 0, hints.Length - 1 })
+            {
+                var hint = hints[index];
+                ScrollTo((RectTransform)hint.transform);
+                yield return null;
+                var pointer = LetterPointer(hint, require);
+                ExecuteEvents.Execute(hint.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+                foreach (var step in capture((index == 0 ? "PreviousHero" : "CurrentHero") + id)) yield return step;
+                var detail = (RectTransform)home.GetComponentsInChildren<Transform>().Single(t => t.name == "Mail Hero Detail");
+                var expected = league.DevelopmentRules.GetChampion(changes[index / 2].hero);
+                require(detail.Find("BaseInfo/HeroIcon/productIcon").GetComponent<Image>().sprite ==
+                    LegacyRosterPortraits.ResolveHero(expected.Image), "Show the hero from this mastery pair.");
+                foreach (var path in new[] { "BaseInfo/HeroIcon/productname", "Collocation/Collocation/text",
+                    "Collocation/Restraint/text", "Collocation/BeRestraint/text" })
+                {
+                    var text = detail.Find(path).GetComponent<Text>();
+                    require(text.text.Length > 0 && text.cachedTextGenerator.characterCountVisible >= text.text.Length,
+                        "Complete hero information for " + path);
+                }
+                var camera = hint.GetComponentInParent<Canvas>().worldCamera;
+                var corners = new Vector3[4];
+                detail.GetWorldCorners(corners);
+                require(corners.Select(c => RectTransformUtility.WorldToScreenPoint(camera, c)).All(p =>
+                    p.x >= 0 && p.x <= Screen.width && p.y >= 0 && p.y <= Screen.height) &&
+                    !RectTransformUtility.RectangleContainsScreenPoint(detail, pointer.position, camera) &&
+                    !detail.GetComponentsInChildren<Graphic>().Any(g => g.raycastTarget),
+                    "Keep the hero detail on screen, clear of the portrait and transparent to clicks.");
+                ExecuteEvents.Execute(hint.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+                require(!detail.gameObject.activeInHierarchy, "Close the mastery detail on exit.");
+            }
+        }
+
         private static DateTime PrepareMobaResults(LegacyOpeningLeague state, Action<bool, string> require)
         {
             var start = state.OpeningDate;
@@ -193,6 +248,8 @@ namespace ESportsClub.Club
                 {
                     scroll.verticalNormalizedPosition = .52f;
                     foreach (var step in Capture("Progress" + id)) yield return step;
+                    if (!fps)
+                        foreach (var step in InspectMasteryPair(progress, id, Capture, require)) yield return step;
                 }
                 scroll.verticalNormalizedPosition = 0;
                 foreach (var step in Capture("Materials" + id)) yield return step;

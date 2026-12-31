@@ -28,12 +28,19 @@ namespace ESportsClub.Club
         {
             resultHint ??= new LegacyOpeningMobaSkillHint.Panel(KnowledgeLayer, sender.font, league.DevelopmentRules,
                 ResearchArt.Localize, ResearchArt.SkillTypeIcon, ResultTarget, researchResult: true);
+            LegacyOpeningMobaSkillHint.Bind(ResearchHint(card), resultHint, skill, (skill.Stars, skill.Type), skill.HeroId <= 0);
+        }
+
+        private static Transform ResearchHint(Transform card)
+        {
             var hint = card.Find("Hint");
+            // The concealment eye is drawn above the portrait and its child image receives raycasts.
+            hint.SetAsLastSibling();
             var area = hint.GetComponent<Image>() ?? hint.gameObject.AddComponent<Image>();
             area.color = Color.clear;
             area.enabled = area.raycastTarget = true;
             hint.gameObject.SetActive(true);
-            LegacyOpeningMobaSkillHint.Bind(hint, resultHint, skill, (skill.Stars, skill.Type), skill.HeroId <= 0);
+            return hint;
         }
 
         private static void ResearchLabel(Text text, string caption)

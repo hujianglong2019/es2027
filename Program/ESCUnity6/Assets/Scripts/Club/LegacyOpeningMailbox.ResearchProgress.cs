@@ -9,12 +9,20 @@ namespace ESportsClub.Club
     public sealed partial class LegacyOpeningMailbox
     {
         private LegacyOpeningMobaPickSelector researchMastery;
+        private LegacyOpeningMobaDraftHeroHint.Panel masteryHint;
 
-        private void ShowProgressCard(Transform card, Sprite icon, string name, int level, bool hero, bool hidden = false)
+        private void ShowProgressCard(Transform card, Sprite icon, string name, int level, int heroId = 0, bool hidden = false)
         {
             ResultIcon(card.Find("Icon"), icon);
             ResultText(card, "Name", name);
-            card.Find("Hint")?.gameObject.SetActive(false);
+            bool hero = heroId > 0;
+            if (hero)
+            {
+                masteryHint ??= new LegacyOpeningMobaDraftHeroHint.Panel(KnowledgeLayer, sender.font, "Mail Hero Detail");
+                LegacyOpeningMobaDraftHeroHint.BindSummary(ResearchHint(card), masteryHint, league.DevelopmentRules, heroId);
+            }
+            else
+                card.Find("Hint")?.gameObject.SetActive(false);
             card.Find("Hide")?.gameObject.SetActive(hidden);
             card.Find("select").gameObject.SetActive(false);
             var color = LegacyOpeningMobaPickSelector.MasteryColor(level);
@@ -47,8 +55,8 @@ namespace ESportsClub.Club
                 var hero = league.DevelopmentRules.GetChampion(gain.hero);
                 var image = LegacyRosterPortraits.ResolveHero(hero.Image);
                 string name = ResearchArt.Localize(hero.NameKey);
-                ShowProgressCard(row.Find("HeroIcon"), image, name, gain.previous, true);
-                ShowProgressCard(row.Find("HeroIcon (1)"), image, name, project.Skill.Stars, true, project.Skill.HiddenUses > 0);
+                ShowProgressCard(row.Find("HeroIcon"), image, name, gain.previous, gain.hero);
+                ShowProgressCard(row.Find("HeroIcon (1)"), image, name, project.Skill.Stars, gain.hero, project.Skill.HiddenUses > 0);
             }
             if (individual)
             {
@@ -86,8 +94,8 @@ namespace ESportsClub.Club
             if (!section.gameObject.activeSelf)
                 return;
             ResultText(section, "Levelup", Localize("地图熟练度提升", "Map proficiency gained"));
-            ShowProgressCard(section.Find("Single/MapItem1"), plan, map, project.previousMapLevel, false);
-            ShowProgressCard(section.Find("Single/MapItem2"), plan, map, project.level, false);
+            ShowProgressCard(section.Find("Single/MapItem1"), plan, map, project.previousMapLevel);
+            ShowProgressCard(section.Find("Single/MapItem2"), plan, map, project.level);
         }
     }
 }

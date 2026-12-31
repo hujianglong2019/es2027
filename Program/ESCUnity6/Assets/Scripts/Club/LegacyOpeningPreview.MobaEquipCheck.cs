@@ -18,17 +18,8 @@ namespace ESportsClub.Club
             yield return null;
             var hint = card.GetComponent<LegacyOpeningMobaSkillHint>();
             require(hint != null, "Restore the original skill hover target.");
-            var pointer = new PointerEventData(EventSystem.current);
-            if (label.StartsWith("ResultSkill", StringComparison.Ordinal))
-            {
-                var area = (RectTransform)card.transform;
-                pointer.position = RectTransformUtility.WorldToScreenPoint(area.GetComponentInParent<Canvas>().worldCamera,
-                    area.TransformPoint(area.rect.center));
-                var hits = new System.Collections.Generic.List<RaycastResult>();
-                EventSystem.current.RaycastAll(pointer, hits);
-                require(hits.Count > 0 && hits[0].gameObject.GetComponentInParent<LegacyOpeningMobaSkillHint>() == hint,
-                    "The research reward must be reachable through the letter viewport.");
-            }
+            var pointer = label.StartsWith("ResultSkill", StringComparison.Ordinal)
+                ? LetterPointer(hint, require) : new PointerEventData(EventSystem.current);
             ExecuteEvents.Execute(card.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
             foreach (var step in capture(label)) yield return step;
             var detail = home.GetComponentsInChildren<Transform>().Single(t => t.name == "Skill Detail");
