@@ -39,3 +39,11 @@
 - Win64 Review-31-1058，Main 输入 `e0ff2b1df6d365bd`。FpsTeam 与 MobaTeam 简英 720p、1080p，8 段、460 次指针、304 图。真实签约、二月赛果、三月一日前后、未让约定首发出场产生诉求。给该队员受控能力成长，再由月度检查触发加薪。普通薪资折叠测试仍含独立注入。未把这当作无干预赛季或同日触发。
 - 画面 TwoConcerns → AnsweredSalary1 → Mediation → AnsweredLineup0 → BothWaiting → AnsweredSalary0，确认待处理顺序、单独答复、拒收过期按钮、回原人、两种处理分支、12 天调解延期、保存后延续和工资只记一次。回复提示已核实际比例、截止日和另一项未处理诉求。
 - [校验记录](unity6-fps-playing-time.sha256)相对本机 Program/ESCUnity6/Builds/Session-20261226。Review-31-1047 缺月度加薪、编辑器最初用字段读取候选人，均未计通过。修正后 Ledger 输入 `8a5e7e5f9ea06fde` 的 Appearance、Salary 通过，含无比赛、仅录像读回、缺名单三种 FPS 边界。
+
+## 12 月 31 日，选手资料中的出场率
+
+- 进入训练，选中本队选手，把指针放在资料的“首发”或“替补”上。显示合同要求及本月、上月首发比例和场次。换人会使用新选手的记录，移开鼠标收起。合同约定和当前阵容分开，赛前对手、自由选手和退役资料不套用本队的历史。
+- 采用月度诉求所用的系列赛末局口径，两项目均只计算已记录的末局。当月统计截至资料日期，跨年按自然月回退。FPS 仅有录像时从原始首发名单读取，不重演战斗。没有比赛及缺少名单分别说明，未变更情绪、合同或存档判定。[语言说明 L154](unity6-localization-review.md)。
+- [原版](unity6-appearance-original.sha256)从训练资料进入 UITeamMemberItemBaseinfo 的 UIHintCustom，MOBA、FPS 各简中、英文 720p、1080p，8 组、48 张图。原版新开档显示上月 100%。
+- [Win64 和编辑器](unity6-appearance-rate.sha256)代码 33177d6d、源码清单 db77a4db1141ee89。Review-31-1126 经真实签约和比赛、2 月 28 日存读。两项目简英双档 8 段、52 次指针、24 图。签了首发合同但坐替补席的选手仍显示 40% 合同要求，2 月 0/4、1 月 0/2，出场队员是 4/4、2/2。校验指针命中、关闭、不遮角色、不拦点击、不扣钱、不提前触发投诉。编辑器 Appearance 另查空月、跨年、仅录像、缺失名单和日期截断。
+- 初版 Review-31-1123 画面覆盖了角色下半行，已修订垂直间距并加标签边界检查。[既有训练悬停复测](unity6-appearance-training.sha256)另含 MOBA 简中 720p、FPS 英文 1080p，2 段、74 次指针、53 图。以上清单相对 Program/ESCUnity6/Builds/Session-20261226。此项晚于 11:11 包。

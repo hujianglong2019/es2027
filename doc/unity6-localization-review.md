@@ -2458,3 +2458,8 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 
 - 原版调试录像列表在默认中文和英文中标题截为 WORD.MOBA…，关闭和载入显示 WORD.CANCEL、WORD.LOAD。新版按存档浏览语义显示“比赛历史 / Match history”和“返回赛程 / Schedule”，分别标注赛果和回放入口，无录像不提供可点的观看动作。
 - [原版及新版对照](unity6-match-archive.md)含双项目简英 720p、1080p。调试入口不随此项开放。
+
+## L154　出场率与轮换（12 月 31 日）
+
+- 原版无比赛时本月 0%、上月 100%，英文把本月实绩也写成需要达到的要求。100% 是免于触发低出场诉求的默认值，不能作为实际出场记录。
+- 选手资料把合同要求、当月实绩、上月实绩拆成三行，增加比例所对应的首发次数与已完赛系列赛数，按原版向下取整。没有完赛显示“无比赛 / No matches”，缺失名单显示“记录不全 / Incomplete records”。双项目[简英实屏及边界验证](unity6-team-mood.md)。
