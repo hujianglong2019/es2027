@@ -32,3 +32,14 @@ Win64 测试与 MobaResearch、PlayerTraining 使用同一输入 `b5545b16b78c18
 - [Win64 完成信](unity6-research-confirm.sha256)来自 Review-31-1254/Standalone，指纹 `2f64bec8900a4332`。MobaResult、FpsResult、MobaDiscard、FpsDiscard 共 16 段 440 次指针操作、316 图，含 Compare、Capacity、Choose、Confirm、Collected、Warning、History 等状态。同源 MobaResearch、PlayerTraining 编辑器专项通过。
 - [本局装备](unity6-research-equipped.sha256)同一隔离包 MobaSkills 四段 216 次指针操作、116 图，复核选手学习、满容量替换、装备带入、录像和下一局。
 - 申请入口另见 [FPS 原版对照](unity6-fps-research-native.md)、[MOBA 原版对照](unity6-moba-research-native.md)，技巧装备见[操作记录](unity6-equipped-skills.md)。
+
+## 13:07 版 · 从训练进入研发
+
+`a6793675`、输入 `75d6bb0c4500c63d`，在 `Review-31-1307/Standalone/Screens` 查看文件名末尾为 `-{zh或en}-{1280x720或1920x1080}.png` 的截图。八段读档流程合计 569 次指针操作、169 图，含其余管理、训练和建议操作，主线记录重叠的两段不重复计数。[日志与图索引](unity6-research-entry.sha256)
+
+| 入口 | NativeUI/Test 原版，Chinese 或 English 前缀，高清目录加 1080 | Win64 隔离包 |
+| --- | --- | --- |
+| 训练 → 技巧研发 → 选手、英雄、技巧与教练 → 遗忘 | Research 目录的 ResearchBase、ResearchNew、ResearchHero、ResearchForget | TrainingResearchOverview、TrainingResearchNew、TrainingResearchSelector、TrainingResearchHero、TrainingResearchCoach、TrainingResearchForget |
+| 训练 → 研发 → 地图、技巧、教练与遗忘 | FpsLab 目录的 TacticsDevelopFPS、FPSMapKnowledgeResearch、FPSMapSkillResearch、FPSMapSkillForget | FpsResearchHome、FpsResearchMap、FpsResearchSkill、FpsResearchCoach、FpsResearchActive、FpsResearchForget |
+
+两种语言与两档分辨率均复核原版选择区、右侧人员、底部动作、取消与学习。未见挡点击、关键文案裁切或错误扣费。原版直接调起 FPS 预制体时有内部文本键，沿用 [L037 的处理](unity6-localization-review.md)。申请、成果与本局装备分别按上述版本及受控状态核验，不代表在同一自然赛季中走完全部组合。

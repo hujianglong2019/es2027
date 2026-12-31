@@ -61,3 +61,13 @@ Review-29-1618 使用输入 b188aa9f0356dfa3，交锋中英双分辨率与中文
 - 从正常交锋进入，检查固定与解除、切换选手、前后翻击和返回。长名和五列多行效果为测试层构造的显示压力样本，未改阵容或交锋结果。首轮换回短说明后滚动条会自行出现，Review-31-1021 不计通过。
 - Visual 输入 `df2cf3f05b81abd9`，Review-31-1024 的 MobaBattle 简英各 1280×720、1920×1080，4 个进程、257 次指针、131 张图。LongEffects、LastEffect、EffectsReturn 对照长说明的首尾与换人。见[140 项校验](unity6-moba-effect-scroll.sha256)，含初版输入 `4f1a0da4f268d81c` 的编辑器 MobaSpectate 日志。
 - 编辑器输入 `6c044a7b3d9468c2` 发现短说明在首帧仍可能接收指针。`8c6e5ab2` 即时同步可见性。输入 `4a177ac3c6e47fee` 的 Visual 编辑器 MobaSpectate 和 Review-31-1038 四组 Win64 复测通过，共 276 次指针、130 张图。[141 项复测记录](unity6-moba-effect-recheck.sha256)含该次失败。证据相对本机 Program/ESCUnity6/Builds/Session-20261226。UI45 保留其他特效和实际赛事极端组合。
+
+## 12 月 31 日，交锋出手与命中记录
+
+`a6793675`，经理 MOBA → 实时观战 → 手动交锋 → 开战。原版 `UIMobaSimBattle.BattleCo` 常速开场等待 0.5 秒，攻击和受击依次为 0.42 和 0.25 秒。迁移版原来每击用时 1.1 秒，起手时文字和固定资料就已显示结算。现在常速按原间隔出手，命中时同步更新伤害、击杀、生命条和人物卡。逐击检查或暂停时取该击结算值。上方滚动记录只显示先前已发生的攻击，回退和重播不会带入后文，结算页仍可查整段。此次只改显示，不重算指令。
+
+[实测目录索引](unity6-moba-strike-log.sha256)相对 `Program/ESCUnity6/Builds/Session-20261226`。
+
+- Review-31-1302/Standalone 的 MobaBattle，简中和英文各 1280×720 与 1920×1080，四段 300 次指针、134 图。对照 Screens 下 MobaBattleAttack、Impact、Hold、NextHit、Summary 与 Replay。英文 1080p 首击实屏从 418/522 经 188 伤害到 230/522，第二击才在上方显示第一击结果。
+- 首次编辑器检查仍要求重播立即显示已结算的第一击，故未过。拆成重播起手与暂停核对两步，同一场重播不重复下令。Ledger 的 MobaSpectate、MobaDetails 均通过，含固定、读档、翻击和重播。实机 `637fb25340324bc5` 与复核 `75d6bb0c4500c63d` 的输入清单只有 Editor/LegacyMobaSpectatorValidation.cs 不同。
+- 原版节奏依据代码，此处没有用重播对照代替所有技能、慢放与长姓名的原版逐帧比对。
