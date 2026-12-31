@@ -262,12 +262,14 @@ namespace ESportsClub.Club
                 var capture = snapshot;
                 snapshot = name => capture("Discard" + name);
             }
-            bool inspectFinal = phase is "Preview-finalWin" or "Preview-finalLoss";
+            bool liveRetry = phase is "Preview-finalPlay" or "Preview-finalDefend";
+            bool inspectFinal = liveRetry || phase is "Preview-finalWin" or "Preview-finalLoss";
             bool champion = phase is "Preview-win" or "Preview-rollback" or "Preview-finalWin";
             string finalFixture = Path.Combine(Application.dataPath, "..", "Samples",
                 phase switch
                 {
                     "Preview-finalLoss" => "LGRetry.json",
+                "Preview-finalPlay" or "Preview-finalDefend" => "LGCurrent.json",
                     "Preview-interview" => "Interview.json",
                     _ => "LG.json"
                 });
@@ -346,7 +348,7 @@ namespace ESportsClub.Club
                 "Preview-stream" => "salary:thanks",
                 "Preview-loss" => "may:june:live:90",
                 "Preview-retry" => "may:lg:loss:options",
-                "Preview-win" or "Preview-finalWin" or "Preview-live" => "may:lg:chess",
+                "Preview-win" or "Preview-finalWin" or "Preview-live" or "Preview-finalPlay" or "Preview-finalDefend" => "may:lg:chess",
                 "Preview-finalLoss" => "may:lg:morning:6",
                 "Preview-interview" => "interview:3:start",
                 "Preview-rollback" => "may:lg:win:options",
@@ -363,14 +365,17 @@ namespace ESportsClub.Club
                 require(career.Node.id != expected, "New character cannot advance.");
                 yield break;
             }
-            if (phase == "Preview-live")
+            if (liveRetry || phase == "Preview-live")
             {
                 require(saved.rosterVersion == 3483620, "Use the completed LG draft and its original roster.");
-                foreach (var frame in PlayLiveFinal(career, press, buttonFor, snapshot, require))
+                foreach (var frame in PlayLiveFinal(career, press, buttonFor, snapshot, require,
+                    phase == "Preview-finalDefend" ? ManualPlan.Withdraw :
+                    phase == "Preview-finalPlay" ? ManualPlan.Focus : ManualPlan.Standard))
                     yield return frame;
-                yield break;
+                if (!liveRetry) yield break;
+                champion = career.Node.id.StartsWith("may:lg:win:", StringComparison.Ordinal);
             }
-            require(saved.rosterVersion == (champion || phase == "Preview-draft" ? 3483620 : 0), "The route changed roster version.");
+            require(saved.rosterVersion == (liveRetry || champion || phase == "Preview-draft" ? 3483620 : 0), "The route changed roster version.");
             if (phase == "Preview-interview")
             {
                 foreach (var frame in InspectInterview(career, snapshot, press, require)) yield return frame;

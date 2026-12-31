@@ -586,9 +586,11 @@ namespace ESportsClub.Club
                 "ladder " + mode, true)) yield return step;
         }
 
+        private enum ManualPlan { Standard, Focus, Withdraw }
+
         private IEnumerable PlayManualTurns(Simulation.LegacyCareerChessBoard board, LegacyCareerChessView view,
             Action<string> press, Func<string, Button> button, Func<string, IEnumerable> capture,
-            Action<bool, string> require, string route, bool requireAttack)
+            Action<bool, string> require, string route, bool requireAttack, ManualPlan plan = ManualPlan.Standard)
         {
             foreach (var step in capture("Board")) yield return step;
             float limit = Time.realtimeSinceStartup + 240;
@@ -608,8 +610,28 @@ namespace ESportsClub.Club
                     foreach (var step in capture("FirstTurn")) yield return step;
                 }
                 CheckChessAttack(button("Player Career Chess Attack").transform, active.Participant.Combat, require);
+                if (plan == ManualPlan.Withdraw && !board.ClearingDanger)
+                {
+                    bool canRetreat = button("Player Career Chess Retreat")?.IsInteractable() == true;
+                    press(canRetreat ? "Player Career Chess Retreat" : "Player Career Chess Wait");
+                    waits++;
+                    yield return null;
+                    continue;
+                }
                 var enemies = frame.Pieces.Where(piece => piece.IsAlive && piece.Side != active.Side).ToArray();
+                bool focus = plan == ManualPlan.Focus;
+                if (focus && button("Player Career Chess Talent")?.IsInteractable() == true &&
+                    board.GetLegalTalentTargets() is { Count: > 0 } spells)
+                {
+                    var target = spells.OrderBy(cell => frame.Pieces.First(p => p.IsAlive && p.Location == cell).Health).First();
+                    press("Player Career Chess Talent");
+                    yield return null;
+                    TapChessCell(view, target, false, require);
+                    yield return null;
+                    continue;
+                }
                 var targets = board.GetLegalAttackTargets().Where(cell => enemies.Any(enemy => enemy.Location == cell)).ToArray();
+                if (focus) targets = enemies.OrderBy(p => p.Health).Select(p => p.Location).Where(targets.Contains).ToArray();
                 if (targets.Length > 0)
                 {
                     press("Player Career Chess Attack");
@@ -627,7 +649,17 @@ namespace ESportsClub.Club
                 if (enemies.Length != 0 && moves.Count > 0)
                 {
                     var destination = moves.OrderBy(Nearest).First();
-                    if (Nearest(destination) < Nearest(active.Location))
+                    Vector2Int? firingPosition = null;
+                    if (focus)
+                    {
+                        float range = active.Participant.Combat.AttackRange;
+                        firingPosition = enemies.OrderBy(enemy => enemy.Health)
+                            .SelectMany(enemy => moves.Where(m => (m - enemy.Location).sqrMagnitude <= range * range)
+                                .OrderByDescending(m => (m - enemy.Location).sqrMagnitude))
+                            .Select(m => (Vector2Int?)m).FirstOrDefault();
+                        if (firingPosition.HasValue) destination = firingPosition.Value;
+                    }
+                    if (firingPosition.HasValue || Nearest(destination) < Nearest(active.Location))
                     {
                         press("Player Career Chess Move");
                         yield return null;

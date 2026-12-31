@@ -117,7 +117,7 @@ namespace ESportsClub.Club
         // Use the live map, both original encounter buttons and the visible scorecard.
         // Only the interval between encounters is accelerated. No outcome is supplied.
         private IEnumerable PlayLiveFinal(LegacyPlayerCareer career, Action<string> press, Func<string, Button> button,
-            Func<string, string> snapshot, Action<bool, string> require)
+            Func<string, string> snapshot, Action<bool, string> require, ManualPlan plan)
         {
             while (!playerCareer.StandaloneMatchReady) yield return null;
             var match = playerCareer.StandaloneMatch;
@@ -167,12 +167,13 @@ namespace ESportsClub.Club
                     }
                     void Command(string id)
                     {
-                        if (id is "Player Career Chess Wait" or "Player Career Chess Attack" or "Player Career Chess Move")
+                        if (id is "Player Career Chess Wait" or "Player Career Chess Attack" or
+                            "Player Career Chess Move" or "Player Career Chess Retreat" or "Player Career Chess Talent")
                             turns++;
                         press(id);
                     }
                     foreach (var frame in PlayManualTurns(board, playerCareer.StandaloneChess, Command, button,
-                        Capture, require, leg, false)) yield return frame;
+                        Capture, require, leg, false, plan)) yield return frame;
                 }
                 const string finish = "Finish Player Career Chess Encounter";
                 while (button(finish)?.IsInteractable() != true) yield return null;
@@ -193,20 +194,27 @@ namespace ESportsClub.Club
             require(match.Result.HasValue && manual > 0 && quick > 0 && turns > 0,
                 $"Missing live branches. Manual {manual}, auto {quick}, player commands {turns}.");
             yield return null;
-            var result = LegacyPlayerCareerStore.Discover(root).First().Checkpoint.Value;
-            require(career.Node.action == "PracticeResult" && result.node == "may:lg:result" &&
-                result.practiceResult.tick == match.TickCount &&
-                result.practiceResult.winnerSide == match.Result.Value.WinnerSide,
-                "The completed city final must first save its actual scorecard.");
-            foreach (var frame in CheckLiveReceipt(career, snapshot, require)) yield return frame;
-            press("Confirm Player Career Match Result");
-            yield return null;
-            string branch = match.Result.Value.WinnerSide == 0 ? "may:lg:win:" : "may:lg:loss:";
+            bool won = match.Result.Value.WinnerSide == 0;
+            if (won)
+            {
+                var result = LegacyPlayerCareerStore.Discover(root).First().Checkpoint.Value;
+                require(career.Node.action == "PracticeResult" && result.node == "may:lg:result" &&
+                    result.practiceResult.tick == match.TickCount && result.practiceResult.winnerSide == 0,
+                    "The winning city final must first save its scorecard.");
+                foreach (var frame in CheckLiveReceipt(career, snapshot, require)) yield return frame;
+                press("Confirm Player Career Match Result");
+                yield return null;
+            }
+            // MobaUIController uses the match's loss dialogue in place of a reward screen.
+            string branch = won ? "may:lg:win:" : "may:lg:loss:";
             var saved = LegacyPlayerCareerStore.Discover(root).First().Checkpoint.Value;
+            var score = saved.may.june.lg.result;
+            var final = match.Capture();
             require(career.Node.id.StartsWith(branch, StringComparison.Ordinal) &&
                 saved.node.StartsWith(branch, StringComparison.Ordinal) &&
-                saved.may.june.lg.result.tick == result.practiceResult.tick &&
-                saved.may.june.lg.result.winnerSide == result.practiceResult.winnerSide &&
+                score.tick == match.TickCount && score.winnerSide == match.Result.Value.WinnerSide &&
+                score.blueKills == final.Blue.Kills && score.redKills == final.Red.Kills &&
+                (won || career.Money == balance && career.CareerFans == fans) &&
                 button("Confirm Player Career Match Result") == null,
                 $"Live final result did not persist. Expected {branch}, got {career.Node.id} and {saved.node}.");
             foreach (var frame in WaitForScreen(snapshot("LivePostmatch"))) yield return frame;
