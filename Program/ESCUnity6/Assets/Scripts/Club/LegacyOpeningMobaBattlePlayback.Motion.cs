@@ -13,7 +13,7 @@ namespace ESportsClub.Club
         // An independent Animator would keep moving while the user inspects a strike.
         private sealed class Motion
         {
-            private const float ContactAt = .42f;
+            internal const float ContactAt = .42f;
             private const string Folder = "UI/Club/moba_battle_motion/";
             private readonly AnimationClip attackHome = Clip("attack_home"), attackAway = Clip("attack_away"),
                 hitHome = Clip("hit_home"), hitAway = Clip("hit_away"), impact = Clip("impact"), shine = Clip("hp_shine");
@@ -167,12 +167,16 @@ namespace ESportsClub.Club
 
         private void DisplayHealth(Strike strike, bool after)
         {
-            var players = after ? strike.Players : current == 1 ? frame.Battle.Opening :
+            visiblePlayers = after ? strike.Players : current == 1 ? frame.Battle.Opening :
                 frame.Battle.Hits[current - 2].Players;
+            var target = visiblePlayers[strike.Target];
+            caption.text = (after ? Describe(strike, names) : Pair(strike, names)) + "\n" +
+                Localize("目标剩余生命值 ", "Target HP ") +
+                $"{Mathf.Max(0, Mathf.CeilToInt(target.Health))}/{Mathf.CeilToInt(target.Max)}";
             for (int i = 0; i < rows.Length; i++)
             {
                 if (rows[i] == null) continue;
-                var (health, max, level) = players[i];
+                var (health, max, level) = visiblePlayers[i];
                 rows[i].Show(names[i], level, health / max, i == strike.Attacker, i == strike.Target, false);
             }
         }

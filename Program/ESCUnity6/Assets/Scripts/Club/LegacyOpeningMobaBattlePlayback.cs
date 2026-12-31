@@ -49,7 +49,12 @@ namespace ESportsClub.Club
         private Button quick, back, pause, replay, previous, next;
         private Button[] reviewButtons;
         private string reviewTitle;
-        private GameObject orders, log;
+        private GameObject orders;
+        private ScrollRect log;
+        private Text lines;
+        private string summary;
+        private Vector2 fullLogMargin;
+        private (float Health, float Max, int Level)[] visiblePlayers;
         private RectTransform detail;
         private BattleCard participant;
         private int pinned = -1;
@@ -59,15 +64,19 @@ namespace ESportsClub.Club
         private int current, hover = -1;
         private bool paused;
         private float elapsed;
-        private const float HitDuration = 1.1f;
+        // BattleCo waits once before combat, then plays a 0.42 s attack and a 0.25 s reaction.
+        private const float OpeningDelay = .5f;
+        private const float HitDuration = Motion.ContactAt + .25f;
 
-        internal static string Describe(Strike hit, string[] names)
+        private static string Pair(Strike hit, string[] names)
         {
             string round = hit.Round == 0 ? Localize("先手", "Initiative") : Localize($"第 {hit.Round} 回合", $"Round {hit.Round}");
-            return $"{round} · {names[hit.Attacker]} → {names[hit.Target]}" +
-                Localize($" · 伤害 {hit.Damage}", $" · {hit.Damage} damage") +
-                (hit.Killed ? Localize(" · 击杀", " · Kill") : "");
+            return $"{round} · {names[hit.Attacker]} → {names[hit.Target]}";
         }
+
+        internal static string Describe(Strike hit, string[] names) => Pair(hit, names) +
+            Localize($" · 伤害 {hit.Damage}", $" · {hit.Damage} damage") +
+            (hit.Killed ? Localize(" · 击杀", " · Kill") : "");
 
         internal void Bind(LegacyMobaLiveFrame resolved, LegacyMobaPlayback controls, string[] players, BattleCard card)
         {
@@ -83,12 +92,20 @@ namespace ESportsClub.Club
             detail.gameObject.SetActive(false);
             foreach (var graphic in detail.GetComponentsInChildren<Graphic>(true))
                 graphic.raycastTarget = false;
-            log = transform.Find("Log/Scroll View").gameObject;
+            log = transform.Find("Log/Scroll View").GetComponent<ScrollRect>();
+            log.gameObject.SetActive(true);
+            fullLogMargin = ((RectTransform)log.transform).offsetMin;
+            lines = log.content.Find("Text").GetComponent<Text>();
+            summary = lines.text;
             caption = Instantiate(title, log.transform.parent, false);
             caption.name = "Current Hit";
-            caption.rectTransform.anchoredPosition = Vector2.zero;
-            caption.rectTransform.sizeDelta = new Vector2(1200, 145);
-            caption.fontSize = caption.resizeTextMaxSize = 24;
+            caption.rectTransform.anchoredPosition = new Vector2(0, -48);
+            caption.rectTransform.sizeDelta = new Vector2(1215, 62);
+            caption.alignment = TextAnchor.MiddleLeft;
+            caption.supportRichText = false;
+            caption.resizeTextForBestFit = true;
+            caption.resizeTextMinSize = 14;
+            caption.fontSize = caption.resizeTextMaxSize = 23;
             caption.color = Color.white;
             caption.raycastTarget = false;
 
@@ -330,7 +347,7 @@ namespace ESportsClub.Club
                 participant.Hide();
             else if (current > 0)
             {
-                var (health, max, level) = frame.Battle.Hits[current - 1].Players[slot];
+                var (health, max, level) = visiblePlayers[slot];
                 participant.Show(slot, level, health, max);
             }
             else
@@ -350,7 +367,7 @@ namespace ESportsClub.Club
                     button.gameObject.SetActive(false);
             back.gameObject.SetActive(false);
             replay.gameObject.SetActive(false);
-            log.SetActive(false);
+            ((RectTransform)log.transform).offsetMin = fullLogMargin + Vector2.up * 67;
             orders.transform.Find("Self/i/Panel").gameObject.SetActive(false);
             orders.transform.Find("Op/i/Panel").gameObject.SetActive(false);
             orders.SetActive(true);
@@ -395,14 +412,15 @@ namespace ESportsClub.Club
                 selection.SetParent(rows[pinned].Icons[(int)effect].transform, false);
                 selection.anchoredPosition = Vector2.zero;
             }
-            RestoreInspection();
             SetLabel(pause, paused ? Localize("继续播放", "Resume playback") : Localize("暂停交锋", "Pause battle"));
             if (paused)
             {
                 // A pinned strike and a restored strike both show the resolved health.
                 motion.Reset();
+                elapsed = Mathf.Max(elapsed, Motion.ContactAt);
                 DisplayHealth(frame.Battle.Hits[current - 1], true);
             }
+            RestoreInspection();
             playback.SaveBattlePosition(paused ? current : 0, pinned + 1, effect);
         }
 
@@ -436,7 +454,7 @@ namespace ESportsClub.Club
         private void DrawHit(int number)
         {
             current = number;
-            elapsed = 0;
+            elapsed = number == 1 ? -OpeningDelay : 0;
             previous.interactable = current > 1;
             next.interactable = current < frame.Battle.Hits.Count;
             var hit = frame.Battle.Hits[current - 1];
@@ -451,11 +469,24 @@ namespace ESportsClub.Club
                 if (rows[i] != null) DrawEffects(i);
             rows[hit.Attacker].Icons[(int)Effect.Hit].sprite = ability;
             rows[hit.Target].Icons[(int)Effect.Hit].sprite = other;
-            var target = hit.Players[hit.Target];
-            caption.text = Describe(hit, names) + "\n" +
-                Localize("目标剩余生命值 ", "Target HP ") + $"{Mathf.Max(0, Mathf.CeilToInt(target.Health))}/{Mathf.CeilToInt(target.Max)}\n" +
-                Localize("悬停查看选手或效果。点击头像或图标暂停并固定，再点取消固定。翻看上一击或下一击时保持暂停。",
-                    "Hover for details. Click a portrait or effect to pause and pin. Click again to unpin. Stepping through hits keeps playback paused.");
+            // The current strike has its own live line below the scrolling history. Stepping
+            // backward must also remove later hits from the log, including kills from a previous replay.
+            string start = Localize("交锋开始。悬停查看详情，点击头像或效果暂停并固定，再点取消固定。",
+                "Battle started. Hover for details. Click a portrait or effect to pause and pin it. Click again to unpin.");
+            var history = new System.Text.StringBuilder(start);
+            for (int i = 0; i < number - 1; i++)
+                history.AppendLine().Append(Describe(frame.Battle.Hits[i], names));
+            WriteLog(history.ToString(), false);
+        }
+
+        private void WriteLog(string content, bool fromTop)
+        {
+            log.StopMovement();
+            lines.text = content;
+            float height = lines.preferredHeight + 10;
+            lines.rectTransform.sizeDelta = new Vector2(-10, height);
+            log.content.sizeDelta = new Vector2(0, height + 4);
+            log.verticalNormalizedPosition = fromTop ? 1 : 0;
         }
 
         private static string Value(string zh, string en, float value) =>
@@ -647,6 +678,7 @@ namespace ESportsClub.Club
             if (paused || hover >= 0)
                 return;
             elapsed += Time.unscaledDeltaTime;
+            if (elapsed < 0) return;
             if (motion.Sample(elapsed))
                 DisplayHealth(frame.Battle.Hits[current - 1], true);
             if (elapsed < HitDuration)
@@ -683,10 +715,8 @@ namespace ESportsClub.Club
             }
             SetPaused(false, restoring ? playback.PinnedBattlePlayer - 1 : -1,
                 restoring ? playback.PinnedBattleEffect : Effect.None);
-            log.SetActive(true);
-            var scroll = log.GetComponent<ScrollRect>();
-            scroll.StopMovement();
-            scroll.verticalNormalizedPosition = 1;
+            ((RectTransform)log.transform).offsetMin = fullLogMargin;
+            WriteLog(summary, true);
             replay.gameObject.SetActive(frame.Battle.Hits.Count > 0);
             back.gameObject.SetActive(true);
             back.Select();

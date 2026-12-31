@@ -82,13 +82,24 @@ namespace ESportsClub.Club
             bool Visible(string name) => page.GetComponentsInChildren<Image>().Any(image => image.name == name);
             until = Time.realtimeSinceStartup + 5;
             while (!Moved() && Time.realtimeSinceStartup < until) yield return null;
-            require(Moved(), "An attack must follow its original side's clip.");
+            var currentLine = page.transform.Find("Log/Current Hit").GetComponent<Text>();
+            var history = page.transform.Find("Log/Scroll View/Viewport/Content/Text").GetComponent<Text>();
+            string damageKey = Localize("伤害 ", " damage");
+            string initialLog = history.text;
+            string windup = currentLine.text;
+            require(Moved() && history.gameObject.activeInHierarchy && !initialLog.Contains(damageKey) &&
+                !windup.Contains(damageKey) && windup.Contains(Localize("目标剩余生命值", "Target HP")),
+                "Before impact show the target's current HP without leaking damage or kills.");
             foreach (var step in capture("Attack")) yield return step;
             while (!Visible("Strike Impact") && Time.realtimeSinceStartup < until) yield return null;
             require(Visible("Strike Impact"), "The receiving hero needs the matching impact sprite.");
             var mark = page.GetComponentsInChildren<Image>().Single(image => image.name == "Strike Impact");
             require(mark.sprite.name.StartsWith("icon_attack_", StringComparison.Ordinal) && !mark.raycastTarget,
                 "The old common2 impact art must not block the portrait.");
+            string resolved = currentLine.text;
+            string firstHit = resolved.Split('\n')[0];
+            require(resolved.Contains(damageKey) && firstHit.StartsWith(windup.Split('\n')[0], StringComparison.Ordinal) &&
+                history.text == initialLog, "The damage and HP must update on the same strike as the impact.");
             Debug.Log("Manual battle contact " + mark.sprite.name);
             foreach (var step in capture("Impact")) yield return step;
             ClickStandalone(Control("Pause Battle"));
@@ -99,15 +110,19 @@ namespace ESportsClub.Club
             {
                 ClickStandalone(Control("Next Hit"));
                 foreach (var step in capture("NextHit")) yield return step;
+                require(history.text.EndsWith(firstHit, StringComparison.Ordinal) && currentLine.text.Contains(damageKey),
+                    "Only earlier hits should appear above the selected one.");
                 ClickStandalone(Control("Previous Hit"));
                 yield return null;
+                require(history.text == initialLog && currentLine.text == resolved, "Stepping back must rewind the log and HP.");
             }
             ClickStandalone(Control("Btn_QuickFinish"));
             foreach (var step in capture("Summary")) yield return step;
             ClickStandalone(Control("Replay Battle"));
             until = Time.realtimeSinceStartup + 5;
             while (!Moved() && Time.realtimeSinceStartup < until) yield return null;
-            require(Moved(), "Replaying the encounter must restart the original attack.");
+            require(Moved() && currentLine.text == windup && history.text == initialLog,
+                "A replay must restart at opening health with a clean history.");
             ClickStandalone(Control("Btn_QuickFinish"));
             yield return null;
             ClickStandalone(Control("Btn_Back"));

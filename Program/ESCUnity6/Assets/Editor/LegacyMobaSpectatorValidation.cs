@@ -514,10 +514,10 @@ namespace ESportsClub.Editor
                     info.Find("Panel/Text").GetComponent<Text>().text.Contains(english ? "no extra modifiers" : "不追加指令加成"),
                     "Show the actual order in the original option viewer.");
                 ExecuteEvents.Execute(info.Find("Image").gameObject, pointer, ExecuteEvents.pointerExitHandler);
-                string first = StrikeText();
+                string beforeContact = StrikeText();
                 var effects = Page().GetComponentsInChildren<Button>().Where(b => b.name == "Buff").ToArray();
                 Require(effects.Length == 2 && effects.All(b => b.image.sprite.name.StartsWith("icon_buff_")) &&
-                    first.Contains(english ? "Target HP" : "目标剩余生命值"), "Highlight the source and target of the current hit.");
+                    beforeContact.Contains(english ? "Target HP" : "目标剩余生命值"), "Highlight the source and target of the current hit.");
                 foreach (var button in effects)
                 {
                     Click(button);
@@ -527,6 +527,10 @@ namespace ESportsClub.Editor
                         Page().Find("BuffDetail/Effect Viewport/Content").GetComponent<Text>().text.Contains(label),
                         "Inspect the actual damage modifiers of both combatants.");
                 }
+                string first = StrikeText();
+                Require(first.Contains(english ? " damage" : "伤害 ") &&
+                    first.Split('\n')[0].StartsWith(beforeContact.Split('\n')[0], StringComparison.Ordinal),
+                    "Inspecting a strike must resolve the same attack and target before saving the pause.");
                 Require(PausedHit() == 1 && PinnedEffect() == "Hit" && !ActionButton("Previous Hit").IsInteractable(),
                     "Inspecting the first hit should pause only its presentation.");
                 string time = At();
@@ -632,9 +636,12 @@ namespace ESportsClub.Editor
                 Require(PinnedEffect() == "Team" && PausedHit() == 0,
                     "Pin the lineup effect on the summary after skipping the remaining strikes.");
                 Click(ActionButton("Replay Battle"));
-                Require(StrikeText() == first && At() == time && PausedHit() == 0 && Pinned() == 0 &&
+                Require(StrikeText() == beforeContact && At() == time && PausedHit() == 0 && Pinned() == 0 &&
                     PinnedEffect() == "None" && !Page().Find("BuffDetail").gameObject.activeSelf,
                     "Restart at hit one without a stale player or a second order.");
+                Click(ActionButton("Pause Battle"));
+                Require(PausedHit() == 1 && StrikeText() == first && At() == time,
+                    "Pausing the replay must reveal the same resolved first hit.");
                 Click(ActionButton("Btn_QuickFinish"));
                 Require(ActionButton("Btn_Back").isActiveAndEnabled && fullLog == SummaryText() &&
                     (int)Read(Draft(), "battleCount") == 1 && At() == time, "Finish both viewings with one unchanged decision.");
