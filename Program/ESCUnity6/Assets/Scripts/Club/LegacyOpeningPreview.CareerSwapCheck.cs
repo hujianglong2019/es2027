@@ -11,6 +11,54 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningPreview
     {
+        private IEnumerable CheckLiveReceipt(LegacyPlayerCareer career, Func<string, string> snapshot,
+            Action<bool, string> require)
+        {
+            var screen = GameObject.Find("Original Player Career Match Result").transform;
+            var scroll = screen.Find("Content").GetComponent<ScrollRect>();
+            var items = scroll.content;
+            var members = career.TeamMembers().Take(5).ToArray();
+            var receipts = members.Select(id => items.Find($"Player Career Match Reward {id}")).ToArray();
+            require(receipts.Length == 5 && receipts.All(row => row != null && row.gameObject.activeInHierarchy),
+                "Show the five actual players on the receipt.");
+            float deadline = Time.realtimeSinceStartup + 12f;
+            while (receipts.Any(row => row.GetComponent<CanvasGroup>().alpha < .999f))
+            {
+                require(Time.realtimeSinceStartup < deadline, "The last player reward never became visible.");
+                yield return null;
+            }
+            for (int i = 0; i < receipts.Length; i++)
+            {
+                var content = receipts[i].Find("Content");
+                int reward = Mathf.FloorToInt(career.PracticeExperienceReward(members[i]));
+                require(content.Find("Icon").GetComponent<Image>().sprite != null &&
+                    content.Find("EXP/ExpText").GetComponent<Text>().text == $"+{reward}",
+                    $"The receipt is missing the portrait or earned experience of member {members[i]}.");
+            }
+            var money = items.Find("Money");
+            require(money.gameObject.activeInHierarchy && money.GetComponent<CanvasGroup>().alpha > .999f &&
+                money.Find("Content/Count").GetComponent<Text>().text == career.PracticeMoneyReward.ToString() &&
+                scroll.verticalNormalizedPosition > .99f, "Open the city final receipt at its money reward.");
+            foreach (var frame in WaitForScreen(snapshot("LiveScorecard"))) yield return frame;
+            var viewport = scroll.viewport;
+            var point = RectTransformUtility.WorldToScreenPoint(null, viewport.TransformPoint(viewport.rect.center));
+            for (int i = 0; i < 35 && scroll.verticalNormalizedPosition > .01f; i++)
+            {
+                var pointer = new PointerEventData(EventSystem.current) { position = point, scrollDelta = Vector2.down };
+                var hits = new System.Collections.Generic.List<RaycastResult>();
+                EventSystem.current.RaycastAll(pointer, hits);
+                require(hits.Count > 0 &&
+                    ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, pointer, ExecuteEvents.scrollHandler) == scroll.gameObject,
+                    "The visible result viewport must receive wheel events.");
+                yield return null;
+            }
+            var last = (RectTransform)receipts.Last();
+            require(scroll.verticalNormalizedPosition <= .01f &&
+                viewport.rect.Contains(viewport.InverseTransformPoint(last.TransformPoint(last.rect.center))),
+                "Scroll to the last player on the city final receipt.");
+            foreach (var frame in WaitForScreen(snapshot("LiveScorecardLast"))) yield return frame;
+        }
+
         // Use the live map, both original encounter buttons and the visible scorecard.
         // Only the interval between encounters is accelerated. No outcome is supplied.
         private IEnumerable PlayLiveFinal(LegacyPlayerCareer career, Action<string> press, Func<string, Button> button,
@@ -95,7 +143,7 @@ namespace ESportsClub.Club
                 result.practiceResult.tick == match.TickCount &&
                 result.practiceResult.winnerSide == match.Result.Value.WinnerSide,
                 "The completed city final must first save its actual scorecard.");
-            foreach (var frame in WaitForScreen(snapshot("LiveScorecard"))) yield return frame;
+            foreach (var frame in CheckLiveReceipt(career, snapshot, require)) yield return frame;
             press("Confirm Player Career Match Result");
             yield return null;
             string branch = match.Result.Value.WinnerSide == 0 ? "may:lg:win:" : "may:lg:loss:";
