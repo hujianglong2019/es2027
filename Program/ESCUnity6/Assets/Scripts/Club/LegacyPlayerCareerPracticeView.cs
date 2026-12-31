@@ -80,7 +80,9 @@ namespace ESportsClub.Club
                 rivals[index].name = $"Career Practice Rival {slot}";
                 var change = starters[index].Find("BtnChange").GetComponent<Button>();
                 change.gameObject.name = $"Swap Player Career Starter {slot}";
+                LegacyPlayerCareerInterfaceAudio.Bind(change, LegacyPlayerCareerInterfaceAudio.Cue.Select);
                 change.onClick.AddListener(() => OpenSwap(slot));
+                LegacyPlayerCareerInterfaceAudio.Bind(starters[index].GetComponent<Button>(), LegacyPlayerCareerInterfaceAudio.Cue.Select);
                 starters[index].GetComponent<Button>().onClick.AddListener(() => OpenSwap(slot));
                 rivals[index].GetComponent<Button>().interactable = false;
             }
@@ -114,12 +116,14 @@ namespace ESportsClub.Club
                 caption.resizeTextForBestFit = true;
                 caption.resizeTextMinSize = Math.Min(14, caption.fontSize);
                 caption.resizeTextMaxSize = caption.fontSize;
+                LegacyPlayerCareerInterfaceAudio.Bind(button, LegacyPlayerCareerInterfaceAudio.Cue.Select);
                 button.onClick.AddListener(() => act(() => career.SetPracticeDraftMode(mode)));
                 return button;
             }).ToArray();
             bansButton = preferences.Find("Mid/Ban/BtnBan").GetComponent<Button>();
             bansButton.name = "Edit Player Career Ban Priorities";
             bansButton.GetComponentInChildren<Text>(true).text = Localize("设置禁用", "Set bans");
+            LegacyPlayerCareerInterfaceAudio.Bind(bansButton);
             bansButton.onClick.AddListener(() => OpenHeroPicker(-1));
             banSlots = Expand(preferences.Find("Mid/Ban/BanList/Item"), 6, horizontal: true);
             preferenceRows = Expand(preferences.Find("Mid/Pick/PickList/Item"), 5);
@@ -130,6 +134,7 @@ namespace ESportsClub.Club
                 var button = preferenceRows[index].Find("PickBtn").GetComponent<Button>();
                 button.name = $"Edit Player Career Pick Priorities {slot}";
                 button.GetComponentInChildren<Text>(true).text = Localize("设置选用", "Set picks");
+                LegacyPlayerCareerInterfaceAudio.Bind(button);
                 button.onClick.AddListener(() => OpenHeroPicker(career.TeamMembers()[slot]));
                 pickButtons[index] = button;
             }

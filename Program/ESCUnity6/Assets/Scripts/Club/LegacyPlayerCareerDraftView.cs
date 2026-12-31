@@ -113,7 +113,11 @@ namespace ESportsClub.Club
             {
                 int slot = index;
                 skillButtons[slot] = Bind(picks[0, slot].Find("SelectSkill"), $"Change Player Career Draft Skill {slot}",
-                    () => OpenSkillPicker(slot));
+                    () =>
+                    {
+                        LegacyPlayerCareerInterfaceAudio.Play(board, LegacyPlayerCareerInterfaceAudio.Cue.Select);
+                        OpenSkillPicker(slot);
+                    });
                 exchanges[slot] = Bind(picks[0, slot].Find("Exchange"), $"Exchange Player Career Hero {slot}",
                     () => OpenExchange(slot));
                 // The scroll selection belongs to SelectSkill, not to the hero portrait.
@@ -484,12 +488,13 @@ namespace ESportsClub.Club
             playback.Schedule(career.PracticeDraftNeedsInput ? null : AdvanceTurn, side);
         }
 
-        private void ToggleLinks(bool visible)
+        private void ToggleLinks(bool visible, bool playClick = true)
         {
             if (manualPicker?.Open == true || detail?.Open == true || playerSkillPicker?.IsOpen == true || exchangePanel.gameObject.activeSelf)
                 return;
             bool review = reviewBack.gameObject.activeSelf;
-            playback.PlayClick();
+            if (playClick)
+                LegacyPlayerCareerInterfaceAudio.Play(board);
             playback.ShowSynergy(visible);
             bool manual = !review && career.PracticeDraftNeedsInput;
             board.Find("PickPanel").gameObject.SetActive(!visible);
@@ -580,7 +585,7 @@ namespace ESportsClub.Club
             if (available)
                 button.onClick.AddListener(() =>
                 {
-                    ToggleLinks(false);
+                    ToggleLinks(false, playClick: false);
                     OpenExchange(slot);
                 });
         }
@@ -595,6 +600,7 @@ namespace ESportsClub.Club
 
         private void OpenExchange(int source, bool fromSkills = false)
         {
+            LegacyPlayerCareerInterfaceAudio.Play(board, LegacyPlayerCareerInterfaceAudio.Cue.Select);
             CloseSuggestions();
             exchangeFromSkills = fromSkills;
             manualChoice.gameObject.SetActive(false);
@@ -630,6 +636,7 @@ namespace ESportsClub.Club
 
         private void ExchangeWith(int target)
         {
+            LegacyPlayerCareerInterfaceAudio.Play(board, LegacyPlayerCareerInterfaceAudio.Cue.Select);
             if (target == exchangeSource)
             {
                 Show(career, review: true);
@@ -742,6 +749,7 @@ namespace ESportsClub.Club
                     tip.text = Localize("技巧未保存，请重试", "Skill not saved. Try again.");
                     return;
                 }
+                LegacyPlayerCareerInterfaceAudio.Play(board, LegacyPlayerCareerInterfaceAudio.Cue.Select);
                 reviewDraft();
                 OpenSkillPicker(slot);
                 tip.text = Positions[slot] + Localize("已装备：", " equipped: ") + career.PracticeMatchSkill(0, slot).DisplayName;

@@ -154,6 +154,7 @@ namespace ESportsClub.Club
                 var dropdown = DropdownAt(dutyRows[index], "Dropdown", $"Player Career Duty {position}", text.duties);
                 dropdown.onValueChanged.AddListener(value =>
                 {
+                    LegacyPlayerCareerInterfaceAudio.Play(dropdown);
                     if (!act(() => career.SetPracticeDuty(position, value)))
                         dropdown.SetValueWithoutNotify(career.PracticeDuties[position]);
                 });
@@ -166,6 +167,7 @@ namespace ESportsClub.Club
                 int position = index;
                 ButtonAt(talentRows[index], "", $"Player Career Talent Player {position}").onClick.AddListener(() =>
                 {
+                    LegacyPlayerCareerInterfaceAudio.Play(talentRows[position]);
                     talentPosition = position;
                     RenderTalents();
                 });
@@ -176,6 +178,7 @@ namespace ESportsClub.Club
             talents.Find("Center/Slots/Slot").gameObject.SetActive(true);
             selectedTalent = ButtonAt(talents, "Center/Slots/Slot/Skill", "Remove Player Career Talent").transform;
             emptyTalent = talents.Find("Center/Slots/Slot/Empty");
+            LegacyPlayerCareerInterfaceAudio.Bind(selectedTalent.GetComponent<Button>(), LegacyPlayerCareerInterfaceAudio.Cue.Select);
             selectedTalent.GetComponent<Button>().onClick.AddListener(() => act(() => career.SetPracticeTalent(talentPosition, 0)));
             talentRight = talents.Find("Right");
             talentItem = ButtonAt(talentRight, "Scroll View/Viewport/Content/Item", "Select Player Career Talent").transform;
@@ -344,6 +347,7 @@ namespace ESportsClub.Club
                 button.name = index == 0 ? "Select Player Career Talent" : $"Select Player Career Talent {talent.id}";
                 button.interactable = eligible;
                 button.onClick.RemoveAllListeners();
+                LegacyPlayerCareerInterfaceAudio.Bind(button, LegacyPlayerCareerInterfaceAudio.Cue.Select);
                 button.onClick.AddListener(() => act(() => career.SetPracticeTalent(talentPosition, target)));
                 var hint = item.GetComponent<LegacyCareerTalentHint>() ?? item.gameObject.AddComponent<LegacyCareerTalentHint>();
                 int slot = index;
@@ -485,6 +489,7 @@ namespace ESportsClub.Club
             return new[] { "BP", "Duty", "Skill", "Tactic" }.Select(name =>
             {
                 var tab = ButtonAt(top, "Btn" + name, "Player Career Preparation Tab " + name);
+                LegacyPlayerCareerInterfaceAudio.Bind(tab);
                 var label = TextAt(tab.transform, "Text");
                 label.font = font;
                 if (English)

@@ -119,6 +119,7 @@ namespace ESportsClub.Club
             var row = Object.Instantiate(template, scroll.content, false);
             var rowButton = row.GetComponent<Button>();
             rowButton.onClick.RemoveAllListeners();
+            LegacyPlayerCareerInterfaceAudio.Bind(rowButton, LegacyPlayerCareerInterfaceAudio.Cue.Select);
             rowButton.onClick.AddListener(() => Select(index, 0));
             var highlight = row.Find("Selected").GetComponent<Image>();
             highlight.raycastTarget = false;
@@ -131,6 +132,7 @@ namespace ESportsClub.Club
                 member.gameObject.SetActive(true);
                 var button = member.GetComponent<Button>();
                 button.onClick.RemoveAllListeners();
+                LegacyPlayerCareerInterfaceAudio.Bind(button, LegacyPlayerCareerInterfaceAudio.Cue.Select);
                 button.onClick.AddListener(() => Select(index, slot));
                 member.Find("Icon").GetComponent<Image>().sprite = portrait;
             }

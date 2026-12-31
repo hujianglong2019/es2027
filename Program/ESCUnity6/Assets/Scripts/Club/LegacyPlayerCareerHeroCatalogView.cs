@@ -359,7 +359,7 @@ namespace ESportsClub.Club
             {
                 int role = i;
                 var node = buttons.Find(names[i]);
-                filters[i] = Bind(node, () => Filter(role));
+                filters[i] = Bind(node, () => Filter(role), heroRole: true);
                 node.name = "Career Hero Filter " + i;
                 filterNames[i] = Label("Role", node, font, "", 18, new Vector2(-.5f, -.39f), new Vector2(1.5f, -.02f));
                 filterNames[i].raycastTarget = true;
@@ -433,12 +433,16 @@ namespace ESportsClub.Club
             }
         }
 
-        private static Button Bind(Transform node, Action action)
+        private static Button Bind(Transform node, Action action, bool heroRole = false)
         {
             var button = node.GetComponent<Button>();
             node.GetComponent<Image>().raycastTarget = true;
             button.interactable = true;
-            button.onClick.AddListener(() => { LegacyTitleSettingsView.PlayClick(); action(); });
+            if (heroRole)
+                LegacyPlayerCareerInterfaceAudio.Bind(button, LegacyPlayerCareerInterfaceAudio.Cue.HeroRole);
+            else
+                button.onClick.AddListener(LegacyTitleSettingsView.PlayClick);
+            button.onClick.AddListener(() => action());
             return button;
         }
 

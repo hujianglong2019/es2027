@@ -104,7 +104,11 @@ namespace ESportsClub.Club
             {
                 var card = Object.Instantiate(template, tiles, false);
                 int id = hero.id;
-                var button = Bind(card.Find("Bg"), $"Select Player Career {context} Hero {id}", () => Choose(id));
+                var button = Bind(card.Find("Bg"), $"Select Player Career {context} Hero {id}", () =>
+                {
+                    LegacyPlayerCareerInterfaceAudio.Play(card, LegacyPlayerCareerInterfaceAudio.Cue.Hero);
+                    Choose(id);
+                });
                 button.gameObject.AddComponent<LegacyCareerHeroPointer>().Bind(() => preview = id, () => Inspect(id));
                 card.Find("Icon").GetComponent<Image>().sprite = Resources.Load<Sprite>(hero.portrait);
                 foreach (var graphic in card.GetComponentsInChildren<Graphic>(true))
@@ -122,6 +126,7 @@ namespace ESportsClub.Club
                 categoryButtons.Add(value, option);
                 Bind(option, $"Filter Player Career {context} Role {value}", () =>
                 {
+                    LegacyPlayerCareerInterfaceAudio.Play(option, LegacyPlayerCareerInterfaceAudio.Cue.HeroRole);
                     category = value;
                     RefreshPool();
                 }).interactable = true;

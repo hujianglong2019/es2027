@@ -31,7 +31,7 @@ namespace ESportsClub.Club
         private const int RoundSeconds = 3;
         private readonly Text[] timers = new Text[2];
         private AudioSource source;
-        private AudioClip clock, ban, pick, click;
+        private AudioClip clock, ban, pick;
         private Text display;
         private float due;
         private float? pausedAt;
@@ -46,7 +46,6 @@ namespace ESportsClub.Club
             clock = Resources.Load<AudioClip>("PlayerCareer/Practice/clock_1");
             ban = Resources.Load<AudioClip>("PlayerCareer/Practice/ban_1");
             pick = Resources.Load<AudioClip>("PlayerCareer/Practice/pick_1");
-            click = Resources.Load<AudioClip>("PlayerCareer/Practice/UI_通用确定");
         }
 
         private void Play(AudioClip clip)
@@ -55,7 +54,6 @@ namespace ESportsClub.Club
                 source.PlayOneShot(clip, LegacyTitleSettingsView.EffectVolume);
         }
 
-        internal void PlayClick() => Play(click);
         internal void PlayDecision(bool isBan) => Play(isBan ? ban : pick);
 
         internal void Cancel()

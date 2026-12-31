@@ -15,6 +15,8 @@ namespace ESportsClub.Club
         private Transform guide;
         private Button lineupTab, bpTab, nextStep, startMatch;
 
+        internal bool Preparing => frame.gameObject.activeInHierarchy;
+
         private void BindFrame(Action<Func<bool>> act)
         {
             Button Bind(string path, string name, string caption, Func<bool> click)
@@ -24,6 +26,7 @@ namespace ESportsClub.Club
                 var label = TextAt(button.transform, "Text");
                 FitCaption(label);
                 label.text = caption;
+                LegacyPlayerCareerInterfaceAudio.Bind(button);
                 button.onClick.AddListener(() => act(click));
                 return button;
             }
@@ -110,6 +113,7 @@ namespace ESportsClub.Club
                 FitCaption(replacementLabels[i]);
                 replacementChoices[i] = row.GetComponent<Button>();
                 row.name = $"Choose Player Career Lineup Slot {slot}";
+                LegacyPlayerCareerInterfaceAudio.Bind(replacementChoices[i], LegacyPlayerCareerInterfaceAudio.Cue.Select);
                 replacementChoices[i].onClick.AddListener(() => act(() => career.SwapPracticeLineup(targetSlot, slot)));
             }
         }

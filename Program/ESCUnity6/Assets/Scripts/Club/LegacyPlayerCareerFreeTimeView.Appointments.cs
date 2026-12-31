@@ -190,9 +190,7 @@ namespace ESportsClub.Club
                 {
                     int index = i;
                     Transform item = i == 0 ? original : UnityEngine.Object.Instantiate(original, options, false);
-                    var button = replies[i] = item.GetComponent<Button>();
-                    LegacyPlayerCareerDialogueOption.Bind(item.gameObject);
-                    button.onClick.AddListener(() => respond(index));
+                    replies[i] = LegacyPlayerCareerTrainingShopView.Choice(item, item.name, () => respond(index));
                 }
                 foreach (var graphic in layer.GetComponentsInChildren<Graphic>(true))
                     graphic.raycastTarget = Array.Exists(replies, button => button.targetGraphic == graphic);

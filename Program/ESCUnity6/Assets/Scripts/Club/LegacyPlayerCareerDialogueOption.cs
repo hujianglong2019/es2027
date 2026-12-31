@@ -34,6 +34,7 @@ namespace ESportsClub.Club
         {
             if (!button.IsInteractable())
                 return;
+            LegacyPlayerCareerInterfaceAudio.Play(button, LegacyPlayerCareerInterfaceAudio.Cue.Hover);
             if (button.navigation.mode == Navigation.Mode.Explicit)
                 button.Select();
             Highlight(button, true);

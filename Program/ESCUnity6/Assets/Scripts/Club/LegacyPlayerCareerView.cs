@@ -70,6 +70,7 @@ namespace ESportsClub.Club
             this.unlocked = unlocked;
             this.returnToMenu = returnToMenu;
             root = Rect("Standalone Player Career", parent, Vector2.zero, Vector2.one);
+            root.gameObject.AddComponent<LegacyPlayerCareerInterfaceAudio>();
             root.gameObject.AddComponent<Image>().color = new Color(0.045f, 0.065f, 0.10f);
             logos = LegacyPlayerCareer.Original.logoNames.ToDictionary(key => key,
                 key => Resources.Load<Sprite>("PlayerCareer/" + key));
@@ -151,6 +152,7 @@ namespace ESportsClub.Club
             radar = playerForm.Find("Image/AbilityBg/Ability/abilityValue").GetComponent<LegacyPlayerCareerRadar>();
             createPlayer = playerForm.Find("Image/BtnConfirm").GetComponent<Button>();
             createPlayer.gameObject.name = "Create Player Career Player";
+            LegacyPlayerCareerInterfaceAudio.Bind(createPlayer);
             createPlayer.onClick.AddListener(() => Progress(() => career.CreatePlayer(playerName.text, playerId.text, playerPosition.value)));
             playerName.onValueChanged.AddListener(_ => ValidatePlayer());
             playerId.onValueChanged.AddListener(_ => ValidatePlayer());
@@ -178,11 +180,13 @@ namespace ESportsClub.Club
                 item.Find("Image").GetComponent<Image>().sprite = logos[LegacyPlayerCareer.Original.logoNames[index]];
                 logoImages[index] = item.Find("select").GetComponent<Image>();
                 teamLogos[index] = item.GetComponent<Button>();
+                LegacyPlayerCareerInterfaceAudio.Bind(teamLogos[index]);
                 teamLogos[index].onClick.AddListener(() => SelectLogo(selected));
                 item.gameObject.SetActive(true);
             }
             createTeam = teamForm.Find("Image/BtnConfirm").GetComponent<Button>();
             createTeam.gameObject.name = "Create Player Career Team";
+            LegacyPlayerCareerInterfaceAudio.Bind(createTeam);
             createTeam.onClick.AddListener(() => Progress(() => career.CreateTeam(teamName.text, LegacyPlayerCareer.Original.logoNames[logoIndex])));
             teamName.onValueChanged.AddListener(_ => ValidateTeam());
 
@@ -453,15 +457,20 @@ namespace ESportsClub.Club
             }
             if (node.action is "PracticeOpponent" or "PracticeLineup" or "PracticePreferences")
             {
+                bool entering = node.action != "PracticeOpponent" && practice?.Preparing != true;
                 SetPanel(null);
                 practice ??= new LegacyPlayerCareerPracticeView(root, font, move => Progress(move), LeavePracticePreparation);
                 notice.transform.SetAsLastSibling();
                 practice.Show(career);
+                if (entering)
+                    LegacyPlayerCareerInterfaceAudio.Play(root, LegacyPlayerCareerInterfaceAudio.Cue.Prematch);
                 return;
             }
 
             if (node.action == "PracticeTutorial" || career.AwaitingDraftConfirmation)
             {
+                if (practice?.Preparing == true)
+                    LegacyPlayerCareerInterfaceAudio.Play(root, LegacyPlayerCareerInterfaceAudio.Cue.StartMatch);
                 SetPanel(null);
                 draft ??= new LegacyPlayerCareerDraftView(root, font, Progress, LeavePracticePreparation, RenderStory, ReviewPracticeDraft);
                 notice.transform.SetAsLastSibling();

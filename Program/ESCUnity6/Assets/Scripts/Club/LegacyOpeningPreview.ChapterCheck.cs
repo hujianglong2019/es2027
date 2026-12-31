@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 
 namespace ESportsClub.Club
 {
@@ -156,7 +157,32 @@ namespace ESportsClub.Club
                     press(advance);
                     yield return new WaitForSecondsRealtime(.56f);
                     foreach (var step in Capture("Phone")) yield return step;
+                    var answer = button(choose + 0);
+                    var sound = answer.GetComponentInParent<LegacyPlayerCareerInterfaceAudio>();
+                    int played = sound.Played;
+                    const string settingsKey = "ESC2027.TitleSettings";
+                    bool hadSettings = PlayerPrefs.HasKey(settingsKey);
+                    string previous = PlayerPrefs.GetString(settingsKey);
+                    var pointer = new PointerEventData(EventSystem.current);
+                    try
+                    {
+                        PlayerPrefs.SetString(settingsKey, "{\"Sound\":0}");
+                        ExecuteEvents.Execute(answer.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+                        ExecuteEvents.Execute(answer.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+                        require(sound.Played == played, "Muted dialogue hover must stay silent.");
+                    }
+                    finally
+                    {
+                        if (hadSettings)
+                            PlayerPrefs.SetString(settingsKey, previous);
+                        else
+                            PlayerPrefs.DeleteKey(settingsKey);
+                    }
+                    int delta = LegacyTitleSettingsView.EffectVolume > 0 ? 1 : 0;
+                    ExecuteEvents.Execute(answer.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+                    require(sound.Played == played + delta, "Play the cursor cue once on pointer entry.");
                     press(choose + 0);
+                    require(sound.Played == played + delta * 2, "Play one confirmation before hiding the choice.");
                     foreach (var step in Capture("Coach")) yield return step;
                     for (int i = 0; i < 5; i++)
                     {

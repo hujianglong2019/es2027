@@ -85,6 +85,7 @@ namespace ESportsClub.Club
                 categories[value] = filters.Find(categoryNames[value]);
                 Bind(categories[value], $"Filter Player Career Manual Draft Role {value}", () =>
                 {
+                    LegacyPlayerCareerInterfaceAudio.Play(categories[value], LegacyPlayerCareerInterfaceAudio.Cue.HeroRole);
                     category = value;
                     RefreshPool();
                 }).interactable = true;
@@ -94,7 +95,11 @@ namespace ESportsClub.Club
             {
                 int id = hero.id;
                 var card = Object.Instantiate(template, cards, false);
-                var button = Bind(card.Find("Bg"), $"Select Player Career Manual Draft Hero {id}", () => Choose(id));
+                var button = Bind(card.Find("Bg"), $"Select Player Career Manual Draft Hero {id}", () =>
+                {
+                    LegacyPlayerCareerInterfaceAudio.Play(card, LegacyPlayerCareerInterfaceAudio.Cue.Hero);
+                    Choose(id);
+                });
                 card.Find("Icon").GetComponent<Image>().sprite = art[id];
                 card.Find("Level").gameObject.SetActive(true);
                 card.Find("UnderstandCount").gameObject.SetActive(false);

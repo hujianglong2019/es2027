@@ -61,6 +61,7 @@ namespace ESportsClub.Club
         {
             var button = item.GetComponent<Button>();
             button.name = name;
+            LegacyPlayerCareerInterfaceAudio.Bind(button);
             button.onClick.AddListener(() => action());
             LegacyPlayerCareerDialogueOption.Bind(item.gameObject);
             return button;
