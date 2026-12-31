@@ -198,6 +198,7 @@ namespace ESportsClub.Club
             expiringSoon.SetActive(state.Expiring);
             RefreshContractActions(member, league, date, state);
             status.Show(member.Draft, state.MoraleAdjustment);
+            status.BindEndurance(scroll.transform, fullName.font, state.Owned ? member.Draft : null);
             ShowEmotion(member.Id, state);
             overview.Show(member.Draft, league.RatingMagnification, league.GrowthRules);
             bool owned = !retired && state.Confirmed && state.Owned;

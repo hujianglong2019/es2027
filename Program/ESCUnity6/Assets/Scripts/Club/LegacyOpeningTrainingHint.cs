@@ -94,19 +94,25 @@ namespace ESportsClub.Club
                     Mathf.Clamp(edge.y - half.y, parent.rect.yMin + half.y + 8, parent.rect.yMax - half.y - 8));
                 return;
             }
+            DisplayText(panel, (RectTransform)transform, describe?.Invoke() ?? description,
+                describe != null || transform.TryGetComponent<Image>(out _));
+        }
+
+        internal static void DisplayText(RectTransform panel, RectTransform source, string message, bool clearSource = true)
+        {
+            var parent = (RectTransform)panel.parent;
             var content = (RectTransform)panel.Find("content");
             var text = content.Find("content").GetComponent<Text>();
-            text.text = describe?.Invoke() ?? description;
+            text.text = message;
             text.rectTransform.sizeDelta = new Vector2(-50, -8);
             float width = Mathf.Min(Mathf.Ceil(text.preferredWidth) + 50, 540, parent.rect.width - 16);
             content.sizeDelta = new Vector2(width, 0);
             var size = new Vector2(width, Mathf.Ceil(text.preferredHeight) + 50);
             content.sizeDelta = panel.sizeDelta = size;
-            Vector2 position = parent.InverseTransformPoint(transform.position);
+            Vector2 position = parent.InverseTransformPoint(source.TransformPoint(source.rect.center));
             position.x = Mathf.Clamp(position.x, parent.rect.xMin + 8, parent.rect.xMax - 8 - size.x);
             position.x += size.x * .5f;
-            float gap = describe != null || transform.TryGetComponent<Image>(out _)
-                ? ((RectTransform)transform).rect.height * .5f + 4 : 0;
+            float gap = clearSource ? source.rect.height * .5f + 4 : 0;
             position.y += (position.y - size.y - gap < parent.rect.yMin ? 1 : -1) * (size.y * .5f + gap);
             panel.localPosition = position;
         }

@@ -58,6 +58,68 @@ namespace ESportsClub.Club
             ShowMorale(member, moraleAdjustment);
         }
 
+        internal void BindEndurance(Transform host, Font font, LegacyStarterRoster.Starter member)
+        {
+            // The profile's "endurance" container is a zero-sized origin. Its visible
+            // cells are absolutely positioned, including the empty ones after practice.
+            const string name = "Endurance Range";
+            var range = (RectTransform)segment.parent.Find(name);
+            if (range == null)
+                range = LegacyOpeningScheduleView.Rect(name, segment.parent, segment.anchorMin, segment.anchorMax);
+            range.gameObject.SetActive(member != null && member.Growth.Endurance > 0);
+            if (!range.gameObject.activeSelf)
+                return;
+            float span = segmentStep * (member.Growth.Endurance - 1);
+            range.sizeDelta = segment.sizeDelta + Vector2.right * span;
+            range.anchoredPosition = segment.anchoredPosition + Vector2.right * (span * .5f);
+            range.SetAsLastSibling();
+            BindEndurance(range, host, font, member);
+        }
+
+        // UITeam and UITeamMember use UIHintCustom. Only handle hover on the bar:
+        // clicks still belong to the player row and wheel input belongs to its list.
+        internal static void BindEndurance(Transform bar, Transform host, Font font, LegacyStarterRoster.Starter member)
+        {
+            if (bar == null)
+                return;
+            var hover = bar.GetComponent<LegacyTeamMoodTarget>();
+            if (hover != null)
+            {
+                hover.Hide?.Invoke();
+                hover.Show = hover.Hide = null;
+            }
+            if (member == null)
+                return;
+            if (hover == null)
+                hover = bar.gameObject.AddComponent<LegacyTeamMoodTarget>();
+            if (!bar.TryGetComponent<Graphic>(out var surface))
+            {
+                surface = bar.gameObject.AddComponent<Image>();
+                surface.color = Color.clear;
+                surface.canvasRenderer.cullTransparentMesh = false;
+            }
+            surface.raycastTarget = true;
+            const string label = "Player Endurance Hint";
+            RectTransform visible = null;
+            hover.Show = () =>
+            {
+                visible = (RectTransform)host.Find(label);
+                if (visible == null)
+                    visible = LegacyOpeningTrainingHint.Create(host, font, label);
+                visible.SetAsLastSibling();
+                visible.gameObject.SetActive(true);
+                string caption = LegacyTitleGameSettings.Localize("耐力", "Endurance");
+                LegacyOpeningTrainingHint.DisplayText(visible, (RectTransform)bar,
+                    $"{caption}({member.Endurance}/{member.Growth.Endurance})");
+            };
+            hover.Hide = () =>
+            {
+                if (visible != null)
+                    visible.gameObject.SetActive(false);
+                visible = null;
+            };
+        }
+
         internal void ShowEmotion(LegacyOpeningPlayerCardState state, Action open = null)
         {
             emotionIcon ??= transform.Find("content/emotion")?.GetComponent<Image>();

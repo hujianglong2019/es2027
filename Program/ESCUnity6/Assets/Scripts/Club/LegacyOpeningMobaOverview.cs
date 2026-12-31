@@ -81,6 +81,7 @@ namespace ESportsClub.Club
         private LegacyOpeningMobaTacticsPanel tactics;
         private LegacyOpeningMobaBpPanel bp;
         private CanvasGroup interactionGroup;
+        private bool inspectingRelations;
         private Action requestDraft;
         private Button sponsorButton, reportOrigin, cupTab;
         private LegacyOpeningFpsCupView cup;
@@ -379,6 +380,19 @@ namespace ESportsClub.Club
             selectedTab.sizeDelta = rect.sizeDelta;
         }
 
+        // The original relations page covers the whole pregame. Keep the lineup and
+        // preparation step alive so returning never restarts the series.
+        internal void InspectRelations(bool open)
+        {
+            if (inspectingRelations == open || open && (!isActiveAndEnabled || CurrentPage != Preparation.Page.Tactics))
+                return;
+            inspectingRelations = open;
+            interactionGroup.alpha = open ? 0 : 1;
+            interactionGroup.interactable = interactionGroup.blocksRaycasts = !open;
+            if (!open)
+                tactics.RefreshConditions();
+        }
+
         internal void Close() => HidePreparation(true);
 
         internal void CloseForDraft() => HidePreparation(false);
@@ -387,6 +401,7 @@ namespace ESportsClub.Club
         {
             if (!gameObject.activeSelf)
                 return;
+            InspectRelations(false);
             requestDraft = null;
             reportOrigin = null;
             startMatch.gameObject.SetActive(false);

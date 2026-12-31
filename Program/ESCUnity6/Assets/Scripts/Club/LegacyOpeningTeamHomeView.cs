@@ -308,6 +308,8 @@ namespace ESportsClub.Club
                     if (source == page && IsOpen)
                         inspect(member);
                 });
+                LegacyOpeningPlayerStatus.BindEndurance(card.Find("Endurance"), root, font,
+                    Own || report.CanViewEndurance ? member.Draft : null);
                 if (Own) BindConditionHints(card, member);
             });
         }
@@ -317,7 +319,7 @@ namespace ESportsClub.Club
             var condition = card.Find("Endurance");
             condition.Find("endurance").gameObject.SetActive(showEndurance);
             condition.Find("enduranceUnknown").gameObject.SetActive(!showEndurance);
-            Copy(condition, "enduranceUnknown").text = Localize("体力未知", "Stamina unknown");
+            Copy(condition, "enduranceUnknown").text = Localize("耐力未知", "Endurance unknown");
             card.Find("Morale").gameObject.SetActive(Own);
             card.Find("Emotion").gameObject.SetActive(Own);
             if (Own)

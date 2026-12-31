@@ -12,6 +12,15 @@ namespace ESportsClub.Club
 
         private void OpenTeamRelations() => OpenTeamRelationsForPlayer(0);
 
+        internal void InspectTacticsMood(int memberId)
+        {
+            if (pregame == null || !pregame.isActiveAndEnabled || SocialPanelOpen)
+                return;
+            OpenTeamRelationsForPlayer(memberId);
+            if (teamRelations?.IsOpen == true)
+                pregame.InspectRelations(true);
+        }
+
         private void OpenTeamRelationsForPlayer(int memberId)
         {
             if (advancing != null || DraftOpen || teamRelations?.IsOpen == true)
@@ -109,6 +118,7 @@ namespace ESportsClub.Club
         {
             communicationFromMail = false;
             teamRelations?.Close();
+            pregame?.InspectRelations(false);
             communication?.Close();
             teamRelationsNav?.SetSelected(false);
             communicationNav?.SetSelected(false);

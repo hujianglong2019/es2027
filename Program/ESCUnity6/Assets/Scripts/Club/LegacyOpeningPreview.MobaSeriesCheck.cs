@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 
 namespace ESportsClub.Club
 {
@@ -285,6 +286,50 @@ namespace ESportsClub.Club
             {
                 var before = league.Balance;
                 newStarter = league.Reserves.Single().Id;
+                var member = league.PlayerTeam.Members[1];
+                var priorScore = league.GetMobaSeriesScore(fixture);
+                var second = tactics.GetComponentsInChildren<LegacyOpeningMobaTacticsRow>()[1].transform.Find("person");
+                var mood = second.Find("Emotion").GetComponent<Button>();
+                var morale = second.Find("Morale");
+                foreach (var icon in new[] { mood.transform, morale })
+                {
+                    Canvas.ForceUpdateCanvases();
+                    bool emotion = icon == mood.transform;
+                    var cursor = new PointerEventData(EventSystem.current)
+                    {
+                        position = RectTransformUtility.WorldToScreenPoint(icon.GetComponentInParent<Canvas>().worldCamera, icon.position)
+                    };
+                    var hits = new System.Collections.Generic.List<RaycastResult>();
+                    EventSystem.current.RaycastAll(cursor, hits);
+                    require(hits.Count > 0 && hits[0].gameObject.transform.IsChildOf(icon),
+                        "Tactics must allow pointer entry on " + icon.name);
+                    ExecuteEvents.Execute(icon.gameObject, cursor, ExecuteEvents.pointerEnterHandler);
+                    foreach (var step in Capture(emotion ? "TacticMood" : "TacticMorale")) yield return step;
+                    var popup = home.transform.Find(emotion ? "Team Mood Hint" : "Team Morale Hint");
+                    require(popup != null && popup.gameObject.activeInHierarchy &&
+                        popup.GetComponentsInChildren<Graphic>().All(g => !g.raycastTarget) &&
+                        (emotion ? popup.Find("Title/Image").GetComponent<Image>().sprite == mood.image.sprite :
+                        popup.Find("Self/CurrentMoraleValue/Value").GetComponent<Text>().text ==
+                            league.TeamRelations.GetMorale(member.Id).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)),
+                        "Use the selected starter's actual mood and morale.");
+                    ExecuteEvents.Execute(icon.gameObject, cursor, ExecuteEvents.pointerExitHandler);
+                    require(!popup.gameObject.activeSelf, "Dismiss the tactics hint on exit.");
+                }
+                ClickStandalone(mood);
+                foreach (var step in Capture("TacticRelation")) yield return step;
+                require(button("Team Relation Member 1")?.transform.Find("Relation Portrait/select").gameObject.activeInHierarchy == true,
+                    "Open team relations on the selected starter.");
+                var behind = tactics.GetComponentInParent<LegacyOpeningMobaOverview>().GetComponent<CanvasGroup>();
+                require(behind.alpha == 0 && !behind.blocksRaycasts && !behind.interactable &&
+                    button("Btn_StartMatch")?.IsInteractable() != true, "Hide and block the covered pregame.");
+                press("Close Team Relations");
+                foreach (var step in Capture("TacticReturn")) yield return step;
+                require(behind.alpha == 1 && behind.blocksRaycasts && behind.interactable &&
+                    button("Btn_StartMatch")?.IsInteractable() == true, "Restore the previous pregame controls.");
+                require(tactics.isActiveAndEnabled && league.PlayerTeam.Members[1].Id == member.Id &&
+                    league.Balance == before && league.GetMobaResult(fixture) == null &&
+                    league.GetMobaSeriesScore(fixture) == priorScore,
+                    "Return to tactics without changing the previous game, lineup or balance.");
                 foreach (var step in InspectBenchPool(tactics, Capture, require, SingleLine))
                     yield return step;
                 var row = tactics.GetComponentsInChildren<LegacyOpeningMobaTacticsRow>().First();

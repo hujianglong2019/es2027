@@ -179,7 +179,7 @@ namespace ESportsClub.Club
             contractSheet.BindProfile(side);
         }
 
-        private static void BindScoutedStatus(RectTransform body, LegacyStarterRoster.Starter draft,
+        private static void BindScoutedStatus(RectTransform panel, RectTransform body, LegacyStarterRoster.Starter draft,
             LegacyOpeningScouting.Report report, LegacyOpeningPlayerStatus palette, Font font, string availability)
         {
             // UITeamMemberStatus exposes stamina at 30%. Keep the original neutral icons for other clubs.
@@ -196,7 +196,8 @@ namespace ESportsClub.Club
             morale.raycastTarget = false;
             var stamina = state.Find("endurance");
             stamina.gameObject.SetActive(report.CanViewEndurance);
-            var hidden = ContractText(state, "enduranceUnknown", Localize("体力未知", "Stamina unknown"));
+            LegacyOpeningPlayerStatus.BindEndurance(stamina, panel, font, report.CanViewEndurance ? draft : null);
+            var hidden = ContractText(state, "enduranceUnknown", Localize("耐力未知", "Endurance unknown"));
             hidden.gameObject.SetActive(!report.CanViewEndurance);
             if (report.CanViewEndurance)
             {
@@ -294,7 +295,7 @@ namespace ESportsClub.Club
             var roster = Resources.Load<GameObject>("UI/Club/team_init").transform.Find("Detail");
             var reference = roster.GetComponentInChildren<LegacyOpeningPlayerOverview>(true);
             reference.BindScoutedEvaluation(evaluation, font, draft, league, report);
-            BindScoutedStatus(body, draft, report, roster.GetComponentInChildren<LegacyOpeningPlayerStatus>(true),
+            BindScoutedStatus(panel, body, draft, report, roster.GetComponentInChildren<LegacyOpeningPlayerStatus>(true),
                 font, availability);
             BindScoutedTraits(body, draft, report, reference);
             var subject = rival ?? released;

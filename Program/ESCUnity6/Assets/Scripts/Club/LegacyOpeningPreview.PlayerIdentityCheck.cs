@@ -341,6 +341,44 @@ namespace ESportsClub.Club
             var mood = second.Find("Emotion").GetComponent<Button>();
             var morale = second.Find("Morale").GetComponent<Image>();
             var teamLayer = teamPage.parent;
+            IEnumerable InspectEndurance(Transform bar, LegacyStarterRoster.Starter player, string stage, Button row = null)
+            {
+                var area = (RectTransform)bar;
+                Canvas.ForceUpdateCanvases();
+                var cursor = new PointerEventData(EventSystem.current)
+                {
+                    position = RectTransformUtility.WorldToScreenPoint(area.GetComponentInParent<Canvas>().worldCamera,
+                        area.TransformPoint(area.rect.center))
+                };
+                var hits = new System.Collections.Generic.List<RaycastResult>();
+                EventSystem.current.RaycastAll(cursor, hits);
+                require(hits.Count > 0 && hits[0].gameObject.transform.IsChildOf(bar) &&
+                    ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, cursor, ExecuteEvents.pointerEnterHandler) == bar.gameObject,
+                    "The visible endurance bar must receive pointer entry on " + stage);
+                if (row != null)
+                    require(ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject) == row.gameObject &&
+                        ExecuteEvents.GetEventHandler<IScrollHandler>(hits[0].gameObject) == teamList.gameObject,
+                        "The stamina readout must preserve selection and roster scrolling.");
+                foreach (var frame in Capture(stage)) yield return frame;
+                var tip = GameObject.Find("Player Endurance Hint");
+                string value = LegacyTitleGameSettings.Localize("耐力", "Endurance") +
+                    $"({player.Endurance}/{player.Growth.Endurance})";
+                require(tip != null && tip.GetComponentsInChildren<Graphic>().All(g => !g.raycastTarget) &&
+                    tip.GetComponentsInChildren<Text>().Any(t => t.text == value &&
+                        t.cachedTextGenerator.characterCountVisible >= value.Length),
+                    "Display the current endurance and capacity on " + stage);
+                var corners = new Vector3[4];
+                ((RectTransform)tip.transform).GetWorldCorners(corners);
+                var parent = (RectTransform)tip.transform.parent;
+                require(corners.All(corner => parent.rect.Contains(parent.InverseTransformPoint(corner))) &&
+                    corners.All(corner => corner.x >= 0 && corner.y >= 0 && corner.x <= Screen.width && corner.y <= Screen.height) &&
+                    tip.GetComponentInParent<Mask>() == null && tip.GetComponentInParent<RectMask2D>() == null,
+                    "Display the entire endurance hint outside the scrolling mask.");
+                ExecuteEvents.Execute(bar.gameObject, cursor, ExecuteEvents.pointerExitHandler);
+                require(!tip.activeSelf, "Close endurance on pointer exit.");
+            }
+            foreach (var frame in InspectEndurance(second.Find("Endurance"), roster[1].Draft,
+                "TeamEndurance", button("Team Member 1"))) yield return frame;
             foreach (var target in new[] { mood.transform, morale.transform })
             {
                 Canvas.ForceUpdateCanvases();
@@ -379,6 +417,10 @@ namespace ESportsClub.Club
             require(button("Team Member 1") != null && button("Close Team Member") == null, "Return to the roster.");
             press("Team Member " + slot);
             foreach (var step in Capture("Lineup")) yield return step;
+            var stamina = FindObjectsByType<LegacyTeamMoodTarget>(FindObjectsSortMode.None)
+                .Single(t => t.name == "Endurance Range" && t.Show != null);
+            foreach (var frame in InspectEndurance(stamina.transform, league.AllPlayerMembers.ElementAt(slot).Draft, "MemberEndurance"))
+                yield return frame;
             Edit();
             foreach (var step in Capture("LineupEditor")) yield return step;
             require(Field("NickNameInput").text == "Rook88" && !button("Close Team Member").IsInteractable(),
@@ -443,6 +485,8 @@ namespace ESportsClub.Club
                 condition.Find("endurance").gameObject.activeInHierarchy == knowledge.CanViewEndurance &&
                 condition.Find("enduranceUnknown").gameObject.activeInHierarchy != knowledge.CanViewEndurance &&
                 !knowledge.FullKnowledge, "The stamina threshold is 30% of total knowledge, before rounding.");
+            require((condition.GetComponent<LegacyTeamMoodTarget>()?.Show != null) == knowledge.CanViewEndurance,
+                "The opponent's endurance tooltip must obey the scouting threshold.");
             var market = league.ContractMarket;
             bool followed = market.IsFollowed(opponent.Id);
             press("Team Member 0");

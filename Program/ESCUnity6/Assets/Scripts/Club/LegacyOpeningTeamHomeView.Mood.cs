@@ -13,42 +13,71 @@ namespace ESportsClub.Club
 {
     internal sealed partial class LegacyOpeningTeamHomeView
     {
-        private RectTransform moodDetail, moraleDetail;
-        private Image hintSource;
+        private LegacyOpeningTeamConditionHints conditionHints;
 
         private void BindConditionHints(Transform card, Member member)
         {
+            conditionHints ??= new LegacyOpeningTeamConditionHints(root, frame, font);
+            conditionHints.Bind(card, member, league, day, id =>
+            {
+                if (IsOpen && Own) OpenMood?.Invoke(id);
+            });
+        }
+
+        private void HideConditionHint() => conditionHints?.Hide();
+    }
+
+    // Both the club roster and the manager's pre-match tactics use UITeamMemberItemBaseInfo.
+    internal sealed class LegacyOpeningTeamConditionHints
+    {
+        private readonly RectTransform root, frame;
+        private readonly Font font;
+        private RectTransform moodDetail, moraleDetail;
+        private Image hintSource;
+        private LegacyOpeningLeague league;
+        private DateTime day;
+
+        internal LegacyOpeningTeamConditionHints(RectTransform root, RectTransform frame, Font font)
+        {
+            this.root = root;
+            this.frame = frame;
+            this.font = font;
+        }
+
+        internal void Bind(Transform card, Member member, LegacyOpeningLeague state, DateTime currentDay,
+            Action<int> open)
+        {
+            league = state;
+            day = currentDay;
             var mood = card.Find("Emotion").GetComponent<Image>();
             var morale = card.Find("Morale").GetComponent<Image>();
-            void Bind(Image icon, Action show)
+            LegacyTeamMoodTarget Attach(Image icon, Action show)
             {
                 icon.raycastTarget = true;
-                var target = icon.gameObject.AddComponent<LegacyTeamMoodTarget>();
+                var target = icon.GetComponent<LegacyTeamMoodTarget>() ?? icon.gameObject.AddComponent<LegacyTeamMoodTarget>();
                 target.Show = () =>
                 {
-                    HideConditionHint();
+                    Hide();
                     hintSource = icon;
                     show();
                 };
                 target.Hide = () =>
                 {
-                    if (hintSource == icon) HideConditionHint();
+                    if (hintSource == icon) Hide();
                 };
+                return target;
             }
-            Bind(mood, () => ShowMoodHint(mood, member.Id));
-            Bind(morale, () => ShowMoraleHint(morale, member.Id));
-            var button = mood.gameObject.AddComponent<Button>();
-            button.targetGraphic = mood;
-            button.transition = Selectable.Transition.None;
-            button.onClick.AddListener(() =>
+            var emotion = Attach(mood, () => ShowMoodHint(mood, member.Id));
+            Attach(morale, () => ShowMoraleHint(morale, member.Id));
+            emotion.BindClick(mood, () =>
             {
-                HideConditionHint();
-                if (IsOpen && Own && mood.gameObject.activeInHierarchy)
-                    OpenMood?.Invoke(member.Id);
+                Hide();
+                if (mood.gameObject.activeInHierarchy)
+                    open(member.Id);
             });
         }
 
-        private void HideConditionHint()
+        internal void Hide()
         {
             hintSource = null;
             if (moodDetail != null) moodDetail.gameObject.SetActive(false);
@@ -141,7 +170,7 @@ namespace ESportsClub.Club
             if (Math.Abs(adjustment - other) >= .05f)
                 continuous.Add(Delta(Localize("情绪", "Mood"), adjustment - other));
             if (Math.Abs(current - adjustment) >= .05f)
-                continuous.Add(Delta(Localize("体力", "Stamina"), current - adjustment));
+                continuous.Add(Delta(Localize("耐力", "Endurance"), current - adjustment));
             Section("Fixed", Localize("固定影响", "Ongoing effects"), continuous);
 
             var recent = new List<string>();

@@ -50,6 +50,7 @@ namespace ESportsClub.Club
         private bool editingSettings;
         private System.Action refreshProfileCaptions;
         private LegacyOpeningMobaTacticsRow selectedRow;
+        private LegacyOpeningTeamConditionHints conditionHints;
         private System.Action refreshCaptions;
         internal event System.Action Changed;
         internal event System.Action EditingChanged;
@@ -258,8 +259,19 @@ namespace ESportsClub.Club
         private static bool IsGank(Instruction instruction) =>
             instruction is Instruction.JungleGank or Instruction.MidGank;
 
+        internal void RefreshConditions()
+        {
+            if (isActiveAndEnabled && league != null)
+                RefreshLineup();
+        }
+
         private void RefreshLineup()
         {
+            conditionHints?.Hide();
+            var home = GetComponentInParent<LegacyOpeningHomeView>();
+            if (home != null)
+                conditionHints ??= new LegacyOpeningTeamConditionHints((RectTransform)home.transform,
+                    (RectTransform)transform, settingsTitle.font);
             var members = league.AllPlayerMembers.ToArray();
             EnsureRows(members.Length);
             var lanes = LegacyMobaEnglish.LaneNames(positionLabels);
@@ -278,6 +290,14 @@ namespace ESportsClub.Club
                 string lane = starter ? lanes[i] : LegacyTitleGameSettings.Localize("替补", "Bench");
                 row.Show(member.Draft, lineupDay, league.RatingMagnification, lane,
                     PositionLabel, misplaced, league.TeamMoraleAdjustment(member.Id));
+                if (home != null && league.Stage == LegacyOpeningLeague.OpeningStage.Confirmed)
+                {
+                    var card = row.transform.Find("person");
+                    var emotion = league.GetPlayerCardEmotion(member.Id);
+                    card.Find("Emotion").GetComponent<Image>().sprite =
+                        LegacyOpeningPlayerCardArt.EmotionIcon(emotion.Mood, emotion.Discontent, emotion.Angry);
+                    conditionHints.Bind(card, member, league, lineupDay, home.InspectTacticsMood);
+                }
                 wrongPosition |= misplaced;
             }
             wrongPositionWarning.SetActive(wrongPosition);
@@ -686,6 +706,7 @@ namespace ESportsClub.Club
 
         private void OnDisable()
         {
+            conditionHints?.Hide();
             DismissSettings();
             CloseProfile();
             HideSwapMenu();
