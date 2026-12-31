@@ -40,7 +40,6 @@ namespace ESportsClub.Club
             heroHeading.name = $"{prefix} Hero Selection Heading";
             Place(heroHeading.transform, 243, 73, 1100, 45);
             heroHeading.alignment = TextAnchor.MiddleLeft;
-            heroPanel.Find("CharacterDetail").gameObject.SetActive(false);
             heroContent = heroPanel.Find("Heros/Scroll View").GetComponent<ScrollRect>().content;
             heroContent.Find("BigItem").gameObject.SetActive(false);
             cancelHeroes = Wire(heroPanel.Find("btnClose"), $"Cancel {prefix} Heroes", () => EndHeroSelection(false));
@@ -55,7 +54,8 @@ namespace ESportsClub.Club
             }
             details = UnityEngine.Object.Instantiate(Resources.Load<LegacyOpeningMobaPickSelector>("UI/Club/moba_pick_preferences"),
                 heroPanel, false);
-            details.PrepareTrainingDetails((RectTransform)heroPanel.Find("HeroMember"));
+            details.PrepareTrainingDetails((RectTransform)heroPanel.Find("HeroMember"),
+                (RectTransform)heroPanel.Find("CharacterDetail"));
             heroPanel.gameObject.SetActive(false);
             refreshLabels = BindCaptions(heroPanel.gameObject);
         }

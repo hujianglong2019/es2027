@@ -379,11 +379,24 @@ namespace ESportsClub.Club
                     Toggle("Communication Role 0");
                     yield return null;
                     press("Communication Hero 0");
-                    yield return null;
+                    foreach (var step in Capture("Role")) yield return step;
+                    var category = home.GetComponentsInChildren<Transform>().Single(t => t.name == "CharacterDetail");
+                    var icon = category.Find("CharacterIcon/Icon").GetComponent<Image>();
+                    var name = category.Find("CharacterIcon/Name").GetComponent<Text>();
+                    var sidebar = category.GetComponentInParent<ScrollRect>().transform;
+                    var top = name.rectTransform.TransformPoint(name.rectTransform.rect.max);
+                    var bottom = icon.rectTransform.TransformPoint(icon.rectTransform.rect.min);
+                    require(top.y < bottom.y && category.Find("bg").gameObject.activeInHierarchy !=
+                        sidebar.Find("bg").gameObject.activeInHierarchy && icon.sprite != null &&
+                        icon.sprite == button("Communication Hero 0").transform.Find("CharacterIcon/Icon").GetComponent<Image>().sprite &&
+                        name.text.Length > 0 && name.cachedTextGenerator.characterCountVisible >= name.text.Length,
+                        "Use the original class backdrop, matching icon and full caption.");
                     press("Communication Hero 1");
                     yield return null;
                     press("Communication Hero 6");
                     foreach (var step in Capture("Three")) yield return step;
+                    require(!category.gameObject.activeInHierarchy && sidebar.Find("bg").gameObject.activeInHierarchy,
+                        "A specific hero replaces the class detail with its own background.");
                     press("Close Communication Heroes");
                 }
                 foreach (var step in Capture("Ready")) yield return step;

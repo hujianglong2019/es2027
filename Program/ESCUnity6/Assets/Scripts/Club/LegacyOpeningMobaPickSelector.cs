@@ -87,7 +87,8 @@ namespace ESportsClub.Club
         private int position, draggedHero, focusedHero;
         private int openedFrame;
         private float relationsHeight;
-        private Image categoryHeader, categoryIcon;
+        private RectTransform categoryHeader;
+        private Image categoryIcon;
         private Text categoryName;
         private int visibleSkills;
         private bool relationsExpanded = true, skillsExpanded = true;
@@ -428,7 +429,11 @@ namespace ESportsClub.Club
             MarkInspected(role);
             RefreshPriorityAction();
             if (categoryHeader == null)
-                CreateCategoryHeader();
+            {
+                // UIMemberHeroPool and UICommunicationTrainHeroSelect share the original CharacterDetail.
+                var template = Resources.Load<RectTransform>("UI/Club/communication_heroes").Find("CharacterDetail");
+                BindCategoryHeader((RectTransform)Instantiate(template, detailScroll.content, false));
+            }
             categoryHeader.gameObject.SetActive(true);
             categoryIcon.sprite = Icon(characterIcons, role);
             categoryName.text = CategoryName(role);
@@ -439,29 +444,25 @@ namespace ESportsClub.Club
                 categoryName.text += LegacyTitleGameSettings.Localize("\n暂无该类别通用技巧", "\nNo shared skills for this class");
         }
 
-        private void CreateCategoryHeader()
+        private void BindCategoryHeader(RectTransform panel)
         {
-            // UIMemberHeroPool/CharacterDetail, above the existing skills foldout.
-            categoryHeader = new GameObject("CharacterDetail", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
-            var rect = categoryHeader.rectTransform;
-            rect.SetParent(detailScroll.content, false);
-            rect.anchorMin = rect.pivot = Vector2.up;
-            rect.anchorMax = Vector2.one;
-            rect.anchoredPosition = Vector2.zero;
-            rect.sizeDelta = new Vector2(0, baseInfo.rect.height);
-            categoryHeader.color = new Color32(79, 85, 113, 46);
-            categoryIcon = new GameObject("CharacterIcon", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
-            categoryIcon.rectTransform.SetParent(rect, false);
-            categoryIcon.rectTransform.sizeDelta = new Vector2(150, 150);
-            categoryIcon.rectTransform.anchoredPosition = new Vector2(0, rect.rect.height / 2 - 114);
-            categoryName = new GameObject("Name", typeof(RectTransform), typeof(Text)).GetComponent<Text>();
-            categoryName.rectTransform.SetParent(rect, false);
-            categoryName.rectTransform.sizeDelta = new Vector2(320, 70);
-            categoryName.rectTransform.anchoredPosition = new Vector2(0, rect.rect.height / 2 - 225);
+            categoryHeader = panel;
+            panel.name = "CharacterDetail";
+            panel.SetParent(detailScroll.content, false);
+            panel.anchorMin = panel.pivot = Vector2.up;
+            panel.anchorMax = Vector2.one;
+            panel.anchoredPosition = Vector2.zero;
+            panel.sizeDelta = new Vector2(0, baseInfo.rect.height);
+            panel.gameObject.SetActive(false);
+            categoryIcon = panel.Find("CharacterIcon/Icon").GetComponent<Image>();
+            categoryName = panel.Find("CharacterIcon/Name").GetComponent<Text>();
             categoryName.font = transform.Find("Tittle").GetComponent<Text>().font;
-            categoryName.color = Color.white;
-            categoryName.fontSize = 20;
-            categoryName.alignment = TextAnchor.MiddleCenter;
+            // The shipped label fits one line. Grow the optional skill note away from the portrait.
+            var caption = categoryName.rectTransform;
+            caption.anchorMin = caption.anchorMax = caption.pivot = new Vector2(.5f, 1);
+            caption.anchoredPosition = Vector2.zero;
+            categoryName.alignment = TextAnchor.UpperCenter;
+            categoryName.supportRichText = false;
             categoryName.resizeTextForBestFit = true;
             categoryName.resizeTextMinSize = 14;
             categoryName.resizeTextMaxSize = 20;
@@ -533,6 +534,16 @@ namespace ESportsClub.Club
             relations.Show(relationsExpanded, relationsHeight);
             float top = baseInfo.rect.height + (relations.panel.gameObject.activeSelf ? relations.panel.rect.height : 0f);
             skills.panel.gameObject.SetActive(visibleSkills != 0 || baseInfo.gameObject.activeSelf);
+            if (categoryHeader != null)
+            {
+                // CharacterDetail and HeroMember both carry a translucent backdrop. Draw only one.
+                bool fullCategory = categoryHeader.gameObject.activeSelf && visibleSkills == 0;
+                detailScroll.transform.Find("bg").gameObject.SetActive(!fullCategory);
+                categoryHeader.Find("bg").gameObject.SetActive(fullCategory);
+                if (fullCategory)
+                    top = Mathf.Max(top, ((RectTransform)detailScroll.transform).rect.height);
+                categoryHeader.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, top);
+            }
             float skillHeight = ((RectTransform)skillTemplate.transform).rect.height * Math.Max(1, visibleSkills);
             skills.Show(skillsExpanded, skills.closedHeight + skillHeight);
             skills.panel.anchoredPosition = new Vector2(skills.panel.anchoredPosition.x, -top);
@@ -618,7 +629,7 @@ namespace ESportsClub.Club
 
         // Quick training uses the same UIMemberHeroPool details (matchups, skills and hover hints).
         // Keep the training dialog's own picker, close action and selection rules.
-        internal void PrepareTrainingDetails(RectTransform slot)
+        internal void PrepareTrainingDetails(RectTransform slot, RectTransform category)
         {
             gameObject.SetActive(true);
             enabled = false;
@@ -638,6 +649,7 @@ namespace ESportsClub.Club
             detailRect.sizeDelta = slot.sizeDelta;
             detailRect.anchoredPosition = slot.anchoredPosition;
             slot.gameObject.SetActive(false);
+            BindCategoryHeader(category);
         }
 
         internal void ShowTrainingDetail(LegacyOpeningLeague state, LegacyOpeningLeague.LeagueMember member, int target)

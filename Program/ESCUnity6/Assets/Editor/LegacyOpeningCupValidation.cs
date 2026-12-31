@@ -977,7 +977,7 @@ namespace ESportsClub.Editor
             }
             var last = heroes.Last();
             ((Button)Read(last, "button")).onClick.Invoke();
-            Require(info.gameObject.activeSelf && !((Image)Read(selector, "categoryHeader")).gameObject.activeSelf &&
+            Require(info.gameObject.activeSelf && !((RectTransform)Read(selector, "categoryHeader")).gameObject.activeSelf &&
                 ((Text)Read(Read(selector, "detail"), "heroName")).text == ((Text)Read(last, "heroName")).text,
                 "Inspect a different hero from this reserve's pool.");
             roles[1].isOn = true;
@@ -985,7 +985,9 @@ namespace ESportsClub.Editor
             ((Button)Read(VisibleCards()[0], "button")).onClick.Invoke();
             levels[1].isOn = true;
             Require((string)Read(VisibleCards().First(), "category") == classes[0] &&
-                ((Image)Read(selector, "categoryHeader")).isActiveAndEnabled && !info.gameObject.activeSelf,
+                ((RectTransform)Read(selector, "categoryHeader")).gameObject.activeInHierarchy &&
+                ((RectTransform)Read(selector, "categoryHeader")).Find("CharacterIcon/Icon").GetComponent<Image>().sprite != null &&
+                !info.gameObject.activeSelf,
                 "Mastery filters keep the class card without stale hero details.");
             roles[0].isOn = true;
             Require(((ScrollRect)Read(selector, "detailScroll")).gameObject.activeSelf == (VisibleHeroes().Length != 0),
