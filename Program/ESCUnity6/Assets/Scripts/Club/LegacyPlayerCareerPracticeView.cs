@@ -299,12 +299,17 @@ namespace ESportsClub.Club
             // The two original text boxes overlap. Leave room for a second line between role and level.
             var nickname = role.Find("Name").GetComponent<Text>();
             FitNickname(nickname);
-            nickname.rectTransform.anchoredPosition = new Vector2(nickname.rectTransform.anchoredPosition.x, -9);
+            nickname.rectTransform.anchoredPosition = new Vector2(nickname.rectTransform.anchoredPosition.x, -13);
             nickname.rectTransform.sizeDelta = new Vector2(124, 35);
             nickname.text = name;
-            var level = (RectTransform)role.Find("Level");
-            level.anchoredPosition = new Vector2(level.anchoredPosition.x, -40);
-            level.sizeDelta = new Vector2(98, 25);
+            var level = role.Find("Level").GetComponent<Text>();
+            level.rectTransform.anchoredPosition = new Vector2(level.rectTransform.anchoredPosition.x, -45);
+            level.rectTransform.sizeDelta = new Vector2(98, 27);
+            level.resizeTextForBestFit = true;
+            level.resizeTextMinSize = 12;
+            level.resizeTextMaxSize = 20;
+            level.horizontalOverflow = HorizontalWrapMode.Wrap;
+            level.verticalOverflow = VerticalWrapMode.Truncate;
         }
 
         private void RenderMember(Transform card, Player member, string name)

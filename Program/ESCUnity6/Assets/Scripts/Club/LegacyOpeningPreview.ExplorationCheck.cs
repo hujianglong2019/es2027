@@ -1263,7 +1263,12 @@ namespace ESportsClub.Club
                         var row = text.transform.parent.parent;
                         Bounds Box(Transform child) => RectTransformUtility.CalculateRelativeRectTransformBounds(row, child);
                         var name = Box(text.transform);
-                        require(!name.Intersects(Box(row.Find("Skill/Name"))) && !name.Intersects(Box(row.Find("Role/Level"))) &&
+                        var level = row.Find("Role/Level").GetComponent<Text>();
+                        require(level.isActiveAndEnabled && level.text.StartsWith("Lv. ") &&
+                            level.cachedTextGenerator.characterCountVisible >= level.text.Length &&
+                            level.cachedTextGenerator.lineCount == 1, "Draw the player level on both teams: " + row.name);
+                        require(!name.Intersects(Box(row.Find("Skill/Name"))) && !name.Intersects(Box(level.transform)) &&
+                            !name.Intersects(Box(row.Find("Role/Position"))) &&
                             text.cachedTextGenerator.characterCountVisible >= text.text.Length,
                             "Keep nickname, level and skill separate on both sides: " + row.name);
                     }
