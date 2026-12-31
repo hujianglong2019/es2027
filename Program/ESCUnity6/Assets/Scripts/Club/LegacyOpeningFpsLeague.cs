@@ -521,25 +521,6 @@ namespace ESportsClub.Club
             return payment?.dayTicks == fixture.Date.Date.Ticks ? payment : null;
         }
 
-        internal (LeagueTeam Club, LeagueMember Member) CurrentFpsParticipant(PlayerFixture fixture, int id, DateTime day)
-        {
-            var own = AllPlayerMembers.FirstOrDefault(member => member.Id == id);
-            if (own != null)
-                return (PlayerTeam, own);
-
-            // Transfers to a third club are recorded in its roster timeline. Do not generate
-            // extra leagues or substitute today's occupant of the recorded starting slot.
-            var opponent = GetMatchTeam(fixture.Team2Id);
-            foreach (var club in aiRosterTimelines.Values.Select(history => history.Initial).Prepend(opponent))
-            {
-                var roster = GetAiRosterOn(club, day);
-                var player = roster.Members.FirstOrDefault(member => member.Id == id);
-                if (player != null)
-                    return (roster, GetAiAgedMember(player, day));
-            }
-            return default;
-        }
-
         internal (string MediaKey, string DescriptionKey, bool PrefersPlayer) GetFpsMediaPrediction(PlayerFixture fixture) =>
             config.MatchMedia.PredictFps(fixture.Date, GetMatchTeam(fixture.Team1Id), GetMatchTeam(fixture.Team2Id));
 

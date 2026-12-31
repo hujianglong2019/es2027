@@ -58,6 +58,8 @@ namespace ESportsClub.Club
             enterNextMatch = null;
             if (shownMatchMail != null)
                 matchMailGroups[shownMatchMail.Key].SetReadState(shownMatchMail.read, selected: false);
+            CloseMatchParticipant();
+            receiptLinks.Clear();
             shownMatchMail = null;
             if (matchMailPanel != null)
                 matchMailPanel.gameObject.SetActive(false);

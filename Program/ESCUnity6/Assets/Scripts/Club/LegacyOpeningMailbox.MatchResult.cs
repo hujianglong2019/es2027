@@ -46,8 +46,56 @@ namespace ESportsClub.Club
             return label;
         }
 
+        internal event Action<LegacyOpeningLeague.LeagueMember> MatchParticipantRequested;
+        private readonly Dictionary<int, Action> receiptLinks = new();
+        private LegacyOpeningTrainingSidebar matchSidebar;
+
+        private void CloseMatchParticipant()
+        {
+            if (matchSidebar == null) return;
+            matchSidebar.ClosePool();
+            matchSidebar.Show(league, currentDate, null);
+        }
+
+        private Action MatchParticipantLink(int id)
+        {
+            // A substitute may have played only one map. Resolve the recorded ID, never a lineup slot or nickname.
+            var (club, member) = league.CurrentMatchParticipant(league.MatchMail.FindFixture(shownMatchMail), id, currentDate);
+            if (member == null)
+            {
+                var retired = league.RetiredPlayers.FirstOrDefault(item => item.Member.Id == id && item.Day <= currentDate.Date);
+                return retired == null ? null : () => RetiredProfileRequested?.Invoke(retired);
+            }
+            if (club != league.PlayerTeam)
+                return () => MatchParticipantRequested?.Invoke(member);
+            return () =>
+            {
+                matchSidebar ??= CreateMailSidebar("Match", () => MatchMailChanged?.Invoke());
+                matchSidebar.Show(league, currentDate, member);
+            };
+        }
+
+        private void BindReceiptPlayer(Text label, int id)
+        {
+            label.supportRichText = false;
+            if (!receiptLinks.TryGetValue(id, out var open))
+                receiptLinks[id] = open = MatchParticipantLink(id);
+
+            // FansChange reuses its text rows when a different result is opened.
+            var button = label.GetComponent<Button>() ?? label.gameObject.AddComponent<Button>();
+            button.onClick.RemoveAllListeners();
+            button.targetGraphic = label;
+            button.enabled = label.raycastTarget = open != null;
+            if (open == null) return;
+            var colors = button.colors;
+            colors.highlightedColor = new Color32(136, 224, 255, 255);
+            button.colors = colors;
+            button.onClick.AddListener(() => open());
+        }
+
         private void ShowReceipt(Fixture match, int games)
         {
+            receiptLinks.Clear();
             foreach (var row in receiptRows)
             {
                 row.gameObject.SetActive(false);
@@ -95,14 +143,18 @@ namespace ESportsClub.Club
             var growth = players.Where(p => p.Games.Count != 0).ToArray();
             Add("Endurance", Localize("耐力消耗", "Stamina used"), 40 * growth.Length);
             Add("Exp", Localize("比赛经验成长", "Match experience"), 40 * growth.Length);
-            int recorded = league.GameType == LegacyOpeningConfig.Game.MOBA
-                ? league.GetMobaGames(match).Count(game => game.Development.Any(d => d.ExperienceLimit > 0)) : 0;
-            string coverage = recorded == games ? "" :
-                Localize($" · 已记录 {recorded}/{games} 局", $" · {recorded} of {games} games recorded");
-            Add("SkillItem", Localize("英雄理解增长", "Hero knowledge gained") + coverage,
-                growth.Any(p => p.HasKnowledge) ? 60 * growth.Length : 0);
             ShowMatchGrowth(growth);
             bool fps = league.GameType == LegacyOpeningConfig.Game.FPS;
+            string knowledgeTitle = Localize("个人理解增长", "Individual knowledge gained");
+            if (!fps)
+            {
+                knowledgeTitle = Localize("英雄理解增长", "Hero knowledge gained");
+                int recorded = league.GetMobaGames(match).Count(game => game.Development.Any(d => d.ExperienceLimit > 0));
+                if (recorded != games)
+                    knowledgeTitle += Localize($" · 已记录 {recorded}/{games} 局", $" · {recorded} of {games} games recorded");
+            }
+            Add("SkillItem", knowledgeTitle, 60 * players.Length);
+            ShowMatchKnowledge(players, fps);
             var morale = fps ? league.GetFpsMatchResult(match)?.MatchMorale : league.GetMobaResult(match)?.MatchMorale;
             bool mood = morale is { Length: > 0 } && morale[0].hasMood;
             Add("Morale", Localize("基础士气变化（已结算）", "Base morale changes (applied)") +
@@ -180,8 +232,7 @@ namespace ESportsClub.Club
         {
             var stamina = matchMailResult.Find("Endurance/Mask0");
             var xp = matchMailResult.Find("Exp/Mask0");
-            var skill = matchMailResult.Find("SkillItem/Mask0");
-            foreach (var block in new[] { stamina, xp, skill })
+            foreach (var block in new[] { stamina, xp })
                 foreach (Transform template in block)
                     template.gameObject.SetActive(false);
             for (int i = 0; i < players.Length; i++)
@@ -190,7 +241,7 @@ namespace ESportsClub.Club
                 var first = player.Games[0];
                 var last = player.Games[^1];
                 var cost = ReceiptRow(stamina.Find("Item"), stamina, "Match Stamina " + player.Id, 40 * i);
-                ReceiptText(cost, "name (1)", player.Name, 51, 315);
+                BindReceiptPlayer(ReceiptText(cost, "name (1)", player.Name, 51, 315), player.Id);
                 var amount = Instantiate(cost.Find("name (1)"), cost, false);
                 amount.name = "Change";
                 ReceiptText(cost, "Change", $"{first.EnduranceBefore} → {last.EnduranceAfter}", 374, 185,
@@ -209,7 +260,7 @@ namespace ESportsClub.Club
                 }
 
                 var exp = ReceiptRow(xp.Find("Item"), xp, "Match XP " + player.Id, 40 * i);
-                ReceiptText(exp, "name", player.Name, 51, 315);
+                BindReceiptPlayer(ReceiptText(exp, "name", player.Name, 51, 315), player.Id);
                 ReceiptText(exp, "tip", FormattableString.Invariant($"{first.ExperienceBefore:0.##} → {last.ExperienceAfter:0.##}"),
                     374, 185, TextAnchor.MiddleRight);
                 var bar = exp.Find("UISizeBar");
@@ -222,12 +273,23 @@ namespace ESportsClub.Club
                     LegacyRosterExperienceBar.BindOriginal(bar).ShowGain(last.ExperienceAfter * scale,
                         cells, (last.ExperienceAfter - first.ExperienceBefore) * scale);
                 }
-                if (!skill.parent.gameObject.activeSelf) continue;
+            }
+        }
+
+        private void ShowMatchKnowledge(ReceiptPlayer[] players, bool fps)
+        {
+            var skill = matchMailResult.Find("SkillItem/Mask0");
+            foreach (Transform template in skill)
+                template.gameObject.SetActive(false);
+            for (int i = 0; i < players.Length; i++)
+            {
+                // The original FPS player grants team map XP. Its personal knowledge roll was editor-only.
+                var player = players[i];
                 var row = ReceiptRow(skill.Find("Item"), skill, "Match Knowledge " + player.Id, i * 60, 60);
-                ReceiptText(row, "name", player.Name, 51, 300, height: 60);
+                BindReceiptPlayer(ReceiptText(row, "name", player.Name, 51, 300, height: 60), player.Id);
                 var sample = row.Find("Hero");
                 sample.gameObject.SetActive(false);
-                ReceiptText(row, "None", player.HasKnowledge ? Localize("无", "None") : Localize("未记录", "Not recorded"),
+                ReceiptText(row, "None", fps || player.HasKnowledge ? Localize("无", "None") : Localize("未记录", "Not recorded"),
                     762, 214, TextAnchor.MiddleRight, 60).gameObject.SetActive(player.Knowledge.Count == 0);
                 int count = player.Knowledge.Count;
                 float width = Mathf.Min(187, 654f / Math.Max(1, count));
@@ -262,7 +324,7 @@ namespace ESportsClub.Club
                 var change = Array.Find(changes, c => c.memberId == player.Id);
                 if (change.memberId != player.Id) continue;
                 var row = ReceiptRow(matchMailResult.Find("MoraleItem"), body, "Match Morale " + player.Id, index++ * 40);
-                ReceiptText(row, "name (2)", player.Name, 51, 307);
+                BindReceiptPlayer(ReceiptText(row, "name (2)", player.Name, 51, 307), player.Id);
                 string source = fps ? Localize($"第{player.First}图", $"Map {player.First}")
                     : Localize($"第{player.First}局", $"Game {player.First}");
                 var value = change.amount.ToString("+0.00;-0.00;0", CultureInfo.InvariantCulture);
@@ -316,8 +378,8 @@ namespace ESportsClub.Club
                 ReceiptRect(labels.Value.transform, 400, 40 * i, 578, 40);
                 labels.Name.alignment = TextAnchor.MiddleLeft;
                 labels.Value.alignment = TextAnchor.MiddleRight;
-                labels.Name.supportRichText = false;
                 labels.Name.text = change.name;
+                BindReceiptPlayer(labels.Name, change.memberId);
                 int number = shownMatchMail.acknowledged ? change.applied : change.Quoted;
                 string bonus = change.audienceAmount == 0 ? "" :
                     $"    {Localize("观众好感", "Audience approval")} {Signed(change.audienceAmount)}";

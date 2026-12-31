@@ -959,6 +959,7 @@ namespace ESportsClub.Club
                 BindEndorsementPayments();
                 mailbox.RetiredProfileRequested += OpenRetiredProfile;
                 mailbox.SoldProfileRequested += OpenMailPlayerProfile;
+            mailbox.MatchParticipantRequested += OpenMailPlayerProfile;
                 mailbox.SaleMarketRequested += OpenSaleMarket;
                 mailbox.ReminderProfileRequested += OpenMailPlayerProfile;
                 mailbox.ReminderRenewalRequested += OpenRenewalFromMail;
@@ -976,8 +977,8 @@ namespace ESportsClub.Club
                 mailbox.InjuryNoticeChanged += OnClubMailSettlement;
                 mailbox.InjuryHealthRequested += OpenHealth;
                 mailbox.InjuryTrainingRequested += OpenMemberTraining;
-                mailbox.InjuryContractRequested += OpenTrainingContract;
-                mailbox.InjuryMoodRequested += OpenTeamRelationsForPlayer;
+                mailbox.MailContractRequested += OpenTrainingContract;
+                mailbox.MailMoodRequested += OpenTeamRelationsForPlayer;
                 mailbox.SocialNoticeChanged += OnClubMailSettlement;
                 mailbox.SocialOfferRequested += id => OpenCommunication(id);
                 mailbox.ScoutReportRequested += OpenScoutReportFromMail;

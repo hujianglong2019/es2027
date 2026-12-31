@@ -22,8 +22,8 @@ namespace ESportsClub.Club
         private ScrollRect injuryScroll;
         private LegacyOpeningTrainingSidebar injurySidebar;
         private Button acknowledgeInjury, viewInjury, trainFromInjury, injuryPortrait;
-        internal event Action<int> InjuryTrainingRequested, InjuryMoodRequested;
-        internal event Action<Member, bool, bool> InjuryContractRequested;
+        internal event Action<int> InjuryTrainingRequested, MailMoodRequested;
+        internal event Action<Member, bool, bool> MailContractRequested;
         internal event Action InjuryNoticeChanged;
         internal event Action InjuryHealthRequested;
 
@@ -72,6 +72,15 @@ namespace ESportsClub.Club
                 ((RectTransform)group.transform).anchoredPosition = new Vector2(0, -y);
                 y += group.StepLayout(immediate) + gap;
             }
+        }
+
+        private LegacyOpeningTrainingSidebar CreateMailSidebar(string context, Action edited)
+        {
+            // The mailbox root sits over the folder list. Align the side panel to the club canvas.
+            var root = (RectTransform)transform;
+            return new LegacyOpeningTrainingSidebar(root,
+                (player, listing, terminate) => MailContractRequested?.Invoke(player, listing, terminate),
+                id => MailMoodRequested?.Invoke(id), edited, context, -root.anchoredPosition);
         }
 
         private void HidePlayerReports()
@@ -182,17 +191,13 @@ namespace ESportsClub.Club
             acknowledgeInjury.onClick.AddListener(AcknowledgeInjury);
             viewInjury.onClick.AddListener(() => InjuryHealthRequested?.Invoke());
 
-            // The mailbox root sits over the folder list. Align the original side panel to the club canvas.
-            var root = (RectTransform)transform;
-            injurySidebar = new LegacyOpeningTrainingSidebar(root,
-                (player, listing, terminate) => InjuryContractRequested?.Invoke(player, listing, terminate),
-                id => InjuryMoodRequested?.Invoke(id), () =>
-                {
-                    RefreshInjuryGroups();
-                    RefreshInjuryPanel();
-                    PresentMailHeader(injuryGroups[showingInjury.Id]);
-                    InjuryNoticeChanged?.Invoke();
-                }, "Injury", -root.anchoredPosition);
+            injurySidebar = CreateMailSidebar("Injury", () =>
+            {
+                RefreshInjuryGroups();
+                RefreshInjuryPanel();
+                PresentMailHeader(injuryGroups[showingInjury.Id]);
+                InjuryNoticeChanged?.Invoke();
+            });
             var portrait = new GameObject("Open Injury Player", typeof(RectTransform), typeof(Image), typeof(Button));
             portrait.transform.SetParent(senderPortrait.transform, false);
             FitBody((RectTransform)portrait.transform);

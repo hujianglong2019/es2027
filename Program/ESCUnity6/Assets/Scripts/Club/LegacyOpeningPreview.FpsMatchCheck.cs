@@ -20,7 +20,7 @@ namespace ESportsClub.Club
             var best = winners.OrderByDescending(player => player.Rating).ThenByDescending(player => player.Kills).First();
             if (best.Rating == 0 && best.Kills == 0)
                 best = winners.Last();
-            var member = league.CurrentFpsParticipant(result.Fixture, best.MemberId, home.CurrentDate).Member;
+            var member = league.CurrentMatchParticipant(result.Fixture, best.MemberId, home.CurrentDate).Member;
             bool archived = best.Positions.Count > 0 && !string.IsNullOrEmpty(best.Nation);
             require(result.SeriesMorale ? archived : member != null && best.Positions.Count == 0 && string.IsNullOrEmpty(best.Nation),
                 "Run both fixtures: map-time identity on new maps, member-ID lookup on the older recordings.");
@@ -358,6 +358,33 @@ namespace ESportsClub.Club
             scroll.verticalNormalizedPosition = .52f;
             yield return null;
             foreach (var step in capture("PlayerChanges")) yield return step;
+            int startingId = outgoing.Member.Id;
+            int reserveId = reserve.Member.Id;
+            var knowledge = receipt.Find("SkillItem/Mask0");
+            var individuals = knowledge.GetComponentsInChildren<Transform>()
+                .Where(t => t.name.StartsWith("Match Knowledge ", StringComparison.Ordinal)).ToArray();
+            require(individuals.Length == 6 && individuals.All(row =>
+                    row.Find("None").GetComponent<Text>().text == LegacyTitleGameSettings.Localize("无", "None") &&
+                    row.Find("None").gameObject.activeInHierarchy && !row.Find("Hero").gameObject.activeSelf),
+                "List all FPS participants without giving personal credit for team map XP.");
+            var skillToggle = receipt.Find("SkillItem/title0/Button").GetComponent<Button>();
+            ScrollTo((RectTransform)skillToggle.transform);
+            yield return null;
+            ClickStandalone(skillToggle);
+            yield return null;
+            require(!knowledge.gameObject.activeSelf, "Collapse the individual knowledge rows.");
+            ClickStandalone(skillToggle);
+            yield return null;
+            require(knowledge.gameObject.activeInHierarchy, "Reopen the individual knowledge rows.");
+            foreach (var step in InspectReceiptPlayers(receipt, press, button, capture, require,
+                (receipt.Find($"Endurance/Mask0/Match Stamina {startingId}/name (1)"), startingId, "StartingPlayer"),
+                (receipt.Find($"Exp/Mask0/Match XP {reserveId}/name"), reserveId, "ReservePlayer"),
+                (knowledge.Find($"Match Knowledge {startingId}/name"), startingId, "KnowledgePlayer"))) yield return step;
+            if (result.SeriesMorale)
+                foreach (var step in InspectReceiptPlayers(receipt, press, button, name => capture("Mood" + name), require,
+                    (receipt.Find($"Morale/MoraleMask/Match Morale {reserveId}/name (2)"), reserveId, "Player")))
+                    yield return step;
+            require(league.Balance == balance && pending.Pending, "Player profiles must not claim the result.");
             scroll.verticalNormalizedPosition = 0;
             yield return null;
             foreach (var step in capture("Account")) yield return step;

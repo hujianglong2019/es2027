@@ -23,7 +23,7 @@ namespace ESportsClub.Club
         internal LegacyOpeningTrainingSidebar(RectTransform parent, Action<Member, bool, bool> contract,
             Action<int> emotion, Action edited, string context = "Training", Vector2 offset = default)
         {
-            inputs = parent.gameObject.AddComponent<CanvasGroup>();
+            inputs = parent.GetComponent<CanvasGroup>() ?? parent.gameObject.AddComponent<CanvasGroup>();
             editor = new LegacyOpeningRosterEditor(parent.parent, inputs, _ => edited());
             profile = LegacyOpeningFpsTacticManagerView.CreateProfile(parent, out var window);
             playerWindow = (RectTransform)window.transform;

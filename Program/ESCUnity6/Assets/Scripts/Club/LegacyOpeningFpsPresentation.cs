@@ -1552,7 +1552,7 @@ namespace ESportsClub.Club
                     : Localize("本图无可用录像", "No replay available for this map"), 21);
 
                 // A later substitute at the same slot must never stand in for an archived player.
-                var (club, member) = league.CurrentFpsParticipant(game.Fixture, player.MemberId, day);
+                var (club, member) = league.CurrentMatchParticipant(game.Fixture, player.MemberId, day);
                 missing.gameObject.SetActive(member == null);
                 detail.SetVisible(member != null);
                 if (member == null)
@@ -1594,7 +1594,7 @@ namespace ESportsClub.Club
 
             // Prefer map-time identity. A player occupying the same slot today may have joined much later.
             var original = string.IsNullOrEmpty(winner.Nation) || winner.Positions.Count == 0
-                ? league.CurrentFpsParticipant(result.Fixture, winner.MemberId, day).Member : null;
+                ? league.CurrentMatchParticipant(result.Fixture, winner.MemberId, day).Member : null;
             var fallback = original?.Draft.PlayerIdentity;
             bool hasNation = !string.IsNullOrEmpty(winner.Nation);
             string nation = hasNation ? winner.Nation : fallback?.Nation;

@@ -12,6 +12,25 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningLeague
     {
+        internal (LeagueTeam Club, LeagueMember Member) CurrentMatchParticipant(PlayerFixture fixture, int id, DateTime day)
+        {
+            var own = AllPlayerMembers.FirstOrDefault(member => member.Id == id);
+            if (own != null)
+                return (PlayerTeam, own);
+
+            // Transfers to a third club are recorded in its roster timeline. Do not generate
+            // extra leagues or substitute today's occupant of the recorded starting slot.
+            var opponent = GetMatchTeam(fixture.Team2Id);
+            foreach (var club in aiRosterTimelines.Values.Select(history => history.Initial).Prepend(opponent))
+            {
+                var roster = GetAiRosterOn(club, day);
+                var player = roster.Members.FirstOrDefault(member => member.Id == id);
+                if (player != null)
+                    return (roster, GetAiAgedMember(player, day));
+            }
+            return default;
+        }
+
         [Serializable]
         internal struct RecordedClub
         {

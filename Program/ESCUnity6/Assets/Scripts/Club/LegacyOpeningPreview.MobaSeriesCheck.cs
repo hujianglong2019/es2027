@@ -22,6 +22,34 @@ namespace ESportsClub.Club
             }
         }
 
+        private IEnumerable InspectReceiptPlayers(Transform receipt, Action<string> press,
+            Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require,
+            params (Transform Label, int Id, string Page)[] rows)
+        {
+            var scroll = receipt.GetComponentInParent<ScrollRect>();
+            foreach (var (label, id, page) in rows)
+            {
+                ScrollTo((RectTransform)label);
+                yield return null;
+                float offset = scroll.verticalNormalizedPosition;
+                ClickStandalone(label.GetComponent<Button>());
+                yield return null;
+                var member = league.AllPlayerMembers.Single(m => m.Id == id);
+                require(receipt.gameObject.activeInHierarchy && button("Close Match Sidebar") != null &&
+                    home.GetComponentsInChildren<Text>().Single(t => t.name == "Match Member Name").text ==
+                        LegacyOpeningCommunicationView.MemberName(member) &&
+                    Mathf.Abs(scroll.verticalNormalizedPosition - offset) < .005f,
+                    "Open the recorded participant in place: " + page);
+                foreach (var step in capture(page)) yield return step;
+            }
+            float beforeClose = scroll.verticalNormalizedPosition;
+            press("Close Match Sidebar");
+            yield return null;
+            require(receipt.gameObject.activeInHierarchy && button("Close Match Sidebar") == null &&
+                Mathf.Abs(scroll.verticalNormalizedPosition - beforeClose) < .005f, "Return to the same receipt row.");
+            foreach (var step in capture("ProfileBack")) yield return step;
+        }
+
         private IEnumerable InspectMobaReceipt(LegacyOpeningLeague.PlayerFixture fixture, Action<string> press,
             Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
         {
@@ -90,6 +118,15 @@ namespace ESportsClub.Club
                 "Use actual capped hero and class knowledge awards.");
             scroll.verticalNormalizedPosition = .31f;
             foreach (var frame in capture("ReceiptMorale")) yield return frame;
+            int used = games[^1].Development.First().MemberId;
+            var fan = mail.followers.First(x => x.memberId != used);
+            var name = receipt.Find("FansChange/Mask2").GetComponentsInChildren<Text>()
+                .Single(t => t.text == fan.name && t.TryGetComponent<Button>(out _));
+            foreach (var frame in InspectReceiptPlayers(receipt, press, button, capture, require,
+                (receipt.Find($"SkillItem/Mask0/Match Knowledge {used}/name"), used, "HeroPlayer"),
+                (name.transform, fan.memberId, "FanPlayer"))) yield return frame;
+            require(!body.gameObject.activeSelf && mail.Pending && league.Balance == balance,
+                "Looking up players should not unfold the reports or settle the letter.");
             scroll.verticalNormalizedPosition = 0;
             foreach (var frame in capture("Amount")) yield return frame;
             var toggle = receipt.Find("Credit/title1/Button").GetComponent<Button>();

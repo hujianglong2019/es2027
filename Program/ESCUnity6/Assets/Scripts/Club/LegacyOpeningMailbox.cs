@@ -83,6 +83,7 @@ namespace ESportsClub.Club
             LegacyOpeningResearchForm.Dismiss(researchSpaceDialog);
             masteryHint?.Hide();
             injurySidebar?.ClosePool();
+            CloseMatchParticipant();
             SetPreparationOverlay(false);
             returnToSponsor = null;
             RestoreEndorsementSource = null;
