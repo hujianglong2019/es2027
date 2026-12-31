@@ -28,3 +28,11 @@
 Win64 Review-31-0433/Standalone/Screens/HeroResearch{页面}-{zh,en}-{1280x720,1920x1080}.png 与原版同一选择链。补拍发现两处差异。原版英文仍有中文技能名，防御加成误作解锁条件。迁移版已有简英文本，但攻击只显示了短名，缺目标、范围和伤害算法。后续修正与实测单列。
 
 [原版 64 项校验表](unity6-research-reference.sha256)相对 Program/ESCUnity6/Builds/Session-20261226。
+
+## 12 月 31 日　恢复攻击范围与附加效果目标
+
+`14786684` 在类型悬停、选中、预览和已学详情共用描述。攻击和附加效果分开读配置中的 target。原版 EMCareerUtility.GetTalentDescription 把零范围解释为英雄攻击距离，普攻用英雄总攻击乘 4.8，其他按物攻或魔攻与熟练度计算，支援可选友方且不会对其造成伤害。附加效果另列自身、友方单体或敌方单体，匹配职业与不兼容提示保留。
+
+- 原版四组对照和两份说明见上文。Review-31-0842 输入 `50460124bc78c701`。HeroResearch 简中、英文各 1280×720 与 1920×1080，四段通过，136 次指针、108 张截图。核对 Screens/HeroResearch{Attack,Effect,Preview,Inspect}-{zh,en}-{尺寸}.png。英雄 5、一级近身物攻、奥术覆体，攻击目标为敌人，双防 +10% 给自身。进入预览前后理解仍为 65，确认后 55，重新载入记录正确。复核四个界面，类型、效果和预览的文字实际可见字符数另有断言。
+- 本轮先前的 Career 在切回简中时仍要求逐字等于旧短句。现逐项检查目标、范围、两语言切换、条件、正负号及持续时间。仅编辑器验证文件有变化，输入 `b070b496454fc13b` 的 Career、PResearch 均通过。完整桌面只走上述一组技能，其他组合没有逐一实拍。
+- [118 项校验表](unity6-research-conditions.sha256)相对 Program/ESCUnity6/Builds/Session-20261226。数值和措辞另见 [L148](unity6-localization-review.md)。
