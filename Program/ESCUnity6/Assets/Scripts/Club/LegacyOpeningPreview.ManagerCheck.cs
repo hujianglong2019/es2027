@@ -1788,6 +1788,11 @@ namespace ESportsClub.Club
                 Canvas.ForceUpdateCanvases();
                 foreach (var frame in WaitForScreen(snapshot(phase + page))) yield return frame;
             }
+            if (phase is "MobaObserverYear" or "FpsObserverYear")
+            {
+                foreach (var step in InspectScoutYear(press, button, Capture, require)) yield return step;
+                yield break;
+            }
             if (phase is "MobaObserverExit" or "FpsObserverExit")
             {
                 foreach (var step in InspectRetiringTarget(press, button, Capture, require)) yield return step;

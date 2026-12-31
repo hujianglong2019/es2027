@@ -117,6 +117,121 @@ namespace ESportsClub.Club
                 league.Balance == funds, "Return to the selected analyst without changing the assignment.");
         }
 
+        private IEnumerable InspectScoutYear(Action<string> press, Func<string, Button> button,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var start = home.CurrentDate;
+            var desk = league.Scouting;
+            var task = desk.RecentTasks(start).Single(t => t.Remaining > 0);
+            int id = task.MemberId;
+            var analyst = desk.ActiveInvestigator(id, start);
+            var before = desk.GetSpectatorReport(id, start);
+            require(start == new DateTime(2017, 12, 31) && analyst.HasValue && task.Remaining == desk.Duration &&
+                before.Completed == 0, "Load the year-end club with one new investigation.");
+            var scout = league.ObserverOn(analyst.Value, start).Value.Staff;
+            float currentGoal = Mathf.Min(1, before.Current + scout.Abilities[0] / 100f);
+            float potentialGoal = Mathf.Min(1, before.Potential + scout.Abilities[1] / 100f);
+            IEnumerable Inspect(string page)
+            {
+                var day = home.CurrentDate;
+                int left = Math.Max(0, desk.Duration - (day - start).Days);
+                var target = desk.TaskRival(id, day);
+                var name = target.Draft.PlayerIdentity.Nickname;
+                ClickStandalone(home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n =>
+                    n.name == "scouting").GetComponentInChildren<Button>());
+                yield return null;
+                press("Market Analyst Tasks");
+                yield return null;
+                if (button("Market Investigations 0") == null) press("Toggle Market Task History");
+                foreach (var step in capture(page)) yield return step;
+                var line = button("Market Investigations 0").GetComponent<Text>();
+                var current = desk.GetSpectatorReport(id, day);
+                var link = button("Cancel Market Investigation 0 0");
+                require(line.text.Contains(name) && line.cachedTextGenerator.characterCountVisible >= line.text.Length - 1 &&
+                    current.Remaining == left && (link != null) == (left > 0) &&
+                    desk.ActiveCountFor(day, analyst.Value) == (left > 0 ? 1 : 0),
+                    "The same investigator, target, remaining days and cancel button must survive January.");
+                press("Market Investigations 0");
+                foreach (var step in capture(page + "Profile")) yield return step;
+                require(home.GetComponentsInChildren<Text>().Single(t => t.name == "Investigation Name").text == name,
+                    "Do not substitute another team's player after registration.");
+                press("Close Investigation Profile");
+                yield return null;
+                press("Dismiss Free Market");
+                yield return null;
+            }
+            // The long-run fixture pays invoices but deliberately leaves the year's notices unread.
+            // Clear the backlog with the same actions as the inbox before testing real daily stops.
+            foreach (var notice in league.VisibleCupNotices(start).Where(n => n.Pending))
+                league.ReadCupNotice(notice, start, true);
+            foreach (var reminder in league.ContractReminders) reminder.TryConfirm();
+            foreach (var unlock in league.StaffRecruitment.VisibleUnlocks(start)) unlock.Confirm();
+            foreach (var notice in league.ContractDepartures) notice.Read = true;
+            foreach (var offer in league.Communication.Offers)
+            {
+                league.Communication.TryDefer(offer.Id);
+                league.Communication.TryAcknowledgeCompletion(offer.Id);
+            }
+            foreach (var step in Inspect("Before")) yield return step;
+            for (int i = 1; i <= desk.Duration; i++)
+            {
+                var old = home.CurrentDate;
+                if (button("Close Mailbox") != null) press("Close Mailbox");
+                yield return null;
+                for (int count = 0; count < 20 && (league.MandatoryClubMailPending || league.WelcomeMail is { IsRead: false }); count++)
+                {
+                    ClickStandalone(home.CheckContinueButton);
+                    yield return null;
+                    foreach (string choice in new[] { "Confirm Cup Notice", "Confirm Cup Registration", "Confirm Payroll",
+                        "Confirm Facility Maintenance", "Acknowledge Social Mail", "Acknowledge Winter Transfer",
+                        "Confirm Match Result Mail", "Confirm League Sponsor Mail", "Confirm Cup Sponsor Mail",
+                        "Confirm Season Team Prize", "Confirm Cup Reward", "Acknowledge Training Report" })
+                    {
+                        var buttonToPress = button(choice);
+                        if (buttonToPress == null || !buttonToPress.IsInteractable()) continue;
+                        ClickStandalone(buttonToPress);
+                        yield return null;
+                        break;
+                    }
+                    if (button("Close Mailbox") != null) press("Close Mailbox");
+                    yield return null;
+                }
+                ClickStandalone(home.CheckContinueButton);
+                yield return null;
+                var strip = home.transform.parent.Find("UINextDay");
+                if (strip != null && strip.gameObject.activeInHierarchy)
+                {
+                    var progress = strip.Find("Continue/Scroll View/Viewport/Content/Day 3/Title/Process");
+                    while (strip != null && home.CurrentDate == old && progress.localScale.x < .5f) yield return null;
+                    if (strip != null && home.CurrentDate == old)
+                    {
+                        Canvas.ForceUpdateCanvases();
+                        ClickStandalone(strip.Find("Continue/Pause").GetComponent<Button>());
+                    }
+                }
+                for (int n = 0; n < 300 && strip != null && strip.gameObject.activeInHierarchy; n++)
+                    yield return null;
+                yield return null;
+                if (home.CurrentDate != old.AddDays(1))
+                    foreach (var step in capture("Blocked" + i)) yield return step;
+                require(home.CurrentDate == old.AddDays(1), "Advance exactly once across " + old.ToString("yyyy-MM-dd") +
+                    " pending " + league.MandatoryClubMailPending + " " + string.Join(" ", home.GetComponentsInChildren<Button>()
+                    .Where(b => b.IsInteractable()).Select(b => b.name).Distinct().TakeLast(15)));
+                if (button("Close Mailbox") != null) press("Close Mailbox");
+                yield return null;
+                if (i != 1 && i != desk.Duration) continue;
+                var (loaded, date) = recoverySave.Load().Restore();
+                var report = loaded.Scouting.GetSpectatorReport(id, date);
+                require(date == home.CurrentDate && loaded.Balance == league.Balance &&
+                    report.Remaining == desk.Duration - i && (i == 1
+                        ? loaded.Scouting.ActiveInvestigator(id, date) == analyst && report.Completed == 0
+                        : loaded.Scouting.ActiveCountFor(date, analyst.Value) == 0 && report.Completed == 1 &&
+                          Mathf.Approximately(report.Current, currentGoal) && Mathf.Approximately(report.Potential, potentialGoal)),
+                    "Restore the active assignment at New Year, then exactly one completed report.");
+                foreach (var step in Inspect(i == 1 ? "NewYear" : "Completed")) yield return step;
+            }
+        }
+
         private IEnumerable InspectRetiringTarget(Action<string> press, Func<string, Button> button,
             Func<string, IEnumerable> capture, Action<bool, string> require)
         {
