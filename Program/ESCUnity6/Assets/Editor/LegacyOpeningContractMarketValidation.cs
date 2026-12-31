@@ -1504,9 +1504,20 @@ namespace ESportsClub.Editor
             Click(home, "Market Investigations 0");
             var owner = (Member)Invoke(scouting, "TaskRival", id, due);
             string club = ((LegacyOpeningLeague.LeagueTeam)Invoke(completed, "GetMatchTeam", owner.TeamId)).Name;
-            Check(Control<Text>(home, "Investigation Name").text == name &&
-                Control<Text>(home, "Investigation Offer Status").text.StartsWith(club + " ·", StringComparison.Ordinal),
-                "The completed report follows the current club after reload.");
+            string status = Control<Text>(home, "Investigation Offer Status").text;
+            var move = Invoke(scouting, "MoveSinceAssignment", owner, due);
+            if (move == null)
+                Check(status.StartsWith(club + " ·", StringComparison.Ordinal), "An unchanged listing must name its club.");
+            else
+            {
+                int seller = (int)Read(move, "sellerId");
+                string previousClub = ((LegacyOpeningLeague.LeagueTeam)Invoke(completed, "GetMatchTeam", seller)).Name;
+                Check((int)Read(move, "buyerId") == owner.TeamId && seller != owner.TeamId &&
+                    status.IndexOf($" · Moved from {previousClub} to {club}\n", StringComparison.Ordinal) > 0,
+                    "A completed transfer must identify both the seller and the current club after the delivery date.");
+            }
+            Check(Control<Text>(home, "Investigation Name").text == name,
+                "The completed report must still identify the assigned player after reload.");
             Click(home, "Close Investigation Profile");
             Click(home, "Dismiss Free Market");
             Click(home, "Close Scouting");
