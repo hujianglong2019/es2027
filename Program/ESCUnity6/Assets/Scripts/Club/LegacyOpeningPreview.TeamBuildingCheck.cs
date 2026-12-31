@@ -26,14 +26,24 @@ namespace ESportsClub.Club
         private IEnumerator InspectTeamBuilding(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
-            var game = phase == "FpsTeam" ? LegacyOpeningConfig.Game.FPS : LegacyOpeningConfig.Game.MOBA;
+            bool rates = phase is "MobaRate" or "FpsRate";
+            var game = phase is "FpsTeam" or "FpsRate" ? LegacyOpeningConfig.Game.FPS : LegacyOpeningConfig.Game.MOBA;
             var config = LegacyOpeningConfig.Load("CHN", game, 2, LegacyOpeningConfig.Finance.Normal);
             var identity = new LegacyOpeningLeague.ClubIdentity("Season Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
-            var source = new LegacyOpeningLeague(config, identity, 1729, 1729);
+            var source = rates ? new LegacyOpeningLeague(config, identity, 17729, 38467) :
+                new LegacyOpeningLeague(config, identity, 1729, 1729);
             source.SelectLeague(config.LeagueId);
             source.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
             source.ConfirmTeam();
             var day = source.OpeningDate;
+            if (rates)
+            {
+                source.ManagerTutorial.SetEnabled(false);
+                SignTeamProspect(source, config);
+                day = new DateTime(2017, 2, 28);
+                foreach (var step in RecordTeamLineups(source, day.AddDays(1), require)) yield return step;
+                source.TeamRelations.AdvanceThrough(day);
+            }
             string path = Path.Combine(Application.persistentDataPath, $"legacy-opening.{Guid.NewGuid():N}.json");
             File.WriteAllText(path, JsonUtility.ToJson(source.CaptureCheckpoint(day)));
             while (button("Enter Career Game") == null) yield return null;
@@ -53,6 +63,11 @@ namespace ESportsClub.Club
                 yield return null;
                 Canvas.ForceUpdateCanvases();
                 foreach (var step in WaitForScreen(snapshot(phase + stage))) yield return step;
+            }
+            if (rates)
+            {
+                foreach (var step in InspectAppearanceRates(press, button, Capture, require)) yield return step;
+                yield break;
             }
             void Pick(string id)
             {
@@ -270,6 +285,65 @@ namespace ESportsClub.Club
                 yield return step;
             foreach (var step in InspectTwoTeamConcerns(identity, game, press, button, Pick, Capture, require))
                 yield return step;
+        }
+
+        private IEnumerable InspectAppearanceRates(Action<string> press, Func<string, Button> button,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var day = home.CurrentDate;
+            int current = league.GetMonthLineups(day).Length;
+            int previous = league.GetLastMonthLineups(day).Length;
+            var reserve = league.Reserves.Single();
+            require(current > 0 && previous > 0 && reserve.Contract.IsStarting, "A signed starter stayed on the bench.");
+            long cash = league.Balance;
+            ClickStandalone(home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n =>
+                n.name == "training").GetComponentInChildren<Button>());
+            yield return null;
+            bool en = LegacyTitleGameSettings.English;
+            foreach (int slot in new[] { 0, 5 })
+            {
+                string id = "Inspect Trainee " + slot;
+                var list = button(id).GetComponentInParent<ScrollRect>();
+                list.verticalNormalizedPosition = slot == 0 ? 1 : 0;
+                yield return null;
+                press(id);
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                var view = home.GetComponentInChildren<LegacyOpeningPlayerDetail>();
+                string label = slot == 0 ? en ? "Starter" : "首发" : en ? "Reserve" : "替补";
+                var target = view.GetComponentsInChildren<Text>().Single(t =>
+                    t.text == label && t.TryGetComponent<LegacyOpeningTrainingHint>(out _)).rectTransform;
+                var pointer = new PointerEventData(EventSystem.current)
+                {
+                    position = RectTransformUtility.WorldToScreenPoint(null, target.TransformPoint(target.rect.center))
+                };
+                var hits = new System.Collections.Generic.List<RaycastResult>();
+                EventSystem.current.RaycastAll(pointer, hits);
+                require(hits.Count > 0 && hits[0].gameObject == target.gameObject, "Lineup label must receive the pointer.");
+                ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+                foreach (var step in capture(slot == 0 ? "Starter" : "Reserve")) yield return step;
+                var popup = (RectTransform)view.GetComponentInParent<ScrollRect>().transform.Find("Appearance Rate Hint");
+                var text = popup.Find("content/content").GetComponent<Text>();
+                var lines = text.text.Split('\n');
+                var corners = new Vector3[4];
+                popup.GetWorldCorners(corners);
+                var labelCorners = new Vector3[4];
+                target.GetWorldCorners(labelCorners);
+                require(corners[1].y < labelCorners[0].y || corners[0].y > labelCorners[1].y,
+                    "The popup must leave the current lineup role visible.");
+                string Rate(int total) => slot == 0 ? $"100% ({total}/{total})" : $"0% (0/{total})";
+                require(popup.gameObject.activeInHierarchy && lines.Length == 3 &&
+                    lines[0].Contains("40%") && lines[1].Contains(Rate(current)) && lines[2].Contains(Rate(previous)) &&
+                    text.preferredHeight <= text.rectTransform.rect.height + 1 &&
+                    !popup.GetComponentsInChildren<Graphic>().Any(g => g.raycastTarget) &&
+                    corners.All(p => p.x >= 0 && p.y >= 0 && p.x <= Screen.width && p.y <= Screen.height),
+                    $"Check monthly starts for {slot} in {current} and {previous} series, with no clipping: {text.text}");
+                ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, pointer, ExecuteEvents.pointerExitHandler);
+                require(!popup.gameObject.activeSelf, "Leave the roster role to hide the rates.");
+            }
+            foreach (var step in capture("Closed")) yield return step;
+            require(league.Balance == cash && league.Reserves.Single().Id == reserve.Id &&
+                !league.TeamRelations.AppearanceDialogues.Any(), "Reading a rate must not affect the roster or trigger a complaint.");
         }
 
         private static (LegacyOpeningLeague.LeagueMember Member, float[] Skills) SignTeamProspect(

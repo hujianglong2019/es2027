@@ -59,6 +59,23 @@ namespace ESportsClub.Club
         private static int StartsInFinalGames(int[][] lineups, int id) =>
             lineups.Count(starters => starters.Contains(id));
 
+        internal string AppearanceHint(Member member, DateTime day)
+        {
+            string target = AppearanceTarget(league.ContractAt(member, day));
+            string current = Rate(league.GetMonthLineups(day));
+            string previous = Rate(league.GetLastMonthLineups(day));
+            return Localize($"合同要求出场率 ≥ {target}（系列赛末局）\n本月 {current}\n上月 {previous}",
+                $"Contract ≥ {target} final-game starts\nThis month · {current}\nLast month · {previous}");
+
+            string Rate(int[][] lineups)
+            {
+                if (lineups == null) return Localize("记录不全", "Incomplete records");
+                if (lineups.Length == 0) return Localize("无比赛", "No matches");
+                int count = StartsInFinalGames(lineups, member.Id);
+                return $"{100L * count / lineups.Length}% ({count}/{lineups.Length})";
+            }
+        }
+
         private string AppearanceProgress(Member member)
         {
             string target = AppearanceTarget(league.ContractAt(member, through));
@@ -125,11 +142,12 @@ namespace ESportsClub.Club
         // EMMatch.SimMatch calls EMTeam.EndMatch only after a series is decided.
         // Both result dictionaries hold the deciding game. A replay can supply the
         // original five for older FPS scores, without reconstructing a battle.
-        internal int[][] GetLastMonthLineups(DateTime day)
+        internal int[][] GetLastMonthLineups(DateTime day) => GetMonthLineups(day.AddDays(-day.Day));
+
+        internal int[][] GetMonthLineups(DateTime through)
         {
-            var current = new DateTime(day.Year, day.Month, 1);
-            var previous = current.AddMonths(-1);
-            bool Played(PlayerFixture fixture) => fixture.Date >= previous && fixture.Date < current;
+            var start = new DateTime(through.Year, through.Month, 1);
+            bool Played(PlayerFixture fixture) => fixture.Date >= start && fixture.Date.Date <= through.Date;
             var lineups = GameType == LegacyOpeningConfig.Game.FPS
                 ? fpsPlayerResults.Values.Where(result => Played(result.Fixture))
                     .Select(result => result.Statistics?.Players.Where(player => player.Side == 0)

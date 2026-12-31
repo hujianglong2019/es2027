@@ -10,14 +10,15 @@ namespace ESportsClub.Club
     {
         private RectTransform panel;
         private string description;
+        private System.Func<string> describe;
         private bool showing;
         private Button forwardClick;
         private System.Action fillPlan;
 
-        internal static RectTransform Create(Transform parent, Font font)
+        internal static RectTransform Create(Transform parent, Font font, string name = "Training Ability Hint")
         {
             var panel = (RectTransform)LegacyOpeningCareerMenu.Instantiate("UI/Club/SponsorMail/UIHint",
-                parent, "Training Ability Hint", font).transform;
+                parent, name, font).transform;
             panel.anchorMin = panel.anchorMax = panel.pivot = Vector2.one * .5f;
             foreach (var graphic in panel.GetComponentsInChildren<Graphic>(true))
                 graphic.raycastTarget = false;
@@ -28,10 +29,11 @@ namespace ESportsClub.Club
         internal void Bind(RectTransform popup, bool fps, int index) =>
             BindText(popup, fps ? Fps(index) : Moba(index), null);
 
-        internal void BindText(RectTransform popup, string text, Button click)
+        internal void BindText(RectTransform popup, string text, Button click, System.Func<string> onHover = null)
         {
             panel = popup;
             description = text;
+            describe = onHover;
             forwardClick = click;
             if (showing) Show();
         }
@@ -94,7 +96,7 @@ namespace ESportsClub.Club
             }
             var content = (RectTransform)panel.Find("content");
             var text = content.Find("content").GetComponent<Text>();
-            text.text = description;
+            text.text = describe?.Invoke() ?? description;
             text.rectTransform.sizeDelta = new Vector2(-50, -8);
             float width = Mathf.Min(Mathf.Ceil(text.preferredWidth) + 50, 540, parent.rect.width - 16);
             content.sizeDelta = new Vector2(width, 0);
@@ -103,7 +105,8 @@ namespace ESportsClub.Club
             Vector2 position = parent.InverseTransformPoint(transform.position);
             position.x = Mathf.Clamp(position.x, parent.rect.xMin + 8, parent.rect.xMax - 8 - size.x);
             position.x += size.x * .5f;
-            float gap = transform.TryGetComponent<Image>(out _) ? ((RectTransform)transform).rect.height * .5f + 4 : 0;
+            float gap = describe != null || transform.TryGetComponent<Image>(out _)
+                ? ((RectTransform)transform).rect.height * .5f + 4 : 0;
             position.y += (position.y - size.y - gap < parent.rect.yMin ? 1 : -1) * (size.y * .5f + gap);
             panel.localPosition = position;
         }

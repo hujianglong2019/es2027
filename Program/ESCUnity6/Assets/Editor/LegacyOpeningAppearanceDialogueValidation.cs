@@ -77,15 +77,24 @@ namespace ESportsClub.Editor
             var days = league.FriendlyFixtures.Select(fixture => fixture.Date.Date).OrderBy(day => day).ToArray();
             var month = new DateTime(days[0].Year, days[0].Month, 1).AddMonths(1);
             int[][] Lineups() => (int[][])InvokeRegionalCup(league, "GetLastMonthLineups", month);
-            Require(Lineups().Length == 0, "An unplayed fixture is not a missed start.");
+            string[] Hint(DateTime date) => ((string)InvokeRegionalCup(ReadRegionalCup(league, "TeamRelations"),
+                "AppearanceHint", RetirementLineup(league)[0], date)).Split('\n');
+            bool Empty(string line) => line.Contains("无比赛") || line.Contains("No matches");
+            Require(Lineups().Length == 0 && Hint(days[0]) is { Length: 3 } empty && empty.Skip(1).All(Empty),
+                "An unplayed fixture is not a missed start. The December rollover must not show a fictitious 100%.");
             var original = RetirementLineup(league).Select(member => member.Id).ToArray();
             var game = PlayFpsMailFixture(league, days[0], 20273, managerInput: true);
             Require(game.Statistics == null && game.Replay != null && Lineups().Single().SequenceEqual(original),
                 "A replay-only match provides the actual five from the original FPS input.");
             (league, _) = Reload(league, days[0]);
-            Require(Lineups().Single().SequenceEqual(original), "Keep replay-only starters through a save.");
+            Require(Lineups().Single().SequenceEqual(original) && Hint(days[0])[1].Contains("100% (1/1)") &&
+                Hint(month)[2].Contains("100% (1/1)") && Empty(Hint(days[0].AddDays(-1))[1]),
+                "Keep replay-only starters through a save, exclude future matches and roll the month forward.");
             PlayFpsMailFixture(league, days[1], 20274);
-            Require(Lineups() == null, "An incomplete month must not invent starters or trigger an appearance complaint.");
+            string missing = Hint(month)[2];
+            Require(Lineups() == null && (missing.Contains("记录不全") || missing.Contains("Incomplete records")) &&
+                !missing.Contains("%") && Hint(days[0])[1].Contains("100% (1/1)"),
+                "An incomplete month must not invent starters or hide earlier complete information.");
             Debug.Log("FPS appearance records passed: no match, replay-only reload and incomplete final lineup.");
         }
 

@@ -35,6 +35,8 @@ namespace ESportsClub.Club
         [SerializeField] private NationLabel[] nationLabels;
         [SerializeField] private string followersLabel, startingLabel, salaryFormat, valueLabel;
         private bool hasHeroes = true;
+        private RectTransform appearancePopup;
+        private LegacyOpeningTrainingHint appearanceHint;
         private RectTransform potentialTask;
         private Text taskTitle, taskDescription;
         private Button finishPotential;
@@ -169,6 +171,8 @@ namespace ESportsClub.Club
             lineup.text = retired ? Localize("已退役", "Retired") : state.Owned ?
                 (state.Starter ? Localize(startingLabel, "Starter") : Localize("替补", "Reserve")) :
                 member.TeamId == 0 || member.TeamId == league.PlayerTeam.Id ? Localize("自由选手", "Free agent") : Localize("已转会", "Transferred");
+            BindAppearance(state.Confirmed && state.Owned
+                ? () => league.TeamRelations.AppearanceHint(member, date) : null);
             face.Show(person.Figure, person.CustomFigure);
             LegacyOpeningRoleTags.Bind(positions[0].transform.parent.parent, member.Draft.Positions, positionLabel, true);
 
@@ -367,11 +371,33 @@ namespace ESportsClub.Club
             }
         }
 
+        private void BindAppearance(Func<string> describe)
+        {
+            lineup.raycastTarget = describe != null;
+            if (describe == null)
+            {
+                if (appearanceHint)
+                {
+                    appearanceHint.enabled = false;
+                    appearanceHint.BindText(appearancePopup, null, null);
+                }
+                return;
+            }
+            if (!appearanceHint)
+            {
+                appearancePopup = LegacyOpeningTrainingHint.Create(scroll.transform, lineup.font, "Appearance Rate Hint");
+                appearanceHint = lineup.gameObject.AddComponent<LegacyOpeningTrainingHint>();
+            }
+            appearanceHint.BindText(appearancePopup, null, null, describe);
+            appearanceHint.enabled = true;
+        }
+
         internal void SetPlayerClub(LegacyOpeningLeague.LeagueTeam club, Color[] badgePalette) =>
             badge.ShowNamedBadge(club.Name, club.BadgeFigure, badgePalette);
 
         internal void SetMatchTeam(LegacyOpeningLeague.LeagueTeam team, Color[] palette, string competition, bool starter)
         {
+            BindAppearance(null);
             SetPlayerClub(team, palette);
             leagueName.text = competition;
             lineup.text = starter ? Localize(startingLabel, "Starter") : Localize("替补", "Reserve");
