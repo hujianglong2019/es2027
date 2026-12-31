@@ -80,6 +80,7 @@ namespace ESportsClub.Club
 
         private void OnDisable()
         {
+            LegacyOpeningResearchForm.Dismiss(researchSpaceDialog);
             masteryHint?.Hide();
             injurySidebar?.ClosePool();
             SetPreparationOverlay(false);

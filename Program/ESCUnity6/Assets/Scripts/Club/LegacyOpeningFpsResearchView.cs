@@ -19,6 +19,9 @@ namespace ESportsClub.Club
         private readonly RectTransform root, center;
         private readonly Action changed;
         private GameObject picker, confirmation;
+        private RectTransform resultCard;
+        private readonly Button previousProject, nextProject;
+        private readonly Text projectNumber;
         private readonly Action refreshCaptions;
         private readonly Button[] members = new Button[8], maps = new Button[5], levels = new Button[5];
         private readonly Button previous, next, start, claim, discard, forget, mapTab, skillTab;
@@ -95,6 +98,20 @@ namespace ESportsClub.Club
             });
             claim = ButtonAt("Claim FPS Map Research", "领取成果", .76f, .10f, .96f, .18f, Claim);
             start = ButtonAt("Start FPS Map Research", "开始研发", .76f, .10f, .96f, .18f, Start);
+            previousProject = ButtonAt("Previous FPS Research Project", "", .30f, .02f, .46f, .085f, () => PageProject(-1));
+            nextProject = ButtonAt("Next FPS Research Project", "", .58f, .02f, .74f, .085f, () => PageProject(1));
+            projectNumber = Label("FPS Research Page", panel, font, "", 18, new Vector2(.46f, .02f), new Vector2(.58f, .085f));
+            foreach (var text in new[] { details, progress, projectNumber })
+            {
+                text.resizeTextForBestFit = true;
+                text.resizeTextMinSize = 13;
+                text.resizeTextMaxSize = text.fontSize;
+                text.supportRichText = false;
+            }
+            foreach (var action in new[] { start, claim })
+                LegacyOpeningResearchForm.ActionStyle(action, true);
+            foreach (var action in new[] { discard, forget })
+                LegacyOpeningResearchForm.ActionStyle(action, false);
             refreshCaptions = BindCaptions(root.gameObject);
             BuildOverview(font, exit, contract, emotion);
         }
@@ -145,54 +162,20 @@ namespace ESportsClub.Club
         internal void Close()
         {
             mailReward = null;
-            Dismiss(confirmation);
-            Dismiss(picker);
+            LegacyOpeningResearchForm.Dismiss(confirmation);
+            LegacyOpeningResearchForm.Dismiss(picker);
             sidebar.ClosePool();
             root.gameObject.SetActive(false);
-        }
-
-        private static void Dismiss(GameObject target)
-        {
-            if (target == null)
-                return;
-            target.SetActive(false);
-            target.name = "Closed research overlay";
-            UnityEngine.Object.Destroy(target);
         }
 
         private void Confirm(Research.Project project, string action, string warning, Func<bool> apply)
         {
             if (confirmation != null && confirmation.activeSelf)
                 return;
-            var dialog = confirmation = LegacyOpeningCareerMenu.Instantiate("Title/dialog", root,
-                "FPS Research Confirmation", details.font);
-            var shade = dialog.GetComponent<Image>();
-            shade.enabled = true;
-            shade.color = new Color(0, 0, 0, .6f);
-            var box = (RectTransform)dialog.transform.Find("Animation");
-            var size = root.rect.size;
-            if (size.x > 0 && size.y > 0)
-                box.localScale = Vector3.one * Mathf.Min(1f, size.x / box.rect.width, size.y / box.rect.height);
-            void Set(string path, string value)
+            confirmation = LegacyOpeningResearchForm.ConfirmAction(root, details.font, "FPS", project.memberName,
+                ProjectName(project), action, warning, () =>
             {
-                var label = box.Find(path).GetComponent<Text>();
-                label.supportRichText = false;
-                label.resizeTextForBestFit = true;
-                label.resizeTextMinSize = 13;
-                label.resizeTextMaxSize = label.fontSize;
-                label.text = value;
-            }
-            Set("title", project.memberName);
-            Set("content", ProjectName(project) + "\n" + warning);
-            Set("btn/btnCancel/Text", Localize("取消", "Cancel"));
-            Set("btn/btnConfirm/Text", action);
-            LegacyOpeningCareerMenu.Bind(box, "btn/btnCancel", "Cancel FPS Research Action", () => Dismiss(dialog));
-            LegacyOpeningCareerMenu.Bind(box, "btn/btnConfirm", "Confirm FPS Research Action", () =>
-            {
-                if (!dialog.activeInHierarchy)
-                    return;
-                Dismiss(dialog);
-                Dismiss(picker);
+                LegacyOpeningResearchForm.Dismiss(picker);
                 if (Result(CurrentMember()) == project && apply())
                     ShowReceipt(project);
                 else
@@ -258,7 +241,7 @@ namespace ESportsClub.Club
             picker = overlay.gameObject;
             picker.AddComponent<Image>().color = new Color(0, 0, 0, .85f);
             var font = details.font;
-            void Return() => Dismiss(overlay.gameObject);
+            void Return() => LegacyOpeningResearchForm.Dismiss(overlay.gameObject);
             var frame = CreateCenter(overlay, font, Localize("腾出容量", "Free up space"), "Close FPS Replacement", Return);
             FitCenter(frame);
             var panel = frame.Find("Bg");
@@ -367,6 +350,55 @@ namespace ESportsClub.Club
         private LegacyOpeningFpsResearch.Project Result(Member member) => focusedProject.HasValue
             ? league.FpsResearch.Find(focusedProject.Value)
             : member == null ? null : league.FpsResearch.AwaitingClaim(member.Id);
+
+        // Keep the overview restricted to current work. Comparison can also inspect a player's
+        // completed research after its mail has aged out, without making it claimable again.
+        private void PageProject(int delta)
+        {
+            if (CurrentMember() is not { } member)
+                return;
+            var history = Model.History(member.Id).ToArray();
+            var current = Result(member) ?? Model.Active(member.Id) ?? history.FirstOrDefault();
+            int index = Array.IndexOf(history, current) + delta;
+            if ((uint)index < (uint)history.Length)
+                InspectProject(history[index]);
+        }
+
+        private void ShowHistory(Member member, Research.Project project)
+        {
+            var history = member == null ? Array.Empty<Research.Project>() : Model.History(member.Id).ToArray();
+            project ??= history.FirstOrDefault();
+            int index = Array.IndexOf(history, project);
+            bool pages = history.Length > 1;
+            projectNumber.gameObject.SetActive(pages);
+            previousProject.gameObject.SetActive(pages);
+            nextProject.gameObject.SetActive(pages);
+            previousProject.interactable = index > 0;
+            nextProject.interactable = index >= 0 && index + 1 < history.Length;
+            projectNumber.text = $"{index + 1} / {history.Length}";
+            SetCaption(previousProject, "上一项", "Prev");
+            SetCaption(nextProject, "下一项", "Next");
+
+            resultCard.gameObject.SetActive(index >= 0);
+            details.rectTransform.anchorMin = new Vector2(index < 0 ? .30f : researchingSkills ? .53f : .57f, .33f);
+            if (index < 0)
+                return;
+            resultCard.anchoredPosition = new Vector2(324, researchingSkills ? -445 : -330);
+            resultCard.localScale = Vector3.one * (researchingSkills ? .76f : .90f);
+            BindProject(resultCard, project, member);
+            string status = project.state switch
+            {
+                State.Claimed => Localize("已领取", "Claimed"),
+                State.Discarded => Localize("已放弃", "Discarded"),
+                State.Interrupted => Localize("已中断", "Interrupted"),
+                _ => ""
+            };
+            if (status.Length > 0)
+            {
+                string summary = $"{ProjectName(project)} · {status} · {FormatDate(project.DueOn)}";
+                progress.text = summary + (focusedProject.HasValue || progress.text.Length == 0 ? "" : "\n" + progress.text);
+            }
+        }
 
         private void ChangePage(int delta)
         {
@@ -508,6 +540,7 @@ namespace ESportsClub.Club
                 : active != null ? Localize("研发中 · ", "Researching · ") + ProjectName(active) +
                     Localize($" · {active.DueOn:MM-dd} 完成", $" · Due {active.DueOn:MM-dd}")
                 : !researchingSkills && level == 1 ? "" : blocker;
+            ShowHistory(member, result ?? active);
             mapTab.interactable = researchingSkills;
             skillTab.interactable = !researchingSkills;
             previousSkill.gameObject.SetActive(researchingSkills);

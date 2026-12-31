@@ -26,7 +26,8 @@ namespace ESportsClub.Club
         private readonly Action close;
         private readonly Action refreshCaptions;
         private readonly RectTransform panel, form, results;
-        private readonly Text memberLabel, formInfo, resultInfo, mastered, feedback, coachHeading;
+        private readonly Text memberLabel, formInfo, resultInfo, resultEffect, mastered, feedback, coachHeading, emptySkills;
+        private RectTransform resultCard;
         private readonly Button start, learn, discard, forget, equip, priorTarget, nextTarget, priorProject, nextProject;
         private readonly Image[] hiddenIcons = new Image[4];
         private readonly Button[] targetRows = new Button[8], levelRows = new Button[5], typeRows = new Button[4];
@@ -41,7 +42,8 @@ namespace ESportsClub.Club
         private LegacyOpeningStaff[] coaches;
         private int? coachId;
         private int memberIndex, page, target, level, typeIndex, projectIndex, skillPage, selectedSkill;
-        private bool showingResults, confirmForget, confirmDiscard;
+        private bool showingResults, confirmForget;
+        private GameObject confirmation;
 
         internal bool IsOpen => root.gameObject.activeInHierarchy;
         internal RectTransform TutorialMasteredSkills => learnedSkills;
@@ -139,7 +141,17 @@ namespace ESportsClub.Club
             }
             start = ButtonAt("Start MOBA Research", form, "开始研发", 0.41f, 0.043f, 0.955f, 0.145f, Start);
 
-            resultInfo = Line("Research Project Details", results, "", 21, 0.06f, 0.36f, 0.94f, 0.97f);
+            resultInfo = Line("Research Project Details", results, "", 21, .52f, .60f, .97f, .97f);
+            resultEffect = Line("Research Project Effect", results, "", 20, .06f, .34f, .95f, .59f);
+            emptySkills = Line("No Mastered Skills", skills, "", 19, .06f, .35f, .94f, .75f);
+            emptySkills.alignment = TextAnchor.MiddleCenter;
+            foreach (var label in new[] { resultInfo, resultEffect, emptySkills, memberLabel })
+            {
+                label.resizeTextForBestFit = true;
+                label.resizeTextMinSize = 13;
+                label.resizeTextMaxSize = label.fontSize;
+                label.supportRichText = false;
+            }
             priorProject = ButtonAt("Previous Research Project", results, "上一项", 0.06f, 0.20f, 0.30f, 0.315f,
                 () => { projectIndex--; ResetConfirmation(); Refresh(); });
             nextProject = ButtonAt("Next Research Project", results, "下一项", 0.32f, 0.20f, 0.56f, 0.315f,
@@ -183,6 +195,10 @@ namespace ESportsClub.Club
             feedback.resizeTextForBestFit = true;
             feedback.resizeTextMinSize = 13;
             feedback.resizeTextMaxSize = 18;
+            foreach (var action in new[] { start, learn, equip })
+                LegacyOpeningResearchForm.ActionStyle(action, true);
+            foreach (var action in new[] { discard, forget })
+                LegacyOpeningResearchForm.ActionStyle(action, false);
             refreshCaptions = BindCaptions(root.gameObject);
             BuildOverview(font, board, contract, emotion, training);
             Close();
@@ -227,6 +243,7 @@ namespace ESportsClub.Club
 
         internal void Close()
         {
+            LegacyOpeningResearchForm.Dismiss(confirmation);
             replacement = null;
             picker?.Hide();
             sidebar.ClosePool();
@@ -319,15 +336,26 @@ namespace ESportsClub.Club
             learn.interactable = replace || blocker.Length == 0;
             Caption(learn).text = replace ? Localize("腾出容量", "Make room") : Localize("学习技巧", "Learn");
             discard.gameObject.SetActive(project?.Status == State.Ready);
-            Caption(discard).text = confirmDiscard ? Localize("确认放弃", "Discard?") : Localize("放弃成果", "Discard");
+            Caption(discard).text = Localize("放弃成果", "Discard");
+            resultCard.gameObject.SetActive(project != null);
+            resultInfo.rectTransform.anchorMin = new Vector2(project == null ? .06f : .52f, .60f);
+            resultEffect.text = "";
             if (project == null)
                 resultInfo.text = Localize("该选手暂无研发项目。", "No research for this player.");
             else
             {
+                BindProject(resultCard, project, member);
                 string skill = project.Status == State.Running ? SkillTypeName(project.Skill.Type) :
                     localize(league.DevelopmentRules.GetSkillNameKey(project.Skill.EffectId));
                 string tier = Localize($"{project.Skill.Stars} 星", $"Tier {project.Skill.Stars}");
-                resultInfo.text = $"{TargetName(project.Target)} · {tier} · {skill}\n{StatusName(project.Status)} · {FormatDate(project.DueOn)}\n{project.CoachName}\n{blocker}";
+                resultInfo.text = $"{TargetName(project.Target)} · {tier} · {skill}\n{StatusName(project.Status)} · {FormatDate(project.DueOn)}\n{project.CoachName}";
+                if (Research.IsResult(project))
+                {
+                    var lane = league.DevelopmentRules.LaneSkill(project.Skill.EffectId);
+                    resultEffect.text = LegacyOpeningMobaSkillHint.Panel.EffectDescription(lane, project.Skill.Stars, true);
+                    if (blocker.Length > 0)
+                        resultEffect.text += "\n" + blocker;
+                }
                 if (project.Status == State.Ready && project.Skill.HiddenUses > 0)
                     resultInfo.text += "\n" + LegacyOpeningMobaSkillHint.Concealment(project.Skill);
             }
@@ -337,6 +365,8 @@ namespace ESportsClub.Club
         {
             var development = member.Draft.Development;
             var entries = development.Skills;
+            emptySkills.gameObject.SetActive(entries.Count == 0);
+            emptySkills.text = Localize("该选手暂无技巧。", "This player has no skills.");
             var pick = league.PreparedMobaDraft?.PickForMember(member.Id);
             mastered.text = Localize("已掌握 · 技巧容量 ", "Skill capacity ") + $"{development.SkillCost:0.#}/{development.Capacity}";
             if (pick is { } current)
@@ -508,16 +538,26 @@ namespace ESportsClub.Club
 
         private void Discard()
         {
-            if (CurrentProject == null)
+            if (CurrentProject is not { Status: State.Ready } project || confirmation != null && confirmation.activeSelf)
                 return;
-            if (!confirmDiscard)
-                confirmDiscard = true;
-            else if (league.MobaResearch.TryDiscard(CurrentProject.Id))
+            string skill = localize(league.DevelopmentRules.GetSkillNameKey(project.Skill.EffectId));
+            string tier = Localize($"{project.Skill.Stars} 星", $"Tier {project.Skill.Stars}");
+            int spent = Research.Cost(project.Skill.Stars);
+            confirmation = LegacyOpeningResearchForm.ConfirmAction(root, resultInfo.font, "MOBA", project.MemberName,
+                $"{TargetName(project.Target)} · {tier} · {skill}", Localize("放弃成果", "Discard result"),
+                Localize($"此次成果将作废，已消耗的 {spent} 点英雄理解不会退还。",
+                    $"You will lose this result. The {spent} points of hero knowledge spent will not be refunded."), () =>
             {
+                if (CurrentProject != project || !league.MobaResearch.TryDiscard(project.Id))
+                {
+                    Refresh();
+                    feedback.text = Localize("研发项目已变化，请重新选择。", "Research changed. Select again.");
+                    return;
+                }
                 ResetConfirmation();
                 changed();
-            }
-            Refresh();
+                Refresh();
+            });
         }
 
         private void Forget()
@@ -557,7 +597,7 @@ namespace ESportsClub.Club
 
         private void ResetConfirmation()
         {
-            confirmForget = confirmDiscard = false;
+            confirmForget = false;
             feedback.text = "";
         }
 

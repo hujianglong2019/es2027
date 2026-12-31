@@ -80,6 +80,9 @@ namespace ESportsClub.Club
             players = development.Find("Detail/PanelPlayer/MemberScroll").GetComponent<ScrollRect>();
             ongoing = development.Find("Develop/Scroll View").GetComponent<ScrollRect>();
             var blank = ongoing.content.Find("Item");
+            resultCard = LegacyOpeningResearchForm.ProjectCard(blank, results, "MOBA Project Summary");
+            resultCard.anchoredPosition = new Vector2(14, -17);
+            resultCard.localScale = Vector3.one * 1.04f;
             planButton = Wire(blank.Find("Empty/SkillAdd"), "New Original Research", () => OpenProject(false));
             recordsButton = Wire(development.Find("Detail/ButtonSkill"), "Open Player Research History", () => Review(true));
             forgetButton = Wire(learnedSkills.Find("ButtonForget"), "Open Original Skill Forget", OpenForget);
@@ -440,25 +443,7 @@ namespace ESportsClub.Club
                 var doing = row.Find("Doing");
                 doing.gameObject.SetActive(true);
                 Wire(row, "Review Research Project " + entry.Id, () => Review(true, project: entry));
-                CopyText(doing, "MemberText", Localize("选手", "Player"));
-                Portrait(doing.Find("Member"), members[player]);
-                CopyText(doing, "Skill/Title", StatusName(entry.Status));
-                CopyText(doing, "Skill/HeroText", Localize("研发目标", "Target"));
-                CopyText(doing, "Skill/CoachText", Localize("教练", "Coach"));
-                CopyText(doing, "Skill/Hero/Name", TargetName(entry.Target));
-                var face = doing.Find("Skill/Hero/Icon").GetComponent<Image>();
-                face.sprite = TargetIcon(entry.Target);
-                face.preserveAspect = true;
-                var trainer = league.TrainingCoach(entry.CoachId);
-                var head = doing.Find("Skill/Coach").GetComponent<Image>();
-                head.enabled = trainer != null;
-                if (trainer != null)
-                    head.sprite = LegacyRosterPortraits.ResolveStaff(trainer.Portrait);
-                CopyText(doing, "Skill/Coach/name", entry.CoachName);
-                float fraction = (float)(day - entry.StartedOn).Days / Math.Max(1, (entry.DueOn - entry.StartedOn).Days);
-                var fill = (RectTransform)doing.Find("Progress/Progress");
-                fill.anchorMax = new Vector2(Mathf.Clamp01(fraction), 1);
-                CopyText(doing, "Progress/Text", FormatShortDate(entry.DueOn));
+                BindProject(doing, entry, members[player]);
             }
             blank.SetAsLastSibling();
             ((RectTransform)blank).anchoredPosition = new Vector2(6.5f, -184 * active.Length);
@@ -466,6 +451,29 @@ namespace ESportsClub.Club
             ongoing.StopMovement();
             int target = focus.HasValue ? Array.FindIndex(active, project => project.Id == focus.Value) : -1;
             ongoing.verticalNormalizedPosition = target <= 0 ? 1 : 1f - (float)target / (active.Length - 1);
+        }
+
+        private void BindProject(Transform doing, Research.Project entry, Member member)
+        {
+            CopyText(doing, "MemberText", Localize("选手", "Player"));
+            Portrait(doing.Find("Member"), member);
+            CopyText(doing, "Skill/Title", StatusName(entry.Status));
+            CopyText(doing, "Skill/HeroText", Localize("研发目标", "Target"));
+            CopyText(doing, "Skill/CoachText", Localize("教练", "Coach"));
+            CopyText(doing, "Skill/Hero/Name", TargetName(entry.Target));
+            var face = doing.Find("Skill/Hero/Icon").GetComponent<Image>();
+            face.sprite = TargetIcon(entry.Target);
+            face.preserveAspect = true;
+            var trainer = league.TrainingCoach(entry.CoachId);
+            var head = doing.Find("Skill/Coach").GetComponent<Image>();
+            head.enabled = trainer != null;
+            if (trainer != null)
+                head.sprite = LegacyRosterPortraits.ResolveStaff(trainer.Portrait);
+            CopyText(doing, "Skill/Coach/name", entry.CoachName);
+            float fraction = (float)(day - entry.StartedOn).Days / Math.Max(1, (entry.DueOn - entry.StartedOn).Days);
+            var fill = (RectTransform)doing.Find("Progress/Progress");
+            fill.anchorMax = new Vector2(Mathf.Clamp01(fraction), 1);
+            CopyText(doing, "Progress/Text", FormatShortDate(entry.DueOn));
         }
 
         private Sprite TargetIcon(int id) => id < 0 ? assets.SkillClassIcon(RoleKeys[-id])
@@ -496,7 +504,8 @@ namespace ESportsClub.Club
         {
             original.gameObject.SetActive(false);
             panel.gameObject.SetActive(true);
-            root.GetComponent<Image>().color = new Color(.025f, .04f, .07f, .89f);
+            root.GetComponent<Image>().color = Color.clear;
+            LegacyOpeningModalBackdrop.Show(panel, .68f);
             ResetConfirmation();
             Refresh(project);
             if (selectedSkill >= 0)

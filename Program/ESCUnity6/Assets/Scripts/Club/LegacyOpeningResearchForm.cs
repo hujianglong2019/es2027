@@ -25,6 +25,80 @@ namespace ESportsClub.Club
         internal readonly Text Note;
         internal readonly List<RectTransform> Players = new();
 
+        internal static void Dismiss(GameObject target)
+        {
+            if (target == null)
+                return;
+            target.SetActive(false);
+            target.name = "Closed research overlay";
+            UnityEngine.Object.Destroy(target);
+        }
+
+        internal static GameObject ConfirmAction(RectTransform root, Font font, string game,
+            string memberName, string projectName, string action, string warning, Action submit)
+        {
+            var dialog = LegacyOpeningCareerMenu.Instantiate("Title/dialog", root,
+                game + " Research Confirmation", font);
+            var shade = dialog.GetComponent<Image>();
+            shade.enabled = true;
+            shade.raycastTarget = true;
+            shade.color = new Color(0, 0, 0, .24f);
+            LegacyOpeningModalBackdrop.Show(dialog.transform, .56f);
+            var box = (RectTransform)dialog.transform.Find("Animation");
+            var size = root.rect.size;
+            if (size.x > 0 && size.y > 0)
+                box.localScale = Vector3.one * Mathf.Min(1f, size.x / box.rect.width, size.y / box.rect.height);
+            void Set(string path, string value)
+            {
+                var label = box.Find(path).GetComponent<Text>();
+                label.supportRichText = false;
+                label.resizeTextForBestFit = true;
+                label.resizeTextMinSize = 13;
+                label.resizeTextMaxSize = label.fontSize;
+                label.text = value;
+            }
+            Set("title", memberName);
+            Set("content", projectName + "\n" + warning);
+            Set("btn/btnCancel/Text", Localize("取消", "Cancel"));
+            Set("btn/btnConfirm/Text", action);
+            LegacyOpeningCareerMenu.Bind(box, "btn/btnCancel", "Cancel " + game + " Research Action", () => Dismiss(dialog));
+            LegacyOpeningCareerMenu.Bind(box, "btn/btnConfirm", "Confirm " + game + " Research Action", () =>
+            {
+                if (!dialog.activeInHierarchy)
+                    return;
+                Dismiss(dialog);
+                submit();
+            });
+            return dialog;
+        }
+
+        // A project opened from the timeline should retain the same player, target, coach and progress.
+        internal static RectTransform ProjectCard(Transform template, Transform parent, string name)
+        {
+            var card = (RectTransform)UnityEngine.Object.Instantiate(template.Find("Doing"), parent, false);
+            card.name = name;
+            card.anchorMin = card.anchorMax = card.pivot = Vector2.up;
+            card.sizeDelta = new Vector2(300, 165);
+            foreach (var button in card.GetComponentsInChildren<Button>(true))
+                button.enabled = false;
+            foreach (var graphic in card.GetComponentsInChildren<Graphic>(true))
+                graphic.raycastTarget = false;
+            card.gameObject.SetActive(false);
+            return card;
+        }
+
+        internal static void ActionStyle(Button button, bool primary)
+        {
+            var template = Resources.Load<GameObject>("UI/Club/moba_skill_forget").transform
+                .Find(primary ? "Btn/btnConfirm" : "Btn/btnCancel");
+            button.image.color = template.GetComponent<Image>().color;
+            var label = button.GetComponentInChildren<Text>(true);
+            label.color = template.GetComponentInChildren<Text>(true).color;
+            label.resizeTextForBestFit = true;
+            label.resizeTextMinSize = 13;
+            label.resizeTextMaxSize = 21;
+        }
+
         internal LegacyOpeningResearchForm(RectTransform parent, Font font, string asset, string prefix, string[] names,
             Action submit, Action cancel)
         {

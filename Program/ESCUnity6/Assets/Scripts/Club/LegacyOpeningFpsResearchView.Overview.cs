@@ -79,6 +79,7 @@ namespace ESportsClub.Club
 
             timeline = overview.Find("Skill/Develop/Scroll View").GetComponent<ScrollRect>();
             projectTemplate = timeline.content.Find("Item");
+            resultCard = LegacyOpeningResearchForm.ProjectCard(projectTemplate, this.details.transform.parent, "FPS Project Summary");
             newMap = Wire(projectTemplate.Find("Empty/UnderstandingAdd"), "Open FPS Map Application", () => OpenApplication(false));
             newSkill = Wire(projectTemplate.Find("Empty/SkillAdd"), "Open FPS Skill Application", () => OpenApplication(true));
             symbols = Resources.LoadAll<Sprite>("UI/fps").ToDictionary(sprite => sprite.name);
@@ -92,7 +93,8 @@ namespace ESportsClub.Club
         {
             original.gameObject.SetActive(false);
             center.gameObject.SetActive(true);
-            root.GetComponent<Image>().color = new Color(.025f, .04f, .07f, .9f);
+            root.GetComponent<Image>().color = Color.clear;
+            LegacyOpeningModalBackdrop.Show(center, .68f);
             SetCaption(overviewButton, "研发总览", "Research overview");
             FitCenter(center);
             Refresh();
@@ -332,6 +334,28 @@ namespace ESportsClub.Club
 
         private readonly List<RectTransform> projectCards = new();
 
+        private void BindProject(Transform details, Research.Project project, Member member)
+        {
+            CopyText(details, "MemberText", Localize("选手", "Player"));
+            DrawPlayer(details.Find("Member"), member);
+            CopyText(details, "HeroText", Tier(project.level));
+            Icon(details.Find("Map/Icon"), planImages[project.mapId]);
+            CopyText(details, "Map/Name", Research.MapName(project.mapId));
+            var staff = project.IsSkill ? league.TrainingCoach(project.coachId) : null;
+            details.Find("Coach").gameObject.SetActive(staff != null);
+            if (staff != null)
+            {
+                Icon(details.Find("Coach"), LegacyRosterPortraits.ResolveStaff(staff.Portrait));
+                CopyText(details, "Coach/name", staff.Name);
+                CopyText(details, "Coach/CoachText", Localize("教练", "Coach"));
+            }
+            float elapsed = (float)(day - project.StartedOn).TotalDays;
+            int days = (project.DueOn - project.StartedOn).Days;
+            ((RectTransform)details.Find("Progress/Progress")).anchorMax = new Vector2(Mathf.Clamp01(elapsed / days), 1);
+            CopyText(details, "Progress/Text", project.state == Research.State.Ready ?
+                Localize("待领取", "Ready to claim") : FormatShortDate(project.DueOn));
+        }
+
         private void RenderProjects(int? focus)
         {
             var roster = league.AllPlayerMembers.ToDictionary(member => member.Id);
@@ -355,24 +379,7 @@ namespace ESportsClub.Club
                 Wire(card, "Inspect FPS Project " + project.id, () => InspectProject(project));
                 card.anchoredPosition = new Vector2(0, -165 * i);
                 var details = card.Find("Doing");
-                CopyText(details, "MemberText", Localize("选手", "Player"));
-                DrawPlayer(details.Find("Member"), roster[project.memberId]);
-                CopyText(details, "HeroText", Tier(project.level));
-                Icon(details.Find("Map/Icon"), planImages[project.mapId]);
-                CopyText(details, "Map/Name", Research.MapName(project.mapId));
-                var staff = project.IsSkill ? league.TrainingCoach(project.coachId) : null;
-                details.Find("Coach").gameObject.SetActive(staff != null);
-                if (staff != null)
-                {
-                    Icon(details.Find("Coach"), LegacyRosterPortraits.ResolveStaff(staff.Portrait));
-                    CopyText(details, "Coach/name", staff.Name);
-                    CopyText(details, "Coach/CoachText", Localize("教练", "Coach"));
-                }
-                float elapsed = (float)(day - project.StartedOn).TotalDays;
-                int days = (project.DueOn - project.StartedOn).Days;
-                ((RectTransform)details.Find("Progress/Progress")).anchorMax = new Vector2(Mathf.Clamp01(elapsed / days), 1);
-                CopyText(details, "Progress/Text", project.state == Research.State.Ready ?
-                    Localize("待领取", "Ready to claim") : FormatShortDate(project.DueOn));
+                BindProject(details, project, roster[project.memberId]);
             }
             projectTemplate.Find("Doing").gameObject.SetActive(false);
             projectTemplate.Find("Empty").gameObject.SetActive(true);

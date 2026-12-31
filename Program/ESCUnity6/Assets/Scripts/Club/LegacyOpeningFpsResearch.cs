@@ -83,6 +83,7 @@ namespace ESportsClub.Club
         internal Project AwaitingClaim(int memberId) => projects.FirstOrDefault(project => project.memberId == memberId &&
             project.state == State.Ready);
         internal Project Find(int id) => projects.FirstOrDefault(candidate => candidate.id == id);
+        internal IEnumerable<Project> History(int memberId) => projects.Where(p => p.memberId == memberId).Reverse();
 
         internal string StartBlocker(int memberId, int mapId, int level)
         {

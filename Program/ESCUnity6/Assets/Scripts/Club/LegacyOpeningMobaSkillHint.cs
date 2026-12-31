@@ -113,13 +113,8 @@ namespace ESportsClub.Club
                 string description;
                 if (!baseEffect && !active)
                     description = Localize("士气较差，本局装备后也不会生效。", "Bad morale disables this skill even if equipped.");
-                else if (type == "Common")
-                    description = Localize("普通系无法形成技巧克制，对线时不会触发扣减小兵收益的效果。",
-                        "Normal skills cannot counter other types, so they cannot deny minion rewards in lane.");
                 else
-                    description = (baseEffect ? Localize("基础效果", "Base effect") :
-                        Localize($"对线效果 {effectLevel} 级", $"Lane effect Lv. {effectLevel}")) + "\n" +
-                        string.Join("\n", definition.Mastery[effectLevel - 1].Select(Describe));
+                    description = EffectDescription(definition, effectLevel, baseEffect);
                 if (classOnly)
                     description += "\n" + Localize("选择该类别的英雄后，熟练度和士气会影响本局效果。",
                         "Select a hero to see how mastery and morale affect this skill.");
@@ -176,6 +171,16 @@ namespace ESportsClub.Club
                     label.supportRichText = label.raycastTarget = false;
                 }
                 label.text = copy;
+            }
+
+            internal static string EffectDescription(Simulation.LegacyMobaLaneSkills.Skill definition, int effectLevel, bool baseEffect)
+            {
+                if (definition.Type == "Common")
+                    return Localize("普通系无法形成技巧克制，对线时不会触发扣减小兵收益的效果。",
+                        "Normal skills cannot counter other types, so they cannot deny minion rewards in lane.");
+                return (baseEffect ? Localize("基础效果", "Base effect") :
+                    Localize($"对线效果 {effectLevel} 级", $"Lane effect Lv. {effectLevel}")) + "\n" +
+                    string.Join("\n", definition.Mastery[effectLevel - 1].Select(Describe));
             }
 
             internal static string TypeName(string type) => type switch

@@ -118,6 +118,7 @@ namespace ESportsClub.Club
                 knowledge = new[]
                 {
                     new Fps.Knowledge { memberId = people[0], level = 1, mapId = 4, count = 16 },
+                    new Fps.Knowledge { memberId = people[0], level = 1, mapId = 2, count = Fps.MaterialCost },
                     new Fps.Knowledge { memberId = people[1], level = 1, mapId = 4, count = 15 + Fps.Capacity },
                     new Fps.Knowledge { memberId = owner, level = 1, mapId = 4, count = 1 }
                 },
@@ -133,6 +134,11 @@ namespace ESportsClub.Club
                 model.TryStartSkill(owner, 4, 1, state.CoachesOn(start).First().Staff.Id, start), "Start all three FPS projects.");
             var day = model.CurrentProjects.Max(p => p.DueOn);
             model.AdvanceThrough(day);
+            // Leave the first result unclaimed while the same player completes and collects a second map.
+            require(model.TryStart(people[0], 2, 2, day), "Research another map without claiming the first one.");
+            day = model.Find(4).DueOn;
+            model.AdvanceThrough(day);
+            require(model.TryClaim(4), "Collect the second map only.");
             require(model.ClaimBlocker(model.Find(1)).Length == 0 && model.CanMakeRoom(model.Find(2)) &&
                 model.CanMakeRoom(model.Find(3)), "One direct map, one full inventory and one full skill list.");
             return day;
@@ -141,7 +147,8 @@ namespace ESportsClub.Club
         private IEnumerator InspectResearchLetters(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
-            bool fps = phase == "FpsResult";
+            bool fps = phase is "FpsResult" or "FpsDiscard";
+            bool discard = phase is "FpsDiscard" or "MobaDiscard";
             var game = fps ? LegacyOpeningConfig.Game.FPS : LegacyOpeningConfig.Game.MOBA;
             var config = LegacyOpeningConfig.Load("CHN", game, 2, LegacyOpeningConfig.Finance.Normal);
             var club = new LegacyOpeningLeague.ClubIdentity("Season Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
@@ -259,6 +266,82 @@ namespace ESportsClub.Club
                 else if (!fps)
                     foreach (var step in InspectHeroKnowledge("Knowledge" + id, Capture, require)) yield return step;
                 require(Pending(id), "Viewing a letter cannot collect a result.");
+                if (id == 1)
+                {
+                    string gameName = fps ? "FPS" : "MOBA";
+                    string project = fps ? "Inspect FPS Project 1" : "Review Research Project 1";
+                    string action = fps ? "Discard FPS Map Research" : "Discard MOBA Research";
+                    string decision = gameName + " Research Action";
+                    string member = fps ? league.FpsResearch.Find(id).memberName : league.MobaResearch.Projects[0].MemberName;
+                    press(review);
+                    yield return null;
+                    ScrollTo((RectTransform)button(project).transform);
+                    yield return null;
+                    press(project);
+                    foreach (var step in Capture("Compare")) yield return step;
+                    require(button(action)?.IsInteractable() == true, "The ready item must open on the selected player.");
+                    var projectCard = home.GetComponentsInChildren<Transform>().Single(t => t.name == gameName + " Project Summary");
+                    require(projectCard.Find("Member/nickname").GetComponent<Text>().text == member &&
+                        projectCard.Find("Progress/Progress").GetComponent<RectTransform>().anchorMax.x == 1f,
+                        "Use the selected player's completed project on the comparison page.");
+                    if (fps)
+                    {
+                        press("Previous FPS Research Project");
+                        foreach (var step in Capture("History")) yield return step;
+                        require(button(action) == null && button("Claim FPS Map Research") == null &&
+                            projectCard.Find("Map/Name").GetComponent<Text>().text == Fps.MapName(2) &&
+                            league.FpsResearch.Find(4).state == Fps.State.Claimed && Pending(1),
+                            "Inspect the other map without reissuing or losing either result.");
+                        press("Next FPS Research Project");
+                        yield return null;
+                        require(button(action)?.IsInteractable() == true &&
+                            projectCard.Find("Map/Name").GetComponent<Text>().text == Fps.MapName(4) &&
+                            league.FpsResearch.Count(league.FpsResearch.Find(4).memberId, 2, 2) == 1,
+                            "Restore the pending map with the claimed inventory unchanged.");
+                    }
+                    else
+                    {
+                        var effect = home.GetComponentsInChildren<Text>().Single(t => t.name == "Research Project Effect");
+                        require(effect.text.Length > 0 && effect.cachedTextGenerator.characterCountVisible >= effect.text.Length,
+                            "Show the completed skill's full base effect on the research page.");
+                    }
+                    press(action);
+                    foreach (var step in Capture("Warning")) yield return step;
+                    var dialog = button("Confirm " + decision).transform.parent.parent;
+                    var message = dialog.Find("content").GetComponent<Text>();
+                    require(dialog.Find("title").GetComponent<Text>().text == member &&
+                        message.text.Contains(LegacyTitleGameSettings.Localize("退还", "refunded")) &&
+                        message.cachedTextGenerator.characterCountVisible >= message.text.Length &&
+                        Pending(id), "Show the result owner and the full non-refundable cost before committing.");
+                    press("Cancel " + decision);
+                    yield return null;
+                    require(button("Confirm " + decision) == null && button(action)?.IsInteractable() == true &&
+                        Pending(id), "Cancel must preserve this project and its claim.");
+                    if (discard)
+                    {
+                        press(action);
+                        yield return null;
+                        press("Confirm " + decision);
+                        foreach (var step in Capture("Discarded")) yield return step;
+                        require(!Pending(id) && button("Confirm " + decision) == null && Pending(2) && Pending(3),
+                            "Consume only the selected result, exactly once.");
+                    }
+                    press(fps ? "Close FPS Map Research" : "Close MOBA Research");
+                    foreach (var step in Capture("Returned")) yield return step;
+                    require(paper.gameObject.activeInHierarchy && button(review) != null &&
+                        (button("Acknowledge Social Mail") != null) == !discard, "Return to the same letter with the correct claim state.");
+                    if (discard)
+                    {
+                        var restored = recoverySave.Load().Restore().League;
+                        require(fps ? restored.FpsResearch.Find(id).state == Fps.State.Discarded &&
+                                !restored.FpsResearch.TryClaim(id) && !restored.FpsResearch.TryDiscard(id) :
+                            restored.MobaResearch.Projects[0].Status == Moba.State.Discarded &&
+                                !restored.MobaResearch.TryLearn(id, out _) && !restored.MobaResearch.TryDiscard(id),
+                            "A discarded result cannot be claimed or discarded again after reload.");
+                        press("Close Mailbox");
+                        yield break;
+                    }
+                }
                 if (id == 2)
                 {
                     press(review);
@@ -274,6 +357,20 @@ namespace ESportsClub.Club
                     string form = fps ? "FPS Skill Removal" : "Original Skill Removal";
                     string mark = fps ? "FPS Forget Entry " + (id == 2 ? "0" : "2") + " 0" : "Mark Skill 0";
                     press("Make Room From Research Mail");
+                    foreach (var step in Capture("Capacity" + id)) yield return step;
+                    var warning = button("Confirm Mail Research Action").transform.parent.parent.Find("content").GetComponent<Text>();
+                    string unit = fps && id == 2 ? LegacyTitleGameSettings.Localize("地图理解", "Map knowledge") :
+                        LegacyTitleGameSettings.Localize("技巧容量", "skill point");
+                    require(Pending(id) && button(form + " Accept") == null && warning.text.Contains(unit) &&
+                        warning.cachedTextGenerator.characterCountVisible >= warning.text.Length,
+                        "Explain the correct limit without leaving the letter or losing the result.");
+                    press("Cancel Mail Research Action");
+                    yield return null;
+                    require(Pending(id) && paper.gameObject.activeInHierarchy && button("Confirm Mail Research Action") == null &&
+                        button("Make Room From Research Mail") != null, "Cancel the capacity question without leaving this letter.");
+                    press("Make Room From Research Mail");
+                    yield return null;
+                    press("Confirm Mail Research Action");
                     foreach (var step in Capture("Choose" + id)) yield return step;
                     require(!button(form + " Accept").IsInteractable(), "Cannot confirm without freeing enough capacity.");
                     if (!fps)
@@ -287,6 +384,8 @@ namespace ESportsClub.Club
                     require(Pending(id) && button("Make Room From Research Mail") != null && paper.gameObject.activeInHierarchy,
                         "Cancel without consuming skills or mail.");
                     press("Make Room From Research Mail");
+                    yield return null;
+                    press("Confirm Mail Research Action");
                     yield return null;
                     press(mark);
                     press(form + " Accept");

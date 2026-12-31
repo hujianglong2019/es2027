@@ -13,6 +13,7 @@ namespace ESportsClub.Club
         internal LegacyOpeningMobaDraftBoard ResearchArt { private get; set; }
         internal event Action<int> ResearchSpaceRequested;
         private RectTransform researchPaper, mobaResult, fpsResult;
+        private GameObject researchSpaceDialog;
         private ScrollRect researchScroll;
         private Button viewProject, collectResult;
 
@@ -135,6 +136,52 @@ namespace ESportsClub.Club
             PresentMailHeader(socialGroups[showingSocial.Key]);
         }
 
+        private void AskForResearchSpace(int id, bool fps)
+        {
+            if (researchSpaceDialog != null && researchSpaceDialog.activeSelf)
+                return;
+
+            string owner, item, cost;
+            if (fps)
+            {
+                var model = league.FpsResearch;
+                var project = model.Find(id);
+                owner = project.memberName;
+                string reward = project.IsSkill ? Fps.SkillName(project.skillId) : Localize("地图理解", "Map knowledge");
+                item = $"{Fps.MapName(project.mapId)} · {reward}";
+                cost = model.ClaimBlocker(project);
+            }
+            else
+            {
+                var model = league.MobaResearch;
+                var project = model.Projects.Single(p => p.Id == id);
+                owner = project.MemberName;
+                var data = league.AllPlayerMembers.Single(m => m.Id == project.MemberId).Draft.Development;
+                float required = data.SkillCost + model.SkillPoints(project.Skill) - data.Capacity;
+                item = ResearchArt.Localize(league.DevelopmentRules.GetSkillNameKey(project.Skill.EffectId));
+                cost = Localize($"技巧容量不足，还需腾出 {required:0.##} 点。",
+                    required == 1 ? "Free 1 more skill point to learn this skill." :
+                    $"Free {required:0.##} more skill points to learn this skill.");
+            }
+
+            // The inbox is only one column wide. The original top-level UIDialog covers the full home.
+            var source = showingSocial;
+            researchSpaceDialog = LegacyOpeningResearchForm.ConfirmAction((RectTransform)transform.parent, sender.font,
+                "Mail", owner, item, Localize("选择遗忘项", "Choose items"),
+                cost + Localize("\n现在前往遗忘列表吗？取消会保留成果。",
+                    " Choose what to forget now? Cancel to keep the result for later."), () =>
+                {
+                    if (!isActiveAndEnabled || showingSocial != source || showingSocial?.ResearchId != id)
+                        return;
+                    bool needed = fps ? league.FpsResearch.CanMakeRoom(league.FpsResearch.Find(id)) :
+                        league.MobaResearch.CanMakeRoom(league.MobaResearch.Projects.FirstOrDefault(p => p.Id == id));
+                    if (needed)
+                        ResearchSpaceRequested?.Invoke(id);
+                    else
+                        RefreshResearchLetter();
+                });
+        }
+
         private void CollectResearchResult()
         {
             if (showingSocial?.ResearchId is not int id || !collectResult.IsInteractable() ||
@@ -145,7 +192,7 @@ namespace ESportsClub.Club
                 : league.MobaResearch.CanMakeRoom(league.MobaResearch.Projects.FirstOrDefault(p => p.Id == id));
             if (replace)
             {
-                ResearchSpaceRequested?.Invoke(id);
+                AskForResearchSpace(id, fps);
                 return;
             }
             bool collected = fps ? league.FpsResearch.TryClaim(id) : league.MobaResearch.TryLearn(id, out _);
