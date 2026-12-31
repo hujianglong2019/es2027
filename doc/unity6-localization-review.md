@@ -2577,3 +2577,7 @@ FPS 的“胜场奖金 / Win bonuses”保留各自的合同金额。选替补�
 - 原版两项目的联赛选项来自本项目的完整赛事表。菜单与已选项显示全名，英文高级筛选的窄摘要保留简称。FPS 11、12、13 的简中名称补“区”，与原版语言表及同页非洲及中东区对应。两种语言均按实测的编号显示，未登记和跨项目的联赛不混入。
 - 58 个国籍改按当前可见名称排序，读档用代码重找选项。英文保留原版常用的 North Korea 和 South Korea。对照原版英文，Columbia、Danmark、Unites States 分别采用 Colombia、Denmark、United States of America，Czech 用国家全名 Czech Republic。简中名称不改。仅调整可见文本和顺序，原有国籍、地区和联赛标识不变。
 - 隔离 Win64 输入 `918382fe6a8a2fac`，对照原版 `NativeUI/Test/*League01A*` 与 `Review-01-0257/Standalone` 的 PlayerMarket、FpsMarket。简中及英文 720p、1080p 的 MOBA 20 项、FPS 16 项联赛逐项比对名称和编号相同。简中 58 项与原版一致，英文只有上述四项差异。普通版见[02:57 体验包](unity6-jan01-preview.md)。
+
+## L181　FPS 录像返回目标（2027 年 1 月 1 日）
+
+四个入口按返回目标区分。投掷记录用 Back to utility log，携带与投掷用 Back to loadouts，枪械记录用 Back to weapons，C4 记录用 Back to C4 events。均在原返回按钮上追加回合号。原版没有这四个细分记录页。此前录像定位后会丢失返回处或沿用上一个入口，现由实际回看操作决定，不改变原版常规回放文案。简中、英文 720p/1080p 实测见[录像返回](unity6-fps-observer.md)。
