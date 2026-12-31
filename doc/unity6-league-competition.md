@@ -39,3 +39,9 @@
 - Review-31-1059，Ledger 输入 `78a86ca41916d3c0`，MobaTableEnd 和 FpsTableEnd 简英各 720p、1080p。8 段、92 次指针、48 图。[59 项校验记录](unity6-league-finish.sha256)相对本机 Program/ESCUnity6/Builds/Session-20261226。中文使用“星河远征电子竞技俱乐部”，英文 North River Athletics。
 - AI 赛果正常模拟，玩家仅在该测试控制常规赛胜负至第二名。Automatic、Calendar、Overview、LastRound、Schedule、Promotion 分别核赛末自动打开、返回并再进榜单、末轮切换和附加赛。实队出现在原位置，升入方在右，附加赛前不显示虚假比分。退出后待打比赛和排名不变。首轮 Review-31-1056 误将已经打开的榜单关闭，进入无效按钮检查后终止，未计通过。
 - 这八组覆盖五月晋级实屏，冬季保级赛仍只有编辑器验收。其他联赛名称、个人榜长昵称并未穷举。
+
+## 12 月 31 日 11:12　从春季直升到冬季保级
+
+- MobaTableWinter 和 FpsTableWinter 各跑简英、720p 和 1080p。8 段、92 次指针、48 图。[59 项校验记录](unity6-league-winter.sha256)相对 Program/ESCUnity6/Builds/Session-20261226。
+- AI 正常模拟，仅控制己方胜负。春季夺冠直接晋级，续约到期选手，跨季读回，夏季到第 11 名。从自动打开的榜单回日历再进入，检查末轮、赛程和保级赛阶段。11 月 28 日待打对阵中上级队伍在左，挑战者在右，无虚构比分。退出后核对名次和待打对阵均未改变。
+- 补齐前条的 11 月实屏。原版 UICompetitionDetail 的跨联赛选择只在调试状态提供。此处未把调试入口加入正式菜单，未验证保级赛打完后的实屏和原版同状态对照。
