@@ -2488,3 +2488,7 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L159　生涯日程与初级用户工资加成（12 月 31 日）
 
 初级用户的“工资加成”原来没有值，容易被误解为尚未加载。对照原版 RosterA30 的 Status，零加成显示“无 / None”，实际薪资不变。日程左上角由 Esc 改为“主菜单 / Menu”，右下角标明“外出 / Go out”，避免同一按键指向两个去处。午间宿舍与晚间备战分别显示“选手宿舍 / Dorm”和“教练与备战 / Match prep”。[两档简英对照与操作](unity6-career-schedule.md)。
+
+## L160　下一图换人费用（12 月 31 日）
+
+FPS 的“胜场奖金 / Win bonuses”保留各自的合同金额。选替补后，原先五个相同的“换下此人 / Replace”改为“奖金差额 / 操作”和“Bonus change / Action”列下的带符号金额或“不变 / No change”。支出减少用绿色，增加用浅红。底栏“胜后净额 / Net if won”表示获胜后的净收入，可能为负。关闭比赛结果信时不报差额，继续显示换人操作。[杯赛决胜图前换人](unity6-fps-match-day.md)简英两档复核。
