@@ -96,7 +96,7 @@ namespace ESportsClub.Club
             internal bool Relegation;
             internal DateTime Date;
             internal string UpperDivision, LowerDivision;
-            internal int UpperRank, LowerRank;
+            internal int UpperRank, LowerRank, DirectUpRank, DirectDownRank;
             internal LeagueTeam Upper, Lower;
             internal PlayerFixture PlayerMatch;
             internal bool? PlayerWon;
@@ -138,7 +138,8 @@ namespace ESportsClub.Club
                     Date = last.Date.AddDays(upper.RelegationRoundGaps.Single()),
                     Relegation = leagueId == upper.LeagueId,
                     UpperDivision = upper.LeagueDisplayName, LowerDivision = lower.LeagueDisplayName,
-                    UpperRank = upper.RelegationPlayoffRanks.Single(), LowerRank = lower.PromotionPlayoffRanks.Single()
+                    UpperRank = upper.RelegationPlayoffRanks.Single(), LowerRank = lower.PromotionPlayoffRanks.Single(),
+                    DirectUpRank = lower.DirectPromotionRanks.Single(), DirectDownRank = upper.DirectRelegationRanks.Single()
                 };
                 stages.Add(tie);
                 if (table.ThroughDate < lastRound || table.ThroughDate < last.Date.Date ||

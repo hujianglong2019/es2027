@@ -251,6 +251,16 @@ namespace ESportsClub.Club
 
         internal DateTime? WindowCloses(DateTime day) => WindowStart(day.Date)?.AddDays(WindowDays - 1);
 
+        internal IEnumerable<(DateTime Start, DateTime End)> WindowsInYear(int year)
+        {
+            var january = new DateTime(year, 1, 1);
+            foreach (int ordinal in config.SeasonStartDays)
+            {
+                var start = january.AddDays(ordinal - 1);
+                yield return (start, start.AddDays(WindowDays - 1));
+            }
+        }
+
         internal DateTime? WindowStart(DateTime day)
         {
             foreach (int start in config.SeasonStartDays)

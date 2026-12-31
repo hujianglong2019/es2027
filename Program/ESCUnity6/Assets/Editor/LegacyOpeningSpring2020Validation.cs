@@ -146,7 +146,7 @@ namespace ESportsClub.Editor
                         "Each of the three 2020 spring league tables must preserve its whole season.");
                 }
                 dateButton.onClick.Invoke();
-                Require(calendar.Find("Schedule Title").GetComponent<Text>().text == "2020 春季积分榜" &&
+                Require(calendar.Find("League Standings/Home/TeamRank/Season Standings Heading").GetComponent<Text>().text == "2020 春季积分榜" &&
                     calendar.GetComponentsInChildren<Text>().Any(label => label.name == "Regular Season Result" && label.text.Contains("常规赛结束")),
                     "The May 28 Home screen must display the settled 2020 table.");
                 calendar.Find("Close Schedule").GetComponent<Button>().onClick.Invoke();

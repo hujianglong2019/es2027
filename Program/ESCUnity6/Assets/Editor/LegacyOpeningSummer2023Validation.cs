@@ -137,7 +137,7 @@ namespace ESportsClub.Editor
                         "All three 2023 summer world tables must retain their whole season.");
                 }
                 dateButton.onClick.Invoke();
-                Require(calendar.Find("Schedule Title").GetComponent<Text>().text == "2023 夏季积分榜" &&
+                Require(calendar.Find("League Standings/Home/TeamRank/Season Standings Heading").GetComponent<Text>().text == "2023 夏季积分榜" &&
                     calendar.GetComponentsInChildren<Text>().Any(label => label.name == "Regular Season Result" && label.text.Contains("常规赛结束")),
                     "The November 26 calendar must display the settled 2023 summer standings.");
                 calendar.Find("Close Schedule").GetComponent<Button>().onClick.Invoke();

@@ -156,7 +156,7 @@ namespace ESportsClub.Editor
                         "All three 2023 spring leagues must reload with all their results and ranking.");
                 }
                 dateButton.onClick.Invoke();
-                Require(calendar.Find("Schedule Title").GetComponent<Text>().text == "2023 春季积分榜" &&
+                Require(calendar.Find("League Standings/Home/TeamRank/Season Standings Heading").GetComponent<Text>().text == "2023 春季积分榜" &&
                     calendar.GetComponentsInChildren<Text>().Any(label => label.name == "Regular Season Result" && label.text.Contains("常规赛结束")),
                     "The May 29 calendar must display the settled original 2023 table.");
                 calendar.Find("Close Schedule").GetComponent<Button>().onClick.Invoke();

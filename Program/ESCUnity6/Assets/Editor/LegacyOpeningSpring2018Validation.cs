@@ -161,7 +161,7 @@ namespace ESportsClub.Editor
             Require(transitionDay == close.AddDays(1) && transition.GetStandings(transitionDay).SettledMatches == 132,
                 "An advance past the settled spring season must retain its final table before the first postseason fixture.");
             dateButton.onClick.Invoke();
-            Require(panel.Find("Schedule Title").GetComponent<Text>().text == "2018 春季积分榜" &&
+            Require(panel.Find("League Standings/Home/TeamRank/Season Standings Heading").GetComponent<Text>().text == "2018 春季积分榜" &&
                 panel.GetComponentsInChildren<Text>().Any(label => label.name == "Regular Season Result" &&
                     label.text.Contains("常规赛结束")),
                 "The final calendar must present the settled 2018 spring standings.");
@@ -237,7 +237,7 @@ namespace ESportsClub.Editor
             previous.onClick.Invoke();
             toggle.onClick.Invoke();
 
-            var title = panel.Find("Schedule Title").GetComponent<Text>();
+            var title = panel.Find("League Standings/Home/TeamRank/Season Standings Heading").GetComponent<Text>();
             Require(title.text == "次季联赛积分榜" && ShowsChampion(panel.Find("League Standings"), restored),
                 "The reloaded December calendar must show the 2017 summer champion's 66 points.");
             toggle.onClick.Invoke();

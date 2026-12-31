@@ -63,7 +63,7 @@ namespace ESportsClub.Editor
             var title = calendar.Find("Schedule Title").GetComponent<Text>();
             Require(title.text == "2019 夏季赛程", "The August calendar must identify the current summer season.");
             calendar.Find("Toggle Standings").GetComponent<Button>().onClick.Invoke();
-            Require(title.text == "2019 夏季积分榜" &&
+            Require(calendar.Find("League Standings/Home/TeamRank/Season Standings Heading").GetComponent<Text>().text == "2019 夏季积分榜" &&
                 calendar.Find("League Standings/Standings Coverage").GetComponent<Text>().text.Contains("6/6"),
                 "The summer standings panel must show all six completed fixtures after the native opener.");
             calendar.Find("Close Schedule").GetComponent<Button>().onClick.Invoke();
@@ -102,7 +102,7 @@ namespace ESportsClub.Editor
             while (advancing.MoveNext())
                 yield return advancing.Current;
             dateButton.onClick.Invoke();
-            Require(title.text == "2019 夏季积分榜" &&
+            Require(calendar.Find("League Standings/Home/TeamRank/Season Standings Heading").GetComponent<Text>().text == "2019 夏季积分榜" &&
                 calendar.Find("League Standings/Standings Coverage").GetComponent<Text>().text.Contains("132/132"),
                 "The regular-season close must show the final summer standings automatically.");
             calendar.Find("Close Schedule").GetComponent<Button>().onClick.Invoke();

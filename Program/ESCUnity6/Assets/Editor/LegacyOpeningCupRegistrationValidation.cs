@@ -154,7 +154,7 @@ namespace ESportsClub.Editor
                                 text.text == (english ? "Sunday" : "星期日")),
                             "Reused calendar headings must follow the selected language.");
                         Invoke(schedule, "ToggleStandings");
-                        Check(Label("Schedule Title") == (english ? "Standings" : "联赛积分榜") &&
+                        Check(Label("Season Standings Heading") == (english ? "Standings" : "联赛积分榜") &&
                             Label("Standings Coverage").StartsWith(english ? "Through " : "截至 ") &&
                             host.GetComponentsInChildren<Text>(true).Single(text => text.name == "Points" &&
                                 text.transform.parent.name == "Standings Header").text == (english ? "Pts" : "积分"),

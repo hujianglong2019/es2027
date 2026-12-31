@@ -293,6 +293,11 @@ namespace ESportsClub.Club
             foreach (var step in Capture("Overview")) yield return step;
             var page = home.transform.Find("Club Schedule/Schedule Panel/League Standings");
             Text Field(string path) => page.Find(path).GetComponent<Text>();
+            var heading = Field("Home/TeamRank/Season Standings Heading");
+            var selectedDivision = source.LeagueOptions.Single(item => item.Id == source.GetEnrolledLeagueId(day));
+            require(page.parent.Find("Schedule Title").GetComponent<Text>().text == selectedDivision.Abbreviation &&
+                !string.IsNullOrWhiteSpace(heading.text) && heading.cachedTextGenerator.characterCountVisible >= heading.text.Length,
+                "Use the abbreviation on the overview and keep the season heading readable over the ranks.");
             require(Field("Home/StatsKill/Stats/Viewport/Content/Top 1/value").text == ranking[1][0].Kills.ToString() &&
                 page.Find("Home/TeamRank/Rank/Viewport/Content").childCount == table.Rows.Count,
                 "All teams and the leading scorer must reach the overview.");
@@ -383,6 +388,26 @@ namespace ESportsClub.Club
             }
             press("Competition About");
             foreach (var step in Capture("Rules")) yield return step;
+            Text Detail(string path) => Field("About/" + path + "/bg/Text");
+            var intro = Detail("introducution");
+            var rules = Detail("rules");
+            bool english = LegacyTitleGameSettings.English;
+            require(intro.text.Contains(english ? "Transfer windows" : "转会期") &&
+                intro.cachedTextGenerator.characterCountVisible >= intro.text.Length &&
+                rules.cachedTextGenerator.characterCountVisible >= rules.text.Length &&
+                rules.text.Contains(english ? "Promotion" : "晋级") == (level != 4) &&
+                rules.text.Contains(english ? "Relegation" : "保级") == (level != 2),
+                $"Show all the dates and only relevant rules at level {level}: {intro.cachedTextGenerator.characterCountVisible}/" +
+                $"{intro.text.Length} and {rules.cachedTextGenerator.characterCountVisible}/{rules.text.Length}.");
+            foreach (int startDay in config.SeasonStartDays)
+            {
+                var opening = new DateTime(day.Year, 1, 1).AddDays(startDay - 1);
+                var closing = source.ContractMarket.WindowCloses(opening);
+                require(closing.HasValue && !source.ContractMarket.WindowOpen(closing.Value.AddDays(1)) &&
+                    intro.text.Contains(LegacyTitleGameSettings.FormatDate(opening)) &&
+                    intro.text.Contains(LegacyTitleGameSettings.FormatDate(closing.Value)),
+                    "Use both dates from the actual inclusive transfer window.");
+            }
             press("Competition Home");
             yield return null;
             require(!button("Previous League Round").interactable, "The original arrows reflect the chosen schedule round.");

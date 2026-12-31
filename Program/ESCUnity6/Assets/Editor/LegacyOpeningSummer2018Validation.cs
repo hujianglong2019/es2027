@@ -122,7 +122,7 @@ namespace ESportsClub.Editor
                     "All three summer divisions must reload the same 132 matches, ranking and match results.");
             }
             dateButton.onClick.Invoke();
-            Require(calendar.Find("Schedule Title").GetComponent<Text>().text == "2018 夏季积分榜" &&
+            Require(calendar.Find("League Standings/Home/TeamRank/Season Standings Heading").GetComponent<Text>().text == "2018 夏季积分榜" &&
                 calendar.GetComponentsInChildren<Text>().Any(label => label.name == "Regular Season Result" &&
                     label.text.Contains("常规赛结束")),
                 "The November calendar must open the newly settled summer standings.");

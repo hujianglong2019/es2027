@@ -18,7 +18,6 @@ namespace ESportsClub.Club
 
         private readonly RectTransform root;
         private readonly Text coverage, seasonResult, rankingTitle, scheduleTitle;
-        private string overviewTitle;
         private readonly Text[][] rows;
         private readonly Text[] header;
         private static readonly string[] Chinese = { "排名", "俱乐部", "胜", "平", "负", "积分", "胜率" };
@@ -57,6 +56,8 @@ namespace ESportsClub.Club
             // UICompetitionHome has two sibling nodes named Title: the caption and the column group.
             var heading = ranking.Cast<Transform>().Single(child => child.name == "Title" && child.Find("PTS") != null);
             rankingTitle = ranking.Cast<Transform>().Single(child => child.name == "Title" && child != heading).GetComponent<Text>();
+            rankingTitle.name = "Season Standings Heading";
+            LegacyOpeningExpenseDialog.FitLine(rankingTitle, 13, 23);
             heading.name = "Standings Header";
             header = new[] { "POS", "TEAM", "W", "D", "L", "PTS", "rate" }
                 .Select(key => Panel.Copy(heading, key)).ToArray();
@@ -174,7 +175,7 @@ namespace ESportsClub.Club
         private void SelectTab(int index)
         {
             tabIndex = index;
-            scheduleTitle.text = index == 0 ? overviewTitle : competition.Abbreviation;
+            scheduleTitle.text = competition.Abbreviation;
             for (int i = 0; i < pages.Length; i++)
                 pages[i].SetActive(i == index);
             LegacyOpeningBusinessView.AlignBusinessTab(tabs, "Competition " + pages[index].name);
@@ -298,7 +299,9 @@ namespace ESportsClub.Club
             LegacyOpeningLeague.RegularSeasonResult? result, string nextSeason, bool summerComplete)
         {
             this.standings = standings;
-            overviewTitle = scheduleTitle.text;
+            // Keep the season context on the ranking panel. UICompetitionDetail uses the
+            // same league abbreviation above all four tabs, including the overview.
+            rankingTitle.text = scheduleTitle.text;
             competition = state.LeagueOptions.Single(x => x.Id == state.GetEnrolledLeagueId(standings.ThroughDate));
             root.gameObject.SetActive(true);
             ShowRounds(state, standings, pending, action);
@@ -306,7 +309,6 @@ namespace ESportsClub.Club
             tabText[1].text = Localize("赛程", "Schedule");
             tabText[2].text = Localize("统计", "Statistics");
             tabText[3].text = Localize("关于", "About");
-            rankingTitle.text = Localize("联赛排行榜", "League standings");
             ShowLeagueLogo(root.Find("Home/Name/leagueIcon"));
             var first = rounds[0][0].Date;
             var last = rounds[^1][^1].Date;
