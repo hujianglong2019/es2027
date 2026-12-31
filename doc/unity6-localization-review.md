@@ -2534,3 +2534,7 @@ FPS 的“胜场奖金 / Win bonuses”保留各自的合同金额。选替补�
 ## L170　训练报告的两种变化（12 月 31 日）
 
 明确“净变化”已包含年龄衰减。英文使用 Net change includes aging loss. 并区分 In training 和 No training。保留原版的训练计划入口，另用“查看明细”和 Details 进入所选结训者的完整数据。参见[全队训练报告](unity6-training-table.md)。
+
+## L171　职员解锁信的岗位和费用（12 月 31 日）
+
+人员解锁 → 打开席位或招聘方式信。原版 Can Recruit More Coach 改为 Coach slot unlocked，分析师方式用 Analyst recruitment method unlocked，区分空位与可用招募渠道。原版招聘卡可见 WORD.TIME、WORD.COST，改为“用时、费用”及 Duration、Cost。发布后改为剩余天数，英文区分 day 和 days。[实屏与范围](unity6-staff-unlock.md)包含双项目的分析师席位和两种岗位的地区招聘卡，未单测剩余 1 天。
