@@ -21,3 +21,10 @@
 同一输入 `725d28dd7b53305b` 的 ListedTransferFilters 在 Play Mode 跑完 MOBA 和 FPS 的名单、球探、跨赛区接洽、自由选手与预签、宣传、空缺及续约检查。挂牌筛选、购买与重读通过。Tutorial 另核经营赞助、训练研发、报告及已完成引导读回。属于流程检查，桌面范围沿用上文。
 
 [源文件清单和两份日志校验](unity6-scout-divisions.sha256)相对 Program/ESCUnity6/Builds/Session-20261226。
+
+## 12 月 31 日，派单后选手换队
+
+- `e6bf1a3a`。挂牌池里其他俱乐部出价时，球探仍跟进原队。交割后，转会中心与球探任务显示“已转会 / Transferred”，个人资料给出交割日、原队和新队。依据成员编号及最近一次派单日找已交割记录，不把已撤单、未交割或重新派单前的旧交易显示为本次转会。
+- Review-31-1035 使用 Ledger 输入 `b9edadb7cafcc20a`。MOBA、FPS 各简英 720p 和 1080p，8 段、72 次指针、32 张图。用挂牌池的真实待交割出价派单，交割后从继续游戏进入分析师任务。Tasks、Profile、Offer、Terms 核对剩余天数、买卖双方、报价对象、合同选手和取消返回。余额、积分与日期不变。两项目此样本都有新报价，暂无报价的分支未计实机通过。
+- 另一条隔离存档由玩家补足所需杯赛积分并实际购买，验证只留一名队员，AI 竞价取消且考察位释放。原分支完成后读回仅一份进度，重派不重报旧转会。跨季退役与换队组合另验。
+- 原编辑器检查仍按字段读取 Candidate.Player，已改用现有属性读取。Release 输入 `4a177ac3c6e47fee` 的 ScoutSearch 和 ReserveAuction 通过。[48 项校验](unity6-scout-transfer.sha256)含该项早期失败记录，证据相对本机 Program/ESCUnity6/Builds/Session-20261226。

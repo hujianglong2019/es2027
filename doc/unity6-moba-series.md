@@ -54,3 +54,10 @@ Review-29-1618 使用输入 b188aa9f0356dfa3，交锋中英双分辨率与中文
 - 原版 `NativeUI/Test/{ChineseMobaRetreatH30,EnglishMobaRetreatJ30,ChineseMobaRetreatJ301080,EnglishMobaRetreatJ301080}` 的 Odds 和 Success。每组 21 图，记录的 0.6879559 四舍五入到 69%，四场均撤退成功。早期英文 H 组中断，补采 J 组替代。
 - Win64 `2defc50`，Visual 输入 `b123548c993ee57b`，`Review-31-0000/Standalone/Screens/MobaBattle*`。简中、英文各 1280×720、1920×1080，共 4 段、267 次指针和 120 张图。核对 RetreatOdds 的指令次序、几率、提示框及换行。三组 EscapeSuccess，一组英文 1080p EscapeFail，均可返回或回看。两版队伍和战力有别，不直接比较取胜率。
 - 此前快进时按钮还没显示，随后发现 1080p 提示框截断末行，第一次修正只让文字露出，背景仍短。最后修正补齐底框与文字包围检查。旧失败和最终证据见 [223 项清单](unity6-moba-retreat.sha256)，以 `Program/ESCUnity6/Builds/Session-20261226` 为根。范围限本次交锋，UI45 未据此整项通过。
+
+## 12 月 31 日，交锋选手与效果详情
+
+- `5eee5501`。手动交锋前、逐击回看复用原来的 BuffDetail。标题固定，说明超出时可以滚到末行。更换目标从顶部开始，短内容隐藏滚动条并让出滚轮。长姓名可用两行，姓名和星级留出独立空间。
+- 从正常交锋进入，检查固定与解除、切换选手、前后翻击和返回。长名和五列多行效果为测试层构造的显示压力样本，未改阵容或交锋结果。首轮换回短说明后滚动条会自行出现，Review-31-1021 不计通过。
+- Visual 输入 `df2cf3f05b81abd9`，Review-31-1024 的 MobaBattle 简英各 1280×720、1920×1080，4 个进程、257 次指针、131 张图。LongEffects、LastEffect、EffectsReturn 对照长说明的首尾与换人。见[140 项校验](unity6-moba-effect-scroll.sha256)，含初版输入 `4f1a0da4f268d81c` 的编辑器 MobaSpectate 日志。
+- 编辑器输入 `6c044a7b3d9468c2` 发现短说明在首帧仍可能接收指针。`8c6e5ab2` 即时同步可见性。输入 `4a177ac3c6e47fee` 的 Visual 编辑器 MobaSpectate 和 Review-31-1038 四组 Win64 复测通过，共 276 次指针、130 张图。[141 项复测记录](unity6-moba-effect-recheck.sha256)含该次失败。证据相对本机 Program/ESCUnity6/Builds/Session-20261226。UI45 保留其他特效和实际赛事极端组合。
