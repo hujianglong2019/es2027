@@ -59,7 +59,11 @@ namespace ESportsClub.Club
                 foreach (var step in InspectPreparationSave(true, press, Capture, require)) yield return step;
                 yield break;
             }
-            if (button("Btn_StartMatch") == null)
+            if (phase == "MobaCup")
+            {
+                foreach (var step in EnterCalendarCup(fixture, press, button, Capture, require)) yield return step;
+            }
+            else if (button("Btn_StartMatch") == null)
                 ClickStandalone(home.CheckContinueButton);
             yield return null;
             float limit = Time.realtimeSinceStartup + 15;

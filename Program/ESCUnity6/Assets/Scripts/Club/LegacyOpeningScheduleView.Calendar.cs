@@ -43,7 +43,10 @@ namespace ESportsClub.Club
             internal readonly Text TransferTitle, Score, CupName, League;
             internal readonly LegacyClubBadgeView Badge;
             internal Cup Edition;
-            internal CalendarArt(RectTransform cell)
+            private readonly Button cupButton;
+            private readonly Vector2 iconSize, iconPosition, nameSize, namePosition;
+
+            internal CalendarArt(RectTransform cell, Action<Cup> openCup)
             {
                 Dim = cell.Find("Disable").GetComponent<Image>();
                 Today = cell.Find("Day").GetComponent<Image>();
@@ -54,6 +57,18 @@ namespace ESportsClub.Club
                 CupName = cell.Find("cup/Name").GetComponent<Text>();
                 CupIcon = cell.Find("cup/Icon").GetComponent<Image>();
                 CupIcon.preserveAspect = true;
+                iconSize = CupIcon.rectTransform.sizeDelta;
+                iconPosition = CupIcon.rectTransform.anchoredPosition;
+                nameSize = CupName.rectTransform.sizeDelta;
+                namePosition = CupName.rectTransform.anchoredPosition;
+                cupButton = CupStrip.GetComponent<Button>();
+                cupButton.targetGraphic = CupStrip.GetComponent<Image>();
+                cupButton.transition = Selectable.Transition.ColorTint;
+                cupButton.onClick.AddListener(() =>
+                {
+                    if (Edition != null)
+                        openCup(Edition);
+                });
                 Transfer = cell.Find("Day/TransferTextBG").gameObject;
                 TransferTitle = Transfer.transform.Find("Tip").GetComponent<Text>();
                 TransferTitle.resizeTextForBestFit = false;
@@ -67,22 +82,40 @@ namespace ESportsClub.Club
                 League.alignment = TextAnchor.MiddleCenter;
             }
 
-            internal void SetDate(DateTime day, DateTime today, bool inMonth, bool transfer, Cup edition, bool hasMatch)
+            internal void SetDate(DateTime day, DateTime today, bool inMonth, bool transfer, Cup edition,
+                bool hasMatch, bool canOpenCup)
             {
                 Today.enabled = day == today;
                 Dim.gameObject.SetActive(!inMonth || day < today);
                 Dim.color = new Color(0, 0, 0, inMonth ? .25f : .55f);
                 Transfer.SetActive(transfer);
                 TransferTitle.text = Localize("转会期", "Transfers");
-                Edition = hasMatch ? null : edition;
+                Edition = edition;
                 CupBackground.SetActive(edition != null);
-                CupStrip.SetActive(Edition != null);
-                if (Edition == null)
+                CupStrip.SetActive(edition != null && (!hasMatch || canOpenCup));
+                if (!CupStrip.activeSelf)
                     return;
-                CupName.text = LegacyOpeningCupDefinition.DisplayName(Edition.Name);
-                string icon = Edition.Rewards?.Icon;
+
+                // Use the original cup button in the space left of the club crest on
+                // match days. The rest of the cell still opens preparation or the report.
+                var link = (RectTransform)CupStrip.transform;
+                link.anchorMin = hasMatch ? Vector2.up : Vector2.zero;
+                link.anchorMax = hasMatch ? Vector2.up : Vector2.one;
+                link.sizeDelta = hasMatch ? new Vector2(46, 42) : Vector2.zero;
+                link.anchoredPosition = hasMatch ? new Vector2(25, -84) : Vector2.zero;
+                cupButton.interactable = hasMatch;
+                cupButton.image.raycastTarget = hasMatch;
+                cupButton.image.color = hasMatch ? new Color(.10f, .15f, .22f, .9f) : Color.clear;
+                string icon = edition.Rewards?.Icon;
                 CupIcon.sprite = string.IsNullOrEmpty(icon) ? null : Resources.Load<Sprite>("UI/cuplogo/" + icon);
                 CupIcon.enabled = CupIcon.sprite != null;
+                CupIcon.rectTransform.sizeDelta = hasMatch ? Vector2.one * 38 : iconSize;
+                CupIcon.rectTransform.anchoredPosition = hasMatch ? Vector2.zero : iconPosition;
+                CupName.enabled = !hasMatch || !CupIcon.enabled;
+                CupName.rectTransform.sizeDelta = hasMatch ? link.sizeDelta : nameSize;
+                CupName.rectTransform.anchoredPosition = hasMatch ? Vector2.zero : namePosition;
+                CupName.text = hasMatch && !CupIcon.enabled ? Localize("杯赛", "Cup") :
+                    LegacyOpeningCupDefinition.DisplayName(edition.Name);
             }
         }
 

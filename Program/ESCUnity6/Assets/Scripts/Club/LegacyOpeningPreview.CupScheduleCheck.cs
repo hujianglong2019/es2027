@@ -75,6 +75,62 @@ namespace ESportsClub.Club
                 "Browsing news must leave the deciding game pending.");
         }
 
+        private IEnumerable EnterCalendarCup(LegacyOpeningLeague.PlayerFixture fixture, Action<string> press,
+            Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var day = home.CurrentDate.Date;
+            var edition = league.CalendarCupEntries(day.Year).Single(c =>
+                c.FirstDay.Date <= day && day <= c.LastDay.Date);
+            var matches = league.GetScheduledPlayerFixtures(day).ToArray();
+            int position = Array.IndexOf(matches, fixture);
+            require(fixture.IsCup && position >= 0, "The saved cup must appear on the day of play.");
+            var openingBalance = league.Balance;
+            ClickStandalone(home.transform.Find("Btn_Date/bg").GetComponent<Button>());
+            yield return null;
+            int index = day.Day - 1 + (int)new DateTime(day.Year, day.Month, 1).DayOfWeek;
+            var date = button("Day " + index);
+            var shortcut = date.transform.Find("cup").GetComponent<Button>();
+            var badge = shortcut.transform.Find("Icon").GetComponent<Image>();
+            require(date.IsInteractable() && shortcut.isActiveAndEnabled && shortcut.IsInteractable() &&
+                shortcut.image.raycastTarget && badge.isActiveAndEnabled && badge.sprite != null &&
+                badge.sprite == Resources.Load<Sprite>("UI/cuplogo/" + edition.Rewards.Icon),
+                "Missing calendar cup shortcut alongside the fixture.");
+            foreach (var step in capture("DualDay")) yield return step;
+            bool previous = button("Previous Month").IsInteractable();
+            press(previous ? "Previous Month" : "Next Month");
+            yield return null;
+            press(previous ? "Next Month" : "Previous Month");
+            yield return null;
+            require(shortcut.isActiveAndEnabled && date.IsInteractable(), "Lost the two links after a month change.");
+            ClickStandalone(shortcut);
+            yield return null;
+            require(button("Close Club Cup") != null, "Badge did not open this edition.");
+            if (button("Cup Schedule Tab").IsInteractable())
+                press("Cup Schedule Tab");
+            yield return null;
+            var title = button("Close Club Cup").transform.parent.GetComponentsInChildren<Text>(true)
+                .Single(item => item.name == "Cup Title");
+            require(title.text == LegacyOpeningCupDefinition.DisplayName(edition.Name),
+                "The badge selected a different competition.");
+            foreach (var step in capture("DualCup")) yield return step;
+            press("Close Club Cup");
+            yield return null;
+            require(button("Close Schedule") != null && shortcut.isActiveAndEnabled &&
+                home.CurrentDate.Date == day && league.Balance == openingBalance &&
+                league.GetDuePlayerFixture(day, _ => false) == fixture,
+                "Browsing the cup must return to the same schedule without advancing.");
+            foreach (var step in capture("DualBack")) yield return step;
+            ClickStandalone(date);
+            yield return null;
+            if (matches.Length > 1)
+            {
+                foreach (var step in capture("DualMatches")) yield return step;
+                press("Match Day Row " + (position + 1));
+                yield return null;
+            }
+            Debug.Log($"Calendar cup day {day:yyyy-MM-dd}, edition {edition.Id}, fixtures {matches.Length}.");
+        }
+
         private IEnumerable InspectPregameCupReport(LegacyOpeningLeague.PlayerFixture fixture, Action<string> press,
             Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
         {

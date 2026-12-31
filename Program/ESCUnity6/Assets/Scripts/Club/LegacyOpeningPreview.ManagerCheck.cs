@@ -2027,8 +2027,9 @@ namespace ESportsClub.Club
             require(button("FPS Cup Tab") == null && league.NextFpsSeriesMap(fixture) == map &&
                 league.GetFpsSeriesScore(fixture) == (1, 1) && league.CupSponsors.Active(0).Remaining == uses,
                 "Closing the original match header changed the BO3 or the sponsor.");
-            ClickStandalone(home.CheckContinueButton);
-            yield return null;
+            IEnumerable CalendarCapture(string label) => WaitForScreen(snapshot("FpsCup" + label));
+            foreach (var step in EnterCalendarCup(fixture, press, button, CalendarCapture, require)) yield return step;
+            require(button("FPS Cup Tab") != null, "Calendar fixture did not reopen FPS preparation.");
             press("FPS Cup Tab");
             yield return null;
             var page = home.GetComponentsInChildren<Transform>().Single(item => item.name == "FPS Cup");

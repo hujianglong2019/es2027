@@ -138,7 +138,7 @@ namespace ESportsClub.Club
                 foreach (var graphic in cell.GetComponentsInChildren<Graphic>(true))
                     graphic.raycastTarget = false;
                 var background = cell.GetComponent<Image>();
-                artwork[index] = new CalendarArt(cell);
+                artwork[index] = new CalendarArt(cell, OpenCalendarCup);
                 Button resultButton = null;
                 if (showResult != null || showFpsResult != null)
                 {
@@ -493,6 +493,12 @@ namespace ESportsClub.Club
                 BindCompetition(row.Find("leagueIcon").GetComponent<Image>(), match,
                     $"{FormatDate(match.Date)} · BO{match.BestOf}");
             }
+        }
+
+        private void OpenCalendarCup(LegacyOpeningLeague.OpeningCup cup)
+        {
+            HideMatchDetail();
+            OnCupDay?.Invoke(cup);
         }
 
         private void OpenDay(int index)
@@ -904,7 +910,8 @@ namespace ESportsClub.Club
                     league.GetLatestMobaGame(fixture) != null);
                 bool canEnter = fixture != null && fixture == dueFixture && !hasResult;
                 var edition = inMonth ? entries.FirstOrDefault(cup => cup.FirstDay.Date <= day && day <= cup.LastDay.Date) : null;
-                artwork[index].SetDate(day, today, inMonth, league.ContractMarket.WindowOpen(day), edition, fixture != null);
+                artwork[index].SetDate(day, today, inMonth, league.ContractMarket.WindowOpen(day), edition,
+                    fixture != null, OnCupDay != null);
                 DrawMatch(artwork[index], fixture, fixtures.Length);
                 if (cell.ResultButton != null)
                 {
