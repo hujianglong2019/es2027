@@ -1,5 +1,15 @@
 # 12 月 31 日 Win64 阶段试玩
 
+## 17:21 版
+
+[启动普通版](../Program/ESCUnity6/Builds/Preview-20261231-1721/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261231-1721/ESportsClub-Preview-20261231-1721-Win64.zip) · [102 项校验表](unity6-dec31-1721.sha256)
+
+源码 `9b3e4a6b`，输入 `970c12e5e35c86ba`。普通包经干净解压，149 个文件逐一比对通过。ZIP 共 150,869,545 字节，SHA-256 为 `a3c01dc61f8cda7581bee03a95f7d79d54d63498318e160fee841f854eb17db2`。
+
+- 相对 16:30 版，新增赛后两队选手资料和 FPS 个人理解、赛前预测首发派球探、团建发起人和参与者资料。冠军奖励信可在首发五人中选一人或放弃，研发完成信支持领取前后查看选手。详见[赛后](unity6-match-result-mail.md)、[赛前和团建](unity6-mail-players.md)、[冠军和研发](unity6-champion.md)。全队训练表仍在开发，未包含在内。
+- 同源隔离产品 Review-31-1721 的 15 段主线通过，611 次指针、79 张画面，包括 MOBA、FPS 和生涯建档与读回、练习、失利重试、取胜、回退、新建、恢复和退出。普通版未直接运行。校验表相对本机 Program/ESCUnity6/Builds。
+- 最终同版集中回归和人工体验、听音待验，暂不打试玩标签。
+
 ## 16:30 版
 
 [启动普通版](../Program/ESCUnity6/Builds/Preview-20261231-1630/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20261231-1630/ESportsClub-Preview-20261231-1630-Win64.zip) · [102 项校验表](unity6-dec31-1630.sha256)
