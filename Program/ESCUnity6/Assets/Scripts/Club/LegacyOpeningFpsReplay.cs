@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using ESportsClub.Simulation;
@@ -32,20 +31,12 @@ namespace ESportsClub.Club
 
             internal TeamAppearance(int teamId, string name, string badgeFigure, Portrait[] portraits)
             {
-                if (teamId <= 0 || name == null || !IsBadgeFigure(badgeFigure) || portraits.Length != 5 ||
+                if (teamId <= 0 || name == null || !LegacyClubBadgeView.IsBadgeFigure(badgeFigure) || portraits.Length != 5 ||
                     portraits.Any(portrait => string.IsNullOrEmpty(portrait.Figure) && string.IsNullOrEmpty(portrait.CustomFigure)))
                     throw new ArgumentException("An FPS replay must have both original club badges and its five player portraits.");
                 (TeamId, Name, BadgeFigure, Portraits) = (teamId, name, badgeFigure, Array.AsReadOnly(portraits));
             }
 
-            private static bool IsBadgeFigure(string value)
-            {
-                if (LegacyClubBadgeView.IsTeamBadge(value) || LegacyClubBadgeView.IsCustomBadge(value))
-                    return true;
-                var parts = value?.Split('_');
-                return parts?.Length == 6 && parts.All(part =>
-                    int.TryParse(part, NumberStyles.None, CultureInfo.InvariantCulture, out _));
-            }
         }
 
         public LegacyFpsMatchInput Input { get; }

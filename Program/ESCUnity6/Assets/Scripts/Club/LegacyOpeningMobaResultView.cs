@@ -430,9 +430,9 @@ namespace ESportsClub.Club
                 var team = summary == null ? PerformanceTeam(side) : summary.Find($"team{side + 1}");
                 var header = team.Find("title");
                 Text Heading(string key) => header.Find(key).GetComponent<Text>();
-                var club = league.GetMatchTeam(side == 0 ? game.Fixture.Team1Id : game.Fixture.Team2Id);
+                var club = game.Club(league, side);
                 var icon = summary == null ? team.Find("clubicon1") : summary.Find($"clubicon{side + 1}");
-                LegacyClubBadgeView.BindOriginal(icon).ShowNamedBadge(club.Name, club.BadgeFigure, league.IdentityEditConfig.Colors);
+                LegacyClubBadgeView.BindOriginal(icon).ShowNamedBadge(club.name, club.badge, league.IdentityEditConfig.Colors);
                 icon.Find("name").GetComponent<Text>().color = side == 0 ? Blue : Red;
                 if (summary != null) Heading("name").text = Localize("名字", "Name");
                 Heading("Kill").text = Localize("击杀", summary == null ? "K" : "Kills");

@@ -12,6 +12,22 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningLeague
     {
+        [Serializable]
+        internal struct RecordedClub
+        {
+            public int teamId;
+            public string name, badge;
+
+            internal RecordedClub(LeagueTeam team) : this(team.Id, team.Name, team.BadgeFigure) { }
+
+            internal RecordedClub(int id, string title, string figure) =>
+                (teamId, name, badge) = (id, title, figure);
+
+            internal RecordedClub ForTeam(LegacyOpeningLeague league, int id) =>
+                teamId == id && !string.IsNullOrWhiteSpace(name) && !name.Any(char.IsControl) &&
+                LegacyClubBadgeView.IsBadgeFigure(badge) ? this : new RecordedClub(league.GetMatchTeam(id));
+        }
+
         internal enum ArchiveCategory { All, League, Cup, Friendly }
 
         internal sealed class ArchivedGame
@@ -27,6 +43,9 @@ namespace ESportsClub.Club
             internal ArchivedGame(LegacyOpeningFpsMatchResult fps) => Fps = fps;
 
             internal int Number => Moba?.GameNumber ?? Fps.GameNumber;
+
+            internal RecordedClub Club(LegacyOpeningLeague league, int side) =>
+                Moba != null ? Moba.Club(league, side) : Fps.Club(league, side);
 
             // A historical row ends at this game, even after the rest of the series has been played.
             internal (int Blue, int Red) ScoreAfterGame(LegacyOpeningLeague league)
@@ -53,7 +72,7 @@ namespace ESportsClub.Club
             internal string Describe(LegacyOpeningLeague league)
             {
                 var fixture = Match;
-                string opponent = league.GetMatchTeam(fixture.Team2Id).Name;
+                string opponent = Club(league, 1).name;
                 string kind = fixture.IsCup ? Localize("杯赛", "Cup") :
                     fixture.IsFriendly ? Localize("友谊赛", "Friendly") :
                     fixture.IsPromotionPlayoff ? Localize("附加赛", "Playoff") : Localize("联赛", "League");
@@ -260,8 +279,8 @@ namespace ESportsClub.Club
             when.text = FormatDate(match.Date);
             string map = game.Moba != null ? "MOBA" : LegacyOpeningFpsResearch.MapName(game.Fps.MapId);
             gameType.text = map + $"   ·   BO{match.BestOf}" + Localize($"   第 {game.Number} 局", $"   Game {game.Number}");
-            ShowTeam(leftBadge, match.Team1Id);
-            ShowTeam(rightBadge, match.Team2Id);
+            ShowTeam(leftBadge, 0);
+            ShowTeam(rightBadge, 1);
             metric.text = game.Moba != null ? Localize("本局击杀", "Kills") : Localize("本图回合", "Rounds won");
             score.text = game.Score;
             var (blue, red) = game.ScoreAfterGame(league);
@@ -269,10 +288,10 @@ namespace ESportsClub.Club
             playback.text = game.HasReplay ? Localize("可回放", "Replay available") : Localize("仅有赛果", "Result only");
             playSelected.interactable = game.HasReplay;
 
-            void ShowTeam(LegacyClubBadgeView badge, int id)
+            void ShowTeam(LegacyClubBadgeView badge, int side)
             {
-                var team = league.GetMatchTeam(id);
-                badge.ShowNamedBadge(team.Name, team.BadgeFigure, league.IdentityEditConfig.Colors);
+                var team = game.Club(league, side);
+                badge.ShowNamedBadge(team.name, team.badge, league.IdentityEditConfig.Colors);
             }
         }
         internal void Show(LegacyOpeningLeague state, DateTime date)

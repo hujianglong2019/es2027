@@ -943,11 +943,9 @@ namespace ESportsClub.Club
             for (int side = 0; side < 2; side++)
             {
                 int number = side + 1;
-                var team = league.GetMatchTeam(side == 0 ? fixture.Team1Id : fixture.Team2Id);
-                var snapshot = side == 0 ? scorecard?.FirstTeam : scorecard?.SecondTeam;
-                var replayTeam = side == 0 ? result.Replay?.FirstTeam : result.Replay?.SecondTeam;
-                string name = snapshot?.Name ?? replayTeam?.Name ?? team.Name;
-                string figure = snapshot?.BadgeFigure ?? replayTeam?.BadgeFigure ?? team.BadgeFigure;
+                var club = result.Club(league, side);
+                string name = club.name;
+                string figure = club.badge;
                 Label(teams, $"txt_team{number}").text = name;
                 Badge(teams, $"clubicon{number}", name, figure, league, named: false);
                 Badge(statistics, $"clubicon{number}", name, figure, league, named: true);

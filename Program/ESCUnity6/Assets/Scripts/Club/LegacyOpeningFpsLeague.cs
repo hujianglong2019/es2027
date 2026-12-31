@@ -29,6 +29,18 @@ namespace ESportsClub.Club
             (Fixture, Seed, PlayerRounds, OpponentRounds, MapId, Replay, Statistics) =
                 (fixture, seed, playerRounds, opponentRounds, mapId, replay, statistics);
 
+        internal LegacyOpeningLeague.RecordedClub Club(LegacyOpeningLeague league, int side)
+        {
+            // Browsing a page of matches must not reconstruct every replay.
+            var saved = side == 0 ? Statistics?.FirstTeam : Statistics?.SecondTeam;
+            if (saved != null)
+                return new LegacyOpeningLeague.RecordedClub(saved.TeamId, saved.Name, saved.BadgeFigure);
+            var recorded = side == 0 ? Replay?.FirstTeam : Replay?.SecondTeam;
+            if (recorded != null)
+                return new LegacyOpeningLeague.RecordedClub(recorded.TeamId, recorded.Name, recorded.BadgeFigure);
+            return new LegacyOpeningLeague.RecordedClub(league.GetMatchTeam(side == 0 ? Fixture.Team1Id : Fixture.Team2Id));
+        }
+
         internal LegacyOpeningFpsScorecard DisplayStatistics()
         {
             if (Statistics != null || Replay == null)

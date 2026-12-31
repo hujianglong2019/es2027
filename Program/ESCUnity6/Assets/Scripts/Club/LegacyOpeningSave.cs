@@ -160,6 +160,7 @@ namespace ESportsClub.Club
             public bool hasMatchMorale;
             public LegacyOpeningMobaResult.MoraleEntry[] matchMorale;
             public LegacyOpeningMobaReplay replay;
+            public LegacyOpeningLeague.RecordedClub firstClub, secondClub;
 
             internal MatchResult(LegacyOpeningMobaResult result)
             {
@@ -178,6 +179,8 @@ namespace ESportsClub.Club
                 finishedTick = result.FinishedTick;
                 reason = result.Reason;
                 replay = result.Replay;
+                firstClub = result.FirstClub;
+                secondClub = result.SecondClub;
                 (playerKills, playerTowers, playerDragons) = (result.Player.Kills, result.Player.Towers, result.Player.Dragons);
                 (opponentKills, opponentTowers, opponentDragons) = (result.Opponent.Kills, result.Opponent.Towers, result.Opponent.Dragons);
                 playerStats = result.Statistics?.Player.Select(player => new MatchPlayer(player)).ToArray();
@@ -217,7 +220,11 @@ namespace ESportsClub.Club
                 var result = new LegacyOpeningMobaResult(fixture, seed, winnerSide, finishedTick, reason,
                     new LegacyOpeningMobaResult.TeamTotals(playerKills, playerTowers, playerDragons),
                     new LegacyOpeningMobaResult.TeamTotals(opponentKills, opponentTowers, opponentDragons), statistics,
-                    gameNumber == 0 ? 1 : gameNumber);
+                    gameNumber == 0 ? 1 : gameNumber)
+                {
+                    FirstClub = firstClub,
+                    SecondClub = secondClub
+                };
                 result.Development = LegacyOpeningMatchDevelopment.Restore(development,
                     statistics?.Player.Select(player => player.MemberId));
                 if (replay?.MatchesResult(result) == true)

@@ -119,6 +119,12 @@ namespace ESportsClub.Club
         internal LegacyOpeningMobaReplay Replay { get; set; }
         internal bool CanReplay => Replay?.MatchesResult(this) == true;
 
+        // Older games have no club snapshots. They still open using the current club.
+        internal LegacyOpeningLeague.RecordedClub FirstClub { get; set; }
+        internal LegacyOpeningLeague.RecordedClub SecondClub { get; set; }
+        internal LegacyOpeningLeague.RecordedClub Club(LegacyOpeningLeague league, int side) =>
+            side == 0 ? FirstClub.ForTeam(league, Fixture.Team1Id) : SecondClub.ForTeam(league, Fixture.Team2Id);
+
         internal LegacyOpeningMobaResult(LegacyOpeningLeague.PlayerFixture fixture, int seed, int winnerSide,
             int finishedTick, LegacyMobaMatchClock.EndReason reason, TeamTotals player, TeamTotals opponent,
             Scorecard statistics = null, int gameNumber = 1)

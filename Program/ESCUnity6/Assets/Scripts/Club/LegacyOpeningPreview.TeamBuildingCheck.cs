@@ -298,7 +298,8 @@ namespace ESportsClub.Club
             throw new InvalidOperationException("No affordable prospect accepted a starting role.");
         }
 
-        private static IEnumerable RecordTeamLineups(LegacyOpeningLeague state, DateTime month, Action<bool, string> require)
+        private static IEnumerable RecordTeamLineups(LegacyOpeningLeague state, DateTime month, Action<bool, string> require,
+            bool recordReplay = false)
         {
             foreach (var date in state.FriendlyFixtures.Select(item => item.Date.Date)
                 .Concat(state.RegularFixtures.Select(item => item.Date.Date)).Distinct().Where(day => day < month).OrderBy(day => day))
@@ -323,7 +324,8 @@ namespace ESportsClub.Club
                     var b = state.GetMatchTeam(fixture.Team2Id);
                     var statistics = LegacyOpeningFpsScorecard.Capture(frame, a, b);
                     require(frame.WinnerSide.HasValue && state.TryRecordFpsMatch(fixture, seed, frame.FirstScore,
-                        frame.SecondScore, map, statistics: statistics), "Record a real FPS final-game lineup.");
+                        frame.SecondScore, map, recordReplay ? LegacyOpeningFpsReplay.Capture(inputFps, a, b,
+                            simulation.TacticCommands, simulation.ElapsedTicks) : null, statistics), "Record a real FPS final-game lineup.");
                     state.TeamRelations.AdvanceThrough(date);
                     yield return null;
                     continue;
@@ -340,6 +342,8 @@ namespace ESportsClub.Club
                 require(finished is { } result && result.Statistics != null &&
                     state.TryRecordMobaResult(input, result.Clock, result.Player, result.Opponent, result.Statistics),
                     "Record the real prior-month lineup.");
+                if (recordReplay)
+                    state.GetLatestMobaGame(input.Fixture).Replay = new LegacyOpeningMobaReplay(input);
                 state.TeamRelations.AdvanceThrough(date);
                 yield return null;
             }

@@ -65,13 +65,17 @@ namespace ESportsClub.Club
             background.gameObject.AddComponent<Image>().color = Surface;
             background.SetAsFirstSibling();
 
-            var teams = new[] { league.GetMatchTeam(input.Player.TeamId), league.GetMatchTeam(input.Opponent.TeamId) };
-            teamNames = teams.Select(team => team.Name).ToArray();
+            var game = replayMode ? league.GetMobaGames(input.Fixture).FirstOrDefault(item =>
+                item.GameNumber == input.GameNumber && item.Seed == input.Seed) : null;
+            var teams = game != null ? new[] { game.Club(league, 0), game.Club(league, 1) } :
+                new[] { new LegacyOpeningLeague.RecordedClub(league.GetMatchTeam(input.Player.TeamId)),
+                    new LegacyOpeningLeague.RecordedClub(league.GetMatchTeam(input.Opponent.TeamId)) };
+            teamNames = teams.Select(team => team.name).ToArray();
             var scoreBoard = overlay.Find("GameScoreBoard");
             for (int side = 0; side < teams.Length; side++)
             {
                 var badge = scoreBoard.Find($"clubicon{side + 1}").GetComponent<LegacyClubBadgeView>();
-                badge.ShowNamedBadge(teams[side].Name, teams[side].BadgeFigure, league.IdentityEditConfig.Colors);
+                badge.ShowNamedBadge(teams[side].name, teams[side].badge, league.IdentityEditConfig.Colors);
             }
             var stat = scoreBoard.Find("stat");
             scores = new[] { new Score(stat, 1), new Score(stat, 2) };

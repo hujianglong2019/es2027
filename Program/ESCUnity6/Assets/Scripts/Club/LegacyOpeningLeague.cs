@@ -604,7 +604,11 @@ namespace ESportsClub.Club
             if (input.Fixture.IsCup)
                 CupSponsors.Lock(input.Fixture);
             var result = new LegacyOpeningMobaResult(input.Fixture, input.Seed,
-                finish.WinnerSide, clock.TickCount, finish.Reason, player, opponent, statistics, input.GameNumber);
+                finish.WinnerSide, clock.TickCount, finish.Reason, player, opponent, statistics, input.GameNumber)
+            {
+                FirstClub = new RecordedClub(GetMatchTeam(input.Fixture.Team1Id)),
+                SecondClub = new RecordedClub(GetMatchTeam(input.Fixture.Team2Id))
+            };
             bool recorded = RecordMobaGame(result);
             if (recorded && statistics != null)
             {

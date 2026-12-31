@@ -1483,6 +1483,87 @@ namespace ESportsClub.Club
                 "The rival club route must release both windows.");
         }
 
+        private IEnumerator InspectBadgeHistory(string phase, Action<string> press, Func<string, Button> button,
+            Func<string, string> snapshot, Action<bool, string> require)
+        {
+            bool fps = phase == "FpsBadgeHistory";
+            var config = LegacyOpeningConfig.Load("CHN", fps ? LegacyOpeningConfig.Game.FPS : LegacyOpeningConfig.Game.MOBA,
+                2, LegacyOpeningConfig.Finance.Normal);
+            var identity = new LegacyOpeningLeague.ClubIdentity("Club Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+            var state = new LegacyOpeningLeague(config, identity, 17729, 38467);
+            state.SelectLeague(config.LeagueId);
+            state.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
+            state.ConfirmTeam();
+            state.ManagerTutorial.SetEnabled(false);
+            var day = state.RegularFixtures.Min(fixture => fixture.Date).Date;
+            int rival = state.GetScheduledPlayerFixtures(day).First().Team2Id;
+            void Edit(DateTime date, string manager, string opponent, string ours, string theirs)
+            {
+                var edits = state.GetStandings(date).Rows.Select(row => state.StageClubEdit(state.GetMatchTeam(row.TeamId))).ToArray();
+                var a = edits.Single(item => item.teamId == state.PlayerTeam.Id);
+                var b = edits.Single(item => item.teamId == rival);
+                (a.name, b.name, a.badge, b.badge) = (manager, opponent, ours, theirs);
+                require(state.ApplyClubEdits(edits, date) == -1, "Change two clubs using the team editor.");
+            }
+            Edit(state.OpeningDate, "Orchid", "Meteor", "1.png", "2.png");
+            foreach (var step in RecordTeamLineups(state, day.AddDays(1), require, true)) yield return step;
+            Edit(day, "Harbor", "North", "3.png", "4.png");
+            league = ReloadTeam(state, day);
+            var game = league.GetMatchArchive(day).First();
+            var one = game.Club(league, 0);
+            var two = game.Club(league, 1);
+            require(game.Match.Team2Id == rival && game.HasReplay && one.name == "Orchid" && one.badge == "1.png" &&
+                two.name == "Meteor" && two.badge == "2.png" && league.PlayerTeam.Name == "Harbor" &&
+                league.GetMatchTeam(rival).Name == "North", "Keep saved club identities separate from today's team edits.");
+
+            while (button("Enter Career Game") == null) yield return null;
+            careerMenu.Hide();
+            home = Instantiate(homePrefab, transform, false);
+            home.Show(league, day);
+            RefreshFacilityRooms();
+            IEnumerable Capture(string key)
+            {
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                foreach (var step in WaitForScreen(snapshot(phase + key))) yield return step;
+            }
+            bool HasOldNames()
+            {
+                var names = home.GetComponentsInChildren<Text>().Select(text => text.text).ToArray();
+                return names.Contains("Orchid") && names.Contains("Meteor");
+            }
+            yield return null;
+            if (button("Close Mailbox") != null) press("Close Mailbox");
+            foreach (var step in Capture("Current")) yield return step;
+            ClickStandalone(home.transform.Find("Btn_Date/bg").GetComponent<Button>());
+            yield return null;
+            press("Open Match Archive");
+            foreach (var step in Capture("History")) yield return step;
+            require(HasOldNames() && home.GetComponentsInChildren<Text>().Single(t => t.name == "Archive Game 0").text.Contains("Meteor"),
+                "The archive list and both badges must identify the clubs at kickoff.");
+            press("Archive Result 0");
+            foreach (var step in Capture("Report")) yield return step;
+            require(HasOldNames(), "The scorecard must use the same names as the archive.");
+            press(fps ? "Btn_Finish" : "Close MOBA Result");
+            yield return null;
+            press("Watch Selected Match");
+            float limit = Time.realtimeSinceStartup + 30;
+            while (button("Btn_Finish") == null && Time.realtimeSinceStartup < limit) yield return null;
+            foreach (var step in Capture("Watch")) yield return step;
+            require(HasOldNames(), "Use the saved clubs in the replay header.");
+            press("Btn_Finish");
+            yield return null;
+            press(fps ? "Btn_Finish" : "Close MOBA Result");
+            foreach (var step in Capture("Back")) yield return step;
+            press("Close Match Archive");
+            yield return null;
+            press("Close Schedule");
+            foreach (var step in Capture("Home")) yield return step;
+            require(league.PlayerTeam.Name == "Harbor" && league.PlayerTeam.BadgeFigure == "3.png" &&
+                league.GetMatchTeam(rival).BadgeFigure == "4.png" && home.CurrentDate == day,
+                "Viewing the past must leave the current names, badges and date alone.");
+        }
+
         private IEnumerator InspectClubRecords(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using ESportsClub.Simulation;
@@ -27,15 +26,7 @@ namespace ESportsClub.Club
             internal TeamSnapshot(LegacyOpeningFpsReplay.TeamAppearance team) =>
                 (teamId, name, badgeFigure) = (team.TeamId, team.Name, team.BadgeFigure);
 
-            internal bool IsValid
-            {
-                get
-                {
-                    var parts = badgeFigure?.Split('_');
-                    return teamId > 0 && name != null && parts?.Length == 6 && parts.All(part =>
-                        int.TryParse(part, NumberStyles.None, CultureInfo.InvariantCulture, out _));
-                }
-            }
+            internal bool IsValid => teamId > 0 && name != null && LegacyClubBadgeView.IsBadgeFigure(badgeFigure);
         }
 
         [Serializable]

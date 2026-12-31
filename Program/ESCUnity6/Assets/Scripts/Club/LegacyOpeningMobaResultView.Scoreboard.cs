@@ -84,9 +84,9 @@ namespace ESportsClub.Club
             header.Find("ResultLose").gameObject.SetActive(result.WinnerSide != 0);
             for (int side = 0; side < 2; side++)
             {
-                var club = league.GetMatchTeam(side == 0 ? fixture.Team1Id : fixture.Team2Id);
+                var club = result.Club(league, side);
                 LegacyClubBadgeView.BindOriginal(header.Find($"clubicon{side + 1}"))
-                    .ShowNamedBadge(club.Name, club.BadgeFigure, league.IdentityEditConfig.Colors);
+                    .ShowNamedBadge(club.name, club.badge, league.IdentityEditConfig.Colors);
             }
 
             if (result.Statistics == null)

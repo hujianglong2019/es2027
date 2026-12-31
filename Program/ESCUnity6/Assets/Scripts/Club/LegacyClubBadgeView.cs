@@ -29,6 +29,15 @@ namespace ESportsClub.Club
         internal static bool IsCustomBadge(string name) =>
             !IsTeamBadge(name) && LegacyImportedArtwork.IsPngName(name);
 
+        internal static bool IsBadgeFigure(string value)
+        {
+            if (IsTeamBadge(value) || IsCustomBadge(value))
+                return true;
+            var parts = value?.Split('_');
+            return parts?.Length == 6 && Array.TrueForAll(parts, part =>
+                int.TryParse(part, NumberStyles.None, CultureInfo.InvariantCulture, out _));
+        }
+
         internal static Sprite TeamBadge(string value)
         {
             if (!IsTeamBadge(value))

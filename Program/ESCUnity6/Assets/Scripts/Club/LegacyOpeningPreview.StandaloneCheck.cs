@@ -1229,7 +1229,7 @@ namespace ESportsClub.Club
                     "Preview-draft" or "Preview-discard" or "Preview-live" or "Preview-finalWin" or "Preview-finalLoss" or "Preview-interview" or "HeroResearch" or "FpsPlayoff" or "FpsPeriods" or "FpsMatch" or "FpsOpening" or "FpsSpareShop" or "MobaAdvance" or "FpsAdvance" or "MobaHealth" or "FpsHealth" or "MobaHealthFull" or "FpsHealthFull" or "RoomMax" or "MobaStaff" or "FpsStaff" or "MobaHire" or "FpsHire" or "MobaResult" or "FpsResult" or "MobaTable" or "FpsTable" or "MobaTableEnd" or "FpsTableEnd" or
                     "ClubCamp" or "CampRepeat" or "ClubBundle" or "ClubCash" or "ClubShort" or "ClubKnowledge" or "ClubTrade" or "ClubDecline" or "TradeMail" or "TrainMail" or "CampEndMail" or "MobaActivity" or "FpsActivity" or "MobaTeam" or "FpsTeam" or "MobaDraw" or "FpsDraw" or "SponsorTabs" or "SponsorBrands" or "LeagueQuotes" or "BusinessDetails" or "FpsPublicity" or "MobaPublicity" or "FpsCampaignResult" or "MobaCampaignResult" or "BusinessEndorser" or "MobaEndorsementResult" or "FpsEndorsementResult" or "EndorserListing" or "EndorserRenewal" or
                     "FpsPrizeFromBusiness" or "FpsBonusFromMail" or "MobaRenewalMail" or "MobaRenewalPair" or "MobaTitlePay" or "FpsTitlePay" or
-                    "MobaArchive" or "FpsArchive" or "MobaBills" or "MobaFinance" or "FpsFinance" or
+                    "MobaBadgeHistory" or "FpsBadgeHistory" or "MobaArchive" or "FpsArchive" or "MobaBills" or "MobaFinance" or "FpsFinance" or
                     "StorySlots" or "MobaSlots" or "FpsSlots" or "AdvicePriority" or "TwoCoaches" or "MobaTraining" or "FpsTraining" or "MobaIdentity" or "FpsIdentity" or
                     "MobaDeparture" or "FpsDeparture" or
                     "MobaCup" or "MobaCupNext" or "MobaSponsorNext" or "MobaSponsorStart" or "MobaBenchNext" or "MobaStatsResume" or "MobaGoldResume" or "MobaOrdersResume" or "MobaChartsNext" or "MobaTacticResumeNext" or "MobaBattle" or "MobaSkills" or "MobaWorld" or "MobaWorldNext" or "MobaWorldDecider" or "MobaWorldNews" or "MobaCupReports")
@@ -1507,6 +1507,7 @@ namespace ESportsClub.Club
                 : phase is "MobaScoutMail" or "FpsScoutMail" or "MobaFreeScout" or "FpsFreeScout" or "PlayerMarket" or "FpsMarket" or "MobaScoutMove" or "FpsScoutMove" or "MobaClosed" or "FpsClosed" or "PlayerTerms" or "FpsTerms" or "PlayerRenew" or "FpsRenew" ? InspectTransferMarket(phase, Press, ButtonFor, Snapshot, Require)
                 : phase is "FpsPrizeFromBusiness" or "FpsBonusFromMail" or "MobaRenewalMail" or "MobaRenewalPair" or
                     "MobaTitlePay" or "FpsTitlePay" ? InspectFinanceSample(phase, Press, ButtonFor, Snapshot, Require)
+                : phase is "MobaBadgeHistory" or "FpsBadgeHistory" ? InspectBadgeHistory(phase, Press, ButtonFor, Snapshot, Require)
                 : phase is "MobaArchive" or "FpsArchive" or "MobaBills" or "MobaFinance" or "FpsFinance" ? InspectClubRecords(phase, Press, ButtonFor, Snapshot, Require)
                 : phase == "ClubHistory" ? InspectClubHistory(Press, ButtonFor, Snapshot, Require)
                 : phase == "RoomReserve" ? InspectReserveRoom(Press, ButtonFor, Snapshot, Require)
