@@ -38,7 +38,27 @@ namespace ESportsClub.Club
                         caption.cachedTextGenerator.lineCount == 1, "Render every relationship label: " + i + " " + caption.text);
                 }
             }
+            var mood = button("Toggle Relationship Mood").transform;
+            var events = mood.parent.Find("Items");
+            void CheckMood(int index)
+            {
+                var caption = mood.Find("Title/Text").GetComponent<Text>();
+                var icon = mood.Find("Title/Image").GetComponent<Image>();
+                var state = index == 0
+                    ? (Mood: LegacyOpeningTeamRelations.EmotionState.Calm, Discontent: false, Angry: false)
+                    : league.GetPlayerCardEmotion(team[index - 1].Id);
+                require(icon.sprite != null && icon.sprite == LegacyOpeningPlayerCardArt.EmotionIcon(
+                        state.Mood, state.Discontent, state.Angry) &&
+                    caption.text == (state.Angry || state.Discontent
+                        ? LegacyOpeningTeamRelations.ConcernStatus(state.Angry, false)
+                        : LegacyOpeningTeamRelations.MoodName(state.Mood)) &&
+                    caption.cachedTextGenerator.characterCountVisible >= caption.text.Length &&
+                    !events.GetComponentsInChildren<Button>().Any(b => b.IsInteractable()) &&
+                    (index != 0 || !events.Cast<Transform>().Any(t => t.gameObject.activeSelf)),
+                    "Keep the focused player's mood and disallow negotiations from a pre-signing preview.");
+            }
             CheckLabels();
+            CheckMood(0);
             var locks = panel.Find("Activity/Items").Cast<Transform>()
                 .Select(t => t.Find("Empty/Add").GetComponent<Button>()).ToArray();
             require(locks.Length == 4 && locks.All(b => b.isActiveAndEnabled && !b.IsInteractable() &&
@@ -46,6 +66,17 @@ namespace ESportsClub.Club
             press("Relationship Roster 1");
             foreach (var step in capture(prefix + "ClubMember")) yield return step;
             CheckLabels();
+            CheckMood(1);
+            if (team.Length == LegacyOpeningRecruitment.RosterLimit)
+            {
+                bool expanded = events.gameObject.activeSelf;
+                press("Toggle Relationship Mood");
+                yield return null;
+                require(events.gameObject.activeSelf != expanded, "Fold the mood panel without changing focus.");
+                press("Toggle Relationship Mood");
+                yield return null;
+                require(events.gameObject.activeSelf == expanded && Selected(1), "Restore the same mood panel.");
+            }
             var side = layer.Find("Relationship Club Profile");
             require(side.gameObject.activeInHierarchy && Selected(1) && !Selected(0) &&
                 side.Find("Title/Text").GetComponent<Text>().text == LegacyOpeningCommunicationView.MemberName(team[0]),
@@ -74,6 +105,7 @@ namespace ESportsClub.Club
                 press("Relationship Roster " + team.Length);
                 foreach (var step in capture(prefix + "Last")) yield return step;
                 CheckLabels();
+                CheckMood(team.Length);
                 require(Selected(team.Length) && side.Find("Title/Text").GetComponent<Text>().text ==
                     LegacyOpeningCommunicationView.MemberName(team.Last()), "Focus the last reserve and open his profile.");
                 Wheel(Node(team.Length), 5);
@@ -93,6 +125,7 @@ namespace ESportsClub.Club
             var origin = pan.content.anchoredPosition;
             press("Relationship Player 2");
             foreach (var step in capture(prefix + "Inspect")) yield return step;
+            CheckMood(0);
             require(Selected(0) && !Selected(2) && side.gameObject.activeInHierarchy &&
                 side.Find("Title/Text").GetComponent<Text>().text == LegacyOpeningCommunicationView.MemberName(team[1]) &&
                 (pan.content.anchoredPosition - origin).sqrMagnitude < 1, "Inspect from the map without recentering it.");

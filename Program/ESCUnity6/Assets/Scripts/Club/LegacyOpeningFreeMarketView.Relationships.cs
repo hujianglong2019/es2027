@@ -118,7 +118,8 @@ namespace ESportsClub.Club
             var map = page.Find("Relation");
             map.Find("i").gameObject.SetActive(false);
             var heading = Social.Copy(map, "Text");
-            Social.Place(heading.transform, 6, 0, 723, 35);
+            Social.Place(heading.transform, 6, 0, 215, 38);
+            heading.text = Localize("关系网", "Relationship Map");
             heading.alignment = TextAnchor.MiddleLeft;
             heading.resizeTextMaxSize = 19;
             var pan = map.Find("Scroll View").GetComponent<ScrollRect>();
@@ -126,10 +127,12 @@ namespace ESportsClub.Club
             var content = pan.content;
             foreach (Transform placeholder in content)
                 placeholder.gameObject.SetActive(false);
-            content.sizeDelta = new Vector2(715, 565);
+            int focus = 0;
             content.localScale = Vector3.one;
             content.anchoredPosition = Vector2.zero;
             var graph = Rect("Relationship Graph", content, 0, 0, 1, 1);
+            LegacyOpeningSalaryEmotionView mood = null;
+            mood = new LegacyOpeningSalaryEmotionView(map, font, null, null, RefreshMood);
             var edges = Rect("Connections", graph, 0, 0, 1, 1);
             var nodes = new RectTransform[team.Length + 1];
             var labels = new Text[nodes.Length];
@@ -307,13 +310,20 @@ namespace ESportsClub.Club
                     rival?.Personality ?? draft.Growth.Personality, rival, from == 0);
             }
 
+            void RefreshMood()
+            {
+                float extra = 620 * (focus == 0 ? mood.ShowCandidate() : mood.Show(model, team[focus - 1].Id));
+                ((RectTransform)pan.transform).offsetMax = new Vector2(0, -40 - extra);
+                content.sizeDelta = new Vector2(715, 557 - extra);
+                graph.localScale = Vector3.one * ((557 - extra) / 557);
+            }
+
             void Focus(int center)
             {
                 // The roster changes the centre. A graph click only inspects, preserving pan and zoom.
                 Clear(edges);
-                var selected = center == 0 ? draft : team[center - 1].Draft;
-                heading.text = Localize("签约前关系预览", "Relationships before signing") + " · " +
-                    selected.PlayerIdentity.Nickname;
+                focus = center;
+                RefreshMood();
                 pan.StopMovement();
                 content.localScale = Vector3.one;
                 content.anchoredPosition = Vector2.zero;

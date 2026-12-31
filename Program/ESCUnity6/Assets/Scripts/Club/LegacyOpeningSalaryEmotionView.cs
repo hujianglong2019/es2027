@@ -60,6 +60,7 @@ namespace ESportsClub.Club
         private readonly Text headerStatus;
         private readonly Image headerIcon;
         private readonly EventRow salary, lineup;
+        private readonly bool preview;
         private int current;
 
         internal LegacyOpeningSalaryEmotionView(Transform parent, Font font, Action<int> openSalary, Action<int> openLineup,
@@ -67,7 +68,9 @@ namespace ESportsClub.Club
         {
             root = (RectTransform)LegacyOpeningCareerMenu.Instantiate("UI/Club/salary_emotion", parent, "Original Salary Emotion", font).transform;
             root.anchorMin = root.anchorMax = root.pivot = Vector2.one;
-            root.anchoredPosition = new Vector2(-6, -40);
+            preview = openSalary == null && openLineup == null;
+            root.anchoredPosition = new Vector2(-6, preview ? 0 : -40);
+            root.Find("Button/Text").GetComponent<Text>().text = Localize("情绪", "Mood");
             foldArrow = (RectTransform)root.Find("Button/Image (1)");
             items = (RectTransform)root.Find("Items");
             // UITeamRelation.ResetEmotion clones the original item before binding each event.
@@ -79,7 +82,7 @@ namespace ESportsClub.Club
             var title = root.Find("Button/Title");
             headerStatus = title.Find("Text").GetComponent<Text>();
             headerIcon = title.Find("Image").GetComponent<Image>();
-            LegacyOpeningCareerMenu.Bind(root, "Button", "Toggle Player Salary Emotion", () =>
+            LegacyOpeningCareerMenu.Bind(root, "Button", preview ? "Toggle Relationship Mood" : "Toggle Player Salary Emotion", () =>
             {
                 items.gameObject.SetActive(!items.gameObject.activeSelf);
                 refresh();
@@ -116,8 +119,23 @@ namespace ESportsClub.Club
                     ? Localize($"薪资仍可再谈。当前优先调解{topic}。", $"Pay talks can resume. Mediation priority · {topic}")
                     : Localize("团建调解有机会降低薪资要求或消除不满。", "Mediation may lower the salary demand or resolve the concern.");
             }
-            salary.Show(pay.Active ? message : null, pay.Angry, pay.Waiting, pay.Days, !pay.Angry);
-            lineup.Show(squad.Caption, squad.Angry, squad.Waiting, squad.Days, model.LineupDialogueFor(member).HasValue);
+            salary.Show(pay.Active ? message : null, pay.Angry, pay.Waiting, pay.Days, !preview && !pay.Angry);
+            lineup.Show(squad.Caption, squad.Angry, squad.Waiting, squad.Days, !preview && model.LineupDialogueFor(member).HasValue);
+            return Resize();
+        }
+
+        internal float ShowCandidate()
+        {
+            // Non-club profiles use the same calm default as LegacyOpeningPlayerCardState.
+            // Do not look up a free agent's local market ID in the club's concern tables.
+            if (current != 0) items.gameObject.SetActive(true);
+            current = 0;
+            foldArrow.localEulerAngles = new Vector3(0, 0, items.gameObject.activeSelf ? -90 : 0);
+            const LegacyOpeningTeamRelations.EmotionState calm = LegacyOpeningTeamRelations.EmotionState.Calm;
+            headerStatus.text = LegacyOpeningTeamRelations.MoodName(calm);
+            headerIcon.sprite = LegacyOpeningPlayerCardArt.EmotionIcon(calm, false, false);
+            salary.Show(null, false, false, 0, false);
+            lineup.Show(null, false, false, 0, false);
             return Resize();
         }
 
