@@ -132,3 +132,10 @@
 - 原 `MapCircle.shader` 与元数据随资源迁入，仅规范空白。红色施法范围与黄色效果区共用着色器，各用独立的参数。天赋 40001 实测红圈 2.5 格和黄圈 1.5 格，移出目标只留红圈，切回移动不扣精神、不发动攻击。保留目标格高亮和人物明暗提示。
 
 隔离 `Review-31-0931` 输入 `f8d57b08c1831596`，ChessFX、LadderTeam、LadderPlayer 简英各 720p、1080p 全部通过。共 12 段、616 次指针、400 图。覆盖四次旋转、路径预览与落点相同、撤销、射程、技能、塔伤、回执和返回。旧版英文一次在截图写盘后未观察到塔命中，已先检查弹道消失和命中粒子，再等待截图写完，保留伤害数字核对。编辑器输入 `04363e1386582c04` 的 ChessView、CareerLadder、ChessCombat 通过，清单只差独立包 `ChessCheck`。见[466 项校验清单](unity6-chess-terrain.sha256)，基准为 `Program/ESCUnity6/Builds/Session-20261226`。未覆盖每种技能、极端站位、低画质阴影和人工听音。
+
+## 12 月 31 日，低画质及命令提示音
+
+`5eadc765`，输入 `a84028d0e0ec6bdd`，含前排与辅助[回防规则](unity6-career-chess-duty.md)。对照原版 EMMobaWarChessUI.Awake 的五个 click1 和 EMMobaWarChessUIResult.OnBackClick 的 Career_UI_Click。移动、攻击、待机、撤销、撤退各按点击触发一次，结算返回使用生涯通用确认音。与移动、攻击命中、撤退过程和结算本身的音效分开。
+
+- 隔离 `Review-31-1530/Standalone` 的 ChessFXLow 在真实 Low 档（索引 1，实时阴影 Disable）运行简中、英文各 1280×720、1920×1080。只改本进程的画质，结束时还原。另有默认 Ultra 档简中 720p 和英文 1080p。复核 ChessTowerHit、ChessShield、ChessCommandNormal、ChessRetreat 的落点、标记、范围圈、技能面板与字幕。低画质仍显示素材自带的地面投影，没有打开实时阴影。
+- LadderTeam、LadderPlayer 各简中 720p、英文 1080p，LadderAuto 英文 720p、简中 1080p。三种模式均从战果回查资料，再核回到比赛的确认音和领取界面。12 段合计 530 次指针、402 图。[417 项校验](unity6-chess-low-preset.sha256)，目录相对 Program/ESCUnity6/Builds/Session-20261226。按钮提示音按调用计数，非人工听感。天赋、塔伤、护盾仅对受测组合负责。
