@@ -39,6 +39,7 @@ namespace ESportsClub.Club
 
         private static AudioSource titleMusic;
         private static AudioSource titleSound;
+        private static AudioClip incomeSound, expenseSound, nextDaySound;
         private static AudioListener ownedListener;
 
         internal static GameObject Show(Transform parent, Font font, Action onClose = null)
@@ -423,14 +424,53 @@ namespace ESportsClub.Club
 
 #if ES2027_STANDALONE_CHECK && UNITY_STANDALONE_WIN && !UNITY_EDITOR
         internal static int PlayedClicks { get; private set; }
+        internal static int PlayedIncome { get; private set; }
+        internal static int PlayedExpense { get; private set; }
+        internal static int PlayedDays { get; private set; }
 #endif
+        private static bool PlayEffect(AudioClip clip)
+        {
+            if (titleSound == null || clip == null || titleSound.mute || titleSound.volume <= 0 || AudioListener.volume <= 0)
+                return false;
+            titleSound.PlayOneShot(clip);
+            return true;
+        }
+
         internal static void PlayClick()
         {
-            if (titleSound == null || titleSound.clip == null || titleSound.volume <= 0 || AudioListener.volume <= 0)
+            if (titleSound == null || !PlayEffect(titleSound.clip))
                 return;
-            titleSound.PlayOneShot(titleSound.clip);
 #if ES2027_STANDALONE_CHECK && UNITY_STANDALONE_WIN && !UNITY_EDITOR
             PlayedClicks++;
+#endif
+        }
+
+        internal static void PlayFinance(long amount)
+        {
+            if (amount == 0 || titleSound == null)
+                return;
+            if (amount > 0 && incomeSound == null)
+                incomeSound = Resources.Load<AudioClip>(AudioPath + "addFinance");
+            if (amount < 0 && expenseSound == null)
+                expenseSound = Resources.Load<AudioClip>(AudioPath + "reduceFinance");
+            if (!PlayEffect(amount > 0 ? incomeSound : expenseSound))
+                return;
+#if ES2027_STANDALONE_CHECK && UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            if (amount > 0) PlayedIncome++;
+            else PlayedExpense++;
+#endif
+        }
+
+        internal static void PlayNextDay()
+        {
+            if (titleSound == null)
+                return;
+            if (nextDaySound == null)
+                nextDaySound = Resources.Load<AudioClip>(AudioPath + "nextday_move");
+            if (!PlayEffect(nextDaySound))
+                return;
+#if ES2027_STANDALONE_CHECK && UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            PlayedDays++;
 #endif
         }
 

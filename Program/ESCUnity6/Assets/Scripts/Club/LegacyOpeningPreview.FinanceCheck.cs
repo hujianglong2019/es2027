@@ -87,8 +87,10 @@ namespace ESportsClub.Club
             CheckRecipient(Lines());
             require(league.Balance == before && Lines().Cast<Transform>().Last(item => item.gameObject.activeSelf)
                 .Find("value").GetComponent<Text>().text == total, "Reviewing the monthly total is free.");
+            require(LegacyTitleSettingsView.PlayedExpense == 0, "Opening a payroll preview must be silent.");
             press("Confirm Payroll");
             foreach (var step in capture("Paid")) yield return step;
+            require(LegacyTitleSettingsView.PlayedExpense == 1, "Play reduceFinance once for the full payment.");
             require(bill.IsPaid && league.Balance == before - bill.Amount && !button("Paid Payroll").IsInteractable(),
                 "The one payroll charge covers all members and the reserve bonus.");
             press("Close Mailbox");
@@ -118,6 +120,18 @@ namespace ESportsClub.Club
             var paid = restored.Payroll.VisibleStatements(day).Single();
             require(paid.IsPaid && paid.Amount == bill.Amount && league.Balance == before - bill.Amount &&
                 restored.Balance == league.Balance, "Persist the single charge across repeated views.");
+            float volume = AudioListener.volume;
+            try
+            {
+                AudioListener.volume = 0;
+                LegacyTitleSettingsView.PlayFinance(-1);
+                LegacyTitleSettingsView.PlayFinance(1);
+                LegacyTitleSettingsView.PlayNextDay();
+            }
+            finally { AudioListener.volume = volume; }
+            require(LegacyTitleSettingsView.PlayedExpense == 1 && LegacyTitleSettingsView.PlayedIncome == 0 &&
+                LegacyTitleSettingsView.PlayedDays == 0, "No double charge sound on reread, restore or mute.");
+            Debug.Log("Standalone reduceFinance confirmed: one payroll, silent restore and mute.");
         }
 
         private IEnumerator InspectPendingBills(Action<string> press, Func<string, Button> button,

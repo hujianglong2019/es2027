@@ -152,7 +152,18 @@ namespace ESportsClub.Club
             LegacyTitleGameSettings.PresentationChanged += RefreshGlobalPresentation;
         }
 
-        private void OnDestroy() => LegacyTitleGameSettings.PresentationChanged -= RefreshGlobalPresentation;
+        private void OnDestroy()
+        {
+            LegacyTitleGameSettings.PresentationChanged -= RefreshGlobalPresentation;
+            if (league != null)
+                league.CashPosted -= OnCashPosted;
+        }
+
+        private void OnCashPosted(long amount)
+        {
+            if (isActiveAndEnabled)
+                LegacyTitleSettingsView.PlayFinance(amount);
+        }
 
         private void OnDisable()
         {
@@ -354,7 +365,10 @@ namespace ESportsClub.Club
             CloseTraining();
             staffCenter?.Close();
             ClearPageHistory();
+            if (league != null)
+                league.CashPosted -= OnCashPosted;
             league = state;
+            league.CashPosted += OnCashPosted;
             CloseDraft();
             if (email == null)
                 CreateNavigation();
@@ -447,6 +461,7 @@ namespace ESportsClub.Club
                 int unread = league.UnreadMailCount;
                 SetDate(previousDay.AddDays(1));
                 league.AdvanceManagementDay(currentDate);
+                LegacyTitleSettingsView.PlayNextDay();
                 strip.OnNewMail(currentDate, league.UnreadMailCount - unread);
                 UpdateUnread();
                 CheckpointChanged?.Invoke(currentDate);

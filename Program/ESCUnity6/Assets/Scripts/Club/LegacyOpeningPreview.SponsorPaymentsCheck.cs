@@ -31,6 +31,7 @@ namespace ESportsClub.Club
             require(entries.Length == (pair ? 2 : 1) && entries.All(e => sponsors.Amount(e) == sponsors.Amount(entries[0])),
                 "The same contract pays equal installments at different windows.");
             long before = league.Balance;
+            require(LegacyTitleSettingsView.PlayedIncome == 0, "Loading the season must not play past receipts.");
             var nav = home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n => n.name == "business");
             ClickStandalone(nav.GetComponentInChildren<Button>());
             foreach (var step in capture("Business")) yield return step;
@@ -70,6 +71,7 @@ namespace ESportsClub.Club
             }
             long expected = before + entries.Sum(sponsors.Amount);
             require(league.Balance == expected, "Credit only the selected payments.");
+            require(LegacyTitleSettingsView.PlayedIncome == entries.Length, "Play addFinance once for each collection.");
             for (int i = 0; i < entries.Length; i++)
             {
                 ClickStandalone(Row(i));
@@ -93,6 +95,9 @@ namespace ESportsClub.Club
             }
             var reloaded = recoverySave.Load().Restore().League;
             var booked = reloaded.LeagueSponsors.PaymentsOn(day);
+            require(LegacyTitleSettingsView.PlayedIncome == entries.Length && LegacyTitleSettingsView.PlayedExpense == 0,
+                "Receipts, returning and restoring do not replay income.");
+            Debug.Log($"Standalone addFinance confirmed: {entries.Length} payments.");
             require(reloaded.Balance == expected && entries.All(original => booked.Count(e =>
                 e.SamePayment(original) && e.paid && e.LedgerDay == day.Date) == 1), "Recover distinct same-day deposits.");
         }

@@ -33,10 +33,12 @@ namespace ESportsClub.Club
             if (button("Close Mailbox") != null) press("Close Mailbox");
             yield return null;
             int days = 0, checkpoints = 0;
+            require(LegacyTitleSettingsView.PlayedDays == 0, "Opening the club must not play a day change.");
             home.CalendarDayAdvanced += (from, to) =>
             {
                 require(from == start.AddDays(days) && to == from.AddDays(1), "Skipped or repeated calendar day.");
                 days++;
+                require(LegacyTitleSettingsView.PlayedDays == days, "Play nextday_move once per completed day.");
             };
             Transform Panel() => home.transform.parent.Find("UINextDay");
             // Opening the inbox and reading a letter may also save. Count the day commits separately.
@@ -118,6 +120,8 @@ namespace ESportsClub.Club
             require(Panel() == null && home.CurrentDate == fixture.Date.Date && days == offset &&
                 checkpoints == days && home.HasOpenPanel, $"Expected match day after resuming. Days {days}, checkpoints {checkpoints}.");
             foreach (var step in WaitForScreen(snapshot(phase + "MatchDay"))) yield return step;
+            require(LegacyTitleSettingsView.PlayedDays == offset, "Pausing and resuming must not double the day sound.");
+            Debug.Log($"Standalone nextday_move confirmed: {offset} days.");
         }
     }
 }

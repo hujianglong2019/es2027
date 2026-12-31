@@ -250,6 +250,7 @@ namespace ESportsClub.Club
     {
         private LegacyOpeningFinanceLedger financeLedger;
         internal bool IsReplayingFinance { get; private set; }
+        internal event Action<long> CashPosted;
         internal LegacyOpeningFinanceLedger FinanceLedger => financeLedger ??= new LegacyOpeningFinanceLedger(this);
 
         internal bool CanAffordCash(long cost) => cost >= 0 && (cost == 0 || IsReplayingFinance || Balance >= cost);
@@ -271,7 +272,10 @@ namespace ESportsClub.Club
             FinanceLedger.RecordEntry(entry);
             Balance = total;
             if (entry.amount != 0 && !IsReplayingFinance && Stage == OpeningStage.Confirmed)
+            {
                 FinanceLedger.CheckForFinanceWarning(entry.Day);
+                CashPosted?.Invoke(entry.amount);
+            }
         }
 
         internal bool TryPostDiplomacyCash(DateTime day, string title, long debit, long credit)
