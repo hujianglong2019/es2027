@@ -1,5 +1,14 @@
 # FPS 赛前准备、阵容和选图
 
+## 1 月 1 日　长昵称贯穿友谊赛和决胜图
+
+代码 `9c7dd552`。自定义昵称用「深蓝海岸战术分析师九号」「北方临海竞技俱乐部中路替补」、ThunderWolves_2027、NorthernCoastReserve_2017。原版用隔离经理档，先经 `EMTeamMember.SetName` 给两名出场者改名，随后从赛前概况走到实况。原版实况会省略末尾，迁移版本来把最后几位断到血条上，战术卡和禁选页还会截断。保留原色、行高、血条和装备位置，实况及录像借用名字到主武器之间的空间。赛前卡、禁选、关键选手和战报的昵称不解析富文本，按可用范围适配。换人框按最长昵称加宽，和位置、错位处罚分列，显示到画面边缘时仍约束在画布内。原版会截断的地方以完整显示本次样本为准。
+
+- [1,084 项校验](unity6-fps-names.sha256)相对 `Program/ESCUnity6/Builds/Session-20261226`。原版 `NativeUI/Test/{Chinese,English}FpsLabNames01[1080]` 共 4 组、52 图，含开档。Overview、Tactics、Veto、Play30 可对照 `Review-01-0345/Standalone/Screens` 中的 FpsMatchOverview、Tactics、Starter、Veto、Live、FpsCupDecider 及 FinalMap。保留原版名字的显示差异，未改动发行目录。
+- 0345 隔离 Win64，输入 `824726bda64b6e14`。FpsMatch、FpsOpening、FpsCupDecider、FpsPeriods 在简中、英文 1280×720 和 1920×1080 各一轮，16 段，1,488 次指针操作，712 图。检查两队五人名字查阅和换位、恢复原首发、攻防切换、选图回退、刀局、开局采购、回合与加时切换。核对实况十行可见字符、单行和武器边界，战报十行原名、是否截断、是否越过击杀列。
+- 杯赛走 1 比 1 读档，先关闭赛前，签到十人，改一名首发及末位替补，再从日历重进。看前两图的选手和比分，切四页签，关闭结果邮件检查不结算提示，重开后预览、替换、取消、确认。从原版准备界面出发实际完成第三图，核对历史、出场人、胜场费、赞助、士气、赛果和领奖。奖金预估为扩展，与原版杯赛页分开。
+- 0332 初轮通过时仍有实况折行。0336 重开时走到下一步，0338 触发禁选页长名断言。0342 的 3 段通过后仍见候选名字与角色相贴，0345 再验两列间隔。上述早期记录不算入终轮。
+
 ## 原版对照
 
 隔离运行旧版，1 月 22 日友谊赛从概况点开始比赛，先显示战术，再次点击进入选图。自动完成禁选后还要确认，随后进入刀局。依据 UIPerGame.StartMatch、UICompetitionScheduleItem、UIFPSTacticManagerHome、UIFPSTacticItem 与 UITeamTacticFPSLineupItem。中文 720p 和英文 1080p 对照图分别见 ChineseFpsLabDayA 和 EnglishFpsLabDayB1080。不同档的对手和阵容有差异。
