@@ -1,4 +1,13 @@
 # 转会中心与自由市场还原
+
+## 2027 年 1 月 1 日　联赛筛选、报价及解约
+
+- 代码 `9e5ef17b`，输入 `918382fe6a8a2fac`。原版副本在 `Builds/Session-20261226/NativeUI/Test` 下，分别用 Chinese、English，加 FPS 的 FpsLab 和 1080p 的 1080 后缀。League01A 记录联赛与国籍首、中、末选项及筛后列表。ListingSide01C 记录挂牌侧栏和报价。PlayerTerms01C、MarketRenewal01C 记录自由签约和续约的条款与回复。共 32 组 232 图，含开档过程。参考合同由原程序打开指定谈判类型，未把原版探针当作人工操作。
+- 同目录层级的 `Review-01-0257/Standalone/Screens`，Win64 简中、英文各 1280×720、1920×1080。PlayerMarket 和 FpsMarket 查看 LeagueOptions、Filtered、Last、Updated 与对应 Nation 图片。先在行内选第二项并搜索，重开高级筛选校验选值和完整选项，滚至末项点选、更新搜索，再重置。MOBA 20 个联赛、FPS 16 个按编号和名称逐项对照相符。58 个国籍中文一致，英文四处文字修订见 [L180](unity6-localization-review.md)。
+- 还覆盖已挂牌及未挂牌的排序、侧栏、报价、对比与考察。长名单、地区及成交后的其他画面见[全员市场](unity6-world-market.md)、[长地区与赛区考察](unity6-scout-desk.md)、[资料与能力](unity6-market-player-profile.md)。PlayerTerms、FpsTerms、PlayerRenew、FpsRenew 验证合同选项、议价、签约或续约与返回。MobaDeparture、FpsDeparture 覆盖解约取消、费用与离队，补[离队后的原版对照](unity6-rival-and-release.md)。本版共 32 段、1,792 次指针、892 张图。自由市场比较页带回排序及合同的路径另外验收。
+- 首次 `Review-01-0249` 遇到 Viewport 拦截选项，已保留失败日志与首图。修复原选项的禁用底图后，`Review-01-0252` 和 `0255` 另通过 8 段、1,168 次指针、608 图，期间补齐菜单行高、英文全称和末行点击。终版图以 `0257` 为准。另附同输入 OriginalFrontend、早期两次转会长测与两次前序 TransferScreens，不能替代当前输入长测。
+- [1,835 项 SHA-256](unity6-market-menu.sha256) 相对 `Program/ESCUnity6/Builds/Session-20261226`。所有记录重新核过摘要，1,733 张图片逐张核过解码。本条更新 UI04 的界面操作结论，A12 仍独立跟踪交易和合同边界。
+
 12 月 30 日补正见[全员名单与签约路径](unity6-world-market.md)。下文 2,139 人是此前记录，已经补回跨级挂牌、本队和自由选手。
 
 2026-12-29 12:22 版，程序提交 `271e7c5`，测试与常规构建输入 `1cd7e2cdb3ffbc74`。对应 A12、A17、UI04、UI05、UI06、UI55。[包和验证边界](unity6-dec29-preview.md) · [证据校验清单](unity6-transfer-screens.sha256)。
