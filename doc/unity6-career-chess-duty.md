@@ -41,3 +41,12 @@
 决赛后资金由 20,500 到 21,000。6 月 24 日重读城市冠军，回退到决赛早晨后取消头衔和奖金。新规种子与旧版已备战的 LG 样本分开核对。
 
 [证据 SHA-256](unity6-career-chess-duty.sha256) 的路径相对 `Program/ESCUnity6/Builds/Session-20261226`，日志和完整源文件清单保留在本机。不同阶段分批回归，时间和版本可由对应文件名前缀及清单回查。此处尚未逐帧对照原客户端全部技能与塔交互，自动运算不替代桌面逐屏操作。后续同包整体验收另记。
+
+## 12 月 31 日 12:49　后排撤步与塔下撤离前的击杀判断
+
+5e559a2b 对照 EMMobaWarChessRoleAI.AttempToKill、MobaDataConfig.ExpectDamageOnTarget 和 EMMobaWarChessRoleBuff.GetShieldValue。新版后排被贴身、进攻方准备撤出塔下时，先检查同一可攻击目标能否被天赋或普通攻击击杀。计入关系天赋的直接伤害，物理与魔法分开，分别扣对应护盾及通用护盾的剩余值。不会预支精神、消耗护盾、触发击杀附效或推进随机数。命中才按原战斗流程处理。护盾恰好等于伤害时预测为零，保留原版实际击破时的独立逻辑。
+
+- 新确认的比赛使用 battleRules 5，新天梯使用 relationRules 9。之前已定种子的比赛、旧天梯按旧版判断，结算核对规则版本。
+- 编辑器输入 cbc171b7e721ddb8。两侧分别摆出物理盾、通用盾叠加至刚好抵消、魔法盾、旧预判、关系天赋 10005 和保留精神六种局面。Duties 另有 48 组回放对，DutyCoverage 720 场含 206 次撤离，最长 73 回合。ChessTalents、CareerLadder、Route、PreparedRoute、PreparedLG 通过。新六战到 LG 第 655 步夺冠，核单次奖金和回退，旧六战及早期 LG 单列。
+- [隔离检查校验表](unity6-chess-finishing.sha256)路径相对 Program/ESCUnity6/Builds/Session-20261226。Win64 输入 32480dc198282b6e，Review-31-1241 共 7 段、326 次指针、210 图。其中天梯队伍与个人操作、自动、续战和 ChessFX 共 5 段，另两段是 MOBA 简中 720p、FPS 英文 1080p 联赛页，两期窗口闭窗日仍开放、次日关闭。编辑器与实机间只加了最后一天判定的断言。
+- 本轮限定在撤步和撤退前的判断。没有把其他目标优先级、塔攻击、被动及所有实战技能判为已验。
