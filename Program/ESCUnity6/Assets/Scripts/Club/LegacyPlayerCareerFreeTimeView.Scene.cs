@@ -112,7 +112,7 @@ namespace ESportsClub.Club
         private void HideSceneControls()
         {
             HideActions();
-            CloseNavigation();
+            HideNavigation();
             clock.gameObject.SetActive(false);
             up.gameObject.SetActive(false);
             exit.gameObject.SetActive(false);

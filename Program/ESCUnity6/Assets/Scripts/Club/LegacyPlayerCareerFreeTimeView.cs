@@ -92,7 +92,11 @@ namespace ESportsClub.Club
                 }
             });
             action.gameObject.SetActive(false);
-            exit = SceneAction(action, "Exit Career Free Time", Hide);
+            exit = SceneAction(action, "Exit Career Free Time", () =>
+            {
+                Hide();
+                ScheduleRequested?.Invoke();
+            });
             exit.transform.SetParent(root, false);
             PlaceExit();
             finish = SceneAction(action, "Finish Career Free Time", () =>
@@ -142,7 +146,8 @@ namespace ESportsClub.Club
             refreshCaptions();
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);
-            CloseNavigation();
+            returnToSchedule = false;
+            HideNavigation();
             clock.gameObject.SetActive(true);
             exit.gameObject.SetActive(true);
             finish.gameObject.SetActive(endPeriod != null && career.CanVisitFreeTime);
@@ -196,6 +201,7 @@ namespace ESportsClub.Club
                 return;
             catalog ??= new LegacyPlayerCareerHeroCatalogView(root, phoneFont, OpenTeam, () => ChangePage(4),
                 GoToContact);
+            catalog.Closed = CloseNavigation;
             catalog.BindSettings(() => { catalog.Hide(); ChangePage(5); });
             catalog.Show(career, showRelationships);
         }
@@ -206,6 +212,7 @@ namespace ESportsClub.Club
             if (startNpc == null || career.RelationshipLocation(npc) is not { } destination)
                 return;
             catalog.Hide();
+            returnToSchedule = false;
             OpenGroup(destination.parent, destination: destination);
         }
 
@@ -360,9 +367,10 @@ namespace ESportsClub.Club
 
         internal void Hide()
         {
+            returnToSchedule = false;
             HideCityReward();
             dormSaves?.Hide();
-            CloseNavigation();
+            HideNavigation();
             relationshipResult?.Hide();
             catalog?.Hide();
             // SetPanel also runs between consecutive lines of a single phone conversation.

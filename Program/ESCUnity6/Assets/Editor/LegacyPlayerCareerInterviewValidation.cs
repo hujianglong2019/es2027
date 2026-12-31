@@ -446,7 +446,7 @@ namespace ESportsClub.Editor
                 PointerClick("Exit Career Free Time");
                 yield return null;
                 PointerClick("Open Player Career Noon Bedroom");
-                yield return null;
+                foreach (var frame in WaitForDormActions()) yield return frame;
                 PointerClick("Use Original Player Career Bed");
                 yield return null;
                 PointerClick("Career Outing Choice 1");
@@ -471,7 +471,7 @@ namespace ESportsClub.Editor
                 PointerClick("Exit Career Free Time");
                 yield return null;
                 PointerClick("Open Player Career Noon Bedroom");
-                yield return null;
+                foreach (var frame in WaitForDormActions()) yield return frame;
                 PointerClick("Use Original Player Career Computer");
                 yield return null;
                 PointerClick("Career Outing Choice 1");
@@ -646,6 +646,17 @@ namespace ESportsClub.Editor
                 }
 
                 void TickDay() => Call(view, "AdvancePracticeMatch", 4f);
+
+                IEnumerable WaitForDormActions()
+                {
+                    // Step advances MoveNext directly, so wait for the actual slide instead of yielding a timer.
+                    var entrance = host.GetComponentsInChildren<MonoBehaviour>()
+                        .Single(item => item != null && item.GetType().Name == "LegacyPlayerCareerSceneEntrance");
+                    double slideDeadline = Time.realtimeSinceStartupAsDouble + 8;
+                    while (Read<bool>(entrance, "Playing") && Time.realtimeSinceStartupAsDouble < slideDeadline)
+                        yield return null;
+                    Require(!Read<bool>(entrance, "Playing"), "Dorm actions did not finish entering.");
+                }
 
                 void PointerClick(string name)
                 {

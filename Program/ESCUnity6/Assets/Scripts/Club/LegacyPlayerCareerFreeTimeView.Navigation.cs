@@ -33,8 +33,8 @@ namespace ESportsClub.Club
             }
             navButtons = new[]
             {
-                Tab("BtnStatus", "Open Career Status", () => OpenTeam(true)),
-                Tab("BtnTeam", "Open Career Home Team", () => OpenTeam(false)),
+                Tab("BtnStatus", "Open Career Status", () => ChangePage(0)),
+                Tab("BtnTeam", "Open Career Home Team", () => ChangePage(1)),
                 Tab("BtnHeroPool", "Open Career Hero Catalog", () => ChangePage(2)),
                 Tab("BtnRelation", "Open Career Relationships", () => ChangePage(3)),
                 Tab("BtnBag", "Open Career Food Bag", () => ChangePage(4)),
@@ -82,7 +82,7 @@ namespace ESportsClub.Club
                 settings != null || browsingSaves || leavePrompt?.Open == true ||
                 (foodView.InNavigation && !foodView.CanSwitchPage))
                 return;
-            CloseNavigation();
+            HideNavigation();
             if (page <= 1)
                 OpenTeam(page == 0);
             else if (page <= 3)
@@ -96,7 +96,7 @@ namespace ESportsClub.Club
                 ShowCareerSettings();
         }
 
-        private void CloseNavigation()
+        private void HideNavigation()
         {
             HideCareerSettings();
             if (foodView.InNavigation) foodView.Hide();
@@ -109,6 +109,17 @@ namespace ESportsClub.Club
             }
             if (navigation != null)
                 navigation.gameObject.SetActive(false);
+        }
+
+        private void CloseNavigation()
+        {
+            if (!returnToSchedule)
+            {
+                HideNavigation();
+                return;
+            }
+            Hide();
+            ScheduleRequested?.Invoke();
         }
 
         private void OpenSystemSettings()

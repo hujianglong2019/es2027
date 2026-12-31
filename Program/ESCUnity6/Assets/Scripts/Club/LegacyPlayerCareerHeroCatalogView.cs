@@ -46,6 +46,7 @@ namespace ESportsClub.Club
         internal bool ShowingRelationships => navigation != null && navigation.gameObject.activeSelf && !list.gameObject.activeSelf;
         private Action openSettings;
         internal void BindSettings(Action open) => openSettings = open;
+        internal Action Closed { get; set; }
 
         private readonly Action returnToPicker;
         private Combatants combatants;
@@ -687,7 +688,10 @@ namespace ESportsClub.Club
                 navigation.gameObject.SetActive(true);
             }
             else
+            {
                 Hide();
+                Closed?.Invoke();
+            }
             return true;
         }
 

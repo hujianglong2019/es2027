@@ -239,7 +239,11 @@ namespace ESportsClub.Club
             RefreshBottom(statusBack);
             statusDetail.GetComponentInChildren<Text>(true).text = Localize("查看详情", "View details");
             statusBack.GetComponentInChildren<Text>(true).text = Localize("返回", "Back");
-            var panel = statusPanel.transform.Find("StatusPanel");
+            PopulateStatus(statusPanel.transform.Find("StatusPanel"), home, Portrait(team.members[memberIndex]));
+        }
+
+        internal static void PopulateStatus(Transform panel, LegacyPlayerCareer home, Sprite portrait)
+        {
             void Set(string path, string value) => Read(panel, path).text = value;
             var growth = home.LadderMemberProgress(0);
             int remaining = Mathf.CeilToInt(LegacyPlayerCareer.ExperienceForLevel(growth.Level) - growth.Experience);
@@ -247,7 +251,7 @@ namespace ESportsClub.Club
             Read(panel, "Level").verticalOverflow = VerticalWrapMode.Overflow;
             Set("Level/Exp", Localize("下一级 ", "Next level ") + Mathf.Max(0, remaining) + " EXP");
             panel.Find("Role").GetComponent<Image>().sprite =
-                panel.Find("Bg/RoleBg").GetComponent<Image>().sprite = Portrait(team.members[memberIndex]);
+                panel.Find("Bg/RoleBg").GetComponent<Image>().sprite = portrait;
             var limits = home.TeamMemberAttributes(0);
             var current = home.FoodRecipientStats(0);
             void Meter(string key, string title, float value, float max)
@@ -286,7 +290,7 @@ namespace ESportsClub.Club
             Set("SNS/CurrentFans", home.CareerFans.ToString());
             Set("SNS/Bg/Text (1)", Localize("工资加成", "Salary bonus"));
             int salaryBonus = (home.CareerSocialLevel - 1) * 100;
-            Set("SNS/CurrentEffect", salaryBonus > 0 ? $"+{salaryBonus}G" : "");
+            Set("SNS/CurrentEffect", salaryBonus > 0 ? $"+{salaryBonus}G" : Localize("无", "None"));
             Set("SNS/Bg/TextNextLevel", Localize("下一级", "Next level"));
             Set("SNS/NextLevel", home.CareerSocialNextLevel == 0 ? "—" :
                 home.CareerSocialNextLevel + Localize(" 粉丝", " fans"));

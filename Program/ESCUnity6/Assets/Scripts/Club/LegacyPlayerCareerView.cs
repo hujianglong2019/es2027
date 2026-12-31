@@ -110,9 +110,10 @@ namespace ESportsClub.Club
             openSaves = SlotButton("Open Player Career Saves", "读取选手存档", 406, ShowSlots);
 
             story = Rect("Player Career Story", root, Vector2.zero, Vector2.one);
-            date = Label("Player Career Date", story, font, "", 28, new Vector2(.08f, .85f), new Vector2(.52f, .92f), TextAnchor.MiddleLeft);
-            profile = Label("Player Career Profile", story, font, "", 23, new Vector2(.08f, .46f), new Vector2(.92f, .82f), TextAnchor.UpperLeft);
-            var paper = Rect("Player Career Dialogue", story, new Vector2(.08f, .09f), new Vector2(.92f, .44f));
+            summary = Rect("Career Story Summary", story, Vector2.zero, Vector2.one);
+            date = Label("Player Career Date", summary, font, "", 28, new Vector2(.08f, .85f), new Vector2(.52f, .92f), TextAnchor.MiddleLeft);
+            profile = Label("Player Career Profile", summary, font, "", 23, new Vector2(.08f, .46f), new Vector2(.92f, .82f), TextAnchor.UpperLeft);
+            var paper = Rect("Player Career Dialogue", summary, new Vector2(.08f, .09f), new Vector2(.92f, .44f));
             var image = paper.gameObject.AddComponent<Image>();
             image.sprite = Resources.Load<Sprite>("PlayerCareer/bg_11");
             speaker = Label("Player Career Speaker", paper, font, "", 26, new Vector2(.049f, .72f), new Vector2(.88f, .93f), TextAnchor.MiddleLeft);
@@ -129,14 +130,14 @@ namespace ESportsClub.Club
             freeTimeButton = AddButton("Open Player Career Free Time", paper, font, "外出",
                 new Vector2(.44f, .064f), new Vector2(.63f, .28f), OpenFreeTime);
             choices = new[] { AddChoice(0, .05f, .49f), AddChoice(1, .51f, .95f) };
-            socialButton = AddButton("Open Player Career Social", story, font, "社交", new Vector2(.67f, .86f),
+            socialButton = AddButton("Open Player Career Social", summary, font, "社交", new Vector2(.67f, .86f),
                 new Vector2(.79f, .92f), () =>
                 {
                     social ??= new LegacyPlayerCareerSocialView(root, font);
                     social.BindStory(story);
                     social.Show(career);
                 });
-            chaptersButton = AddButton("Return to Player Career Chapters", story, font, "主菜单", new Vector2(.82f, .86f), new Vector2(.92f, .92f), Show);
+            chaptersButton = AddButton("Return to Player Career Chapters", summary, font, "主菜单", new Vector2(.82f, .86f), new Vector2(.92f, .92f), Show);
 
             playerForm = Load("register_player", root);
             var playerInputs = playerForm.GetComponentsInChildren<InputField>(true);
@@ -552,6 +553,7 @@ namespace ESportsClub.Club
             }
 
             SetPanel(story);
+            HideSchedule();
             chaptersButton.GetComponentInChildren<Text>(true).text = LegacyTitleGameSettings.Localize("主菜单", "Menu");
             date.text = career.Date.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture) + "  " +
                 LegacyPlayerCareer.TimeLabel(career.Date, node.id);
@@ -1038,7 +1040,11 @@ namespace ESportsClub.Club
             bool returnToBase = coachFromFreeTime && career.CanVisitFreeTime && career.CanVisitEveningCoach;
             RenderStory(returnToBase);
             if (!returnToBase && story.gameObject.activeSelf)
+            {
                 freeTime?.Hide();
+                if (career.CanVisitFreeTime)
+                    ShowSchedule();
+            }
         }
 
         private void OpenCoachRoster()
@@ -1132,6 +1138,7 @@ namespace ESportsClub.Club
                     kind => Progress(() => career.TryDine((LegacyPlayerCareer.MealKind)kind)),
                     (site, random) => Progress(() => career.TryStartOuting(site, random)),
                     choice => Progress(() => career.Advance(choice), returnToLocation: true));
+                freeTime.ScheduleRequested = ShowSchedule;
                 freeTime.BindStoryRefresh(RenderStory);
             freeTime.BindCareerMenu(OpenSlot, () =>
             {

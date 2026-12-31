@@ -1882,12 +1882,44 @@ namespace ESportsClub.Club
             yield return null;
             require(button("Open Player Career Free Time") != null && File.ReadAllText(save) == original,
                 "Browsing changed the save or did not return to the schedule.");
-            press("Open Player Career Free Time");
+            foreach (var step in Capture("Schedule")) yield return step;
+            press("Open Career Schedule Squad");
+            yield return new WaitForSecondsRealtime(.55f);
+            foreach (var step in Capture("ScheduleTeam")) yield return step;
+            press("Open Career Settings");
             yield return null;
+            press("Open Career Home Team");
+            yield return new WaitForSecondsRealtime(.55f);
+            press("Close Career Team List");
+            yield return null;
+            press("Open Player Career Social");
+            yield return new WaitForSecondsRealtime(.45f);
+            press("Close Player Career Social");
+            foreach (var step in Capture("ScheduleBack")) yield return step;
+            require(button("Open Career Schedule Squad") != null && File.ReadAllText(save) == original,
+                "The schedule and both linked views must return without charging a period or writing the slot.");
+            if (noon)
+                press("Open Player Career Free Time");
+            else
+                playerCareer.ExitPracticeMatch(); // Same handler as the schedule's Esc prompt.
+            yield return null;
+            require(Location() == start && File.ReadAllText(save) == original,
+                "Return to the previous location without changing the save.");
+            IEnumerable EndPeriod()
+            {
+                if (LegacyTitleGameSettings.English)
+                {
+                    press("Exit Career Free Time");
+                    yield return null;
+                    press("Advance Player Career Story");
+                }
+                else
+                    press("Finish Career Free Time");
+            }
             DateTime dateBefore = career.Date;
             if (noon)
             {
-                press("Finish Career Free Time");
+                foreach (var frame in EndPeriod()) yield return frame;
                 foreach (var step in Capture("EveningTransition")) yield return step;
                 for (int i = 0; i < 900 && career.Node.action == "CareerCalendarTransition"; i++) yield return null;
                 foreach (var step in Capture("Evening")) yield return step;
@@ -1895,7 +1927,7 @@ namespace ESportsClub.Club
                     button("Enter Free Time Activity") != null && Location() == start,
                     "Afternoon must advance to the training room on the same evening.");
             }
-            press("Finish Career Free Time");
+            foreach (var frame in EndPeriod()) yield return frame;
             foreach (var step in Capture("DayTransition")) yield return step;
             require(career.Date == dateBefore.AddDays(1), "Rest must advance exactly one date.");
             Debug.Log("Standalone career exploration passed: " + phase);

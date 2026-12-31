@@ -183,6 +183,11 @@ namespace ESportsClub.Club
                 practiceEncounter?.TryCloseDetails() == true || practiceChess?.TryCloseRoster() == true ||
                 practiceSpectator?.TryClosePanel() == true)
                 return;
+            if (schedule != null && schedule.gameObject.activeInHierarchy && !freeTime.Visible)
+            {
+                scheduleReturn.onClick.Invoke();
+                return;
+            }
             if (teamForm.gameObject.activeInHierarchy && teamName.isFocused ||
                 playerForm.gameObject.activeInHierarchy &&
                 (playerName.isFocused || playerId.isFocused || playerPosition.transform.Find("Dropdown List") != null))

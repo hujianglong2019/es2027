@@ -57,7 +57,7 @@ namespace ESportsClub.Club
             }
         }
 
-        internal static void Blur(RenderTexture source, RenderTexture target, Material material,
+        internal static void Blur(Texture source, RenderTexture target, Material material,
             float radiusStep, int passes, float brightness)
         {
             var vertical = RenderTexture.GetTemporary(target.width, target.height, 0, target.format);
