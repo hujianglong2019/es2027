@@ -48,14 +48,6 @@ namespace ESportsClub.Club
 
         internal event Action<LegacyOpeningLeague.LeagueMember> MatchParticipantRequested;
         private readonly Dictionary<int, Action> receiptLinks = new();
-        private LegacyOpeningTrainingSidebar matchSidebar;
-
-        private void CloseMatchParticipant()
-        {
-            if (matchSidebar == null) return;
-            matchSidebar.ClosePool();
-            matchSidebar.Show(league, currentDate, null);
-        }
 
         private Action MatchParticipantLink(int id)
         {
@@ -68,11 +60,7 @@ namespace ESportsClub.Club
             }
             if (club != league.PlayerTeam)
                 return () => MatchParticipantRequested?.Invoke(member);
-            return () =>
-            {
-                matchSidebar ??= CreateMailSidebar("Match", () => MatchMailChanged?.Invoke());
-                matchSidebar.Show(league, currentDate, member);
-            };
+            return () => ShowLetterMember(member);
         }
 
         private void BindReceiptPlayer(Text label, int id)

@@ -35,17 +35,17 @@ namespace ESportsClub.Club
                 ClickStandalone(label.GetComponent<Button>());
                 yield return null;
                 var member = league.AllPlayerMembers.Single(m => m.Id == id);
-                require(receipt.gameObject.activeInHierarchy && button("Close Match Sidebar") != null &&
-                    home.GetComponentsInChildren<Text>().Single(t => t.name == "Match Member Name").text ==
+                require(receipt.gameObject.activeInHierarchy && button("Close Letter Sidebar") != null &&
+                    home.GetComponentsInChildren<Text>().Single(t => t.name == "Letter Member Name").text ==
                         LegacyOpeningCommunicationView.MemberName(member) &&
                     Mathf.Abs(scroll.verticalNormalizedPosition - offset) < .005f,
                     "Open the recorded participant in place: " + page);
                 foreach (var step in capture(page)) yield return step;
             }
             float beforeClose = scroll.verticalNormalizedPosition;
-            press("Close Match Sidebar");
+            press("Close Letter Sidebar");
             yield return null;
-            require(receipt.gameObject.activeInHierarchy && button("Close Match Sidebar") == null &&
+            require(receipt.gameObject.activeInHierarchy && button("Close Letter Sidebar") == null &&
                 Mathf.Abs(scroll.verticalNormalizedPosition - beforeClose) < .005f, "Return to the same receipt row.");
             foreach (var step in capture("ProfileBack")) yield return step;
         }

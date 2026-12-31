@@ -74,6 +74,26 @@ namespace ESportsClub.Club
             }
         }
 
+        private LegacyOpeningTrainingSidebar letterMember;
+
+        private void CloseLetterMember()
+        {
+            CloseAnalysisPlayer();
+            if (letterMember == null) return;
+            letterMember.ClosePool();
+            letterMember.Show(league, currentDate, null);
+        }
+
+        private void ShowLetterMember(Member member)
+        {
+            letterMember ??= CreateMailSidebar("Letter", () =>
+            {
+                if (showingSocial?.Activity != null) SocialNoticeChanged?.Invoke();
+                else if (shownMatchMail != null) MatchMailChanged?.Invoke();
+            });
+            letterMember.Show(league, currentDate, member);
+        }
+
         private LegacyOpeningTrainingSidebar CreateMailSidebar(string context, Action edited)
         {
             // The mailbox root sits over the folder list. Align the side panel to the club canvas.

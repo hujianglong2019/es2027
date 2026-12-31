@@ -121,6 +121,30 @@ namespace ESportsClub.Club
                 var last = (RectTransform)content.Find("Joiner/Person/Activity Member " + (entry.MemberIds.Count - 1));
                 var bottom = scroll.viewport.InverseTransformPoint(last.TransformPoint(last.rect.min));
                 require(bottom.y >= scroll.viewport.rect.yMin - 1, "Scroll all participants into view.");
+                foreach (int index in new[] { 0, entry.MemberIds.Count - 1 })
+                {
+                    var item = content.Find((index == 0 ? "Initiator" : "Joiner") + "/Person/Activity Member " + index);
+                    var head = type == Email.TeamBuildResult_Morale ? item.Find("member") : item;
+                    ScrollTo((RectTransform)head);
+                    yield return null;
+                    float offset = scroll.verticalNormalizedPosition;
+                    ClickStandalone(head.GetComponent<Button>());
+                    yield return null;
+                    var person = league.AllPlayerMembers.Single(m => m.Id == entry.MemberIds[index]);
+                    require(content.gameObject.activeInHierarchy && !entry.IsAcknowledged &&
+                        home.GetComponentsInChildren<Text>().Single(t => t.name == "Letter Member Name").text ==
+                            LegacyOpeningCommunicationView.MemberName(person) &&
+                        Mathf.Abs(scroll.verticalNormalizedPosition - offset) < .005f,
+                        "Inspect the organizer and the last participant without changing the team result.");
+                    foreach (var step in Capture(stage + (index == 0 ? "First" : "Last"))) yield return step;
+                }
+                float back = scroll.verticalNormalizedPosition;
+                press("Close Letter Sidebar");
+                yield return null;
+                require(Mathf.Abs(scroll.verticalNormalizedPosition - back) < .005f &&
+                    button("Close Letter Sidebar") == null && confirm.IsInteractable() && !entry.IsAcknowledged,
+                    "Closing the player retains the same unconfirmed activity.");
+                foreach (var step in Capture(stage + "Back")) yield return step;
                 press("Acknowledge Social Mail");
                 foreach (var step in Capture(stage + "Confirmed")) yield return step;
                 var saved = recoverySave.Load().Restore().League;

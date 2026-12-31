@@ -16,6 +16,7 @@ namespace ESportsClub.Club
         private void HideActivityLetter()
         {
             if (activityPaper == null) return;
+            CloseLetterMember();
             activityPaper.gameObject.SetActive(false);
             Destroy(activityPaper.gameObject);
             activityPaper = null;
@@ -220,6 +221,18 @@ namespace ESportsClub.Club
                 else
                     foreach (string layer in new[] { "head", "hair", "glass", "bread" })
                         card.Find(layer).gameObject.SetActive(false);
+
+                // The morale item wraps the original head. The other two mail types put the button on the item.
+                var retired = member == null ? league.RetiredPlayers.FirstOrDefault(r =>
+                    r.Member.Id == id && r.Day <= currentDate.Date) : null;
+                var inspect = LegacyOpeningSocialPanel.Wire(card, card.name, () =>
+                {
+                    if (showingSocial?.Activity != result) return;
+                    if (member != null) ShowLetterMember(member);
+                    else if (retired != null) RetiredProfileRequested?.Invoke(retired);
+                });
+                inspect.interactable = member != null || retired != null;
+                inspect.targetGraphic.raycastTarget = inspect.interactable;
 
                 var names = card.GetComponentsInChildren<Text>(true).Where(label => label.name == "name").ToArray();
                 for (int j = 0; j < names.Length; j++)

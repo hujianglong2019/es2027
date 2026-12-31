@@ -172,12 +172,12 @@ namespace ESportsClub.Club
         internal static Transform RivalProfile(RectTransform parent, Font font, LegacyOpeningLeague league,
             System.DateTime date, LegacyOpeningLeague.LeagueTeam team, LegacyOpeningLeague.LeagueMember player,
             LegacyOpeningScouting.Report report, Listing quote, string competition, bool reviewing,
-            System.Action investigate, out Transform contract)
+            System.Action investigate, out Transform contract, Vector2? offset = null)
         {
             var draft = league.ContractMarket.PlayerAfterAgingOn(player, date).Draft;
             var side = LegacyOpeningCareerMenu.Instantiate("UI/Club/player_side", parent,
                 "Transfer Player Side", font).transform;
-            ((RectTransform)side).anchoredPosition += new Vector2(76, 8);
+            ((RectTransform)side).anchoredPosition += offset ?? new Vector2(76, 8);
             var body = PrepareProfile(side, font, league, date, draft, LegacyOpeningCoachView.TrainingPositionName(draft.Positions[0]),
                 competition, out var scroll);
             side.Find("Title/Text").name = "Listed Name";

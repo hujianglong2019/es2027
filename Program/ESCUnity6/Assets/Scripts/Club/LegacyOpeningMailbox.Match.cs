@@ -58,7 +58,7 @@ namespace ESportsClub.Club
             enterNextMatch = null;
             if (shownMatchMail != null)
                 matchMailGroups[shownMatchMail.Key].SetReadState(shownMatchMail.read, selected: false);
-            CloseMatchParticipant();
+            CloseLetterMember();
             receiptLinks.Clear();
             shownMatchMail = null;
             if (matchMailPanel != null)
@@ -152,7 +152,7 @@ namespace ESportsClub.Club
         private void ShowMatchMailAnalysis(Fixture fixture, DateTime delivery)
         {
             bool fps = league.GameType == LegacyOpeningConfig.Game.FPS;
-            var opponent = league.GetMatchTeam(fixture.Team2Id);
+            var opponent = league.GetAiAgedTeam(league.GetMatchTeam(fixture.Team2Id), delivery);
             var title = fixture.IsRelegationPlayoff ? Localize("下一场比赛（保级赛）", "Relegation playoff vs") :
                 fixture.IsPromotionPlayoff ? Localize("下一场比赛（晋级赛）", "Promotion playoff vs") : Localize("下一场比赛", "Next Match vs");
             MatchMailText(matchMailAnalysis, "NextTeam/value", $"{title} {opponent.Name}");
@@ -166,8 +166,17 @@ namespace ESportsClub.Club
             var info = matchMailAnalysis.Find("KeyPlayer/bg/person");
             var keyHead = info.Find("Head");
             MatchMailFace(keyHead, key);
-            MatchMailMemberName(keyHead, key);
-            info.Find("nation").gameObject.SetActive(false);
+            var identity = key.Draft.PlayerIdentity;
+            var name = MatchMailMemberName(keyHead, key);
+            name.rectTransform.sizeDelta = new Vector2(246, 32);
+            name.rectTransform.anchoredPosition = new Vector2(179, 34);
+            name.alignment = TextAnchor.MiddleLeft;
+            var flag = info.Find("nation/img_nation").GetComponent<Image>();
+            flag.transform.parent.gameObject.SetActive(true);
+            LegacyRosterPortraits.ShowNationFlag(flag, identity.Nation);
+            var origin = MatchMailLabel(flag.transform.Find("nationName"), LegacyRegionLabels.Origin(
+                league.IdentityEditConfig.DisplayNation(identity.Nation, identity.Nation), identity.Nation, identity.Region), 18);
+            origin.alignment = TextAnchor.MiddleLeft;
             var positions = info.Find("Position/Position");
             string[] named = key.Draft.Positions.Select(position => fps ? LegacyOpeningFpsPresentation.RoleLabel(position) :
                 LegacyOpeningCoachView.TrainingPositionName(position)).ToArray();
@@ -176,9 +185,18 @@ namespace ESportsClub.Club
                 var position = positions.Find($"Position{index + 1}");
                 position.gameObject.SetActive(index < named.Length);
                 if (index < named.Length)
-                    MatchMailLabel(position.Find("Text") ?? position, named[index], 16);
+                    RoleLabel(position.Find("Text") ?? position, named[index]);
             }
-            MatchMailText(info, "start/Text", opponent.Members.Take(5).Any(member => member.Id == key.Id) ? Localize("首发", "Starter") : Localize("替补", "Bench"));
+            RoleLabel(info.Find("start/Text"), opponent.Members.Take(5).Any(member => member.Id == key.Id)
+                ? Localize("首发", "Starter") : Localize("替补", "Bench"));
+
+            void RoleLabel(Transform cell, string value)
+            {
+                var field = MatchMailLabel(cell, value, 16);
+                field.color = Color.black;
+                field.verticalOverflow = VerticalWrapMode.Overflow;
+                field.horizontalOverflow = HorizontalWrapMode.Overflow;
+            }
 
             (int Kills, int Deaths, int Assists)? kda = fps ? league.GetFpsMailSeasonKda(fixture, key.Id, delivery) :
                 league.MatchMailSeasonKda(fixture, key.Id, delivery);
@@ -191,8 +209,11 @@ namespace ESportsClub.Club
             for (int index = 0; index < lineup.childCount && index < opponent.Members.Count; index++)
             {
                 var slot = lineup.GetChild(index);
-                MatchMailFace(slot, opponent.Members[index]);
-                MatchMailMemberName(slot, opponent.Members[index]);
+                var player = opponent.Members[index];
+                MatchMailFace(slot, player);
+                MatchMailMemberName(slot, player);
+                LegacyOpeningSocialPanel.Wire(slot, "Inspect Predicted Starter " + index,
+                    () => InspectPredictedStarter(fixture, player.Id));
             }
 
             var history = league.MatchMailHistory(delivery).ToArray();
@@ -279,7 +300,7 @@ namespace ESportsClub.Club
         private static void MatchMailText(Transform root, string path, string value) =>
             root.Find(path).GetComponent<Text>().text = value;
 
-        private void MatchMailLabel(Transform slot, string text, int size)
+        private Text MatchMailLabel(Transform slot, string text, int size)
         {
             var label = slot.GetComponent<Text>() ?? slot.gameObject.AddComponent<Text>();
             label.font = sender.font;
@@ -287,14 +308,20 @@ namespace ESportsClub.Club
             label.alignment = TextAnchor.MiddleCenter;
             label.color = Color.white;
             label.raycastTarget = false;
+            label.enabled = true;
+            label.supportRichText = false;
+            label.resizeTextForBestFit = true;
+            label.resizeTextMaxSize = size;
+            label.resizeTextMinSize = 10;
             label.text = text;
-            label.horizontalOverflow = HorizontalWrapMode.Overflow;
+            label.horizontalOverflow = HorizontalWrapMode.Wrap;
+            return label;
         }
 
-        private void MatchMailMemberName(Transform slot, LegacyOpeningLeague.LeagueMember member)
+        private Text MatchMailMemberName(Transform slot, LegacyOpeningLeague.LeagueMember member)
         {
             var name = slot.Cast<Transform>().First(child => child.name == "name" && child.gameObject.activeSelf);
-            MatchMailLabel(name, member.Draft.PlayerIdentity.Nickname, 18);
+            return MatchMailLabel(name, member.Draft.PlayerIdentity.Nickname, 18);
         }
 
         private static void MatchMailFace(Transform root, LegacyOpeningLeague.LeagueMember member)
