@@ -466,9 +466,10 @@ namespace ESportsClub.Club
         {
             if (active && CanStep && career.CanSwitchDraftMode && mode != career.EffectivePracticeDraftMode)
             {
-                playback.Cancel();
-                if (act(() => career.SwitchPracticeDraftMode(mode)))
+                if (playback.SwitchMode(() => act(() => career.SwitchPracticeDraftMode(mode))))
                     return;
+                if (!career.PracticeDraftNeedsInput)
+                    playback.Cancel();
                 ShowDraftError(retryCurrent: !career.PracticeDraftNeedsInput);
             }
             RefreshModes();

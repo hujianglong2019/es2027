@@ -21,14 +21,18 @@ namespace ESportsClub.Club
         {
             string original = File.ReadAllText(path);
             const string back = "Back to Free Time Map", pin = "Career Map Site ";
-            void CheckSites(params int[] expected)
+            IEnumerable CheckSites(params int[] expected)
             {
                 var sites = GetComponentsInChildren<LegacyPlayerCareerMapSite>();
                 require(sites.Length == expected.Length && expected.All(id => button(pin + id) != null),
                     "Original opening hours and district contents must match.");
-                foreach (var site in sites)
-                    require(site.transform.Find("rect/Name").GetComponent<CanvasGroup>().alpha == 1f &&
-                        site.transform.Find("rect/Icon").localScale == Vector3.one, "A site was left half open.");
+                bool Ready(LegacyPlayerCareerMapSite site) =>
+                    site.transform.Find("rect/Name").GetComponent<CanvasGroup>().alpha == 1f &&
+                    site.transform.Find("rect/Icon").localScale == Vector3.one;
+                double deadline = Time.realtimeSinceStartupAsDouble + 6;
+                while (!sites.All(Ready) && Time.realtimeSinceStartupAsDouble < deadline)
+                    yield return null;
+                require(sites.All(Ready), "A site was left half open.");
             }
 
             require(career.CanVisitFreeTime && career.IsNoonFreeTime != evening, "Start in the training room.");
@@ -39,16 +43,14 @@ namespace ESportsClub.Club
                 training.Find("rect/Name").GetComponent<CanvasGroup>().alpha == 0, "Do not show the label before its icon.");
             yield return new WaitForSecondsRealtime(.38f);
             foreach (var step in capture("Entering")) yield return step;
-            yield return new WaitForSecondsRealtime(.8f);
-            CheckSites(2, 5);
+            foreach (var step in CheckSites(2, 5)) yield return step;
             require(button("Exit Career Free Time") == null && button("Finish Career Free Time") == null,
                 "The map must not expose the room's end-of-period shortcuts.");
             require(training.Find("rect/Player").gameObject.activeSelf, "Mark the current room.");
             foreach (var step in capture("Base")) yield return step;
             press(back);
-            yield return new WaitForSecondsRealtime(1.08f);
-            if (evening) CheckSites(13, 7, 1);
-            else CheckSites(13, 6, 7, 9, 8, 4);
+            var districts = evening ? CheckSites(13, 7, 1) : CheckSites(13, 6, 7, 9, 8, 4);
+            foreach (var step in districts) yield return step;
             require(button(pin + 13).transform.Find("rect/Into").gameObject.activeSelf, "Show the district arrow.");
             foreach (var step in capture("City")) yield return step;
             if (!evening)
@@ -61,8 +63,7 @@ namespace ESportsClub.Club
                 foreach (var step in capture("Hover")) yield return step;
                 ExecuteEvents.Execute(food.gameObject, pointer, ExecuteEvents.pointerExitHandler);
                 press(pin + 9);
-                yield return new WaitForSecondsRealtime(1.08f);
-                CheckSites(10, 11, 12);
+                foreach (var step in CheckSites(10, 11, 12)) yield return step;
                 foreach (var step in capture("Street")) yield return step;
             }
             press(pin + (evening ? 1 : 11));

@@ -35,6 +35,7 @@ namespace ESportsClub.Club
         private Text display;
         private float due;
         private float? pausedAt;
+        private float? switchingTime;
         private int seconds;
 
         private void Awake()
@@ -65,25 +66,44 @@ namespace ESportsClub.Club
             display = null;
         }
 
+        // A mode toggle rebuilds the draft synchronously, without starting a new turn.
+        // Keep the fraction of a second too, and never carry it across a reload or another side.
+        internal bool SwitchMode(Func<bool> change)
+        {
+            if (display != null)
+                switchingTime = Mathf.Clamp(due - (pausedAt ?? Time.unscaledTime), 0f, RoundSeconds);
+            try
+            {
+                return change();
+            }
+            finally
+            {
+                switchingTime = null;
+            }
+        }
+
         // The opening tutorial is already being skipped. A normal manual turn keeps
         // the clock visible but has no deadline and cannot pick on the player's behalf.
         internal void Schedule(Action turn, int side)
         {
             Cancel();
             next = turn;
-            due = Time.unscaledTime + (side < 0 ? .12f : RoundSeconds);
+            float duration = side < 0 ? .12f : switchingTime ?? RoundSeconds;
+            due = Time.unscaledTime + duration;
             if (side < 0)
                 return;
+            if (turn == null)
+                pausedAt = Time.unscaledTime;
             display = timers[side];
             display.transform.parent.gameObject.SetActive(true);
-            ShowSeconds(RoundSeconds);
+            ShowSeconds(Mathf.Max(1, Mathf.CeilToInt(duration)), !switchingTime.HasValue);
         }
 
-        private void ShowSeconds(int value)
+        private void ShowSeconds(int value, bool audible = true)
         {
             seconds = value;
             display.text = value.ToString();
-            Play(clock);
+            if (audible) Play(clock);
         }
 
         internal void ShowSynergy(bool visible)
@@ -92,7 +112,7 @@ namespace ESportsClub.Club
                 display.transform.parent.gameObject.SetActive(!visible);
             if (visible)
                 pausedAt ??= Time.unscaledTime;
-            else if (pausedAt.HasValue)
+            else if (next != null && pausedAt.HasValue)
             {
                 due += Time.unscaledTime - pausedAt.Value;
                 pausedAt = null;

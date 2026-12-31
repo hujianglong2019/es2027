@@ -1248,6 +1248,14 @@ namespace ESportsClub.Club
                 return timer.gameObject.activeInHierarchy ? int.Parse(label.text) : 0;
             }
 
+            void SwitchMode(LegacyPlayerCareer.DraftMode mode, string side, int seconds)
+            {
+                var toggle = board.Find("BanPanel/Controller/" + mode).GetComponent<Toggle>();
+                ClickStandalone(toggle);
+                require(career.EffectivePracticeDraftMode == mode && toggle.isOn && Clock(side) == seconds,
+                    $"Changing to {mode} restarted the {side} timer or lost the selection.");
+            }
+
             void CheckMarker(int side = -1, int slot = -1, bool ban = true)
             {
                 var visible = board.GetComponentsInChildren<Image>().Where(image =>
@@ -1285,6 +1293,16 @@ namespace ESportsClub.Club
             {
                 while (Clock("Blue") == 3) yield return null;
                 require(Clock("Blue") == 2, "Blue countdown must show two.");
+                SwitchMode(LegacyPlayerCareer.DraftMode.Hand, "Blue", 2);
+                var manualSlot = File.ReadAllText(save);
+                foreach (var frame in capture("Manual2")) yield return frame;
+                yield return new WaitForSecondsRealtime(3.1f);
+                require(Clock("Blue") == 2 && career.PracticeDraftNeedsInput && career.PracticeDraftTurn == 0 &&
+                    File.ReadAllText(save) == manualSlot, "The manual clock must wait at the interrupted second.");
+                SwitchMode(LegacyPlayerCareer.DraftMode.FullAuto, "Blue", 2);
+                yield return null;
+                SwitchMode(LegacyPlayerCareer.DraftMode.CustomAuto, "Blue", 2);
+                initial = File.ReadAllText(save);
                 foreach (var frame in capture("Blue2")) yield return frame;
                 press("BtnCollocationView");
                 foreach (var frame in capture("Synergy")) yield return frame;
@@ -1302,7 +1320,21 @@ namespace ESportsClub.Club
                 career.PracticeDraftDecisions.Single().HeroId == 1, "Commit the chosen blue ban once, then start red.");
             CheckMarker(1, 0);
             foreach (var frame in capture("Red3")) yield return frame;
-            if (!manual)
+            if (manual)
+            {
+                while (Clock("Red") == 3) yield return null;
+                SwitchMode(LegacyPlayerCareer.DraftMode.FullAuto, "Red", 2);
+                yield return null;
+                SwitchMode(LegacyPlayerCareer.DraftMode.Hand, "Red", 2);
+                foreach (var frame in capture("Red2")) yield return frame;
+                double deadline = Time.realtimeSinceStartupAsDouble + 6;
+                while (career.PracticeDraftTurn == 1 && Time.realtimeSinceStartupAsDouble < deadline)
+                    yield return null;
+                require(career.PracticeDraftTurn == 2 && Clock("Blue") == 3 && career.PracticeDraftNeedsInput,
+                    "Hand mode pauses only our turn. The opponent must still finish the ban.");
+                CheckMarker(0, 1);
+            }
+            else
             {
                 while (career.PracticeDraftTurn < 6) yield return null;
                 CheckMarker(0, 0, false);
