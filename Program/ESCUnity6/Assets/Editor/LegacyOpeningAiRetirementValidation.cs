@@ -26,6 +26,17 @@ namespace ESportsClub.Editor
             SettleControlledRegularSeason(league, runnerUp: false);
             SettleControlledSeason(league, league.GetNextSeasonFixtures(league.NextSeasonStartDate), 1);
             DateTime springStart = league.WinterSeasonStartDate;
+            var observer = league.Observer.Value;
+            if (observer.EndDate < springStart.AddMonths(6))
+            {
+                var staff = RetireProperty(league, "StaffRecruitment");
+                var offer = StaffRenewalChoice(staff, observer.Staff);
+                DateTime renewal = observer.EndDate.Date.AddDays(-1);
+                Require((bool)InvokeRetirement(staff, "TryRenew", observer.Staff.Id, offer.Salary, offer.Seasons,
+                    offer.Penalty, renewal), "Keep the original scout in service for the 2018 retirement window: " +
+                    InvokeRetirement(staff, "RenewalBlock", observer.Staff.Id, renewal));
+                Debug.Log($"Scout renewed before expiry {observer.EndDate:yyyy-MM-dd} for the 2018 report.");
+            }
             var springFixtures = league.GetSpring2018Fixtures(league.GetEnrolledLeagueId(springStart), springStart);
             var regularEnd = springFixtures[^1].Date.Date.AddDays(1);
             SettleControlledSeason(league, springFixtures, 1);
@@ -52,6 +63,7 @@ namespace ESportsClub.Editor
                     "The original request excludes a reserve from transfers while keeping the registration until season close.");
             }
 
+            var (scouting, _) = Reload(replayed, regularEnd);
             DateTime stop = regularEnd.AddDays(15);
             AdvanceAiRetirementCalendar(league, regularEnd, stop);
             AdvanceAiRetirementCalendar(replayed, regularEnd, stop);
@@ -59,6 +71,7 @@ namespace ESportsClub.Editor
             var settled = final.Where(item => RetirementField<long>(item, "retiredTicks") > 0).ToArray();
             Require(settled.Length > 0 && RetirementRowsMatch(final, AiRetirementJournal(replayed)),
                 "The pending registrations must settle identically with or without an intervening reload.");
+            VerifyRetiringScoutTarget(scouting, regularEnd, settled);
             int overseas = settled.Count(item =>
                 ((LegacyOpeningConfig)InvokeRetirement(league, "GetTransferSellerConfig", RetirementField<int>(item, "teamId"))).Division != "CN");
             Require(overseas > 0, "The season exercise must settle a real overseas AI retirement.");
@@ -96,6 +109,48 @@ namespace ESportsClub.Editor
                     foreignReloaded.Rows.Select(row => (row.TeamId, row.Wins))),
                 "Overseas roster replacement must preserve the previous season's standings.");
             Debug.Log($"AI retirement validation passed with {marked.Length} requests and {settled.Length} replacements, including {overseas} overseas.");
+        }
+
+        private static void VerifyRetiringScoutTarget(LegacyOpeningLeague league, DateTime from, object[] settled)
+        {
+            DateTime today = from;
+            foreach (var leaving in settled.OrderBy(item => RetirementField<long>(item, "retiredTicks")))
+            {
+                DateTime retired = new(RetirementField<long>(leaving, "retiredTicks"));
+                DateTime dispatched = retired.AddDays(-1);
+                if (dispatched < from) continue;
+                if (today < dispatched) AdvanceAiRetirementCalendar(league, today, dispatched);
+                today = dispatched;
+                int observer = (int)InvokeRetirement(league, "DefaultObserverId", today);
+                Require(InvokeRetirement(league, "ObserverOn", observer, today) != null,
+                    $"A scout must still be on duty on {today:yyyy-MM-dd}.");
+                int id = RetirementField<int>(leaving, "memberId");
+                int replacement = RetirementField<int>(leaving, "replacementId");
+                var scouting = RetireProperty(league, "Scouting");
+                if (!(bool)InvokeRetirement(scouting, "InvestigateRival", id, today, observer))
+                    continue;
+                var (reading, savedOn) = Reload(league, today);
+                Require(savedOn == today && (int)InvokeRetirement(RetireProperty(reading, "Scouting"), "ActiveCountFor",
+                    today, observer) == 1, "A pending retirement must not silently discard today's assignment.");
+                AdvanceAiRetirementCalendar(reading, today, retired);
+                VerifyReleased(reading);
+                VerifyReleased(Reload(reading, retired).Item1);
+                Debug.Log($"Scouting slot released on AI retirement {retired:yyyy-MM-dd} after a pending report reload.");
+                return;
+
+                void VerifyReleased(LegacyOpeningLeague state)
+                {
+                    var desk = RetireProperty(state, "Scouting");
+                    var tasks = ((IEnumerable)InvokeRetirement(desk, "Capture")).Cast<object>();
+                    Require((int)InvokeRetirement(desk, "ActiveCountFor", retired, observer) == 0 &&
+                        !tasks.Any(item => RetirementField<int>(item, "memberId") == id ||
+                            RetirementField<int>(item, "memberId") == replacement) &&
+                        InvokeRetirement(desk, "TaskRival", id, retired) == null &&
+                        !(bool)InvokeRetirement(desk, "InvestigateRival", id, retired, observer),
+                        "Release the scout, keep the replacement unknown and do not accept the former player's ID.");
+                }
+            }
+            throw new InvalidOperationException($"No retiring member could be investigated among {settled.Length} replacements.");
         }
 
         private static void AdvanceAiRetirementCalendar(LegacyOpeningLeague league, DateTime from, DateTime to)
