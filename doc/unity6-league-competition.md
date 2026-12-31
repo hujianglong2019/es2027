@@ -53,3 +53,13 @@
 - 迁移版 [改前 31-1145](unity6-league-outcomes.sha256) 的 FPS 本队单图显示回合数 16 比 9 或 9 比 16，AI 同表为地图胜场。`0a30162e` 将联赛概览、赛程和附加赛统一为地图胜场，适用于单图和多图。单图日历详情继续用回合数，未改变战斗、个人统计或存档。MOBA 仍按单局胜场计算。
 - [改后 31-1159](unity6-league-map-scores.sha256) 输入 `40251d0b3cd01866`。改前和改后各 16 段、360 次指针、160 张 Win64 图，独立计数。简中与英文各 1280×720、1920×1080，MOBA 和 FPS 均从春季亚军或冬季第 11 名进入待赛页。各自从同一份待赛数据分支获胜和失利，保存再读，核末轮胜场、结果字样、左右方向、次季联赛和不可重赛。控制本队胜负，AI 正常模拟。实测均为单局或单图，并未覆盖附加赛多图打到一半。清单路径相对 Program/ESCUnity6/Builds/Session-20261226。
 - 先前有关保级结果和晋级赛后画面待查的记录由本条更新。概览中当天备战和本队战报的实际点击另计。
+
+## 12 月 31 日 12:41　联赛标题、规则和战报入口
+
+从日历的积分榜进入 UICompetitionDetail。源码 9791f3bc，输入 5a6da89e918bc490。以下路径相对 Program/ESCUnity6/Builds/Session-20261226。三次功能测试各用独立版本，不相加当作同包验收。
+
+- [原版 8 组](unity6-league-desk-original.sha256)。NativeUI/Test/ 下 Chinese 或 English，加 LeagueDesk31 或 FpsLabLeagueDesk31，1080p 再加 1080。核 LeagueHome、LeagueSchedule、LeagueStats、LeagueAbout。Win64 对照 Review-31-1230/Standalone/Screens/ 下 MobaTable 或 FpsTable 加 Overview、Schedule、Rating、Rules，再加语言与尺寸。例如 EnglishFpsLabLeagueDesk311080/LeagueAbout.png 对照 FpsTableRules-en-1920x1080.png。
+- [受控赛果](unity6-league-actions.sha256)。Review-31-1211 输入 a4ecd48845d60711，8 段、532 次指针、344 图。验证备战、缺个人数据时的提示和回程。没有给只有比分的场次伪造名单。
+- [实际首轮](unity6-league-reports.sha256)。Review-31-1226 输入 fe8f26d579d6d39b，8 段、532 次指针、344 图。先实际进入赛前，再在独立测试档模拟首轮，保存读回后从概览进入战报。按真实对局核双方十名首发。FPS 战报在主页画布外，名字使用 TextMeshPro。9d1ab4a3 修正检查的父级和文本组件。
+- [规则和附加赛](unity6-league-rules.sha256)。Review-31-1230 共 10 段、577 次指针、364 图。含上述首轮交互，简中和英文各 1280×720、1920×1080，两项目都查三个级别的四个页签、切轮、选阶段、四项个人榜、未赛轮次无战报、退出。另验英文 FPS 720p 和简中 MOBA 1080p 的冬季保级胜负分支。CityCupRegistration、FpsCalendar、PromotedSpring2018 通过。相关年度校验从原版排名标题节点取赛季，未逐年重跑。
+- 目检四页及 MiddleRules、TopRules、EnteredPregame、OpenedReport。页首统一保留联赛缩写，排名标题独立显示。转会日期取自当年市场窗口，升降级名次和附加赛日期取自赛程。两档未见文字切掉或主要控件相互遮挡。保留迁移版的背景虚化、日历及世界赛快捷入口和备战按钮。原版开局与迁移版已赛轮次的数据不做像素比较。调试专属的跨联赛下拉、多图附加赛进行中和任意自定义长名未纳入本入口结论。

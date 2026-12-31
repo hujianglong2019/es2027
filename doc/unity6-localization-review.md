@@ -2472,3 +2472,9 @@ UICareerStartMatchBPSuggestion.BanHero、PickHero、SelectSkill 直接采用建�
 ## L156　区分参赛资格、赛后结果和回合分（12 月 31 日）
 
 赛前取得附加赛资格不能当作已经晋级。赛后按本队结果显示「晋级成功／Promoted」「未能晋级／Missed promotion」「保级成功／Avoided relegation」或「降级／Relegated」。概览括号中本队在前，查看赛程时按照原版上级队在左。FPS 的积分榜只列地图胜场，单图日历详情保留回合数。已核[简中与英文双分辨率](unity6-league-competition.md)，含长队名、成功和失利两种读档结果。
+
+## L157　联赛赛制和转会时间（12 月 31 日）
+
+- 旧版介绍中负场分值与 EMSeason.RankData.points 矛盾，保留胜 3 分、平 1 分、负 0 分，英文同步为 Win 3 pts、Draw 1 pt、Loss 0 pts。
+- 升降级按所在联赛拆开。低级只写晋级，顶级只写保级，中级并列。直升、直降和附加赛分别写出名次、对阵和比赛日期。两期转会窗口写出起止日，日期和奖金跟随本地设置。
+- [原版及两项目实屏](unity6-league-competition.md)覆盖简英、720p 和 1080p。概览改用联赛缩写，赛季标题移回左栏，不占用页签区域。
