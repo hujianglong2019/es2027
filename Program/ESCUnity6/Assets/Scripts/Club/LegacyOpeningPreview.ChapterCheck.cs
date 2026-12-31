@@ -28,6 +28,32 @@ namespace ESportsClub.Club
                 foreach (var frame in WaitForScreen(snapshot(phase + page))) yield return frame;
             }
 
+            IEnumerable ObserveScene(string name, bool fromNight)
+            {
+                var transition = GetComponentInChildren<LegacyPlayerCareerSceneTransition>();
+                var reveal = GetComponentInChildren<LegacyPlayerCareerDialogueReveal>();
+                require(transition != null && transition.Playing && transition.Closing == fromNight &&
+                    reveal != null && reveal.Printing && reveal.VisibleCharacters == 0,
+                    "Wait for the scene change before printing the next dialogue.");
+                if (fromNight)
+                {
+                    yield return new WaitForSecondsRealtime(.22f);
+                    foreach (var step in Capture(name + "Closing")) yield return step;
+                    while (transition.Closing) yield return null;
+                }
+                yield return new WaitForSecondsRealtime(.14f);
+                foreach (var step in Capture(name + "Fade")) yield return step;
+                while (transition.Playing) yield return null;
+                require(!transition.gameObject.activeSelf && reveal.Printing,
+                    "A transition must leave the first line for the player to read.");
+                if (name == "Bedroom")
+                    yield break;
+                string node = playerCareer.StandaloneCareer.Node.id;
+                press("Advance Player Career Story");
+                require(!reveal.Printing && playerCareer.StandaloneCareer.Node.id == node,
+                    "The first click after the transition must complete the line without leaving the scene.");
+            }
+
             while (button("Enter Career Game") == null) yield return null;
             string root = Application.persistentDataPath;
             bool locked = phase == "ChapterLocked", slots = phase == "ChapterSlots";
@@ -127,6 +153,20 @@ namespace ESportsClub.Club
                 require(loadingProfile, "Start the original chapter loading transition.");
                 foreach (var step in Capture("Loading")) yield return step;
                 while (loadingProfile) yield return null;
+                if (refusal)
+                {
+                    // Wait for the newly activated input canvas to participate in raycasts.
+                    yield return null;
+                    Canvas.ForceUpdateCanvases();
+                    require(GetComponentInChildren<LegacyPlayerCareerSceneTransition>() != null, "Start behind the bedroom fade.");
+                    press("Advance Player Career Story");
+                    require(GetComponentInChildren<LegacyPlayerCareerSceneTransition>() == null &&
+                        playerCareer.StandaloneCareer.Node.id == "invite:2" &&
+                        !GetComponentInChildren<LegacyPlayerCareerDialogueReveal>().Printing,
+                        "The first click during the fade must only complete the current line.");
+                }
+                else
+                    foreach (var step in ObserveScene("Bedroom", false)) yield return step;
                 foreach (var step in Capture("Opening")) yield return step;
                 require(playerCareer.StandaloneCareer?.Date == new DateTime(2017, 4, 8) &&
                     button("Advance Player Career Story") != null, "Enter the first story after deleting the manager slot.");
@@ -183,6 +223,8 @@ namespace ESportsClub.Club
                     require(sound.Played == played + delta, "Play the cursor cue once on pointer entry.");
                     press(choose + 0);
                     require(sound.Played == played + delta * 2, "Play one confirmation before hiding the choice.");
+                    yield return null;
+                    if (initialLine.Printing) press(advance);
                     foreach (var step in Capture("Coach")) yield return step;
                     for (int i = 0; i < 5; i++)
                     {
@@ -201,10 +243,14 @@ namespace ESportsClub.Club
                         {
                             require(state.Node.id == "invite:end:" + i && !state.HasPlayer, "Wrong refusal line " + i);
                             if (i == 2 || i == 4 || i == 12)
+                            {
+                                if (initialLine.Printing) press(advance);
                                 foreach (var step in Capture("Ending" + i)) yield return step;
+                            }
                             PressStoryLine(press, advance);
                             yield return null;
                         }
+                        yield return new WaitForSecondsRealtime(.56f);
                         foreach (var step in Capture("Choices")) yield return step;
                         require(state.Node.action == "InvitationEndingOptions" && button(choose + 0).IsInteractable() &&
                             !GetComponentsInChildren<InputField>().Any(t => t.name == "Player Career Name"),
@@ -213,6 +259,8 @@ namespace ESportsClub.Club
                         press(choose + choice);
                         yield return null;
                         while (loadingProfile) yield return null;
+                        if (choice == 1)
+                            foreach (var step in ObserveScene("Restart", false)) yield return step;
                         if (choice == 2) yield return new WaitForSecondsRealtime(.55f);
                         foreach (var step in Capture("Return")) yield return step;
                         require(choice == 0 ? playerCareer.StandaloneCareer?.Date == new DateTime(2017, 6, 11) &&
@@ -321,6 +369,7 @@ namespace ESportsClub.Club
                         press(next);
                         foreach (var step in Capture("Relief")) yield return step;
                         press(next);
+                        foreach (var step in ObserveScene("Morning", true)) yield return step;
                         foreach (var step in Capture("Morning")) yield return step;
                         require(state.Node.id == "base:2" && state.Date == new DateTime(2017, 4, 9) && state.Stress == 0 &&
                             File.ReadAllText(active) != contents && files.Any(path => path != active && File.ReadAllText(path) == copyContents),
@@ -329,6 +378,7 @@ namespace ESportsClub.Club
                         foreach (var step in Capture("Map")) yield return step;
                         require(state.Node.id == "base:4" && button(advance) == null, "Only show the training room on the first map.");
                         press("Visit Original Career Training Room");
+                        foreach (var step in ObserveScene("TrainingRoom", false)) yield return step;
                         foreach (var step in Capture("Owner")) yield return step;
                         require(state.Node.id == "base:12" && GetComponentsInChildren<Text>().Any(t =>
                             t.name == "Player Career Line" && t.text.Contains("Pilot")), "Meet the owner in the training room.");
@@ -345,6 +395,8 @@ namespace ESportsClub.Club
                         press("Select Player Career Team Logo 3");
                         foreach (var step in Capture("Team")) yield return step;
                         press("Create Player Career Team");
+                        yield return null;
+                        if (initialLine.Printing) press(advance);
                         foreach (var step in Capture("Founded")) yield return step;
                         require(state.Node.id == "base:36" && state.TeamName == "New Five" &&
                             state.Logo == "teamlogo_8" && GetComponentsInChildren<Text>().Any(t =>

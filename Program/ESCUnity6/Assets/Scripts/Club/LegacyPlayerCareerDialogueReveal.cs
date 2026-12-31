@@ -17,7 +17,7 @@ namespace ESportsClub.Club
         public int VisibleCharacters { get; private set; }
         public bool Printing => line != null && VisibleCharacters < line.Length;
 
-        internal void Begin(Text speech)
+        internal void Begin(Text speech, bool deferCue = false)
         {
             line = speech.supportRichText
                 ? Regex.Replace(speech.text, @"</?color(?:=[^>]+)?>", "")
@@ -33,6 +33,14 @@ namespace ESportsClub.Club
                 cue.playOnAwake = false;
                 cue.clip = Resources.Load<AudioClip>("PlayerCareer/FreeTime/UI_字幕出现");
             }
+            if (!deferCue)
+                PlayCue();
+        }
+
+        internal void PlayCue()
+        {
+            if (!Printing || cue == null)
+                return;
             cue.volume = LegacyTitleSettingsView.EffectVolume;
             if (cue.isActiveAndEnabled && cue.clip != null)
                 cue.Play();

@@ -15,7 +15,8 @@ namespace ESportsClub.Club
         private readonly Image portrait;
         private readonly Text name, text;
         private readonly GameObject namePanel, arrow, optionPanel, subtitlesPanel, stressReceipt;
-        private readonly CanvasGroup blackout, choiceFade;
+        private readonly CanvasGroup blackout, choiceFade, speechGroup;
+        private readonly LegacyPlayerCareerSceneTransition transition;
         private readonly LegacyPlayerCareerDialogueReveal reveal;
         private LegacyPlayerCareer lastCareer;
         private float blackoutTarget, stressTime;
@@ -41,6 +42,10 @@ namespace ESportsClub.Club
                 "Original Career Qualifier Subtitles", font).transform;
             var subtitles = dialogue.Find("SubtitlesGroup");
             subtitlesPanel = subtitles.gameObject;
+            speechGroup = subtitles.GetComponent<CanvasGroup>() ?? subtitles.gameObject.AddComponent<CanvasGroup>();
+            transition = Rect("Career Scene Transition", root, Vector2.zero, Vector2.one)
+                .gameObject.AddComponent<LegacyPlayerCareerSceneTransition>();
+            transition.Stop();
             namePanel = subtitles.Find("NameBG").gameObject;
             name = namePanel.transform.Find("Name").GetComponent<Text>();
             text = subtitles.Find("Speech").GetComponent<Text>();
@@ -85,6 +90,8 @@ namespace ESportsClub.Club
             advance.targetGraphic = hit;
             advance.onClick.AddListener(() =>
             {
+                if (transition.Playing)
+                    FinishTransition();
                 if (!reveal.Complete())
                     move(0);
             });
@@ -265,7 +272,17 @@ namespace ESportsClub.Club
             if (choosing)
                 choiceFade.alpha = 0;
             else if (advance.gameObject.activeSelf && subtitlesPanel.activeSelf)
-                reveal.Begin(text);
+            {
+                // D01_a opens in the bedroom. D01_b changes the time of day;
+                // UICareerMainMap enters the training room without an outgoing scene.
+                if (node.id is "invite:2" or "base:2" or "base:12")
+                {
+                    var night = node.id == "base:2" ? Resources.Load<Texture2D>("PlayerCareer/Room/bedroom_evening") : null;
+                    speechGroup.alpha = 0;
+                    transition.Play(night, night == null ? default : LegacyPlayerCareerRoomView.BedroomFrame(night));
+                }
+                reveal.Begin(text, transition.Playing);
+            }
         }
 
         private void ShowLine(LegacyPlayerCareer career, string copy, bool allowAuthoredColors = false)
@@ -328,6 +345,15 @@ namespace ESportsClub.Club
         {
             if (!root.gameObject.activeInHierarchy)
                 return;
+            if (transition.Playing)
+            {
+                transition.Tick(delta);
+                if (transition.Playing)
+                    return;
+                speechGroup.alpha = 1;
+                reveal.PlayCue();
+                return;
+            }
             reveal.Tick(delta);
             if (choiceFade.alpha < 1)
                 choiceFade.alpha = Mathf.Min(1, choiceFade.alpha + 2 * delta);
@@ -344,6 +370,16 @@ namespace ESportsClub.Club
             return true;
         }
 
-        internal void Hide() => root.gameObject.SetActive(false);
+        private void FinishTransition()
+        {
+            transition.Stop();
+            speechGroup.alpha = 1;
+        }
+
+        internal void Hide()
+        {
+            FinishTransition();
+            root.gameObject.SetActive(false);
+        }
     }
 }
