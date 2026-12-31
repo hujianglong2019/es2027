@@ -28,3 +28,9 @@
 - Review-31-1035 使用 Ledger 输入 `b9edadb7cafcc20a`。MOBA、FPS 各简英 720p 和 1080p，8 段、72 次指针、32 张图。用挂牌池的真实待交割出价派单，交割后从继续游戏进入分析师任务。Tasks、Profile、Offer、Terms 核对剩余天数、买卖双方、报价对象、合同选手和取消返回。余额、积分与日期不变。两项目此样本都有新报价，暂无报价的分支未计实机通过。
 - 另一条隔离存档由玩家补足所需杯赛积分并实际购买，验证只留一名队员，AI 竞价取消且考察位释放。原分支完成后读回仅一份进度，重派不重报旧转会。跨季退役与换队组合另验。
 - 原编辑器检查仍按字段读取 Candidate.Player，已改用现有属性读取。Release 输入 `4a177ac3c6e47fee` 的 ScoutSearch 和 ReserveAuction 通过。[48 项校验](unity6-scout-transfer.sha256)含该项早期失败记录，证据相对本机 Program/ESCUnity6/Builds/Session-20261226。
+
+## 12 月 31 日，目标退役时释放球探名额
+
+- c58be601 为现有退役换人和考察任务增加跨季回归，未修改玩家规则。MOBA 开档购入一名对手替补，控制本队赛季结果，按人员续约流程留住 2017 年 12 月到期的球探。进入 2018 年，23 名 AI 选手提出退役，23 人得到接替，其中 18 人来自境外队伍。
+- 5 月 31 日派球探考察一名次日将退役的 AI 选手，保存、读档后仍占一个名额。6 月 1 日完成退役后立即检查，再读档复查。球探空闲，旧编号无法再派单，接替者不继承考察报告。这名选手与前条转会测试的目标分开取样。
+- 编辑器 LegacyOpeningRegularSeasonValidation.ValidateAiRetirement 通过。[源码清单与日志校验](unity6-scout-retired.sha256)相对 Program/ESCUnity6/Builds/Session-20261226 的 Ledger 目录及其父目录。首次未续约没有可用球探的运行未计入。此项未覆盖 FPS 退役当天的相同组合或玩家界面。
