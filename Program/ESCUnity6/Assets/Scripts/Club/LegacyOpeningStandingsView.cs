@@ -92,7 +92,9 @@ namespace ESportsClub.Club
                     text.resizeTextMaxSize = 19;
                 }
                 rows[i][1].alignment = TextAnchor.MiddleLeft;
-                rows[i][1].horizontalOverflow = HorizontalWrapMode.Wrap;
+                // Player club names can take two lines. Keep tags literal on every page.
+                rows[i][1].supportRichText = false;
+                LegacyOpeningExpenseDialog.FitLine(rows[i][1], 11, 19);
             }
             coverage = Footer("Standings Coverage", 627, 67);
             coverage.color = HeaderText;
@@ -127,6 +129,9 @@ namespace ESportsClub.Club
                 matches[i][1].rectTransform.sizeDelta = new Vector2(-414, 0);
                 matches[i][2].name = "Second Club";
                 matches[i][0].rectTransform.sizeDelta = matches[i][2].rectTransform.sizeDelta = new Vector2(-368, 0);
+                matches[i][0].supportRichText = matches[i][2].supportRichText = false;
+                LegacyOpeningExpenseDialog.FitLine(matches[i][0], 11, 19);
+                LegacyOpeningExpenseDialog.FitLine(matches[i][2], 11, 19);
             }
             report = ActionButton("Round Report", 17, () => openReport(current));
             prepare = ActionButton("Round Pregame", 216, () => enter(current));
@@ -357,7 +362,7 @@ namespace ESportsClub.Club
                 if (fields != header)
                 {
                     fields[1].rectTransform.anchoredPosition = new Vector2(showDraws ? 72 : 85, 0);
-                    fields[1].rectTransform.sizeDelta = new Vector2(showDraws ? 102 : 128, 29);
+                    fields[1].rectTransform.sizeDelta = new Vector2(showDraws ? 102 : 128, 36);
                 }
             }
         }
