@@ -1458,20 +1458,24 @@ namespace ESportsClub.Editor
                     Require(HasTrajectory() && replaySounds.GetComponentsInChildren<AudioSource>().Any(voice => voice.clip != null),
                         "Normal replay playback must show the recorded trajectory with its audio clip.");
                 }
-                // Start with populated pools so the result does not depend on the first editor frame's duration.
+                // Let the replay controls finish layout first. The observer still plays while we yield,
+                // so sample both pools on the same frame as the seek, with a trajectory on screen.
+                yield return null;
                 AdvanceToEffect();
                 int soundsBeforeSeek = replaySounds.childCount, effectsBeforeSeek = replayEffects.childCount;
-                yield return null;
                 PointerClick(replay.Find("GameController/Btn_NextRound").GetComponent<Button>());
                 deadline = Time.realtimeSinceStartup + 5;
                 while (ReplayFrame().Round < instruction.Round && Time.realtimeSinceStartup < deadline)
                     yield return null;
                 Require(ReplayFrame().Round == instruction.Round && ReplayFrame().FirstTactic == chosenName,
                     "Seeking to the next round must reproduce the recorded tactic.");
-                Require(replaySounds.childCount == soundsBeforeSeek && replayEffects.childCount == effectsBeforeSeek &&
-                    replaySounds.GetComponentsInChildren<AudioSource>().All(voice => !voice.isPlaying) &&
-                    !replayEffects.GetComponentsInChildren<Graphic>().Any(graphic => graphic.isActiveAndEnabled),
-                    "Seeking through older frames must suppress their sound and map effects.");
+                Require(replaySounds.childCount == soundsBeforeSeek && replayEffects.childCount == effectsBeforeSeek,
+                    $"Seek created voices or effects ({soundsBeforeSeek}/{effectsBeforeSeek} to " +
+                    $"{replaySounds.childCount}/{replayEffects.childCount}).");
+                Require(replaySounds.GetComponentsInChildren<AudioSource>().All(voice => !voice.isPlaying),
+                    "Seeking through older frames must silence all replay voices.");
+                Require(!replayEffects.GetComponentsInChildren<Graphic>().Any(graphic => graphic.isActiveAndEnabled),
+                    "Seeking through older frames must clear all map effects.");
                 yield return null;
                 PointerClick(replay.Find("GameController/Btn_LastRound").GetComponent<Button>());
                 Require(ReplayFrame().Round == 1 && ReplayFrame().RoundTick == 1 &&
