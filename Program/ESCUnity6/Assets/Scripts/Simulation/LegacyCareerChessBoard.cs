@@ -123,6 +123,35 @@ namespace ESportsClub.Simulation
             return cells.AsReadOnly();
         }
 
+        // The original red overlay uses the path without allied pass-through, then
+        // removes the blocked endpoint. It must never add that square to legal moves.
+        internal IReadOnlyList<Vector2Int> GetMoveWarnings()
+        {
+            if (activeIndex < 0 || actors[activeIndex].MoveRemaining <= 0)
+                return Array.Empty<Vector2Int>();
+
+            var actor = actors[activeIndex];
+            var cells = new List<Vector2Int>();
+            for (int x = 0; x < terrain.Width; x++)
+                for (int y = 0; y < terrain.Height; y++)
+                {
+                    var cell = new Vector2Int(x, y);
+                    if (cell == actor.Location ||
+                        Mathf.Abs(x - actor.Location.x) + Mathf.Abs(y - actor.Location.y) > actor.MoveRemaining)
+                        continue;
+
+                    var tile = terrain.Tiles[terrain.Index(cell)];
+                    // Clearing _isBlock on the destination leaves obstacles and towers impassable.
+                    if (tile != LegacyCareerChessTile.Border &&
+                        (tile != LegacyCareerChessTile.Ground || Occupant(cell) == null))
+                        continue;
+                    var path = FindOriginalPath(actor, cell, blockedPreview: true);
+                    if (path.Length >= 2 && path.Length - 2 <= actor.MoveRemaining)
+                        cells.Add(cell);
+                }
+            return cells.AsReadOnly();
+        }
+
         public IReadOnlyList<Vector2Int> GetMovePath(Vector2Int destination) =>
             Array.AsReadOnly(GetMovePathInternal(destination));
 
@@ -247,7 +276,8 @@ namespace ESportsClub.Simulation
 
         // EMMobaWarChessMap.MakeOne searches by the original integer staggered-grid heuristic.
         // Tile costs remain zero. Ties keep right, left, up, down insertion order.
-        private Vector2Int[] FindOriginalPath(Actor actor, Vector2Int destination, bool allowOccupiedGoal = false)
+        private Vector2Int[] FindOriginalPath(Actor actor, Vector2Int destination, bool allowOccupiedGoal = false,
+            bool blockedPreview = false)
         {
             var open = new List<Vector2Int> { actor.Location };
             var visited = new bool[terrain.Width * terrain.Height];
@@ -264,13 +294,15 @@ namespace ESportsClub.Simulation
                 foreach (Vector2Int direction in Steps)
                 {
                     Vector2Int next = current + direction;
-                    if (!terrain.CanEnter(next))
+                    bool previewEnd = blockedPreview && next == destination;
+                    if (!previewEnd && !terrain.CanEnter(next))
                         continue;
                     int index = terrain.Index(next);
                     if (visited[index])
                         continue;
                     Actor occupant = Occupant(next);
-                    if (occupant != null && occupant.Side != actor.Side && (!allowOccupiedGoal || next != destination))
+                    if (occupant != null && !previewEnd && (blockedPreview ||
+                        occupant.Side != actor.Side && (!allowOccupiedGoal || next != destination)))
                         continue;
 
                     visited[index] = true;

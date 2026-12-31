@@ -595,7 +595,10 @@ namespace ESportsClub.Club
                 // The command row has just been enabled. Wait for its first drawn frame.
                 yield return null;
                 if (walks + attacks + waits == 0)
+                {
+                    CheckChessLandscape(require);
                     foreach (var step in capture("FirstTurn")) yield return step;
+                }
                 CheckChessAttack(button("Player Career Chess Attack").transform, active.Participant.Combat, require);
                 var enemies = frame.Pieces.Where(piece => piece.IsAlive && piece.Side != active.Side).ToArray();
                 var targets = board.GetLegalAttackTargets().Where(cell => enemies.Any(enemy => enemy.Location == cell)).ToArray();

@@ -12,10 +12,11 @@ namespace ESportsClub.Club
         private const string AssetsPath = "PlayerCareer/Chess/";
         private const int SceneLayer = 31;
         private static readonly Vector3 StageOrigin = new Vector3(-3000, -1500, 3000);
-        private static readonly Color MoveColor = new Color(0, .904f, .985f, .373f);
+        private static readonly Color MoveColor = new Color32(3, 168, 247, 95);
+        private static readonly Color BlockedColor = new Color32(232, 22, 13, 95);
         private static readonly Color AttackColor = new Color(1f, .2f, .26f, .48f);
-        private static readonly Color RangeColor = new Color(1f, .27f, .24f, .16f);
-        private static readonly Color AreaColor = new Color(1f, .85f, .18f, .34f);
+        private static readonly Color RangeColor = new Color(1f, .091f, 0);
+        private static readonly Color AreaColor = new Color(1f, .8482758f, 0);
         private static readonly Color FocusColor = new Color(1f, .95f, .48f, .96f);
         private static readonly Color PathColor = new Color(.94f, .78f, .33f, .72f);
 
@@ -27,7 +28,9 @@ namespace ESportsClub.Club
         private readonly Sprite tileOutline, shadow, targetZone, redTower, blueTower;
         private readonly Sprite bluePin, redPin, rim;
         private readonly Mesh turnMesh;
-        private readonly Material turnMaterial;
+        private readonly Material turnMaterial, circleMaterial;
+        private readonly MaterialPropertyBlock circleProperties = new MaterialPropertyBlock();
+        private readonly SpriteRenderer castRange, effectArea;
         private const float PortraitWidth = .87f;
         private SpriteRenderer[] pins, borders;
         private GameObject[] turnPointers;
@@ -37,7 +40,10 @@ namespace ESportsClub.Club
         private SpriteRenderer[] heroes;
         private SpriteRenderer[] rings;
         private SpriteRenderer towerPortrait;
-        private Mesh background;
+        private readonly List<Mesh> background = new List<Mesh>();
+        private readonly Sprite white, walkFrame, hoverFrame;
+        private readonly Sprite[] pathTiles;
+        private readonly List<SpriteRenderer> route = new List<SpriteRenderer>();
         // CameraControl looks from (9.5, 10, 0) and rotates another -45 degrees about the board.
         private const float DefaultYaw = -135f, NearDistance = 15f, FarDistance = 20f;
         private static readonly float DefaultPitch = Mathf.Atan2(10f, 9.5f) * Mathf.Rad2Deg;
@@ -51,9 +57,10 @@ namespace ESportsClub.Club
         private readonly Material portraitMaterial;
 
         internal RenderTexture Texture { get; }
+        internal Texture2D EdgeFade { get; }
         private readonly LegacyCareerChessFeedback feedback;
 
-        internal LegacyCareerChessStage()
+        internal LegacyCareerChessStage(Sprite targetTile)
         {
             var terrain = Resources.LoadAll<Mesh>(AssetsPath + "Terrain/Terrain_Cubes");
             var props = Resources.LoadAll<Mesh>(AssetsPath + "Terrain/Cube_Props");
@@ -71,12 +78,20 @@ namespace ESportsClub.Club
             rim = Resources.LoadAll<Sprite>("PlayerCareer/CareerUI2").Single(sprite => sprite.name == "kuang_yuan3");
             turnMesh = Resources.Load<GameObject>(AssetsPath + "turn_tip").GetComponentInChildren<MeshFilter>(true).sharedMesh;
             turnMaterial = new Material(portraitMaterial) { color = new Color(1f, .683f, 0f) };
-            targetZone = Resources.LoadAll<Sprite>("PlayerCareer/CareerUI2").Single(sprite => sprite.name == "bg_16");
+            targetZone = targetTile;
+            walkFrame = atlas.Single(sprite => sprite.name == "kuang_12");
+            hoverFrame = atlas.Single(sprite => sprite.name == "kuang_13");
+            pathTiles = Enumerable.Range(0, 4).Select(i => atlas.Single(sprite => sprite.name == $"path_{i}")).ToArray();
+            var pixel = Texture2D.whiteTexture;
+            white = Sprite.Create(pixel, new Rect(0, 0, pixel.width, pixel.height), Vector2.one * .5f, 1);
             shadow = Resources.Load<Sprite>(AssetsPath + "Terrain/shadow_1");
             blueTower = Resources.Load<Sprite>(AssetsPath + "Terrain/tower_blue");
             redTower = Resources.Load<Sprite>(AssetsPath + "Terrain/tower_red");
 
             stage = NewObject("Original Career Chess Terrain and Pieces", null, StageOrigin);
+            circleMaterial = new Material(Resources.Load<Shader>(AssetsPath + "MapCircle"));
+            castRange = MakeCircle("Original Chess Cast Range", RangeColor, -1);
+            effectArea = MakeCircle("Original Chess Effect Area", AreaColor, 0);
             camera = NewObject("Original Career Chess Camera", stage.transform, Vector3.zero).AddComponent<Camera>();
             camera.enabled = SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null;
             camera.clearFlags = CameraClearFlags.SolidColor;
@@ -91,8 +106,8 @@ namespace ESportsClub.Club
                 antiAliasing = camera.enabled ? 2 : 1
             };
             camera.targetTexture = Texture;
-            Light("WarChess key light", new Vector3(50f, -165f, 0f), .9f);
-            Light("WarChess fill light", new Vector3(23.416f, -230.025f, -336.566f), .58f);
+            EdgeFade = MakeEdgeFade();
+            Light("WarChess key light", new Vector3(50f, -165f, 0f), 1f);
             feedback = new LegacyCareerChessFeedback(stage.transform, Point);
             stage.SetActive(false);
         }
@@ -138,6 +153,9 @@ namespace ESportsClub.Club
             }
             content = NewObject("Career Chess Battlefield", stage.transform, StageOrigin);
             marks.Clear();
+            route.Clear();
+            castRange.gameObject.SetActive(false);
+            effectArea.gameObject.SetActive(false);
             (width, height) = (frame.Width, frame.Height);
             float originX = -(width / 2) + .5f, originZ = -(height / 2) + .5f;
             gridOrigin = StageOrigin + new Vector3(originX, 0, originZ);
@@ -151,22 +169,19 @@ namespace ESportsClub.Club
             dangerZones.SetActive(false);
             TerrainCellCount = 0;
             Vector2Int? tower = null;
-            for (int y = -3; y < height + 3; y++)
-                for (int x = -3; x < width + 3; x++)
+            var scenery = new System.Random(137 * width + height);
+            for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++)
                 {
                     var cell = new Vector2Int(x, y);
-                    bool onMap = InBounds(cell);
-                    var tile = onMap ? frame.Tiles[y * width + x] : LegacyCareerChessTile.Border;
+                    var tile = frame.Tiles[y * width + x];
                     bool border = (tile & LegacyCareerChessTile.Border) != 0;
                     bool isTower = (tile & LegacyCareerChessTile.Tower) != 0;
                     bool obstacle = (tile & LegacyCareerChessTile.Obstacle) != 0;
-                    int variant = (x + 3) * 19 + (y + 3) * 23;
-
-                    bool isDirt = isTower || variant % 11 == 0;
-                    MeshObject(onMap ? $"Career Chess Terrain {x} {y}" : "Original Background Terrain",
+                    bool isDirt = isTower || scenery.Next(6) == 0;
+                    MeshObject($"Career Chess Terrain {x} {y}",
                         board, isDirt ? dirt : grass, isDirt ? dirtMaterial : grassMaterial, Point(cell, -.5f));
-                    if (onMap)
-                        TerrainCellCount++;
+                    TerrainCellCount++;
                     if (!border)
                         Surface("Original Board Cell Outline", board, tileOutline, Point(cell, .012f), .84f,
                             new Color(.319f, .904f, .173f, .55f));
@@ -179,15 +194,18 @@ namespace ESportsClub.Club
                     }
                     if (isTower && !tower.HasValue)
                         tower = cell;
-                    if (obstacle || border && variant % 13 == 0)
+                    if (obstacle || border && scenery.NextDouble() < .2)
                     {
-                        int index = variant % obstacles.Length;
-                        var prop = MeshObject("Original Chess Obstacle", board, obstacles[index], obstacleMaterial, Point(cell, -.24f));
-                        prop.transform.localScale = Vector3.one * (index == 0 ? 1f : 1.5f);
+                        int index = obstacle ? scenery.Next(obstacles.Length) : 0;
+                        float scale = index == 0 ? 1f : 1.5f * (.8f + .4f * (float)scenery.NextDouble());
+                        var prop = MeshObject("Original Chess Obstacle", board, obstacles[index], obstacleMaterial,
+                            Point(cell, index == 0 ? -.5f : -.75f));
+                        prop.transform.localScale = Vector3.one * scale;
                     }
                 }
 
-            ExtendTerrain(board);
+            BuildBoundary(board);
+            ExtendTerrain(board, scenery);
             if (tower.HasValue)
             {
                 var coordinate = new Vector2(tower.Value.x + .5f, tower.Value.y + .5f);
@@ -248,30 +266,101 @@ namespace ESportsClub.Club
             heroes[index].color = borders[index].color = pins[index].color = color;
         }
 
-        // Diagonal views see past the decorative border. Batch the distant, non-playable
-        // tiles into one mesh and keep them outside picking and movement calculations.
-        private void ExtendTerrain(Transform board)
+        // The original camera darkens the top and bottom with size .8 and softness .4.
+        // A one-column alpha ramp leaves UI and combat text out of the camera effect.
+        private static Texture2D MakeEdgeFade()
         {
-            if (background != null)
-                Object.Destroy(background);
-            const int margin = 13;
-            var tiles = new List<CombineInstance>();
+            const int height = 256;
+            var strip = new Texture2D(1, height, TextureFormat.RGBA32, false)
+            {
+                name = "Career Chess Edge Fade", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear
+            };
+            for (int y = 0; y < height; y++)
+            {
+                float edge = Mathf.Abs((y + .5f) / height - .5f) * Mathf.Sqrt(2);
+                float alpha = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.4f, .8f, edge));
+                strip.SetPixel(0, y, new Color(0, 0, 0, alpha));
+            }
+            strip.Apply(false, true);
+            return strip;
+        }
+
+        // EMMobaWarChessBorder stretches a white strip and the line_1 glow around the map.
+        // Both lie just above the ground, below the target marks and portraits.
+        private void BuildBoundary(Transform board)
+        {
+            var glow = Resources.LoadAll<Sprite>("PlayerCareer/CareerUI").Single(sprite => sprite.name == "line_1");
+            void Edge(Vector2 cell, float length, float angle)
+            {
+                var line = Surface("Original Chess Boundary", board, white, Point(cell, .01f), length,
+                    new Color(.35121104f, .85294116f, .7042804f));
+                line.transform.rotation = Quaternion.Euler(90f, angle, 0);
+                line.transform.localScale = new Vector3(length / white.bounds.size.x, .05f / white.bounds.size.y, 1);
+                line.sortingOrder = -1;
+                var halo = Surface("Original Chess Boundary Glow", board, glow, Point(cell, .011f), 1,
+                    new Color(.35121104f, .85294116f, .7042804f, .39215687f));
+                halo.transform.rotation = Quaternion.Euler(90f, angle + 90, 0);
+                halo.transform.localScale = new Vector3(1f / glow.bounds.size.x, length / glow.bounds.size.y, 1);
+                halo.sortingOrder = -1;
+            }
+            float midX = (width - 1) * .5f, midY = (height - 1) * .5f;
+            Edge(new Vector2(-.5f, midY), height, 90);
+            Edge(new Vector2(width - .5f, midY), height, -90);
+            Edge(new Vector2(midX, -.5f), width, 0);
+            Edge(new Vector2(midX, height - .5f), width, 180);
+        }
+
+        private void ClearBackground()
+        {
+            foreach (var mesh in background)
+                Object.Destroy(mesh);
+            background.Clear();
+        }
+
+        // Batch the non-playable scenery. A private random stream keeps decoration stable
+        // after loading a move without consuming the next simulation roll.
+        private void ExtendTerrain(Transform board, System.Random scenery)
+        {
+            ClearBackground();
+            // The top corners extend past the original 40x40 field in full-board view.
+            const int margin = 25;
+            var greens = new List<CombineInstance>();
+            var paths = new List<CombineInstance>();
+            var forest = new List<CombineInstance>();
             for (int y = -margin; y < height + margin; y++)
                 for (int x = -margin; x < width + margin; x++)
                 {
-                    if (x >= -3 && x < width + 3 && y >= -3 && y < height + 3)
+                    if (x >= 0 && x < width && y >= 0 && y < height)
                         continue;
-                    tiles.Add(new CombineInstance
+                    var position = Point(new Vector2(x, y), -.5f) - StageOrigin;
+                    bool path = scenery.Next(6) == 0;
+                    (path ? paths : greens).Add(new CombineInstance
                     {
-                        mesh = grass,
-                        transform = Matrix4x4.Translate(Point(new Vector2(x, y), -.5f) - StageOrigin)
+                        mesh = path ? dirt : grass,
+                        transform = Matrix4x4.Translate(position)
                     });
+                    if (scenery.NextDouble() < .2)
+                        forest.Add(new CombineInstance
+                        {
+                            mesh = obstacles[0],
+                            transform = Matrix4x4.TRS(position, Quaternion.identity,
+                                Vector3.one * (.8f + (float)scenery.NextDouble() * .7f))
+                        });
                 }
-            background = new Mesh { name = "Distant Chess Terrain" };
-            if ((long)grass.vertexCount * tiles.Count > 65535)
-                background.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
-            background.CombineMeshes(tiles.ToArray());
-            MeshObject(background.name, board, background, grassMaterial, StageOrigin);
+            void Batch(string name, List<CombineInstance> instances, Material material)
+            {
+                if (instances.Count == 0)
+                    return;
+                var mesh = new Mesh { name = name };
+                background.Add(mesh);
+                if ((long)instances[0].mesh.vertexCount * instances.Count > 65535)
+                    mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+                mesh.CombineMeshes(instances.ToArray());
+                MeshObject(name, board, mesh, material, StageOrigin);
+            }
+            Batch("Distant Chess Terrain", greens, grassMaterial);
+            Batch("Distant Chess Paths", paths, dirtMaterial);
+            Batch("Distant Chess Forest", forest, obstacleMaterial);
         }
 
         internal void FitAction(LegacyCareerChessFrame frame, IReadOnlyList<Vector2Int> targets)
@@ -282,8 +371,8 @@ namespace ESportsClub.Club
             foreach (var piece in frame.Pieces)
                 if (piece.IsAlive)
                 {
-                    visiblePoints.Add(Point(piece.Location, -.25f));
-                    visiblePoints.Add(Point(piece.Location, 2.45f));
+                    visiblePoints.Add(Point(piece.Location, 0));
+                    visiblePoints.Add(Point(piece.Location, LegacyCareerChessFeedback.Height + .72f));
                 }
             foreach (var tile in targets)
                 visiblePoints.Add(Point(tile, .02f));
@@ -321,37 +410,40 @@ namespace ESportsClub.Club
             float follow = frameAction ? 1 : Mathf.InverseLerp(overviewDistance, NearDistance, distance);
             var target = Vector3.Lerp(center, focus, follow);
 
-            // A quarter turn puts the long side along the sight line. Fit the near
-            // edge and far HP bars between the action row and the danger banner.
-            float tangent = Mathf.Tan(15f * Mathf.Deg2Rad);
+            // Use the released 30 degree lens. Pull back only as far as the projected
+            // floor and health bar need, instead of widening the lens at the corners.
             var inverse = Quaternion.Inverse(rotation);
-            for (int x = -1; x <= 1; x += 2)
-                for (int z = -1; z <= 1; z += 2)
-                {
-                    var corner = new Vector3(x * width * .5f, 0, z * height * .5f);
-                    var floor = inverse * (corner - Vector3.up * .36f);
-                    var bar = inverse * (corner + Vector3.up * .83f);
-                    tangent = Mathf.Max(tangent, -floor.y / (.56f * (overviewDistance + floor.z)));
-                    tangent = Mathf.Max(tangent, bar.y / (.52f * (overviewDistance + bar.z)));
-                }
-            tangent = Mathf.Lerp(tangent, Mathf.Tan(15f * Mathf.Deg2Rad), follow);
+            float tangent = Mathf.Tan(15f * Mathf.Deg2Rad);
+            float RequiredDistance(Vector3 local)
+            {
+                float vertical = Mathf.Abs(local.y) / (.76f * tangent);
+                float horizontal = Mathf.Abs(local.x) / (.85f * camera.aspect * tangent);
+                return Mathf.Max(vertical, horizontal) - local.z;
+            }
+
+            float cameraDistance = distance;
             if (frameAction && visiblePoints.Count > 0)
             {
-                // Keep both the targets and the combatants visible when an action has a long reach.
                 var bounds = new Bounds(inverse * (visiblePoints[0] - focus), Vector3.zero);
                 foreach (var point in visiblePoints)
                     bounds.Encapsulate(inverse * (point - focus));
-                target += rotation * new Vector3(bounds.center.x, bounds.center.y, 0);
+                target += rotation * bounds.center;
                 foreach (var point in visiblePoints)
-                {
-                    var local = inverse * (point - target);
-                    float depth = Mathf.Max(1f, distance + local.z);
-                    tangent = Mathf.Max(tangent, Mathf.Abs(local.y) / (.52f * depth));
-                    tangent = Mathf.Max(tangent, Mathf.Abs(local.x) / (.8f * camera.aspect * depth));
-                }
+                    cameraDistance = Mathf.Max(cameraDistance, RequiredDistance(inverse * (point - target)));
             }
-            camera.transform.SetPositionAndRotation(target - rotation * Vector3.forward * distance, rotation);
-            camera.fieldOfView = 2f * Mathf.Atan(tangent) * Mathf.Rad2Deg;
+            else if (!frameAction)
+            {
+                float overview = overviewDistance;
+                for (int x = -1; x <= 1; x += 2)
+                    for (int z = -1; z <= 1; z += 2)
+                    {
+                        var corner = new Vector3(x * width * .5f, 0, z * height * .5f);
+                        overview = Mathf.Max(overview, RequiredDistance(inverse * (corner - Vector3.up * .36f)));
+                        overview = Mathf.Max(overview, RequiredDistance(inverse * (corner + Vector3.up * 1.41f)));
+                    }
+                cameraDistance += (overview - overviewDistance) * (1 - follow);
+            }
+            camera.transform.SetPositionAndRotation(target - rotation * Vector3.forward * cameraDistance, rotation);
             foreach (var hero in heroes)
                 hero.transform.rotation = rotation;
             if (towerPortrait != null)
@@ -382,30 +474,61 @@ namespace ESportsClub.Club
             }
         }
 
-        internal void HighlightMoves(IReadOnlyList<Vector2Int> cells, IReadOnlyList<Vector2Int> path, bool showDanger)
+        internal void HighlightMoves(Vector2Int? origin, IReadOnlyList<Vector2Int> cells,
+            IReadOnlyList<Vector2Int> warnings, IReadOnlyList<Vector2Int> path, bool showDanger)
         {
             dangerZones.SetActive(showDanger);
+            castRange.gameObject.SetActive(false);
+            effectArea.gameObject.SetActive(false);
             for (int i = 0; i < heroes.Length; i++)
                 TintHero(i, Color.white);
             foreach (var mark in marks.Values)
                 mark.gameObject.SetActive(false);
+            foreach (var step in route)
+                step.gameObject.SetActive(false);
             foreach (var cell in cells)
-                ShowMark(cell, MoveColor);
-            if (path != null)
-                foreach (var step in path)
-                    ShowMark(step, PathColor);
+                ShowMark(cell, MoveColor, walkFrame);
+            foreach (var cell in warnings)
+                ShowMark(cell, BlockedColor, walkFrame);
+            if (origin.HasValue)
+                ShowMark(origin.Value, MoveColor, hoverFrame);
+            if (path != null && path.Count >= 2)
+                ShowPath(path);
+        }
+
+        // EMMobaWarChessTileRender uses four atlas pieces, including a distinct corner.
+        private void ShowPath(IReadOnlyList<Vector2Int> path)
+        {
+            for (int i = 0; i < path.Count; i++)
+            {
+                Vector2Int back = i > 0 ? path[i - 1] - path[i] : Vector2Int.zero;
+                Vector2Int next = i + 1 < path.Count ? path[i + 1] - path[i] : Vector2Int.zero;
+                int part = i == 0 ? 0 : i == path.Count - 1 ? 3 : next == -back ? 1 : 2;
+                Vector2 direction = part == 2 ? next + back : part == 3 ? -back : next;
+                var angle = Vector2.SignedAngle(part == 2 ? -Vector2.one : Vector2.right, direction);
+                if (route.Count <= i)
+                    route.Add(Surface("Original Chess Walk Path", content.transform, pathTiles[part],
+                        Point(path[i], .064f), 1, new Color(1, 1, 1, .78431374f)));
+                var segment = route[i];
+                segment.sprite = pathTiles[part];
+                segment.sortingOrder = -1;
+                segment.transform.SetPositionAndRotation(Point(path[i], .064f),
+                    Quaternion.Euler(90f, 0, 0) * Quaternion.Euler(0, 0, angle));
+                segment.gameObject.SetActive(true);
+            }
+            ShowMark(path[path.Count - 1], MoveColor, hoverFrame);
         }
 
         internal void HighlightSkill(LegacyCareerChessFrame frame, float? range, IReadOnlyList<Vector2Int> targets,
             Vector2Int? focus, float area, IReadOnlyList<Vector2Int> recipients)
         {
             dangerZones.SetActive(false);
+            foreach (var step in route)
+                step.gameObject.SetActive(false);
             foreach (var mark in marks.Values)
                 mark.gameObject.SetActive(false);
-            if (range.HasValue)
-                Shade(frame.ActivePiece.Location, range.Value, RangeColor);
-            if (focus.HasValue && area > 0)
-                Shade(focus.Value, area, AreaColor);
+            SetCircle(castRange, frame.ActivePiece.Location, range);
+            SetCircle(effectArea, focus, area);
             for (int i = 0; i < heroes.Length; i++)
             {
                 var piece = frame.Pieces[i];
@@ -422,15 +545,31 @@ namespace ESportsClub.Club
                 ShowMark(focus.Value, FocusColor);
         }
 
-        private void Shade(Vector2Int center, float radius, Color color)
+        private SpriteRenderer MakeCircle(string name, Color tint, int order)
         {
-            for (int x = 0; x < width; x++)
-                for (int y = 0; y < height; y++)
-                {
-                    var cell = new Vector2Int(x, y);
-                    if ((cell - center).sqrMagnitude <= radius * radius)
-                        ShowMark(cell, color);
-                }
+            var circle = Surface(name, stage.transform, white, StageOrigin, 1, tint);
+            circle.sharedMaterial = circleMaterial;
+            circle.sortingOrder = order;
+            circle.gameObject.SetActive(false);
+            return circle;
+        }
+
+        // Each overlay has its own property block. Hovering an area skill must not
+        // change the still-visible casting range, even on a second open board.
+        private void SetCircle(SpriteRenderer circle, Vector2Int? cell, float? radius)
+        {
+            if (!cell.HasValue || !radius.HasValue || radius.Value <= 0)
+            {
+                circle.gameObject.SetActive(false);
+                return;
+            }
+            var position = Point(cell.Value, .015f);
+            circle.transform.position = position;
+            circle.transform.localScale = Vector3.one * ((radius.Value * 2 + .2f) / white.bounds.size.x);
+            circleProperties.SetVector("_Center", position);
+            circleProperties.SetFloat("_Radius", radius.Value);
+            circle.SetPropertyBlock(circleProperties);
+            circle.gameObject.SetActive(true);
         }
 
         internal bool TryPick(Vector2 viewport, out Vector2Int cell)
@@ -481,17 +620,34 @@ namespace ESportsClub.Club
             if (portraitMaterial != null)
                 Object.Destroy(portraitMaterial);
             Object.Destroy(turnMaterial);
-            if (background != null)
-                Object.Destroy(background);
+            Object.Destroy(circleMaterial);
+            Object.Destroy(white);
+            Object.Destroy(EdgeFade);
+            ClearBackground();
             if (stage != null)
                 Object.Destroy(stage);
         }
 
-        private void ShowMark(Vector2Int cell, Color color)
+        private void ShowMark(Vector2Int cell, Color color, Sprite outline = null)
         {
             if (!marks.TryGetValue(cell, out var marker))
+            {
                 marks[cell] = marker = Surface($"Career Chess Target {cell.x} {cell.y}", content.transform,
-                    targetZone, Point(cell, .044f), .92f, color);
+                    targetZone, Point(cell, .044f), 1, color);
+                marker.sortingOrder = -5;
+                var frame = Surface("Original Chess Walk Frame", content.transform, walkFrame,
+                    Point(cell, .057f), 1, new Color(0, .904f, .985f));
+                frame.sortingOrder = -2;
+                frame.transform.SetParent(marker.transform, true);
+            }
+            var rim = marker.transform.GetChild(0).GetComponent<SpriteRenderer>();
+            rim.gameObject.SetActive(outline != null);
+            if (outline != null)
+            {
+                rim.sprite = outline;
+                float width = outline == hoverFrame ? .95f : 1;
+                rim.transform.localScale = Vector3.one * (width * targetZone.bounds.size.x / outline.bounds.size.x);
+            }
             marker.color = color;
             marker.gameObject.SetActive(true);
         }
@@ -501,6 +657,8 @@ namespace ESportsClub.Club
             var light = NewObject(name, stage.transform, StageOrigin).AddComponent<Light>();
             light.type = LightType.Directional;
             light.intensity = intensity;
+            light.shadows = LightShadows.Soft;
+            light.shadowNormalBias = .2f;
             light.cullingMask = 1 << SceneLayer;
             light.transform.rotation = Quaternion.Euler(angles);
         }

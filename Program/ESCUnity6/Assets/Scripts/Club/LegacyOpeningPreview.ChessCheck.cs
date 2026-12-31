@@ -13,6 +13,34 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningPreview
     {
+        private static void CheckChessLandscape(Action<bool, string> require)
+        {
+            var lens = GameObject.Find("Original Career Chess Camera").GetComponent<Camera>();
+            var ground = GameObject.Find("Distant Chess Terrain").GetComponent<MeshRenderer>();
+            var paths = GameObject.Find("Distant Chess Paths").GetComponent<MeshRenderer>();
+            var trees = GameObject.Find("Distant Chess Forest").GetComponent<MeshRenderer>();
+            var fade = GameObject.Find("Original Chess Edge Fade").GetComponent<RawImage>();
+            var boundary = ground.transform.parent.GetComponentsInChildren<SpriteRenderer>();
+            require(Mathf.Approximately(lens.fieldOfView, 30) && ground.receiveShadows && trees.enabled &&
+                GameObject.Find("WarChess key light").GetComponent<Light>().shadows == LightShadows.Soft &&
+                boundary.Count(item => item.name == "Original Chess Boundary") == 4 &&
+                boundary.Count(item => item.name == "Original Chess Boundary Glow" && item.sprite.name == "line_1") == 4 &&
+                fade.isActiveAndEnabled && !fade.raycastTarget && fade.texture.height == 256,
+                "Missing chess shadows, camera falloff or original perimeter.");
+            var footprint = ground.bounds;
+            footprint.Encapsulate(paths.bounds);
+            var plane = new Plane(Vector3.up, ground.transform.position);
+            foreach (var corner in new[] { Vector2.zero, Vector2.right, Vector2.up, Vector2.one })
+            {
+                Ray ray = lens.ViewportPointToRay(corner);
+                require(plane.Raycast(ray, out float distance), "Chess camera lost sight of the board.");
+                Vector3 point = ray.GetPoint(distance);
+                require(point.x > footprint.min.x && point.x < footprint.max.x &&
+                    point.z > footprint.min.z && point.z < footprint.max.z,
+                    $"Chess terrain ends before the corner {corner} at {point}, bounds {footprint}.");
+            }
+        }
+
         private static void CheckChessSelection(Transform command, Action<bool, string> require)
         {
             var cursor = command.parent.Find("Select").GetComponent<Image>();
@@ -275,11 +303,19 @@ namespace ESportsClub.Club
             yield return new WaitForSecondsRealtime(3.6f);
             require(GameObject.Find("Original Chess Target") == null && GameObject.Find("Original Chess Skill") == null &&
                 GameObject.Find("Original Chess Actor") != null && Silent(), "Target or skill card failed to close.");
+            CheckChessLandscape(require);
+            press("Player Career Chess Reset View");
+            yield return null;
+            CheckChessLandscape(require);
+            foreach (var item in WaitForScreen(snapshot("ChessOverview"))) yield return item;
             var beforeTurn = view.CellViewport(inspectedRival.Location);
             for (int step = 1; step <= 4; step++)
             {
                 press("Player Career Chess Rotate");
                 yield return null;
+                CheckChessLandscape(require);
+                if (step == 1)
+                    foreach (var item in WaitForScreen(snapshot("ChessQuarterTurn"))) yield return item;
                 float delta = Vector2.Distance(beforeTurn, view.CellViewport(inspectedRival.Location));
                 require(step == 4 ? delta < .001f : delta > .01f, "Quarter turn did not reproject the board.");
             }
@@ -289,7 +325,28 @@ namespace ESportsClub.Club
             press("Player Career Chess Move");
             yield return null;
             CheckChessSelection(button("Player Career Chess Move").transform, require);
+            var previewPath = board.GetMovePath(destination);
+            Aim(destination);
+            yield return null;
+            var arrows = GameObject.Find("Career Chess Battlefield").GetComponentsInChildren<SpriteRenderer>()
+                .Where(item => item.name == "Original Chess Walk Path").ToArray();
+            require(arrows.Length == previewPath.Count && arrows.First().sprite.name == "path_0" &&
+                arrows.Last().sprite.name == "path_3" && arrows.All(item => item.sprite.name.StartsWith("path_")) &&
+                board.Capture().ActivePiece.Location == active.Location && !board.CanUndoMove,
+                $"Wrong hover path before moving: {arrows.Length} for {previewPath.Count}.");
+            foreach (var cell in board.GetLegalMoves().Concat(board.GetMoveWarnings()))
+            {
+                var tile = GameObject.Find($"Career Chess Target {cell.x} {cell.y}").GetComponent<SpriteRenderer>();
+                bool legal = board.GetMovePath(cell).Count > 0;
+                require(tile.sprite.name == "bg_white_yuanjiao" && tile.color.a > .3f &&
+                    (legal ? tile.color.b > tile.color.r : tile.color.r > tile.color.b) &&
+                    tile.GetComponentsInChildren<SpriteRenderer>().Any(s => s.sprite.name ==
+                        (cell == destination ? "kuang_13" : "kuang_12")), "Wrong movement mark at " + cell);
+            }
+            foreach (var item in WaitForScreen(snapshot("ChessMovePath"))) yield return item;
             Tap(destination);
+            require(board.LastMovePath.SequenceEqual(previewPath) && arrows.All(item => !item.isVisible ||
+                !item.gameObject.activeInHierarchy), "The preview differs from the move or arrows survived it.");
             require(board.CanUndoMove && board.LastMovePath[0] == active.Location &&
                 board.LastMovePath.Last() == destination, "Wrong walk path.");
             yield return null;
@@ -441,6 +498,42 @@ namespace ESportsClub.Club
             ExecuteEvents.Execute(empty.gameObject, cursor, ExecuteEvents.pointerExitHandler);
             view.Hide();
 
+            void CheckCircle(string name, Vector2Int center, float radius)
+            {
+                var overlay = GameObject.Find(name)?.GetComponent<SpriteRenderer>();
+                require(overlay != null && overlay.enabled && overlay.sharedMaterial.shader.name == "Custom/MapCircle" &&
+                    overlay.sharedMaterial.shader.isSupported, "Missing map circle " + name);
+                var settings = new MaterialPropertyBlock();
+                overlay.GetPropertyBlock(settings);
+                Vector3 point = settings.GetVector("_Center");
+                Vector3 tile = GameObject.Find($"Career Chess Terrain {center.x} {center.y}").transform.position;
+                require(Mathf.Approximately(settings.GetFloat("_Radius"), radius) &&
+                    Mathf.Abs(point.x - tile.x) < .001f && Mathf.Abs(point.z - tile.z) < .001f &&
+                    Vector3.Distance(point, overlay.transform.position) < .001f,
+                    "Wrong radius or center on " + name);
+            }
+            board = new LegacyCareerChessBoard(new Random(1729), Gank(true, ability: 40001));
+            Show(board);
+            while (board.Capture().ActivePiece == null) yield return null;
+            yield return null;
+            var beforeAim = board.Capture().ActivePiece;
+            var aimCell = board.GetLegalTalentTargets().First();
+            press("Player Career Chess Talent");
+            Aim(aimCell);
+            yield return null;
+            CheckCircle("Original Chess Cast Range", beforeAim.Location, 2.5f);
+            CheckCircle("Original Chess Effect Area", aimCell, 1.5f);
+            foreach (var item in WaitForScreen(snapshot("ChessAreaRange"))) yield return item;
+            field.OnPointerExit(cursor);
+            yield return null;
+            CheckCircle("Original Chess Cast Range", beforeAim.Location, 2.5f);
+            require(GameObject.Find("Original Chess Effect Area") == null, "Area preview survived pointer exit.");
+            press("Player Career Chess Move");
+            require(GameObject.Find("Original Chess Cast Range") == null && board.LastTalent == null &&
+                board.LastAttack == null && board.Capture().ActivePiece.Spirit == beforeAim.Spirit,
+                "Switching commands must clear both circles without casting.");
+            view.Hide();
+
             // Both players are manual, so the assertions are independent of initiative.
             var first = Player(1, 4, 1, 301, 1, 6, 4, 5, 6, new[] { 0, 0, 0, 104, 6, 0 }, true, 29003, 40401011);
             var second = Player(2, 14, 3, 301, 1, 6, 4, 5, 6, new[] { 0, 0, 9, 100, 0, 1 }, true, 29003, 40401011);
@@ -550,13 +643,15 @@ namespace ESportsClub.Club
             Show(board);
             while (board.LastAttack == null) yield return null;
             require(board.LastAttack.IsTower && Has("BulletRed"), "Wrong tower projectile.");
-            foreach (var item in WaitForScreen(snapshot("ChessTower"))) yield return item;
+            // Observe the short impact before waiting on screenshot compression and disk I/O.
+            string towerShot = snapshot("ChessTower");
             while (Has("BulletRed")) yield return null;
             require(Has("Hit"), "No tower impact.");
             yield return new WaitForSecondsRealtime(.28f);
             require(Floating() && GetComponentsInChildren<Text>().Any(t => t.name == "Career Chess Floating Result" &&
                 t.text == ((int)board.LastAttack.Damage).ToString()), "The tower caption must show its actual damage.");
             foreach (var item in WaitForScreen(snapshot("ChessTowerHit"))) yield return item;
+            foreach (var item in WaitForScreen(towerShot)) yield return item;
             view.Hide();
             board = new LegacyCareerChessBoard(new Random(1729), Gank(true));
             for (int step = 0; step < 1000 && board.Capture().ActivePiece?.Side != 0; step++)
@@ -620,6 +715,8 @@ namespace ESportsClub.Club
                 press(row.name);
                 yield return null;
                 CheckChessSelection(row.transform, require);
+                var actingPiece = board.Capture().ActivePiece;
+                CheckCircle("Original Chess Cast Range", actingPiece.Location, actingPiece.Participant.Combat.AttackRange);
                 foreach (var item in WaitForScreen(snapshot("ChessCommand" + mode))) yield return item;
                 view.Hide();
             }

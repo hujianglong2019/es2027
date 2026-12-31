@@ -85,6 +85,7 @@ namespace ESportsClub.Club
         private LegacyCareerChessBoard board;
         private LegacyCareerChessFrame frame;
         private IReadOnlyList<Vector2Int> targets = Array.Empty<Vector2Int>();
+        private IReadOnlyList<Vector2Int> moveWarnings = Array.Empty<Vector2Int>();
         private string[] teamNames;
         private Func<int, int, string> memberName;
         private Action onChanged, onSave;
@@ -104,14 +105,20 @@ namespace ESportsClub.Club
             root = Rect("Original Player Career Chess", parent, Vector2.zero, Vector2.one);
             viewport = Rect("Player Career Chess Viewport", root, Vector2.zero, Vector2.one);
             var image = viewport.gameObject.AddComponent<RawImage>();
-            stage = new LegacyCareerChessStage();
+            var hud = (RectTransform)Object.Instantiate(Resources.Load<GameObject>("PlayerCareer/Chess/hud"),
+                root, false).transform;
+            // bg_white_yuanjiao is shared by the original turn gauge and ground overlay.
+            var ground = hud.Find("ActionProgress/Progress/Item/blue/position").GetComponent<Image>().sprite;
+            stage = new LegacyCareerChessStage(ground);
+            var fade = Rect("Original Chess Edge Fade", viewport, Vector2.zero, Vector2.one)
+                .gameObject.AddComponent<RawImage>();
+            fade.texture = stage.EdgeFade;
+            fade.raycastTarget = false;
             popText = new LegacyCareerChessPopText(viewport, font, stage);
             image.texture = stage.Texture;
             var driver = viewport.gameObject.AddComponent<LegacyCareerChessViewDriver>();
             driver.Bind(Tick, OnCellClick, OnCellHover, stage.Dispose, InspectParticipant, AdjustView);
 
-            var hud = (RectTransform)Object.Instantiate(Resources.Load<GameObject>("PlayerCareer/Chess/hud"),
-                root, false).transform;
             hud.name = "Original Career Chess HUD";
             hud.anchorMin = Vector2.zero;
             hud.anchorMax = Vector2.one;
@@ -848,6 +855,7 @@ namespace ESportsClub.Club
         {
             PositionSelection();
             bool manual = !board.IsComplete && frame.ActivePiece?.Participant.IsManual == true;
+            moveWarnings = manual && selection == Selection.Move ? board.GetMoveWarnings() : Array.Empty<Vector2Int>();
             targets = !manual ? Array.Empty<Vector2Int>() : selection switch
             {
                 Selection.Attack => board.GetLegalAttackTargets(),
@@ -884,7 +892,10 @@ namespace ESportsClub.Club
             if (!aiming)
             {
                 var destination = hovered ?? suggestedExit;
-                stage.HighlightMoves(targets, destination.HasValue ? board.GetMovePath(destination.Value) : null, showDanger);
+                Vector2Int? origin = !board.IsComplete && frame.ActivePiece?.Participant.IsManual == true
+                    ? frame.ActivePiece.Location : null;
+                stage.HighlightMoves(origin, targets, moveWarnings,
+                    destination.HasValue ? board.GetMovePath(destination.Value) : null, showDanger);
                 if (board.Outcome?.AttackerEscaped == true)
                     RenderRetreatingPieces();
             }
