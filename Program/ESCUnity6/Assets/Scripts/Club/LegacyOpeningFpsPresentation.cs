@@ -708,6 +708,40 @@ namespace ESportsClub.Club
             row.anchoredPosition = new Vector2(0, -offset);
         }
 
+        // Original labels share their row with another control. Keep the existing
+        // bounds, including the click targets, and never hide the end of an edited ID.
+        internal static void FitRosterName(Text label, string nickname, int maximum)
+        {
+            label.supportRichText = false;
+            label.resizeTextForBestFit = false;
+            label.horizontalOverflow = HorizontalWrapMode.Overflow;
+            label.fontSize = maximum;
+            label.text = nickname;
+            var rect = label.rectTransform;
+            float width = rect.rect.width - 2;
+            float preferred = label.preferredWidth;
+            if (width <= 0 || preferred <= width)
+            {
+                rect.localScale = Vector3.one;
+                return;
+            }
+            label.fontSize = Mathf.Max(13, Mathf.FloorToInt(maximum * width / preferred));
+            // Long single words have no break point. Compress only the remaining
+            // overflow at the minimum size instead of covering an adjacent control.
+            rect.localScale = new Vector3(Mathf.Min(1, width / Mathf.Max(1, label.preferredWidth)), 1, 1);
+        }
+
+        private static void FitRosterName(TMP_Text label, string nickname, float maximum)
+        {
+            label.richText = false;
+            label.text = nickname;
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            label.enableAutoSizing = true;
+            label.fontSizeMin = 12;
+            label.fontSizeMax = maximum;
+            label.characterWidthAdjustment = 18;
+        }
+
         internal static void FitCaption(Text label, string caption, int maximum)
         {
             label.resizeTextForBestFit = true;
@@ -866,11 +900,8 @@ namespace ESportsClub.Club
                 row.gameObject.SetActive(true);
                 var person = members[slot].Draft.PlayerIdentity;
                 var nickname = Label(row, "person/Name");
-                nickname.text = person.Nickname;
                 nickname.gameObject.SetActive(true);
-                nickname.resizeTextForBestFit = true;
-                nickname.resizeTextMinSize = 13;
-                nickname.resizeTextMaxSize = 18;
+                FitRosterName(nickname, person.Nickname, 18);
                 BindProfileLink(nickname, slot);
                 row.Find("person/Head").GetComponent<LegacyRosterFaceView>().Show(person.Figure, person.CustomFigure);
             }
@@ -887,10 +918,7 @@ namespace ESportsClub.Club
             var identity = keyMember.Draft.PlayerIdentity;
             Label(keyPlayer, "Title").text = Localize("关键选手", "Key player");
             var name = keyPlayer.Find("Name").GetComponent<TMP_Text>();
-            name.text = identity.Nickname;
-            name.enableAutoSizing = true;
-            name.fontSizeMin = 14;
-            name.fontSizeMax = 22;
+            FitRosterName(name, identity.Nickname, 22);
             name.fontStyle |= FontStyles.Underline;
             BindProfileLink(name, Enumerable.Range(0, members.Count).First(index => members[index] == keyMember));
             keyPlayer.Find("Head").GetComponent<LegacyRosterFaceView>().Show(identity.Figure, identity.CustomFigure);
@@ -1019,11 +1047,7 @@ namespace ESportsClub.Club
             {
                 if (target is TMP_Text name)
                 {
-                    name.richText = false;
-                    name.text = player.Nickname;
-                    name.enableAutoSizing = true;
-                    name.fontSizeMin = 13;
-                    name.fontSizeMax = Mathf.Max(14, name.fontSize);
+                    FitRosterName(name, player.Nickname, Mathf.Max(14, name.fontSize));
                     name.fontStyle |= FontStyles.Underline;
                 }
                 target.raycastTarget = true;

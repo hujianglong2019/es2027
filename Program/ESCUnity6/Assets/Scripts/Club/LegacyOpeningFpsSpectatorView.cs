@@ -1828,9 +1828,6 @@ namespace ESportsClub.Club
                         });
                     row.Show(player, defense);
                     row.Select(team == selectedSide && slot == selectedSlot);
-                    var name = LegacyOpeningFpsPresentation.Label(card, "txt_name");
-                    name.supportRichText = false;
-                    LegacyOpeningFpsPresentation.FitCaption(name, player.Nickname, 20);
                     card.gameObject.SetActive(true);
                 }
             }
@@ -3097,7 +3094,17 @@ namespace ESportsClub.Club
                 Action select, Action openReceipt = null)
             {
                 root.Find("head").GetComponent<LegacyRosterFaceView>().Show(figure, customFigure);
-                LegacyOpeningFpsPresentation.Label(root, "txt_name").text = nickname;
+                // The original name rect is only 154 wide. Use the empty space before
+                // the weapon and keep a single line above the armor bar on both teams.
+                var name = LegacyOpeningFpsPresentation.Label(root, "txt_name");
+                var rect = name.rectTransform;
+                rect.offsetMax += new Vector2(68, 0);
+                rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 24);
+                name.supportRichText = false;
+                name.resizeTextForBestFit = true;
+                name.resizeTextMinSize = 12;
+                name.resizeTextMaxSize = name.fontSize;
+                name.text = nickname;
                 health = (RectTransform)root.Find("hp/img_hp");
                 dead = root.Find("Dead").gameObject;
                 foreach (var graphic in dead.GetComponentsInChildren<Graphic>(true))

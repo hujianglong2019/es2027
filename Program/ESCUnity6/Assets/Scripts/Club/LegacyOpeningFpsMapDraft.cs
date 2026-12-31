@@ -347,11 +347,7 @@ namespace ESportsClub.Club
             head.GetComponent<LegacyRosterFaceView>().Show(draft.PlayerIdentity.Figure, draft.PlayerIdentity.CustomFigure);
             var label = head.GetComponentsInChildren<Text>(true)
                 .Single(text => text.name == "name" && text.gameObject.activeSelf);
-            label.supportRichText = false;
-            label.resizeTextForBestFit = true;
-            label.resizeTextMinSize = 13;
-            label.resizeTextMaxSize = 20;
-            label.text = draft.PlayerIdentity.Nickname;
+            FitRosterName(label, draft.PlayerIdentity.Nickname, 20);
             var position = Label(head, "Position");
             bool offRole = own && !LegacyOpeningLeague.MatchesFpsRole(member, slot);
             position.resizeTextForBestFit = true;

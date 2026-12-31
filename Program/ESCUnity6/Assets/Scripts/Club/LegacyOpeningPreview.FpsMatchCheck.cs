@@ -161,8 +161,7 @@ namespace ESportsClub.Club
             require(!report || !report.gameObject.activeInHierarchy, "Return from the intermission to preparation.");
         }
 
-        private IEnumerable CheckFpsBonusTab(LegacyOpeningLeague.PlayerFixture fixture, Action<string> press,
-            Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        private void EditFpsDeciderRoster(LegacyOpeningLeague.PlayerFixture fixture, Action<bool, string> require)
         {
             var day = home.CurrentDate;
             var terms = new LegacyOpeningRecruitment.Choice(3, 0, 2, 0, 3);
@@ -170,6 +169,26 @@ namespace ESportsClub.Club
                 require(league.Recruitment.Market(day).Any(c => league.Recruitment.TrySign(c, day, terms)),
                     "Fill the FPS bench from the free market.");
 
+            // The first two maps keep their recorded identities. The decider must pick
+            // up the edited names in the starting five and at the end of the bench.
+            var members = league.AllPlayerMembers.ToArray();
+            var edits = members.Select(m => new LegacyOpeningLeague.PlayerEdit(m.Draft.PlayerIdentity)).ToArray();
+            var lineup = league.ProjectFpsBonuses(fixture).ToArray();
+            void Rename(int memberId, string value)
+            {
+                int slot = Array.FindIndex(members, m => m.Id == memberId);
+                var old = edits[slot];
+                edits[slot] = new LegacyOpeningLeague.PlayerEdit(value, old.FirstName, old.LastName, old.Nation, old.CustomFigure);
+            }
+            Rename(lineup[1].Member.Id, LegacyTitleGameSettings.Localize("深蓝海岸战术分析师九号", "ThunderWolves_2027"));
+            Rename(lineup.Last().Member.Id, LegacyTitleGameSettings.Localize("北方临海竞技俱乐部中路替补", "NorthernCoastReserve_2017"));
+            require(league.ApplyCurrentPlayerEdits(members, edits, out _) == LegacyOpeningLeague.PlayerEditRejection.None,
+                "Update two names between maps through the squad editor.");
+        }
+
+        private IEnumerable CheckFpsBonusTab(LegacyOpeningLeague.PlayerFixture fixture, Action<string> press,
+            Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
             var before = league.ProjectFpsBonuses(fixture).ToArray();
             var reserve = before.Last();
             var outgoing = before[0];
@@ -186,6 +205,7 @@ namespace ESportsClub.Club
             {
                 press("FPS " + tab + " Tab");
                 yield return null;
+                foreach (var step in capture("Lineup" + tab)) yield return step;
                 var active = (RectTransform)button("FPS " + tab + " Tab").transform;
                 var marker = (RectTransform)active.parent.Find("Btn_Select");
                 require(Vector2.Distance(active.anchoredPosition, marker.anchoredPosition) < 1f, "Wrong FPS tab highlight.");
@@ -253,6 +273,21 @@ namespace ESportsClub.Club
             yield return null;
         }
 
+        private static void CheckSpectatorNames(Transform panel, Action<bool, string> require)
+        {
+            for (int team = 1; team <= 2; team++)
+                for (int i = 1; i <= 5; i++)
+                {
+                    var row = panel.Find($"Player {team}-{i}");
+                    var name = row.Find("txt_name").GetComponent<Text>();
+                    var drawn = name.cachedTextGenerator;
+                    require(name.isActiveAndEnabled && !string.IsNullOrEmpty(name.text) &&
+                        drawn.characterCountVisible >= name.text.Length && drawn.lineCount == 1 &&
+                        name.rectTransform.offsetMax.x < ((RectTransform)row.Find("img_weapon")).offsetMin.x,
+                        $"Keep player {team}-{i} on one line, clear of the weapon and armor.");
+                }
+        }
+
         private IEnumerable CheckFpsCupSettlement(LegacyOpeningLeague.PlayerFixture match, Action<string> press,
             Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
         {
@@ -292,6 +327,7 @@ namespace ESportsClub.Club
             require(viewer != null, "Enter the actual third map.");
             yield return new WaitForSecondsRealtime(.8f);
             foreach (var step in capture("Decider")) yield return step;
+            CheckSpectatorNames(viewer, require);
             ClickStandalone(viewer.Find("Btn_Finish").GetComponent<Button>());
             deadline = Time.realtimeSinceStartup + 80;
             while (transform.Find("FPS Match Result") == null && Time.realtimeSinceStartup < deadline) yield return null;
@@ -330,6 +366,14 @@ namespace ESportsClub.Club
                 bill.revenue == league.MatchRevenue(match, won) && (!won || bill.fpsBonuses.Length == 6) &&
                 Receipt(recoverySave.Load().Restore().League).Pending, "Preserve the unclaimed three-map settlement.");
             foreach (var step in capture("FinalMap")) yield return step;
+            var table = transform.Find("FPS Match Result/Common/Statistics");
+            foreach (var player in result.Statistics.Players)
+            {
+                var label = table.Find($"team{player.Side + 1}/player{player.Slot + 1}/name").GetComponent<TMPro.TMP_Text>();
+                require(label.text == player.Nickname && !label.isTextTruncated && label.textInfo.lineCount == 1 &&
+                    label.renderedWidth <= label.rectTransform.rect.width + 1,
+                    $"Keep the map nickname clear of K/D/A at {player.Side}-{player.Slot}.");
+            }
             ClickStandalone(transform.Find("FPS Match Result/Btn_Finish").GetComponent<Button>());
             yield return null;
             if (button("Close Mailbox") == null)
@@ -667,7 +711,9 @@ namespace ESportsClub.Club
                 for (int slot = 0; slot < 2; slot++)
                 {
                     var old = edits[slot];
-                    edits[slot] = new LegacyOpeningLeague.PlayerEdit(slot == 0 ? "NightWatch88" : "CrossRoad99",
+                    edits[slot] = new LegacyOpeningLeague.PlayerEdit(slot == 0
+                        ? LegacyTitleGameSettings.Localize("深蓝海岸战术分析师九号", "ThunderWolves_2027")
+                        : LegacyTitleGameSettings.Localize("北方临海竞技俱乐部中路替补", "NorthernCoastReserve_2017"),
                         old.FirstName, old.LastName, old.Nation, old.CustomFigure);
                 }
                 require(source.ApplyCurrentPlayerEdits(roster, edits, out _) == LegacyOpeningLeague.PlayerEditRejection.None,
@@ -707,7 +753,16 @@ namespace ESportsClub.Club
             }
 
             for (int slot = 0; slot < 5; slot++)
-                CheckLabel(button($"Fps Lineup Slot {slot}").transform.parent, "t1/index", (slot + 1).ToString());
+            {
+                var card = button($"Fps Lineup Slot {slot}").transform.parent;
+                CheckLabel(card, "t1/index", (slot + 1).ToString());
+                var nickname = card.Find("name/nickName").GetComponent<Text>();
+                require(nickname.text == starters[slot].Draft.PlayerIdentity.Nickname &&
+                    nickname.cachedTextGenerator.lineCount == 1 &&
+                    nickname.cachedTextGenerator.characterCountVisible >= nickname.text.Length &&
+                    nickname.preferredWidth * nickname.rectTransform.localScale.x <= nickname.rectTransform.rect.width + 1,
+                    $"Keep the full nickname in tactical lineup slot {slot}.");
+            }
             var manager = home.GetComponentsInChildren<Transform>().Single(t => t.name == "FPS Tactic Manager");
             var rows = manager.GetComponentsInChildren<Transform>().Where(t => t.name.StartsWith("Tactic Rating ")).ToArray();
             require(rows.Length == 10, "Show five defensive and five attacking tactics.");
@@ -725,6 +780,16 @@ namespace ESportsClub.Club
             yield return null;
             press("Fps Lineup Candidate 1");
             foreach (var step in Capture("Starter")) yield return step;
+            for (int i = 0; i < starters.Count(); i++)
+            {
+                var row = button($"Fps Lineup Candidate {i}").transform;
+                var nickname = row.Find("nickname").GetComponent<Text>();
+                var role = (RectTransform)row.Find("position");
+                require(nickname.cachedTextGenerator.characterCountVisible >= nickname.text.Length &&
+                    nickname.cachedTextGenerator.lineCount == 1 &&
+                    nickname.rectTransform.offsetMax.x + 10 <= role.offsetMin.x &&
+                    nickname.rectTransform.localScale.x > .9f, $"Keep the nickname clear of the role in row {i}.");
+            }
             var profile = home.GetComponentsInChildren<Transform>().Single(t => t.name == "FPS Lineup Profile");
             if (LegacyTitleGameSettings.English)
             {
@@ -822,6 +887,7 @@ namespace ESportsClub.Club
                 transform.Find("FPS Spectator/Battlefield").GetComponent<Image>().sprite ==
                 Resources.Load<Sprite>(map.TextureResourcePath), "The observer must run the confirmed map.");
             var live = transform.Find("FPS Spectator");
+            CheckSpectatorNames(live, require);
             var field = live.Find("Battlefield");
             var slots = Enumerable.Range(0, 10).Select(i => field.Find($"Player {i / 5 + 1}-{i % 5 + 1}")).ToArray();
             bool Aiming(Transform slot) => slot.Find("Facing").gameObject.activeInHierarchy;

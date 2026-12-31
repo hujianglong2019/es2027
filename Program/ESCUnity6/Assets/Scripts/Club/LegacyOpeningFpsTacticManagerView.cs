@@ -300,6 +300,19 @@ namespace ESportsClub.Club
                 button.onClick.AddListener(() => SelectMember(index));
                 candidateButtons.Add(button);
             }
+            // The original 102-wide column fits short nicknames. Let long entries
+            // expand the pop-up to the left without pushing the role or penalty off screen.
+            var measure = Label(candidateTemplate, "nickname");
+            measure.fontSize = 16;
+            measure.supportRichText = false;
+            float nameWidth = 102;
+            foreach (var member in members)
+            {
+                measure.text = member.Draft.PlayerIdentity.Nickname;
+                nameWidth = Mathf.Max(nameWidth, Mathf.Ceil(measure.preferredWidth) + 4);
+            }
+            nameWidth = Mathf.Min(228, nameWidth);
+            candidates.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, nameWidth + 160);
             for (int index = 0; index < candidateButtons.Count; index++)
             {
                 var button = candidateButtons[index];
@@ -310,9 +323,15 @@ namespace ESportsClub.Club
                 button.image.color = index < league.PlayerTeam.Members.Count ? new Color32(23, 127, 114, 255) : new Color32(34, 34, 34, 255);
                 var nickname = Label(button.transform, "nickname");
                 var position = Label(button.transform, "position");
+                button.GetComponent<LayoutElement>().preferredWidth = nameWidth + 150;
+                nickname.rectTransform.anchorMax = new Vector2(0, 1);
+                nickname.rectTransform.offsetMin = new Vector2(5, 0);
+                nickname.rectTransform.offsetMax = new Vector2(nameWidth + 5, 0);
+                position.rectTransform.offsetMin = new Vector2(nameWidth + 17, 0);
+                position.rectTransform.offsetMax = new Vector2(-5, 0);
                 bool bench = index >= league.PlayerTeam.Members.Count;
                 button.interactable = !bench || league.HasFpsReserveContract(members[index], viewDay);
-                FitCaption(nickname, draft.PlayerIdentity.Nickname, 18);
+                FitRosterName(nickname, draft.PlayerIdentity.Nickname, 18);
                 string role = RoleLabel(draft.Positions[0]);
                 if (!LegacyOpeningLeague.MatchesFpsRole(members[index], slot))
                     role += " −10%";
@@ -422,7 +441,9 @@ namespace ESportsClub.Club
                 bool offRole = !LegacyOpeningLeague.MatchesFpsRole(member, index);
                 row.Find("positionDebuffer").gameObject.SetActive(offRole);
                 row.Find("selected").gameObject.SetActive(index == selectedSlot);
-                FitCaption(Label(row, "name/nickName"), member.Draft.PlayerIdentity.Nickname, 18);
+                var nickname = Label(row, "name/nickName");
+                nickname.rectTransform.sizeDelta = new Vector2(20, 0);
+                FitRosterName(nickname, member.Draft.PlayerIdentity.Nickname, 18);
                 BindPortrait(row.Find("Head"), member);
             }
             ShowRoleImpact();

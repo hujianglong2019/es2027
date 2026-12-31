@@ -2466,6 +2466,8 @@ namespace ESportsClub.Club
             require(button("FPS Cup Tab") == null && league.NextFpsSeriesMap(fixture) == map &&
                 league.GetFpsSeriesScore(fixture) == (1, 1) && league.CupSponsors.Active(0).Remaining == uses,
                 "Closing the original match header changed the BO3 or the sponsor.");
+            EditFpsDeciderRoster(fixture, require);
+            funds = league.Balance;
             IEnumerable CalendarCapture(string label) => WaitForScreen(snapshot("FpsCup" + label));
             foreach (var step in EnterCalendarCup(fixture, press, button, CalendarCapture, require)) yield return step;
             require(button("FPS Cup Tab") != null, "Calendar fixture did not reopen FPS preparation.");
