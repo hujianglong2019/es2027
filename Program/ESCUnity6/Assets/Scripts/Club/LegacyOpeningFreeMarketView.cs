@@ -568,6 +568,7 @@ namespace ESportsClub.Club
             marketBody.gameObject.SetActive(!show);
             taskBody.gameObject.SetActive(show);
             includeIdleAnalysts = false;
+            searchList = investigationList = default;
             ArrangeFreeMarket(!show && showFreeList && CanBrowseAgents);
             freeTab.GetComponent<Image>().color = new Color(1, 1, 1, show ? 0 : .2f);
             taskTab.GetComponent<Image>().color = new Color(1, 1, 1, show ? .2f : 0);
@@ -589,10 +590,27 @@ namespace ESportsClub.Club
         }
 
         private bool includeIdleAnalysts;
+        private const int AnalystHeight = 160;
+        private (ScrollRect Scroll, int[] Analysts) searchList, investigationList;
+
+        // Rebuilding one task must not move the other list. Track staff rather than row numbers
+        // because cancelling a last task may also remove a card above the current viewport.
+        private static float AnalystOffset((ScrollRect Scroll, int[] Analysts) previous, int[] next)
+        {
+            if (!previous.Scroll || next.Length == 0)
+                return 0;
+            float y = previous.Scroll.content.anchoredPosition.y;
+            for (int i = Mathf.Max(0, Mathf.FloorToInt(y / AnalystHeight)); i < previous.Analysts.Length; i++)
+            {
+                int row = Array.IndexOf(next, previous.Analysts[i]);
+                if (row >= 0)
+                    return row * AnalystHeight + Mathf.Max(0, y - i * AnalystHeight);
+            }
+            return y;
+        }
 
         private void RefreshTasks()
         {
-            Clear(taskBody);
             var scouting = league.Scouting;
             var analysts = league.ObserversOn(date).Select(a => new
             {
@@ -600,13 +618,20 @@ namespace ESportsClub.Club
                 Search = scouting.CurrentSeek(a.Staff.Id),
                 Tasks = scouting.TasksFor(date, a.Staff.Id).Where(t => includeIdleAnalysts || t.Remaining > 0).ToArray()
             }).ToArray();
+            var searchesBy = analysts.Where(a => includeIdleAnalysts || a.Search != null)
+                .Select(a => a.Staff.Id).ToArray();
+            var investigationsBy = analysts.Where(a => includeIdleAnalysts || a.Tasks.Length > 0)
+                .Select(a => a.Staff.Id).ToArray();
+            float searchOffset = AnalystOffset(searchList, searchesBy);
+            float investigationOffset = AnalystOffset(investigationList, investigationsBy);
+            Clear(taskBody);
             var desk = LegacyOpeningSocialPanel.LoadPanel("analyst_tasks", taskBody, "UITransfers Task", font);
             // Reserve the footer even when the last analyst scrolls fully into view.
             desk.anchorMin = new Vector2(0, .115f);
             desk.anchorMax = Vector2.one;
             desk.offsetMin = desk.offsetMax = Vector2.zero;
 
-            ScrollRect Column(string page, float left, string name, string heading, int count)
+            ScrollRect Column(string page, float left, string name, string heading, int count, float offset)
             {
                 var section = (RectTransform)desk.Find(page);
                 section.gameObject.SetActive(true);
@@ -630,29 +655,39 @@ namespace ESportsClub.Club
                 scroll.vertical = true;
                 scroll.movementType = ScrollRect.MovementType.Clamped;
                 scroll.scrollSensitivity = 34;
-                scroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 160 * count);
-                scroll.content.anchoredPosition = Vector2.zero;
+                scroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, AnalystHeight * count);
+                var viewport = scroll.viewport ? scroll.viewport : (RectTransform)scroll.transform;
+                float end = Mathf.Max(0, scroll.content.rect.height - viewport.rect.height);
+                scroll.content.anchoredPosition = Vector2.up * Mathf.Clamp(offset, 0, end);
                 return scroll;
             }
 
             // UITransferTask lists only assigned staff, independently in each column.
             int searches = 0, investigations = 0;
             var seeking = Column("Seek", 19, "Search Tasks", Localize("搜寻选手任务", "Player searches"),
-                analysts.Count(a => includeIdleAnalysts || a.Search != null));
+                searchesBy.Length, searchOffset);
             var investigating = Column("Investigate", 557, "Investigation Tasks",
                 includeIdleAnalysts ? Localize("考察与近期报告", "Investigations and recent reports") :
                     Localize("考察选手任务", "Player investigations"),
-                analysts.Count(a => includeIdleAnalysts || a.Tasks.Length > 0));
+                investigationsBy.Length, investigationOffset);
+            searchList = (seeking, searchesBy);
+            investigationList = (investigating, investigationsBy);
             for (int i = 0; i < analysts.Length; i++)
             {
                 var staff = analysts[i].Staff;
                 RectTransform Card(ScrollRect owner, string key, int row)
                 {
                     var card = LegacyOpeningSocialPanel.Clone(owner.transform.parent.Find("Item"), owner.content, key);
-                    LegacyOpeningSocialPanel.Place(card, 0, 160 * row + 2, 508, 156);
+                    LegacyOpeningSocialPanel.Place(card, 0, AnalystHeight * row + 2, 508, AnalystHeight - 4);
                     var icon = card.Find("Icon");
                     icon.GetComponent<Image>().sprite = LegacyRosterPortraits.ResolveStaff(staff.Portrait);
-                    LegacyOpeningSocialPanel.Copy(icon, "Name").text = staff.Name;
+                    var name = LegacyOpeningSocialPanel.Copy(icon, "Name");
+                    name.supportRichText = false;
+                    name.resizeTextForBestFit = true;
+                    name.resizeTextMinSize = 10;
+                    name.resizeTextMaxSize = name.fontSize;
+                    name.horizontalOverflow = HorizontalWrapMode.Wrap;
+                    name.text = staff.Name;
                     LegacyOpeningScoutSearchView.Stars(icon.Find("Overall"), staff.Abilities.Average());
                     return card;
                 }
@@ -717,6 +752,8 @@ namespace ESportsClub.Club
                     var prospect = scouting.Prospect(task.MemberId);
                     var line = LegacyOpeningSocialPanel.Copy(item, "Name");
                     line.name = "Market Investigations " + i + (slot == 0 ? "" : " " + slot);
+                    line.supportRichText = false;
+                    line.resizeTextForBestFit = true;
                     line.resizeTextMinSize = 13;
                     line.resizeTextMaxSize = 17;
                     line.horizontalOverflow = HorizontalWrapMode.Wrap;

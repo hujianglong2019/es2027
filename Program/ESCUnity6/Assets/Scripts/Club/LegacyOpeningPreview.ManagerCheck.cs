@@ -9,6 +9,36 @@ using UnityEngine.UI;
 
 namespace ESportsClub.Club
 {
+    internal sealed partial class LegacyOpeningStaffRecruitment
+    {
+        // Isolated roster for scrolling. Never persist invented appointments in a manager save.
+        internal void CheckFiveAnalysts(DateTime date)
+        {
+            if (!league.Scouting.TrySeek(0, date))
+                throw new InvalidOperationException("The starting analyst must be able to search.");
+            foreach (int id in Methods.Where(m => m.Role == LegacyOpeningStaff.Role.Observer)
+                         .SelectMany(m => m.Pool).Distinct())
+            {
+                if (IsHired(id, date))
+                    continue;
+                var person = Candidate(id);
+                hires.Add(new LegacyOpeningStaff.Appointment(person, league.PlayerTeam.Id, date, 1, 350, 1000, 0));
+                if (!league.Scouting.TrySeek(id, date))
+                {
+                    hires.RemoveAt(hires.Count - 1);
+                    continue;
+                }
+                if (league.ObserversOn(date).Count() == 5)
+                {
+                    person.ApplyIdentity(new LegacyOpeningStaff.IdentityEdit(id, LegacyOpeningStaff.Role.Observer,
+                        "Alexandria Montgomery", person.Nation, person.Portrait));
+                    return;
+                }
+            }
+            throw new InvalidOperationException("Five separate analysts are needed for both scrolling lists.");
+        }
+    }
+
     public sealed partial class LegacyOpeningLeague
     {
         internal void CheckRenewalMail(DateTime day)
@@ -1074,6 +1104,63 @@ namespace ESportsClub.Club
                 press("Return to Market Offer");
                 yield return null;
                 require(button("Market Scout Search") != null, "Return from the task desk to free agents.");
+
+                // Use an unconnected market for the full-roster check. The real slot still has one analyst.
+                source.StaffRecruitment.CheckFiveAnalysts(day);
+                var deskIds = source.ObserversOn(day).Select(a => a.Staff.Id).ToArray();
+                var deskModel = source.Scouting;
+                var deskRivals = deskModel.OpponentsOn(day).SelectMany(t => t.Members).Take(5).ToArray();
+                require(deskIds.Length == 5 && deskRivals.Length == 5 &&
+                    Enumerable.Range(0, 5).All(i => deskModel.TryAssignTo(deskRivals[i].Id, day, deskIds[i])),
+                    "Prepare distinct searches and investigations for all five analysts.");
+                var originalMarket = button("Market Analyst Tasks").transform;
+                while (originalMarket.name != "Club Free Market")
+                    originalMarket = originalMarket.parent;
+                originalMarket.gameObject.SetActive(false);
+                int writes = 0;
+                var desk = new LegacyOpeningFreeMarketView(originalMarket.parent, font, () => writes++, () => { },
+                    () => { }, () => { });
+                desk.Show(source, day);
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                press("Market Analyst Tasks");
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                ScrollRect SeekList() => button("Manage Market Search 0").GetComponentInParent<ScrollRect>();
+                ScrollRect InvestigationList() => button("Market Investigations 0").GetComponentInParent<ScrollRect>();
+                RollScoutingList(SeekList(), -1);
+                RollScoutingList(InvestigationList(), -1);
+                foreach (var step in Capture("FiveAnalysts")) yield return step;
+                float seekY = SeekList().content.anchoredPosition.y;
+                float investigateY = InvestigationList().content.anchoredPosition.y;
+                require(seekY > 0 && investigateY > 0 &&
+                    button("Market Investigations 4").GetComponent<Text>().text == deskRivals[4].Draft.PlayerIdentity.Nickname,
+                    "Both views must reach the last analyst and the correct fifth player.");
+                press("Market Investigations 4");
+                foreach (var step in Capture("FifthProfile")) yield return step;
+                press("Close Investigation Profile");
+                yield return null;
+                press("Cancel Market Investigation 4 0");
+                yield return null;
+                press("Stop Scout Search");
+                foreach (var step in Capture("FourInvestigations")) yield return step;
+                float remainingY = InvestigationList().content.anchoredPosition.y;
+                require(writes == 1 && button("Market Investigations 4") == null &&
+                    Mathf.Abs(SeekList().content.anchoredPosition.y - seekY) < 1 &&
+                    remainingY > 0 && remainingY < investigateY &&
+                    deskModel.ActiveInvestigator(deskRivals[4].Id, day) == null &&
+                    deskModel.ActiveInvestigator(deskRivals[3].Id, day) == deskIds[3],
+                    "Only the investigation list shortens, with analyst four still at the bottom.");
+                press("Cancel Market Search 4");
+                yield return null;
+                press("Stop Scout Search");
+                foreach (var step in Capture("FourSearches")) yield return step;
+                require(writes == 2 && deskModel.CurrentSeek(deskIds[4]) == null &&
+                    deskModel.CurrentSeek(deskIds[3]) != null &&
+                    Mathf.Abs(InvestigationList().content.anchoredPosition.y - remainingY) < 1 &&
+                    SeekList().content.anchoredPosition.y > 0 && SeekList().content.anchoredPosition.y < seekY &&
+                    recoverySave.Load().Restore().League.ObserversOn(day).Count() == 1,
+                    "Stopping the last search preserves the other column and never writes test appointments.");
                 yield break;
             }
             if (phase is "PlayerTerms" or "FpsTerms")
