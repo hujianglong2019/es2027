@@ -100,6 +100,11 @@ namespace ESportsClub.Club
                 badge.sprite == Resources.Load<Sprite>("UI/cuplogo/" + edition.Rewards.Icon),
                 "Missing calendar cup shortcut alongside the fixture.");
             foreach (var step in capture("DualDay")) yield return step;
+            var competition = date.transform.Find("Competition").GetComponent<Text>();
+            require(competition.cachedTextGenerator.characterCountVisible == competition.text.Length &&
+                (matches.Length != 1 || date.transform.Find("AI Schedule").gameObject.activeSelf ||
+                    competition.text == league.GetCupMatchLabels(fixture).Name),
+                "The date must show its full competition caption: " + competition.text);
             bool previous = button("Previous Month").IsInteractable();
             press(previous ? "Previous Month" : "Next Month");
             yield return null;

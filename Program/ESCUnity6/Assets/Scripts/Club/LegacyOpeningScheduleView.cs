@@ -937,7 +937,7 @@ namespace ESportsClub.Club
                 var edition = inMonth ? entries.FirstOrDefault(cup => cup.FirstDay.Date <= day && day <= cup.LastDay.Date) : null;
                 artwork[index].SetDate(day, today, inMonth, league.ContractMarket.WindowOpen(day), edition,
                     fixture != null, OnCupDay != null);
-                DrawMatch(artwork[index], fixture, fixtures.Length);
+                DrawMatch(artwork[index], cell.Kickoff, fixture, fixtures.Length, aiFixtures.Length > 0);
                 if (cell.ResultButton != null)
                 {
                     bool cupDay = fixtures.Length == 0 && artwork[index].Edition != null && OnCupDay != null;
@@ -957,8 +957,11 @@ namespace ESportsClub.Club
                 else
                 {
                     cell.Opponent.text = fixture == null ? string.Empty : league.GetMatchTeam(fixture.Team2Id).Name;
-                    cell.Kickoff.text = fixture == null ? string.Empty :
-                        FixtureScoreOrTime(league, fixture) + " · " + FixturePhase(league, fixture);
+                    // Finished scores have their own coloured Text_Score next to the crest.
+                    // For an unfinished series the kickoff line still shows its current tally.
+                    string time = fixture == null ? string.Empty : artwork[index].Score.gameObject.activeSelf
+                        ? fixture.Date.ToString("HH:mm", CultureInfo.InvariantCulture) : FixtureScoreOrTime(league, fixture);
+                    cell.Kickoff.text = fixture == null ? string.Empty : time + " · " + FixturePhase(league, fixture);
                 }
             }
         }

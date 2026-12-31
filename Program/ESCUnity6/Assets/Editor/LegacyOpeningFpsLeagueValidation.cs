@@ -189,7 +189,10 @@ namespace ESportsClub.Editor
                 cups.onClick.Invoke();
                 Require(cupRequests == 1 && selected == null, "The cup button must request only the cup browser.");
                 var score = canvas.GetComponentsInChildren<Text>().Single(label =>
-                    label.name == "Kickoff" && label.text.StartsWith("19-17", StringComparison.Ordinal));
+                    label.name == "Text_Score" && label.text == "19-17");
+                var kickoff = score.transform.parent.Find("Kickoff").GetComponent<Text>();
+                Require(!kickoff.text.Contains(score.text) && kickoff.text.Contains(":"),
+                    "Keep the start time and display the final round score only once.");
                 var ai = score.transform.parent.GetComponentsInChildren<Text>()
                     .Single(label => label.name == "AI Coverage");
                 Require(ai.text == "AI 5/5", "The completed date must show its five resolved AI matches.");

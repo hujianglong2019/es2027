@@ -45,7 +45,7 @@ namespace ESportsClub.Club
             internal Cup Edition;
             private readonly Button cupButton;
             private readonly Image cupBacking;
-            private readonly Vector2 iconSize, iconPosition, nameSize, namePosition;
+            private readonly Vector2 iconSize, iconPosition, nameSize, namePosition, crestSize;
 
             internal CalendarArt(RectTransform cell, Action<Cup> openCup)
             {
@@ -81,10 +81,30 @@ namespace ESportsClub.Club
                 Score = cell.Find("Text_Score").GetComponent<Text>();
                 Place(Score.transform, cell, 132, -83, 43, 23);
                 Score.alignment = TextAnchor.MiddleCenter;
+                Score.transform.SetAsLastSibling();
+                Score.resizeTextForBestFit = true;
+                Score.resizeTextMinSize = 11;
+                Score.resizeTextMaxSize = 18;
                 Crest = cell.Find("clubicon (1)").gameObject;
+                crestSize = ((RectTransform)Crest.transform).sizeDelta;
                 Badge = LegacyClubBadgeView.BindOriginal(Crest.transform);
                 League = MoveLabel(Crest.transform.Find("leagueIcon/name"), cell, "Competition", 40, -32, 77, 20, 15);
                 League.alignment = TextAnchor.MiddleCenter;
+                League.resizeTextForBestFit = true;
+                League.resizeTextMinSize = 10;
+            }
+
+            internal void LayoutLabels(Text kickoff, bool hasAi, bool twoLines)
+            {
+                League.rectTransform.anchoredPosition = new Vector2(hasAi ? 40 : 77, twoLines ? -34.5f : -32);
+                League.rectTransform.sizeDelta = new Vector2(hasAi ? 76 : 150, twoLines ? 29 : 20);
+                League.lineSpacing = twoLines ? .9f : 1f;
+                League.resizeTextMaxSize = twoLines ? 13 : 15;
+                kickoff.rectTransform.anchoredPosition = new Vector2(77, twoLines ? -56 : -52);
+                kickoff.rectTransform.sizeDelta = new Vector2(152, twoLines ? 17 : 21);
+                kickoff.resizeTextForBestFit = true;
+                kickoff.resizeTextMaxSize = twoLines ? 14 : 16;
+                ((RectTransform)Crest.transform).sizeDelta = twoLines ? Vector2.one * 39 : crestSize;
             }
 
             internal void SetDate(DateTime day, DateTime today, bool inMonth, bool transfer, Cup edition,
@@ -127,7 +147,7 @@ namespace ESportsClub.Club
             }
         }
 
-        private void DrawMatch(CalendarArt art, Fixture match, int count)
+        private void DrawMatch(CalendarArt art, Text kickoff, Fixture match, int count, bool hasAi)
         {
             art.Match.SetActive(match != null && !match.IsCup);
             art.CupMatch.SetActive(match != null && match.IsCup);
@@ -136,10 +156,12 @@ namespace ESportsClub.Club
             art.League.text = "";
             if (match == null)
                 return;
-            art.League.text = match.IsCup ? league.GetCupMatchLabels(match).Name :
-                match.IsFriendly ? $"BO{match.BestOf}" :
+            // Use the full competition strip unless the AI button needs its right half.
+            art.League.text = match.IsCup ? (hasAi ? Localize("杯赛", "Cup") + $" BO{match.BestOf}" :
+                league.GetCupMatchLabels(match).Name) : match.IsFriendly ? $"BO{match.BestOf}" :
                 league.LeagueOptions.FirstOrDefault(option => option.Id == match.CompetitionId)?.Abbreviation ??
                     Localize("联赛", "League");
+            art.LayoutLabels(kickoff, hasAi, count == 1 && !hasAi && art.League.preferredWidth > 150);
             if (count != 1)
                 return;
             var opponent = league.GetMatchTeam(match.Team2Id);
