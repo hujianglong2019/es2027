@@ -13,3 +13,12 @@
 本轮 `MobaBills`、`MobaFinance`、`FpsFinance` 四组共 12 段、240 次指针操作、128 张图。前一版 `Review-30-0921` 的 12 段另记。编辑器 Finance 在 `0ad1bcf3573991bb`、`9ae2a8362d9943f1` 各通过一次，后者与本轮 Win64 清单仅差三份独立测试脚本。开发期四次未通过的日志分别保留，涉及测试账单日期、跨年查询、末行越界和隐藏模板未打开，均不计入通过数。
 
 [356 项 SHA-256 记录](unity6-monthly-finance.sha256)以本机 Program/ESCUnity6/Builds/Session-20261226 为根。原版见 NativeUI/Test 下的 FinanceLab 系列，迁移版见 Review-30-0944/Standalone/Screens。九人和满房数据只在隔离测试产品生成，未使用或提交普通玩家目录。
+
+## 12 月 31 日　到账、扣款与过日音效
+
+`ef6496b0`。对照原工程 EMFinance.Expense、Income 和 UINextDay，确认三个短音效预制体各自引用 addFinance.ogg、reduceFinance.ogg、nextday_move.ogg。移植后保留原音频字节，统一使用当前音效和主音量。经理首页只监听当前联赛，换档或销毁时解绑。已确认阵容且不在历史重建时，按实际非零入账的正负播放，日期推进完成后逐日播放。预览、查看凭据、重新读档不会再播账目。
+
+`Review-31-1518`，输入 `9ef2cfa14ae3ad88`。MobaAdvance、FpsAdvance、MobaTitlePay、FpsTitlePay 均为简中 720p 和英文 1080p。MobaRenewalMail 及 MobaRenewalPair 为英文 720p 和简中 1080p。另核英文 720p 的 MobaBattle 点击音。共 13 段、253 次指针、122 图。
+
+- 翻日暂停后继续，到比赛日共三次，每天一次。一次性工资和奖金整笔扣款只播一次。相同面额两笔续季赞助分开领取，各播一次，邮件和经营页回查不重复。
+- 隔离测试按 PlayOneShot 成功调用计次。临时关闭总音量后额外触发三类请求均不增加计数，随后还原。未人工试听混音。见 [138 项校验](unity6-manager-cash-sounds.sha256)，路径相对 Program/ESCUnity6/Builds/Session-20261226。
