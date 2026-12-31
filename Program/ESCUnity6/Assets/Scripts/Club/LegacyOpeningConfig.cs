@@ -152,6 +152,12 @@ namespace ESportsClub.Club
         internal string LeagueDisplayName => LegacyMobaEnglish.Resolve(LeagueNameKey, LeagueNameChinese);
         internal readonly IReadOnlyList<int> DirectRelegationRanks, RelegationPlayoffRanks, RelegationRoundGaps;
         internal IReadOnlyList<LeagueOption> LeagueOptions { get; private set; }
+        internal IReadOnlyList<int> MarketLeagueIds { get; private set; }
+
+        // The original Lua runtime iterated numeric keys differently. Keep its observed menu order
+        // for both languages. Only registered competitions are shown, with new IDs at the end.
+        private static readonly int[] FpsMarketOrder = { 13, 31, 11, 41, 23, 32, 24, 33, 14, 12, 21, 44, 43, 22, 34, 42 };
+        private static readonly int[] MobaMarketOrder = { 234, 244, 213, 212, 215, 214, 241, 242, 211, 243, 223, 222, 225, 224, 245, 235, 233, 231, 221, 232 };
         internal int[] FinanceBreakUpLimits { get; private set; }
         internal (int Win, int Loss)[] MatchRevenues { get; private set; }
         internal LegacyStarterRules StarterRules { get; private set; }
@@ -267,13 +273,17 @@ namespace ESportsClub.Club
             string leagueType = gameCode + "LEAGUE";
             var ids = new List<int>();
             var options = new List<LeagueOption>();
+            var marketLeagues = new HashSet<int>();
             bool supportedOpening = (level == 2 || (!prepareAiLeague && level is 3 or 4)) &&
                 SupportsManagerOpening(game, nation, division);
             leagues.ForEach<int, LuaTable>((id, row) =>
             {
                 using (row)
                 {
-                    if (row.Get<string>("type") != leagueType || row.Get<string>("division") != division)
+                    if (row.Get<string>("type") != leagueType)
+                        return;
+                    marketLeagues.Add(id);
+                    if (row.Get<string>("division") != division)
                         return;
                     int rowLevel = Integer(row, "level", $"CfgCompetition[{id}]");
                     if (rowLevel == level)
@@ -340,7 +350,12 @@ namespace ESportsClub.Club
 
             using var names = LuaConfigLoader.LoadScope(lua, Asset(ResourcePath + "CfgName.lua"));
             var config = new LegacyOpeningConfig(league, game, nation, division, level, playerSlot, openingFinance, slots,
-                ReadNames(names, nation)) { FinanceLevel = finance };
+                ReadNames(names, nation))
+            {
+                FinanceLevel = finance,
+                MarketLeagueIds = Array.AsReadOnly((game == Game.FPS ? FpsMarketOrder : MobaMarketOrder)
+                    .Where(marketLeagues.Contains).Union(marketLeagues.OrderBy(id => id)).ToArray())
+            };
             using var revenues = Table(competitionScope, "CfgMatchRevenue", "CfgCompetition.lua");
             config.MatchRevenues = Enumerable.Range(0, 5).Select(level =>
             {

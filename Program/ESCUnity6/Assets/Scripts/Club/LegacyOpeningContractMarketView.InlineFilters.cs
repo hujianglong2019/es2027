@@ -145,6 +145,7 @@ namespace ESportsClub.Club
             var last = values.Find("Content_InputField2").GetComponent<InputField>();
             foreach (var list in new[] { join, field, comparison, select, region })
             {
+                EnableMarketOptions(list);
                 SizeText(list.captionText);
                 SizeText(list.itemText);
                 list.captionText.raycastTarget = false;

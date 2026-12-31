@@ -587,6 +587,72 @@ namespace ESportsClub.Club
             Debug.Log($"Standalone player terms passed: {phase}, {nickname}, patience {patience}, fee {fee}.");
         }
 
+        private IEnumerable InspectMarketMenus(Action<string> press, Func<string, IEnumerable> Capture,
+            Action<bool, string> require)
+        {
+            Dropdown RuleList() => home.GetComponentsInChildren<Dropdown>().Single(d =>
+                d.name == "string_Dropdown1" && d.transform.parent.parent.name == "Market Rule 0");
+            foreach (var kind in new[] { "League", "Nation" })
+            {
+                press("Market Conditions");
+                yield return null;
+                press("Choose Market " + kind);
+                yield return null;
+                var list = RuleList();
+                var labels = list.options.Select(option => option.text).ToArray();
+                Debug.Log("Standalone market " + kind + " " + string.Join("|", labels));
+                if (kind == "League")
+                {
+                    var divisions = league.TransferDivisions().ToDictionary(d => d.LeagueId);
+                    Debug.Log("Standalone market IDs " + string.Join(",", league.MarketLeagueIds));
+                    require(labels.Length == (league.GameType == LegacyOpeningConfig.Game.FPS ? 16 : 20) &&
+                        labels.SequenceEqual(league.MarketLeagueIds.Select(id => divisions[id].LeagueDisplayName)),
+                        "Every league, including leagues without offers, has its full localized name.");
+                }
+                else require(labels.Length >= 58 && labels.SequenceEqual(labels.OrderBy(label => label, StringComparer.Ordinal)),
+                    "Sort nationalities by their labels in the active language.");
+                ClickStandalone(list);
+                yield return new WaitForSecondsRealtime(0.3f);
+                foreach (var step in Capture(kind + "Options")) yield return step;
+                ClickStandalone(list.GetComponentsInChildren<Toggle>().ElementAt(1));
+                for (int frame = 0; frame < 60 && list.transform.Find("Dropdown List") != null; frame++)
+                    yield return null;
+                require(list.value == 1 && list.captionText.text == labels[1], "The selected filter must match the menu.");
+                press("Search Market Rules");
+                foreach (var step in Capture(kind + "Filtered")) yield return step;
+                var applied = league.ContractMarket.CaptureFilters().Single();
+                require(applied.Kind.ToString() == kind && (kind != "League" ||
+                    applied.Option == league.MarketLeagueIds[1].ToString()), "Apply the selected ID to the market.");
+                press("Open Listed Transfer Filters");
+                yield return null;
+                press("Edit Listed Filter 0");
+                yield return null;
+                var advanced = home.GetComponentsInChildren<Dropdown>().Single(d => d.name == "Listed Filter Option");
+                require(advanced.value == 1 && advanced.options.Select(item => item.text).SequenceEqual(labels),
+                    "Reopening advanced filters must retain the same selection and catalog.");
+                ClickStandalone(advanced);
+                yield return new WaitForSecondsRealtime(0.3f);
+                var scroll = advanced.GetComponentInChildren<ScrollRect>();
+                scroll.OnScroll(new PointerEventData(EventSystem.current) { scrollDelta = new Vector2(0, -3000) });
+                yield return null;
+                foreach (var step in Capture(kind + "Last")) yield return step;
+                ClickStandalone(advanced.GetComponentsInChildren<Toggle>().Last());
+                for (int frame = 0; frame < 60 && advanced.transform.Find("Dropdown List") != null; frame++)
+                    yield return null;
+                require(advanced.value == labels.Length - 1 && advanced.captionText.text == labels[^1],
+                    "Make the last row reachable with a pointer.");
+                press("Save Listed Transfer Condition");
+                foreach (var step in Capture(kind + "Updated")) yield return step;
+                press("Apply Listed Transfer Filters");
+                yield return null;
+                var final = league.ContractMarket.CaptureFilters().Single();
+                require(final.Kind == applied.Kind && final.Option != applied.Option && (kind != "League" ||
+                    final.Option == league.MarketLeagueIds[^1].ToString()), "Apply the final selection by ID.");
+                press("Reset Market Rules");
+                yield return null;
+            }
+        }
+
         private IEnumerator InspectTransferMarket(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
@@ -1356,6 +1422,7 @@ namespace ESportsClub.Club
                 "The original seller should still list the same player with the edited identity.");
             press("Close Listed Profile");
             yield return null;
+            foreach (var step in InspectMarketMenus(press, Capture, require)) yield return step;
             press("Market Conditions");
             foreach (var step in Capture("Conditions")) yield return step;
             press("Choose Market Age");

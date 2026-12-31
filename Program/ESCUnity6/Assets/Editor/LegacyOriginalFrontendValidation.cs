@@ -169,7 +169,7 @@ namespace ESportsClub.Editor
                     (LegacyOpeningConfig.Game.FPS, "USA", 33, "NA&SAL2", "美洲乙级联赛FPS"),
                     (LegacyOpeningConfig.Game.FPS, "KSA", 34, "AF&MEL2", "非洲及中东区乙级联赛FPS"),
                     (LegacyOpeningConfig.Game.FPS, "GER", 22, "EUL1", "欧洲甲级联赛FPS"),
-                    (LegacyOpeningConfig.Game.FPS, "USA", 13, "NA&SASL", "美洲超级联赛FPS"),
+                    (LegacyOpeningConfig.Game.FPS, "USA", 13, "NA&SASL", "美洲区超级联赛FPS"),
                     (LegacyOpeningConfig.Game.MOBA, "KOR", 232, "LTCK", "韩国区乙级联赛MOBA"),
                     (LegacyOpeningConfig.Game.MOBA, "GER", 233, "EU LTCS", "欧洲区乙级联赛MOBA"),
                     (LegacyOpeningConfig.Game.MOBA, "USA", 234, "NA LTCS", "北美区乙级联赛MOBA"),

@@ -349,7 +349,8 @@ namespace ESportsClub.Editor
             var nation = sample.Draft.PlayerIdentity.Nation;
             var nationConfig = Read(league, "IdentityEditConfig");
             var nations = ((IEnumerable)Read(nationConfig, "Nations")).Cast<object>().ToArray();
-            int nationIndex = Array.FindIndex(nations, entry => (string)Read(entry, "Code") == nation);
+            string NationName(object entry) => (string)Invoke(nationConfig, "DisplayNation", Read(entry, "Code"), Read(entry, "Name"));
+            var selectedNation = nations.Single(entry => (string)Read(entry, "Code") == nation);
             int minimumSkill = (int)Math.Ceiling(sample.Draft.Abilities[0]);
             var division = (LegacyOpeningConfig)Read(listings[0], "Division");
 
@@ -370,12 +371,15 @@ namespace ESportsClub.Editor
                 .Take(nations.Length).Select(item => item.text).ToArray();
             Control<Dropdown>(home, "Listed Filter Kind").value = 2;
             var chineseNations = NationOptions();
-            Check(chineseNations.Length == nations.Length && chineseNations.SequenceEqual(nations.Select(entry =>
-                (string)Invoke(nationConfig, "DisplayNation", Read(entry, "Code"), Read(entry, "Name")))) &&
-                chineseNations.Contains("中国"), "Nation filters use the original Chinese labels in code order.");
+            int nationIndex = Array.IndexOf(chineseNations, NationName(selectedNation));
+            Check(chineseNations.SequenceEqual(nations.Select(NationName).OrderBy(name => name, StringComparer.Ordinal)) &&
+                chineseNations.Contains("中国") && nationIndex >= 0, "Sort the Chinese menu by its visible nation names.");
             Add(2, 0, nationIndex, or: true);
             Add(4, 0, number: minimumSkill.ToString(CultureInfo.InvariantCulture));
-            Add(5, 0);
+            var leagueIds = ((IEnumerable)Read(league, "MarketLeagueIds")).Cast<int>().ToArray();
+            Check(leagueIds.Length == (fps ? 16 : 20) && leagueIds.Distinct().Count() == leagueIds.Length,
+                "All domestic and overseas leagues must remain selectable.");
+            Add(5, 0, Array.IndexOf(leagueIds, division.LeagueId));
             Add(6, 0, 2);
             Check(Control<Text>(home, "Filter Pages").text == "2 / 2", "Conditions extend beyond one page.");
             Click(home, "Apply Listed Transfer Filters");
@@ -412,9 +416,11 @@ namespace ESportsClub.Editor
                 ButtonByName(home, "Edit Listed Filter 0").GetComponentInChildren<Text>().text.StartsWith("Position Is ", StringComparison.Ordinal),
                 "Stored position keys and the live option list must both follow English.");
             Click(home, "Edit Listed Filter 3");
-            Check(NationOptions().SequenceEqual(nations.Select(entry => (string)Read(entry, "Name"))) &&
-                Control<Dropdown>(home, "Listed Filter Option").value == nationIndex &&
-                ButtonByName(home, "Edit Listed Filter 3").GetComponentInChildren<Text>().text.Contains(NationOptions()[nationIndex]),
+            var englishNations = NationOptions();
+            int englishIndex = Array.IndexOf(englishNations, NationName(selectedNation));
+            Check(englishNations.SequenceEqual(nations.Select(NationName).OrderBy(name => name, StringComparer.Ordinal)) &&
+                englishIndex >= 0 && Control<Dropdown>(home, "Listed Filter Option").value == englishIndex &&
+                ButtonByName(home, "Edit Listed Filter 3").GetComponentInChildren<Text>().text.Contains(englishNations[englishIndex]),
                 "A restored nation filter must retain the same code and use English in both the editor and summary.");
             Click(home, "Cancel Listed Transfer Filters");
             Check(originalRules.SequenceEqual(SavedRules()), "Displaying translated filters cannot rewrite a saved search.");
@@ -1326,6 +1332,9 @@ namespace ESportsClub.Editor
             Click(home, "Open Listed Transfer Filters");
             Check(ButtonByName(home, "Edit Listed Filter 0").GetComponentInChildren<Text>().text ==
                 "League Is " + Read(Division(lower), "LeagueAbbreviation"), "The saved league ID relocalizes to its abbreviation.");
+            Click(home, "Edit Listed Filter 0");
+            Check(Control<Dropdown>(home, "Listed Filter Option").captionText.text ==
+                (string)Read(Division(lower), "LeagueDisplayName"), "The reopened league menu shows the localized full name.");
             Click(home, "Dismiss Listed Transfer Filters");
             var live = Read(resumed, "ContractMarket");
             var quote = Read(Read(home, "contractMarketView"), "listing");

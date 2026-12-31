@@ -270,6 +270,7 @@ namespace ESportsClub.Club
         internal LegacyOpeningConfig.Finance FinanceLevel => config.FinanceLevel;
         internal LegacyOpeningScouting Scouting => scouting ??= new LegacyOpeningScouting(this, config.Scouting, gameSeed);
         public IReadOnlyList<LegacyOpeningConfig.LeagueOption> LeagueOptions => config.LeagueOptions;
+        internal IReadOnlyList<int> MarketLeagueIds => config.MarketLeagueIds;
         internal float RatingMagnification => config.Contracts.RatingMagnification;
         internal LegacyStarterGrowthRules.Catalog GrowthRules => config.StarterRules.Growth;
         internal LegacyStarterDevelopmentRules.Catalog DevelopmentRules => config.StarterRules.Development;

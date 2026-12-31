@@ -288,8 +288,28 @@ namespace ESportsClub.Club
                 label.resizeTextForBestFit = true;
                 label.resizeTextMinSize = 12;
             }
+            EnableMarketOptions(control);
             SetDropdown(control, options, 0);
             return control;
+        }
+
+        private static void EnableMarketOptions(Dropdown control)
+        {
+            // Some imported option backgrounds are disabled and others are inactive.
+            // The non-interactive label alone cannot carry a click to the Toggle.
+            var item = control.itemText.transform.parent.GetComponent<Toggle>();
+            var face = item.transform.Find("Item Background").GetComponent<Image>();
+            face.gameObject.SetActive(true);
+            face.enabled = face.raycastTarget = true;
+            face.color = new Color32(38, 43, 58, 255);
+            item.targetGraphic = face;
+            control.itemText.raycastTarget = false;
+
+            var cell = (RectTransform)item.transform;
+            float rowHeight = cell.rect.height;
+            float padding = Mathf.Max(0, ((RectTransform)cell.parent).rect.height - rowHeight);
+            int rows = Mathf.RoundToInt((control.template.rect.height - padding) / rowHeight);
+            control.template.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, padding + Mathf.Max(1, rows) * rowHeight);
         }
 
         private static void SetDropdown(Dropdown control, IEnumerable<string> options, int selected)
@@ -337,6 +357,8 @@ namespace ESportsClub.Club
                 Array.FindIndex(editorOptions, option => option.Key == (condition?.Option ??
                     (FreeAgentEditor && kind == FilterKind.Contract ? "FreeAgent" : null))));
             filterOption.gameObject.SetActive(editorOptions.Length != 0);
+            var optionBox = (RectTransform)filterOption.transform;
+            optionBox.anchorMax = new Vector2(kind == FilterKind.League ? 0.76f : 0.54f, optionBox.anchorMax.y);
             SetRegions(condition?.Region);
             editorCurrency = condition?.Currency ?? LegacyTitleGameSettings.Currency;
             filterFirst.SetTextWithoutNotify(condition?.First.ToString(CultureInfo.InvariantCulture) ?? "");
@@ -372,11 +394,11 @@ namespace ESportsClub.Club
             FilterKind.Position => (IsFps ? FpsPositions : MobaPositions).Select(code => (code, PositionLabel(code))).ToArray(),
             FilterKind.Nation => league.IdentityEditConfig.Nations.Select(nation => (nation.Code, nation.Name))
                 .Concat(FilterIdentities().Select(identity => identity.Nation)
-                    .Select(code => (code, code))).GroupBy(entry => entry.Item1).Select(group => group.First()).ToArray(),
+                    .Select(code => (code, code))).GroupBy(entry => entry.Item1).Select(group => group.First())
+                .OrderBy(item => league.IdentityEditConfig.DisplayNation(item.Item1, item.Item2), StringComparer.Ordinal).ToArray(),
             FilterKind.Ability => (IsFps ? FpsAbilityLabels : MobaAbilityLabels)
                 .Select((label, index) => (index.ToString(CultureInfo.InvariantCulture), label)).ToArray(),
-            FilterKind.League => (FreeAgentEditor || renewing || CombinedList ? filterDivisions.Keys.AsEnumerable() : MarketOffers().Select(row => row.Division.LeagueId))
-                .Concat(league.LeagueOptions.Select(option => option.Id)).Distinct()
+            FilterKind.League => league.MarketLeagueIds.Where(filterDivisions.ContainsKey)
                 .Select(id => (id.ToString(CultureInfo.InvariantCulture), filterDivisions[id].LeagueAbbreviation)).ToArray(),
             FilterKind.Contract => new[] { ("NoFreeAgent", "在约未挂牌"), ("FreeAgent", "自由选手"), ("Listing", "挂牌中") },
             _ => Array.Empty<(string, string)>()
@@ -516,7 +538,7 @@ namespace ESportsClub.Club
             if (kind == FilterKind.League && int.TryParse(key, out int leagueId))
             {
                 if (filterDivisions.TryGetValue(leagueId, out var division))
-                    return Localize(division.LeagueNameChinese, division.LeagueAbbreviation);
+                    return division.LeagueDisplayName;
             }
             if (kind == FilterKind.Ability && int.TryParse(key, out int index) && index is >= 0 and < 5)
             {
@@ -542,7 +564,9 @@ namespace ESportsClub.Club
                 : "";
             if (condition.Kind == FilterKind.Value)
                 value += " " + condition.Currency;
-            string label = OptionLabel(condition.Kind, condition.Option, condition.Label);
+            string label = English && condition.Kind == FilterKind.League &&
+                int.TryParse(condition.Option, out int leagueId) && filterDivisions.TryGetValue(leagueId, out var division)
+                ? division.LeagueAbbreviation : OptionLabel(condition.Kind, condition.Option, condition.Label);
             if (condition.Kind == FilterKind.Nation && !string.IsNullOrEmpty(condition.Region))
             {
                 string region = LegacyRegionLabels.Display(condition.Option, condition.Region);

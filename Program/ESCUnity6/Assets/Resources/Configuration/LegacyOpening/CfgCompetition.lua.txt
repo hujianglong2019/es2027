@@ -25,7 +25,7 @@
 CfgCompetition={
 	[11]={
 		id=11,
-		nameCN="亚洲超级联赛FPS",
+		nameCN="亚洲区超级联赛FPS",
 		name="STRINGS.CONFIG.LEAGUE.LEAGUE_NAME.NAME1",
 		icon="fps10",
 		abbreviation="ASSL",
@@ -77,7 +77,7 @@ CfgCompetition={
 	},
 	[12]={
 		id=12,
-		nameCN="欧洲超级联赛FPS",
+		nameCN="欧洲区超级联赛FPS",
 		name="STRINGS.CONFIG.LEAGUE.LEAGUE_NAME.NAME2",
 		icon="fps7",
 		abbreviation="EUSL",
@@ -129,7 +129,7 @@ CfgCompetition={
 	},
 	[13]={
 		id=13,
-		nameCN="美洲超级联赛FPS",
+		nameCN="美洲区超级联赛FPS",
 		name="STRINGS.CONFIG.LEAGUE.LEAGUE_NAME.NAME3",
 		icon="fps4",
 		abbreviation="NA&SASL",
