@@ -84,6 +84,8 @@ namespace ESportsClub.Club
                 return;
             if (researchPaper == null)
                 CreateResearchLetter();
+            else
+                CloseLetterMember();
             researchPaper.gameObject.SetActive(true);
             if (mobaResult != null)
                 mobaResult.gameObject.SetActive(false);

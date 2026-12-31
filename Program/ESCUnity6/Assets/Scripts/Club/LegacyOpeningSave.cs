@@ -316,6 +316,7 @@ namespace ESportsClub.Club
             public int[] followedPlayerIds;
             public int earnedCupPoints;
             public LegacyOpeningCupRewards.Saved[] cupRewards;
+            public LegacyOpeningCupChampion.Saved[] championAwards;
             public LegacyOpeningCupSponsors.Saved cupSponsors;
             public LegacyOpeningLeagueSponsors.Saved leagueSponsors;
             public LegacyOpeningCupRegistration.Saved[] cupRegistrations;
@@ -369,6 +370,7 @@ namespace ESportsClub.Club
                 if (days > (calendarEnd - league.OpeningDate).Days)
                     throw new InvalidDataException("The saved opening date is outside the current schedule.");
                 var day = league.OpeningDate.AddDays(days);
+                league.RestoreChampionAwards(championAwards, day);
                 league.ContractMarket.RestoreSharedListingWindow(sharedListingWindowTicks, day);
                 league.ContractMarket.RestoreFilters(listedTransferFilters);
                 league.ContractMarket.RestoreFollows(followedPlayerIds);
@@ -719,6 +721,7 @@ namespace ESportsClub.Club
                 if (days > (league.LastCareerCalendarDate - league.OpeningDate).Days)
                     throw new InvalidDataException("The saved FPS date is outside the supported calendar.");
                 var day = league.OpeningDate.AddDays(days);
+                league.RestoreChampionAwards(championAwards, day);
                 league.ContractMarket.RestoreSharedListingWindow(sharedListingWindowTicks, day);
                 league.ContractMarket.RestoreFilters(listedTransferFilters);
                 league.ContractMarket.RestoreFollows(followedPlayerIds);
@@ -898,6 +901,7 @@ namespace ESportsClub.Club
                     cupRegistrations = league.CaptureCupRegistration(),
                     cupNotices = league.CaptureCupNotices(day),
                     cupRewards = league.CaptureCupRewards(),
+                    championAwards = league.CaptureChampionAwards(),
                     winterPlayoffs = league.CaptureWinterPlayoffs(day),
                     spring2018Playoffs = league.CaptureSpring2018Playoffs(day),
                     summer2018Playoffs = league.CaptureSummer2018Playoffs(day),
@@ -983,6 +987,7 @@ namespace ESportsClub.Club
                 outgoingSales = league.CaptureOutgoingSales(),
                 earnedCupPoints = league.EarnedCupPoints,
                 cupRewards = league.CaptureCupRewards(),
+                championAwards = league.CaptureChampionAwards(),
                 cupSponsors = league.CaptureCupSponsors(),
                 leagueSponsors = league.CaptureLeagueSponsors(),
                 cupRegistrations = league.CaptureCupRegistration(),

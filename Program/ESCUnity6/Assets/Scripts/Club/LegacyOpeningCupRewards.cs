@@ -301,8 +301,11 @@ namespace ESportsClub.Club
         {
             // Converted wallets and sponsor balances already include earlier tournament awards.
             if (Stage != OpeningStage.Confirmed || OriginalManager != null && deliveryDay.Date.Ticks <= OriginalManager.day ||
-                !config.CupRewards.TryFind(cupId, rank, out _))
+                !config.CupRewards.TryFind(cupId, rank, out var cup))
                 return false;
+            if (rank == 1 && CupRewards.ForEdition(cupId, deliveryDay) == null &&
+                config.ChampionRules.TryGetValue(cup.Type, out var rule))
+                ChampionAwards.Queue(cup, rule, deliveryDay);
             long sponsorCash = CupSponsors.Settle(cupId, rank, deliveryDay);
             return CupRewards.TryQueue(cupId, rank, deliveryDay, sponsorCash);
         }

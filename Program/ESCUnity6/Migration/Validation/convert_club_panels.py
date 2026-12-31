@@ -225,6 +225,7 @@ def main():
     group.add_argument("--moba-score", action="store_true", help="Extract the original MOBA score and MVP board")
     group.add_argument("--moba-battle-stars", action="store_true", help="Extract the original battle rating strip")
     group.add_argument("--cup-mail", action="store_true", help="Only extract original cup mail screens")
+    group.add_argument("--champion-mail", action="store_true", help="Extract the five player award choices from the cup champion letter")
     group.add_argument("--match-mail", action="store_true", help="Extract the live match result letter and its player rows")
     group.add_argument("--research-mail", action="store_true", help="Extract both skill and map research result letters")
     group.add_argument("--activity-mail", action="store_true", help="Extract relationship, morale and mediation results")
@@ -237,6 +238,8 @@ def main():
         index = {row["file_name"]: row for row in csv.DictReader(fp) if row["kind"] == "prefab"}
     converted = ({dest / "mail_content_player_market.prefab":
                   convert(email_content(args.assets, index), "Content_PlayerMarketView")} if args.scout_mail else
+                 {dest / "mail_content_champion.prefab":
+                  convert(email_content(args.assets, index), "Content_ExtraPotential")} if args.champion_mail else
                  {dest / "MatchMail/Content_GameEndResult.prefab":
                   convert(email_content(args.assets, index), "Content_GameEndResult", ("des", "des (1)"))}
                  if args.match_mail else

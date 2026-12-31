@@ -186,7 +186,8 @@ namespace ESportsClub.Club
                 throw new InvalidDataException("Invalid player potential challenge.");
             if (entry.stage != PotentialStage.Dormant || entry.level != 0)
                 potentials.Add(member.Id, entry);
-            return entry.ceiling == 0 ? member : member.WithDraft(member.Draft.WithPotential(entry.ceiling));
+            int ceiling = league.ChampionAwards.RestoreCeiling(member.Id, Math.Max(entry.ceiling, member.Draft.Potential));
+            return ceiling <= member.Draft.Potential ? member : member.WithDraft(member.Draft.WithPotential(ceiling));
         }
     }
 

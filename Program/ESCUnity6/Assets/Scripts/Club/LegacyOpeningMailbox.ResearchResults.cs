@@ -71,6 +71,14 @@ namespace ESportsClub.Club
                 return;
             LegacyOpeningFpsTacticManagerView.BindPortrait(head, player);
             ResultText(head, "head/nickname", name);
+            // Keep the original child name. Each discipline reuses its paper for subsequent reports.
+            var letter = showingSocial;
+            LegacyOpeningSocialPanel.Wire(head, head.name, () =>
+            {
+                if (showingSocial != letter || !head.gameObject.activeInHierarchy) return;
+                var owner = league.AllPlayerMembers.FirstOrDefault(member => member.Id == id);
+                if (owner != null) ShowLetterMember(owner);
+            });
         }
 
         private static void ResultStars(Transform card, int level)

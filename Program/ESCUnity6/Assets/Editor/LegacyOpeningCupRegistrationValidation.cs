@@ -2133,6 +2133,15 @@ namespace ESportsClub.Editor
                     league.CupPoints == points + 200 && league.Balance == balance + prize,
                     "Each world cup championship pays its own original reward exactly once.");
             }
+            var champions = Read(league, "ChampionAwards");
+            foreach (var letter in ((IEnumerable)Invoke(champions, "Visible", day)).Cast<object>()
+                         .Where(row => (bool)Read(row, "Pending")).ToArray())
+            {
+                Check((bool)Invoke(champions, "Answer", letter, 1, day) &&
+                    !(bool)Invoke(champions, "Answer", letter, 1, day),
+                    "A world cup champion must decide the starter award exactly once before continuing.");
+                UnityEngine.Debug.Log($"World cup champion starter award confirmed on {day:yyyy-MM-dd}.");
+            }
             var staff = Read(league, "StaffRecruitment");
             foreach (var item in ((IEnumerable)Invoke(staff, "VisibleUnlocks", day)).Cast<object>()
                          .Where(row => (bool)Read(row, "Pending")).ToArray())

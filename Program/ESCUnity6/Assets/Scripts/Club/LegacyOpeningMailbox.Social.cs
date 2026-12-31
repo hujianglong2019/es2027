@@ -28,9 +28,10 @@ namespace ESportsClub.Club
             internal readonly int? OfferId, ResearchId;
             internal readonly LegacyOpeningScouting.Seek ScoutReport;
             internal readonly ActivityResult Activity;
+            internal LegacyOpeningCupChampion.Letter Champion;
             internal int Category => Key.Type switch
             {
-                Email.PlayerResearch or Email.PlayerFpsMapResearch => PlayerCategory,
+                Email.PlayerResearch or Email.PlayerFpsMapResearch or Email.PlayerExtraPotential => PlayerCategory,
                 Email.PlayerMarket => TransferCategory,
                 _ => TeamCategory
             };
@@ -55,6 +56,12 @@ namespace ESportsClub.Club
 
         private IEnumerable<SocialMail> SocialMailOnDate()
         {
+            foreach (var letter in league.ChampionAwards.Visible(currentDate))
+                yield return new SocialMail(Email.PlayerExtraPotential, letter.Key, letter.Day,
+                    LegacyOpeningCupDefinition.DisplayName(letter.CupName) +
+                    Localize(" · 选择夺冠奖励", " · Player award"), SecretaryName, "",
+                    () => letter.Data.read, () => letter.Pending, () => letter.Data.read = true, null)
+                    { Champion = letter };
             foreach (var report in league.Scouting.VisibleSeeks(currentDate))
             {
                 yield return new SocialMail(Email.PlayerMarket, report.id, report.End,
@@ -187,7 +194,7 @@ namespace ESportsClub.Club
                 if (!socialGroups.TryGetValue(key, out var group))
                 {
                     group = Instantiate(groupTemplate, list.content, false);
-                    group.name = "Club Social Mail";
+                    group.name = item.Champion == null ? "Club Social Mail" : "Champion Player Mail " + item.Champion.Data.cupId;
                     var rect = (RectTransform)group.transform;
                     rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.up;
                     group.Initialize(category.options[item.Category].text, () =>
@@ -226,9 +233,11 @@ namespace ESportsClub.Club
         {
             if (showingSocial != null)
                 socialGroups[showingSocial.Key].SetReadState(showingSocial.IsRead(), selected: false);
+            if (showingSocial?.ResearchId != null) CloseLetterMember();
             showingSocial = null;
             HideCommunicationLetter();
             HideActivityLetter();
+            HideChampionLetter();
             HideScoutLetter();
             if (researchPaper != null)
                 researchPaper.gameObject.SetActive(false);
@@ -258,7 +267,14 @@ namespace ESportsClub.Club
             if (item.ScoutReport == null) HideScoutLetter();
             if (!item.OfferId.HasValue) HideCommunicationLetter();
             HideActivityLetter();
-            if (item.Activity is { } activity)
+            HideChampionLetter();
+            if (item.Champion is { } champion)
+            {
+                if (researchPaper != null) researchPaper.gameObject.SetActive(false);
+                if (socialPanel != null) socialPanel.gameObject.SetActive(false);
+                ShowChampionLetter(champion);
+            }
+            else if (item.Activity is { } activity)
             {
                 if (researchPaper != null) researchPaper.gameObject.SetActive(false);
                 if (socialPanel != null) socialPanel.gameObject.SetActive(false);

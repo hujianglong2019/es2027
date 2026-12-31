@@ -510,6 +510,8 @@ namespace ESportsClub.Club
             }
         }
 
+        internal void GrantCupMorale(int memberId, float amount) => Player(memberId).baseMorale += amount;
+
         internal float GetBaseMorale(int memberId) =>
             players.TryGetValue(memberId, out var player) ? player.baseMorale : 0f;
 

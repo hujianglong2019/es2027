@@ -21,6 +21,7 @@ namespace ESportsClub.Club
             PlayerTrainingResult = 404,
             PlayerResearch = 406,
             PlayerFpsMapResearch = 407,
+            PlayerExtraPotential = 408,
             MatchPreAnalyze = 800,
             MatchResult = 801,
             LeagueSponsorGet = 900,

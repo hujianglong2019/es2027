@@ -192,6 +192,7 @@ namespace ESportsClub.Editor
         {
             var club = CreateClub(config);
             club.Settings.SetEmailAutoConfirmed(Email.CupSecretaryEnd, false);
+            club.Settings.SetEmailEnabled(Email.PlayerExtraPotential, true);
             Check(Queue(club, 14, 1) && Queue(club, OriginalCupId, 1), "Two rewards for the statement cursor.");
             var day = Delivery.AddDays(1);
             Invoke(home, "Show", club, day);
@@ -228,9 +229,24 @@ namespace ESportsClub.Editor
                 "The overview should have no unclaimed awards left.");
             Find("Close Business").onClick.Invoke();
             var restored = Restore(club, day);
-            Check(!Pending(restored) && restored.Balance == restored.InitialFunds + 58000 && restored.CupPoints == 20 &&
+            var prizes = Read(restored, "ChampionAwards");
+            var letters = ((IEnumerable)Invoke(prizes, "Visible", day)).Cast<object>().ToArray();
+            Check(Pending(restored) && !(bool)Read(restored, "HasPendingCupRewards") && letters.Length == 2 &&
+                restored.Balance == restored.InitialFunds + 58000 && restored.CupPoints == 20 &&
                 !(bool)Invoke(Read(restored, "CupRewards"), "TryClaimOn", paid, day),
-                "Reload keeps both payments and rejects a stale receipt.");
+                "Both payments survive, the stale receipt is rejected and the two player choices remain pending.");
+            Check(!(bool)Invoke(prizes, "Answer", letters[0], 1, Delivery.AddDays(-1)) &&
+                !(bool)Invoke(prizes, "Answer", letters[0], 6, day) &&
+                (bool)Invoke(prizes, "Answer", letters[0], 0, day) &&
+                !(bool)Invoke(prizes, "Answer", letters[0], 1, day) && Pending(restored),
+                "Declining one edition must not claim a player reward or clear the other letter.");
+            Check((bool)Invoke(prizes, "Answer", letters[1], 1, day) &&
+                !(bool)Invoke(prizes, "Answer", letters[1], 1, day) && !Pending(restored),
+                "Award a single player and remove the last progression blocker.");
+            var after = Restore(restored, day);
+            Check(!Pending(after) && after.CupPoints == 20 && after.Balance == after.InitialFunds + 58000 &&
+                !(bool)Invoke(Read(after, "ChampionAwards"), "Answer", letters[1], 2, day),
+                "Neither a player award nor a stale choice may affect cash or points on reload.");
         }
 
         private static void ValidateClaimDate(LegacyOpeningHomeView home, LegacyOpeningConfig config)
@@ -318,6 +334,8 @@ namespace ESportsClub.Editor
             var league = new LegacyOpeningLeague(config, club, gameSeed: 1729, unitySeed: 1729);
             league.SelectLeague(config.LeagueId);
             league.Settings.SetEmailEnabled(Email.Welcome, false);
+            // Isolate cash, points and sponsor cursors. ValidateStatementClaims also exercises both 408 letters.
+            league.Settings.SetEmailEnabled(Email.PlayerExtraPotential, false);
             league.ConfirmTeam();
             return league;
         }

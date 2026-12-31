@@ -244,6 +244,25 @@ namespace ESportsClub.Club
                 var body = paper.Find(fps ? "ContentText" : "Top/ContentText").GetComponent<Text>();
                 require(button(review) != null && body.text.Length > 0 && body.cachedTextGenerator.characterCountVisible >= body.text.Length,
                     "Full visible research report.");
+                IEnumerable InspectPortrait(bool pending)
+                {
+                    int playerId = fps ? league.FpsResearch.Find(id).memberId : league.MobaResearch.Projects[id - 1].MemberId;
+                    var player = league.AllPlayerMembers.Single(m => m.Id == playerId);
+                    var portrait = paper.Find(fps ? "Player/Member" : "Content/Member");
+                    ScrollTo((RectTransform)portrait);
+                    yield return null;
+                    ClickStandalone(portrait.GetComponent<Button>());
+                    foreach (var step in Capture((pending ? "Profile" : "LearnedProfile") + id)) yield return step;
+                    var close = button("Close Letter Sidebar");
+                    require(close != null && close.transform.parent.Find("Title/Letter Member Name").GetComponent<Text>().text ==
+                        LegacyOpeningCommunicationView.MemberName(player) && Pending(id) == pending,
+                        "Show the actual researcher without collecting the skill or changing its status.");
+                    press("Close Letter Sidebar");
+                    yield return null;
+                    require(button("Close Letter Sidebar") == null && button(review) != null &&
+                        paper.gameObject.activeInHierarchy && Pending(id) == pending, "Return to the same result.");
+                }
+                foreach (var step in InspectPortrait(true)) yield return step;
                 var progress = paper.Find(fps ? "Levelup" : "Content/Skill/Levelup");
                 bool improved = fps ? id == 3 : id != 2;
                 require(progress.gameObject.activeInHierarchy == improved, "Original proficiency row follows recorded changes.");
@@ -395,6 +414,7 @@ namespace ESportsClub.Club
                 require(!Pending(id) && button("Make Room From Research Mail") == null &&
                     button("Acknowledge Social Mail") == null && button(review) != null && paper.gameObject.activeInHierarchy,
                     "Claim once and return to the same result letter.");
+                foreach (var step in InspectPortrait(false)) yield return step;
                 press(review);
                 yield return null;
                 foreach (var step in InspectOwner(id, false)) yield return step;
