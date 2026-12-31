@@ -103,7 +103,7 @@ namespace ESportsClub.Club
         internal string MentorGreeting(MentorLesson lesson)
         {
             if (lesson.scene == 2)
-                return Localize("想试试我新设计的训练方案吗？", "Want to try my new training plan?");
+                return Localize("最近练习的怎么样？", "How's practice going?");
             string roles = string.Join(Localize("和", " and "), lesson.plans.Select(TrainingPlanClass));
             int total = MentorLessons.Value.Count(other => other.scene == lesson.scene && other.month == lesson.month);
             string stage = Localize($"本月第 {lesson.stage}/{total} 阶段", $"This month: stage {lesson.stage}/{total}");
@@ -129,7 +129,13 @@ namespace ESportsClub.Club
             var needed = new List<string>();
             var deficits = lesson.plans.Select(plan => (plan, count: lesson.count - MentorSkillCount(lesson, plan)))
                 .Where(item => item.count > 0).ToArray();
-            // One qualified role is enough in the April bookshop. In June show only the missing roles.
+            // A class skill counts toward only one role. In May the second bookshop
+            // lesson needs more slots than the initial cap; dual-role hero skills can overlap.
+            int slots = lesson.count * lesson.plans.Select(plan => plan.character).Distinct().Count();
+            if (lesson.common && !lesson.anyRole && ResearchCapacity < slots)
+                needed.Add(Localize($"技巧上限升到 {slots}（关系奖励）",
+                    $"Raise your skill limit to {slots} through relationships"));
+            // For alternative requirements, stop as soon as one role qualifies.
             if (deficits.Length > 0 && (!lesson.anyRole || deficits.Length == lesson.plans.Length))
             {
                 string tier = LegacyPlayerCareerResearchView.MasteryName(lesson.stars);

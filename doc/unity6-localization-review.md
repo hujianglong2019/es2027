@@ -2546,3 +2546,7 @@ FPS 的“胜场奖金 / Win bonuses”保留各自的合同金额。选替补�
 ## L173　训练商人商品名与单位（2027 年 1 月 1 日）
 
 生涯 → 酒吧 → 训练商人。原版英文货架仍含“角落的卡座”和“粉丝驱动战士训练2”，价格为 4000 follower，说明为 privateFighter hero understanding 和 Action force。新版实屏为 Corner booth、Fighter fan training 2、4000 fans、Fighter knowledge 和 Stamina。Per session 另列每次训练扣除的 50 fans，避免误以为解锁当场扣两次。简中同步区分两笔成本。[原版与迁移版对照](unity6-training-merchant.md)
+
+## L174　导师重访与书店技巧格（2027 年 1 月 1 日）
+
+自由活动 → 训练室或城里导师。原版部分英文对白缺翻译，统一显示职业、所需技巧和奖励。赵峰的“想要更快的成长”改为“想要更快地成长”。原文“下个月再来找我”只用于四、五月。六月领完最后一课时改为“本月的方案都给你了。”和 You have all my plans for this month. 五月书店第二课的坦克、辅助通用技巧各 3 个，在起始 5 格时补“技巧上限升到 6（关系奖励）”及对应英文，避免让玩家反复替换而无法同时达标。[六处导师实屏和读档](unity6-city-activities.md)

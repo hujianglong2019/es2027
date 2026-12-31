@@ -93,16 +93,24 @@ namespace ESportsClub.Club
                     Conversation.Speaker(career, 16);
             }
 
+            bool coach = scene == 2;
             if (lesson == null)
             {
-                Say(Localize("本月的方案都给你了。", "You have all my plans for this month."), LeaveConversation);
+                // June is the last month with lessons. Do not promise an unavailable July lesson.
+                string reply = career.Date.Month >= 6
+                    ? Localize("本月的方案都给你了。", "You have all my plans for this month.")
+                    : coach
+                        ? Localize("别太着急，现在还不是时候，下个月再来找我。", "Give it some time. Come see me again next month.")
+                        : Localize("下个月再来找我吧，我会给你新的方案。", "Come back next month for a new plan.");
+                Say(reply, LeaveConversation);
                 return;
             }
             string requirements = MentorCondition(lesson);
             Say(career.MentorGreeting(lesson), _ => Say(requirements, Offer));
 
             void Offer(int _) => Say(requirements, Answer,
-                Localize("我满足条件了", "I meet the requirements"), Localize("下次再说", "Maybe later"));
+                coach ? Localize("已经开发了", "I'm ready") : Localize("我满足条件了", "I meet the requirements"),
+                Localize("下次再说", "Maybe later"));
 
             void Answer(int answer)
             {
@@ -113,16 +121,19 @@ namespace ESportsClub.Club
                 }
                 if (!career.CanLearnMentorLesson(lesson))
                 {
-                    Say(Localize("我看一下……不行……你还没有到达标准。",
-                        "Let me see… No, you don't meet the requirements yet.") + "\n" +
-                        career.MentorShortfall(lesson), LeaveConversation);
+                    string reply = coach
+                        ? Localize("……还没有啊，再努力一下，等你开发了再来找我。", "Not yet. Keep practicing and come back when you're ready.")
+                        : Localize("我看一下……不行……你还没有到达标准。", "Let me see… No, you don't meet the requirements yet.");
+                    Say(reply + "\n" + career.MentorShortfall(lesson), LeaveConversation);
                     return;
                 }
                 // Commit both roles together. A partially collected imported pair only needs one receipt.
                 var rewards = lesson.plans.Where(plan => !career.OwnsMentorPlan(plan.id)).Select(MentorReceipt).ToArray();
                 if (!SaveSceneChoice(() => career.TryLearnMentorLesson(scene, lesson.Id)))
                     return;
-                Say(Localize("我看一下……不错！达到标准了，收下吧。", "Let me see… Well done! You've earned it."),
+                Say(coach
+                    ? Localize("……确实有了。那让你看看这个新方案吧！", "You did it! Let me show you this new plan.")
+                    : Localize("我看一下……果然……那么你来看看这个特别的方案吧！", "Let's see… You qualify! Take a look at this special plan."),
                     _ => CityLines(() => LeaveConversation(), rewards));
             }
         }
