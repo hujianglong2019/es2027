@@ -454,8 +454,9 @@ namespace ESportsClub.Club
             LegacyOpeningLeague.PlayerFixture fixture, bool won, LegacyOpeningMobaResult.MoraleEntry[] matchMorale)
         {
             var ranks = league.MatchFollowerRanks(fixture);
+            string game = league.GameType == LegacyOpeningConfig.Game.FPS ? "FPS" : "MOBA";
             if (matchMorale.Length != ranks.Count)
-                throw new InvalidDataException("Incomplete match morale receipt.");
+                throw new InvalidDataException($"Incomplete {game} match morale receipt.");
             foreach (var row in matchMorale)
             {
                 // The dining room can add one point. Allow for subtraction of rounded base morale.
@@ -463,12 +464,12 @@ namespace ESportsClub.Club
                     !Enum.IsDefined(typeof(LegacyOpeningTeamRelations.EmotionState), row.beforeMood) ||
                     !Enum.IsDefined(typeof(LegacyOpeningTeamRelations.EmotionState), row.afterMood) ||
                     (!row.hasMood && (row.beforeMood != default || row.afterMood != default)))
-                    throw new InvalidDataException("Invalid match mood receipt.");
+                    throw new InvalidDataException($"Invalid {game} match mood receipt.");
                 if (!ranks.Remove(row.memberId, out int rank) || !float.IsFinite(row.amount) ||
                     (row.amount != 0f && (won
                         ? row.amount < 0.99999f || row.amount > 2.50001f
                         : rank < 3 || Math.Abs(row.amount + 1f) > 0.00001f)))
-                    throw new InvalidDataException("Invalid match morale participant or amount.");
+                    throw new InvalidDataException($"Invalid {game} match morale participant or amount.");
             }
             return matchMorale.ToArray();
         }
