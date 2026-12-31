@@ -206,7 +206,26 @@ namespace ESportsClub.Club
             var market = league.ContractMarket;
             int attempts = market.PatienceRemaining(reserve, day);
             var previous = league.ContractAt(reserve, day);
-            if (phase == "PlayerRenew")
+            bool fromRelations = phase is "MobaRelationRenew" or "FpsRelationRenew";
+            if (fromRelations)
+            {
+                ClickStandalone(home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n =>
+                    n.name == "teamrelationmanager").GetComponentInChildren<Button>());
+                yield return null;
+                int index = league.AllPlayerMembers.Select(member => member.Id).ToList().IndexOf(reserve.Id);
+                press("Team Relation Member " + index);
+                foreach (var step in capture("Reserve")) yield return step;
+                var side = GameObject.Find("Relation Sidebar");
+                var action = side.GetComponentsInChildren<Button>().Single(b =>
+                    b.name == "btnRenewal" && b.transform.parent.name == "contractSelf");
+                ScrollTo((RectTransform)action.transform);
+                yield return null;
+                ClickStandalone(action);
+                yield return null;
+                if (button("Submit Renewal Offer") != null && button("Cancel Player Contract") == null)
+                    press("Submit Renewal Offer");
+            }
+            else if (phase == "PlayerRenew")
             {
                 if (button("Close Mailbox") == null)
                 {
@@ -299,6 +318,15 @@ namespace ESportsClub.Club
             var (restored, savedDay) = recoverySave.Load().Restore();
             require(savedDay == day && Valid(league) && Valid(restored),
                 "Renewal must retain the current bench and contract, charge once and save the next starter deal.");
+            if (fromRelations)
+            {
+                if (button("Close Contract Market") != null) press("Close Contract Market");
+                foreach (var step in capture("Return")) yield return step;
+                var side = GameObject.Find("Relation Sidebar");
+                require(side != null && side.transform.Find("Title/Relation Member Name").GetComponent<Text>().text ==
+                    LegacyOpeningCommunicationView.MemberName(reserve) && button("Close Team Relations") != null &&
+                    Valid(league), "Return to the same player with one signed renewal.");
+            }
             Debug.Log($"Standalone renewal passed: {phase}, {reserve.Draft.PlayerIdentity.Nickname}, patience {attempts}, fee {quote.SigningFee}.");
         }
         private IEnumerator InspectPlayerTerms(string phase, Action<string> press, Func<string, Button> button,
@@ -334,7 +362,7 @@ namespace ESportsClub.Club
                 require(field.value == value, $"Clause {index} should be at {value}.");
             }
 
-            if (phase is "PlayerRenew" or "FpsRenew")
+            if (phase is "PlayerRenew" or "FpsRenew" or "MobaRelationRenew" or "FpsRelationRenew")
             {
                 var renewal = InspectRenewalTerms(phase, press, button, require, Capture, Menu, Set);
                 while (renewal.MoveNext()) yield return renewal.Current;
@@ -530,7 +558,7 @@ namespace ESportsClub.Club
             Func<string, string> snapshot, Action<bool, string> require)
         {
             bool fullPreview = phase is "MobaRelationFull" or "FpsRelationFull";
-            var game = phase is "FpsMarket" or "FpsRelationFull" or "FpsScoutMove" or "FpsTerms" or "FpsRenew" or "FpsClosed" or "FpsFreeScout" or "FpsScoutMail"
+            var game = phase is "FpsMarket" or "FpsRelationRenew" or "FpsRelationFull" or "FpsScoutMove" or "FpsTerms" or "FpsRenew" or "FpsClosed" or "FpsFreeScout" or "FpsScoutMail"
                 ? LegacyOpeningConfig.Game.FPS : LegacyOpeningConfig.Game.MOBA;
             var config = LegacyOpeningConfig.Load("CHN", game, 2,
                 fullPreview ? LegacyOpeningConfig.Finance.Rich : LegacyOpeningConfig.Finance.Normal);
@@ -566,7 +594,7 @@ namespace ESportsClub.Club
             }
             var moved = phase is "MobaScoutMove" or "FpsScoutMove"
                 ? PrepareScoutMove(source, out fixtureDay, require) : null;
-            bool renewal = phase is "PlayerRenew" or "FpsRenew";
+            bool renewal = phase is "PlayerRenew" or "FpsRenew" or "MobaRelationRenew" or "FpsRelationRenew";
             if (renewal)
                 source = CreateRenewalClub(config, club, out fixtureDay);
             if (phase == "PlayerRenew")
@@ -805,7 +833,7 @@ namespace ESportsClub.Club
                     league.Balance == cash && league.CupPoints == points && (!registered || market.IsFollowed(player)),
                     "Stop without creating an offer, losing the followed player or charging the club.");
             }
-            if (phase != "PlayerRenew")
+            if (phase is not ("PlayerRenew" or "MobaRelationRenew" or "FpsRelationRenew"))
             {
                 ClickStandalone(home.GetComponentsInChildren<LegacyOpeningHomeNav>()
                     .Single(n => n.name == "scouting").GetComponentInChildren<Button>());
