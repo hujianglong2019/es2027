@@ -62,7 +62,6 @@ namespace ESportsClub.Club
                     .gameObject.AddComponent<Image>();
                 cupBacking.transform.SetAsFirstSibling();
                 cupBacking.raycastTarget = false;
-                cupBacking.color = new Color32(197, 211, 224, 255);
                 iconSize = CupIcon.rectTransform.sizeDelta;
                 iconPosition = CupIcon.rectTransform.anchoredPosition;
                 nameSize = CupName.rectTransform.sizeDelta;
@@ -115,10 +114,10 @@ namespace ESportsClub.Club
                 string icon = edition.Rewards?.Icon;
                 CupIcon.sprite = string.IsNullOrEmpty(icon) ? null : Resources.Load<Sprite>("UI/cuplogo/" + icon);
                 CupIcon.enabled = CupIcon.sprite != null;
-                CupIcon.rectTransform.sizeDelta = hasMatch ? Vector2.one * 38 : iconSize;
+                CupIcon.rectTransform.sizeDelta = hasMatch ? Vector2.one * 38 : iconSize * .78f;
                 CupIcon.rectTransform.anchoredPosition = hasMatch ? Vector2.zero : iconPosition;
-                cupBacking.enabled = CupIcon.enabled;
-                cupBacking.rectTransform.sizeDelta = CupIcon.rectTransform.sizeDelta + Vector2.one * 2;
+                LegacyOpeningCupView.BindCupBackground(cupBacking, CupIcon.enabled ? icon : null);
+                cupBacking.rectTransform.sizeDelta = hasMatch ? new Vector2(44, 40) : new Vector2(134, 60);
                 cupBacking.rectTransform.anchoredPosition = CupIcon.rectTransform.anchoredPosition;
                 CupName.enabled = !hasMatch || !CupIcon.enabled;
                 CupName.rectTransform.sizeDelta = hasMatch ? link.sizeDelta : nameSize;

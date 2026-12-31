@@ -74,7 +74,6 @@ namespace ESportsClub.Club
                 var icon = row.Competition;
                 bool logo = icon.GetComponent<Image>().enabled;
                 icon.parent.Find("Image").gameObject.SetActive(logo);
-                icon.parent.Find("Badge Backing").gameObject.SetActive(logo);
                 foreach (var key in new[] { "name", "phase" })
                 {
                     var text = icon.Find(key).GetComponent<Text>();
@@ -124,10 +123,6 @@ namespace ESportsClub.Club
             Center((RectTransform)bg.Find("competition/Image"), -60, 0, 2, 80);
             var icon = (RectTransform)bg.Find("competition/leagueIcon");
             Center(icon, -112, 0, 76, 76);
-            var plate = Rect("Badge Backing", icon.parent, Vector2.zero, Vector2.one);
-            plate.SetAsFirstSibling();
-            Center(plate, -112, 0, 82, 82);
-            plate.gameObject.AddComponent<Image>().color = new Color32(197, 211, 224, 255);
             Center((RectTransform)bg.Find("team"), 137, 0, 402, 126);
             Center((RectTransform)bg.Find("team/clubicon"), -116, 12, 64, 64);
             Center((RectTransform)bg.Find("team/clubicon (1)"), 116, 12, 64, 64);

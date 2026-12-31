@@ -91,6 +91,10 @@ namespace ESportsClub.Club
             var date = button("Day " + index);
             var shortcut = date.transform.Find("cup").GetComponent<Button>();
             var badge = shortcut.transform.Find("Icon").GetComponent<Image>();
+            var backing = shortcut.transform.Find("Cup Backing").GetComponent<Image>();
+            require(backing.isActiveAndEnabled && !backing.raycastTarget && backing.sprite != null &&
+                edition.Rewards.Icon.EndsWith(backing.sprite.name.Substring(4), StringComparison.Ordinal),
+                "Use the edition's own background behind the calendar badge.");
             require(date.IsInteractable() && shortcut.isActiveAndEnabled && shortcut.IsInteractable() &&
                 shortcut.image.raycastTarget && badge.isActiveAndEnabled && badge.sprite != null &&
                 badge.sprite == Resources.Load<Sprite>("UI/cuplogo/" + edition.Rewards.Icon),
@@ -136,7 +140,8 @@ namespace ESportsClub.Club
                         team.Find("clubicon/logo").GetComponent<Image>().sprite != null &&
                         team.Find("clubicon (1)/logo").GetComponent<Image>().sprite != null &&
                         icon.Find("phase").GetComponent<Text>().text.Contains($"BO{match.BestOf}") &&
-                        (!match.IsCup || icon.GetComponent<Image>().sprite == badge.sprite),
+                        (!match.IsCup || icon.GetComponent<Image>().sprite == badge.sprite &&
+                            icon.parent.Find("Cup Backing").GetComponent<Image>().sprite == backing.sprite),
                         $"Missing the original badges or competition in fixture {i}.");
                 }
                 foreach (var step in capture("DualMatches")) yield return step;

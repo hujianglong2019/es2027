@@ -431,6 +431,25 @@ namespace ESportsClub.Club
                 leagueIcons ??= Resources.LoadAll<Sprite>("UI/league_logos");
                 icon.sprite = fixture.IsFriendly ? null : leagueIcons.FirstOrDefault(item => item.name == option?.Icon);
             }
+            // The same competition can reappear in a hover card, a meeting or a daily fixture.
+            // Use the matching original background for pale as well as dark cup logos.
+            var logo = icon.rectTransform;
+            var plate = (RectTransform)logo.parent.Find("Cup Backing");
+            if (fixture.IsCup && icon.sprite != null)
+            {
+                if (plate == null)
+                {
+                    plate = Rect("Cup Backing", logo.parent, logo.anchorMin, logo.anchorMax);
+                    plate.SetSiblingIndex(logo.GetSiblingIndex());
+                    plate.gameObject.AddComponent<Image>().raycastTarget = false;
+                }
+                plate.pivot = logo.pivot;
+                plate.anchoredPosition = logo.anchoredPosition;
+                plate.sizeDelta = logo.sizeDelta + Vector2.one * 2;
+                LegacyOpeningCupView.BindCupBackground(plate.GetComponent<Image>(), icon.sprite.name);
+            }
+            else if (plate != null)
+                plate.GetComponent<Image>().enabled = false;
             icon.enabled = icon.sprite != null;
             icon.preserveAspect = true;
             icon.transform.Find("name").GetComponent<Text>().text = fixture.IsCup ? league.GetCupMatchLabels(fixture).Name :

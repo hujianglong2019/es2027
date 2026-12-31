@@ -285,9 +285,17 @@ namespace ESportsClub.Club
             var background = top.Find("Bg").GetComponent<Image>();
             logo.sprite = string.IsNullOrEmpty(icon) ? null : Resources.Load<Sprite>("UI/cuplogo/" + icon);
             logo.enabled = logo.sprite != null;
+            BindCupBackground(background, icon);
+        }
+
+        private static Sprite[] cupBackgrounds;
+
+        internal static void BindCupBackground(Image background, string icon)
+        {
             int suffix = icon?.IndexOf("bg_", StringComparison.Ordinal) ?? -1;
-            background.sprite = suffix < 0 ? null : Resources.LoadAll<Sprite>("UI/cuplogoBg")
-                .FirstOrDefault(sprite => sprite.name == "cup_" + icon.Substring(suffix));
+            cupBackgrounds ??= Resources.LoadAll<Sprite>("UI/cuplogoBg");
+            string name = suffix < 0 ? null : "cup_" + icon.Substring(suffix);
+            background.sprite = name == null ? null : cupBackgrounds.FirstOrDefault(sprite => sprite.name == name);
             background.enabled = background.sprite != null;
         }
 
