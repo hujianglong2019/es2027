@@ -21,6 +21,29 @@ namespace ESportsClub.Club
             var selected = (RectTransform)map.Find("Selected Hero");
             var heroes = map.Find("Heroes").Cast<RectTransform>().ToArray();
             var waves = map.Find("Creep Waves");
+            string[] positions = { "top", "jungle", "mid", "adc", "support" };
+            require(heroes.Length == positions.Length * 2, "Expected two complete lineups.");
+            void CheckPositions()
+            {
+                for (int i = 0; i < heroes.Length; i++)
+                {
+                    var hero = heroes[i];
+                    var label = hero.Find("img_position").GetComponent<Image>();
+                    require(label.sprite.name == positions[i % positions.Length] && !label.raycastTarget &&
+                        label.enabled == hero.GetComponent<Image>().enabled && label.enabled == hero.Find("HPBar").gameObject.activeSelf,
+                        $"Wrong role or visibility at {page}, slot {i}.");
+                    var bar = hero.Find("HPBar/hp").GetComponent<Image>();
+                    require(bar.sprite != null && !bar.raycastTarget && (i < positions.Length
+                        ? bar.color.b > .88f && bar.color.r < .09f
+                        : bar.color.r > .92f && bar.color.g < .31f && bar.color.b == 0f),
+                        $"Missing team health color at {page}, slot {i}.");
+                    if (!label.enabled) continue;
+                    float top = Mathf.LerpUnclamped(hero.anchorMin.y, hero.anchorMax.y, label.rectTransform.anchorMax.y);
+                    require(top <= 1.0001f && hero.anchorMin.x >= -.0001f && hero.anchorMax.x <= 1.0001f,
+                        $"A role badge would leave the map at {page}, slot {i}.");
+                }
+            }
+            CheckPositions();
             Vector2 Center(RectTransform icon) => (icon.anchorMin + icon.anchorMax) * .5f;
             void Follow()
             {
@@ -54,6 +77,7 @@ namespace ESportsClub.Club
             string paused = time.text;
             var markers = heroes.Concat(waves.Cast<RectTransform>()).ToArray();
             var frozen = markers.Select(Center).ToArray();
+            CheckPositions();
             foreach (var step in capture(page)) yield return step;
             yield return new WaitForSecondsRealtime(.25f);
             require(time.text == paused && markers.Select(Center).SequenceEqual(frozen),
@@ -114,6 +138,9 @@ namespace ESportsClub.Club
             require(!ring.enabled && icon.GetComponent<Image>().enabled &&
                 Vector2.Distance(Center(icon), index < 5 ? Vector2.zero : Vector2.one) < .17f,
                 "Backbase resets the hero at its fountain without a cross-map glide.");
+            require(icon.Find("img_position").GetComponent<Image>().enabled &&
+                icon.anchorMin.x > 0f && icon.anchorMax.x < 1f && icon.anchorMax.y < 1f,
+                "A returned champion must retain its role at the visible fountain.");
             foreach (var step in capture("ReplayFountain")) yield return step;
             bar.value = 0f;
             require(rings.All(r => !r.enabled), "A second rewind must clear every ring.");

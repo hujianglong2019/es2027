@@ -837,7 +837,8 @@ namespace ESportsClub.Club
             private readonly RectTransform chart, waveLayer;
             private readonly int columns, rows;
             private readonly bool careerMap;
-            private readonly Image[] players, towers, inhibitors, monsters, heroPortraits, fallenHeroes;
+            private static readonly string[] PositionArt = { "top", "jungle", "mid", "adc", "support" };
+            private readonly Image[] players, towers, inhibitors, monsters, heroPortraits, fallenHeroes, heroRoles;
             private readonly MapHealth[] heroHealth, towerHealth, monsterHealth;
             private readonly RectTransform selected;
             private readonly List<Image> waves = new();
@@ -904,8 +905,12 @@ namespace ESportsClub.Club
                 selectedImage.color = selectionArt.color;
                 players = CreateMarkers("Heroes", "Hero", portraits.Length);
                 heroPortraits = new Image[players.Length];
+                heroRoles = new Image[players.Length];
                 fallenHeroes = new Image[players.Length];
                 heroHealth = new MapHealth[players.Length];
+                // Both MobaGame prefabs tint bleed.png per side. The scoreboard already
+                // references this same white sprite; the red gradient belongs to neutral bars.
+                var playerFill = selectionArt.transform.parent.Find("PlayerInfo/dead").GetComponent<Image>().sprite;
                 for (int i = 0; i < players.Length; i++)
                 {
                     int side = i / LegacyOpeningMobaTactics.StarterCount;
@@ -917,7 +922,13 @@ namespace ESportsClub.Club
                     heroPortraits[i] = portrait;
                     fallenHeroes[i] = MakeMarker("Fallen Hero", players[i].transform);
                     fallenHeroes[i].sprite = MobaSprite("dead");
-                    heroHealth[i] = new MapHealth(players[i].transform);
+                    heroHealth[i] = new MapHealth(players[i].transform, playerFill, side);
+                    // MobaCorePlayerRender._imgPositionName belongs to the living hero's background.
+                    var role = Rect("img_position", players[i].transform, .06f, .94f, 1.12f, 1.46f).gameObject.AddComponent<Image>();
+                    role.sprite = MobaSprite(PositionArt[i % PositionArt.Length]);
+                    role.preserveAspect = true;
+                    role.raycastTarget = false;
+                    heroRoles[i] = role;
                 }
             }
 
@@ -1078,6 +1089,7 @@ namespace ESportsClub.Club
                     channeling |= active;
                     players[i].enabled = alive;
                     heroPortraits[i].enabled = alive;
+                    heroRoles[i].enabled = alive;
                     fallenHeroes[i].enabled = !alive;
                     heroHealth[i].Show(hero.Health, always: true);
                     if (!alive)
@@ -1085,24 +1097,9 @@ namespace ESportsClub.Club
                         Place(players[i].rectTransform, hero.Position, 0.84f);
                         continue;
                     }
-                    // Keep the health bars and team markers inside the two inset career fountains.
-                    var position = hero.Position;
-                    if (careerMap && position == Vector2Int.zero)
-                        position = Vector2Int.one;
-                    else if (careerMap && position.x == columns - 1 && position.y == rows - 1)
-                        position -= Vector2Int.one;
-                    int count = occupants[hero.Position];
                     int index = placed.GetValueOrDefault(hero.Position);
                     placed[hero.Position] = index + 1;
-                    if (count == 1)
-                        Place(icon, position, 1.10f);
-                    else
-                    {
-                        int width = count <= 4 ? 2 : 3;
-                        int height = (count + width - 1) / width;
-                        var spread = new Vector2(index % width - (width - 1) * 0.5f, index / width - (height - 1) * 0.5f) * 0.59f;
-                        Place(icon, position, 0.70f, spread);
-                    }
+                    PlaceHero(icon, hero.Position, occupants[hero.Position], index);
                     if (moving) MoveFrom(icon, origin);
                 }
 
@@ -1123,14 +1120,18 @@ namespace ESportsClub.Club
                 private static Sprite healthSprite, frameSprite;
                 private readonly Image frame, health;
 
-                internal MapHealth(Transform unit)
+                internal MapHealth(Transform unit, Sprite playerFill = null, int side = 0)
                 {
                     healthSprite ??= Resources.Load<Sprite>("UI/moba_live_health");
                     frameSprite ??= Resources.Load<Sprite>("UI/moba_live_health_frame");
                     frame = Rect("HPBar", unit, -0.06f, 1.06f, 0.86f, 1.16f).gameObject.AddComponent<Image>();
                     frame.raycastTarget = false;
                     health = Rect("hp", frame.transform, 0.10f, 0.90f, 0.24f, 0.76f).gameObject.AddComponent<Image>();
-                    health.sprite = healthSprite;
+                    health.sprite = playerFill != null ? playerFill : healthSprite;
+                    if (playerFill != null)
+                        health.color = side == 0
+                            ? new Color(.07915227f, .22249669f, .89705884f)
+                            : new Color(.92941177f, .29803923f, 0f);
                     health.type = Image.Type.Filled;
                     health.fillMethod = Image.FillMethod.Horizontal;
                     health.raycastTarget = false;
@@ -1167,6 +1168,27 @@ namespace ESportsClub.Club
                 image.preserveAspect = true;
                 image.raycastTarget = false;
                 return image;
+            }
+
+            private void PlaceHero(RectTransform icon, Vector2Int tile, int count, int index)
+            {
+                // Both maps draw the fountain one tile in from the simulated spawn corner.
+                if (tile == Vector2Int.zero)
+                    tile = Vector2Int.one;
+                else if (tile.x == columns - 1 && tile.y == rows - 1)
+                    tile -= Vector2Int.one;
+
+                // Clamp a stack as one unit so the edge never collapses two badges onto one another.
+                int width = Mathf.CeilToInt(Mathf.Sqrt(count));
+                int height = (count + width - 1) / width;
+                float size = count == 1 ? 1.30f : count == 2 ? 0.96f : 0.80f;
+                float dx = size * 1.06f, dy = size * 1.52f;
+                float spanX = (width - 1) * dx * .5f, spanY = (height - 1) * dy * .5f;
+                float x = Mathf.Clamp(tile.x + .5f, spanX + dx * .5f, columns - spanX - dx * .5f);
+                float y = Mathf.Clamp(tile.y + .5f, spanY + size * .5f, rows - spanY - size);
+                var offset = new Vector2(x - tile.x - .5f + index % width * dx - spanX,
+                    y - tile.y - .5f + index / width * dy - spanY);
+                Place(icon, tile, size, offset);
             }
 
             private void Place(RectTransform marker, Vector2Int tile, float size, Vector2 offset = default)
