@@ -2360,6 +2360,22 @@ namespace ESportsClub.Club
                         require(home.BlurFacility && backdrop != null && backdrop.isActiveAndEnabled &&
                             backdrop.BlurBackground && detail.GetComponentInParent<LegacyOpeningModalBackdrop>() == null,
                             "Blur only the office camera behind the calendar, leaving the main controls usable.");
+                        if (!sawMeeting)
+                        {
+                            var name = cell.transform.Find("Opponent").GetComponent<Text>();
+                            var month = home.GetComponentsInChildren<Text>().Single(t => t.name == "Month");
+                            string caption = month.text;
+                            int id = games.Select(game => game.Match.Team2Id).Distinct()
+                                .Single(teamId => league.GetMatchTeam(teamId).Name == name.text);
+                            foreach (var step in InspectClubLink(name, id, press, button, Capture, require, "CalendarOpponent"))
+                                yield return step;
+                            require(month.isActiveAndEnabled && month.text == caption && button("Open Match Archive") != null &&
+                                home.CurrentDate == day && league.Balance == funds && File.ReadAllText(path) == saved,
+                                "The club link must return to the same month without opening a result or advancing the save.");
+                            ExecuteEvents.Execute(cell.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+                            yield return null;
+                            require(detail.gameObject.activeInHierarchy, "Match history must reopen on the same day.");
+                        }
                         sawMeeting = true;
                         if (count > 2)
                         {

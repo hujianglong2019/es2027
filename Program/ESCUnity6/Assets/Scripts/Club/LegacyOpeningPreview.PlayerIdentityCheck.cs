@@ -475,6 +475,18 @@ namespace ESportsClub.Club
                 button("Team Member " + slot).GetComponentsInChildren<Text>().Any(text => text.text == "Star99"),
                 "Return to the same club and preserve the edited roster.");
 
+            var nextMatch = teamPage.Find("Home/NextMatch/Item");
+            var nextName = nextMatch.Find("t2/clubicon/name").GetComponent<Text>();
+            var fixture = Enumerable.Range(0, (league.GetCalendarEndDate(day) - day).Days + 1)
+                .SelectMany(offset => league.GetScheduledPlayerFixtures(day.AddDays(offset))).First();
+            require(nextMatch.gameObject.activeInHierarchy &&
+                !nextMatch.Find("t1/clubicon/name").GetComponent<Text>().raycastTarget,
+                "Keep the current club inert and link only the next opponent.");
+            foreach (var step in InspectClubLink(nextName, fixture.Team2Id, press, button, Capture, require, "NextOpponent"))
+                yield return step;
+            require(button("Team Open Calendar") != null && home.CurrentDate == day &&
+                button("Team Member " + slot).GetComponentsInChildren<Text>().Any(text => text.text == "Star99"),
+                "The next opponent must return to the same edited roster.");
             string move = button("Next Club Team").IsInteractable() ? "Next Club Team" : "Previous Club Team";
             string back = move == "Next Club Team" ? "Previous Club Team" : "Next Club Team";
             press(move);

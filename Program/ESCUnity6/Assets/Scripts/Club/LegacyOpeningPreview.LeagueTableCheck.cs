@@ -277,21 +277,22 @@ namespace ESportsClub.Club
             }
         }
 
-        private IEnumerable InspectRankedClub(Text name, int teamId, Action<string> press, Func<string, Button> button,
-            Func<string, IEnumerable> capture, Action<bool, string> require)
+        private IEnumerable InspectClubLink(Text name, int teamId, Action<string> press, Func<string, Button> button,
+            Func<string, IEnumerable> capture, Action<bool, string> require, string screen = null)
         {
             bool own = teamId == league.PlayerTeam.Id;
             var team = league.GetMatchTeam(teamId);
             string first = (own ? league.AllPlayerMembers.First() : league.GetAiRosterOn(team, home.CurrentDate).Members[0])
                 .Draft.PlayerIdentity.Nickname;
-            require(name.text == team.Name && name.raycastTarget, "Use the club name link from the ranking row.");
+            var sourceClose = button("Close Team Home");
+            require(name.text == team.Name && name.raycastTarget, "Use the club name link on the selected row.");
             ClickStandalone(name.GetComponent<Button>());
-            foreach (var step in capture(own ? "DigestCurrentTeam" : "RankedOpponent")) yield return step;
+            foreach (var step in capture(screen ?? (own ? "DigestCurrentTeam" : "RankedOpponent"))) yield return step;
             var title = home.GetComponentsInChildren<Text>().Single(text => text.name == "Team Home Title");
             require(!name.gameObject.activeInHierarchy && button("Competition Home") == null &&
                 title.text.Contains(LegacyTitleGameSettings.FormatDate(home.CurrentDate)) &&
                 button("Team Member 0").transform.Find("person/nickname").GetComponent<Text>().text == first,
-                "The linked team must show today's roster and date instead of the competition panel.");
+                "The linked team must show today's roster and date in place of the source panel.");
             press("Team Member 0");
             yield return null;
             var player = own ? button("Close Cup Member").transform.parent.Find("Title/Text").GetComponent<Text>()
@@ -301,8 +302,8 @@ namespace ESportsClub.Club
             yield return null;
             press("Close Team Home");
             yield return null;
-            require(name.isActiveAndEnabled && name.text == team.Name && button("Close Team Home") == null,
-                "Closing the club must restore the same ranking row.");
+            require(name.isActiveAndEnabled && name.text == team.Name && button("Close Team Home") == sourceClose,
+                "Closing the club must restore the same source row.");
         }
 
         private IEnumerable InspectSeasonDigest(Action<string> press, Func<string, Button> button,
@@ -352,7 +353,7 @@ namespace ESportsClub.Club
             require(Field("Home/Name/cpDate").text.StartsWith("2017, S1") && club.text == league.PlayerClub.Name &&
                 club.isActiveAndEnabled && !club.canvasRenderer.cull && club.cachedTextGenerator.characterCountVisible >= club.text.Length,
                 "Show the complete runner-up name in the spring archive: " + club.text);
-            foreach (var step in InspectRankedClub(club, league.PlayerTeam.Id, press, button, capture, require)) yield return step;
+            foreach (var step in InspectClubLink(club, league.PlayerTeam.Id, press, button, capture, require)) yield return step;
             press("Competition Schedule");
             foreach (var step in capture("DigestSchedule")) yield return step;
             var rounds = page.Find("Schedule/Dropdown_round").GetComponent<Dropdown>();
@@ -493,7 +494,7 @@ namespace ESportsClub.Club
             {
                 var opponent = table.Rows.First(row => !row.IsPlayer);
                 var link = Field($"Home/TeamRank/Rank/Viewport/Content/Standing {opponent.Rank}/clubicon/Team");
-                foreach (var step in InspectRankedClub(link, opponent.TeamId, press, button, Capture, require)) yield return step;
+                foreach (var step in InspectClubLink(link, opponent.TeamId, press, button, Capture, require)) yield return step;
             }
             press("Competition Schedule");
             foreach (var step in Capture("Schedule")) yield return step;

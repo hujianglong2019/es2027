@@ -153,6 +153,11 @@ namespace ESportsClub.Club
                 }
                 var number = MoveLabel(cell.Find("Day/Text_Day"), cell, "Day Number", 17, -11, 30, 21, 18);
                 var opponent = MoveLabel(cell.Find("clubicon (1)/name"), cell, "Opponent", 77, -117, 150, 23, 18);
+                // UICalenderDay binds the opponent's club link, independent of the date's match action.
+                int slot = index;
+                var opponentLink = opponent.gameObject.AddComponent<Button>();
+                opponentLink.targetGraphic = opponent;
+                opponentLink.onClick.AddListener(() => OpenCalendarOpponent(opponentLink, slot));
                 var kickoff = MoveLabel(cell.Find("clubicon (1)/Text_CompetitionPhase"), cell,
                     "Kickoff", 77, -52, 152, 21, 16);
                 number.alignment = opponent.alignment = kickoff.alignment = TextAnchor.MiddleCenter;
@@ -228,6 +233,7 @@ namespace ESportsClub.Club
         internal void Close()
         {
             OnDismissed = null;
+            closeCalendarOpponent?.Invoke();
             HideMatchDetail();
             archive?.Close();
             root.SetActive(false);
@@ -264,6 +270,7 @@ namespace ESportsClub.Club
         }
 
         private RectTransform detail;
+        private Action closeCalendarOpponent;
         private const float MeetingHeight = 65;
         private int detailIndex = -1, hoveredDay = -1;
         private bool draggingHistory;
@@ -524,6 +531,17 @@ namespace ESportsClub.Club
         {
             HideMatchDetail();
             OnCupDay?.Invoke(cup);
+        }
+
+        private void OpenCalendarOpponent(Button source, int index)
+        {
+            if (closeCalendarOpponent != null || !source.isActiveAndEnabled || !source.IsInteractable() ||
+                !grid.gameObject.activeInHierarchy || dayFixtures[index] is not { Length: 1 } fixtures)
+                return;
+            HideMatchDetail();
+            LegacyTitleSettingsView.PlayClick();
+            closeCalendarOpponent = LegacyOpeningCupView.OpenClubLink(source, panel, "Calendar Team", league, today,
+                fixtures[0].Team2Id, null, () => closeCalendarOpponent = null);
         }
 
         private void OpenDay(int index)
@@ -930,6 +948,9 @@ namespace ESportsClub.Club
                 var fixtures = activeDay ? league.GetScheduledPlayerFixtures(day).ToArray() : Array.Empty<LegacyOpeningLeague.PlayerFixture>();
                 dayFixtures[index] = fixtures;
                 var fixture = fixtures.FirstOrDefault();
+                // An empty day or a multi-match count must never intercept the date button.
+                cell.Opponent.raycastTarget = fixtures.Length == 1;
+                cell.Opponent.GetComponent<Button>().enabled = fixtures.Length == 1;
                 bool hasResult = fixture != null && (isFps ?
                     showFpsResult != null && league.GetFpsMatchResult(fixture) != null :
                     league.GetLatestMobaGame(fixture) != null);

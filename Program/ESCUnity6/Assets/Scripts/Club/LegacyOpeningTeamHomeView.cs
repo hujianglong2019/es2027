@@ -32,6 +32,7 @@ namespace ESportsClub.Club
         private LegacyOpeningStandings table;
         private LegacyOpeningLeague.TransferDivision sellerDivision;
         private bool fromCup;
+        private Action closeNextTeam;
         private Team[] teams;
         private int index;
         private Team Club => teams[index];
@@ -212,6 +213,7 @@ namespace ESportsClub.Club
 
         internal void Close()
         {
+            closeNextTeam?.Invoke();
             CloseMemberSide();
             PositionForProfile(false);
             CancelTutorial();
@@ -544,6 +546,32 @@ namespace ESportsClub.Club
             }
         }
 
+        private void NextTeamBadge(Transform icon, Team team)
+        {
+            Badge(icon, team);
+            var name = icon.Find("name").GetComponent<Text>();
+            name.raycastTarget = team.Id != Club.Id;
+            if (!name.raycastTarget) return;
+            var link = name.gameObject.AddComponent<Button>();
+            link.targetGraphic = name;
+            link.onClick.AddListener(() =>
+            {
+                if (closeNextTeam != null || !link.isActiveAndEnabled || !link.IsInteractable()) return;
+                LegacyTitleSettingsView.PlayClick();
+                HideConditionHint();
+                CloseMemberSide();
+                // Within a club preview reuse its page when following subsequent fixtures.
+                // One Back still returns to the original draw, calendar or team screen.
+                if (fromCup)
+                {
+                    ShowCupEntrant(league, day, team.Id);
+                    return;
+                }
+                closeNextTeam = LegacyOpeningCupView.OpenClubLink(link, frame, "Next Team", league, day,
+                    team.Id, clubChanged, () => closeNextTeam = null);
+            });
+        }
+
         private void ShowMatches()
         {
             var next = page.Find("NextMatch");
@@ -627,8 +655,8 @@ namespace ESportsClub.Club
             Copy(next, "Empty").text = Localize("暂无比赛", "No match scheduled");
             if (kickoff is DateTime time)
             {
-                Badge(item.Find("t1/clubicon"), first);
-                Badge(item.Find("t2/clubicon"), second);
+                NextTeamBadge(item.Find("t1/clubicon"), first);
+                NextTeamBadge(item.Find("t2/clubicon"), second);
                 Copy(item, "date").text = FormatDate(time);
                 Copy(item, "hour").text = time.ToString("HH:mm", CultureInfo.InvariantCulture);
                 Copy(item, "score").text = "VS";
