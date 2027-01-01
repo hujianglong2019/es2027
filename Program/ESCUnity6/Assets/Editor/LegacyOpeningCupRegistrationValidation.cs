@@ -5,6 +5,7 @@ using System.Reflection;
 using ESportsClub.Club;
 using ESportsClub.Simulation;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using Email = ESportsClub.Club.LegacyOpeningSettings.EmailType;
 using Object = UnityEngine.Object;
@@ -2287,6 +2288,37 @@ namespace ESportsClub.Editor
             return Object.Instantiate(prefab, canvas.transform, false);
         }
 
+        private static void ValidateRegistrationPreview(LegacyOpeningHomeView home, LegacyOpeningLeague league,
+            Button toggle, string name, bool english)
+        {
+            var pointer = toggle.transform.parent.Find("Pointer").GetComponent<EventTrigger>();
+            var panel = pointer.GetComponentsInParent<RectTransform>().Single(node => node.name == "Cup Registration Report");
+            var detail = (RectTransform)panel.Find("CupDetail");
+            Check(pointer.isActiveAndEnabled && pointer.GetComponent<Image>().raycastTarget && !detail.gameObject.activeSelf,
+                "The original invitation hint is reachable without opening its detail page.");
+            Canvas.ForceUpdateCanvases();
+            pointer.OnPointerEnter(null);
+            string Label(string path) => detail.Find(path).GetComponent<Text>().text;
+            var format = typeof(LegacyOpeningLeague).Assembly.GetType("ESportsClub.Club.LegacyTitleGameSettings")
+                .GetMethod("FormatMoney", BindingFlags.Static | BindingFlags.NonPublic);
+            string Money(long value) => (string)format.Invoke(null, new object[] { value, false });
+            // CfgCup[501] offers 60,000 at 50/30/20. Knockout phase 4101 splits third place.
+            Check(detail.gameObject.activeInHierarchy && Label("Top/Name") == name &&
+                Label("Qualifier") == (english ? "Selected" : "已选择") &&
+                Label("Mid/Challenge") == (english ? "Difficulty" : "挑战性") &&
+                detail.Find("Mid/Bonus/Star/starMask").childCount == 5 &&
+                Label("Bottom/Bg/Rank1/FirstBonus") == Money(30000) &&
+                Label("Bottom/Bg/Rank2/SecondBonus") == Money(18000) &&
+                Label("Bottom/Bg/Rank3/ThirdBonus") == Money(6000) &&
+                detail.GetComponentsInChildren<Graphic>(true).All(graphic => !graphic.raycastTarget),
+                "Hover must show the selected cup's translated original card, ratings and live prize without blocking input.");
+            CaptureCupPreview(home.GetComponentInParent<Canvas>(), english ? "registration-preview-en" : "registration-preview-zh");
+            pointer.OnPointerExit(null);
+            Check(!detail.gameObject.activeSelf && !Entered(league) && HasPending(league) &&
+                ButtonByName(home, "Confirm Cup Registration").IsInteractable(),
+                "Leaving the preview keeps the pending choice without confirming or clearing it.");
+        }
+
         private static void ValidateRegistration(LegacyOpeningHomeView home, LegacyOpeningLeague league)
         {
             var registration = Read(league, "CupRegistration");
@@ -2345,6 +2377,7 @@ namespace ESportsClub.Editor
                         ButtonByName(home, "Confirm Cup Registration").GetComponentInChildren<Text>().text ==
                             (value == 1 ? "Register" : "确认报名") && !Entered(pending) && HasPending(pending),
                         "A pending selection must survive reload and language changes without creating fixtures.");
+                    ValidateRegistrationPreview(home, pending, toggle, title, value == 1);
                     Click(home, "Cup Details 501");
                     Check(ButtonByName(home, "Register Cup").GetComponentInChildren<Text>().text ==
                         (value == 1 ? "Deselect" : "取消选择"), "Details restore the tentative action in either language.");

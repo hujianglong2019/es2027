@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using Mail = ESportsClub.Club.LegacyOpeningCupRegistration.Mail;
 
@@ -127,6 +128,7 @@ namespace ESportsClub.Club
         private void UpdateRegistrationPanel(string feedback = "")
         {
             var mail = showingRegistration;
+            HideRegistrationPreview();
             registrationPanel.gameObject.SetActive(true);
             registrationHeading.text = English ? FormattableString.Invariant($"Cup registration · {mail.Day:MMMM yyyy}") :
                 FormattableString.Invariant($"{mail.Day:yyyy年M月}杯赛报名");
@@ -176,6 +178,7 @@ namespace ESportsClub.Club
         private readonly List<RectTransform> registrationItems = new();
         private readonly List<RectTransform> registrationDays = new();
         private RectTransform registrationItem, registrationCalendar;
+        private RectTransform registrationPreview, previewPointer;
         private Button autoRegistration;
         private ScrollRect registrationList, registrationScroll;
 
@@ -199,6 +202,7 @@ namespace ESportsClub.Club
         {
             if (showingRegistration != mail)
                 return;
+            HideRegistrationPreview();
             if (LegacyOpeningWorldCup.Supports(league.GameType, id))
             {
                 var viewed = currentDate.Year == mail.Day.Year ? currentDate : new DateTime(mail.Day.Year, 12, 31);
@@ -273,7 +277,7 @@ namespace ESportsClub.Club
             toggle.GetComponent<Image>().color = Color.clear;
             RegistrationBox(toggle.transform, 96, 0, 283, 120);
             RegistrationBox(toggle.transform.Find("SelectBg"), 234, 33, 49, 87);
-            RegistrationBox(time.transform, 7, 4, 272, 28);
+            RegistrationBox(time.transform, 7, 4, 232, 28);
             RegistrationBox(name.transform, 103, 37, 220, 76);
             name.transform.SetAsLastSibling();
             RegistrationText(time, range + "   " + state, 19, TextAnchor.MiddleLeft);
@@ -289,7 +293,100 @@ namespace ESportsClub.Club
             details.transform.Find("Level").gameObject.SetActive(false);
             details.transform.Find("LevelIcon").gameObject.SetActive(false);
             RegistrationLogo(details.GetComponent<Image>(), icon);
-            row.Find("Pointer").gameObject.SetActive(false);
+            var pointer = (RectTransform)row.Find("Pointer");
+            RegistrationBox(pointer, 342, 5, 24, 24);
+            pointer.gameObject.SetActive(true);
+            pointer.SetAsLastSibling();
+            var trigger = pointer.GetComponent<EventTrigger>() ?? pointer.gameObject.AddComponent<EventTrigger>();
+            trigger.triggers.Clear();
+            void Bind(EventTriggerType type, Action<PointerEventData> action)
+            {
+                var entry = new EventTrigger.Entry { eventID = type };
+                entry.callback.AddListener(data => action((PointerEventData)data));
+                trigger.triggers.Add(entry);
+            }
+            string eligibility = option.World != null ? Localize("自动获得参赛资格", "Qualified automatically") :
+                toggle.interactable && !selected ? Localize("可报名", "Eligible") : state;
+            Bind(EventTriggerType.PointerEnter, _ => ShowRegistrationPreview(pointer, option, eligibility));
+            Bind(EventTriggerType.PointerExit, _ =>
+            {
+                if (previewPointer == pointer)
+                    HideRegistrationPreview();
+            });
+            // EventTrigger receives these before its parent ScrollRect. Keep the list draggable over the icon.
+            Bind(EventTriggerType.Scroll, registrationList.OnScroll);
+            Bind(EventTriggerType.InitializePotentialDrag, registrationList.OnInitializePotentialDrag);
+            Bind(EventTriggerType.BeginDrag, registrationList.OnBeginDrag);
+            Bind(EventTriggerType.Drag, registrationList.OnDrag);
+            Bind(EventTriggerType.EndDrag, registrationList.OnEndDrag);
+        }
+
+        private void HideRegistrationPreview()
+        {
+            previewPointer = null;
+            registrationPreview.gameObject.SetActive(false);
+        }
+
+        private void PositionRegistrationPreview(Vector2 _)
+        {
+            if (previewPointer == null)
+                return;
+            var bounds = registrationPanel.rect;
+            var size = registrationPreview.rect.size;
+            var corner = registrationPanel.InverseTransformPoint(previewPointer.TransformPoint(previewPointer.rect.max));
+            float top = bounds.yMax - corner.y;
+            if (top > bounds.height * .5f)
+                top += previewPointer.rect.height - size.y;
+            registrationPreview.anchoredPosition = new Vector2(
+                Mathf.Clamp(corner.x - bounds.xMin, 0, bounds.width - size.x),
+                -Mathf.Clamp(top, 0, bounds.height - size.y));
+        }
+
+        private void ShowRegistrationPreview(RectTransform pointer, LegacyOpeningCupRegistration.Option option, string eligibility)
+        {
+            var detail = registrationPreview;
+            var levels = option.Cup?.Definition;
+            var world = option.World;
+            var rewards = world == null ? option.Cup.Rewards : league.WorldCupRewards(option.Id);
+            string tier = levels?.Tier ?? "WORLD";
+            void Label(string path, string text, int size = 17) =>
+                RegistrationText(detail.Find(path).GetComponent<Text>(), text, size, TextAnchor.MiddleCenter);
+            LegacyOpeningCupView.BindCupLogo(detail.Find("Top"), option.Icon);
+            Label("Top/Name", LegacyOpeningCupDefinition.DisplayName(option.Name), 20);
+            Label("Top/Time", $"{FormatDate(option.FirstDay)} – {FormatDate(option.LastDay)}");
+            Label("Mid/Value", Localize("等级", "Tier"));
+            Label("Mid/Value/Text", LegacyOpeningCupView.TierName(tier));
+            var icon = detail.Find("Mid/Value/Icon").GetComponent<Image>();
+            string spriteName = "cup_" + tier.ToLowerInvariant();
+            icon.sprite = Resources.LoadAll<Sprite>("UI/cup").FirstOrDefault(sprite => sprite.name == spriteName);
+            icon.enabled = icon.sprite != null;
+            void Meter(string path, string caption, float level)
+            {
+                Label(path, caption);
+                LegacyOpeningScoutSearchView.Stars(detail.Find(path + "/Star"), level * 20);
+            }
+            Meter("Mid/Bonus", Localize("奖金", "Prize money"), levels?.BonusLevel ?? world.BonusLevel);
+            Meter("Mid/Challenge", Localize("挑战性", "Difficulty"), levels?.ChallengeLevel ?? world.ChallengeLevel);
+            Meter("Mid/Fans", Localize("影响力", "Prestige"), levels?.FansLevel ?? world.FansLevel);
+            Label("Mid2/Text", Localize("参赛资格", "Eligibility"));
+            Label("Qualifier", eligibility, 15);
+            void Prize(int rank, string key, string place)
+            {
+                var line = detail.Find($"Bottom/Bg/Rank{rank}");
+                long amount = rewards?.Prize(rank) ?? 0;
+                line.gameObject.SetActive(amount > 0);
+                // The original medal image and its caption have the same name.
+                RegistrationText(line.GetComponentsInChildren<Text>(true).Single(text => text.name == key),
+                    place, 16, TextAnchor.MiddleCenter);
+                RegistrationText(line.Find(key + "Bonus").GetComponent<Text>(), FormatMoney(amount), 18, TextAnchor.MiddleRight);
+            }
+            Prize(1, "First", Localize("冠军", "1st"));
+            Prize(2, "Second", Localize("亚军", "2nd"));
+            Prize(3, "Third", rewards?.Prize(4) > 0 ? Localize("3–4 名", "3rd–4th") : Localize("季军", "3rd"));
+            previewPointer = pointer;
+            detail.SetAsLastSibling();
+            detail.gameObject.SetActive(true);
+            PositionRegistrationPreview(default);
         }
 
         private void ShowRegistrationCalendar(Mail mail)
@@ -413,6 +510,15 @@ namespace ESportsClub.Club
             registrationItem = (RectTransform)registrationRows.Find("CupItem");
             registrationItem.GetComponent<LayoutElement>().minHeight = 120;
             registrationItem.gameObject.SetActive(false);
+            // Keep the original card outside both nested scroll masks and let the pointer reach the rows below.
+            registrationPreview = (RectTransform)content.Find("CupDetail");
+            registrationPreview.SetParent(registrationPanel, false);
+            registrationPreview.Find("Qualifier").GetComponent<ContentSizeFitter>().enabled = false;
+            RegistrationBox(registrationPreview.Find("Mid/Value/Text"), 100, 0, 118, 22);
+            foreach (var graphic in registrationPreview.GetComponentsInChildren<Graphic>(true))
+                graphic.raycastTarget = false;
+            registrationList.onValueChanged.AddListener(PositionRegistrationPreview);
+            registrationScroll.onValueChanged.AddListener(PositionRegistrationPreview);
             registrationStatus = PayrollLabel(registrationPanel, "Cup Registration Status", "", 18, TextAnchor.MiddleLeft,
                 Vector2.zero, Vector2.right, new Vector2(2, 1), new Vector2(-3, 46));
             registrationStatus.color = new Color32(255, 216, 134, 255);
