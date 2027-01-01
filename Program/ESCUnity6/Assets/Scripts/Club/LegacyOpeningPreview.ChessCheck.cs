@@ -153,8 +153,10 @@ namespace ESportsClub.Club
             LegacyCareerChessParticipant Player(int member, int hero, int slot, uint skill, int stars, float solo,
                 float team, float awareness, float judgement, int[] duties, bool manual, uint talent = 0, uint technique = 0, float? health = null)
             {
-                if (commandSample != null)
+                if (commandSample != null && member == 4)
                 {
+                    // The first actor normally uses AP. A physical assassin gives skill 101 a nonzero baseline.
+                    hero = 3;
                     skill = commandSample == "Normal" ? 901u : 101u;
                     technique = commandSample == "Burst" ? 40402012u : 0u;
                 }
@@ -1251,6 +1253,7 @@ namespace ESportsClub.Club
             float fullHealth = targetHealth.fillAmount, low = tower.position.y, wide = towerShadow.localScale.x;
             while (board.LastAttack == null) yield return null;
             require(board.LastAttack.IsTower && Has("BulletRed"), "Wrong tower projectile.");
+            var redShot = board.LastAttack;
             var trail = effects.GetComponentsInChildren<ParticleSystem>()
                 .First(s => s.name.StartsWith("BulletRed", StringComparison.Ordinal)).transform;
             Vector3 originShot = trail.position;
@@ -1273,9 +1276,17 @@ namespace ESportsClub.Club
                 "Update health once on impact after the original half-second charge and flight.");
             require(tower.position.y > low && towerShadow.localScale.x < wide && flying != null,
                 "Lift the tower, contract its shadow and fly the projectile independently.");
-            yield return new WaitForSecondsRealtime(.28f);
-            require(Floating() && GetComponentsInChildren<Text>().Any(t => t.name == "Career Chess Floating Result" &&
-                t.text == ((int)board.LastAttack.Damage).ToString()), "The tower caption must show its actual damage.");
+            // PopText waits .2s, then fades in over .5s of the view's unscaled clock. Check this
+            // shot's own rendered digits during that fade, without racing a real-time sleep.
+            string redDamage = ((int)redShot.Damage).ToString();
+            bool RedDamageVisible() => VisibleChange(redDamage) is { isActiveAndEnabled: true } label &&
+                !label.canvasRenderer.cull && label.cachedTextGenerator.characterCountVisible >= redDamage.Length &&
+                label.GetComponent<CanvasGroup>().alpha >= .5f;
+            double peak = Time.unscaledTimeAsDouble + .7;
+            while (ReferenceEquals(board.LastAttack, redShot) && Time.unscaledTimeAsDouble < peak && !RedDamageVisible())
+                yield return null;
+            require(ReferenceEquals(board.LastAttack, redShot) && Floating() && RedDamageVisible(),
+                $"The tower caption must show its actual damage ({redDamage}) on the first impact.");
             foreach (var item in WaitForScreen(snapshot("ChessTowerHit"))) yield return item;
             foreach (var item in WaitForScreen(towerShot)) yield return item;
             foreach (var item in WaitForScreen(flying)) yield return item;
@@ -1392,6 +1403,9 @@ namespace ESportsClub.Club
             view.Hide();
             require(!crowd.isPlaying, "Leaving the board must stop the result cue.");
             // Keep the attack unchanged when removing the burst effect, then change the skill as well.
+            string burstDamage = null;
+            var effectHeading = techniqueHint.Find("ContentEffectName/Name").GetComponent<Text>();
+            var attackDamage = techniqueHint.Find("ContentDesc/Desc").GetComponent<Text>();
             foreach (string mode in new[] { "Burst", "NoBurst", "Normal" })
             {
                 commandSample = mode;
@@ -1400,7 +1414,30 @@ namespace ESportsClub.Club
                 foreach (var step in AwaitActorCard()) yield return step;
                 var row = button("Player Career Chess Attack");
                 Canvas.ForceUpdateCanvases();
-                CheckChessAttack(row.transform, board.Capture().ActivePiece.Participant.Combat, require);
+                var commandFrame = board.Capture();
+                CheckChessAttack(row.transform, commandFrame.ActivePiece.Participant.Combat, require);
+                require(commandFrame.ActivePiece.Participant.Combat.AttackSkillId == (mode == "Normal" ? 901u : 101u) &&
+                    board.InspectAttack(commandFrame.ActiveIndex).Power > 0, "Compare the same physical attacker at nonzero power.");
+                var hover = CommandPointer(row.gameObject);
+                ExecuteEvents.Execute(row.gameObject, hover, ExecuteEvents.pointerEnterHandler);
+                yield return null;
+                require(attackDamage.isActiveAndEnabled && attackDamage.text.Contains(" × "), "Show the actual attack formula.");
+                if (mode == "Burst")
+                {
+                    burstDamage = attackDamage.text;
+                    require(effectHeading.isActiveAndEnabled && effectHeading.text.Contains(
+                            LegacyPlayerCareer.ResearchRules.effects.Single(item => item.id == 40402012).DisplayName) &&
+                        condition.isActiveAndEnabled && condition.cachedTextGenerator.characterCountVisible >= condition.text.Length &&
+                        condition.text.Contains(LegacyTitleGameSettings.Localize("进入爆发状态", "Triggers burst in simulated matches")) &&
+                        condition.text.Contains(LegacyTitleGameSettings.Localize("攻击倍率不变", "attack multiplier stays the same")),
+                        "Explain the simulation effect and the unchanged chess multiplier on the marked attack.");
+                    foreach (var item in WaitForScreen(snapshot("ChessBurstHint"))) yield return item;
+                }
+                else
+                    require(!effectHeading.isActiveAndEnabled && !condition.isActiveAndEnabled &&
+                        (mode != "NoBurst" || attackDamage.text == burstDamage),
+                        "Unequipping Dual Nature must remove its hint without changing the same attack's damage.");
+                ExecuteEvents.Execute(row.gameObject, hover, ExecuteEvents.pointerExitHandler);
                 Command("Attack");
                 yield return null;
                 CheckChessSelection(row.transform, require);

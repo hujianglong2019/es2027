@@ -650,6 +650,9 @@ namespace ESportsClub.Club
             circle.gameObject.SetActive(true);
         }
 
+        // The stage lives outside the HUD hierarchy. Scene shutdown can destroy it before the viewport.
+        internal bool CanPick => content != null && content.activeInHierarchy && camera != null && camera.targetTexture != null;
+
         internal bool TryPick(Vector2 viewport, out Vector2Int cell)
         {
             var ray = camera.ViewportPointToRay(viewport);
@@ -672,7 +675,7 @@ namespace ESportsClub.Club
             // neighbouring face or tile, even after a camera rotation or zoom.
             var hero = heroes[index];
             distance = float.PositiveInfinity;
-            if (hero.sprite == null || !hero.gameObject.activeInHierarchy)
+            if (hero == null || hero.sprite == null || !hero.gameObject.activeInHierarchy)
                 return false;
             var bounds = hero.sprite.bounds;
             Vector3 world = hero.transform.TransformPoint(bounds.center);

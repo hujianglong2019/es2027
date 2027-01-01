@@ -463,7 +463,10 @@ namespace ESportsClub.Club
                 var effect = rules.effects.First(item => item.id == combat.Technique.id);
                 effectName = Localize($"装备效果：{effect.DisplayName}", $"Equipped effect: {effect.DisplayName}");
                 // Show the trigger before rolling it, including temporary buffs and ally transfers.
-                if (board != null && combat.Technique.timing == LegacyCareerChessTechnique.Phase.BeforeAttack)
+                if (board != null && HasBurstMark(combat))
+                    notes = Localize("比赛模拟中进入爆发状态。战棋中显示爆发标记，攻击倍率不变。",
+                        "Triggers burst in simulated matches. In chess, the icon appears but the attack multiplier stays the same.");
+                else if (board != null && combat.Technique.timing == LegacyCareerChessTechnique.Phase.BeforeAttack)
                     notes = BeforeAttackHint(combat.Technique);
                 else if ((board != null && combat.Technique.timing == LegacyCareerChessTechnique.Phase.AfterAttack) ||
                     (combat.Technique.timing == LegacyCareerChessTechnique.Phase.Simulation &&
@@ -796,9 +799,13 @@ namespace ESportsClub.Club
             RefreshProjection(null);
         }
 
+        // DeactivateModule can dispatch a final pointer move while the EventSystem is shutting down.
+        private bool CanReadPointer => root != null && IsVisible && stage.CanPick &&
+            EventSystem.current != null && EventSystem.current.isActiveAndEnabled;
+
         private void AdjustView(float degrees, float scroll, Vector2? view)
         {
-            if (roster.Open || board.IsComplete)
+            if (!CanReadPointer || roster.Open || board.IsComplete)
                 return;
             stage.AdjustView(degrees, scroll);
             RefreshProjection(view);
@@ -814,7 +821,7 @@ namespace ESportsClub.Club
 
         private void OnCellClick(Vector2 view)
         {
-            if (roster.Open || frame.ActivePiece?.Participant.IsManual != true || !ReadTarget(view, out var cell))
+            if (!CanReadPointer || roster.Open || frame.ActivePiece?.Participant.IsManual != true || !ReadTarget(view, out var cell))
                 return;
             if (selection == Selection.Talent)
                 Run(() => board.TryUseTalent(cell));
@@ -826,7 +833,7 @@ namespace ESportsClub.Club
 
         private void OnCellHover(Vector2? view)
         {
-            if (frame == null || board.Outcome != null || roster.Open)
+            if (!CanReadPointer || frame == null || board.Outcome != null || roster.Open)
                 return;
             pointer = view;
             InspectAt(view);
@@ -1344,7 +1351,7 @@ namespace ESportsClub.Club
 
         private void InspectParticipant(Vector2 view)
         {
-            if (frame == null || roster.Open || board.IsComplete || !PickPieceCell(view, out var cell))
+            if (!CanReadPointer || frame == null || roster.Open || board.IsComplete || !PickPieceCell(view, out var cell))
                 return;
             for (int i = 0; i < frame.Pieces.Count; i++)
                 if (frame.Pieces[i].IsAlive && frame.Pieces[i].Location == cell)
@@ -2847,6 +2854,11 @@ namespace ESportsClub.Club
                 $"\n{PlayerName(ally)}  {ally.SafeRounds}/{LegacyCareerChessBoard.RetreatSafeRounds}";
         }
 
+        // EMMobaWarChessUI checks the equipped effect, not the attack family. The released
+        // role starts with BurstCD == 0 and its chess damage formula uses the regular coefficient.
+        private static bool HasBurstMark(LegacyCareerChessCombatStats combat) =>
+            combat?.Technique?.changes?.Any(change => change.type == LegacyCareerChessTechnique.ChangeKind.BurstState) == true;
+
         private void RenderAttack(LegacyCareerChessCombatStats combat)
         {
             uint id = combat?.AttackSkillId ?? 0;
@@ -2859,10 +2871,7 @@ namespace ESportsClub.Club
                 attackIcon.sprite = string.IsNullOrEmpty(action?.icon) ? null : Resources.Load<Sprite>(action.icon);
                 attackIcon.gameObject.SetActive(attackIcon.sprite != null);
             }
-            // EMMobaWarChessUI checks the additional effect, not the attack's skill family.
-            // The released role starts with BurstCD == 0. Its damage formula has no burst multiplier.
-            bool marked = combat?.Technique?.changes?.Any(change =>
-                change.type == LegacyCareerChessTechnique.ChangeKind.BurstState) == true;
+            bool marked = HasBurstMark(combat);
             attackMark.SetActive(marked);
             attackName.rectTransform.offsetMax = new Vector2(marked ? attackRight - 25 : attackRight,
                 attackName.rectTransform.offsetMax.y);
