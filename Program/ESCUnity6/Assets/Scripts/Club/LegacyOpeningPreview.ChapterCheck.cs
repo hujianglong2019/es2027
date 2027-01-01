@@ -433,6 +433,15 @@ namespace ESportsClub.Club
                         yield return new WaitForSecondsRealtime(.55f);
                         require(ScoutName() == "BigEye" && button(switchRival) == null,
                             "Only the five members of Gaint should be available before confirmation.");
+                        void CheckGaintLimits()
+                        {
+                            var panel = GameObject.Find("Original Player Career Coach Roster").transform.Find("AbilityPanel");
+                            string Label(string path) => panel.Find(path).GetComponent<Text>().text;
+                            require(Label("SpiritLimit/SpiritLimit") == "50/" && Label("SpiritLimit/SpiritLimit/SpiritCurrent") == "50" &&
+                                Label("StressLimit/StressLimit") == "0/" && Label("StressLimit/StressLimit/StressCurrent") == "90",
+                                "The opening roster omits explicit caps. Use the match limits from the release roster.");
+                        }
+                        CheckGaintLimits();
                         foreach (var step in Capture("FirstOpponentDetail")) yield return step;
                         press("Next Player Career Coach Scout Member");
                         yield return null;
@@ -447,6 +456,7 @@ namespace ESportsClub.Club
                         press("Career Practice Rival 4");
                         yield return new WaitForSecondsRealtime(.55f);
                         require(ScoutName() == "BigEye", "Open the same player from the new lineup.");
+                        CheckGaintLimits();
                         press(switchRival);
                         yield return null;
                         require(ScoutName() == (first == 0 ? state.PlayerNickname : state.PracticeMember(first).nickname),

@@ -188,18 +188,19 @@ namespace ESportsClub.Club
             else ShowList();
         }
 
-        private static Team RivalTeam(LegacyPlayerCareer.PracticeDefinition opponent) => new Team
+        private Team RivalTeam(LegacyPlayerCareer.PracticeDefinition opponent) => new Team
         {
             id = opponent.id,
             name = opponent.name,
             members = opponent.opponents.Select(member =>
             {
                 var role = LegacyPlayerCareer.CoachScoutRole(opponent.id, member.role);
+                var limits = career.RivalLimits(member);
                 return new Member
                 {
                     id = member.id, position = member.position, level = member.level, name = member.name,
-                    nickname = member.nickname, portrait = member.portrait, ability = member.ability, spirit = member.spirit,
-                    stressLimit = member.stressLimit, skills = role.skills, talents = role.talents
+                    nickname = member.nickname, portrait = member.portrait, ability = member.ability, spirit = limits.Spirit,
+                    stressLimit = limits.Stress, skills = role.skills, talents = role.talents
                 };
             }).ToArray()
         };

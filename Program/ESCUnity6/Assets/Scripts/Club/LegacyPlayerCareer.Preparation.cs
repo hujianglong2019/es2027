@@ -54,8 +54,7 @@ namespace ESportsClub.Club
                     (memberId, roleId, position, hero, duty, talent, level, Array.AsReadOnly(ability));
                 (SkillIndex, SkillId, SkillEffectId, LearnedEffectId) =
                     (skill?.index ?? 0, skill?.id ?? 0, skill?.effect ?? 0, learnedEffect);
-                SpiritLimit = spiritLimit > 0 ? spiritLimit : 49 + level;
-                StressLimit = stressLimit > 0 ? stressLimit : 50 + level;
+                (SpiritLimit, StressLimit) = ResolveMatchLimits(spiritLimit, stressLimit, level);
             }
         }
 
@@ -348,6 +347,15 @@ namespace ESportsClub.Club
         internal LegacyPlayerCareerDraftRules.DraftSkill[] TeamMemberSkills(int member) => member == 0
             ? ActiveResearchSkills(current, PlayerRole.id).ToArray()
             : current.imported?.SkillsFor(member) ?? LegacyPlayerCareerDraftRules.GetRole(PracticeMember(member).role).skills;
+
+        private static (float Spirit, float Stress) ResolveMatchLimits(float spirit, float stress, int level) =>
+            (spirit > 0 ? spirit : 49 + level, stress > 0 ? stress : 50 + level);
+
+        internal (float Spirit, float Stress) RivalLimits(PracticePlayer member)
+        {
+            var stats = CareerMatchAttributes(member, member.level);
+            return ResolveMatchLimits(stats.SpiritLimit, stats.StressLimit, member.level);
+        }
 
         private (float[] Ability, float SpiritLimit, float StressLimit) CareerMatchAttributes(PracticePlayer member, int level)
         {
