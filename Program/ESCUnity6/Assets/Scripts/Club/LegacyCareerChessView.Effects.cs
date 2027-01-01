@@ -48,18 +48,25 @@ namespace ESportsClub.Club
                 root.gameObject.SetActive(false);
             }
 
-            internal void Aim(bool show, bool enemy, RectTransform number)
+            internal bool Visible => visible;
+            internal Vector2 Size => root.rect.size;
+
+            internal void Aim(bool show, bool enemy)
             {
                 visible = show;
                 if (!show)
                     return;
-                // This HUD also shows numeric health above the original four effect slots.
-                var bar = ((RectTransform)root.parent).rect;
-                float top = Mathf.LerpUnclamped(bar.yMin, bar.yMax, number.anchorMax.y) + number.anchoredPosition.y;
-                root.anchoredPosition = Vector2.up * (top + 2);
                 opponent.SetActive(enemy);
                 ally.SetActive(!enemy);
                 root.gameObject.SetActive(true);
+            }
+
+            internal void Place(Vector2 offset, int side)
+            {
+                root.anchoredPosition = offset;
+                // Pivot at the pointer. Only the bubble turns, never the sword or support icon.
+                root.localRotation = Quaternion.Euler(0, 0, -90 * side);
+                opponent.transform.localRotation = ally.transform.localRotation = Quaternion.Euler(0, 0, 90 * side);
             }
 
             internal void Tick(float seconds)
@@ -187,12 +194,79 @@ namespace ESportsClub.Club
         private struct HealthPlacement
         {
             internal RectTransform Bar;
+            internal int Index;
+            internal Rect Portrait;
             internal Vector2 Origin, Point;
             internal float Height;
         }
 
         private readonly HealthPlacement[] placements = new HealthPlacement[10];
         private readonly Rect[] healthBounds = new Rect[10];
+        private readonly Rect[] tipBounds = new Rect[10];
+        private int healthCount;
+
+        private void PositionTargetTips()
+        {
+            int placed = 0;
+            var size = healthContainer.rect.size;
+            for (int i = 0; i < healthCount; i++)
+            {
+                var current = placements[i];
+                var tip = targetTips[current.Index];
+                if (!tip.Visible)
+                    continue;
+                // Reserve the tip at full size throughout the 0.1s animation. Normally its
+                // pointer sits two pixels above the numbers (healthBounds has four pixels of padding).
+                var bar = healthBounds[i];
+                var dim = tip.Size;
+                var anchor = new Vector2(current.Point.x, bar.yMax - 2);
+                var area = new Rect(anchor.x - dim.x * .5f, anchor.y, dim.x, dim.y);
+                int side = 0;
+                float best = Obstruction(area);
+                if (best > 0) TrySide(1);
+                if (best > 0) TrySide(-1);
+                tip.Place(anchor - current.Point, side);
+                tipBounds[placed++] = area;
+
+                void TrySide(int direction)
+                {
+                    float x = direction > 0 ? Mathf.Max(bar.xMax, current.Portrait.xMax) + 3 :
+                        Mathf.Min(bar.xMin, current.Portrait.xMin) - 3;
+                    var candidate = new Rect(direction > 0 ? x : x - dim.y, current.Point.y - dim.x * .5f, dim.y, dim.x);
+                    float score = Obstruction(candidate);
+                    if (score >= best) return;
+                    best = score;
+                    area = candidate;
+                    anchor = new Vector2(x, current.Point.y);
+                    side = direction;
+                }
+
+                float Obstruction(Rect candidate)
+                {
+                    float score = candidate.xMin < 0 || candidate.xMax > size.x || candidate.yMax > size.y ||
+                        candidate.yMin < 0 ? candidate.width * candidate.height : 0;
+                    for (int j = 0; j < healthCount; j++)
+                    {
+                        if (i != j) score += Overlap(candidate, healthBounds[j]);
+                        var face = placements[j].Portrait;
+                        if (!candidate.Overlaps(face)) continue;
+                        // Ignore the transparent corners of the same ellipse used for board picking.
+                        var center = face.center;
+                        float x = (Mathf.Clamp(center.x, candidate.xMin, candidate.xMax) - center.x) / face.width;
+                        float y = (Mathf.Clamp(center.y, candidate.yMin, candidate.yMax) - center.y) / face.height;
+                        if (x * x + y * y < .25f)
+                            score += Overlap(candidate, face);
+                    }
+                    for (int j = 0; j < placed; j++)
+                        score += Overlap(candidate, tipBounds[j]);
+                    return score;
+                }
+            }
+
+            static float Overlap(Rect a, Rect b) =>
+                Mathf.Max(0, Mathf.Min(a.xMax, b.xMax) - Mathf.Max(a.xMin, b.xMin)) *
+                Mathf.Max(0, Mathf.Min(a.yMax, b.yMax) - Mathf.Max(a.yMin, b.yMin));
+        }
 
         // Keep the original HP anchor until projected bars meet in the full-board view.
         // Work in HUD coordinates so the same spacing holds at either canvas scale.
@@ -223,7 +297,8 @@ namespace ESportsClub.Club
                     placements[at] = placements[at - 1];
                     at--;
                 }
-                placements[at] = new HealthPlacement { Bar = bar, Origin = point, Point = point, Height = top - iconMin.y + 4f };
+                placements[at] = new HealthPlacement { Bar = bar, Index = i, Portrait = stage.PortraitBounds(i, size),
+                    Origin = point, Point = point, Height = top - iconMin.y + 4f };
             }
 
             // The imported HP background is wider than its Item parent. Spread a crowded row
@@ -263,6 +338,8 @@ namespace ESportsClub.Club
                 healthBounds[i] = new Rect(current.Point + iconMin, new Vector2(width + 2f, current.Height));
             }
             popText.Arrange(healthBounds, count);
+            healthCount = count;
+            PositionTargetTips();
         }
 
         // EMMobaWarChessHeroHud has four slots. Longer descriptions remain in the participant panel.

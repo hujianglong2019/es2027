@@ -1028,6 +1028,40 @@ namespace ESportsClub.Club
             require(GameObject.Find("Original Chess Skill") == null, "Clear the hint before choosing the target.");
             var front = Face(enemy);
             var rear = Face(duel.ActivePiece);
+            void VerifyFrontCue(bool crowded)
+            {
+                RequireTip(enemyIndex, true);
+                var tip = (RectTransform)Tip(enemyIndex);
+                // Button is just an oversized transparent holder. Measure the actual bubble
+                // independently of its local rotation and the perspective of the rear portrait.
+                Vector2 Point(Vector3 world) => viewportRect.InverseTransformPoint(world);
+                Vector2 Project(Vector3 local) => Rect.NormalizedToPoint(viewportRect.rect,
+                    lens.WorldToViewportPoint(rear.TransformPoint(local)));
+                var portrait = rear.GetComponent<SpriteRenderer>().sprite.bounds;
+                var face = new Rect(Project(portrait.min), Project(portrait.max) - Project(portrait.min));
+                var corners = new Vector3[4];
+                tip.GetWorldCorners(corners);
+                var min = Vector2.Min(Point(corners[0]), Point(corners[2]));
+                var max = Vector2.Max(Point(corners[0]), Point(corners[2]));
+                var bubble = new Rect(min, max - min);
+                var number = tip.parent.Find($"Career Chess Health Value {enemyIndex}").GetComponent<Text>();
+                var hp = HealthArea(number);
+                var original = new Rect(Point(number.transform.position).x - tip.rect.width * .5f,
+                    hp.yMax + 2, tip.rect.width, tip.rect.height);
+                var anchor = Point(tip.position);
+                require(original.Overlaps(face) == crowded && !bubble.Overlaps(face) && !bubble.Overlaps(hp) &&
+                    !bubble.Overlaps(HealthArea(Tip(duel.ActiveIndex).parent
+                        .Find($"Career Chess Health Value {duel.ActiveIndex}").GetComponent<Text>())) &&
+                    Quaternion.Angle(tip.Find("Button/Op").rotation, viewportRect.rotation) < .1f &&
+                    (crowded ? Mathf.Abs(anchor.y - Point(tip.parent.position).y) < 1 && Mathf.Abs(anchor.x - hp.center.x) >= hp.width * .5f
+                        : Vector2.Distance(bubble.center, original.center) < 1),
+                    $"Keep the upright sword on the target, clear of the rear portrait and health. {bubble}, {face}, {hp}.");
+            }
+            LookAlong(Vector3.Cross(Vector3.up, rear.position - front.position));
+            AimAt(lens.WorldToViewportPoint(front.position));
+            yield return new WaitForSecondsRealtime(.56f);
+            VerifyFrontCue(false);
+            foreach (var item in WaitForScreen(snapshot("ChessClearTarget"))) yield return item;
             LookAlong(rear.position - front.position);
             Vector2 facePoint = lens.WorldToViewportPoint(front.position + front.up * .22f);
             Vector2 foot = lens.WorldToViewportPoint(rear.position - Vector3.up * (LegacyCareerChessFeedback.Height - .02f));
@@ -1037,7 +1071,7 @@ namespace ESportsClub.Club
             AimAt(facePoint);
             yield return new WaitForSecondsRealtime(.56f);
             CheckCard("Original Chess Target", enemy);
-            RequireTip(enemyIndex, true);
+            VerifyFrontCue(true);
             require(board.LastAttack == null && board.CanUndoMove, "Aiming at a portrait must not submit an attack.");
             foreach (var item in WaitForScreen(snapshot("ChessFrontTarget"))) yield return item;
             TapChessCell(view, enemy.Location, false, require, facePoint);

@@ -1148,11 +1148,13 @@ namespace ESportsClub.Club
                 bool affected = recipients.Contains(piece.Location);
                 if (aiming)
                     targetTips[i].Aim(affected && (hovered == piece.Location || board.ActiveTalentArea > 0),
-                        piece.Side != frame.ActivePiece.Side, healthLabels[i].rectTransform);
+                        piece.Side != frame.ActivePiece.Side);
                 bool exposed = clearing && board.InDanger(piece.Location);
                 healthLabels[i].color = affected ? targetHint.color : exposed ? new Color(1f, .65f, .25f) : Color.white;
                 healthLabels[i].text = (exposed ? "! " : "") + HealthText(piece);
             }
+            if (aiming)
+                PositionTargetTips();
         }
 
         private void MoveToSafety()

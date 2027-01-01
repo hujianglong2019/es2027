@@ -724,21 +724,34 @@ namespace ESportsClub.Club
 
         internal Vector2 Viewport(Vector2Int cell, float elevation) => camera.WorldToViewportPoint(Point(cell, elevation));
 
+        private bool ProjectPortrait(int index, out Vector3 world, out Vector2 center, out Vector2 radius)
+        {
+            var hero = heroes[index];
+            world = default;
+            center = radius = default;
+            if (hero == null || hero.sprite == null || !hero.gameObject.activeInHierarchy)
+                return false;
+            var bounds = hero.sprite.bounds;
+            world = hero.transform.TransformPoint(bounds.center);
+            center = camera.WorldToViewportPoint(world);
+            Vector2 corner = camera.WorldToViewportPoint(hero.transform.TransformPoint(bounds.max));
+            radius = corner - center;
+            return radius.x > 0 && radius.y > 0;
+        }
+
+        internal Rect PortraitBounds(int index, Vector2 size) =>
+            ProjectPortrait(index, out _, out var center, out var radius)
+                ? new Rect(Vector2.Scale(center - radius, size), Vector2.Scale(radius * 2, size)) : default;
+
         internal bool HitPortrait(int index, Vector2 point, out float distance)
         {
             // Billboard faces are round. The transparent corners must not intercept a
             // neighbouring face or tile, even after a camera rotation or zoom.
-            var hero = heroes[index];
             distance = float.PositiveInfinity;
-            if (hero == null || hero.sprite == null || !hero.gameObject.activeInHierarchy)
+            if (!ProjectPortrait(index, out var world, out var center, out var radius))
                 return false;
-            var bounds = hero.sprite.bounds;
-            Vector3 world = hero.transform.TransformPoint(bounds.center);
-            Vector2 center = camera.WorldToViewportPoint(world);
-            Vector2 corner = camera.WorldToViewportPoint(hero.transform.TransformPoint(bounds.max));
-            Vector2 radius = corner - center;
             Vector2 offset = point - center;
-            if (radius.x <= 0 || radius.y <= 0 || new Vector2(offset.x / radius.x, offset.y / radius.y).sqrMagnitude > 1)
+            if (new Vector2(offset.x / radius.x, offset.y / radius.y).sqrMagnitude > 1)
                 return false;
             // The portrait SortingGroups share one order and use perspective distance.
             distance = (world - camera.transform.position).sqrMagnitude;
