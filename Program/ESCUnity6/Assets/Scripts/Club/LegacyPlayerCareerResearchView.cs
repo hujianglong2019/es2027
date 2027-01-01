@@ -24,6 +24,8 @@ namespace ESportsClub.Club
         private readonly Button next, start, forget, select;
         private readonly Button inspect, openSkills;
         private readonly ScrollRect heroScroll;
+        private readonly LegacyPlayerCareerHeroCatalogView.HeroHint heroHint;
+        private readonly LegacyCareerHeroHover slotHover;
         private readonly Dropdown masteryFilter, heroSort;
         private readonly RectTransform roleSelection;
         private readonly RectTransform[] roleFilters;
@@ -80,6 +82,8 @@ namespace ESportsClub.Club
             attacks = new RowList(panels[2].Find("Levels/Item"), new Vector2(185, 0));
             effects = new RowList(panels[3].Find("Scroll View/Viewport/Content/Item"), new Vector2(0, -86));
             heroScroll = ConfigureScroll(panels[0].Find("Pool/Heros"), heroes.Parent);
+            heroHint = new LegacyPlayerCareerHeroCatalogView.HeroHint((RectTransform)research, font);
+            heroScroll.onValueChanged.AddListener(_ => heroHint.Reposition());
             ConfigureScroll(panels[3].Find("Scroll View"), effects.Parent);
             ConfigureHeroGrid(panels[0].Find("Pool/Heros"), heroes.Parent);
             var filters = panels[0].Find("Pool/Buttons");
@@ -108,6 +112,8 @@ namespace ESportsClub.Club
             LegacyPlayerCareerHeroCatalogView.Fit(inspect.GetComponentInChildren<Text>(true));
             chosenTargetSlot = Child(panels[0], "Selected/Slot");
             Bind(chosenTargetSlot, "", "Clear Player Career Research Target", null, () => ChooseTarget(0, 0));
+            slotHover = chosenTargetSlot.gameObject.AddComponent<LegacyCareerHeroHover>();
+            slotHover.enabled = false;
             Set(panels[1], "TextUnderstand", true);
             Label(panels[1], "TextUnderstand", "当前理解");
             Set(panels[2], "Deail", false);
@@ -492,6 +498,11 @@ namespace ESportsClub.Club
 
             var card = Child(chosenTargetSlot, "Item");
             bool hasTarget = hero > 0 || character > 0;
+            // UICareerChampionItem supplies a champion only for a specific hero. The
+            // selected slot survives a change to class-wide research or an empty choice.
+            if (hero > 0)
+                slotHover.Bind(heroHint, hero);
+            slotHover.enabled = hero > 0;
             card.gameObject.SetActive(hasTarget);
             Set(chosenTargetSlot, "Empty", !hasTarget);
             if (hasTarget)
@@ -506,7 +517,10 @@ namespace ESportsClub.Club
                 var row = heroes.Add();
                 Bind(row, "", "Select Player Career Research " + id, null, () => ChooseTarget(heroId, role));
                 if (heroId > 0)
+                {
                     visibleHeroes.Add(heroId);
+                    heroHint.Bind(row, heroId);
+                }
                 row.gameObject.AddComponent<LegacyCareerHeroPointer>().Bind(() => FocusHero(heroId), () => InspectHero(heroId));
                 BindTarget(row, heroId, role, null, ShownKnowledge(heroId, role));
                 Set(row, "Select", hero == heroId && character == role);

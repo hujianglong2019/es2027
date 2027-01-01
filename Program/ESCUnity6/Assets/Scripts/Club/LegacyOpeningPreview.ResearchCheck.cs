@@ -178,13 +178,19 @@ namespace ESportsClub.Club
             CheckStage("Hero");
             press("Filter Player Career Research Role 1");
             foreach (var step in Capture("Role")) yield return step;
+            const string prefix = "Select Player Career Research Hero ";
             var targets = GetComponentsInChildren<Button>().Where(item =>
-                item.name.StartsWith("Select Player Career Research Hero ", StringComparison.Ordinal)).ToArray();
+                item.name.StartsWith(prefix, StringComparison.Ordinal)).ToArray();
             require(targets.Length > 1 && button("Select Player Career Research Class 1") != null &&
                 button("Select Player Career Research Class 2") == null, "Show only the selected class.");
+            var hint = CheckPickerHint(targets[0], int.Parse(targets[0].name.Substring(prefix.Length)), require);
+            CheckDescription("UICareerChampionWindow/Name");
+            CheckDescription("UICareerChampionWindow/bg/Move/Text (1)", english ? "Movement" : "移动范围");
+            foreach (var step in Capture("HeroHint")) yield return step;
             ClickStandalone(targets[0], PointerEventData.InputButton.Right);
             foreach (var step in Capture("HeroDetail")) yield return step;
-            require(!button("Previous Career Catalog Hero").IsInteractable() && button("Next Career Catalog Hero").IsInteractable(),
+            require(!hint.gameObject.activeSelf && !button("Previous Career Catalog Hero").IsInteractable() &&
+                button("Next Career Catalog Hero").IsInteractable(),
                 "The first filtered hero must not have a prior class card.");
             press("Next Career Catalog Hero");
             foreach (var step in Capture("HeroNext")) yield return step;
@@ -219,7 +225,6 @@ namespace ESportsClub.Club
             foreach (var step in Pick("Filter", 6)) yield return step;
             foreach (var step in Pick("Sort", 2)) yield return step;
             foreach (var step in Capture("ByKnowledge")) yield return step;
-            const string prefix = "Select Player Career Research Hero ";
             var candidate = button(prefix + 5);
             require(candidate != null && button(prefix + 6) == null &&
                 candidate.transform.parent.GetComponentsInChildren<Button>().First(b => b.name.StartsWith(prefix)) == candidate &&
@@ -228,8 +233,37 @@ namespace ESportsClub.Club
             press(prefix + 5);
             foreach (var step in Capture("Target")) yield return step;
             const string next = "Next Player Career Research Step";
+            var targetSlot = button("Clear Player Career Research Target");
+            require(CheckPickerHint(targetSlot, 5, require) == hint, "Preview the selected research hero in the same window.");
+            CheckDescription("UICareerChampionWindow/Name");
+            var chosenIcon = targetSlot.transform.Find("Item/Bg/Icon").GetComponent<Image>();
+            var heroPortrait = chosenIcon.sprite;
+            foreach (var step in Capture("TargetHint")) yield return step;
+            press("Select Player Career Research Class 1");
+            yield return null;
+            var pointer = new PointerEventData(EventSystem.current);
+            var classCard = button("Select Player Career Research Class 1");
+            ExecuteEvents.Execute(classCard.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+            ExecuteEvents.Execute(targetSlot.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+            require(chosenIcon.sprite != heroPortrait && chosenIcon.sprite == classCard.transform.Find("Icon").GetComponent<Image>().sprite,
+                "Replace the previous hero portrait with the selected class icon.");
+            require(!hint.gameObject.activeSelf && button(next).IsInteractable() && button("Inspect Player Career Research Hero") == null,
+                "A class research target must replace the selected hero without retaining its tooltip or details.");
+            press(targetSlot.name);
+            yield return null;
+            require(!button(next).IsInteractable() && File.ReadAllText(save) == original, "Clearing a target must not spend knowledge.");
+            press(prefix + 5);
+            yield return null;
+            CheckPickerHint(targetSlot, 5, require);
+            press(targetSlot.name);
+            yield return null;
+            require(!hint.gameObject.activeSelf && !button(next).IsInteractable(), "Removing the hero must close its preview.");
+            press(prefix + 5);
+            yield return null;
+            CheckPickerHint(targetSlot, 5, require);
             press(next);
             yield return null;
+            require(!hint.gameObject.activeSelf, "Dismiss the selected hero when entering the level page.");
             press("Select Player Career Research Level 1");
             foreach (var step in Capture("Level")) yield return step;
             CheckStage("Level");
