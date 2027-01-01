@@ -954,19 +954,35 @@ namespace ESportsClub.Club
             require(board.LastAttack is { IsTower: true, Killed: true, AttackerSide: 0 } &&
                 board.Outcome is { WinnerSide: 0 } && Has("BulletBlue"), "Expected a lethal allied tower shot.");
             require(view.TryBack() && returns == 1, "Escape skipped a lethal tower shot.");
+            var towerCaption = GameObject.Find("Player Career Chess Action").GetComponent<Text>();
             string lethal = snapshot("ChessTowerLastShot");
             while (Has("BulletBlue"))
             {
-                require(lastBar.activeInHierarchy && !Sheet() && !Has("Hit") && !Has("Die_Red"),
+                require(lastBar.activeInHierarchy && !Sheet() && !Has("Hit") && !Has("Die_Red") &&
+                    towerCaption.text.Length == 0 && !Floating(),
                     "The defeated unit or outcome revealed a future tower hit.");
                 yield return null;
             }
-            require(!lastBar.activeInHierarchy && Has("Hit") && Has("Die_Red"),
-                "The tower kill must remove the health bar and play the red death once.");
+            require(!lastBar.activeInHierarchy && Has("Hit") && Has("Die_Red") && !Sheet() &&
+                view.TryBack() && returns == 1, "The tower kill must play before returning or showing results.");
+            double impactAt = Time.unscaledTimeAsDouble;
+            // The action text is assigned on impact. Check its rendered glyphs and the floating damage
+            // together before the original DelayToEnd covers the board with the victory backdrop.
+            yield return new WaitForSecondsRealtime(.6f);
+            string towerLine = LegacyTitleGameSettings.Localize("Blue 防御塔 → Red 打野", "Blue Tower → Red Jungler") +
+                $"  -{board.LastAttack.Damage:0.##}";
+            require(!Sheet() && towerCaption.isActiveAndEnabled && towerCaption.text == towerLine &&
+                !towerCaption.canvasRenderer.cull && towerCaption.cachedTextGenerator.vertexCount > 0 &&
+                towerCaption.cachedTextGenerator.characterCountVisible >= towerLine.Length &&
+                VisibleChange(((int)board.LastAttack.Damage).ToString()) != null,
+                "The final tower hit must visibly identify the tower, victim and damage before settlement.");
+            string lastHitScreen = snapshot("ChessTowerLastHit");
             foreach (var item in WaitForScreen(lethal)) yield return item;
+            foreach (var item in WaitForScreen(lastHitScreen)) yield return item;
             double resultDeadline = Time.realtimeSinceStartupAsDouble + 5;
             while (!Sheet() && Time.realtimeSinceStartupAsDouble < resultDeadline) yield return null;
-            require(Sheet(), "Missing tower victory.");
+            require(Sheet() && Time.unscaledTimeAsDouble - impactAt >= 1.49 && !Floating(),
+                "Tower victory must follow the full 1.5-second impact interval.");
             yield return new WaitForSecondsRealtime(.75f);
             foreach (var item in WaitForScreen(snapshot("ChessTowerVictory"))) yield return item;
             require(view.TryBack() && returns == 2, "Return exactly once after the tower victory.");

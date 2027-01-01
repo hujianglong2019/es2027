@@ -90,8 +90,9 @@ namespace ESportsClub.Club
         private Func<int, int, string> memberName;
         private Action onChanged, onSave;
         private float nextAutoAt, actionClockElapsed;
-        private const float RetreatDuration = 1.5f, RetreatFade = 1f;
-        private float retreatRemaining;
+        private const float ResultDelay = 1.5f, RetreatFade = 1f;
+        private float resultRemaining;
+        private bool Retreating => resultRemaining > 0 && board.Outcome?.AttackerEscaped == true;
         private Selection selection;
         private Vector2Int? hovered;
         private Vector2? pointer;
@@ -494,7 +495,7 @@ namespace ESportsClub.Club
                 tip.Hide();
             if (changedBoard)
             {
-                retreatRemaining = 0;
+                resultRemaining = 0;
                 popText.Clear();
                 stage.Build(frame, board);
                 selection = DefaultSelection();
@@ -530,7 +531,7 @@ namespace ESportsClub.Club
             root.gameObject.SetActive(false);
             stage.SetVisible(false);
             chargingTalent = null;
-            retreatRemaining = 0;
+            resultRemaining = 0;
             popText.Clear();
         }
 
@@ -567,7 +568,13 @@ namespace ESportsClub.Club
             if (wasFiring)
             {
                 if (!stage.FiringTower)
+                {
+                    // RoleDie starts DelayToEnd on impact. Keep the damage and death visible
+                    // before the result backdrop blurs the board. Restored outcomes skip this path.
+                    if (!replay && !board.QuickPass && board.IsComplete && board.LastAttack is { IsTower: true, Killed: true })
+                        resultRemaining = ResultDelay;
                     ShowAdvancedFrame();
+                }
                 return;
             }
             if (roster.Open)
@@ -591,11 +598,12 @@ namespace ESportsClub.Club
             }
             if (board.Outcome != null)
             {
-                if (retreatRemaining > 0)
+                if (resultRemaining > 0)
                 {
-                    retreatRemaining = Mathf.Max(0, retreatRemaining - seconds);
-                    RenderRetreatingPieces();
-                    if (retreatRemaining <= 0)
+                    resultRemaining = Mathf.Max(0, resultRemaining - seconds);
+                    if (board.Outcome.AttackerEscaped)
+                        RenderRetreatingPieces();
+                    if (resultRemaining <= 0)
                         RenderControls();
                 }
                 results.Fit();
@@ -784,7 +792,7 @@ namespace ESportsClub.Club
 
         private void RenderRetreatingPieces()
         {
-            float opacity = Mathf.Clamp01(1 - (RetreatDuration - retreatRemaining) / RetreatFade);
+            float opacity = Mathf.Clamp01(1 - (ResultDelay - resultRemaining) / RetreatFade);
             for (int i = 0; i < frame.Pieces.Count; i++)
             {
                 var piece = frame.Pieces[i];
@@ -820,9 +828,9 @@ namespace ESportsClub.Club
             {
                 lastAction.text = teamNames[frame.AttackingSide] + Localize(" 已撤退", " retreated");
                 // Persist immediately. A ladder save redraws the same board before the result sheet opens.
-                if (animate && !replay && retreatRemaining <= 0)
+                if (animate && !replay && resultRemaining <= 0)
                 {
-                    retreatRemaining = RetreatDuration;
+                    resultRemaining = ResultDelay;
                     stage.PlayRetreat();
                     foreach (var piece in frame.Pieces)
                         if (piece.IsAlive && piece.Side == frame.AttackingSide)
@@ -907,7 +915,7 @@ namespace ESportsClub.Club
             if (showHint)
                 ShowDangerHint(aiming);
             targetHint.gameObject.SetActive(aiming);
-            lastAction.gameObject.SetActive(!aiming && retreatRemaining <= 0);
+            lastAction.gameObject.SetActive(!aiming && !Retreating);
             IReadOnlyList<Vector2Int> recipients = Array.Empty<Vector2Int>();
             if (!aiming)
             {
@@ -1204,7 +1212,7 @@ namespace ESportsClub.Club
                 return true;
             if (board?.Outcome == null)
                 return false;
-            // The outcome exists before the retreat animation ends. Wait for the result
+            // The outcome exists before the final animation ends. Wait for the result
             // button and use its normal confirmation cue and return path exactly once.
             if (finish.isActiveAndEnabled && finish.IsInteractable())
                 finish.onClick.Invoke();
@@ -2724,9 +2732,9 @@ namespace ESportsClub.Club
                 undo.interactable = board.CanUndoMove;
                 wait.interactable = true;
             }
-            finish.gameObject.SetActive(complete && retreatRemaining <= 0);
+            finish.gameObject.SetActive(complete && resultRemaining <= 0);
             turnBadge.gameObject.SetActive(true);
-            if (retreatRemaining > 0)
+            if (Retreating)
                 turn.text = lastAction.text;
             else if (complete)
                 turn.text = frame.WinnerSide is int victor ? teamNames[victor] + Localize(" 获胜", " wins") :
@@ -2742,7 +2750,7 @@ namespace ESportsClub.Club
                     active.Participant.MemberId == 0 ? Localize("轮到你了", "Your turn") : Localize("友方回合", "Ally turn");
                 turn.text = $"{original}  ·  {player}";
             }
-            results.Show(retreatRemaining > 0 ? null : board.Outcome);
+            results.Show(resultRemaining > 0 ? null : board.Outcome);
         }
 
         private static void HideNode(Transform parent, params string[] nodes)
