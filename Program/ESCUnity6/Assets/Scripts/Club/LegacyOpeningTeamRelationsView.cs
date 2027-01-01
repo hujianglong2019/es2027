@@ -37,6 +37,7 @@ namespace ESportsClub.Club
         private Page page;
         private int focusedMember;
         private int? inspectedMember;
+        private bool returnToPlanner;
 
         internal bool IsOpen => root.gameObject.activeInHierarchy;
 
@@ -54,7 +55,11 @@ namespace ESportsClub.Club
             root.gameObject.AddComponent<Image>().color = Color.clear;
             LegacyOpeningHomeView.FitPageBackdrop(root.GetComponent<Image>());
             panel = LoadPanel("team_relations", root, "UITeamRelation", font);
-            tabs = Shell(panel, font, "团队建设", "Team Relations Heading", "Close Team Relations", close);
+            tabs = Shell(panel, font, "团队建设", "Team Relations Heading", "Close Team Relations", () =>
+            {
+                if (returnToPlanner) SwitchPage(Page.Arrange);
+                else close();
+            });
             relationsTab = Wire(tabs.Find("1 (0)"), "Show Team Relations", () => SwitchPage(Page.Relations));
             Wire(tabs.Find("1 (1)"), "Show Team Activities", () => SwitchPage(Page.Arrange));
             activeTab = Wire(tabs.Find("1 (2)"), "Show Active Team Activities", () => SwitchPage(Page.Active));
@@ -115,13 +120,14 @@ namespace ESportsClub.Club
             {
                 changed();
                 SwitchPage(Page.Active);
-            }, () => SwitchPage(Page.Relations));
+            }, () => SwitchPage(Page.Relations), InspectMember);
             BuildActivities();
             profile = new LegacyOpeningTrainingSidebar(root, OpenMemberContract, id =>
             {
                 focusedMember = id;
-                HideMember();
-                Refresh();
+                // The source emotion icon pushes the relationship graph over the current page.
+                if (page == Page.Arrange) returnToPlanner = true;
+                SwitchPage(Page.Relations);
             }, () =>
             {
                 RefreshMember();
@@ -144,7 +150,7 @@ namespace ESportsClub.Club
         // portrait opens the same profile while keeping the centre, pan and zoom intact.
         private void InspectMember(Member member)
         {
-            if (!IsOpen || page != Page.Relations || profileContract?.IsOpen == true)
+            if (!IsOpen || page == Page.Active || profileContract?.IsOpen == true)
                 return;
             inspectedMember = member?.Id;
             profile.Show(league, day, member);
@@ -152,8 +158,9 @@ namespace ESportsClub.Club
 
         private void RefreshMember()
         {
-            Refresh();
-            InspectMember(roster.FirstOrDefault(m => m.Id == inspectedMember));
+            Refresh(keepDraft: true);
+            if (profile.IsOpen)
+                InspectMember(roster.FirstOrDefault(m => m.Id == inspectedMember));
         }
 
         private void HideMember()
@@ -165,7 +172,7 @@ namespace ESportsClub.Club
 
         private void OpenMemberContract(Member member, bool listing, bool terminate)
         {
-            if (!IsOpen || page != Page.Relations || member == null || member.Id != inspectedMember ||
+            if (!IsOpen || page == Page.Active || member == null || member.Id != inspectedMember ||
                 !league.AllPlayerMembers.Contains(member) || profileContract?.IsOpen == true)
                 return;
             // A relation page can itself be opened over the club roster or the transfer market.
@@ -190,6 +197,7 @@ namespace ESportsClub.Club
             model = state.TeamRelations;
             day = currentDay.Date;
             focusedMember = memberId;
+            returnToPlanner = false;
             refreshCaptions();
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);
@@ -198,6 +206,7 @@ namespace ESportsClub.Club
 
         internal void Close()
         {
+            returnToPlanner = false;
             profileContract?.Close();
             HideMember();
             squadSearch?.Close();
@@ -232,16 +241,19 @@ namespace ESportsClub.Club
         {
             HideMember();
             page = next;
-            Refresh();
+            bool resume = returnToPlanner && next == Page.Arrange;
+            if (resume) returnToPlanner = false;
+            Refresh(keepDraft: resume);
         }
 
-        private void Refresh()
+        private void Refresh(bool keepDraft = false)
         {
             roster = league.AllPlayerMembers.ToArray();
             panel.gameObject.SetActive(page != Page.Arrange);
             if (page == Page.Arrange)
             {
-                planner.Show(model, roster, day);
+                if (keepDraft) planner.RefreshRoster(roster);
+                else planner.Show(model, roster, day);
                 return;
             }
             planner.Hide();

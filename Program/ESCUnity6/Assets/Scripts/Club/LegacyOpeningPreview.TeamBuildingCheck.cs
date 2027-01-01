@@ -251,6 +251,7 @@ namespace ESportsClub.Club
             }
             Pick("Team Activity " + plan.activity % 3);
             foreach (var step in Capture("Organizer")) yield return step;
+            require(!side.activeInHierarchy, "Choosing an activity alone must not open a player profile.");
             for (int slot = 0; slot < players.Length; slot++)
             {
                 var name = button("Team Activity Organizer " + slot).transform.Find("head/nickname").GetComponent<Text>();
@@ -284,7 +285,12 @@ namespace ESportsClub.Club
             void SelectGroup()
             {
                 Pick("Team Activity Organizer " + plan.organizer);
-                foreach (int index in plan.guests) Pick("Team Activity Member " + index);
+                require(SideFor(plan.organizer), "Show the organizer beside the planner.");
+                foreach (int index in plan.guests)
+                {
+                    Pick("Team Activity Member " + index);
+                    require(SideFor(index), "Each participant must update the same profile while picking the group.");
+                }
                 planner.StopMovement();
                 planner.verticalNormalizedPosition = 0;
             }
@@ -293,13 +299,45 @@ namespace ESportsClub.Club
             foreach (var step in Capture("Participants")) yield return step;
             require(CanStart() && summary.text.Length > 0, "A complete selection must be ready to confirm.");
             VerifyGuests(plan.organizer);
+            int lastPick = plan.guests.Last();
+            ClickStandalone(side.GetComponentsInChildren<Button>().Single(item => item.name == "editBtn"));
+            yield return null;
+            var draftName = home.GetComponentInChildren<LegacyOpeningPlayerEditView>()
+                .GetComponentsInChildren<TMPro.TMP_InputField>().Single(input => input.name == "NickNameInput");
+            require(!CanStart() && draftName.text == players[lastPick].Draft.PlayerIdentity.Nickname,
+                "Edit the selected guest and block booking during the edit.");
+            draftName.text = "Ridge57";
+            press("Apply Player Identity");
+            foreach (var step in Capture("PartyEdited")) yield return step;
+            players[lastPick] = league.AllPlayerMembers.Single(m => m.Id == players[lastPick].Id);
+            require(SideFor(lastPick) && CanStart() && summary.text.Contains("Ridge57") &&
+                button("Team Activity Member " + lastPick).transform.Find("head/nickname").GetComponent<Text>().text == "Ridge57" &&
+                planner.verticalNormalizedPosition < .01f && model.ActivePlans.Count == 0,
+                "Refresh the unbooked party and its summary in place after the edit.");
             string ready = summary.text;
+            details.StopMovement();
+            details.verticalNormalizedPosition = 1;
+            ClickStandalone(side.GetComponentInChildren<LegacyOpeningPlayerStatus>().transform.Find("content/emotion")
+                .GetComponent<Button>());
+            yield return null;
+            require(!side.activeInHierarchy && !planner.isActiveAndEnabled && button("Team Relation Member " + lastPick)
+                .transform.Find("Relation Portrait/select").gameObject.activeInHierarchy, "Open the guest's relationship graph.");
+            press("Close Team Relations");
+            foreach (var step in Capture("PartyReturn")) yield return step;
+            require(!side.activeInHierarchy && CanStart() && summary.text == ready && planner.verticalNormalizedPosition < .01f &&
+                button("Team Activity Organizer " + plan.organizer).transform.Find("select").gameObject.activeInHierarchy &&
+                plan.guests.All(i => button("Team Activity Member " + i).transform.Find("select").gameObject.activeInHierarchy),
+                "Return to the same draft with no automatic profile and the same organizer, guests and scroll position.");
             int replacement = plan.guests[0];
             Pick("Team Activity Organizer " + replacement);
             foreach (var step in Capture("PartyChanged")) yield return step;
             VerifyGuests(replacement);
             require(!CanStart() && summary.text.Length == 0 && !button("Team Activity Member " + replacement)
                 .transform.Find("select").gameObject.activeSelf, "Changing the organizer must clear the invitation.");
+            press("Close Relation Sidebar");
+            yield return null;
+            require(!side.activeInHierarchy && button("Team Activity Organizer " + replacement)
+                .transform.Find("select").gameObject.activeInHierarchy, "Closing the profile must keep the organizer selected.");
             Pick("Team Activity Organizer " + replacement);
             foreach (var step in Capture("PartyCleared")) yield return step;
             VerifyGuests(-1);
@@ -311,12 +349,13 @@ namespace ESportsClub.Club
             require(ready == summary.text && CanStart() && league.Balance == balance && model.ActivePlans.Count == 0,
                 "Changing the presentation must preserve the selection and never book an activity.");
             VerifyGuests(plan.organizer);
+            require(SideFor(lastPick), "Keep the last guest visible while confirming the activity.");
             press("Start Team Activity");
             foreach (var step in Capture("Started")) yield return step;
             var loaded = recoverySave.Load().Restore().League;
             var running = loaded.TeamRelations.ActivePlans.Single();
             var ids = new[] { players[plan.organizer].Id }.Concat(plan.guests.Select(i => players[i].Id));
-            require(running.Activity.Id == model.Activities[plan.activity].Id && running.MemberIds.SequenceEqual(ids) &&
+            require(!side.activeInHierarchy && running.Activity.Id == model.Activities[plan.activity].Id && running.MemberIds.SequenceEqual(ids) &&
                 loaded.Balance == balance && league.Balance == balance, "Reload organizers and guests without an extra payment.");
             press("Show Team Relations");
             foreach (var step in Capture("Busy")) yield return step;
@@ -679,8 +718,13 @@ namespace ESportsClub.Club
             yield return null;
             pick("Team Activity 0");
             yield return null;
+            // Reach the far-right card while a different organizer's sidebar is already visible.
+            pick("Team Activity Organizer 0");
+            yield return null;
             pick("Team Activity Organizer " + last);
             yield return null;
+            require(fixture.GetComponentsInChildren<Text>().Single(t => t.name == "Relation Member Name").text == nickname,
+                "The open profile must leave the tenth organizer reachable.");
             pick("Team Activity Member 0");
             var planner = button("Team Activity Member 0").GetComponentInParent<ScrollRect>();
             planner.verticalNormalizedPosition = 0;

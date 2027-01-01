@@ -16,7 +16,7 @@ namespace ESportsClub.Club
     {
         private readonly RectTransform root, content;
         private readonly Vector2 authoredPosition;
-        private Action resetSections;
+        private Action<bool> resetSections;
         private readonly ScrollRect scroll;
         private readonly Transform[] cards, organizers, guests;
         private readonly Transform organizerRow, guestRow, chooseOrganizer, chooseGuests, locked, noConcern;
@@ -26,6 +26,7 @@ namespace ESportsClub.Club
         private readonly List<Button> pageButtons = new();
         private readonly Text summary;
         private readonly Action started, close;
+        private readonly Action<Member> inspect;
         private readonly List<int> selected = new();
         private LegacyOpeningTeamRelations model;
         private IReadOnlyList<Activity> activities;
@@ -34,10 +35,11 @@ namespace ESportsClub.Club
         private Activity activity;
         private int page;
 
-        internal LegacyOpeningTeamBuildingView(Transform parent, Font font, Action started, Action close)
+        internal LegacyOpeningTeamBuildingView(Transform parent, Font font, Action started, Action close, Action<Member> inspect)
         {
             this.started = started;
             this.close = close;
+            this.inspect = inspect;
             root = (RectTransform)Instantiate("UI/Club/team_building", parent, "Original Team Building Planner", font).transform;
             authoredPosition = root.anchoredPosition;
             scroll = root.Find("Scroll View").GetComponent<ScrollRect>();
@@ -90,12 +92,11 @@ namespace ESportsClub.Club
             activities = model.Activities;
             selected.Clear();
             activity = null;
-            root.SetAsLastSibling();
             root.gameObject.SetActive(true);
             var bounds = ((RectTransform)root.parent).rect;
             float scale = Mathf.Clamp(Mathf.Min(bounds.width / 1115f, bounds.height / 890f), 0.1f, 1f);
             LegacyOpeningSocialPanel.PlacePanel(root, authoredPosition, bounds.size, scale);
-            resetSections();
+            resetSections(true);
             Reflow();
             var heading = root.Find("UICenter/Title/Text").GetComponent<Text>();
             heading.text = Localize("团建活动", "Team Building Activities");
@@ -113,6 +114,28 @@ namespace ESportsClub.Club
         }
 
         internal void Hide() => root.gameObject.SetActive(false);
+
+        internal void RefreshRoster(Member[] members)
+        {
+            roster = members;
+            if (selected.Count > 0)
+            {
+                // The profile can release a player. Never promote a guest into a vacant organizer slot.
+                int first = selected[0];
+                if (model.ParticipantBlock(activity.Id, first, true, first).Length != 0)
+                    selected.Clear();
+                else
+                    selected.RemoveAll(id => id != first && model.ParticipantBlock(activity.Id, id, false, first).Length != 0);
+            }
+            if (!root.gameObject.activeSelf)
+            {
+                // Hiding the planner for the relationship graph stops any section animation.
+                resetSections(false);
+                Reflow();
+                root.gameObject.SetActive(true);
+            }
+            RefreshPlayers();
+        }
 
         private void Reflow()
         {
@@ -165,12 +188,14 @@ namespace ESportsClub.Club
                     foreach (var group in groups) group.alpha = 0;
                 animation = null;
             }
-            resetSections += () =>
+            resetSections += expandAll =>
             {
                 if (animation != null) scroll.StopCoroutine(animation);
                 animation = null;
-                SetExpanded(true);
-                bounds.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, expandedHeight);
+                SetExpanded(expandAll || expanded);
+                if (!expanded)
+                    foreach (var group in groups) group.alpha = 0;
+                bounds.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, expanded ? expandedHeight : 36);
             };
             caption.name = "Toggle Team Building " + section.name;
             caption.onClick.RemoveAllListeners();
@@ -280,6 +305,8 @@ namespace ESportsClub.Club
             else if (first != 0 && !selected.Remove(id) && selected.Count < activity.MaxMembers)
                 selected.Add(id);
             RefreshPlayers();
+            // Both rows' original Bg buttons invoke ShowUITeamMember as well as Select.
+            inspect(roster[slot]);
         }
 
         private void RefreshPlayers()
