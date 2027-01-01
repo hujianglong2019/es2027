@@ -198,11 +198,16 @@ namespace ESportsClub.Club
             panel.localScale = Vector3.one * Mathf.Min(zoom, SmallDisplay ? fit * .97f : fit);
         }
 
+        // In the editor a missing native component can be a Unity null placeholder.
+        // TryGetComponent also keeps the same controls when reopening the order sheet.
+        private static T GetOrAdd<T>(GameObject target) where T : Component =>
+            target.TryGetComponent<T>(out var existing) ? existing : target.AddComponent<T>();
+
         private static RectTransform PreparePanel(GameObject root)
         {
             root.SetActive(true);
             root.transform.SetAsLastSibling();
-            var backdrop = root.GetComponent<Image>() ?? root.AddComponent<Image>();
+            var backdrop = GetOrAdd<Image>(root);
             backdrop.color = new Color(0, 0, 0, .65f);
             var panel = (RectTransform)root.transform.Find("Panel");
             // The switcher and confirm button use centre anchors, but the two lists use top-left.
@@ -258,7 +263,7 @@ namespace ESportsClub.Club
             if (string.IsNullOrWhiteSpace(full) || shown.Contains(full))
                 return;
 
-            var hover = card.GetComponent<EventTrigger>() ?? card.gameObject.AddComponent<EventTrigger>();
+            var hover = GetOrAdd<EventTrigger>(card.gameObject);
             var enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
             var exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
             string previous = null;
@@ -358,7 +363,7 @@ namespace ESportsClub.Club
                 int index = slot;
                 players[slot] = (RectTransform)panel.Find($"Player/Player{slot + 1}");
                 BindPlayerName(players[slot], slot, fullNames[slot], names[slot], title);
-                var button = players[slot].GetComponent<Button>() ?? players[slot].gameObject.AddComponent<Button>();
+                var button = GetOrAdd<Button>(players[slot].gameObject);
                 button.onClick.AddListener(() => SelectBuyer(index));
             }
             for (int i = 0; i < StoreCategories.Length; i++)
@@ -510,7 +515,7 @@ namespace ESportsClub.Club
             {
                 // Keep the shop's scroll positions and filters underneath this sheet. Copy
                 // the authored cards, not the live drag targets and their pending callbacks.
-                var controls = panel.GetComponent<CanvasGroup>() ?? panel.gameObject.AddComponent<CanvasGroup>();
+                var controls = GetOrAdd<CanvasGroup>(panel.gameObject);
                 controls.blocksRaycasts = controls.interactable = false;
                 ordersPanel = LegacyOpeningScheduleView.Rect("Purchase review", root.transform, panel.anchorMin, panel.anchorMax);
                 ordersPanel.sizeDelta = panel.sizeDelta;
@@ -868,14 +873,13 @@ namespace ESportsClub.Club
         {
             var shortNames = PurchaseNames(names);
             var window = LegacyOpeningFpsPresentation.Load("fps_buy_weapon", parent);
-            if (!parent.TryGetComponent<CanvasGroup>(out var controls))
-                controls = parent.gameObject.AddComponent<CanvasGroup>();
+            var controls = GetOrAdd<CanvasGroup>(parent.gameObject);
             bool enabled = controls.interactable;
             controls.interactable = false;
             window.name = "FPS Purchase Receipt";
             var sheet = PreparePanel(window);
             window.GetComponent<Image>().raycastTarget = true;
-            window.AddComponent<CanvasGroup>().ignoreParentGroups = true;
+            GetOrAdd<CanvasGroup>(window).ignoreParentGroups = true;
             foreach (string key in new[] { "Store", "Weapons", "Switcher", "TempItem" })
                 sheet.Find(key).gameObject.SetActive(false);
             var heading = LegacyOpeningFpsPresentation.Label(sheet, "Text");
@@ -921,7 +925,7 @@ namespace ESportsClub.Club
                 var card = sheet.Find($"Player/Player{slot + 1}");
                 BindPlayerName(card, slot, names[slot], Player(slot), heading);
                 ShowLoadout(card, slot, receipt.Wallet(slot), receipt.Defense, receipt.Orders, true);
-                cards[slot] = card.GetComponent<Button>() ?? card.gameObject.AddComponent<Button>();
+                cards[slot] = GetOrAdd<Button>(card.gameObject);
                 cards[slot].targetGraphic = card.GetComponent<Image>();
                 cards[slot].onClick.AddListener(() => Show(slot, 0));
             }
@@ -1828,7 +1832,7 @@ namespace ESportsClub.Club
         private void BindItem(Transform source, int itemId, Func<int, bool> move, ItemSource origin,
             int wearer = -1, bool purchased = false, string sourceInfo = null)
         {
-            var trigger = source.GetComponent<EventTrigger>() ?? source.gameObject.AddComponent<EventTrigger>();
+            var trigger = GetOrAdd<EventTrigger>(source.gameObject);
             trigger.triggers.Clear();
             if (move == null)
             {

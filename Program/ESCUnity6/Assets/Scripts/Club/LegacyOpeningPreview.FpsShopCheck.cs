@@ -209,6 +209,8 @@ namespace ESportsClub.Club
             }
             try
             {
+                yield return null;
+                foreach (var step in InspectFastCombat(viewer, hud, capture, require)) yield return step;
                 FinishRound(1);
                 yield return null;
                 Click(review + "Btn_Setting");
@@ -406,6 +408,54 @@ namespace ESportsClub.Club
                     require(card.GetComponent<Button>().IsInteractable() == orders.Find($"{action} {i}").GetComponent<Button>().IsInteractable(),
                         "The player card cannot bypass affordability or equipment restrictions.");
             }
+        }
+
+        private static IEnumerable InspectFastCombat(LegacyOpeningFpsSpectatorView viewer, Transform hud,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var controller = hud.Find("GameController");
+            var speed = controller.Find("Btn_PlaySpeed").GetComponent<Button>();
+            var label = speed.transform.Find("Text").GetComponent<Text>();
+            var play = controller.Find("Btn_Play").GetComponent<Button>();
+            var effects = hud.Find("Battlefield/FPS Map Effects");
+            var sounds = hud.Find("FPS Match Sounds");
+            ClickStandalone(speed);
+            require(label.text.Split(' ')[0] == "X2", "Select double speed before the opening tick.");
+            Image line = null;
+            for (int tick = 0; tick < 160 && line == null && !viewer.ReviewingRound; tick++)
+            {
+                viewer.Advance(.125f);
+                var frame = viewer.DisplayedRound;
+                foreach (var shot in frame.Events)
+                {
+                    if (shot.Kind != LegacyFpsMatchEventKind.Shot || shot.X == shot.TargetX && shot.Y == shot.TargetY)
+                        continue;
+                    line = effects.Find($"Trajectory {shot.Side}-{shot.Slot}")?.GetComponent<Image>();
+                    bool defense = (shot.Side == 0) == frame.FirstOnDefense;
+                    require(line != null && line.isActiveAndEnabled && line.sprite.name == "trajectory" &&
+                        !line.raycastTarget && line.rectTransform.sizeDelta.x > 0f &&
+                        line.color == (defense ? new Color(0f, .04827571f, 1f, 1f) : Color.red),
+                        "A real opening shot at X2 must draw its side's trajectory on the map.");
+                }
+            }
+            var shotFrame = viewer.DisplayedRound;
+            require(line != null && shotFrame.Round == 1 && sounds.childCount == 0,
+                "Reach the first live firefight at X2 without creating match voices.");
+            ClickStandalone(play);
+            viewer.Advance(.5f);
+            require(viewer.DisplayedRound == shotFrame && line.isActiveAndEnabled,
+                "Pause must freeze both the shot and its original 0.05-second lifetime.");
+            foreach (var step in capture("FastFight")) yield return step;
+            foreach (var expected in new[] { "X3", "X4", "X1" })
+            {
+                ClickStandalone(speed);
+                require(label.text.Split(' ')[0] == expected && line.isActiveAndEnabled && sounds.childCount == 0,
+                    $"Keep the paused trajectory without replaying its sound at {expected}.");
+            }
+            ClickStandalone(play);
+            viewer.Advance(.0625f);
+            require(viewer.DisplayedRound == shotFrame && !line.isActiveAndEnabled && sounds.childCount == 0,
+                "At X1 expire the shot without replaying a skipped sound before the next tick.");
         }
 
         private static IEnumerable InspectArmorRepricing(LegacyOpeningFpsSpectatorView viewer, Transform hud,

@@ -328,10 +328,7 @@ namespace ESportsClub.Club
                 rate = rate % 4 + 1;
                 RefreshSpeed();
                 if (rate != 1)
-                {
                     audio.Stop();
-                    mapEffects.Clear();
-                }
             });
             tacticButton = hud.Find("Btn_Setting").GetComponent<Button>();
             tacticButton.gameObject.SetActive(true);
@@ -770,7 +767,7 @@ namespace ESportsClub.Club
             elapsed -= ticks * TickInterval;
             bool changed = false;
             for (int i = 0; i < ticks && clipIndex + 1 < clip.Frames.Count; i++)
-                changed |= Record(clip.Frames[++clipIndex], presentEffects: rate == 1);
+                changed |= Record(clip.Frames[++clipIndex], presentEffects: true);
             if (changed)
                 RefreshLogger();
             RenderFrame(clip.Frames[clipIndex], clipIndex > 0 ? clip.Frames[clipIndex - 1] : null);
@@ -916,7 +913,7 @@ namespace ESportsClub.Club
                     return;
                 previous = frame;
                 frame = CaptureFrame();
-                logChanged |= Record(frame, presentEffects: rate == 1 && !skipping);
+                logChanged |= Record(frame, presentEffects: !skipping);
                 if (frame.WinnerSide.HasValue || mapEffects.HoldingRound || !IsReplay && !skipping && frame.LastRound?.Round == frame.Round)
                     break;
             }
@@ -2520,15 +2517,16 @@ namespace ESportsClub.Club
             if (lastPresentationRound != frame.Round)
             {
                 audio.StopActionSounds();
-                mapEffects.ClearUtility();
+                mapEffects.Clear();
                 lastPresentationRound = frame.Round;
             }
+            // CSGameManager.BtnSpeed only shortens tick intervals. ShowTrajectory and
+            // ThrowBomb* still run at X2-X4, while PlaySound checks for normal speed.
             if (presentEffects)
-            {
                 mapEffects.Play(frame);
-                if (input.Rules is LegacyFpsRulesVersion.V2 or LegacyFpsRulesVersion.V3)
-                    audio.PlayBombAction(frame.BombAction);
-            }
+            bool playAudio = presentEffects && rate == 1;
+            if (playAudio && input.Rules is (LegacyFpsRulesVersion.V2 or LegacyFpsRulesVersion.V3))
+                audio.PlayBombAction(frame.BombAction);
             // Record the resolved route once, including automatically chosen tactics.
             // Clips and rewound replays also start at tick 1, with no live simulation.
             if (frame.RoundTick == 1)
@@ -2546,7 +2544,7 @@ namespace ESportsClub.Club
             }
             foreach (var entry in frame.Events)
             {
-                if (presentEffects)
+                if (playAudio)
                     audio.PlayEvent(entry);
                 if (entry.Kind == LegacyFpsMatchEventKind.Kill)
                 {
@@ -2605,7 +2603,7 @@ namespace ESportsClub.Club
             bool roundEnded = frame.LastRound is { } settled && settled.Round != lastReportedRound;
             if (roundEnded)
             {
-                if (presentEffects)
+                if (playAudio)
                     audio.PlayRoundWin(frame.LastRound);
                 lastReportedRound = frame.LastRound.Round;
                 Log(frame.LastRound.Round, $"{teamNames[frame.LastRound.WinnerSide]}{Localize(" 赢得本回合", " won the round")}");

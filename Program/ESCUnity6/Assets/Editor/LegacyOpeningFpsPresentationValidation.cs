@@ -2156,6 +2156,21 @@ namespace ESportsClub.Editor
             int frozen = sim.ElapsedTicks;
             string buyer = frame.Players[4].Nickname, recipient = frame.Players[1].Nickname;
             yield return null;
+            var equipment = shop.Find("Panel");
+            var controls = equipment.GetComponent<CanvasGroup>();
+            Require(controls != null && !controls.interactable && !controls.blocksRaycasts &&
+                equipment.GetComponents<CanvasGroup>().Length == 1 && shop.Find(review + "Remove 0") != null,
+                "Buying again must open the order sheet and block the underlying shop with one CanvasGroup.");
+            Press(review + "Back");
+            yield return null;
+            Require(controls.interactable && controls.blocksRaycasts && shop.Find("Purchase review") == null,
+                "Returning from the order sheet must restore shop controls.");
+            Press("Panel/Review orders");
+            yield return null;
+            Require(equipment.GetComponent<CanvasGroup>() == controls && equipment.GetComponents<CanvasGroup>().Length == 1 &&
+                !controls.interactable && !controls.blocksRaycasts && sim.ElapsedTicks == frozen &&
+                sim.GetPendingNextRoundPlan(0) == null && shop.Find(review + "Remove 0") != null,
+                "Reopening must reuse the controls and keep the uncommitted order available.");
             Press(review + "Remove 0");
             yield return null;
             Press(review + "Previous purchases");
@@ -4558,14 +4573,30 @@ namespace ESportsClub.Editor
                 var speed = Controller("Btn_PlaySpeed");
                 click(speed);
                 Require(AllSilent(), "Switching playback speed must stop the utility voices.");
-                click(Controller("Btn_LastRound"));
-                click(play);
-                for (int i = 0; i < 12; i++) Advance(.25f);
-                Require(Frame().RoundTick >= 21 && Landings().Length == 0 && AllSilent(),
-                    "Fast playback must cross the same throw events silently and without particles.");
-                CheckInventory();
-                for (int speedStep = 0; speedStep < 3; speedStep++) click(speed);
-                Require(speed.GetComponentInChildren<Text>().text == "X1", "Playback must return to normal speed.");
+                for (int rate = 2; rate <= 4; rate++)
+                {
+                    click(Controller("Btn_LastRound"));
+                    Require(Landings().Length == 0 && AllSilent(), "Rewinding must clear every accelerated landing.");
+                    click(play);
+                    for (int i = 0; i < 22 && Frame().RoundTick < 21; i++)
+                        Advance(.25f / rate);
+                    var fast = Landings();
+                    Require(Frame().RoundTick == 21 && fast.Length == 6 && AllSilent() &&
+                        fast.Count(image => image.name == "Flashbang landing") == 3 &&
+                        fast.Count(image => image.name == "Smoke landing") == 2 &&
+                        fast.Count(image => image.name == "Grenade landing") == 1,
+                        $"X{rate} must show all six Train landings at their recorded ticks without utility audio.");
+                    CheckInventory();
+                    InvokeRegionalCup(mapEffects, "Advance", .13f);
+                    Require(LegacyMirageValidation.VisibleParticlePixels(grenade) > 12,
+                        $"The X{rate} grenade must reuse its texture and display the explosion.");
+                    click(speed);
+                    Require(Landings().SequenceEqual(fast) && AllSilent(),
+                        "Changing the speed must preserve active particles without replaying sounds.");
+                }
+                Advance(.0625f);
+                Require(speed.GetComponentInChildren<Text>().text == "X1" && Frame().RoundTick == 21 &&
+                    Landings().Length == 6 && AllSilent(), "Return to X1 without replaying any previous landing.");
                 click(Controller("Btn_LastRound"));
                 click(play);
                 ToFirstLanding();
@@ -4835,7 +4866,7 @@ namespace ESportsClub.Editor
             Require(LegacyMirageValidation.VisibleParticlePixels(c4) > 12,
                 "The original explosion must write visible particle pixels into the map overlay.");
             InvokeRegionalCup(mapEffects, "Clear");
-            Require(!c4.gameObject.activeSelf, "An FPS seek, acceleration or match exit must clear the active explosion.");
+            Require(!c4.gameObject.activeSelf, "An FPS seek, skip or match exit must clear the active explosion.");
             Debug.Log("FPS map effects verified original CT/T trajectories and a real C4 explosion GPU texture.");
         }
     }
