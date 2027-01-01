@@ -500,9 +500,27 @@ namespace ESportsClub.Club
                 "Preview all six games without drawing clubs.");
             press("Cup Schedule Prizes");
             foreach (var step in Capture("Prizes")) yield return step;
+            var championBand = Rows("Cup Prize Band ").Single(row => row.name == "Cup Prize Band 1");
+            var unpaid = Rows("Cup Prize Band ").Single(row => row.name == "Cup Prize Band 3");
+            require(!unpaid.Find("Third").gameObject.activeSelf &&
+                unpaid.Find("ThirdBonus").GetComponent<Text>().text == LegacyTitleGameSettings.FormatMoney(0) &&
+                unpaid.Find("Prize Points").GetComponent<Text>().text == LegacyTitleGameSettings.Localize("0 杯赛积分", "0 cup points"),
+                "Keep the unpaid ranks visible without awarding a bronze trophy.");
+            var artwork = Rows("Cup Prize Artwork").Single();
+            var meters = Rows("Cup Prize Ratings").Single();
+            require(championBand.Find("First").GetComponent<Image>().sprite != null &&
+                championBand.Find("Place").GetComponent<Text>().text == LegacyTitleGameSettings.Localize("第 1 名", "Rank 1") &&
+                championBand.Find("FirstBonus").GetComponent<Text>().text == LegacyTitleGameSettings.FormatMoney(cup.Rewards.Prize(1)) &&
+                championBand.Find("Prize Points").GetComponent<Text>().text == LegacyTitleGameSettings.Localize("5 杯赛积分", "5 cup points") &&
+                artwork.Find("Icon").GetComponent<Image>().sprite.name == cup.Rewards.Icon &&
+                meters.Find("Value/Icon").GetComponent<Image>().sprite.name == "cup_mini" &&
+                Mathf.Abs(((RectTransform)meters.Find("Fans/Star/starMask")).rect.width - cup.Definition.FansLevel * 16) < .05f &&
+                Rows("Match Details").Length == 1 && !cup.HasDraw,
+                "Prize bands reuse the same trophy, artwork and decimal rating without drawing teams.");
             press("Cup Prizes");
             yield return null;
-            require(Rows("Cup Standing ").Length == 4, "Return from prizes to the same table.");
+            require(Rows("Cup Standing ").Length == 4 && Rows("Cup Reward Table").Length == 0,
+                "Return from prizes to the same table.");
             press("Close Club Cup");
             yield return null;
 
@@ -532,7 +550,17 @@ namespace ESportsClub.Club
             var shanghai = league.GetOpeningCup(id + 18);
             require(shanghai.Register(shanghai.FirstDay.AddDays(-1)), "Draw the Shanghai cup.");
             home.ShowCheckEdition(shanghai);
+            foreach (var step in Capture("ShanghaiOverview")) yield return step;
+            press("Cup Overview Prizes");
+            foreach (var step in Capture("ShanghaiPrizes")) yield return step;
+            var thirdBand = Rows("Cup Prize Band ").Single(row => row.name == "Cup Prize Band 3");
+            require(thirdBand.Find("Third").gameObject.activeInHierarchy == (shanghai.Rewards.Prize(3) > 0) &&
+                thirdBand.Find("ThirdBonus").GetComponent<Text>().text == LegacyTitleGameSettings.FormatMoney(shanghai.Rewards.Prize(3)) &&
+                Rows("Cup Prize Artwork").Single().Find("Icon").GetComponent<Image>().sprite.name == shanghai.Rewards.Icon &&
+                shanghai.Entered && shanghai.HasDraw, "A new edition updates the awards without changing registration.");
+            press("Cup Overview Tab");
             foreach (var step in Capture("Clubs")) yield return step;
+            require(Rows("Cup Reward Table").Length == 0, "No award bands leak into the overview.");
             var drawn = shanghai.Draw.Select(row => row.Team).ToArray();
             foreach (bool own in new[] { false, true })
             {

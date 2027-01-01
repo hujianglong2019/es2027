@@ -2,6 +2,7 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 using static ESportsClub.Club.LegacyTitleGameSettings;
+using static ESportsClub.Club.LegacyOpeningScheduleView;
 using Cup = ESportsClub.Club.LegacyOpeningLeague.OpeningCup;
 
 namespace ESportsClub.Club
@@ -99,9 +100,89 @@ namespace ESportsClub.Club
             "WORLD" => Localize("世界级", "World"),
             _ => Localize("城市级", "City")
         };
-        private void BindRatings(string tier, float bonus, float challenge, float fans)
+        private RectTransform prizeSummary, prizeArtwork, prizeRatings;
+        private Text prizeNote;
+        private readonly (RectTransform Row, RectTransform Trophy, Text Rank, Text Cash, Text Points)[] prizeBands =
+            new (RectTransform, RectTransform, Text, Text, Text)[8];
+
+        private void BuildPrizeTable()
         {
-            var value = ratings.Find("Value");
+            // Reuse the imported CupDetail and the prepared five-star meters. The schedule
+            // and the overview are separate tabs, so neither may reparent the other's widgets.
+            prizeSummary = Rect("Cup Reward Table", schedule, new Vector2(.04f, .146f), new Vector2(.96f, .718f));
+            var detail = overview.Find("CupDetail");
+            RectTransform Copy(Transform source, string name, float height)
+            {
+                var copy = (RectTransform)Object.Instantiate(source, prizeSummary, false);
+                copy.name = name;
+                copy.pivot = new Vector2(.5f, .5f);
+                copy.anchorMin = copy.anchorMax = new Vector2(.193f, height);
+                copy.anchoredPosition = Vector2.zero;
+                copy.localScale = Vector3.one * .83f;
+                copy.gameObject.SetActive(true);
+                return copy;
+            }
+            prizeArtwork = Copy(detail.Find("Top"), "Cup Prize Artwork", .934f);
+            prizeArtwork.Find("Name").gameObject.SetActive(false);
+            prizeArtwork.Find("Time").gameObject.SetActive(false);
+            prizeRatings = Copy(ratings, "Cup Prize Ratings", .408f);
+            prizeNote = AddText("Match Details", prizeSummary, title.font, "", 20, 0, .179f);
+            prizeNote.resizeTextForBestFit = true;
+            prizeNote.resizeTextMinSize = 14;
+            prizeNote.resizeTextMaxSize = 20;
+            prizeNote.alignment = TextAnchor.MiddleCenter;
+
+            Text Column(RectTransform parent, string path, float left, float right, TextAnchor alignment)
+            {
+                var text = parent.Find(path).GetComponent<Text>();
+                var rect = text.rectTransform;
+                rect.anchorMin = new Vector2(left, 0);
+                rect.anchorMax = new Vector2(right, 1);
+                rect.offsetMin = rect.offsetMax = Vector2.zero;
+                text.alignment = alignment;
+                text.resizeTextMaxSize = 21;
+                return text;
+            }
+            for (int i = 0; i < prizeBands.Length; i++)
+            {
+                int rank = Mathf.Min(i + 1, 3);
+                string medal = rank == 1 ? "First" : rank == 2 ? "Second" : "Third";
+                var row = (RectTransform)Object.Instantiate(detail.Find($"Bottom/Rank{rank}"), prizeSummary, false);
+                row.name = $"Cup Prize Band {i + 1}";
+                var trophy = (RectTransform)row.Find(medal);
+                trophy.anchorMin = trophy.anchorMax = new Vector2(.051f, .5f);
+                trophy.anchoredPosition = Vector2.zero;
+                var place = Column(row, "Place", .111f, .39f, TextAnchor.MiddleLeft);
+                var money = Column(row, medal + "Bonus", .39f, .662f, TextAnchor.MiddleRight);
+                var points = Label("Prize Points", row, title.font, "", 20,
+                    new Vector2(.677f, 0), new Vector2(.97f, 1), TextAnchor.MiddleRight);
+                points.resizeTextForBestFit = true;
+                points.resizeTextMinSize = 13;
+                points.resizeTextMaxSize = 20;
+                prizeBands[i] = (row, trophy, place, money, points);
+            }
+        }
+
+        private void LayoutPrizeBands(int count)
+        {
+            float step = Mathf.Min(.153f, .715f / count);
+            float top = .588f + step * count * .5f;
+            for (int i = 0; i < prizeBands.Length; i++)
+            {
+                var row = prizeBands[i].Row;
+                row.gameObject.SetActive(i < count);
+                if (i >= count) continue;
+                row.anchorMin = new Vector2(.417f, top - step + .012f);
+                row.anchorMax = new Vector2(1, top);
+                row.offsetMin = row.offsetMax = Vector2.zero;
+                top -= step;
+            }
+        }
+
+        private void BindRatings(string tier, float bonus, float challenge, float fans, Transform target = null)
+        {
+            var host = target ?? ratings;
+            var value = host.Find("Value");
             value.GetComponent<Text>().text = Localize("等级", "Tier");
             value.Find("Text").GetComponent<Text>().text = TierName(tier);
             var icon = value.Find("Icon").GetComponent<Image>();
@@ -111,7 +192,7 @@ namespace ESportsClub.Club
 
             void Meter(string name, string caption, float level)
             {
-                var row = ratings.Find(name);
+                var row = host.Find(name);
                 row.GetComponent<Text>().text = caption;
                 // The original UIOverallStar reveals a continuous fraction of the five sprites.
                 var mask = (RectTransform)row.Find("Star/starMask");

@@ -423,6 +423,7 @@ namespace ESportsClub.Club
 
         private void Refresh()
         {
+            if (prizeSummary != null) prizeSummary.gameObject.SetActive(false);
             SetScheduleVisible(!overview.gameObject.activeSelf);
             foreach (var record in records)
                 record.gameObject.SetActive(false);
@@ -502,7 +503,7 @@ namespace ESportsClub.Club
             playerMatches.interactable = mode != ScheduleMode.All;
             if (showingPrizes && cup.Rewards is { } rewards)
             {
-                ShowPrizes(cup, rewards);
+                ShowPrizes(cup, rewards, award);
                 return;
             }
 
@@ -587,11 +588,18 @@ namespace ESportsClub.Club
             return true;
         }
 
-        private void ShowPrizes(LegacyOpeningLeague.OpeningCup cup, LegacyOpeningCupRewards.Catalog.Cup rewards)
+        private void ShowPrizes(LegacyOpeningLeague.OpeningCup cup, LegacyOpeningCupRewards.Catalog.Cup rewards, Award award)
         {
             var delivery = cup.LastDay.AddDays(1);
             previousPage.gameObject.SetActive(false);
             nextPage.gameObject.SetActive(false);
+            foreach (var row in rows)
+                row.transform.parent.gameObject.SetActive(false);
+            if (prizeSummary == null) BuildPrizeTable();
+            prizeSummary.gameObject.SetActive(true);
+            BindCupLogo(prizeArtwork, rewards.Icon);
+            var levels = cup.Definition;
+            BindRatings(levels.Tier, levels.BonusLevel, levels.ChallengeLevel, levels.FansLevel, prizeRatings);
             int index = 0;
             // The catalog changes cash at ranks 1–4 and points at 1, 2, 4, 8 and 16.
             for (int first = 1; first <= rewards.Entrants;)
@@ -604,12 +612,19 @@ namespace ESportsClub.Club
                 string rank = first == last ? first.ToString() : $"{first}–{last}";
                 string place = first == last ? $"Rank {rank}" : $"Ranks {rank}";
                 string score = points == 1 ? "1 cup point" : $"{points} cup points";
-                rows[index++].text = Localize($"第 {rank} 名    {FormatMoney(cash)}    {points} 杯赛积分",
-                    $"{place}    {FormatMoney(cash)}    {score}");
+                var band = prizeBands[index++];
+                // CupDetail only awards a trophy when this place pays a cash prize.
+                band.Trophy.gameObject.SetActive(first <= 3 && index == first && cash > 0);
+                band.Rank.text = Localize($"第 {rank} 名", place);
+                band.Cash.text = FormatMoney(cash);
+                band.Points.text = Localize($"{points} 杯赛积分", score);
+                bool earned = award != null && first <= award.Rank && award.Rank <= last;
+                band.Row.GetComponent<Image>().color = earned
+                    ? new Color32(105, 159, 171, 105) : new Color32(77, 104, 126, 64);
                 first = last + 1;
             }
             string date = LegacyTitleGameSettings.FormatDate(delivery);
-            if (Settlement(cup) is { } award)
+            if (award != null)
             {
                 string status = award.IsClaimed ? Localize("已入账", "Credited") : Localize("待领取", "Pending");
                 if (award.ClaimedOn is DateTime paid && paid != award.Day)
@@ -617,14 +632,13 @@ namespace ESportsClub.Club
                 string prize = FormatMoney(award.Cash - award.SponsorCash);
                 string sponsor = FormatMoney(award.SponsorCash);
                 string score = award.Points == 1 ? "1 cup point" : $"{award.Points} cup points";
-                rows[index++].text = Localize($"{date} · {status} · 奖金 {prize} · 赞助 {sponsor} · {award.Points} 杯赛积分",
+                prizeNote.text = Localize($"{date} · {status} · 奖金 {prize} · 赞助 {sponsor} · {award.Points} 杯赛积分",
                     $"{date} · {status} · Prize {prize} · Sponsor {sponsor} · {score}");
             }
             else
-                rows[index++].text = Localize($"结算日 {date} · 赞助奖金另计，可在杯赛结算或奖励信领取。",
+                prizeNote.text = Localize($"结算日 {date} · 赞助奖金另计，可在杯赛结算或奖励信领取。",
                     $"Settlement {date} · Sponsor bonuses are extra. Claim in Cup results or the reward message.");
-            for (int i = 0; i < rows.Length; i++)
-                rows[i].transform.parent.gameObject.SetActive(i < index);
+            LayoutPrizeBands(index);
         }
 
         private void Move(int direction)

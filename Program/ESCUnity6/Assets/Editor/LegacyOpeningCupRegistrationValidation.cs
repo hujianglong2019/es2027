@@ -566,7 +566,7 @@ namespace ESportsClub.Editor
             Click(home, "Register Cup");
             Click(home, "Next Cup");
             Check(CupLabel(home, "Cup Title") == "月牙杯" &&
-                home.GetComponentsInChildren<Text>().Any(row => row.name == "Match Details" && row.text.Contains("5 杯赛积分")),
+                home.GetComponentsInChildren<Text>().Any(row => row.name == "Prize Points" && row.text == "5 杯赛积分"),
                 "Changing cups on the prize page must update the award bands without drawing opponents.");
             Click(home, "Cup Overview Tab");
             var pending = CupEntrants(home);
@@ -2681,8 +2681,8 @@ namespace ESportsClub.Editor
                     Check(ButtonByName(home, "Register Cup").GetComponentInChildren<Text>().text ==
                         (value == 1 ? "Deselect" : "取消选择"), "Details restore the tentative action in either language.");
                     Click(home, "Cup Prizes");
-                    Check(home.GetComponentsInChildren<Text>().Any(row => row.name == "Match Details" &&
-                        row.text.Contains(value == 1 ? "Rank 1 " : "第 1 名")), "Rank and prize locale.");
+                    Check(home.GetComponentsInChildren<Text>().Any(row => row.name == "Place" &&
+                        row.transform.parent.name == "Cup Prize Band 1" && row.text == (value == 1 ? "Rank 1" : "第 1 名")), "Rank and prize locale.");
                     Click(home, "Close Club Cup");
                 }
             }
