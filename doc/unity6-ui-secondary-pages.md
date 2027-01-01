@@ -1,6 +1,6 @@
 # 从玩家截图复核二级页面
 
-2027 年 1 月 1 日。16:26 普通试玩包仍可见旧面板。以下为分批冻结输入的 Win64 验证版，尚未据此判定普通包桌面验收或发布。图、构建记录和日志的校验路径均相对 `Program/ESCUnity6/Builds/Session-20261226`。下文 Win64 的编号对应 `Review-01-编号/Standalone/Screens`，截图名后接语言及分辨率。
+2027 年 1 月 1 日。16:26 普通试玩包仍可见旧面板。18:48 普通包基于 `7140aaae`，包含财务、研发、战报、训练、战棋及图鉴修订。采购和到队信在此之后。下述分批冻结的专项不能代替普通包桌面验收。图、构建记录和日志的校验路径均相对 `Program/ESCUnity6/Builds/Session-20261226`。下文 Win64 的编号对应 `Review-01-编号/Standalone/Screens`，截图名后接语言及分辨率。
 
 ## 财务流水和六类回单
 
@@ -23,9 +23,19 @@
 
 | 入口与变更 | 已验范围 | 原版及仍待核对处 |
 |---|---|---|
-| FPS 技巧研发选教练，`ffc05072` | [1817，53 项](unity6-fps-research-coach-profile.sha256)。`6f6b42d2c1093eb6`，一次建档加四组合，共 183 次指针记录、44 图。FpsResearchCoach、CoachClosed、CoachReturn、Active 核对资料、关闭、重新选择、在研项目 | 原 UIFpsMapSkillResearch 同次点击先 ShowStaffDetail 再 OnClickCoach。原版四组主窗在[研发对照](unity6-fps-research-native.md)。既有原版图未录到选定教练后的资料，保留待补 |
-| 分图战报 → 成长、换人和历史回看，`72e09953` | [1825，300 项](unity6-fps-result-growth-cards.sha256)。`2b9a34c1aeb081b3`，FpsCupDecider 四组合、572 次指针记录、292 图。FpsReportReadOnly、FpsIntermissionGrowth、Select、Other、Changed、Played 核对记录与当前首发分开、换人及返回 | 原 GameEndResult、Statistics、MVP、Endurance、Exp。旧记录缺上限时保留实录值。原版战报主窗可查，局间扩展信息区仍需和相邻原画面逐项比对 |
-| 天梯战果 → 参战者，`42e643e3` | [1822，226 项](unity6-chess-participant-result-cards.sha256)。`9f123a2dda1eb4ca`，LadderPlayer、LadderTeam 英文 720p 和简中 1080p，另跑 LadderAuto 及 ChessFX，共 6 段、365 次指针记录、216 图。实点对手及己方、英雄池、返回 | 原 BattleResult 红蓝镜像、选手卡、头像、等级、位置和选框，仍缺反向两组合的参战详情 |
+| FPS 技巧研发选教练，`ffc05072` | [1817，53 项](unity6-fps-research-coach-profile.sha256)。`6f6b42d2c1093eb6`，一次建档加四组合，共 183 次指针记录、44 图。FpsResearchCoach、CoachClosed、CoachReturn、Active 核对资料、关闭、重新选择、在研项目 | 原 UIFpsMapSkillResearch 同次点击先 ShowStaffDetail 再 OnClickCoach。原版四组主窗在[研发对照](unity6-fps-research-native.md)。18:45 新录四组 Choice、Coach、Closed，均核到打开教练与单独关闭 |
+| 分图战报 → 成长、换人和历史回看，`72e09953` | [1825，300 项](unity6-fps-result-growth-cards.sha256)。`2b9a34c1aeb081b3`，FpsCupDecider 四组合、572 次指针记录、292 图。FpsReportReadOnly、FpsIntermissionGrowth、Select、Other、Changed、Played 核对记录与当前首发分开、换人及返回 | 原 GameEndResult、Statistics、MVP、Endurance、Exp。旧记录缺上限时保留实录值。对照 FpsLabMvp31 的 MvpFirst 和 FpsLabResultMail31 的 Result，逐项复用原战报横幅、头像和能力条，换人栏为扩展 |
+| 天梯战果 → 参战者，`42e643e3` | [1822，226 项](unity6-chess-participant-result-cards.sha256)。`9f123a2dda1eb4ca`，LadderPlayer、LadderTeam 英文 720p 和简中 1080p，另跑 LadderAuto 及 ChessFX，共 6 段、365 次指针记录、216 图。实点对手及己方、英雄池、返回 | 原 BattleResult 红蓝镜像、选手卡、头像、等级、位置和选框，1839 补跑简中 720p 和英文 1080p 的两模式共 4 段，232 次指针记录、128 张图 |
+
+## 子页复测与原版补图
+
+本节的四组合指简中、英文分别运行 1280×720 及 1920×1080。原版入口在 `NativeUI/Test` 下按 Chinese 或 English 前缀、1080 后缀定位。新增交互只对照可复用的原窗口、素材和相邻操作，不把扩展画面描述成原版截图。
+
+- [原版依据与战果补测 170 项](unity6-secondary-ui-reference.sha256)。原版隔离副本的 FpsLabCoach01 以测试材料满足研发门槛，调用原教练按钮事件，画面记录选择、资料与关闭。简英均校验当前语言和图像尺寸。该副本停用平台服务，原日志中的统计插件初始化提示不计为游戏功能。FpsLabMvp31、FpsLabResultMail31、FullEncounter31、ResultC31 对应原版 MVP、属性条、遭遇双方与结算卡。战棋详情样本均经过红队末位、蓝队首位、英雄池和退回。
+- [全队训练 181 项](unity6-training-history-frame.sha256)。原 TrainingMail31 与 FpsLabTrainingMail31 的 Report、Profile、Plan 共 24 图。旧图见 Review-31-2314、Review-31-1731。代码 `9a77dc22`，1837 输入 `a48aee9e5b234e6f`，MobaTrainingMail、FpsTrainingMail 四组合共 8 段、288 次指针记录、140 图。在 Detail、Effects、Changes、Comparison、ComparePlayer、CompareCoach、Return 逐项复核。原 UITraining、计划图标、报告能力条、头像、两类按钮与 UICenter 页签接回。本轮首测发现斜边多出的点击区域会落在相邻页，改用原有 PrepareTab 和镜像关闭按钮处理，再跑两项目。Training、Tutorial 在 1832 输入 `20b30f9976bdd578` 通过，运行文件与编辑器用例同版，1837 另增强隔离用例切人和年龄衰退断言。
+- [赛前对比 286 项](unity6-encounter-compare-cards.sha256)。原 Duel01 的 Event、Ally、Opponent，另核 FullEncounter31 的 Teamfight。代码 `efbe625d`，1834 输入 `ad743245b1d90bf0`，先建经理档解锁生涯，再测 Preview-draft、FullEncounter 四组合。共 9 段、763 次指针记录、260 图。DraftCompare、DraftAlly、DraftOpponent 以及三种 Encounter…Comparison 核到双方原卡、换人、箭头、撤退、快速结算、手操与返回。原版提供遭遇卡和资料，对比区为扩展。
+- [图鉴 219 项](unity6-hero-catalog-effects.sha256)。对照 CatalogB30 的 Detail 和旧 HeroCatalogGold。代码 `7140aaae`，1838 输入 `2612c7799d3162cc`，HeroCatalog 四组合及 ChessFX 简中 720p、英文 1080p，共 6 段、314 次指针记录、204 图。Detail、Talent、LevelReturn、Gold 在图鉴核对橙色加成、红色敌方效果、圆点及头像间距和图标热区。棋盘内的 SoloAttributes 同用此页，新增分色按两组计。
+- [FPS 采购 165 项](unity6-fps-order-player-cards.sha256)。原 FpsLabShop30 的 Store。代码 `5e28d5c6`，1846 输入 `b3ff871be3af70f0`，FpsSpareShop 四组合加 640×480 英文、2560×1080 简中，共 6 段、546 次指针记录、150 图。Partners、OrderName、CardBuyer、CardRecipient、CardAssigned、HelmetOrders、Repriced 实点五人装备栏，核对付款、接收、撤单、换枪与护甲重新计价。核对页为扩展，原版入口是局间自定义采购。640×480 下长昵称压缩，悬停可见全名。
 
 ## 核验方法
 

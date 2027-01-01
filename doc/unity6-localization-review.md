@@ -2709,3 +2709,11 @@ Player Register 改为 Player Registration，增加与同屏其他未开放服�
 ## L211　杯赛签表中的球队日期（2027 年 1 月 1 日）
 
 查看往届签表时，入口为「查看战队 / View team」，队伍页注明「当前战队 / Current team」及查看日期，避免误当作历史阵容。未定名额不提供链接，当前未注册时给出双语提示。两项目均核过简英双尺寸。[签表实测](unity6-cup-schedule.md)。
+
+## L212　训练结果与净变化（2027 年 1 月 1 日）
+
+训练前、净变化、训练后和已计入的影响分列。英文对应 Before、Net change、After、Included effects。检查为净变化 −0.15 的记录同时注明训练房 +0.03 和年龄衰退 −0.15，不能按分项把净变化再加减一次。英文区分未确认的 Pending report、已确认的 View report 和无对应信件的 Team mail。[两项目实测](unity6-ui-secondary-pages.md)。
+
+## L213　原版研发页的未翻译键名（2027 年 1 月 1 日）
+
+原版隔离副本 FpsLabCoach01 的四组画面已校验语言，仍可见 UIFPSSKILLRESEARCH 和 WORD 开头的键名。该现象限于这组参照。迁移版显示技巧研发、选择教练、取消及对应英文。对照教练资料打开和关闭，不复制该异常。[实屏依据](unity6-secondary-ui-reference.sha256)。
