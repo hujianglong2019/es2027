@@ -100,6 +100,7 @@ namespace ESportsClub.Club
         {
             if (day.Date < through)
                 return;
+            bool newDay = day.Date > through;
             through = day.Date;
             foreach (var expired in rounds.Values.Where(item => item.Day < through.AddDays(-30)).ToArray())
                 rounds.Remove(expired.Id);
@@ -109,8 +110,13 @@ namespace ESportsClub.Club
                 rounds.TryAdd(round.Id, round);
             if (league.GameType == LegacyOpeningConfig.Game.MOBA)
                 ProcessSeasonMail(through);
-            if (league.Settings.IsEmailEnabled(Email.LeagueSeasonResultTeam) &&
-                league.CreateTeamSeasonMail(through) is { } teamSeason)
+            if (league.CreateTeamSeasonMail(through) is not { } teamSeason)
+                return;
+            // OnSeaondEndTeam applies the champion's promotion before sending optional mail.
+            // Reopening a saved day or changing the inbox filter must never roll it again.
+            if (newDay && teamSeason.rank == 1 && teamSeason.promoted)
+                league.TeamRelations.ApplyPromotionMood(teamSeason.season, through);
+            if (league.Settings.IsEmailEnabled(Email.LeagueSeasonResultTeam))
                 teamSeasons.TryAdd(teamSeason.season, new TeamSeason(teamSeason));
         }
 

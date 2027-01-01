@@ -26,7 +26,7 @@ namespace ESportsClub.Club
             internal readonly List<DateTime> moraleJoins = new();
             internal EmotionState emotion = EmotionState.Calm;
             internal int matchMood;
-            internal long matchMoodUntilTicks;
+            internal long matchMoodUntilTicks, promotionMoodUntilTicks;
             internal long moodUntilTicks, waitingUntilTicks, discontentUntilTicks;
             internal Concern concern;
             internal bool angry, appearancePending, appearancePromise;
@@ -56,7 +56,7 @@ namespace ESportsClub.Club
             public float baseMorale, salaryDemand;
             public EmotionState emotion;
             public int matchMood;
-            public long matchMoodUntilTicks;
+            public long matchMoodUntilTicks, promotionMoodUntilTicks;
             public Concern concern;
             public bool angry, appearancePending, appearancePromise;
             public long appearanceComplaintTicks;
@@ -203,6 +203,7 @@ namespace ESportsClub.Club
                         memberId = item.Key, baseMorale = player.baseMorale, emotion = player.emotion,
                         moodUntilTicks = player.moodUntilTicks, concern = player.concern,
                         matchMood = player.matchMood, matchMoodUntilTicks = player.matchMoodUntilTicks,
+                        promotionMoodUntilTicks = player.promotionMoodUntilTicks > through.Ticks ? player.promotionMoodUntilTicks : 0,
                         waitingUntilTicks = player.waitingUntilTicks, discontentUntilTicks = player.discontentUntilTicks,
                         angry = player.angry, salaryDemand = player.salaryDemand, successfulMediations = player.successfulMediations,
                         appearanceComplaintTicks = player.appearanceComplaintTicks, appearancePending = player.appearancePending,
@@ -251,6 +252,8 @@ namespace ESportsClub.Club
                     entry.matchMood is not (-2 or -1 or 0 or 2) || !ValidExpiry(entry.matchMoodUntilTicks) ||
                     (entry.matchMood == 0) != (entry.matchMoodUntilTicks == 0) ||
                     entry.matchMoodUntilTicks - day.Date.Ticks > (entry.matchMood == -2 ? 20 : 3) * TimeSpan.TicksPerDay ||
+                    !ValidExpiry(entry.promotionMoodUntilTicks) ||
+                    entry.promotionMoodUntilTicks - day.Date.Ticks > 7 * TimeSpan.TicksPerDay ||
                     (entry.matchMood == -2 && !league.ContractDepartures.Any(departure =>
                         departure.Day.Ticks == entry.matchMoodUntilTicks - 20 * TimeSpan.TicksPerDay)) ||
                     !ValidExpiry(entry.moodUntilTicks) || !ValidExpiry(entry.waitingUntilTicks) || !ValidExpiry(entry.discontentUntilTicks))
@@ -260,6 +263,7 @@ namespace ESportsClub.Club
                 player.emotion = entry.emotion;
                 player.matchMood = entry.matchMood;
                 player.matchMoodUntilTicks = entry.matchMoodUntilTicks;
+                player.promotionMoodUntilTicks = entry.promotionMoodUntilTicks;
                 player.moodUntilTicks = entry.moodUntilTicks;
                 player.concern = entry.concern;
                 player.waitingUntilTicks = entry.waitingUntilTicks;

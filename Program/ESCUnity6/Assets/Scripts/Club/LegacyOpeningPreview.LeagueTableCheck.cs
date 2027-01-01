@@ -6,6 +6,7 @@ using ESportsClub.Simulation;
 using UnityEngine;
 using UnityEngine.UI;
 using System.Reflection;
+using Relations = ESportsClub.Club.LegacyOpeningTeamRelations;
 
 namespace ESportsClub.Club
 {
@@ -72,6 +73,65 @@ namespace ESportsClub.Club
                 require(new[] { 3, 2, 1, 0 }.Any(length => market.TryRenew(member, close,
                     new LegacyOpeningRecruitment.Choice(3, length, 2, 0, 2, true, 2), true)),
                     "Renew a promoted starter before advancing to summer.");
+            }
+        }
+
+        private static void InspectChampionMood(LegacyOpeningLeague source, Action<bool, string> require)
+        {
+            var prior = new DateTime(2017, 6, 1);
+            var delivery = prior.AddDays(1);
+            var snapshot = source.CaptureCheckpoint(prior);
+            // This fixture plays only the league games. Start daily concern checks on the report date.
+            snapshot.teamRelations.throughTicks = prior.Ticks;
+            var state = snapshot.Restore().League;
+            state.AdvancePromotionThrough(prior);
+            state.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.LeagueSeasonResultTeam, false);
+            var result = state.CreateTeamSeasonMail(delivery);
+            require(result is { rank: 1, promoted: true } && !state.CreateTeamSeasonMail(prior).HasValue &&
+                state.TeamRelations.Capture().players.All(p => p.promotionMoodUntilTicks == 0),
+                "The champion advances before the separate day-two team result takes effect.");
+
+            // The controlled 17729 spring season selects the first MOBA or third FPS starter.
+            int id = state.PlayerTeam.Members[source.GameType == LegacyOpeningConfig.Game.FPS ? 2 : 0].Id;
+            state.AdvanceLeagueResultMail(delivery);
+            state.TeamRelations.AdvanceThrough(delivery);
+            var winners = state.TeamRelations.Capture().players.Where(p => p.promotionMoodUntilTicks != 0).ToArray();
+            require(!state.LeagueResultMail.VisibleTeamSeasons(delivery).Any() &&
+                winners.Length == 1 && winners[0].memberId == id && winners[0].promotionMoodUntilTicks == delivery.AddDays(7).Ticks &&
+                state.GetPlayerCardEmotion(id).Mood == Relations.EmotionState.Excited &&
+                state.TeamRelations.MatchMoodSummary(id).Contains(LegacyTitleGameSettings.Localize("联赛晋级", "Promotion")),
+                "A filtered 903 must still grant the seven-day promotion mood to the selected player.");
+
+            var restored = ReloadTeam(state, delivery);
+            restored.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.LeagueSeasonResultTeam, true);
+            var before = JsonUtility.ToJson(restored.TeamRelations.Capture());
+            restored.AdvanceLeagueResultMail(delivery);
+            restored.AdvanceLeagueResultMail(delivery);
+            require(before == JsonUtility.ToJson(restored.TeamRelations.Capture()) &&
+                restored.LeagueResultMail.VisibleTeamSeasons(delivery).Single().Data.promoted,
+                "Redelivering the same report after a reload must not reroll player moods.");
+            restored.TeamRelations.AdvanceThrough(delivery.AddDays(6));
+            require(restored.GetPlayerCardEmotion(id).Mood == Relations.EmotionState.Excited,
+                "Promotion excitement lasts through the seventh day.");
+            restored.TeamRelations.AdvanceThrough(delivery.AddDays(7));
+            require(restored.GetPlayerCardEmotion(id).Mood == Relations.EmotionState.Calm &&
+                restored.TeamRelations.MatchMoodSummary(id).Length == 0, "The promotion effect must expire independently.");
+
+            foreach (bool waiting in new[] { false, true })
+            {
+                var conditions = new Relations(state, snapshot.gameSeed);
+                conditions.Restore(new Relations.Saved
+                {
+                    throughTicks = delivery.Ticks, nextId = 1, salaryConcerns = new[] { new Relations.SalaryConcern
+                    {
+                        memberId = id, demand = 1, complainedTicks = prior.Ticks, cooldownTicks = prior.Ticks,
+                        waitingTicks = waiting ? prior.AddDays(60).Ticks : 0
+                    } }
+                }, delivery);
+                conditions.ApplyPromotionMood(result.Value.season, delivery);
+                var expiry = conditions.Capture().players.SingleOrDefault(p => p.memberId == id).promotionMoodUntilTicks;
+                require(expiry == (waiting ? delivery.AddDays(3).Ticks : 0),
+                    "Unsettled complaints block excitement and a waiting promise halves seven days to three.");
             }
         }
 
@@ -168,6 +228,14 @@ namespace ESportsClub.Club
                 var entry = defending ? league.GetWinterMembership(day) : league.GetNextSeasonMembership(day);
                 require(entry.HasValue && (entry.Value.LeagueId == current) == (defending == won),
                     "The result must award the right division after a reload.");
+                if (!defending && won)
+                {
+                    var reportDay = day.AddDays(2);
+                    branch.AdvanceLeagueResultMail(reportDay);
+                    require(branch.LeagueResultMail.VisibleTeamSeasons(reportDay).Single().Data is { rank: 2, promoted: true } &&
+                        branch.TeamRelations.Capture().players.All(p => p.promotionMoodUntilTicks == 0),
+                        "A runner-up winning the promotion playoff does not receive champion excitement.");
+                }
                 home = Instantiate(homePrefab, transform, false);
                 home.Show(league, day);
                 RefreshFacilityRooms();
@@ -248,6 +316,7 @@ namespace ESportsClub.Club
                     source.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.StaffPositionUnlock, false);
                     source.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.StaffRecruitStyleUnlock, false);
                     foreach (var step in PrepareFinalTable(source, 1, require)) yield return step;
+                    InspectChampionMood(source, require);
                     var july = source.NextSeasonStartDate;
                     source.GetPromotionExchanges(july);
                     source = ReloadTeam(source, july);

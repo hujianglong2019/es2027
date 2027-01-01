@@ -240,6 +240,8 @@ namespace ESportsClub.Club
         private static EmotionState CombinedMood(PlayerState player, DateTime date)
         {
             int score = player.matchMoodUntilTicks > date.Ticks ? player.matchMood : 0;
+            if (player.promotionMoodUntilTicks > date.Ticks)
+                score += 2;
             if (player.moodUntilTicks > date.Ticks)
                 score += player.emotion switch
                 {
@@ -253,15 +255,32 @@ namespace ESportsClub.Club
 
         internal string MatchMoodSummary(int memberId)
         {
-            if (!players.TryGetValue(memberId, out var player) || player.matchMoodUntilTicks <= through.Ticks)
+            if (!players.TryGetValue(memberId, out var player))
                 return "";
+            int promotionDays = (int)((player.promotionMoodUntilTicks - through.Ticks) / TimeSpan.TicksPerDay);
+            string promotion = promotionDays > 0 ? Localize($"联赛晋级：兴奋，剩余{promotionDays}天",
+                $"Promotion: Excited ({promotionDays} {(promotionDays == 1 ? "day" : "days")} left)") : "";
+            if (player.matchMoodUntilTicks <= through.Ticks)
+                return promotion;
             int days = (int)((player.matchMoodUntilTicks - through.Ticks) / TimeSpan.TicksPerDay);
-            if (player.matchMood == -2)
-                return Localize($"好友离队：悲伤，剩余{days}天",
-                    $"Friend left: Sad ({days} {(days == 1 ? "day" : "days")} left)");
             string mood = MoodName(player.matchMood > 0 ? EmotionState.Excited : EmotionState.Low);
-            return Localize($"比赛影响：{mood}，剩余{days}天",
-                $"Match effect: {mood} ({days} {(days == 1 ? "day" : "days")} left)");
+            string match = player.matchMood == -2
+                ? Localize($"好友离队：悲伤，剩余{days}天", $"Friend left: Sad ({days} {(days == 1 ? "day" : "days")} left)")
+                : Localize($"比赛影响：{mood}，剩余{days}天", $"Match effect: {mood} ({days} {(days == 1 ? "day" : "days")} left)");
+            return promotionDays > 0 ? promotion + "\n" + match : match;
+        }
+
+        internal void ApplyPromotionMood(int seasonId, DateTime day)
+        {
+            // Keep this draw independent of matches, activities and future season schedules.
+            var random = new System.Random(unchecked(seed * 397 ^ seasonId ^ 0x50524F4D));
+            foreach (var member in league.AllPlayerMembers)
+            {
+                if (!Roll(random, 0.2f) || HasUnsettledConcern(member.Id))
+                    continue;
+                int days = HasWaitingEmotion(member.Id) ? 7 / 2 : 7;
+                Player(member.Id).promotionMoodUntilTicks = day.Date.AddDays(days).Ticks;
+            }
         }
 
         // EMMatch.SimMatch rolls recovery and the new match effect separately.
