@@ -181,6 +181,8 @@ namespace ESportsClub.Club
             void Show(LegacyCareerChessBoard value) => view.Show(value, "Blue", "Red",
                 (side, id) => "Player " + id);
             void Tap(Vector2Int cell, bool inspect = false) => TapChessCell(view, cell, inspect, require);
+            Image GaugeHit(int index) => GameObject.Find($"Career Chess Action Gauge {index}")
+                .transform.Find("attack").GetComponent<Image>();
 
             var board = new LegacyCareerChessBoard(new Random(1729), Gank(true));
             IEnumerable AwaitActorCard()
@@ -650,6 +652,29 @@ namespace ESportsClub.Club
                 "Switching commands must clear both circles without casting.");
             view.Hide();
 
+            // The first legal area target in this formation has a second victim on the next tile.
+            board = new LegacyCareerChessBoard(new Random(1742), Gank(true, ability: 40001));
+            Show(board);
+            foreach (var step in AwaitActorCard()) yield return step;
+            var volley = board.Capture();
+            var overlays = Enumerable.Range(0, volley.Pieces.Count).Select(GaugeHit).ToArray();
+            var center = board.GetLegalTalentTargets().First();
+            var victims = board.PreviewTalentTargets(center);
+            press("Player Career Chess Talent");
+            Tap(center);
+            require(victims.Count == 2 && view.ChargingTalent && overlays.All(o => !o.gameObject.activeSelf),
+                "An area preview or charge must not flash a portrait before impact.");
+            while (view.ChargingTalent) yield return null;
+            var struck = overlays.Where(o => o.gameObject.activeInHierarchy).ToArray();
+            require(struck.Length == 2 && overlays.Select((o, i) =>
+                    o.gameObject.activeSelf == victims.Contains(volley.Pieces[i].Location)).All(match => match),
+                "Both area victims must flash independently, including the first hit.");
+            while (struck[0].gameObject.activeSelf && struck[0].color.a < .25f) yield return null;
+            require(struck.All(o => o.gameObject.activeInHierarchy && !o.raycastTarget && o.sprite != null &&
+                    o.color.r == 1 && o.color.g == 0 && o.color.b == 0 && o.color.a is >= .25f and <= .5f),
+                "Use the original translucent red overlay without intercepting the pointer.");
+            foreach (var item in WaitForScreen(snapshot("ChessGaugeDamage"))) yield return item;
+
             // Quiet Song may be aimed at the caster. The distant ally receives it but cannot start it.
             var singer = Player(1, 9, 4, 401, 1, 4, 4, 20, 20, new[] { 0, 4, 0, 100, 0, 6 }, true, 50004);
             var ally = Player(2, 5, 3, 201, 0, 4, 6, 5, 4, new[] { 0, 0, 9, 100, 0, 1 }, true);
@@ -657,6 +682,7 @@ namespace ESportsClub.Club
             board = new LegacyCareerChessBoard(new Random(1742), new LegacyCareerChessEventInput(
                 LegacyCareerChessEventKind.Gank, 0, 0, new[] { singer, ally }, new[] { opponent }));
             Show(board);
+            require(overlays.All(o => !o.gameObject.activeSelf), "A different board inherited impact flashes.");
             foreach (var step in AwaitActorCard()) yield return step;
             var beforeSong = board.Capture();
             self = beforeSong.ActivePiece.Location;
@@ -686,6 +712,7 @@ namespace ESportsClub.Club
                 afterSong.Pieces[2].ActionValue == beforeSong.Pieces[2].ActionValue,
                 "Casting on self must apply Quiet Song once to the distant ally only on our side.");
             while (view.ChargingTalent) yield return null;
+            require(overlays.All(o => !o.gameObject.activeSelf), "A friendly action bonus is not a damage event.");
             view.Hide();
 
             void CheckOpening(string chinese, string english, bool inferior)
@@ -860,7 +887,10 @@ namespace ESportsClub.Club
             TapChessCell(view, enemy.Location, false, require, facePoint);
             require(board.LastAttack?.TargetPosition == enemy.Location && board.LastAttack.TargetSide == enemy.Side &&
                 board.LastAttack.TargetSlot == enemy.Participant.Position, "Hit the visible enemy on the first click.");
+            require(overlays[enemyIndex].gameObject.activeInHierarchy && !overlays[duel.ActiveIndex].gameObject.activeSelf,
+                "A basic attack must flash the portrait of the selected victim only.");
             view.Hide();
+            require(overlays.All(o => !o.gameObject.activeSelf), "Leaving mid-hit must clear the portrait overlay.");
 
             // The five lower-initiative teammates start within five points of each other.
             var preAttack = new (uint Skill, uint Effect, string Trigger)[]
@@ -1213,6 +1243,7 @@ namespace ESportsClub.Club
             }
             EnterTowerRange(0);
             Show(board);
+            var towerVictim = GaugeHit(board.TowerTargetIndex);
             var targetHealth = GameObject.Find("Career Chess Health " + board.TowerTargetIndex)
                 .transform.Find("HP/value").GetComponent<Image>();
             var tower = GameObject.Find("Original Defense Tower").transform;
@@ -1229,7 +1260,7 @@ namespace ESportsClub.Club
             require(view.TryBack(), "Do not leave an encounter before the projectile reaches its target.");
             while (Has("BulletRed") && flight < 3f)
             {
-                require(targetHealth.fillAmount == fullHealth && !Floating() && !Has("Hit"),
+                require(targetHealth.fillAmount == fullHealth && !Floating() && !Has("Hit") && !towerVictim.gameObject.activeSelf,
                     "Do not reveal tower damage before impact.");
                 if (flight < .49f)
                     require((trail.position - originShot).sqrMagnitude < .0001f, "Charge at the launch point.");
@@ -1238,7 +1269,7 @@ namespace ESportsClub.Club
                 yield return null;
                 flight += Time.unscaledDeltaTime;
             }
-            require(flight >= .99f && Has("Hit") && targetHealth.fillAmount < fullHealth,
+            require(flight >= .99f && Has("Hit") && targetHealth.fillAmount < fullHealth && towerVictim.gameObject.activeInHierarchy,
                 "Update health once on impact after the original half-second charge and flight.");
             require(tower.position.y > low && towerShadow.localScale.x < wide && flying != null,
                 "Lift the tower, contract its shadow and fly the projectile independently.");
@@ -1251,7 +1282,8 @@ namespace ESportsClub.Club
             view.Hide();
             Show(board);
             yield return null;
-            require(!Has("BulletRed") && !Floating(), "Reopening a board must not repeat a tower hit.");
+            require(!Has("BulletRed") && !Floating() && !towerVictim.gameObject.activeSelf,
+                "Reopening a board must not repeat a tower hit.");
             view.Hide();
             board = new LegacyCareerChessBoard(new Random(1729), Gank(true));
             for (int step = 0; step < 1000 && board.Capture().ActivePiece?.Side != 0; step++)
@@ -1295,6 +1327,8 @@ namespace ESportsClub.Club
             EnterTowerRange(1);
             Show(board);
             var lastBar = GameObject.Find("Career Chess Health 1");
+            var lastOverlay = GaugeHit(1);
+            var lastBadge = lastOverlay.transform.parent.GetComponent<CanvasGroup>();
             while (board.LastAttack == null) yield return null;
             require(board.LastAttack is { IsTower: true, Killed: true, AttackerSide: 0 } &&
                 board.Outcome is { WinnerSide: 0 } && Has("BulletBlue"), "Expected a lethal allied tower shot.");
@@ -1309,11 +1343,14 @@ namespace ESportsClub.Club
                 yield return null;
             }
             require(!lastBar.activeInHierarchy && Has("Hit") && Has("Die_Red") && !Sheet() &&
+                lastOverlay.gameObject.activeInHierarchy && lastBadge.alpha == 1 &&
                 view.TryBack() && returns == 1, "The tower kill must play before returning or showing results.");
             double impactAt = Time.unscaledTimeAsDouble;
             // The action text is assigned on impact. Check its rendered glyphs and the floating damage
             // together before the original DelayToEnd covers the board with the victory backdrop.
             yield return new WaitForSecondsRealtime(.6f);
+            require(!lastOverlay.gameObject.activeSelf && (!lastBadge.gameObject.activeSelf || lastBadge.alpha < .5f),
+                "The five flashes must finish before the defeated portrait fades away.");
             string towerLine = LegacyTitleGameSettings.Localize("Blue 防御塔 → Red 打野", "Blue Tower → Red Jungler") +
                 $"  -{board.LastAttack.Damage:0.##}";
             require(!Sheet() && towerCaption.isActiveAndEnabled && towerCaption.text == towerLine &&
@@ -1326,7 +1363,7 @@ namespace ESportsClub.Club
             foreach (var item in WaitForScreen(lastHitScreen)) yield return item;
             double resultDeadline = Time.realtimeSinceStartupAsDouble + 5;
             while (!Sheet() && Time.realtimeSinceStartupAsDouble < resultDeadline) yield return null;
-            require(Sheet() && Time.unscaledTimeAsDouble - impactAt >= 1.49 && !Floating(),
+            require(Sheet() && Time.unscaledTimeAsDouble - impactAt >= 1.49 && !Floating() && !lastBadge.gameObject.activeSelf,
                 "Tower victory must follow the full 1.5-second impact interval.");
             yield return new WaitForSecondsRealtime(.75f);
             foreach (var item in WaitForScreen(snapshot("ChessTowerVictory"))) yield return item;

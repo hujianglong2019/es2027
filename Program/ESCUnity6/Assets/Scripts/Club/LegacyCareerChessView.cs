@@ -83,6 +83,7 @@ namespace ESportsClub.Club
         private readonly Results results;
         private float pausedAt;
         private readonly RectTransform[] healthBars = new RectTransform[10], speedMarkers = new RectTransform[10];
+        private readonly GaugeHit[] gaugeHits = new GaugeHit[10];
         private readonly Image[] healthFill = new Image[10];
         private readonly Text[] healthLabels = new Text[10];
         private LegacyCareerChessBoard board;
@@ -160,7 +161,7 @@ namespace ESportsClub.Club
                 var outline = healthLabels[index].gameObject.AddComponent<Outline>();
                 outline.effectColor = new Color(0, 0, 0, .96f);
                 outline.effectDistance = new Vector2(1.1f, -1.1f);
-                speedMarkers[index].Find("attack").gameObject.SetActive(false);
+                gaugeHits[index] = new GaugeHit(speedMarkers[index]);
             }
             towerMarker = Object.Instantiate(actionTemplate, progress, false);
             towerMarker.name = "Career Chess Tower Gauge";
@@ -561,6 +562,8 @@ namespace ESportsClub.Club
             {
                 resultRemaining = 0;
                 popText.Clear();
+                foreach (var gauge in gaugeHits)
+                    gauge.Clear();
                 stage.Build(frame, board);
                 selection = DefaultSelection();
                 nextAutoAt = Time.unscaledTime + AutoTurnDelay;
@@ -599,6 +602,8 @@ namespace ESportsClub.Club
             chargingTalent = null;
             resultRemaining = 0;
             popText.Clear();
+            foreach (var gauge in gaugeHits)
+                gauge.Clear();
         }
 
         private void ShowOpening()
@@ -637,6 +642,11 @@ namespace ESportsClub.Club
 
         private void Tick(float seconds)
         {
+            bool relayout = false;
+            foreach (var gauge in gaugeHits)
+                relayout |= gauge.Tick(seconds);
+            if (relayout)
+                LayoutGauges();
             // The original action row lays out again when the equipped talent changes.
             PositionSelection();
             if (Teaching)
@@ -883,6 +893,7 @@ namespace ESportsClub.Club
                 if (piece.IsAlive && piece.Side == frame.AttackingSide)
                 {
                     healthBars[i].gameObject.SetActive(false);
+                    gaugeHits[i].Clear();
                     speedMarkers[i].gameObject.SetActive(false);
                     stage.FadeRetreat(i, opacity * opacity);
                 }
@@ -902,6 +913,85 @@ namespace ESportsClub.Club
             {
                 stage.BeginCharge(board, frame, index);
                 popText.Add(actor.Location, skill, Color.white);
+            }
+        }
+
+        // EMMobaWarChessProgressItem.OnDamage flashes the portrait in five 0.1s legs.
+        // OnDead also fades its parent over one second. Keep both clocks local to the victim.
+        private sealed class GaugeHit
+        {
+            private readonly CanvasGroup badge;
+            private readonly Image overlay;
+            private float elapsed;
+            internal bool Dying { get; private set; }
+
+            internal GaugeHit(RectTransform marker)
+            {
+                badge = marker.GetComponent<CanvasGroup>();
+                overlay = marker.Find("attack").GetComponent<Image>();
+                overlay.raycastTarget = false;
+                Clear();
+            }
+
+            internal void Clear()
+            {
+                if (Dying)
+                    badge.gameObject.SetActive(false);
+                Dying = false;
+                badge.alpha = 1;
+                overlay.gameObject.SetActive(false);
+                overlay.color = new Color(1, 0, 0, 0);
+            }
+
+            internal void Play(bool killed)
+            {
+                elapsed = 0;
+                Dying = killed;
+                overlay.color = new Color(1, 0, 0, 0);
+                overlay.gameObject.SetActive(true);
+            }
+
+            internal bool Tick(float seconds)
+            {
+                if (!Dying && !overlay.gameObject.activeSelf)
+                    return false;
+                elapsed += seconds;
+                if (elapsed < .5f)
+                {
+                    float t = Mathf.PingPong(elapsed / .1f, 1);
+                    overlay.color = new Color(1, 0, 0, .5f * t * (2 - t));
+                }
+                else if (overlay.gameObject.activeSelf)
+                {
+                    overlay.gameObject.SetActive(false);
+                    overlay.color = new Color(1, 0, 0, 0);
+                }
+                if (!Dying)
+                    return false;
+                if (elapsed < 1)
+                {
+                    badge.alpha = (1 - elapsed) * (1 - elapsed);
+                    return false;
+                }
+                Clear();
+                return true;
+            }
+        }
+
+        private void ShowImpact(LegacyCareerChessAttack hit)
+        {
+            popText.Hit(hit);
+            // A shield can absorb the entire hit. Misses and non-damaging friendly effects skip OnDamage.
+            if (!hit.Hit || !hit.DealsDamage)
+                return;
+            for (int i = 0; i < frame.Pieces.Count; i++)
+            {
+                var piece = frame.Pieces[i];
+                if (piece.Side == hit.TargetSide && piece.Participant.Position == hit.TargetSlot)
+                {
+                    gaugeHits[i].Play(!piece.IsAlive);
+                    break;
+                }
             }
         }
 
@@ -929,7 +1019,7 @@ namespace ESportsClub.Club
                 {
                     if (used.Impacts != null)
                         foreach (var damageEvent in used.Impacts)
-                            popText.Hit(damageEvent);
+                            ShowImpact(damageEvent);
                     ShowActionChanges();
                 }
             }
@@ -937,7 +1027,7 @@ namespace ESportsClub.Club
             {
                 if (animate)
                 {
-                    popText.Hit(hit);
+                    ShowImpact(hit);
                     ShowActionChanges();
                 }
                 string attacker = hit.IsTower ? Localize("防御塔", "Tower") : Positions[hit.AttackerSlot];
@@ -1159,13 +1249,14 @@ namespace ESportsClub.Club
                 stage.ResetView();
             stage.RenderPieces(frame, piece => piece.IsAlive);
             stage.Observe(board, frame, board.QuickPass && !ladder);
+            RenderAction(animate && (!board.QuickPass || ladder));
             for (int index = 0; index < healthBars.Length; index++)
             {
                 bool shown = index < frame.Pieces.Count && frame.Pieces[index].IsAlive;
                 var bar = healthBars[index];
                 var marker = speedMarkers[index];
                 bar.gameObject.SetActive(shown);
-                marker.gameObject.SetActive(shown);
+                marker.gameObject.SetActive(shown || gaugeHits[index].Dying);
                 if (!shown)
                     continue;
                 var piece = frame.Pieces[index];
@@ -1178,7 +1269,6 @@ namespace ESportsClub.Club
             }
             RenderTower();
             LayoutGauges();
-            RenderAction(animate && (!board.QuickPass || ladder));
             RenderControls();
             RefreshTargets();
             skillPanel.gameObject.SetActive(false);
