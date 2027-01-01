@@ -29,6 +29,7 @@ namespace ESportsClub.Club
         private readonly Text memberLabel, formInfo, resultInfo, resultEffect, mastered, feedback, coachHeading, emptySkills;
         private RectTransform resultCard;
         private readonly Button start, learn, discard, forget, equip, priorTarget, nextTarget, priorProject, nextProject;
+        private readonly Button priorMastered, nextMastered;
         private readonly Image[] hiddenIcons = new Image[4];
         private readonly Button[] targetRows = new Button[8], levelRows = new Button[5], typeRows = new Button[4];
         private readonly Button[] skillRows = new Button[4], tabs = new Button[2];
@@ -91,7 +92,7 @@ namespace ESportsClub.Club
             for (int i = 0; i < targetRows.Length; i++)
             {
                 int row = i;
-                float y = 0.83f - i * 0.091f;
+                float y = 0.83f - i * 0.088f;
                 targetRows[i] = ButtonAt($"Research Target {i}", form, "", 0.04f, y - 0.075f, 0.395f, y, () => ChooseTarget(row));
             }
             priorTarget = ButtonAt("Previous Research Targets", form, "上一页", 0.04f, 0.04f, 0.212f, 0.12f,
@@ -183,9 +184,9 @@ namespace ESportsClub.Club
                 hiddenIcons[i].sprite = hiddenIcon;
                 hiddenIcons[i].raycastTarget = false;
             }
-            ButtonAt("Previous Mastered Skills", skills, "上一页", 0.06f, 0.16f, 0.47f, 0.25f,
+            priorMastered = ButtonAt("Previous Mastered Skills", skills, "上一页", 0.06f, 0.16f, 0.47f, 0.25f,
                 () => MoveSkillPage(-1));
-            ButtonAt("Next Mastered Skills", skills, "下一页", 0.50f, 0.16f, 0.94f, 0.25f,
+            nextMastered = ButtonAt("Next Mastered Skills", skills, "下一页", 0.50f, 0.16f, 0.94f, 0.25f,
                 () => MoveSkillPage(1));
             equip = ButtonAt("Equip Research Skill", skills, "", 0.06f, 0.04f, 0.47f, 0.135f, Equip);
             forget = ButtonAt("Forget MOBA Skill", skills, "遗忘所选技巧", 0.50f, 0.04f, 0.94f, 0.135f, Forget);
@@ -374,6 +375,8 @@ namespace ESportsClub.Club
         {
             var development = member.Draft.Development;
             var entries = development.Skills;
+            priorMastered.interactable = skillPage > 0;
+            nextMastered.interactable = (skillPage + 1) * skillRows.Length < entries.Count;
             emptySkills.gameObject.SetActive(entries.Count == 0);
             emptySkills.text = Localize("该选手暂无技巧。", "This player has no skills.");
             var pick = league.PreparedMobaDraft?.PickForMember(member.Id);

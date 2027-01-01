@@ -317,6 +317,26 @@ namespace ESportsClub.Club
                             projectCard.Find("Map/Name").GetComponent<Text>().text == Fps.MapName(4) &&
                             league.FpsResearch.Count(league.FpsResearch.Find(4).memberId, 2, 2) == 1,
                             "Restore the pending map with the claimed inventory unchanged.");
+                        press("FPS Skill Research Tab");
+                        yield return null;
+                        var planSkill = home.GetComponentsInChildren<Text>().Single(t => t.name == "FPS Selected Skill");
+                        string initialSkill = planSkill.text;
+                        press("Next FPS Skill");
+                        foreach (var step in Capture("SkillPlan")) yield return step;
+                        var materials = home.GetComponentsInChildren<Text>().Single(t => t.name == "FPS Research Materials");
+                        require(planSkill.text != initialSkill && materials.text.Length > 0 &&
+                            materials.cachedTextGenerator.characterCountVisible >= materials.text.Length &&
+                            home.GetComponentsInChildren<Image>().Single(i => i.name == "Selected skill icon").sprite != null &&
+                            button(action)?.IsInteractable() == true && Pending(id),
+                            "Compare skill cost, art and coach while retaining the unclaimed map result.");
+                        press("Previous FPS Skill");
+                        yield return null;
+                        require(planSkill.text == initialSkill, "Restore the selected skill.");
+                        press("FPS Map Research Tab");
+                        yield return null;
+                        require(button(action)?.IsInteractable() == true && Pending(id) &&
+                            league.FpsResearch.Count(league.FpsResearch.Find(4).memberId, 2, 2) == 1,
+                            "Changing plans must not spend or claim map knowledge.");
                     }
                     else
                     {
@@ -331,7 +351,8 @@ namespace ESportsClub.Club
                         require(role.Find("Hero").GetComponent<Image>().sprite != null &&
                             role.Find("Knowledge").GetComponent<Text>().text.Length > 0 &&
                             button("Research Type 0").transform.Find("Type").GetComponent<Image>().sprite != null &&
-                            selected.gameObject.activeInHierarchy && selected.rect.height <= 4,
+                            selected.gameObject.activeInHierarchy && selected.rect.height <= 4 &&
+                            !button("Previous Mastered Skills").IsInteractable() && !button("Next Mastered Skills").IsInteractable(),
                             "Use the role and skill art, show knowledge and keep the active tab readable.");
                         press("Next Research Targets");
                         yield return null;
