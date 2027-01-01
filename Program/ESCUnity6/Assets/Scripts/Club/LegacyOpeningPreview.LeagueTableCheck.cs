@@ -425,13 +425,51 @@ namespace ESportsClub.Club
                 require(Mathf.Abs(body.anchoredPosition.y - top - 50f) < 1f &&
                     bar != null && bar.gameObject.activeInHierarchy && bar.value > 0f && bar.value < 1f,
                     "Move by one original UIEmail step and update its scrollbar.");
-                bar.value = 0f;
-                yield return null;
+                foreach (var step in DragThumb(true)) yield return step;
                 require(Returned(0f), "The original scrollbar must reveal the report without changing the mail.");
                 foreach (var step in capture("DigestReport")) yield return step;
-                bar.value = 1f;
-                yield return null;
+                foreach (var step in DragThumb(false)) yield return step;
                 require(Returned(1f), "Return to the promotion section with the same record.");
+
+                IEnumerable DragThumb(bool down)
+                {
+                    var art = bar.targetGraphic.rectTransform;
+                    var track = (RectTransform)bar.handleRect.parent;
+                    var camera = bar.GetComponentInParent<Canvas>().worldCamera;
+                    // Press beside the visible thumb and off its vertical centre on each side.
+                    var start = RectTransformUtility.WorldToScreenPoint(camera, art.TransformPoint(
+                        art.rect.center + new Vector2(-9, art.rect.height * .2f) * (down ? 1 : -1)));
+                    var end = RectTransformUtility.WorldToScreenPoint(camera, track.TransformPoint(
+                        new Vector2(track.rect.center.x, down ? track.rect.yMin : track.rect.yMax)));
+                    var pointer = new PointerEventData(EventSystem.current)
+                        { button = PointerEventData.InputButton.Left, position = start, pressPosition = start };
+                    EventSystem.current.RaycastAll(pointer, wheelHits);
+                    require(Mathf.Abs(art.rect.width - 8) < .01f && wheelHits.Count > 0 &&
+                        ExecuteEvents.GetEventHandler<IDragHandler>(wheelHits[0].gameObject) == bar.gameObject,
+                        "Grab both edges of the mail thumb without widening the original art.");
+                    pointer.pointerCurrentRaycast = pointer.pointerPressRaycast = wheelHits[0];
+                    float beforePress = bar.value;
+                    pointer.pointerPress = ExecuteEvents.ExecuteHierarchy(wheelHits[0].gameObject, pointer, ExecuteEvents.pointerDownHandler);
+                    pointer.pointerDrag = ExecuteEvents.GetEventHandler<IDragHandler>(wheelHits[0].gameObject);
+                    ExecuteEvents.Execute(pointer.pointerDrag, pointer, ExecuteEvents.initializePotentialDrag);
+                    require(pointer.pointerPress == bar.gameObject && Mathf.Approximately(bar.value, beforePress),
+                        "An off-centre press on the thumb must not jump to the cursor.");
+                    ExecuteEvents.Execute(pointer.pointerDrag, pointer, ExecuteEvents.beginDragHandler);
+                    pointer.dragging = true;
+                    for (int i = 1; i <= 4; i++)
+                    {
+                        var point = Vector2.Lerp(start, end, i / 4f);
+                        pointer.delta = point - pointer.position;
+                        pointer.position = point;
+                        ExecuteEvents.Execute(pointer.pointerDrag, pointer, ExecuteEvents.dragHandler);
+                        yield return null;
+                        if (i == 1) require(bar.value > 0 && bar.value < 1 && (down ? bar.value < beforePress : bar.value > beforePress),
+                            "Dragging must move the letter progressively in the requested direction.");
+                    }
+                    ExecuteEvents.Execute(pointer.pointerPress, pointer, ExecuteEvents.pointerUpHandler);
+                    ExecuteEvents.Execute(pointer.pointerDrag, pointer, ExecuteEvents.endDragHandler);
+                }
+
                 ScrollTo(names[2].rectTransform);
                 foreach (var step in capture("DigestAwards")) yield return step;
                 bool isEnglish = LegacyTitleGameSettings.English;

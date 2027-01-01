@@ -194,7 +194,19 @@ namespace ESportsClub.Club
             leagueResultScroll.movementType = ScrollRect.MovementType.Clamped;
             // Use UIEmail's body settings, keeping the welcome letter's handle independent.
             leagueResultScroll.scrollSensitivity = messageScroll.scrollSensitivity;
-            leagueResultScroll.verticalScrollbar = Instantiate(messageScroll.verticalScrollbar, leagueResultPaper, false);
+            var bar = Instantiate(messageScroll.verticalScrollbar, leagueResultPaper, false);
+            // UIEmail's 8-unit thumb is under four pixels wide at 854x480. Scrollbar tests
+            // handleRect itself on press and drag, so raycast padding alone would jump the page.
+            var artwork = bar.handleRect;
+            var grip = new GameObject("Mail Scroll Grip", typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
+            grip.SetParent(artwork.parent, false);
+            grip.GetComponent<Image>().color = Color.clear;
+            grip.sizeDelta = new Vector2(16, 0);
+            bar.handleRect = grip;
+            artwork.SetParent(grip, false);
+            FitBody(artwork);
+            artwork.sizeDelta = new Vector2(-16, 0);
+            leagueResultScroll.verticalScrollbar = bar;
             leagueResultScroll.verticalScrollbarVisibility = messageScroll.verticalScrollbarVisibility;
         }
 
