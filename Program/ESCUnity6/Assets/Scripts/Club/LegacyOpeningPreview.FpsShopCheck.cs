@@ -90,14 +90,53 @@ namespace ESportsClub.Club
             foreach (var step in CheckNames(panel, "FullName")) yield return step;
             Click(panel, "Swap guns");
             foreach (var step in Page("Partners")) yield return step;
+            CheckOrderCards(shop, require, "Swap");
+            foreach (var step in CheckNames(Orders().parent, "OrderName")) yield return step;
             require(!Orders().Find("Swap 0").GetComponent<Button>().interactable &&
                 !Orders().Find("Swap 2").GetComponent<Button>().interactable, "Do not swap with self or empty slot.");
             Click(Orders(), "Swap 1");
             foreach (var step in Page("Swapped")) yield return step;
             require(Gun(0) == 401 && Gun(1) == 402 && Balances(500, 100, 800, 800, 800),
                 "Swap guns without swapping the charges.");
+            // Use the cards for payment and assignment, then restore the exact
+            // draft through the order buttons before continuing to the frozen receipt.
+            var swapped = draft.Orders.ToArray();
+            Click(Orders(), "Change buyer 0");
+            foreach (var step in Page("CardBuyer")) yield return step;
+            CheckOrderCards(shop, require, "Pay");
+            Click(Orders().parent, "Player/Player4");
+            yield return null;
+            require(Balances(800, 100, 800, 500, 800) && Gun(1) == 402 && draft.Orders[draft.AssignedGun(1, 1)].from == 3,
+                "A new buyer pays for the same P250 without taking it.");
+            Click(Orders(), "Assign 0");
+            foreach (var step in Page("CardRecipient")) yield return step;
+            CheckOrderCards(shop, require, "Give");
+            Click(Orders().parent, "Player/Player3");
+            foreach (var step in Page("CardAssigned")) yield return step;
+            CheckOrderCards(shop, require);
+            require(Balances(800, 100, 800, 500, 800) && Gun(2) == 402 && draft.AssignedGun(1, 1) < 0 &&
+                draft.Orders[draft.AssignedGun(2, 1)].from == 3, "Giving the paid pistol must leave both balances untouched.");
+            Click(Orders(), "Assign 0");
+            yield return null;
+            Click(Orders(), "Give 1");
+            yield return null;
+            Click(Orders(), "Change buyer 0");
+            yield return null;
+            Click(Orders(), "Pay 0");
+            yield return null;
+            Click(Orders().parent, "Player/Player5");
+            yield return null;
+            require(!Orders().parent.Find("Player/Player5").GetComponent<Button>().interactable &&
+                !panel.Find("Player/Player5").GetComponent<Button>().interactable && swapped.SequenceEqual(draft.Orders),
+                "Outside an assignment a card selects the shop player without moving a gun.");
+            Click(Orders().parent, "Player/Player1");
+            yield return null;
+            require(swapped.SequenceEqual(draft.Orders) && Balances(500, 100, 800, 800, 800),
+                "The cards and the existing action buttons must operate on one draft.");
             Click(Orders(), "Back");
             yield return null;
+            require(panel.Find("BtnReset").GetComponent<Button>().IsInteractable() &&
+                !panel.Find("Player/Player1").GetComponent<Button>().interactable, "Restore the selected player and shop input.");
             Click(panel, "Previous purchases");
             foreach (var step in Page("Previous")) yield return step;
             foreach (var step in CheckNames(Lines().parent, "ReceiptName")) yield return step;
@@ -338,6 +377,37 @@ namespace ESportsClub.Club
             ExecuteEvents.Execute(item.gameObject, pointer, ExecuteEvents.pointerClickHandler);
         }
 
+        private static void CheckOrderCards(Transform shop, Action<bool, string> require, string action = null)
+        {
+            var sheet = shop.Find("Purchase review");
+            var orders = sheet.Find("Orders");
+            var panel = shop.Find("Panel");
+            require(!panel.Find("BtnReset").GetComponent<Button>().IsInteractable() &&
+                orders.Find("Back").GetComponent<Button>().IsInteractable(), "Only the review sheet may take shop input.");
+            foreach (var label in orders.GetComponentsInChildren<Text>().Append(sheet.Find("Text").GetComponent<Text>()))
+                require(label.cachedTextGenerator.characterCountVisible >= label.text.Replace("\n", "").Length,
+                    $"Show the complete purchase caption {label.name}: {label.text}");
+            for (int i = 0; i < 5; i++)
+            {
+                string path = "Player/Player" + (i + 1);
+                var card = sheet.Find(path);
+                var original = panel.Find(path);
+                require(card.Find("money/money").GetComponent<Text>().text == original.Find("money/money").GetComponent<Text>().text &&
+                    card.Find("name/nickName").GetComponent<Text>().text.EndsWith(original.Find("name/nickName").GetComponent<Text>().text),
+                    "The review shows the current draft balances and players, never the previous receipt.");
+                foreach (string key in new[] { "Primary/Weapon", "Other/Secondary/Weapon", "Other/Armor/Armor" })
+                {
+                    var icon = card.Find(key).GetComponent<Image>();
+                    var expected = original.Find(key).GetComponent<Image>();
+                    require(icon.sprite == expected.sprite && icon.color == expected.color,
+                        $"Refresh {path} {key} on every order change.");
+                }
+                if (action != null)
+                    require(card.GetComponent<Button>().IsInteractable() == orders.Find($"{action} {i}").GetComponent<Button>().IsInteractable(),
+                        "The player card cannot bypass affordability or equipment restrictions.");
+            }
+        }
+
         private static IEnumerable InspectArmorRepricing(LegacyOpeningFpsSpectatorView viewer, Transform hud,
             Func<string, IEnumerable> capture, Action<bool, string> require)
         {
@@ -379,12 +449,14 @@ namespace ESportsClub.Club
             }
             Click(panel, "Review orders");
             foreach (var step in capture("HelmetOrders")) yield return step;
+            CheckOrderCards(shop, require);
             string[] Prices(Transform table) => table.Cast<Transform>().Where(row => row.name.StartsWith("Cost ", StringComparison.Ordinal))
                 .Select(row => row.GetComponent<Text>().text).ToArray();
             require(Prices(Review()).SequenceEqual(new[] { "$650", "$350", "$650", "$350" }),
                 "Show both original purchases and both upgrades before removal.");
             Click(Review(), "Remove 0");
             foreach (var step in capture("HelmetRepriced")) yield return step;
+            CheckOrderCards(shop, require);
             var paid = new[] { "$1000", "$650", "$350" };
             require(Prices(Review()).SequenceEqual(paid) && Read(Review(), "Total").Contains("$2000") &&
                 wearers.All(slot => Cash(slot) == before[slot] - 1000) && !Review().Find("Change buyer 0") &&

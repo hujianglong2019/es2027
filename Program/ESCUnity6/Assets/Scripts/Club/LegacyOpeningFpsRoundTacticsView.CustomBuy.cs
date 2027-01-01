@@ -161,6 +161,8 @@ namespace ESportsClub.Club
         private readonly LegacyFpsEquipmentOrder[] initialOrders;
         private readonly Text reviewLabel, confirmLabel, title;
         private RectTransform ordersPanel;
+        private Text orderHeading;
+        private readonly Button[] orderPlayers = new Button[5];
         private readonly RectTransform dragGhost;
         private readonly RectTransform[] players = new RectTransform[5];
         private readonly string[] names, fullNames;
@@ -494,10 +496,92 @@ namespace ESportsClub.Club
         {
             if (ordersPanel == null)
                 return;
+            var controls = panel.GetComponent<CanvasGroup>();
+            controls.blocksRaycasts = controls.interactable = true;
             ordersPanel.gameObject.SetActive(false);
             ordersPanel.name = "Closed orders";
             UnityEngine.Object.Destroy(ordersPanel.gameObject);
             ordersPanel = null;
+        }
+
+        private RectTransform PrepareOrders()
+        {
+            if (ordersPanel == null)
+            {
+                // Keep the shop's scroll positions and filters underneath this sheet. Copy
+                // the authored cards, not the live drag targets and their pending callbacks.
+                var controls = panel.GetComponent<CanvasGroup>() ?? panel.gameObject.AddComponent<CanvasGroup>();
+                controls.blocksRaycasts = controls.interactable = false;
+                ordersPanel = LegacyOpeningScheduleView.Rect("Purchase review", root.transform, panel.anchorMin, panel.anchorMax);
+                ordersPanel.sizeDelta = panel.sizeDelta;
+                ordersPanel.anchoredPosition = panel.anchoredPosition;
+                ordersPanel.localScale = panel.localScale;
+                ordersPanel.gameObject.AddComponent<Image>().color = panel.GetComponent<Image>().color;
+                var original = Resources.Load<GameObject>("UI/Club/fps_buy_weapon").transform.Find("Panel/Player");
+                var team = UnityEngine.Object.Instantiate(original, ordersPanel, false);
+                team.name = "Player";
+                orderHeading = UnityEngine.Object.Instantiate(title, ordersPanel, false);
+                orderHeading.name = "Text";
+                orderHeading.rectTransform.sizeDelta = new Vector2(663, 40);
+                orderHeading.rectTransform.anchoredPosition = new Vector2(358, -33);
+                for (int slot = 0; slot < orderPlayers.Length; slot++)
+                {
+                    var player = team.Find($"Player{slot + 1}");
+                    BindPlayerName(player, slot, fullNames[slot], $"{slot + 1} · {names[slot]}", orderHeading);
+                    orderPlayers[slot] = player.GetComponent<Button>();
+                }
+            }
+            else
+            {
+                var old = ordersPanel.Find("Orders");
+                old.gameObject.SetActive(false);
+                old.name = "Closed lines";
+                UnityEngine.Object.Destroy(old.gameObject);
+            }
+            return LegacyOpeningScheduleView.Rect("Orders", ordersPanel, new Vector2(.018f, .012f), new Vector2(.982f, .64f));
+        }
+
+        private void BindOrderPlayers(RectTransform card, int page, string action, int spareRecipient)
+        {
+            var spare = card.Find("Use spare")?.GetComponent<Button>();
+            orderHeading.text = action switch
+            {
+                "Swap" => Localize("点击队员互换枪械", "Select a teammate to swap guns"),
+                "Give" => Localize("点击队员分配装备", "Select a player to receive the item"),
+                "Pay" => Localize("点击队员更换付款人", "Select a new buyer"),
+                "Restock" when spare != null => Localize("从库存分配给指定选手", "Give the spare to the selected player"),
+                "Restock" => Localize("核对补购与余额", "Review restock and balances"),
+                _ => storeOpen ? Localize($"核对采购 · 付款人 {names[buyer]}", $"Review orders · Buyer {names[buyer]}")
+                    : Localize($"核对采购 · 接收人 {names[buyer]}", $"Review orders · Recipient {names[buyer]}")
+            };
+            for (int i = 0; i < orderPlayers.Length; i++)
+            {
+                int slot = i;
+                var player = orderPlayers[slot];
+                ShowLoadout(player.transform, slot, draft.Wallets[slot], draft.Defense, draft.Orders, false);
+                var colors = players[slot].GetComponent<Button>().colors;
+                if (action == null)
+                {
+                    player.interactable = slot != buyer;
+                    player.onClick = new Button.ButtonClickedEvent();
+                    player.onClick.AddListener(() =>
+                    {
+                        SelectBuyer(slot);
+                        ShowOrders(page);
+                    });
+                }
+                else
+                {
+                    // Use the very same transaction and eligibility as the visible
+                    // choice below. A carried gun and an armor purchase have different rules.
+                    var choice = spare != null && slot == spareRecipient ? spare :
+                        card.Find($"{action} {slot}")?.GetComponent<Button>();
+                    player.interactable = choice != null && choice.interactable;
+                    player.onClick = choice != null ? choice.onClick : new Button.ButtonClickedEvent();
+                    (colors.normalColor, colors.disabledColor) = (colors.disabledColor, colors.normalColor);
+                }
+                player.colors = colors;
+            }
         }
 
         internal void SelectCarriedGun(int index)
@@ -576,7 +660,6 @@ namespace ESportsClub.Club
         private void ShowOrders(int page = 0, int selected = -1, string message = null, bool changingBuyer = false,
             (int Recipient, LegacyFpsEquipmentItem Item)? restock = null, bool swapping = false)
         {
-            CloseOrders();
             const int pageSize = 5;
             // Keep displaced equipment available for reassignment, but never offer a refund for owned gear.
             // Keep the same row on page one after paging or removing a paid order, even if not yet moved.
@@ -590,37 +673,48 @@ namespace ESportsClub.Club
                 .OrderBy(row => row.index == focus ? -1 : !row.order.purchase ? 2 : row.order.to < 0 ? 0 : 1).ToArray();
             int lastPage = Math.Max(0, (entries.Length - 1) / pageSize);
             page = Mathf.Clamp(page, 0, lastPage);
-            ordersPanel = LegacyOpeningScheduleView.Rect("Purchase review", root.transform, Vector2.zero, Vector2.one);
-            ordersPanel.gameObject.AddComponent<Image>().color = panel.GetComponent<Image>().color;
-            var card = LegacyOpeningScheduleView.Rect("Orders", ordersPanel, new Vector2(.1f, .08f), new Vector2(.9f, .92f));
+            var card = PrepareOrders();
             Text Line(string key, string value, float bottom, float top, int size = 24) =>
                 LegacyOpeningScheduleView.Label(key, card, font, value, size, new Vector2(.02f, bottom), new Vector2(.98f, top));
-            var total = Line("Total", LegacyOpeningFpsRoundTacticsView.CustomPlanCost(draft), .92f, 1, 32);
+            // Keep the total and last-round navigation in the original header above the five cards.
+            var total = Line("Total", LegacyOpeningFpsRoundTacticsView.CustomPlanCost(draft), 1, 1, 25);
+            total.rectTransform.anchorMin = new Vector2(.49f, 1.474f);
+            total.rectTransform.anchorMax = new Vector2(previousBuy != null ? .757f : .99f, 1.55f);
+            total.color = new Color32(255, 209, 106, 255);
             if (previousBuy != null)
-            {
-                total.rectTransform.anchorMax = new Vector2(.745f, 1);
                 OrderButton(card, "Previous purchases", Localize("上局采购", "Last round's orders"),
-                    .76f, .925f, .99f, .995f, ReviewPrevious);
-            }
+                    .765f, 1.474f, .99f, 1.55f, ReviewPrevious);
             int unused = draft.UnassignedSpend;
             Line("Warning", unused > 0
                 ? Localize($"未分配的采购仍会扣除 ${unused}，无人获得这些装备。", $"Unassigned purchases cost ${unused}. No player receives them.")
                 : Localize("开局只按清单采购，替换自动或预设方案。撤单会重算护甲差价。",
-                    "These orders replace automatic or preset buys at round start. Removing an order reprices armor upgrades."), .85f, .92f)
+                    "These orders replace automatic or preset buys at round start. Removing an order reprices armor upgrades."), .92f, 1, 22)
                 .color = new Color32(255, 209, 106, 255);
+            void Band(string key, float y, Color color)
+            {
+                var strip = LegacyOpeningScheduleView.Rect(key, card, new Vector2(.005f, y), new Vector2(.995f, y + .08f))
+                    .gameObject.AddComponent<Image>();
+                strip.raycastTarget = false;
+                strip.color = color;
+            }
             void Cell(string key, string value, float left, float right, float y) =>
-                LegacyOpeningScheduleView.Label(key, card, font, value, 23, new Vector2(left, y), new Vector2(right, y + .065f));
-            Cell("Item", Localize("装备", "Item"), .01f, .21f, .78f);
-            Cell("Payer", Localize("付款人 / 原主", "Buyer / original owner"), .22f, .38f, .78f);
-            Cell("Cost", Localize("花费", "Cost"), .39f, .47f, .78f);
-            Cell("Recipient", Localize("持有人", "Recipient"), .48f, .64f, .78f);
+                LegacyOpeningScheduleView.Label(key, card, font, value, 22, new Vector2(left, y), new Vector2(right, y + .08f));
+            var band = players[0].Find("name").GetComponent<Image>().color;
+            Band("Columns", .834f, band);
+            Cell("Item", Localize("装备", "Item"), .01f, .21f, .834f);
+            Cell("Payer", Localize("付款人 / 原主", "Buyer / original owner"), .22f, .38f, .834f);
+            Cell("Cost", Localize("花费", "Cost"), .39f, .47f, .834f);
+            Cell("Recipient", Localize("持有人", "Recipient"), .48f, .64f, .834f);
+            Cell("Actions", Localize("操作", "Actions"), .65f, .99f, .834f);
             for (int row = 0; row < pageSize && page * pageSize + row < entries.Length; row++)
             {
                 var (order, index) = entries[page * pageSize + row];
                 var item = LegacyFpsEquipmentDraft.Item(order.itemId);
-                float y = .7f - row * .08f;
+                float y = .744f - row * .09f;
+                Band($"Order {row}", y, index == selected ? new Color32(40, 78, 97, 255) :
+                    row % 2 == 0 ? band * .65f : band);
                 var icon = LegacyOpeningScheduleView.Rect($"Equipment {row}", card,
-                    new Vector2(.01f, y), new Vector2(.085f, y + .065f)).gameObject.AddComponent<Image>();
+                    new Vector2(.01f, y), new Vector2(.085f, y + .08f)).gameObject.AddComponent<Image>();
                 icon.raycastTarget = false;
                 ShowItem(icon, item.id);
                 Cell($"Item {row}", ItemLabel(item), .09f, .21f, y);
@@ -628,14 +722,14 @@ namespace ESportsClub.Club
                 Cell($"Cost {row}", order.purchase ? $"${draft.PurchasePrice(index)}" : Localize("已有", "Owned"), .39f, .47f, y);
                 Cell($"Owner {row}", order.to < 0 ? Localize("未分配", "Unassigned") : names[order.to], .48f, .64f, y);
                 if (order.purchase && !item.IsArmor)
-                    OrderButton(card, $"Change buyer {row}", Localize("换付款人", "Change buyer"), .65f, y, .77f, y + .065f,
+                    OrderButton(card, $"Change buyer {row}", Localize("换付款人", "Change buyer"), .65f, y, .77f, y + .08f,
                         () => ShowOrders(page, index, changingBuyer: true)).interactable = !changingBuyer || selected != index;
                 if (!item.IsArmor)
-                    OrderButton(card, $"Assign {row}", Localize("分配", "Assign"), .78f, y, .875f, y + .065f,
+                    OrderButton(card, $"Assign {row}", Localize("分配", "Assign"), .78f, y, .875f, y + .08f,
                         () => ShowOrders(page, index)).interactable = swapping || !carried || index != selected;
                 if (!order.purchase)
                     continue;
-                OrderButton(card, $"Remove {row}", Localize("撤单", "Remove"), .885f, y, .99f, y + .065f, () =>
+                OrderButton(card, $"Remove {row}", Localize("撤单", "Remove"), .885f, y, .99f, y + .08f, () =>
                 {
                     if (!draft.TryCancelPurchase(index))
                     {
@@ -714,13 +808,15 @@ namespace ESportsClub.Club
                 .01f, .03f, .215f, .125f, CloseOrders);
             OrderButton(card, "Previous", Localize("上一页", "Previous"), .235f, .03f, .365f, .125f,
                 () => ShowOrders(page - 1, restock: restock)).interactable = page > 0;
-            Cell("Page", $"{page + 1} / {lastPage + 1}", .37f, .49f, .045f);
+            Cell("Page", $"{page + 1} / {lastPage + 1}", .37f, .49f, .0375f);
             OrderButton(card, "Next", Localize("下一页", "Next"), .495f, .03f, .625f, .125f,
                 () => ShowOrders(page + 1, restock: restock)).interactable = page < lastPage;
             OrderButton(card, "Accept", unused > 0
                 ? Localize($"确认含未分配费用 ${unused}", $"Accept ${unused} in unassigned costs")
                 : Localize("确认清单", "Confirm orders"), .65f, .03f, .99f, .125f, ConfirmDraft).interactable =
                 !changingBuyer && !swapping && !restock.HasValue && !UnchangedLoadout;
+            BindOrderPlayers(card, page, restock.HasValue ? "Restock" : changingBuyer ? "Pay" :
+                swapping ? "Swap" : selected >= 0 ? "Give" : null, restock?.Recipient ?? -1);
         }
 
         private bool HasSwapPartner(int index)
