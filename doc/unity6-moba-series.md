@@ -1,5 +1,17 @@
 # MOBA 系列赛、局间换人和手动交锋
 
+## 1 月 1 日　回城读条与回泉水
+
+`cb27dcd9`，原 MPlayerBackBase.OnStart/OnUpdate、MobaCorePlayerRender.cs:120、277–284、MobaCorePlayer.Backbase → OnRespawn。按两步还原原动画 basebase.anim 的 7 张往返帧。施法时图标跟随英雄，暂停保持当前帧，拖动直接显示所在状态，回城完成立即落到本方泉水。7 张图及对应 .meta 与原工程逐字节核过，原 .meta 的 28 行空值行尾空格一并保留。
+
+[Review-01-1448](unity6-moba-recall-rings.sha256)，输入 `b933d0f242fd1dbf`。MobaCup 简英 720p、1080p 真实回放查找读条，再倒回前一步播放，暂停检查第 7 帧、回泉水位置、再次倒回清圈。另验 MobaCupNext 英文 720p 与 MobaBattle 中文 1080p。共 6 段、600 次指针、425 图。此时经理地图分路角标和边缘留白仍待修。
+
+## 1 月 1 日　观战和录像的连续走位
+
+`eb8125a4`。对照 MobaCorePlayerRender.cs:50–56、166–235、MobaCoreCreepWaveRender.Update 及 MobaGame.TickWaitTime，按当前倍速和步长移动英雄、选中圈与同批次兵线。用出生秒、阵营和路线识别同一批兵，避免在复用标记时跨图。暂停、统计与拖动时冻结，恢复存档、跳转和复活按当时位置显示。比赛结算和存档不变。
+
+[观战样本](unity6-moba-map-motion.sha256) `Review-01-1430`，输入 `96b2f473ade7fa81`。MobaCup 与 MobaCupNext 中英各 720p 和 1080p，另含 MobaBattle 英文 720p 和中文 1080p。共 10 段、801 次指针、559 图。实测同一计时内英雄与兵线移动，选圈跟随，暂停至少 0.25 秒不移动，回放定位到一血不重复计数，并检查手动交锋。
+
 ## 1 月 1 日　禁选、比赛和录像中的英雄定位
 
 `aa12e5fa`。原 UIHeroMember.cs:63–83、MobaUIHeroAbility.cs:65–97 和 CfgContentText 的 roleAbility 对应强势期、装备需求、各定位评分和说明。禁选时指向英雄和定位，观战及回放中分别切红蓝队悬停核对。移开还原，不抢后续点击。

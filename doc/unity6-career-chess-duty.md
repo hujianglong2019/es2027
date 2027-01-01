@@ -1,5 +1,11 @@
 # 选手生涯 · 战棋职责和首章连续实战
 
+## 1 月 1 日　选手生涯地图走位
+
+`59de120f`。原 MobaGameCareer.prefab 与经理观战使用相同的英雄和兵线表现。首章训练赛也接入按步移动，进入战棋、返回地图、停表查看数据或修改战术时不再继续前移。
+
+[训练赛样本](unity6-career-map-motion.sha256) 输入 `1147965ef63fa3f6`。1438 直接载入生涯未满足经理解锁条件。1440 重用逐文件相同的包，在隔离目录先完成 MOBA-save。Preview-draft 中英双尺寸，Preview-discard、FullEncounter 各两组，共 9 段、845 次指针、308 图。首轮失败也留档，未计入通过数。
+
 2026-12-28，Unity 6000.3.30f1，LegacyOpeningLeaguePreview。对应 A07、A08。保存与重放使用本机隔离目录，不读取玩家正式槽位。
 
 ## 职责如何进入战斗

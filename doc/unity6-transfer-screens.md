@@ -1,5 +1,11 @@
 # 转会中心与自由市场还原
 
+## 1 月 1 日　付款保留原合同与返回来源
+
+`46331b29`。UIContractPlayerNew.cs:722–778、UITeamMemberItemContractSelf.cs:238–241、UIEmailContentPlayerRenewalItem.cs:31–34。付款时保留原资料、合同七项、谈判意见，取消后冷却期间仍可切能力。签成或关闭直返原选手或原信。原信可谈时可进入续约管理，市场保留管理列表。旧档没有报价当日能力快照时，跨日显示今日估值。
+
+[两项目续约、关系、代言及队伍](unity6-renewal-sheet-return.sha256) Review-01-1439 `3e0e6a794c57d5fd`。PlayerRenew、FpsRenew、MobaRelationRenew、FpsRelationRenew 简英双尺寸，EndorserRenewal、EndorserListing、MobaTeam、FpsTeam 各两段，共 24 段、1,000 次指针、456 图。核对 Payment、Cancelled、Paused、PausedAbility 和 Signed。Editor 首轮 ValidateEndorserRenewal 在返回资料后仍查旧管理按钮，修正验证并重放旧回调检查防重付款。`dde224be835eecd1` 的 RenewalContracts 和 Endorsements 均过。
+
 ## 1 月 1 日　续约签字前核费和取消后的等待
 
 `762b81a7`。UIContractPlayerNew.cs:714–775、UIFinanceExpense.OnCancel、EMTeamMemberContract.cs:182、238、274 和 EMDataFunction.cs:731。签字进入原费用页，确认时重核选手、日期、条款、金额和资格。关闭谈判页不罚，取消付款不扣款、不耗耐心，15 天后可以再次谈判。沿用合同记录，末尾追加 CancelRenewal = 4，原编号不换。

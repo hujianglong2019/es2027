@@ -1,5 +1,11 @@
 # 第一章外出与选手状态
 
+## 1 月 1 日　从关系列表查看天赋实际效果
+
+`bca0b5a9`。对照 UICareerRelationLevelResult.cs:108–114、UICareerNavRelationTalentItem.cs:25–31 → EMCareerUtility.GetTalentDescription。关系列表和升级结果都显示目标、数值公式和持续时间。杨小石 10 级 P 型刻痕显示 50 + (物攻 + 魔攻) × 射手技巧 × 0.3，自身物攻提升 20%，持续 20 回合。护盾以 EMMobaWarChessRoleBuff.OnStart 及战棋实际容量为准，保留选英雄时的效果预览。
+
+[Rank10、RankReload、Rank2、Rank3 和英雄图鉴](unity6-relation-talent-effects.sha256) 输入 `8c190c07676518f5`，Review-01-1434 共 12 段、435 次指针、80 图。10 级和重开覆盖简英双尺寸。另按 26 项天赋 × 两语 × 两页核对 104 份文本。
+
 ## 1 月 1 日　对手头衔及工资加成
 
 `04526c2e`。原 UICareerNavStatus.cs:68 读取对手的 _title。原图中的「城市冠军」是头衔，保留原始值，增加归属提示。工资加成和粉丝数按 SNS 紫底斜角向内对齐，ESC 与日程复用同一处。原问题见 [hd40 实图索引](unity6-jan01-desktop-1357.sha256)。

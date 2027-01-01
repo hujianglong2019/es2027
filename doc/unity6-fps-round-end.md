@@ -1,5 +1,11 @@
 # FPS 判胜瞬间的暂停和恢复
 
+## 1 月 1 日　战术到点后架枪
+
+`e79de2fa`。从 MoveTactic.cs:78–81、104–107 取原战术瞄点，并保留 CSPlayerCondition.CanAttack 的可见性和距离条件。1,420 条动作逐项核对，Dust2、Cache、Mirage、Train、Inferno 分别有 114、71、65、48、59 个瞄点。4 处瞄点与站位相同，沿用原方向。等待时显示瞄准方向，交战和离开掩体后按当前动作恢复。保留历史录像原有朝向及摘要。
+
+[五图实测](unity6-fps-tactical-aim.sha256) Review-01-1435 `29d98cb57b6fb92a`，FpsPeriods 简英双尺寸及 FpsMatch 英文 1080p、FpsOpening 中文 720p，6 段、603 次指针、243 图。Dust2 中核对 31 条等待 2–20 步的动作。Editor 的 FpsPresentation 旧检查把走位当成交火偏移，保留首次失败记录。仅改验证后 `5cc356b8b2c1ccf8` 下 FpsPresentation、Replay 均通过，保留方向、坐标、交火与脱战归位断言。
+
 ## 1 月 1 日　实战和录像中的连续走位
 
 `f51d77a8`。CSGame.cs:307、CSPlayer.cs:220 → CSPlayerMoveAndRender.cs:89–104，CSGameManager.cs:59、570。按每步 0.25 秒和当前倍速移动非交火的存活选手，姓名、点选位置、跟看圈及 C4 进度一起移动。跨多步只衔接最后两步，暂停、换边和主动跳转保持当前状态。模拟胜负及存档不变。
