@@ -164,6 +164,7 @@ namespace ESportsClub.Editor
                     Mathf.Approximately(Read<float>(career, "Stress"), stress) && Read<int>(career, "DailyPracticeRemaining") == 1,
                     "Midnight must save the schedule date, restore stamina, preserve stress and reset today's practice count.");
                 Require(Pass("TryContinueCareerCalendarTransition"), "April 11 must start its authored morning.");
+                ExportScene(path, "AprilTraining");
                 float previousExperience = (float)Invoke(career, "AccumulatedExperience", 0);
                 int priorUnderstanding = (int)Invoke(career, "HeroUnderstanding", 1);
                 for (int line = 0; line < 24 && CurrentAction() != "TrainingPlan"; line++)
@@ -363,6 +364,16 @@ namespace ESportsClub.Editor
                 Click("Open Career Restaurant Shop");
                 yield return null;
                 string ShopText(string label) => testCanvas.GetComponentsInChildren<Text>().Single(t => t.name == label).text;
+                void CheckEmptyShelf(string message, string otherTab)
+                {
+                    var panel = testCanvas.GetComponentsInChildren<Transform>().Single(t => t.name == "UICareerStorePanel");
+                    var title = panel.Find("Title/Text").GetComponent<Text>();
+                    Require(title.isActiveAndEnabled && title.text == message &&
+                        !panel.Find("detail").gameObject.activeSelf &&
+                        !testCanvas.GetComponentsInChildren<Button>().Any(b => b.name == "Confirm Career Goods") &&
+                        testCanvas.GetComponentsInChildren<Button>().Any(b => b.name == otherTab && b.IsInteractable()),
+                        "Show the empty state in the store title. Keep the other tab, hide details and disable trading.");
+                }
                 Require(!(bool)Invoke(travel, "NavigateMap"), "Q must not leave the restaurant behind the shop.");
                 Require(ShopText("Career Food Name") == "Deluxe lunch box" &&
                     ShopText("Career Food Details").Contains("Stress -45") && ShopText("Career Goods Quantity") == "1/3" &&
@@ -391,7 +402,7 @@ namespace ESportsClub.Editor
                 Require((int)Invoke(career, "FoodCount", 2) == 3 && (int)Invoke(career, "FoodStock", 2) == 0,
                     "The actual store UI must consume all three stock units on confirmation.");
                 Require(ShopText("Career Goods Feedback") == "Added to your bag.", "Purchase feedback must use English.");
-                Require(ShopText("Career Food Details") == "Sold out.", "An empty shelf must not retain a purchasable row.");
+                CheckEmptyShelf("Sold out.", "Career Goods Sell Tab");
                 Click("Career Goods Bag Tab");
                 yield return null;
                 Click("Career Bag Tools Tab");
@@ -456,7 +467,7 @@ namespace ESportsClub.Editor
                     "Cancelling a gift must return focus to the bag without spending an item or saving.");
                 yield return null;
                 Click("Close Career Goods");
-                Require(ShopText("Career Food Details") == "Sold out.", "The bag must return to its parent shop without reopening a sold-out store.");
+                CheckEmptyShelf("Sold out.", "Career Goods Sell Tab");
                 PlayerPrefs.SetInt(languageKey, 0);
                 yield return null;
                 Click("Career Goods Sell Tab");
@@ -1665,8 +1676,9 @@ namespace ESportsClub.Editor
                     yield return null;
                     Click("Confirm Career Goods");
                     money += 50;
-                    Require(Read<int>(career, "Money") == money - 6000 && Read<int>(career, "CareerFans") == fans &&
-                        ShopText("Career Food Details") == "没有可出售的食品。", "Even at the bar a sale pays gold, never fans.");
+                    Require(Read<int>(career, "Money") == money - 6000 && Read<int>(career, "CareerFans") == fans,
+                        "Even at the bar a sale pays gold, never fans.");
+                    CheckEmptyShelf("没有可出售的食品。", "Career Goods Buy Tab");
                     yield return null;
                     Click("Career Goods Buy Tab");
                     Require(ShopText("Career Food Name") == "粉丝驱动辅助训练3" &&

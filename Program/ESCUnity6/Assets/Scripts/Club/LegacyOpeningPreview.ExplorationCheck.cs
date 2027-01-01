@@ -2046,9 +2046,86 @@ namespace ESportsClub.Club
                 "Fast completion must keep prior decisions and remove both timers.");
         }
 
+        private IEnumerable InspectAprilTraining(LegacyPlayerCareer career, int answer, Action<string> press,
+            Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            const string advance = "Advance Player Career Story", choice = "Player Career Dialogue Choice ";
+            int[] members = { 0, 18, 21 };
+            var before = members.Select(career.AccumulatedExperience).ToArray();
+            bool PaidOnce(LegacyPlayerCareer state, int regular) => members.Select((id, i) =>
+                Mathf.Approximately(state.AccumulatedExperience(id), before[i] + regular + (i == answer ? 20 : 0))).All(ok => ok);
+            require(career.Date == new DateTime(2017, 4, 11) && career.Node.id == "calendar:digA:2" &&
+                GetComponentsInChildren<RawImage>().Any(bg => bg.name == "Original Career Qualifier Scene" &&
+                    bg.texture == Resources.Load<Texture2D>("PlayerCareer/FreeTime/club")),
+                "Enter the April 11 briefing in the training room.");
+            for (int i = 0; i < 16 && career.Node.action != "TrainingPlan"; i++)
+            {
+                PressStoryLine(press, advance);
+                yield return null;
+            }
+            press("Select Player Career Training Plan 10001");
+            yield return null;
+            press("Confirm Player Career Training Plan");
+            yield return null;
+            press("Select Player Career Training Hero 1");
+            yield return null;
+            press("Confirm Player Career Training Hero");
+            yield return null;
+            for (int i = 0; i < 12 && career.Node.id != "calendar:digB:12"; i++)
+            {
+                PressStoryLine(press, advance);
+                yield return null;
+            }
+            require(career.Node.id == "calendar:digB:12" && button(advance) == null && button(choice + 3) == null,
+                "The exercise needs exactly three options and no full-screen advance target.");
+            yield return new WaitForSecondsRealtime(.55f);
+            foreach (var step in capture("Choices")) yield return step;
+            var captions = LegacyTitleGameSettings.English
+                ? new[] { "Focus on my own lane", "Help IceSword in mid", "Secure the buff with Anword" }
+                : new[] { "专注自身", "前往中路帮助IceSword", "前往野区和Anword收掉buff" };
+            for (int i = 0; i < 3; i++)
+            {
+                var option = button(choice + i);
+                var label = option.GetComponentInChildren<Text>();
+                var rect = (RectTransform)option.transform;
+                var pointer = new PointerEventData(EventSystem.current) { position = RectTransformUtility.WorldToScreenPoint(
+                    label.canvas.worldCamera, rect.TransformPoint(rect.rect.center)) };
+                var hits = new System.Collections.Generic.List<RaycastResult>();
+                EventSystem.current.RaycastAll(pointer, hits);
+                require(option.IsInteractable() && label.text == captions[i] && label.cachedTextGenerator.characterCountVisible >= label.text.Length &&
+                    hits.Count > 0 && ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject) == option.gameObject,
+                    "Each original training option must be legible and receive its own click: " + i);
+            }
+            press(choice + answer);
+            yield return null;
+            require(career.Node.id == new[] { "calendar:digB:20", "calendar:digB:28", "calendar:digB:37" }[answer] &&
+                members.Select(career.AccumulatedExperience).SequenceEqual(before), "Read the correct outcome before paying XP.");
+            PressStoryLine(press, advance);
+            var effect = GameObject.Find("Original Career Interview Stress Result");
+            require(career.Node.id == "calendar:digB:26" && PaidOnce(career, 0) &&
+                (answer == 0 ? effect != null && effect.transform.Find("Value/Value").GetComponent<Text>().text == "+20" &&
+                    effect.transform.Find("Value/Title").GetComponent<Text>().text == LegacyTitleGameSettings.Localize("经验增加", "XP gained")
+                    : effect == null), "Only personal XP has a popup. Teammate awards must resume the dialogue directly.");
+            foreach (var step in capture("Outcome")) yield return step;
+            for (int i = 0; i < 6 && career.Node.action != "TrainingResult"; i++)
+            {
+                PressStoryLine(press, advance);
+                yield return null;
+            }
+            require(career.Stamina == 50 && PaidOnce(career, 0), "Training costs 40 stamina before the normal reward.");
+            press("Confirm Player Career Training Result");
+            yield return null;
+            var store = LegacyPlayerCareerStore.Discover(Application.persistentDataPath)
+                .Single(entry => entry.Store.FileName == career.SaveFileName).Store;
+            var loaded = new LegacyPlayerCareer(store, store.Load());
+            require(PaidOnce(loaded, 4) && !loaded.TryAdvanceCalendarTrainingAward() && !loaded.SettleTraining(),
+                "Reload the separate 20 XP choice and 4 XP team reward without a second claim.");
+        }
+
         private IEnumerator InspectExploration(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
+            bool aprilTraining = phase is "AprilTraining" or "AprilTrainingMid" or "AprilTrainingJungle";
             bool incoming = phase == "PhoneVisit";
             bool bookshop = phase is "MentorApril" or "MentorJune" or "MentorPair";
             bool tour = phase.StartsWith("MentorTour", StringComparison.Ordinal);
@@ -2075,6 +2152,7 @@ namespace ESportsClub.Club
                 string fixture = rank > 0 || phase is "CareerSettings" or "CareerRoster" or "HeroCatalog"
                     ? "FreeNoon" : phase == "ContactQueue" ? "PhoneVisit" : phase switch
                     {
+                        _ when aprilTraining => "AprilTraining",
                         "NightBed" or "NightPC" or "NightMap" or "DraftClock" or "DraftHand" or "DraftBench0" or "DraftBench1" or "DraftBench2" or "DraftBench3" or "DraftBench4" or "DraftEquipped" => "FreeEvening",
                         "DayMap" => "FreeNoon",
                         _ when tour => "MentorVisit",
@@ -2220,6 +2298,12 @@ namespace ESportsClub.Club
 
             var career = playerCareer.StandaloneCareer;
             while (playerCareer.EnteringScene) yield return null;
+            if (aprilTraining)
+            {
+                int answer = phase == "AprilTraining" ? 0 : phase == "AprilTrainingMid" ? 1 : 2;
+                foreach (var step in InspectAprilTraining(career, answer, press, button, Capture, require)) yield return step;
+                yield break;
+            }
             if (phase is "DraftClock" or "DraftHand" or "DraftBench0" or "DraftBench1" or "DraftBench2" or "DraftBench3" or "DraftBench4" or "DraftEquipped" or "DraftLibrary")
             {
                 var checks = phase.StartsWith("DraftBench", StringComparison.Ordinal) || phase is "DraftEquipped" or "DraftLibrary"

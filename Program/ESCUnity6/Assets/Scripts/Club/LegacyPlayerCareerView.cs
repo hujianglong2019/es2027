@@ -552,7 +552,20 @@ namespace ESportsClub.Club
                 return;
             }
 
-            if (career.InIntroduction || node.action == LegacyPlayerCareer.SettlementLevelUpAction ||
+            // Dig_06_b ends each answer with a TakeAction, not another line to click.
+            // Resume a pending action here too. The checkpoint advances before showing the gain.
+            if (node.action == "CalendarTrainingAward")
+            {
+                int before = career.GameExperience(0);
+                if (Progress(career.TryAdvanceCalendarTrainingAward))
+                {
+                    int gained = career.GameExperience(0) - before;
+                    if (gained > 0)
+                        qualifierStory?.ShowTrainingExperience(gained);
+                    return;
+                }
+            }
+            if (LegacyPlayerCareerQualifierView.UsesStoryDialogue(career) || node.action == LegacyPlayerCareer.SettlementLevelUpAction ||
                 career.IsQualifierNarrative || career.IsInterviewNarrative || career.IsAprilNarrative)
             {
                 SetPanel(null);
@@ -1003,6 +1016,12 @@ namespace ESportsClub.Club
 
         private void AdvanceQualifier(int choice)
         {
+            if (career.Node.action == "CalendarTrainingAward")
+            {
+                // A failed save left the TakeAction pending. Retry the same guarded award.
+                RenderStory();
+                return;
+            }
             bool invitation = career.Node.action == "InvitationEndingOptions";
             if (!invitation && career.Node.action != "QualifierEndingOptions")
             {

@@ -110,6 +110,25 @@ namespace ESportsClub.Club
             : experience ? LegacyTitleGameSettings.Localize("经验增加", "XP gained")
             : LegacyTitleGameSettings.Localize("压力增加", "Stress increased");
 
+        internal static bool UsesStoryDialogue(LegacyPlayerCareer career)
+        {
+            if (career.InIntroduction)
+                return true;
+            var node = career.Node;
+            return career.CareerDayOffset == 1 && (string.IsNullOrEmpty(node.action) || node.action == "CalendarTrainingAward") &&
+                (node.id.StartsWith("calendar:digA:", StringComparison.Ordinal) ||
+                 node.id.StartsWith("calendar:digB:", StringComparison.Ordinal) ||
+                 node.id.StartsWith("calendar:train:", StringComparison.Ordinal));
+        }
+
+        internal void ShowTrainingExperience(int amount)
+        {
+            effectTitle.text = RewardTitle(false, true);
+            stressAmount.text = "+" + amount;
+            stressTime = 1.5f;
+            stressReceipt.SetActive(true);
+        }
+
         internal void Show(LegacyPlayerCareer career, bool canResume = false)
         {
             stressTime = 0f;
@@ -118,9 +137,9 @@ namespace ESportsClub.Club
             var node = career.Node;
             if (trainingRoom != null)
                 trainingRoom.gameObject.SetActive(false);
-            if (career.InIntroduction)
+            if (UsesStoryDialogue(career))
             {
-                ShowIntroduction(career, canResume);
+                ShowStoryDialogue(career, canResume);
                 return;
             }
             if (phone != null)
@@ -199,6 +218,7 @@ namespace ESportsClub.Club
         private void LayoutChoices(LegacyPlayerCareer career, bool canResume = false)
         {
             var node = career.Node;
+            bool storyDialogue = UsesStoryDialogue(career);
             bool interview = career.IsInterviewNarrative;
             var april = node as LegacyPlayerCareer.AprilStoryNode;
             bool fitStream = node.action == "AprilLivePerformance" && LegacyTitleGameSettings.English;
@@ -206,7 +226,7 @@ namespace ESportsClub.Club
             {
                 var button = choices[index];
                 button.interactable = index != 0 || node.action != "InvitationEndingOptions" || canResume;
-                button.name = career.InIntroduction ? $"Player Career Dialogue Choice {index}" :
+                button.name = storyDialogue ? $"Player Career Dialogue Choice {index}" :
                     interview ? $"Player Career Interview Answer {index}" : april != null && node.action != "QualifierEndingOptions"
                     ? $"Player Career April Choice {index}" : $"Player Career Qualifier Ending Choice {index}";
                 bool available = index < (node.choices?.Length ?? 0);
@@ -236,7 +256,7 @@ namespace ESportsClub.Club
             LayoutRebuilder.ForceRebuildLayoutImmediate(options);
         }
 
-        private void ShowIntroduction(LegacyPlayerCareer career, bool canResume)
+        private void ShowStoryDialogue(LegacyPlayerCareer career, bool canResume)
         {
             var node = career.Node;
             string caption = node.id switch
@@ -245,6 +265,7 @@ namespace ESportsClub.Club
                 "invite:36" => "invite:34",
                 "invite:10" => "invite:8",
                 "invite:28" => "invite:26",
+                "calendar:digB:12" => "calendar:digB:10",
                 _ => node.id
             };
             bool incoming = caption == "invite:8";
@@ -257,6 +278,7 @@ namespace ESportsClub.Club
             root.SetAsLastSibling();
             bool map = node.action == "OpenMap";
             bool club = node.id.StartsWith("evening:", StringComparison.Ordinal) ||
+                node.id.StartsWith("calendar:", StringComparison.Ordinal) ||
                 node.id.StartsWith("morning3:", StringComparison.Ordinal) ||
                 node.id.StartsWith("base:", StringComparison.Ordinal) && node.id != "base:2";
             string scene = map ? "FreeTime/map_jidi" : club ? "FreeTime/club" : node.id == "base:2"
@@ -278,6 +300,7 @@ namespace ESportsClub.Club
             {
                 "invite:28" or "invite:36" => 16,
                 "base:32" => 25,
+                "calendar:digB:12" => 21,
                 _ => node.actor
             };
             ShowSpeaker(actor == 0 ? "" : career.ActorName(actor));
@@ -285,7 +308,9 @@ namespace ESportsClub.Club
             portrait.sprite = actor == 0 || choosing ? null : Resources.Load<Sprite>(art);
             portrait.gameObject.SetActive(portrait.sprite != null);
             text.name = "Player Career Line";
-            string copy = ending || map ? "" : LegacyPlayerCareerView.StoryLine(caption, career.IntroductionText(caption));
+            string copy = ending || map ? "" : node.action == "CalendarTrainingAward"
+                ? LegacyTitleGameSettings.Localize("重试领取训练奖励", "Retry claiming the training reward")
+                : LegacyPlayerCareerView.StoryLine(caption, career.IntroductionText(caption));
             ShowLine(career, copy);
             arrow.SetActive(true);
             advance.name = "Advance Player Career Story";
