@@ -1,5 +1,11 @@
 # 原版队名点击和返回
 
+## 1 月 2 日　MOBA 赛前交手记录和杯赛赞助
+
+UI129，代码 `b37c6b5e`。取自原项目 UIPerGameOverviewMoba 的 PastRecord/PastRecord/Item。转换器补入原版五栏和两行排版。保留最近 50 场常规赛再按对手筛选的规则。未结束的系列赛另列已完成的逐局记录，以当前局结束时的累计比分为准。标题行显示日期、赛事或局次、胜负和查看战报。次行显示两队以及赛制和比分。点整行进只读战报。右下赞助快捷入口用赛前原版 BtnAdjust，保留了迁移版直达赞助的操作。
+
+[292 项校验](unity6-moba-meetings.sha256)。Review-02-0048 输入 `1588e4596fedbd9e`，Win64 MobaTable 和 MobaCupReports 简英各 720p、1080p，8 段，392 次指针，276 张图。MobaTable 从已保存的首回合进入同对手次回合准备页。MobaCupReports 从标题读入半决赛第 2 局前的存档，点概况、读上一局、返回、开关赞助。检查六项文本可见、只读、列表位置、余额和局数。MobaSpectate 在此输入通过，另有首轮 `32fa2ca17fd44e12` 的 Cups。首轮发现英文联赛名与赛制挤在一起，现把 BO 移至比分栏。原 BP 检查更正见[经理禁选](unity6-manager-draft-detail.md)。
+
 ## 1 月 1 日　转会合同卖方兼容性复验
 
 UI102 初版能在合同中点卖方，但连接按钮时改了 Team/clubicon/name 的节点名，原有合同验证按路径读名时找不到节点。现在保留原名并在现有节点接入卖方，原合同字段断言不变。[同一输入 b7f8a437ab182462](unity6-terms-seller-path.sha256) 的 Editor TransferScreens 和 2055 Ledger 两项目市场与球探转会交叉简英双档共 8 段、684 次指针、352 图通过。查卖方、看球员、退回合同和原市场均保留原操作。

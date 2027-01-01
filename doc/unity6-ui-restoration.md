@@ -153,6 +153,7 @@
 | UI126 | FPS | 回合记录 → 当局 MVP → 个人交火 → 返回原页和回放 | UIFpsSimMain,GameEndResult | LegacyOpeningFpsSpectatorView | HistoryTeams + Win reason + PinHistoryPlayer + ShowKills | 已验 | [原版记分牌、表头与胜因，Win64 简中、英文 720p、1080p 的扩展 MVP 入口](unity6-fps-observer.md)。 |
 | UI127 | MOBA / FPS | 积分榜 → 前五及助攻榜 → 选手 → 现队资料与返回 | UICompetitionDetail,UITeam | LegacyOpeningStandingsView.Statistics、LegacyOpeningTeamHomeView | InspectLeader + InspectEntrantMember | 已验 | [原版前五底色与 Win64 简中、英文 720p、1080p，完整榜点击为扩展](unity6-league-competition.md)。 |
 | UI128 | MOBA | 训练 → 技巧研发 → 悬停总榜或位置柱 → 查看名次、固定与关闭 | UITraining | LegacyOpeningMobaResearchView.Overview | BuildRankings + ShowRanking + HideRanking | 已验 | [原版 SkillInfoDetail、Win64 简中与英文 720p 和 1080p](unity6-moba-research-native.md)，点击固定为扩展。 |
+| UI129 | MOBA | 赛前概况 → 交手记录 → 只读战报 → 返回及杯赛赞助 | UIPerGameOverviewMoba | LegacyOpeningMobaOverview | ShowReports + OpenReport | 已验 | [原版双行交手表，Win64 简中和英文 720p 与 1080p 实屏](unity6-club-links.md)。 |
 
 ### 23 时专项反馈
 
