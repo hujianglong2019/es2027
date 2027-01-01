@@ -148,7 +148,99 @@ namespace ESportsClub.Club
             yield return null;
             require(accepted && Balances(150, 100, 800, 500, 800), "Apply the draft only once.");
             CheckSpareShopMatch(source, draft, require);
+            foreach (var step in InspectResumedShop(source, Page, require)) yield return step;
             Debug.Log("Checked FPS swap, spare, armor transfer and buyer switch. Spend 1650.");
+        }
+
+        private IEnumerable InspectResumedShop(LegacyOpeningLeague source, Func<string, IEnumerable> capture,
+            Action<bool, string> require)
+        {
+            var fixture = source.GetNextPlayerFixture(source.OpeningDate, _ => false);
+            var (first, second) = source.GetFpsLineups(fixture);
+            var game = new LegacyFpsMatchSimulation(source.CreateFpsMatchInput(fixture, first, second,
+                102729, LegacyFpsBattlefield.DefaultMapId, false));
+            void Tactics(bool opening) => _ = new LegacyOpeningFpsRoundTacticsView(transform, source,
+                source.GetMatchTeam(fixture.Team1Id), source.GetMatchTeam(fixture.Team2Id), game, !opening, _ => { }, opening);
+            void Plan(string path) => ClickStandalone(transform.Find("FPS Round Tactics/" + path).GetComponent<Button>());
+            Transform Panel() => transform.Find("FPS Custom Equipment/Panel");
+            Button Control(string path) => Panel().Find(path).GetComponent<Button>();
+            void Press(string path) => ClickStandalone(Control(path));
+            void BuyFlash(int recipient) => DragEquipment(Panel().Find("Store/Scroll View/Viewport/Content/Store Flashbang"),
+                Panel().Find($"Player/Player{recipient}"));
+            string Cash(int player) => Panel().Find($"Player/Player{player}/money/money").GetComponent<Text>().text;
+
+            Tactics(true);
+            yield return null;
+            Plan("BuyTendency_Setting/Custom");
+            yield return null;
+            Press("Player/Player5");
+            Press("Weapons/Toggles/ToggleItem");
+            Press("Switcher/BtnStore");
+            // Let the newly enabled tab render before raycasting its category buttons.
+            yield return null;
+            Press("Store/Group/Toggle (7)");
+            yield return null;
+            BuyFlash(1);
+            yield return null;
+            Press("BtnConfirm");
+            yield return null;
+            Plan("BuyTendency_Setting/ECO");
+            yield return null;
+            Plan("BuyTendency_Setting/Custom");
+            foreach (var step in capture("Resumed")) yield return step;
+            require(!Control("Player/Player5").interactable && Cash(5) == "$600" &&
+                !Control("Switcher/BtnStore").interactable && !Control("Store/Group/Toggle (7)").interactable &&
+                !Control("Weapons/Toggles/ToggleItem").interactable,
+                "Reopen the accepted draft with its buyer and both filters after selecting ECO.");
+
+            Press("Player/Player1");
+            yield return null;
+            BuyFlash(2);
+            yield return null;
+            Press("Switcher/BtnWeapon");
+            yield return null;
+            Press("Weapons/Toggles/ToggleSecondary");
+            Press("Back to tactics");
+            yield return null;
+            ClickStandalone(Panel().parent.Find("Equipment confirmation/Animation/btn/Accept").GetComponent<Button>());
+            yield return null;
+            Plan("BuyTendency_Setting/Custom");
+            yield return null;
+            require(!Control("Player/Player5").interactable && Cash(1) == "$800" && Cash(5) == "$600" &&
+                !Control("Weapons/Toggles/ToggleItem").interactable,
+                "Discard the second purchase and its changed buyer and filters.");
+            BuyFlash(2);
+            foreach (var step in capture("Appended")) yield return step;
+            require(Cash(1) == "$800" && Cash(5) == "$400", "Charge the additional flash to the restored buyer.");
+            Press("BtnConfirm");
+            yield return null;
+            Plan("Btn_Finish");
+            yield return null;
+            game.AdvanceTick();
+            var frame = game.Capture();
+            var receipt = frame.RoundReceipt(0);
+            require(receipt != null && receipt.Spent(4) == 400 && receipt.Wallet(4).Money == 400 &&
+                receipt.Orders.Where(o => o.purchase).SequenceEqual(new[]
+                {
+                    new LegacyFpsEquipmentOrder(LegacyFpsEquipmentDraft.Flash, 4, 0, true),
+                    new LegacyFpsEquipmentOrder(LegacyFpsEquipmentDraft.Flash, 4, 1, true)
+                }), "Issue both accepted orders once with the same payer and distinct recipients.");
+            var players = frame.Players.Where(player => player.Side == 0).OrderBy(player => player.Slot).ToArray();
+            require(players.Select(player => player.RoundSpend).SequenceEqual(new[] { 0, 0, 0, 0, 400 }) &&
+                players[4].Money == 400 && players[0].Flashbangs == 1 && players[1].Flashbangs == 1,
+                "On spawn only the fifth player pays and both teammates receive a flash.");
+            while (game.Rounds.Count == 0) game.AdvanceTick();
+            Tactics(false);
+            yield return null;
+            Plan("BuyTendency_Setting/Custom");
+            yield return null;
+            require(!Control("Player/Player1").interactable && !Control("Switcher/BtnWeapon").interactable &&
+                !Control("Weapons/Toggles/TogglePrimary").interactable && !Control("Store/Group/Toggle (1)").interactable,
+                "Start a new round with the first buyer and ordinary inventory and rifle filters.");
+            Press("Back to tactics");
+            yield return null;
+            Plan("Discard Changes");
+            yield return null;
         }
 
         private static void CheckSpareShopMatch(LegacyOpeningLeague source, LegacyFpsEquipmentDraft draft,

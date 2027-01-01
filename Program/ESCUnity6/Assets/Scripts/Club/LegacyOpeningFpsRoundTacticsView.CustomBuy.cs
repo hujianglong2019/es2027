@@ -13,6 +13,8 @@ namespace ESportsClub.Club
     {
         private Button customPurchase;
         private LegacyFpsEquipmentDraft customDraft;
+        // CSUIBuyWeapon keeps the current buyer and filters until the next ShowTacticSetting.
+        private readonly LegacyOpeningFpsBuyWeaponView.ShopSelection shopSelection = new();
 
         private void BindCustomPurchase(Button entry, LegacyOpeningLeague.LeagueTeam team)
         {
@@ -66,7 +68,8 @@ namespace ESportsClub.Club
                         SelectEconomy(LegacyFpsBuyMode.Custom);
                     }
                     root.SetActive(true);
-                }, simulation.RoundReceipt(0), SelectedRoute, planUtility, previousUtility);
+                }, simulation.RoundReceipt(0), SelectedRoute, planUtility, previousUtility,
+                owner < 0 && !planUtility && !previousUtility.HasValue && !reviewPrevious ? shopSelection : null);
             if (reviewPrevious)
                 shop.ReviewPrevious(returnToTactics: true);
             else if (restock && owner >= 0)
@@ -86,6 +89,15 @@ namespace ESportsClub.Club
 
     internal sealed class LegacyOpeningFpsBuyWeaponView
     {
+        internal sealed class ShopSelection
+        {
+            internal int Buyer = -1;
+            internal int StoreCategory, InventoryCategory;
+            internal bool StoreOpen, UtilityOpen;
+            internal Vector2 StoreOffset, InventoryOffset;
+        }
+
+        private readonly ShopSelection selection;
         private static readonly string[] StoreCategories = { "Sniper", "Rifle", "SMG", "Pistol", "ShotGun", "LMG", "Item", "Grenade" };
         // CSUIBuyWeapon enumerates CSWeapon.GetAllWeaponData, not numeric weapon IDs.
         // Keep this display order out of simulation and inventory serialization.
@@ -241,10 +253,12 @@ namespace ESportsClub.Club
 
         internal LegacyOpeningFpsBuyWeaponView(Transform parent, LegacyOpeningLeague.LeagueTeam team,
             LegacyFpsEquipmentDraft draft, bool pistolRound, Action<bool> closed, LegacyFpsPurchaseReceipt previousBuy,
-            LegacyFpsBattlefield.Tactic route, bool planUtility, (LegacyFpsRoundResult Round, int Slot)? previousUtility)
+            LegacyFpsBattlefield.Tactic route, bool planUtility, (LegacyFpsRoundResult Round, int Slot)? previousUtility,
+            ShopSelection selection = null)
         {
             this.route = route;
             this.previousUtility = previousUtility;
+            this.selection = selection;
             buyer = previousUtility?.Slot ?? 0;
             storeOpen = utilityOpen = planUtility || previousUtility.HasValue;
             this.previousBuy = previousBuy;
@@ -332,8 +346,24 @@ namespace ESportsClub.Club
             if (previousBuy != null)
                 OrderButton(panel, "Previous purchases", Localize("上局采购", "Last round's orders"),
                     .778f, .587f, .973f, .631f, ReviewPrevious);
-            ResetCategories();
+            if (selection is { Buyer: >= 0 })
+            {
+                buyer = selection.Buyer;
+                storeOpen = selection.StoreOpen;
+                utilityOpen = selection.UtilityOpen;
+                storeCategory = selection.StoreCategory;
+                inventoryCategory = selection.InventoryCategory;
+                // PrepareRows clamps each offset when the corresponding tab is rendered.
+                ScrollContent(store).anchoredPosition = selection.StoreOffset;
+                ScrollContent(inventory).anchoredPosition = selection.InventoryOffset;
+                Refresh();
+            }
+            else
+                ResetCategories();
         }
+
+        private static RectTransform ScrollContent(Transform group) =>
+            group.Find("Scroll View").GetComponent<ScrollRect>().content;
 
         private void SwitchTab(bool showStore, bool utility = false)
         {
@@ -1190,6 +1220,16 @@ namespace ESportsClub.Club
 
         private void CloseShop(bool accepted)
         {
+            if (accepted && selection != null)
+            {
+                selection.Buyer = buyer;
+                selection.StoreOpen = storeOpen;
+                selection.UtilityOpen = utilityOpen;
+                selection.StoreCategory = storeCategory;
+                selection.InventoryCategory = inventoryCategory;
+                selection.StoreOffset = ScrollContent(store).anchoredPosition;
+                selection.InventoryOffset = ScrollContent(inventory).anchoredPosition;
+            }
             root.SetActive(false);
             root.name = "Closed equipment";
             UnityEngine.Object.Destroy(root);
