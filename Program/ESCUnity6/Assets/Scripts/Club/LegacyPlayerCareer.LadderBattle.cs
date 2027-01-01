@@ -53,7 +53,8 @@ namespace ESportsClub.Club
                 teams[0], teams[1], defenderHasTower: gank, talentTechniques: attempt.relationRules >= TalentTechniqueLadderRules,
                 roleAttributes: attempt.relationRules >= RoleAttributeLadderRules,
                 predictShields: attempt.relationRules >= FinishingLadderRules,
-                guardPriorities: attempt.relationRules >= GuardLadderRules);
+                guardPriorities: attempt.relationRules >= GuardLadderRules,
+                originalAutoTargets: attempt.relationRules >= AutoTargetLadderRules);
 
             void AddParticipant(int side, bool player = false)
             {

@@ -41,6 +41,7 @@ namespace ESportsClub.Editor
             CheckIBoxTalents();
             CheckCityFinal();
             CheckRelationshipTalents();
+            CheckAutomaticTalentTargets();
             Debug.Log("Original FFG, CrazyPink, ACGame, IBOX and LG chess talents passed, including defence, action effects, kill reset and the coach relation talent.");
         }
 
@@ -259,6 +260,50 @@ namespace ESportsClub.Editor
         private static IList PreviewEffects(Fixture fixture, uint id) =>
             (IList)typeof(LegacyCareerChessBoard).GetMethod("PreviewTalentEffects", Instance)
                 .Invoke(fixture.Board, new object[] { 0, id });
+
+        private static void CheckAutomaticTalentTargets()
+        {
+            Fixture Fight(uint id, bool manual = false, bool current = true)
+            {
+                var fight = new Fixture(Player(id == 10004 ? 3 : 9, id, isManual: manual), Player(14, 0),
+                    Player(4, 0, 1), originalAutoTargets: current);
+                Vector2Int center = fight.GroundCells.First(cell =>
+                    fight.Ground(cell + Vector2Int.left) && fight.Ground(cell + Vector2Int.right));
+                fight.Place(0, center);
+                fight.Place(1, center + Vector2Int.left);
+                fight.Place(2, center + Vector2Int.right);
+                fight.Health(1, 1);
+                fight.Activate(0);
+                return fight;
+            }
+
+            var thrust = Fight(10004);
+            Require(thrust.Board.GetLegalTalentTargets().SequenceEqual(new[] { thrust.Piece(2).Location }) &&
+                thrust.Board.PreviewTalentTargets(thrust.Piece(1).Location).Count == 0 &&
+                thrust.Board.TryAutoTurn() && thrust.Board.LastTalent?.TalentId == 10004 &&
+                thrust.Board.LastAttack?.TargetSide == 1 && thrust.Piece(1).Health == 1 && thrust.Piece(0).Spirit == 0,
+                "Automatic Triangle Thrust must ignore the wounded ally and strike the adjacent enemy.");
+            var shield = Fight(50007);
+            Require(shield.Board.GetLegalTalentTargets().Count == 0 && shield.Board.TryAutoTurn() &&
+                shield.Board.LastTalent == null && shield.Board.LastAttack?.TargetSide == 1 &&
+                shield.Piece(0).Spirit == 50 && shield.Absorb(1, 1, false) == 1,
+                "An empty automatic Friend intersection must fall back to a regular attack without spending spirit.");
+
+            foreach (uint id in new uint[] { 10004, 50007 })
+            {
+                var manual = Fight(id, manual: true);
+                Vector2Int ally = manual.Piece(1).Location;
+                Require(manual.Board.GetLegalTalentTargets().Contains(manual.Piece(0).Location) &&
+                    manual.Board.PreviewTalentTargets(ally).SequenceEqual(new[] { ally }) &&
+                    manual.Board.TryUseTalent(ally) && manual.Board.LastTalent.Targets.Single() == ally,
+                    $"Manual talent {id} must retain both the caster and their ally as valid targets.");
+                var previous = Fight(id, current: false);
+                Require(previous.Board.TryAutoTurn() && previous.Board.LastTalent?.TalentId == id &&
+                    previous.Board.LastTalent.Targets.Single() == previous.Piece(1).Location &&
+                    (id == 10004 ? previous.Piece(1).Health == 0 : previous.Absorb(1, 1, false) == 0),
+                    $"Earlier automatic commands for {id} must reproduce the prior ally target and effect.");
+            }
+        }
 
         private static void CheckRelationshipTalents()
         {
@@ -996,12 +1041,13 @@ namespace ESportsClub.Editor
             internal Fixture(LegacyCareerChessParticipant caster, LegacyCareerChessParticipant enemy,
                 LegacyCareerChessParticipant otherAlly = null, LegacyCareerChessParticipant otherEnemy = null,
                 LegacyCareerChessEventKind kind = LegacyCareerChessEventKind.Teamfight, bool tower = false, bool quickPass = false,
-                bool talentTechniques = true, bool roleAttributes = true)
+                bool talentTechniques = true, bool roleAttributes = true, bool originalAutoTargets = true)
             {
                 Board = new LegacyCareerChessBoard(Random, new LegacyCareerChessEventInput(kind,
                     0, 0, otherAlly == null ? new[] { caster } : new[] { caster, otherAlly },
                     otherEnemy == null ? new[] { enemy } : new[] { enemy, otherEnemy }, defenderHasTower: tower,
-                    quickPass: quickPass, talentTechniques: talentTechniques, roleAttributes: roleAttributes));
+                    quickPass: quickPass, talentTechniques: talentTechniques, roleAttributes: roleAttributes,
+                    originalAutoTargets: originalAutoTargets));
                 var frame = Board.Capture();
                 actors = (IList)typeof(LegacyCareerChessBoard).GetField("actors", Instance).GetValue(Board);
                 GroundCells = Enumerable.Range(0, frame.Width * frame.Height)

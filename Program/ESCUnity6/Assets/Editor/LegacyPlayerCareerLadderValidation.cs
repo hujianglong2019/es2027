@@ -576,9 +576,15 @@ namespace ESportsClub.Editor
                     (bool)ReadRegionalCup(ReadRegionalCup(candidate, "input"), "PredictShields");
                 bool WithGuardPriorities(LegacyCareerChessBoard candidate) =>
                     (bool)ReadRegionalCup(ReadRegionalCup(candidate, "input"), "GuardPriorities");
-                Require((int)ReadRegionalCup(oldAttempt, "relationRules") == 10 && (bool)ReadRegionalCup(resumed, "originalDuties") &&
-                    WithTalentTechniques(resumed) && WithRoleAttributes(resumed) && WithFinishing(resumed) && WithGuardPriorities(resumed),
-                    "Resume the new guard priorities after a manual move.");
+                bool WithOriginalAutoTargets(LegacyCareerChessBoard candidate) =>
+                    (bool)ReadRegionalCup(ReadRegionalCup(candidate, "input"), "OriginalAutoTargets");
+                Require((int)ReadRegionalCup(oldAttempt, "relationRules") == 11 && (bool)ReadRegionalCup(resumed, "originalDuties") &&
+                    WithTalentTechniques(resumed) && WithRoleAttributes(resumed) && WithFinishing(resumed) &&
+                    WithGuardPriorities(resumed) && WithOriginalAutoTargets(resumed),
+                    "Resume guard priorities and automatic talent targeting after a manual move.");
+                var beforeAutoTargets = CheckPreviousBattle(10);
+                Require(WithGuardPriorities(beforeAutoTargets) && !WithOriginalAutoTargets(beforeAutoTargets),
+                    "Version 10 must keep its previous automatic talent targets and guard priorities.");
                 var beforeGuards = CheckPreviousBattle(9);
                 Require(WithFinishing(beforeGuards) && !WithGuardPriorities(beforeGuards),
                     "Version 9 must keep the previous guard targets and its finishing decisions.");

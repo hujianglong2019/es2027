@@ -232,7 +232,8 @@ namespace ESportsClub.Simulation
         {
             if (TryTalent(actor.Participant.TalentId, out var talent) && HasTalentBudget(actor, talent))
             {
-                Actor target = talent.Target is TalentTarget.Enemy or TalentTarget.EnemyArea or TalentTarget.AllEnemies
+                Actor target = talent.Target is TalentTarget.Enemy or TalentTarget.EnemyArea or TalentTarget.AllEnemies ||
+                    input.OriginalAutoTargets && talent.Target == TalentTarget.Any
                     ? ChooseOpponent(actor, enemy => CanTalentTarget(actor, enemy, actor.Location, talent), tactical)
                     : FindAutoTalentTarget(actor, actor.Location);
                 if (target != null && TryUseTalent(target.Location))

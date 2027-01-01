@@ -299,6 +299,11 @@ namespace ESportsClub.Club
         internal bool UsesGuardPriorities => current.practice.simulationSeed == 0 ||
             current.practice.battleRules >= GuardBattleRules;
 
+        // An automatic command records no target. Restore the original candidate set for its match.
+        private const int AutoTargetBattleRules = 7;
+        internal bool UsesOriginalAutoTargets => current.practice.simulationSeed == 0 ||
+            current.practice.battleRules >= AutoTargetBattleRules;
+
         internal int PreparePracticeSimulationSeed()
         {
             if (Node.action != "PracticeChess")
@@ -419,7 +424,7 @@ namespace ESportsClub.Club
             if (state.draftAwaitingConfirmation && (stage != FirstSetupStage || state.setupUnlocked != 0 ||
                 state.draftTurn != LegacyPlayerCareerDraftRules.TurnCount))
                 return false;
-            if (state.battleRules is < 0 or > GuardBattleRules || state.simulationSeed == 0 && state.battleRules != 0 ||
+            if (state.battleRules is < 0 or > AutoTargetBattleRules || state.simulationSeed == 0 && state.battleRules != 0 ||
                 state.simulationSeed < 0 || stage != ChessStage && state.simulationSeed != 0)
                 return false;
             if (stage == 0)

@@ -306,13 +306,18 @@ namespace ESportsClub.Simulation
         private static float TalentPower(float attack, Talent talent, int score) =>
             talent.BaseDamage + attack * score * talent.DamageFactor;
 
-        private static bool CanTalentTarget(Actor caster, Actor target, Vector2Int origin, Talent talent, bool replay = false)
+        private bool CanTalentTarget(Actor caster, Actor target, Vector2Int origin, Talent talent, bool replay = false)
         {
             // Existing ladder logs could name a distant primary role for these three talents.
             // Keep that role for its learned technique without allowing a new out-of-range click.
             bool oldGlobalCast = replay && talent.Id is 50004 or 55301 or 29003;
             if (!target.IsAlive || (!oldGlobalCast && CastRange(caster.Participant, talent) is float range &&
                 (target.Location - origin).sqrMagnitude > range * range))
+                return false;
+            // GetAttackableTargets intersects single-target Any and Friend with GetAttackRange,
+            // which only returns enemy positions. Manual ShowSkill uses the candidate's own side.
+            if (input.OriginalAutoTargets && !caster.Participant.IsManual && target.Side == caster.Side &&
+                talent.Target is TalentTarget.Any or TalentTarget.Ally)
                 return false;
             return talent.Target switch
             {
