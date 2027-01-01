@@ -262,6 +262,56 @@ namespace ESportsClub.Club
                 league.GetMobaSeriesScore(fixture) == score, "Replay must restore the draw without affecting the series.");
         }
 
+        private IEnumerable InspectCupJourney(int offset, Action<string> press, Func<string, Button> button,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var badge = home.transform.Find("Cup").GetComponent<Button>();
+            ClickStandalone(badge);
+            yield return null;
+            var panel = home.transform.Find("Club Cup/Championship Journey/UIChampionshipJourney");
+            Button[] Cards() => panel.GetComponentsInChildren<Button>()
+                .Where(card => card.name.StartsWith("Cup Journey Event ", StringComparison.Ordinal)).ToArray();
+            Toggle Filter(string tier) => panel.Find("Toggles/Toggle" + tier).GetComponent<Toggle>();
+            require(panel.gameObject.activeInHierarchy && Filter("All").isOn && Cards().Length == 39 &&
+                panel.Find("CupPoints/PointsValue").GetComponent<Text>().text == league.CupPoints.ToString() &&
+                Cards().All(card => card.transform.Find("Optimal/OptimalValue").GetComponent<Text>().text == "—" &&
+                    card.transform.Find("Cup").GetComponent<Image>().sprite.name == "cup_4"),
+                "The home cup counter must open the 39 competitions for this game with no invented results.");
+            foreach (var step in capture("Journey")) yield return step;
+            var list = panel.Find("ScrollView").GetComponent<ScrollRect>();
+            list.OnScroll(new PointerEventData(EventSystem.current) { scrollDelta = new Vector2(0, -3) });
+            yield return null;
+            require(list.content.anchoredPosition.y > 0, "The three-column journey must scroll.");
+            foreach (var (tier, count) in new[] { ("MINI", 20), ("AREA", 13), ("IC", 4), ("WORLD", 2), ("All", 39) })
+            {
+                ClickStandalone(Filter(tier));
+                yield return null;
+                var cards = Cards();
+                require(Filter(tier).isOn && cards.Length == count && Mathf.Abs(list.content.anchoredPosition.y) < 1 &&
+                    cards.All(card => tier == "All" ||
+                        card.transform.Find("Type").GetComponent<Image>().sprite.name == "cup_" + tier.ToLowerInvariant()),
+                    $"Journey category {tier} must filter the current game and reset the list.");
+                if (tier is not ("WORLD" or "IC")) continue;
+                var card = tier == "WORLD" ? button("Cup Journey Event " + (offset + 38)) : cards[0];
+                string name = card.transform.Find("Name").GetComponent<Text>().text;
+                ClickStandalone(card);
+                yield return null;
+                require(!panel.gameObject.activeInHierarchy && button("Close Club Cup") != null &&
+                    home.transform.Find("Club Cup/UICenter/OverView/CupDetail/Top/Name").GetComponent<Text>().text == name,
+                    "The journey must open the selected event's original overview.");
+                press("Close Club Cup");
+                yield return null;
+                require(panel.gameObject.activeInHierarchy && Filter(tier).isOn && Cards().Length == count,
+                    "Closing the overview must return to the same category.");
+                if (tier == "WORLD")
+                    foreach (var step in capture("JourneyWorld")) yield return step;
+            }
+            press("Close Cup Journey");
+            yield return null;
+            require(!panel.gameObject.activeInHierarchy && !league.CalendarCupEntries(home.CurrentDate.Year).Any(),
+                "A visit to Championship Journey cannot register the club.");
+        }
+
         private IEnumerator InspectCupSchedule(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
@@ -271,6 +321,7 @@ namespace ESportsClub.Club
             var source = new LegacyOpeningLeague(config, identity, 1729, 1729);
             source.SelectLeague(config.LeagueId);
             source.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
+            source.ManagerTutorial.SetEnabled(false);
             source.ConfirmTeam();
             var day = source.OpeningDate;
             string path = Path.Combine(Application.persistentDataPath, $"legacy-opening.{Guid.NewGuid():N}.json");
@@ -307,6 +358,7 @@ namespace ESportsClub.Club
             Transform[] Rows(string prefix) => home.GetComponentsInChildren<Transform>()
                 .Where(row => row.name.StartsWith(prefix, StringComparison.Ordinal)).ToArray();
             int id = game == LegacyOpeningConfig.Game.FPS ? 1000 : 0;
+            foreach (var step in InspectCupJourney(id, press, button, Capture, require)) yield return step;
             var cup = league.GetOpeningCup(id + 23);
             home.ShowCheckEdition(cup);
             foreach (var step in Capture("Overview")) yield return step;

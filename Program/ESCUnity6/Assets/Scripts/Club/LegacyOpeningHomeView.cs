@@ -140,6 +140,15 @@ namespace ESportsClub.Club
             ReserveCounterSpace(funds, 49);
             ReserveCounterSpace(cupPoints, 73);
             ReserveCounterSpace(credit, 66);
+            var cupButton = cupPoints.transform.parent.GetComponent<Button>();
+            cupButton.interactable = true;
+            cupButton.onClick.AddListener(() =>
+            {
+                if (!CanBrowsePages)
+                    return;
+                LegacyTitleSettingsView.PlayClick();
+                CupBrowser.ShowJourney(league, currentDate);
+            });
             continueButton.onClick.AddListener(Continue);
             // UIGameMain binds OpenTeam to the transparent button covering the whole badge.
             var teamButton = clubBadge.transform.parent.Find("Button").GetComponent<Button>();

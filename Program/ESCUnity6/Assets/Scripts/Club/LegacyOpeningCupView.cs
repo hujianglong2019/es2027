@@ -52,7 +52,7 @@ namespace ESportsClub.Club
                 overlay, "UICenter", font).transform;
             shell.anchoredPosition = new Vector2(-76, -8);
             shell.Find("Time").gameObject.SetActive(false);
-            LegacyOpeningCareerMenu.Bind(shell, "Btn_Close", "Close Club Cup", Close);
+            LegacyOpeningCareerMenu.Bind(shell, "Btn_Close", "Close Club Cup", CloseCupDetails);
             var tabs = shell.Find("TabsBg");
             for (int i = 2; i < 5; i++)
                 tabs.Find($"1 ({i})").gameObject.SetActive(false);
@@ -137,6 +137,8 @@ namespace ESportsClub.Club
         internal void Close()
         {
             root.SetActive(false);
+            journey?.Hide();
+            returnToJourney = false;
             world = null;
             invitation = null;
             toggleChoice = null;

@@ -115,6 +115,7 @@ namespace ESportsClub.Editor
             ClaimYouthCup(league, 2018);
             long balance = league.Balance;
             (league, _) = Reload(league, new DateTime(2018, 2, 17));
+            CheckJourneyFinish(league, new DateTime(2018, 2, 17), 501, (2017, 1), (2018, 1), 2);
             Require(league.CupPoints == 20 && league.Balance == balance &&
                 league.GetMobaResult(RegionalCupFirstMatch(league, 2017, 501))?.WinnerSide == 0 &&
                 league.GetMobaResult(RegionalCupFirstMatch(league, 2018, 501))?.WinnerSide == 0 &&

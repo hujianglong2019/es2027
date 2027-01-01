@@ -46,6 +46,7 @@ namespace ESportsClub.Editor
                 PlayRegionalDays(resumed, final, final);
                 Require(Rank(resumed) == branch.ExpectedRank,
                     "The exact third and fourth places must consider the first map even when the last maps are identical.");
+                CheckJourneyFinish(resumed, final, london, (2017, 3), (2017, 3), 1);
 
                 if (branch.ExpectedRank == 4)
                 {
@@ -62,11 +63,24 @@ namespace ESportsClub.Editor
 
                 ClaimRegionalAward(resumed, london, delivery, 12000, 10);
                 var (archived, _) = Reload(resumed, delivery);
+                CheckJourneyFinish(archived, delivery, london, (2017, 3), (2017, 3), 1);
                 Require(Rank(archived) == branch.ExpectedRank && archived.Balance == resumed.Balance && archived.CupPoints == resumed.CupPoints &&
                     !(bool)ReadRegionalCup(archived, "HasPendingCupRewards"),
                     "The latest issued award must keep its exact rank and balance across reload.");
             }
             Debug.Log("Regional cup placements passed: all BO3 maps decide third or fourth and recorded rewards remain intact.");
+        }
+
+        private static void CheckJourneyFinish(LegacyOpeningLeague league, DateTime day, int cupId,
+            (int Year, int Rank) best, (int Year, int Rank) recent, int times)
+        {
+            var entries = RegionalCupItems(InvokeRegionalCup(league, "CupJourneyThrough", day));
+            int Id(object entry) => (int)ReadRegionalCup(ReadRegionalCup(entry, "Cup"), "Id");
+            var finished = entries.Single(entry => Id(entry) == cupId);
+            Require(entries.Length == 39 && entries.Select(Id).Distinct().Count() == 39 && entries[0] == finished &&
+                ReadRegionalCup(finished, "Best").Equals(best) && ReadRegionalCup(finished, "Recent").Equals(recent) &&
+                (int)ReadRegionalCup(finished, "Times") == times,
+                "Journey must list the completed cup first, keep the earliest best finish and count each edition once.");
         }
 
         private static void PlayRankingGame(LegacyOpeningLeague club, DateTime day, int playerKills)
