@@ -367,7 +367,7 @@ namespace ESportsClub.Club
         {
             RestoreView(view);
             for (int i = 1; i < history.Count; i++)
-                AppendChanges(history[i]);
+                AppendChanges(history[i], animateKills: false);
             if (endedOnOrder && playback.LastChange != null)
                 Record(previous, LegacyOpeningMobaLiveTacticsView.DescribeTeamChange(playback.LastChange, playerNames));
             Render(previous);
@@ -409,12 +409,14 @@ namespace ESportsClub.Club
             if (to < from)
             {
                 activity.Clear();
+                foreach (var row in rows)
+                    row.ClearKillTip();
                 previous = frames[0];
                 Record(previous, opening);
                 from = 0;
             }
             for (int tick = from + 1; tick <= to; tick++)
-                AppendChanges(frames[tick]);
+                AppendChanges(frames[tick], animateKills: tick == to);
             Render(frames[to]);
             if (atEnd)
                 cooldown.text = Localize("点击播放从头重看", "Press Play to restart");
@@ -433,7 +435,7 @@ namespace ESportsClub.Club
                 rows[i].Show(frame.Players[i]);
         }
 
-        private void AppendChanges(LegacyMobaLiveFrame frame)
+        private void AppendChanges(LegacyMobaLiveFrame frame, bool animateKills = true)
         {
             // Orders take effect between frames at the clock shown when play was paused.
             if (frame.ReplayChange != null)
@@ -444,7 +446,53 @@ namespace ESportsClub.Club
                     EventName(order.type) + " · " + BattleName(order.kind) + " · " + BattleOutcome(frame));
             }
             RecordMapEvents(previous, frame, teamNames, playerNames, Record);
+            ShowKillAnnouncements(frame, animateKills);
             previous = frame;
+        }
+
+        private void ShowKillAnnouncements(LegacyMobaLiveFrame frame, bool animate)
+        {
+            if (previous.Economy == null || frame.Economy == null)
+                return;
+            // A single encounter may contain several kills in a different order from the roster.
+            var events = frame.Economy.Events;
+            for (int i = previous.Economy.Events.Count; i < events.Count; i++)
+            {
+                var entry = events[i];
+                if (entry.Kind != LegacyMobaSpectatorTimeline.EventKind.Kill)
+                    continue;
+                var (multi, streak) = KillLabels(entry.Kills);
+                if (multi.Length == 0 && streak.Length == 0)
+                    continue;
+                int player = entry.Side * LegacyOpeningMobaTactics.StarterCount + (int)entry.Actor;
+                rows[player].ShowKillTip(multi, streak, animate);
+                string text = multi.Length == 0 ? streak : streak.Length == 0 ? multi : $"{multi} · {streak}";
+                Record(frame, $"{playerNames[player]} · {text}");
+            }
+        }
+
+        internal static (string Multi, string Streak) KillLabels(LegacyMobaSpectatorTimeline.KillSequence kills)
+        {
+            string multi = kills.Multi switch
+            {
+                1 when kills.FirstBlood => Localize("第一滴血", "First Blood"),
+                2 => Localize("双杀", "Double Kill"),
+                3 => Localize("三杀", "Triple Kill"),
+                4 => Localize("四杀", "Quadra Kill"),
+                5 => Localize("五杀", "Pentakill"),
+                _ => ""
+            };
+            string streak = kills.Streak switch
+            {
+                3 => Localize("大杀特杀", "Killing Spree"),
+                4 => Localize("接近暴走", "Rampage"),
+                5 => Localize("无人能挡", "Unstoppable"),
+                6 => Localize("主宰比赛", "Dominating"),
+                7 => Localize("接近神了", "Godlike"),
+                >= 8 => Localize("超神", "Legendary"),
+                _ => ""
+            };
+            return (multi, streak);
         }
 
         internal static void RecordMapEvents(LegacyMobaLiveFrame previous, LegacyMobaLiveFrame frame,
@@ -678,7 +726,8 @@ namespace ESportsClub.Club
         {
             private readonly GameObject selected, dead;
             private readonly Transform health;
-            private readonly Text kills, deaths, assists, level, gold, deadWait;
+            private readonly Text kills, deaths, assists, level, gold, deadWait, killTip;
+            private Coroutine delayedStreak;
             private readonly bool compactLevel;
 
             internal PlayerRow(Transform row, string champion, string name, string position, Sprite portrait, Action select,
@@ -691,7 +740,9 @@ namespace ESportsClub.Club
                     nickname.rectTransform.offsetMax += Vector2.right * 60;
                 FitPlayerName(nickname, name);
                 SetSingleLine(row.Find("lv/position").GetComponent<Text>(), position);
-                row.Find("tip/txt_tip").GetComponent<Text>().text = "";
+                killTip = row.Find("tip/txt_tip").GetComponent<Text>();
+                killTip.text = "";
+                killTip.raycastTarget = false;
                 row.Find(champion).GetComponent<Image>().sprite = portrait;
                 health = row.Find("hp/img_hp");
                 level = row.Find("lv/lv").GetComponent<Text>();
@@ -709,6 +760,35 @@ namespace ESportsClub.Club
             }
 
             internal void Selected(bool value) => selected.SetActive(value);
+
+            internal void ClearKillTip()
+            {
+                if (delayedStreak != null)
+                    killTip.StopCoroutine(delayedStreak);
+                delayedStreak = null;
+                killTip.text = "";
+            }
+
+            internal void ShowKillTip(string multi, string streak, bool animate)
+            {
+                ClearKillTip();
+                // MobaUIPlayerInfo gives the multi-kill two seconds before the streak.
+                // During a seek or recovery, older events should already show their final label.
+                if (animate && multi.Length > 0 && streak.Length > 0 && killTip.isActiveAndEnabled && Application.isPlaying)
+                {
+                    SetSingleLine(killTip, multi);
+                    delayedStreak = killTip.StartCoroutine(ShowStreak());
+                }
+                else
+                    SetSingleLine(killTip, streak.Length > 0 ? streak : multi);
+
+                System.Collections.IEnumerator ShowStreak()
+                {
+                    yield return new WaitForSeconds(2);
+                    SetSingleLine(killTip, streak);
+                    delayedStreak = null;
+                }
+            }
 
             internal void Show(LegacyMobaLiveFrame.Player player)
             {

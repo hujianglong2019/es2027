@@ -15,6 +15,24 @@ namespace ESportsClub.Simulation
 
         internal enum EventKind { Kill, Tower }
 
+        // MobaCorePlayer.KillPlayer counts consecutive kills up to ten ticks apart,
+        // independently of the streak it clears on respawn. Each event keeps its own counts.
+        internal readonly struct KillSequence
+        {
+            private readonly int tick, deaths;
+            internal readonly int Multi, Streak;
+            internal readonly bool FirstBlood;
+
+            internal KillSequence(KillSequence previous, int tick, int deaths, bool firstBlood)
+            {
+                this.tick = tick;
+                this.deaths = deaths;
+                FirstBlood = firstBlood;
+                Multi = tick > previous.tick + 10 ? 1 : previous.Multi + 1;
+                Streak = deaths == previous.deaths ? previous.Streak + 1 : 1;
+            }
+        }
+
         internal readonly struct MatchEvent
         {
             internal readonly EventKind Kind;
@@ -22,12 +40,13 @@ namespace ESportsClub.Simulation
             internal readonly Position Actor;
             internal readonly Position? Victim;
             internal readonly LegacyMobaTowerType? Tower;
+            internal readonly KillSequence Kills;
 
-            internal MatchEvent(int minute, int side, Position actor, Position victim) =>
-                (Kind, Minute, Side, Actor, Victim, Tower) = (EventKind.Kill, minute, side, actor, victim, null);
+            internal MatchEvent(int minute, int side, Position actor, Position victim, KillSequence kills) =>
+                (Kind, Minute, Side, Actor, Victim, Tower, Kills) = (EventKind.Kill, minute, side, actor, victim, null, kills);
 
             internal MatchEvent(int minute, int side, Position actor, LegacyMobaTowerType tower) =>
-                (Kind, Minute, Side, Actor, Victim, Tower) = (EventKind.Tower, minute, side, actor, null, tower);
+                (Kind, Minute, Side, Actor, Victim, Tower, Kills) = (EventKind.Tower, minute, side, actor, null, tower, default);
         }
 
         internal sealed class Snapshot
@@ -45,6 +64,7 @@ namespace ESportsClub.Simulation
         private readonly Dictionary<int, int> eventGold = new();
         private readonly List<MatchEvent> events = new();
         private readonly HashSet<(EventKind, int)> marked = new();
+        private readonly Dictionary<LegacyMobaFighter, KillSequence> kills = new();
         private Snapshot snapshot;
         private int previousMinute;
 
@@ -82,8 +102,13 @@ namespace ESportsClub.Simulation
             return (int)(blue - red);
         }
 
-        private void RecordKill(LegacyMobaFighter killer, LegacyMobaFighter victim) =>
-            Add(new MatchEvent(match.Clock.GameSeconds / 60, killer.Side, killer.Role, victim.Role));
+        private void RecordKill(LegacyMobaFighter killer, LegacyMobaFighter victim)
+        {
+            kills.TryGetValue(killer, out var previous);
+            var sequence = new KillSequence(previous, match.Clock.TickCount, killer.Deaths, kills.Count == 0);
+            kills[killer] = sequence;
+            Add(new MatchEvent(match.Clock.GameSeconds / 60, killer.Side, killer.Role, victim.Role, sequence));
+        }
 
         private void RecordTower(LegacyMobaTowerCombat tower)
         {

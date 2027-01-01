@@ -6,11 +6,34 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
+using KillSequence = ESportsClub.Simulation.LegacyMobaSpectatorTimeline.KillSequence;
+using MatchClock = ESportsClub.Simulation.LegacyMobaMatchClock;
 
 namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningPreview
     {
+        private static void CheckMobaKillLabels(Action<bool, string> require)
+        {
+            var first = new KillSequence(default, 100, 0, true);
+            var second = new KillSequence(first, 110, 0, false);
+            var third = new KillSequence(second, 110, 0, false);
+            var later = new KillSequence(third, 121, 0, false);
+            var respawn = new KillSequence(later, 122, 1, false);
+            require(LegacyOpeningMobaSpectatorView.KillLabels(second).Multi == LegacyTitleGameSettings.Localize("双杀", "Double Kill") &&
+                LegacyOpeningMobaSpectatorView.KillLabels(third) == (LegacyTitleGameSettings.Localize("三杀", "Triple Kill"),
+                    LegacyTitleGameSettings.Localize("大杀特杀", "Killing Spree")),
+                "Include the tenth tick and count two kills at the same tick in order.");
+            require(later.Multi == 1 && later.Streak == 4 && respawn.Multi == 2 && respawn.Streak == 1,
+                "A gap over ten ticks resets the multi-kill. Respawning resets the streak independently.");
+        }
+
+        private static TMPro.TMP_Text MobaMatchLog(Transform hud) =>
+            hud.Find("GameLogger/Scroll View").GetComponent<ScrollRect>().content.Find("TextMeshPro Text").GetComponent<TMPro.TMP_Text>();
+
+        private static Text[] MobaKillTips(Transform hud) => hud.GetComponentsInChildren<Text>()
+            .Where(t => t.name == "txt_tip" && t.transform.parent.name == "tip").ToArray();
+
         private static void CheckMatchReceiptActions(Transform receipt, Action<bool, string> require)
         {
             foreach (var action in receipt.Find("GameResult/Mask0").GetComponentsInChildren<Button>())
@@ -428,6 +451,33 @@ namespace ESportsClub.Club
             }
             else press("Btn_Play");
             yield return null;
+            string firstBlood = null;
+            string award = " · " + LegacyTitleGameSettings.Localize("第一滴血", "First Blood");
+            if (phase is "MobaCup" or "MobaCupNext")
+            {
+                CheckMobaKillLabels(require);
+                var log = MobaMatchLog(hud);
+                for (int i = 0; i < 3 && button("Btn_PlaySpeed").GetComponentInChildren<Text>().text != "X4"; i++)
+                    press("Btn_PlaySpeed");
+                limit = Time.realtimeSinceStartup + 60;
+                while (home.IsMobaMatchRunning && !log.text.Contains(award) && Time.realtimeSinceStartup < limit)
+                    yield return null;
+                require(home.IsMobaMatchRunning && log.text.Contains(award), "Announce first blood during live play.");
+                press("Btn_Play");
+                foreach (var step in Capture("FirstBlood")) yield return step;
+                firstBlood = log.text.Split('\n').Select(line => line.TrimEnd('\r')).Single(line => line.EndsWith(award, StringComparison.Ordinal));
+                var tips = MobaKillTips(hud);
+                require(tips.Length == 10 && tips.Any(t => t.text.Length > 0),
+                    "Display the award on a player row even if several kills occurred at once.");
+                foreach (var tip in tips.Where(t => t.text.Length > 0))
+                {
+                    SingleLine(tip);
+                    var row = tip.transform.parent.parent;
+                    require(row.Find("stat/K/txt_kill").GetComponent<Text>().text != "0" &&
+                        log.text.Contains(" · " + tip.text), "Only a credited killer may display the corresponding award.");
+                }
+                press("Btn_Play");
+            }
             press("Btn_Finish");
             var transition = home.GetComponentInChildren<LegacyOpeningMobaFinishView>();
             if (transition != null)
@@ -480,6 +530,29 @@ namespace ESportsClub.Club
             limit = Time.realtimeSinceStartup + 25;
             while (button("Btn_Finish") == null && Time.realtimeSinceStartup < limit) yield return null;
             foreach (var step in Capture("Replay")) yield return step;
+            if (firstBlood != null)
+            {
+                var replayHud = home.GetComponentsInChildren<RectTransform>().Single(t => t.name == "MOBA Spectator");
+                limit = Time.realtimeSinceStartup + 25;
+                while (replayHud.Find("Progress/Slider") == null && Time.realtimeSinceStartup < limit) yield return null;
+                var bar = replayHud.Find("Progress/Slider").GetComponent<Scrollbar>();
+                var log = MobaMatchLog(replayHud);
+                bar.value = 1;
+                string fullLog = log.text;
+                require(fullLog.Contains(firstBlood) && fullLog.Split('\n').Count(line => line.Contains(award)) == 1,
+                    "Replay first blood once, with the same time and credited starter as in the live game.");
+                bar.value = 0;
+                require(!log.text.Contains(award) && MobaKillTips(replayHud).All(t => t.text.Length == 0),
+                    "Rewinding to the start must remove later awards from both the roster and the log.");
+                int seconds = int.Parse(firstBlood.Substring(0, 2)) * 60 + int.Parse(firstBlood.Substring(3, 2));
+                bar.value = (seconds / MatchClock.SecondsPerTick - MatchClock.StartingTick) /
+                    (float)(games[^1].FinishedTick - MatchClock.StartingTick);
+                foreach (var step in Capture("FirstBloodReplay")) yield return step;
+                require(log.text.Contains(firstBlood) && MobaKillTips(replayHud).Any(t => t.text.Length > 0),
+                    "Seeking to the first kill must restore the player tip and log entry.");
+                bar.value = 1;
+                require(log.text == fullLog, "Replaying from the first kill must neither repeat nor omit announcements.");
+            }
             if (phase == "MobaBattle")
                 foreach (var step in InspectRetreatReplay(games[^1], press, button, Capture, require)) yield return step;
             if (usePlayer)
