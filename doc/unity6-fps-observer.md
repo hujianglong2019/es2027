@@ -1,5 +1,13 @@
 # FPS 实况与录像对照
 
+## 1 月 1 日　回合榜查当局 MVP
+
+05ef3fef。[22:06 普通包](unity6-jun24-candidate.md) fps14–15 和 mir13–14 显示了迁移版扩展面板。原 UIFpsSimMain 只有战况文本和回合胜因，GameEndResult 提供赛后统计。保留逐回合及事件表，使用原赛后 Statistics/dk、team1/player1、原对局的两个队徽、CT 与 T 五种胜因图、翻页箭头和结束键配色。回合、击杀、采购、武器、投掷、携带与 C4 日志均复用表头和行样式。它们仍是扩展，不计作原版同名整页。
+
+点黄色 MVP 姓名按当局获胜队和出场位查看本人全图的击杀与阵亡，优先定位到该回合或之后的交火页。返回保留本页和跟随目标。原行空白处仍可定位回合开始。原 CSGame.TickRound 安包后只减 C4，比分栏和控制栏分别显示两个时钟，保留原行为。
+
+[2302 Staff](unity6-fps-round-mvp.sha256) 输入 ed79c7d8bfed196e，FpsCupDecider 四档与 FpsPeriods、FpsArchive 各两档，8 段、898 次指针、408 图。复核 FpsReportRoundList、FpsReportRoundMvp、FpsReportC4Back 和 FpsReportThrowBack。[同输入 FpsPresentation](unity6-fps-round-mvp-editor.sha256) 通过。运行静音。
+
 ## 1 月 1 日　倍速交火与采购回退
 
 原版 CSGameManager.BtnSpeed 和 PlaySound 将播放速度与听到的声音分开处理。对照 CSPlayerCombat 的开火和 Throw 的投掷，迁移版修正为 X2、X3、X4 也播放弹道、烟雾、闪光、高爆及 C4 反馈。切换倍速不抹掉仍在进行的效果。跳转、跳过和换局时清掉前一段，不重播跳过的事件。没有调整伤害、经济或比赛结果。

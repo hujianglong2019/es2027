@@ -147,8 +147,10 @@
 | UI120 | 人员 | 转会历史 → 已售选手 → 现队资料与能力 → 关闭和切换市场 | UITransfers,Content_HistoryTransfers | LegacyOpeningTransferHistoryView | OpenRival + Selected Transfer History + Close Transfer History Player | 已验 | [原版及 Win64 简中、英文 720p、1080p](unity6-transfer-screens.md)核对交易时点、现队和页签。 |
 | UI121 | 经营 | 日历 → 世界赛 → 组别、名次和对阵 → 战队和选手 → 原组别 | UICalendar,UICup | LegacyOpeningWorldCupView | World Cup Artwork + LegacyOpeningCupView.OpenClubLink + ShowTeam | 已验 | [原版及 Win64 简中、英文 720p、1080p](unity6-cup-schedule.md)。世界赛双栏为扩展，历史比分与当前阵容分开。 |
 | UI122 | 生涯 | 午间或晚间 → 状态 → 五项属性与本级可用进度 | UICareerStatusPanel | LegacyPlayerCareerCoachRosterView | PopulateStatus + ProgressText + ProgressBar | 已验 | [原版及 Win64 简中、英文 720p、1080p](unity6-career-exploration.md)。英文名称与进度分列。 |
-| UI123 | 人员 | 自由市场 → 关系预测 → 本队队员能力 → 英雄池更多 → 返回、切人 | UITeamRelation,UITeamMember,UITeamMemberHeroPool | LegacyOpeningFreeMarketView.Relationships | OpenMemberPool + Relationship Member Hero Pool | 已验 | [本队和候选人区分权限，简英 720p、1080p](unity6-transfer-screens.md)。 |
-| UI124 | 生涯 | 战棋 → 选择挨在一起的前排和后排 → 转镜头查看提示 → 出手 | Sim/MobaWarChess | LegacyCareerChessView.Effects、LegacyCareerChessStage | HeroHud/Item/Tip + PositionTargetTips | 已验 | [原气泡按头像和血量避让，简英四档](unity6-chess-feedback.md)。 |
+| UI123 | 人员 | 自由市场 → 关系预测 → 本队队员能力 → 英雄池更多 → 返回、切人 | UITeamRelation,UITeamMember | LegacyOpeningFreeMarketView.Relationships | OpenMemberPool + Relationship Member Hero Pool | 已验 | [原版队员更多按钮与 Win64 简中、英文 720p、1080p](unity6-transfer-screens.md)。 |
+| UI124 | 生涯 | 战棋 → 选择挨在一起的前排和后排 → 转镜头查看提示 → 出手 | Sim/MobaWarChess | LegacyCareerChessView.Effects、LegacyCareerChessStage | HeroHud/Item/Tip + PositionTargetTips | 已验 | [原版气泡与 Win64 简中、英文 720p、1080p，复核重叠和无遮挡](unity6-chess-feedback.md)。 |
+| UI125 | 生涯 | 本队或赛前对手 → 队员能力 → 雷达、精神和压力说明 → 切人 | UICareerTeamMember | LegacyPlayerCareerCoachRosterView、LegacyOpeningTrainingHint | BindAbilityHints + Career Roster Ability Hint | 已验 | [原版七处悬停和 Win64 简中、英文 720p、1080p](unity6-career-member-heroes.md)。 |
+| UI126 | FPS | 回合记录 → 当局 MVP → 个人交火 → 返回原页和回放 | UIFpsSimMain,GameEndResult | LegacyOpeningFpsSpectatorView | HistoryTeams + Win reason + PinHistoryPlayer + ShowKills | 已验 | [原版记分牌、表头与胜因，Win64 简中、英文 720p、1080p 的扩展 MVP 入口](unity6-fps-observer.md)。 |
 
 ### 23 时专项反馈
 

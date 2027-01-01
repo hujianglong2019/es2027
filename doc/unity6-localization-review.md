@@ -2745,3 +2745,7 @@ Player Register 改为 Player Registration，增加与同屏其他未开放服�
 ## L220　生涯状态的五项属性（2027 年 1 月 1 日）
 
 原版 strings.lua 和 english.po 的短名依赖六角图宽度，迁移后的 Intelligence 等五个英文全称在这里太长。保留全称和中文短名，英文改在进度条上方显示，数值靠右。简英 720p 和 1080p 的午间、晚间均已验，见[生涯状态页](unity6-career-exploration.md)。
+
+## L221　队员雷达和精神、压力说明（2027 年 1 月 1 日）
+
+原队员面板有七处 UIHintCustom，迁移版丢失鼠标说明。补齐简英文本后，首次英文画面中精神说明挡住了右边压力数字。两项状态提示改到标题上方，同时保留精神、压力和上限。见[双方队员资料](unity6-career-member-heroes.md)。

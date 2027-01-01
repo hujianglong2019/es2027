@@ -1,5 +1,11 @@
 # 选手资料、对手和英雄池
 
+## 1 月 1 日　比赛能力、精神与压力说明
+
+3b24c668。原 UICareerTeamMember 在五个雷达属性和精神、压力两项标题挂 UIHintCustom。现在从赛前对手和本队队员打开资料，悬停显示对应说明，换人、离开和退出清除。详情沿用原 UIHint，不吸收点击。
+
+[2258 Career](unity6-career-roster-hints.sha256)，输入 f9ee5bfbdf57fa7f，七个真实标题可命中。实屏发现英文精神提示盖住压力值。调整后二次检查[2303 Career](unity6-roster-hint-position.sha256) 输入 47c5af81ea18cc86，条件说明在标题上方留出两列数值。两轮均为 CareerRoster 简中、英文各 720p 和 1080p，各 184 次指针、120 图。见 CareerRosterAwarenessHint 和 CareerRosterSpiritHint。
+
 ## 1 月 1 日　英雄池候选悬停
 
 53e8ebb2。原 UICareerHeroPool 在候选列表绑定 UICareerChampionHint，右侧选中详情没有同一悬停。现在指向列表英雄时预览其技能，右侧当前英雄和技巧保持不变。滚动重定位，职业卡不显示英雄提示，换筛选或右键进入资料后清掉提示。
