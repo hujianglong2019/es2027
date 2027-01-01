@@ -59,7 +59,7 @@ namespace ESportsClub.Club
                     yield return matchResults[match];
         }
 
-        internal IEnumerable<(int Game, string Name, int Rank, float Amount, string Mood)> MobaMoraleRows(PlayerFixture fixture)
+        internal IEnumerable<(int Game, string Name, int Rank, LegacyOpeningMobaResult.MoraleEntry Change)> MobaMoraleRows(PlayerFixture fixture)
         {
             if (GetMobaResult(fixture)?.MatchMorale is not { Length: > 0 } receipt)
                 yield break;
@@ -69,7 +69,7 @@ namespace ESportsClub.Club
             foreach (var game in GetMobaGames(fixture))
                 foreach (var player in game.Statistics.Player)
                     if (entries.Remove(player.MemberId, out var entry))
-                        yield return (game.GameNumber, player.Nickname, ranks[player.MemberId], entry.amount, entry.MoodText);
+                        yield return (game.GameNumber, player.Nickname, ranks[player.MemberId], entry);
         }
 
         private bool RecordMobaGame(LegacyOpeningMobaResult game)

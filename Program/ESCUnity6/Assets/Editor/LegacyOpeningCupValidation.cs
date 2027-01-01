@@ -2580,9 +2580,14 @@ namespace ESportsClub.Editor
                 var participants = panel.Find("Match Morale").GetComponentsInChildren<Button>();
                 var incoming = participants.Single(item => item.transform.Find("First appearance").GetComponent<Text>().text
                     .StartsWith(language == 1 ? "Game 2" : "第2局"));
-                string mood = incoming.transform.Find("First appearance").GetComponent<Text>().text.Split('\n').Last();
-                Require(mood.StartsWith(language == 1 ? "Calm" : "平静") &&
-                    panel.Find("Match Morale/Rule").GetComponent<Text>().text.Contains(language == 1 ? "post-match mood" : "赛后情绪"),
+                var faces = incoming.transform.Find("morale");
+                string beforeMood = faces.Find("EmotionOrg/Type").GetComponent<Text>().text;
+                string afterMood = faces.Find("EmotionNow/Type").GetComponent<Text>().text;
+                Require(faces.gameObject.activeInHierarchy && faces.GetComponent<Image>().sprite != null &&
+                    faces.Find("Org").GetComponent<Image>().sprite != null &&
+                    beforeMood == (language == 1 ? "Calm" : "平静") &&
+                    afterMood.Length > 0 &&
+                    panel.Find("Match Morale/title0/Text").GetComponent<Text>().text.Contains(language == 1 ? "post-match mood" : "赛后情绪"),
                     "Use the selected language for the historical mood, even if it did not change.");
                 Require(participants.Length == 6 && incoming.transform.Find("Label").GetComponent<Text>().text ==
                     reserve.Draft.PlayerIdentity.Nickname && incoming.transform.Find("Change").GetComponent<Text>().text ==
@@ -2607,8 +2612,8 @@ namespace ESportsClub.Editor
                     morale.text.Contains(language == 1 ? "Post-match mood" : "赛后情绪") &&
                     row.Find("tip").GetComponent<Text>().text.StartsWith(language == 1 ? "Game 2" : "第2局") &&
                     row.Find("name (2)").GetComponent<Text>().text == reserve.Draft.PlayerIdentity.Nickname &&
-                    mood.StartsWith(row.Find("morale/EmotionOrg/Type").GetComponent<Text>().text) &&
-                    mood.EndsWith(row.Find("morale/EmotionNow/Type").GetComponent<Text>().text),
+                    beforeMood == row.Find("morale/EmotionOrg/Type").GetComponent<Text>().text &&
+                    afterMood == row.Find("morale/EmotionNow/Type").GetComponent<Text>().text,
                     "801 must distinguish applied morale from pending fees.");
                 Require(receipt.Find("Credit/Content/Text").GetComponent<Text>().text == "× 3" &&
                     receipt.Find("Account/title1/Text").GetComponent<Text>().text.Contains(language == 1 ? "win bonus" : "胜场奖金") &&

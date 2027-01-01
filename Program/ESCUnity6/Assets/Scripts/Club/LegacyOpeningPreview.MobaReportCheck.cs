@@ -142,7 +142,24 @@ namespace ESportsClub.Club
             yield return null;
             press("Show Match Morale");
             foreach (var step in capture("Morale")) yield return step;
-            var reserve = panel.Find("Match Morale").GetComponentsInChildren<Button>().Single(item =>
+            var rows = panel.Find("Match Morale").GetComponentsInChildren<Button>();
+            var receipt = league.MobaMoraleRows(games[^1].Fixture).ToArray();
+            require(rows.Length == receipt.Length && receipt.Length == 6,
+                "The five starters and the reserve must each have one morale row.");
+            for (int i = 0; i < receipt.Length; i++)
+            {
+                var row = rows[i].transform;
+                var change = receipt[i].Change;
+                var mood = row.Find("morale");
+                require(row.Find("Label").GetComponent<Text>().text == receipt[i].Name && change.hasMood &&
+                    mood.gameObject.activeInHierarchy &&
+                    mood.Find("Org").GetComponent<Image>().sprite == LegacyOpeningPlayerCardArt.EmotionIcon(change.beforeMood, false, false) &&
+                    mood.GetComponent<Image>().sprite == LegacyOpeningPlayerCardArt.EmotionIcon(change.afterMood, false, false) &&
+                    mood.Find("EmotionOrg/Type").GetComponent<Text>().text == LegacyOpeningTeamRelations.MoodName(change.beforeMood) &&
+                    mood.Find("EmotionNow/Type").GetComponent<Text>().text == LegacyOpeningTeamRelations.MoodName(change.afterMood),
+                    "Use the recorded participant and the two historical moods, even if the lineup changed.");
+            }
+            var reserve = rows.Single(item =>
             {
                 string label = item.transform.Find("First appearance").GetComponent<Text>().text;
                 return label.StartsWith("Game 3", StringComparison.Ordinal) || label.StartsWith("第3局", StringComparison.Ordinal);

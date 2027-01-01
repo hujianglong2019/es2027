@@ -607,8 +607,10 @@ namespace ESportsClub.Editor
             Require(!report.Find("Game Performance").gameObject.activeSelf, "Morale replaces the deciding game's stats.");
             var support = report.Find("Match Morale").GetComponentsInChildren<Button>().Single(item =>
                 item.transform.Find("First appearance").GetComponent<Text>().text.StartsWith(english ? "Game 3" : "第3局"));
-            Require(support.transform.Find("First appearance").GetComponent<Text>().text.Contains("\n"),
-                "The benched support has a post-match mood on the BO5 receipt.");
+            var emotion = support.transform.Find("morale");
+            Require(emotion.gameObject.activeInHierarchy && emotion.Find("EmotionOrg/Type").GetComponent<Text>().text.Length > 0 &&
+                emotion.Find("EmotionNow/Type").GetComponent<Text>().text.Length > 0,
+                "The benched support has a before and after mood on the BO5 receipt.");
             support.onClick.Invoke();
             Require(report.Find("Match Details").GetComponent<Text>().text.Contains(english ? "Game 3" : "第 3 局"),
                 "The benched Support must lead to game three, even from the fifth game.");

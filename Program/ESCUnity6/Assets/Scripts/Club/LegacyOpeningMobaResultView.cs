@@ -24,7 +24,7 @@ namespace ESportsClub.Club
         private readonly GameObject root, tables;
         private readonly CanvasGroup panelInput;
         private readonly RectTransform finalReview;
-        private readonly Transform reviewControls;
+        private readonly Transform reviewControls, controllerArt;
         private readonly Button economy, damage, goldTab, damageTab, reportTab;
         private readonly Text reviewTime;
         private LegacyOpeningMobaSpectatorDetails finalDetails;
@@ -41,7 +41,8 @@ namespace ESportsClub.Club
         private readonly Text mvpCaption, mvpHint;
         private readonly RectTransform mvpPanel;
         private readonly List<RectTransform> mvpCards = new();
-        private readonly RectTransform moralePanel;
+        private readonly RectTransform moralePanel, moraleBody;
+        private readonly Transform moraleItem;
         private readonly Button moraleToggle;
         private readonly Text moraleCaption, moraleHeading;
         private readonly List<(Button Button, Text Name, Text First, Text Change)> moraleRows = new();
@@ -86,6 +87,7 @@ namespace ESportsClub.Club
             backdrop.raycastTarget = false;
             backdrop.enabled = backdrop.sprite != null;
 
+            controllerArt = Resources.Load<GameObject>("UI/Club/moba_spectator_controls").transform;
             var board = PrepareScoreboard(content, font);
             tables = board.Find("Common").gameObject;
             score = board.Find("Score1").GetComponent<Text>();
@@ -101,7 +103,7 @@ namespace ESportsClub.Club
             details = Label("Match Details", content, font, "", 19, .277f, .723f, .785f, .822f);
             details.color = Muted;
             (closeButton, closeLabel) = AddButton("Close MOBA Result", content, font, Localize("返回", "Back"),
-                .845f, .975f, .915f, .973f, () => (continueSeries ?? close)());
+                .845f, .975f, .915f, .973f, () => (continueSeries ?? close)(), finish: true);
             (backButton, _) = AddButton("Leave MOBA Result", content, font, "返回",
                 .025f, .143f, .915f, .973f, () => close());
             upcoming = Label("Upcoming MOBA Game", content, font, "", 17, .792f, .985f, .83f, .912f);
@@ -114,8 +116,7 @@ namespace ESportsClub.Club
             // MobaUIController.GameEnd keeps the chart buttons and enables Btn_GameResult.
             finalReview = Rect("Final Review", overlay, 0, 1, 0, 1);
             finalReview.gameObject.SetActive(false);
-            reviewControls = UnityEngine.Object.Instantiate(Resources.Load<GameObject>("UI/Club/moba_spectator_controls"),
-                finalReview, false).transform;
+            reviewControls = UnityEngine.Object.Instantiate(controllerArt, finalReview, false);
             reviewControls.name = "UIMobaGameController";
             var bar = reviewControls.Find("bg");
             // GameEndCover blocks the original tactic/play/speed area only. Also block keyboard submission.
@@ -165,8 +166,24 @@ namespace ESportsClub.Club
                 .151f, .29f, .022f, .083f, () => ShowPage(page == Page.Performance ? Page.Summary : Page.Performance));
             (moraleToggle, moraleCaption) = AddButton("Show Match Morale", content, font, "",
                 .298f, .434f, .022f, .083f, () => ShowPage(page == Page.Morale ? Page.Summary : Page.Morale));
-            moralePanel = Rect("Match Morale", content, .025f, .975f, .103f, .775f);
-            moraleHeading = Label("Rule", moralePanel, font, "", 18, 0, 1, 0.83f, 1);
+            // The final game and the club letter share one historical receipt, including substitutions.
+            var receipt = Resources.Load<GameObject>("UI/Club/MatchMail/Content_GameEndResult").transform;
+            moraleItem = receipt.Find("MoraleItem");
+            moralePanel = (RectTransform)UnityEngine.Object.Instantiate(receipt.Find("Morale"), content, false);
+            moralePanel.name = "Match Morale";
+            Stretch(moralePanel, .145f, .855f, .116f, .765f);
+            var header = moralePanel.Find("title0");
+            Stretch(header, 0, 1, .84f, 1);
+            header.Find("Button").gameObject.SetActive(false);
+            moraleHeading = header.Find("Text").GetComponent<Text>();
+            Stretch(moraleHeading.transform, .012f, .988f, 0, 1);
+            moraleHeading.font = font;
+            moraleHeading.resizeTextForBestFit = true;
+            moraleHeading.resizeTextMinSize = 15;
+            moraleHeading.resizeTextMaxSize = 22;
+            moraleHeading.alignment = TextAnchor.MiddleCenter;
+            moraleBody = (RectTransform)moralePanel.Find("MoraleMask");
+            Stretch(moraleBody, 0, 1, 0, .84f);
             (mvpToggle, mvpCaption) = AddButton("Show Game MVP", content, font, "",
                 .442f, .547f, .022f, .083f, () => ShowPage(page == Page.Mvp ? Page.Summary : Page.Mvp));
             mvpPanel = Rect("Game MVP", content, .02f, .98f, .103f, .775f);
@@ -622,7 +639,7 @@ namespace ESportsClub.Club
                 for (int i = 0; i < history.Length; i++)
                 {
                     history[i].interactable = i != index && slots[i] >= 0;
-                    history[i].image.color = i == index ? Blue : new Color(.20f, .33f, .48f);
+                    history[i].image.color = i == index ? Blue : reportTab.image.color;
                 }
                 playerReplay.interactable = play != null && game.CanReplay;
                 playerReplay.GetComponentInChildren<Text>().text = playerReplay.interactable
@@ -846,26 +863,36 @@ namespace ESportsClub.Club
             foreach (var control in moraleRows)
                 control.Button.gameObject.SetActive(false);
             int index = 0;
-            int rowCount = Math.Max(5, (games[^1].MatchMorale.Length + 1) / 2);
+            int rowCount = Math.Max(8, games[^1].MatchMorale.Length);
             foreach (var row in league.MobaMoraleRows(games[^1].Fixture))
             {
                 if (index == moraleRows.Count)
                 {
-                    var (button, name) = AddButton($"Morale Player {index + 1}", moralePanel, moraleHeading.font,
-                        "", 0, 1, 0, 1, null);
-                    name.rectTransform.anchorMin = new Vector2(0.025f, 0);
-                    name.rectTransform.anchorMax = new Vector2(0.36f, 1);
+                    var line = UnityEngine.Object.Instantiate(moraleItem, moraleBody, false);
+                    line.name = $"Morale Player {index + 1}";
+                    foreach (var text in line.GetComponentsInChildren<Text>(true))
+                        text.font = moraleHeading.font;
+                    var button = line.gameObject.AddComponent<Button>();
+                    var hit = line.gameObject.AddComponent<Image>();
+                    hit.color = new Color(.325f, .345f, .431f, index % 2 == 0 ? .25f : .12f);
+                    var name = line.Find("name (2)").GetComponent<Text>();
+                    name.name = "Label";
+                    Stretch(name.transform, .035f, .264f, 0, 1);
                     name.alignment = TextAnchor.MiddleLeft;
-                    var first = Label("First appearance", button.transform, moraleHeading.font, "", 17, 0.37f, 0.80f, 0, 1);
-                    var delta = Label("Change", button.transform, moraleHeading.font, "", 19, 0.81f, 0.99f, 0, 1);
+                    name.color = Blue;
+                    button.targetGraphic = name;
+                    var first = Label("First appearance", line, moraleHeading.font, "", 21, .271f, .485f, 0, 1);
+                    var delta = line.Find("tip").GetComponent<Text>();
+                    delta.name = "Change";
+                    Stretch(delta.transform, .495f, .608f, 0, 1);
+                    delta.alignment = TextAnchor.MiddleCenter;
+                    var faces = (RectTransform)line.Find("morale");
+                    faces.anchorMin = faces.anchorMax = new Vector2(.803f, .5f);
+                    faces.anchoredPosition = Vector2.zero;
                     moraleRows.Add((button, name, first, delta));
                 }
                 var (item, nickname, appearance, change) = moraleRows[index];
-                var rect = (RectTransform)item.transform;
-                float left = index / rowCount * 0.51f;
-                float top = 0.82f * (1f - (index % rowCount) / (float)rowCount);
-                rect.anchorMin = new Vector2(left, top - 0.76f / rowCount);
-                rect.anchorMax = new Vector2(left + 0.49f, top);
+                Stretch(item.transform, 0, 1, 1f - (index + 1f) / rowCount, 1f - index / (float)rowCount);
                 item.gameObject.SetActive(true);
                 item.onClick.RemoveAllListeners();
                 item.onClick.AddListener(() =>
@@ -873,27 +900,42 @@ namespace ESportsClub.Club
                     SelectGame(row.Game - 1);
                     moraleToggle.Select();
                 });
-                nickname.text = row.Name;
+                LegacyOpeningFpsPresentation.FitRosterName(nickname, row.Name, 22);
                 appearance.text = Localize($"第{row.Game}局 · 队内第{row.Rank}名", $"Game {row.Game} · Team rank {row.Rank}");
-                if (row.Mood.Length > 0)
-                    appearance.text += "\n" + row.Mood;
-                change.text = row.Amount.ToString("+0.00;-0.00;0", CultureInfo.InvariantCulture);
-                change.color = row.Amount > 0 ? Blue : row.Amount < 0 ? Red : Light;
+                LegacyOpeningMailbox.BindMatchMood(item.transform.Find("morale"), row.Change);
+                float amount = row.Change.amount;
+                LegacyOpeningFpsPresentation.FitCaption(change, amount.ToString("+0.00;-0.00;0", CultureInfo.InvariantCulture), 22);
+                change.color = amount > 0 ? Blue : amount < 0 ? Red : Light;
                 index++;
             }
         }
 
-        private static (Button, Text) AddButton(string name, Transform parent, Font font, string caption,
-            float left, float right, float bottom, float top, UnityEngine.Events.UnityAction action)
+        private (Button, Text) AddButton(string name, Transform parent, Font font, string caption,
+            float left, float right, float bottom, float top, UnityEngine.Events.UnityAction action, bool finish = false)
         {
-            var rect = Rect(name, parent, left, right, bottom, top);
-            var image = rect.gameObject.AddComponent<Image>();
-            image.color = new Color(0.20f, 0.33f, 0.48f);
-            var button = rect.gameObject.AddComponent<Button>();
-            button.targetGraphic = image;
-            if (action != null)
-                button.onClick.AddListener(action);
-            return (button, Label("Label", rect, font, caption, 19, 0, 1, 0, 1));
+            var source = controllerArt.Find(finish ? "bg/Btn_Finish" : "bg/BTN/Btn_GameResult");
+            var rect = UnityEngine.Object.Instantiate(source, parent, false);
+            rect.name = name;
+            Stretch(rect, left, right, bottom, top);
+            var button = rect.GetComponent<Button>();
+            button.onClick = new Button.ButtonClickedEvent();
+            button.onClick.AddListener(action);
+            var label = rect.Find("Text").GetComponent<Text>();
+            label.name = "Label";
+            Stretch(label.transform, 0, 1, 0, 1);
+            label.font = font;
+            label.raycastTarget = label.supportRichText = false;
+            LegacyOpeningFpsPresentation.FitCaption(label, caption, 19);
+            rect.gameObject.SetActive(true);
+            return (button, label);
+        }
+
+        private static void Stretch(Transform item, float left, float right, float bottom, float top)
+        {
+            var rect = (RectTransform)item;
+            rect.anchorMin = new Vector2(left, bottom);
+            rect.anchorMax = new Vector2(right, top);
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
         }
 
         private static string FormatTotals(LegacyOpeningMobaResult.TeamTotals totals) =>

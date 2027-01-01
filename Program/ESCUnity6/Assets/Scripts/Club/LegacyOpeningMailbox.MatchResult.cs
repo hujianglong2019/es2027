@@ -308,26 +308,30 @@ namespace ESportsClub.Club
                 var value = change.amount.ToString("+0.00;-0.00;0", CultureInfo.InvariantCulture);
                 var note = ReceiptText(row, "tip", $"{source}    {value}", 365, 213, TextAnchor.MiddleRight);
                 if (change.amount != 0) note.color = change.amount > 0 ? ReceiptGain : ReceiptLoss;
-                var faces = row.Find("morale");
-                faces.gameObject.SetActive(change.hasMood);
-                if (!change.hasMood) continue;
-                faces.GetComponent<Image>().sprite = LegacyOpeningPlayerCardArt.EmotionIcon(change.afterMood, false, false);
-                faces.Find("Org").GetComponent<Image>().sprite = LegacyOpeningPlayerCardArt.EmotionIcon(change.beforeMood, false, false);
-                SetMood("EmotionOrg", change.beforeMood);
-                SetMood("EmotionNow", change.afterMood);
+                BindMatchMood(row.Find("morale"), change);
+            }
+        }
 
-                void SetMood(string path, LegacyOpeningTeamRelations.EmotionState state)
+        internal static void BindMatchMood(Transform faces, LegacyOpeningMobaResult.MoraleEntry change)
+        {
+            faces.gameObject.SetActive(change.hasMood);
+            if (!change.hasMood) return;
+            faces.GetComponent<Image>().sprite = LegacyOpeningPlayerCardArt.EmotionIcon(change.afterMood, false, false);
+            faces.Find("Org").GetComponent<Image>().sprite = LegacyOpeningPlayerCardArt.EmotionIcon(change.beforeMood, false, false);
+            SetMood("EmotionOrg", change.beforeMood);
+            SetMood("EmotionNow", change.afterMood);
+
+            void SetMood(string path, LegacyOpeningTeamRelations.EmotionState state)
+            {
+                var label = faces.Find(path);
+                label.gameObject.SetActive(true);
+                ClubLetterText(label, "Type", LegacyOpeningTeamRelations.MoodName(state));
+                label.Find("Bg").GetComponent<Image>().color = state switch
                 {
-                    var label = faces.Find(path);
-                    label.gameObject.SetActive(true);
-                    ClubLetterText(label, "Type", LegacyOpeningTeamRelations.MoodName(state));
-                    label.Find("Bg").GetComponent<Image>().color = state switch
-                    {
-                        LegacyOpeningTeamRelations.EmotionState.Excited => new Color32(56, 130, 97, 255),
-                        LegacyOpeningTeamRelations.EmotionState.Calm => new Color32(129, 106, 60, 255),
-                        _ => new Color32(156, 73, 66, 255)
-                    };
-                }
+                    LegacyOpeningTeamRelations.EmotionState.Excited => new Color32(56, 130, 97, 255),
+                    LegacyOpeningTeamRelations.EmotionState.Calm => new Color32(129, 106, 60, 255),
+                    _ => new Color32(156, 73, 66, 255)
+                };
             }
         }
 
