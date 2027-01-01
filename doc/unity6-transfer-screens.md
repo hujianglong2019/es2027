@@ -1,5 +1,11 @@
 # 转会中心与自由市场还原
 
+## 1 月 1 日　关系预测中的队员英雄池
+
+72f73ae3。原 UITeamRelationPlayer.OnClick 打开队员能力，UITeamMemberHeroPool.OpenHeroPool 挂在 UITeamMember 的更多按钮。候选人原本能查已公开部分，点本队头像后原按钮却没有响应。现在从关系图打开本队队员的完整英雄池，显示当前选中者的熟练度、定位及克制。保留候选人的侦察限制。弹窗阻挡底层点击，关闭后回到同一队员和能力滚动位置，不重置关系图中心与缩放。
+
+[2251 Staff](unity6-market-relation-pool.sha256) 输入 cccbbe923ecdee0f。MobaRelationFull 简英四档，100 次指针、40 图。对照 FullReservePool、FullMemberPool 切换末位替补和另一名队员，检查标题、知识与返回。
+
 ## 1 月 1 日　历史转会和已售选手
 
 58534929。原 UITransfer 用 UICenter，UITransferHistoryItem 与 UITMPTextSelector 按 ID 选中选手。恢复转会中心页签。交易日期、金额和当时的队伍保留在原行。已售且当前可查的选手打开现队的选手侧栏，受经理已有侦察范围约束。当前队伍不可查时不再误开本队资料。在队选手保留原入口。
