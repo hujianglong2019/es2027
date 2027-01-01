@@ -252,11 +252,39 @@ namespace ESportsClub.Club
                 "Restore both results, the exact inventory and the explicitly equipped copy.");
             press("Close MOBA Research");
             yield return null;
+            // A parked lineup is locked for transfers but the identity editor stays available.
+            int memberId = league.AllPlayerMembers.First().Id;
+            press("Inspect Trainee 0");
+            yield return null;
+            ClickStandalone(home.GetComponentInChildren<LegacyOpeningPlayerDetail>()
+                .GetComponentsInChildren<Button>().Single(item => item.name == "editBtn"));
+            yield return new WaitForSecondsRealtime(.25f);
+            const string nickname = "WWWW WWWWW";
+            var edit = home.GetComponentInChildren<LegacyOpeningPlayerEditView>();
+            edit.GetComponentsInChildren<TMPro.TMP_InputField>().Single(input => input.name == "NickNameInput").text = nickname;
+            ClickStandalone(edit.GetComponentsInChildren<LegacyOpeningEditPortrait>()[2].GetComponent<Button>());
+            press("Apply Player Identity");
+            foreach (var step in capture("EditedStarter")) yield return step;
+            var edited = league.PlayerTeam.Members.Single(member => member.Id == memberId).Draft.PlayerIdentity;
+            require(edited.Nickname == nickname && edited.CustomFigure == "11.png", "Apply the parked starter's name and portrait.");
             press("Close Club Training");
             yield return null;
             ClickStandalone(home.CheckContinueButton);
             foreach (var step in capture("Resumed")) yield return step;
-            var starter = draft.CreateMatchInput(1).Player.Starters[first];
+            var input = draft.CreateMatchInput(1).Player.Starters;
+            var starter = input[first];
+            var updated = input.Single(member => member.MemberId == memberId);
+            var board = home.GetComponentInChildren<LegacyOpeningMobaDraftBoard>();
+            var rows = board.transform.Find("UIBanPickNew/Blue").GetComponentsInChildren<LegacyOpeningMobaDraftRow>();
+            var starterRow = rows.Single(item => item.name == ((int)updated.Lane).ToString(System.Globalization.CultureInfo.InvariantCulture));
+            var nameLabel = starterRow.transform.Find("Member/Head/name").GetComponent<Text>();
+            var head = starterRow.GetComponentInChildren<LegacyRosterFaceView>().GetComponentsInChildren<Image>()
+                .Single(image => image.name == "head");
+            require(updated.Nickname == nickname && updated.CustomFigure == edited.CustomFigure &&
+                nameLabel.text == nickname && nameLabel.cachedTextGenerator.lineCount == 1 &&
+                head.sprite == LegacyRosterPortraits.ResolvePlayer(edited.CustomFigure),
+                $"Show the same edited starter on the returned board and in the match: {nameLabel.text} / {updated.Nickname}.");
+
             require(league.PreparedMobaDraft == draft && button("BtnPass") != null && starter.MemberId == pick.MemberId &&
                 starter.SkillIndex == index && starter.SelectedSkillEffectId == older.Skill.EffectId,
                 "Pass the chosen effect to the same starter without rerunning the draft.");

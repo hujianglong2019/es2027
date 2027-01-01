@@ -388,6 +388,11 @@ namespace ESportsClub.Club
                 foreach (var step in Capture("Complete")) yield return step;
             }
             require(board.IsComplete && button("BtnPass")?.IsInteractable() == true, "The draft must be ready to play.");
+            var swapTip = board.GetComponentsInChildren<Text>().Single(text => text.name == "tip");
+            require(swapTip.cachedTextGenerator.lineCount == 1 &&
+                swapTip.cachedTextGenerator.characterCountVisible >= swapTip.text.Length &&
+                swapTip.preferredWidth <= swapTip.rectTransform.rect.width + 1f,
+                "Keep the swap instructions between the bans and the first row of heroes: " + swapTip.text);
             if (phase == "MobaCup")
                 foreach (var step in InspectManagerDraft(board, true, Capture, require)) yield return step;
             if (phase == "MobaSkills")

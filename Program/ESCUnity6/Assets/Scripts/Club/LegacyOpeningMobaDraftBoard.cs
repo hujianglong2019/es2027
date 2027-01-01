@@ -131,14 +131,18 @@ namespace ESportsClub.Club
 
         internal void RefreshAfterClub()
         {
-            // Keep the same board, picks and seed. Research and settings can change while BP is parked.
+            // Editing names and portraits is still allowed while this lineup is parked.
+            // Refresh the same board without replacing its picks, seed or input handlers.
             refreshCaptions();
+            player.badge.ShowNamedBadge(league.PlayerTeam.Name, league.PlayerTeam.BadgeFigure, league.IdentityEditConfig.Colors);
+            opponent.badge.ShowNamedBadge(opposingTeam.Name, opposingTeam.BadgeFigure, league.IdentityEditConfig.Colors);
             var names = LegacyMobaEnglish.LaneNames(lanes);
             for (int slot = 0; slot < player.Rows.Length; slot++)
             {
                 var member = league.PlayerTeam.Members[slot];
-                player.Rows[slot].RefreshStarter(member.Draft, names[slot], league.TeamMoraleAdjustment(member.Id));
-                opponent.Rows[slot].RefreshStarter(opposingTeam.Members[slot].Draft, names[slot], 0f);
+                player.Rows[slot].RefreshStarter(member.Draft, names[slot],
+                    league.TeamMoraleAdjustment(member.Id), league.RatingMagnification);
+                opponent.Rows[slot].RefreshStarter(opposingTeam.Members[slot].Draft, names[slot], 0f, league.RatingMagnification);
             }
             Refresh();
         }
@@ -169,6 +173,9 @@ namespace ESportsClub.Club
         internal void SetMatchRunning(bool running, bool failed = false)
         {
             matchRunning = running;
+            // A live scoreboard can change length on every update.
+            turnTip.fontSize = turnTip.resizeTextMaxSize;
+            turnTip.resizeTextForBestFit = true;
             SetBoardInput(!running);
             pass.interactable = CanStartMatch;
             if (running)
@@ -199,6 +206,7 @@ namespace ESportsClub.Club
 
             SetBoardInput(false);
             skillGuide.Show();
+            LegacyOpeningModalBackdrop.Show(skillGuide.transform, .68f);
         }
 
         private void CloseSkillGuide()
@@ -375,6 +383,23 @@ namespace ESportsClub.Club
             }
         }
 
+        private void FitTurnTip()
+        {
+            // The original strip sits between the ban icons and the first two picks.
+            // Unity best fit can wrap the last word onto the portraits instead of shrinking.
+            turnTip.resizeTextForBestFit = false;
+            int maximum = turnTip.resizeTextMaxSize;
+            turnTip.fontSize = maximum;
+            float available = turnTip.rectTransform.rect.width - 4;
+            float width = turnTip.preferredWidth;
+            if (width > available && available > 0)
+            {
+                turnTip.fontSize = Mathf.Max(1, Mathf.FloorToInt(maximum * available / width));
+                while (turnTip.fontSize > 1 && turnTip.preferredWidth > available)
+                    turnTip.fontSize--;
+            }
+        }
+
         private void Refresh()
         {
             skillHint.Hide();
@@ -395,7 +420,7 @@ namespace ESportsClub.Club
                     string role = LegacyMobaEnglish.LaneNames(lanes)[target];
                     turnTip.text = LegacyTitleGameSettings.Localize(
                         $"禁用英雄 · 对方{role} · 点空槽切换位置",
-                        $"Ban a hero · Enemy {role} · Click an empty slot to cycle");
+                        $"Ban · Enemy {role} · Click a blank slot to switch");
                 }
                 if (draft.ResumedTurn)
                     turnTip.text = LegacyTitleGameSettings.Localize(
@@ -429,6 +454,7 @@ namespace ESportsClub.Club
             }
 
             var mode = league.MobaBanPickMode;
+            FitTurnTip();
             SetModeButton(manual, !done, mode != Mode.Hand);
             SetModeButton(fullAuto, !done, mode != Mode.FullAuto);
             SetModeButton(customAuto, !done, mode != Mode.CustomAuto);

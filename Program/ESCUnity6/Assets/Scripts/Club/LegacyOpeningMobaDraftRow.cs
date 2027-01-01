@@ -23,14 +23,11 @@ namespace ESportsClub.Club
         internal void Bind(LegacyStarterRoster.Starter starter, string lane, float magnification,
             Action showAdvice, float adjustment)
         {
-            RefreshStarter(starter, lane, adjustment);
             nickname.supportRichText = false;
             nickname.resizeTextForBestFit = true;
             nickname.resizeTextMaxSize = nickname.fontSize;
             nickname.resizeTextMinSize = Mathf.Min(11, nickname.fontSize);
-            nickname.text = starter.PlayerIdentity.Nickname;
-            face.Show(starter.PlayerIdentity.Figure, starter.PlayerIdentity.CustomFigure);
-            stars.Show(starter.GetPotentialRating(magnification), starter.GetOverallRating(magnification));
+            RefreshStarter(starter, lane, adjustment, magnification);
             if (adviceButton != null)
             {
                 adviceButton.onClick.AddListener(() => showAdvice());
@@ -38,10 +35,13 @@ namespace ESportsClub.Club
             }
         }
 
-        internal void RefreshStarter(LegacyStarterRoster.Starter starter, string lane, float adjustment)
+        internal void RefreshStarter(LegacyStarterRoster.Starter starter, string lane, float adjustment, float magnification)
         {
             member = starter;
             moraleAdjustment = adjustment;
+            nickname.text = starter.PlayerIdentity.Nickname;
+            face.Show(starter.PlayerIdentity.Figure, starter.PlayerIdentity.CustomFigure);
+            stars.Show(starter.GetPotentialRating(magnification), starter.GetOverallRating(magnification));
             position.text = lane;
             status.ShowMorale(starter, adjustment);
         }

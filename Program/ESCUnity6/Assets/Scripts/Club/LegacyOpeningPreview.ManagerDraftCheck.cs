@@ -19,6 +19,7 @@ namespace ESportsClub.Club
             float until = Time.realtimeSinceStartup + 8;
             while (!entry.IsInteractable() && Time.realtimeSinceStartup < until) yield return null;
             require(entry.IsInteractable() && board.IsComplete == complete, "Expected a player turn or completed draft.");
+            foreach (var step in InspectManagerSkillGuide(board, entry, complete, capture, require)) yield return step;
             if (!complete)
             {
                 foreach (var step in InspectBanAdvice(board, capture, require)) yield return step;
@@ -168,6 +169,43 @@ namespace ESportsClub.Club
                 require(!overlay.gameObject.activeSelf && board.CaptureCompletedDraft().playerSkills.SequenceEqual(equipped),
                     "Looking at all skills cannot change equipment.");
             }
+        }
+
+        private static IEnumerable InspectManagerSkillGuide(LegacyOpeningMobaDraftBoard board, Button detail,
+            bool complete, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var open = board.transform.Find("UIBanPickNew/BtnRestraint").GetComponent<Button>();
+            var label = complete ? "PickGuide" : "BanGuide";
+            var before = JsonUtility.ToJson(board.CaptureCompletedDraft());
+            ClickStandalone(open);
+            foreach (var step in capture(label)) yield return step;
+            var guide = board.GetComponentInChildren<LegacyOpeningMobaSkillGuide>();
+            var backdrop = board.transform.Find("Modal Background");
+            if (!Application.isBatchMode && SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
+                require(backdrop != null && backdrop.gameObject.activeInHierarchy && backdrop.GetComponent<RawImage>().texture != null &&
+                    backdrop.GetSiblingIndex() + 1 == guide.transform.GetSiblingIndex(),
+                    "Filter the board, bans and advice beneath the skill counters.");
+            var examples = guide.GetComponentsInChildren<LegacyOpeningMobaDraftHero>();
+            var notes = guide.GetComponentsInChildren<ScrollRect>();
+            require(!detail.IsInteractable() && !open.IsInteractable() && examples.Length == 3 &&
+                examples.All(hero => hero.Portrait.sprite != null) && notes.Length == 4 &&
+                notes.All(note => note.content.GetComponentInChildren<TMPro.TextMeshProUGUI>().textInfo.characterCount > 0),
+                "Block the draft behind the original three champions and four readable counter explanations.");
+            var levels = examples.Select(hero => hero.GetComponentsInChildren<Text>().Single(t => t.name == "TextLevel").text);
+            require(levels.Distinct().Count() == 3 && levels.All(value => value.Length > 0),
+                "Display the three different mastery levels.");
+            var longNote = notes.FirstOrDefault(note => note.content.rect.height > note.viewport.rect.height + 1);
+            if (longNote != null)
+            {
+                longNote.verticalNormalizedPosition = 0;
+                foreach (var step in capture(label + "End")) yield return step;
+            }
+            ClickStandalone(guide.transform.Find("UICenter/Btn_Close").GetComponent<Button>());
+            foreach (var step in capture(label + "Return")) yield return step;
+            require(!guide.gameObject.activeSelf && (backdrop == null || !backdrop.gameObject.activeSelf) &&
+                detail.IsInteractable() && open.IsInteractable() &&
+                board.IsComplete == complete && before == JsonUtility.ToJson(board.CaptureCompletedDraft()),
+                "Return to the same manual choice, bans, heroes, skills and seed.");
         }
 
         private static IEnumerable InspectBanAdvice(LegacyOpeningMobaDraftBoard board, Func<string, IEnumerable> capture,
