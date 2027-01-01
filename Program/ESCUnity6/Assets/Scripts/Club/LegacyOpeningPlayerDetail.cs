@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Linq;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using static ESportsClub.Club.LegacyTitleGameSettings;
 using PotentialStage = ESportsClub.Club.LegacyOpeningTraining.PotentialStage;
@@ -37,6 +38,7 @@ namespace ESportsClub.Club
         private bool hasHeroes = true;
         private RectTransform appearancePopup;
         private LegacyOpeningTrainingHint appearanceHint;
+        private ContractHint contractHint;
         private RectTransform potentialTask;
         private Text taskTitle, taskDescription;
         private Button finishPotential;
@@ -77,6 +79,7 @@ namespace ESportsClub.Club
 
         private void ShowAbility(bool show)
         {
+            contractHint?.Hide();
             overviewTab.interactable = show;
             abilityTab.interactable = !show;
             foreach (var section in overviewSections)
@@ -339,6 +342,7 @@ namespace ESportsClub.Club
             contractMember = state.Confirmed && state.Owned ? member : null;
             contractListingTip.text = Localize("挂牌中", "Listed");
             contractListingTip.gameObject.SetActive(state.Listed);
+            BindContractHint(league, day, state.Listed);
             bool listing = contractMember != null && openListing != null;
             bool renewal = contractMember != null && openRenewal != null;
             bool termination = contractMember != null && openTermination != null;
@@ -370,6 +374,90 @@ namespace ESportsClub.Club
                 label.resizeTextForBestFit = true;
                 return label;
             }
+        }
+
+        private sealed class ContractHint : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+        {
+            internal RectTransform Window;
+            internal Action Show;
+            public void OnPointerEnter(PointerEventData eventData) => Show?.Invoke();
+            public void OnPointerExit(PointerEventData eventData) => Hide();
+            private void OnDisable() => Hide();
+            internal void Hide()
+            {
+                if (Window) Window.gameObject.SetActive(false);
+            }
+        }
+
+        private void BindContractHint(LegacyOpeningLeague league, DateTime day, bool listed)
+        {
+            if (contractMember == null)
+            {
+                if (contractHint) contractHint.gameObject.SetActive(false);
+                return;
+            }
+            if (!contractHint)
+            {
+                // UITeamMember uses a disabled text label and the active tip2 graphic as its hover target.
+                var icon = new GameObject("contractDetail", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+                icon.transform.SetParent(salaryAndExpiration.transform.parent, false);
+                icon.gameObject.layer = salaryAndExpiration.gameObject.layer;
+                icon.sprite = Resources.Load<GameObject>("UI/Club/team_init").transform
+                    .Find("Detail/Staff/Coach/Viewport/Content/trainingplan/content/Program/i").GetComponent<Image>().sprite;
+                icon.rectTransform.sizeDelta = new Vector2(23, 23);
+                icon.raycastPadding = new Vector4(-10, -8, -10, -8);
+                contractHint = icon.gameObject.AddComponent<ContractHint>();
+            }
+            contractHint.gameObject.SetActive(true);
+            ((RectTransform)contractHint.transform).anchoredPosition = new Vector2(175.3f, listed ? 20 : 59.86f);
+            contractHint.Show = () => ShowContractHint(league, day);
+        }
+
+        private void ShowContractHint(LegacyOpeningLeague league, DateTime day)
+        {
+            if (contractMember == null || !league.AllPlayerMembers.Any(player => player.Id == contractMember.Id)) return;
+            var parent = (RectTransform)scroll.transform;
+            if (!contractHint.Window)
+            {
+                // The original transfer form contains the same 351 x 285 eight-row contract insert.
+                var template = Resources.Load<GameObject>("UI/Club/contract_transfer").transform.Find("Contract");
+                var card = contractHint.Window = (RectTransform)Instantiate(template, parent, false);
+                card.name = "Player Contract Details";
+                foreach (var graphic in card.GetComponentsInChildren<Graphic>(true))
+                    graphic.raycastTarget = false;
+                foreach (var text in card.GetComponentsInChildren<Text>(true))
+                {
+                    text.font = salaryAndExpiration.font;
+                    text.resizeTextMinSize = 12;
+                    text.resizeTextMaxSize = text.fontSize;
+                    text.resizeTextForBestFit = true;
+                }
+            }
+            var panel = contractHint.Window;
+            var current = league.ContractAt(contractMember, day);
+            var fees = league.PlayerContractFees(contractMember, current, day);
+            string Fee(long? value) => value.HasValue ? Dollars(value.Value) : Localize("未记录", "Not recorded");
+            void Row(string key, string label, string value)
+            {
+                panel.Find("Bg/" + key + "Label").GetComponent<Text>().text = label;
+                panel.Find(key).GetComponent<Text>().text = value;
+            }
+            panel.Find("Bg/Title").GetComponent<Text>().text = Localize("现合同详情", "Current contract");
+            Row("StartDate", Localize("开始日期", "Start date"), FormatDate(current.StartDate));
+            Row("EndDate", Localize("到期日期", "End date"), FormatDate(current.EndDate));
+            Row("Salary", Localize("月薪", "Monthly salary"), Dollars(current.MonthlySalary));
+            Row("SignFee", Localize("签字费", "Signing fee"), Fee(fees.Signing));
+            Row("TransferFee", Localize("转会费", "Transfer fee"), Fee(fees.Transfer));
+            Row("Penalty", Localize("违约金", "Release clause"), Dollars(current.Penalty));
+            Row("MatchBonus", Localize("胜场奖金", "Win bonus"), Dollars(current.MatchBonus));
+            Row("SeasonBonus", Localize("联赛冠军奖", "League title bonus"), Dollars(current.SeasonBonus));
+            Vector2 pos = parent.InverseTransformPoint(contractHint.transform.position);
+            pos += new Vector2(-221.1f, -64);
+            Vector2 half = panel.rect.size * .5f;
+            panel.localPosition = new Vector2(Mathf.Clamp(pos.x, parent.rect.xMin + half.x, parent.rect.xMax - half.x),
+                Mathf.Clamp(pos.y, parent.rect.yMin + half.y, parent.rect.yMax - half.y));
+            panel.SetAsLastSibling();
+            panel.gameObject.SetActive(true);
         }
 
         private void BindAppearance(Func<string> describe)
@@ -404,6 +492,7 @@ namespace ESportsClub.Club
 
         internal void SetMatchTeam(LegacyOpeningLeague.LeagueTeam team, Color[] palette, string competition, bool starter)
         {
+            if (contractHint) contractHint.gameObject.SetActive(false);
             BindAppearance(null);
             SetPlayerClub(team, palette);
             leagueName.text = competition;

@@ -36,6 +36,48 @@ namespace ESportsClub.Club
 
     public sealed partial class LegacyOpeningLeague
     {
+        // UITeamMemberItemContractSelf shows the asking price (TransactionFee), never the cost of buying
+        // the player. The original retains that price on withdrawal and clears it when the player moves.
+        internal (long? Signing, long? Transfer) PlayerContractFees(Member player, Terms current, DateTime day)
+        {
+            var arrival = CompletedArrivals().Where(row => row.Member.Id == player.Id && row.Date <= day.Date)
+                .OrderBy(row => row.Date).LastOrDefault();
+            int index = player.Id - firstPlayerMemberId;
+            var imported = arrival.Member == null && OriginalManager != null && (uint)index < OriginalManager.squad.Length
+                ? OriginalManager.squad[index] : null;
+            var listing = outgoingSales.LastOrDefault(row => row.memberId == player.Id && !row.Sold &&
+                row.postedTicks >= arrival.Date.Ticks && row.postedTicks <= day.Date.Ticks);
+            long? price = listing != null ? listing.price : imported == null ? 0L : null;
+            if (current.StartDate != player.Contract.StartDate)
+                return (RenewalSigningFee(player, current, arrival.Date), price);
+            if (arrival.Member != null)
+                return (arrival.OtherClub == null && arrival.Date == current.StartDate ? arrival.Cash : null, price);
+            if (imported != null)
+                return (imported.contracts.FirstOrDefault(row => row.start == current.StartDate.Ticks)?.fee, price);
+            // Club creation assigns the five starters without a signing fee.
+            return ((uint)index < LegacyOpeningMobaTactics.StarterCount ? 0L : null, price);
+        }
+
+        private long? RenewalSigningFee(Member player, Terms current, DateTime arrival)
+        {
+            // Match the active term against its signing-day receipt. The latest offer may instead be a
+            // pending extension. Neither today's rating nor the current nickname identifies this payment.
+            if (contractMarket == null || financeLedger == null) return null;
+            var renewals = contractMarket.Capture().Where(row => row.operation == LegacyOpeningContractMarket.Operation.Renew);
+            var signed = renewals.LastOrDefault(row => row.memberId == player.Id && row.dayTicks >= arrival.Ticks &&
+                row.dayTicks <= current.StartDate.Ticks);
+            if (signed.operation != LegacyOpeningContractMarket.Operation.Renew) return null;
+            if (signed.signingFee == 0 && player.Draft.TemplateId is 1999999 or 2999999) return 0;
+            if (!signed.hasReceiptName || renewals.Count(row => row.dayTicks == signed.dayTicks &&
+                    row.receiptName == signed.receiptName) != 1) return null;
+            var date = new DateTime(signed.dayTicks);
+            var period = financeLedger.SeasonStarts(date).Last();
+            var receipts = financeLedger.Report(period, date).Entries.Where(entry => !entry.Imported &&
+                entry.dateTicks == signed.dayTicks && entry.kind == LegacyOpeningFinanceLedger.Kind.Transfer &&
+                entry.title == "续约 · " + signed.receiptName && entry.amount < 0).ToArray();
+            return receipts.Length == 1 ? -receipts[0].amount : null;
+        }
+
         internal (EmotionState Mood, bool Discontent, bool Angry) GetPlayerCardEmotion(int memberId) =>
             teamRelations?.GetPlayerCardEmotion(memberId) ?? (EmotionState.Calm, false, false);
     }

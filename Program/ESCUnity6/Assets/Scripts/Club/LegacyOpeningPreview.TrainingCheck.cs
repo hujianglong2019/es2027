@@ -16,6 +16,8 @@ namespace ESportsClub.Club
             press("Inspect Trainee 0");
             yield return null;
             var detail = home.GetComponentInChildren<LegacyOpeningPlayerDetail>();
+            foreach (var step in InspectTraineeContract(detail, press, capture, require)) yield return step;
+            if (!fps) CheckActiveContractFees(require);
             ClickStandalone(detail.TutorialAbilityTab);
             yield return null;
             Canvas.ForceUpdateCanvases();
@@ -46,6 +48,81 @@ namespace ESportsClub.Club
             yield return null;
             require(detail.TutorialAbilityTab.IsInteractable() && button("Add Training Plan 0").IsInteractable(),
                 "Return to training without starting a course.");
+        }
+
+        private IEnumerable InspectTraineeContract(LegacyOpeningPlayerDetail detail, Action<string> press,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var scroll = detail.GetComponentInParent<ScrollRect>();
+            var icon = scroll.content.Find("contract/contractSelf/contractDetail").GetComponent<Image>();
+            require(icon.sprite.name == "tip2", "Restore the original contract information target.");
+            for (int index = 0; index < 2; index++)
+            {
+                var player = league.AllPlayerMembers.ElementAt(index);
+                var active = league.ContractAt(player, home.CurrentDate);
+                ScrollTo(icon.rectTransform);
+                yield return null;
+                var pointer = LetterPointer(icon, require);
+                ExecuteEvents.Execute(icon.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+                foreach (var step in capture("ContractDetails" + index)) yield return step;
+                var panel = (RectTransform)scroll.transform.Find("Player Contract Details");
+                var fields = new[] { "StartDate", "EndDate", "Salary", "SignFee", "TransferFee", "Penalty", "MatchBonus", "SeasonBonus" };
+                var amounts = new[] { active.MonthlySalary, 0L, 0L, active.Penalty, active.MatchBonus, active.SeasonBonus };
+                var expected = new[] { LegacyTitleGameSettings.FormatDate(active.StartDate), LegacyTitleGameSettings.FormatDate(active.EndDate) }
+                    .Concat(amounts.Select(amount => LegacyTitleGameSettings.FormatMoney(amount)));
+                require(panel.gameObject.activeInHierarchy && panel.sizeDelta == new Vector2(351, 285) &&
+                    fields.Select(path => panel.Find(path).GetComponent<Text>().text).SequenceEqual(expected) &&
+                    panel.GetComponentsInChildren<Graphic>().All(graphic => !graphic.raycastTarget) &&
+                    panel.GetComponentsInChildren<Text>().All(text => text.text.Length > 0 &&
+                        text.cachedTextGenerator.characterCountVisible == text.text.Length),
+                    "Display all eight current contract fields without clipping or intercepting clicks.");
+                if (index == 0)
+                    press("Inspect Trainee 1");
+                else
+                    ExecuteEvents.Execute(icon.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+                yield return null;
+                require(!panel.gameObject.activeSelf, "Changing players or ending hover must dismiss the contract.");
+            }
+            press("Inspect Trainee 0");
+            yield return null;
+            scroll.verticalNormalizedPosition = 1;
+        }
+
+        private static void CheckActiveContractFees(Action<bool, string> require)
+        {
+            var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.MOBA, 2, LegacyOpeningConfig.Finance.Normal);
+            var fixture = CreateRenewalClub(config, new LegacyOpeningLeague.ClubIdentity(
+                "Season Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang"), out var day);
+            var arrival = fixture.Recruitment.CompletedSignings.Single();
+            var player = fixture.Reserves.Single();
+            var current = fixture.ContractAt(player, day);
+            var choice = Enumerable.Range(0, config.Contracts.FreeAgentOffers.Choices[3].Length)
+                .Select(fee => new LegacyOpeningRecruitment.Choice(3, 0, 0, fee, 1, true))
+                .First(terms =>
+                {
+                    var offer = fixture.ContractMarket.QuoteRenewal(player, day, terms, true);
+                    return offer.Accepted && offer.SigningFee > 0 && offer.SigningFee != arrival.Cash &&
+                        fixture.Recruitment.CanAfford(offer);
+                });
+            var quote = fixture.ContractMarket.QuoteRenewal(player, day, choice, true);
+            require(fixture.PlayerContractFees(player, current, day).Signing == arrival.Cash &&
+                fixture.ContractMarket.TryRenew(player, day, choice, true) &&
+                fixture.PlayerContractFees(player, fixture.ContractAt(player, day), day).Signing == arrival.Cash,
+                "A pending renewal cannot replace the original signing fee.");
+            var start = quote.Terms.PayrollStartAfter(current);
+            var renewed = fixture.ContractAt(player, start);
+            require(renewed.StartDate == quote.Terms.StartDate &&
+                fixture.PlayerContractFees(player, renewed, start).Signing == quote.SigningFee,
+                "Use the renewal receipt when the next agreement takes effect.");
+            var window = fixture.ContractMarket.WindowsInYear(start.Year)
+                .Concat(fixture.ContractMarket.WindowsInYear(start.Year + 1)).First(period => period.End >= start);
+            var listingDay = start < window.Start ? window.Start : start;
+            long price = fixture.OutgoingListingPrice(player, 0);
+            require(fixture.TryPostListing(player, listingDay, 0) &&
+                fixture.PlayerContractFees(player, renewed, listingDay).Transfer == price &&
+                fixture.TryWithdrawListing(player, listingDay) &&
+                fixture.PlayerContractFees(player, renewed, listingDay) == (quote.SigningFee, price),
+                "Withdrawing a listing preserves the asking price and the active signing fee.");
         }
 
         private bool ShowsTrainingCoach(LegacyOpeningStaff staff) =>
