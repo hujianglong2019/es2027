@@ -487,6 +487,7 @@ namespace ESportsClub.Club
                 categoryHeader.gameObject.SetActive(false);
             baseInfo.gameObject.SetActive(true);
             relations.panel.gameObject.SetActive(true);
+            detail.EnableHints(transform);
             detail.Show(catalog, hero, Localize);
             ShowSkills(catalog.GetHeroSkills(development, hero));
         }

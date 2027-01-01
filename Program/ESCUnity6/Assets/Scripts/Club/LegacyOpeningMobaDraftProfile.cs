@@ -26,7 +26,7 @@ namespace ESportsClub.Club
             Skills.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 339);
             item = (RectTransform)Skills.Find("Item");
             item.gameObject.SetActive(false);
-            summary = new Summary(content);
+            summary = new Summary(content, board.transform);
             foreach (var button in content.GetComponentsInChildren<Button>(true))
                 button.interactable = false;
             BindHeading("Collocation", true);
@@ -87,11 +87,12 @@ namespace ESportsClub.Club
             private readonly LegacyOpeningMobaPickSelector heroText;
             internal readonly Text HeroName;
 
-            internal Summary(Transform content)
+            internal Summary(Transform content, Transform hintOwner = null)
             {
                 this.content = content;
                 heroText = Resources.Load<LegacyOpeningMobaPickSelector>("UI/Club/moba_pick_preferences");
                 detail = LegacyOpeningMobaHeroDetail.BindDraftProfile(content);
+                if (hintOwner != null) detail.EnableHints(hintOwner);
                 HeroName = content.Find("BaseInfo/HeroIcon/productname").GetComponent<Text>();
                 HeroName.rectTransform.SetInsetAndSizeFromParentEdge(RectTransform.Edge.Left, 119, 220);
                 content.Find("BaseInfo/HeroIcon/Proficiency").gameObject.SetActive(false);

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using static ESportsClub.Club.LegacyTitleGameSettings;
 using Catalog = ESportsClub.Club.LegacyStarterDevelopmentRules.Catalog;
 
 namespace ESportsClub.Club
@@ -33,6 +34,67 @@ namespace ESportsClub.Club
         [SerializeField] private RectTransform defense, offense, difficulty;
         [SerializeField] private Text[] roles, strongTerms;
         [SerializeField] private RelatedHero[] partners, counters, counteredBy;
+
+        private RectTransform traitHint;
+        private Catalog.Champion currentHero;
+
+        // UIHeroMember and MobaUIHeroAbility use the rating at the same index as the role.
+        internal static void BindRoleHints(Text[] labels, RectTransform panel, Func<Catalog.Champion> current)
+        {
+            for (int i = 0; i < labels.Length; ++i)
+            {
+                int index = i;
+                BindTag(labels[i], panel, () =>
+                {
+                    var hero = current();
+                    var role = hero.Roles[index];
+                    int rating = hero.RoleRatings[index];
+                    return Localize($"评分 {rating}", $"Rating {rating}") + "\n" + Description(role);
+                });
+            }
+        }
+
+        private static void BindTag(Text label, RectTransform panel, Func<string> describe)
+        {
+            var target = label.transform.parent.GetComponent<Image>();
+            var source = target != null ? (Graphic)target : label;
+            source.raycastTarget = true;
+            source.gameObject.AddComponent<LegacyOpeningTrainingHint>().BindText(panel, null, null, describe);
+        }
+
+        private static string Description(string key) => key switch
+        {
+            "Fighters" => Localize("兼顾防御和输出，保护队友免受刺客威胁。", "Balances damage and defense, protecting allies from assassins."),
+            "Master" => Localize("擅长在短时间内造成大量伤害。", "Deals heavy burst damage."),
+            "Assassin" => Localize("突入敌方后排，威胁法师和射手。", "Dives into the back line to threaten mages and marksmen."),
+            "Tank" => Localize("依靠强大的防御能力，保护队友免受刺客威胁。", "Uses strong defenses to protect allies from assassins."),
+            "Shooter" => Localize("擅长持续造成大量伤害。", "Deals high sustained damage."),
+            "Support" => Localize("支援和保护队内的法师、射手等输出英雄。", "Supports and protects damage dealers such as mages and marksmen."),
+            "EarlyTerm" => Localize("在比赛前期作用较大。", "Strongest in the early game."),
+            "MidTerm" => Localize("在比赛中期作用较大。", "Strongest in the mid game."),
+            "LateTerm" => Localize("在比赛后期作用较大。", "Strongest in the late game."),
+            "Low" => Localize("经济较低也能发挥作用。", "Effective even with little gold."),
+            "Medium" => Localize("需要一定的经济才能发挥作用。", "Needs a moderate amount of gold to be effective."),
+            "High" => Localize("需要大量经济才能发挥作用。", "Needs a lot of gold to be effective."),
+            _ => throw new ArgumentException($"Unknown hero description {key}.", nameof(key))
+        };
+
+        // Passive hover previews reuse the artwork and must never become pointer targets themselves.
+        internal void EnableHints(Transform owner)
+        {
+            if (traitHint != null) return;
+            traitHint = LegacyOpeningTrainingHint.Create(owner, heroName.font, "Hero Attribute Hint");
+            BindRoleHints(roles, traitHint, () => currentHero);
+            for (int i = 0; i < strongTerms.Length; ++i)
+            {
+                int index = i;
+                var label = strongTerms[i];
+                label.raycastTarget = true;
+                label.gameObject.AddComponent<LegacyOpeningTrainingHint>().BindText(traitHint, null, null,
+                    () => Description(currentHero.StrongTerms[index]));
+            }
+            BindTag(equipment, traitHint, () => Description(currentHero.GoldNeed));
+        }
 
         internal static LegacyOpeningMobaHeroDetail BindBaseInfo(Transform content)
         {
@@ -83,6 +145,7 @@ namespace ESportsClub.Club
 
         internal void ShowBaseInfo(Catalog catalog, Catalog.Champion hero, Func<string, string> localize)
         {
+            currentHero = hero;
             portrait.sprite = LegacyRosterPortraits.ResolveHero(hero.Image);
             heroName.text = localize(hero.NameKey);
             defense.localScale = new Vector3(hero.Defense / 10f, 1f, 1f);

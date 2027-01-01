@@ -13,6 +13,31 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningPreview
     {
+        private IEnumerable InspectRoleHints(Transform hud, string prefix, Func<string, IEnumerable> capture,
+            Action<bool, string> require)
+        {
+            var ability = hud.Find("Spectator Ability");
+            var hero = ability.Find("HeroAbility/Image");
+            var board = Resources.Load<LegacyOpeningMobaDraftBoard>("UI/Club/moba_active_draft");
+            ClickStandalone(ability.Find("ToggleGroup/hero").GetComponent<Toggle>());
+            yield return null;
+            foreach (string side in new[] { "Red", "" })
+            {
+                ClickStandalone(hud.Find("PlayerInfo" + side).GetComponent<Button>());
+                yield return null;
+                var shown = DisplayedChampion(hero, board);
+                for (int i = 0; i < shown.RoleRatings.Length; ++i)
+                {
+                    var tag = hero.Find(i == 0 ? "Type1" : $"Type1 ({i})");
+                    var label = prefix + (side == "" ? "Blue" : side) + "Role" + i;
+                    foreach (var step in CheckHeroHint(tag, label, shown.RoleRatings[i], capture, require)) yield return step;
+                }
+            }
+            ClickStandalone(ability.Find("ToggleGroup/player").GetComponent<Toggle>());
+            yield return null;
+            require(!hero.gameObject.activeSelf, "Switch back to player attributes after hero inspection.");
+        }
+
         private static void CheckMobaKillLabels(Action<bool, string> require)
         {
             var first = new KillSequence(default, 100, 0, true);
@@ -440,6 +465,8 @@ namespace ESportsClub.Club
             press("Btn_Play");
             foreach (var step in Capture("Pause")) yield return step;
             require(home.IsMobaMatchRunning && league.GetMobaGames(fixture).Count == previous, "Pause cannot settle a partial game.");
+            if (phase == "MobaCup")
+                foreach (var step in InspectRoleHints(hud, "Live", Capture, require)) yield return step;
             bool charts = phase is "MobaCup" or "MobaCupNext" or "MobaChartsNext";
             if (charts)
             {
@@ -530,6 +557,11 @@ namespace ESportsClub.Club
             limit = Time.realtimeSinceStartup + 25;
             while (button("Btn_Finish") == null && Time.realtimeSinceStartup < limit) yield return null;
             foreach (var step in Capture("Replay")) yield return step;
+            if (phase == "MobaCupNext")
+            {
+                var viewed = home.GetComponentsInChildren<RectTransform>().Single(t => t.name == "MOBA Spectator");
+                foreach (var step in InspectRoleHints(viewed, "Replay", Capture, require)) yield return step;
+            }
             if (firstBlood != null)
             {
                 var replayHud = home.GetComponentsInChildren<RectTransform>().Single(t => t.name == "MOBA Spectator");

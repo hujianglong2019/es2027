@@ -146,6 +146,7 @@ namespace ESportsClub.Club
         {
             focusedHero = heroId;
             var catalog = league.DevelopmentRules;
+            detail.EnableHints(transform);
             detail.Show(catalog, catalog.GetChampion(heroId), Localize);
             RefreshMarks();
         }

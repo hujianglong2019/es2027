@@ -69,6 +69,13 @@ namespace ESportsClub.Club
                 require(confirm.IsInteractable() && right.Find("Hero Profile").gameObject.activeInHierarchy,
                     "Choosing an available hero for inspection should enable confirmation.");
                 foreach (var step in capture("DraftPending")) yield return step;
+                var header = right.Find("Hero Profile/Viewport/Content/BaseInfo");
+                var hero = DisplayedChampion(header, board);
+                foreach (var step in CheckHeroHint(header.Find("Tpye/Type1"), "DraftRole", hero.RoleRatings[0], capture, require)) yield return step;
+                foreach (var step in CheckHeroHint(header.Find("StrongTime/StrongTime (1)"), "DraftPower", null, capture, require)) yield return step;
+                foreach (var step in CheckHeroHint(header.Find("EquipmentReq/StrongTime (1)"), "DraftGold", null, capture, require)) yield return step;
+                require(confirm.IsInteractable() && hero == DisplayedChampion(header, board),
+                    "Reading the hero tags must preserve the pending ban.");
                 ClickStandalone(frame.Find("Compare Target").GetComponent<Button>());
                 foreach (var step in capture("DraftCompare")) yield return step;
                 ClickStandalone(frame.Find("Close Details").GetComponent<Button>());
@@ -258,6 +265,43 @@ namespace ESportsClub.Club
                 "Keep the ban button separate from the suggestion's hover target.");
             require(Adviser() == first && board.CaptureCompletedDraft().awaitingFirstBan,
                 "Inspecting a suggestion must keep the adviser and the pending ban.");
+        }
+
+        private Catalog.Champion DisplayedChampion(Transform panel, LegacyOpeningMobaDraftBoard board)
+        {
+            var name = panel.Find("HeroIcon/productname").GetComponent<Text>().text;
+            // BP adds a mastery suffix. The live ability panel shows only the name.
+            var portrait = panel.Find("HeroIcon/productIcon").GetComponent<Image>().sprite;
+            return league.DevelopmentRules.Champions.Single(hero =>
+            {
+                string expected = board.Localize(hero.NameKey);
+                return (name == expected || name.StartsWith(expected + " · ", StringComparison.Ordinal)) &&
+                    LegacyRosterPortraits.ResolveHero(hero.Image) == portrait;
+            });
+        }
+
+        private static IEnumerable CheckHeroHint(Transform tag, string shot, int? rating,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            Canvas.ForceUpdateCanvases();
+            var pointer = DraftPointerAt(tag);
+            var hit = pointer.pointerCurrentRaycast.gameObject;
+            var source = tag.GetComponentInParent<LegacyOpeningTrainingHint>();
+            require(hit != null && source != null && hit.transform.IsChildOf(source.transform),
+                $"Hit the visible {shot} tag, got {hit?.name}.");
+            ExecuteEvents.Execute(source.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+            foreach (var step in capture(shot)) yield return step;
+            var pop = GameObject.Find(shot.StartsWith("Draft", StringComparison.Ordinal)
+                ? "Hero Attribute Hint" : "Spectator Role Hint");
+            require(pop != null, $"Show {shot} on pointer enter.");
+            var text = pop.transform.Find("content/content").GetComponent<Text>();
+            string expected = LegacyTitleGameSettings.Localize("评分 ", "Rating ") + rating + "\n";
+            require(!string.IsNullOrEmpty(text.text) && (!rating.HasValue || text.text.StartsWith(expected, StringComparison.Ordinal)) &&
+                text.text.Any(ch => ch >= 0x4E00 && ch <= 0x9FFF) != LegacyTitleGameSettings.English &&
+                text.preferredHeight <= text.rectTransform.rect.height + 1 &&
+                pop.GetComponentsInChildren<Graphic>().All(g => !g.raycastTarget), $"Check {shot} text and pointer pass-through: {text.text}");
+            ExecuteEvents.Execute(source.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+            require(!pop.activeSelf, "Dismiss the description on exit.");
         }
 
         private static PointerEventData DraftPointerAt(Transform target)

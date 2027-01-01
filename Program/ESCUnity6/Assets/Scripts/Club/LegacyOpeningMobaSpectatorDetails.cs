@@ -148,6 +148,9 @@ namespace ESportsClub.Club
             healthParts = Parts(hero, "Defence");
             heroRoles = new[] { GetText(hero, "Type1"), GetText(hero, "Type1 (1)"),
                 GetText(hero, "Type1 (2)"), GetText(hero, "Type1 (3)") };
+            LegacyOpeningMobaHeroDetail.BindRoleHints(heroRoles,
+                LegacyOpeningTrainingHint.Create(parent, font, "Spectator Role Hint"),
+                () => league.DevelopmentRules.GetChampion(starters[selected].HeroId));
             ShowHero(false);
         }
 
