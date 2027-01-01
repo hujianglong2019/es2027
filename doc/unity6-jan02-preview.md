@@ -1,5 +1,16 @@
 # 1 月 2 日 Win64 阶段试玩
 
+## 05:04 版
+
+[普通程序](../Program/ESCUnity6/Builds/Preview-20270102-0504/Win64/ESportsClub.exe) · [ZIP](../Program/ESCUnity6/Builds/Preview-20270102-0504/ESportsClub-Preview-20270102-0504-Win64.zip) · [405 项构建和专项校验](unity6-jan02-preview-0504.sha256) · [74 项普通版桌面校验](unity6-jan02-desktop-0504.sha256)
+
+`db48e13d`，输入 `1a282bd90798cd61`，4,561 项。ZIP 153,011,119 字节，SHA-256 `0ecda4e507177dca61c817d9d510a7871f2b297182ea4ba809594f25c9b7b065`。解压 150 项逐项与原目录一致。在 04:37 基础上补回 [回放加载及取消](unity6-fps-observer.md)和 [签前预选及换人](unity6-transfer-screens.md)。不含之后修改的高级筛选、队员合同展开栏，也未合入另线俱乐部美术。
+
+- Review-02-0504 与普通版对齐输入。共 22 段、1,352 次指针、371 图，覆盖经理和故事存读、第一章胜负、重试、回退和接续、FPS 回合与杯赛决胜、预约训练赛、MOBA 战斗与财务。独立测试采用原始分辨率。校验清单中的普通版程序、压缩包及相邻构建目录以 Builds 为基准，其余普通版桌面校验以 Builds/Session-20261226 为基准。
+- 普通版三次启动与关窗均退出 0。窗口指定 1280×720，系统缩放后采集含标题栏的 856×511 实屏 69 张。独立档及会话音量均为 0，未覆盖用户存档，未使用显卡参数，实记 D3D11。听感及全量验收仍未签。
+- [湖秀科技签约明细](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0504/screens/m08.jpg)显示 $50,000 入账，余额 $350,000。换人后重开，除手动存档未动外，续玩档与偏好也未被二次写入。此前完整 [签约、换人与重开步骤](unity6-transfer-screens.md)可按图复查。
+- Train 40 比 36，赛程历史进入录像 → 按半场选局 → 连续切八次加时 → [第 76 局](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0504/screens/tr20.jpg) → [开局 39 比 36](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0504/screens/tr22.jpg) → 播放暂停后返回最后一页。再从投掷记录点第一局高爆手雷，实见 [10.5 秒落点与投掷者](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0504/screens/tr27.jpg)，未据此签收爆炸粒子。索引结束太快，普通版未截到过渡页。
+
 ## 04:37 版
 
 [普通程序](../Program/ESCUnity6/Builds/Preview-20270102-0437/Win64/ESportsClub.exe) · [ZIP](../Program/ESCUnity6/Builds/Preview-20270102-0437/ESportsClub-Preview-20270102-0437-Win64.zip) · [106 项桌面校验](unity6-jan02-desktop-0437.sha256) · [启动及退出复测](unity6-standalone-validation.md)

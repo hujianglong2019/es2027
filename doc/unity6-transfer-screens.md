@@ -1,5 +1,13 @@
 # 转会中心与自由市场还原
 
+## 1 月 2 日　转会预选与续约换人
+
+`db48e13d`。旧 [04:37 m25](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0437/screens/m25.jpg) 的通用按钮列表改用 team_init 的球员卡、moba_tactics 的阵容行。区分签前选择、现役互换和替补转正，选手头像、国旗、位置、状态、对调去向和比较入口随实际名单刷新。签前取消不改变名单。合同期与月薪不随位置改变。
+
+- [05:04 普通版](unity6-jan02-preview.md)用湖秀科技签约后的俱乐部，从自由市场给 NiKo 报月薪 $778，选打野，ZEDKO 退到替补。续约里打开 [调整当前阵容](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0504/screens/m25.jpg) → [比较](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0504/screens/m26.jpg) → [确认 ZEDKO 回到打野](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0504/screens/m27.jpg)。关窗后重进，[合同与阵容](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0504/screens/r09.jpg)仍是 $778、NiKo 替补。两次退出均为 0，两份存档和设置逐字节一致。
+- [884 项校验](unity6-transfer-contract-lineup.sha256)相对 `Builds/Session-20261226`。原版战术 4 组 59 项，Cups `1a282bd90798cd61` 在 Review-02-0500 通过 22 段、1,610 次指针、791 图，默认 D3D11、音量 0。两个项目的 RelationFull、Terms 均验简英、720p、1080p。十人满员时显示其他四名首发与五名替补，第九行比较后取消，名单、余额及杯赛积分未变。挂牌签前预选及改回替补的 Win64 实例是 FPS 两组。MOBA 对应样本受联赛资格限制，没有拿该操作作证。
+- Teams 同输入 TransferScreens 通过。Visual 的 RenewalContracts 对应 `8efb3b1ae7ab0302`，仅早于独立测试变量重命名，本项运行代码已对照。另附 [较早的 Ledger 两项](unity6-transfer-filters-0422.sha256)，`71f974ad87e5eb65` 的 ListedTransferFilters 在两项目均通过，不覆盖本次之后调整的高级筛选。
+
 ## 1 月 2 日　自由市场签前阵容与合同
 
 `519c9123`。打开自由选手侧栏的「阵容与合同」，同屏显示原版 player_contract 头像、队员和国旗、player_contract_role 合同菜单与月薪等五个可选项。下拉和相邻箭头用同一组报价，日期格式、币种或月薪系数变化会刷新菜单。了解度为零时按 UITeamMemberItemBaseinfo 隐去具体评分，比较和排序一并处理。此组合页为移植版入口，原版只作组件和规则对照。原预制件为 UIContractPlayer，谈判脚本为 UIContractPlayerNew。

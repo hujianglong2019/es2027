@@ -165,6 +165,7 @@
 | UI138 | 人员 | 自由市场签约 → 安排首发 → 选人比较 → 取消或换人 | UITeamInit,UITeamTacticMOBA,UICenter | LegacyOpeningFreeMarketView.Slots、LegacyOpeningMobaTacticsRow | ShowSlots + @UI/Club/team_init#Player/Players/Player + @UI/Club/moba_tactics#Player/Item | 已验 | [原版组件对照和 Win64 简中、英文 720p 及 1080p](unity6-transfer-screens.md)。 |
 | UI139 | 人员 | 自由市场 → 选手资料 → 阵容与合同 → 修改月薪 → 预选首发 → 改回替补 | UITransfers,UIContractPlayer,UITeamTacticMOBA | LegacyOpeningFreeMarketView.Squad、LegacyOpeningFreeMarketView、LegacyOpeningPlayerContractSheet | SquadClause + ClauseOffers + ContractHeader + @UI/Club/player_contract#Player/head + @UI/Club/moba_tactics#Player/Item/person/Head | 已验 | [原版组件对照及 Win64 简中、英文 720p 与 1080p](unity6-transfer-screens.md)。 |
 | UI140 | FPS | 局间选半场 → 回看第 16 局 → 查看双方与加载进度 → 取消后保留当前回合和固定选手 → 重试成功 | UILoadingMatch,UIFpsTeamTacticVS | LegacyOpeningFpsSpectatorView | ReplayProgress + PrepareClip + @UI/Club/match_loading#GameBoard/players_team1 + @UI/Club/fps_tactic_comparison#Btn_Finish | 已验 | [原版组件对照及 Win64 简中、英文 720p 与 1080p 回看](unity6-fps-observer.md)。 |
+| UI141 | 人员 | 合同续约 → 调整当前阵容 → 满员确认末位替补 → 比较返回，挂牌转会 → 预选首发 → 改回替补 | UITransfers,UITeamInit,UITeamTacticMOBA | LegacyOpeningContractMarketView.Lineup、LegacyOpeningContractMarketView、LegacyOpeningFreeMarketView.Slots | OpenLineupSheet + LineupRow + ShowSwaps + PlanPurchase + @UI/Club/team_init#Player/Players/Player + @UI/Club/moba_tactics#Player/Item | 已验 | [原版组件对照及 Win64 简中、英文 720p 与 1080p](unity6-transfer-screens.md)。 |
 
 ### 23 时专项反馈
 
