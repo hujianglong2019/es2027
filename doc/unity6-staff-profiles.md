@@ -1,5 +1,11 @@
 # 在职资料、分析师任务和招聘结果
 
+## 从空位进入招聘（2027 年 1 月 1 日）
+
+原 `UITeam.prefab` 的两个教练空位调用 `UITeamCoach.OpenStaffCenter`，职员中心中两个教练和五个分析师空位分别通向对应地区招聘。原入口见 `UIStaffCenter.prefab` 与 `UITransferObserver`。迁移版原先只能通过另一个招聘按钮操作。现在可直接点空位的加号，未解锁的席位保留原锁定说明。委托期间可以看进展，不能重复发布。关闭职员中心后返回先前的战队名单滚动位置。
+
+`36b70c19`。Review-01-1335、输入 `115e5835d1c58e47`。MobaHire、FpsHire、MobaStaff、FpsStaff 各简英 1280×720、1920×1080，共 16 段、968 次指针、452 图。核过费用取消、确认、倒计时、待回邮件、分析师资料与返回路径。TeamVacancy、StaffVacancy、ObserverAfterVacancy 可看名单与中心。[472 条记录](unity6-staff-vacancies.sha256)，相对 Builds/Session-20261226。
+
 ## 招聘结果中直接编辑应聘者（2027 年 1 月 1 日）
 
 原 `UIStaffDetailCoach.ShowStaffEditPanel`、`UIStaffDetailObserver.ShowStaffEditPanel` 及两张原卡的编辑按钮均可打开 `UIStaffMemberEdit`。按其 Open 和 LoadInformation 的路径，收到应聘邮件后点击教练或分析师头像，可改当前候选人的姓名、国籍及头像，取消则原样返回。确认后邮件、出价页、拒绝后重谈及签约读回采用同一人。校验目标和来信状态，避免切换候选人后误写，未送达的应聘不可编辑。

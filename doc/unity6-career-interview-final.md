@@ -1,5 +1,11 @@
 # 媒体采访、正式赛和结局重载
 
+## 直播工作人员的姓名与台词（2027 年 1 月 1 日）
+
+复现见[12:43 普通包](unity6-jun24-candidate.md)的 sd17、39 和 hd15、37。原 `UICareerDialogue` 在没有 NPC 时使用 `replacedName`，台词另从 `statement.text` 取得。四月漏掉工作人员姓名，五月和六月则把姓名当成台词。`dbafad38` 恢复三次直播各两段开场及收场的姓名与原文，无额外 NPC 立绘。依据各场邀约与结束语，第三场的开场署名统一为痘痘音。原数据 DT_LiveStream_003 第 34 行引用第一场署名，差异保留在[多语言复核 L200](unity6-localization-review.md)。
+
+Review-01-1329 运行未报错，核实图片却发现标记英语的步骤显示中文、姓名比青色底板长。补齐两段语言入口，按原底板斜边和字号调整姓名栏宽度。Review-01-1336 输入 `115e5835d1c58e47`，四组 Story-save、Story-reload、Preview-pay、Preview-stream、Preview-loss 共 20 段、1,188 次指针、8 图。每组用独立测试目录，前三段只作存读与到达前提。末两段实图 StreamStaffIntro、StreamStaffClose 核对简英各 720p、1080p，姓名四周均有底色，正文可见。实点覆盖六月，四月和五月对照原数据及配置。[32 条记录](unity6-stream-staff.sha256)，相对 Builds/Session-20261226。
+
 ## 1 月 1 日　结局选项实际去向
 
 普通包 `003b80f0` 在冠军领奖、重启之后点“载入最近存档”，实际回到 6 月 24 日早晨。原结局选项图及 EMCareerActionManager:744–764 的 QuitGame 进入 Login，RestartGame 直接进第一章。`65c88fc9` 将七个赛后首项改为“回到比赛日早晨”，保留拒绝邀请后真正的载入行为。第三项均标作“返回标题画面”并回到主标题。已结局的存档可直接重新开局，章节页仍检查解锁。拒绝邀请且无档时首项仍禁用，原脚本该分支会回标题，现可用第三项返回。
