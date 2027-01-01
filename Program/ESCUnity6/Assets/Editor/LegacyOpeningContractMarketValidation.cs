@@ -1121,14 +1121,31 @@ namespace ESportsClub.Editor
                 picker.Find("Investigate/TargetPlayer/Name").GetComponent<Text>().text == name &&
                 picker.Find("Investigate/Search Analyst 0/SelectBtn").gameObject.activeSelf,
                 "Open one original investigation picker for the clicked player and cover the list.");
+            Click(home, "Select Search Analyst 0");
+            var analyst = Control<RectTransform>(home, "Scout Analyst Profile");
+            var staff = analyst.GetComponentInChildren<LegacyOpeningStaffDetail>();
+            Check(staff.transform.Find("Observer").GetComponent<ScrollRect>().content
+                    .Find("Original Staff Profile Header/name/name").GetComponent<Text>().text ==
+                    picker.Find("Investigate/Search Analyst 0/Icon/Name").GetComponent<Text>().text &&
+                ButtonByName(home, "Confirm Scout Search").IsInteractable() && (int)Invoke(scouting, "ActiveCount", day) == 0,
+                "Clicking an analyst must open their profile without dispatching.");
+            Click(home, "Open Staff Renewal Offer");
+            Click(home, "Close Staff Offer Window");
+            Click(home, "Close Staff Contract Profile");
+            Check(!analyst.gameObject.activeSelf && picker.Find("Investigate/TargetPlayer/Name").GetComponent<Text>().text == name &&
+                picker.Find("Investigate/Search Analyst 0/SelectBtn").gameObject.activeSelf && league.Balance == balance,
+                "Return from an unsubmitted renewal to the same selected analyst and investigation target.");
+            Click(home, "Select Search Analyst 0");
             Click(home, "View Investigation Target");
             var targetTitle = Control<RectTransform>(home, "Scout Target Profile").Find("Investigation Player Side/Title");
             Check((targetTitle.Find("Listed Name") ?? targetTitle.Find("Text")).GetComponent<Text>().text == name &&
-                picker.gameObject.activeInHierarchy, "Check the target beside the picker before dispatch.");
+                picker.gameObject.activeInHierarchy && !home.GetComponentsInChildren<Transform>().Any(t => t.name == "Scout Analyst Profile"),
+                "Check the target beside the picker with no overlapping analyst profile.");
             Click(home, "Return To Analyst Selection");
             Click(home, "Back From Scout Search");
             Check(SameList() && (int)Invoke(scouting, "ActiveCount", day) == 0, "Back leaves the slot free.");
             Scout().onClick.Invoke();
+            Click(home, "Select Search Analyst 0");
             Click(home, "Confirm Scout Search");
             Check(SameList() && !Scout().IsInteractable() && Scout().GetComponentInChildren<Text>().text == "考察中" &&
                 Invoke(Read(Restore(league, day), "Scouting"), "ActiveInvestigator", target.Id, day, false) != null,
@@ -1193,6 +1210,18 @@ namespace ESportsClub.Editor
                 Control<Text>(home, "Investigation Offer Status").text.Contains("Transfer window closed"),
                 "The analyst task resolves the same visiting player and closed window.");
             Click(home, "Close Investigation Profile");
+            Click(home, "Free Market Tab");
+            Click(home, "Market Scout Search");
+            Click(home, "Select Search Analyst 0");
+            Click(home, "Open Staff Dismissal Expense");
+            Click(home, "Confirm Staff Dismissal");
+            Check(!ButtonByName(home, "Confirm Scout Search").IsInteractable() &&
+                !home.GetComponentsInChildren<Button>().Any(b => b.name == "Select Search Analyst 0") &&
+                (int)Invoke(scouting, "ActiveCount", day) == 0,
+                "Dismissing the only analyst must remove the card and stop the active investigation.");
+            Click(home, "Back From Scout Search");
+            Check(!((IEnumerable)Invoke(Restore(league, day), "ObserversOn", day)).Cast<object>().Any(),
+                "Returning from a profile must preserve the dismissal without issuing a new search.");
             Click(home, "Dismiss Free Market");
             Click(home, "Close Scouting");
             PlayerPrefs.SetInt(language, 0);

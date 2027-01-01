@@ -432,7 +432,7 @@ namespace ESportsClub.Club
                 var form = home.GetComponentsInChildren<RectTransform>().Single(item => item.name == "UIContractTransfer");
                 require(form.Find("Member/Head/name").GetComponent<Text>().text == nickname,
                     "Review the transferred player on the original contract.");
-                var link = button("Open Terms Seller");
+                var link = form.Find("Team/clubicon/name").GetComponent<Button>();
                 var accept = button("Accept Listed Transfer");
                 require(link.GetComponent<Text>().text == buyer, "The transfer form must link to the new owner.");
                 ClickStandalone(link);
@@ -444,7 +444,7 @@ namespace ESportsClub.Club
                     "The linked roster must include the delivered transfer at the destination.");
                 press("Close Team Home");
                 yield return null;
-                require(button("Open Terms Seller") == link && button("Accept Listed Transfer") == accept &&
+                require(link.IsInteractable() && form.Find("Team/clubicon/name").GetComponent<Button>() == link && button("Accept Listed Transfer") == accept &&
                     form.gameObject.activeInHierarchy, "Return to the original transfer terms and amount.");
                 press("Cancel Transfer Review");
                 yield return null;

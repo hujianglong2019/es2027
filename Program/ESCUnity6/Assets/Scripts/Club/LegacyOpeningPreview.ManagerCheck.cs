@@ -1961,7 +1961,8 @@ namespace ESportsClub.Club
                 home.GetComponentsInChildren<Text>().Single(t => t.name == "Listed Name").text == name,
                 "The carried contract review must show the matching player beside it.");
             foreach (var step in InspectSeller(editedOffer.Seller.Id, true)) yield return step;
-            var masthead = button("Open Terms Seller");
+            var clubStrip = home.GetComponentsInChildren<RectTransform>().Single(t => t.name == "UIContractTransfer");
+            var masthead = clubStrip.Find("Team/clubicon/name").GetComponent<Button>();
             var accept = button("Accept Listed Transfer");
             bool canBuy = accept.IsInteractable();
             require(masthead.GetComponent<Text>().text == editedOffer.Seller.Name &&
@@ -1973,7 +1974,7 @@ namespace ESportsClub.Club
                 editedOffer.Seller.Members[0].Draft.PlayerIdentity.Nickname, "Show only this seller's team.");
             press("Close Team Home");
             foreach (var step in Capture("TermsClubReturn")) yield return step;
-            require(button("Open Terms Seller") == masthead && button("Accept Listed Transfer") == accept &&
+            require(masthead.IsInteractable() && clubStrip.Find("Team/clubicon/name").GetComponent<Button>() == masthead && button("Accept Listed Transfer") == accept &&
                 accept.IsInteractable() == canBuy && league.Balance == cash && league.CupPoints == points,
                 "Keep the exact terms and purchase eligibility on return from the seller.");
             press("Cancel Transfer Review");

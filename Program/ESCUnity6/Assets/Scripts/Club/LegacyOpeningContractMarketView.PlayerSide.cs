@@ -182,15 +182,15 @@ namespace ESportsClub.Club
             Bind(contract.Find("clubicon/Name"), "Open Transfer Seller");
             // UIContractTransfer has its own UIClubIcon in addition to the inspected player's contract.
             if (reviewing)
-                Bind(transferReview.Find("UIContractTransfer/Team/clubicon/name"), "Open Terms Seller");
+                Bind(transferReview.Find("UIContractTransfer/Team/clubicon/name"));
 
-            void Bind(Transform slot, string action)
+            void Bind(Transform slot, string action = null)
             {
                 var label = slot.GetComponent<Text>();
                 label.raycastTarget = true;
                 label.color = new Color32(110, 235, 255, 255);
                 SizeText(label);
-                Connect(slot, action, Open);
+                Connect(slot, action ?? slot.name, Open);
             }
 
             void Open()

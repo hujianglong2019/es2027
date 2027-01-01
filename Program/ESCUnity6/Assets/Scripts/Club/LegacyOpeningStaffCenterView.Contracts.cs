@@ -217,7 +217,11 @@ namespace ESportsClub.Club
                 ShowCenter();
             }
             else
+            {
+                var resume = EmbeddedProfile ? OnDismissed : null;
                 Close();
+                resume?.Invoke();
+            }
         }
 
         private void CloseOffer()

@@ -142,6 +142,42 @@ namespace ESportsClub.Club
                     require(button("Confirm Scout Search")?.IsInteractable() == true &&
                         button("Select Search Analyst 0").transform.parent.Find("Icon/Name").GetComponent<Text>().text == analyst.Name,
                         "The independent search button must still offer the employed analyst.");
+                    var card = button("Select Search Analyst 0");
+                    require(button("Close Staff Contract Profile") == null, "Automatic selection must not open the analyst sidebar.");
+                    ClickStandalone(card);
+                    foreach (var step in Capture("SearchAnalyst")) yield return step;
+                    var staff = home.GetComponentsInChildren<LegacyOpeningStaffDetail>().Single();
+                    var header = staff.transform.Find("Observer").GetComponent<ScrollRect>().content.Find("Original Staff Profile Header");
+                    require(header.Find("name/name").GetComponent<Text>().text == analyst.Name &&
+                        card.transform.parent.Find("SelectBtn").gameObject.activeSelf && button("Confirm Scout Search").IsInteractable(),
+                        "Inspect the chosen analyst without blocking the search confirmation.");
+                    press("Confirm Scout Search");
+                    yield return null;
+                    require(league.Scouting.CurrentSeek(analyst.Id) != null && button("Close Staff Contract Profile") == null &&
+                        button("Confirm Scout Search") == null, "Dispatch directly beside the analyst and close both panels.");
+                    press("Market Scout Search");
+                    yield return null;
+                    press("Select Search Analyst 0");
+                    yield return null;
+                    press("Staff Analyst Tasks");
+                    yield return null;
+                    ScrollTo((RectTransform)button("Stop Staff Search").transform);
+                    yield return null;
+                    press("Stop Staff Search");
+                    yield return null;
+                    press("Stop Scout Search");
+                    yield return null;
+                    card = button("Select Search Analyst 0");
+                    require(card.transform.parent.Find("SelectBtn").gameObject.activeSelf &&
+                        !card.transform.parent.Find("Busy").gameObject.activeSelf && league.Scouting.CurrentSeek(analyst.Id) == null,
+                        "Stopping the task in the sidebar must release the selected card.");
+                    ScrollTo((RectTransform)button("Start Staff Search").transform);
+                    yield return null;
+                    press("Start Staff Search");
+                    yield return null;
+                    require(button("Select Search Analyst 0") == card && button("Close Staff Contract Profile") == null &&
+                        button("Confirm Scout Search").IsInteractable() && league.Scouting.CurrentSeek(analyst.Id) == null,
+                        "Find players must return to the same picker without nesting or dispatching.");
                     press("Back From Scout Search");
                     yield return null;
                     require(league.Scouting.CurrentSeek(analyst.Id) == null && league.Balance == balance && add.IsInteractable(),

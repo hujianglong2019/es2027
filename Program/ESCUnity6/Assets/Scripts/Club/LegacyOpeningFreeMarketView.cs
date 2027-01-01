@@ -1151,6 +1151,8 @@ namespace ESportsClub.Club
                 RefreshMarketSearch();
                 if (taskBody.gameObject.activeSelf)
                     RefreshTasks();
+                else if (originalList.gameObject.activeInHierarchy)
+                    RefreshAnalystDesk();
                 changed();
             }, replaceList: showFreeList && CanBrowseAgents && !taskBody.gameObject.activeSelf);
         }

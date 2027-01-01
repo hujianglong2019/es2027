@@ -14,6 +14,7 @@ namespace ESportsClub.Club
         private Transform searchSlot;
         private Transform[] investigations;
         internal Action<int, int> InvestigationRequested { get; set; }
+        internal Action SearchRequested { get; set; }
 
         private void BindAnalystTasks(Transform content)
         {
@@ -26,9 +27,24 @@ namespace ESportsClub.Club
             investigations = LegacyOpeningScoutSearchView.InvestigationSlots(slots, font);
             Panel.Wire(searchSlot.Find("Empty/btnSeek"), "Start Staff Search", () =>
             {
+                if (SearchRequested != null)
+                {
+                    SearchRequested();
+                    return;
+                }
                 taskPicker?.Close();
                 taskPicker = new LegacyOpeningScoutSearchView(root, profileControls, font, league, day, profileStaffId,
-                    _ => { ShowAnalystTasks(true); changed(); });
+                    _ =>
+                    {
+                        if (league.ObserverOn(profileStaffId, day) is { } current)
+                        {
+                            RefreshProfile(current.Staff);
+                            staffDetail.SelectObserverTab(true);
+                        }
+                        else
+                            CloseProfile();
+                        changed();
+                    }, fromStaff: true);
             });
 
             var source = Resources.Load<GameObject>("UI/Club/analyst_tasks").transform;
