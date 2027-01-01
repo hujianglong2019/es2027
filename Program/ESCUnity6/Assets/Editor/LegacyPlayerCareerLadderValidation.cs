@@ -580,12 +580,18 @@ namespace ESportsClub.Editor
                     (bool)ReadRegionalCup(ReadRegionalCup(candidate, "input"), "OriginalAutoTargets");
                 bool WithWaitJudgement(LegacyCareerChessBoard candidate) =>
                     (bool)ReadRegionalCup(ReadRegionalCup(candidate, "input"), "OriginalWaitJudgement");
-                Require((int)ReadRegionalCup(oldAttempt, "relationRules") == 12 && (bool)ReadRegionalCup(resumed, "originalDuties") &&
+                bool WithDamageAttributes(LegacyCareerChessBoard candidate) =>
+                    (bool)ReadRegionalCup(ReadRegionalCup(candidate, "input"), "OriginalDamageAttributes");
+                Require((int)ReadRegionalCup(oldAttempt, "relationRules") == 13 && (bool)ReadRegionalCup(resumed, "originalDuties") &&
                     WithTalentTechniques(resumed) && WithRoleAttributes(resumed) && WithFinishing(resumed) &&
-                    WithGuardPriorities(resumed) && WithOriginalAutoTargets(resumed) && WithWaitJudgement(resumed),
-                    "Resume guard priorities, automatic talent targeting and wait judgement after a manual move.");
+                    WithGuardPriorities(resumed) && WithOriginalAutoTargets(resumed) && WithWaitJudgement(resumed) &&
+                    WithDamageAttributes(resumed), "Resume the current targeting, wait and damage rules after a manual move.");
+                var beforeDamageAttributes = CheckPreviousBattle(12);
+                Require(WithWaitJudgement(beforeDamageAttributes) && !WithDamageAttributes(beforeDamageAttributes),
+                    "Version 12 must retain integer wait resets and fractional damage multipliers.");
                 var beforeWaitJudgement = CheckPreviousBattle(11);
-                Require(WithOriginalAutoTargets(beforeWaitJudgement) && !WithWaitJudgement(beforeWaitJudgement),
+                Require(WithOriginalAutoTargets(beforeWaitJudgement) && !WithWaitJudgement(beforeWaitJudgement) &&
+                    !WithDamageAttributes(beforeWaitJudgement),
                     "Version 11 must retain fractional wait resets and original automatic talent targets.");
                 var beforeAutoTargets = CheckPreviousBattle(10);
                 Require(WithGuardPriorities(beforeAutoTargets) && !WithOriginalAutoTargets(beforeAutoTargets),

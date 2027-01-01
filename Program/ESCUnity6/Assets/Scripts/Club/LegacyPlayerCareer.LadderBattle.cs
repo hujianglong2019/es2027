@@ -55,7 +55,8 @@ namespace ESportsClub.Club
                 predictShields: attempt.relationRules >= FinishingLadderRules,
                 guardPriorities: attempt.relationRules >= GuardLadderRules,
                 originalAutoTargets: attempt.relationRules >= AutoTargetLadderRules,
-                originalWaitJudgement: attempt.relationRules >= WaitJudgementLadderRules);
+                originalWaitJudgement: attempt.relationRules >= WaitJudgementLadderRules,
+                originalDamageAttributes: attempt.relationRules >= DamageAttributeLadderRules);
 
             void AddParticipant(int side, bool player = false)
             {

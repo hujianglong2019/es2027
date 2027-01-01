@@ -18,7 +18,7 @@ namespace ESportsClub.Editor
         // Fixed draws for newly seeded role-attribute battles. Check the prior draws on
         // their actual December saves in RunPreparedRoute, without starting a new draft.
         private static readonly (string Team, int Trial, int Seed, int Tick, int Target, int DaysOff) ReleaseApril =
-            ("CrazyPink", 2, 1720500717, 535, 0, 0);
+            ("CrazyPink", 2, 1720500717, 510, 0, 0);
 
         internal static void Capture(string key, string path)
         {
@@ -233,7 +233,7 @@ namespace ESportsClub.Editor
                 {
                     ReleaseApril,
                     ("KingBilil", 3, 809141566, 711, 2250, 0),
-                    ("ACGame", 1, 752298621, 647, 2500, 0),
+                    ("ACGame", 1, 752298621, 635, 2500, 0),
                     ("IBOX", 1, 743183925, 867, 2750, 0),
                     ("LG", 1, 1071936507, 655, 2750, 3)
                 })
@@ -428,7 +428,8 @@ namespace ESportsClub.Editor
                     .Invoke(null, new object[] { career, seed });
                 bool duties = blue.HasValue;
                 if (seed != expectedSeed || (bool)Property(match, "OriginalDuties") != duties ||
-                    (bool)Property(match, "ReleasedBalance") ||
+                    (bool)Property(match, "ReleasedBalance") || (bool)Property(match, "OriginalWaitJudgement") ||
+                    (bool)Property(match, "OriginalDamageAttributes") ||
                     !File.ReadAllBytes(path).SequenceEqual(File.ReadAllBytes(fixture)))
                     throw new InvalidOperationException("An archived match was rewritten or given new battle rules.");
                 var (battles, _, _) = LegacyCareerPracticeMatchValidation.ResolveMatch(match, focusFire: true);
@@ -571,11 +572,14 @@ namespace ESportsClub.Editor
                         career = Load(path);
                         if (!(bool)Property(career, "UsesOriginalChessDuties") || !(bool)Property(career, "UsesRoleAttributes") ||
                             !(bool)Property(career, "UsesFinishingPrediction") || !(bool)Property(career, "UsesGuardPriorities") ||
-                            !(bool)Property(career, "UsesOriginalAutoTargets") || !(bool)Property(career, "UsesOriginalWaitJudgement"))
+                            !(bool)Property(career, "UsesOriginalAutoTargets") || !(bool)Property(career, "UsesOriginalWaitJudgement") ||
+                            !(bool)Property(career, "UsesOriginalDamageAttributes"))
                             throw new InvalidOperationException("A newly confirmed match must retain the new combat rules after reload.");
                         string setup = DescribeSetup(career);
                         object match = typeof(LegacyPlayerCareerQualifierValidation).GetMethod("OpenMatch", Static)
                             .Invoke(null, new object[] { career, seed });
+                        if (!(bool)Property(match, "OriginalWaitJudgement") || !(bool)Property(match, "OriginalDamageAttributes"))
+                            throw new InvalidOperationException("Match construction dropped the saved wait or damage rules.");
                         var (encounters, _, _) = LegacyCareerPracticeMatchValidation.ResolveMatch(match, focusFire: focus);
                         var finish = (LegacyMobaMatchClock.Finish)Property(match, "Result");
                         var frame = match.GetType().GetMethod("Capture", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(match, null);

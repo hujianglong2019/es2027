@@ -326,7 +326,12 @@ namespace ESportsClub.Simulation
             float defense = ChessDefense(target, resistance);
             float pierce = ChessPenetration(attacker, penetration);
             float mitigation = 100 / (100 + defense * (1 - pierce));
-            float attribute = 1 + (input.Kind == LegacyCareerChessEventKind.Teamfight ? from.Teamfight : from.Solo) / 100 * 0.3f;
+            // DamageInWarChess uses the integer stress-adjusted player attribute before shield absorption.
+            // Leave the raw attributes available to effects that use GetPlayerAttribute instead.
+            float playerAttribute = input.Kind == LegacyCareerChessEventKind.Teamfight ? from.Teamfight : from.Solo;
+            if (input.OriginalDamageAttributes)
+                playerAttribute = Mathf.Max(0, (int)playerAttribute);
+            float attribute = 1 + playerAttribute / 100 * 0.3f;
             float roleLevel = 1;
             if (from.RoleLevel.HasValue && to.RoleLevel.HasValue)
             {

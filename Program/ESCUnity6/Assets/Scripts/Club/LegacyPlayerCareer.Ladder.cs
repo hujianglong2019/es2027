@@ -16,6 +16,7 @@ namespace ESportsClub.Club
         private const int GuardLadderRules = 10;
         private const int AutoTargetLadderRules = 11;
         private const int WaitJudgementLadderRules = 12;
+        private const int DamageAttributeLadderRules = 13;
 
         internal enum LadderBattleKind { None, DefendGank, StartGank, Skirmish, Teamfight }
         internal enum LadderControl { None, Team, Player, Automatic }
@@ -124,7 +125,7 @@ namespace ESportsClub.Club
             var next = current;
             next.ladder.attempt = new LadderAttempt
             {
-                hero = heroId, seed = seed, kind = BattleKind(seed), relationRules = WaitJudgementLadderRules
+                hero = heroId, seed = seed, kind = BattleKind(seed), relationRules = DamageAttributeLadderRules
             };
             Commit(next, Node.id);
             return true;
@@ -320,7 +321,7 @@ namespace ESportsClub.Club
             if (attempt.hero == 0)
                 return attempt.Equals(default(LadderAttempt)) && ladder.result.Equals(default(LadderReceipt));
             if (save.node != "evening3:free" || !Training.heroes.Any(hero => hero.id == attempt.hero) || attempt.seed <= 0 ||
-                attempt.kind != BattleKind(attempt.seed) || attempt.relationRules is < 0 or > WaitJudgementLadderRules ||
+                attempt.kind != BattleKind(attempt.seed) || attempt.relationRules is < 0 or > DamageAttributeLadderRules ||
                 attempt.control is < LadderControl.None or > LadderControl.Automatic)
                 return false;
             float beforeStress = ThirdEveningBaseStress(save) + history.Length * LadderStressCost;

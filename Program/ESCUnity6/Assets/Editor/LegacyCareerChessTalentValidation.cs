@@ -29,6 +29,7 @@ namespace ESportsClub.Editor
             CheckDefense();
             CheckCoachDefense();
             CheckActionLossAndReserve();
+            CheckDamageAttributes();
             CheckShiftAndEviction();
             CheckSpeedBuff();
             CheckAllies();
@@ -765,6 +766,34 @@ namespace ESportsClub.Editor
             CheckDamage(late, 20001, 6);
         }
 
+        private static void CheckDamageAttributes()
+        {
+            // May's PiGaming fighter 1004001 has a level-16 build with 20001 and hero 4.
+            const float solo = 8.4f + 15 * .6f, teamfight = 10.08f + 15 * .72f;
+            foreach (var kind in new[] { LegacyCareerChessEventKind.Duel, LegacyCareerChessEventKind.Teamfight })
+            foreach (bool current in new[] { false, true })
+            {
+                var test = new Fixture(Player(4, 20001, attack: 301, solo: solo, teamfight: teamfight),
+                    Player(14, 30005), kind: kind, originalDamageAttributes: current);
+                test.ArrangeAdjacent(Vector2Int.right);
+                test.Activate(1);
+                Require(test.Board.TryUseTalent(test.Piece(1).Location), "Cast the two-point physical shield first.");
+                test.Activate(0);
+                var source = test.Piece(0);
+                var target = test.Piece(1);
+                float power = 50 + (Stat(source, 1) + Stat(source, 2)) * 6;
+                float mitigated = power * (100 / (100 + Stat(target, 3) * (1 - Stat(source, 5))));
+                float stat = kind == LegacyCareerChessEventKind.Teamfight ? teamfight : solo;
+                float original = mitigated * (1 + (int)stat / 100f * .3f) - 2;
+                float previous = mitigated * (1 + stat / 100f * .3f) - 2;
+                test.Health(1, (original + previous) / 2);
+                Require(test.Board.TryUseTalent(target.Location) && test.Board.LastAttack is { SkillId: 20001 } hit &&
+                    Mathf.Abs(hit.Damage - (current ? original : previous)) < .001f && hit.Killed == !current &&
+                    test.Piece(1).IsAlive == current && test.Piece(0).Spirit == 0 && test.Random.Floats == 3,
+                    $"20001 in {kind} must use the saved player multiplier before breaking 30005 and checking death.");
+            }
+        }
+
         private static void CheckShiftAndEviction()
         {
             var test = new Fixture(Player(3, 10001), Player(14, 0), Player(5, 0, slot: 1));
@@ -1022,9 +1051,10 @@ namespace ESportsClub.Editor
                 .Invoke(piece.Participant.Combat, new object[] { index, piece.HeroLevel });
 
         private static LegacyCareerChessParticipant Player(int hero, uint talent, int slot = 0, bool isManual = true,
-            float spirit = 50, float reserve = 0, float gold = 0, uint attack = 401, bool releasedBalance = true, uint effect = 0)
+            float spirit = 50, float reserve = 0, float gold = 0, uint attack = 401, bool releasedBalance = true, uint effect = 0,
+            float solo = 0, float teamfight = 0)
         {
-            var combat = LegacyCareerChessCombatStats.LoadOriginal(hero, 1, attack, 0, 0, effectId: effect, entryGold: gold,
+            var combat = LegacyCareerChessCombatStats.LoadOriginal(hero, 1, attack, solo, teamfight, effectId: effect, entryGold: gold,
                 releasedBalance: releasedBalance);
             return new LegacyCareerChessParticipant(hero, hero, slot, new[] { 0, 0, 0, 100, 0, 0 }, 0, 0,
                 0, 0, 30, combat.MoveRange, combat.MaximumHealth, isManual, combat,
@@ -1041,13 +1071,14 @@ namespace ESportsClub.Editor
             internal Fixture(LegacyCareerChessParticipant caster, LegacyCareerChessParticipant enemy,
                 LegacyCareerChessParticipant otherAlly = null, LegacyCareerChessParticipant otherEnemy = null,
                 LegacyCareerChessEventKind kind = LegacyCareerChessEventKind.Teamfight, bool tower = false, bool quickPass = false,
-                bool talentTechniques = true, bool roleAttributes = true, bool originalAutoTargets = true)
+                bool talentTechniques = true, bool roleAttributes = true, bool originalAutoTargets = true,
+                bool originalDamageAttributes = true)
             {
                 Board = new LegacyCareerChessBoard(Random, new LegacyCareerChessEventInput(kind,
                     0, 0, otherAlly == null ? new[] { caster } : new[] { caster, otherAlly },
                     otherEnemy == null ? new[] { enemy } : new[] { enemy, otherEnemy }, defenderHasTower: tower,
                     quickPass: quickPass, talentTechniques: talentTechniques, roleAttributes: roleAttributes,
-                    originalAutoTargets: originalAutoTargets));
+                    originalAutoTargets: originalAutoTargets, originalDamageAttributes: originalDamageAttributes));
                 var frame = Board.Capture();
                 actors = (IList)typeof(LegacyCareerChessBoard).GetField("actors", Instance).GetValue(Board);
                 GroundCells = Enumerable.Range(0, frame.Width * frame.Height)

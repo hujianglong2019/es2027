@@ -309,6 +309,11 @@ namespace ESportsClub.Club
         internal bool UsesOriginalWaitJudgement => current.practice.simulationSeed == 0 ||
             current.practice.battleRules >= WaitJudgementBattleRules;
 
+        // Existing seeds retain their fractional Solo and Teamfight multipliers, including lethal forecasts.
+        private const int DamageAttributeBattleRules = 9;
+        internal bool UsesOriginalDamageAttributes => current.practice.simulationSeed == 0 ||
+            current.practice.battleRules >= DamageAttributeBattleRules;
+
         internal int PreparePracticeSimulationSeed()
         {
             if (Node.action != "PracticeChess")
@@ -429,7 +434,7 @@ namespace ESportsClub.Club
             if (state.draftAwaitingConfirmation && (stage != FirstSetupStage || state.setupUnlocked != 0 ||
                 state.draftTurn != LegacyPlayerCareerDraftRules.TurnCount))
                 return false;
-            if (state.battleRules is < 0 or > WaitJudgementBattleRules || state.simulationSeed == 0 && state.battleRules != 0 ||
+            if (state.battleRules is < 0 or > DamageAttributeBattleRules || state.simulationSeed == 0 && state.battleRules != 0 ||
                 state.simulationSeed < 0 || stage != ChessStage && state.simulationSeed != 0)
                 return false;
             if (stage == 0)
