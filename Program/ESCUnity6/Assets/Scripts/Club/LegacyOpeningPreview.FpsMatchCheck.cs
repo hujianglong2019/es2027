@@ -4,6 +4,7 @@ using System.Collections;
 using System.Linq;
 using ESportsClub.Simulation;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace ESportsClub.Club
@@ -688,6 +689,51 @@ namespace ESportsClub.Club
             return source;
         }
 
+        private static IEnumerable InspectFpsRosterFollow(Transform hud, LegacyOpeningFpsSpectatorView viewer,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var first = hud.Find("Player 1-1");
+            var second = hud.Find("Player 2-1");
+            var map = hud.Find("Battlefield");
+            var ring = (RectTransform)map.Find("Player Selection");
+            var hint = map.Find("Stack Hint").GetComponent<Text>();
+            var name = map.Find("Player Name").GetComponent<Text>();
+            bool Follows(Transform row) => row.Find("selected").gameObject.activeInHierarchy &&
+                ring.gameObject.activeInHierarchy && ring.anchoredPosition == ((RectTransform)map.Find(row.name)).anchoredPosition;
+            void Hover(Transform row, bool enter)
+            {
+                var pointer = DraftPointerAt(row.Find("txt_name"));
+                var hit = pointer.pointerCurrentRaycast.gameObject;
+                require(hit != null && ExecuteEvents.GetEventHandler<IPointerEnterHandler>(hit) == row.gameObject,
+                    $"Reach {row.name} by hovering the roster name, got {hit?.name}.");
+                if (enter) ExecuteEvents.Execute(row.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+                else ExecuteEvents.Execute(row.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+            }
+
+            viewer.Advance(.25f);
+            Hover(first, true);
+            foreach (var step in capture("Hover")) yield return step;
+            require(Follows(first) && hint.isActiveAndEnabled && hint.text ==
+                LegacyTitleGameSettings.Localize("移开继续跟看 · 点击固定", "Hover to follow · Click to pin") &&
+                hint.cachedTextGenerator.lineCount == 1 && hint.cachedTextGenerator.characterCountVisible >= hint.text.Length,
+                "Explain how hovering and pinning differ without clipping the hint.");
+            Hover(first, false);
+            var start = ring.anchoredPosition;
+            for (int i = 0; i < 12 && start == ring.anchoredPosition; i++) viewer.Advance(.25f);
+            require(Follows(first) && start != ring.anchoredPosition && !name.isActiveAndEnabled && !hint.isActiveAndEnabled,
+                "Without clicking, follow the player's movement after leaving the row and close the detail.");
+            foreach (var step in capture("Follow")) yield return step;
+            Hover(second, true);
+            Hover(second, false);
+            require(Follows(second) && !first.Find("selected").gameObject.activeSelf, "Switch the highlight to the opposing starter.");
+            ClickStandalone(second.GetComponent<Button>());
+            Hover(first, true);
+            Hover(first, false);
+            require(Follows(second) && name.isActiveAndEnabled, "Restore the manual pin after previewing a teammate.");
+            ClickStandalone(second.GetComponent<Button>());
+            require(!ring.gameObject.activeSelf && !second.Find("selected").gameObject.activeSelf, "Unpin without reviving an earlier hover.");
+        }
+
         private IEnumerator InspectFpsPeriods(Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
@@ -732,6 +778,13 @@ namespace ESportsClub.Club
                     clip.Find("GameController/txt_timer").GetComponent<Text>().text.StartsWith(label),
                     "Replay must follow the pinned opponent in round " + round);
                 foreach (var item in Capture("Replay" + round)) yield return item;
+                if (round == 16)
+                {
+                    ClickStandalone(clip.Find("Player 2-1").GetComponent<Button>());
+                    ClickStandalone(clip.Find("GameController/Btn_Play").GetComponent<Button>());
+                    foreach (var item in InspectFpsRosterFollow(clip, viewer, page => Capture("Replay" + page + round), require))
+                        yield return item;
+                }
                 ClickStandalone(clip.Find("Btn_Finish").GetComponent<Button>());
                 yield return null;
                 require(hud.Find(picker).gameObject.activeInHierarchy && hud.Find("Player 2-1/selected").gameObject.activeSelf,
@@ -747,6 +800,7 @@ namespace ESportsClub.Club
             try
             {
                 yield return null;
+                foreach (var step in InspectFpsRosterFollow(hud, viewer, Capture, require)) yield return step;
                 Click("Player 2-1");
                 bool clockChecked = false, startedOnDefense = viewer.DisplayedRound.FirstOnDefense;
                 var actionLabel = hud.Find("Battlefield/FPS Bomb Action").GetComponent<Text>();

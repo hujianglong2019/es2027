@@ -4243,12 +4243,24 @@ namespace ESportsClub.Editor
             var marker = map.Find(row.name);
             var name = map.Find("Player Name").GetComponent<Text>();
             var stats = map.Find("Player Status").GetComponent<Text>();
+            var hint = map.Find("Stack Hint").GetComponent<Text>();
+            ExecuteEvents.Execute(first.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+            Require(Focused(first) && hint.gameObject.activeSelf &&
+                hint.text == (english ? "Hover to follow · Click to pin" : "移开继续跟看 · 点击固定"),
+                "Hovering a starter without a pin must offer hands-free tracking.");
+            ExecuteEvents.Execute(first.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+            Require(Focused(first) && !name.gameObject.activeSelf && !stats.gameObject.activeSelf && !hint.gameObject.activeSelf,
+                "Leaving the roster must retain the row and ring without obscuring the battlefield.");
             string faction = frame.FirstOnDefense ? "T" : "CT";
             string values = english ? $"HP {target.Health}  Armor {target.Armor}" : $"生命 {target.Health}  护甲 {target.Armor}";
             ExecuteEvents.Execute(marker.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
             Require(Focused(row) && name.gameObject.activeSelf && name.text == target.Nickname &&
                 stats.gameObject.activeSelf && stats.text == faction + " · " + values && !name.raycastTarget && !stats.raycastTarget,
                 "Map hover must identify the same player and display current side, health and armor.");
+            ExecuteEvents.Execute(marker.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+            Require(Focused(first) && !Focused(row) && !name.gameObject.activeSelf,
+                "Leaving a temporary map preview must restore the last roster highlight.");
+            ExecuteEvents.Execute(marker.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
             click(marker.GetComponent<Button>());
             ExecuteEvents.Execute(marker.gameObject, pointer, ExecuteEvents.pointerExitHandler);
             Require(Focused(row), "A map click must pin the roster row after pointer exit.");
@@ -4264,7 +4276,6 @@ namespace ESportsClub.Editor
             var tokens = Enumerable.Range(0, 10).Select(index =>
                 (RectTransform)map.Find($"Player {index / 5 + 1}-{index % 5 + 1}")).ToArray();
             var positions = tokens.Select(token => token.anchoredPosition).ToArray();
-            var hint = map.Find("Stack Hint").GetComponent<Text>();
             try
             {
                 for (int i = 1; i < 9; i++)

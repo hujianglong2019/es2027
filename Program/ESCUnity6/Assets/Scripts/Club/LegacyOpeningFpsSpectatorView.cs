@@ -68,6 +68,8 @@ namespace ESportsClub.Club
         private readonly RectTransform map;
         private readonly Text focusName, focusStats, stackHint;
         private int mapAnchor = -1;
+        private int rosterAnchor = -1;
+        private bool highlightOnly;
         private LegacyFpsMatchFrame displayedFrame;
         private readonly Button play, speed, finish, tacticButton, previousRound, nextRound;
         private readonly Text nextPlan;
@@ -274,7 +276,7 @@ namespace ESportsClub.Club
             // Keep one name visible at a time so clustered players remain selectable.
             focusName = HistoryText(map, "Player Name", "", 0, 0, 236, 26, 21);
             focusStats = HistoryText(map, "Player Status", "", 0, 0, 236, 24, 18);
-            stackHint = HistoryText(map, "Stack Hint", "", 0, 0, 236, 22, 17);
+            stackHint = HistoryText(map, "Stack Hint", "", 0, 0, 236, 28, 17);
             foreach (var label in new[] { focusName, focusStats, stackHint })
             {
                 var border = label.gameObject.AddComponent<Outline>();
@@ -2696,12 +2698,22 @@ namespace ESportsClub.Club
         {
             OnPointer(target, EventTriggerType.PointerEnter, () =>
             {
-                if (CanFocusPlayer() && (!isMarker || mapAnchor != side * TeamSize + slot))
-                    FocusPlayer(side, slot);
+                int index = side * TeamSize + slot;
+                if (!CanFocusPlayer() || isMarker && mapAnchor == index)
+                    return;
+                if (!isMarker && pinnedSlot < 0)
+                    rosterAnchor = index;
+                FocusPlayer(side, slot);
             });
             OnPointer(target, EventTriggerType.PointerExit, () =>
             {
-                if (side == selectedSide && slot == selectedSlot)
+                if (side != selectedSide || slot != selectedSlot)
+                    return;
+                // CSUIPlayerInfo.PlayerUnSeleted hides the detail, leaving the row and
+                // map ring selected. A deliberate click still takes priority over hover.
+                if (pinnedSlot < 0 && rosterAnchor >= 0)
+                    FocusPlayer(rosterAnchor / TeamSize, rosterAnchor % TeamSize, onlyHighlight: true);
+                else
                     FocusPlayer(pinnedSide, pinnedSlot);
             });
         }
@@ -2710,17 +2722,18 @@ namespace ESportsClub.Club
         {
             bool visible = selectedSlot >= 0 && displayedFrame != null;
             selection.gameObject.SetActive(visible);
-            focusName.gameObject.SetActive(visible);
-            focusStats.gameObject.SetActive(visible);
-            if (!visible)
+            if (visible)
+                selection.rectTransform.anchoredPosition = markers[selectedSide, selectedSlot].rectTransform.anchoredPosition;
+            focusName.gameObject.SetActive(visible && !highlightOnly);
+            focusStats.gameObject.SetActive(visible && !highlightOnly);
+            if (!visible || highlightOnly)
             {
                 stackHint.gameObject.SetActive(false);
                 return;
             }
 
             var player = displayedFrame.Players[selectedSide * TeamSize + selectedSlot];
-            var position = markers[selectedSide, selectedSlot].rectTransform.anchoredPosition;
-            selection.rectTransform.anchoredPosition = position;
+            var position = selection.rectTransform.anchoredPosition;
             // Leave the area above the token free for the C4 progress indicator.
             var limit = (map.rect.width - focusName.rectTransform.rect.width) * .5f;
             float x = Mathf.Clamp(position.x, -limit, limit);
@@ -2731,11 +2744,13 @@ namespace ESportsClub.Club
             int current = selectedSide * TeamSize + selectedSlot;
             bool pinned = mapAnchor >= 0 && selectedSide == pinnedSide && selectedSlot == pinnedSlot;
             bool more = pinned && NextUnder(mapAnchor, current) >= 0;
-            stackHint.gameObject.SetActive(pinned && (more || current != mapAnchor));
+            bool following = rosterAnchor == current && pinnedSlot < 0;
+            stackHint.gameObject.SetActive(following || pinned && (more || current != mapAnchor));
             if (stackHint.gameObject.activeSelf)
             {
                 stackHint.rectTransform.anchoredPosition = new Vector2(x, y - 47);
-                stackHint.text = more ? Localize("再点原位置切换选手", "Click again to cycle players")
+                stackHint.text = following ? Localize("移开继续跟看 · 点击固定", "Hover to follow · Click to pin")
+                    : more ? Localize("再点原位置切换选手", "Click again to cycle players")
                     : Localize("再点原位置取消固定", "Click again to unpin");
             }
             string faction = (selectedSide == 0) == displayedFrame.FirstOnDefense ? "CT" : "T";
@@ -2820,8 +2835,11 @@ namespace ESportsClub.Club
             FocusPlayer(pinnedSide, pinnedSlot);
         }
 
-        private void FocusPlayer(int side, int slot)
+        private void FocusPlayer(int side, int slot, bool onlyHighlight = false)
         {
+            if (pinnedSlot >= 0 || slot < 0)
+                rosterAnchor = -1;
+            highlightOnly = onlyHighlight;
             selectedSide = side;
             selectedSlot = slot;
             RefreshFocus();
@@ -2830,7 +2848,7 @@ namespace ESportsClub.Club
                 {
                     bool focus = team == side && i == slot;
                     rows[team, i].Select(focus);
-                    tokens[team, i].Dim(!focus && slot >= 0);
+                    tokens[team, i].Dim(!focus && slot >= 0 && !highlightOnly);
                 }
         }
 
