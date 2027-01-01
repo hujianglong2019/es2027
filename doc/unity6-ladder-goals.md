@@ -1,5 +1,13 @@
 # 晚间天梯的目标、奖励与重进
 
+## 1 月 1 日　自动选敌与原有对局
+
+`ad5cfd2d`。原 EMMobaWarChessRoleAI.FindAttackTarget → RoleSkill.GetAttackableTargets → Manager.GetAttackRange:975。自动动作先筛敌人，再检查技能自身限制。三角形突刺不再打到受伤的自己或队友。眼下的关爱只允许友方，自动候选为空，回到普攻。手动仍可按技能选择友方和自己。新天梯规则 11、比赛规则 7，旧对局分别保留 0–10 和 0–6 的行为。
+
+[天梯和第一章](unity6-ladder-targets.sha256)。Review-01-1459 `2617f3ebc6866881`，LadderTeam、LadderPlayer、LadderAuto 及另进程 LadderResume，简英双尺寸共 16 段、604 次指针、356 图。Editor 同输入 ChessTalents、CareerLadder、FinalPrep 通过。另对 32 个种子、两种技能及新旧规则的 128 组内存指令进行录制重放。旧规则突刺 11 组击中己方，新规则 32 组均击中敌人。
+
+第一章完整路线另用 `5e3245317137d0f5`。Teams Route 完成训练、正式赛、败局后读档及 LG。11 次遭遇，第 655 步 12 比 9，奖金 500 使余额 20,100 变为 20,600，重读和回退通过。这是独立编辑器样本，与普通版桌面赛果分列。
+
 ## 1 月 1 日　战果长昵称、队员资料与跨进程领奖
 
 `84d0f293`。按原版 `EMMobaWarChessUIResult` 的蓝红两列和 `MobaUIPlayerInfo.GameInit` 的昵称核对。原版这里没有独立的荣誉称号字段。检查对象包括角色名、英雄名、结局状态与队名，另保留本版的精神和压力行。使用原版战果资料入口和本版十人样本分别判断，未把三人样本算作十人实战。

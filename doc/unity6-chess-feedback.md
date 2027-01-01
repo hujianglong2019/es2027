@@ -1,5 +1,11 @@
 # 生涯战棋表现与参战资料
 
+## 1 月 1 日　行动条受击反馈
+
+`1c950473`。原 MobaCorePlayer.OnDamage → EMMobaWarChessProgressItem:46、136–143。群攻按实际受击目标分别点亮原 attack 红层，0.1 秒一段、往返 5 段，峰值不透明度 0.5。辅助、未中和完全被护盾挡住时不点亮。连续伤害重启反馈，阵亡保留一秒淡出，退出清除。红层不接收指针。
+
+[Review-01-1509](unity6-chess-gauge-impact.sha256)，输入 `b3bf022d0f52de20`。ChessFX 简英双尺寸，ChessFXLow、FullEncounter 各两组。共 8 段、624 次指针、428 图，含 ChessGaugeDamage 的双目标、塔弹和阵亡清理。
+
 ## 1 月 1 日　团战入场显示优劣
 
 `5916777b`。比对 EMMobaWarChessManager.cs:333–390、EMMobaWarChessUI.cs:131–150、CfgChampionDistribution.cs:65–71 和 MobaWarChess.prefab 的 Advantage。开场采用真实部署的七档强弱，按原阈值和人数修正。只在完整团战显示，停留两秒再淡出两秒。沿用原图集 bg_jianbian2、字号 40、636.8 × 74.05 和位置 350.71。战斗模拟及快速结算不加等待。

@@ -1,5 +1,13 @@
 # FPS 采购与回合收据
 
+## 1 月 1 日　满护甲升级、撤单和跨进程收据
+
+`fd9c84ba`，只改 QA。原 CSUIBuyWeapon.EquipGear 及现 LegacyFpsCustomEconomy。第二局手动投掷物清单，第三局两人各下 650 的防弹衣和 350 的头盔升级。撤销第一人的防弹衣后，全套按 1,000 计价，第二人保持 650 + 350。开战后查看个人和团队收据，总计 2,000，没有二次扣费。从实战赛果写入隔离经理槽，退出进程后重载、核对两个时点的手动指令、十人数据、余额及完整录像。16 比 2，第 1,457 步，三次重开后文件不变。
+
+[同包实测](unity6-fps-armor-restart.sha256) Review-01-1512，`802b91582a216acf`。FpsSpareShop 简英双尺寸。FpsMatch、FpsOpening、FpsPeriods、FpsCupDecider、FpsArchive 各两段，合计 14 段、1,250 次指针、530 图。覆盖暂停、加时换边、决胜图换人撤回及历史只读。
+
+首轮 Review-01-1508 已有完整赛果，验证用日历 00:00 查当天 08:00 的比赛，未找到对应场次。按日历日和实际开赛时刻分别核对，保留首轮记录。Teams 的 Replay 与 FpsPresentation 基于 `b3bf022d0f52de20`，与 1512 唯一差异为上述 QA 文件。
+
 ## 1 月 1 日　从局间设置直达已保存清单
 
 `d39cf6c7`。原 UIFpsRoundEnd.Setting → UIFpsRoundTacticSetting.ShowTacticSetting(true):178 → OnECOBtnClick → OnECOCustomClick。已保存自定义采购时从局间设置重进清单，恢复付款人、当前分类和滚动位置。保留返回战术、放弃改动、预约与历史入口。到下一局恢复默认状态。
