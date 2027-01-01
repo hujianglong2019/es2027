@@ -1,5 +1,14 @@
 # 杯赛赛程与原版页签
 
+## 1 月 1 日　从日历看世界赛
+
+在月历选择世界赛，按组查看名次、积分和晋级对阵。点排名行或淘汰赛两侧的队名，可查战队与选手，再回到原组。历史比赛保留当届比分，点击链接看到的是现在的阵容。未抽签时显示待定，查看不会提前抽签或重新结算冠军。
+
+原版 UICalenderDay 有杯赛入口。本层世界赛双栏和跨年回看是扩展，复用 UICupOverView 的赛事图，UICupRoundRobinTeamItem、RecordItem 的队徽和记录以及 UICenter 的日期箭头。
+
+- e7540d1f，输入 5dfafdfca610f952。2207 ProbeQA 的 MobaDraw、FpsDraw、MobaWorldKeep、FpsWorldKeep 各验简中与英文 1280×720、1920×1080，16 段、884 次指针、452 图。查找 WorldCalendar、WorldCalendarFinals、WorldCalendarGroupB、WorldCalendarMidseason、CalendarRankClub 与 CalendarPlayoffClub。
+- Ledger 的 PromotedSummer2017 重开到 2018，回看 2017 的十队、三场及决赛七战，切到 B 组。[474 项校验](unity6-world-calendar-rows.sha256)。此项在 22:06 普通包之后。
+
 ## 1 月 1 日　名次奖励与赛事图
 
 原 UICupOverView 的 Top、评级条和 Bottom/Rank1–3 只列有奖名次。迁移版的积分分档、赞助另计、待领取和已入账提示属扩展。现在从总览或赛程查看名次，赛事图、等级、星级与总览一致。每档单列名次、奖金和积分，数字由当届目录提供，玩家已得的档位另作标记。没有奖金的档位保留金额和积分，隐藏奖杯。

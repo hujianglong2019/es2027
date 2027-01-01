@@ -2741,3 +2741,7 @@ Player Register 改为 Player Registration，增加与同屏其他未开放服�
 ## L219　交易日期与候选地图名（2027 年 1 月 1 日）
 
 在英文界面，交易历史的日期栏曾把 19/01/2017 截为 19/01/201。调整列宽和适配，保持用户选择的日期顺序。选图卡的 Ban / Pick 与地图名重叠，简中对应的禁用和选择也会挡住图名。给原名独立一行，保留 dust2、cache、mirage、train、inferno，不将地图内部名另译。两处均在简中、英文与 720p、1080p 复核，见[转会](unity6-transfer-current-club.sha256)及[选图](unity6-fps-veto-names.sha256)。
+
+## L220　生涯状态的五项属性（2027 年 1 月 1 日）
+
+原版 strings.lua 和 english.po 的短名依赖六角图宽度，迁移后的 Intelligence 等五个英文全称在这里太长。保留全称和中文短名，英文改在进度条上方显示，数值靠右。简英 720p 和 1080p 的午间、晚间均已验，见[生涯状态页](unity6-career-exploration.md)。

@@ -1,5 +1,11 @@
 # 第一章外出与选手状态
 
+## 1 月 1 日　状态页五项属性
+
+原 UICareerStatusPanel 的六角图适合德智体美劳的短标签。22:06 普通版载入 6 月 11 日旧档，英文 Intelligence 越过图形，逼近进度条。在 1fbd990d 中英文全称和可用进度改在原条形图上方分列，等级标记随进度条移动。简中保留六角图内的短标签。原规则和数据未变。
+
+2221 Career，输入 246273b0244755b7，FreeNoon 与 FreeEvening 简中和英文 720p、1080p 全部通过。共 8 段、270 次指针、144 图。逐行检查原图、全名、进度分数、单行字符与边界。复核 FreeNoonStatus、FreeEveningStatus，见[156 项校验](unity6-career-traits-fit.sha256)。
+
 ## 1 月 1 日　从关系列表查看天赋实际效果
 
 `bca0b5a9`。对照 UICareerRelationLevelResult.cs:108–114、UICareerNavRelationTalentItem.cs:25–31 → EMCareerUtility.GetTalentDescription。关系列表和升级结果都显示目标、数值公式和持续时间。杨小石 10 级 P 型刻痕显示 50 + (物攻 + 魔攻) × 射手技巧 × 0.3，自身物攻提升 20%，持续 20 回合。护盾以 EMMobaWarChessRoleBuff.OnStart 及战棋实际容量为准，保留选英雄时的效果预览。

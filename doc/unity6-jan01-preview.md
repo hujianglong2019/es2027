@@ -1,5 +1,13 @@
 # 1 月 1 日 Win64 阶段试玩
 
+## 22:06 版
+
+[试玩程序](../Program/ESCUnity6/Builds/Preview-20270101-2206/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270101-2206/ESportsClub-Preview-20270101-2206-Win64.zip) · [264 项校验](unity6-jan01-preview-2206.sha256)
+
+代码 `58534929`，输入 `13ed3285ba1b0055`，4547 项。ZIP 152,985,192 字节，SHA-256 `30eeaddc761128ccd43a04276e1e10edb1f9d52b06aaf413aae8475311f5770b`。空目录解压比对 150 件，同输入 Win64 测试版 27 段、895 次指针、228 图通过。Windows 测试进程会话音量为零，普通版用户音量不变。隔离验证与桌面验收分开。
+
+含 21:06 版之后的 [UI109–120](unity6-ui-restoration.md)，包括研发与团建的人选资料、球探卡、首发与转会历史、杯赛名次、FPS 选图及倍速弹道、战棋和生涯英雄资料。世界赛日历、英文状态页属于之后的提交。
+
 ## 21:06 版
 
 [试玩程序](../Program/ESCUnity6/Builds/Preview-20270101-2106/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270101-2106/ESportsClub-Preview-20270101-2106-Win64.zip) · [264 项校验](unity6-jan01-preview-2106.sha256)

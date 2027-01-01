@@ -145,6 +145,8 @@
 | UI118 | FPS | 禁选 → 五图名称、强度和按钮 → 选图或禁用 | UIFpsBanPick | LegacyOpeningFpsMapDraft | image.rectTransform.sizeDelta = new Vector2(136, 136) | 已验 | [原版及 Win64 简中、英文 720p、1080p](unity6-veto-sides.md)核对五张图名和点击。 |
 | UI119 | 生涯 | 队员英雄池 → 指向候选英雄 → 右键资料、换职业或排序 | UICareerHeroPool | LegacyPlayerCareerMemberHeroes | heroHint.Bind(bg, id) + ClearHint | 已验 | [原版及 Win64 简中、英文 720p、1080p](unity6-career-member-heroes.md)核对预览、不改变选择和清理。 |
 | UI120 | 人员 | 转会历史 → 已售选手 → 现队资料与能力 → 关闭和切换市场 | UITransfers,Content_HistoryTransfers | LegacyOpeningTransferHistoryView | OpenRival + Selected Transfer History + Close Transfer History Player | 已验 | [原版及 Win64 简中、英文 720p、1080p](unity6-transfer-screens.md)核对交易时点、现队和页签。 |
+| UI121 | 经营 | 日历 → 世界赛 → 组别、名次和对阵 → 战队和选手 → 原组别 | UICalendar,UICup | LegacyOpeningWorldCupView | World Cup Artwork + LegacyOpeningCupView.OpenClubLink + ShowTeam | 已验 | [原版及 Win64 简中、英文 720p、1080p](unity6-cup-schedule.md)。世界赛双栏为扩展，历史比分与当前阵容分开。 |
+| UI122 | 生涯 | 午间或晚间 → 状态 → 五项属性与本级可用进度 | UICareerStatusPanel | LegacyPlayerCareerCoachRosterView | PopulateStatus + ProgressText + ProgressBar | 已验 | [原版及 Win64 简中、英文 720p、1080p](unity6-career-exploration.md)。英文名称与进度分列。 |
 
 ### 23 时专项反馈
 
