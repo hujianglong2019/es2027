@@ -1,5 +1,12 @@
 # FPS 实况与录像对照
 
+## 1 月 1 日　倍速交火与采购回退
+
+原版 CSGameManager.BtnSpeed 和 PlaySound 将播放速度与听到的声音分开处理。对照 CSPlayerCombat 的开火和 Throw 的投掷，迁移版修正为 X2、X3、X4 也播放弹道、烟雾、闪光、高爆及 C4 反馈。切换倍速不抹掉仍在进行的效果。跳转、跳过和换局时清掉前一段，不重播跳过的事件。没有调整伤害、经济或比赛结果。
+
+- d2176e55，输入 be7be76fc932ed28。[2131 ProbeQA](unity6-fps-fast-map.sha256) 的 FpsSpareShop 简中、英文各在 1280×720 和 1920×1080 跑一遍，共 388 次指针、104 张图。见 FpsSpareShopFastFight。
+- Finance 的 FpsPresentation 覆盖 Train 六处落点、倍速下不生成声音和回到 X1 不补播。第一次运行还发现采购清单首次打开时取不到 CanvasGroup，改用 TryGetComponent 复用或新建。复跑确认返回再打开只有一组，下层不响应，草稿不扣款。应用和验证均静音，本次不作听感结论。
+
 ## 1 月 1 日　现场和回放按 L 慢放
 
 原版 SimFPS.unity 75800、76327 和 CSLogManager.Update 34–43。现场按 L 开关 0.1 倍慢放，回放同样可用。沿用用户原速度，2 倍时播放速率为 0.2，再按回到 2，不改比赛结算。暂停或弹窗时拦截。实机测试调用与键盘相同的分发方法，Win64 指针覆盖速度与录像操作，物理 L 键另验。

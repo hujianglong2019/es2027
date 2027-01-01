@@ -1,5 +1,11 @@
 # 生涯战棋表现与参战资料
 
+## 1 月 1 日　头像遮挡和出手镜头
+
+对照 EMMobaWarChessRender 第 170–187 行，鼠标落在棋子上优先选该棋子，露出的格子仍可用于移动和撤销。实机首轮在 1920×1080 英文天梯队赛发现射手 (10,3) 被详情按钮盖住。调整行动镜头，先上移，再按遮挡情况后退。手调和全盘镜头不变。
+
+b6123b02，输入 7f360bcb2f44530c。[2128 Career](unity6-chess-foreground.sha256) 覆盖 LadderTeam、LadderPlayer 交叉语言和尺寸，ChessFX 四档及 ChessFXLow 两档。共 10 段、852 次指针、528 张图，复查 LadderTeamAttack、前排攻击、误走保护和可走格。不以此推定其他技能组合均已验证。
+
 ## 1 月 1 日　战棋伤害和旧战局
 
 原版 EMMobaWarChessRole.GetPlayerAbility 627、MobaCorePlayer.DamageInWarChess 1124–1169。普攻和主动技按场合取单杀或团战修正后的非负整数，再乘 0.003 算增幅，随后抵盾。预估使用相同顺序。新天梯规则 13、新比赛 9，旧 11／7 和 12／8 备战继续走各自规则。20001 迟缓碰撞、30005 物理盾检查临界伤害、读回和回放。

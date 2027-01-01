@@ -1,5 +1,11 @@
 # 选手生涯的英雄理解和技巧研发
 
+## 1 月 1 日　查看候选和已选英雄
+
+原版 UICareerResearch 的英雄列表和目标格都调用 UICareerChampionHint。现在指向两个位置都能查同一名英雄。滚动时重算位置，换职业、清空、右键进入资料和退出时移除提示。职业卡不显示上一个英雄。
+
+4987b55f，输入 54a2df245815eb33。第一次仅 HeroResearch 跑完，ResearchSlots 缺少单独的研发存档。按已有清单补入同一份验证副本后，[2139 Visual](unity6-career-research-hero.sha256) 跑完两条路径的简中、英文 1280×720、1920×1080，共 8 段、200 次指针、148 图。对照 HeroResearchHeroHint、HeroResearchTargetHint。
+
 ## 原版对照
 
 用原版隔离进程在 2017 年 5 月 19 日晚上打开教练研发。保留 ChineseResearchUIB 下英雄池、筛选、排序、等级、类型、效果、预览与结果共九张图。对照 UICareerChampionItem、UICareerChampionScroll、UICareerResearch、UICareerSkillWindow、UIHeroSkillItem 与 UICareerSkillManage。原版和迁移版都以英雄 5、一级、攻击 301、效果 40409014 为例。

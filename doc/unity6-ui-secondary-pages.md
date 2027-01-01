@@ -1,5 +1,9 @@
 # 从玩家截图复核二级页面
 
+## 1 月 1 日　从按钮到选手本人
+
+[UI115 分析师和考察对象](unity6-scout-desk.md)及 [UI116 MOBA 双方首发](unity6-cup-preparation.md)分别按当前任务和对战名单找人。验收看点包括人物是否正确、对手保密、是否误开合同或再次派单、换人后阵容与资料是否一致。FPS 倍速特效、研发悬停和战棋头像遮挡分别见 UI112–114。
+
 ## 1 月 1 日　对比页和团建人选
 
 - UI109、110　原版 UITraining 中的 UITeamTacticsDevelop、UIHeroSkillResearch、UITeamTacticsDevelopFps、UIMapKnowledgeResearchFps 与 UIFpsMapSkillResearch 提供卡片和申请页。原版没有同布局的并排对比窗口。保留迁移版增加的比较入口，使用原版选手脸、技能类别、英雄或定位、五星效果条、地图、教练及成果卡。已学技巧悬停和总览使用同一技能预览，只在已选英雄适用时按该英雄算效果。FPS 分开当前研发消耗与已完成成果，切换目标不领取、不遗忘。主申请和领取的规则未变。

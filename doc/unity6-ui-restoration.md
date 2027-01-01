@@ -136,6 +136,11 @@
 | UI109 | MOBA | 技巧研发 → 项目比较 → 切英雄预览 → 悬停已学卡 → 返回原成果 | UITraining,UIHeroSkillResearch,UISKillDetail | LegacyOpeningMobaResearchView.Overview | BuildComparison + BindSkillHint | 已验 | [原版控件及 Win64 简中、英文 720p、1080p](unity6-ui-secondary-pages.md)核对 HeroPlan 和 CompareSkill。 |
 | UI110 | FPS | 选手研发 → 比较地图需求与原成果 → 翻阅、放弃或返回领取 | UITeamTacticsDevelopFps,UIMapKnowledgeResearchFps | LegacyOpeningFpsResearchView | ShowHistory + FPS Research Page | 已验 | [切换技巧再查待领地图](unity6-ui-secondary-pages.md)核对保留原库存。 [原版控件及 Win64 简中、英文 720p、1080p](unity6-ui-secondary-pages.md)核对 Compare、History 和 Warning。 |
 | UI111 | 经营 | 团建 → 组织者或参加者卡片 → 选手资料、关系或编辑 → 原草稿 | UITeamBuilding,UITeamMember | LegacyOpeningTeamBuildingView | SelectMember + inspect(roster[slot]) | 已验 | [原版及 Win64 简中、英文 720p、1080p](unity6-ui-secondary-pages.md)核对 PartyEdited、PartyReturn 和 FullParty。 |
+| UI112 | FPS | 实况或回看 → X2–4 交火、投掷和 C4 → 切速或跳转 | UIFpsSimMain | LegacyOpeningFpsSpectatorView | mapEffects.Play(frame) + bool playAudio = presentEffects | 已验 | [原版及 Win64 简中、英文 720p、1080p](unity6-fps-observer.md)核对交火特效及跳转清理。静音测试不含听感。 |
+| UI113 | 生涯 | 研发 → 列表和已选格悬停 → 详情、换职业或清空 | UICareerResearch | LegacyPlayerCareerResearchView | heroHint.Reposition + slotHover | 已验 | [原版及 Win64 简中、英文 720p、1080p](unity6-career-research-pool.md)核对两处提示和移除。 |
+| UI114 | 生涯 | 战棋 → 头像与地格重合 → 查看或选格 → 前排出手 | Sim/MobaWarChess | LegacyCareerChessView、LegacyCareerChessStage | ReadTarget + FitAction | 已验 | [原版及 Win64 简中、英文 720p、1080p](unity6-chess-feedback.md)核对目标、撤销和镜头。 |
+| UI115 | 人员 | 对手考察 → 在任分析师或考察对象 → 合同、任务或本人资料 → 返回 | UIObserverTaskPanel | LegacyOpeningScoutingView.Profile | DeskCard + InspectAnalyst + ShowRivalCard | 已验 | [原版及 Win64 简中、英文 720p、1080p](unity6-scout-desk.md)核对卡片、身份及原任务。 |
+| UI116 | MOBA | 赛前双方首发 → 查本人、英雄池、侦察或更换 → 返回原对阵 | UIPerGameOverviewMoba,UITeamMember | LegacyOpeningMobaOverview、LegacyOpeningMobaTacticsPanel | InspectStarter + GetSpectatorReport + OpenStarterSwap | 已验 | [原版及 Win64 简中、英文 720p、1080p](unity6-cup-preparation.md)核对本人 ID、对方可见资料和换回。 |
 
 ### 23 时专项反馈
 

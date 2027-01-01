@@ -1,5 +1,11 @@
 # 球探考察的俱乐部与选手长名单
 
+## 1 月 1 日　点分析师和考察目标
+
+17b24a93。对照 UIObserverTaskPanel 的两张原卡，在考察台显示各自的头像、国籍、年龄与对应职责或星级。点分析师查本人、合同或任务，点选手查对应资料。界面传入的 0 代表当前任命，打开资料时解析为该分析师的实际 ID，避免点到另一人。查看和返回都不重新派单。
+
+[2125 Teams](unity6-scouting-desk-cards.sha256) 与 Cups 的 TransferScreens 同一输入 72e6eab5f4954761。PlayerMarket 与 FpsMarket 跑简英两档，MobaStaffUnlock、FpsStaffUnlock、MobaScoutMove、FpsScoutMove 交叉语言尺寸，合计 12 段、1454 次指针、734 张图。完整经营校验另看[复开市场](unity6-market-reopen.sha256)。
+
 ## 1 月 1 日　翻看三批报告
 
 - 本轮修复了历史也按三个在办名额截断的问题。分析师任务页打开历史后，先保留当前任务栏，再按完成日倒序，每组三名。已完成显示报告日期，不出现取消。每位分析师对同一名选手保留最近一次状态，未新增重复派单的逐次档案。离市对象不可继续操作。原版的当前任务和空位见[两栏任务页](unity6-analyst-desk.md)与[派单和取消](unity6-analyst-slots.md)，往期分组是迁移版扩展。
