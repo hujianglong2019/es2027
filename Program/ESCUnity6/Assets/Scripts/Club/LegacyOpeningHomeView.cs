@@ -1237,22 +1237,20 @@ namespace ESportsClub.Club
                 OpenBusiness(null);
         }
 
-        // The original business pages are translucent. Keep a live match underneath for
-        // checkpoints and receipt returns, but hide its labels and suspend its controls.
-        private void CoverSponsorPreparation()
+        // Translucent cup and business windows share the pregame title bar.
+        // Keep the live match available for checkpoints while the front window owns input.
+        private Action SuspendMatchPreparation()
         {
-            if (resumeSponsorPreparation != null)
-                return;
             var page = fpsPregame != null ? fpsPregame : pregame?.gameObject;
             if (page == null || !page.activeInHierarchy)
-                return;
+                return null;
             if (!page.TryGetComponent<CanvasGroup>(out var group))
                 group = page.AddComponent<CanvasGroup>();
             float alpha = group.alpha;
             bool interactable = group.interactable, blocksRaycasts = group.blocksRaycasts;
             group.alpha = 0;
             group.interactable = group.blocksRaycasts = false;
-            resumeSponsorPreparation = () =>
+            return () =>
             {
                 if (group == null)
                     return;
@@ -1271,7 +1269,7 @@ namespace ESportsClub.Club
         private void RefreshSponsorTab(Text caption, string activeTab)
         {
             if (businessFixture != null)
-                CoverSponsorPreparation();
+                resumeSponsorPreparation ??= SuspendMatchPreparation();
             caption.text = sponsorPage switch
             {
                 SponsorPage.Cup when businessFixture != null || businessSourceMail != null =>
@@ -1339,7 +1337,7 @@ namespace ESportsClub.Club
             }
             businessFixture = fixture;
             if (fixture != null)
-                CoverSponsorPreparation();
+                resumeSponsorPreparation ??= SuspendMatchPreparation();
             sponsorPage = SponsorPage.Cup;
             businessNav.SetSelected(fixture == null);
             if (returning && fixture != null)

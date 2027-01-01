@@ -68,6 +68,18 @@ namespace ESportsClub.Club
                 CheckSponsors();
                 var shortcut = button("Open Match Cup Sponsors");
                 var start = button("Btn_StartMatch");
+                var details = button("BtnDetail");
+                press("BtnDetail");
+                yield return null;
+                press("Cup Overview Prizes");
+                foreach (var step in WaitForScreen(snapshot(phase + "Prizes"))) yield return step;
+                require(!start.IsInteractable() && !details.IsInteractable() &&
+                    details.GetComponentInChildren<Text>().canvasRenderer.GetInheritedAlpha() == 0,
+                    "Hide FPS preparation under prize details without unloading its cup tab.");
+                press("Back From Cup Schedule");
+                yield return null;
+                CheckSponsors();
+                require(start.IsInteractable() && details.IsInteractable(), "Dismiss prizes back to FPS pregame.");
                 press("Open Match Cup Sponsors");
                 yield return null;
                 press("Open Business Publicity");

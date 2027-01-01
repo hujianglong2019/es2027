@@ -2624,8 +2624,14 @@ namespace ESportsClub.Editor
                 "A repeat calendar tick cannot duplicate the monthly letter.");
 
             Click(home, "Cup Details 501");
-            Check(home.GetComponentsInChildren<Text>().Any(row => row.name == "Match Details" &&
-                row.text.Contains("资格赛") && row.text.Contains("BO1")), "Preview the qualifier before selecting.");
+            var qualifierRow = home.GetComponentsInChildren<Transform>().Single(row => row.name == "Cup Record 1");
+            var qualifierFormat = qualifierRow.Find("System").GetComponent<Text>().text;
+            Check(qualifierFormat.Contains("资格赛") && qualifierFormat.Contains("BO1") &&
+                qualifierRow.Find("Time").GetComponent<Text>().text.StartsWith(fixtureDates.Split('–')[0], StringComparison.Ordinal) &&
+                qualifierRow.Find("Club1Icon/name").GetComponent<Text>().text == "待定" &&
+                qualifierRow.Find("Club2Icon/name").GetComponent<Text>().text == "待定" &&
+                !qualifierRow.Find("Cup Report").gameObject.activeSelf && !Entered(league),
+                "Preview the original qualifier date and BO1 round without drawing teams or opening a report.");
             Click(home, "Register Cup");
             Click(home, "Register Cup");
             Click(home, "Close Club Cup");

@@ -179,8 +179,13 @@ namespace ESportsClub.Club
         private IEnumerable InspectPregameCupReport(LegacyOpeningLeague.PlayerFixture fixture, Action<string> press,
             Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
         {
+            var details = button("BtnDetail");
+            var start = button("Btn_StartMatch");
+            var banner = details.GetComponentInChildren<Text>();
             press("BtnDetail");
-            yield return null;
+            foreach (var step in capture("ReportOverview")) yield return step;
+            require(!start.IsInteractable() && !details.IsInteractable() && banner.canvasRenderer.GetInheritedAlpha() == 0,
+                "Hide the pregame title and block the live controls under the cup overview.");
             press("Cup Schedule Tab");
             foreach (var step in capture("ReportTree")) yield return step;
             foreach (var step in InspectKnockoutReport(fixture, press, button, capture, require)) yield return step;
@@ -189,7 +194,11 @@ namespace ESportsClub.Club
                 press("Cup Schedule All");
                 foreach (var step in capture("ReportList")) yield return step;
                 var reports = home.GetComponentsInChildren<Button>().Where(b => b.name == "Cup Report").ToArray();
-                require(reports.Length > 0, "List the played cup maps.");
+                require(reports.Length > 0 && reports.All(b => b.transform.Find("Text").GetComponent<Text>().text ==
+                    LegacyTitleGameSettings.Localize("查看战报", "Report")) &&
+                    !button("Previous Cup").IsInteractable() && !button("Next Cup").IsInteractable() &&
+                    !start.IsInteractable() && banner.canvasRenderer.GetInheritedAlpha() == 0,
+                    "Keep the edition and native cup report controls while pregame waits.");
                 ClickStandalone(reports.Last());
                 foreach (var step in capture("ListReport")) yield return step;
                 press("Close MOBA Result");
@@ -198,8 +207,8 @@ namespace ESportsClub.Club
             }
             press("Close Club Cup");
             foreach (var step in capture("ReportPregame")) yield return step;
-            require(button("Btn_StartMatch")?.IsInteractable() == true && league.GetMobaResult(fixture) == null,
-                "Return to pregame without starting the next game.");
+            require(start.IsInteractable() && details.IsInteractable() && banner.canvasRenderer.GetInheritedAlpha() > .9f &&
+                league.GetMobaResult(fixture) == null, "Return to pregame without starting the next game.");
         }
 
         private static void ClickCupScore(Button row)
@@ -350,7 +359,25 @@ namespace ESportsClub.Club
                 require(!panel.gameObject.activeInHierarchy && button("Close Club Cup") != null &&
                     home.transform.Find("Club Cup/UICenter/OverView/CupDetail/Top/Name").GetComponent<Text>().text == name,
                     "The journey must open the selected event's original overview.");
-                press("Close Club Cup");
+                if (tier == "IC")
+                {
+                    press("Cup Overview Prizes");
+                    foreach (var step in capture("JourneyPrizes")) yield return step;
+                    press("Cup Prizes");
+                    foreach (var step in capture("JourneyFixtures")) yield return step;
+                    var rounds = home.GetComponentsInChildren<Transform>().Where(t =>
+                        t.name.StartsWith("Cup Record ", StringComparison.Ordinal)).ToArray();
+                    require(rounds.Length > 0 && rounds.All(t =>
+                        t.Find("Club1Icon/name").GetComponent<Text>().text == LegacyTitleGameSettings.Localize("待定", "TBD") &&
+                        t.Find("Club2Icon/name").GetComponent<Text>().text == LegacyTitleGameSettings.Localize("待定", "TBD") &&
+                        t.Find("Club1Icon/logo").GetComponent<Image>().sprite != null &&
+                        !t.Find("Cup Report").gameObject.activeSelf) &&
+                        button("Next Cup").transform.Find("Image").GetComponent<Image>().sprite != null,
+                        "Show the original draw placeholders and no report or opponent before the draw.");
+                    press("Back From Cup Schedule");
+                }
+                else
+                    press("Close Club Cup");
                 yield return null;
                 require(panel.gameObject.activeInHierarchy && Filter(tier).isOn && Cards().Length == count,
                     "Closing the overview must return to the same category.");

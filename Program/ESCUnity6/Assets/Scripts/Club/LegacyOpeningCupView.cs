@@ -20,11 +20,11 @@ namespace ESportsClub.Club
         private LegacyOpeningLeague.LeagueTeam filteredTeam;
         private LegacyOpeningLeague.OpeningCup displayedCup;
         private bool displayedEntry;
-        private static readonly Color Line = new(0.16f, 0.23f, 0.34f, 1f);
+        private readonly Button detailAction, registrationAction;
+        private readonly Transform seasonArrows;
         private readonly GameObject root;
         private readonly Action onRegistered, refreshCaptions;
         private readonly Text title, dates, registrationStatus;
-        private readonly Text[] rows = new Text[8];
         private readonly RectTransform[] records = new RectTransform[8];
         internal Action<LegacyOpeningFpsMatchResult> OpenReport { get; set; }
         internal Action<LegacyOpeningMobaResult> OpenMobaReport { get; set; }
@@ -45,6 +45,12 @@ namespace ESportsClub.Club
         internal LegacyOpeningCupView(Transform parent, Font font, Action onRegistered)
         {
             this.onRegistered = onRegistered;
+            // The extended lists use the original cup details, invitation and season navigation controls.
+            detailAction = Resources.Load<GameObject>("UI/Club/fps_pregame_cup").transform
+                .Find("CupInfo/BtnDetail").GetComponent<Button>();
+            registrationAction = Resources.Load<GameObject>("UI/Club/SponsorMail/Content_CupSignUp").transform
+                .Find("CupListTitle/BtnAuto").GetComponent<Button>();
+            seasonArrows = Resources.Load<GameObject>("UI/Club/season_finance").transform;
             var overlay = Rect("Club Cup", parent, Vector2.zero, Vector2.one);
             root = overlay.gameObject;
             root.AddComponent<Image>().color = Color.clear;
@@ -84,7 +90,7 @@ namespace ESportsClub.Club
             overviewStatus = Label("Draw Status", detail, font, "", 18, new Vector2(.08f, .291f), new Vector2(.96f, .331f));
             overviewDates = Label("Draw Dates", detail, font, "", 17, new Vector2(.08f, .332f), new Vector2(.96f, .412f));
             PrepareRatings();
-            overviewRegister = AddButton("Cup Overview Register", detail, font, "", .52f, .97f, Register, .025f, .088f);
+            overviewRegister = AddButton("Cup Overview Register", detail, font, "", .52f, .97f, Register, .025f, .088f, registrationAction);
             overviewPrizes = AddButton("Cup Overview Prizes", detail, font, "", .08f, .49f, () =>
             {
                 showingPrizes = true;
@@ -105,15 +111,12 @@ namespace ESportsClub.Club
                 Refresh();
             }, 0.73f, 0.81f);
             settlement = AddButton("Cup Settlement", panel, font, "", 0.82f, 0.96f, ShowSettlement, 0.73f, 0.81f);
-            previous = AddButton("Previous Cup", panel, font, "上一项", 0.035f, 0.145f, () => Move(-1), 0.90f, 0.975f);
-            next = AddButton("Next Cup", panel, font, "下一项", 0.855f, 0.965f, () => Move(1), 0.90f, 0.975f);
-            for (int index = 0; index < rows.Length; index++)
+            previous = AddArrow("Previous Cup", panel, false, .09f, .9375f, () => Move(-1));
+            next = AddArrow("Next Cup", panel, true, .91f, .9375f, () => Move(1));
+            for (int index = 0; index < records.Length; index++)
             {
                 float top = 0.72f - index * 0.068f;
                 records[index] = CreateRecord(index, font, top);
-                var row = Rect($"Match {index + 1}", panel, new Vector2(0.04f, top - 0.06f), new Vector2(0.96f, top));
-                row.gameObject.AddComponent<Image>().color = Line;
-                rows[index] = AddText("Match Details", row, font, "", 18, 0, 1);
             }
             playerMatches = AddButton("Cup Player Matches", panel, font, "赛程", 0.04f, 0.14f, () => SelectSchedule(ScheduleMode.All));
             for (int index = 0; index < groupButtons.Length; index++)
@@ -124,16 +127,17 @@ namespace ESportsClub.Club
                 groupButtons[index] = AddButton($"Cup Group {letter}", panel, font, $"{letter} 组", left, left + 0.074f,
                     () => SelectSchedule(ScheduleMode.Table, tab));
             }
-            previousPage = AddButton("Cup Previous Page", panel, font, "上一页", 0.482f, 0.57f, () => ChangePage(-1));
-            nextPage = AddButton("Cup Next Page", panel, font, "下一页", 0.58f, 0.67f, () => ChangePage(1));
-            register = AddButton("Register Cup", panel, font, "确认报名", 0.68f, 0.81f, Register);
-            AddButton("Back From Cup Schedule", panel, font, "返回", 0.82f, 0.96f, Close);
+            previousPage = AddArrow("Cup Previous Page", panel, false, .526f, .0925f, () => ChangePage(-1));
+            nextPage = AddArrow("Cup Next Page", panel, true, .625f, .0925f, () => ChangePage(1));
+            register = AddButton("Register Cup", panel, font, "确认报名", 0.68f, 0.81f, Register, template: registrationAction);
+            AddButton("Back From Cup Schedule", panel, font, "返回", 0.82f, 0.96f, CloseCupDetails);
             PrepareSchedule(font);
             refreshCaptions = BindCaptions(root);
             Close();
         }
 
         internal bool IsOpen => root.activeSelf;
+        internal Action OnDismissed { get; set; }
         internal void Close()
         {
             closeEntrant?.Invoke();
@@ -143,6 +147,9 @@ namespace ESportsClub.Club
             world = null;
             invitation = null;
             toggleChoice = null;
+            var resume = OnDismissed;
+            OnDismissed = null;
+            resume?.Invoke();
         }
 
         internal void ShowInvitation(LegacyOpeningLeague state, DateTime day, LegacyOpeningCupRegistration.Mail mail,
@@ -192,7 +199,6 @@ namespace ESportsClub.Club
             league = state;
             world = edition;
             shell.anchoredPosition = world != null ? Vector2.zero : new Vector2(-76, -8);
-            // The pregame and cup shells share the same title bar. Don't let inactive pregame tabs show through.
             root.GetComponent<Image>().color = new Color(.035f, .05f, .08f, .92f);
             today = day.Date;
             showingPrizes = false;
@@ -239,15 +245,41 @@ namespace ESportsClub.Club
             }
         }
 
-        private void BindRecord(int index, LegacyOpeningLeague.OpeningCup.Match match, string phase,
-            string score, UnityEngine.Events.UnityAction report)
+        private RectTransform PrepareRecord(int index, bool ownMatch)
         {
             var record = records[index];
             record.gameObject.SetActive(true);
-            rows[index].transform.parent.gameObject.SetActive(false);
             record.Find("Image").GetComponent<Image>().color = index % 2 == 0 ?
                 new Color32(105, 159, 171, 64) : new Color32(78, 105, 127, 64);
-            record.Find("Kuang").gameObject.SetActive(match.Player != null);
+            record.Find("Kuang").gameObject.SetActive(ownMatch);
+            var report = record.Find("Cup Report").GetComponent<Button>();
+            report.onClick.RemoveAllListeners();
+            report.gameObject.SetActive(false);
+            return record;
+        }
+
+        private void BindUndrawnRound(int index, LegacyOpeningLeague.OpeningCup cup, int round)
+        {
+            var record = PrepareRecord(index, false);
+            var question = draw.Find("Elements/Winner/Team/No/Image").GetComponent<Image>().sprite;
+            ShowPending(record.Find("Club1Icon"));
+            ShowPending(record.Find("Club2Icon"));
+            record.Find("Score").GetComponent<Text>().text = "VS";
+            record.Find("Time").GetComponent<Text>().text = FormatShortDate(cup.RoundDate(round), true);
+            string phase = LegacyOpeningCupDefinition.DisplayRound(cup.RoundName(round));
+            record.Find("System").GetComponent<Text>().text = $"{phase}  BO{cup.SeriesFormat(round)}";
+
+            void ShowPending(Transform club)
+            {
+                LegacyClubBadgeView.BindOriginal(club).ShowUnknownClub(question);
+                club.Find("name").GetComponent<Text>().text = Localize("待定", "TBD");
+            }
+        }
+
+        private void BindRecord(int index, LegacyOpeningLeague.OpeningCup.Match match, string phase,
+            string score, UnityEngine.Events.UnityAction report)
+        {
+            var record = PrepareRecord(index, match.Player != null);
             LegacyClubBadgeView.BindOriginal(record.Find("Club1Icon"))
                 .ShowNamedBadge(match.First.Name, match.First.BadgeFigure, league.IdentityEditConfig.Colors);
             LegacyClubBadgeView.BindOriginal(record.Find("Club2Icon"))
@@ -263,7 +295,6 @@ namespace ESportsClub.Club
             record.Find("System").GetComponent<Text>().text = $"{phase}  BO{match.Fixture.MatchType}";
             var button = record.Find("Cup Report").GetComponent<Button>();
             button.gameObject.SetActive(report != null);
-            button.onClick.RemoveAllListeners();
             button.GetComponentInChildren<Text>(true).text = Localize("查看战报", "Report");
             if (report != null)
                 button.onClick.AddListener(report);
@@ -514,19 +545,17 @@ namespace ESportsClub.Club
                 _ => true
             }).OrderBy(match => match.Fixture.Date).ThenBy(match => match.Fixture.MatchId).ToArray();
             int previewCount = matches.Length == 0 ? cup.RoundCount : 0;
-            int totalPages = Math.Max(1, (matches.Length + previewCount + rows.Length - 1) / rows.Length);
+            int totalPages = Math.Max(1, (matches.Length + previewCount + records.Length - 1) / records.Length);
             page = Math.Clamp(page, 0, totalPages - 1);
             previousPage.gameObject.SetActive(totalPages > 1);
             nextPage.gameObject.SetActive(totalPages > 1);
             previousPage.interactable = page > 0;
             nextPage.interactable = page < totalPages - 1;
-            matches = matches.Skip(page * rows.Length).Take(rows.Length).ToArray();
+            matches = matches.Skip(page * records.Length).Take(records.Length).ToArray();
             int count = matches.Length;
-            previewCount -= page * rows.Length;
-            for (int index = 0; index < rows.Length; index++)
+            previewCount -= page * records.Length;
+            for (int index = 0; index < records.Length; index++)
             {
-                var row = rows[index];
-                row.transform.parent.gameObject.SetActive(index < count || (count == 0 && index < previewCount));
                 if (index < count)
                 {
                     var match = matches[index];
@@ -538,11 +567,7 @@ namespace ESportsClub.Club
                     BindRecord(index, match, phase, score, report);
                 }
                 else if (count == 0 && index < previewCount)
-                {
-                    int round = page * rows.Length + index;
-                    row.text = FormattableString.Invariant(
-                        $"{LegacyTitleGameSettings.FormatShortDate(cup.RoundDate(round), true)}    {LegacyOpeningCupDefinition.DisplayRound(cup.RoundName(round))}  BO{cup.SeriesFormat(round)}");
-                }
+                    BindUndrawnRound(index, cup, page * records.Length + index);
             }
         }
 
@@ -593,8 +618,6 @@ namespace ESportsClub.Club
             var delivery = cup.LastDay.AddDays(1);
             previousPage.gameObject.SetActive(false);
             nextPage.gameObject.SetActive(false);
-            foreach (var row in rows)
-                row.transform.parent.gameObject.SetActive(false);
             if (prizeSummary == null) BuildPrizeTable();
             prizeSummary.gameObject.SetActive(true);
             BindCupLogo(prizeArtwork, rewards.Icon);
@@ -669,17 +692,53 @@ namespace ESportsClub.Club
         private static Text AddText(string name, Transform parent, Font font, string text, int size, float bottom, float top) =>
             Label(name, parent, font, text, size, new Vector2(0.04f, bottom), new Vector2(0.96f, top), TextAnchor.MiddleLeft);
 
-        private static Button AddButton(string name, Transform parent, Font font, string text, float left, float right, Action click,
-            float bottom = 0.045f, float top = 0.14f)
+        private Button AddArrow(string name, Transform parent, bool forward, float x, float y, Action click)
         {
-            var rect = Rect(name, parent, new Vector2(left, bottom), new Vector2(right, top));
-            rect.gameObject.AddComponent<Image>().color = Line;
-            var button = rect.gameObject.AddComponent<Button>();
-            button.targetGraphic = rect.GetComponent<Image>();
-            if (click != null)
-                button.onClick.AddListener(() => click());
-            Label("Label", rect, font, text, 19, Vector2.zero, Vector2.one);
+            string path = forward ? "Btn_UINext" : "Btn_UILast";
+            var arrow = UnityEngine.Object.Instantiate(seasonArrows.Find(path).GetComponent<Button>(), parent, false);
+            var rect = (RectTransform)arrow.transform;
+            rect.anchorMin = rect.anchorMax = new Vector2(x, y);
+            rect.anchoredPosition = Vector2.zero;
+            var icon = rect.Find("Image").GetComponent<Image>();
+            icon.rectTransform.anchoredPosition = Vector2.zero;
+            icon.raycastTarget = false;
+            BindControl(arrow, name, click);
+            return arrow;
+        }
+
+        private Button AddButton(string name, Transform parent, Font font, string text, float left, float right, Action click,
+            float bottom = 0.045f, float top = 0.14f, Button template = null)
+        {
+            var button = UnityEngine.Object.Instantiate(template != null ? template : detailAction, parent, false);
+            var rect = (RectTransform)button.transform;
+            float center = (top + bottom) * .5f;
+            rect.anchorMin = new Vector2(left, center);
+            rect.anchorMax = new Vector2(right, center);
+            rect.anchoredPosition = Vector2.zero;
+            rect.sizeDelta = new Vector2(0, 34);
+            var label = rect.Find("Text").GetComponent<Text>();
+            label.rectTransform.anchorMin = Vector2.zero;
+            label.rectTransform.anchorMax = Vector2.one;
+            label.rectTransform.offsetMin = new Vector2(3, 0);
+            label.rectTransform.offsetMax = new Vector2(-3, 0);
+            label.font = font;
+            label.raycastTarget = label.supportRichText = false;
+            LegacyOpeningFpsPresentation.FitCaption(label, text, 19);
+            BindControl(button, name, click);
             return button;
+        }
+
+        private static void BindControl(Button button, string name, Action click)
+        {
+            button.name = name;
+            button.onClick = new Button.ButtonClickedEvent();
+            if (click != null)
+                button.onClick.AddListener(() =>
+                {
+                    LegacyTitleSettingsView.PlayClick();
+                    click();
+                });
+            button.gameObject.SetActive(true);
         }
     }
 }
