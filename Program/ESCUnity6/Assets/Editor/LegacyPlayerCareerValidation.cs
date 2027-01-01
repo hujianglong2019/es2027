@@ -1152,7 +1152,7 @@ namespace ESportsClub.Editor
                 var selectedHero = Control<Button>("Receive Player Career Hero 0").transform;
                 Require(selectedHero.Find("Select").gameObject.activeSelf &&
                     selectedHero.parent.parent.name == "HeroExchangePanel" &&
-                    selectedHero.parent.parent.parent.Find("Tips").GetComponent<Text>().text.Contains("点选当前英雄取消") &&
+                    selectedHero.parent.parent.parent.Find("Tips").GetComponent<Text>().text.Contains("点击空白处或当前英雄取消") &&
                     selectedHero.Find("Hero/Level").GetComponent<Text>().text.Length > 0,
                     "The original exchange strip must preview mastery and offer cancellation in Chinese.");
                 yield return null;
@@ -1881,6 +1881,8 @@ namespace ESportsClub.Editor
                 {
                     // Only this validation's temporary career slot is used. After leaving the board
                     // go through the visible Continue button; calling Show here would mask a blank screen.
+                    string Warning() => Control<RectTransform>("Career Ladder Save Dialogue")
+                        .Find("SubtitlesGroup/Speech").GetComponent<Text>().text;
                     File.WriteAllText(playerFile, LadderEveningFixture());
                     PlayerPrefs.SetInt(languageKey, 0);
                     ReopenStory();
@@ -1893,7 +1895,7 @@ namespace ESportsClub.Editor
                     using (File.Open(playerFile + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
                     {
                         Click("Confirm Player Career Ladder Hero");
-                        Require(Control<Text>("Player Career Ladder Save Message").text.Contains("所选英雄"),
+                        Require(Warning().Contains("所选英雄"),
                             "The save warning must identify the failed hero selection.");
                         yield return null;
                         PointerClick("Cancel Player Career Ladder Save");
@@ -1923,7 +1925,7 @@ namespace ESportsClub.Editor
                     using (File.Open(playerFile + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
                     {
                         Click("Player Career Ladder Control Automatic");
-                        Require(Control<Text>("Player Career Ladder Save Message").text.Contains("control choice") &&
+                        Require(Warning().Contains("control choice") &&
                             File.ReadAllText(playerFile) == offer, "A locked offer must remain unchanged.");
                     }
                     yield return null;
