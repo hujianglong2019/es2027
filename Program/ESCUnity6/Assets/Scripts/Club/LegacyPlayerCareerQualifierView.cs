@@ -205,8 +205,14 @@ namespace ESportsClub.Club
                 if (!available)
                     continue;
                 LegacyPlayerCareerTrainingShopView.Highlight(button, false);
-                button.GetComponentInChildren<Text>(true).text = career.Substitute(
-                    LegacyPlayerCareerView.StoryChoice(node.id, index, node.choices[index]));
+                // A match ending is already saved. Its first choice rewinds the match day.
+                button.GetComponentInChildren<Text>(true).text = (node.action, index) switch
+                {
+                    ("QualifierEndingOptions", 0) => LegacyTitleGameSettings.Localize("回到比赛日早晨", "Restart Match Day"),
+                    ("QualifierEndingOptions" or "InvitationEndingOptions", 2) =>
+                        LegacyTitleGameSettings.Localize("返回标题画面", "Return to Title"),
+                    _ => career.Substitute(LegacyPlayerCareerView.StoryChoice(node.id, index, node.choices[index]))
+                };
             }
             LayoutRebuilder.ForceRebuildLayoutImmediate(options);
         }

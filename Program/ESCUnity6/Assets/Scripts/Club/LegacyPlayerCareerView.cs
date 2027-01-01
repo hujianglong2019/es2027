@@ -233,22 +233,11 @@ namespace ESportsClub.Club
             root.gameObject.SetActive(true);
             SetPanel(chapter);
             notice.text = "";
-            try
-            {
-                entries = LegacyPlayerCareerStore.Discover(directory);
-            }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-            {
-                entries = Array.Empty<LegacyPlayerCareerStore.Entry>();
-                notice.text = LegacyTitleGameSettings.Localize("无法读取选手生涯存档。", "Could not read the career saves.");
-            }
+            RefreshCareerEntries(ladderSlot);
             bool allowed = unlocked();
             selectChapter.gameObject.SetActive(true);
             selectChapter.interactable = allowed;
             chapterWarning.gameObject.SetActive(!allowed);
-            // A saved offer or receipt can be older than another slot. Do not rewrite it to change the sort order.
-            resumeEntry = entries.FirstOrDefault(entry => entry.Checkpoint.HasValue &&
-                (ladderSlot == null || entry.Store.FileName == ladderSlot));
             resume.gameObject.SetActive(resumeEntry != null);
             resume.interactable = resumeEntry != null;
             if (resumeEntry?.Checkpoint is { } checkpoint && checkpoint.ladder.attempt.hero != 0)
@@ -258,6 +247,22 @@ namespace ESportsClub.Club
                 notice.text = LegacyTitleGameSettings.Localize("无法读取刚才的天梯存档。", "Could not read the previous ladder save.");
             openSaves.gameObject.SetActive(entries.Count != 0);
             openSaves.interactable = entries.Count != 0;
+        }
+
+        private void RefreshCareerEntries(string ladderSlot)
+        {
+            try
+            {
+                entries = LegacyPlayerCareerStore.Discover(directory);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                entries = Array.Empty<LegacyPlayerCareerStore.Entry>();
+                notice.text = LegacyTitleGameSettings.Localize("无法读取选手生涯存档。", "Could not read the career saves.");
+            }
+            // A saved offer or receipt can be older than another slot. Do not rewrite it to change the sort order.
+            resumeEntry = entries.FirstOrDefault(entry => entry.Checkpoint.HasValue &&
+                (ladderSlot == null || entry.Store.FileName == ladderSlot));
         }
 
         internal static string LadderStage(LegacyPlayerCareer.Checkpoint save) =>
@@ -305,8 +310,13 @@ namespace ESportsClub.Club
 
         private void StartChapter()
         {
-            if (!unlocked())
-                return;
+            if (unlocked())
+                RestartChapter();
+        }
+
+        // The chapter picker checks CareerUnlock. RestartGame is already inside a story.
+        private void RestartChapter()
+        {
             WithProfileLoading(() =>
             {
                 career = new LegacyPlayerCareer(LegacyPlayerCareerStore.New(directory));
@@ -547,6 +557,9 @@ namespace ESportsClub.Club
             {
                 SetPanel(null);
                 qualifierStory ??= new LegacyPlayerCareerQualifierView(root, font, AdvanceQualifier);
+                // A restart can skip the chapter menu after completing a new story.
+                if (node.action == "InvitationEndingOptions")
+                    RefreshCareerEntries(null);
                 qualifierStory.Show(career, resumeEntry != null);
                 notice.transform.SetAsLastSibling();
                 return;
@@ -990,17 +1003,8 @@ namespace ESportsClub.Club
 
         private void AdvanceQualifier(int choice)
         {
-            if (career.Node.action == "InvitationEndingOptions")
-            {
-                switch (choice)
-                {
-                    case 0: OpenSlot(resumeEntry); break;
-                    case 1: StartChapter(); break;
-                    case 2: Hide(); returnToMenu(); showTitle?.Invoke(); break;
-                }
-                return;
-            }
-            if (career.Node.action != "QualifierEndingOptions")
+            bool invitation = career.Node.action == "InvitationEndingOptions";
+            if (!invitation && career.Node.action != "QualifierEndingOptions")
             {
                 Progress(() =>
                 {
@@ -1016,9 +1020,10 @@ namespace ESportsClub.Club
             }
             switch (choice)
             {
+                case 0 when invitation: OpenSlot(resumeEntry); break;
                 case 0: WithProfileLoading(() => Progress(career.TryRetryQualifier)); break;
-                case 1: StartChapter(); break;
-                case 2: Hide(); returnToMenu(); break;
+                case 1: RestartChapter(); break;
+                case 2: Hide(); returnToMenu(); showTitle?.Invoke(); break;
             }
         }
 

@@ -160,6 +160,58 @@ namespace ESportsClub.Club
                 career.Money == cash + (champion ? 500 : 0) && (career.QualifierTitle == "城市冠军") == champion &&
                 career.CareerFans == fans,
                 $"Final result {career.Node.id}, balance {career.Money}, fans {career.CareerFans}.");
+
+            string prefix = champion ? "FinalWin" : "FinalLoss";
+            void CheckButton(int index, string expected)
+            {
+                var text = GameObject.Find($"Player Career Qualifier Ending Choice {index}")?.GetComponentInChildren<Text>();
+                require(text != null && text.text == expected && text.cachedTextGenerator.characterCountVisible > 0,
+                    $"Show the destination of ending choice {index} as {expected}.");
+            }
+            CheckButton(0, LegacyTitleGameSettings.Localize("回到比赛日早晨", "Restart Match Day"));
+            CheckButton(2, LegacyTitleGameSettings.Localize("返回标题画面", "Return to Title"));
+
+            void CheckEnding()
+            {
+                var previous = career;
+                career = playerCareer.StandaloneCareer;
+                require(career != null && career != previous && career.SaveFileName == ending.Store.FileName &&
+                    career.Node.id == ending.Checkpoint.Value.node && career.Money == cash + (champion ? 500 : 0) &&
+                    (career.QualifierTitle == "城市冠军") == champion && career.CareerFans == fans &&
+                    GameObject.Find("Player Career Qualifier Ending Choice 0") != null,
+                    "Continue the completed chapter without awarding a second prize.");
+            }
+
+            press("Player Career Qualifier Ending Choice 2");
+            yield return new WaitForSecondsRealtime(.56f);
+            require(GameObject.Find("Enter Career Game") != null && GameObject.Find("Open Player Career") == null &&
+                GameObject.Find("Player Career Qualifier Ending Choice 0") == null, "Quit the ending to the title.");
+            foreach (var frame in WaitForScreen(snapshot(prefix + "Title"))) yield return frame;
+            press("Enter Career Game");
+            yield return new WaitForSecondsRealtime(.56f);
+            press("Open Career Story Mode");
+            yield return new WaitForSecondsRealtime(.56f);
+            press("Continue Latest Player Career");
+            while (loadingProfile) yield return null;
+            yield return new WaitForSecondsRealtime(.56f);
+            CheckEnding();
+
+            press("Player Career Qualifier Ending Choice 1");
+            while (loadingProfile) yield return null;
+            yield return new WaitForSecondsRealtime(.9f);
+            var restarted = playerCareer.StandaloneCareer;
+            require(restarted != null && !restarted.HasPlayer && restarted.Node.id == "invite:2" &&
+                restarted.Date == new DateTime(2017, 4, 8) && restarted.SaveFileName != ending.Store.FileName &&
+                LegacyPlayerCareerStore.Discover(Application.persistentDataPath).Count == entries.Count,
+                "Restart at the invitation without creating a save before registration.");
+            foreach (var frame in WaitForScreen(snapshot(prefix + "Restart"))) yield return frame;
+            HandleEscape();
+            yield return null;
+            press("Continue Player Career");
+            while (loadingProfile) yield return null;
+            yield return new WaitForSecondsRealtime(.56f);
+            CheckEnding();
+
             press("Player Career Qualifier Ending Choice 0");
             while (loadingProfile) yield return null;
             yield return null;
