@@ -1,5 +1,12 @@
 # MOBA 系列赛、局间换人和手动交锋
 
+## 1 月 1 日　对线消耗与可替换技能
+
+`cdcefc10`。经理与选手地图都按原版 MobaCorePlayer.Consume:1620–1778、MobaCorePlayerRender.Update 和 moba_consume.anim，恢复对线消耗的红圈。使用原 cirle 贴图，透明度一秒内从 1 降至 0 再回到 1。状态跟随攻击者，目标死亡、回城或离开一格范围时清除。沿用比赛时间和旧档数据，暂停、拖动不改伤害或结果。
+
+- [15:21 记录](unity6-moba-lane-trades.sha256)，输入 `42ce42618d154567`，9 段 883 次指针、520 图。MobaCup 中英 720p 和 1080p 检查实战回放的消耗圈、暂停、拖到结束、回看。另有两组普通 BP、下一场和手动交锋。15:15 首测已保留，第三组抽到只有一个合法技能的上单，原验收误判必须换技。现按 Catalog.AppliesTo 比对可见选项，改在有第二项的首发实际换技，保留克制筛选和回退检查。
+- 区分原版可达事件。MobaCorePlayer.cs:610–621、845 载入的 Behavior_PlayerAI.asset 共 39 节点，根分支覆盖 0–21。MPlayerKillCore、MPlayerCombatCore、MPlayerKillMonsterCore 各在断开的 24、27、32 子树。MPlayerPushLane.TryKill:254 直接返回 false，MPlayerBaseAction 能加入已有交战，发起部分已注释。MobaEventController:1562、1648 另行触发经理快速战斗与选手遭遇，沿用现有入口及回放 1–3。静态对照没有发现需要从 TickTeamFights 额外发起一次的依据。
+
 ## 1 月 1 日　回城读条与回泉水
 
 `cb27dcd9`，原 MPlayerBackBase.OnStart/OnUpdate、MobaCorePlayerRender.cs:120、277–284、MobaCorePlayer.Backbase → OnRespawn。按两步还原原动画 basebase.anim 的 7 张往返帧。施法时图标跟随英雄，暂停保持当前帧，拖动直接显示所在状态，回城完成立即落到本方泉水。7 张图及对应 .meta 与原工程逐字节核过，原 .meta 的 28 行空值行尾空格一并保留。

@@ -1,5 +1,13 @@
 # 1 月 1 日 Win64 阶段试玩
 
+## 15:22 联测版
+
+[本机程序](../Program/ESCUnity6/Builds/Preview-20270101-1522/Win64/ESportsClub.exe) · [普通 ZIP](../Program/ESCUnity6/Builds/Preview-20270101-1522/ESportsClub-Preview-20270101-1522-Win64.zip) · [242 条校验记录](unity6-jan01-preview-1522.sha256) · [独立试玩](unity6-preview-profile.md)
+
+- 代码 `cdcefc10`，输入 `42ce42618d154567` 共 4,545 项。普通 ZIP 153,585,238 字节，SHA-256 为 `233bbaa9daeb1fe96ee025ca616912bc2a686ab74d7a6fa6fe8fce9ab22dc951`。干净解压 150 件逐一与原普通包、校验表匹配，普通包未含测试入口。
+- 比 14:50 多了[设施原版费用](unity6-facility-rooms.md)、[FPS 自定义采购重开](unity6-fps-shop.md)、[分路阵营提示](unity6-career-live.md)、[消耗红圈](unity6-moba-series.md)、[战棋反馈](unity6-chess-feedback.md)和[自动选敌](unity6-ladder-goals.md)、[经理存档](unity6-manager-save-card.md)、[月初杯赛报名](unity6-cup-schedule.md)。
+- 同源测试版 27 段、837 次指针、206 图。主流程、通关、手动存档、教学重启和青年赛均通过。普通版 B6 和 F2 单列桌面结果。
+
 ## 14:50 联测版
 
 [本机程序](../Program/ESCUnity6/Builds/Preview-20270101-1450/Win64/ESportsClub.exe) · [普通 ZIP](../Program/ESCUnity6/Builds/Preview-20270101-1450/ESportsClub-Preview-20270101-1450-Win64.zip) · [242 条校验记录](unity6-jan01-preview-1450.sha256) · [独立试玩](unity6-preview-profile.md)

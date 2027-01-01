@@ -1,5 +1,11 @@
 # 杯赛赛程与原版页签
 
+## 1 月 1 日　月初电脑队报名和递补
+
+`023af348`。按原发行 GameManager._simCup=1、EMGame.cs:1618–1667、EMClub.cs:604–665、EMCompetition.cs:2154–2196，月初倒序生成邀请，同级且当月没有入杯的电脑队有 10% 概率选杯。移出首组第一队，把递补队放到组尾。保留已开赛签表，洲际迟报只占预留末位。旧档生成过的签表不重抽，世界赛资格和仅有世界赛的月份不变。月初抽取使用独立随机流，原版全局随机序列没有做逐位对齐。
+
+[15:16 记录](unity6-monthly-cup-draw.sha256)，输入 `976ce9fdec17db4e`。两项目 Draw 各中英双尺寸、Advance 各两组，共 12 段 504 次指针、280 图。CupMail、CityCupRegistration、FixedJanuaryCups、SmallGroupPlayoffs 和 SummerCups 五组编辑器通过。二月种子 1729 检查递补唯一性、重载、错池拒绝及保留资格。此处未逐届实打全部 FPS 杯。
+
 ## 1 月 1 日　首页奖杯打开冠军之路
 
 原 UIGameMain:106、148 的 Cup 按钮在 game_main.prefab:6381 仍存在。恢复该入口和 UIChampionshipJourney 三列卡片，支持全部、城市、地区、洲际、世界五种筛选。从赛事进入赛程再返回，保留筛选和位置。历届最佳、最近名次与最佳名次出现次数按届次汇总。淘汰赛半决赛出局按原展示并列，奖励和账簿仍用实际名次。

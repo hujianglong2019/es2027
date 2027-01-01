@@ -1,5 +1,9 @@
 # ES2027 Unity 6 后续验收交接
 
+## 1 月 1 日 15:22 普通包
+
+[最新包](unity6-jan01-preview.md) `cdcefc10`，输入 `42ce42618d154567`。150 件一致，27 段同源验证通过。另验[月初 AI 递补](unity6-cup-schedule.md)、[对线消耗](unity6-moba-series.md)与 BP 合法技能。桌面复验只认本版独立档结果，保留旧包和原标签。
+
 ## 1 月 1 日 14:50 普通包
 
 [试玩包与输入校验](unity6-jan01-preview.md) `946e2897`，干净解压 150 项一致，同源 27 段通过。之后另验[建设费用](unity6-facility-rooms.md)和[自定义采购](unity6-fps-shop.md)。后续桌面选用含修复的同版包，保留原标签。
