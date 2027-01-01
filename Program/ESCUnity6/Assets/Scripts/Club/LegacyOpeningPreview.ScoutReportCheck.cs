@@ -432,6 +432,20 @@ namespace ESportsClub.Club
                 var form = home.GetComponentsInChildren<RectTransform>().Single(item => item.name == "UIContractTransfer");
                 require(form.Find("Member/Head/name").GetComponent<Text>().text == nickname,
                     "Review the transferred player on the original contract.");
+                var link = button("Open Terms Seller");
+                var accept = button("Accept Listed Transfer");
+                require(link.GetComponent<Text>().text == buyer, "The transfer form must link to the new owner.");
+                ClickStandalone(link);
+                foreach (var step in capture("CurrentOwner")) yield return step;
+                var current = league.GetMatchTeam(bid.buyerId);
+                require(button("Accept Listed Transfer") == null && button("Open Transfer Seller") == null &&
+                    current.Members.Select((member, i) => button("Team Member " + i).transform.Find("person/nickname")
+                        .GetComponent<Text>().text == member.Draft.PlayerIdentity.Nickname).All(shown => shown),
+                    "The linked roster must include the delivered transfer at the destination.");
+                press("Close Team Home");
+                yield return null;
+                require(button("Open Terms Seller") == link && button("Accept Listed Transfer") == accept &&
+                    form.gameObject.activeInHierarchy, "Return to the original transfer terms and amount.");
                 press("Cancel Transfer Review");
                 yield return null;
                 require(Field("Contract Costs").text.StartsWith(buyer + " · ", StringComparison.Ordinal),

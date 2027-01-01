@@ -179,11 +179,21 @@ namespace ESportsClub.Club
         private void BindSeller(Transform contract, MarketRow entry, bool reviewing)
         {
             var origin = playerSide;
-            var label = contract.Find("clubicon/Name").GetComponent<Text>();
-            label.raycastTarget = true;
-            label.color = new Color32(110, 235, 255, 255);
-            SizeText(label);
-            Connect(label.transform, "Open Transfer Seller", () =>
+            Bind(contract.Find("clubicon/Name"), "Open Transfer Seller");
+            // UIContractTransfer has its own UIClubIcon in addition to the inspected player's contract.
+            if (reviewing)
+                Bind(transferReview.Find("UIContractTransfer/Team/clubicon/name"), "Open Terms Seller");
+
+            void Bind(Transform slot, string action)
+            {
+                var label = slot.GetComponent<Text>();
+                label.raycastTarget = true;
+                label.color = new Color32(110, 235, 255, 255);
+                SizeText(label);
+                Connect(slot, action, Open);
+            }
+
+            void Open()
             {
                 if (closeSeller != null || origin == null || playerSide != origin || !origin.gameObject.activeInHierarchy)
                     return;
@@ -230,7 +240,7 @@ namespace ESportsClub.Club
                 closeSeller = Return;
                 marketScroll?.StopMovement();
                 source.gameObject.SetActive(false);
-            });
+            }
         }
 
         internal static Transform RivalProfile(RectTransform parent, Font font, LegacyOpeningLeague league,
