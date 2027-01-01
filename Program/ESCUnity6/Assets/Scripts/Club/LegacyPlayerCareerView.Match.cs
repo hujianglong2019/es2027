@@ -87,11 +87,16 @@ namespace ESportsClub.Club
 
             practiceTickTime += delta;
             float interval = 1f / (1 << practiceSpectator.Speed);
+            float travel = delta;
             for (int tick = 0; tick < 8 && practiceTickTime >= interval; tick++)
             {
                 practiceTickTime -= interval;
                 bool advanced = practiceMatch.AdvanceTick();
-                practiceSpectator.Show(practiceMatch.Capture());
+                // Only the last tick of a catch-up frame is visible. Snap to a pending
+                // encounter so its preview never disagrees with the map behind it.
+                bool moving = advanced && practiceMatch.PendingEncounter == null && !practiceMatch.Result.HasValue;
+                practiceSpectator.Show(practiceMatch.Capture(), moving);
+                travel = practiceTickTime;
                 if (practiceMatch.PendingEncounter is { } encounter)
                 {
                     practiceEncounterTime = practiceTickTime = 0f;
@@ -104,9 +109,10 @@ namespace ESportsClub.Club
                     practiceMatchStopped = true;
                     if (practiceMatch.Result.HasValue)
                         FinishPracticeMatch();
-                    break;
+                    return;
                 }
             }
+            practiceSpectator.AdvanceMap(travel / interval);
         }
 
         private void FinishPracticeMatch()

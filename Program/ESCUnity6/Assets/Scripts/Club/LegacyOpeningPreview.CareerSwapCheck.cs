@@ -453,6 +453,9 @@ namespace ESportsClub.Club
                 var icon = Resources.Load<Sprite>($"PlayerCareer/Practice/map_hero_{starters[i].HeroId}");
                 require(icon != null && icon == marker.sprite, $"Unexpected career map icon for slot {i}.");
             }
+            foreach (var item in InspectMapMovement(hud, "DraftMovement", press,
+                         label => WaitForScreen(snapshot(label)), require))
+                yield return item;
             var log = hud.Find("Career Match Log");
             string latest = log.Find("Simple/SimpleText").GetComponent<Text>().text;
             ClickStandalone(log.Find("ButtonShow").GetComponent<Button>());

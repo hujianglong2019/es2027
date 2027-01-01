@@ -227,7 +227,9 @@ namespace ESportsClub.Club
             RefreshPlayerStats();
         }
 
-        internal void Show(LegacyMobaLiveFrame frame)
+        internal void AdvanceMap(float fraction) => map.Advance(fraction);
+
+        internal void Show(LegacyMobaLiveFrame frame, bool advancing = false)
         {
             clock.text = FormatTime(frame.GameSeconds);
             scores[0].Show(frame.Blue);
@@ -241,7 +243,7 @@ namespace ESportsClub.Club
                 spirit.localScale = new Vector3(Mathf.Clamp01(hero.Spirit / hero.SpiritLimit), 1, 1);
                 stress.localScale = new Vector3(1, Mathf.Clamp01(hero.Stress / hero.StressLimit), 1);
             }
-            map.Show(frame);
+            map.Show(frame, advancing);
             log.Update(displayed, frame);
             displayed = frame;
             details.Update(frame);

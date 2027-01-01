@@ -1020,9 +1020,8 @@ namespace ESportsClub.Club
                         MoveFrom(waves[i].rectTransform, origin);
                 }
                 previousWaves.Clear();
-                if (!careerMap)
-                    for (int i = 0; i < frame.Waves.Count; i++)
-                        previousWaves[frame.Waves[i].WaveKey] = Center(waves[i].rectTransform);
+                for (int i = 0; i < frame.Waves.Count; i++)
+                    previousWaves[frame.Waves[i].WaveKey] = Center(waves[i].rectTransform);
                 for (int i = frame.Waves.Count; i < waves.Count; i++)
                     waves[i].gameObject.SetActive(false);
 
