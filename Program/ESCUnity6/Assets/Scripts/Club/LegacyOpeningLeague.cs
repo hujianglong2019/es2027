@@ -255,7 +255,8 @@ namespace ESportsClub.Club
             (fpsResearch?.UnreadCount ?? 0) +
             TeamRelationsUnread + (communication?.UnreadCount ?? 0) + (memberEvents?.UnreadCount ?? 0) +
             (staffRecruitment?.Unread ?? 0) + (staffRecruitment?.ContractUnread ?? 0) + (scouting?.UnreadSeeks ?? 0) +
-            (leagueResultMail?.UnreadCount ?? 0) + (matchMail?.UnreadCount ?? 0) + RetirementUnread + UnreadContractDepartures + UnpaidOutgoingSaleReceipts + UnconfirmedContractReminders;
+            (leagueResultMail?.UnreadCount ?? 0) + (matchMail?.UnreadCount ?? 0) + RetirementUnread + UnreadContractDepartures +
+            UnreadArrivalLetters + UnpaidOutgoingSaleReceipts + UnconfirmedContractReminders;
 
         internal long MonthlyPayroll => AllPlayerMembers.Sum(member => member.Contract.MonthlySalary) +
             CoachesOn(staffPayDate).Concat(ObserversOn(staffPayDate)).Sum(staff => staff.MonthlySalary);

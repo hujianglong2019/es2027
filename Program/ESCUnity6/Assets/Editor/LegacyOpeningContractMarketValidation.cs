@@ -51,6 +51,7 @@ namespace ESportsClub.Editor
                         yield return null;
                         continue;
                     }
+                    ValidateArrivalLetters(canvas, CreateClub(config, club, 1729));
                     ValidateMarketDispatch(home, CreateClub(config, club, 1729), config);
                     if (screensOnly)
                     {
@@ -201,6 +202,103 @@ namespace ESportsClub.Editor
             league.Settings.SetEmailEnabled(Email.Welcome, false);
             league.ConfirmTeam();
             return league;
+        }
+
+        private static object[] ArrivalLetters(LegacyOpeningLeague league, DateTime day) =>
+            ((IEnumerable)Invoke(league, "ArrivalLettersOn", day)).Cast<object>().ToArray();
+
+        private static void ValidateArrivalLetters(Canvas canvas, LegacyOpeningLeague league)
+        {
+            var day = league.OpeningDate;
+            var market = Read(league, "Recruitment");
+            var choice = Activator.CreateInstance(market.GetType().GetNestedType("Choice", BindingFlags.NonPublic),
+                Members, null, new object[] { 3, 3, 0, 0 }, null);
+            var players = ((IEnumerable)Invoke(market, "Market", day)).Cast<object>().Take(3).ToArray();
+            bool Sign(int index) => (bool)Invoke(market, "TrySign", players[index], day, choice);
+            league.Settings.SetEmailEnabled(Email.PlayerEmail, false);
+            Check(Sign(0) && ArrivalLetters(league, day).Length == 0, "A blocked signing must not generate mail.");
+            league.Settings.SetEmailEnabled(Email.PlayerEmail, true);
+            league.Settings.SetEmailAutoConfirmed(Email.PlayerEmail, true);
+            Check(Sign(1) && !Sign(1) && Sign(2), "Two signings and a repeated confirmation.");
+            int[] expected = Reserves(league).Skip(1).Reverse().Select(player => player.Id).ToArray();
+            var checkpoint = Invoke(league, "CaptureCheckpoint", day);
+            var json = JsonUtility.ToJson(checkpoint);
+            var old = System.Text.RegularExpressions.Regex.Replace(json, @"""arrivalLetters"":\[[^\]]*\],", "");
+            Check(!old.Contains("arrivalLetters"), "The previous save has no arrival journal.");
+            var legacy = ((LegacyOpeningLeague League, DateTime Day))Invoke(JsonUtility.FromJson(old, checkpoint.GetType()), "Restore");
+            Check(Reserves(legacy.League).Length == 3 && ArrivalLetters(legacy.League, day).Length == 0,
+                "Do not create letters by replaying old signings.");
+            var duplicate = (Array)Read(checkpoint, "arrivalLetters");
+            duplicate.SetValue(duplicate.GetValue(0), 1);
+            try
+            {
+                Invoke(legacy.League, "RestoreArrivalLetters", duplicate, day);
+                Check(false, "Reject duplicate 405 letters for the same signing.");
+            }
+            catch (TargetInvocationException exception) when (exception.InnerException is System.IO.InvalidDataException)
+            {
+                Check(ArrivalLetters(legacy.League, day).Length == 0, "Reject the entire invalid arrival journal.");
+            }
+
+            var current = Restore(league, day);
+            var letters = ArrivalLetters(current, day);
+            Check(letters.Select(item => ((Member)Read(item, "Player")).Id).SequenceEqual(expected) &&
+                letters.All(item => !(bool)Read(item, "Read")) && !(bool)Read(current, "MandatoryClubMailPending") &&
+                ArrivalLetters(current, day.AddDays(30)).Length == 2 && ArrivalLetters(current, day.AddDays(31)).Length == 0,
+                "405 is informational, newest first, and retained for thirty days.");
+            int unread = (int)Read(current, "UnreadMailCount");
+            foreach (int locale in new[] { 0, 1 })
+            {
+                PlayerPrefs.SetInt("ESC2027.Language", locale);
+                var home = Object.Instantiate(Resources.Load<LegacyOpeningHomeView>("UI/Club/game_main"), canvas.transform, false);
+                try
+                {
+                    home.Show(current);
+                    var email = home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(item => item.name == "email");
+                    var open = (Button)Read(email, "button");
+                    Check(open.IsInteractable() && home.GetComponentInChildren<LegacyOpeningMailbox>() == null,
+                        "A new signing must leave the manager free to open mail from the club bar.");
+                    open.onClick.Invoke();
+                    var inbox = home.GetComponentsInChildren<LegacyOpeningMailbox>().Single();
+                    var filter = (Dropdown)Read(inbox, "category");
+                    filter.value = 5;
+                    Button MailButton(string name) => inbox.GetComponentsInChildren<Button>().Single(b => b.name == name);
+                    foreach (var letter in ArrivalLetters(current, day))
+                    {
+                        var player = (Member)Read(letter, "Player");
+                        var group = (LegacyOpeningMailGroup)((IDictionary)Read(inbox, "arrivalGroups"))[letter];
+                        var row = (RectTransform)Read(group, "Row");
+                        Check(row.gameObject.activeInHierarchy, "The original transfer filter includes the player letter.");
+                        row.GetComponent<Button>().onClick.Invoke();
+                        var identity = player.Draft.PlayerIdentity;
+                        string title = string.IsNullOrWhiteSpace(identity.Nickname) ? identity.Name : identity.Nickname;
+                        Check((string)Read(group, "Subject") == (locale == 0 ? "新选手加入" : "New Player Joined") &&
+                            (string)Read(group, "From") == identity.Name && (bool)Read(letter, "Read") &&
+                            ((Text)Read(inbox, "retirementText")).text.Contains(locale == 0 ? "我是" + identity.Name : "I'm " + identity.Name) &&
+                            MailButton("Close Departure Sidebar").transform.parent.Find("Title/Text").GetComponent<Text>().text == title,
+                            "The letter, sender and side panel must reference the same new signing.");
+                        MailButton("Close Departure Sidebar").onClick.Invoke();
+                        MailButton("Open Departure Player").onClick.Invoke();
+                        Check(MailButton("Close Departure Sidebar").transform.parent.Find("Title/Text").GetComponent<Text>().text ==
+                            title, "Reopen the same signing without changing the letter.");
+                    }
+                    var close = (Button)Read(inbox, "close");
+                    close.onClick.Invoke();
+                    Check(!inbox.gameObject.activeSelf && ((Text)Read(email, "unread")).text == (unread - 2).ToString(),
+                        "Closing the mailbox must leave the updated count on the club bar.");
+                    open.onClick.Invoke();
+                    Check(inbox.gameObject.activeInHierarchy && ((IDictionary)Read(inbox, "arrivalGroups")).Count == 2,
+                        "Reopening the inbox must retain both letters without duplicating them.");
+                    close.onClick.Invoke();
+                }
+                finally { Object.DestroyImmediate(home.gameObject); }
+                current = Restore(current, day);
+                Check(ArrivalLetters(current, day).Length == 2 && ArrivalLetters(current, day).All(item => (bool)Read(item, "Read")) &&
+                    (int)Read(current, "UnreadMailCount") == unread - 2 && current.Balance == league.Balance,
+                    "Reloading the read letters cannot reissue mail or charge another signing fee.");
+            }
+            PlayerPrefs.SetInt("ESC2027.Language", 0);
+            Debug.Log($"Market {league.GameType}: player arrival mail validated in Chinese and English.");
         }
 
         private static void ValidateTransfer(LegacyOpeningHomeView home, LegacyOpeningLeague league)
@@ -1223,6 +1321,8 @@ namespace ESportsClub.Editor
             var reopened = Restore(resumed, tomorrow);
             var signed = PlayerTeam(reopened).Members[2];
             var history = ((IEnumerable)Read(Read(reopened, "ContractMarket"), "CompletedTransfers")).Cast<object>().Single();
+            Check(((Member)Read(ArrivalLetters(reopened, tomorrow).Single(), "Player")).Id == id,
+                "The direct approach must issue one arrival letter from the signed player.");
             Check(((Member)Read(history, "Member")).Id == id && (long)Read(history, "Cash") == fee &&
                 (DateTime)Read(history, "Date") == later && ((LegacyOpeningLeague.LeagueTeam)Read(history, "OtherClub")).Id == seller.Id,
                 "History contains exactly one direct transfer at the accepted fee and date.");
@@ -2240,6 +2340,8 @@ namespace ESportsClub.Editor
             var tomorrow = day.AddDays(1);
             Invoke(league, "AdvanceManagementDay", tomorrow);
             var reopened = Restore(league, tomorrow);
+            Check(((Member)Read(ArrivalLetters(reopened, tomorrow).Single(), "Player")).Id == target.Id,
+                "Repeating a listed purchase cannot generate another arrival letter.");
             Check(PlayerTeam(reopened).Members[1].Id == target.Id && Reserves(reopened).Single().Id == original[1].Id &&
                 PlayerTeam(reopened).Members[1].Contract.Equals(terms) &&
                 reopened.Balance == league.Balance && reopened.CupPoints == league.CupPoints,
@@ -4145,6 +4247,8 @@ namespace ESportsClub.Editor
                 (bool)Invoke(market, "TryRenew", restored, next, terms, true),
                 "Cancellation survives reload without costing patience. Day 14 is blocked and day 15 is eligible again.");
             var paid = Restore(saved, next);
+            Check(!ArrivalLetters(paid, next).Any(item => (DateTime)Read(item, "Day") == next),
+                "A successful renewal does not announce another signing.");
             Check(paid.Balance == saved.Balance && paid.Balance < balance &&
                 Invoke(Read(paid, "ContractMarket"), "PendingContract", Reserves(paid).Single(), next) != null,
                 "The later renewal must replay with just its own fee.");

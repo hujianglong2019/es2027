@@ -19,6 +19,7 @@ namespace ESportsClub.Club
             PlayerRenewal = 402,
             PlayerInjury = 403,
             PlayerTrainingResult = 404,
+            PlayerEmail = 405,
             PlayerResearch = 406,
             PlayerFpsMapResearch = 407,
             PlayerExtraPotential = 408,

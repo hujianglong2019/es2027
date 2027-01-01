@@ -18,6 +18,7 @@ namespace ESportsClub.Club
             $"{name} has decided to retire now that the season is over. He says he will miss his time at the club. We wish him all the best.");
         private readonly Dictionary<(int MemberId, DateTime Day), LegacyOpeningMailGroup> retirementGroups = new();
         private readonly Dictionary<(int Member, DateTime Day), LegacyOpeningMailGroup> contractDepartureGroups = new();
+        private readonly Dictionary<LegacyOpeningLeague.ArrivalLetter, LegacyOpeningMailGroup> arrivalGroups = new();
         private LegacyOpeningMailGroup selectedRetirement;
         private RectTransform retirementPaper, retirementReportPaper;
         private LegacyOpeningRetirementMailTable retirementTable;
@@ -95,8 +96,40 @@ namespace ESportsClub.Club
         {
             foreach (var existing in contractDepartureGroups.Values)
                 existing.gameObject.SetActive(false);
+            foreach (var existing in arrivalGroups.Values)
+                existing.gameObject.SetActive(false);
             if (category.value is not (0 or TransferCategory))
                 return;
+
+            foreach (var notice in league.ArrivalLettersOn(currentDate))
+            {
+                if (!arrivalGroups.TryGetValue(notice, out var group))
+                {
+                    group = Instantiate(groupTemplate, list.content, false);
+                    group.name = "Player Joined Mail " + notice.Player.Id;
+                    var rect = (RectTransform)group.transform;
+                    rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.up;
+                    group.Initialize("转会", () =>
+                    {
+                        if (!group.HasMail || !league.ArrivalLettersOn(currentDate).Contains(notice)) return;
+                        string name = Sender().Draft.PlayerIdentity.Name;
+                        OpenRetirementMail(group, notice.Player.Id, notice.Read,
+                            Localize($"我是{name}，今天已经正式加入了您的俱乐部，我会在新俱乐部中表现出最好的自己，让我们拭目以待。",
+                                $"I'm {name} and am now part of the team. I'll do my best and let's see what we can do."),
+                            () => notice.Read = true);
+                    });
+                    arrivalGroups.Add(notice, group);
+                }
+                // Retain the original letter if the player's market record has since expired.
+                LegacyOpeningLeague.LeagueMember Sender() => LetterPlayer(notice.Player.Id).Player ?? notice.Player;
+                var player = Sender();
+                string date = notice.Day == currentDate.Date ? todayLabel :
+                    string.Format(CultureInfo.InvariantCulture, daysAgoFormat, (currentDate.Date - notice.Day).Days);
+                group.gameObject.SetActive(true);
+                group.SetCategoryLabel(Localize("转会", "Transfer"));
+                group.Show(true, date, Localize("新选手加入", "New Player Joined"), player.Draft.PlayerIdentity.Name, player: player);
+                group.SetReadState(notice.Read, selected: false);
+            }
 
             foreach (var notice in league.ContractDepartures.Where(item => !item.Record.terminated && item.Day <= currentDate.Date))
             {
@@ -140,7 +173,7 @@ namespace ESportsClub.Club
             RefreshRetirementReadState(wasRead);
         }
 
-        // UIEmailContentPlayerEmail opens UITeamMember alongside both kinds of 405 letter.
+        // UIEmailContentPlayerEmail opens UITeamMember for arrival, expiry and retirement letters.
         private void ShowDeparturePlayer()
         {
             if (selectedRetirement == null || !retirementPaper.gameObject.activeSelf) return;

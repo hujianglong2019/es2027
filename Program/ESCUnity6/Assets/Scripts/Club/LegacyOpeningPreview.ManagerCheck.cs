@@ -587,6 +587,8 @@ namespace ESportsClub.Club
             foreach (var step in Capture("Accepted")) yield return step;
             require(button("Confirm Player Terms")?.IsInteractable() == true && league.Balance == cash &&
                 !market.WasSigned(candidate), "An accepted offer still requires confirmation.");
+            bool replyRequired = league.MandatoryClubMailPending;
+            int unreadBeforeSigning = league.UnreadMailCount;
             press("Confirm Player Terms");
             foreach (var step in Capture("Signed")) yield return step;
             int id = league.RecruitedMemberId(candidate.Sequence);
@@ -695,6 +697,65 @@ namespace ESportsClub.Club
                 "The chosen swap must survive reload without charging a second time.");
             press("Close Signed Player");
             foreach (var step in Capture("Returned")) yield return step;
+            press("Close Free Market");
+            yield return null;
+            var joined = league.ArrivalLettersOn(day).Single(entry => entry.Player.Id == signed.Id);
+            int unread = league.UnreadMailCount;
+            require(!joined.Read && unread == unreadBeforeSigning + 1 &&
+                !updated.ArrivalLettersOn(day).Single(entry => entry.Player.Id == signed.Id).Read,
+                "A new player sends exactly one unread letter before and after reload.");
+            // Other notices (including sponsor offers) can already require a reply in this fixture.
+            require(league.MandatoryClubMailPending == replyRequired && updated.MandatoryClubMailPending == replyRequired,
+                "An arrival must neither impose nor clear an existing mandatory response.");
+            var mailNav = home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(item => item.name == "email");
+            ClickStandalone(mailNav.GetComponentInChildren<Button>());
+            yield return null;
+            var inbox = home.GetComponentInChildren<LegacyOpeningMailbox>();
+            foreach (var step in Capture("ArrivalOpen")) yield return step;
+            bool readOnOpen = joined.Read;
+            if (readOnOpen)
+                require(button("Close Departure Sidebar") != null && league.UnreadMailCount == unread - 1,
+                    "The newest unread signing can open immediately, with a single decrement.");
+            var filter = inbox.GetComponentsInChildren<Dropdown>().Single();
+            ClickStandalone(filter);
+            yield return null;
+            var transfers = filter.transform.Find("Dropdown List").GetComponentsInChildren<Toggle>()[5];
+            ScrollTo((RectTransform)transfers.transform);
+            yield return null;
+            ClickStandalone(transfers);
+            for (int i = 0; i < 60 && filter.transform.Find("Dropdown List") != null; i++)
+                yield return null;
+            // Mail records are inactive owners. Click only the row reparented into the visible date group.
+            var greeting = inbox.GetComponentsInChildren<LegacyOpeningMailGroup>(true).Single(group =>
+                group.name == "Player Joined Mail " + signed.Id && group.Row != null && group.Row.gameObject.activeInHierarchy);
+            ScrollTo(greeting.Row);
+            foreach (var step in Capture("ArrivalInbox")) yield return step;
+            require(greeting.Subject == LegacyTitleGameSettings.Localize("新选手加入", "New Player Joined"),
+                "Keep the original arrival subject in Transfers.");
+            require(greeting.From == signed.Draft.PlayerIdentity.Name, "Show the signed player as the sender in Transfers.");
+            require(greeting.Read == joined.Read && (!readOnOpen || greeting.Read),
+                "Switching filters must preserve a previously opened arrival.");
+            int beforeReading = league.UnreadMailCount;
+            int debit = greeting.Read ? 0 : 1;
+            ClickStandalone(greeting.Row.GetComponent<Button>());
+            foreach (var step in Capture("Arrival")) yield return step;
+            require(greeting.Read && joined.Read && button("Close Departure Sidebar").transform.parent
+                .Find("Title/Text").GetComponent<Text>().text == LegacyOpeningCommunicationView.MemberName(signed) &&
+                inbox.GetComponentsInChildren<Text>().Any(t => t.text.Contains(
+                    LegacyTitleGameSettings.Localize("我是", "I'm ") + signed.Draft.PlayerIdentity.Name)),
+                "The opened welcome letter and player card must refer to this signing.");
+            press("Close Departure Sidebar");
+            foreach (var step in Capture("ArrivalText")) yield return step;
+            press("Open Departure Player");
+            yield return null;
+            press("Close Mailbox");
+            yield return null;
+            var reopened = recoverySave.Load().Restore().League;
+            require(reopened.ArrivalLettersOn(day).Single(entry => entry.Player.Id == signed.Id).Read &&
+                reopened.UnreadMailCount == beforeReading - debit && reopened.UnreadMailCount == league.UnreadMailCount &&
+                reopened.UnreadMailCount <= unread - 1 && reopened.Balance == cash - fee &&
+                reopened.PlayerTeam.Members[1].Id == signed.Id && home.CurrentDate == day,
+                "Reading once must persist without a second debit, roster change or advance.");
             Debug.Log($"Standalone player terms passed: {phase}, {nickname}, patience {patience}, fee {fee}.");
         }
 

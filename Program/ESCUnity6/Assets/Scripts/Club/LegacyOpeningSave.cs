@@ -301,6 +301,7 @@ namespace ESportsClub.Club
             public LegacyOpeningPayroll.Entry[] payroll;
             public LegacyOpeningWinterTransfer.Saved winterTransfer;
             public LegacyOpeningRecruitment.Entry[] recruitment;
+            public LegacyOpeningLeague.SavedArrivalLetter[] arrivalLetters;
             public LegacyOpeningLeague.SavedRetirement[] retiredPlayers;
             public LegacyOpeningLeague.SavedContractDeparture[] contractDepartures;
             public LegacyOpeningLeague.ContractReminder[] contractReminders;
@@ -342,6 +343,7 @@ namespace ESportsClub.Club
                 // Earlier v1 checkpoints only recorded the starters.
                 if (reserveOrder is { Length: > 0 } || (hasReserveOrder && league.Reserves.Count > 0))
                     league.Recruitment.RestoreReserveOrder(reserveOrder);
+                league.RestoreArrivalLetters(arrivalLetters, day);
             }
 
             internal (LegacyOpeningLeague League, DateTime Day) Restore()
@@ -918,6 +920,7 @@ namespace ESportsClub.Club
                     sharedListingWindowTicks = league.ContractMarket.SharedListingWindowTicks,
                     outgoingSales = league.CaptureOutgoingSales(),
                     recruitment = league.CaptureRecruitment(),
+                    arrivalLetters = league.CaptureArrivalLetters(day),
                     retiredPlayers = league.CaptureRetiredPlayers(),
                     contractDepartures = league.CaptureContractDepartures(),
                     retirementReports = league.CaptureRetirementReports(),
@@ -966,6 +969,7 @@ namespace ESportsClub.Club
                 payroll = league.Payroll.Capture(),
                 winterTransfer = league.CaptureWinterTransfer(),
                 recruitment = league.CaptureRecruitment(),
+                arrivalLetters = league.CaptureArrivalLetters(day),
                 retiredPlayers = league.CaptureRetiredPlayers(),
                 contractDepartures = league.CaptureContractDepartures(),
                 aiRetirements = league.CaptureAiRetirements(),

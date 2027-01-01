@@ -640,6 +640,7 @@ namespace ESportsClub.Club
                 memberId = listing.Player.Id, dayTicks = day.Date.Ticks,
                 useDailyTransferCost = useDailyTransferCost, hasReceiptName = true, receiptName = receiptName });
             completedTransfers.Add(new LegacyOpeningTransferHistory.Entry(signedMember, day.Date, listing.Seller, fee.Cash));
+            league.SendMemberJoined(signedMember, day);
             if (!replacesStarter)
                 reserveReplacements.Add((day.Date, listing.Seller.Id, replacement.Id));
             transferCount++;

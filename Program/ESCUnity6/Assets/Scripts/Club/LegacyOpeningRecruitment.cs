@@ -457,6 +457,7 @@ namespace ESportsClub.Club
                 RemoveAiMarketCandidate(candidate);
             completedSignings.Add(new LegacyOpeningTransferHistory.Entry(member, day, null, offer.SigningFee));
             Record(candidate, day, choice, refused: false, receiptName);
+            league.SendMemberJoined(member, day);
         }
 
         private void Record(Candidate candidate, DateTime day, Choice choice, bool refused, string receiptName = null)
