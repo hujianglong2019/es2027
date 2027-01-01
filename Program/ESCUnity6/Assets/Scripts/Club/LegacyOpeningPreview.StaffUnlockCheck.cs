@@ -117,6 +117,36 @@ namespace ESportsClub.Club
                     button("Market Observer Vacancy 0") == null && button("Market Observer Vacancy 4") == null,
                     "Expose the promoted analyst slot without replacing a staff portrait or unlocking the last slot.");
                 var desk = button("Market Scout Search").transform.parent;
+                if (!recruiting)
+                {
+                    var analyst = league.ObserversOn(day).First().Staff;
+                    var name = desk.Find("Staffer/O1/ObserverHead/Name").GetComponent<Text>();
+                    require(name.text == analyst.Name && name.cachedTextGenerator.characterCountVisible >= name.text.Length,
+                        "Display the employed analyst on the market desk.");
+                    ClickStandalone(name.GetComponent<Button>());
+                    foreach (var step in Capture("MarketAnalyst")) yield return step;
+                    var profile = home.GetComponentsInChildren<LegacyOpeningStaffDetail>().Single();
+                    var content = profile.transform.Find("Observer").GetComponent<ScrollRect>().content;
+                    require(content.Find("Original Staff Profile Header/name/name").GetComponent<Text>().text == analyst.Name &&
+                        button("Open Staff Renewal Offer") != null && button("Confirm Scout Search") == null,
+                        "The occupied seat must open that analyst's contract and abilities.");
+                    press("Staff Analyst Tasks");
+                    yield return null;
+                    require(button("Start Staff Search")?.IsInteractable() == true, "Inspect the analyst's own assignments.");
+                    press("Close Staff Contract Profile");
+                    yield return null;
+                    require(!profile.gameObject.activeInHierarchy && name.isActiveAndEnabled && Names().SequenceEqual(sorted),
+                        "Close the analyst sidebar onto the same sorted free agents.");
+                    press("Market Scout Search");
+                    yield return null;
+                    require(button("Confirm Scout Search")?.IsInteractable() == true &&
+                        button("Select Search Analyst 0").transform.parent.Find("Icon/Name").GetComponent<Text>().text == analyst.Name,
+                        "The independent search button must still offer the employed analyst.");
+                    press("Back From Scout Search");
+                    yield return null;
+                    require(league.Scouting.CurrentSeek(analyst.Id) == null && league.Balance == balance && add.IsInteractable(),
+                        "Backing out must keep the analyst idle and the vacancy accessible.");
+                }
                 var time = desk.Find("Recruiting/Time").GetComponent<Text>();
                 require(time.isActiveAndEnabled == recruiting, "Only display progress during an active search.");
                 if (recruiting)

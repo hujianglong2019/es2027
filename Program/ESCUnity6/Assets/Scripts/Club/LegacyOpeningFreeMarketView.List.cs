@@ -14,12 +14,13 @@ namespace ESportsClub.Club
         private bool showFreeList;
         private RectTransform originalList, agentRows;
         private Button seekButton, rivalClubs, reportOptions;
+        private LegacyOpeningStaffCenterView analystProfile;
 
         internal Action RivalClubsRequested { get; set; }
         internal Action StaffCenterRequested { get; set; }
         internal bool CanUsePageHistory => originalList != null && originalList.gameObject.activeInHierarchy &&
             marketControls.interactable && root.GetComponent<CanvasGroup>()?.interactable != false &&
-            comparison == null && history?.IsOpen != true;
+            comparison == null && history?.IsOpen != true && analystProfile?.IsOpen != true;
 
         internal void SetHomePage(bool homePage)
         {
@@ -173,11 +174,32 @@ namespace ESportsClub.Club
             }
         }
 
-        private void RefreshAgentList(Candidate[] offers)
+        // UIStaffHead.ShowStaffDetail opens the employed analyst. The desk's SeekBtn starts a search.
+        private void OpenMarketAnalyst(int id)
+        {
+            if (!CanUsePageHistory || league.ObserverOn(id, date) == null)
+                return;
+            CloseAgentCard();
+            analystProfile ??= new LegacyOpeningStaffCenterView(root, font, () =>
+            {
+                RefreshMarketSearch();
+                RefreshAnalystDesk();
+                changed();
+            }, null)
+            {
+                InvestigationRequested = (analyst, target) =>
+                {
+                    analystProfile.Close();
+                    ShowTasks(true);
+                    OpenTaskPlayer(analyst, target, league.Scouting.Prospect(target), league.Scouting.TaskRival(target, date));
+                }
+            };
+            analystProfile.OpenProfile(league, date, id);
+        }
+
+        private void RefreshAnalystDesk()
         {
             var observers = league.ObserversOn(date).ToArray();
-            reportOptions.gameObject.SetActive(report != null);
-            reportOptions.GetComponentInChildren<Text>(true).text = Localize("合同与阵容安排", "Contract and lineup options");
             var desk = originalList.Find("Observer");
             desk.Find("Title").GetComponent<Text>().text = Localize("分析师", "Analysts");
             var seats = desk.Find("Staffer");
@@ -205,12 +227,15 @@ namespace ESportsClub.Club
                 head.preserveAspect = true;
                 var name = person.Find("Name").GetComponent<Text>();
                 name.text = analyst.Name;
+                name.supportRichText = false;
+                name.color = new Color32(110, 235, 255, 255);
+                name.raycastPadding = new Vector4(0, -5, 0, -5);
                 name.resizeTextMaxSize = name.fontSize;
                 name.resizeTextMinSize = 11;
                 name.resizeTextForBestFit = true;
                 var button = name.GetComponent<Button>();
                 button.onClick.RemoveAllListeners();
-                button.onClick.AddListener(() => OpenSearchFor(analyst.Id));
+                button.onClick.AddListener(() => OpenMarketAnalyst(analyst.Id));
                 name.raycastTarget = true;
                 LegacyOpeningScoutSearchView.Stars(person.Find("Overall"), analyst.Abilities.Average());
             }
@@ -227,6 +252,13 @@ namespace ESportsClub.Club
                     remaining == 1 ? "1 day left" : $"{remaining} days left");
                 recruiting.Find("Bg/Bg (1)").localScale = new Vector3(1 - remaining / (float)hiring.MethodFor(campaign).Days, 1, 1);
             }
+        }
+
+        private void RefreshAgentList(Candidate[] offers)
+        {
+            reportOptions.gameObject.SetActive(report != null);
+            reportOptions.GetComponentInChildren<Text>(true).text = Localize("合同与阵容安排", "Contract and lineup options");
+            RefreshAnalystDesk();
             var team = originalList.Find("TeamMember");
             team.Find("title/club").GetComponent<Text>().text = Localize("俱乐部", "Club");
             foreach (var (label, column, chinese, english) in freeHeaders)

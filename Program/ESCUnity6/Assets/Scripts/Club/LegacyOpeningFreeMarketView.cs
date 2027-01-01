@@ -1238,6 +1238,7 @@ namespace ESportsClub.Club
 
         internal void ShowMarket(LegacyOpeningLeague state, DateTime day, Seek source)
         {
+            analystProfile?.Close();
             reactions.CloseRefusal();
             CloseInvestigationDialog();
             searchPicker?.Close();
@@ -1446,6 +1447,7 @@ namespace ESportsClub.Club
 
         internal void Close()
         {
+            analystProfile?.Close();
             ClosePlayerContract();
             CloseAgentCard();
             SetContractOpen(false);
