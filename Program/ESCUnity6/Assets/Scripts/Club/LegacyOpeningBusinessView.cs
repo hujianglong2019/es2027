@@ -15,7 +15,8 @@ namespace ESportsClub.Club
     {
         private readonly RectTransform root, sponsorPanel, comparison;
         private readonly Transform cup, leagueSection, tabs;
-        private readonly Text heading, score, cupHelp, leagueHelp, comparisonTitle, comparisonHint;
+        private readonly Text heading, score, comparisonTitle, comparisonHint;
+        private readonly LegacyOpeningClubTip cupHelp, leagueHelp;
         private readonly Button leagueSponsorTab, pendingPayment, confirm, signOnly, back, switchContract;
         private readonly Button resultsButton, renewalSchedule;
         private Award[] results = Array.Empty<Award>();
@@ -78,17 +79,10 @@ namespace ESportsClub.Club
             leagueSection = page.Find("League");
             score = Label("Business Sponsor Score", page, font, "", 19,
                 new Vector2(0.35f, 0.893f), new Vector2(0.745f, 0.985f));
-            cupHelp = Label("Cup Sponsor Appeal", page, font, "", 18,
-                new Vector2(0.35f, 0.893f), new Vector2(0.745f, 0.985f));
-            leagueHelp = Label("League Sponsor Appeal", page, font, "", 18,
-                new Vector2(0.35f, 0.312f), new Vector2(0.745f, 0.397f));
-            Bind(cup.Find("CupTip"), "Explain Cup Appeal", () =>
-            {
-                cupHelp.gameObject.SetActive(!cupHelp.gameObject.activeSelf);
-                RefreshCupHeader();
-            });
-            Bind(leagueSection.Find("CupTip"), "Explain League Appeal", () =>
-                leagueHelp.gameObject.SetActive(!leagueHelp.gameObject.activeSelf));
+            var cupTip = Bind(cup.Find("CupTip"), "Explain Cup Appeal");
+            var leagueTip = Bind(leagueSection.Find("CupTip"), "Explain League Appeal");
+            cupHelp = LegacyOpeningClubTip.Bind(cupTip, root, font, "Cup Sponsor Appeal");
+            leagueHelp = LegacyOpeningClubTip.Bind(leagueTip, root, font, "League Sponsor Appeal");
             var leagueButton = leagueSection.Find("LeagueSponserItem/askBtn");
             signingLink = PaymentLink("Requirement", () => displayedSigning);
             seasonBonusLink = PaymentLink("TimePrize", () => displayedBonus);
@@ -234,7 +228,7 @@ namespace ESportsClub.Club
             rect.sizeDelta = new Vector2(width, height);
         }
 
-        private static Button Bind(Transform node, string name, UnityAction click)
+        private static Button Bind(Transform node, string name, UnityAction click = null)
         {
             node.name = name;
             var image = node.GetComponent<Image>();
@@ -244,7 +238,7 @@ namespace ESportsClub.Club
             button.onClick.AddListener(() =>
             {
                 LegacyTitleSettingsView.PlayClick();
-                click();
+                click?.Invoke();
             });
             return button;
         }
@@ -340,14 +334,14 @@ namespace ESportsClub.Club
             heading.text = fixture == null ? Localize("商务", "Business") :
                 league.GetCupMatchLabels(fixture).Name;
             int points = sponsors.Score(day);
-            cupHelp.gameObject.SetActive(false);
-            leagueHelp.gameObject.SetActive(false);
             results = fixture == null ? league.CupRewards.ResultsThrough(day) : Array.Empty<Award>();
             string since = FormatDate(LegacyOpeningCupSponsors.ScoreStart(day));
-            cupHelp.text = Localize($"自 {since} 起的杯赛积分决定吸引力。空位每月按吸引力刷新报价，1 月合同用完后还会补充报价。",
-                $"Cup points since {since} set appeal. Open slots refresh monthly based on appeal. In January, offers also refresh when a contract runs out.");
-            leagueHelp.text = Localize("联赛级别和排名决定吸引力，赞助商好感影响报价。",
-                "Division and rank determine appeal. Sponsor relations influence offers.");
+            cupHelp.SetText(Localize("对杯赛赞助商的吸引力", "Appeal to Cup Sponsors"),
+                Localize($"杯赛积分从 {since} 起算。\n积分越高，越有机会获得更好的报价。\n\n空位每月刷新报价。\n1 月用完合同次数后，还会补充报价。",
+                    $"Cup points since {since} determine appeal. More points can attract better deals.\n\nOpen slots get new offers monthly. In January, using up a contract also brings new offers."));
+            leagueHelp.SetText(Localize("对联赛赞助商的吸引力", "Appeal to League Sponsors"),
+                Localize("联赛级别和上赛季排名决定吸引力。\n排名越高，越有机会获得更好的合同。\n\n赞助商好感也会影响报价。",
+                    "Your division and rank last season determine appeal. A higher rank can attract better deals.\n\nSponsor relations also affect offers."));
             showSponsorStatus = fixture != null;
             score.text = Localize("赞助积分  ", "Sponsor points  ") + points;
             RefreshCupHeader();
@@ -405,9 +399,8 @@ namespace ESportsClub.Club
 
         private void RefreshCupHeader()
         {
-            bool visible = !cupHelp.gameObject.activeSelf;
-            score.gameObject.SetActive(visible && showSponsorStatus && results.Length == 0);
-            resultsButton.gameObject.SetActive(visible && results.Length > 0);
+            score.gameObject.SetActive(showSponsorStatus && results.Length == 0);
+            resultsButton.gameObject.SetActive(results.Length > 0);
             if (results.Length == 0)
                 return;
             int pending = results.Count(result => !result.IsClaimed);

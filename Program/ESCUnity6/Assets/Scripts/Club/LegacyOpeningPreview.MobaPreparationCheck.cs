@@ -16,6 +16,9 @@ namespace ESportsClub.Club
             var day = home.CurrentDate;
             var sponsors = league.CupSponsors;
             var cards = GameObject.Find("MOBA Cup").transform.Find("SponsorInfo");
+            foreach (var step in InspectClubTip(button("Cup Sponsor Help"), "Match Cup Sponsor", "SponsorHelp",
+                LegacyTitleGameSettings.Localize("选择杯赛赞助", "Cup Sponsorship"), capture, require))
+                yield return step;
             Button Choose(int slot) => cards.Find($"Sponsor{slot + 1}/BtnSelect").GetComponent<Button>();
             bool IsSelected(int slot) => sponsors.Selected(fixture) == slot &&
                 Choose(slot).transform.Find("Image").gameObject.activeInHierarchy &&
@@ -69,7 +72,7 @@ namespace ESportsClub.Club
             campaigns.Advance(day);
             var report = campaigns.Visible(day).Single();
             long balance = league.Balance;
-            press("Open Match Cup Sponsors");
+            press("Cup Sponsor Help");
             foreach (var step in capture("Sponsors")) yield return step;
             press("Open Business Endorsements");
             yield return null;

@@ -66,6 +66,10 @@ namespace ESportsClub.Club
                         "The bottom FPS sponsor shortcut must display its own caption.");
                 }
                 CheckSponsors();
+                foreach (var helpStep in InspectClubTip(button("Cup Sponsor Help"), "Match Cup Sponsor", "SponsorHelp",
+                    LegacyTitleGameSettings.Localize("选择杯赛赞助", "Cup Sponsorship"),
+                    stage => WaitForScreen(snapshot(phase + stage)), require))
+                    yield return helpStep;
                 var shortcut = button("Open Match Cup Sponsors");
                 var start = button("Btn_StartMatch");
                 var details = button("BtnDetail");

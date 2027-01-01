@@ -209,6 +209,14 @@ namespace ESportsClub.Club
                 yield break;
             }
             long before = league.Balance;
+            foreach (var step in InspectClubTip(button("Explain Cup Appeal"), "Cup Sponsor Appeal", "CupAppeal",
+                LegacyTitleGameSettings.Localize("对杯赛赞助商的吸引力", "Appeal to Cup Sponsors"), Capture, require))
+                yield return step;
+            foreach (var step in InspectClubTip(button("Explain League Appeal"), "League Sponsor Appeal", "LeagueAppeal",
+                LegacyTitleGameSettings.Localize("对联赛赞助商的吸引力", "Appeal to League Sponsors"), Capture, require))
+                yield return step;
+            press("Explain League Appeal");
+            require(GameObject.Find("League Sponsor Appeal Hint") != null, "Click also opens the original hint.");
             string[] route = { "Open Business Endorsements", "Endorsement Publicity Tab",
                 "Open Endorsements from Publicity", "Endorsement Sponsors Tab", "Open Business Publicity",
                 "Return to Business Sponsors", "Open League Sponsors", "Open Cup Sponsors", "Open League Sponsors",
@@ -221,6 +229,8 @@ namespace ESportsClub.Club
                         "A league-origin tab must return to the league sponsor page.");
                 press(route[i]);
                 foreach (var step in Capture("Visit" + i)) yield return step;
+                if (i == 0)
+                    require(GameObject.Find("League Sponsor Appeal Hint") == null, "Do not leave a hint above another tab.");
             }
             require(league.Balance == before && league.CupSponsors.AvailableOfferCount == 6 &&
                 button("Sign Cup Sponsor 0 0")?.IsInteractable() == true,
@@ -369,6 +379,39 @@ namespace ESportsClub.Club
                 restored.Endorsements.Visible(home.CurrentDate).All(r => !r.Pending) &&
                 business.ActiveIn(0) == null && business.ActiveIn(1) == null,
                 "Reloading the receipt must not restore claims or commit a canceled repeat.");
+        }
+
+        private static IEnumerable InspectClubTip(Button source, string name, string stage, string title,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var rect = (RectTransform)source.transform;
+            var camera = source.GetComponentInParent<Canvas>().worldCamera;
+            var pointer = new PointerEventData(EventSystem.current)
+            {
+                position = RectTransformUtility.WorldToScreenPoint(camera, rect.TransformPoint(rect.rect.center))
+            };
+            var hits = new System.Collections.Generic.List<RaycastResult>();
+            EventSystem.current.RaycastAll(pointer, hits);
+            require(hits.Count > 0 && hits[0].gameObject.GetComponentInParent<Button>() == source, stage + " target");
+            ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+            foreach (var step in capture(stage)) yield return step;
+            var hint = GameObject.Find(name + " Hint");
+            require(hint != null, stage + " hover");
+            var card = (RectTransform)hint.transform.Find("content");
+            var body = card.Find("content").GetComponent<Text>();
+            var corners = new Vector3[4];
+            card.GetWorldCorners(corners);
+            require(corners.Select(point => RectTransformUtility.WorldToScreenPoint(camera, point)).All(point =>
+                    point.x >= -1 && point.y >= -1 && point.x <= Screen.width + 1 && point.y <= Screen.height + 1) &&
+                card.Find("title/title").GetComponent<Text>().text == title &&
+                card.Find("title/icon").GetComponent<Image>().sprite == source.image.sprite &&
+                source.image.sprite.name is "tip" or "tip2" &&
+                card.Find("kuang").GetComponent<Image>().sprite != null &&
+                hint.GetComponentsInChildren<Graphic>().All(g => !g.raycastTarget) &&
+                body.preferredHeight > 0 && body.preferredHeight <= body.rectTransform.rect.height + 1 &&
+                body.preferredHeight + 70 <= card.rect.height, stage + " frame, copy and bounds");
+            ExecuteEvents.ExecuteHierarchy(hits[0].gameObject, pointer, ExecuteEvents.pointerExitHandler);
+            require(!hint.activeInHierarchy, stage + " pointer exit");
         }
 
         private IEnumerable InspectLeagueQuotes(Action<string> press, Func<string, Button> button,

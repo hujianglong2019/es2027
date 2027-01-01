@@ -237,8 +237,12 @@ namespace ESportsClub.Club
             require(pointer.pointerCurrentRaycast.gameObject == tip.gameObject, "The original cup rule icon is blocked.");
             ExecuteEvents.Execute(tip.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
             foreach (var step in capture("RuleHint")) yield return step;
-            var text = window.Find("Cup Rule Hint/content/content").GetComponent<Text>();
-            require(text.isActiveAndEnabled && text.text.Length > 0 &&
+            var card = window.parent.Find("Cup Rule Hint/content");
+            var text = card.Find("content").GetComponent<Text>();
+            require(card.Find("title/title").GetComponent<Text>().text == LegacyTitleGameSettings.Localize("赛程", "Schedule") &&
+                card.Find("title/icon").GetComponent<Image>().sprite.name == "tip2" &&
+                card.GetComponentsInChildren<Graphic>().All(g => !g.raycastTarget) &&
+                text.isActiveAndEnabled && text.text.Length > 0 &&
                 text.cachedTextGenerator.characterCountVisible >= text.text.Length &&
                 (!fixture.IsWorldCup || text.text.Contains("BO5")), "Show the full rules of the selected event.");
             ExecuteEvents.Execute(tip.gameObject, pointer, ExecuteEvents.pointerExitHandler);

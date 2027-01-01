@@ -1581,14 +1581,18 @@ namespace ESportsClub.Editor
                     Require(slot.name == "CupSponserItem" && slot.Find("Num/Text").GetComponent<Text>().text == quotes.Length.ToString() &&
                         !slot.Find("item").gameObject.activeSelf && CupButton("Sign Cup Sponsor 0 0").GetComponentInChildren<Text>().text ==
                         (english ? "Sponsor offers" : "赞助请求"), "The empty slot must show the delivered count and original request action.");
+                    Text Appeal(string area) => host.GetComponentsInChildren<RectTransform>(true)
+                        .Single(item => item.name == area + " Sponsor Appeal Hint").Find("content/content").GetComponent<Text>();
                     CupButton("Explain Cup Appeal").onClick.Invoke();
-                    Require(Caption("Cup Sponsor Appeal").gameObject.activeInHierarchy &&
-                        Caption("Cup Sponsor Appeal").text.Contains(english ? "monthly" : "每月") &&
-                        Caption("Cup Sponsor Appeal").text.Contains(english ? "January" : "1 月") &&
+                    Require(Appeal("Cup").gameObject.activeInHierarchy &&
+                        Appeal("Cup").text.Contains(english ? "monthly" : "每月") &&
+                        Appeal("Cup").text.Contains(english ? "January" : "1 月") &&
                         !Caption("Business Sponsor Score").gameObject.activeSelf, "The original tip must explain monthly refresh.");
-                    CupButton("Explain Cup Appeal").onClick.Invoke();
+                    CupButton("Explain Cup Appeal").GetComponents<UnityEngine.EventSystems.IPointerExitHandler>()
+                        .Single(handler => handler is not Button).OnPointerExit(null);
+                    Require(!Appeal("Cup").gameObject.activeInHierarchy, "Dismiss the cup hint on exit.");
                     CupButton("Explain League Appeal").onClick.Invoke();
-                    Require(Caption("League Sponsor Appeal").text.Contains(english ? "rank" : "排名") &&
+                    Require(Appeal("League").text.Contains(english ? "rank" : "排名") &&
                         !Caption("Business Sponsor Score").gameObject.activeSelf &&
                         slot.parent.Find("CupStars").GetComponent<Text>().text == (english ? "Cup sponsor appeal" : "对杯赛赞助商的吸引力") &&
                         slot.parent.parent.Find("League/LeagueStars").GetComponent<Text>().text ==

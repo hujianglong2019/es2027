@@ -217,6 +217,7 @@ def main():
     group.add_argument("--moba-pregame-history", action="store_true", help="Extract the original MOBA pregame meeting row")
     group.add_argument("--calendar-meeting", action="store_true", help="Extract the original calendar head-to-head row")
     group.add_argument("--calendar-advance", action="store_true", help="Extract the original calendar pause and event strip")
+    group.add_argument("--club-tips", action="store_true", help="Extract the original help card used by club controls")
     group.add_argument("--team-hints", action="store_true", help="Extract the original team mood and morale details")
     group.add_argument("--manager-draft-detail", action="store_true", help="Extract UIBanPickDetail for the manager MOBA draft")
     group.add_argument("--match-loading", action="store_true", help="Extract the manager match intro and progress bar")
@@ -268,6 +269,7 @@ def main():
               {"UIPerGameOverviewMoba": "moba_pregame_history"} if args.moba_pregame_history else
               {"UICalendar": "calendar_meeting"} if args.calendar_meeting else
               {"UINextDay": "calendar_advance"} if args.calendar_advance else
+              {"UITips": "club_tips"} if args.club_tips else
               {"UIEmotionDetail": "team_emotion_hint", "UIMoraleDetail": "team_morale_hint"} if args.team_hints else
               {"UIBanPickDetail": "manager_draft_detail"} if args.manager_draft_detail else
               {"UILoadingMatch": "match_loading"} if args.match_loading else

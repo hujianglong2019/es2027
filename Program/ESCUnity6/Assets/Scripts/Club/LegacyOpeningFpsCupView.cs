@@ -60,13 +60,19 @@ namespace ESportsClub.Club
             Root.name = moba ? "MOBA Cup" : "FPS Cup";
             LegacyOpeningBusinessView.PrepareCards(Root.transform);
             section = Root.transform.Find("SponsorInfo");
-            // Keep the contract entry reachable when previewing a future match without a start button.
+            var heading = Label(section, "Title");
+            // UIPerGame keeps the help icon above the lock cover even after the first match.
             var tip = section.Find("Tip").gameObject.AddComponent<Button>();
+            tip.name = "Cup Sponsor Help";
             tip.targetGraphic = tip.GetComponent<Image>();
+            LegacyOpeningClubTip.Bind(tip, (RectTransform)Root.transform, heading.font, "Match Cup Sponsor")
+                .SetText(Localize("选择杯赛赞助", "Cup Sponsorship"),
+                    Localize("杯赛赞助选择在杯赛第一场比赛开始前进行，杯赛过程中是无法选择的。",
+                        "Choose a sponsor before your first cup match. Your choice is locked once the match starts."));
+            // Keep the contract entry reachable when previewing a future match without a start button.
             tip.onClick.AddListener(OpenSponsors);
-            var heading = Label(section, "Title").rectTransform;
-            heading.sizeDelta = new Vector2(790, 46);
-            heading.anchoredPosition = new Vector2(-113, 128);
+            heading.rectTransform.sizeDelta = new Vector2(790, 46);
+            heading.rectTransform.anchoredPosition = new Vector2(-113, 128);
             var terms = UnityEngine.Object.Instantiate(Root.transform.Find("CupInfo/BtnDetail"), section, false);
             terms.name = moba ? "Open Match Cup Sponsors" : "Cup Sponsor Terms";
             var bounds = (RectTransform)terms;
@@ -92,7 +98,7 @@ namespace ESportsClub.Club
                     RefreshSponsors();
                     changed?.Invoke();
                 });
-                var action = UnityEngine.Object.Instantiate(Label(section, "Title"), button.transform, false);
+                var action = UnityEngine.Object.Instantiate(heading, button.transform, false);
                 action.name = "Action";
                 action.rectTransform.anchorMin = action.rectTransform.anchorMax = action.rectTransform.pivot = Vector2.one * .5f;
                 action.rectTransform.sizeDelta = new Vector2(74, 34);

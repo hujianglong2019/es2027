@@ -16,8 +16,7 @@ namespace ESportsClub.Club
         private RectTransform draw;
         private Dropdown phases, groups;
         private Text drawTitle, reportHint;
-        private LegacyOpeningTrainingHint rules;
-        private RectTransform rulePopup;
+        private LegacyOpeningClubTip rules;
         private Button drawList, drawGroup, drawPrizes;
         private bool selectingDraw;
 
@@ -33,10 +32,7 @@ namespace ESportsClub.Club
             tip.sizeDelta = new Vector2(32, 32);
             var icon = tip.GetComponent<Image>();
             icon.color = Color.white;
-            icon.raycastTarget = true;
-            rules = tip.gameObject.AddComponent<LegacyOpeningTrainingHint>();
-            rulePopup = LegacyOpeningTrainingHint.Create(shell, font);
-            rulePopup.name = "Cup Rule Hint";
+            rules = LegacyOpeningClubTip.Bind(icon, (RectTransform)root.transform, font, "Cup Rule");
             reportHint = Label("Cup Report Hint", shell, font, "", 18, new Vector2(.525f, .938f), new Vector2(.831f, .985f));
             reportHint.color = new Color32(252, 210, 131, 255);
             reportHint.raycastTarget = false;
@@ -133,8 +129,8 @@ namespace ESportsClub.Club
         private void SetReportHint(bool available)
         {
             reportHint.text = available ? Localize("点金色比分查看战报", "Select a gold score for the report") : "";
-            rules.BindText(rulePopup, world != null ? WorldRules(world.Definition) :
-                CompetitionRules(cups[selection]), null);
+            rules.SetText(Localize("赛程", "Schedule"), world != null ? WorldRules(world.Definition) :
+                CompetitionRules(cups[selection]));
         }
 
         private void DrawScore(Transform row, string value, bool hasReport)
