@@ -565,11 +565,8 @@ namespace ESportsClub.Club
             else
             {
                 Caption(confirm, buying ? Localize("购买", "Buy") : Localize("出售", "Sell"));
-                confirm.gameObject.SetActive(!modal && selected != null);
+                ShowStock(selected != null);
                 confirm.interactable = quantity <= MaximumQuantity;
-                At(storePanel, "Title/Text").text = buying
-                    ? Localize("想要买点什么？", "What will you buy?")
-                    : Localize("想要卖点什么？", "What will you sell?");
                 storeName.text = selected?.DisplayName ?? "";
                 At(storePanel, "detail/CurrentHave/Text (1)").text = Localize("已拥有", "Owned");
                 At(storePanel, "detail/CurrentHave/Text").text = selected == null ? "—" : career.FoodCount(selected.id).ToString();
@@ -587,8 +584,7 @@ namespace ESportsClub.Club
             var detail = gifting ? bagDetail : storeDetail;
             if (selected == null)
             {
-                detail.text = gifting ? "" : buying ? Localize("本店商品已售罄。", "Sold out.")
-                    : Localize("没有可出售的食品。", "No food to sell.");
+                detail.text = "";
                 return;
             }
 
@@ -681,14 +677,31 @@ namespace ESportsClub.Club
                     $"Training costs {plan.roleCharacterAbility} {trait.Name} per session"));
         }
 
+        // UICareerStorePanel.Show keeps the title and the trade tabs outside _showPanel (detail).
+        private void ShowStock(bool available)
+        {
+            storePanel.Find("detail").gameObject.SetActive(available);
+            confirm.gameObject.SetActive(available && !confirming && !acknowledge.gameObject.activeSelf);
+            At(storePanel, "Title/Text").text = (trade, available) switch
+            {
+                (Trade.Sell, false) => Localize("没有可出售的食品。", "No food to sell."),
+                (Trade.Sell, true) => Localize("想要卖点什么？", "What will you sell?"),
+                (_, false) when BrowsingPlans => Localize("本月计划已全部解锁。", "All plans unlocked this month."),
+                (_, false) => Localize("本店商品已售罄。", "Sold out."),
+                _ => Localize("想要买点什么？", "What will you buy?")
+            };
+        }
+
         private void RefreshPlans()
         {
             if (merchant.CostsFans)
                 At(store, "Bg/Career Goods Title").text = Localize($"{merchant.DisplayName}　粉丝 {career.CareerFans}",
                     $"{merchant.DisplayName}    Fans {career.CareerFans}");
-            At(storePanel, "Title/Text").text = Localize("想要买点什么？", "What will you buy?");
             if (offer == null || career.IsTrainingOfferSold(offer.id))
                 offer = merchant.goods.FirstOrDefault(item => !career.IsTrainingOfferSold(item.id));
+            ShowStock(offer != null);
+            if (offer == null)
+                return;
             for (int i = 0; i < planRows.Length; i++)
             {
                 var row = planRows[i];
@@ -707,19 +720,11 @@ namespace ESportsClub.Club
             }
 
             var warning = At(storePanel, "detail/CantBuy");
-            confirm.gameObject.SetActive(!confirming && !acknowledge.gameObject.activeSelf && offer != null);
             At(storePanel, "detail/CurrentHave/Text (1)").text = Localize("已拥有", "Owned");
             At(storePanel, "detail/BuyItemPanel/Text").text = Localize("数量 / 库存", "Quantity / Stock");
-            At(storePanel, "detail/CurrentHave/Text").text = offer == null ? "—" : "0";
-            count.text = offer == null ? "—" : "1/1";
+            At(storePanel, "detail/CurrentHave/Text").text = "0";
+            count.text = "1/1";
             less.interactable = more.interactable = false;
-            if (offer == null)
-            {
-                storeName.text = "";
-                storeDetail.text = Localize("本店本月的计划已全部解锁。", "You've unlocked all of this month's plans here.");
-                warning.gameObject.SetActive(false);
-                return;
-            }
             var plan = offer.plan;
             bool available = career.CanBuyTraining(merchant, offer);
             string cost = career.TrainingUseCost(offer);

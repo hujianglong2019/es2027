@@ -71,6 +71,18 @@ namespace ESportsClub.Club
             foreach (string line in shop.approved) { press(next); yield return null; }
             var stock = button(buy).GetComponentsInParent<CanvasGroup>()
                 .Single(group => group.name == "Career Restaurant Shop and Bag");
+            var panel = stock.GetComponentsInChildren<RectTransform>().Single(rect => rect.name == "Career Training Plan Stock");
+            var detail = panel.Find("detail").gameObject;
+            var title = panel.Find("Title/Text").GetComponent<Text>();
+            void CheckEmpty(string expected, string switchTab)
+            {
+                require(!detail.activeInHierarchy && title.isActiveAndEnabled && title.text == expected &&
+                    title.cachedTextGenerator.characterCountVisible >= expected.Length &&
+                    button("Increase Career Goods Quantity") == null && button("Decrease Career Goods Quantity") == null &&
+                    button("Confirm Career Goods") == null && button(buy) == null &&
+                    button(switchTab)?.IsInteractable() == true && button("Career Goods Bag Tab")?.IsInteractable() == true,
+                    "Empty stock must replace the offer with a readable title and keep trading tabs and the bag accessible.");
+            }
             float until = Time.realtimeSinceStartup + 3;
             while (stock.alpha < .999f && Time.realtimeSinceStartup < until)
                 yield return null;
@@ -78,8 +90,13 @@ namespace ESportsClub.Club
             foreach (var step in capture("Stock")) yield return step;
             press("Career Goods Sell Tab");
             foreach (var step in capture("Sell")) yield return step;
+            if (!career.Foods.Any(food => career.FoodCount(food.id) > 0))
+                CheckEmpty(LegacyTitleGameSettings.Localize("没有可出售的食品。", "No food to sell."), "Career Goods Buy Tab");
             press("Career Goods Buy Tab");
             yield return null;
+            require(detail.activeInHierarchy && button(buy)?.IsInteractable() == true &&
+                button("Select Career Training Offer 0")?.IsInteractable() == true,
+                "Switching back from selling must restore the plan and its purchase controls.");
             press("Career Goods Bag Tab");
             foreach (var step in capture("Bag")) yield return step;
             press("Close Career Goods");
@@ -158,6 +175,13 @@ namespace ESportsClub.Club
             }
             require(button("Select Career Training Offer 0") == null && button(buy) == null,
                 "The sold plan must disappear.");
+            string soldOut = LegacyTitleGameSettings.Localize("本月计划已全部解锁。", "All plans unlocked this month.");
+            CheckEmpty(soldOut, "Career Goods Sell Tab");
+            press("Career Goods Bag Tab");
+            yield return null;
+            press("Close Career Goods");
+            yield return null;
+            CheckEmpty(soldOut, "Career Goods Sell Tab");
             press("Close Career Training Shop");
             yield return null;
             press("Open Career Training Merchant");
