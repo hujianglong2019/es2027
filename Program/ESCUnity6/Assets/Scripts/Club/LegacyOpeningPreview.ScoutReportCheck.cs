@@ -3,6 +3,7 @@ using System;
 using System.Collections;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace ESportsClub.Club
@@ -467,6 +468,54 @@ namespace ESportsClub.Club
             Debug.Log($"Scout move verified {bid.sellerId} to {bid.buyerId} with one report. Purchase path also passed.");
         }
 
+        private IEnumerable InspectScoutSalary(LegacyOpeningRecruitment.Candidate candidate,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var day = home.CurrentDate;
+            var salary = home.GetComponentsInChildren<Dropdown>().Single(item => item.name == "Player Clause 1");
+            var wages = league.Recruitment.Rules.Choices[0];
+            require(league.Publicity.PlayerSalary(day) == .95f && salary.value == 0 &&
+                salary.options.Count == wages.Length && salary.IsInteractable(),
+                "The scout fixture must offer the first wage tier with the real player approval discount.");
+            string Adjustment(int tier)
+            {
+                var choice = new LegacyOpeningRecruitment.Choice(tier, 0, 0, 0, 0, true);
+                var quote = league.Recruitment.Quote(candidate, day, choice);
+                long before = Convert.ToInt64(quote.BaseSalary * wages[tier]);
+                long after = quote.Terms.MonthlySalary;
+                string change = "(" + LegacyTitleGameSettings.FormatMoney(after - before, true) + ")";
+                require(after < before && salary.options[tier].text == LegacyTitleGameSettings.FormatMoney(after) + " " + change,
+                    $"Show the quoted salary and its own approval adjustment at tier {tier}.");
+                return change;
+            }
+            var changes = Enumerable.Range(0, wages.Length).Select(Adjustment).ToArray();
+            for (int tier = 0; tier < 2; tier++)
+            {
+                if (tier == 1)
+                {
+                    ClickStandalone(salary);
+                    yield return null;
+                    ClickStandalone(salary.GetComponentsInChildren<Toggle>().ElementAt(1));
+                    for (int i = 0; i < 40 && salary.transform.Find("Dropdown List"); i++) yield return null;
+                }
+                var pointer = LetterPointer(salary, require);
+                ExecuteEvents.Execute(salary.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+                if (tier == 1)
+                    foreach (var step in capture("SalaryApproval")) yield return step;
+                Canvas.ForceUpdateCanvases();
+                var popup = GameObject.Find("Player Salary Hint");
+                var detail = popup?.transform.Find("content/content").GetComponent<Text>();
+                require(salary.value == tier && salary.captionText.text == salary.options[tier].text &&
+                    salary.captionText.cachedTextGenerator.characterCountVisible == salary.captionText.text.Length &&
+                    detail && detail.text == LegacyTitleGameSettings.Localize("选手好感度影响", "Player approval effect") +
+                        " " + changes[tier] && detail.cachedTextGenerator.characterCountVisible == detail.text.Length &&
+                    popup.GetComponentsInChildren<Graphic>().All(g => !g.raycastTarget),
+                    "The salary tooltip must follow the chosen tier without clipping or intercepting clicks.");
+                ExecuteEvents.Execute(salary.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+                require(!popup.activeSelf, "Hide the salary explanation on exit.");
+            }
+        }
+
         private IEnumerable InspectScoutMail(Action<string> press, Func<string, Button> button,
             Func<string, IEnumerable> capture, Action<bool, string> require, Func<IEnumerator> contract)
         {
@@ -591,6 +640,7 @@ namespace ESportsClub.Club
             foreach (var step in capture("Transfer")) yield return step;
             require(button("Cancel Player Contract") != null && button("Close Mailbox") == null,
                 "Open the original free agent contract directly.");
+            foreach (var step in InspectScoutSalary(candidate, capture, require)) yield return step;
             press("Cancel Player Contract");
             foreach (var step in capture("Canceled")) yield return step;
             require(button("View Scout Report From Mail") != null && Visible().Select(r => r.name).SequenceEqual(sortedNames) &&

@@ -30,6 +30,8 @@ namespace ESportsClub.Club
         private Text offerMessage, roleHeading;
         private readonly Dropdown[] playerTerms = new Dropdown[7];
         private readonly Text[] opinions = new Text[7];
+        private LegacyOpeningTrainingHint salaryHint;
+        private RectTransform salaryPopup;
 
         internal static Text ContractText(Transform parent, string path, string value = "")
         {
@@ -229,6 +231,13 @@ namespace ESportsClub.Club
                     opinions[i].text = i == 0 ? Localize("合同约定", "Agreed role") : "";
                     continue;
                 }
+                if (i == 1 && league.Publicity.PlayerSalary(date) != 1f)
+                {
+                    // Keep the reaction icon clear of the longer salary label, including after a refusal.
+                    menu.captionText.rectTransform.offsetMax -= Vector2.right * 34;
+                    salaryPopup = LegacyOpeningTrainingHint.Create(Root, font, "Player Salary Hint");
+                    salaryHint = menu.gameObject.AddComponent<LegacyOpeningTrainingHint>();
+                }
                 menu.AddOptions(ClauseOptions(i, initial));
                 menu.SetValueWithoutNotify(initial.Option(i));
                 menu.onValueChanged.AddListener(value =>
@@ -237,6 +246,13 @@ namespace ESportsClub.Club
                         edit(clause, value);
                 });
             }
+        }
+
+        // UIContractPlayerNew.Salary shows the change from this wage tier, not the player's baseline.
+        private string SalaryChange(Offer offer, int wage)
+        {
+            long before = Convert.ToInt64(league.Recruitment.Rules.Choices[0][wage] * offer.BaseSalary);
+            return FormatMoney(offer.Terms.MonthlySalary - before, true);
         }
 
         private List<string> ClauseOptions(int clause, Choice initial)
@@ -253,7 +269,8 @@ namespace ESportsClub.Club
                 var offer = Quote(choice);
                 items.Add(clause switch
                 {
-                    1 => FormatMoney(offer.Terms.MonthlySalary),
+                    1 => FormatMoney(offer.Terms.MonthlySalary) +
+                        (salaryHint ? " (" + SalaryChange(offer, i) + ")" : ""),
                     2 => FormatContractSeasons(offer.Terms.Seasons),
                     3 => FormatMoney(offer.Terms.Penalty),
                     4 => FormatMoney(offer.SigningFee),
@@ -271,6 +288,9 @@ namespace ESportsClub.Club
             int remaining = member == null ? league.Recruitment.OffersLeft(candidate, date) :
                 league.ContractMarket.PatienceRemaining(member, date);
             var quote = Quote(choice);
+            if (salaryHint)
+                salaryHint.BindText(salaryPopup, Localize("选手好感度影响", "Player approval effect") +
+                    " (" + SalaryChange(quote, choice.Wage) + ")", null, preferAbove: true);
             // UIContractPlayerNew.SelectValue reveals each selected option after a cancelled payment.
             var reactions = paymentCancelled ? league.Recruitment.Rules.KnownReactions(draft, choice, new[] { choice }) :
                 member == null ? league.Recruitment.KnownReactions(candidate, date, choice) :
