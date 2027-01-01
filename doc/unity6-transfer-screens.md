@@ -1,5 +1,22 @@
 # 转会中心与自由市场还原
 
+## 1 月 2 日　自由市场的位置标签与查看对手后返回
+
+`ce4edbae`。原 UITeamMemberItemBaseinfo 第 209–227 行用 UIMultilayerTag 展开擅长位置。原来只显示第一项并关闭其余标签。现在列表和报告共用位置绑定，FPS 悬停可查看职责，点击进资料，移出关闭。源配置的常规球员是单位置，本组没有把合成的多位置列表当作自然样本。
+
+进入「查看对手」后返回，只有同队、同日、同一轮从自由市场打开的对手页复用列表。保留筛选、排序和选中项，报价和余额按最新状态刷新。打开邮件、切档或直接从球探另进时不会套用旧的往返标记。
+
+- 实屏 [FPS 位置提示](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0526/Standalone/Screens/FpsFreeScoutPartialRole-zh-1280x720.png)和 [回到按年龄筛选的名单](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0526/Standalone/Screens/PlayerMarketFromRivals-en-1920x1080.png)。Teams `e39a96c750ca5262`，两项目双语双分辨率，16 段、1,916 次指针、1,028 图，原版 5 组 45 项。[1,097 项校验](unity6-market-role-return.sha256)相对 Builds/Session-20261226。
+- 05:31 普通版沿用 05:04 的换人后副本。从 4 名自由选手中筛选上单得 0，修改原条件为打野后只剩 shroud。按 ID 排序，进入对手名单，返回时仍是 [一名打野](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0531/screens/r19.jpg)。[点位置打开本人资料](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0531/screens/r20.jpg)后逐层关窗。
+
+## 1 月 2 日　高级筛选的条件列表和编辑区
+
+`3adee59b`。[原版条件入口](../Program/ESCUnity6/Builds/Session-20261226/NativeUI/Test/ChineseMarketA/Condition.png)在 UITransfers 内嵌列表。高级页是迁移版扩展，原件没有第二张一模一样的独立页。原先扩展页仍用 [通用按钮及色块输入](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0450/Standalone/Screens/PlayerMarketEditor-zh-1280x720.png)，改从原 player_market 的 Filter/Scroll View 提取复选框、移动、删除、下拉和数字输入，复用 market_filter_conditions 操作按钮。保持原内嵌页，两处共用实际筛选结果。
+
+以已生效的年龄至少 20 为起点。改成 0 并尝试取消勾选，显示错误且条件仍在。改成 21 后停用该条，另加一条位置条件，[上移后停用状态跟随年龄](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0512/Standalone/Screens/PlayerMarketEditorReordered-zh-1280x720.png)。删掉位置条件并取消，仍然按原来启用的 20 搜索。两项目挂牌、续约，简英各 720p、1080p。
+
+[902 项对照](unity6-transfer-advanced-controls.sha256)，相对 Builds/Session-20261226。原件 5 组 45 项，Career `b5ac01d88e99da2c`，Review-02-0512 共 16 段、1,752 次指针、832 图。包括 05:04 的自由选手页改动前对照。
+
 ## 1 月 2 日　转会预选与续约换人
 
 `db48e13d`。旧 [04:37 m25](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0437/screens/m25.jpg) 的通用按钮列表改用 team_init 的球员卡、moba_tactics 的阵容行。区分签前选择、现役互换和替补转正，选手头像、国旗、位置、状态、对调去向和比较入口随实际名单刷新。签前取消不改变名单。合同期与月薪不随位置改变。

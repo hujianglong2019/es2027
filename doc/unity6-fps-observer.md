@@ -1,5 +1,13 @@
 # FPS 实况与录像对照
 
+## 1 月 2 日　暂停定位投掷物
+
+`903242f6`。[旧包](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0504/screens/tr27.jpg)只有线、图标和时间。点“看落点”后，跳转时清掉上段效果，仅从当前已核对的投掷事件生成一次原版粒子。暂停时将该项特效单独推进至 0.13 秒的首段可见画面，不推进比赛时间，不触发其他命令与声音，也不额外结算伤害。
+
+Finance `91e43f60b791b72e`。两种语言、两种分辨率各跑杯赛决胜与加时定位。检查被选投掷物只显示一个有效粒子层，渲染可见像素大于 12，返回人名和页码不丢。8 段、1,076 次指针、468 图。[485 项校验](unity6-fps-landing-preview.sha256)相对 Builds/Session-20261226。
+
+05:31 普通版 Train 依次定位 [高爆](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0531/screens/tr12.jpg)、[烟雾](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0531/screens/tr14.jpg)、[闪光](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0531/screens/tr16.jpg)，高爆和闪光可清晰辨认，烟雾在暂停初帧较淡。第八个加时下半场只有一局，标题改为“第 76 回合”。点进 39 比 36，返回显示最后一局 40 比 36 的拆包记录。
+
 ## 1 月 2 日　回看载入和取消
 
 `9812d577`。04:37 版打开长录像的索引时只显示深色底和“正在核对录像”，见 [tr29](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0437/screens/tr29.jpg)。现在回看早前回合或整理录像索引时，复用原版 UILoadingMatch 的 GameBoard 队徽、两队十名选手、图名和进度条。取消回看使用 UIFpsTeamTacticVS 的原按钮。原版没有完全相同的独立回看等待页面。进度按实际已处理步数推进，不为显示而延长等待。

@@ -1,5 +1,13 @@
 # 转会和自由市场的选手资料
 
+## 1 月 2 日　在队球员的现合同
+
+`7888d01e`。原版 UITeamMemberItemContractSelf 的 contractDetail 感应区控制八行详情。迁移的资料页原先只留薪资和到期日。复用原 UIContractTransfer 的 351×285 合同表，悬停查看现约开始、到期、月薪、签字费、转会挂牌价、违约金、胜场和联赛夺冠奖励。切换选手或移出时收起，避免上一人的信息残留。
+
+以当前合同生效日取数。待生效的续约不提前替换原签字费，正式生效后用对应签约的账簿收据。历史档没有凭据的费用显示“未记录”。转会项按 EMTeamMemberTransfer 的挂牌标价，撤牌保留，转入前的买断支出不作本队新标价。没有改存档格式。
+
+[MOBA 简中](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0518/Standalone/Screens/MobaTrainingContractDetails0-zh-1280x720.png) · [FPS 英文](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0518/Standalone/Screens/FpsTrainingContractDetails1-en-1920x1080.png)。两项目训练侧栏各验简英、720p 和 1080p。MOBA 另核原签、续约待生效与转正、挂牌与撤牌。原版同类队员卡 8 组 64 项。字段依据原脚本第 331–339 行。Staff `1a23291f716ebb00` 通过 8 段、392 次指针、252 图。[331 项校验](unity6-current-player-contract.sha256)相对 Builds/Session-20261226。
+
 ## 1 月 2 日　目标行数和未知评分
 
 [零了解度复测](unity6-scout-desk.md)恢复每条目标，未知的星级、条件和难度各自遮住。不再把零了解度当成没有目标。空列表文案以 [L237](unity6-localization-review.md) 为准。

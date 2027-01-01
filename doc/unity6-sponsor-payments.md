@@ -1,5 +1,13 @@
 # 赛季战队信与联赛赞助款
 
+## 1 月 2 日　从正在代言的方案和历史回执查看本人
+
+`7d02cb50`。源 UIBusiness 和 Content_EndorsementResult 的 Active/head/name 都保留姓名选取。按 UITeamMemberHead.Show 和 UITMPTextSelector 恢复点击。活动方案检查当下归属，报告使用当期的槽位和人员，不能因后来更换代言人而跟到新合同。现役资料沿用原侧栏，离队时复用只读资料，不关闭邮件。没有代言人时不绑定点击。
+
+[原版代言页](../Program/ESCUnity6/Builds/Session-20261226/NativeUI/Test/ChineseSponsorLabDetailsChoosePerson/Active.png)、[在约](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0537/Standalone/Screens/BusinessEndorserActiveOwner-zh-1280x720.png)、[原期收款后](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0537/Standalone/Screens/FpsEndorsementResultPaidOwner-en-1920x1080.png)、[跨月换人及原主离队](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0537/Standalone/Screens/MobaEndorsementResultFormerOwner-zh-1280x720.png)。
+
+BusinessEndorser 显示和关闭本人资料，体力、方案与余额不变。两项目回单检查长昵称、滚动位置、待领与已领。MOBA 用独立读回副本在同一位次重签、推进到下月并解约原主，点旧报告的 204，核对原主和当月原账。Cups `c97488b65704ff53` 通过 12 段、400 次指针、236 图。[335 项校验](unity6-endorsement-owner-link.sha256)相对 Builds/Session-20261226，含原版 4 组 80 项。05:31 普通版不含此改动。
+
 ## 1 月 2 日　商业与杯赛的四处原版说明
 
 `f25ae5a1`。从原 UITips 转换标题、图标、边框和内容区。用 `convert_club_panels.py --club-tips --write` 可重建。商业页原 UITeamSponser/Cup 和 League 的问号分别说明积分区间、报价刷新和上季排名。赛前原 UIPerGame 的赞助说明继续支持点击查合同，首局后锁定仍能看说明和查合同。签表原 UICup 的信息图标显示本届赛制。悬停按原按钮图标区分 tip 与 tip2，移出或切页收起，浮层不阻挡点击。

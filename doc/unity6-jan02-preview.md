@@ -1,5 +1,17 @@
 # 1 月 2 日 Win64 阶段试玩
 
+## 05:31 版
+
+[直接启动](../Program/ESCUnity6/Builds/Preview-20270102-0531/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270102-0531/ESportsClub-Preview-20270102-0531-Win64.zip) · [普通版 84 项校验](unity6-jan02-desktop-0531.sha256)
+
+`ce4edbae`，输入 `90fc9abe1d0266d8`，4,561 项。ZIP 153,013,445 字节，SHA-256 `231aa2d00581ee278cc61f41e8a33c8ab0e65837adcb0e5f8b7ec5a9d2a16ec8`。全新解压的 150 项逐一核对。相较 05:04 增加高级筛选原控件、自由市场点位置、返回保留条件、悬停现合同和暂停回放的投掷粒子。尚未包含代言报告点姓名、球探队徽，以及另线美术。
+
+普通程序在独立目录及档案运行，默认 D3D11，1280×720 窗口的截图为系统缩放后的 856×511。主音量、音乐、音效及进程会话均为 0。4 次运行退出码均为 0，留存 78 张桌面实屏。未改手动存档。听感和最终标签仍未签。
+
+- 新签湖秀科技，[明细](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0531/screens/m08.jpg) → [赛季汇总](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0531/screens/m09.jpg) → 赞助收入 → [同一笔期款](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0531/screens/m11.jpg)。完全退出后重读，从资金栏进入 [明细](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0531/screens/s08.jpg)。初始 $300,000、到账 $50,000、余额 $350,000，手动档、续玩档和设置三份文件前后完全相同。
+- 用 05:04 的换人后存档副本验 [自由市场、筛选、查看对手和返回](unity6-transfer-screens.md)。训练栏 [ZEDKO](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0531/screens/r26.jpg) 为打野首发，切人时旧合同收起，[psycho](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0531/screens/r28.jpg) 展示自己的月薪和违约金。
+- Train 40 比 36，第八加时第 76 局及三种投掷定位，详见 [实屏及暂停时的表现](unity6-fps-observer.md)。
+
 ## 05:04 版
 
 [普通程序](../Program/ESCUnity6/Builds/Preview-20270102-0504/Win64/ESportsClub.exe) · [ZIP](../Program/ESCUnity6/Builds/Preview-20270102-0504/ESportsClub-Preview-20270102-0504-Win64.zip) · [405 项构建和专项校验](unity6-jan02-preview-0504.sha256) · [74 项普通版桌面校验](unity6-jan02-desktop-0504.sha256)

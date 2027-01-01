@@ -1,5 +1,9 @@
 # ES2027 Unity 6 后续验收交接
 
+## 1 月 2 日　05:31 版
+
+[普通版和实屏](unity6-jan02-preview.md)基于 `ce4edbae`，四次启动退出及 05:04 换人存档接续已验。[UI142–144](unity6-transfer-screens.md)及 [FPS 定位](unity6-fps-observer.md)在普通版内。更晚的 [UI145 代言人](unity6-sponsor-payments.md)已验专项，未在这个包内。使用隔离档，音量 0，不签听感或最终标签。
+
 ## 1 月 2 日　05:04 版换人及第八加时
 
 [普通包、解压与证据](unity6-jan02-preview.md)。从 `db48e13d` 继续。满员九行及取消、[普通版实际换人](unity6-transfer-screens.md)、FPS 历史进第 76 局及返回已验。高级筛选、队员现约展开栏、仅有一局的半场标题与投掷落点截图需要新包。音量 0，听感和最终试玩标签暂留。

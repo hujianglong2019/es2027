@@ -2833,3 +2833,11 @@ Player Register 改为 Player Registration，增加与同屏其他未开放服�
 ## L242　先看位置再签约，签约后再换人（2027 年 1 月 2 日）
 
 两种操作都要让人看清谁将替下谁。预选时用主位置、推荐、非主位置，提醒签约后才会换人。已在队内时分两行列出双方去向，替补也写明位置。简中保留 ADC 等项目内惯用简称，英文用 Starter 和 Bench 区分身份。见 [UI141](unity6-transfer-screens.md)。
+
+## L243　已签现约与挂牌费（2027 年 1 月 2 日）
+
+现合同详情用 Current contract。已确认的零金额仍显示 0，缺少可信记录用“未记录 / Not recorded”。同一人的历史签字费、尚未生效的续约和挂牌标价分开处理。核对 [UI143](unity6-market-player-profile.md) 两项目双语实屏。
+
+## L244　位置筛选和单局加时标题（2027 年 1 月 2 日）
+
+位置查找包含次要位置。条件摘要按“擅长位置包含 / Roles include”表达，条件框仍保留原比较符。英文年龄和身价改成完整短句，区间用 between 与 and。只有一回合的半场从“76–76”改为“第 76 回合 / Round 76”，避免被误认作比分。[筛选](unity6-transfer-screens.md)与 [回合选择](unity6-fps-observer.md)分开验证，单回合实机图为简中。
