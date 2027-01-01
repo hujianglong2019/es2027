@@ -7,6 +7,7 @@ using UnityEngine.UI;
 using static ESportsClub.Club.LegacyOpeningScheduleView;
 using static ESportsClub.Club.LegacyTitleGameSettings;
 using Object = UnityEngine.Object;
+using Relation = ESportsClub.Simulation.LegacyCareerRelationTalents;
 using Talent = ESportsClub.Club.LegacyPlayerCareerDraftRules.Talent;
 
 namespace ESportsClub.Club
@@ -196,15 +197,79 @@ namespace ESportsClub.Club
             _ => state.RelationshipName(actor)
         };
 
-        internal static string TalentDetails(Talent talent)
+        internal static string TalentDetails(Talent talent, bool previewLink = false)
         {
             string requirement = LegacyPlayerCareer.TalentRequirement(talent);
             string result = (requirement.Length > 0 ? requirement + " · " : "") +
                 Localize($"消耗 {talent.cost} 精神", $"Spirit cost {talent.cost}");
+            if (previewLink)
+                result += Localize(" · 查看英雄 →", " · Preview heroes →");
             if (LegacyCareerChessBoard.ManualTalentReach((uint)talent.id) is { } reach)
                 result += "\n" + Localize("手操 · ", "Manual · ") + LegacyCareerChessView.TalentScope(reach.Target) + " · " +
                     LegacyCareerChessView.ReachText(reach.Range, reach.Area);
             return result;
+        }
+
+        // The original rank receipt and relationship list describe the formula before a
+        // hero is chosen. The hero picker still evaluates it for a specific hero and level.
+        internal static string RewardDetails(Talent talent, bool list)
+        {
+            string details = TalentDetails(talent, previewLink: list);
+            if (!Relation.TryGet((uint)talent.id, out var source))
+                return details;
+            var effects = source.effects.Select(Describe).Concat(source.onDeath.Select(Describe).Select(effect =>
+                Localize("目标死亡时，" + effect, "On target death, " + char.ToLowerInvariant(effect[0]) + effect.Substring(1))));
+            return details + "\n" + string.Join(Localize("。", ". "), effects);
+
+            string Describe(Relation.Effect effect)
+            {
+                string value = Formula(effect.value);
+                string ability = LegacyCareerChessView.AbilityLabel(effect.ability);
+                string turns = Formula(effect.duration);
+                string target = source.target == 3 || effect.kind is 12 or 31
+                    ? Localize("自身", "Self ") : Localize("目标", "Target ");
+                string line = effect.kind switch
+                {
+                    0 => Localize("基础伤害 ", "Base damage ") + value,
+                    11 or 12 or 31 or 32 => target + ability + " " + Signed(value, effect.value),
+                    14 => Localize("目标行动值 ", "Target action ") + value,
+                    19 => Localize("自身行动速度 ", "Own action speed ") + value,
+                    21 => Localize($"自身回合结束时行动值设为 {value}", $"Set own action to {value} at turn end"),
+                    40 => Localize("尝试移至目标身边", "Try to move next to the target"),
+                    // EMMobaWarChessRoleBuff.OnStart uses entryTime for shield capacity as well as duration.
+                    50 => Localize("通用护盾 ", "Universal shield ") + turns,
+                    51 => Localize("物理护盾 ", "Physical shield ") + turns,
+                    52 => Localize("魔法护盾 ", "Magic shield ") + turns,
+                    70 => Localize("目标无法移动", "Target cannot move"),
+                    _ => throw new InvalidOperationException($"Unknown relationship reward effect {effect.kind}.")
+                };
+                return !effect.timed || effect.kind == 21 ? line :
+                    line + Localize($"，持续 {turns} 回合", turns == "1" ? " for 1 turn" : $" for {turns} turns");
+            }
+
+            static string Signed(string value, Relation.Term[] terms) =>
+                terms[^1].number < 0 ? value : "+" + (terms.Length > 1 ? "(" + value + ")" : value);
+
+            static string Formula(Relation.Term[] terms)
+            {
+                string Role(int id) => LegacyPlayerCareer.ResearchRules.roles.Single(r => r.character == id).DisplayName +
+                    Localize("技能", " score");
+                string Part(Relation.Term term) => term.kind switch
+                {
+                    0 => term.number.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture),
+                    1 => term.number.ToString("0.##%", System.Globalization.CultureInfo.InvariantCulture),
+                    21 => Role(term.argument),
+                    28 => Localize("英雄总攻击", "(AD + AP)"),
+                    31 => " + ", 32 => " - ", 33 => " × ", 34 => " / ",
+                    _ => throw new InvalidOperationException($"Unknown relationship reward term {term.kind}.")
+                };
+                if (terms.Length == 3 && terms[1].kind == 33 && terms[2].number < 0)
+                    return Part(terms[2]) + " × " + Part(terms[0]);
+                int count = terms.Length;
+                if (count >= 3 && terms[^2].kind == 33 && terms[^1].kind == 0 && terms[^1].number == 1)
+                    count -= 2;
+                return string.Concat(terms.Take(count).Select(Part));
+            }
         }
 
         private void ShowReward(Transform row, LegacyPlayerCareer.NpcReward reward)
@@ -232,7 +297,7 @@ namespace ESportsClub.Club
             else if (LegacyPlayerCareerDraftRules.AuthoredRelationTalent((uint)reward.talent) is { } talent)
             {
                 title.text = Localize($"天赋 · {award}", $"Talent · {award}");
-                description.text = TalentDetails(talent) + Localize("\n查看适用英雄与效果 →", "\nView compatible heroes and effects →");
+                description.text = RewardDetails(talent, list: true);
                 button.interactable = true;
                 button.onClick.AddListener(() => inspect(talent));
             }
@@ -336,8 +401,8 @@ namespace ESportsClub.Club
             else if (LegacyPlayerCareerDraftRules.AuthoredRelationTalent((uint)reward.talent) is { } talent)
             {
                 title.text = Localize("获得新天赋", "New talent");
-                description.text = LegacyPlayerCareerRelationView.TalentDetails(talent) +
-                    Localize("\n外出时点关系奖励，查看适用英雄与效果。", "\nWhile out, select the reward in Relationships to preview heroes and effects.");
+                description.text = LegacyPlayerCareerRelationView.RewardDetails(talent, list: false) +
+                    Localize("\n在关系奖励中选择英雄，查看实际数值。", "\nSelect a hero in Relationships to see the values.");
             }
             else
             {

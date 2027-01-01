@@ -145,6 +145,11 @@ namespace ESportsClub.Club
                 foreach (var step in capture("Relationships")) yield return step;
                 require(button("Career Contact 21").transform.Find("Konwn/Name").GetComponent<Text>().text == tag &&
                     button("Travel to Career Contact").IsInteractable(), "A known visitor must offer travel at this hour.");
+                var first = button("Career Relationship Reward 1").transform.Find("Desc").GetComponent<Text>();
+                require(first.text.Contains(LegacyTitleGameSettings.Localize("基础伤害 50 + 英雄总攻击 × 法师技能",
+                    "Base damage 50 + (AD + AP) × Mage score")) &&
+                    first.cachedTextGenerator.characterCountVisible >= first.text.Length,
+                    "Read the earned area damage formula before selecting a preview hero.");
                 if (target == 10)
                 {
                     var list = button("Career Relationship Reward 1").GetComponentInParent<ScrollRect>();
@@ -188,6 +193,14 @@ namespace ESportsClub.Club
                 !string.IsNullOrEmpty(reward.Find("Text (2)").GetComponent<Text>().text) &&
                 reward.Find("Text (1)").gameObject.activeSelf == (target != 2),
                 "Show the earned attribute, skill effect or talent.");
+            if (target == 10)
+            {
+                var detail = reward.Find("Text (3)").GetComponent<Text>();
+                require(detail.text.Contains(LegacyTitleGameSettings.Localize("射手技能 × 0.3", "Marksman score × 0.3")) &&
+                    detail.text.Contains(LegacyTitleGameSettings.Localize("自身物攻 +20%，持续 20 回合", "Self AD +20% for 20 turns")) &&
+                    detail.cachedTextGenerator.characterCountVisible >= detail.text.Length,
+                    "Show both the marksman damage coefficient and caster buff on the original and resumed rank receipt.");
+            }
             if (phase == "Rank10")
                 yield break;
             if (resume)
