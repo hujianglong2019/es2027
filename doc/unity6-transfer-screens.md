@@ -1,5 +1,18 @@
 # 转会中心与自由市场还原
 
+## 从关系页查下期和本期合同
+
+`96fd391c`，1939 输入 `acb5ffbb74332507`。FPS 和 MOBA 均从人员关系页找原替补，续签下期首发，点选手的新合同、合同管理、查看现合同，再点头像查旧条款。返回后再次切至新合同，最后回到同一人的资料。逐项核七个只读值及起薪日，核签字费只扣一次、替补身份未提前变更和重读后一致。两项目各简英 720p、1080p，另跑两段到队信。10 段 383 次指针 196 图。[210 项校验](unity6-signed-terms-switch.sha256)。查 `FpsRelationRenew` 或 `MobaRelationRenew` 加后缀 NextDeal、CurrentRow、CurrentDeal、NextAgain、Reviewed。
+
+原版续约表、管理名单素材和新增的本期／下期切换分开记录。UI91 只指上述查看和返回路径。
+
+## 1 月 1 日　从在队资料查看合同
+
+- 对照原版队员到队通知、UITeamMemberItemContractSelf 和 UIContractPlayer。在隔离队伍以原 EMEmail.SendMemberJoined 生成通知，打开对应队员的续约按钮。原版按钮直入续约。迁移版保留续约窗口和查阅限制，窗口外允许只读查合同。
+- `c50ad045` 在原表显示队内定位、月薪、时长、违约金、生效日、胜场奖和联赛冠军奖。未记下来的签字费不按今日行情重算。1913 输入 `b5a07e0cc8da07c6`，两项目签约简英双档，另验提醒和关系页续约，10 段、383 次指针、195 图，另有 40 张原版参照。[251 项校验](unity6-contract-readonly.sha256)。
+- `fb1b606d` 将管理名单接到原自由市场条目，选中头像可查对应合同，返回后仍在管理页。这层保留迁移版管理功能。1927 输入 `44eff0e7a6a8ddbb`，验 FpsTerms 四组和签约、续约、代言人分支等 14 段、465 次指针、240 图。其前 1922 误填的无效阶段不计。另计较早输入 `99e33947fe8e641d` 的 TransferScreens。[260 项校验](unity6-contract-squad-review.sha256)。
+- 到队信初版输入 `67635405efa53a18` 的挂牌筛选、续约合同检查已完成。[三项校验](unity6-arrival-transfer-regression.sha256)。该项不覆盖后续界面修改。
+
 ## 1 月 1 日　转会和自由签入后的 405 信
 
 `c4a7d1aa` 接 EMEmail.SendMemberJoined 的非必回转会来信。签约和交割完成触发，重复签约、关闭通知或加载没有该字段的旧档不回补。按现有 30 天时限展示。第一次阅读只减一条未读，保留同时存在的必回任务。对照 UIEmailContentPlayerEmail.ShowContentCustom 和两类签入脚本。NativeUI/Test 的 Arrive01 八组以原版现有队员调用原发送方法，只用作界面参照。真实签约由迁移版验证。

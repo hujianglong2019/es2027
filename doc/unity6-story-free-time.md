@@ -1,5 +1,11 @@
 # 旧版故事档的自由活动和交易
 
+## 1 月 1 日　餐馆加成延续至当晚
+
+`d8293738`。发行版 DT_NoodleStore、DT_FastfoodStore 和原 CfgCareerAction、EMCareerRoleBuff 分别对应当日的经验、理解加成。只接受可识别的一份晚间 Day 加成，剩余一天，参数为 1。旧档已经结过餐费和体力，导入时不重复扣钱或恢复。支持当晚训练和天梯使用同一份记录。其他时段、未知种类和叠加不按餐馆处理。
+
+原版隔离副本指定 5 月 19 日和餐后状态，通过原版 AddBuff、ProceedBuff、SaveData 写出三份样本。Editor Import 输入 `28e98255bcc2621b`，额外指定 ES2027_STORY_MEAL_COPIES 目录的 Noodles、Diner、Invalid 三份 savCareer，实际 34 份，32 份恢复、2 份拒绝，含 5 场实战。两份有效档各跑天梯到胜利，重读待结算记录、确认并拒绝二次领取。面馆经验／理解为 2／1，快餐为 1／2，次日均为 1／1。TimeSlot 样本不得直接导入。首次环境变量被清理时只跑了 31 份，另一次缺少测试姓名，两次均不作餐馆验收。原始存档留在隔离目录。[10 项校验](unity6-meal-bonuses.sha256)只覆盖原版样本准备和 Editor 验证。
+
 ## 1 月 1 日　首次发薪后的四月午间与晚间
 
 `ceac4ff8`。发行版 career_data 的 ModScheduleManager 在 4 月 18–28 日给午间、晚间分别安排进场事件，结束标记为假。EMCareerGame.ProceedEvent:352–360 回到自由活动。原电脑的两个存档入口可在这些时间使用。满足原阵容、日程、地点和状态条件的导入起点由 4 月 28 日前移十天。4 月 17 日及更早的普通自由时段仍未放开。开场和正式赛前走各自入口。

@@ -1,5 +1,11 @@
 # 生涯战棋表现与参战资料
 
+## 1 月 1 日　切换战棋镜头
+
+`6da1fe01` 依据 EMMobaWarChessCameraControl.ChangeView 和 MobaWarChess.prefab 的四个取景位。切换按独立的方向序号循环，从自由拖动回到下一固定方向。滚轮后点切换恢复近景跟随，同时保留全图和开场自动取景。
+
+1931 首跑英文 1080p 在离开技能目标时失败。原检查把精神和提示收起混为一条断言，不能从该次失败确认是哪项。现在退出当帧和提示收起后分别核对，按实际动画帧计时，仍检查箭头和头顶提示缩至零。1940 输入 `0f8a6afa1a5a179f`，ChessFX 简英 720p 和 1080p，4 段、396 次指针、264 图。查 ChessOverview、ChessQuarterTurn、ChessMovePath。[272 项校验](unity6-chess-presets.sha256)。
+
 ## 1 月 1 日　战果参战者的双队卡
 
 从战果看双方十个参战者，点红队末位、蓝队首位核对选框和英雄池。[实机证据和仍待核对的范围](unity6-ui-secondary-pages.md)。

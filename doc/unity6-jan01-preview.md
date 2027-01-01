@@ -1,5 +1,15 @@
 # 1 月 1 日 Win64 阶段试玩
 
+## 19:20 版
+
+[程序](../Program/ESCUnity6/Builds/Preview-20270101-1920/Win64/ESportsClub.exe) · [整包 ZIP](../Program/ESCUnity6/Builds/Preview-20270101-1920/ESportsClub-Preview-20270101-1920-Win64.zip) · [244 项校验](unity6-jan01-preview-1920.sha256)
+
+代码 `61fd6bf9`，输入 `08a2a2965a5c9507`。ZIP 152,966,925 字节，SHA-256 `327f94c2486960d43e3eefd52fd2603759c1d7b62ca53818fd86a258a4bc2655`，解压到空目录逐项核对 150 个文件。普通包清单从 Builds 起算。同源测试包 27 段、843 次指针、208 图。
+
+- 财务请从赛季总览进流水，点联赛赞助及签约款。原季报和扩展回单的边界见[二级页面](unity6-ui-secondary-pages.md)。
+- 新增[到队信、已签合同查阅](unity6-transfer-screens.md)、生涯装备格悬停、FPS 五人采购及首发资料编辑、[MOBA 助攻名单](unity6-moba-series.md)。
+- 合同管理选手行和头像查阅的 `fb1b606d` 晚于打包。普通版 B6/F2 未复验。
+
 ## 18:48 版
 
 [程序](../Program/ESCUnity6/Builds/Preview-20270101-1848/Win64/ESportsClub.exe) · [普通包](../Program/ESCUnity6/Builds/Preview-20270101-1848/ESportsClub-Preview-20270101-1848-Win64.zip) · [244 项校验](unity6-jan01-preview-1848.sha256)

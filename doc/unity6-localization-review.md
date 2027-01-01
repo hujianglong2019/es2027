@@ -2721,3 +2721,7 @@ Player Register 改为 Player Registration，增加与同屏其他未开放服�
 ## L214　到队、离队和退役来信（2027 年 1 月 1 日）
 
 新选手加入对应 New Player Joined，Transfer 类别，发件人及正文按同一选手姓名。触发于正式入队，不用待签约或转会申请的口气。原版英文 Joined 左上仍显示中文的「邮件」「邮件类型」，迁移版使用 Mail、Mail type。此前已有必回邮件时，底栏可能显示 Must respond，与本封是否必回分开判断。[简英对照和重开](unity6-transfer-screens.md)。
+
+## L215　查阅已签条款（2027 年 1 月 1 日）
+
+原报价第五项是签字费。历史合同无该字段，改为生效日（Start date）。队内定位旁写合同约定（Agreed role），避免将下期的首发承诺误读为已经调整的现阵容。现合同与新合同分开列明，生效日和薪资开始结算日期也分开。只读表的发送改为合同管理（Manage contracts），取消改为返回（Back）。[简英实屏](unity6-transfer-screens.md)。

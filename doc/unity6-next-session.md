@@ -1,5 +1,13 @@
 # ES2027 Unity 6 后续验收交接
 
+## 1 月 1 日　19:20 后的代码
+
+[在队选手续签新旧合同往返](unity6-transfer-screens.md)和[战棋四向镜头](unity6-chess-feedback.md)已过简英双档专项。UI 表 91 个列明入口通过静态核对，范围外的分支仍需结合原版实屏。[旧故事餐馆效果](unity6-story-free-time.md)已过 Editor 导入和结算。以上改动晚于 19:20 试玩。
+
+## 1 月 1 日　19:20 普通试玩
+
+[程序、ZIP 与校验](unity6-jan01-preview.md)，代码 `61fd6bf9`。含财务、到队信、只读合同、FPS 采购和首发、MOBA 逐杀助攻，后续合同管理名单另见[人员核对](unity6-transfer-screens.md)。同源验证包 27 段通过。普通版桌面验收另计，保持原标签。
+
 ## 1 月 1 日　18:48 普通试玩
 
 [程序、ZIP 和摘要](unity6-jan01-preview.md)。`7140aaae` 的普通包和同源验证包输入均为 `0ca38469c386a145`。27 段验证包通过，普通版复核另计。财务等页面请核对[二级页面记录](unity6-ui-secondary-pages.md)。保持现有标签。
