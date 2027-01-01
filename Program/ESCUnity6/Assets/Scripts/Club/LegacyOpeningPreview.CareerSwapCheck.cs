@@ -814,6 +814,7 @@ namespace ESportsClub.Club
             require(career.Node.action == "PracticeTalents", "Duty selection must open the talents stage.");
             foreach (var frame in InspectPreparationGuide(press, require, snapshot, dismiss: true)) yield return frame;
             foreach (var frame in WaitForScreen(snapshot("DraftTalents"))) yield return frame;
+            CheckPracticeReturn(Control("Return from Player Career Preparation"), Control("Continue Player Career Preparation"), require);
             var talentCheckpoint = Saved();
             var equippedSlot = (RectTransform)Control("Remove Player Career Talent");
             var heroSlot = Control("Cycle Career Talent Hero");

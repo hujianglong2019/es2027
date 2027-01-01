@@ -133,9 +133,7 @@ namespace ESportsClub.Club
             bottom.SetAsLastSibling();
             next = Footer("BtnNext", "Continue Player Career Preparation", Localize("下一步", "Next"));
             start = Footer("BtnStart", "Start Player Career Practice Match", Localize("开始比赛", "Start Game"));
-            var back = AddButton("Return from Player Career Preparation", frame, font, Localize("主菜单", "Main Menu"),
-                new Vector2(.11f, .035f), new Vector2(.24f, .088f), close.Invoke);
-            backCaption = back.GetComponentInChildren<Text>();
+            backCaption = CreateReturnButton(frame, "Return from Player Career Preparation", font, close, .062f);
 
             guide = LegacyPlayerCareerPreparationGuide.Create(frame, font, false);
 
@@ -288,6 +286,27 @@ namespace ESportsClub.Club
                 button.onClick.AddListener(Confirm);
                 return button;
             }
+        }
+
+        // Use the original scene exit plate with a back arrow. Esc has its own behavior
+        // in pre-match panels, so the bottom bar's Esc keycap would be misleading here.
+        internal static Text CreateReturnButton(Transform parent, string name, Font font, Action close, float anchorY)
+        {
+            var button = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/FreeTime/map_exit", parent, name, font)
+                .GetComponent<Button>();
+            var rect = (RectTransform)button.transform;
+            rect.anchorMin = rect.anchorMax = new Vector2(.06f, anchorY);
+            rect.pivot = new Vector2(0, .5f);
+            rect.anchoredPosition = Vector2.zero;
+            var icon = rect.Find("Image").GetComponent<Image>();
+            icon.sprite = Resources.LoadAll<Sprite>("PlayerCareer/CareerUI2").Single(sprite => sprite.name == "icon_back");
+            icon.preserveAspect = true;
+            icon.raycastTarget = false;
+            var label = TextAt(rect, "Text");
+            label.raycastTarget = false;
+            FitCaption(label);
+            button.onClick.AddListener(close.Invoke);
+            return label;
         }
 
         internal void Hide() => frame.gameObject.SetActive(false);

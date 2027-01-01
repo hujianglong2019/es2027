@@ -11,6 +11,30 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningPreview
     {
+        private static void CheckPracticeReturn(Transform back, Transform forward, Action<bool, string> require)
+        {
+            Canvas.ForceUpdateCanvases();
+            var key = back.GetComponent<Button>();
+            var label = back.Find("Text").GetComponent<Text>();
+            var arrow = back.Find("Image").GetComponent<Image>();
+            Vector2 Center(Transform target) => RectTransformUtility.WorldToScreenPoint(
+                target.GetComponentInParent<Canvas>().worldCamera, target.TransformPoint(((RectTransform)target).rect.center));
+            var point = Center(back);
+            var right = Center(forward);
+            require(key.IsInteractable() && key.image.sprite?.name == "buttom_12" && arrow.sprite?.name == "icon_back" &&
+                label.text == LegacyTitleGameSettings.Localize("主菜单", "Main Menu") &&
+                label.cachedTextGenerator.characterCountVisible >= label.text.Length && point.x < right.x &&
+                Mathf.Abs(point.y - right.y) < 2f, "Keep the original return plate and its caption in the match footer.");
+            foreach (var target in new[] { arrow.transform, label.transform })
+            {
+                var pointer = new PointerEventData(EventSystem.current) { position = Center(target) };
+                var hits = new System.Collections.Generic.List<RaycastResult>();
+                EventSystem.current.RaycastAll(pointer, hits);
+                require(hits.Count != 0 && ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject) == key.gameObject,
+                    "Both the arrow and the label must reach the preparation return button.");
+            }
+        }
+
         private void PressStoryLine(Action<string> press, string id)
         {
             if (id == "Advance Player Career Story" && GetComponentInChildren<LegacyPlayerCareerDialogueReveal>()?.Printing == true)
@@ -452,6 +476,10 @@ namespace ESportsClub.Club
                         press("Confirm Player Career Practice Opponent");
                         foreach (var step in Capture("Lineup")) yield return step;
                         require(state.Node.action == "PracticeLineup", "Open lineup from the first friendly.");
+                        const string lineupReturn = "Return from Player Career Practice Overview";
+                        const string settingsReturn = "Return from Player Career Draft Preferences";
+                        CheckPracticeReturn(button(lineupReturn).transform, button("Confirm Player Career Practice Lineup").transform, require);
+                        require(button(settingsReturn) == null, "Only the current pre-match tab may offer a return.");
                         int first = state.TeamMembers()[0], reserve = state.TeamMembers()[5];
                         press("Career Practice Rival 4");
                         yield return new WaitForSecondsRealtime(.55f);
@@ -469,11 +497,20 @@ namespace ESportsClub.Club
                         require(button("Choose Player Career Lineup Slot 0") == null &&
                             Enumerable.Range(1, 5).All(slot => button("Choose Player Career Lineup Slot " + slot) != null),
                             "Omit the selected player from the original five-row popup.");
+                        press(lineupReturn);
+                        yield return null;
+                        require(button("Choose Player Career Lineup Slot 5") == null && state.Node.action == "PracticeLineup" &&
+                            state.TeamMembers()[0] == first && state.TeamMembers()[5] == reserve,
+                            "Return must dismiss an open substitute list before leaving the lineup.");
+                        press("Swap Player Career Starter 0");
+                        yield return null;
                         press("Choose Player Career Lineup Slot 5");
                         yield return null;
                         require(state.TeamMembers()[0] == reserve && state.TeamMembers()[5] == first, "Swap with the bench.");
                         press("Confirm Player Career Practice Lineup");
                         foreach (var step in Capture("Settings")) yield return step;
+                        CheckPracticeReturn(button(settingsReturn).transform, button("Proceed to Player Career Draft Tutorial").transform, require);
+                        require(button(lineupReturn) == null, "Hide the lineup return while reviewing draft settings.");
                         press("Set Player Career Draft CustomAuto");
                         yield return null;
                         press("Reopen Player Career Lineup");

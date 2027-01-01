@@ -51,6 +51,8 @@ namespace ESportsClub.Club
             bpTab.interactable = !bp;
             nextStep.gameObject.SetActive(!bp);
             startMatch.gameObject.SetActive(bp);
+            overviewBack.transform.parent.gameObject.SetActive(!bp && !career.IsQualifierMatch);
+            preferencesBack.transform.parent.gameObject.SetActive(bp && !career.IsQualifierMatch);
             frame.Find("Top").SetAsLastSibling();
             frame.Find("Bottom").SetAsLastSibling();
             guide.SetAsLastSibling();
@@ -74,12 +76,19 @@ namespace ESportsClub.Club
             cover.gameObject.SetActive(true);
         }
 
-        private static Text Back(RectTransform parent, string name, Font font, Action close)
+        private Text Back(RectTransform parent, string name, Font font, Action close)
         {
-            var button = AddButton(name, parent, font, Localize("主菜单", "Main Menu"),
-                new Vector2(.018f, .016f), new Vector2(.17f, .078f), close.Invoke);
-            button.GetComponent<Image>().color = Color.clear;
-            return button.GetComponentInChildren<Text>();
+            // Keep the return control off the reserve name plate and out of the
+            // right-aligned Next / Start layout. A pending swap still owns the first click.
+            var label = LegacyPlayerCareerPreparationView.CreateReturnButton(parent.parent.Find("Bottom"), name, font, () =>
+            {
+                if (swapPanel.gameObject.activeInHierarchy)
+                    CloseSwap();
+                else
+                    close();
+            }, .5f);
+            label.transform.parent.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            return label;
         }
 
         private void BindSwapPicker(Action<Func<bool>> act)
