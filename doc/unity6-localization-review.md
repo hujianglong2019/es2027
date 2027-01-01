@@ -2725,3 +2725,7 @@ Player Register 改为 Player Registration，增加与同屏其他未开放服�
 ## L215　查阅已签条款（2027 年 1 月 1 日）
 
 原报价第五项是签字费。历史合同无该字段，改为生效日（Start date）。队内定位旁写合同约定（Agreed role），避免将下期的首发承诺误读为已经调整的现阵容。现合同与新合同分开列明，生效日和薪资开始结算日期也分开。只读表的发送改为合同管理（Manage contracts），取消改为返回（Back）。[简英实屏](unity6-transfer-screens.md)。
+
+## L216　历史比赛与当前阵容（2027 年 1 月 1 日）
+
+赛季信、对阵和转会历史里的队名打开的是“当前战队 / Current team”，带当前日期。原比分与转会时的金额保留。找不到注册队伍时，转会页提示“该战队当前未注册。 / This team is not currently registered.”。不把今天的选手写成当年出场者，见[简英实屏](unity6-club-links.md)。

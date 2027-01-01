@@ -1,5 +1,9 @@
 # ES2027 Unity 6 后续验收交接
 
+## 1 月 1 日　战队名操作和规则
+
+[UI92–96 路径和证据](unity6-club-links.md)、[FPS 慢放](unity6-fps-observer.md)、[战棋待机返还](unity6-chess-feedback.md)。普通版的 L 实键、全路线及最终桌面验收独立记录。测试限隔离进程，Windows 应用会话音量设到 0，保留系统音量和用户普通版配置，不能据此评为听感通过。
+
 ## 1 月 1 日　19:20 后的代码
 
 [在队选手续签新旧合同往返](unity6-transfer-screens.md)和[战棋四向镜头](unity6-chess-feedback.md)已过简英双档专项。UI 表 91 个列明入口通过静态核对，范围外的分支仍需结合原版实屏。[旧故事餐馆效果](unity6-story-free-time.md)已过 Editor 导入和结算。以上改动晚于 19:20 试玩。

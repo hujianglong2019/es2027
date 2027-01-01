@@ -1,5 +1,11 @@
 # 生涯战棋表现与参战资料
 
+## 1 月 1 日　战棋待机返还行动值
+
+`EMMobaWarChessRole.Wait` 355 及 GetPlayerAbility 对照。先取压力修正后的非负整数判断，再除以 5 得到待机返还值。正常进度保留小数。新天梯用规则 12、新比赛用规则 8，旧战局不换算。对比 8 组、每组 12 回合的记录和回放。
+
+[新规则](unity6-chess-wait.sha256)与[旧战局](unity6-chess-wait-legacy.sha256)输入 `732dd6a769e11ae6`，Career Editor。ChessBoard、CareerLadder、Route 通过，新 LG 路线 11 次交锋、655 tick、12–9。PreparedLG 载入旧战局，保留 11 次交锋、594 tick，500 只入账一次。这是规则专项，未替代普通包桌面操作。
+
 ## 1 月 1 日　切换战棋镜头
 
 `6da1fe01` 依据 EMMobaWarChessCameraControl.ChangeView 和 MobaWarChess.prefab 的四个取景位。切换按独立的方向序号循环，从自由拖动回到下一固定方向。滚轮后点切换恢复近景跟随，同时保留全图和开场自动取景。
