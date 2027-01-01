@@ -170,6 +170,8 @@ namespace ESportsClub.Club
 
         private void SelectPlayer(int i)
         {
+            if (coachSidebar?.IsOpen == true)
+                coachSidebar.Close();
             memberIndex = i;
             sidebar.Show(league, day, CurrentMember());
             for (int j = 0; j < portraitList.content.childCount; j++)

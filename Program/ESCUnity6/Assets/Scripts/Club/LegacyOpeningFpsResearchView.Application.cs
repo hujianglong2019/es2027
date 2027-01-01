@@ -22,6 +22,7 @@ namespace ESportsClub.Club
         private Form Application => researchingSkills ? skillApplication : mapApplication;
         private Research.Knowledge[] options;
         private LegacyOpeningStaff[] staff;
+        private LegacyOpeningStaffCenterView coachSidebar;
 
         private void OpenApplication(bool skills)
         {
@@ -57,6 +58,37 @@ namespace ESportsClub.Club
             cardIndex = coachIndex = skillFamily = 0;
             options = MaterialCards(CurrentMember().Id);
             RefreshApplication();
+        }
+
+        private void InspectApplicant(int index)
+        {
+            // The original portrait opens the player sidebar even when OnClickMember
+            // returns early for the same player. Keep the current materials and skill.
+            if (researchingSkills && index == memberIndex)
+                SelectPlayer(index);
+            else
+                SelectApplicant(index);
+        }
+
+        private void SelectApplicationCoach(int index)
+        {
+            coachIndex = index;
+            RefreshApplication();
+            sidebar.Show(league, day, null);
+            coachSidebar ??= new LegacyOpeningStaffCenterView(original, regular, ApplicationCoachChanged, null)
+                { EmbeddedProfile = true };
+            coachSidebar.OpenProfile(league, day, staff[index].Id);
+        }
+
+        private void ApplicationCoachChanged()
+        {
+            // An edit replaces the staff record. Dismissing a coach must not silently
+            // assign the application to whoever now occupies that slot.
+            int selected = staff[coachIndex].Id;
+            staff = league.CoachesOn(day).Select(item => item.Staff).ToArray();
+            coachIndex = Array.FindIndex(staff, person => person.Id == selected);
+            RefreshApplication();
+            changed();
         }
 
         private static void Grid(Transform section, int count, Action<RectTransform, int> setup)
@@ -105,7 +137,7 @@ namespace ESportsClub.Club
         {
             var form = Application;
             var player = CurrentMember();
-            form.ShowPlayers(league.AllPlayerMembers.ToArray(), memberIndex, SelectApplicant, m => Model.Active(m.Id) != null);
+            form.ShowPlayers(league.AllPlayerMembers.ToArray(), memberIndex, InspectApplicant, m => Model.Active(m.Id) != null);
             if (researchingSkills)
                 ShowSkillApplication(form, player);
             else
@@ -169,7 +201,7 @@ namespace ESportsClub.Club
             });
             Grid(form[4], staff.Length, (card, i) =>
             {
-                Wire(card, "FPS Application Coach " + i, () => { coachIndex = i; RefreshApplication(); });
+                Wire(card, "FPS Application Coach " + i, () => SelectApplicationCoach(i));
                 Icon(card.Find("Head"), LegacyRosterPortraits.ResolveStaff(staff[i].Portrait));
                 CopyText(card, "Head/Name", staff[i].Name);
                 card.Find("Select").gameObject.SetActive(i == coachIndex);
@@ -220,5 +252,66 @@ namespace ESportsClub.Club
             else
                 SelectApplicant(memberIndex);
         }
+
+#if ES2027_STANDALONE_CHECK && UNITY_STANDALONE_WIN && !UNITY_EDITOR
+        internal static System.Collections.IEnumerable CheckResearchCoach(Action<string> press,
+            Func<string, Button> button, Func<string, System.Collections.IEnumerator> capture, Action<bool, string> check)
+        {
+            const string close = "Close Staff Contract Profile", playerClose = "Close Training Sidebar";
+            const string coach = "FPS Application Coach 0", player = "FPS Skill Application Player 1";
+            var skill = button("FPS Application Skill 1");
+            var scroll = skill.GetComponentInParent<ScrollRect>();
+            var summary = scroll.content.Find("Summary/Content").GetComponent<Text>();
+            string plan = summary.text;
+            string coachName = button(coach).transform.Find("Head/Name").GetComponent<Text>().text;
+            string nickname = button(player).transform.Find("head/nickname").GetComponent<Text>().text;
+            bool SamePlan() => summary.text == plan && button("FPS Skill Application Accept").IsInteractable() &&
+                button(player).transform.Find("select").gameObject.activeInHierarchy &&
+                button("FPS Skill Material 0").transform.Find("Select").gameObject.activeInHierarchy &&
+                skill.transform.Find("Select").gameObject.activeInHierarchy &&
+                button(coach).transform.Find("Select").gameObject.activeInHierarchy;
+
+            check(button(close) != null && button(playerClose) == null && plan.Contains(nickname) &&
+                plan.Contains(coachName) && SamePlan(), "the selected coach replaces the player alongside the application");
+            var pane = (RectTransform)button(close).transform.parent;
+            var content = pane.GetComponentInChildren<LegacyOpeningStaffDetail>().transform
+                .Find("Coach").GetComponent<ScrollRect>().content;
+            check(pane.Find("Title/Text").GetComponent<Text>().text == Localize("教练", "Coach") &&
+                content.Find("Original Staff Profile Header/name/name").GetComponent<Text>().text == coachName &&
+                content.Find("abilitiesandstates/Title").GetComponent<Text>().text == Localize("训练能力", "Training ability") &&
+                button("Edit Profile Staff").IsInteractable(), "localized coach identity, training abilities and profile actions");
+            var corners = new Vector3[4];
+            ((RectTransform)scroll.transform).GetWorldCorners(corners);
+            float formRight = corners[2].x;
+            pane.GetWorldCorners(corners);
+            check(formRight < corners[0].x, "coach sidebar must leave the application unobstructed");
+            press("Open Staff Renewal Offer");
+            yield return null;
+            press("Close Staff Contract");
+            yield return null;
+            check(button(close) != null && SamePlan() && scroll.verticalNormalizedPosition < .01f,
+                "return from contract to the coach and unchanged research summary");
+            press(close);
+            var closed = capture("CoachClosed");
+            while (closed.MoveNext()) yield return closed.Current;
+            check(button(close) == null && button(playerClose) == null && SamePlan() && scroll.verticalNormalizedPosition < .01f,
+                "closing only the coach must retain the selected skill, materials, instructor and scroll position");
+            press(coach);
+            yield return null;
+            scroll.verticalNormalizedPosition = 1;
+            yield return null;
+            press(player);
+            var restored = capture("CoachReturn");
+            while (restored.MoveNext()) yield return restored.Current;
+            check(button(close) == null && button(playerClose) != null && SamePlan() &&
+                button(playerClose).transform.parent.Find("Title/Training Member Name").GetComponent<Text>().text == nickname,
+                "returning to the same player must hide the coach without resetting the chosen skill");
+            scroll.verticalNormalizedPosition = 0;
+            yield return null;
+            press(coach);
+            yield return null;
+            check(button(close) != null && SamePlan(), "start the same research while inspecting the assigned coach");
+        }
+#endif
     }
 }

@@ -1017,6 +1017,8 @@ namespace ESportsClub.Club
             press("FPS Application Coach 0");
             var coach = Capture("Coach");
             while (coach.MoveNext()) yield return coach.Current;
+            foreach (var step in LegacyOpeningFpsResearchView.CheckResearchCoach(press, button, Capture, Check))
+                yield return step;
             press(train);
             var active = Capture("Active");
             while (active.MoveNext()) yield return active.Current;

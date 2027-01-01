@@ -165,6 +165,7 @@ namespace ESportsClub.Club
             LegacyOpeningResearchForm.Dismiss(confirmation);
             LegacyOpeningResearchForm.Dismiss(picker);
             sidebar.ClosePool();
+            coachSidebar?.Close();
             root.gameObject.SetActive(false);
         }
 
