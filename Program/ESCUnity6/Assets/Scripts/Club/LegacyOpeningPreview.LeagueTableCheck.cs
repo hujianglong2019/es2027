@@ -461,6 +461,21 @@ namespace ESportsClub.Club
             require(league.WelcomeMail.IsRead, "The welcome must stay read.");
             press("Close Mailbox");
             yield return null;
+            var advice = button("Advice Build Facility");
+            var badgeName = advice.transform.Find("clubicon/name").GetComponent<Text>();
+            long fundsBefore = league.Balance;
+            var dateBefore = home.CurrentDate;
+            require(badgeName.text == league.PlayerClub.Name && badgeName.raycastTarget,
+                "The construction advice must name the player's own club.");
+            ClickStandalone(badgeName.GetComponent<Button>());
+            foreach (var step in Capture("AdviceClub")) yield return step;
+            require(!advice.gameObject.activeInHierarchy && button("Team Open Calendar") != null &&
+                button("Team Member 0") != null && button("Close Team Home") != null,
+                "The club text on advice must open its own squad, independently of the card action.");
+            press("Close Team Home");
+            foreach (var step in Capture("AdviceBack")) yield return step;
+            require(advice.IsInteractable() && badgeName.GetComponent<Button>().IsInteractable() &&
+                home.CurrentDate == dateBefore && league.Balance == fundsBefore, "Restore advice without starting a build.");
 
             foreach (var step in PrepareFinalTable(source, 1, require)) yield return step;
             if (source.GameType == LegacyOpeningConfig.Game.MOBA)

@@ -67,8 +67,19 @@ namespace ESportsClub.Club
             void ClubCard(string name, Sprite icon, string message, Action open)
             {
                 var card = AdviceCard(club, count++, name, icon, message, open);
-                LegacyClubBadgeView.BindOriginal(card.Find("clubicon")).ShowNamedBadge(
-                    league.PlayerClub.Name, league.PlayerClub.BadgeFigure, league.IdentityEditConfig.Colors);
+                var badge = LegacyClubBadgeView.BindOriginal(card.Find("clubicon"));
+                badge.ShowNamedBadge(league.PlayerClub.Name, league.PlayerClub.BadgeFigure, league.IdentityEditConfig.Colors);
+                // UIGameAdviseClub forwards the club name to UITeam. The rest of the card runs the advice.
+                var label = badge.ClubNameLabel;
+                var link = label.GetComponent<Button>() ?? label.gameObject.AddComponent<Button>();
+                link.targetGraphic = label;
+                label.raycastTarget = true;
+                link.onClick.RemoveAllListeners();
+                link.onClick.AddListener(() =>
+                {
+                    if (showingAdvice && !HasOpenPanel && link.isActiveAndEnabled && link.IsInteractable())
+                        PlayAdvice(OpenTeamHome);
+                });
             }
 
             if (league.Construction.CanBuildNow)
