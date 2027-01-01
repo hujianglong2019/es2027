@@ -104,9 +104,23 @@ namespace ESportsClub.Club
             state.courseBefore = before.Take(5).ToArray();
         }
 
+        private static bool ReadTreatment(Row member, Row manager, Row plan)
+        {
+            if (member.Value("beTreated") is not true)
+                return false;
+            // EMTeamMemberInjury and EMTrainingManager.GetTraningData use 100 and half
+            // intensity on both axes. A missing plan is created with these defaults.
+            if (member.Real("recoverValue") != 100f || manager.Integer("_recoverLevel") != 1 ||
+                plan != null && (plan.Real("_physiologicalRecoveryIntensity") != .5f ||
+                                 plan.Real("_psychologicalRecoveryIntensity") != .5f))
+                throw Invalid("unsupported original injury recovery");
+            return true;
+        }
+
         private void ReadDevelopment(Row game, IReadOnlyDictionary<int, Row> members)
         {
-            var plans = Entries(game.Child("_trainingManager", "EMTrainingManager"), "_trainingPlanData", 1024)
+            var manager = game.Child("_trainingManager", "EMTrainingManager");
+            var plans = Entries(manager, "_trainingPlanData", 1024)
                 .ToDictionary(entry => entry.Integer("_memberId"));
             foreach (var player in squad)
             {
@@ -127,7 +141,7 @@ namespace ESportsClub.Club
                     mental = member.Real("mentalFitness"), physical = member.Real("bodyFitness"),
                     mentalWarning = member.Real("lastMental") > 0, physicalWarning = member.Real("lastPhysical") > 0,
                     mentalInjury = member.Integer("mentalInjuredId"), physicalInjury = member.Integer("bodyInjuredId"),
-                    treated = member.Value("beTreated") is true, morale = member.Real("_moraleBase"),
+                    treated = ReadTreatment(member, manager, plan), morale = member.Real("_moraleBase"),
                     week = Benchmark("_latestWeekData"), month = Benchmark("_latestMonthData"),
                     year = Benchmark("_latestYearData"),
                     understanding = ReadUnderstanding(member, player.skills)

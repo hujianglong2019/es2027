@@ -9,6 +9,36 @@ namespace ESportsClub.Club
 {
     public sealed partial class LegacyOpeningLeague
     {
+        private Conditions.PlayerState OriginalCondition(int id, LegacyOriginalManager.Development state)
+        {
+            if (state == null || state.mentalInjury != 0 && state.physicalInjury != 0)
+                throw new InvalidDataException("Unsupported original injury.");
+            bool mental = state.mentalInjury != 0;
+            int injury = mental ? state.mentalInjury : state.physicalInjury;
+            if (state.treated && (injury <= 0 || (mental ? state.mental : state.physical) is not (>= 0f and < 100f)))
+                throw new InvalidDataException("Original treatment requires an active injury.");
+            return new Conditions.PlayerState(id)
+            {
+                mental = state.mental, physical = state.physical,
+                mentalWarningArmed = state.mentalWarning, physicalWarningArmed = state.physicalWarning,
+                injuryId = injury,
+                channel = mental ? Conditions.InjuryChannel.Mental :
+                    injury != 0 ? Conditions.InjuryChannel.Physical : Conditions.InjuryChannel.None,
+                // beTreated has no payment date. Anchor the lock to the handover day only.
+                // Its expense is already included in the original journal and opening funds.
+                treatedTicks = state.treated ? OriginalManager.day : 0
+            };
+        }
+
+        internal Conditions.PlayerState? OriginalTreatment(int memberId)
+        {
+            int index = memberId - firstPlayerMemberId;
+            if (OriginalManager == null || (uint)index >= OriginalManager.squad.Length ||
+                OriginalManager.squad[index].development is not { treated: true } state)
+                return null;
+            return OriginalCondition(memberId, state);
+        }
+
         // Only seed a new converted slot. Later loads have their own training, injury and morale snapshots.
         private void StartOriginalDevelopment(DateTime day)
         {
@@ -26,9 +56,7 @@ namespace ESportsClub.Club
             {
                 int id = firstPlayerMemberId + index;
                 var state = players[index].development;
-                if (state == null || state.treated ||
-                    state.mentalInjury != 0 && state.physicalInjury != 0)
-                    throw new InvalidDataException("Unsupported original injury or treatment in progress.");
+                health[index] = OriginalCondition(id, state);
                 if (state.course != 0)
                 {
                     // StartPlayerTrainingPlan already charged the source player. Resume with the original
@@ -44,14 +72,6 @@ namespace ESportsClub.Club
                         before = state.courseBefore, eventMultiplier = state.courseEffect
                     });
                 }
-                health[index] = new Conditions.PlayerState(id)
-                {
-                    mental = state.mental, physical = state.physical,
-                    mentalWarningArmed = state.mentalWarning, physicalWarningArmed = state.physicalWarning,
-                    injuryId = state.mentalInjury != 0 ? state.mentalInjury : state.physicalInjury,
-                    channel = state.mentalInjury != 0 ? Conditions.InjuryChannel.Mental :
-                        state.physicalInjury != 0 ? Conditions.InjuryChannel.Physical : Conditions.InjuryChannel.None
-                };
                 morale[index] = new Relations.PlayerEntry
                 {
                     memberId = id, baseMorale = state.morale, emotion = Relations.EmotionState.Calm

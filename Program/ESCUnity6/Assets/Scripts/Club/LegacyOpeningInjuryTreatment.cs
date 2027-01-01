@@ -65,12 +65,14 @@ namespace ESportsClub.Club
         private void RestoreTreatments(Treatment[] archive)
         {
             var byCase = new Dictionary<(int MemberId, long Day), Treatment>();
-            DateTime previous = league.OpeningDate;
+            var source = league.OriginalManager;
+            DateTime previous = source == null ? league.OpeningDate : new DateTime(source.day);
             foreach (var entry in archive ?? Array.Empty<Treatment>())
             {
                 DateTime day = SavedDay(entry.dayTicks, openDay);
                 if (day < previous || entry.memberId <= 0 || entry.cost < 0 || string.IsNullOrWhiteSpace(entry.title) ||
                     !ValidInjury(entry.channel, entry.injuryId, allowZero: false) ||
+                    (entry.dayTicks == source?.day && league.OriginalTreatment(entry.memberId).HasValue) ||
                     !byCase.TryAdd((entry.memberId, entry.dayTicks), entry))
                     throw new InvalidDataException("Invalid saved course of injury treatment.");
                 previous = day;
@@ -81,6 +83,13 @@ namespace ESportsClub.Club
             {
                 if (state.treatedTicks == 0)
                     continue;
+                if (state.treatedTicks == source?.day && league.OriginalTreatment(state.memberId) is { } inherited)
+                {
+                    if (state.channel != inherited.channel || state.injuryId != inherited.injuryId ||
+                        (state.channel == InjuryChannel.Mental ? state.mental : state.physical) >= 100f)
+                        throw new InvalidDataException("A treated injury does not match the original manager's case.");
+                    continue;
+                }
                 if (!byCase.TryGetValue((state.memberId, state.treatedTicks), out var treatment) ||
                     treatment.injuryId != state.injuryId || treatment.channel != state.channel)
                     throw new InvalidDataException("A treated injury does not match the saved treatment.");
@@ -88,6 +97,18 @@ namespace ESportsClub.Club
 
             foreach (var entry in treatments)
                 league.PostCash(entry.Day, CashKind.Treatment, -entry.cost, entry.title);
+        }
+
+        private void CheckOriginalTreatmentLocks()
+        {
+            if (league.OriginalManager is not { } source || openDay.Ticks > source.day)
+                return;
+            if (openDay.Ticks < source.day)
+                throw new InvalidDataException("Player conditions predate the original manager's handover.");
+            foreach (var member in league.AllPlayerMembers)
+                if (league.OriginalTreatment(member.Id) is { } inherited &&
+                    (!players.TryGetValue(member.Id, out var state) || state.treatedTicks != inherited.treatedTicks))
+                    throw new InvalidDataException("Missing original treatment on the handover day.");
         }
     }
 

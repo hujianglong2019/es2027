@@ -165,6 +165,115 @@ namespace ESportsClub.Editor
                 "The prize letter must retain both amounts and reject a second claim.");
         }
 
+        private static void VerifyOriginalTreatmentImport(object original, DateTime day,
+            Func<string, string[], object[], object> row)
+        {
+            // Only the in-memory copy receives simulated cases. The import fixtures remain untouched.
+            var source = JsonUtility.FromJson(JsonUtility.ToJson(original), original.GetType());
+            const BindingFlags factory = BindingFlags.Static | BindingFlags.NonPublic;
+            var create = typeof(LegacyOpeningLeague).GetMethod("FromOriginal", factory);
+            LegacyOpeningLeague Open() => (LegacyOpeningLeague)create.Invoke(null, new[] { source });
+            var decode = source.GetType().GetMethod("ReadTreatment", factory);
+            bool Paid(float threshold) => (bool)decode.Invoke(null, new[] {
+                row("EMTeamMember", new[] { "beTreated", "recoverValue" }, new object[] { true, threshold }),
+                row("EMTrainingManager", new[] { "_recoverLevel" }, new object[] { 1 }),
+                row("TrainingData", new[] { "_physiologicalRecoveryIntensity", "_psychologicalRecoveryIntensity" },
+                    new object[] { .5f, .5f }) });
+            void Reject(Action action)
+            {
+                try { action(); }
+                catch (TargetInvocationException error) when (error.InnerException is InvalidDataException) { return; }
+                throw new InvalidOperationException("An invalid original treatment was accepted.");
+            }
+            void Set(object target, string field, object value) => target.GetType().GetField(field).SetValue(target, value);
+            Reject(() => Paid(80));
+            var squad = RegionalCupItems(ReadRegionalCup(source, "squad"));
+            var lineup = (int[])ReadRegionalCup(source, "lineup");
+            var mental = ReadRegionalCup(squad[lineup[0]], "development");
+            var physical = ReadRegionalCup(squad[lineup[1]], "development");
+            Set(mental, "treated", Paid(100));
+            Set(mental, "mental", 99.9f);
+            Set(mental, "mentalInjury", 0);
+            Set(mental, "physicalInjury", 0);
+            Reject(() => Open());
+            Set(mental, "mentalInjury", 1);
+            Set(mental, "physicalInjury", 1);
+            Reject(() => Open());
+            Set(mental, "physicalInjury", 0);
+            Set(physical, "treated", true);
+            Set(physical, "physical", 99.9f);
+            Set(physical, "mentalInjury", 0);
+            Set(physical, "physicalInjury", 1);
+            var unpaid = ReadRegionalCup(squad[lineup[2]], "development");
+            Set(unpaid, "mental", 95f);
+            Set(unpaid, "mentalInjury", 1);
+            Set(unpaid, "physicalInjury", 0);
+            Set(unpaid, "treated", false);
+
+            // EMFinance keeps treatment in OtherOut. Its historic amount need not equal a fresh quote.
+            var journal = (Array)ReadRegionalCup(source, "transactions");
+            var type = journal.GetType().GetElementType();
+            var expanded = Array.CreateInstance(type, journal.Length + 2);
+            Array.Copy(journal, expanded, journal.Length);
+            for (int i = 0; i < 2; i++)
+            {
+                var receipt = Activator.CreateInstance(type, true);
+                Set(receipt, "category", 6);
+                Set(receipt, "date", day.Ticks);
+                Set(receipt, "amount", -1234L - i);
+                Set(receipt, "title", "治疗 " + ReadRegionalCup(squad[lineup[i]], "nickname"));
+                expanded.SetValue(receipt, journal.Length + i);
+            }
+            Set(source, "transactions", expanded);
+            Set(source, "funds", (long)ReadRegionalCup(source, "funds") - 2469L);
+
+            int[] MemberIds(LegacyOpeningLeague club) =>
+                ((LegacyOpeningLeague.LeagueTeam)ReadRegionalCup(club, "PlayerTeam")).Members.Select(member => member.Id).ToArray();
+            var imported = Open();
+            var members = MemberIds(imported);
+            var loaded = Reload(imported, day).League;
+            foreach (var club in new[] { imported, loaded })
+            {
+                var injuries = ReadRegionalCup(club, "Injuries");
+                Require(club.Balance == (long)ReadRegionalCup(source, "funds") &&
+                    InvokeRegionalCup(injuries, "QuoteTreatment", members[2], day) != null &&
+                    RegionalCupItems(ReadRegionalCup(injuries, "TreatmentHistory")).Length == 0,
+                    "Do not post or manufacture a new receipt for original treatment.");
+                VerifyManagerJournal(source, club, day);
+                for (int i = 0; i < 2; i++)
+                {
+                    var health = InvokeRegionalCup(injuries, "GetHealth", members[i]);
+                    string channel = i == 0 ? "Mental" : "Physical";
+                    Require((bool)ReadRegionalCup(health, "Treated") && (int)ReadRegionalCup(health, "InjuryId") == 1 &&
+                        ReadRegionalCup(health, "Channel").ToString() == channel && (float)ReadRegionalCup(health, channel) == 99.9f &&
+                        (int)ReadRegionalCup(health, "RecoveryDays") == 1 &&
+                        InvokeRegionalCup(injuries, "QuoteTreatment", members[i], day) == null,
+                        "Keep each paid injury, remaining rest day and payment lock after reading the converted slot.");
+                }
+            }
+            var checkpoint = InvokeRegionalCup(imported, "CaptureCheckpoint", day);
+            var players = (Array)ReadRegionalCup(ReadRegionalCup(checkpoint, "injuries"), "players");
+            int index = Array.FindIndex(RegionalCupItems(players), item => (int)ReadRegionalCup(item, "memberId") == members[0]);
+            var changed = players.GetValue(index);
+            Set(changed, "injuryId", 2);
+            players.SetValue(changed, index);
+            Reject(() => InvokeRegionalCup(checkpoint, "Restore"));
+
+            var cases = ReadRegionalCup(loaded, "Injuries");
+            InvokeRegionalCup(cases, "AdvanceTo", day.AddDays(1));
+            var after = RegionalCupItems(ReadRegionalCup(InvokeRegionalCup(cases, "Capture"), "players"));
+            foreach (int member in members.Take(2))
+            {
+                var health = InvokeRegionalCup(cases, "GetHealth", member);
+                var state = after.Single(item => (int)ReadRegionalCup(item, "memberId") == member);
+                Require(!(bool)ReadRegionalCup(health, "Treated") && (int)ReadRegionalCup(health, "InjuryId") == 0 &&
+                    (long)ReadRegionalCup(state, "treatedTicks") == 0 && (int)ReadRegionalCup(health, "RecoveryDays") == 0,
+                    "Recovery must clear the original case and payment lock.");
+            }
+            Require(loaded.Balance == imported.Balance && members.SequenceEqual(MemberIds(loaded)),
+                "Treatment and recovery must preserve the club balance and lineup.");
+        }
+
         private static void VerifyOriginalTrainingImport(object source, DateTime day)
         {
             // The February copies have no active plan. Supply only the two decoded training rows in memory.
@@ -189,6 +298,7 @@ namespace ESportsClub.Editor
             var reader = Activator.CreateInstance(rowType.DeclaringType, instance, null, new object[] { null, false }, null);
             object Row(string type, string[] keys, object[] items) => Activator.CreateInstance(rowType, instance, null,
                 new[] { reader, type, keys, items }, null);
+            VerifyOriginalTreatmentImport(source, day, Row);
             void SetPlan(int id, DateTime date, int days, int teacher, float scale, float[] initial)
             {
                 var course = Row("TrainingData+_trainingPlanItem", new[] { "id", "startTime", "days", "coach", "effect" },
@@ -338,6 +448,7 @@ namespace ESportsClub.Editor
                     var health = InvokeRegionalCup(injuries, "GetHealth", player.Id);
                     Require((float)ReadRegionalCup(health, "Mental") == (float)ReadRegionalCup(state, "mental") &&
                         (float)ReadRegionalCup(health, "Physical") == (float)ReadRegionalCup(state, "physical") &&
+                        (bool)ReadRegionalCup(health, "Treated") == (bool)ReadRegionalCup(state, "treated") &&
                         (float)InvokeRegionalCup(relations, "GetBaseMorale", player.Id) == (float)ReadRegionalCup(state, "morale"),
                         "Original physical condition, mental condition or base morale changed.");
                     int period = 0;

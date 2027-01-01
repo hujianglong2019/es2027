@@ -457,6 +457,7 @@ namespace ESportsClub.Club
                 (saved.notices?.Length ?? 0) == 0 && (saved.treatments?.Length ?? 0) == 0))
             {
                 openDay = day.Date;
+                CheckOriginalTreatmentLocks();
                 return;
             }
             openDay = SavedDay(saved.openDayTicks, day.Date);
@@ -482,6 +483,7 @@ namespace ESportsClub.Club
                 notices.Add(new Notice(delivered, row.memberId, row.memberName, row.type, row.channel, row.injuryId)
                     { IsRead = row.read, IsAcknowledged = row.acknowledged });
             }
+            CheckOriginalTreatmentLocks();
             RestoreTreatments(saved.treatments);
         }
 
