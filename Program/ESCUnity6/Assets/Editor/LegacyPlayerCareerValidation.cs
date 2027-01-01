@@ -2502,8 +2502,10 @@ namespace ESportsClub.Editor
                             ExecuteEvents.Execute(spin.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
                             var command = Control<RectTransform>("Original Chess Skill");
                             Require(spin.transform.Find("icon").GetComponent<Image>().sprite != null &&
-                                command.Find("ContentName/Name").GetComponent<Text>().text == "Rotate 90°" &&
-                                command.Find("ContentDesc/Desc").GetComponent<Text>().text.StartsWith("Right-click a unit to inspect\nRight-drag") &&
+                                spin.transform.Find("Text").GetComponent<Text>().text == "Rotate 90°" &&
+                                command.Find("ContentName/Name").GetComponent<Text>().text == "Battle camera" &&
+                                command.Find("ContentDesc/Desc").GetComponent<Text>().text.StartsWith("Right-click a unit to inspect it.\nRight-drag") &&
+                                command.Find("ContentEffectDesc/Desc").GetComponent<Text>().text.Contains("Both reset the zoom.") &&
                                 Control<Button>(reset).GetComponentInChildren<Text>().text == "Full board",
                                 "The controls must distinguish inspection, dragging, rotation and reset.");
                             ExecuteEvents.Execute(spin.gameObject, pointer, ExecuteEvents.pointerExitHandler);

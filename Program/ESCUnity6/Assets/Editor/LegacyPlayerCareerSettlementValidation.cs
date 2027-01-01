@@ -390,7 +390,7 @@ namespace ESportsClub.Editor
                 InvokeRegionalCup(view, "ExitPracticeMatch");
                 Require(!Visible("Original Player Career Evening Ladder"), "Escape must return from the ladder goals.");
                 yield return null;
-                ChooseCoachActivity(3, 2);
+                ChooseCoachActivity(3, 3);
                 Require((int)ReadRegionalCup(career, "DailyPracticeRemaining") == 0 && new[] { "Lttle M", "R.O.S.E", "Bank Gaming" }.All(team =>
                     host.GetComponentsInChildren<Text>().Any(label => label.text.Contains(team))),
                     "The original opponent selection prefab must list all three unlocked teams.");
@@ -584,16 +584,35 @@ namespace ESportsClub.Editor
                 Require((int)ReadRegionalCup(career, "LadderScore") == 2000 + points &&
                     (int)InvokeRegionalCup(career, "HeroUnderstanding", 28) == ladderUnderstanding + (points > 0 ? 1 : 0),
                     "Confirming the receipt must apply exactly the actual point change and hero understanding.");
-                Require(Button("Continue Player Career Ladder Training").GetComponentInChildren<Text>(true).text == "Play again" &&
-                    Button("Finish Player Career Ladder Training").GetComponentInChildren<Text>(true).text == "Back to free time" &&
-                    host.GetComponentsInChildren<Text>().Any(label => label.text.Contains("This match: -10 stamina, +10 stress.")),
-                    "The loaded receipt must offer another match or a return to free time in English.");
-                PlayerPrefs.SetInt(language, 0);
+                string confirmedLadder = File.ReadAllText(path);
+                const string advanceCost = "Advance Player Career Ladder Intro";
+                foreach (string text in new[] { "Stamina decreased by 10.", "Stress increased by 10.", "Play another ladder match?" })
+                {
+                    yield return null;
+                    var subtitles = Button(advanceCost).transform.parent.Find("SubtitlesGroup");
+                    if (!subtitles.Find("WaitInput").gameObject.activeInHierarchy)
+                    {
+                        PointerClick(advanceCost);
+                        yield return null;
+                    }
+                    Require(subtitles.Find("Speech").GetComponent<Text>().text == text && !Visible("Finish Player Career Ladder Training"),
+                        "Display each English ladder cost and wait before opening the rematch options.");
+                    PointerClick(advanceCost);
+                }
                 yield return null;
-                PointerClick("Finish Player Career Ladder Training");
+                Require(Button("Continue Player Career Ladder Training").GetComponentInChildren<Text>(true).text == "Play again" &&
+                    Button("Finish Player Career Ladder Training").GetComponentInChildren<Text>(true).text == "End the day" &&
+                    File.ReadAllText(path) == confirmedLadder, "Ask whether to continue before advancing the date.");
+                PointerClick("Continue Player Career Ladder Training");
+                Require(Visible("Start Player Career Ladder") && File.ReadAllText(path) == confirmedLadder,
+                    "Another match must first return to the original ladder goals without a charge.");
+                // This checkpoint was settled but the player never chose to end the day.
+                PlayerPrefs.SetInt(language, 0);
+                Reopen();
+                yield return null;
                 Click("Open Player Career Evening Coach");
                 yield return null;
-                ChooseCoachActivity(3, 2);
+                ChooseCoachActivity(3, 3);
                 Click("Confirm Player Career Evening Opponent");
                 Reopen();
                 Require(Visible("Confirm Player Career Practice Lineup") && (int)ReadRegionalCup(career, "LadderScore") == 2000 + points &&

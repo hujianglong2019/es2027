@@ -24,10 +24,14 @@ namespace ESportsClub.Club
         private readonly RectTransform choices;
         private readonly Text goal, score, condition, speech;
         private readonly Button advanceIntro;
-        private readonly GameObject waitInput;
+        private enum Subtitle { Intro, Encounter, Stamina, Stress, Again, Exhausted }
+        private readonly GameObject waitInput, costEffect;
+        private readonly Text costTitle, costValue;
+        private readonly Action finishTraining;
         private string line;
-        private int lineIndex, lastInput;
-        private float lineStart;
+        private Subtitle subtitle;
+        private int lastInput;
+        private float lineStart, costUntil;
         private readonly GameObject quickPass;
         private readonly Button start, close, again, finish;
         private readonly Button earlierGoal, laterGoal;
@@ -57,6 +61,7 @@ namespace ESportsClub.Club
         {
             this.font = font;
             this.returnToCareerMenu = returnToCareerMenu;
+            this.finishTraining = finishTraining;
             host = Rect("Player Career Ladder", parent, Vector2.zero, Vector2.one);
             root = Object.Instantiate(Resources.Load<GameObject>("PlayerCareer/Training/evening_ladder"), host, false);
             root.name = "Original Player Career Evening Ladder";
@@ -148,7 +153,7 @@ namespace ESportsClub.Club
             again.name = "Continue Player Career Ladder Training";
             finish.name = "Finish Player Career Ladder Training";
             again.onClick.AddListener(ShowGoals);
-            finish.onClick.AddListener(() => { Hide(); finishTraining(); });
+            finish.onClick.AddListener(() => finishTraining());
             controls = new Button[Controls.Length];
             for (int index = 0; index < controls.Length; index++)
             {
@@ -172,7 +177,16 @@ namespace ESportsClub.Club
             advanceIntro.transition = Selectable.Transition.None;
             advanceIntro.targetGraphic = hit;
             advanceIntro.onClick.AddListener(AdvanceIntro);
-            surface.gameObject.AddComponent<LegacyCareerChessViewDriver>().Bind(PrintIntro, null, null, null);
+            costEffect = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/Room/rest_effect", dialogue.transform,
+                "Original Player Career Ladder Cost", font);
+            var value = costEffect.transform.Find("Value");
+            foreach (Transform section in costEffect.transform)
+                section.gameObject.SetActive(section == value);
+            foreach (var graphic in costEffect.GetComponentsInChildren<Graphic>(true))
+                graphic.raycastTarget = false;
+            costTitle = value.Find("Title").GetComponent<Text>();
+            costValue = value.Find("Value").GetComponent<Text>();
+            dialogue.AddComponent<LegacyCareerChessViewDriver>().Bind(PrintIntro, null, null, null);
             var modal = Rect("Running Player Career Ladder Match", host, Vector2.zero, Vector2.one);
             running = modal.gameObject;
             quickPass = Object.Instantiate(Resources.Load<GameObject>("PlayerCareer/Chess/quick_pass"), modal, false);
@@ -411,8 +425,8 @@ namespace ESportsClub.Club
                 return true;
             if (heroes.IsOpen)
                 heroes.Back();
-            else if (finish.gameObject.activeInHierarchy)
-                finish.onClick.Invoke();
+            else if (dialogue.activeInHierarchy && !career.HasPendingLadder)
+                finishTraining();
             else if (dialogue.activeInHierarchy)
                 returnToCareerMenu();
             else if (result?.IsOpen == true)
@@ -435,7 +449,7 @@ namespace ESportsClub.Club
                 return true;
             if (advanceIntro.gameObject.activeInHierarchy)
                 AdvanceIntro();
-            else if (finish.gameObject.activeInHierarchy)
+            else if (finish.gameObject.activeInHierarchy && lastInput != Time.frameCount)
                 (again.gameObject.activeInHierarchy ? again : finish).onClick.Invoke();
             else if (start.gameObject.activeInHierarchy && start.IsInteractable())
                 start.onClick.Invoke();
@@ -458,6 +472,7 @@ namespace ESportsClub.Club
             picker.SetActive(false);
             advanceIntro.gameObject.SetActive(false);
             waitInput.SetActive(false);
+            costEffect.SetActive(false);
             dialogue.SetActive(false);
             running.SetActive(false);
             returnSaved.gameObject.SetActive(false);
@@ -494,21 +509,36 @@ namespace ESportsClub.Club
             }
             // The encounter has already been saved. The two subtitles only present that
             // draw, so returning from the title or a failed save can resume at the choices.
+            ShowSubtitles(Subtitle.Intro);
+            ShowSavedExit();
+        }
+
+        private void ShowSubtitles(Subtitle first)
+        {
             ResetPanels();
             foreach (var button in controls)
                 button.gameObject.SetActive(false);
             again.gameObject.SetActive(false);
             finish.gameObject.SetActive(false);
             dialogue.SetActive(true);
-            ShowSavedExit();
             advanceIntro.gameObject.SetActive(true);
-            BeginLine(0);
+            BeginLine(first);
         }
 
-        private void BeginLine(int index)
+        private void BeginLine(Subtitle step)
         {
-            lineIndex = index;
-            line = index == 0 ? Localize("天梯训练进行中……", "Ladder training in progress…") : EncounterCaption();
+            subtitle = step;
+            int stamina = LegacyPlayerCareer.LadderStaminaCost, stress = LegacyPlayerCareer.LadderStressCost;
+            line = step switch
+            {
+                Subtitle.Intro => Localize("天梯训练进行中……", "Ladder training in progress…"),
+                Subtitle.Encounter => EncounterCaption(),
+                Subtitle.Stamina => Localize($"行动值减少 {stamina}。", $"Stamina decreased by {stamina}."),
+                Subtitle.Stress => Localize($"压力增加 {stress}。", $"Stress increased by {stress}."),
+                Subtitle.Again => Localize("继续天梯练习吗？", "Play another ladder match?"),
+                _ => Localize("感觉到非常疲倦，回去休息了。", "You’re exhausted. Time to get some rest.") +
+                    "\n" + career.LadderStartBlock
+            };
             lineStart = Time.unscaledTime;
             lastInput = Time.frameCount;
             speech.text = "";
@@ -519,6 +549,10 @@ namespace ESportsClub.Club
 
         private void PrintIntro(float delta)
         {
+            if (costEffect.activeSelf && Time.unscaledTime >= costUntil)
+                costEffect.SetActive(false);
+            if (!advanceIntro.gameObject.activeInHierarchy)
+                return;
             if (Input.anyKeyDown && !Input.GetMouseButtonDown(0) && !Input.GetKeyDown(KeyCode.Escape))
                 AdvanceIntro();
             if (!advanceIntro.gameObject.activeInHierarchy || waitInput.activeSelf)
@@ -539,10 +573,32 @@ namespace ESportsClub.Club
                 speech.text = line;
                 waitInput.SetActive(true);
             }
-            else if (lineIndex == 0)
-                BeginLine(1);
             else
-                ShowChoices(false);
+            {
+                switch (subtitle)
+                {
+                    case Subtitle.Intro: BeginLine(Subtitle.Encounter); break;
+                    case Subtitle.Encounter: ShowChoices(false); break;
+                    case Subtitle.Stamina:
+                        ShowCost(Localize("行动值减少", "Stamina spent"), -LegacyPlayerCareer.LadderStaminaCost);
+                        BeginLine(Subtitle.Stress);
+                        break;
+                    case Subtitle.Stress:
+                        ShowCost(Localize("压力增加", "Stress increased"), LegacyPlayerCareer.LadderStressCost);
+                        BeginLine(Subtitle.Again);
+                        break;
+                    case Subtitle.Again: OfferRematch(); break;
+                    case Subtitle.Exhausted: finishTraining(); break;
+                }
+            }
+        }
+
+        private void ShowCost(string title, int amount)
+        {
+            costTitle.text = title;
+            costValue.text = amount.ToString("+0;-0;0", CultureInfo.InvariantCulture);
+            costUntil = Time.unscaledTime + 1.5f;
+            costEffect.SetActive(true);
         }
 
         private void ShowOffer() => ShowChoices(true);
@@ -564,21 +620,19 @@ namespace ESportsClub.Club
             ShowSavedExit();
         }
 
-        private void ShowContinuation()
+        // UICareerLadderResult.OnResultEnd runs after awarding points and any level-up.
+        // Costs already belong to the receipt. The subtitles only present them.
+        private void ShowContinuation() =>
+            ShowSubtitles(career.LadderStartBlock == null ? Subtitle.Stamina : Subtitle.Exhausted);
+
+        private void OfferRematch()
         {
-            ResetPanels();
-            foreach (var button in controls)
-                button.gameObject.SetActive(false);
-            string block = career.LadderStartBlock;
-            again.gameObject.SetActive(block == null);
+            advanceIntro.gameObject.SetActive(false);
+            waitInput.SetActive(false);
+            again.gameObject.SetActive(true);
             finish.gameObject.SetActive(true);
             again.GetComponentInChildren<Text>(true).text = Localize("再来一局", "Play again");
-            finish.GetComponentInChildren<Text>(true).text = Localize("返回自由活动", "Back to free time");
-            int stamina = LegacyPlayerCareer.LadderStaminaCost, stress = LegacyPlayerCareer.LadderStressCost;
-            speech.text = Localize($"本局行动力 -{stamina}，压力 +{stress}。", $"This match: -{stamina} stamina, +{stress} stress.") +
-                "\n" + (block == null ? Localize("继续天梯练习吗？", "Play another ladder match?") :
-                    Localize($"无法再战：{block}。", $"Cannot play again: {block}."));
-            dialogue.SetActive(true);
+            finish.GetComponentInChildren<Text>(true).text = Localize("结束今天的训练", "End the day");
             LayoutRebuilder.ForceRebuildLayoutImmediate(choices);
         }
 

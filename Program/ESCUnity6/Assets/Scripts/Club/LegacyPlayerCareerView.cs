@@ -1124,7 +1124,7 @@ namespace ESportsClub.Club
         {
             SetPanel(null);
             eveningLadder ??= new LegacyPlayerCareerEveningLadderView(root, font, OpenEveningCoach,
-                () => ShowCareerMenu(career.SaveFileName), RenderStory)
+                () => ShowCareerMenu(career.SaveFileName), () => Progress(career.TryAdvanceEveningCalendar))
             {
                 SettlementLevelUp = RenderStory,
                 ResearchReward = OpenLadderResearch

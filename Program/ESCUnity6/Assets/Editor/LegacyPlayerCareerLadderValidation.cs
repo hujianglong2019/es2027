@@ -268,9 +268,24 @@ namespace ESportsClub.Editor
                 Require(!(bool)InvokeRegionalCup(Career(), "TryConfirmLadderResult"),
                     "The same receipt must not be claimable twice.");
                 string confirmed = File.ReadAllText(file);
+                const string costNext = "Advance Player Career Ladder Intro";
+                foreach (string expectedCost in new[] { "行动值减少 10。", "压力增加 10。", "继续天梯练习吗？" })
+                {
+                    yield return null;
+                    var subtitle = host.GetComponentsInChildren<Button>().Single(b => b.name == costNext)
+                        .transform.parent.Find("SubtitlesGroup");
+                    if (!subtitle.Find("WaitInput").gameObject.activeInHierarchy)
+                    {
+                        Click(costNext);
+                        yield return null;
+                    }
+                    Require(subtitle.Find("Speech").GetComponent<Text>().text == expectedCost &&
+                        !Visible("Finish Player Career Ladder Training") && !Visible("Continue Player Career Ladder Training"),
+                        "Present the paid cost and ask before enabling either choice.");
+                    Click(costNext);
+                }
                 Require(Visible("Finish Player Career Ladder Training") && !Visible("Return From Saved Ladder") &&
-                    !Visible("Player Career Ladder Control Automatic") &&
-                    host.GetComponentsInChildren<Text>().Any(label => label.text.Contains("本局行动力 -10，压力 +10")),
+                    !Visible("Player Career Ladder Control Automatic") && File.ReadAllText(file) == confirmed,
                     "A committed receipt must show the actual cost and replace encounter controls.");
                 yield return null;
                 Click("Continue Player Career Ladder Training");
@@ -357,9 +372,13 @@ namespace ESportsClub.Editor
                 var rotate = host.GetComponentsInChildren<Button>().Single(item => item.name == "Player Career Chess Rotate");
                 var focusRotate = new PointerEventData(EventSystem.current);
                 ExecuteEvents.Execute(rotate.gameObject, focusRotate, ExecuteEvents.pointerEnterHandler);
+                var rotationHint = host.GetComponentsInChildren<RectTransform>().Single(item => item.name == "Original Chess Skill");
                 Require(Quaternion.Angle(originalView, BoardCamera().transform.rotation) < .1f &&
                     rotate.transform.Find("icon").GetComponent<Image>().sprite != null &&
-                    host.GetComponentsInChildren<Text>().Any(item => item.text == "转动 90°") &&
+                    rotate.transform.Find("Text").GetComponent<Text>().text == "转动 90°" &&
+                    rotationHint.Find("ContentName/Name").GetComponent<Text>().text == "战棋视角" &&
+                    rotationHint.Find("ContentDesc/Desc").GetComponent<Text>().text.Contains("右键拖动旋转 · 滚轮缩放") &&
+                    rotationHint.Find("ContentEffectDesc/Desc").GetComponent<Text>().text.Contains("会重置缩放") &&
                     host.GetComponentsInChildren<Text>().Any(item => item.text == "查看全盘"),
                     "Reload must restore the default view, Chinese rotation tip and board button without replaying a gesture.");
                 ExecuteEvents.Execute(rotate.gameObject, focusRotate, ExecuteEvents.pointerExitHandler);
@@ -744,16 +763,59 @@ namespace ESportsClub.Editor
                     "Reloading the retreat receipt must preserve the cause and pending penalty without replay.");
                 Click("Confirm Player Career Ladder Result");
                 string afterRetreat = File.ReadAllText(file);
-                InvokeRegionalCup(view, "ExitPracticeMatch");
-                Require(Visible("Open Player Career Evening Coach") && !Visible("Finish Player Career Ladder Training") &&
-                    File.ReadAllText(file) == afterRetreat, "Escape after retreat must return to free time without another charge.");
                 Open();
-                Require(!Value<bool>("PendingLadderRetreat") && Value<int>("LadderScore") == 2000 + penalty &&
+                Require(File.ReadAllText(file) == afterRetreat && !Value<bool>("PendingLadderRetreat") && Value<int>("LadderScore") == 2000 + penalty &&
                     Value<int>("Stamina") == initialStamina - 10 && Mathf.Approximately(Value<float>("Stress"), initialStress + 10) &&
                     ValueWithArg<float>("AccumulatedExperience", 0) == initialExperience &&
                     ValueWithArg<int>("HeroUnderstanding", 1) == initialUnderstanding &&
                     !(bool)InvokeRegionalCup(Career(), "TryConfirmLadderResult"),
                     "Confirming a retreat must charge one match, no victory rewards and no extra map stress.");
+
+                // Take the same legal gank retreat to the limit without editing stamina, stress or results.
+                int maxMatches = Math.Min(initialStamina / 10, Mathf.FloorToInt((Value<float>("StressLimit") - initialStress) / 10));
+                var teamControl = Enum.Parse(Career().GetType().GetNestedType("LadderControl",
+                    System.Reflection.BindingFlags.NonPublic), "Team");
+                for (int played = 1; played < maxMatches; played++)
+                {
+                    Require(Value<string>("LadderStartBlock") == null &&
+                        (bool)InvokeRegionalCup(Career(), "TrySelectLadderHero", 1, gankSeed), "Allow every affordable rematch.");
+                    var rematch = (LegacyCareerChessBoard)InvokeRegionalCup(Career(), "TryStartLadderBoard", teamControl);
+                    for (int tick = 0; tick < 100 && !rematch.IsComplete; tick++)
+                    {
+                        if (rematch.Capture().ActivePiece?.Participant.IsManual == true)
+                            break;
+                        Followup(rematch);
+                    }
+                    Require(rematch.Capture().ActivePiece?.Participant.IsManual == true && rematch.TryRetreat(0) &&
+                        (bool)InvokeRegionalCup(Career(), "TryRecordLadderResult", rematch), "Record the next actual gank loss.");
+                    if (played + 1 < maxMatches)
+                        Require((bool)InvokeRegionalCup(Career(), "TryConfirmLadderResult"), "Settle each rematch once.");
+                }
+                Open();
+                EnsureOpen();
+                Click("Confirm Player Career Ladder Result");
+                Require(Visible(costNext) && !Visible("Continue Player Career Ladder Training") &&
+                    !Visible("Finish Player Career Ladder Training") && Value<string>("LadderStartBlock") != null &&
+                    !(bool)InvokeRegionalCup(Career(), "TrySelectLadderHero", 1, gankSeed), "No further game is affordable.");
+                yield return null;
+                var tired = host.GetComponentsInChildren<Button>().Single(b => b.name == costNext).transform.parent.Find("SubtitlesGroup");
+                if (!tired.Find("WaitInput").gameObject.activeInHierarchy)
+                {
+                    Click(costNext);
+                    yield return null;
+                }
+                Require(tired.Find("Speech").GetComponent<Text>().text.StartsWith("感觉到非常疲倦") &&
+                    !Visible("Original Player Career Ladder Cost") && Value<int>("Stamina") == initialStamina - maxMatches * 10 &&
+                    Mathf.Approximately(Value<float>("Stress"), initialStress + maxMatches * 10),
+                    "Exhaustion replaces the cost sequence and cannot deduct another match.");
+                var finalEvening = Value<DateTime>("Date");
+                int finalRank = Value<int>("LadderScore");
+                InvokeRegionalCup(view, "ExitPracticeMatch");
+                Require(Visible("Original Player Career Next Day") && !Visible(costNext), "Escape from the exhaustion line must end the day.");
+                Open();
+                Require(Value<DateTime>("Date") == finalEvening.AddDays(1) && Value<int>("Stamina") == 90 &&
+                    Value<int>("LadderScore") == finalRank && !Value<bool>("HasPendingLadder") &&
+                    !(bool)InvokeRegionalCup(Career(), "TryConfirmLadderResult"), "Restore the next morning without a second award.");
                 Debug.Log($"Original career ladder Play Mode passed. Board winner side {outcome.WinnerSide}, score change {points}, saved manual move, deterministic outcome and old checkpoint recovery.");
 
                 static IEnumerable<(int Hero, Vector2Int Cell, int Moves, int Turns, float Action, float Hp, float Spirit, float Stress)>
@@ -865,7 +927,7 @@ namespace ESportsClub.Editor
                     Require(button.IsInteractable(), name + " must be enabled.");
                     if (name is "Inspect Player Career Ladder Hero" or "Next Career Catalog Hero" ||
                         name.StartsWith("Player Career Ladder Control ", StringComparison.Ordinal) ||
-                        name == "Continue Player Career Ladder Training" ||
+                        name is "Continue Player Career Ladder Training" or "Advance Player Career Ladder Intro" ||
                         name is "Return From Saved Ladder" or "Retry Player Career Ladder Save" or "Cancel Player Career Ladder Save" ||
                         name is "Player Career Chess Result 0" or "Finish Player Career Chess Encounter" ||
                         name is "Player Career Chess Full Profile" or "Show Career Combatant Base" or

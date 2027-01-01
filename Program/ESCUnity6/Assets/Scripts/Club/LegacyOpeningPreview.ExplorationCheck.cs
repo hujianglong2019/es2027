@@ -1178,16 +1178,78 @@ namespace ESportsClub.Club
             }
             else
                 press("Confirm Player Career Ladder Result");
-            foreach (var step in capture("Claimed")) yield return step;
             var settled = Reload();
             require(growth.All(pair => settled.LadderMemberProgress(pair.Key) == pair.Value),
                 "Reload exactly the levels and remaining experience displayed on the ladder receipt.");
             require(settled.LadderScore == score && settled.Stamina == staminaAfterBattle &&
                 settled.HeroUnderstanding(1) == mastery && !settled.PendingLadderResult.HasValue &&
                 !settled.TryConfirmLadderResult(), "Reloaded ladder points and understanding must be awarded only once.");
-            press("Finish Player Career Ladder Training");
+            const string costNext = "Advance Player Career Ladder Intro", playAgain = "Continue Player Career Ladder Training";
+            const string finishLadder = "Finish Player Career Ladder Training";
+            string claimed = File.ReadAllText(save);
+            var costLines = new[]
+            {
+                LegacyTitleGameSettings.Localize("行动值减少 10。", "Stamina decreased by 10."),
+                LegacyTitleGameSettings.Localize("压力增加 10。", "Stress increased by 10."),
+                LegacyTitleGameSettings.Localize("继续天梯练习吗？", "Play another ladder match?")
+            };
+            for (int i = 0; i < costLines.Length; i++)
+            {
+                yield return null;
+                require(button(costNext) != null && button(playAgain) == null && button(finishLadder) == null &&
+                    button("Return From Saved Ladder") == null, "Show the cost before offering a new match.");
+                var caption = button(costNext).transform.parent.Find("SubtitlesGroup");
+                if (!caption.Find("WaitInput").gameObject.activeInHierarchy)
+                {
+                    press(costNext);
+                    yield return null;
+                }
+                var message = caption.Find("Speech").GetComponent<Text>();
+                require(message.text == costLines[i] && message.cachedTextGenerator.characterCountVisible >= message.text.Length &&
+                    !caption.Find("NameBG").gameObject.activeInHierarchy && !caption.Find("Portrait").gameObject.activeInHierarchy,
+                    "Show the ladder cost without a speaker or portrait, step " + i);
+                if (i > 0)
+                {
+                    var effect = GameObject.Find("Original Player Career Ladder Cost")?.transform.Find("Value");
+                    require(effect != null && effect.Find("Value").GetComponent<Text>().text == (i == 1 ? "-10" : "+10") &&
+                        effect.GetComponentsInChildren<Graphic>().All(g => !g.raycastTarget),
+                        "The signed stamina and stress receipts must leave the dialogue clickable.");
+                    foreach (var step in capture(i == 1 ? "Stamina" : "Stress")) yield return step;
+                }
+                press(costNext);
+            }
+            foreach (var step in capture("Claimed")) yield return step;
+            require(button(playAgain) != null && button(finishLadder) != null && File.ReadAllText(save) == claimed,
+                "Presenting costs must neither consume another match nor advance the evening.");
+            if (phase == "LadderTeam")
+            {
+                press(playAgain);
+                foreach (var step in capture("ReplayGoals")) yield return step;
+                require(button("Start Player Career Ladder") != null && !career.HasPendingLadder &&
+                    button(finishLadder) == null && File.ReadAllText(save) == claimed,
+                    "Playing again must return to the goals without starting or charging a new game.");
+                yield break;
+            }
+            if (phase == "LadderResume")
+            {
+                using (File.Open(save + ".lock", FileMode.Open, FileAccess.Write, FileShare.None))
+                {
+                    press(finishLadder);
+                    yield return null;
+                    require(button(finishLadder) != null && File.ReadAllText(save) == claimed && !career.PendingLadderResult.HasValue,
+                        "A failed overnight save must leave the paid result intact and the day-end choice available.");
+                }
+            }
+            press(finishLadder);
+            var tomorrow = Reload();
+            require(tomorrow.Date == settled.Date.AddDays(1) && tomorrow.Node.id == "calendar:day:transition" &&
+                tomorrow.Stamina == LegacyPlayerCareer.Original.startingStamina && tomorrow.DailyPracticeRemaining == 1 &&
+                tomorrow.LadderScore == score && tomorrow.LadderHistory.Count == settled.LadderHistory.Count &&
+                tomorrow.HeroUnderstanding(1) == mastery && !tomorrow.HasPendingLadder,
+                "End training once, restore stamina and carry the settled result into the next morning.");
             foreach (var step in capture("Returned")) yield return step;
-            require(button("Confirm Player Career Ladder Result") == null, "Leave the ladder after claiming.");
+            require(button("Confirm Player Career Ladder Result") == null && button(finishLadder) == null,
+                "Closing the ladder must dismiss the paid result and the prompt.");
         }
 
         // Each isolated route is month * 100 + map scene. Keep the normal five-slot cap
