@@ -277,6 +277,7 @@ namespace ESportsClub.Simulation
             internal readonly float[] Experience = new float[5];
             internal readonly int[] Gold = new int[5];
             internal LegacyMobaBattleOption Choice, Response;
+            internal LegacyMobaNativeRuntime.EscapeOdds? RetreatOdds;
             internal int RetreatRounds;
             internal readonly List<Strike> Hits = new();
             internal LegacyMobaOriginalBattleRules.EntryEffects[] Effects;

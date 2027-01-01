@@ -78,9 +78,8 @@ namespace ESportsClub.Club
             }
         }
 
-        private static string EscapeDetail(Battle battle)
+        internal static string EscapeDetail(LegacyMobaNativeRuntime.EscapeOdds odds, bool failed)
         {
-            var odds = battle.Escape;
             string Signed(float value) => value.ToString("+0.#%;-0.#%;0%");
             var text = Localize("基础成功率", "Base chance") + "  " + odds.Base.ToString("0%") +
                 "\n" + Localize("意识差距", "Awareness difference") + "  " + Signed(odds.Awareness);
@@ -88,7 +87,24 @@ namespace ESportsClub.Club
                 text += "\n" + (odds.Attitude > 0 ? Localize("我方保守", "Cautious defence") :
                     Localize("对方激进", "Aggressive attack")) + "  " + Signed(odds.Attitude);
             return text + "\n" + Localize("撤退成功率", "Retreat chance") + "  " + Mathf.Clamp01(odds.Total).ToString("0%") +
-                Localize("\n撤退失败则正常交战。", "\nIf retreat fails, fight normally.");
+                (failed ? Localize("\n撤退失败，正常交战。", "\nEscape failed. Fighting normally.")
+                    : Localize("\n撤退失败则正常交战。", "\nIf retreat fails, fight normally."));
+        }
+
+        internal static void FitOrderDetail(RectTransform tip, Text tipBody)
+        {
+            // Allow five lines for the odds, optional attitude modifier and failure explanation.
+            tip.sizeDelta = new Vector2(350, 240);
+            // The replay prefab leaves 85 pixels below its border for the result overlay.
+            var frame = (RectTransform)tip.Find("Bg");
+            frame.offsetMin = frame.offsetMax = Vector2.zero;
+            tipBody.rectTransform.anchorMin = tipBody.rectTransform.anchorMax = Vector2.up;
+            tipBody.rectTransform.pivot = Vector2.one * .5f;
+            tipBody.rectTransform.anchoredPosition = new Vector2(175, -140);
+            tipBody.rectTransform.sizeDelta = new Vector2(320, 170);
+            tipBody.lineSpacing = 1f;
+            tipBody.resizeTextMaxSize = 18;
+            tipBody.alignment = TextAnchor.MiddleLeft;
         }
 
         private void ShowBattleHero(Transform icon, int slot, LegacyOpeningMobaDraftBoard copy)
@@ -252,20 +268,7 @@ namespace ESportsClub.Club
                 graphic.raycastTarget = false;
             var tipTitle = tip.Find("Bg/Title").GetComponent<Text>();
             var tipBody = tip.Find("Text").GetComponent<Text>();
-            // The playback template reserves three widely spaced lines. A live retreat
-            // also has an optional attitude modifier and a failure explanation.
-            tip.sizeDelta = new Vector2(350, 240);
-            // The replay prefab leaves 85 pixels below its border for the result overlay.
-            // Live orders use the entire panel for the description.
-            var frame = (RectTransform)tip.Find("Bg");
-            frame.offsetMin = frame.offsetMax = Vector2.zero;
-            tipBody.rectTransform.anchorMin = tipBody.rectTransform.anchorMax = Vector2.up;
-            tipBody.rectTransform.pivot = Vector2.one * .5f;
-            tipBody.rectTransform.anchoredPosition = new Vector2(175, -140);
-            tipBody.rectTransform.sizeDelta = new Vector2(320, 170);
-            tipBody.lineSpacing = 1f;
-            tipBody.resizeTextMaxSize = 18;
-            tipBody.alignment = TextAnchor.MiddleLeft;
+            FitOrderDetail(tip, tipBody);
             float chance = Mathf.Clamp01(battle.Escape.Total);
             // UIMobaSimBattle.ShowOptions fills the original 629-wide Options grid
             // in row order. A two-order encounter still uses the top row.
@@ -326,7 +329,7 @@ namespace ESportsClub.Club
                         participant.Hide();
                         effects.gameObject.SetActive(false);
                         tipTitle.text = label.text;
-                        tipBody.text = option.Kind == Option.Escape ? EscapeDetail(battle) : effect;
+                        tipBody.text = option.Kind == Option.Escape ? EscapeDetail(battle.Escape, failed: false) : effect;
                         tip.anchoredPosition = new Vector2(rect.anchoredPosition.x > 0 ? 506 : -506, -310);
                         tip.gameObject.SetActive(true);
                     }, () =>

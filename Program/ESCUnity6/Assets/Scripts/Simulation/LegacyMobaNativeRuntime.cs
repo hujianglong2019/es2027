@@ -118,7 +118,9 @@ namespace ESportsClub.Simulation
             LastDecision = decision;
             LastBattle = new LegacyMobaLiveFrame.BattleResult
             {
-                Choice = battle.Options[index], RetreatRounds = battle.RetreatRounds, Effects = battle.Effects
+                Choice = battle.Options[index], RetreatRounds = battle.RetreatRounds, Effects = battle.Effects,
+                // The in-battle order tooltip uses the odds shown before the choice, even after the first strike.
+                RetreatOdds = decision.kind == Option.Escape ? battle.Escape : null
             };
             ResolveEncounter(participants[decision.side], participants[1 - decision.side],
                 battle.Options[index], battle.RetreatRounds, true);

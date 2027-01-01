@@ -243,6 +243,42 @@ namespace ESportsClub.Club
             foreach (var step in capture("LastEffect")) yield return step;
         }
 
+        private string expectedFailedRetreat;
+
+        private IEnumerable InspectFailedRetreatHint(Transform page, string shot, Func<string, IEnumerable> capture,
+            Action<bool, string> require)
+        {
+            yield return null;
+            ClickStandalone(page.Find("Pause Battle").GetComponent<Button>());
+            yield return null;
+            var info = page.Find("Option/Self/i");
+            var icon = (RectTransform)info.Find("Image");
+            var panel = (RectTransform)info.Find("Panel");
+            var pointer = new PointerEventData(EventSystem.current)
+            {
+                position = RectTransformUtility.WorldToScreenPoint(null, icon.TransformPoint(icon.rect.center))
+            };
+            var hits = new System.Collections.Generic.List<RaycastResult>();
+            EventSystem.current.RaycastAll(pointer, hits);
+            require(hits.Count > 0 && hits[0].gameObject == icon.gameObject,
+                "The player's retreat info icon must be reachable during a strike.");
+            var title = page.Find("Bg/Title").GetComponent<Text>();
+            string strike = title.text;
+            ExecuteEvents.Execute(hits[0].gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+            foreach (var step in capture(shot)) yield return step;
+            var body = panel.Find("Text").GetComponent<Text>();
+            var border = (RectTransform)panel.Find("Bg");
+            var bounds = RectTransformUtility.CalculateRelativeRectTransformBounds(border, body.rectTransform);
+            require(panel.gameObject.activeInHierarchy && body.text == expectedFailedRetreat &&
+                body.cachedTextGenerator.characterCountVisible >= body.text.Length &&
+                border.rect.Contains(bounds.min) && border.rect.Contains(bounds.max) &&
+                !panel.GetComponentsInChildren<Graphic>().Any(g => g.raycastTarget),
+                "Read the original odds and modifiers with the failed outcome, without clipping or blocking input.");
+            ExecuteEvents.Execute(icon.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+            require(!panel.gameObject.activeSelf && title.text == strike,
+                "Leaving the order hint must keep the same paused strike.");
+        }
+
         private IEnumerable InspectManualRetreat(Action<string> press, Func<string, Button> button,
             Func<string, IEnumerable> capture, Action<bool, string> require)
         {
@@ -323,6 +359,8 @@ namespace ESportsClub.Club
                 detail.text.Contains(chance.text) && detail.cachedTextGenerator.characterCountVisible >= detail.text.Length &&
                 !prompt.Find("Detail").gameObject.activeSelf && before.pinnedBattlePlayer > 5,
                 "Read the complete breakdown without covering a button or retaining the rival card.");
+            expectedFailedRetreat = detail.text.Replace(Localize("撤退失败则正常交战。", "If retreat fails, fight normally."),
+                Localize("撤退失败，正常交战。", "Escape failed. Fighting normally."));
             ExecuteEvents.Execute(escape.gameObject, pointer, ExecuteEvents.pointerExitHandler);
             var after = home.CaptureCompletedDraft();
             require(!tip.gameObject.activeSelf && prompt.Find("Detail").gameObject.activeSelf &&
@@ -356,7 +394,8 @@ namespace ESportsClub.Club
                 require(battle != null && battle.transform.Find("Bg/Title").GetComponent<Text>().text
                     .StartsWith(Localize("第 1/", "Hit 1/"), StringComparison.Ordinal),
                     "A failed retreat must start at the first strike after acknowledgement.");
-                yield return null;
+                foreach (var step in InspectFailedRetreatHint(battle.transform, "RetreatOrderHint", capture, require))
+                    yield return step;
                 ClickStandalone(battle.transform.Find("Btn_QuickFinish").GetComponent<Button>());
                 foreach (var step in capture("RetreatResult")) yield return step;
                 ClickStandalone(battle.transform.Find("Btn_Back").GetComponent<Button>());
@@ -396,6 +435,13 @@ namespace ESportsClub.Club
                 var rewards = page.GetComponentsInChildren<Text>().Where(t => t.name is "ExpValue" or "GoldValue").ToArray();
                 require(rewards.Length >= 2 && rewards.All(t => t.text == "0"),
                     "An immediate retreat cannot award experience or gold.");
+            }
+            if (failed)
+            {
+                ClickStandalone(page.transform.Find("Replay Battle").GetComponent<Button>());
+                foreach (var step in InspectFailedRetreatHint(page.transform, "RetreatReplayHint", capture, require))
+                    yield return step;
+                ClickStandalone(page.transform.Find("Btn_QuickFinish").GetComponent<Button>());
             }
             foreach (var step in capture("RetreatReplay")) yield return step;
             ClickStandalone(page.transform.Find("Btn_Back").GetComponent<Button>());

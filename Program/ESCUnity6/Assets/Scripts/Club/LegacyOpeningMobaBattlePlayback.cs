@@ -235,9 +235,20 @@ namespace ESportsClub.Club
                 graphic.raycastTarget = false;
             panel.Find("Bg/Title").GetComponent<Text>().text = label.text;
             var text = panel.Find("Text").GetComponent<Text>();
-            text.rectTransform.anchoredPosition = new Vector2(175, -116);
-            text.rectTransform.sizeDelta = new Vector2(320, 126);
-            text.text = LegacyOpeningMobaSpectatorView.BattleEffect(option, frame.Battle.RetreatRounds);
+            if (side == 0 && option.Kind == LegacyMobaBattleOptionKind.Escape &&
+                frame.Battle.Withdrawal < 0 && frame.Battle.RetreatOdds is { } odds)
+            {
+                LegacyOpeningMobaSpectatorView.FitOrderDetail(panel, text);
+                // Center the longer calculation between the teams, below the strike counter.
+                panel.anchoredPosition = new Vector2(282, -155);
+                text.text = LegacyOpeningMobaSpectatorView.EscapeDetail(odds, failed: true);
+            }
+            else
+            {
+                text.rectTransform.anchoredPosition = new Vector2(175, -116);
+                text.rectTransform.sizeDelta = new Vector2(320, 126);
+                text.text = LegacyOpeningMobaSpectatorView.BattleEffect(option, frame.Battle.RetreatRounds);
+            }
             var icon = info.Find("Image").GetComponent<Image>();
             icon.raycastTarget = true;
             var events = icon.gameObject.AddComponent<EventTrigger>().triggers;
