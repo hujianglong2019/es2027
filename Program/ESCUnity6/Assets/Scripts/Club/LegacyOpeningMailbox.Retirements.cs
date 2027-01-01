@@ -25,6 +25,7 @@ namespace ESportsClub.Club
         private ScrollRect retirementScroll;
         private Text retirementText;
         private Button viewDeparturePlayer;
+        private LegacyOpeningTrainingSidebar arrivalSidebar;
         private LegacyOpeningPlayerDetail departureProfile;
         private RectTransform departureSidebar;
         private Action localizeDeparture;
@@ -177,11 +178,24 @@ namespace ESportsClub.Club
         private void ShowDeparturePlayer()
         {
             if (selectedRetirement == null || !retirementPaper.gameObject.activeSelf) return;
-            var player = LetterPlayer(departurePlayerId).Player;
+            var (player, _, owned) = LetterPlayer(departurePlayerId);
             viewDeparturePlayer.gameObject.SetActive(player != null);
             if (player == null) return;
             LegacyOpeningTrainingView.SetValue(viewDeparturePlayer.GetComponentInChildren<Text>(true),
                 Localize("选手资料", "Player profile"));
+            // A letter may outlive a transfer or a contract. Only today's own squad can be edited.
+            if (owned)
+            {
+                arrivalSidebar ??= CreateMailSidebar("Arrival", () =>
+                {
+                    // Editing the roster can replace the member and the sender's display name.
+                    RefreshContractDepartureGroups();
+                    selectedRetirement?.Open();
+                    RetirementMailChanged?.Invoke();
+                });
+                arrivalSidebar.Show(league, currentDate, player);
+                return;
+            }
             if (departureSidebar == null)
             {
                 departureProfile = LegacyOpeningFpsTacticManagerView.CreateProfile(transform, out var frame);
@@ -273,6 +287,11 @@ namespace ESportsClub.Club
             if (selectedRetirement != null)
                 selectedRetirement.SetReadState(selectedRetirement.Read, selected: false);
             selectedRetirement = null;
+            if (arrivalSidebar != null)
+            {
+                arrivalSidebar.ClosePool();
+                arrivalSidebar.Show(league, currentDate, null);
+            }
             if (departureSidebar != null)
                 departureSidebar.gameObject.SetActive(false);
             if (retirementPaper != null)

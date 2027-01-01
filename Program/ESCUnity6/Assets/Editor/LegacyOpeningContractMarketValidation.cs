@@ -275,11 +275,17 @@ namespace ESportsClub.Editor
                         Check((string)Read(group, "Subject") == (locale == 0 ? "新选手加入" : "New Player Joined") &&
                             (string)Read(group, "From") == identity.Name && (bool)Read(letter, "Read") &&
                             ((Text)Read(inbox, "retirementText")).text.Contains(locale == 0 ? "我是" + identity.Name : "I'm " + identity.Name) &&
-                            MailButton("Close Departure Sidebar").transform.parent.Find("Title/Text").GetComponent<Text>().text == title,
+                            MailButton("Close Arrival Sidebar").transform.parent.Find("Title/Arrival Member Name").GetComponent<Text>().text == title,
                             "The letter, sender and side panel must reference the same new signing.");
-                        MailButton("Close Departure Sidebar").onClick.Invoke();
+                        var card = MailButton("Close Arrival Sidebar").transform.parent;
+                    var controls = card.GetComponentsInChildren<Button>();
+                    Check(controls.Any(button => button.name == "editBtn" && button.IsInteractable()) &&
+                          new[] { "btnSell", "btnRenewal", "btnTerminate" }.All(name =>
+                              controls.Any(button => button.name == name && button.transform.parent.name == "contractSelf")),
+                        "A player who still belongs to the club can be edited and managed from the arrival letter.");
+                    MailButton("Close Arrival Sidebar").onClick.Invoke();
                         MailButton("Open Departure Player").onClick.Invoke();
-                        Check(MailButton("Close Departure Sidebar").transform.parent.Find("Title/Text").GetComponent<Text>().text ==
+                        Check(MailButton("Close Arrival Sidebar").transform.parent.Find("Title/Arrival Member Name").GetComponent<Text>().text ==
                             title, "Reopen the same signing without changing the letter.");
                     }
                     var close = (Button)Read(inbox, "close");

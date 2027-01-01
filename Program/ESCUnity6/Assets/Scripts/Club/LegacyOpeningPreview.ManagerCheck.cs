@@ -714,7 +714,7 @@ namespace ESportsClub.Club
             foreach (var step in Capture("ArrivalOpen")) yield return step;
             bool readOnOpen = joined.Read;
             if (readOnOpen)
-                require(button("Close Departure Sidebar") != null && league.UnreadMailCount == unread - 1,
+                require(button("Close Arrival Sidebar") != null && league.UnreadMailCount == unread - 1,
                     "The newest unread signing can open immediately, with a single decrement.");
             var filter = inbox.GetComponentsInChildren<Dropdown>().Single();
             ClickStandalone(filter);
@@ -739,16 +739,40 @@ namespace ESportsClub.Club
             int debit = greeting.Read ? 0 : 1;
             ClickStandalone(greeting.Row.GetComponent<Button>());
             foreach (var step in Capture("Arrival")) yield return step;
-            require(greeting.Read && joined.Read && button("Close Departure Sidebar").transform.parent
-                .Find("Title/Text").GetComponent<Text>().text == LegacyOpeningCommunicationView.MemberName(signed) &&
+            require(greeting.Read && joined.Read && button("Close Arrival Sidebar").transform.parent
+                .Find("Title/Arrival Member Name").GetComponent<Text>().text == LegacyOpeningCommunicationView.MemberName(signed) &&
                 inbox.GetComponentsInChildren<Text>().Any(t => t.text.Contains(
                     LegacyTitleGameSettings.Localize("我是", "I'm ") + signed.Draft.PlayerIdentity.Name)),
                 "The opened welcome letter and player card must refer to this signing.");
-            press("Close Departure Sidebar");
+            var arrival = button("Close Arrival Sidebar").transform.parent;
+            Button ArrivalAction(string name) => arrival.GetComponentsInChildren<Button>()
+                .Single(control => control.name == name && (name == "editBtn" || control.transform.parent.name == "contractSelf"));
+            require(ArrivalAction("btnSell") != null && ArrivalAction("btnRenewal").IsInteractable() &&
+                    ArrivalAction("btnTerminate").IsInteractable(), "Show all three squad contract actions.");
+            ClickStandalone(ArrivalAction("editBtn"));
+            foreach (var step in Capture("ArrivalEdit")) yield return step;
+            var identity = button("Cancel Player Identity").GetComponentInParent<LegacyOpeningPlayerEditView>();
+            var nicknameInput = identity.GetComponentsInChildren<TMPro.TMP_InputField>().Single(t => t.name == "NickNameInput");
+            require(nicknameInput.text == signed.Draft.PlayerIdentity.Nickname && !ArrivalAction("editBtn").IsInteractable(),
+                "Open the signed player and block the arrival card while the editor is visible.");
+            nicknameInput.text = "Discard7";
+            press("Cancel Player Identity");
+            yield return null;
+            require(ArrivalAction("editBtn").IsInteractable() &&
+                    arrival.Find("Title/Arrival Member Name").GetComponent<Text>().text == LegacyOpeningCommunicationView.MemberName(signed),
+                "Return to the same player and discard unsaved edits.");
+            press("Close Arrival Sidebar");
             foreach (var step in Capture("ArrivalText")) yield return step;
             press("Open Departure Player");
             yield return null;
-            press("Close Mailbox");
+            var terms = ArrivalAction("btnRenewal");
+            ScrollTo((RectTransform)terms.transform);
+            yield return null;
+            ClickStandalone(terms);
+            foreach (var step in Capture("ArrivalContract")) yield return step;
+            require(button("Close Contract Market") != null && !inbox.gameObject.activeInHierarchy,
+                "Review the signed contract through the arrival letter without starting a new negotiation.");
+            press("Close Contract Market");
             yield return null;
             var reopened = recoverySave.Load().Restore().League;
             require(reopened.ArrivalLettersOn(day).Single(entry => entry.Player.Id == signed.Id).Read &&
