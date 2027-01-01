@@ -459,6 +459,18 @@ namespace ESportsClub.Club
             selectedRow = null;
         }
 
+        internal void OpenStarterSwap(int memberId)
+        {
+            if (!isActiveAndEnabled || league.MobaLineupLocked)
+                return;
+            int slot = league.PlayerTeam.Members.ToList().FindIndex(member => member.Id == memberId);
+            if (slot < 0)
+                return;
+            RevealStarter(slot);
+            OpenProfile(slot);
+            OpenProfileSwap();
+        }
+
         private void OpenProfileSwap()
         {
             if (swapMenu.gameObject.activeSelf)

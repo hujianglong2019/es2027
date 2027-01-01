@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
+using Member = ESportsClub.Club.LegacyOpeningLeague.LeagueMember;
 using Preparation = ESportsClub.Club.LegacyOpeningSave.MobaPreparation;
 
 namespace ESportsClub.Club
@@ -20,10 +21,13 @@ namespace ESportsClub.Club
             public float rowGap;
 
             private LegacyOpeningMobaLineupRow[] rows;
+            private LegacyOpeningLeague.LeagueTeam displayed;
 
-            public void Show(LegacyOpeningLeague.LeagueTeam team, LegacyOpeningLeague state,
+            public void Show(LegacyOpeningLeague.LeagueTeam team, LegacyOpeningMobaOverview owner,
                 string[] lanes, string rankText, Color rankColor, bool showEndurance)
             {
+                displayed = team;
+                var state = owner.league;
                 badge.ShowNamedBadge(team.Name, team.BadgeFigure, state.IdentityEditConfig.Colors);
                 title.text = team.Name;
                 rank.text = rankText;
@@ -37,6 +41,13 @@ namespace ESportsClub.Club
                     {
                         rows[i] = Instantiate(template, lineup.content, false);
                         PlaceRow((RectTransform)rows[i].transform, i * (height + rowGap));
+                        int slot = i;
+                        rows[i].BindProfile((showEndurance ? "MOBA Own Starter " : "MOBA Rival Starter ") + i, () =>
+                        {
+                            lineup.StopMovement();
+                            if (slot < displayed.Members.Count)
+                                owner.InspectStarter(displayed.Members[slot], showEndurance);
+                        });
                     }
                     if (rows[i] != null)
                         rows[i].gameObject.SetActive(i < count);
@@ -45,7 +56,8 @@ namespace ESportsClub.Club
                         var member = team.Members[i];
                         bool injured = showEndurance && state.Injuries.GetHealth(member.Id).InjuryId != 0;
                         float morale = showEndurance ? state.TeamMoraleAdjustment(member.Id) : 0f;
-                        rows[i].Show(member.Draft, lanes[i], state.RatingMagnification, showEndurance, injured, morale);
+                        bool known = showEndurance || state.Scouting.GetSpectatorReport(member.Id, owner.lineupDay).Knowledge > 0;
+                        rows[i].Show(member.Draft, lanes[i], state.RatingMagnification, showEndurance, injured, morale, known);
                     }
                     mapNames[i].text = i < count ? team.Members[i].Draft.PlayerIdentity.Nickname : string.Empty;
                 }
@@ -86,6 +98,8 @@ namespace ESportsClub.Club
         private Button sponsorButton, reportOrigin, cupTab;
         private LegacyOpeningFpsCupView cup;
         private Action releaseClubLinks;
+        private RectTransform starterProfile;
+        private LegacyOpeningMobaPickSelector starterPool;
         internal event Action<LegacyOpeningLeague.PlayerFixture> CupDetailsRequested;
         private int matchDayStep;
 
@@ -113,7 +127,7 @@ namespace ESportsClub.Club
             PlaceRow(mediaItem, 0);
             mediaList.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, mediaItem.rect.height);
             sponsorButton = LegacyOpeningBusinessView.AddButton("Open Match Cup Sponsors", body, competition.font, "杯赛赞助",
-                new Vector2(0.73f, 0.015f), new Vector2(0.95f, 0.08f), () => CupSponsorsRequested?.Invoke(currentFixture));
+                new Vector2(0.73f, 0.012f), new Vector2(0.95f, 0.057f), () => CupSponsorsRequested?.Invoke(currentFixture));
             sponsorButton.gameObject.SetActive(false);
         }
 
@@ -382,9 +396,101 @@ namespace ESportsClub.Club
 
         private void SelectTab(Button tab)
         {
+            CloseStarter();
             var rect = (RectTransform)tab.transform;
             selectedTab.anchoredPosition = rect.anchoredPosition;
             selectedTab.sizeDelta = rect.sizeDelta;
+        }
+
+        private void OnDisable() => CloseStarter();
+
+        private void CloseStarter()
+        {
+            if (starterPool != null) starterPool.Close();
+            if (starterProfile == null) return;
+            starterProfile.gameObject.SetActive(false);
+            Destroy(starterProfile.gameObject);
+            starterProfile = null;
+        }
+
+        private void InspectStarter(Member member, bool own)
+        {
+            if (!isActiveAndEnabled || currentFixture == null || !interactionGroup.interactable ||
+                CurrentPage != Preparation.Page.Overview)
+                return;
+            CloseStarter();
+            if (own)
+            {
+                int id = member.Id;
+                member = league.PlayerTeam.Members.FirstOrDefault(current => current.Id == id);
+                if (member == null) return;
+            }
+            var font = competition.font;
+            string source = own ? "fps_lineup_profile_frame" : "player_side";
+            var frame = starterProfile = (RectTransform)LegacyOpeningCareerMenu.Instantiate("UI/Club/" + source,
+                transform, own ? "MOBA Overview Profile" : "MOBA Opponent Profile", font).transform;
+            LegacyOpeningMobaTacticsPanel.PlaceMemberProfile(frame, body);
+            if (!own)
+            {
+                // Use the match roster and the manager's knowledge on the viewing day, even across divisions.
+                var report = league.Scouting.GetSpectatorReport(member.Id, lineupDay);
+                var sheet = LegacyOpeningPlayerContractSheet.PrepareProfile(frame, font, league, lineupDay, member.Draft,
+                    LegacyOpeningCoachView.TrainingPositionName(member.Draft.Positions[0]), opponent.title.text, out var scroll);
+                LegacyOpeningFreeMarketView.BindScoutingSide((RectTransform)transform, font, league, lineupDay, sheet, scroll,
+                    member.Draft, member.Id, report, member, null, null, preview: true);
+                LegacyOpeningCareerMenu.Bind(frame, "Btn_Close", "Close MOBA Opponent Profile", CloseStarter);
+                return;
+            }
+
+            void Swap()
+            {
+                if (frame != starterProfile || league.MobaLineupLocked || !interactionGroup.interactable ||
+                    !league.PlayerTeam.Members.Any(current => current.Id == member.Id)) return;
+                Visit(Preparation.Page.Tactics);
+                tactics.OpenStarterSwap(member.Id);
+            }
+            var refresh = LegacyOpeningMobaTacticsPanel.BindMemberProfile(frame, CloseStarter, () =>
+            {
+                if (frame != starterProfile || starterPool != null || !interactionGroup.interactable) return;
+                var canvas = GetComponentInParent<Canvas>().rootCanvas;
+                var pool = starterPool = Instantiate(Resources.Load<LegacyOpeningMobaPickSelector>("UI/Club/moba_pick_preferences"),
+                    canvas.transform, false);
+                pool.name = "MOBA Overview Hero Pool";
+                pool.GetComponent<Image>().raycastTarget = true;
+                interactionGroup.interactable = false;
+                pool.Closed += () =>
+                {
+                    starterPool = null;
+                    interactionGroup.interactable = true;
+                    Destroy(pool.gameObject);
+                };
+                pool.InspectPool(league, member);
+            }, Swap, out var detail, out var viewport, out _, out var swap);
+            refresh();
+            frame.Find("Title/Text").GetComponent<Text>().text = member.Draft.PlayerIdentity.Nickname;
+            detail.SetVisible(true);
+            detail.SetClubAndLeague(league.PlayerClub, league.GetDomesticLeagueName(league.GetEnrolledLeagueId(lineupDay)),
+                league.IdentityEditConfig.Colors);
+            detail.Show(member, league, LegacyOpeningCoachView.TrainingPositionName, lineupDay);
+            detail.ShowOverview();
+            swap.interactable = !league.MobaLineupLocked;
+            swap.GetComponentInChildren<Text>(true).text = swap.interactable
+                ? LegacyTitleGameSettings.Localize("换人或换位", "Swap players")
+                : LegacyTitleGameSettings.Localize("阵容已锁定", "Lineup locked");
+            var health = league.Injuries.GetHealth(member.Id);
+            bool injured = health.InjuryId != 0;
+            viewport.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, frame.rect.height - (injured ? 158f : 120f));
+            viewport.anchoredPosition = new Vector2(0, injured ? 20 : 1);
+            if (injured)
+            {
+                var injury = LegacyOpeningScheduleView.Label("Starter Injury", frame, font,
+                    health.InjuryName + LegacyTitleGameSettings.Localize($" · 比赛能力 {health.MatchAbilityFactor:P0}",
+                        $" · Match ability {health.MatchAbilityFactor:P0}"), 18,
+                    new Vector2(.03f, .063f), new Vector2(.97f, .113f));
+                injury.resizeTextForBestFit = true;
+                injury.resizeTextMinSize = 13;
+                injury.resizeTextMaxSize = 18;
+            }
         }
 
         // The original relations page covers the whole pregame. Keep the lineup and
@@ -426,7 +532,7 @@ namespace ESportsClub.Club
             var laneNames = LegacyMobaEnglish.LaneNames(lanes);
             string countFormat = LegacyTitleGameSettings.Localize(gameCountFormat.Replace("场", "局"), "Game {0:S}");
             var first = state.GetMatchTeam(fixture.Team1Id);
-            var second = state.GetMatchTeam(fixture.Team2Id);
+            var second = state.GetAiAgedTeam(state.GetMatchTeam(fixture.Team2Id), fixture.Date);
             int playerRank = -1, opponentRank = -1;
             if (fixture.IsCup)
             {
@@ -462,8 +568,8 @@ namespace ESportsClub.Club
             };
             Color RankColor(int rank) => rank >= 0 && rank < topRankColors.Length ? topRankColors[rank] : Color.white;
 
-            player.Show(first, state, laneNames, RankLabel(playerRank), RankColor(playerRank), showEndurance: true);
-            opponent.Show(second, state, laneNames, RankLabel(opponentRank), RankColor(opponentRank), showEndurance: false);
+            player.Show(first, this, laneNames, RankLabel(playerRank), RankColor(playerRank), showEndurance: true);
+            opponent.Show(second, this, laneNames, RankLabel(opponentRank), RankColor(opponentRank), showEndurance: false);
             format.text = FormattableString.Invariant($"BO{fixture.BestOf}");
             int nextGame = state.GetNextMobaGameNumber(fixture);
             gameCount.text = ApplyFormat(countFormat, FormattableString.Invariant($"{nextGame}/{fixture.BestOf}"));

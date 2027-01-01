@@ -116,6 +116,8 @@ namespace ESportsClub.Club
                     var overview = pregame.transform.Find("content/UIPerGameOverviewMoba");
                     foreach (var item in InspectPregameClubs(overview, fixture, press, button, capture, require, CheckFollow))
                         yield return item;
+                    foreach (var item in InspectOverviewStarters(pregame, fixture, tabs[1], press, button, capture, require))
+                        yield return item;
                     require(preparation.page == LegacyOpeningSave.MobaPreparation.Page.Overview &&
                         pregame.CapturePreparation().Equals(preparation) && overview.gameObject.activeInHierarchy &&
                         sponsors.Selected(fixture) == 1, "Return to the same overview with the locked sponsor unchanged.");
@@ -124,6 +126,75 @@ namespace ESportsClub.Club
             require(record.isActiveAndEnabled && pregame.isActiveAndEnabled && home.CurrentDate == day &&
                 previous == league.GetMobaGames(fixture).Single() && league.Balance == balance + campaigns.Total(report),
                 "Keep the first game and receipt while switching preparation tabs.");
+        }
+
+        private IEnumerable InspectOverviewStarters(LegacyOpeningMobaOverview pregame, LegacyOpeningLeague.PlayerFixture fixture,
+            Button overview, Action<string> press, Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var before = pregame.CapturePreparation();
+            var firstGame = league.GetMobaGames(fixture).Single();
+            var priorIds = firstGame.Statistics.Player.Select(p => p.MemberId).ToArray();
+            int[] starters = league.PlayerTeam.Members.Select(m => m.Id).ToArray();
+            var rival = league.GetAiAgedTeam(league.GetMatchTeam(fixture.Team2Id), fixture.Date).Members[4];
+            var knowledge = league.Scouting.GetSpectatorReport(rival.Id, home.CurrentDate);
+            press("MOBA Rival Starter 4");
+            foreach (var step in capture("OpponentStarter")) yield return step;
+            var opponent = pregame.transform.Find("MOBA Opponent Profile");
+            var sheet = opponent.GetComponentInChildren<ScrollRect>().content;
+            require(opponent.Find("Title/Text").GetComponent<Text>().text == rival.Draft.PlayerIdentity.Nickname &&
+                sheet.Find("investigate/Investigate/ProgressText").GetComponent<Text>().text ==
+                LegacyOpeningScoutingView.Percent(knowledge.Knowledge) && !sheet.Find("contract").gameObject.activeSelf &&
+                !sheet.Find("investigate/Investigate/Relationship Scouting Status").GetComponent<Button>().IsInteractable(),
+                "Inspect the last opponent with current scouting knowledge and no contract or scouting actions.");
+            ClickStandalone(sheet.Find("buttonType/Contract Profile Ability").GetComponent<Button>());
+            yield return null;
+            require(sheet.Find("abilitiesandstates/content/rating/overall").gameObject.activeInHierarchy == (knowledge.Knowledge > 0),
+                "Hide an unknown opponent's rating.");
+            press("Close MOBA Opponent Profile");
+            yield return null;
+
+            for (int pass = 0; pass < 2; pass++)
+            {
+                // Revisit the same row after a lane swap. Its current player must be the source of the next swap.
+                var selected = league.PlayerTeam.Members[4];
+                press("MOBA Own Starter 4");
+                foreach (var step in capture(pass == 0 ? "OwnStarter" : "ChangedStarter")) yield return step;
+                var frame = pregame.transform.Find("MOBA Overview Profile");
+                require(frame.Find("Title/Text").GetComponent<Text>().text == selected.Draft.PlayerIdentity.Nickname &&
+                    pregame.CapturePreparation().Equals(before), "Reading the current starter must not advance the match.");
+                if (pass == 0)
+                {
+                    ClickStandalone(frame.GetComponentInChildren<LegacyOpeningPlayerDetail>().TutorialAbilityTab);
+                    yield return null;
+                    var pool = frame.GetComponentInChildren<LegacyOpeningHeroPool>();
+                    var scroll = pool.GetComponentInParent<ScrollRect>();
+                    scroll.StopMovement();
+                    scroll.verticalNormalizedPosition = 0;
+                    yield return null;
+                    ClickStandalone(pool.transform.Find("DetailBtn").GetComponent<Button>());
+                    foreach (var step in capture("StarterPool")) yield return step;
+                    var selector = GameObject.Find("MOBA Overview Hero Pool");
+                    require(!selector.transform.Find("Select").gameObject.activeSelf && !overview.IsInteractable() &&
+                        !button("Btn_StartMatch").IsInteractable(), "The hero pool must block the match and leave priorities read-only.");
+                    ClickStandalone(selector.transform.Find("btnOK").GetComponent<Button>());
+                    yield return null;
+                }
+                ClickStandalone(frame.Find("Profile Lineup Action").GetComponent<Button>());
+                yield return null;
+                var tactics = pregame.GetComponentInChildren<LegacyOpeningMobaTacticsPanel>();
+                var menu = tactics.GetComponentsInChildren<Transform>().Single(t => t.name == "PlayerSelect");
+                if (pass == 0)
+                    foreach (var step in capture("StarterSwap")) yield return step;
+                ClickStandalone(menu.GetComponentsInChildren<Button>()[0]);
+                yield return null;
+                require(league.PlayerTeam.Members[0].Id == selected.Id && pregame.CapturePreparation().step == before.step,
+                    "Swap the inspected starter without advancing the preparation step.");
+                ClickStandalone(overview);
+                yield return null;
+            }
+            require(starters.SequenceEqual(league.PlayerTeam.Members.Select(m => m.Id)) &&
+                firstGame == league.GetMobaGames(fixture).Single() && priorIds.SequenceEqual(firstGame.Statistics.Player.Select(p => p.MemberId)) &&
+                pregame.CapturePreparation().Equals(before), "Restore the lineup and preserve the first game and preparation page.");
         }
 
         private IEnumerable InspectBenchPool(LegacyOpeningMobaTacticsPanel tactics, Func<string, IEnumerable> capture,

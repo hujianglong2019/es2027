@@ -376,29 +376,54 @@ namespace ESportsClub.Club
             require(!panel.gameObject.activeSelf, "Leaving the portrait must close the hero hint.");
         }
 
-        // The real cup draw may pair two incompatible champions. Reuse a detached copy of that draft
-        // with a second eligible champion to cover preservation of the manually equipped skill too.
+        // The manual pick can be on any lane, and a hero-specific skill cannot survive a swap.
+        // On a detached copy, find two legal heroes sharing a non-default skill for the same starter.
         private void VerifyCompatibleExchange(LegacyOpeningSave.CompletedDraft copy, Action<bool, string> require)
         {
             var taken = copy.playerHeroes.Concat(copy.opponentHeroes).Concat(copy.playerBans).Concat(copy.opponentBans).ToHashSet();
-            var member = league.PlayerTeam.Members[0].Draft.Development;
-            int manual = copy.playerSkills[0];
-            var alternative = league.DevelopmentRules.Champions.First(hero => !taken.Contains(hero.Id) &&
-                Catalog.AppliesTo(member.Skills[manual - 1], hero));
-            copy.playerHeroes[4] = alternative.Id;
-            var other = league.PlayerTeam.Members[4].Draft.Development;
-            copy.playerSkills[4] = Enumerable.Range(1, other.Skills.Count)
+            var available = league.DevelopmentRules.Champions.Where(hero => !taken.Contains(hero.Id)).ToArray();
+            (int Lane, int Hero, int Manual, Catalog.Champion Alternative) FindPair()
+            {
+                for (int lane = 0; lane < copy.playerHeroes.Length; lane++)
+                {
+                    var skills = league.PlayerTeam.Members[lane].Draft.Development.Skills;
+                    var current = league.DevelopmentRules.GetChampion(copy.playerHeroes[lane]);
+                    foreach (var hero in available.Prepend(current))
+                    {
+                        var options = Enumerable.Range(1, skills.Count).Where(i => Catalog.AppliesTo(skills[i - 1], hero)).ToList();
+                        Catalog.SortOriginal(options, (a, b) => skills[b - 1].Stars.CompareTo(skills[a - 1].Stars));
+                        foreach (int index in options.Skip(1).OrderByDescending(i => i == copy.playerSkills[lane]))
+                        {
+                            var alternative = available.FirstOrDefault(h => h.Id != hero.Id && Catalog.AppliesTo(skills[index - 1], h));
+                            if (alternative != null)
+                                return (lane, hero.Id, index, alternative);
+                        }
+                    }
+                }
+                throw new InvalidOperationException("No starter has a non-default skill shared by two available champions for the menu and drag check.");
+            }
+            var (lane, original, manual, alternative) = FindPair();
+            int donor = lane == 4 ? 0 : 4;
+            var member = league.PlayerTeam.Members[lane].Draft.Development;
+            var other = league.PlayerTeam.Members[donor].Draft.Development;
+            copy.playerHeroes[lane] = original;
+            copy.playerSkills[lane] = manual;
+            copy.playerHeroes[donor] = alternative.Id;
+            copy.playerSkills[donor] = Enumerable.Range(1, other.Skills.Count)
                 .FirstOrDefault(index => Catalog.AppliesTo(other.Skills[index - 1], alternative));
             var sample = LegacyOpeningMobaDraft.RestoreCompleted(league, home.CurrentDate, copy);
-            sample.ExchangeHeroes(4, 0, preserveSkills: true);
+            var top = sample.GetPlayerSkillSuggestions(lane).First();
+            require(top.Index != manual, "The shared manual skill must differ from the original hero's automatic selection.");
+            sample.ExchangeHeroes(donor, lane, preserveSkills: true);
             var saved = sample.CaptureCompleted();
             var resumed = LegacyOpeningMobaDraft.RestoreCompleted(league, home.CurrentDate, saved);
-            var pick = resumed.PlayerPicks[0].Value;
+            var pick = resumed.PlayerPicks[lane].Value;
             require(pick.HeroId == alternative.Id && pick.SkillIndex == manual &&
                 pick.SkillEffectId == member.Skills[manual - 1].EffectId, "A compatible manual skill must survive the swap and reload.");
-            resumed.SwapPlayerHeroes(4, 0);
-            require(resumed.PlayerPicks[0].Value.SkillIndex == resumed.GetPlayerSkillSuggestions(0)[0].Index &&
-                resumed.PlayerPicks[0].Value.SkillIndex != manual, "A drag must auto-equip the top skill instead.");
+            resumed.SwapPlayerHeroes(donor, lane);
+            var returned = resumed.PlayerPicks[lane].Value;
+            require(returned.HeroId == original && returned.SkillIndex == top.Index && returned.SkillIndex != manual &&
+                returned.SkillEffectId == top.Skill.EffectId, "A drag must auto-equip the top skill instead.");
         }
 
         private IEnumerable InspectHeroExchange(LegacyOpeningMobaDraftBoard board, Func<string, IEnumerable> capture,
