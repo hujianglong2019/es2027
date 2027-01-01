@@ -907,11 +907,53 @@ namespace ESportsClub.Club
                     require(!panel.gameObject.activeInHierarchy && source.gameObject.activeInHierarchy,
                         "Return to the same hero row.");
                 }
-                press("Player Career Chess Result 0");
+                string Card(RectTransform result) => result.name.Replace("Chess Result", "Chess Participant");
+                void CheckRoster(RectTransform selected)
+                {
+                    var panel = button("Player Career Chess Full Profile").transform.parent;
+                    foreach (var result in rows)
+                    {
+                        var info = button(Card(result)).transform;
+                        var body = result.Find("Content");
+                        var original = body.Find("PlayerInfo");
+                        var mark = info.Find("selected").GetComponent<Image>();
+                        var caption = info.Find("txt_name").GetComponent<Text>();
+                        var status = result.Find("Summary").GetComponent<Text>().text.Split('\n').Last();
+                        require(info.Find("Icon").GetComponent<Image>().sprite == original.Find("Icon").GetComponent<Image>().sprite &&
+                            info.Find("champion").GetComponent<Image>().sprite == original.Find("champion").GetComponent<Image>().sprite &&
+                            info.Find("lv/lv").GetComponent<Text>().text == original.Find("lv/lv").GetComponent<Text>().text &&
+                            info.Find("PositionBg/position").GetComponent<Text>().text == body.Find("PositionBg/position").GetComponent<Text>().text &&
+                            !caption.supportRichText && caption.text.EndsWith("\n" + status, StringComparison.Ordinal) &&
+                            caption.cachedTextGenerator.characterCountVisible >= caption.text.Length,
+                            $"Keep both portraits, role, level and full result state on {info.name}.");
+                        require(mark.sprite != null && mark.isActiveAndEnabled == (result == selected) &&
+                            (info.position.x < panel.position.x) == (result.parent.name == "TeamBlue"),
+                            $"Keep both teams in their original columns and select only {selected.name}.");
+                        if (result == selected)
+                            require(panel.Find("Hero Portrait").GetComponent<Image>().sprite ==
+                                original.Find("champion").GetComponent<Image>().sprite, "The selected card must drive the dossier.");
+                    }
+                }
+                var firstResult = rows.Single(row => row.name == "Player Career Chess Result 0");
+                var opponent = rows.Last(row => row.parent.name == "TeamRed");
+                press(firstResult.name);
                 foreach (var step in capture("Member")) yield return step;
                 CheckBackdrop(chessRoot.Find("Player Career Chess Roster Overlay"), 2);
+                CheckRoster(firstResult);
+                press(Card(opponent));
+                yield return null;
+                CheckRoster(opponent);
+                press(Card(firstResult));
+                yield return null;
+                CheckRoster(firstResult);
+                var poolTab = button("Toggle Chess Hero Pool").image;
+                var inactive = poolTab.sprite;
                 press("Toggle Chess Hero Pool");
                 foreach (var step in capture("MemberRows")) yield return step;
+                require(inactive != null && poolTab.sprite != null && poolTab.sprite != inactive &&
+                    button("Toggle Chess Talents").image.sprite == inactive &&
+                    poolTab.transform.parent.Find("Chess Hero Pool/Next Chess Pool").GetComponent<Image>().sprite != null,
+                    "Highlight the active pool and keep the original paging controls.");
                 foreach (var step in InspectPool(button("Chess Pool Row 0").transform, "Member")) yield return step;
                 press("Toggle Chess Hero Pool");
                 yield return null;
@@ -921,7 +963,7 @@ namespace ESportsClub.Club
                     "Returning from a player detail must not replay the entrance or block the result.");
                 foreach (var step in capture("BattleBack")) yield return step;
                 CheckBackdrop(finish.transform.parent.parent, 1);
-                press(rows.Last(r => r.parent.name == "TeamRed").name);
+                press(opponent.name);
                 foreach (var step in capture("Opponent")) yield return step;
                 press("Player Career Chess Full Profile");
                 yield return null;

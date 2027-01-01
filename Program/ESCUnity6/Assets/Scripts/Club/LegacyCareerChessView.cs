@@ -1729,6 +1729,36 @@ namespace ESportsClub.Club
             }
         }
 
+        private static Button RosterCommand(string name, Transform parent, Font font, Vector2 min,
+            Vector2 max, UnityEngine.Events.UnityAction click, Sprite sprite = null)
+        {
+            var command = LegacyOpeningCareerMenu.Instantiate("PlayerCareer/Chess/change_view", parent, name, font);
+            Place(command.transform, min.x, min.y, max.x, max.y);
+            command.transform.Find("icon").gameObject.SetActive(false);
+            var label = command.transform.Find("Text").GetComponent<Text>();
+            label.gameObject.SetActive(true);
+            label.raycastTarget = label.supportRichText = false;
+            label.text = "";
+            label.alignment = TextAnchor.MiddleCenter;
+            label.resizeTextForBestFit = true;
+            label.resizeTextMinSize = 15;
+            label.resizeTextMaxSize = 23;
+            Place(label.transform, .08f, .04f, .90f, .96f);
+            var button = command.GetComponent<Button>();
+            button.enabled = true;
+            button.targetGraphic = command.GetComponent<Image>();
+            button.image.raycastTarget = true;
+            button.image.color = Color.white;
+            if (sprite != null)
+            {
+                button.image.sprite = sprite;
+                button.image.type = Image.Type.Simple;
+            }
+            button.onClick.AddListener(() => { LegacyTitleSettingsView.PlayClick(); click(); });
+            command.SetActive(true);
+            return button;
+        }
+
         // Reuse the original team sheet row. Only ladder encounters allow drilling into a hero.
         private sealed class MemberPool
         {
@@ -1878,9 +1908,9 @@ namespace ESportsClub.Club
                     label.resizeTextMinSize = 15;
                     label.resizeTextMaxSize = 23;
                 }
-                previous = AddButton("Previous Chess Pool", panel, font, "", Vector2.zero,
+                previous = RosterCommand("Previous Chess Pool", panel, font, Vector2.zero,
                     new Vector2(.22f, .11f), () => Render(page - 1));
-                next = AddButton("Next Chess Pool", panel, font, "", new Vector2(.78f, 0),
+                next = RosterCommand("Next Chess Pool", panel, font, new Vector2(.78f, 0),
                     new Vector2(1, .11f), () => Render(page + 1));
                 pageLabel = Label("Chess Pool Page", panel, font, "", 21, new Vector2(.23f, 0), new Vector2(.77f, .11f));
                 LegacyPlayerCareerHeroCatalogView.Fit(pageLabel);
@@ -2093,7 +2123,11 @@ namespace ESportsClub.Club
             private readonly RectTransform[] effectRows = new RectTransform[5];
             private readonly Text effectPageLabel;
             private int effectPage;
-            private readonly Button[] members = new Button[10];
+            // BattleResult authors different frames for the two teams. A short
+            // encounter can have its first red participant well before index 5.
+            private readonly Button[] slots = new Button[10], members = new Button[10];
+            private readonly Material gray = Resources.Load<Material>("UI/UIGray");
+            private readonly Sprite tabNormal, tabActive, blueLink, redLink;
             private readonly Text heading, hero, stats, encounter, skills;
             private readonly Image portrait;
             private readonly Button profile;
@@ -2105,6 +2139,55 @@ namespace ESportsClub.Club
             private bool HasPlayers => view.career != null &&
                 view.frame.Pieces.All(piece => piece.Participant.Combat?.RoleLevel != null);
             internal bool Open => overlay.gameObject.activeSelf;
+
+            private static Button MemberCard(Transform panel, Transform body, Font font, bool blue, int slot, Sprite selection)
+            {
+                var info = (RectTransform)Object.Instantiate(body.Find(blue ? "PlayerInfo" : "PlayerInfo (1)"), panel, false);
+                info.anchorMin = info.anchorMax = new Vector2(blue ? .142f : .858f, .778f - slot * .148f);
+                info.anchoredPosition = Vector2.zero;
+                // Keep level, portrait, hero and the original frame, replacing
+                // the result-only gold line with this encounter's live state.
+                info.Find("eco").gameObject.SetActive(false);
+                var label = info.Find("txt_name").GetComponent<Text>();
+                label.gameObject.SetActive(true);
+                label.transform.SetAsLastSibling();
+                label.color = Color.white;
+                Place(label.transform, blue ? .21f : .34f, .08f, blue ? .66f : .79f, .92f);
+                info.Find("lv").SetAsLastSibling();
+                var lane = Object.Instantiate(body.Find("PositionBg"), info, false);
+                lane.name = "PositionBg";
+                Place(lane, blue ? .68f : .12f, .79f, blue ? .88f : .32f, 1.06f);
+                Place(lane.Find("position"), .08f, .05f, .92f, .95f);
+                foreach (var text in info.GetComponentsInChildren<Text>(true))
+                {
+                    text.font = font;
+                    text.supportRichText = false;
+                    text.alignment = TextAnchor.MiddleCenter;
+                    text.resizeTextForBestFit = true;
+                    text.resizeTextMinSize = 13;
+                    text.resizeTextMaxSize = text == label ? 23 : 20;
+                    text.text = "";
+                }
+                foreach (var graphic in info.GetComponentsInChildren<Graphic>(true))
+                    graphic.raycastTarget = false;
+                var mark = info.Find("selected").GetComponent<Image>();
+                mark.transform.SetAsLastSibling();
+                mark.sprite = selection;
+                mark.type = Image.Type.Sliced;
+                mark.color = new Color32(255, 204, 107, 255);
+                // TeamRed/Bg is mirrored. A single forward-facing hit surface
+                // keeps the complete card clickable on either side.
+                var hit = Rect("Hit", info, Vector2.zero, Vector2.one).gameObject.AddComponent<Image>();
+                var button = info.gameObject.AddComponent<Button>();
+                button.targetGraphic = hit;
+                var colors = button.colors;
+                colors.fadeDuration = 0f;
+                colors.normalColor = colors.selectedColor = Color.clear;
+                colors.highlightedColor = new Color(1, 1, 1, .12f);
+                colors.pressedColor = new Color(1, 1, 1, .2f);
+                button.colors = colors;
+                return button;
+            }
 
             internal Roster(LegacyCareerChessView view, Font font)
             {
@@ -2149,28 +2232,41 @@ namespace ESportsClub.Club
                 heading = sheet.Find("Bg/Title").GetComponent<Text>();
                 heading.name = "Player Career Chess Paused";
                 var panel = Rect("Roster", sheet, new Vector2(.02f, .01f), new Vector2(.98f, .99f));
-                for (int i = 0; i < members.Length; i++)
+                var atlas = Resources.LoadAll<Sprite>("PlayerCareer/CareerUI");
+                Sprite Art(string name) => atlas.Single(sprite => sprite.name == name);
+                tabNormal = Art("button_4");
+                tabActive = Art("button_5");
+                blueLink = Art("kuang_blue");
+                redLink = Art("kuang_red");
+                var selection = Art("kuang_xuanze1");
+                var result = Resources.Load<GameObject>("PlayerCareer/Chess/battle_result").transform.Find("Content");
+                for (int side = 0; side < 2; side++)
                 {
-                    int index = i;
-                    members[i] = AddButton($"Player Career Chess Participant {i}", panel, font, "",
-                        Vector2.zero, Vector2.one, () => Select(index));
+                    var body = result.Find((side == 0 ? "TeamBlue" : "TeamRed") + "/Player/Content");
+                    for (int slot = 0; slot < 5; slot++)
+                        slots[side * 5 + slot] = MemberCard(panel, body, font, side == 0, slot, selection);
                 }
-                portrait = Rect("Hero Portrait", panel, new Vector2(.315f, .762f),
-                    new Vector2(.405f, .875f)).gameObject.AddComponent<Image>();
+                var backdrop = Rect("Encounter Sheet", panel, new Vector2(.28f, .12f),
+                    new Vector2(.72f, .851f)).gameObject.AddComponent<Image>();
+                backdrop.sprite = Art("bg_fuchuang");
+                backdrop.type = Image.Type.Sliced;
+                backdrop.raycastTarget = false;
+                portrait = Rect("Hero Portrait", panel, new Vector2(.298f, .775f),
+                    new Vector2(.347f, .847f)).gameObject.AddComponent<Image>();
                 portrait.preserveAspect = true;
-                profile = AddButton("Player Career Chess Full Profile", panel, font, "",
-                    new Vector2(.31f, .72f), new Vector2(.405f, .761f), ShowChampion);
+                profile = RosterCommand("Player Career Chess Full Profile", panel, font,
+                    new Vector2(.28f, .72f), new Vector2(.394f, .768f), ShowChampion, Art("button_3"));
                 var portraitButton = portrait.gameObject.AddComponent<Button>();
                 portraitButton.targetGraphic = portrait;
                 portraitButton.onClick.AddListener(ShowChampion);
                 hero = Label("Player Career Chess Hero", panel, font, "", 24,
-                    new Vector2(.41f, .772f), new Vector2(.69f, .875f));
-                effectsToggle = AddButton("Toggle Player Career Chess Effects", panel, font, "",
-                    new Vector2(.41f, .72f), new Vector2(.69f, .77f), () =>
+                    new Vector2(.35f, .773f), new Vector2(.70f, .85f));
+                effectsToggle = RosterCommand("Toggle Player Career Chess Effects", panel, font,
+                    new Vector2(.606f, .72f), new Vector2(.72f, .768f), () =>
                     {
                         tab = tab == Tab.Effects ? Tab.Details : Tab.Effects;
                         Select(selectedIndex);
-                    });
+                    }, tabNormal);
                 effectsPanel = Rect("Player Career Chess Effects", panel, new Vector2(.28f, .13f), new Vector2(.72f, .71f));
                 for (int i = 0; i < effectRows.Length; i++)
                 {
@@ -2193,9 +2289,9 @@ namespace ESportsClub.Club
                         label.resizeTextMaxSize = 24;
                     }
                 }
-                effectsPrevious = AddButton("Previous Chess Effects", effectsPanel, font, "",
+                effectsPrevious = RosterCommand("Previous Chess Effects", effectsPanel, font,
                     Vector2.zero, new Vector2(.23f, .11f), () => ShowEffects(effectPage - 1));
-                effectsNext = AddButton("Next Chess Effects", effectsPanel, font, "",
+                effectsNext = RosterCommand("Next Chess Effects", effectsPanel, font,
                     new Vector2(.77f, 0), new Vector2(1, .11f), () => ShowEffects(effectPage + 1));
                 effectPageLabel = Label("Chess Effects Page", effectsPanel, font, "", 22,
                     new Vector2(.23f, 0), new Vector2(.77f, .11f));
@@ -2211,10 +2307,8 @@ namespace ESportsClub.Club
                 economy = Label("Player Career Chess Economy", panel, font, "", 18,
                     new Vector2(.28f, .36f), new Vector2(.72f, .46f));
                 economy.color = encounter.color;
-                ally = AddButton("Player Career Chess Ally", panel, font, "",
-                    new Vector2(.28f, .245f), new Vector2(.72f, .35f), () => Follow(true));
-                enemy = AddButton("Player Career Chess Enemy", panel, font, "",
-                    new Vector2(.28f, .13f), new Vector2(.72f, .235f), () => Follow(false));
+                ally = Link("Player Career Chess Ally", .245f, true);
+                enemy = Link("Player Career Chess Enemy", .13f, false);
                 var bar = sheet.Find("BottomBar");
                 changeMember = (RectTransform)bar.Find("BtnChangeMember");
                 Place(changeMember, .02f, .08f, .21f, .92f);
@@ -2252,38 +2346,35 @@ namespace ESportsClub.Club
                 // The source Space glyph switches talent/hero pools, not gold milestones.
                 goldToggle.transform.Find("Image").gameObject.SetActive(false);
                 Place(goldToggle.GetComponentInChildren<Text>().transform, 0, 0, 1, 1);
-                poolToggle = Object.Instantiate(goldToggle, panel, false);
-                poolToggle.name = "Toggle Chess Hero Pool";
-                poolToggle.GetComponent<Image>().raycastTarget = true;
-                Place(poolToggle.transform, .41f, .72f, .51f, .77f);
-                poolToggle.onClick = new Button.ButtonClickedEvent();
-                poolToggle.onClick.AddListener(() =>
-                {
-                    LegacyTitleSettingsView.PlayClick();
-                    if (tab == Tab.Heroes && pool.BackToList())
-                        return;
-                    tab = tab == Tab.Heroes ? Tab.Details : Tab.Heroes;
-                    Select(selectedIndex);
-                });
-                talentsToggle = Object.Instantiate(goldToggle, panel, false);
-                talentsToggle.name = "Toggle Chess Talents";
-                talentsToggle.GetComponent<Image>().raycastTarget = true;
-                Place(talentsToggle.transform, .515f, .72f, .615f, .77f);
-                talentsToggle.onClick = new Button.ButtonClickedEvent();
-                talentsToggle.onClick.AddListener(() =>
-                {
-                    LegacyTitleSettingsView.PlayClick();
-                    if (tab == Tab.Talents && pool.BackToList())
-                        return;
-                    tab = tab == Tab.Talents ? Tab.Details : Tab.Talents;
-                    Select(selectedIndex);
-                });
+                poolToggle = PoolTab("Toggle Chess Hero Pool", .388f, Tab.Heroes);
+                talentsToggle = PoolTab("Toggle Chess Talents", .497f, Tab.Talents);
                 pool = new MemberPool(panel, font, poolToggle.GetComponentInChildren<Text>(true),
                     talentsToggle.GetComponentInChildren<Text>(true), InspectPoolHero, OpenMemberHeroes);
                 resume = Command("BtnBack", "Resume Player Career Chess", .79f, () => view.TryCloseRoster());
                 foreach (var button in sheet.GetComponentsInChildren<Button>(true))
                     button.navigation = new Navigation { mode = Navigation.Mode.None };
                 Hide();
+
+                Button PoolTab(string name, float left, Tab page) => RosterCommand(name, panel, font,
+                    new Vector2(left, .72f), new Vector2(left + .115f, .768f), () =>
+                    {
+                        if (tab == page && pool.BackToList())
+                            return;
+                        tab = tab == page ? Tab.Details : page;
+                        Select(selectedIndex);
+                    }, tabNormal);
+
+                Button Link(string name, float bottom, bool sameSide)
+                {
+                    var link = RosterCommand(name, panel, font, new Vector2(.288f, bottom),
+                        new Vector2(.712f, bottom + .105f), () => Follow(sameSide), blueLink);
+                    var icon = Rect("Linked Hero", link.transform, new Vector2(.04f, .13f),
+                        new Vector2(.15f, .87f)).gameObject.AddComponent<Image>();
+                    icon.preserveAspect = true;
+                    icon.raycastTarget = false;
+                    Place(link.transform.Find("Text"), .16f, .05f, .95f, .95f);
+                    return link;
+                }
 
                 Button Command(string path, string name, float left, UnityEngine.Events.UnityAction action)
                 {
@@ -2585,26 +2676,33 @@ namespace ESportsClub.Club
                 resume.GetComponentInChildren<Text>().text = complete ? Localize("返回战果", "Back to results") :
                     Localize("返回战棋", "Resume encounter");
                 var rows = new int[2];
-                for (int i = 0; i < members.Length; i++)
+                foreach (var card in slots)
+                    card.gameObject.SetActive(false);
+                for (int i = 0; i < view.frame.Pieces.Count; i++)
                 {
-                    bool present = i < view.frame.Pieces.Count;
-                    members[i].gameObject.SetActive(present);
-                    if (!present)
-                        continue;
                     var piece = view.frame.Pieces[i];
-                    float left = piece.Side == 0 ? .025f : .735f;
-                    float top = .855f - rows[piece.Side]++ * .148f;
-                    var row = (RectTransform)members[i].transform;
-                    row.anchorMin = new Vector2(left, top - .125f);
-                    row.anchorMax = new Vector2(left + .24f, top);
+                    var card = members[i] = slots[piece.Side * 5 + rows[piece.Side]++];
+                    card.name = $"Player Career Chess Participant {i}";
+                    int index = i;
+                    card.onClick.RemoveAllListeners();
+                    card.onClick.AddListener(() => { LegacyTitleSettingsView.PlayClick(); Select(index); });
+                    var info = card.transform;
+                    var face = info.Find("Icon").GetComponent<Image>();
+                    var champion = info.Find("champion").GetComponent<Image>();
+                    face.sprite = view.MemberHead(piece.Participant);
+                    champion.sprite = view.stage.Hero(piece.Participant.HeroId);
+                    face.material = champion.material = piece.IsAlive ? null : gray;
+                    info.Find("lv/lv").GetComponent<Text>().text = piece.HeroLevel.ToString();
+                    info.Find("PositionBg/position").GetComponent<Text>().text = Positions[piece.Participant.Position];
                     string state = !piece.IsAlive ? Localize("阵亡", "Defeated") :
                         !complete && i == view.frame.ActiveIndex ? Localize("行动中", "Acting") : HealthText(piece);
                     if (piece.IsAlive && view.board.Outcome is { AttackerEscaped: true } outcome && piece.Side == outcome.AttackingSide)
                         state = Localize("已撤退", "Retreated");
                     else if (!complete && piece.IsAlive && view.board.ClearingDanger && view.board.InDanger(piece.Location))
                         state = Localize("需移出", "Must move out");
-                    members[i].GetComponentInChildren<Text>().text =
-                        $"{view.teamNames[piece.Side]} · {view.PlayerName(piece)}\n{HeroName(piece)} · {state}";
+                    info.Find("txt_name").GetComponent<Text>().text =
+                        $"{view.teamNames[piece.Side]} · {view.PlayerName(piece)}\n{HeroName(piece)}\n{state}";
+                    card.gameObject.SetActive(true);
                 }
                 Select(selected);
                 if (resumeFromProfile)
@@ -2619,8 +2717,7 @@ namespace ESportsClub.Club
                 selectedIndex = index;
                 var pieces = view.frame.Pieces;
                 for (int i = 0; i < pieces.Count; i++)
-                    members[i].image.color = i == index ? new Color32(147, 100, 36, 255) :
-                        pieces[i].Side == 0 ? new Color32(35, 81, 116, 255) : new Color32(113, 51, 62, 255);
+                    members[i].transform.Find("selected").gameObject.SetActive(i == index);
                 var piece = pieces[index];
                 int count = pieces.Count(other => other.Side == piece.Side);
                 int number = pieces.Take(index).Count(other => other.Side == piece.Side) + 1;
@@ -2648,7 +2745,10 @@ namespace ESportsClub.Club
                 talentsToggle.gameObject.SetActive(view.career != null);
                 talentsToggle.GetComponentInChildren<Text>(true).text = tab == Tab.Talents
                     ? Localize("返回资料", "Back to details") : Localize("比赛天赋", "Match talents");
-                Place(effectsToggle.transform, view.career == null ? .41f : .62f, .72f, .72f, .77f);
+                Place(effectsToggle.transform, view.career == null ? .388f : .606f, .72f, .72f, .768f);
+                effectsToggle.image.sprite = showingEffects ? tabActive : tabNormal;
+                poolToggle.image.sprite = tab == Tab.Heroes ? tabActive : tabNormal;
+                talentsToggle.image.sprite = tab == Tab.Talents ? tabActive : tabNormal;
                 poolToggle.GetComponentInChildren<Text>(true).text = Localize("英雄池", "Hero pool");
                 pool.Show(showingPool ? view.career : null, player, view.ladder, tab == Tab.Talents, view.board, index);
                 bool details = !showingPool && !showingEffects;
@@ -2801,6 +2901,8 @@ namespace ESportsClub.Club
                     link.Ability is 1 or 2 ? Localize("仅面板，普攻用基础值", "Stats only · Attacks use base power") :
                     Localize("生效", "Active");
                 button.interactable = other >= 0;
+                button.image.sprite = (view.frame.Pieces[selectedIndex].Side == 0) == sameSide ? blueLink : redLink;
+                button.transform.Find("Linked Hero").GetComponent<Image>().sprite = view.stage.Hero(link.Hero);
                 string effect = Bonus(link.Ability, link.Value);
                 button.GetComponentInChildren<Text>(true).text = Localize($"{team} · {name}   自身{effect}", $"{team} · {name}   {effect} (self)") +
                     "\n" + state +
