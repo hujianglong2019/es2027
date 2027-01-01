@@ -270,9 +270,14 @@ namespace ESportsClub.Simulation
                 Tactic tactic = tactics[index];
                 foreach (TacticPlayer player in tactic.players)
                     foreach (Order order in player.orders)
+                    {
+                        if (order.kind == 1 && (order.aimTarget == null ||
+                            (uint)order.aimTarget.x >= (uint)Width || (uint)order.aimTarget.y >= (uint)Height))
+                            throw new InvalidOperationException($"Missing or invalid aim point in {Name} tactic {tactic.id}.");
                         if (order.IsThrow && (order.throwTarget == null ||
                             (uint)order.throwTarget.x >= (uint)Width || (uint)order.throwTarget.y >= (uint)Height))
                             throw new InvalidOperationException($"Missing or invalid throw destination in {Name} tactic {tactic.id}.");
+                    }
                 result[index] = new LegacyFpsTacticOption(tactic.id, tactic.name, defense);
             }
             return Array.AsReadOnly(result);
@@ -323,15 +328,16 @@ namespace ESportsClub.Simulation
             public int x = 0;
             public int y = 0;
             public int wait = 0;
-            // The throw destination is separate from the place where the player performs the action.
-            public ThrowTarget throwTarget = null;
+            // TacticsAction._params describe the target, independently of the player's waypoint.
+            public OrderTarget aimTarget = null;
+            public OrderTarget throwTarget = null;
 
             public Vector2Int Position => new Vector2Int(x, y);
             public bool IsThrow => (LegacyFpsUtility)kind is LegacyFpsUtility.Flashbang or LegacyFpsUtility.Grenade or LegacyFpsUtility.Smoke;
         }
 
         [Serializable]
-        internal sealed class ThrowTarget
+        internal sealed class OrderTarget
         {
             public int x = 0;
             public int y = 0;

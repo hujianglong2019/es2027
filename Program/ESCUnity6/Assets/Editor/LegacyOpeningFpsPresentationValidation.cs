@@ -777,15 +777,23 @@ namespace ESportsClub.Editor
                     openingEventText.spriteAsset.GetSpriteIndexFromName("HeadBoom") >= 0 &&
                     openingEventText.spriteAsset.GetSpriteIndexFromName("AK47") >= 0,
                     "The original gun and headshot resources must be present.");
-                bool sawFacing = false, sawCombatMotion = false;
+                var mapSize = ((RectTransform)spectator.Find("Battlefield")).rect.size;
+                Vector2 Tile(LegacyFpsPlayerFrame player) => new Vector2(
+                    (player.X / (float)simulation.Battlefield.Width - .5f) * mapSize.x,
+                    (player.Y / (float)simulation.Battlefield.Height - .5f) * mapSize.y);
+                bool sawFacing = false, sawWalk = false, sawCombatMotion = false, sawCombatReturn = false;
                 bool sawDefense = false, sawAttack = false, sawHit = false, sawMiss = false;
+                var prior = simulation.Capture();
                 for (int step = 0; step < 300 && spectator.Find("FPS Round Review") == null; step++)
                 {
                     AdvanceSpectator(.25f);
                     var live = simulation.Capture();
+                    float progress = (float)ReadRegionalCup(liveSpectator, "elapsed") / .25f;
+                    bool continuous = prior.Round == live.Round && live.RoundTick == prior.RoundTick + 1 &&
+                        live.RoundTick > 1 && live.LastRound?.Round != live.Round;
                     foreach (var observed in live.Players)
                     {
-                        var direction = new Vector2(observed.FacingX, observed.FacingY);
+                        var direction = observed.DisplayFacing;
                         var anchor = spectator.Find($"Battlefield/Player {observed.Side + 1}-{observed.Slot + 1}");
                         var indicator = anchor.Find("Facing").GetComponent<Image>();
                         var body = anchor.Find("Body").GetComponent<Image>();
@@ -806,13 +814,21 @@ namespace ESportsClub.Editor
                             "CSGame must rotate the sprite and light together without turning the number or intercepting clicks.");
                         sawFacing |= visible;
                         var point = (RectTransform)anchor;
-                        float expected = (observed.X / (float)simulation.Battlefield.Width - .5f) *
-                            ((RectTransform)point.parent).rect.width;
-                        float shift = point.anchoredPosition.x - expected;
-                        Require(shift >= -.01f && shift <= 3.29f && (observed.IsInCombat || Mathf.Abs(shift) < .01f),
-                            "Only an active engagement can displace a map token from its tile.");
-                        sawCombatMotion |= observed.IsInCombat && shift > 1f;
+                        var previous = prior.Players[observed.Side * 5 + observed.Slot];
+                        bool fighting = observed.IsAlive && observed.IsInCombat;
+                        bool walking = continuous && observed.IsAlive && !fighting &&
+                            (previous.X != observed.X || previous.Y != observed.Y);
+                        var expected = walking ? Vector2.Lerp(Tile(previous), Tile(observed), progress) : Tile(observed);
+                        var shift = point.anchoredPosition - expected;
+                        Require(Mathf.Abs(shift.y) < .01f &&
+                            (fighting ? shift.x >= -.01f && shift.x <= 3.29f : Mathf.Abs(shift.x) < .01f),
+                            $"{anchor.name} tick {live.RoundTick}: expected {expected}, got {point.anchoredPosition} " +
+                            $"(walk={walking}, progress={progress}, combat={fighting}).");
+                        sawWalk |= walking;
+                        sawCombatMotion |= fighting && shift.x > 1f;
+                        sawCombatReturn |= previous.IsAlive && previous.IsInCombat && !fighting;
                     }
+                    prior = live;
                     Require(actionLabel.gameObject.activeSelf == live.BombAction.HasValue,
                         "The C4 HUD must track the current simulation frame.");
                     if (live.BombAction is { } action)
@@ -840,7 +856,9 @@ namespace ESportsClub.Editor
                         sawMiss |= !shot.HitTarget;
                     }
                 }
+                Require(sawWalk, "Observe a real step between two consecutive map tiles.");
                 Require(sawCombatMotion, "Observe playerCombat1 during a real gunfight.");
+                Require(sawCombatReturn, "A marker leaving combat must return to its exact tile or walking path.");
                 Require(sawDefense && sawAttack && sawHit && sawMiss,
                     "Real normal-speed play must show both trajectory colors and both shot outcomes.");
                 yield return null;
@@ -4366,8 +4384,10 @@ namespace ESportsClub.Editor
                 var marker = root.Find("Battlefield/Player 1-1");
                 var ray = marker.Find("Facing");
                 var body = marker.Find("Body");
+                void RenderNextFrame() =>
+                    InvokeRegionalCup(viewer, "RenderFrame", sim.Capture(), ReadRegionalCup(viewer, "displayedFrame"));
                 facing.SetValue(player, new Vector2Int(1, -10));
-                InvokeRegionalCup(viewer, "RenderFrame", sim.Capture(), true);
+                RenderNextFrame();
                 InvokeRegionalCup(viewer, "AdvancePlayers", .025f);
                 Require(Mathf.Abs(Mathf.DeltaAngle(ray.localEulerAngles.z, 180)) < .01f &&
                     Quaternion.Angle(body.localRotation, ray.localRotation) < .01f,
@@ -4381,19 +4401,19 @@ namespace ESportsClub.Editor
                 for (int i = 0; i < 200; i++)
                 {
                     if (i % 10 == 0)
-                        InvokeRegionalCup(viewer, "RenderFrame", sim.Capture(), true);
+                        RenderNextFrame();
                     InvokeRegionalCup(viewer, "AdvancePlayers", .01f);
                 }
                 Require(body.gameObject.activeSelf && !marker.GetComponent<Image>().raycastTarget,
                     "The dead marker must remain visible through frame 200 without blocking input.");
                 InvokeRegionalCup(viewer, "AdvancePlayers", .01f);
-                InvokeRegionalCup(viewer, "RenderFrame", sim.Capture(), true);
+                RenderNextFrame();
                 Require(!body.gameObject.activeSelf && !ray.gameObject.activeSelf,
                     "The next tick must not revive a marker hidden on frame 201.");
                 InvokeRegionalCup(viewer, "Render", sim.Capture());
                 Require(body.gameObject.activeSelf, "Seeking to a death must discard previous display time.");
                 health.SetValue(player, 100f);
-                InvokeRegionalCup(viewer, "RenderFrame", sim.Capture(), true);
+                RenderNextFrame();
                 Require(body.gameObject.activeSelf && ray.gameObject.activeSelf && marker.Find("Number").gameObject.activeSelf,
                     "A fresh life must restore the marker, light and slot number.");
                 health.SetValue(player, 0f);

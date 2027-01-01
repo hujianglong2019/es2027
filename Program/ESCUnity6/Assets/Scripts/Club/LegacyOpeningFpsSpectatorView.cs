@@ -3015,7 +3015,7 @@ namespace ESportsClub.Club
                 if (reset || !fighting)
                     combatTime = 0;
 
-                var direction = new Vector2(player.FacingX, player.FacingY);
+                var direction = player.DisplayFacing;
                 bool visible = facing != null && alive && direction != Vector2.zero;
                 if (facing != null)
                     facing.gameObject.SetActive(visible);

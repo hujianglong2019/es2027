@@ -832,6 +832,70 @@ namespace ESportsClub.Club
                 "Resume following the newest play from an earlier page.");
         }
 
+        private IEnumerable InspectFpsAim(LegacyOpeningLeague.PlayerFixture fixture,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var (first, second) = league.GetFpsLineups(fixture);
+            const int seed = 38474;
+            foreach (var map in LegacyFpsBattlefield.AvailableMaps)
+            {
+                var input = league.CreateFpsMatchInput(fixture, first, second, seed, map.MapId, null);
+                var game = new LegacyFpsMatchSimulation(input);
+                // The third CT route on Train has a sequence of angles at the same waypoint.
+                require(game.TrySetOpeningRoundPlan(0, map.MapId == 4 ? 10003 : 10001), "Select the opening CT route.");
+                LegacyFpsPlayerFrame sample = null;
+                int tick = 0;
+                while (game.CanSetNextRoundPlan && game.ElapsedTicks < 40000)
+                {
+                    game.AdvanceTick();
+                    if (game.ElapsedTicks % 500 == 0) yield return null;
+                    if (sample != null) continue;
+                    var frame = game.Capture();
+                    foreach (var player in frame.Players)
+                    {
+                        if (player.Side != 0 || !player.IsAlive || player.IsInCombat || player.DisplayFacing == Vector2.zero ||
+                            player.DisplayFacing == new Vector2(player.FacingX, player.FacingY)) continue;
+                        var route = game.Battlefield.GetTactic(frame.FirstOnDefense, game.CurrentFirstTeamTacticId);
+                        var orders = route.players.Single(row => row.slot == player.Slot).orders;
+                        require(orders.Any(order => order.kind == 1 && order.x == player.X && order.y == player.Y &&
+                            new Vector2(order.aimTarget.x - order.x, order.aimTarget.y - order.y) == player.DisplayFacing),
+                            $"Face the authored point from the assigned waypoint on {map.Name}.");
+                        sample = player;
+                        tick = game.ElapsedTicks;
+                        break;
+                    }
+                }
+                var result = game.Capture();
+                require(sample != null && result.WinnerSide.HasValue, $"Show a tactical aim and finish {map.Name}.");
+                var recording = LegacyOpeningFpsReplay.Capture(input, league.GetMatchTeam(fixture.Team1Id),
+                    league.GetMatchTeam(fixture.Team2Id), game.TacticCommands, game.ElapsedTicks);
+                var restored = JsonUtility.FromJson<LegacyOpeningFpsReplay.Saved>(
+                    JsonUtility.ToJson(recording.CaptureCheckpoint())).Restore(seed, map.MapId);
+                var archive = new LegacyOpeningFpsMatchResult(fixture, seed, result.FirstScore, result.SecondScore, map.MapId, restored, null);
+                var viewer = new LegacyOpeningFpsSpectatorView(home.transform, league, fixture, null, null,
+                    seed, map.MapId, null, () => { }, archive);
+                try
+                {
+                    yield return null;
+                    var hud = home.transform.Find("FPS Replay");
+                    for (int i = 0; i < tick; i++) viewer.Advance(.25f);
+                    ClickStandalone(hud.Find("GameController/Btn_Play").GetComponent<Button>());
+                    string row = $"Player 1-{sample.Slot + 1}";
+                    ClickStandalone(hud.Find(row).GetComponent<Button>());
+                    foreach (var step in capture("Aim-" + map.Name)) yield return step;
+                    var replayed = viewer.DisplayedRound.Players[sample.Slot];
+                    var indicator = hud.Find($"Battlefield/{row}/Facing").GetComponent<Image>();
+                    require(replayed.X == sample.X && replayed.Y == sample.Y && replayed.DisplayFacing == sample.DisplayFacing &&
+                        replayed.FacingX == sample.FacingX && replayed.FacingY == sample.FacingY &&
+                        indicator.isActiveAndEnabled && !indicator.canvasRenderer.cull &&
+                        Vector2.Dot(indicator.rectTransform.anchoredPosition.normalized, sample.DisplayFacing.normalized) > .99f,
+                        $"Restore the {map.Name} aim in the replay at tick {tick}, slot {sample.Slot}.");
+                }
+                finally { viewer.Dispose(); }
+                yield return null;
+            }
+        }
+
         private IEnumerator InspectFpsPeriods(Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
@@ -846,6 +910,7 @@ namespace ESportsClub.Club
             yield return null;
             if (button("Close Mailbox") != null) press("Close Mailbox");
             yield return null;
+            foreach (var step in InspectFpsAim(fixture, Capture, require)) yield return step;
             var (first, second) = league.GetFpsLineups(fixture);
             const int map = LegacyFpsBattlefield.DefaultMapId;
             // These two generated lineups reach 15-15 with the normal rules.

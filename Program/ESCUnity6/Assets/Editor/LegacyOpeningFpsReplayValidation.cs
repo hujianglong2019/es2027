@@ -399,6 +399,16 @@ namespace ESportsClub.Editor
 
         private static void RunTacticTargets()
         {
+            // Original CSMap._ctTactics then _tTactics, ordered by player and action.
+            // Hash each (tactic, slot, index, x, y, wait, aimX, aimY) tuple, including self-aims.
+            var aimChecks = new[]
+            {
+                (Count: 114, Hash: "8DB3DF64BF54A7B402AE9BB7B12B2134B4B98182A0B0F8F7F5AE5ADD5ED53F94"),
+                (Count: 71, Hash: "E0B5BEF41DF1F22BF6B8424C11666F503AA4AAE1D5864074D7788BC708904841"),
+                (Count: 65, Hash: "5A4B898E40134A7AE41B9E0E92F1DAB51D38B351BE8967FF8BDD0918A29CDAE0"),
+                (Count: 48, Hash: "8679631529DE3AF93147F41348E17F47AAD72A8A2E241A86C88F438F5BA56A27"),
+                (Count: 59, Hash: "0B1014D735B2CBB6E017C5DAE3D2D17EB7C2E6DA0BE25735445C7075C96D9052")
+            };
             var expected = new[]
             {
                 (Map: 1, Count: 56, Hash: "DEB536A67263F5F3A3026C509A87BE79E2246CD2BB7F550B5D927901A434817F"),
@@ -414,6 +424,7 @@ namespace ESportsClub.Editor
             {
                 var grid = (LegacyFpsBattlefield)constructor.Invoke(new object[] { map.Map });
                 var targets = new List<string>();
+                var aims = new List<string>();
                 foreach (bool defense in new[] { true, false })
                     foreach (var option in (IReadOnlyList<LegacyFpsTacticOption>)Invoke(grid, "GetTacticOptions", defense))
                     {
@@ -422,9 +433,18 @@ namespace ESportsClub.Editor
                         foreach (var player in players)
                         {
                             var orders = (IEnumerable)player.GetType().GetField("orders").GetValue(player);
+                            int index = -1;
                             foreach (var order in orders)
                             {
+                                index++;
                                 Type type = order.GetType();
+                                if ((int)type.GetField("kind").GetValue(order) == 1)
+                                {
+                                    var point = type.GetField("aimTarget").GetValue(order);
+                                    aims.Add(string.Join(",", option.Id, player.GetType().GetField("slot").GetValue(player), index,
+                                        type.GetField("x").GetValue(order), type.GetField("y").GetValue(order), type.GetField("wait").GetValue(order),
+                                        point.GetType().GetField("x").GetValue(point), point.GetType().GetField("y").GetValue(point)));
+                                }
                                 if ((int)type.GetField("kind").GetValue(order) is not (2 or 3 or 4))
                                     continue;
                                 var target = type.GetField("throwTarget").GetValue(order);
@@ -439,6 +459,9 @@ namespace ESportsClub.Editor
                 byte[] sequence = System.Text.Encoding.ASCII.GetBytes(string.Join(";", targets));
                 string digest = BitConverter.ToString(sha256.ComputeHash(sequence)).Replace("-", "");
                 Require(targets.Count == map.Count && digest == map.Hash, $"The throw destinations for {grid.Name} changed.");
+                var expectedAim = aimChecks[map.Map - 1];
+                string aimDigest = BitConverter.ToString(sha256.ComputeHash(System.Text.Encoding.ASCII.GetBytes(string.Join(";", aims)))).Replace("-", "");
+                Require(aims.Count == expectedAim.Count && aimDigest == expectedAim.Hash, $"The aim points for {grid.Name} changed.");
             }
             Debug.Log($"FPS tactic data validated: {expected.Sum(map => map.Count)} throw destinations across five original maps.");
         }
@@ -1743,7 +1766,8 @@ namespace ESportsClub.Editor
         private static void VerifyRulesReplay(LegacyOpeningLeague league, LegacyOpeningLeague.PlayerFixture fixture,
             LegacyFpsMatchInput input, ulong expectedTrace = 0)
         {
-            var (live, end, trace) = Play(input);
+            var headings = new List<Vector2>();
+            var (live, end, trace) = Play(input, headings: headings);
             Debug.Log($"FPS replay {input.Rules} trace 0x{trace.Hash:X16}, score {end.FirstScore}-{end.SecondScore}.");
             Require(end.WinnerSide.HasValue && (expectedTrace == 0 || trace.Hash == expectedTrace),
                 $"The {input.Rules} match must settle with its established trace.");
@@ -1784,6 +1808,13 @@ namespace ESportsClub.Editor
                 playback.AdvanceTick();
                 var frame = playback.Capture();
                 replayed.Add(frame, includeRoundBehavior: includeRoundBehavior);
+                foreach (var player in frame.Players)
+                {
+                    var actual = player.DisplayFacing;
+                    Require(actual == headings[(playback.ElapsedTicks - 1) * 10 + player.Side * 5 + player.Slot] &&
+                        (input.Rules >= LegacyFpsRulesVersion.V16 || actual == new Vector2(player.FacingX, player.FacingY)),
+                        $"Restore the {input.Rules} spectator heading at tick {playback.ElapsedTicks}.");
+                }
                 pickups += frame.Events.Count(item => item.Kind == LegacyFpsMatchEventKind.WeaponPickedUp);
                 transfers += frame.Events.Count(item => item.Kind == LegacyFpsMatchEventKind.WeaponTransferred);
             }
@@ -1797,7 +1828,7 @@ namespace ESportsClub.Editor
         }
 
         private static (LegacyFpsMatchSimulation Simulation, LegacyFpsMatchFrame Frame, Trace Trace) Play(
-            LegacyFpsMatchInput input, int lastRoundOrderTick = -1)
+            LegacyFpsMatchInput input, int lastRoundOrderTick = -1, List<Vector2> headings = null)
         {
             var simulation = new LegacyFpsMatchSimulation(input);
             var trace = new Trace();
@@ -1820,6 +1851,9 @@ namespace ESportsClub.Editor
                         "The final in-progress round can still accept a plan for a possible next round.");
                 simulation.AdvanceTick();
                 frame = simulation.Capture();
+                if (headings != null)
+                    foreach (var player in frame.Players)
+                        headings.Add(player.DisplayFacing);
                 trace.Add(frame, includeRoundBehavior: includeRoundBehavior);
                 foreach (var shot in frame.Events)
                 {

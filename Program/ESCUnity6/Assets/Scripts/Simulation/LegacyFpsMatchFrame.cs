@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using UnityEngine;
 
 namespace ESportsClub.Simulation
 {
@@ -124,6 +125,8 @@ namespace ESportsClub.Simulation
         public int Y { get; }
         public int FacingX { get; }
         public int FacingY { get; }
+        // The authored aim is a display override. The recorded simulation heading stays unchanged.
+        public Vector2 DisplayFacing { get; }
         public bool IsInCombat { get; }
         public int Health { get; }
         public int Money { get; }
@@ -158,7 +161,7 @@ namespace ESportsClub.Simulation
             int money, int kills, int deaths, int assists, string primaryWeapon, string secondaryWeapon,
             int armor, bool hasHelmet, bool hasDefuseKit, int roundSpend, int totalSpend, int equipmentValue, int shots, int hits,
             int awpShots, int awpHits, int headshots, int headshotKills, float damage, float rating, int flashbangs, bool hasGrenade, bool hasSmoke,
-            int facingX, int facingY, int? armorStat = null, bool isInCombat = false)
+            int facingX, int facingY, int? armorStat = null, bool isInCombat = false, Vector2Int? tacticAim = null)
         {
             Side = side;
             Slot = slot;
@@ -168,6 +171,7 @@ namespace ESportsClub.Simulation
             Y = y;
             FacingX = facingX;
             FacingY = facingY;
+            DisplayFacing = tacticAim ?? new Vector2Int(facingX, facingY);
             IsInCombat = isInCombat;
             Health = health;
             Money = money;

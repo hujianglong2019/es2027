@@ -249,7 +249,7 @@ namespace ESportsClub.Simulation
                 player.AwpShots, player.AwpHits, player.Headshots, player.HeadshotKills, player.Damage, GetOriginalRating(player),
                 player.IsAlive ? player.Flashbangs : 0, player.IsAlive && player.Grenade, player.IsAlive && player.Smoke,
                 player.Facing.x, player.Facing.y, player.IsAlive ? Mathf.CeilToInt(player.ArmorStat) : 0,
-                player.IsAlive && player.Target != null && CanAttack(player, player.Target));
+                player.IsAlive && player.Target != null && CanAttack(player, player.Target), player.TacticAim);
         }
 
         private static int EquipmentValue(Player player)
@@ -379,7 +379,7 @@ namespace ESportsClub.Simulation
                     player.StimulationTarget = null;
                     player.StimulationCooldown = 0;
                     player.GlobalStimulation = false;
-                    player.Facing = Vector2Int.zero;
+                    player.Face(Vector2Int.zero);
                     player.PathIndex = 0;
                     player.Target = null;
                     player.LastTarget = null;
@@ -753,6 +753,10 @@ namespace ESportsClub.Simulation
                 }
                 else
                 {
+                    // MoveTactic aims on every waiting tick and on completion, even for a
+                    // zero-duration order. A later move, hot point or shot takes precedence.
+                    if (current.kind == 1)
+                        player.TacticAim = new Vector2Int(current.aimTarget.x, current.aimTarget.y) - player.Position;
                     if (current.IsThrow && player.WaitTicks == current.wait)
                         ApplyUtilityOrder(player, current);
                     if (player.WaitTicks > 0)
@@ -869,7 +873,7 @@ namespace ESportsClub.Simulation
                 if (rules >= LegacyFpsRulesVersion.V15 && player.Path.Length > 0)
                 {
                     // Move commits its previously queued tile before preparing the next one.
-                    player.Facing = player.Path[0] - player.Position;
+                    player.Face(player.Path[0] - player.Position);
                     player.Moving = true;
                     return true;
                 }
@@ -888,9 +892,9 @@ namespace ESportsClub.Simulation
                 player.PathIndex = 0;
             }
             if (rules >= LegacyFpsRulesVersion.V15 && player.PathIndex < player.Path.Length)
-                player.Facing = player.Path[player.PathIndex] - next;
+                player.Face(player.Path[player.PathIndex] - next);
             else if (rules is >= LegacyFpsRulesVersion.V7 and < LegacyFpsRulesVersion.V15)
-                player.Facing = next - player.Position;
+                player.Face(next - player.Position);
             player.Position = next;
             player.Moving = true;
             return true;
@@ -955,7 +959,7 @@ namespace ESportsClub.Simulation
             if (rules >= LegacyFpsRulesVersion.V7)
             {
                 if (target.Position != attacker.Position)
-                    attacker.Facing = target.Position - attacker.Position;
+                    attacker.Face(target.Position - attacker.Position);
                 StimulateOpponents(attacker, TacticComplete(attacker) ? Stimulation.Combat : Stimulation.TacticCombat);
             }
             Weapon weapon = attacker.Weapon.Price > 0 ? attacker.Weapon : attacker.Secondary;
@@ -1373,6 +1377,7 @@ namespace ESportsClub.Simulation
             internal bool DefuseTask;
             internal bool? LastDefuseCheck;
             internal Vector2Int Facing;
+            internal Vector2Int? TacticAim;
             internal Vector2Int? CoverTarget, SaveGunTarget, EvacuationTarget;
             internal Vector2Int? StimulationTarget;
             internal Vector2Int[] Path;
@@ -1380,6 +1385,12 @@ namespace ESportsClub.Simulation
             internal Player LastTarget;
             internal Player Target;
             internal bool IsAlive => Health > 0;
+
+            internal void Face(Vector2Int direction)
+            {
+                Facing = direction;
+                TacticAim = null;
+            }
 
             internal Player(LegacyFpsStarter starter, int side, int slot)
             {

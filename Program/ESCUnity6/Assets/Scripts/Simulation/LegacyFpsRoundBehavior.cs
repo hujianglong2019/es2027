@@ -73,7 +73,7 @@ namespace ESportsClub.Simulation
             OpeningHold?.Invoke(roundTick, player.Side, player.Slot, visible.Count);
 #endif
             if (visible.Count != 0)
-                player.Facing = visible[Roll(0, visible.Count, "CSPlayer.ChooseHotPoint", player)] - player.Position;
+                player.Face(visible[Roll(0, visible.Count, "CSPlayer.ChooseHotPoint", player)] - player.Position);
         }
 
         private static bool TacticComplete(Player player) =>
