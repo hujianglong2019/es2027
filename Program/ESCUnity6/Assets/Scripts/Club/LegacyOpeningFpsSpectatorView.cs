@@ -94,6 +94,7 @@ namespace ESportsClub.Club
         private int pinnedSide = -1, pinnedSlot = -1;
         private bool waitForPointerMotion;
         private bool paused, skipping, replayFailed;
+        private bool slowMotion, hoveringSpeed;
         private int lastPresentationRound;
         private LegacyOpeningFpsRoundTacticsView tacticsPanel;
         private LegacyOpeningFpsRoundReviewView roundReview;
@@ -290,6 +291,10 @@ namespace ESportsClub.Club
             play = controller.Find("Btn_Play").GetComponent<Button>();
             speed = controller.Find("Btn_PlaySpeed").GetComponent<Button>();
             speedLabel = LegacyOpeningFpsPresentation.Label(speed.transform, "Text");
+            // The original X1 label is left-aligned beside the fast-forward arrows.
+            speedLabel.horizontalOverflow = HorizontalWrapMode.Overflow;
+            OnPointer(speed.transform, EventTriggerType.PointerEnter, () => { hoveringSpeed = true; RefreshSpeed(); });
+            OnPointer(speed.transform, EventTriggerType.PointerExit, () => { hoveringSpeed = false; RefreshSpeed(); });
             playbackClock = LegacyOpeningFpsPresentation.Label(controller, "txt_timer");
             finish = hud.Find("Btn_Finish").GetComponent<Button>();
             roundMessage = LegacyOpeningFpsPresentation.Label(hud, "Tip/Tips/Panel/Text");
@@ -321,7 +326,7 @@ namespace ESportsClub.Club
             speed.onClick.AddListener(() =>
             {
                 rate = rate % 4 + 1;
-                speedLabel.text = $"X{rate}";
+                RefreshSpeed();
                 if (rate != 1)
                 {
                     audio.Stop();
@@ -779,6 +784,46 @@ namespace ESportsClub.Club
         internal bool ReviewingRound => roundReview != null;
 #endif
 
+        private void RefreshSpeed()
+        {
+            string label = slowMotion ? $"X0.{rate}" : $"X{rate}";
+            if (hoveringSpeed && !paused)
+                label += slowMotion ? Localize("  L 恢复", "  L Restore") : Localize("  L 慢放", "  L Slow");
+            speedLabel.text = label;
+        }
+
+        internal bool TryPlaybackShortcut(KeyCode key)
+        {
+            if (instantReplay != null)
+                return instantReplay.TryPlaybackShortcut(key);
+            if (key != KeyCode.L || paused || skipping || replayFailed || seekRound != 0 ||
+                receiptOpen || historyPanel != null || prepareRound != null || tacticsPanel != null ||
+                roundReview != null || pendingRoundReview != null || !speed.isActiveAndEnabled || !speed.IsInteractable())
+                return false;
+            var events = EventSystem.current;
+            if (events == null)
+                return false;
+            var focus = events.currentSelectedGameObject;
+            if (focus != null && (focus.GetComponentInParent<InputField>() != null ||
+                focus.GetComponentInParent<TMP_InputField>() != null))
+                return false;
+
+            // A frontmost dialog can cover the controller without disabling the match HUD.
+            var rect = (RectTransform)speed.transform;
+            var pointer = new PointerEventData(events)
+            {
+                position = RectTransformUtility.WorldToScreenPoint(speed.GetComponentInParent<Canvas>().worldCamera,
+                    rect.TransformPoint(rect.rect.center))
+            };
+            var hits = new List<RaycastResult>();
+            events.RaycastAll(pointer, hits);
+            if (hits.Count == 0 || ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject) != speed.gameObject)
+                return false;
+            slowMotion = !slowMotion;
+            RefreshSpeed();
+            return true;
+        }
+
         internal void Advance(float delta)
         {
             if (receiptOpen)
@@ -793,6 +838,12 @@ namespace ESportsClub.Club
                 prepareRound();
                 return;
             }
+            if (Input.GetKeyDown(KeyCode.L))
+                TryPlaybackShortcut(KeyCode.L);
+            // SimFPS's CSLogManager toggles a 1/10 clock independently of the speed selector.
+            // Scale only the playing spectator, leaving dialogs, intermissions and settlement on real time.
+            if (slowMotion && !skipping && roundReview == null && pendingRoundReview == null)
+                delta *= .1f;
             if (clip != null)
             {
                 AdvanceClip(delta);
@@ -2323,6 +2374,8 @@ namespace ESportsClub.Club
                 landingMarker.gameObject.SetActive(false);
             bool changed = paused != value;
             paused = value;
+            if (changed)
+                RefreshSpeed();
             if (paused)
                 audio.StopActionSounds();
             play.image.sprite = FpsSprite(paused ? "btn_play" : "btn_pause");

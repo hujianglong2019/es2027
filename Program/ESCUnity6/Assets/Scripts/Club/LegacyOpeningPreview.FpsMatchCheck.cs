@@ -857,7 +857,28 @@ namespace ESportsClub.Club
                 else ExecuteEvents.Execute(row.gameObject, pointer, ExecuteEvents.pointerExitHandler);
             }
 
-            viewer.Advance(.25f);
+            var play = hud.Find("GameController/Btn_Play").GetComponent<Button>();
+            var speed = hud.Find("GameController/Btn_PlaySpeed").GetComponent<Button>();
+            var speedLabel = speed.transform.Find("Text").GetComponent<Text>();
+            float globalClock = Time.timeScale;
+            bool Rate(string expected) => speedLabel.text.Split(' ')[0] == expected && Time.timeScale == globalClock;
+            var opening = viewer.DisplayedRound;
+            require(Rate("X1") && viewer.TryPlaybackShortcut(KeyCode.L) && Rate("X0.1"),
+                "Start each FPS viewer at normal speed, then slow only its own clock.");
+            viewer.Advance(2.1875f);
+            require(viewer.DisplayedRound == opening, "At a tenth speed a quarter-second tick cannot finish before 2.5 seconds.");
+            viewer.Advance(.3125f);
+            require(viewer.DisplayedRound.RoundTick == opening.RoundTick + 1,
+                "At a tenth speed exactly one FPS tick must pass in 2.5 seconds.");
+            var pointer = DraftPointerAt(speed.transform);
+            ExecuteEvents.Execute(speed.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+            foreach (var step in capture("Slow")) yield return step;
+            require(speedLabel.text == LegacyTitleGameSettings.Localize("X0.1  L 恢复", "X0.1  L Restore") &&
+                speedLabel.cachedTextGenerator.lineCount == 1 &&
+                speedLabel.cachedTextGenerator.characterCountVisible >= speedLabel.text.Length,
+                "Show the active multiplier and shortcut together on the original speed control.");
+            ExecuteEvents.Execute(speed.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+            require(viewer.TryPlaybackShortcut(KeyCode.L) && Rate("X1"), "Leave slow motion without changing the base speed.");
             Hover(first, true);
             foreach (var step in capture("Hover")) yield return step;
             require(Follows(first) && hint.isActiveAndEnabled && hint.text ==
@@ -878,8 +899,6 @@ namespace ESportsClub.Club
                 if (from != to && player.IsAlive && !player.IsInCombat) break;
             }
             var moving = viewer.DisplayedRound;
-            var play = hud.Find("GameController/Btn_Play").GetComponent<Button>();
-            var speed = hud.Find("GameController/Btn_PlaySpeed").GetComponent<Button>();
             require(from != to && moving.Players[0].IsAlive && !moving.Players[0].IsInCombat,
                 "Reach the first walking step of the opening tactic.");
             void CheckWalk(float fraction)
@@ -894,11 +913,16 @@ namespace ESportsClub.Club
                     $"Follow a walking player between ticks at {fraction}: {from} to {to}, got {ring.anchoredPosition}.");
             }
             CheckWalk(0);
-            viewer.Advance(.0625f);
+            ClickStandalone(speed);
+            require(Rate("X2") && viewer.TryPlaybackShortcut(KeyCode.L) && Rate("X0.2"), "Combine 2x playback with slow motion.");
+            viewer.Advance(.3125f);
             CheckWalk(.25f);
-            viewer.Advance(.0625f);
+            require(viewer.TryPlaybackShortcut(KeyCode.L) && Rate("X2"), "Return to 2x without jumping the map token.");
+            viewer.Advance(.03125f);
             CheckWalk(.5f);
+            for (int i = 0; i < 3; i++) ClickStandalone(speed);
             ClickStandalone(play);
+            require(!viewer.TryPlaybackShortcut(KeyCode.L) && Rate("X1"), "Slow motion cannot override pause.");
             viewer.Advance(.5f);
             CheckWalk(.5f);
             foreach (var step in capture("MidStep")) yield return step;
@@ -1080,6 +1104,7 @@ namespace ESportsClub.Club
                 var clip = home.transform.Find("FPS Instant Replay");
                 string label = LegacyTitleGameSettings.Localize($"回看第 {round} 回合", $"Replay R{round}");
                 require(clip != null && clip.Find("Player 2-1/selected").gameObject.activeSelf &&
+                    clip.Find("GameController/Btn_PlaySpeed/Text").GetComponent<Text>().text == "X1" &&
                     clip.Find("GameController/txt_timer").GetComponent<Text>().text.StartsWith(label),
                     "Replay must follow the pinned opponent in round " + round);
                 foreach (var item in Capture("Replay" + round)) yield return item;
@@ -1089,11 +1114,15 @@ namespace ESportsClub.Club
                     ClickStandalone(clip.Find("GameController/Btn_Play").GetComponent<Button>());
                     foreach (var item in InspectFpsRosterFollow(clip, viewer, page => Capture("Replay" + page + round), require))
                         yield return item;
+                    require(viewer.TryPlaybackShortcut(KeyCode.L), "Close the clip during slow motion.");
                 }
                 ClickStandalone(clip.Find("Btn_Finish").GetComponent<Button>());
                 yield return null;
                 require(hud.Find(picker).gameObject.activeInHierarchy && hud.Find("Player 2-1/selected").gameObject.activeSelf,
                     "Return to the round picker with the live selection unchanged.");
+                require(!viewer.TryPlaybackShortcut(KeyCode.L) &&
+                    hud.Find("GameController/Btn_PlaySpeed/Text").GetComponent<Text>().text.StartsWith("X1"),
+                    "Closing a slow clip must leave the live clock unchanged and the picker must block shortcuts.");
             }
             void CheckClocks(LegacyFpsMatchFrame frame)
             {
