@@ -1,5 +1,11 @@
 # 球探考察的俱乐部与选手长名单
 
+## 1 月 2 日　球探桌打开资料与返回
+
+06:04 普通版，[Amaya 的原目标](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0604/screens/r06.jpg) → [点 Ending 队徽](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0604/screens/r07.jpg) → [Faint](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0604/screens/r08.jpg) → [回到 SandeN](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0604/screens/r11.jpg) → [定位关注的人](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0604/screens/r12.jpg)。重开后可取消关注并派球探。
+
+[派单后打开资料](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0604/screens/t10.jpg)和[撤单后的资料](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0604/screens/t13.jpg)可见后方名单。此前点击路径通过仍漏掉这个显示问题。`c9f1c4a3` 在原版资料打开时隐去并禁用底层名单，返回恢复交互和位置。Review-02-0611，Finance 输入 `f4221c914f71813d`。两项目简英 720p、1080p 等共 10 段，1,518 次指针、766 图，断言覆盖层透明度和射线拦截。修正后 [MOBA](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0611/Standalone/Screens/PlayerMarketDeskTarget-zh-1280x720.png)与 [FPS](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0611/Standalone/Screens/FpsMarketDeskTarget-en-1920x1080.png)。[785 项校验](unity6-scouting-profile-cover.sha256)包含修前两帧。
+
 ## 1 月 2 日　从球探考察的队徽进对手俱乐部
 
 `beba3568`。[05:31 普通版旧入口](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0531/screens/r17.jpg)还能看到大块单色操作。按 UIClubIcon 的 UITeam 入口，在每行队名左侧绑定队徽，队名仍负责选择考察对象。自由球员搜寻、安排、撤回和其他操作分别取自 free_market、observer_search 及 market_filter_conditions 的原控件。考察工作区拼合这些原控件，并非原版有同样的独立面板。切换档案前移除上次队伍层。

@@ -1,5 +1,13 @@
 # 训练商人与晨练
 
+## 1 月 2 日　逐项查看晨练代价
+
+`0567bb3e`。依据 UICareerTrainResult.Close 的后续事件，从结果页确认后，按实际方案依次显示压力、行动值、粉丝和社会属性。只展示当次存在的项目。原版 rest_effect 的数值和属性进度分开处理，按确认继续到升级或后续剧情，重播提示不改账。
+
+[原版计划](../Program/ESCUnity6/Builds/Session-20261226/NativeUI/Test/ChineseMorningUI01M/Plans.png) · [原版奖励](../Program/ESCUnity6/Builds/Session-20261226/NativeUI/Test/EnglishMorningUI01B1080/Reward.png) · [导师行动值](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0608/Standalone/Screens/MentorTrainStamina-zh-1280x720.png) · [导师属性](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0608/Standalone/Screens/MentorTrainTrait-en-1920x1080.png) · [商店计划](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0608/Standalone/Screens/PlanTrainTraitSpent-zh-1280x720.png) · [压力近上限](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0608/Standalone/Screens/MentorNearTraitSpent-en-1920x1080.png)。
+
+Staff 输入 `55182f696d6dda71`，Review-02-0608 简英 720p、1080p 共 12 段，410 次指针、156 图，另原版 8 组共 56 图。[231 项校验](unity6-plan-cost-progression.sha256)。导师计划压力 +5、行动值 −90、德 −5。商店案例行动值 −90、德 −12。压力 84 可练，85 或 86 不可练。6 月扣粉计划另列，不能用这 12 段替代。
+
 ## 2027-01-01　训练压力、选人、升级与天梯
 
 ### 规则和原版依据

@@ -1,5 +1,9 @@
 # ES2027 Unity 6 后续验收交接
 
+## 1 月 2 日　06:04 版和 UI147–149
+
+[06:04 普通试玩与实屏](unity6-jan02-preview.md)基于 `8e3f77e6`，40 段同输入、7 次普通启动，含湖秀科技的签约流水、产品代言和跨日天梯。后续另验 [晨练逐项扣除](unity6-training-merchant.md)、[球探遮挡](unity6-scout-desk.md)、[天梯次日](unity6-ladder-goals.md)。继续复验普通包的投资代言期款行和球探桌。后续运行坚持测试进程音量 0，不动系统和玩家偏好，不签听感与最终标签。
+
 ## 1 月 2 日　05:31 版
 
 [普通版和实屏](unity6-jan02-preview.md)基于 `ce4edbae`，四次启动退出及 05:04 换人存档接续已验。[UI142–144](unity6-transfer-screens.md)及 [FPS 定位](unity6-fps-observer.md)在普通版内。更晚的 [UI145 代言人](unity6-sponsor-payments.md)已验专项，未在这个包内。使用隔离档，音量 0，不签听感或最终标签。

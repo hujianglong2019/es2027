@@ -2845,3 +2845,7 @@ Player Register 改为 Player Registration，增加与同屏其他未开放服�
 ## L245　区分点队徽和选择考察目标（2027 年 1 月 2 日）
 
 “联赛俱乐部”原来没说明点队名会改变选择，队徽能进资料后增加“点队徽查看 / Click a badge”。[双项目实屏](unity6-scout-desk.md)含两种语言和两个分辨率，队名、队徽和关注按钮各自独立。
+
+## L246　分清再练一局和结束今天（2027 年 1 月 2 日）
+
+天梯结算用“再来一局 / Play again”和“结束今天的训练 / End the day”。第二项会过夜。原来只显示继续的地方现在先提示行动值与压力。晨练区分行动值与德，英文显示 Stamina、Integrity。[天梯](unity6-ladder-goals.md)与[晨练](unity6-training-merchant.md)均有简英证据。

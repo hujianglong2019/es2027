@@ -1,5 +1,17 @@
 # 1 月 2 日 Win64 阶段试玩
 
+## 06:04 版
+
+[直接启动](../Program/ESCUnity6/Builds/Preview-20270102-0604/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270102-0604/ESportsClub-Preview-20270102-0604-Win64.zip) · [普通桌面 100 项校验](unity6-jan02-desktop-0604.sha256) · [同输入与解压 1,055 项校验](unity6-jan02-preview-0604.sha256)
+
+`8e3f77e6`，输入 `6fcba141dc924d9b` 共 4,561 项。ZIP 153,015,918 字节，SHA-256 `caca4f177cb58b2f832035112740ed5c1b319c9ea8ee2beaf6c19a01c54ee91d`，新目录解压后逐文件核对 150 项。新增 UI145–148。未含后来修复的球探名单透底、晨练分项支出和商务期款行。
+
+- Review-02-0604 同输入 40 段，2,476 次指针、1,003 图，含 MOBA、FPS、故事读写、冠军和回退、加时、选手转会、球探、签约回执、财务重签、训练和天梯三种控制。无图形接口覆盖。该组校验相对 Builds。
+- 普通程序按默认 D3D11 接口启动，使用隔离档案和偏好副本，三路游戏音量和 Windows 游戏进程会话均为 0。7 次正常退出，91 张桌面图。手动存档和设置未改。普通桌面校验相对 Builds/Session-20261226。听感、完整验收与试玩标签仍留待实测。
+- [原版选择](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0604/screens/m04.jpg)签湖秀科技，进入[用户截图对应的赛季财务明细](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0604/screens/m08.jpg)。2017 年 1 月 23 日至 7 月 23 日，签约款 50,000 美元已入账，待领 0，余额 350,000。返回[该笔流水](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0604/screens/m09.jpg)和[原信](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0604/screens/m10.jpg)。另解锁奥力奥饼干，选 ZEDKO 代言，查[当前方案](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0604/screens/m22.jpg)与[本人](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0604/screens/m23.jpg)。[未到期](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0604/screens/m25.jpg)到[重开后](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0604/screens/s07.jpg)三个档案文件逐字节相同。此处仍可见旧空按钮。
+- 经理档从其他队徽点进队伍、关注队员，返回后保留先前选择。重开查关注，取消关注、派人、查人、撤销任务。恢复时与输入的手动、续玩和偏好三份文件一致。发现的问题见[球探透底](unity6-scout-desk.md)。
+- [4 月 14 日](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0604/screens/l05.jpg)开练，天梯胜利 2,000 → 2,015 分，[退出](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0604/screens/l15.jpg)再[读未领战果](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0604/screens/n05.jpg)。[结束今天](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0604/screens/n09.jpg)后到[次晨](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0604/screens/n11.jpg)，[第三次启动](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0604/screens/o05.jpg)仍是同一教练事件。历史由 0 条变为 1 条，积分只增加一次，第二次和第三次退出的文件逐字节相同。
+
 ## 05:31 版
 
 [直接启动](../Program/ESCUnity6/Builds/Preview-20270102-0531/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270102-0531/ESportsClub-Preview-20270102-0531-Win64.zip) · [普通版 84 项校验](unity6-jan02-desktop-0531.sha256) · [构建与独立测试 870 项校验](unity6-jan02-preview-0531.sha256)

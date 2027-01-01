@@ -1,5 +1,13 @@
 # 赛季战队信与联赛赞助款
 
+## 1 月 2 日　直接从已入账的产品回单再次安排
+
+`2f8d3906`。进入赛季财务 → 投资与代言或从代言结算信定位 → 查看流水中的已付期款。此前回单仅有产品名、原主与金额。新增从回单每行进入原版方案页的捷径，取自投资代言报告的 ProductItem/Active/Buy/BtnBuy。未改原账目、结算周期或收费规则。按原期款和产品确定目标，不能借同日入账金额猜测哪一条。处在合同期或没有空位时按钮不可用。
+
+[原版方案](../Program/ESCUnity6/Builds/Session-20261226/NativeUI/Test/ChineseSponsorLabDetailsChoosePerson/Assign.png) · [MOBA 两笔合并](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0556/Standalone/Screens/MobaEndorsementResultLedgerReceipt-zh-1280x720.png) · [取消后](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0556/Standalone/Screens/MobaEndorsementResultReceiptCancel-zh-1280x720.png) · [FPS 重新选人](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0556/Standalone/Screens/FpsEndorsementResultReceiptChoice-en-1920x1080.png) · [同款禁用](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0556/Standalone/Screens/FpsEndorsementResultReceiptStarted-en-1920x1080.png)。
+
+Finance 与 Cups 输入 `e88529a8eac8ef4a`。Endorsements 和 Win64 12 段通过，448 次指针、232 图，另 4 组原版共 80 图。[333 项校验](unity6-endorsement-ledger-repeat.sha256)相对 Builds/Session-20261226。两项目分别测试同日合并、两日到期同日领取。取消、退出返回原信。单独从季报进入另一项，确认新代言人后仍选中原账目，历史主角、付款日和总计 3,200 美元未变，读档核实实际扣除一次体力。
+
 ## 1 月 2 日　从正在代言的方案和历史回执查看本人
 
 `7d02cb50`。源 UIBusiness 和 Content_EndorsementResult 的 Active/head/name 都保留姓名选取。按 UITeamMemberHead.Show 和 UITMPTextSelector 恢复点击。活动方案检查当下归属，报告使用当期的槽位和人员，不能因后来更换代言人而跟到新合同。现役资料沿用原侧栏，离队时复用只读资料，不关闭邮件。没有代言人时不绑定点击。
