@@ -259,9 +259,7 @@ namespace ESportsClub.Club
                 int side = ally ? Current.Side : 1 - Current.Side;
                 int other = Array.FindIndex(members, item => item.Side == side && item.Stats.HeroId == link.Hero);
                 bool paired = other >= 0 && Current.Alive && members[other].Alive && linksEnabled;
-                var mark = (RectTransform)row.Find("Enable");
-                mark.anchoredPosition = new Vector2(64, 0);
-                mark.gameObject.SetActive(paired);
+                row.Find("Enable").gameObject.SetActive(paired);
                 string state = other < 0 ? Localize("未参战", "Absent") :
                     !onBoard ? Localize("本次参战", "In this encounter") :
                     !linksEnabled ? Localize("旧局未启用", "Off in legacy encounter") :
@@ -286,6 +284,15 @@ namespace ESportsClub.Club
             frame = Rect("Career Hero Frame", root, Vector2.one * .5f, Vector2.one * .5f);
             frame.sizeDelta = new Vector2(1920, 1080);
             detail = Load("hero_details", frame);
+            // The localized Ally/Enemy caption shares a row with the activation
+            // dot. Keep the dot in its ring and reserve a separate hit area for the hero.
+            var link = detail.Find("BasePanel/Collocation/Viewport/Content/Item");
+            ((RectTransform)link.Find("Enable")).anchoredPosition = ((RectTransform)link.Find("Image")).anchoredPosition;
+            ((RectTransform)link.Find("Text")).anchoredPosition = new Vector2(-238, 0);
+            ((RectTransform)link.Find("Icon")).anchoredPosition = new Vector2(-174, 0);
+            var condition = (RectTransform)link.Find("Condition");
+            condition.anchoredPosition = new Vector2(-15, 0);
+            condition.sizeDelta = new Vector2(246, 60);
             var arrows = detail.Find("BtnChangeHero");
             var left = (RectTransform)arrows.Find("BtnL");
             var right = (RectTransform)left.Find("BtnR");
@@ -401,19 +408,42 @@ namespace ESportsClub.Club
             window.pivot = economyArea.pivot;
             window.sizeDelta = economyArea.sizeDelta;
             window.anchoredPosition = economyArea.anchoredPosition;
-            toggleEffects = LegacyOpeningBusinessView.AddButton("Toggle Career Catalog Talent", detail, font, "",
-                new Vector2(.39f, .015f), new Vector2(.54f, .078f), () =>
-                {
-                    showEffects = !showEffects;
-                    DrawTalent();
-                });
-            changeLevel = LegacyOpeningBusinessView.AddButton("Cycle Career Catalog Talent Level", detail, font, "",
-                new Vector2(.55f, .015f), new Vector2(.71f, .078f), () =>
-                {
-                    talentWindow.CycleLevel();
-                    DrawTalent();
-                });
-            LegacyCareerTalentWindow.FrameButtons(toggleEffects, changeLevel);
+            toggleEffects = PreviewButton("Toggle Career Catalog Talent", .36f, () =>
+            {
+                showEffects = !showEffects;
+                DrawTalent();
+            });
+            changeLevel = PreviewButton("Cycle Career Catalog Talent Level", .545f, () =>
+            {
+                talentWindow.CycleLevel();
+                DrawTalent();
+            });
+
+            Button PreviewButton(string name, float left, Action action)
+            {
+                // BtnDetail mirrors shubiao2 to advertise right-click. Restore
+                // the original left button and replace the hero-open command.
+                var button = Object.Instantiate(inspect, detail, false);
+                button.name = name;
+                button.onClick = new Button.ButtonClickedEvent();
+                var rect = (RectTransform)button.transform;
+                rect.anchorMin = new Vector2(left, 0);
+                rect.anchorMax = new Vector2(left + .18f, 0);
+                rect.offsetMin = new Vector2(0, 15);
+                rect.offsetMax = new Vector2(0, 85);
+                var glyph = rect.Find("Image").GetComponent<Image>();
+                glyph.rectTransform.localScale = Vector3.one;
+                glyph.rectTransform.anchoredPosition = new Vector2(-144, 0);
+                glyph.raycastTarget = false;
+                var label = button.GetComponentInChildren<Text>(true);
+                label.rectTransform.anchoredPosition = new Vector2(56, 0);
+                label.rectTransform.sizeDelta = new Vector2(286, 70);
+                label.resizeTextMaxSize = 24;
+                label.supportRichText = false;
+                label.text = "";
+                button.targetGraphic = label;
+                return Bind(rect, action);
+            }
         }
 
         internal static void EnableScroll(ScrollRect area)
@@ -797,6 +827,14 @@ namespace ESportsClub.Club
             }
         }
 
+        // UICareerChampionLevelItem and EcoItem colour just the effects.
+        // CollocationItem uses the opposing team, not the sign, to choose red.
+        private static string CatalogBonus(int ability, float value, bool opponent = false)
+        {
+            string tint = opponent ? "#F14343" : "#FD8B0E";
+            return $"<color={tint}>{LegacyCareerChessView.Bonus(ability, value)}</color>";
+        }
+
         private void Draw(int id)
         {
             var hero = champions[id];
@@ -826,15 +864,18 @@ namespace ESportsClub.Club
             {
                 var group = bonuses[i];
                 row.Find("Enable").gameObject.SetActive(combatants?.AtLevel(group.Key) == true);
-                row.GetComponent<Text>().text = Localize($"{group.Key} 级", $"Lv. {group.Key}") + "   " +
-                    string.Join("  /  ", group.Select(step => LegacyCareerChessView.Bonus(step.Ability, step.Value)));
+                var label = row.GetComponent<Text>();
+                label.supportRichText = true;
+                label.text = Localize($"{group.Key} 级", $"Lv. {group.Key}") + "   " +
+                    string.Join("  /  ", group.Select(step => CatalogBonus(step.Ability, step.Value)));
             });
             Fill("Eco", economy, stats.GoldSteps.Count, (row, i) =>
             {
                 var step = stats.GoldSteps[i];
                 row.Find("Enable").gameObject.SetActive(combatants?.AtGold(step.Gold) == true);
-                row.GetComponent<Text>().text = Localize($"{step.Gold} 金币", $"{step.Gold} gold") + "   " +
-                    LegacyCareerChessView.Bonus(step.Ability, step.Value);
+                var label = row.GetComponent<Text>();
+                label.supportRichText = true;
+                label.text = Localize($"{step.Gold} 金币", $"{step.Gold} gold") + "   " + CatalogBonus(step.Ability, step.Value);
             });
             Fill("Collocation", links, stats.Enemy.Hero == 0 ? 1 : 2, (row, i) =>
             {
@@ -844,7 +885,9 @@ namespace ESportsClub.Club
                 icon.GetComponent<Button>().onClick.RemoveAllListeners();
                 Set(row, "Text", i == 0 ? Localize("友方", "Ally") : Localize("敌方", "Enemy"));
                 Set(row, "Condition", portraits[link.Hero].DisplayName);
-                Set(row, "Effect", LegacyCareerChessView.Bonus(link.Ability, link.Value));
+                var effect = row.Find("Effect").GetComponent<Text>();
+                effect.supportRichText = true;
+                effect.text = CatalogBonus(link.Ability, link.Value, i != 0);
                 if (combatants != null)
                     combatants.ShowLink(row, link, i == 0);
                 else
