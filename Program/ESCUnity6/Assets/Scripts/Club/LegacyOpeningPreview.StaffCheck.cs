@@ -77,6 +77,14 @@ namespace ESportsClub.Club
                 "Trying to advance must reopen the mandatory recruitment without changing the day.");
             var stars = Row(0, "Open Staff Candidate Contract").transform.parent.Find("Icon/Overall/starMask");
             require(stars.childCount == 5 && ((RectTransform)stars).rect.width > 0, "Use all five original star segments.");
+            int index = Enumerable.Range(0, pool.Length).Where(i => model.SignBlock(campaign, pool[i], day).Length == 0)
+                .OrderByDescending(i => model.Candidate(pool[i]).Patience).First();
+            int id = pool[index];
+            var staff = model.Candidate(id);
+            var before = staff.CaptureIdentity(role);
+            var employees = model.CurrentIdentities(day);
+            var other = model.Candidate(pool[1 - index]).CaptureIdentity(role);
+            string newName = LegacyTitleGameSettings.Localize("莱利", "Riley");
             foreach (int i in new[] { 0, 1 })
             {
                 var inspect = Row(i, "Inspect Staff Candidate");
@@ -85,16 +93,55 @@ namespace ESportsClub.Club
                 var head = home.GetComponentsInChildren<Transform>().Single(t => t.name == "Original Staff Profile Header");
                 CheckStaffHeadings(head.parent, require);
                 require(head.Find("name/name").GetComponent<Text>().text == model.Candidate(pool[i]).Name &&
-                    button("Submit Staff Contract") == null && button("Edit Profile Staff") == null &&
+                    button("Submit Staff Contract") == null && button("Edit Profile Staff")?.IsInteractable() == true &&
                     button("Open Staff Renewal Offer") == null && button("Open Staff Dismissal Expense") == null &&
                     button("Staff Analyst Tasks") == null, "Inspect must show the selected applicant without an incumbent's actions.");
+                if (i == index)
+                {
+                    press("Edit Profile Staff");
+                    yield return null;
+                    var editor = home.GetComponentInChildren<LegacyOpeningStaffEditView>();
+                    var name = editor.GetComponentInChildren<TMP_InputField>();
+                    require(name.text == before.Name && button("Edit Staff Slot 0") != null && button("Edit Staff Slot 1") == null,
+                        "Unsigned applicants use a single-person editor.");
+                    name.text = "Cancelled";
+                    press("Cancel Staff Identity");
+                    yield return null;
+                    require(staff.CaptureIdentity(role).Equals(before), "Discard the applicant draft on cancel.");
+                    press("Edit Profile Staff");
+                    yield return null;
+                    require(name.text == before.Name, "Reopening must start from the original identity.");
+                    name.text = newName;
+                    var nation = editor.GetComponentsInChildren<Dropdown>().Single(item => item.name == "NationDropdown");
+                    var continent = editor.GetComponentsInChildren<Dropdown>().Single(item => item.name == "ContDropdown");
+                    if (nation.options.Count > 1)
+                        nation.value = (nation.value + 1) % nation.options.Count;
+                    else
+                        continent.value = (continent.value + 1) % continent.options.Count;
+                    var portraits = editor.GetComponentsInChildren<LegacyOpeningEditPortrait>();
+                    int face = before.Portrait.EndsWith("_10.png", StringComparison.Ordinal) ? 2 : 1;
+                    require(portraits.Length == 15, "Use the applicant's original portrait gallery.");
+                    ClickStandalone(portraits[face].GetComponent<Button>());
+                    foreach (var step in Capture("ApplicantEdit")) yield return step;
+                    press("Apply Staff Identity");
+                    foreach (var step in Capture("ApplicantSaved")) yield return step;
+                    var icon = Row(i, "Inspect Staff Candidate").transform.parent.Find("Icon");
+                    string portrait = (role == Role.Coach ? "coach_" : "observers_") + (face == 1 ? "10.png" : "11.png");
+                    require(staff.Name == newName && staff.Portrait == portrait && staff.Nation != before.Nation &&
+                        head.Find("name/name").GetComponent<Text>().text == newName &&
+                        icon.Find("Name").GetComponent<Text>().text == newName &&
+                        icon.GetComponent<Image>().sprite == LegacyRosterPortraits.ResolveStaff(portrait) &&
+                        !model.IsHired(id, day) && model.Patience(staff, day) == staff.Patience && !campaign.finished &&
+                        league.Balance == funds && model.CurrentIdentities(day).SequenceEqual(employees) &&
+                        model.Candidate(other.StaffId).CaptureIdentity(role).Equals(other),
+                        "Apply only the applicant identity, leaving the campaign, offer and employees unchanged.");
+                    var saved = recoverySave.Load().Restore().League.StaffRecruitment;
+                    require(saved.Candidate(id).CaptureIdentity(role).Equals(staff.CaptureIdentity(role)) &&
+                        !saved.IsHired(id, day) && saved.HasPending, "Reload the edited applicant before making any offer.");
+                }
                 press("Close Staff Contract Profile");
                 yield return null;
             }
-            int index = Enumerable.Range(0, pool.Length).Where(i => model.SignBlock(campaign, pool[i], day).Length == 0)
-                .OrderByDescending(i => model.Candidate(pool[i]).Patience).First();
-            int id = pool[index];
-            var staff = model.Candidate(id);
             ClickStandalone(Row(index, "Open Staff Candidate Contract"));
             foreach (var step in Capture("Offer")) yield return step;
             var form = button("Submit Staff Contract").transform.parent;
@@ -173,7 +220,8 @@ namespace ESportsClub.Club
             var reload = recoverySave.Load().Restore().League;
             require(advance.GetComponentInChildren<Text>().text != pending &&
                 campaign.finished && reload.StaffRecruitment.IsHired(id, day) && !reload.StaffRecruitment.HasPending &&
-                reload.Balance == funds, "A replied mail, appointment and funds must survive reload.");
+                reload.StaffRecruitment.CurrentIdentities(day).Single(edit => edit.StaffId == id).Equals(staff.CaptureIdentity(role)) &&
+                reload.Balance == funds, "The applicant's identity, appointment, replied mail and funds must survive reload.");
         }
 
         private IEnumerator InspectStaffCenter(string phase, Action<string> press, Func<string, Button> button,

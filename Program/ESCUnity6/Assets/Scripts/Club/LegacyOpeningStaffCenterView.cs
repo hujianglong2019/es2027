@@ -190,8 +190,10 @@ namespace ESportsClub.Club
 
         private void EditCurrentStaff(int? focus = null)
         {
+            bool applicant = focus.HasValue && !league.StaffRecruitment.TermsFor(focus.Value, day).HasValue;
             if ((focus.HasValue ? staffProfile?.activeInHierarchy != true ||
-                    league.StaffRecruitment.TermsFor(focus.Value, day) == null : center?.activeInHierarchy != true) ||
+                    applicant && !league.StaffRecruitment.CanEditApplicant(profileReport, focus.Value, day) :
+                    center?.activeInHierarchy != true) ||
                 editor != null && editor.gameObject.activeSelf)
                 return;
             if (editor == null)
@@ -204,11 +206,12 @@ namespace ESportsClub.Club
                     if (center != null && center.activeInHierarchy)
                         ShowCenter();
                     if (staffProfile != null && staffProfile.activeInHierarchy)
-                        RefreshProfile(league.StaffRecruitment.ContractStaff(profileStaffId));
+                        RefreshProfile(league.StaffRecruitment.TermsFor(profileStaffId, day)?.Staff ??
+                            league.StaffRecruitment.Candidate(profileStaffId));
                     changed();
                 };
             }
-            editor.ShowCurrentTeam(league, day, focus);
+            editor.ShowCurrentTeam(league, day, focus, applicant ? profileReport : null);
         }
 
         private void ShowCenter()

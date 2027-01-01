@@ -17,6 +17,7 @@ namespace ESportsClub.Club
         private CanvasGroup profileControls;
         private int profileStaffId;
         private bool profileFromCenter, renewing;
+        private Campaign profileReport;
 
         private void BindStaffProfileCard(Transform head, int id)
         {
@@ -50,14 +51,15 @@ namespace ESportsClub.Club
                 return false;
             league = state;
             day = date.Date;
-            ShowProfile(model.TermsFor(id, day)?.Staff ?? model.Candidate(id), false);
+            ShowProfile(model.TermsFor(id, day)?.Staff ?? model.Candidate(id), false, campaign);
             return true;
         }
 
-        private void ShowProfile(Staff person, bool fromCenter)
+        private void ShowProfile(Staff person, bool fromCenter, Campaign campaign = null)
         {
             profileStaffId = person.Id;
             profileFromCenter = fromCenter;
+            profileReport = campaign;
             staffProfile ??= CreateProfile();
             Activate(staffProfile);
             var rect = (RectTransform)staffProfile.transform;
@@ -128,7 +130,7 @@ namespace ESportsClub.Club
             var pending = model.PendingTerms(person.Id, day);
             var config = league.IdentityEditConfig;
             staffDetail.SetClub(league.PlayerClub, config.Colors);
-            staffDetail.SetEditVisible(current.HasValue);
+            staffDetail.SetEditVisible(current.HasValue || model.CanEditApplicant(profileReport, person.Id, day));
             staffDetail.ShowPerson(person, current, day, coach, league.GameType == LegacyOpeningConfig.Game.FPS,
                 model.BirthDateOn(person, day), config);
             var scroll = staffDetail.transform.Find(coach ? "Coach" : "Observer").GetComponent<ScrollRect>();

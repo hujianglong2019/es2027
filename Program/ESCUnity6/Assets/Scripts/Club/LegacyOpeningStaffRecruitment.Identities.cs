@@ -19,11 +19,25 @@ namespace ESportsClub.Club
                 .Concat(league.ObserversOn(day).Select(item => item.Staff.CaptureIdentity(Role.Observer)))
                 .ToArray();
 
-        internal bool ApplyIdentities(DateTime day, IReadOnlyList<Edit> edits)
+        internal bool CanEditApplicant(Campaign report, int id, DateTime day) =>
+            report is { finished: false } && Visible(day).Contains(report) && report.candidates.Contains(id) &&
+            !IsHired(id, day) && !IsRetired(id, day);
+
+        internal Edit[] EditorIdentities(DateTime day, Campaign report, int? focus)
+        {
+            if (report == null)
+                return CurrentIdentities(day);
+            // UIStaffMemberEdit opens a single-person draft for an unsigned applicant.
+            if (focus is not int id || !CanEditApplicant(report, id, day))
+                throw new InvalidOperationException("The applicant is no longer available for editing.");
+            return new[] { Candidate(id).CaptureIdentity(MethodFor(report).Role) };
+        }
+
+        internal bool ApplyIdentities(DateTime day, IReadOnlyList<Edit> edits, Campaign report = null)
         {
             if (league.Stage != LegacyOpeningLeague.OpeningStage.Confirmed || day.Date != league.StaffDate)
                 throw new InvalidOperationException("The staff editor no longer matches the active day.");
-            var current = CurrentIdentities(day);
+            var current = EditorIdentities(day, report, edits?.Count == 1 ? edits[0].StaffId : null);
             if (edits == null || edits.Count != current.Length)
                 throw new ArgumentException("The staff roster changed during editing.", nameof(edits));
 
@@ -79,7 +93,9 @@ namespace ESportsClub.Club
                 var edit = row.Restore();
                 var current = row.id == league.Secretary.StaffId ? league.Secretary :
                     ContractStaff(row.id)?.CaptureIdentity(RoleFor(row.id)) ??
-                    throw new InvalidDataException("Missing appointment for an edited employee.");
+                    (campaigns.Any(report => report.delivered && report.candidates.Contains(row.id))
+                        ? Candidate(row.id).CaptureIdentity(RoleFor(row.id))
+                        : throw new InvalidDataException("Missing appointment or recruitment report for an edited employee."));
                 if (!ValidIdentity(current, edit))
                     throw new InvalidDataException("Invalid employee identity.");
                 SetIdentity(edit);

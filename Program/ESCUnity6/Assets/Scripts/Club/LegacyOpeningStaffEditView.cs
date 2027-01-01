@@ -3,6 +3,7 @@ using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using Campaign = ESportsClub.Club.LegacyOpeningStaffRecruitment.Campaign;
 using IdentityEdit = ESportsClub.Club.LegacyOpeningStaff.IdentityEdit;
 using Role = ESportsClub.Club.LegacyOpeningStaff.Role;
 
@@ -39,6 +40,7 @@ namespace ESportsClub.Club
         private Action refreshCaptions;
         private string defaultSecretaryLabel;
         private DateTime? managementDay;
+        private Campaign applicantReport;
         private string displayedNation;
         internal event Action Applied;
         private static readonly string[][] Portraits =
@@ -70,9 +72,9 @@ namespace ESportsClub.Club
 
         internal void Show(LegacyOpeningLeague state, Role role) => Open(state, role, null);
 
-        internal void ShowCurrentTeam(LegacyOpeningLeague state, DateTime day, int? focus = null)
+        internal void ShowCurrentTeam(LegacyOpeningLeague state, DateTime day, int? focus = null, Campaign report = null)
         {
-            Open(state, Role.Secretary, day.Date, focus);
+            Open(state, Role.Secretary, day.Date, focus, report);
             apply.name = "Apply Staff Identity";
             cancel.name = "Cancel Staff Identity";
             for (int i = 0; i < edits.Length; i++)
@@ -80,13 +82,14 @@ namespace ESportsClub.Club
             LegacyOpeningModalBackdrop.Show(transform, .49f);
         }
 
-        private void Open(LegacyOpeningLeague state, Role role, DateTime? day, int? focus = null)
+        private void Open(LegacyOpeningLeague state, Role role, DateTime? day, int? focus = null, Campaign report = null)
         {
             refreshCaptions ??= LegacyTitleGameSettings.BindCaptions(gameObject);
             refreshCaptions();
             league = state;
             managementDay = day;
-            edits = day.HasValue ? league.StaffRecruitment.CurrentIdentities(day.Value) : league.CaptureStaffEdits();
+            applicantReport = report;
+            edits = day.HasValue ? league.StaffRecruitment.EditorIdentities(day.Value, report, focus) : league.CaptureStaffEdits();
             if (edits.Length > roster.Length)
                 throw new InvalidOperationException("The staff edit prefab has too few roster slots.");
             config ??= state.IdentityEditConfig;
@@ -164,7 +167,7 @@ namespace ESportsClub.Club
         {
             StoreSelected();
             bool accepted = managementDay.HasValue
-                ? league.StaffRecruitment.ApplyIdentities(managementDay.Value, edits)
+                ? league.StaffRecruitment.ApplyIdentities(managementDay.Value, edits, applicantReport)
                 : league.ApplyStaffEdits(edits);
             if (!accepted)
             {
@@ -179,6 +182,7 @@ namespace ESportsClub.Club
         {
             gameObject.SetActive(false);
             edits = null;
+            applicantReport = null;
             league = null;
             Closed?.Invoke();
         }
