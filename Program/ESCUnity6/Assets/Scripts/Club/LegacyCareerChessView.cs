@@ -51,7 +51,6 @@ namespace ESportsClub.Club
         private readonly Button towerTarget;
         private readonly Text towerCaption;
         private readonly Button rotateView, resetView;
-        private readonly Text cameraHint;
         private readonly Text dangerHint, exitCaption;
         private Vector2Int? suggestedExit;
         private readonly bool ladder;
@@ -233,7 +232,7 @@ namespace ESportsClub.Club
             attackIcon.raycastTarget = false;
             attackMark = attack.transform.Find("Mark").gameObject;
             attackMark.GetComponent<Image>().raycastTarget = false;
-            save = AddButton("Save Player Career Chess Progress", root, font, "保存并返回",
+            save = ViewButton("Save Player Career Chess Progress", font, "保存并返回",
                 new Vector2(.025f, .696f), new Vector2(.15f, .752f), () => onSave?.Invoke());
             save.gameObject.SetActive(false);
             actorCard = new ParticipantCard(this, font, false);
@@ -247,7 +246,7 @@ namespace ESportsClub.Club
             Place(retreat.transform.Find("Image"), .04f, .2f, .29f, .8f);
             Place(retreat.transform.Find("Text"), .3f, 0, 1, 1);
             retreatCaption = retreat.GetComponentInChildren<Text>(true);
-            exitMove = AddButton("Player Career Chess Exit Move", root, font, "",
+            exitMove = ViewButton("Player Career Chess Exit Move", font, "",
                 new Vector2(.084f, .824f), new Vector2(.205f, .875f), MoveToSafety);
             exitCaption = exitMove.GetComponentInChildren<Text>(true);
             dangerHint = PanelText("Player Career Chess Danger Hint",
@@ -307,17 +306,12 @@ namespace ESportsClub.Club
             Place(rotateView.transform, .029f, .887f, .077f, .927f);
             Place(rotateView.transform.Find("icon"), .32f, .19f, .68f, .81f);
             rotateView.transform.Find("Text").gameObject.SetActive(false);
-            BindHint(rotateView, () => ShowActionHint(cameraHint.text + Localize(
-                "\n点击切换四个固定视角，重置滚轮缩放。", "\nClick to cycle four preset views and reset manual zoom."),
-                Localize("转动 90°", "Rotate 90°")));
-            resetView = AddButton("Player Career Chess Reset View", root, font, "",
+            BindHint(rotateView, ShowCameraHint);
+            resetView = ViewButton("Player Career Chess Reset View", font, "",
                 new Vector2(.83f, .824f), new Vector2(.931f, .875f), () => SelectView(fullBoard: true));
-            cameraHint = PanelText("Player Career Chess Camera Hint",
-                new Vector2(.83f, .697f), new Vector2(.975f, .755f));
-            cameraHint.resizeTextMinSize = 10;
-            cameraHint.resizeTextMaxSize = 16;
-            towerTarget = AddButton("Player Career Chess Tower Target", root, font, "",
-                new Vector2(.83f, .61f), new Vector2(.975f, .69f), () => OpenRoster(board.TowerTargetIndex));
+            BindHint(resetView, ShowCameraHint);
+            towerTarget = ViewButton("Player Career Chess Tower Target", font, "",
+                new Vector2(.83f, .673f), new Vector2(.975f, .754f), () => OpenRoster(board.TowerTargetIndex));
             towerCaption = towerTarget.GetComponentInChildren<Text>(true);
             towerCaption.resizeTextForBestFit = true;
             towerCaption.resizeTextMinSize = 11;
@@ -379,6 +373,29 @@ namespace ESportsClub.Club
         }
 
         internal bool IsVisible => root.gameObject.activeInHierarchy;
+
+        // Extra board controls use the shipped BtnChangeView frame and its pressed/disabled states.
+        private Button ViewButton(string name, Font font, string caption, Vector2 min, Vector2 max,
+            UnityEngine.Events.UnityAction click)
+        {
+            var button = LoadCommand("change_view", name, font, click);
+            Place(button.transform, min.x, min.y, max.x, max.y);
+            button.transform.Find("icon").gameObject.SetActive(false);
+            var text = button.transform.Find("Text").GetComponent<Text>();
+            Place(text.transform, .03f, .035f, .97f, .965f);
+            text.alignment = TextAnchor.MiddleCenter;
+            text.text = caption;
+            text.resizeTextMaxSize = 20;
+            return button;
+        }
+
+        private void ShowCameraHint() => ShowActionHint(
+            Localize("右键点击棋子查看资料\n右键拖动旋转 · 滚轮缩放\n拉近后跟随行动者",
+                "Right-click a unit to inspect it.\nRight-drag to rotate.\nScroll to zoom.\nZoom in to follow the active unit."),
+            Localize("战棋视角", "Battle camera"),
+            Localize("固定视角", "Preset views"),
+            Localize("转动90°或查看全盘时，\n会重置缩放。",
+                "Rotate 90° or show the full board. Both reset the zoom."));
 
         private void BindHint(Button button, Action show)
         {
@@ -548,8 +565,6 @@ namespace ESportsClub.Club
             refreshCaptions();
             rotateView.GetComponentInChildren<Text>(true).text = Localize("转动 90°", "Rotate 90°");
             resetView.GetComponentInChildren<Text>(true).text = Localize("查看全盘", "Full board");
-            cameraHint.text = Localize("右键点击棋子查看资料\n右键拖动旋转 · 滚轮缩放\n拉近后跟随行动者",
-                "Right-click a unit to inspect\nRight-drag to rotate · Scroll to zoom\nZoom in to follow the active unit");
             if (controlsMember != null && initial.Pieces.Any(piece =>
                 controlsMember(piece.Side, piece.Participant.MemberId) != piece.Participant.IsManual))
                 throw new ArgumentException("The view and chess board must agree on manually controlled participants.", nameof(controlsMember));
@@ -2213,7 +2228,7 @@ namespace ESportsClub.Club
                 // immediately switch UICareerTeamMember to UICareerChampion.
                 entry = LegacyOpeningCareerMenu.Bind(sheet, "BtnOverview", "Player Career Chess Roster",
                     () => view.OpenRoster(0, RosterPage.Profile));
-                summary = AddButton("Player Career Chess Overview", view.root, font, "",
+                summary = view.ViewButton("Player Career Chess Overview", font, "",
                     new Vector2(.83f, .762f), new Vector2(.975f, .813f), () =>
                     {
                         bool clearing = view.board.ClearingDanger;
@@ -2995,7 +3010,6 @@ namespace ESportsClub.Club
             resetView.gameObject.SetActive(!complete);
             help.gameObject.SetActive(!complete && !board.QuickPass && !replay);
             help.GetComponentInChildren<Text>(true).text = Localize("教学", "Help");
-            cameraHint.transform.parent.gameObject.SetActive(!complete);
             save.interactable = !complete;
             bool manual = !complete && active?.Participant.IsManual == true;
             towerTarget.interactable = !complete;

@@ -475,6 +475,29 @@ namespace ESportsClub.Club
                 }
             }
             CheckChessLandscape(require);
+            var viewFrame = Resources.Load<GameObject>("PlayerCareer/Chess/change_view").GetComponent<Image>().sprite;
+            Button CheckViewFrame(string name)
+            {
+                var control = button("Player Career Chess " + name);
+                require(control != null && control.image.sprite == viewFrame &&
+                    control.image.type == Image.Type.Sliced && !control.transform.Find("icon").gameObject.activeSelf,
+                    $"Use the original view frame without the rotate glyph for {name}.");
+                return control;
+            }
+            var reset = CheckViewFrame("Reset View").gameObject;
+            var resetPointer = CommandPointer(reset);
+            ExecuteEvents.Execute(reset, resetPointer, ExecuteEvents.pointerEnterHandler);
+            yield return null;
+            var cameraPopup = GameObject.Find("Original Chess Skill");
+            var cameraText = cameraPopup.GetComponentsInChildren<Text>();
+            require(GameObject.Find("Player Career Chess Camera Hint Background") == null &&
+                cameraText.Any(t => t.text.Contains(LegacyTitleGameSettings.Localize("滚轮", "Scroll"))) &&
+                cameraText.Any(t => t.text.Contains("90°")) &&
+                cameraText.All(t => t.cachedTextGenerator.characterCountVisible >= t.text.Replace("\n", "").Length),
+                "Both mouse controls and preset views belong in the hover detail without permanent board text.");
+            foreach (var item in WaitForScreen(snapshot("ChessCameraHelp"))) yield return item;
+            ExecuteEvents.Execute(reset, resetPointer, ExecuteEvents.pointerExitHandler);
+            require(!cameraPopup.activeSelf, "The camera hint must close on exit.");
             press("Player Career Chess Reset View");
             yield return null;
             CheckChessLandscape(require);
@@ -597,6 +620,7 @@ namespace ESportsClub.Club
             foreach (var item in WaitForScreen(snapshot("ChessFirstAlly"))) yield return item;
             press("Back from Career Hero Catalog");
             yield return null;
+            CheckViewFrame("Overview");
             press("Player Career Chess Overview");
             yield return null;
             require(button("Player Career Chess Full Profile") != null, "Expanded summary unavailable.");
@@ -1464,6 +1488,7 @@ namespace ESportsClub.Club
             }
             EnterTowerRange(0);
             Show(board);
+            CheckViewFrame("Tower Target");
             var towerVictim = GaugeHit(board.TowerTargetIndex);
             var targetHealth = GameObject.Find("Career Chess Health " + board.TowerTargetIndex)
                 .transform.Find("HP/value").GetComponent<Image>();
