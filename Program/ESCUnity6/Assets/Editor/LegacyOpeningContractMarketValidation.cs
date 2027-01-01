@@ -517,7 +517,7 @@ namespace ESportsClub.Editor
             Click(home, "Open Listed Transfer Filters");
             Check(Control<Dropdown>(home, "Listed Filter Kind").options[0].text == "Position" &&
                 Control<Dropdown>(home, "Listed Filter Option").options[0].text == (fps ? "Entry Fragger" : "Top") &&
-                ButtonByName(home, "Edit Listed Filter 0").GetComponentInChildren<Text>().text.StartsWith("Position Is ", StringComparison.Ordinal),
+                ButtonByName(home, "Edit Listed Filter 0").GetComponentInChildren<Text>().text.StartsWith("Roles include ", StringComparison.Ordinal),
                 "Stored position keys and the live option list must both follow English.");
             Click(home, "Edit Listed Filter 3");
             var englishNations = NationOptions();
@@ -1475,7 +1475,7 @@ namespace ESportsClub.Editor
             Click(home, "Unlisted Players Tab");
             Click(home, "Open Listed Transfer Filters");
             Check(ButtonByName(home, "Edit Listed Filter 0").GetComponentInChildren<Text>().text ==
-                "League Is " + Read(Division(lower), "LeagueAbbreviation"), "The saved league ID relocalizes to its abbreviation.");
+                "League is " + Read(Division(lower), "LeagueAbbreviation"), "The saved league ID relocalizes to its abbreviation.");
             Click(home, "Edit Listed Filter 0");
             Check(Control<Dropdown>(home, "Listed Filter Option").captionText.text ==
                 (string)Read(Division(lower), "LeagueDisplayName"), "The reopened league menu shows the localized full name.");

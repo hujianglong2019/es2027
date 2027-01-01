@@ -607,9 +607,30 @@ namespace ESportsClub.Club
             string kind = FilterNames[(int)condition.Kind];
             if (English && condition.Kind == FilterKind.Contract && condition.Option == "FreeAgent")
                 return join + (condition.Compare == Comparison.Equal ? "Free agent" : "Not a free agent");
-            if (condition.Kind is FilterKind.Contract or FilterKind.Nation or FilterKind.Position or FilterKind.League)
-                return $"{join}{kind} {comparison} {label}";
-            return $"{join}{kind} {label} {comparison} {value}".Trim();
+            // The position filter tests all listed roles. A match need not be the primary role.
+            if (condition.Kind == FilterKind.Position)
+                return join + (condition.Compare == Comparison.Equal
+                    ? Localize($"擅长位置包含 {label}", $"Roles include {label}")
+                    : Localize($"擅长位置不含 {label}", $"Roles exclude {label}"));
+            if (condition.Kind is FilterKind.Contract or FilterKind.Nation or FilterKind.League)
+            {
+                if (English && condition.Kind == FilterKind.Contract)
+                    label = label.ToLowerInvariant();
+                return $"{join}{kind} {(English ? comparison.ToLowerInvariant() : comparison)} {label}";
+            }
+            string subject = condition.Kind == FilterKind.Ability ? label : kind;
+            if (English)
+            {
+                if (condition.Compare == Comparison.Between)
+                {
+                    string unit = condition.Kind == FilterKind.Value ? " " + condition.Currency : "";
+                    return $"{join}{subject} is between {condition.First} and {condition.Last}{unit}";
+                }
+                if (condition.Compare is not (Comparison.Equal or Comparison.Unequal))
+                    comparison = "is " + comparison;
+                comparison = comparison.ToLowerInvariant();
+            }
+            return $"{join}{subject} {comparison} {value}";
         }
 
         private void ChangeFilterPage(int direction)

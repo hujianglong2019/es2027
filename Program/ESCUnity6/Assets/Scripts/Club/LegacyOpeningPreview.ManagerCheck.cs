@@ -1669,8 +1669,20 @@ namespace ESportsClub.Club
                 require(ScoutButton().IsInteractable() && TargetRow().transform.Find("value").GetComponent<Text>().text == "" &&
                     home.GetComponentsInChildren<Button>().Count(b => b.name == "Investigate Free Agent") ==
                     pool.Count(c => !market.KnownFreeAgentValue(c, day).HasValue), "Only unknown values offer a scout.");
-                ClickStandalone(TargetRow());
+                var roleTag = TargetRow().transform.Find("Position/Position1").GetComponent<LegacyOpeningTrainingHint>();
+                require(roleTag != null && roleTag.GetComponent<Image>().raycastTarget, "The role badge needs a pointer target.");
+                var rolePointer = LetterPointer(roleTag, require);
+                ExecuteEvents.Execute(roleTag.gameObject, rolePointer, ExecuteEvents.pointerEnterHandler);
+                foreach (var step in Capture("PartialRole")) yield return step;
+                var roleHint = GameObject.Find("Market Negotiation Hint");
+                require(roleHint != null && roleHint.transform.Find("content/content").GetComponent<Text>().text ==
+                    LegacyOpeningRoleTags.Description(target.Player.Positions[0], game == LegacyOpeningConfig.Game.FPS),
+                    "The badge must describe the actual role in the active project.");
+                ExecuteEvents.Execute(roleTag.gameObject, rolePointer, ExecuteEvents.pointerExitHandler);
+                require(!roleHint.activeSelf, "A hidden hint cannot cover the next role.");
+                ExecuteEvents.Execute(roleTag.gameObject, rolePointer, ExecuteEvents.pointerClickHandler);
                 foreach (var step in Capture("PartialSide")) yield return step;
+                require(button("Close Free Player Side") != null, "The role badge must open the same profile as its row.");
                 var knowledge = league.Scouting.ProspectReport(target, day);
                 require(button("Open Free Player Relationships").IsInteractable() == knowledge.CanViewRelations,
                     "Only show relationship previews at 50% knowledge.");
@@ -2301,6 +2313,28 @@ namespace ESportsClub.Club
             yield return null;
             require(button("Open Listed Transfers") != null && league.Balance == cash && league.CupPoints == points &&
                 home.CurrentDate == day, "Close without advancing or paying for an unconfirmed offer.");
+            Button[] VisibleAgents() => home.GetComponentsInChildren<Button>().Where(row => row.name == "Free Agent").ToArray();
+            string[] AgentNames() => VisibleAgents().Select(row => row.transform.Find("nickName").GetComponent<Text>().text).ToArray();
+            string SelectedAgent() => VisibleAgents().Single(row => ((Color32)row.image.color).Equals(new Color32(21, 212, 255, 64)))
+                .transform.Find("nickName").GetComponent<Text>().text;
+            string ageRule = VisibleAgents().Last().transform.Find("Age").GetComponent<Text>().text;
+            press("Open Free Agent Filters");
+            yield return null;
+            press("condition");
+            yield return null;
+            press("Market Condition Age");
+            yield return null;
+            home.GetComponentsInChildren<InputField>().Single(input => input.name == "Listed Filter First").text = ageRule;
+            press("Apply Listed Transfer Filters");
+            yield return null;
+            press("Sort Free Agent id");
+            foreach (var step in Capture("BeforeRivals")) yield return step;
+            var previousNames = AgentNames();
+            string beforeRivals = SelectedAgent();
+            string filterActive = LegacyTitleGameSettings.Localize("退出筛选", "Turn off filters");
+            require(previousNames.Length > 0 && VisibleAgents().All(row => row.transform.Find("Age")
+                .GetComponent<Text>().text == ageRule) && button("Toggle Free Agent Filters").GetComponentInChildren<Text>().text == filterActive,
+                "The age rule should be active before scouting rival clubs.");
             press("Browse Rival Clubs");
             foreach (var step in Capture("Rivals")) yield return step;
             string RivalName() => home.GetComponentsInChildren<Text>().Single(t => t.name == "Rival Name").text;
@@ -2473,7 +2507,11 @@ namespace ESportsClub.Club
             require(RivalName() == league.Scouting.OpponentsOn(day).First().Members[1].Draft.PlayerIdentity.Nickname,
                 "After closing, selecting another row must not reopen the previous profile.");
             press("Open Free Market");
-            yield return null;
+            foreach (var step in Capture("FromRivals")) yield return step;
+            require(AgentNames().SequenceEqual(previousNames) && SelectedAgent() == beforeRivals &&
+                button("Sort Free Agent id").transform.Find("Image").gameObject.activeInHierarchy &&
+                button("Toggle Free Agent Filters").GetComponentInChildren<Text>().text == filterActive,
+                "Returning from rivals must restore the active filter, sorted rows and selected free agent.");
             press("Dismiss Free Market");
             yield return null;
             press("Close Scouting");

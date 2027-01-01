@@ -30,10 +30,7 @@ namespace ESportsClub.Club
             else
                 backdrop.raycastPadding = Vector4.zero;
             if (rivalClubs != null)
-            {
                 rivalClubs.gameObject.SetActive(homePage);
-                rivalClubs.GetComponentInChildren<Text>(true).text = Localize("查看对手", "Rival clubs");
-            }
         }
 
         private Text resultCount;
@@ -70,6 +67,7 @@ namespace ESportsClub.Club
             var view = team.Find("Scroll View").GetComponent<ScrollRect>();
             agentRows = view.content;
             agentRows.pivot = new Vector2(.5f, 1);
+            agentRows.anchoredPosition = Vector2.zero;
             view.horizontal = false;
             view.vertical = true;
             view.movementType = ScrollRect.MovementType.Clamped;
@@ -80,8 +78,12 @@ namespace ESportsClub.Club
             for (int i = 0; i < seats.childCount; i++)
                 LegacyOpeningCareerMenu.Bind(seats.GetChild(i), "Empty/Add", $"Market Observer Vacancy {i}",
                     () => StaffCenterRequested?.Invoke());
-            rivalClubs = Button("Browse Rival Clubs", originalList, "", () => RivalClubsRequested?.Invoke(),
-                .627f, .69f, .787f, .733f);
+            rivalClubs = Button("Browse Rival Clubs", originalList, "", () =>
+            {
+                if (!CanUsePageHistory || report != null) return;
+                view.StopMovement();
+                RivalClubsRequested?.Invoke();
+            }, .627f, .69f, .787f, .733f);
             rivalClubs.gameObject.SetActive(false);
             reportOptions = Button("Scout Report Options", originalList, "", () =>
             {
@@ -267,6 +269,7 @@ namespace ESportsClub.Club
 
         private void RefreshAgentList(Candidate[] offers)
         {
+            rivalClubs.GetComponentInChildren<Text>(true).text = Localize("查看对手", "Rival clubs");
             reportOptions.gameObject.SetActive(report != null);
             reportOptions.GetComponentInChildren<Text>(true).text = Localize("合同与阵容安排", "Contract and lineup options");
             RefreshAnalystDesk();
@@ -357,6 +360,27 @@ namespace ESportsClub.Club
             button.gameObject.AddComponent<LegacyOpeningTrainingHint>().BindText(hint, reason, null, preferAbove: true);
         }
 
+        // UITeamMemberItemBaseinfo fills every position on the result row, including its role hint.
+        private void BindFreeAgentRoles(Transform group, IReadOnlyList<string> positions, Button inspect)
+        {
+            LegacyOpeningRoleTags.Bind(group, positions, LegacyOpeningCoachView.TrainingPositionName);
+            bool fps = league.GameType == LegacyOpeningConfig.Game.FPS;
+            for (int i = 0; i < positions.Count && i < group.childCount; i++)
+            {
+                var tag = group.Find("Position" + (i + 1));
+                var label = tag.Find("Text").GetComponent<Text>();
+                label.rectTransform.sizeDelta = ((RectTransform)tag).rect.size;
+                if (i > 0)
+                {
+                    tag.GetComponent<Image>().color = group.Find("Position1").GetComponent<Image>().color *
+                        new Color(.88f, .88f, .88f);
+                    label.color = Color.black;
+                }
+                tag.gameObject.AddComponent<LegacyOpeningTrainingHint>().BindText(freeOfferHint,
+                    LegacyOpeningRoleTags.Description(positions[i], fps), inspect, preferAbove: true);
+            }
+        }
+
         private void AddFreeOffer(RectTransform source, Candidate candidate, int index, bool past)
         {
             var row = Object.Instantiate(source, agentRows, false);
@@ -396,11 +420,7 @@ namespace ESportsClub.Club
                 unknown.rectTransform.offsetMin = rating.offsetMin;
                 unknown.rectTransform.offsetMax = rating.offsetMax;
             }
-            row.Find("Position/Position3").gameObject.SetActive(false);
-            row.Find("Position/Position2").gameObject.SetActive(false);
-            Cell("Position/Position1/Text").text = Role(player);
-            row.Find("Position").GetComponent<Button>().enabled = false;
-            row.Find("Position/Position1").GetComponent<Button>().enabled = false;
+            BindFreeAgentRoles(row.Find("Position"), player.Positions, button);
             row.Find("clubicon").gameObject.SetActive(false);
             if (candidate.ScoutKnowledge.HasValue)
             {

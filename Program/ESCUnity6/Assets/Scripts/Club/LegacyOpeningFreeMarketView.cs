@@ -1238,7 +1238,7 @@ namespace ESportsClub.Club
         internal void ShowMailReturn() => back.GetComponentInChildren<Text>(true).text = Localize("返回邮箱", "Back to mail");
         internal void ShowTeamReturn() => back.GetComponentInChildren<Text>(true).text = Localize("返回战队", "Back to team");
 
-        internal void ShowMarket(LegacyOpeningLeague state, DateTime day, Seek source)
+        internal void ShowMarket(LegacyOpeningLeague state, DateTime day, Seek source, bool fromRivals = false)
         {
             analystProfile?.Close();
             reactions.CloseRefusal();
@@ -1247,6 +1247,13 @@ namespace ESportsClub.Club
             CloseComparison();
             CloseSlots();
             refreshCaptions();
+            if (fromRivals && state == league && date == day.Date && source == null && report == null &&
+                showFreeList && CanBrowseAgents)
+            {
+                RefreshMarketHeader();
+                ResumeMarket();
+                return;
+            }
             league = state;
             date = day.Date;
             lastSigning = null;
@@ -1260,7 +1267,6 @@ namespace ESportsClub.Club
             showFreeList = CanBrowseAgents;
             freeSort = null;
             freeDescending = false;
-            freeSort = null;
             if (agentRows != null) agentRows.anchoredPosition = Vector2.zero;
             scoutedOnly = followedFreeAgents = false;
             useMarketFilters = report == null && requester == null && FreeAgentFiltersRequested != null &&
@@ -1268,6 +1274,22 @@ namespace ESportsClub.Club
             followOrder = FollowOrder.Default;
             comparisonRanks = null;
             showStarters = false;
+            RefreshMarketHeader();
+            selected = Available().FirstOrDefault();
+            ResetScroll();
+            ResetTerms();
+            negotiated = false;
+            status.text = league.NeedsStartingPlayers ? LegacyTitleGameSettings.Localize("战队需要最少5人", "At least five players are required.") : "";
+            root.SetAsLastSibling();
+            root.gameObject.SetActive(true);
+            var size = root.rect.size;
+            shell.localScale = Vector3.one * (size.x > 0 && size.y > 0 ? Mathf.Min(1, size.x / 1120, size.y / 810) : 1);
+            ShowTasks(false);
+            Refresh();
+        }
+
+        private void RefreshMarketHeader()
+        {
             marketHeading.text = Localize("转会中心", "Transfers");
             freeTab.GetComponentInChildren<Text>(true).text = Localize("自由市场", "Free agents");
             taskTab.GetComponentInChildren<Text>(true).text = Localize("分析师任务", "Analyst tasks");
@@ -1285,23 +1307,14 @@ namespace ESportsClub.Club
             if (requester != null)
                 back.GetComponentInChildren<Text>(true).text = fromRelations ? Localize("队内关系", "Relationships") :
                     Localize("返回合同", "Back to contract");
-            selected = Available().FirstOrDefault();
-            ResetScroll();
             roleLabel.text = Localize("合同定位", "Contract role");
+            int role = contractRole.value;
             contractRole.ClearOptions();
             contractRole.AddOptions(new System.Collections.Generic.List<string>
             {
                 Localize("首发", "Starter"), Localize("替补", "Bench")
             });
-            ResetTerms();
-            negotiated = false;
-            status.text = league.NeedsStartingPlayers ? LegacyTitleGameSettings.Localize("战队需要最少5人", "At least five players are required.") : "";
-            root.SetAsLastSibling();
-            root.gameObject.SetActive(true);
-            var size = root.rect.size;
-            shell.localScale = Vector3.one * (size.x > 0 && size.y > 0 ? Mathf.Min(1, size.x / 1120, size.y / 810) : 1);
-            ShowTasks(false);
-            Refresh();
+            contractRole.SetValueWithoutNotify(role);
         }
 
         internal void FindCover(Member player)
@@ -2097,7 +2110,7 @@ namespace ESportsClub.Club
             float left, float bottom, float right, float top)
         {
             if (parent == marketBody || parent == contract || name is "Choose Reserve Slot" or
-                "Free Agent Squad Options" or "Scout Report Options")
+                "Free Agent Squad Options" or "Scout Report Options" or "Browse Rival Clubs")
             {
                 bool primary = name is "Submit Free Agent Offer" or "Confirm Free Agent Signing" or "Start Renewal Search";
                 var control = FilterAction(parent, font, primary ? "btnSearch" : "btnReset", name, left, right, click);
@@ -2236,7 +2249,7 @@ namespace ESportsClub.Club
                 recruitment.ResumeMarket();
             };
         }
-        private bool marketFromHome;
+        private bool marketFromHome, marketBeforeRivals;
 
         // UIGameMain routes the scouting icon to UITransfer.OnFreeMarket.
         private void OpenTransferCenter()
@@ -2307,7 +2320,12 @@ namespace ESportsClub.Club
                 CheckpointChanged?.Invoke(currentDate);
             }, () => ReturnToScouting(null), () => OpenContractMarket(false), () => OpenContractMarket(true))
             {
-                RivalClubsRequested = OpenScouting,
+                RivalClubsRequested = () =>
+                {
+                    OpenScouting();
+                    // OpenScouting closes the market first. Only a successful handoff may resume this list.
+                    marketBeforeRivals = scouting?.IsOpen == true && !recruitment.IsOpen;
+                },
                 StaffCenterRequested = OpenMarketStaffCenter,
                 FreeAgentFiltersRequested = (followed, onClose) =>
                     GetContractMarket().ShowFreeAgentFilters(league, currentDate, followed, onClose),
@@ -2335,7 +2353,9 @@ namespace ESportsClub.Club
             returnToScoutMail = report != null;
             if (returnToScoutMail)
                 mailbox.gameObject.SetActive(false);
-            recruitment.ShowMarket(league, currentDate, report);
+            bool fromRivals = marketBeforeRivals && scouting?.IsOpen == true;
+            marketBeforeRivals = false;
+            recruitment.ShowMarket(league, currentDate, report, fromRivals);
             scouting?.SetMarketOpen(true);
         }
 
@@ -2510,6 +2530,7 @@ namespace ESportsClub.Club
 
         private void CloseRecruitment()
         {
+            marketBeforeRivals = false;
             if (rivalContractMember.HasValue)
             {
                 rivalContractMember = null;
