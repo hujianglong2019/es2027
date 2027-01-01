@@ -1,5 +1,11 @@
 # FPS 判胜瞬间的暂停和恢复
 
+## 2027 年 1 月 1 日 地图安拆包进度
+
+`c71df8e2`。依据原版 InstallC4、DefuseC4 和 CSGame，红条为安包，绿条为拆包。安包、带钳拆包、无钳拆包分别在第 3、5、10 步满条，下一步才提交结果。只读当前动作，不重算比赛。
+
+Review-01-1209 英文 720p 有条无字。修正后 Review-01-1212 的 Visual 输入 `f7a7842d4337c50e`，FpsPeriods 简英、720p 和 1080p 四段共 280 次指针、84 图，含满条未结算和拆除或爆炸后的胜负反馈。Editor FpsPresentation 另核时序。未将实图推定为两种工具都出现。[94 项校验](unity6-bomb-progress.sha256)含修正前一图，路径相对 `Program/ESCUnity6/Builds/Session-20261226`。
+
 2027 年 1 月 1 日，`caaad896`。原版 CSGameManager.GameSim 在胜负判定后等待一秒再进入回合结算。旧版只在 C4 动画期间停留。现在实况允许在这个窗口暂停并选人，恢复后只触发一次回合复盘或预约的局间采购。倍速不压缩等待。胜方提示不拦截点击。快进整场和录像沿用原路径，未变更模拟或弹道。
 
 隔离 Win64 `Review-01-1153`，输入 `4dabdd33593a06f4`，6 段、562 次指针、260 图。[270 项摘要](unity6-fps-round-end.sha256)相对 Builds/Session-20261226。

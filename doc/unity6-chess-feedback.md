@@ -1,5 +1,11 @@
 # 生涯战棋表现与参战资料
 
+## 2027 年 1 月 1 日 塔弹决胜后再显示结算
+
+`bb5d9e98`。参照 EMMobaWarChessManager.DelayToEnd，致死弹在命中并显示伤害后等待 1.5 秒。此前 Review-01-1152 在最后一击的切换帧出现空字，弹道刚结束就会被结算遮盖。保留原文字检查，验证命中伤害 87、飘字、等待中按 Esc 不能跳过、同一胜负只结算一次。
+
+Review-01-1202 的 Visual Win64 输入 `78dd86e185d1f730`。ChessFX 简英两档尺寸加简中 720p 低画质共 5 段，275 次指针、280 图。[289 项校验](unity6-chess-last-hit.sha256)，路径相对 `Program/ESCUnity6/Builds/Session-20261226`。
+
 ## 2027 年 1 月 1 日 群体天赋的选点和作用范围
 
 `d89175d9`。原版 EMMobaWarChessManager.ShowSkill、地图 ShowSkillRange 和角色点击按施法距离选主目标，LaunchSkill 再对全体生效。50004、55301、29003 的手动选点、提示和预览现在遵循该区分，附带的指定技巧仅影响主目标。保留原 AI 全体候选和历史指令的可回放性，不增加存档字段。

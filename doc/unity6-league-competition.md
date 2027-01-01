@@ -1,5 +1,11 @@
 # 联赛详情与常规赛个人榜
 
+## 2027 年 1 月 1 日 联赛冠军直升的情绪影响
+
+`c676d0cf`。按 EMCompetition 922–939 和 EMTeamMemberEmotion 268、330、581，联赛冠军直升一级才对首发和替补逐个判定 20% 兴奋，正常 7 天，观望 3 天，有未解决不满则阻断。独立判定不占比赛随机数。关闭 903 结果信不影响生效，同日读档不再判定，旧档缺失值按无效果处理。
+
+Review-01-1210 的 Career 输入 `170cd0d943fc0e5f`。双项目 TableWinter 验冠军、首发和第六人、关闭邮件后重读、观望和不满、第 6/7 天。TableEnd 验亚军经附加赛晋升不触发。简中 1080p、英文 720p 共 8 段，180 次指针、80 图。个人情绪及期限以运行断言为据，画面为联赛等操作页。[92 项校验](unity6-promotion-mood.sha256)，路径相对 `Program/ESCUnity6/Builds/Session-20261226`。
+
 12 月 29 日，A10、UI38、L063。[18:08 版](unity6-dec29-preview.md) · [111 项校验清单](unity6-dec29-1808.sha256)。路径相对 Program/ESCUnity6/Builds。
 
 ## 日历里的四个页签

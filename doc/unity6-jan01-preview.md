@@ -1,5 +1,13 @@
 # 1 月 1 日 Win64 阶段试玩
 
+## 12:14 版
+
+[本机启动](../Program/ESCUnity6/Builds/Preview-20270101-1214/Win64/ESportsClub.exe) · [本机 ZIP](../Program/ESCUnity6/Builds/Preview-20270101-1214/ESportsClub-Preview-20270101-1214-Win64.zip) · [237 项校验记录](unity6-jan01-preview-1214.sha256) · [独立试玩](unity6-preview-profile.md)
+
+- 代码 `a031509e`，输入 `f7a7842d4337c50e`。ZIP 155,207,784 字节，SHA-256 为 `8968cc9b20c983f10b53b107d4f29b13654f64e09d5554edae9d877efc81340a`。干净解压并逐一核对 150 个文件。清单相对 `Program/ESCUnity6/Builds`。
+- 包含[青年赛片头](unity6-youth-cup-intro.md)、[双方赛前资料](unity6-friendly-scout.md)、[塔弹与技能范围](unity6-chess-feedback.md)、[冠军直升情绪](unity6-league-competition.md)、[安拆包进度](unity6-fps-round-end.md)、[商谈与 MOBA 击杀提示](unity6-manager-detail-actions.md)。
+- 同源隔离 Win64 通过 27 段，837 次指针、201 图。主线 15 段、双项目通关看标题和继续 4 段、存档管理 2 段、研发教学和重启 2 段、青年赛双项目双语 4 段。普通桌面验收另记。本包未打标签。
+
 ## 11:16 版
 
 [本机启动](../Program/ESCUnity6/Builds/Preview-20270101-1116/Win64/ESportsClub.exe) · [本机 ZIP](../Program/ESCUnity6/Builds/Preview-20270101-1116/ESportsClub-Preview-20270101-1116-Win64.zip) · [205 项校验记录](unity6-jan01-preview-1116.sha256)
