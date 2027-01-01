@@ -235,7 +235,9 @@ namespace ESportsClub.Editor
                 string selectedReport = TrainingText("Training Report Member");
                 Click("View Training From Report");
                 Require(TrainingText("Training History Title") == selectedReport &&
-                    TrainingText("Training History Growth").Contains("Solo kills") &&
+                    home.GetComponentsInChildren<RectTransform>().Count(row => row.name.StartsWith("Completed Training Ability ")) == 5 &&
+                    home.GetComponentsInChildren<RectTransform>().Any(row => row.name.StartsWith("Completed Training Ability ") &&
+                        row.Find("name").GetComponent<Text>().text == "Solo kills") &&
                     TrainingText("Training History Room").Contains("Training room Lv.") &&
                     (bool)ReadRegionalCup(league, "MandatoryClubMailPending"),
                     "The exact selected trainee must open without acknowledging or reapplying the pending report.");
@@ -249,6 +251,7 @@ namespace ESportsClub.Editor
                 Click("View Training From Report");
                 Click("Training Member 2");
                 Require(TrainingText("Training History Growth") == "No recent training results." &&
+                    !home.GetComponentsInChildren<RectTransform>().Any(row => row.name.StartsWith("Completed Training Ability ")) &&
                     !CareerButton(home, "Select Previous Training Plan").IsInteractable(),
                     "Changing to an untrained player must clear all previous results and disable reuse.");
                 Click("Training Ability Changes");

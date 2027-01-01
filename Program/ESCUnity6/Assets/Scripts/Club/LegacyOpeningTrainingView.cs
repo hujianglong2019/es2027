@@ -12,10 +12,15 @@ namespace ESportsClub.Club
 {
     internal sealed partial class LegacyOpeningTrainingView
     {
-        private static readonly Color PanelColor = new(0.10f, 0.15f, 0.22f);
-        private static readonly Color ListColor = new(0.075f, 0.115f, 0.18f);
-        private static readonly Color NormalRow = new(0.18f, 0.27f, 0.37f);
-        private static readonly Color SelectedRow = new(0.22f, 0.45f, 0.51f);
+        private static readonly Color NormalRow = new Color32(54, 61, 74, 255);
+        private static readonly Color SelectedRow = new Color32(40, 93, 120, 255);
+        private readonly RectTransform comparisonTabs;
+        private readonly Button comparison;
+        private readonly Transform[] comparisonHeads = new Transform[8];
+        private readonly Image historyIcon;
+        private readonly Text[] historyColumns = new Text[4];
+        private readonly (RectTransform Row, Text Name, Text Before, Text Delta, Text After, Text Detail,
+            RectTransform Fill)[] historyRows = new (RectTransform, Text, Text, Text, Text, Text, RectTransform)[5];
         private readonly RectTransform root;
         private readonly Action changed;
         private readonly Action refreshCaptions;
@@ -65,44 +70,72 @@ namespace ESportsClub.Club
         {
             this.changed = changed;
             root = Rect("Club Training", parent, Vector2.zero, Vector2.one);
-            root.gameObject.AddComponent<Image>().color = new Color(0.025f, 0.04f, 0.07f, 0.89f);
+            root.gameObject.AddComponent<Image>().color = Color.clear;
             LegacyOpeningHomeView.FitPageBackdrop(root.GetComponent<Image>());
-            var panel = ColorPanel("Training Panel", root, PanelColor, 0.09f, 0.11f, 0.91f, 0.9f);
+            var panel = (RectTransform)LegacyOpeningCareerMenu.Instantiate("UI/Club/business_publicity_shell",
+                root, "Training Panel", font).transform;
             trainingControls = panel.gameObject.AddComponent<CanvasGroup>();
-            Text Heading(string name, RectTransform container, string caption, float left, float right) =>
-                Label(name, container, font, caption, 24, new Vector2(left, 0.9f), new Vector2(right, 0.98f), TextAnchor.MiddleLeft);
-            AddButton("Return to Training Overview", panel, font, "基础训练", new Vector2(.02f, .915f),
-                new Vector2(.14f, .97f), ShowOriginal);
-            changes = AddButton("Training Ability Changes", panel, font, "", new Vector2(.15f, .915f),
-                new Vector2(.285f, .97f), () => { period = 0; ShowHistory(false, showChanges: true); });
-            recent = AddButton("Recent Training Results", panel, font, "", new Vector2(0.30f, 0.915f),
-                new Vector2(0.49f, 0.97f), () => ShowHistory(true));
-            reports = AddButton("Open Training Reports", panel, font, "", new Vector2(0.51f, 0.915f),
-                new Vector2(0.67f, 0.97f), () => openReports());
-            research = AddButton("Open MOBA Skill Research", panel, font, "技巧研发", new Vector2(0.69f, 0.915f),
-                new Vector2(0.85f, 0.97f), () => openResearch());
-            AddButton("Close Club Training", panel, font, "返回", new Vector2(0.87f, 0.915f), new Vector2(0.97f, 0.97f), () => close());
+            panel.Find("Time").gameObject.SetActive(false);
+            LegacyOpeningCareerMenu.Bind(panel, "Btn_Close", "Close Club Training", () => close());
+            comparisonTabs = (RectTransform)panel.Find("TabsBg");
+            comparisonTabs.Find("1 (4)").gameObject.SetActive(false);
+            LegacyOpeningCareerMenu.Bind(comparisonTabs, "1 (0)", "Return to Training Overview", ShowOriginal);
+            comparison = LegacyOpeningCareerMenu.Bind(comparisonTabs, "1 (1)", "Show Training Comparison", () => ShowHistory(false));
+            changes = LegacyOpeningCareerMenu.Bind(comparisonTabs, "1 (2)", "Training Ability Changes",
+                () => { period = 0; ShowHistory(false, showChanges: true); });
+            recent = LegacyOpeningCareerMenu.Bind(comparisonTabs, "1 (3)", "Recent Training Results", () => ShowHistory(true));
 
-            var roster = ColorPanel("Training Member List", panel, ListColor, 0.03f, 0.06f, 0.27f, 0.88f);
-            programs = ColorPanel("Training Plan List", panel, ListColor, 0.29f, 0.06f, 0.6f, 0.88f);
-            details = ColorPanel("Training Details", panel, ListColor, 0.62f, 0.06f, 0.97f, 0.88f);
+            var page = Resources.Load<GameObject>("UI/Club/training_main").transform.Find("TrainingBase");
+            var item = page.Find("Scroll View/Viewport/Content/Item");
+            RectTransform Column(string name, float left, float right)
+            {
+                var rect = Rect(name, panel, new Vector2(left, .027f), new Vector2(right, .923f));
+                var paper = page.Find("Report").GetComponent<Image>();
+                var image = rect.gameObject.AddComponent<Image>();
+                image.sprite = paper.sprite;
+                image.type = paper.type;
+                image.color = paper.color;
+                image.raycastTarget = false;
+                return rect;
+            }
+            Text Heading(string name, RectTransform container, string caption, float left, float right) =>
+                Label(name, container, font, caption, 22, new Vector2(left, 0.9f), new Vector2(right, 0.98f), TextAnchor.MiddleLeft);
+            var roster = Column("Training Member List", .02f, .292f);
+            programs = Column("Training Plan List", .305f, .605f);
+            details = Column("Training Details", .618f, .98f);
+            reports = TrainingAction("Open Training Reports", roster, font, "", new Vector2(.035f, .016f),
+                new Vector2(.59f, .075f), () => openReports());
+            research = TrainingAction("Open MOBA Skill Research", roster, font, "技巧研发", new Vector2(.615f, .016f),
+                new Vector2(.965f, .075f), () => openResearch(), false);
             Heading("Training Members Heading", roster, "选手", 0.06f, 0.42f);
-            compareCoaches = AddButton("Compare Training Coaches", roster, font, "", new Vector2(.43f, .9f),
-                new Vector2(.95f, .98f), OpenCoachPicker);
+            compareCoaches = TrainingAction("Compare Training Coaches", roster, font, "", new Vector2(.43f, .9f),
+                new Vector2(.95f, .98f), OpenCoachPicker, false);
             plansHeading = Heading("Training Plans Heading", programs, "训练计划", 0.06f, 0.94f);
-            locatePlan = AddButton("Locate Training Plan", programs, font, "", new Vector2(.53f, .9f),
-                new Vector2(.95f, .98f), () => { planPage = displayedPage; Refresh(); });
+            locatePlan = TrainingAction("Locate Training Plan", programs, font, "", new Vector2(.53f, .9f),
+                new Vector2(.95f, .98f), () => { planPage = displayedPage; Refresh(); }, false);
             for (int i = 0; i < memberRows.Length; i++)
             {
                 int row = i;
-                float top = 0.88f - i * 0.095f;
-                memberRows[i] = AddButton($"Training Member {i}", roster, font, "", new Vector2(0.05f, top - 0.079f),
-                    new Vector2(0.95f, top), () =>
+                float top = .891f - i * .089f;
+                var button = memberRows[i] = AddButton($"Training Member {i}", roster, font, "",
+                    new Vector2(.035f, top - .082f), new Vector2(.965f, top), () =>
                     {
                         memberIndex = memberPage * memberRows.Length + row;
                         historyIndex = 0;
                         Refresh();
                     });
+                var label = button.GetComponentInChildren<Text>();
+                label.alignment = TextAnchor.MiddleLeft;
+                label.rectTransform.anchorMin = new Vector2(.235f, 0);
+                label.rectTransform.anchorMax = new Vector2(.985f, 1);
+                var head = (RectTransform)UnityEngine.Object.Instantiate(item.Find("Player/person/Head"), button.transform, false);
+                comparisonHeads[i] = head;
+                head.anchorMin = head.anchorMax = new Vector2(.112f, .5f);
+                head.anchoredPosition = Vector2.zero;
+                head.localScale = Vector3.one * .68f;
+                head.gameObject.SetActive(true);
+                foreach (var graphic in head.GetComponentsInChildren<Graphic>(true))
+                    graphic.raycastTarget = false;
             }
             for (int i = 0; i < planRows.Length; i++)
             {
@@ -116,14 +149,15 @@ namespace ESportsClub.Club
                     });
             }
             Button Page(string name, RectTransform target, bool next, Action action) =>
-                AddButton(name, target, font, next ? "下一页" : "上一页", new Vector2(next ? 0.52f : 0.05f, 0.03f),
-                    new Vector2(next ? 0.95f : 0.48f, 0.105f), () => action());
+                TrainingAction(name, target, font, next ? "下一页" : "上一页", new Vector2(next ? 0.52f : 0.05f, .094f),
+                    new Vector2(next ? 0.95f : 0.48f, .158f), () => action(), false);
             previousMember = Page("Previous Training Members", roster, false, () => { memberPage--; Refresh(); });
             nextMember = Page("Next Training Members", roster, true, () => { memberPage++; Refresh(); });
             Button Arrow(string name, float left, int step)
             {
                 var button = AddButton(name, programs, font, "", new Vector2(left, .03f),
                     new Vector2(left + .12f, .105f), () => { planPage += step; Refresh(); });
+                button.image.color = NormalRow;
                 var arrow = Rect("Image (1)", button.transform, new Vector2(.18f, .08f), new Vector2(.82f, .92f))
                     .gameObject.AddComponent<Image>();
                 arrow.sprite = PageArrow.Value;
@@ -148,8 +182,8 @@ namespace ESportsClub.Club
                 Label(name, details, font, "", size, new Vector2(0.055f, bottom), new Vector2(0.945f, top), TextAnchor.MiddleLeft);
             memberTitle = Line("Training Member Name", 26, 0.86f, 0.97f);
             memberTitle.rectTransform.anchorMax = new Vector2(.60f, .97f);
-            inspectPlayer = AddButton("Compare Training Players", details, font, "", new Vector2(.615f, .875f),
-                new Vector2(.945f, .965f), OpenPlayers);
+            inspectPlayer = TrainingAction("Compare Training Players", details, font, "", new Vector2(.615f, .875f),
+                new Vector2(.945f, .965f), OpenPlayers, false);
             memberStats = Line("Training Member Resources", 19, 0.71f, 0.85f);
             planTitle = Line("Selected Training Plan", 22, 0.61f, 0.7f);
             planTitleOffset = planTitle.rectTransform.offsetMax;
@@ -162,46 +196,80 @@ namespace ESportsClub.Club
             planDetails = Line("Selected Training Costs", 19, 0.45f, 0.60f);
             progress = Line("Active Training Progress", 18, 0.35f, 0.43f);
             restriction = Line("Training Restriction", 18, 0.14f, 0.25f);
-            guide = AddButton("Toggle Training Coach", details, font, "", new Vector2(0.055f, 0.26f),
+            guide = TrainingAction("Toggle Training Coach", details, font, "", new Vector2(0.055f, 0.26f),
                 new Vector2(0.945f, 0.34f), SelectNextCoach);
-            start = AddButton("Start Player Training", details, font, "开始训练", new Vector2(0.055f, 0.035f),
+            start = TrainingAction("Start Player Training", details, font, "开始训练", new Vector2(0.055f, 0.035f),
                 new Vector2(0.945f, 0.125f), Start);
-            stop = AddButton("Stop Player Training", details, font, "停止训练", new Vector2(0.055f, 0.035f),
-                new Vector2(0.945f, 0.125f), RequestStop);
-            confirmStop = AddButton("Confirm Stop Training", details, font, "", new Vector2(0.055f, 0.035f),
+            stop = TrainingAction("Stop Player Training", details, font, "停止训练", new Vector2(0.055f, 0.035f),
+                new Vector2(0.945f, 0.125f), RequestStop, false);
+            confirmStop = TrainingAction("Confirm Stop Training", details, font, "", new Vector2(0.055f, 0.035f),
                 new Vector2(0.485f, 0.125f), Stop);
-            cancelStop = AddButton("Keep Training", details, font, "", new Vector2(0.515f, 0.035f),
-                new Vector2(0.945f, 0.125f), Refresh);
+            cancelStop = TrainingAction("Keep Training", details, font, "", new Vector2(0.515f, 0.035f),
+                new Vector2(0.945f, 0.125f), Refresh, false);
 
-            history = ColorPanel("Training History", panel, ListColor, 0.29f, 0.06f, 0.97f, 0.88f);
+            history = Column("Training History", .305f, .98f);
             Text HistoryLine(string name, int size, float bottom, float top) =>
                 Label(name, history, font, "", size, new Vector2(0.045f, bottom), new Vector2(0.955f, top), TextAnchor.MiddleLeft);
-            historyTitle = HistoryLine("Training History Title", 24, 0.86f, 0.97f);
-            historyDates = HistoryLine("Training History Dates", 19, 0.77f, 0.86f);
-            historyRoom = HistoryLine("Training History Room", 18, 0.68f, 0.77f);
-            historyGrowth = HistoryLine("Training History Growth", 20, 0.26f, 0.67f);
-            historyStatus = HistoryLine("Training History Status", 18, 0.15f, 0.26f);
+            historyIcon = LegacyOpeningCareerMenu.Instantiate("UI/Club/player_training_icon", history,
+                "Completed Training Plan Icon", font).GetComponent<Image>();
+            historyIcon.rectTransform.anchorMin = historyIcon.rectTransform.anchorMax = new Vector2(.89f, .915f);
+            historyIcon.rectTransform.pivot = new Vector2(.5f, .5f);
+            historyIcon.rectTransform.sizeDelta = Vector2.one * 72;
+            historyIcon.rectTransform.anchoredPosition = Vector2.zero;
+            historyIcon.raycastTarget = false;
+            historyTitle = HistoryLine("Training History Title", 24, .912f, .982f);
+            historyTitle.rectTransform.anchorMax = new Vector2(.804f, .982f);
+            historyDates = HistoryLine("Training History Dates", 19, .849f, .911f);
+            historyDates.rectTransform.anchorMax = new Vector2(.804f, .911f);
+            historyRoom = HistoryLine("Training History Room", 18, .786f, .85f);
+            historyGrowth = HistoryLine("Training History Growth", 18, .719f, .785f);
+            historyGrowth.alignment = TextAnchor.MiddleCenter;
+            historyStatus = HistoryLine("Training History Status", 18, .12f, .226f);
+            float[] columnEdges = { .04f, .398f, .534f, .689f, .956f };
+            for (int i = 0; i < historyColumns.Length; i++)
+                historyColumns[i] = Label($"Training Result Column {i}", history, font, "", 18,
+                    new Vector2(columnEdges[i], .718f), new Vector2(columnEdges[i + 1], .779f),
+                    i == 0 || i == 3 ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter);
+            var trainingChange = Resources.Load<GameObject>("UI/Club/training_change");
+            for (int i = 0; i < historyRows.Length; i++)
+            {
+                var row = (RectTransform)UnityEngine.Object.Instantiate(trainingChange, history, false).transform;
+                row.name = $"Completed Training Ability {i}";
+                row.anchorMin = row.anchorMax = new Vector2(.27f, .657f - .096f * i);
+                row.anchoredPosition = Vector2.zero;
+                foreach (var label in row.GetComponentsInChildren<Text>(true))
+                {
+                    label.font = font;
+                    SetValue(label, "");
+                    label.raycastTarget = false;
+                }
+                var after = Label($"Training Final {i}", row, font, "", 21, new Vector2(1.14f, 0), new Vector2(1.39f, .58f));
+                var impact = Label($"Training Effects {i}", row, font, "", 17, new Vector2(1.45f, 0),
+                    new Vector2(2.012f, 1), TextAnchor.MiddleLeft);
+                historyRows[i] = (row, row.Find("name").GetComponent<Text>(), row.Find("Slider/num").GetComponent<Text>(),
+                    row.Find("Slider/add").GetComponent<Text>(), after, impact, (RectTransform)row.Find("Slider/Slider (1)"));
+            }
             Button HistoryButton(string name, float left, float right, UnityEngine.Events.UnityAction click) =>
-                AddButton(name, history, font, "", new Vector2(left, 0.04f), new Vector2(right, 0.13f), click);
+                TrainingAction(name, history, font, "", new Vector2(left, .036f), new Vector2(right, .104f), click,
+                    name == "Select Previous Training Plan");
             older = HistoryButton("Older Training Result", 0.04f, 0.22f, () => { historyIndex++; Refresh(); });
             newer = HistoryButton("Newer Training Result", 0.24f, 0.42f, () => { historyIndex--; Refresh(); });
             reuse = HistoryButton("Select Previous Training Plan", 0.44f, 0.74f, SelectPreviousPlan);
             back = HistoryButton("Return To Training Plans", 0.76f, 0.96f, () => ShowHistory(false));
-            trends = ColorPanel("Training Trends", panel, ListColor, .29f, .06f, .97f, .88f);
+            trends = Column("Training Trends", .305f, .98f);
             for (int i = 0; i < periods.Length; i++)
             {
                 int choice = i;
                 periods[i] = AddButton($"Training Period {i}", trends, font, "", new Vector2(.04f + i * .23f, .88f),
                     new Vector2(.25f + i * .23f, .96f), () => { period = choice; Refresh(); });
             }
-            leaveChanges = AddButton("Return From Training Changes", trends, font, "", new Vector2(.73f, .88f),
-                new Vector2(.96f, .96f), () => ShowHistory(false));
+            leaveChanges = TrainingAction("Return From Training Changes", trends, font, "", new Vector2(.73f, .88f),
+                new Vector2(.96f, .96f), () => ShowHistory(false), false);
             trendDates = Label("Training Period Dates", trends, font, "", 22, new Vector2(.03f, .77f), new Vector2(.97f, .86f));
             trendHeader = Label("Training Period Columns", trends, font, "", 19, new Vector2(.03f, .69f), new Vector2(.97f, .77f));
-            var template = Resources.Load<GameObject>("UI/Club/training_change");
             for (int i = 0; i < trendRows.Length; i++)
             {
-                var row = (RectTransform)UnityEngine.Object.Instantiate(template, trends, false).transform;
+                var row = (RectTransform)UnityEngine.Object.Instantiate(trainingChange, trends, false).transform;
                 row.name = $"Training Ability Row {i}";
                 row.anchorMin = row.anchorMax = new Vector2(.5f, .62f - i * .13f);
                 row.anchoredPosition = new Vector2(-60f, 0f);
@@ -267,6 +335,9 @@ namespace ESportsClub.Club
             root.gameObject.SetActive(false);
         }
 
+        private static Color32 ChangeColor(float delta) => delta > 0 ? new Color32(166, 240, 101, 255) :
+            delta < 0 ? new Color32(253, 110, 110, 255) : new Color32(224, 229, 238, 255);
+
         private void RefreshChanges(Member member)
         {
             SetRow(periods[0], Localize("周（周五起）", "Week (Fri)"), period == 0);
@@ -287,8 +358,7 @@ namespace ESportsClub.Club
                 row.Start.text = before.ToString("0.00");
                 row.Fill.sizeDelta = new Vector2(245.6f * Mathf.Clamp01(before / 100f), row.Fill.sizeDelta.y);
                 row.Change.text = delta.ToString("+0.00;-0.00;0.00");
-                row.Change.color = delta > 0 ? new Color32(166, 240, 101, 255) :
-                    delta < 0 ? new Color32(253, 110, 110, 255) : new Color32(224, 229, 238, 255);
+                row.Change.color = ChangeColor(delta);
                 row.Current.text = current.ToString("0.00");
             }
         }
@@ -348,6 +418,12 @@ namespace ESportsClub.Club
             reuse.interactable = false;
             historyTitle.text = Name(member);
             historyDates.text = historyRoom.text = historyStatus.text = "";
+            historyIcon.gameObject.SetActive(false);
+            historyGrowth.gameObject.SetActive(results.Length == 0);
+            foreach (var column in historyColumns)
+                column.gameObject.SetActive(results.Length != 0);
+            foreach (var line in historyRows)
+                line.Row.gameObject.SetActive(results.Length > 0);
             if (results.Length == 0)
             {
                 historyGrowth.text = Localize("最近没有结业记录。", "No recent training results.");
@@ -368,7 +444,28 @@ namespace ESportsClub.Club
             historyRoom.text = Localize($"结业时训练房 {level} 级", $"Training room Lv. {level} at completion") + "  ·  " +
                 (report.Day.Day == 15 ? Localize("净变化截至当日年龄衰退前", "Net change before that day's aging") :
                     Localize("净变化已包含所列各项", "Net change includes the effects shown"));
-            historyGrowth.text = FormatGrowth(league, result, showNet: true);
+            var course = league.Training.FindPlanOn(result.PlanId, result.Started, beforeDismissal: true);
+            historyIcon.sprite = course == null ? null : LegacyOpeningPlayerCardArt.TrainingIcon(course.Icon);
+            historyIcon.gameObject.SetActive(historyIcon.sprite != null);
+            historyColumns[0].text = Localize("能力 · 训练前", "Ability · Before");
+            historyColumns[1].text = Localize("净变化", "Net change");
+            historyColumns[2].text = Localize("训练后", "After");
+            historyColumns[3].text = Localize("已计入的影响", "Included effects");
+            var labels = AbilityNames(league);
+            for (int i = 0; i < historyRows.Length; i++)
+            {
+                var row = historyRows[i];
+                float before = result.Before[i], after = result.After[i];
+                float delta = after - before;
+                row.Name.text = labels[i];
+                row.Before.text = FormattableString.Invariant($"{before:0.00}");
+                row.After.text = FormattableString.Invariant($"{after:0.00}");
+                row.Delta.text = FormattableString.Invariant($"{delta:+0.00;-0.00;0.00}");
+                row.Delta.color = ChangeColor(delta);
+                row.Fill.sizeDelta = new Vector2(245.6f * Mathf.Clamp01(before / 100f), row.Fill.sizeDelta.y);
+                var effects = TrainingEffects(result, i, "\n");
+                row.Detail.text = effects.Length > 0 ? effects : "—";
+            }
             bool active = league.Training.GetActive(member.Id) != null;
             bool available = league.Training.FindPlanOn(result.PlanId, day) != null;
             reuse.interactable = !active && available;
@@ -390,6 +487,19 @@ namespace ESportsClub.Club
             state.GameType == LegacyOpeningConfig.Game.FPS
                 ? LegacyOpeningPlayerAbility.FpsLabels : LegacyOpeningCoachView.TrainingAbilityNames;
 
+        private static string TrainingEffects(LegacyOpeningTraining.Completion completion, int index, string separator)
+        {
+            float bonus = completion.FacilityBonus[index];
+            string text = bonus == 0 ? "" : FormattableString.Invariant(
+                $"{Localize("训练房", "Training room")} {bonus:+0.00;-0.00;0.00}");
+            if (index < completion.AgingReduction.Count && completion.AgingReduction[index] > 0f)
+            {
+                if (text.Length > 0) text += separator;
+                text += FormattableString.Invariant($"{Localize("年龄衰退", "Aging")} −{completion.AgingReduction[index]:0.00}");
+            }
+            return text;
+        }
+
         internal static string FormatGrowth(LegacyOpeningLeague league, LegacyOpeningTraining.Completion completion, bool showNet)
         {
             var names = AbilityNames(league);
@@ -398,11 +508,9 @@ namespace ESportsClub.Club
                 string net = FormattableString.Invariant($"{name}    {completion.Before[index]:0.00} → {completion.After[index]:0.00}");
                 if (showNet)
                     net += FormattableString.Invariant($"  ({completion.After[index] - completion.Before[index]:+0.00;-0.00;0.00})");
-                float facility = completion.FacilityBonus[index];
-                if (facility != 0f)
-                    net += FormattableString.Invariant($"  ·  {Localize("训练房", "Training room")} {facility:+0.00;-0.00;0.00}");
-                if (index < completion.AgingReduction.Count && completion.AgingReduction[index] > 0f)
-                    net += FormattableString.Invariant($"  ·  {Localize("年龄衰退", "Aging")} −{completion.AgingReduction[index]:0.00}");
+                string effects = TrainingEffects(completion, index, "  ·  ");
+                if (effects.Length > 0)
+                    net += "  ·  " + effects;
                 return net;
             }));
         }
@@ -427,6 +535,7 @@ namespace ESportsClub.Club
                 if (!visible)
                     continue;
                 var current = members[entry];
+                LegacyOpeningFpsTacticManagerView.BindPortrait(comparisonHeads[index], current);
                 string name = Name(current);
                 if (league.Training.GetActive(current.Id) != null)
                     name += Localize(" · 训练中", " · Training");
@@ -434,12 +543,18 @@ namespace ESportsClub.Club
             }
             previousMember.interactable = memberPage > 0;
             nextMember.interactable = (memberPage + 1) * memberRows.Length < members.Length;
-            recent.GetComponentInChildren<Text>().text = Localize("近期结果", "Recent results");
+            CopyText(trainingControls.transform, "Title/Text", Localize("训练", "Training"), false);
+            CopyText(comparisonTabs, "Return to Training Overview/Text", Localize("基础训练", "Basic training"));
+            CopyText(comparison.transform, "Text", Localize("计划对比", "Compare plans"));
+            CopyText(recent.transform, "Text", Localize("近期结果", "Recent results"));
+            comparison.interactable = history.gameObject.activeSelf || trends.gameObject.activeSelf;
+            AlignBusinessTab(comparisonTabs, history.gameObject.activeSelf ? recent.name :
+                trends.gameObject.activeSelf ? changes.name : comparison.name);
             SelectedLetter = null;
             reports.GetComponentInChildren<Text>().text = Localize("队务邮箱", "Team mail");
             recent.interactable = member != null && !history.gameObject.activeSelf;
             compareCoaches.GetComponentInChildren<Text>(true).text = Localize("比较教练", "Compare coaches");
-            changes.GetComponentInChildren<Text>().text = Localize("能力变化", "Ability changes");
+            CopyText(changes.transform, "Text", Localize("能力变化", "Ability changes"));
             changes.interactable = member != null && !trends.gameObject.activeSelf;
             compareCoaches.interactable = recent.interactable && changes.interactable && active == null && league.CoachesOn(day).Any();
             if (trends.gameObject.activeSelf && member != null)
@@ -608,7 +723,7 @@ namespace ESportsClub.Club
         {
             var font = memberTitle.font;
             playerPicker = ColorPanel("Training Player Picker", root, new Color(0, 0, 0, .84f), 0, 0, 1, 1);
-            var panel = ColorPanel("Training Player Quote", playerPicker, PanelColor, .12f, .19f, .49f, .81f);
+            var panel = ComparisonPaper("Training Player Quote", playerPicker, .12f, .19f, .49f, .81f);
             var profile = LegacyOpeningFpsTacticManagerView.CreateProfile(playerPicker, out var window);
             window.name = "Training Player Profile";
             var frame = (RectTransform)window.transform;
@@ -650,13 +765,13 @@ namespace ESportsClub.Club
                 new Vector2(.93f, .79f), TextAnchor.MiddleCenter);
             summary.supportRichText = false;
             Button previous = null, next = null;
-            previous = AddButton("Previous Training Player", panel, font, "", new Vector2(.05f, .82f),
-                new Vector2(.31f, .95f), () => { if (index > 0) Draw(index - 1); });
-            next = AddButton("Next Training Player", panel, font, "", new Vector2(.69f, .82f),
-                new Vector2(.95f, .95f), () => { if (index + 1 < members.Length) Draw(index + 1); });
-            var cancel = AddButton("Cancel Training Player", panel, font, "", new Vector2(.05f, .065f),
-                new Vector2(.33f, .21f), ClosePlayers);
-            var apply = AddButton("Select Training Player", panel, font, "", new Vector2(.36f, .065f),
+            previous = TrainingAction("Previous Training Player", panel, font, "", new Vector2(.05f, .82f),
+                new Vector2(.31f, .95f), () => { if (index > 0) Draw(index - 1); }, false);
+            next = TrainingAction("Next Training Player", panel, font, "", new Vector2(.69f, .82f),
+                new Vector2(.95f, .95f), () => { if (index + 1 < members.Length) Draw(index + 1); }, false);
+            var cancel = TrainingAction("Cancel Training Player", panel, font, "", new Vector2(.05f, .065f),
+                new Vector2(.33f, .21f), ClosePlayers, false);
+            var apply = TrainingAction("Select Training Player", panel, font, "", new Vector2(.36f, .065f),
                 new Vector2(.95f, .21f), () =>
                 {
                     if (!playerPicker.gameObject.activeInHierarchy || !input.interactable)
@@ -739,13 +854,14 @@ namespace ESportsClub.Club
             trainingControls.interactable = trainingControls.blocksRaycasts = false;
             var font = memberTitle.font;
             coachPicker = ColorPanel("Training Coach Picker", root, new Color(0, 0, 0, .78f), 0, 0, 1, 1);
-            var panel = ColorPanel("Training Coach Comparison", coachPicker, PanelColor, .11f, .11f, .89f, .89f);
+            var panel = ComparisonPaper("Training Coach Comparison", coachPicker, .11f, .11f, .89f, .89f);
             int choice = coachIndex;
             int page = Math.Max(0, choice - 1) / 2;
             int impactPage = 0;
             const int perPage = 4;
             Button ActionButton(string id, string title, float x, float y, float width, Action action) =>
-                AddButton(id, panel, font, title, new Vector2(x, y), new Vector2(x + width, y + .08f), () => action());
+                TrainingAction(id, panel, font, title, new Vector2(x, y), new Vector2(x + width, y + .08f),
+                    () => action(), id == "Apply Training Coach");
             Text Line(string id, float bottom, float top, int size = 20) =>
                 Label(id, panel, font, "", size, new Vector2(.055f, bottom), new Vector2(.945f, top));
             var heading = Line("Training Coach Heading", .89f, .99f, 24);
@@ -891,6 +1007,40 @@ namespace ESportsClub.Club
 
         private static string Name(Member member) => string.IsNullOrWhiteSpace(member.Draft.PlayerIdentity.Nickname)
             ? member.Draft.PlayerIdentity.Name : member.Draft.PlayerIdentity.Nickname;
+
+        private static Button TrainingAction(string name, Transform parent, Font font, string caption,
+            Vector2 min, Vector2 max, UnityEngine.Events.UnityAction click, bool primary = true)
+        {
+            var source = Resources.Load<GameObject>("UI/Club/training_main").transform
+                .Find("TrainingBase/Scroll View/Viewport/Content/Item");
+            var rect = (RectTransform)UnityEngine.Object.Instantiate(source.Find(primary ? "okBtn" : "cancelBtn"), parent, false);
+            rect.anchorMin = min;
+            rect.anchorMax = max;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            rect.gameObject.SetActive(true);
+            var label = CopyText(rect, "Text", caption);
+            label.font = font;
+            label.fontSize = label.resizeTextMaxSize = 19;
+            label.raycastTarget = false;
+            var button = BindAction(rect, name, () => click());
+            var colors = button.colors;
+            colors.disabledColor = new Color(.58f, .58f, .58f, .72f);
+            button.colors = colors;
+            return button;
+        }
+
+        private static RectTransform ComparisonPaper(string name, Transform parent, float left, float bottom,
+            float right, float top)
+        {
+            var source = Resources.Load<GameObject>("UI/Club/training_plan").transform.Find("UICenter/Bg");
+            var rect = (RectTransform)UnityEngine.Object.Instantiate(source, parent, false);
+            rect.name = name;
+            rect.anchorMin = new Vector2(left, bottom);
+            rect.anchorMax = new Vector2(right, top);
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            rect.gameObject.SetActive(true);
+            return rect;
+        }
 
         private static void SetRow(Button row, string caption, bool selected)
         {

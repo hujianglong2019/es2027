@@ -134,7 +134,6 @@ namespace ESportsClub.Club
         private void Compare(bool results, int resultIndex = 0)
         {
             original.gameObject.SetActive(false);
-            root.GetComponent<Image>().color = new Color(.025f, .04f, .07f, .89f);
             trainingControls.gameObject.SetActive(true);
             ShowHistory(results, resultIndex);
         }

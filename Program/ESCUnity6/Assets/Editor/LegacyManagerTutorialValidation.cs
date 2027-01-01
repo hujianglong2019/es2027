@@ -629,8 +629,10 @@ namespace ESportsClub.Editor
                 "The saved FPS training guide must stay completed after returning to training.");
             Click(input, ButtonNamed(home.transform, "Recent Training Results"));
             yield return null;
-            string history = home.GetComponentsInChildren<Text>().Single(label => label.name == "Training History Growth").text;
-            Require(new[] { "枪法", "身法", "意识", "反应", "战术能力" }.All(label => history.Contains(label)),
+            var history = home.GetComponentsInChildren<RectTransform>()
+                .Where(row => row.name.StartsWith("Completed Training Ability "))
+                .Select(row => row.Find("name").GetComponent<Text>().text).ToArray();
+            Require(history.Length == 5 && new[] { "枪法", "身法", "意识", "反应", "战术能力" }.All(label => history.Contains(label)),
                 "The FPS player history must retain all five ability labels after mail confirmation and reload.");
             Click(input, ButtonNamed(home.transform, "Select Previous Training Plan"));
             yield return null;

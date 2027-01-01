@@ -62,6 +62,7 @@ namespace ESportsClub.Club
             var example = data.training.reports[0].completions;
             example[0].before[0] = example[0].after[0] - .21f;
             example[0].before[1] = example[0].after[1] + .15f;
+            example[0].facilityBonus = new float[] { .05f, .03f, 0, 0, 0 };
             example[0].agingReduction = new float[] { 0, .15f, 0, 0, 0 };
             string path = Path.Combine(Application.persistentDataPath, $"legacy-opening.{Guid.NewGuid():N}.json");
             File.WriteAllText(path, JsonUtility.ToJson(data));
@@ -143,8 +144,64 @@ namespace ESportsClub.Club
             foreach (var step in Capture("Growth")) yield return step;
             press("View Training From Report");
             foreach (var step in Capture("Detail")) yield return step;
-            require(!letter.IsAcknowledged && button("Open Training Reports") != null,
-                "Review the selected finisher without confirming.");
+            var tabs = button("Recent Training Results").transform.parent;
+            var panel = tabs.parent;
+            var finished = letter.Completions[1];
+            var details = panel.Find("Training History");
+            require(!letter.IsAcknowledged && button("Open Training Reports") != null &&
+                panel.Find("Bg").gameObject.activeInHierarchy && panel.Find("Title").GetComponent<Image>().sprite != null &&
+                !button("Recent Training Results").IsInteractable() && button("Close Club Training").IsInteractable() &&
+                details.Find("Training History Title").GetComponent<Text>().text == LegacyOpeningTrainingView.ResultTitle(league, finished),
+                "Keep the selected finisher in the original training frame without confirming.");
+            var abilityNames = LegacyOpeningTrainingView.AbilityNames(league);
+            for (int i = 0; i < 5; i++)
+            {
+                var row = details.Find($"Completed Training Ability {i}");
+                require(row.gameObject.activeInHierarchy && row.Find("name").GetComponent<Text>().text == abilityNames[i] &&
+                    row.Find("Slider/Slider (1)").GetComponent<Image>().sprite != null &&
+                    row.Find("Slider/num").GetComponent<Text>().text == FormattableString.Invariant($"{finished.Before[i]:0.00}") &&
+                    row.Find($"Training Final {i}").GetComponent<Text>().text == FormattableString.Invariant($"{finished.After[i]:0.00}") &&
+                    row.Find("Slider/add").GetComponent<Text>().text == FormattableString.Invariant(
+                        $"{finished.After[i] - finished.Before[i]:+0.00;-0.00;0.00}"),
+                    "Keep all five recorded before, net and after values on the original ability rows.");
+            }
+            int firstRow = Array.FindIndex(team, m => m.Id == letter.Completions[0].MemberId);
+            int secondRow = Array.FindIndex(team, m => m.Id == finished.MemberId);
+            require(firstRow / 8 == secondRow / 8, "Expected both finishers on the same roster page.");
+            press("Training Member " + firstRow % 8);
+            foreach (var step in Capture("Effects")) yield return step;
+            var loss = details.Find("Completed Training Ability 1");
+            string effect = loss.Find("Training Effects 1").GetComponent<Text>().text;
+            require(loss.Find("Slider/add").GetComponent<Text>().text == "-0.15" &&
+                effect.Contains("+0.03") && effect.Contains("−0.15") &&
+                effect.Contains(LegacyTitleGameSettings.Localize("训练房", "Training room")) &&
+                effect.Contains(LegacyTitleGameSettings.Localize("年龄衰退", "Aging")),
+                "Aging and facility effects must be itemized without being added to the reported net a second time.");
+            press("Training Member " + secondRow % 8);
+            yield return null;
+            press("Training Ability Changes");
+            foreach (var step in Capture("Changes")) yield return step;
+            press("Training Period 1");
+            yield return null;
+            press("Recent Training Results");
+            yield return null;
+            press("Select Previous Training Plan");
+            foreach (var step in Capture("Comparison")) yield return step;
+            require(!letter.IsAcknowledged && !button("Show Training Comparison").IsInteractable() &&
+                league.Training.GetActive(finished.MemberId) == null, "Reusing a course must only preselect it.");
+            press("Compare Training Players");
+            foreach (var step in Capture("ComparePlayer")) yield return step;
+            press("Cancel Training Player");
+            yield return null;
+            if (button("Compare Training Coaches").IsInteractable())
+            {
+                press("Compare Training Coaches");
+                foreach (var step in Capture("CompareCoach")) yield return step;
+                press("Cancel Training Coach");
+                yield return null;
+            }
+            press("Recent Training Results");
+            yield return null;
             press("Open Training Reports");
             foreach (var step in Capture("Return")) yield return step;
             require(!letter.IsAcknowledged && button("Training Table Row " + second) != null,
