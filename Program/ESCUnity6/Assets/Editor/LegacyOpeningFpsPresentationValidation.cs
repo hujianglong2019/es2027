@@ -523,6 +523,9 @@ namespace ESportsClub.Editor
                 var simulation = (LegacyFpsMatchSimulation)ReadRegionalCup(liveSpectator, "simulation");
                 var liveInput = (LegacyFpsMatchInput)ReadRegionalCup(liveSpectator, "input");
                 var actionLabel = spectator.Find("Battlefield/FPS Bomb Action").GetComponent<Text>();
+                var actionFill = actionLabel.transform.Find("Progress/Fill").GetComponent<Image>();
+                Require(!actionFill.raycastTarget && !actionFill.transform.parent.GetComponent<Image>().raycastTarget &&
+                    actionFill.rectTransform.pivot.x == 0, "C4 progress must fill from the left without blocking player selection.");
                 Require(liveInput.Rules == LegacyFpsRulesVersion.V19 && !actionLabel.gameObject.activeSelf && !actionLabel.raycastTarget,
                     "The current rules must start with an inactive C4 HUD that permits clicks on the map.");
                 var opening = spectator.Find("FPS Round Tactics");
@@ -810,10 +813,16 @@ namespace ESportsClub.Editor
                             "Only an active engagement can displace a map token from its tile.");
                         sawCombatMotion |= observed.IsInCombat && shift > 1f;
                     }
-                    Require(actionLabel.gameObject.activeSelf == live.BombAction.HasValue &&
-                        (live.BombAction is not { } action || actionLabel.text.EndsWith(
-                            $"{action.CompletedTicks * 100 / action.RequiredTicks}%", StringComparison.Ordinal)),
+                    Require(actionLabel.gameObject.activeSelf == live.BombAction.HasValue,
                         "The C4 HUD must track the current simulation frame.");
+                    if (live.BombAction is { } action)
+                    {
+                        int duration = action.Kind == LegacyFpsBombActionKind.Plant ? 3 :
+                            live.Players[action.Side * 5 + action.Slot].HasDefuseKit ? 5 : 10;
+                        Require(actionLabel.text.EndsWith($"{action.CompletedTicks * 100 / duration}%", StringComparison.Ordinal) &&
+                            Mathf.Approximately(actionFill.rectTransform.localScale.x, action.CompletedTicks / (float)duration),
+                            "The C4 bar and percentage must use the original 3/5/10 tick progress, before settlement.");
+                    }
                     foreach (var shot in live.Events.Where(entry => entry.Kind == LegacyFpsMatchEventKind.Shot))
                     {
                         var line = mapEffects.Find($"Trajectory {shot.Side}-{shot.Slot}")?.GetComponent<Image>();

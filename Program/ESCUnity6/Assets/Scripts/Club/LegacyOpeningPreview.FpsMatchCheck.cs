@@ -749,13 +749,57 @@ namespace ESportsClub.Club
                 yield return null;
                 Click("Player 2-1");
                 bool clockChecked = false, startedOnDefense = viewer.DisplayedRound.FirstOnDefense;
+                var actionLabel = hud.Find("Battlefield/FPS Bomb Action").GetComponent<Text>();
+                var actionFill = actionLabel.transform.Find("Progress/Fill").GetComponent<Image>();
+                var fullBars = new System.Collections.Generic.HashSet<LegacyFpsBombActionKind>();
+                var completed = new System.Collections.Generic.HashSet<LegacyFpsBombActionKind>();
                 var endings = new System.Collections.Generic.HashSet<LegacyFpsRoundReason>();
                 for (int round = 1; round <= 120; round++)
                 {
-                    for (int step = 0; step < 48 && !viewer.ReviewingRound; step++)
+                    for (int step = 0; step < 320 && !viewer.ReviewingRound; step++)
                     {
-                        viewer.Advance(3f);
+                        // Inspect every tick until both a plant and a defuse have completed.
+                        bool checkingC4 = completed.Count < 2;
+                        var before = viewer.DisplayedRound;
+                        viewer.Advance(checkingC4 ? .25f : 3f);
                         var frame = viewer.DisplayedRound;
+                        if (checkingC4)
+                        {
+                            require(actionFill.isActiveAndEnabled == frame.BombAction.HasValue &&
+                                !actionFill.raycastTarget && !actionFill.transform.parent.GetComponent<Image>().raycastTarget,
+                                "Only active C4 work shows a bar. The bar must not block map clicks.");
+                            if (frame.BombAction is { } action)
+                            {
+                                int duration = action.Kind == LegacyFpsBombActionKind.Plant ? 3 :
+                                    frame.Players[action.Side * 5 + action.Slot].HasDefuseKit ? 5 : 10;
+                                require(Mathf.Approximately(actionFill.rectTransform.localScale.x, action.CompletedTicks / (float)duration) &&
+                                    actionLabel.text.EndsWith($"{action.CompletedTicks * 100 / duration}%", StringComparison.Ordinal),
+                                    "Render the original C4 timer for the acting player's equipment.");
+                                if (action.CompletedTicks == duration && fullBars.Add(action.Kind))
+                                {
+                                    foreach (var item in Capture("Full" + action.Kind)) yield return item;
+                                    var layout = actionLabel.cachedTextGenerator;
+                                    require(layout.characterCountVisible >= actionLabel.text.Length && layout.lineCount == 1 &&
+                                        actionLabel.text.EndsWith("100%", StringComparison.Ordinal) && actionLabel.isActiveAndEnabled,
+                                        $"Show the full C4 percentage without clipping. '{actionLabel.text}' has {layout.characterCountVisible} " +
+                                        $"visible characters on {layout.lineCount} lines in {actionLabel.rectTransform.rect.size}.");
+                                }
+                            }
+                            foreach (var entry in frame.Events)
+                            {
+                                if (entry.Kind is not (LegacyFpsMatchEventKind.BombPlanted or LegacyFpsMatchEventKind.BombDefused))
+                                    continue;
+                                var kind = entry.Kind == LegacyFpsMatchEventKind.BombPlanted ?
+                                    LegacyFpsBombActionKind.Plant : LegacyFpsBombActionKind.Defuse;
+                                // Several attackers can reach full progress together. Only the defuser is unique.
+                                require(fullBars.Contains(kind) && before.BombAction is { } prior && prior.Kind == kind &&
+                                    prior.Side == entry.Side && (kind == LegacyFpsBombActionKind.Plant || prior.Slot == entry.Slot) &&
+                                    prior.CompletedTicks + 1 == prior.RequiredTicks &&
+                                    frame.RoundTick == before.RoundTick + 1 && !actionLabel.gameObject.activeSelf,
+                                    "Settle the C4 action on the tick after a full bar and hide it on completion.");
+                                completed.Add(kind);
+                            }
+                        }
                         if (step == 0)
                         {
                             CheckClocks(frame);
@@ -821,7 +865,8 @@ namespace ESportsClub.Club
                     bool final = score.WinnerSide.HasValue;
                     if (final)
                     {
-                        require(clockChecked && round >= 34 && score.Overtime > 0, "Complete an overtime map with a plant.");
+                        require(clockChecked && round >= 34 && score.Overtime > 0 && completed.Count == 2,
+                            "Complete an overtime map with full planting and defusing progress.");
                         foreach (var item in Capture("Final")) yield return item;
                         Click("FPS Round Review/Round history");
                         yield return null;

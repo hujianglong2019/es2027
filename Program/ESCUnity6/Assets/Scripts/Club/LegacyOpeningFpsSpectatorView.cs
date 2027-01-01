@@ -64,7 +64,7 @@ namespace ESportsClub.Club
         private readonly Image[,] markers = new Image[2, TeamSize];
         private readonly PlayerToken[,] tokens = new PlayerToken[2, TeamSize];
         private readonly Text mainClock, playbackClock, speedLabel, roundMessage, bombAction;
-        private readonly Image bombOnScoreboard, bombOnMap, selection;
+        private readonly Image bombOnScoreboard, bombOnMap, bombProgress, selection;
         private readonly RectTransform map;
         private readonly Text focusName, focusStats, stackHint;
         private int mapAnchor = -1;
@@ -175,18 +175,20 @@ namespace ESportsClub.Club
             bombOnScoreboard = score.Find("bomb").GetComponent<Image>();
             bombOnMap.sprite = bombOnScoreboard.sprite;
             mainClock = LegacyOpeningFpsPresentation.Label(score, "txt_roundTime");
-            bombAction = new GameObject("FPS Bomb Action", typeof(RectTransform), typeof(Text)).GetComponent<Text>();
-            bombAction.transform.SetParent(map, false);
-            bombAction.rectTransform.anchorMin = bombAction.rectTransform.anchorMax = new Vector2(.5f, .5f);
-            bombAction.rectTransform.sizeDelta = new Vector2(144f, 24f);
-            bombAction.font = mainClock.font;
-            bombAction.fontSize = 18;
-            bombAction.alignment = TextAnchor.MiddleCenter;
-            bombAction.color = Color.white;
-            bombAction.raycastTarget = false;
+            // The English font needs a taller line box at 720p, even for a single line.
+            bombAction = HistoryText(map, "FPS Bomb Action", "", 0, 0, 184, 36, 20);
+            bombAction.resizeTextMinSize = 18;
             var outline = bombAction.gameObject.AddComponent<Outline>();
             outline.effectColor = Color.black;
             outline.effectDistance = new Vector2(1f, -1f);
+            var track = Token("Progress", bombAction.transform, new Vector2(100, 8));
+            track.rectTransform.anchoredPosition = new Vector2(0, -22);
+            track.color = new Color32(14, 18, 22, 232);
+            bombProgress = Overlay("Fill", track.transform);
+            bombProgress.raycastTarget = false;
+            bombProgress.rectTransform.pivot = new Vector2(0, .5f);
+            bombProgress.rectTransform.offsetMin = Vector2.one;
+            bombProgress.rectTransform.offsetMax = -Vector2.one;
 
             var headerBars = Enumerable.Range(0, hud.childCount).Select(hud.GetChild)
                 .Where(item => item.name == "TeamSwitch")
@@ -267,6 +269,8 @@ namespace ESportsClub.Club
                 }
             }
 
+            // The objective can be surrounded by several player markers.
+            bombAction.transform.SetAsLastSibling();
             // Keep one name visible at a time so clustered players remain selectable.
             focusName = HistoryText(map, "Player Name", "", 0, 0, 236, 26, 21);
             focusStats = HistoryText(map, "Player Status", "", 0, 0, 236, 24, 18);
@@ -2665,9 +2669,14 @@ namespace ESportsClub.Club
                 var position = markers[action.Side, action.Slot].rectTransform.anchoredPosition;
                 var limit = (map.rect.size - bombAction.rectTransform.rect.size) * .5f;
                 bombAction.rectTransform.anchoredPosition = new Vector2(
-                    Mathf.Clamp(position.x, -limit.x, limit.x), Mathf.Clamp(position.y + 25f, -limit.y, limit.y));
-                string label = action.Kind == LegacyFpsBombActionKind.Plant ? Localize("安包", "Planting") : Localize("拆包", "Defusing");
-                bombAction.text = $"{label} {action.CompletedTicks * 100 / action.RequiredTicks}%";
+                    Mathf.Clamp(position.x, -limit.x, limit.x), Mathf.Clamp(position.y + 55f, -limit.y + 8f, limit.y));
+                // InstallC4 and DefuseC4 show a full bar one tick before the action resolves.
+                int duration = action.RequiredTicks - 1;
+                bool planting = action.Kind == LegacyFpsBombActionKind.Plant;
+                string label = planting ? Localize("安包", "Planting") : Localize("拆包", "Defusing");
+                bombAction.text = $"{label} {action.CompletedTicks * 100 / duration}%";
+                bombProgress.color = planting ? new Color32(223, 62, 66, 255) : new Color32(63, 221, 134, 255);
+                bombProgress.rectTransform.localScale = new Vector3(action.CompletedTicks / (float)duration, 1, 1);
             }
         }
 
