@@ -93,7 +93,33 @@ namespace ESportsClub.Club
             }
             else
             {
-                require(GameObject.Find("Request Sender Club") != null, "Use the partner club's badge in the sender header.");
+                var sender = GameObject.Find("Request Sender Club")?.transform.Find("name");
+                require(sender != null && !sender.gameObject.activeSelf && sender.GetComponent<Button>() == null,
+                    "Use the partner badge without adding a second link to the sender header.");
+                var details = button("View Communication Offer From Mail");
+                if (offer.Kind == LegacyOpeningCommunication.OfferKind.Training)
+                {
+                    var mail = details.GetComponentInParent<LegacyOpeningMailbox>();
+                    var label = details.transform.parent.Find("ClubIcon/name").GetComponent<Text>();
+                    var team = league.DirectTransferSellers(home.CurrentDate).First(entry => entry.Team.ClubId == offer.ClubId).Team;
+                    int unread = league.UnreadMailCount;
+                    require(mail != null && label.text == offer.ClubName && label.cachedTextGenerator.characterCountVisible >= label.text.Length,
+                        "Show the inviting club's complete name on the request.");
+                    foreach (var step in InspectClubLink(label, team.Id, press, button, capture, require, "InvitingClub", mail))
+                        yield return step;
+                    require(mail.GetComponent<CanvasGroup>() is { alpha: 1f, interactable: true, blocksRaycasts: true } &&
+                        button("View Communication Offer From Mail") == details && details.IsInteractable() &&
+                        button("Acknowledge Social Mail") == pending && pending.IsInteractable() &&
+                        offer.IsRead && !offer.IsDeferred && offer.Status == Status.Waiting &&
+                        league.UnreadMailCount == unread && league.Balance == balance,
+                        "Return to the same unanswered training invitation with the inbox restored.");
+                }
+                else
+                {
+                    var name = details.transform.parent.Find("BlueTeam/name");
+                    require(!name.gameObject.activeSelf && name.GetComponent<Button>() == null,
+                        "Keep the original trade request's hidden team label inactive.");
+                }
                 press("View Communication Offer From Mail");
                 foreach (var step in capture("Details")) yield return step;
                 require(button("Close Club Communication") != null && button("Close Mailbox") == null &&

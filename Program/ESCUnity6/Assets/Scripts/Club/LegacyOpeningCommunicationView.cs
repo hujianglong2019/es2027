@@ -325,8 +325,12 @@ namespace ESportsClub.Club
             league.GetCupDomesticTeams(league.CommunicationDivisionLevel(offer.OfferedOn), offer.OfferedOn)
                 .FirstOrDefault(team => team.ClubId == offer.ClubId);
 
-        internal static void ShowOfferClub(LegacyOpeningLeague league, Transform badge, Offer offer) =>
-            ShowClub(league, badge, OfferTeam(league, offer), offer.ClubName);
+        internal static LegacyOpeningLeague.LeagueTeam ShowOfferClub(LegacyOpeningLeague league, Transform badge, Offer offer)
+        {
+            var team = OfferTeam(league, offer);
+            ShowClub(league, badge, team, offer.ClubName);
+            return team;
+        }
 
         private void ShowClub(Transform badge, LegacyOpeningLeague.LeagueTeam team, string name) =>
             ShowClub(league, badge, team, name);

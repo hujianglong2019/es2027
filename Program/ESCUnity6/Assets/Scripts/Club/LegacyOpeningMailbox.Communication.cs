@@ -145,7 +145,7 @@ namespace ESportsClub.Club
             var row = (RectTransform)content.Find(training ? "Request" : "Item");
             PlaceLetterRow(row, 65, 100);
             var badge = row.Find(training ? "ClubIcon" : "BlueTeam");
-            View.ShowOfferClub(league, badge, offer);
+            var partner = View.ShowOfferClub(league, badge, offer);
             badge.Find("name").gameObject.SetActive(training);
             senderPortrait.enabled = false;
             requestBadge = Instantiate((RectTransform)badge, senderPortrait.transform, false);
@@ -157,6 +157,9 @@ namespace ESportsClub.Club
             foreach (var icon in requestBadge.GetComponentsInChildren<Graphic>()) icon.raycastTarget = false;
             if (training)
             {
+                // Only Content_TrainRequest exposes UIClubIcon's ai_club label. Keep the sender copy inert.
+                if (partner != null)
+                    BindMailClub(badge.GetComponent<LegacyClubBadgeView>(), partner.Id);
                 ClubLetterText(row, "Text", Localize("集训重点", "Training focus"));
                 ClubLetterText(row, "TextContent", View.TrainingFocus(offer));
             }
