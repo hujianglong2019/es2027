@@ -200,7 +200,9 @@ namespace ESportsClub.Club
                 sponsor.name = "Open Match Cup Sponsors";
                 var bounds = (RectTransform)sponsor.transform;
                 bounds.anchoredPosition -= Vector2.right * (bounds.rect.width + 12);
-                sponsor.GetComponentInChildren<Text>(true).text = Localize("杯赛赞助", "Cup sponsors");
+                // The original start button only gives the caption 30 units of height.
+                // Size its clone independently before the first pregame layout.
+                FitCaption(sponsor.GetComponentInChildren<Text>(true), Localize("杯赛赞助", "Cup sponsors"), 21);
                 sponsor.onClick.AddListener(() => cup.OpenSponsors());
             }
             if (start != null)

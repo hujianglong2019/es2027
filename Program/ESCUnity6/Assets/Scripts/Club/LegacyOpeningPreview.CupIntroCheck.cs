@@ -33,6 +33,7 @@ namespace ESportsClub.Club
                 "The original Youth Cup opens for registration before the February 14 qualifier.");
             source.AdvanceAiMatchesThrough(day);
             source.AdvanceOpeningCupThrough(day);
+            source.CupSponsors.ProcessDay(day);
             string path = Path.Combine(Application.persistentDataPath, $"legacy-opening.{Guid.NewGuid():N}.json");
             File.WriteAllText(path, JsonUtility.ToJson(source.CaptureCheckpoint(day)));
             while (button("Enter Career Game") == null) yield return null;
@@ -53,6 +54,34 @@ namespace ESportsClub.Club
             yield return null;
             require(button("Btn_StartMatch") != null, "Open the Youth Cup pregame from the manager home.");
             foreach (var step in WaitForScreen(snapshot(phase + "Pregame"))) yield return step;
+            if (fps)
+            {
+                void CheckSponsors()
+                {
+                    Canvas.ForceUpdateCanvases();
+                    var label = button("Open Match Cup Sponsors").GetComponentInChildren<Text>();
+                    require(label.text == LegacyTitleGameSettings.Localize("杯赛赞助", "Cup sponsors") &&
+                        label.cachedTextGenerator.vertexCount > 0 && label.cachedTextGenerator.characterCountVisible > 0 &&
+                        !label.canvasRenderer.cull && label.canvasRenderer.GetInheritedAlpha() > .9f,
+                        "The bottom FPS sponsor shortcut must display its own caption.");
+                }
+                CheckSponsors();
+                press("Open Match Cup Sponsors");
+                yield return null;
+                press("Sign Cup Sponsor 0 0");
+                yield return null;
+                require(button("Back To Cup Sponsors") != null, "The shortcut must show the active cup offers.");
+                foreach (var step in WaitForScreen(snapshot(phase + "Compare"))) yield return step;
+                press("Back To Cup Sponsors");
+                yield return null;
+                press("Close Business");
+                yield return null;
+                CheckSponsors();
+                require(button("Btn_StartMatch")?.IsInteractable() == true &&
+                    league.GetDuePlayerFixture(day, _ => false)?.CompetitionId == id,
+                    "Closing offers returns to the same fixture before the intro.");
+                foreach (var step in WaitForScreen(snapshot(phase + "Returned"))) yield return step;
+            }
             for (int step = 0; step < 3; step++)
             {
                 require(transform.Find("Youth Cup Intro") == null, "Do not start the movie when inspecting a tab.");
