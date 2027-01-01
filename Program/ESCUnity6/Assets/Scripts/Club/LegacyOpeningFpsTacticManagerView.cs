@@ -24,6 +24,8 @@ namespace ESportsClub.Club
         private GameObject profileFrame;
         private Button editProfileSlot;
         private LegacyOpeningPlayerDetail playerDetail;
+        private LegacyOpeningRosterEditor profileEditor;
+        private RectTransform editorHost;
         private readonly Transform[] starters;
         private readonly RectTransform candidates, candidateTemplate, selectedFrame;
         private readonly Text roleWarning;
@@ -203,6 +205,7 @@ namespace ESportsClub.Club
 
         internal void HideOverlays()
         {
+            profileEditor?.Close();
             CloseLineup();
             if (profileFrame != null)
                 profileFrame.SetActive(false);
@@ -258,6 +261,7 @@ namespace ESportsClub.Club
                 editProfileSlot = CreateLineupButton(frame, out var caption);
                 FitCaption(caption, Localize("调整首发", "Edit lineup"), 19);
                 editProfileSlot.onClick.AddListener(() => EditStarter(selectedSlot));
+                playerDetail.BindEdit(EditPlayer);
                 frame.Find("Btn_Close").GetComponent<Button>().onClick.AddListener(CancelPreview);
             }
 
@@ -265,11 +269,40 @@ namespace ESportsClub.Club
             var competition = fixture == null ? league.GetDomesticLeagueName(league.GetEnrolledLeagueId(viewDay))
                 : CompetitionName(league, fixture);
             editProfileSlot.gameObject.SetActive(!candidates.gameObject.activeSelf);
+            playerDetail.SetEditVisible(!candidates.gameObject.activeSelf);
             FitCaption(Label(profileFrame.transform, "Title/Text"), member.Draft.PlayerIdentity.Nickname, 20);
             profileFrame.SetActive(true);
             playerDetail.SetVisible(true);
             playerDetail.SetClubAndLeague(league.PlayerClub, competition, league.IdentityEditConfig.Colors);
             playerDetail.Show(member, league, RoleLabel, viewDay);
+        }
+
+        private void EditPlayer()
+        {
+            if (!profileFrame.activeInHierarchy || candidates.gameObject.activeSelf ||
+                selectedSlot >= league.PlayerTeam.Members.Count)
+                return;
+
+            if (profileEditor == null)
+            {
+                // Keep the modal with this preparation page, but cover the whole home screen like UITeamMemberEdit.
+                editorHost = new GameObject("FPS Lineup Editor", typeof(RectTransform)).GetComponent<RectTransform>();
+                editorHost.SetParent(profileParent, false);
+                var inputs = LegacyOpeningFreeMarketView.ProfileControls((RectTransform)profileFrame.transform);
+                profileEditor = new LegacyOpeningRosterEditor(editorHost, inputs, _ =>
+                {
+                    // Applying an identity replaces the member object and can edit other slots on the same page.
+                    RefreshLineup();
+                    OpenProfile();
+                    lineupChanged?.Invoke();
+                    changed?.Invoke();
+                });
+            }
+            var home = (RectTransform)profileParent.parent;
+            editorHost.sizeDelta = home.rect.size;
+            editorHost.position = home.TransformPoint(home.rect.center);
+            editorHost.SetAsLastSibling();
+            profileEditor.Open(league, league.PlayerTeam.Members[selectedSlot].Id);
         }
 
         internal void EditStarter(int slot) => OpenLineup(slot, starters[slot].Find($"Fps Lineup Slot {slot}"));

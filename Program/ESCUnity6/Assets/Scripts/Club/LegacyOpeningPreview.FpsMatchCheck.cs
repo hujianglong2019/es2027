@@ -1348,6 +1348,69 @@ namespace ESportsClub.Club
                 CheckLabel(row, "Btn_Levelup/Text", "+1");
             }
             require(source.PendingFpsVeto(fixture) == null, "Viewing tactics must not open the veto.");
+            if (!manual)
+            {
+                var lineup = starters.Select(member => member.Id).ToArray();
+                var oldName = starters[2].Draft.PlayerIdentity.Nickname;
+                var tacticMaps = manager.GetComponentsInChildren<Button>().Where(b => b.name.StartsWith("Tactic Map ")).ToArray();
+                var initialMap = tacticMaps.Single(b => !b.interactable);
+                var tacticMap = tacticMaps.First(b => b.interactable);
+                ClickStandalone(tacticMap);
+                press("FPS Starter Card 2");
+                yield return null;
+                var sidebar = home.GetComponentsInChildren<Transform>().Single(t => t.name == "FPS Lineup Profile");
+                var edit = sidebar.GetComponentsInChildren<Button>().Single(b => b.name == "editBtn");
+                CheckLabel(edit.transform, "Text", LegacyTitleGameSettings.Localize("编辑", "Edit"));
+                TMPro.TMP_InputField Nickname() => button("Apply Player Identity")
+                    .GetComponentInParent<LegacyOpeningPlayerEditView>().GetComponentsInChildren<TMPro.TMP_InputField>()
+                    .Single(field => field.name == "NickNameInput");
+                void CheckStarter(string nickname)
+                {
+                    require(edit.IsInteractable() && button("Apply Player Identity") == null &&
+                        manager.gameObject.activeInHierarchy && !tacticMap.interactable &&
+                        source.PendingFpsVeto(fixture) == null && source.GetFpsLineups(fixture).Player
+                            .Select(member => member.Id).SequenceEqual(lineup) &&
+                        source.PlayerTeam.Members[2].Draft.PlayerIdentity.Nickname == nickname,
+                        "Keep the same lineup, tactic map and match stage after editing the starter.");
+                    CheckLabel(sidebar, "Title/Text", nickname);
+                    CheckLabel(button("FPS Starter Card 2").transform, "name/nickName", nickname);
+                }
+
+                ClickStandalone(edit);
+                foreach (var step in Capture("LineupEditor")) yield return step;
+                require(!edit.IsInteractable() && Nickname().text == oldName, "Open the selected starter in the original editor.");
+                Nickname().text = "Discard7";
+                press("Cancel Player Identity");
+                yield return null;
+                CheckStarter(oldName);
+                ClickStandalone(edit);
+                yield return null;
+                require(Nickname().text == oldName, "Discard the cancelled draft.");
+                string rename = LegacyTitleGameSettings.Localize("战术三号", "TacticThree");
+                Nickname().text = rename;
+                press("Apply Player Identity");
+                foreach (var step in Capture("LineupEdited")) yield return step;
+                CheckStarter(rename);
+                press("FPS Overview Tab");
+                yield return null;
+                var overview = manager.parent.Find("FPS Overview/TeamMembers/Scroll View").GetComponent<ScrollRect>();
+                CheckLabel(overview.content, "FPS Overview Starter 2/person/Name", rename);
+                require(!sidebar.gameObject.activeInHierarchy, "Close the starter profile on the overview tab.");
+                press("FPS Tactic Tab");
+                // The tab reactivates the whole tactic sheet. GraphicRaycaster skips graphics not yet drawn.
+                yield return null;
+                CheckLabel(button("FPS Starter Card 2").transform, "name/nickName", rename);
+                press("FPS Starter Card 2");
+                yield return null;
+                ClickStandalone(edit);
+                yield return null;
+                require(Nickname().text == rename, "Reopen the edited starter from tactics.");
+                Nickname().text = oldName;
+                press("Apply Player Identity");
+                yield return null;
+                CheckStarter(oldName);
+                ClickStandalone(initialMap);
+            }
             press("Fps Lineup Slot 0");
             yield return null;
             press("Fps Lineup Candidate 1");
