@@ -149,6 +149,8 @@ namespace ESportsClub.Simulation
 
         public bool IsDead(int side, Position position) => heroes[side][(int)position].IsDead;
 
+        internal bool ChannelingRecall(LegacyMobaHeroActor hero) => laneActions.ChannelingRecall(hero);
+
         public bool HasTask(int side, Position position) => laneActions.GetAssignedLane(heroes[side][(int)position]) != Lane.None;
 
         public void AssignLane(int side, Position position, Lane lane) => laneActions.AssignLane(heroes[side][(int)position], lane);

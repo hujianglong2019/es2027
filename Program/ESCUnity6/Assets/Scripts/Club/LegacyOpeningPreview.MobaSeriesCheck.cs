@@ -63,6 +63,62 @@ namespace ESportsClub.Club
             yield return null;
         }
 
+        private static IEnumerable InspectMobaRecall(Transform hud, Scrollbar bar, int ticks, Action<string> press,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var map = hud.Find("Map Area/Battlefield");
+            var rings = map.Find("Recall Rings").GetComponentsInChildren<Image>(true);
+            Vector2 Center(RectTransform icon) => (icon.anchorMin + icon.anchorMax) * .5f;
+            require(rings.Length == 10 && rings.All(r => !r.enabled && !r.raycastTarget),
+                "A fresh replay has no active recall or pointer targets.");
+            int index = -1, start = 0;
+            for (int tick = 1; tick < ticks - 2; tick++)
+            {
+                bar.value = tick / (float)ticks;
+                index = Array.FindIndex(rings, ring => ring.enabled);
+                if (index >= 0)
+                {
+                    start = tick;
+                    break;
+                }
+                if (tick % 24 == 0) yield return null;
+            }
+            require(index >= 0, "Expected a recall in this cup match.");
+            var ring = rings[index];
+            var icon = (RectTransform)map.Find("Heroes").GetChild(index);
+            require(ring.sprite.name == "moba_backbase7" && Center(icon) == Center(ring.rectTransform),
+                "Seeking into a recall shows its largest ring at the actual champion.");
+            bar.value = (start - 1) / (float)ticks;
+            require(!ring.enabled, "Rewind before the channel clears its ring.");
+            press("Btn_Play");
+            float end = Time.realtimeSinceStartup + 4f;
+            bool grew = false;
+            while (Time.realtimeSinceStartup < end)
+            {
+                yield return null;
+                if (!ring.enabled) continue;
+                require(Center(icon) == Center(ring.rectTransform), "Keep the recall centered.");
+                if (ring.sprite.name != "moba_backbase1") grew = true;
+                if (ring.sprite.name == "moba_backbase7") break;
+            }
+            require(grew && ring.enabled && ring.sprite.name == "moba_backbase7",
+                "Animate the original recall before returning to the fountain.");
+            press("Btn_Play");
+            foreach (var step in capture("ReplayRecall")) yield return step;
+            require(ring.enabled && ring.sprite.name == "moba_backbase7", "Pause holds the current recall frame.");
+            press("Btn_Play");
+            end = Time.realtimeSinceStartup + 3f;
+            while (ring.enabled && Time.realtimeSinceStartup < end) yield return null;
+            press("Btn_Play");
+            yield return null;
+            require(!ring.enabled && icon.GetComponent<Image>().enabled &&
+                Vector2.Distance(Center(icon), index < 5 ? Vector2.zero : Vector2.one) < .17f,
+                "Backbase resets the hero at its fountain without a cross-map glide.");
+            foreach (var step in capture("ReplayFountain")) yield return step;
+            bar.value = 0f;
+            require(rings.All(r => !r.enabled), "A second rewind must clear every ring.");
+        }
+
         private IEnumerable InspectRoleHints(Transform hud, string prefix, Func<string, IEnumerable> capture,
             Action<bool, string> require)
         {
@@ -630,6 +686,9 @@ namespace ESportsClub.Club
                 bar.value = 0;
                 require(!log.text.Contains(award) && MobaKillTips(replayHud).All(t => t.text.Length == 0),
                     "Rewinding to the start must remove later awards from both the roster and the log.");
+                if (phase == "MobaCup")
+                    foreach (var step in InspectMobaRecall(replayHud, bar, games[^1].FinishedTick - MatchClock.StartingTick,
+                                 press, Capture, require)) yield return step;
                 int seconds = int.Parse(firstBlood.Substring(0, 2)) * 60 + int.Parse(firstBlood.Substring(3, 2));
                 bar.value = (seconds / MatchClock.SecondsPerTick - MatchClock.StartingTick) /
                     (float)(games[^1].FinishedTick - MatchClock.StartingTick);

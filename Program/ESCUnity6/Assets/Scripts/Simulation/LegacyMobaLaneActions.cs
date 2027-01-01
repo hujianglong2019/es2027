@@ -44,6 +44,11 @@ namespace ESportsClub.Simulation
 
         public Lane GetAssignedLane(LegacyMobaHeroActor hero) => State(hero).Lane;
 
+        // A pending request can still be walking to safety. Only the channel
+        // started by MPlayerBackBase.OnStart shows the return effect.
+        internal bool ChannelingRecall(LegacyMobaHeroActor hero) =>
+            !hero.IsDead && decisions.TryGetValue(hero, out var state) && state.ChannelingRecall;
+
         public void AssignLane(LegacyMobaHeroActor hero, Lane lane)
         {
             if ((uint)lane >= 3)

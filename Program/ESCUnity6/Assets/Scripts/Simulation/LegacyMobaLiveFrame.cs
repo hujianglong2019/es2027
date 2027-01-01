@@ -216,8 +216,11 @@ namespace ESportsClub.Simulation
             internal readonly float Gold, DamageDealt, DamageTaken;
             internal readonly HeroValue HitPoints, Attack;
 
-            internal Player(LegacyMobaHeroActor hero)
+            internal readonly bool Recalling;
+
+            internal Player(LegacyMobaHeroActor hero, bool recalling)
             {
+                Recalling = recalling;
                 Position = hero.Position;
                 CurrentHealth = hero.CurrentHealth;
                 MaximumHealth = hero.MaximumHealth;
@@ -402,7 +405,7 @@ namespace ESportsClub.Simulation
             for (int side = 0; side < 2; side++)
             {
                 foreach (LegacyMobaHeroActor hero in world.GetPlayers(side))
-                    players.Add(new Player(hero));
+                    players.Add(new Player(hero, runtime.ChannelingRecall(hero)));
                 foreach (var type in TowerTypes)
                 {
                     var tower = world.GetTower(side, type);

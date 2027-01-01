@@ -841,6 +841,10 @@ namespace ESportsClub.Club
             private readonly MapHealth[] heroHealth, towerHealth, monsterHealth;
             private readonly RectTransform selected;
             private readonly List<Image> waves = new();
+            private static Sprite[] recallFrames;
+            private readonly Image[] recalls;
+            private readonly int[] recallSteps;
+            private bool channeling;
             private readonly List<(RectTransform Icon, Vector2 Min, Vector2 Max, Vector2 From)> movement = new();
             private readonly Dictionary<(int, int, LegacyMobaLane), Vector2> previousWaves = new();
             private float progress;
@@ -890,6 +894,10 @@ namespace ESportsClub.Club
                     monsters[i].sprite = MobaSprite(icon);
                 }
 
+                recalls = CreateMarkers("Recall Rings", "Recall", portraits.Length);
+                recallSteps = new int[recalls.Length];
+                foreach (var ring in recalls)
+                    ring.enabled = false;
                 selected = MakeMarker("Selected Hero", chart).rectTransform;
                 var selectedImage = selected.GetComponent<Image>();
                 selectedImage.sprite = selectionArt.sprite;
@@ -970,9 +978,31 @@ namespace ESportsClub.Club
                     movement.Add((icon, icon.anchorMin, icon.anchorMax, offset));
             }
 
+            private void ShowRecalls()
+            {
+                // basebase.anim: seven sprites, then frames six through one at 12 fps.
+                // The original reaches scale 3.5 in four frames. Match the two-tick
+                // recall duration at every playback speed without altering the clock.
+                recallFrames ??= Enumerable.Range(1, 7)
+                    .Select(i => Resources.Load<Sprite>($"UI/moba_backbase{i}")).ToArray();
+                for (int i = 0; i < recallSteps.Length; i++)
+                {
+                    if (recallSteps[i] == 0) continue;
+                    float frame = (recallSteps[i] - 1 + progress) * 6f;
+                    var ring = recalls[i];
+                    ring.sprite = recallFrames[6 - Mathf.Abs(6 - Mathf.FloorToInt(frame))];
+                    var icon = players[i].rectTransform;
+                    // Original ring: 128 px. Team disc: 73 px at scale 4.
+                    float scale = Mathf.Lerp(.035f, 3.5f, frame / 4f) * 128f / (4f * 73f);
+                    var radius = (icon.anchorMax - icon.anchorMin) * (.5f * scale);
+                    ring.rectTransform.anchorMin = Center(icon) - radius;
+                    ring.rectTransform.anchorMax = Center(icon) + radius;
+                }
+            }
+
             internal void Advance(float fraction)
             {
-                if (movement.Count == 0) return;
+                if (movement.Count == 0 && !channeling) return;
                 progress = Mathf.Clamp01(progress + fraction);
                 foreach (var step in movement)
                 {
@@ -980,6 +1010,7 @@ namespace ESportsClub.Club
                     step.Icon.anchorMin = step.Min + offset;
                     step.Icon.anchorMax = step.Max + offset;
                 }
+                if (channeling) ShowRecalls();
                 UpdateSelection();
                 if (progress >= 1f) movement.Clear();
             }
@@ -990,6 +1021,7 @@ namespace ESportsClub.Club
                 // endpoint. Seeks, restored views, deaths and new spawns snap immediately.
                 Advance(1f);
                 progress = 0f;
+                channeling = false;
                 for (int i = 0; i < towers.Length; i++)
                 {
                     var tower = frame.Towers[i];
@@ -1036,7 +1068,14 @@ namespace ESportsClub.Club
                     bool alive = hero.Health > 0f;
                     var icon = players[i].rectTransform;
                     var origin = Center(icon);
-                    bool moving = advancing && alive && players[i].enabled;
+                    bool fromChannel = recallSteps[i] != 0;
+                    // Backbase calls OnRespawn, which resets the render position. Do
+                    // not interpolate a successful recall across the entire map.
+                    bool moving = advancing && alive && players[i].enabled && !fromChannel;
+                    bool active = hero.Recalling && alive;
+                    recallSteps[i] = !active ? 0 : !advancing || fromChannel ? 2 : 1;
+                    recalls[i].enabled = active;
+                    channeling |= active;
                     players[i].enabled = alive;
                     heroPortraits[i].enabled = alive;
                     fallenHeroes[i].enabled = !alive;
@@ -1067,7 +1106,7 @@ namespace ESportsClub.Club
                     if (moving) MoveFrom(icon, origin);
                 }
 
-                if (movement.Count > 0) Advance(0f);
+                if (movement.Count > 0 || channeling) Advance(0f);
                 else UpdateSelection();
             }
 
