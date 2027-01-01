@@ -315,8 +315,33 @@ namespace ESportsClub.Club
         private IEnumerable InspectSeasonDigest(Action<string> press, Func<string, Button> button,
             Func<string, IEnumerable> capture, Action<bool, string> require)
         {
-            // Follow the completed spring playoff into its next-day 902 letter after a reload.
             var delivery = home.CurrentDate.AddDays(1);
+            foreach (var step in InspectDigestMail(delivery, false, press, button, capture, require)) yield return step;
+
+            // The controlled table above deliberately has no player statistics. Use a separate season
+            // with native scorecards for all 22 rounds, as in ValidateLeagueSeasonMail.
+            var config = LegacyOpeningConfig.Load("CHN", LegacyOpeningConfig.Game.MOBA, 2, LegacyOpeningConfig.Finance.Normal);
+            var identity = new LegacyOpeningLeague.ClubIdentity("Season Test", "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
+            var source = new LegacyOpeningLeague(config, identity, gameSeed: 17729, unitySeed: 38467);
+            source.SelectLeague(config.LeagueId);
+            source.ManagerTutorial.SetEnabled(false);
+            source.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.LeagueRoundResult, false);
+            source.ConfirmTeam();
+            var end = delivery.AddDays(-1);
+            var first = source.RegularFixtures.Min(item => item.Date.Date);
+            foreach (var step in RecordTeamLineups(source, end, require, from: first)) yield return step;
+            source.AdvancePromotionThrough(end);
+            if (source.GetDuePlayerFixture(end, _ => false) is { IsPromotionPlayoff: true } playoff)
+                for (int i = 0; i <= playoff.BestOf / 2; i++)
+                    RecordTableGame(source, playoff, true, require);
+            league = source;
+            foreach (var step in InspectDigestMail(delivery, true, press, button, capture, require)) yield return step;
+        }
+
+        private IEnumerable InspectDigestMail(DateTime delivery, bool honors, Action<string> press, Func<string, Button> button,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            // Follow the completed spring playoff into its next-day 902 letter after a reload.
             league.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.LeagueSeasonResult, true);
             league.AdvanceLeagueResultMail(delivery);
             league = ReloadTeam(league, delivery);
@@ -342,10 +367,69 @@ namespace ESportsClub.Club
             var link = button("Open Season League Details");
             var scroll = link.GetComponentInParent<ScrollRect>();
             var body = scroll.content;
+            var data = league.LeagueResultMail.VisibleSeasons(delivery).Single(item => item.Day == delivery).Data;
+            int unread = league.UnreadMailCount;
+            long balance = league.Balance;
+            bool Returned(float y) => mail.Read && scroll.content == body && body.gameObject.activeInHierarchy &&
+                Mathf.Abs(scroll.verticalNormalizedPosition - y) < .01f && league.UnreadMailCount == unread && league.Balance == balance;
+            var stars = body.Find("SeasonStars/bg");
+            var best = body.Find("bestof5/bg");
+            if (honors)
+            {
+                require(data.bestFive is { Length: 5 }, "A complete native season must have five recorded winners.");
+                var winners = new[] { data.killLeader, data.assistLeader }.Concat(data.bestFive).ToArray();
+                var names = new[] { stars.Find("P1/Head"), stars.Find("P1 (1)/Head") }
+                    .Concat(Enumerable.Range(0, 5).Select(i => best.Find(i.ToString())))
+                    .Select(head => head.GetComponentInChildren<TMPro.TMP_Text>()).ToArray();
+                ScrollTo(names[2].rectTransform);
+                foreach (var step in capture("DigestAwards")) yield return step;
+                for (int i = 0; i < winners.Length; i++)
+                {
+                    var winner = winners[i];
+                    var name = names[i];
+                    ScrollTo(name.rectTransform);
+                    yield return null;
+                    var open = name.GetComponent<Button>();
+                    require(name.text == winner.nickname && name.raycastTarget && open != null && open.IsInteractable() &&
+                        !name.canvasRenderer.cull && !name.isTextTruncated, "Show the recorded clickable name for " + winner.memberId);
+                    float y = scroll.verticalNormalizedPosition;
+                    // Duplicate a visible nickname only, never the roster or the saved letter.
+                    if (i == 3) name.text = names[2].text;
+                    ClickStandalone(open);
+                    name.text = winner.nickname;
+                    yield return null;
+                    bool own = league.AllPlayerMembers.Any(member => member.Id == winner.memberId);
+                    string close = own ? "Close Letter Sidebar" : "Close Team Member";
+                    var dismiss = button(close);
+                    require(dismiss != null, $"Open {close} for season award {i} (player {winner.memberId}).");
+                    var profile = dismiss.transform.parent.GetComponentInChildren<LegacyOpeningPlayerDetail>();
+                    require(profile != null && (int)typeof(LegacyOpeningPlayerDetail).GetField("displayedMemberId",
+                        BindingFlags.NonPublic | BindingFlags.Instance).GetValue(profile) == winner.memberId,
+                        "Resolve the winner by recorded member ID, including namesakes.");
+                    if (i == 0) foreach (var step in capture("DigestPlayer")) yield return step;
+                    press(close);
+                    yield return null;
+                    require(Returned(y) && open.IsInteractable() && button(close) == null,
+                        "Closing an award profile must restore the same read letter without a payout.");
+                }
+                foreach (var step in capture("DigestAwardsReturn")) yield return step;
+                yield break;
+            }
+            require(data.bestFive is not { Length: > 0 } && !stars.Find("P1/Head").gameObject.activeSelf &&
+                !stars.Find("P1 (1)/Head").gameObject.activeSelf && !best.GetComponentsInChildren<Button>().Any(),
+                "An old season without player statistics must have no clickable winners.");
+            var inbox = home.GetComponentInChildren<LegacyOpeningMailbox>();
+            var promoted = body.Find("Promoted/bg/Team1/clubicon").GetComponent<LegacyClubBadgeView>().ClubNameLabel;
+            ScrollTo(promoted.rectTransform);
+            foreach (var step in capture("DigestPromotion")) yield return step;
+            float start = scroll.verticalNormalizedPosition;
+            foreach (var step in InspectClubLink(promoted, data.promoted[0].teamId, press, button, capture, require,
+                "DigestPromotedTeam", inbox)) yield return step;
+            require(Returned(start) && promoted.GetComponent<Button>().IsInteractable(),
+                "The promoted team must return to its original row without changing read state or the balance.");
             ScrollTo((RectTransform)link.transform);
             foreach (var step in capture("Digest")) yield return step;
             float before = scroll.verticalNormalizedPosition;
-            long balance = league.Balance;
             ClickStandalone(link);
             foreach (var step in capture("DigestOverview")) yield return step;
             var overlay = home.GetComponentInChildren<LegacyOpeningMailbox>().transform.Find("Season League Details");

@@ -92,15 +92,18 @@ namespace ESportsClub.Club
                 var item = items.Find("Team" + (index + 1).ToString(CultureInfo.InvariantCulture));
                 var team = league.GetMatchTeam(entry.teamId);
                 item.gameObject.SetActive(true);
-                var badge = item.Find("clubicon");
-                badge.GetComponent<LegacyClubBadgeView>().ShowNamedBadge(team.Name, team.BadgeFigure, league.IdentityEditConfig.Colors);
+                var badge = item.Find("clubicon").GetComponent<LegacyClubBadgeView>();
+                badge.ShowNamedBadge(team.Name, team.BadgeFigure, league.IdentityEditConfig.Colors);
+                if (badge.ClubNameLabel is TMP_Text clubName)
+                    FitSeasonName(clubName);
+                BindMailClub(badge, team.Id);
                 MailResultLabel(item, "TeamName").text = team.Name;
                 MailResultLabel(item, "Rank").text = entry.rank switch
                 { 1 => "1st", 2 => "2nd", 3 => "3rd", _ => $"{entry.rank}th" };
             }
         }
 
-        private static void FillSeasonHonor(Transform root, Honor honor, bool visible, bool kills)
+        private void FillSeasonHonor(Transform root, Honor honor, bool visible, bool kills)
         {
             string noStatistics = Localize("\u7f3a\u5c11\u4e2a\u4eba\u6570\u636e", "No player data");
             MailResultLabel(root, "Name").text = visible ? honor.name : kills ? Localize("\u51fb\u6740\u738b", "Most kills") : Localize("\u52a9\u653b\u738b", "Most assists");
@@ -113,7 +116,16 @@ namespace ESportsClub.Club
                 FillSeasonHead(head, honor);
         }
 
-        private static void FillSeasonHead(Transform head, Honor honor)
+        private static void FitSeasonName(TMP_Text label)
+        {
+            label.richText = false;
+            label.fontSizeMax = label.fontSize;
+            label.fontSizeMin = 10;
+            label.enableAutoSizing = true;
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+        }
+
+        private void FillSeasonHead(Transform head, Honor honor)
         {
             bool hasPortrait = !string.IsNullOrWhiteSpace(honor.figure);
             var face = head.GetComponent<LegacyRosterFaceView>();
@@ -124,7 +136,36 @@ namespace ESportsClub.Club
                 foreach (var layer in new[] { "head", "hair", "bread", "glass" })
                     head.Find(layer).gameObject.SetActive(false);
             }
-            MailResultLabel(head, "name").text = honor.nickname;
+            // UITeamMemberHead has two children called "name". Only the TMP link is visible.
+            var name = head.GetComponentInChildren<TMP_Text>(true);
+            FitSeasonName(name);
+            name.text = string.IsNullOrWhiteSpace(honor.nickname) ? honor.name : honor.nickname;
+            name.raycastTarget = honor.memberId > 0 && !string.IsNullOrWhiteSpace(name.text) &&
+                SeasonPlayerLink(honor.memberId) != null;
+            if (!name.raycastTarget) return;
+            var link = name.gameObject.AddComponent<Button>();
+            link.targetGraphic = name;
+            var colors = link.colors;
+            colors.highlightedColor = new Color32(136, 224, 255, 255);
+            link.colors = colors;
+            link.onClick.AddListener(() =>
+            {
+                if (shownSeasonResult == null || !link.isActiveAndEnabled || !link.IsInteractable() ||
+                    !head.IsChildOf(leagueResultScroll.content)) return;
+                leagueResultScroll.StopMovement();
+                LegacyTitleSettingsView.PlayClick();
+                SeasonPlayerLink(honor.memberId)?.Invoke();
+            });
+        }
+
+        private Action SeasonPlayerLink(int memberId)
+        {
+            // Keep the season portrait and nickname, but follow the ID to today's club or departure record.
+            var open = LetterPlayer(memberId).Open;
+            if (open != null) return open;
+            // An unchanged AI squad has no transfer timeline and this award has no single match fixture.
+            var rival = league.FindScoutingRival(memberId, currentDate);
+            return rival == null ? null : () => MatchParticipantRequested?.Invoke(league.GetAiAgedMember(rival, currentDate));
         }
 
         private LegacyOpeningStandings SeasonMailTable(Season season)
