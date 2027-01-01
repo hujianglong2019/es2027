@@ -770,9 +770,30 @@ namespace ESportsClub.Club
             yield return null;
             ClickStandalone(terms);
             foreach (var step in Capture("ArrivalContract")) yield return step;
-            require(button("Close Contract Market") != null && !inbox.gameObject.activeInHierarchy,
-                "Review the signed contract through the arrival letter without starting a new negotiation.");
-            press("Close Contract Market");
+            var agreement = league.ContractAt(signed, day);
+            var readOnly = button("Manage Signed Contract").transform.parent.GetComponentsInChildren<Dropdown>(true)
+                .Where(menu => menu.name.StartsWith("Player Clause ", StringComparison.Ordinal)).OrderBy(menu => menu.name).ToArray();
+            require(!inbox.gameObject.activeInHierarchy && button("Cancel Player Contract").IsInteractable() &&
+                    !button("Close Contract Market").IsInteractable() && button("Send Player Terms") == null &&
+                    readOnly.Length == 7 && readOnly.All(menu => !menu.IsInteractable() && menu.options.Count == 1) &&
+                    readOnly[0].captionText.text == (agreement.IsStarting ? LegacyTitleGameSettings.Localize("首发", "Starter") :
+                        LegacyTitleGameSettings.Localize("替补", "Bench")) &&
+                    readOnly[1].captionText.text == LegacyTitleGameSettings.FormatMoney(agreement.MonthlySalary) &&
+                    readOnly[3].captionText.text == LegacyTitleGameSettings.FormatMoney(agreement.Penalty) &&
+                    readOnly[4].captionText.text == LegacyTitleGameSettings.FormatDate(agreement.StartDate) &&
+                    readOnly[5].captionText.text == LegacyTitleGameSettings.FormatMoney(agreement.MatchBonus) &&
+                    readOnly[6].captionText.text == LegacyTitleGameSettings.FormatMoney(agreement.SeasonBonus),
+                "Inspect all signed terms with no new offer, speculative signing fee or active market underneath.");
+            if (phase == "FpsTerms")
+            {
+                press("Manage Signed Contract");
+                foreach (var step in Capture("ArrivalManagement")) yield return step;
+                require(button("Manage Signed Contract") == null && button("Close Contract Market").IsInteractable(),
+                    "Return to the selected contract and its management actions.");
+                press("Close Contract Market");
+            }
+            else
+                press("Cancel Player Contract");
             yield return null;
             var reopened = recoverySave.Load().Restore().League;
             require(reopened.ArrivalLettersOn(day).Single(entry => entry.Player.Id == signed.Id).Read &&

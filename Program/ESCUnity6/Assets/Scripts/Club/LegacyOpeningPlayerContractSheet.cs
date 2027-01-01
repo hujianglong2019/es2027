@@ -45,7 +45,8 @@ namespace ESportsClub.Club
 
         internal LegacyOpeningPlayerContractSheet(RectTransform root, Font font, LegacyOpeningLeague league, DateTime date,
             Candidate candidate, Member member, Choice initial, string value, string current,
-            Action<int, int> edit, Action submit, Action confirm, Action cancel)
+            Action<int, int> edit, Action submit, Action confirm, Action cancel,
+            LegacyOpeningContracts.Terms? signed = null)
         {
             if ((member == null) == (candidate == null))
                 throw new ArgumentException("Select exactly one free agent or squad member.");
@@ -93,7 +94,8 @@ namespace ESportsClub.Club
             ContractText(playerForm, "Fee/Text (2)", Localize("共计", "Total"));
             ContractText(playerForm, "BtnCancel/Text", Localize("取消", "Cancel"));
             LegacyOpeningCareerMenu.Bind(playerForm, "BtnCancel", "Cancel Player Contract", cancel.Invoke);
-            sendTerms = LegacyOpeningCareerMenu.Bind(playerForm, "BtnOffer", "Send Player Terms", submit.Invoke);
+            sendTerms = LegacyOpeningCareerMenu.Bind(playerForm, "BtnOffer",
+                signed.HasValue ? "Manage Signed Contract" : "Send Player Terms", submit.Invoke);
             playerForm.Find("i").gameObject.SetActive(false);
             var layout = playerForm.Find("Scroll View").GetComponent<ScrollRect>();
             layout.horizontal = false;
@@ -102,8 +104,18 @@ namespace ESportsClub.Club
             ContractText(layout.transform, "salaryterm", Localize("合同条款", "Contract terms"));
             ContractText(layout.content, "Text", Localize("附加条款", "Bonus clauses"));
             AddPlayerRequirements(layout);
-            SetupPlayerTerms(layout.content, initial, edit);
+            SetupPlayerTerms(layout.content, initial, edit, signed);
             SetupPlayerResult(confirm);
+            if (signed.HasValue)
+            {
+                confirmTerms.interactable = false;
+                playerForm.Find("Player/chance/Position").gameObject.SetActive(false);
+                playerForm.Find("Player/attitude/Image").gameObject.SetActive(false);
+                playerForm.Find("Fee").gameObject.SetActive(false);
+                roleHeading.text = Localize("已签约", "Signed");
+                ContractText(playerForm, "Cancel Player Contract/Text", Localize("返回", "Back"));
+                ContractText(sendTerms.transform, "Text", Localize("合同管理", "Manage contracts"));
+            }
         }
 
         private Offer Quote(Choice choice) => member == null
@@ -170,11 +182,21 @@ namespace ESportsClub.Club
             });
         }
 
-        private void SetupPlayerTerms(Transform list, Choice initial, Action<int, int> edit)
+        internal void ShowAgreement(string title, string notice)
+        {
+            ContractText(Root, "Contract Center/Title/Text", title);
+            offerMessage.text = notice;
+        }
+
+        private void SetupPlayerTerms(Transform list, Choice initial, Action<int, int> edit,
+            LegacyOpeningContracts.Terms? signed)
         {
             var labels = English
                 ? new[] { "Squad role", "Monthly salary", "Contract length", "Release clause", "Signing fee", "Win bonus", "League title bonus" }
                 : new[] { "队内定位", "月薪", "合同时长", "违约金", "签字费", "单场胜利奖金", "联赛冠军奖" };
+            // A saved contract has exact terms but no original signing fee. Never quote it at today's rates.
+            if (signed.HasValue)
+                labels[4] = Localize("生效日", "Start date");
             for (int i = 0; i < labels.Length; i++)
             {
                 int clause = i;
@@ -189,6 +211,24 @@ namespace ESportsClub.Club
                 menu.captionText.resizeTextMinSize = menu.itemText.resizeTextMinSize = 12;
                 menu.captionText.resizeTextMaxSize = menu.itemText.resizeTextMaxSize = 19;
                 menu.ClearOptions();
+                if (signed is { } agreement)
+                {
+                    string value = i switch
+                    {
+                        0 => agreement.IsStarting ? Localize("首发", "Starter") : Localize("替补", "Bench"),
+                        1 => FormatMoney(agreement.MonthlySalary),
+                        2 => FormatContractSeasons(agreement.Seasons),
+                        3 => FormatMoney(agreement.Penalty),
+                        4 => FormatDate(agreement.StartDate),
+                        5 => FormatMoney(agreement.MatchBonus),
+                        _ => FormatMoney(agreement.SeasonBonus)
+                    };
+                    menu.AddOptions(new List<string> { value });
+                    menu.interactable = false;
+                    menu.transform.Find("Image (1)").gameObject.SetActive(false);
+                    opinions[i].text = i == 0 ? Localize("合同约定", "Agreed role") : "";
+                    continue;
+                }
                 menu.AddOptions(ClauseOptions(i, initial));
                 menu.SetValueWithoutNotify(initial.Option(i));
                 menu.onValueChanged.AddListener(value =>

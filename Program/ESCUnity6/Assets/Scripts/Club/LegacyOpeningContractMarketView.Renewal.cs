@@ -21,10 +21,18 @@ namespace ESportsClub.Club
 
         private void BeginRenewal(bool direct)
         {
-            if (renewalSheet != null || !renewing || member == null || !offer.isActiveAndEnabled ||
-                viewingCurrent || lineupOnly || renewalDecision != null)
+            if (renewalSheet != null || !renewing || member == null || lineupOnly || renewalDecision != null)
                 return;
             var market = league.ContractMarket;
+            // A profile can request a signed agreement before the renewal window or after a renewal.
+            var pending = market.PendingContract(member, date);
+            if (direct && !fromRenewalMail && (viewingCurrent || pending.HasValue))
+            {
+                CreateRenewalSheet(true, viewingCurrent ? league.ContractAt(member, date) : pending);
+                return;
+            }
+            if (!offer.isActiveAndEnabled || viewingCurrent)
+                return;
             bool paused = direct && market.PausedRenewal(member, date).HasValue &&
                 date <= league.ContractAt(member, date).EndDate && !market.PendingContract(member, date).HasValue;
             if (!paused && (!offer.IsInteractable() || market.RenewalBlock(member, date).Length != 0))
@@ -32,16 +40,17 @@ namespace ESportsClub.Club
             CreateRenewalSheet(direct);
         }
 
-        private void CreateRenewalSheet(bool direct)
+        private void CreateRenewalSheet(bool direct, LegacyOpeningContracts.Terms? signed = null)
         {
             var current = league.ContractAt(member, date);
             renewalPlayer = member;
             returnFromRenewal = direct;
             string value = Localize("身价 ", "Value ") + Money(league.ContractMarket.SquadPlayerValue(member));
-            string until = Money(league.SalaryOn(member, date)) + Localize(" / 月\n到期 ", " / month\nExpires ") +
-                FormatDate(current.EndDate);
+            string until = Money(signed?.MonthlySalary ?? league.SalaryOn(member, date)) +
+                Localize(" / 月\n到期 ", " / month\nExpires ") + FormatDate(signed?.EndDate ?? current.EndDate);
+            Action submit = signed.HasValue ? CloseRenewalContract : SendRenewalTerms;
             renewalSheet = new LegacyOpeningPlayerContractSheet(root, font, league, date, null, member,
-                CurrentChoice(), value, until, EditRenewalTerm, SendRenewalTerms, SignRenewalTerms, DismissRenewal);
+                CurrentChoice(), value, until, EditRenewalTerm, submit, SignRenewalTerms, DismissRenewal, signed);
             renewalControls = renewalSheet.Root.gameObject.AddComponent<CanvasGroup>();
             // The reminder also links to squad planning and budget tools. They stay optional.
             if (direct && fromRenewalMail && !league.ContractMarket.RenewalPausedUntil(member, date).HasValue)
@@ -62,6 +71,17 @@ namespace ESportsClub.Club
             BindRenewalSide(current);
             offerControls.alpha = 0;
             offerControls.interactable = offerControls.blocksRaycasts = false;
+            if (signed is { } agreement)
+            {
+                string title = viewingCurrent ? Localize("现合同", "Current contract") : Localize("新合同", "New contract");
+                string notice = viewingCurrent ? league.ContractMarket.RenewalBlock(member, date) :
+                    Localize($"新月薪从 {FormatDate(agreement.PayrollStartAfter(current))} 起结算。",
+                        $"New salary applies from {FormatDate(agreement.PayrollStartAfter(current))}.");
+                renewalSheet.ShowAgreement(title, notice);
+                renewalSchedule.text = title + "\n" + FormatDate(agreement.StartDate) + " – " +
+                    FormatDate(agreement.EndDate) + "\n" + notice;
+                return;
+            }
             RefreshRenewalSheet();
         }
 
