@@ -226,6 +226,14 @@ namespace ESportsClub.Club
                 yield return null;
                 require(card.gameObject.activeInHierarchy && card.anchoredPosition.x == 0 && detail.raycastTarget,
                     "The actor card must accept inspection only once it has reached its resting position.");
+                var surface = (RectTransform)card.parent.Find("Player Career Chess Viewport");
+                foreach (var piece in board.Capture().Pieces.Where(p => p.IsAlive))
+                {
+                    var point = Rect.NormalizedToPoint(surface.rect, view.CellViewport(piece.Location));
+                    var local = detail.rectTransform.InverseTransformPoint(surface.TransformPoint(point));
+                    require(!detail.rectTransform.rect.Contains(local),
+                        $"The actor detail button covers the portrait at {piece.Location}.");
+                }
             }
             Show(board);
             var openingBanner = GameObject.Find("Player Career Chess Viewport").transform.parent
@@ -937,6 +945,51 @@ namespace ESportsClub.Club
             enemy = board.Capture().Pieces[enemyIndex];
             approach = board.GetLegalMoves().First(cell => (enemy.Location - cell).sqrMagnitude == 2);
             press("Player Career Chess Move");
+            var lens = GameObject.Find("Original Career Chess Camera").GetComponent<Camera>();
+            Transform Face(LegacyCareerChessPiece piece) =>
+                GameObject.Find($"Career Chess Hero {piece.Side} {piece.Participant.Position}").transform;
+            void LookAlong(Vector3 direction)
+            {
+                float facing = Quaternion.LookRotation(direction).eulerAngles.y;
+                var drag = new PointerEventData(EventSystem.current)
+                {
+                    button = PointerEventData.InputButton.Right,
+                    delta = Vector2.right * (Mathf.DeltaAngle(lens.transform.eulerAngles.y, facing) * Screen.width / 360f)
+                };
+                field.OnBeginDrag(drag);
+                field.OnDrag(drag);
+                field.OnEndDrag(drag);
+            }
+
+            // Look through the moving player's portrait at a legal neighbouring tile.
+            // Only the exposed part of that same tile may preview and spend the move.
+            var originalFacing = lens.transform.forward;
+            var mover = board.Capture().ActivePiece;
+            var moves = board.GetLegalMoves();
+            var covered = moves.First(cell => (cell - mover.Location).sqrMagnitude == 1);
+            var stepDelta = covered - mover.Location;
+            var direction = new Vector3(stepDelta.x, 0, stepDelta.y);
+            LookAlong(direction);
+            Vector2 behindFace = lens.WorldToViewportPoint(Face(mover).position + direction -
+                Vector3.up * (LegacyCareerChessFeedback.Height - .02f));
+            AimAt(behindFace);
+            yield return new WaitForSecondsRealtime(.56f);
+            CheckCard("Original Chess Target", mover);
+            require(GameObject.Find("Original Chess Walk Path") == null && Vector2.Distance(behindFace, view.CellViewport(covered)) > .001f,
+                "A foreground portrait must suppress the path to the tile behind it.");
+            TapChessCell(view, covered, false, require, behindFace);
+            require(!board.CanUndoMove && board.Capture().ActivePiece.Location == mover.Location &&
+                moves.SequenceEqual(board.GetLegalMoves()), "Clicking a portrait must not spend or change the move.");
+            Aim(covered);
+            require(GameObject.Find("Original Chess Walk Path") != null, "Preview the visible corner of that same tile.");
+            Tap(covered);
+            require(board.CanUndoMove && board.Capture().ActivePiece.Location == covered,
+                "Walk to the exposed part of the tile behind the portrait.");
+            yield return new WaitForSecondsRealtime(.6f);
+            Command("Undo");
+            require(!board.CanUndoMove && board.Capture().ActivePiece.Location == mover.Location &&
+                moves.SequenceEqual(board.GetLegalMoves()), "Undo must restore all original destinations.");
+            LookAlong(originalFacing);
             Tap(approach);
             yield return new WaitForSecondsRealtime(.6f);
             var duel = board.Capture();
@@ -946,20 +999,9 @@ namespace ESportsClub.Club
             require(GameObject.Find("Original Chess Skill") != null, "Show the attack hint on hover.");
             Command("Attack");
             require(GameObject.Find("Original Chess Skill") == null, "Clear the hint before choosing the target.");
-            var lens = GameObject.Find("Original Career Chess Camera").GetComponent<Camera>();
-            Transform Face(LegacyCareerChessPiece piece) =>
-                GameObject.Find($"Career Chess Hero {piece.Side} {piece.Participant.Position}").transform;
             var front = Face(enemy);
             var rear = Face(duel.ActivePiece);
-            float facing = Quaternion.LookRotation(rear.position - front.position).eulerAngles.y;
-            var drag = new PointerEventData(EventSystem.current)
-            {
-                button = PointerEventData.InputButton.Right,
-                delta = Vector2.right * (Mathf.DeltaAngle(lens.transform.eulerAngles.y, facing) * Screen.width / 360f)
-            };
-            field.OnBeginDrag(drag);
-            field.OnDrag(drag);
-            field.OnEndDrag(drag);
+            LookAlong(rear.position - front.position);
             Vector2 facePoint = lens.WorldToViewportPoint(front.position + front.up * .22f);
             Vector2 foot = lens.WorldToViewportPoint(rear.position - Vector3.up * (LegacyCareerChessFeedback.Height - .02f));
             Vector2 oldCenter = lens.WorldToViewportPoint(front.position + Vector3.up * .04f);

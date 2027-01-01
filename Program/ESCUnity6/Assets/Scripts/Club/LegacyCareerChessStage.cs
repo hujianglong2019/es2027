@@ -98,6 +98,8 @@ namespace ESportsClub.Club
         private bool frameAction, manualZoom;
         private int viewIndex;
         private readonly List<Vector3> visiblePoints = new List<Vector3>();
+        private readonly List<(Vector3 Point, float Radius)> pickPoints = new();
+        private Vector2 cardExtent;
         private float yaw, distance, overviewDistance;
         private Vector3 center, focus;
         private Vector3 gridOrigin;
@@ -433,19 +435,30 @@ namespace ESportsClub.Club
             Batch("Distant Chess Forest", forest, obstacleMaterial);
         }
 
-        internal void FitAction(LegacyCareerChessFrame frame, IReadOnlyList<Vector2Int> targets)
+        internal void FitAction(LegacyCareerChessFrame frame, IReadOnlyList<Vector2Int> targets, Vector2 viewportSize)
         {
             if (!frameAction)
                 return;
+            // Both corner cards are 518 canvas units wide. BtnDetail is 305 high and the
+            // lane badge rises above it. Reserve the final position even while sliding in.
+            cardExtent = new Vector2(Mathf.Min(.4f, 530f / Mathf.Max(1, viewportSize.x)),
+                Mathf.Min(.4f, 330f / Mathf.Max(1, viewportSize.y)));
             visiblePoints.Clear();
+            pickPoints.Clear();
             foreach (var piece in frame.Pieces)
                 if (piece.IsAlive)
                 {
                     visiblePoints.Add(Point(piece.Location, 0));
                     visiblePoints.Add(Point(piece.Location, LegacyCareerChessFeedback.Height + .72f));
+                    pickPoints.Add((Point(piece.Location, LegacyCareerChessFeedback.Height), PortraitWidth * .5f));
                 }
             foreach (var tile in targets)
-                visiblePoints.Add(Point(tile, .02f));
+            {
+                var floor = Point(tile, .02f);
+                visiblePoints.Add(floor);
+                if (!frame.Pieces.Any(piece => piece.IsAlive && piece.Location == tile))
+                    pickPoints.Add((floor, 0f));
+            }
             PositionCamera();
         }
 
@@ -514,6 +527,33 @@ namespace ESportsClub.Club
                 target += rotation * bounds.center;
                 foreach (var point in visiblePoints)
                     cameraDistance = Mathf.Max(cameraDistance, RequiredDistance(inverse * (point - target)));
+
+                // Translate the framing up into unused space first. Only pull back if the
+                // lowest exposed target and the highest health bar cannot both fit.
+                float side = (1 - 2 * cardExtent.x) * camera.aspect * tangent;
+                float bottom = (1 - 2 * cardExtent.y) * tangent;
+                float lift = 0;
+                foreach (var point in pickPoints)
+                {
+                    var local = inverse * (point.Point - target);
+                    float depth = cameraDistance + local.z;
+                    // Ease the offset out inside the clear centre instead of jumping mid-orbit.
+                    float inset = Mathf.Max(0, side * depth - Mathf.Abs(local.x) - point.Radius);
+                    lift = Mathf.Max(lift, point.Radius - local.y - bottom * depth - 2 * inset);
+                }
+                if (lift > 0)
+                {
+                    float top = .76f * tangent;
+                    float headroom = float.PositiveInfinity;
+                    foreach (var point in visiblePoints)
+                    {
+                        var local = inverse * (point - target);
+                        headroom = Mathf.Min(headroom, top * (cameraDistance + local.z) - local.y);
+                    }
+                    float extra = Mathf.Max(0, (lift - headroom) / (top + bottom));
+                    cameraDistance += extra;
+                    target -= rotation * Vector3.up * (lift - extra * bottom);
+                }
             }
             else if (!frameAction)
             {

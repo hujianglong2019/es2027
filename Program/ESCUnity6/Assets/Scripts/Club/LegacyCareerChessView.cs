@@ -861,7 +861,7 @@ namespace ESportsClub.Club
         }
 
         // As in WarChessRender's hero raycast, the visible portrait covers the ground
-        // behind it. Hover, inspect and cast agree even if the front unit is not legal.
+        // behind it. A portrait can be inspected or attacked, but never clicked through to move.
         private bool PickPieceCell(Vector2 view, out Vector2Int cell)
         {
             int front = -1;
@@ -880,11 +880,8 @@ namespace ESportsClub.Club
             return true;
         }
 
-        private bool ReadTarget(Vector2 view, out Vector2Int cell)
-        {
-            bool found = selection == Selection.Move ? stage.TryPick(view, out cell) : PickPieceCell(view, out cell);
-            return found && targets.Contains(cell);
-        }
+        private bool ReadTarget(Vector2 view, out Vector2Int cell) =>
+            PickPieceCell(view, out cell) && targets.Contains(cell);
 
         private bool Run(Func<bool> change)
         {
@@ -1078,7 +1075,7 @@ namespace ESportsClub.Club
                 _ => board.GetLegalMoves()
             };
             if (!board.IsComplete)
-                stage.FitAction(frame, targets);
+                stage.FitAction(frame, targets, viewport.rect.size);
             PositionHealthBars();
             hovered = manual && pointer.HasValue && ReadTarget(pointer.Value, out var target) ? target : (Vector2Int?)null;
             HighlightSelection();
@@ -3061,7 +3058,26 @@ namespace ESportsClub.Club
             for (int index = 0; index < frame.Pieces.Count; index++)
                 if (frame.Pieces[index].IsAlive && frame.Pieces[index].Location == cell)
                     return stage.PortraitViewport(index);
-            return stage.Viewport(cell, .02f);
+            // A pointer check must use exposed ground. The centre can be under a portrait,
+            // especially one row behind the moving player after rotating the camera.
+            var centre = stage.Viewport(cell, .02f);
+            if (Exposed(centre))
+                return centre;
+            foreach (float amount in new[] { .32f, .44f })
+            for (int y = -1; y <= 1; y++)
+            for (int x = -1; x <= 1; x++)
+            {
+                if (x == 0 && y == 0)
+                    continue;
+                var neighbour = stage.Viewport(cell + new Vector2Int(x, y), .02f);
+                var point = Vector2.Lerp(centre, neighbour, amount);
+                if (Exposed(point))
+                    return point;
+            }
+            throw new InvalidOperationException($"No exposed ground at chess cell {cell}.");
+
+            bool Exposed(Vector2 point) => point.x > 0 && point.y > 0 && point.x < 1 && point.y < 1 &&
+                PickPieceCell(point, out var picked) && picked == cell;
         }
     }
 }
