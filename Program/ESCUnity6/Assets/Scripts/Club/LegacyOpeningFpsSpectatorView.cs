@@ -42,6 +42,7 @@ namespace ESportsClub.Club
         private LegacyFpsMatchEvent lastWatchedKill;
         private int seekRoundTick;
         private GameObject historyPanel;
+        private Transform historyStats;
         private bool receiptOpen;
         private LegacyFpsHistoryPage requestedHistory;
         private readonly Button backToHistory;
@@ -1015,7 +1016,8 @@ namespace ESportsClub.Club
             historyPanel.AddComponent<CanvasGroup>().ignoreParentGroups = true;
             root.GetComponent<CanvasGroup>().interactable = false;
             var panel = Token("Rounds", shade.transform, new Vector2(1440, 900));
-            panel.color = new Color32(31, 42, 62, 255);
+            panel.color = new Color32(20, 29, 45, 255);
+            historyStats = Resources.Load<GameObject>("UI/Club/fps_result").transform.Find("Common/Statistics");
             var size = ((RectTransform)root.transform).rect.size;
             if (size.x > 0 && size.y > 0)
                 panel.transform.localScale = Vector3.one * Mathf.Min(1f, size.x / 1480, size.y / 940);
@@ -1140,6 +1142,7 @@ namespace ESportsClub.Club
             historyPanel.name = "Closed history";
             UnityEngine.Object.Destroy(historyPanel);
             historyPanel = null;
+            historyStats = null;
             historyStatus = null;
             root.GetComponent<CanvasGroup>().interactable = true;
             if (target > 0)
@@ -1240,6 +1243,8 @@ namespace ESportsClub.Club
             detail.color = Color.clear;
             detail.raycastTarget = false;
             var table = detail.transform;
+            if (name != "Round picker")
+                AddHistoryHeader(table, 285);
             void LeaveFeed()
             {
                 leaveFeed = null;
@@ -1388,9 +1393,9 @@ namespace ESportsClub.Club
                 var frame = history[i].End;
                 var stats = frame.Players[player];
                 var receipt = frame.RoundReceipt(side);
-                var line = Token($"Round {frame.Round}", table, new Vector2(1392, 53));
+                var line = HistoryRow(table, $"Round {frame.Round}", 53);
                 line.rectTransform.anchoredPosition = new Vector2(0, 228 - 59 * (i % EventsPerPage));
-                highlights.Add((line, frame.Round, i % 2 == 0 ? new Color32(50, 63, 83, 255) : new Color32(41, 53, 73, 255)));
+                highlights.Add((line, frame.Round, HistoryTint(i)));
                 string faction = (side == 0) == frame.FirstOnDefense ? "CT" : "T";
                 HistoryText(line.transform, "Side", $"{frame.Round} · {faction}", -607, 0, 158);
                 HistoryText(line.transform, "Spend", $"${stats.RoundSpend}", -445, 0, 153);
@@ -1516,9 +1521,9 @@ namespace ESportsClub.Club
             {
                 int eventIndex = entries[index * EventsPerPage + i];
                 var (number, tick, entry) = utilityEvents[eventIndex];
-                var line = Token($"Event {i + 1}", table, new Vector2(1392, 56));
+                var line = HistoryRow(table, $"Event {i + 1}", 56);
                 line.rectTransform.anchoredPosition = new Vector2(0, 230 - i * 62);
-                rowsOnPage.Add((line, eventIndex, i % 2 == 0 ? new Color32(50, 63, 83, 255) : new Color32(41, 53, 73, 255)));
+                rowsOnPage.Add((line, eventIndex, HistoryTint(i)));
                 var row = line.transform;
                 var item = UtilityItem(entry);
                 string name = (entry.Side == 0 ? input.First : input.Second)[entry.Slot].Nickname;
@@ -1625,9 +1630,9 @@ namespace ESportsClub.Club
                 var round = history[i].Result;
                 int number = round.Round;
                 var start = round.StartingUtility(side, slot);
-                var line = Token($"Round {number}", table, new Vector2(1392, 56));
+                var line = HistoryRow(table, $"Round {number}", 56);
                 line.rectTransform.anchoredPosition = new Vector2(0, 230 - (i % EventsPerPage) * 62);
-                line.color = i % 2 == 0 ? new Color32(50, 63, 83, 255) : new Color32(41, 53, 73, 255);
+                line.color = HistoryTint(i);
                 bool ct = (side == 0) == round.FirstOnDefense;
                 HistoryButton(line.transform, "Watch", $"{number} / {(ct ? "CT" : "T")}", -594, 0,
                     () => Watch(number, 1), 192, 46).targetGraphic.color = ct ? Defense : Attack;
@@ -1692,10 +1697,10 @@ namespace ESportsClub.Club
             {
                 int eventIndex = entries[index * EventsPerPage + i];
                 var (number, tick, side, from, to, weapon, bought) = gunEvents[eventIndex];
-                var line = Token($"Event {i + 1}", table, new Vector2(1392, 56));
+                var line = HistoryRow(table, $"Event {i + 1}", 56);
                 line.rectTransform.anchoredPosition = new Vector2(0, 230 - i * 62);
                 var row = line.transform;
-                highlights.Add((line, eventIndex, i % 2 == 0 ? new Color32(50, 63, 83, 255) : new Color32(41, 53, 73, 255)));
+                highlights.Add((line, eventIndex, HistoryTint(i)));
                 HistoryText(row, "Time", $"{number} / {EventClock(tick)}", -600, 0, 184);
                 bool ct = (side == 0) == history[number - 1].Result.FirstOnDefense;
                 string action = from < 0 ? Localize("捡枪", "Pickup") :
@@ -1753,10 +1758,10 @@ namespace ESportsClub.Club
             {
                 int eventIndex = index * EventsPerPage + i;
                 var (number, tick, entry) = bombEvents[eventIndex];
-                var line = Token($"Event {i + 1}", table, new Vector2(1392, 56));
+                var line = HistoryRow(table, $"Event {i + 1}", 56);
                 line.rectTransform.anchoredPosition = new Vector2(0, 230 - i * 62);
                 line.color = eventIndex == watchedBombIndex ? new Color32(43, 94, 130, 255) :
-                    i % 2 == 0 ? new Color32(50, 63, 83, 255) : new Color32(41, 53, 73, 255);
+                    HistoryTint(i);
                 HistoryText(line.transform, "Time", $"{number} / {EventClock(tick)}", -573, 0, 220);
                 var icon = Token("Bomb", line.transform, new Vector2(40, 40));
                 icon.rectTransform.anchoredPosition = new Vector2(-409, 0);
@@ -1945,7 +1950,8 @@ namespace ESportsClub.Club
             ShowTeam(Math.Max(0, selectedSide));
         }
 
-        private void ShowKills(Transform page, LegacyFpsRoundResult round, int index = -1, int anchor = 1)
+        private void ShowKills(Transform page, LegacyFpsRoundResult round, int index = -1, int anchor = 1,
+            bool fromMvp = false)
         {
             bool personal = round == null;
             int focusTeam = pinnedSide, focusSlot = pinnedSlot;
@@ -1975,7 +1981,7 @@ namespace ESportsClub.Club
             if (index < 0)
             {
                 int watched = entries.FindIndex(e => ReferenceEquals(e.Kill, lastWatchedKill));
-                if (watched < 0 && personal && IsReplay)
+                if (watched < 0 && personal && (IsReplay || fromMvp))
                 {
                     watched = entries.FindIndex(e => e.Round.Round >= anchor);
                     if (watched < 0)
@@ -2006,9 +2012,9 @@ namespace ESportsClub.Club
             {
                 var (result, tick, kill) = entries[index * EventsPerPage + i];
                 int number = result.Round;
-                var line = Token($"Kill {i + 1}", table, new Vector2(1392, 56));
+                var line = HistoryRow(table, $"Kill {i + 1}", 56);
                 line.rectTransform.anchoredPosition = new Vector2(0, 230 - i * 62);
-                highlights.Add((line, kill, i % 2 == 0 ? new Color32(50, 63, 83, 255) : new Color32(41, 53, 73, 255)));
+                highlights.Add((line, kill, HistoryTint(i)));
                 HistoryText(line.transform, "Time", personal ? $"{number} / {EventClock(tick)}" : EventClock(tick), -614, 0, 150);
                 void Watch(int side, int slot)
                 {
@@ -2165,6 +2171,47 @@ namespace ESportsClub.Club
             Stage(history[anchor - 1].Result.Overtime);
         }
 
+        private void AddHistoryHeader(Transform table, float y)
+        {
+            var header = Token("Statistics header", table, new Vector2(1392, 52));
+            header.rectTransform.anchoredPosition = new Vector2(0, y);
+            var source = historyStats.Find("dk").GetComponent<Image>();
+            header.sprite = source.sprite;
+            header.color = source.color;
+            header.preserveAspect = false;
+        }
+
+        // Use the HUD's match-time badges even if a club has since been renamed.
+        private void HistoryTeams(Transform table)
+        {
+            AddHistoryHeader(table, 337);
+            for (int i = 0; i < 2; i++)
+            {
+                float centre = i == 0 ? -9 : 287;
+                var original = root.transform.Find($"GameScoreBoard/clubicon{i + 1}");
+                var badge = (RectTransform)UnityEngine.Object.Instantiate(original, table, false);
+                badge.name = $"Club {i + 1}";
+                badge.anchorMin = badge.anchorMax = badge.pivot = Vector2.one * .5f;
+                badge.anchoredPosition = new Vector2(centre - 116, 337);
+                badge.localScale = Vector3.one * (42f / badge.rect.height);
+                foreach (var graphic in badge.GetComponentsInChildren<Graphic>(true))
+                    graphic.raycastTarget = false;
+                HistoryText(table, i == 0 ? "First" : "Second", teamNames[i], centre + 23, 337, 230);
+            }
+        }
+
+        private static Color32 HistoryTint(int index) => new Color32(83, 88, 110, (byte)(index % 2 == 0 ? 82 : 46));
+
+        private Image HistoryRow(Transform table, string key, float height)
+        {
+            var image = Token(key, table, new Vector2(1392, height));
+            var source = historyStats.Find("team1/player1").GetComponent<Image>();
+            image.sprite = source.sprite;
+            image.preserveAspect = false;
+            image.type = source.type;
+            return image;
+        }
+
         private const int HistoryPageSize = 8;
 
         private void ShowHistoryPage(int page, bool plans = false)
@@ -2193,11 +2240,10 @@ namespace ESportsClub.Club
             HistoryButton(table, "Player spending", Localize("个人花费", "Spending"), -255, 402,
                 () => OpenSpending(table, anchor), 140);
             RefreshFightButton(table);
+            HistoryTeams(table);
             HistoryText(table, "Round", Localize("回合", "Round"), -622, 337, 144);
             HistoryText(table, "Score", Localize("比分", "Score"), -483, 337, 120);
             HistoryText(table, "Winner", Localize("胜方 / 原因", "Winner / reason"), -284, 337, 254);
-            HistoryText(table, "First", teamNames[0], -9, 337, 282);
-            HistoryText(table, "Second", teamNames[1], 287, 337, 282);
             HistoryText(table, "MVP", "MVP", 563, 337, 250);
             int firstEvent = bombEvents.FindIndex(item => item.Round >= current);
             int focus = watchedBombIndex >= 0 && bombEvents[watchedBombIndex].Round == current
@@ -2216,10 +2262,10 @@ namespace ESportsClub.Club
             for (int i = page * HistoryPageSize; i < Math.Min(history.Count, (page + 1) * HistoryPageSize); i++)
             {
                 var (round, first, second, tacticId, _) = history[i];
-                var row = Token($"Round {round.Round}", table, new Vector2(1392, 74));
+                var row = HistoryRow(table, $"Round {round.Round}", 74);
                 row.rectTransform.anchoredPosition = new Vector2(0, 270 - 80 * (i % HistoryPageSize));
                 row.color = round.Round == current ? new Color32(43, 94, 130, 255) :
-                    i % 2 == 0 ? new Color32(50, 63, 83, 255) : new Color32(41, 53, 73, 255);
+                    HistoryTint(i);
                 int number = round.Round;
                 string stage = round.Overtime == 0 ? "" : Localize($"加时 {round.Overtime} · ", $"OT{round.Overtime} · ");
                 bool eligible = canReuse && tacticId.HasValue && simulation.CanReuseFirstTeamTactic(round, tacticId.Value);
@@ -2240,8 +2286,11 @@ namespace ESportsClub.Club
                     LegacyFpsRoundReason.TimeExpired => Localize("时间耗尽", "Time expired"),
                     _ => Localize("全歼", "Elimination")
                 };
-                HistoryText(row.transform, "Winner", teamNames[round.WinnerSide], -284, 16, 254);
-                HistoryText(row.transform, "Reason", reason, IsReplay ? -284 : -330, -16, IsReplay ? 254 : 158, 30, 20);
+                var winner = Token("Win reason", row.transform, new Vector2(46, 46));
+                winner.sprite = FpsSprite(LegacyOpeningFpsRoundReviewView.WinSprite(round));
+                winner.rectTransform.anchoredPosition = new Vector2(-390, 0);
+                HistoryText(row.transform, "Winner", teamNames[round.WinnerSide], -256, 16, 200);
+                HistoryText(row.transform, "Reason", reason, IsReplay ? -256 : -305, -16, IsReplay ? 200 : 106, 30, 20);
                 if (!IsReplay)
                     HistoryButton(row.transform, "Watch", Localize("回看", "Watch"), -205, -16,
                         () => watchRound(number, 0, pinnedSide, pinnedSlot), 86, 34);
@@ -2281,9 +2330,20 @@ namespace ESportsClub.Club
                 Team(1, "Second", 287, !round.FirstOnDefense, second, round.SecondStartingEquipment);
                 var winners = round.WinnerSide == 0 ? input.First : input.Second;
                 string mvp = round.MvpSlot < 0 ? "—" : winners[round.MvpSlot].Nickname;
-                HistoryText(row.transform, "MVP", mvp, 563, 16, 248);
+                var name = HistoryText(row.transform, "MVP", mvp, 563, 16, 248);
                 if (round.MvpSlot >= 0)
                 {
+                    // The MVP belongs to the team at this round, not the current CT or T column.
+                    name.raycastTarget = true;
+                    var follow = name.gameObject.AddComponent<Button>();
+                    follow.targetGraphic = name;
+                    follow.onClick.AddListener(() =>
+                    {
+                        lastWatchedKill = null;
+                        PinHistoryPlayer(round.WinnerSide, round.MvpSlot);
+                        ShowKills(table, null, anchor: number, fromMvp: true);
+                    });
+                    name.color = new Color32(255, 210, 104, 255);
                     string action = round.MvpObjective switch
                     {
                         LegacyFpsMatchEventKind.BombPlanted => Localize("安包", "Planted"),
@@ -2356,12 +2416,22 @@ namespace ESportsClub.Club
         {
             var image = Token(name, parent, new Vector2(width, height));
             image.rectTransform.anchoredPosition = new Vector2(x, y);
-            image.color = new Color32(59, 103, 158, 255);
+            image.color = historyPanel == null ? new Color32(59, 103, 158, 255) : finish.image.color;
             image.raycastTarget = true;
             var button = image.gameObject.AddComponent<Button>();
             button.targetGraphic = image;
             button.onClick.AddListener(click.Invoke);
-            HistoryText(image.transform, "Text", label, 0, 0, width - 10, height - 4);
+            bool flip = name == "Previous" || name == "Next";
+            HistoryText(image.transform, "Text", label, 0, 0, width - (flip ? 72 : 10), height - 4);
+            if (flip)
+            {
+                var arrow = Token("Direction", image.transform, Vector2.one * 26);
+                var original = root.transform.Find("GameController/" + (name == "Next" ? "Btn_NextRound" : "Btn_LastRound"));
+                arrow.sprite = original.GetComponent<Image>().sprite;
+                arrow.rectTransform.localRotation = original.localRotation;
+                arrow.rectTransform.localScale = original.localScale;
+                arrow.rectTransform.anchoredPosition = new Vector2((width / 2 - 22) * (name == "Next" ? 1 : -1), 0);
+            }
             return button;
         }
 

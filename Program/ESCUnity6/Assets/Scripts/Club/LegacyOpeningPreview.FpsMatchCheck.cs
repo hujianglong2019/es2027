@@ -332,6 +332,25 @@ namespace ESportsClub.Club
             require(Read("Utility Feed/Round") != personal, "Do not filter by a player just watched.");
             Press("Utility Feed/Rounds");
             yield return null;
+            var page = Find("Page");
+            var firstMvp = page.GetComponentsInChildren<Button>().First(b => b.name == "MVP");
+            string nickname = firstMvp.GetComponent<Text>().text;
+            var selectedRound = firstMvp.transform.parent;
+            require(page.Find("Club 1").GetComponent<LegacyClubBadgeView>() != null &&
+                page.Find("Club 2").GetComponent<LegacyClubBadgeView>() != null &&
+                page.Find("Statistics header").GetComponent<Image>().sprite != null &&
+                selectedRound.GetComponent<Image>().sprite != null &&
+                selectedRound.Find("Win reason").GetComponent<Image>().sprite.name.StartsWith("win_"),
+                "Keep the report headers, replay badges and the round outcome.");
+            foreach (var step in capture("RoundList")) yield return step;
+            ClickStandalone(firstMvp);
+            foreach (var step in capture("RoundMvp")) yield return step;
+            require(Read("Kill Feed/Round").StartsWith(nickname + " · ") && !page.gameObject.activeSelf,
+                "Follow this round's MVP instead of seeking to the start of the row.");
+            Press("Kill Feed/Rounds");
+            yield return null;
+            require(page.gameObject.activeInHierarchy && Read("Page/Player fights/Text").Contains(nickname),
+                "Return to the same page with this MVP pinned.");
             foreach (var key in new[] { "Weapons", "C4" })
             {
                 Press("Page/" + key);
