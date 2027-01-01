@@ -705,6 +705,8 @@ namespace ESportsClub.Club
             var scroll = receipt.GetComponentInParent<ScrollRect>();
             foreach (var step in capture("Receipt")) yield return step;
             CheckMatchReceiptActions(receipt, require);
+            foreach (var step in InspectReceiptTeams(receipt, match, press, button, capture, require)) yield return step;
+            require(pending.Pending, "Viewing both teams must not claim the three-map receipt.");
             require(receipt.Find("Credit/Content/Text").GetComponent<Text>().text == "× 3" &&
                 receipt.Find("Account/Mask1/Root/Match Total/Cost").GetComponent<Text>().text ==
                     LegacyTitleGameSettings.FormatMoney(bill.Net, true) &&
@@ -1384,6 +1386,51 @@ namespace ESportsClub.Club
             }
         }
 
+        private static GameObject InspectFpsBuyHint(Transform tactics, string key, string zh, string en,
+            Action<bool, string> require, bool selected = false, bool leaveOpen = false)
+        {
+            Canvas.ForceUpdateCanvases();
+            var button = tactics.Find($"BuyTendency_Setting/{key}").GetComponent<Button>();
+            var preview = tactics.Find("Plan Preview").GetComponent<Text>();
+            string plan = preview.text;
+            var label = button.transform.Find("Label");
+            var pointer = DraftPointerAt(label);
+            var hit = pointer.pointerCurrentRaycast.gameObject;
+            require(hit && ExecuteEvents.GetEventHandler<IPointerEnterHandler>(hit) == button.gameObject &&
+                button.interactable == !selected, $"Reach the {key} buy label, including an already selected preset.");
+            ExecuteEvents.Execute(button.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+            Canvas.ForceUpdateCanvases();
+            var tip = tactics.Find("FPS Buy Hint");
+            require(tip && tip.gameObject.activeInHierarchy, $"Hovering {key} opens its buy hint.");
+            var text = tip.Find("content/content").GetComponent<Text>();
+            var background = tip.Find("content").GetComponent<Image>();
+            var corners = new Vector3[4];
+            ((RectTransform)tip).GetWorldCorners(corners);
+            var camera = tip.GetComponentInParent<Canvas>().worldCamera;
+            var bounds = corners.Select(c => RectTransformUtility.WorldToScreenPoint(camera, c)).ToArray();
+            background.rectTransform.GetWorldCorners(corners);
+            bool aligned = background.isActiveAndEnabled && background.color.a > 0 &&
+                bounds.Select((p, i) => Vector2.Distance(p, RectTransformUtility.WorldToScreenPoint(camera, corners[i]))).Max() < .5f;
+            int visible = text.cachedTextGenerator.characterCountVisible;
+            bool blocks = tip.GetComponentsInChildren<Graphic>().Any(g => g.raycastTarget);
+            var click = ExecuteEvents.GetEventHandler<IPointerClickHandler>(DraftPointerAt(label).pointerCurrentRaycast.gameObject);
+            bool valid = text.isActiveAndEnabled && text.text.Contains(LegacyTitleGameSettings.Localize(zh, en)) &&
+                visible >= text.text.Length && aligned &&
+                bounds.All(p => p.x >= 0 && p.x <= Screen.width && p.y > pointer.position.y && p.y <= Screen.height) &&
+                !blocks && click == button.gameObject && preview.text == plan && button.interactable == !selected;
+            if (!valid)
+                require(false, $"Read the full {key} hint without blocking the button or changing the plan. " +
+                    $"Text '{text.text}' ({visible}/{text.text.Length}), active={text.isActiveAndEnabled}, " +
+                    $"box={bounds[0]}..{bounds[2]}, background aligned={aligned}, pointer={pointer.position}, " +
+                    $"blocks={blocks}, click={click?.name}, unchanged={preview.text == plan}, interactable={button.interactable}.");
+            if (!leaveOpen)
+            {
+                ExecuteEvents.Execute(button.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+                require(!tip.gameObject.activeSelf, $"Hide the {key} hint when the pointer leaves.");
+            }
+            return tip.gameObject;
+        }
+
         private IEnumerator InspectFpsMatch(Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require, bool manual)
         {
@@ -1699,10 +1746,23 @@ namespace ESportsClub.Club
             yield return null;
             var tacticsPanel = live.Find("FPS Round Tactics");
             void Plan(string path) => ClickStandalone(tacticsPanel.Find(path).GetComponent<Button>());
+            InspectFpsBuyHint(tacticsPanel, "Auto", "自动选择", "Choose a buy plan", require, selected: true);
+            InspectFpsBuyHint(tacticsPanel, "ECO", "为下局长枪留钱", "Save for a full buy", require);
+            InspectFpsBuyHint(tacticsPanel, "ForceBuy", "尽量起枪", "Prioritize guns", require);
+            InspectFpsBuyHint(tacticsPanel, "FullBuy", "全甲", "full armor", require);
+            var buyHint = InspectFpsBuyHint(tacticsPanel, "HalfForceBuy", "半甲", "Kevlar vests", require, leaveOpen: true);
             Plan("BuyTendency_Setting/HalfForceBuy");
+            require(!buyHint.activeSelf, "Click through the hint to choose a half buy.");
+            InspectFpsBuyHint(tacticsPanel, "HalfForceBuy", "手枪、半甲和投掷物", "pistols, Kevlar vests and grenades",
+                require, selected: true, leaveOpen: true);
+            foreach (var step in Capture("BuyHint")) yield return step;
+            InspectFpsBuyHint(tacticsPanel, "Custom", "若有下一局", "if play continues", require, leaveOpen: true);
             Plan("BuyTendency_Setting/Custom");
+            require(!buyHint.activeSelf, "Queuing the shop clears the previous instruction.");
             foreach (var step in Capture("Queue")) yield return step;
+            InspectFpsBuyHint(tacticsPanel, "Custom", "取消", "Cancel the scheduled", require, leaveOpen: true);
             Plan("Btn_Finish");
+            require(!buyHint || !buyHint.activeSelf, "Remove the hint when the tactical pause closes.");
             foreach (var step in Capture("Queued")) yield return step;
             require(hint.gameObject.activeInHierarchy && hint.text.Contains(LegacyTitleGameSettings.Localize("第 2 回合", "Round 2")) &&
                 hint.text.Contains(LegacyOpeningFpsRoundTacticsView.BuyPlanLabel(LegacyFpsBuyMode.HalfForceBuy)) &&
@@ -1778,6 +1838,19 @@ namespace ESportsClub.Club
             tacticsPanel = live.Find("FPS Round Tactics");
             require(tacticsPanel.gameObject.activeInHierarchy && !tacticsPanel.Find("BuyTendency_Setting/HalfForceBuy")
                 .GetComponent<Button>().interactable, "Keep the pending economy order on return from the shop.");
+            buyHint = InspectFpsBuyHint(tacticsPanel, "Custom", "分配枪械", "assign weapons", require, leaveOpen: true);
+            Plan("BuyTendency_Setting/Custom");
+            yield return null;
+            var equipment = live.Find("FPS Custom Equipment/Panel");
+            var thirdBuyer = equipment.Find("Player/Player3").GetComponent<Button>();
+            require(thirdBuyer.IsInteractable(), "Open the shop with a different buyer than player three.");
+            ClickStandalone(thirdBuyer);
+            require(!thirdBuyer.interactable && !buyHint.activeSelf, "Switching buyers must leave the tactics hint hidden.");
+            ClickStandalone(equipment.Find("Back to tactics").GetComponent<Button>());
+            yield return null;
+            require(!buyHint.activeSelf && tacticsPanel.gameObject.activeInHierarchy &&
+                !tacticsPanel.Find("BuyTendency_Setting/HalfForceBuy").GetComponent<Button>().interactable,
+                "Returning from a different buyer must restore the plan without a stale hint.");
             foreach (var step in InspectLastRoundOrders(live, tacticsPanel, openingBalances, Capture, require)) yield return step;
             foreach (var step in ConfirmEquipmentOrder(live, live.Find("FPS Round Tactics"), Capture, require)) yield return step;
             Debug.Log($"Standalone FPS fixture passed: {day:yyyy-MM-dd}, {banned} banned, veto resumed after {turns}, {map.Name} live.");

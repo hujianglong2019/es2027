@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using ESportsClub.Simulation;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using static ESportsClub.Club.LegacyTitleGameSettings;
 
@@ -33,6 +34,8 @@ namespace ESportsClub.Club
         private int presetSourceRound;
         private int selected;
         private bool canQueueShop, queueEdited;
+        private RectTransform buyHint;
+        private BuyHover hoveredBuy;
         internal bool ShopQueued { get; private set; }
 
         internal void EnableShopQueue(bool queued)
@@ -242,8 +245,10 @@ namespace ESportsClub.Club
                 LegacyOpeningFpsPresentation.FitCaption(economy[i].GetComponentInChildren<Text>(true),
                     BuyPlanLabel(option), 22);
                 economy[i].onClick.AddListener(() => SelectEconomy(option));
+                BindBuyHint(economy[i], option);
             }
             BindCustomPurchase(buys.Find("Custom").GetComponent<Button>(), first);
+            BindBuyHint(customPurchase, LegacyFpsBuyMode.Custom);
             var comparison = panel.Find("Button_Yellow").GetComponent<Button>();
             comparison.gameObject.SetActive(true);
             LegacyOpeningFpsPresentation.FitCaption(LegacyOpeningFpsPresentation.Label(comparison.transform, "Text"),
@@ -317,6 +322,78 @@ namespace ESportsClub.Club
 
         internal static string BuyPlanLabel(LegacyFpsBuyMode mode) =>
             mode == LegacyFpsBuyMode.Auto ? Localize("自动采购", "Auto buy") : PurchaseLabel(mode);
+
+        // The six UIFpsRoundTacticSetting labels had UIHintCustom, including the selected
+        // (non-interactable) preset. Leave the click on the original Button.
+        private sealed class BuyHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+        {
+            internal LegacyOpeningFpsRoundTacticsView View;
+            internal LegacyFpsBuyMode Mode;
+            public void OnPointerEnter(PointerEventData data) => View.ShowBuyHint(this);
+            public void OnPointerExit(PointerEventData data) => View.HideBuyHint(this);
+            private void OnDisable() => View?.HideBuyHint(this);
+        }
+
+        private void BindBuyHint(Button button, LegacyFpsBuyMode mode)
+        {
+            var hover = button.gameObject.AddComponent<BuyHover>();
+            hover.View = this;
+            hover.Mode = mode;
+        }
+
+        private string BuyDescription(LegacyFpsBuyMode mode) => mode switch
+        {
+            LegacyFpsBuyMode.Auto => Localize("根据场上局势自动选择采购方案。", "Choose a buy plan based on the match situation."),
+            // CSPlayerEconomic.GetCanUseMoney reserves next round's cash only for Eco.
+            LegacyFpsBuyMode.Eco => Localize("为下局长枪留钱，只用余款补装备。", "Save for a full buy next round. Spend only the surplus."),
+            LegacyFpsBuyMode.HalfForceBuy => Localize("酌情购买手枪、半甲和投掷物。", "Consider pistols, Kevlar vests and grenades."),
+            LegacyFpsBuyMode.ForceBuy => Localize("尽量起枪，余款再买半甲和道具。", "Prioritize guns, then spend any cash left on armor and utility."),
+            LegacyFpsBuyMode.FullBuy => Localize("尽量买齐主武器、全甲和道具。", "Aim for a primary weapon, full armor and utility."),
+            _ when canQueueShop => ShopQueued
+                ? Localize("取消本局结束后自动打开采购的预约。", "Cancel the scheduled shop visit.")
+                : Localize("若有下一局，本局结束后自动打开采购。", "Open the shop after this round if play continues."),
+            _ when !customPurchase.interactable => Localize("本回合结束后可自定义清单。", "Custom orders open at the end of this round."),
+            _ when customDraft != null => Localize("打开已有清单，调整每名选手的装备。", "Reopen the orders to change each player's gear."),
+            _ => Localize("为每名选手选购和分配枪械、装备。", "Choose and assign weapons and gear for each player.")
+        };
+
+        private void ShowBuyHint(BuyHover source)
+        {
+            if (!buyHint)
+            {
+                buyHint = (RectTransform)LegacyOpeningCareerMenu.Instantiate("UI/Club/SponsorMail/UIHint",
+                    root.transform, "FPS Buy Hint", preview.font).transform;
+                // UIHint normally stretches over the whole canvas and moves a fixed-size child.
+                // Here the positioned root and the painted background must have the same bounds.
+                buyHint.anchorMin = buyHint.anchorMax = new Vector2(.5f, .5f);
+                buyHint.sizeDelta = new Vector2(476, 86);
+                var background = (RectTransform)buyHint.Find("content");
+                background.anchorMin = Vector2.zero;
+                background.anchorMax = Vector2.one;
+                background.offsetMin = background.offsetMax = Vector2.zero;
+            }
+            hoveredBuy = source;
+            LegacyOpeningFpsPresentation.FitCaption(LegacyOpeningFpsPresentation.Label(buyHint, "content/content"),
+                BuyDescription(source.Mode), 22);
+            var button = (RectTransform)source.transform;
+            var panel = (RectTransform)root.transform;
+            Vector2 center = panel.InverseTransformPoint(button.TransformPoint(button.rect.center));
+            float margin = buyHint.rect.width * .5f + 12;
+            center.x = Mathf.Clamp(center.x, panel.rect.xMin + margin, panel.rect.xMax - margin);
+            center.y += button.rect.height * .5f + 54 + buyHint.rect.height * .5f;
+            buyHint.localPosition = center;
+            buyHint.SetAsLastSibling();
+            buyHint.gameObject.SetActive(true);
+        }
+
+        private void HideBuyHint(BuyHover source = null)
+        {
+            if (source && source != hoveredBuy)
+                return;
+            hoveredBuy = null;
+            if (buyHint)
+                buyHint.gameObject.SetActive(false);
+        }
 
         internal static string CustomPlanCost(LegacyFpsEquipmentDraft draft)
         {
@@ -414,6 +491,7 @@ namespace ESportsClub.Club
 
         private void SelectEconomy(LegacyFpsBuyMode option, int sourceRound = 0)
         {
+            HideBuyHint();
             presetSourceRound = sourceRound;
             buyMode = option;
             for (int i = 0; i < economy.Length; i++)
