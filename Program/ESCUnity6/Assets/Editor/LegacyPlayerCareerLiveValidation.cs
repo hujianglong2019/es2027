@@ -571,7 +571,7 @@ namespace ESportsClub.Editor
                         career = Load(path);
                         if (!(bool)Property(career, "UsesOriginalChessDuties") || !(bool)Property(career, "UsesRoleAttributes") ||
                             !(bool)Property(career, "UsesFinishingPrediction") || !(bool)Property(career, "UsesGuardPriorities") ||
-                            !(bool)Property(career, "UsesOriginalAutoTargets"))
+                            !(bool)Property(career, "UsesOriginalAutoTargets") || !(bool)Property(career, "UsesOriginalWaitJudgement"))
                             throw new InvalidOperationException("A newly confirmed match must retain the new combat rules after reload.");
                         string setup = DescribeSetup(career);
                         object match = typeof(LegacyPlayerCareerQualifierValidation).GetMethod("OpenMatch", Static)

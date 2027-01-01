@@ -82,7 +82,7 @@ namespace ESportsClub.Club
                 match.OriginalDuties != UsesOriginalChessDuties || match.ReleasedBalance != UsesReleasedHeroStats ||
                 match.TalentTechniques != UsesTalentTechniques || match.RoleAttributes != UsesRoleAttributes ||
                 match.PredictShields != UsesFinishingPrediction || match.GuardPriorities != UsesGuardPriorities ||
-                match.OriginalAutoTargets != UsesOriginalAutoTargets ||
+                match.OriginalAutoTargets != UsesOriginalAutoTargets || match.OriginalWaitJudgement != UsesOriginalWaitJudgement ||
                 match.Input.Opponent.TeamId != ActivePracticeOpponent.id ||
                 !match.Input.Player.Starters.Select(player => player.MemberId).SequenceEqual(TeamMembers().Take(5)) ||
                 !match.Input.Opponent.Starters.Select(player => player.MemberId).SequenceEqual(ActivePracticeOpponent.opponents.Select(member => member.id)))

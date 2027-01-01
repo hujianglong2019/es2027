@@ -304,6 +304,11 @@ namespace ESportsClub.Club
         internal bool UsesOriginalAutoTargets => current.practice.simulationSeed == 0 ||
             current.practice.battleRules >= AutoTargetBattleRules;
 
+        // Even a fractional wait reset can change who acts next in an existing command log.
+        private const int WaitJudgementBattleRules = 8;
+        internal bool UsesOriginalWaitJudgement => current.practice.simulationSeed == 0 ||
+            current.practice.battleRules >= WaitJudgementBattleRules;
+
         internal int PreparePracticeSimulationSeed()
         {
             if (Node.action != "PracticeChess")
@@ -424,7 +429,7 @@ namespace ESportsClub.Club
             if (state.draftAwaitingConfirmation && (stage != FirstSetupStage || state.setupUnlocked != 0 ||
                 state.draftTurn != LegacyPlayerCareerDraftRules.TurnCount))
                 return false;
-            if (state.battleRules is < 0 or > AutoTargetBattleRules || state.simulationSeed == 0 && state.battleRules != 0 ||
+            if (state.battleRules is < 0 or > WaitJudgementBattleRules || state.simulationSeed == 0 && state.battleRules != 0 ||
                 state.simulationSeed < 0 || stage != ChessStage && state.simulationSeed != 0)
                 return false;
             if (stage == 0)

@@ -195,7 +195,11 @@ namespace ESportsClub.Simulation
                 return false;
 
             TrackCommand(CommandKind.Wait);
-            FinishTurn(actors[activeIndex].Participant.Judgement / 5);
+            // Wait uses GetPlayerAbility's nonnegative integer, while InitActSpeed keeps the raw attribute.
+            float judgement = actors[activeIndex].Participant.Judgement;
+            if (input.OriginalWaitJudgement)
+                judgement = Mathf.Max(0, (int)judgement);
+            FinishTurn(judgement / 5f);
             CheckForOutcome();
             return true;
         }

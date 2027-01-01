@@ -53,6 +53,7 @@ namespace ESportsClub.Simulation
             PredictShields = career.UsesFinishingPrediction;
             GuardPriorities = career.UsesGuardPriorities;
             OriginalAutoTargets = career.UsesOriginalAutoTargets;
+            OriginalWaitJudgement = career.UsesOriginalWaitJudgement;
             blueStressAtStart = setup.Blue.Select(member => career.MatchOpeningStress(member.MemberId)).ToArray();
             blueSpiritAtStart = setup.Blue.Select(member => career.MatchOpeningSpirit(member.MemberId, member.SpiritLimit)).ToArray();
             learnedTechniques = setup.Blue.Where(member => member.LearnedEffectId != 0)
@@ -69,6 +70,7 @@ namespace ESportsClub.Simulation
         internal bool PredictShields { get; }
         internal bool GuardPriorities { get; }
         internal bool OriginalAutoTargets { get; }
+        internal bool OriginalWaitJudgement { get; }
         internal Input Input { get; }
         internal IReadOnlyList<int> OpponentLevels { get; }
         internal LegacyMobaBattlefield Battlefield => runtime.Match.Battlefield;
@@ -251,7 +253,8 @@ namespace ESportsClub.Simulation
                 (LegacyCareerChessLane)active.Lane, defenderHasTower: tower, isLateTeamfight: lateFight,
                 blueDefenseAttitude: runtime.GetSide(0).DefenseAttitude, redDefenseAttitude: runtime.GetSide(1).DefenseAttitude,
                 quickPass: !requiresPlayerControl, talentTechniques: TalentTechniques, roleAttributes: RoleAttributes,
-                predictShields: PredictShields, guardPriorities: GuardPriorities, originalAutoTargets: OriginalAutoTargets);
+                predictShields: PredictShields, guardPriorities: GuardPriorities, originalAutoTargets: OriginalAutoTargets,
+                originalWaitJudgement: OriginalWaitJudgement);
             PendingEncounter = new Encounter(board, active.ScheduledSeconds, TickCount,
                 Battlefield.GetLaneFront(active.AttackingSide, active.Lane), requiresPlayerControl);
         }

@@ -88,8 +88,31 @@ namespace ESportsClub.Editor
             Require(firstMove.Length > 0, "The original event did not lead to any legal movement.");
             ValidateOtherEventTerrain(sourceEvent);
             ValidateGankReset(sourceEvent);
+            ValidateWaitJudgement();
             Debug.Log($"CAREER CHESS VALIDATED {start.Map}, original 3v2 Gank, first move {firstMove}, "
                 + $"15 repeated turns, four original map templates, teamfight formations and tower occupancy.");
+        }
+
+        private static void ValidateWaitJudgement()
+        {
+            // Chapter one has fractional judgements even before the stress multiplier.
+            var blue = new[] { Player(1, 23, 3, new int[6], 5, 7.6f, 425, true) };
+            var red = new[] { Player(2, 18, 4, new int[6], 5, 7.6f, 435, true) };
+            LegacyCareerChessBoard Duel(bool current) => new(new Random(1729),
+                new LegacyCareerChessEventInput(LegacyCareerChessEventKind.Duel, 0, 0, blue, red,
+                    originalWaitJudgement: current));
+            var board = Duel(true);
+            var previous = Duel(false);
+            WaitForTurn(board);
+            WaitForTurn(previous);
+            Compare(board.Capture(), previous.Capture());
+            int index = board.Capture().ActiveIndex;
+            Require(board.EndTurn() && previous.EndTurn(), "Both wait rules must finish the active turn.");
+            var piece = board.Capture().Pieces[index];
+            Require(Mathf.Abs(piece.ActionValue - 1.4f) < .001f &&
+                Mathf.Abs(previous.Capture().Pieces[index].ActionValue - 1.52f) < .001f &&
+                Mathf.Abs(piece.Participant.ActionSpeed - 31.52f) < .001f,
+                "Wait truncates judgement before division. Existing matches keep the fractional reset and speed.");
         }
 
         private static void ValidateOtherEventTerrain(LegacyCareerChessEventInput gank)

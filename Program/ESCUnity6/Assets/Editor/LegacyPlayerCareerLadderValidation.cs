@@ -578,10 +578,15 @@ namespace ESportsClub.Editor
                     (bool)ReadRegionalCup(ReadRegionalCup(candidate, "input"), "GuardPriorities");
                 bool WithOriginalAutoTargets(LegacyCareerChessBoard candidate) =>
                     (bool)ReadRegionalCup(ReadRegionalCup(candidate, "input"), "OriginalAutoTargets");
-                Require((int)ReadRegionalCup(oldAttempt, "relationRules") == 11 && (bool)ReadRegionalCup(resumed, "originalDuties") &&
+                bool WithWaitJudgement(LegacyCareerChessBoard candidate) =>
+                    (bool)ReadRegionalCup(ReadRegionalCup(candidate, "input"), "OriginalWaitJudgement");
+                Require((int)ReadRegionalCup(oldAttempt, "relationRules") == 12 && (bool)ReadRegionalCup(resumed, "originalDuties") &&
                     WithTalentTechniques(resumed) && WithRoleAttributes(resumed) && WithFinishing(resumed) &&
-                    WithGuardPriorities(resumed) && WithOriginalAutoTargets(resumed),
-                    "Resume guard priorities and automatic talent targeting after a manual move.");
+                    WithGuardPriorities(resumed) && WithOriginalAutoTargets(resumed) && WithWaitJudgement(resumed),
+                    "Resume guard priorities, automatic talent targeting and wait judgement after a manual move.");
+                var beforeWaitJudgement = CheckPreviousBattle(11);
+                Require(WithOriginalAutoTargets(beforeWaitJudgement) && !WithWaitJudgement(beforeWaitJudgement),
+                    "Version 11 must retain fractional wait resets and original automatic talent targets.");
                 var beforeAutoTargets = CheckPreviousBattle(10);
                 Require(WithGuardPriorities(beforeAutoTargets) && !WithOriginalAutoTargets(beforeAutoTargets),
                     "Version 10 must keep its previous automatic talent targets and guard priorities.");
