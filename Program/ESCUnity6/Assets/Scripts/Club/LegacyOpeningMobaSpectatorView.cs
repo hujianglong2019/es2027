@@ -416,7 +416,7 @@ namespace ESportsClub.Club
         internal void AdvanceMap(float delta)
         {
             if (!playback.Paused && !playback.BattleOpen && !playback.FastForward)
-                map.Advance(delta / playback.SecondsPerTick);
+                map.Advance(delta / playback.SecondsPerTick, delta);
         }
 
         internal void SeekReplay(IReadOnlyList<LegacyMobaLiveFrame> frames, int from, int to, bool advancing)
@@ -843,7 +843,9 @@ namespace ESportsClub.Club
             private readonly RectTransform selected;
             private readonly List<Image> waves = new();
             private static Sprite[] recallFrames;
-            private readonly Image[] recalls;
+            private readonly Image[] recalls, consumeRings;
+            private readonly float[] consumeTimes;
+            private bool consuming;
             private readonly int[] recallSteps;
             private bool channeling;
             private readonly List<(RectTransform Icon, Vector2 Min, Vector2 Max, Vector2 From)> movement = new();
@@ -895,6 +897,13 @@ namespace ESportsClub.Club
                     monsters[i].sprite = MobaSprite(icon);
                 }
 
+                consumeRings = CreateMarkers("Lane Trades", "Consume", portraits.Length);
+                consumeTimes = new float[portraits.Length];
+                foreach (var ring in consumeRings)
+                {
+                    ring.enabled = false;
+                    ring.sprite = selectionArt.sprite;
+                }
                 recalls = CreateMarkers("Recall Rings", "Recall", portraits.Length);
                 recallSteps = new int[recalls.Length];
                 foreach (var ring in recalls)
@@ -1011,9 +1020,27 @@ namespace ESportsClub.Club
                 }
             }
 
-            internal void Advance(float fraction)
+            private void ShowConsumeRings(float elapsed)
             {
-                if (movement.Count == 0 && !channeling) return;
+                // moba_consume.anim: 1 s loop, alpha 1 -> 0 -> 1. The outer
+                // keys have tangents -2/+2 and the middle key has zero slope.
+                for (int i = 0; i < consumeRings.Length; i++)
+                {
+                    var ring = consumeRings[i];
+                    if (!ring.enabled) continue;
+                    consumeTimes[i] = Mathf.Repeat(consumeTimes[i] + elapsed, 1f);
+                    float t = Mathf.PingPong(consumeTimes[i] * 2f, 1f);
+                    ring.color = new Color(1, 0, 0, (1f - t) * (1f - t) * (1f + t));
+                    var icon = players[i].rectTransform;
+                    var radius = (icon.anchorMax - icon.anchorMin) * .59f;
+                    ring.rectTransform.anchorMin = Center(icon) - radius;
+                    ring.rectTransform.anchorMax = Center(icon) + radius;
+                }
+            }
+
+            internal void Advance(float fraction, float elapsed = 0f)
+            {
+                if (movement.Count == 0 && !channeling && !consuming) return;
                 progress = Mathf.Clamp01(progress + fraction);
                 foreach (var step in movement)
                 {
@@ -1022,6 +1049,7 @@ namespace ESportsClub.Club
                     step.Icon.anchorMax = step.Max + offset;
                 }
                 if (channeling) ShowRecalls();
+                if (consuming) ShowConsumeRings(elapsed);
                 UpdateSelection();
                 if (progress >= 1f) movement.Clear();
             }
@@ -1033,6 +1061,7 @@ namespace ESportsClub.Club
                 Advance(1f);
                 progress = 0f;
                 channeling = false;
+                consuming = false;
                 for (int i = 0; i < towers.Length; i++)
                 {
                     var tower = frame.Towers[i];
@@ -1087,6 +1116,10 @@ namespace ESportsClub.Club
                     recallSteps[i] = !active ? 0 : !advancing || fromChannel ? 2 : 1;
                     recalls[i].enabled = active;
                     channeling |= active;
+                    if (!advancing || !consumeRings[i].enabled)
+                        consumeTimes[i] = 0f;
+                    consumeRings[i].enabled = alive && hero.Consuming;
+                    consuming |= consumeRings[i].enabled;
                     players[i].enabled = alive;
                     heroPortraits[i].enabled = alive;
                     heroRoles[i].enabled = alive;
@@ -1103,7 +1136,7 @@ namespace ESportsClub.Club
                     if (moving) MoveFrom(icon, origin);
                 }
 
-                if (movement.Count > 0 || channeling) Advance(0f);
+                if (movement.Count > 0 || channeling || consuming) Advance(0f);
                 else UpdateSelection();
             }
 

@@ -97,11 +97,38 @@ namespace ESportsClub.Club
                 ClickStandalone(heading);
                 ClickStandalone(pairs);
                 yield return null;
-                var optionsForLane = skillPanel.GetComponentsInChildren<Button>().Where(b => b.isActiveAndEnabled &&
+                Button[] VisibleSkills() => skillPanel.GetComponentsInChildren<Button>().Where(b => b.isActiveAndEnabled &&
                     b.name.StartsWith("Hero Skill ") && b.IsInteractable()).ToArray();
+                var optionsForLane = VisibleSkills();
+                var lineup = board.CaptureCompletedDraft();
+                int Available(int lane)
+                {
+                    var hero = league.DevelopmentRules.GetChampion(lineup.playerHeroes[lane]);
+                    return league.PlayerTeam.Members[lane].Draft.Development.Skills.Count(skill => Catalog.AppliesTo(skill, hero));
+                }
+                // Autopick can finish with only one legal skill on top. Check the
+                // actual list, then switch to a starter with a real alternative.
+                for (int lane = 0; lane < lineup.playerHeroes.Length; lane++)
+                {
+                    int expected = Available(lane);
+                    if (lane != 0)
+                    {
+                        if (expected < 2) continue;
+                        ClickStandalone(left.Find("Member List").GetComponent<Button>());
+                        yield return null;
+                        ClickStandalone(overlay.Find($"Member List Layer/AllPanel/Starter {lane + 1}").GetComponent<Button>());
+                        yield return null;
+                        optionsForLane = VisibleSkills();
+                    }
+                    require(optionsForLane.Length == Math.Min(4, expected),
+                        $"Show the compatible hero skills on lane {lane}, expected {expected}, found {optionsForLane.Length}.");
+                    if (expected >= 2 && left.GetComponentsInChildren<Button>().Any(b =>
+                        b.name == "Counter Skills" && b.IsInteractable())) break;
+                    if (lane == 0) foreach (var step in capture("DraftStarterSkills")) yield return step;
+                }
                 string marker = LegacyTitleGameSettings.English ? "Equipped" : "已选";
                 var replacement = optionsForLane.FirstOrDefault(b => !b.GetComponentInChildren<Text>().text.StartsWith(marker));
-                require(replacement != null && optionsForLane.Length >= 2, "The opening starter should have another skill.");
+                require(replacement != null && optionsForLane.Length >= 2, "The draft needs a starter with a legal alternative skill.");
                 ClickStandalone(replacement);
                 yield return null;
                 require(replacement.GetComponentInChildren<Text>().text.StartsWith(marker) &&

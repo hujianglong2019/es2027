@@ -150,6 +150,7 @@ namespace ESportsClub.Simulation
         public bool IsDead(int side, Position position) => heroes[side][(int)position].IsDead;
 
         internal bool ChannelingRecall(LegacyMobaHeroActor hero) => laneActions.ChannelingRecall(hero);
+        internal bool IsConsuming(LegacyMobaHeroActor hero) => laneActions.IsConsuming(hero);
 
         public bool HasTask(int side, Position position) => laneActions.GetAssignedLane(heroes[side][(int)position]) != Lane.None;
 
@@ -301,6 +302,7 @@ namespace ESportsClub.Simulation
 
         public void TickSkills(LegacyMobaHeroActor hero)
         {
+            laneActions.UpdateConsumeTarget(hero);
             // Career's MobaCorePlayerChampionNew does not run the club's per-tick lane skills.
             if (career == null)
                 laneActions.TickSkills(hero);

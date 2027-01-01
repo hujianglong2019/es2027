@@ -49,6 +49,20 @@ namespace ESportsClub.Simulation
         internal bool ChannelingRecall(LegacyMobaHeroActor hero) =>
             !hero.IsDead && decisions.TryGetValue(hero, out var state) && state.ChannelingRecall;
 
+        // MobaCorePlayer.IsConsume displays a lane trade until the target dies
+        // or moves beyond one tile. This reference is never used to select a hit.
+        internal bool IsConsuming(LegacyMobaHeroActor hero) =>
+            !hero.IsDead && !hero.IsInTeamFight && decisions.TryGetValue(hero, out var state) &&
+            state.ConsumeTarget is { IsDead: false } target &&
+            LegacyMobaBattlefield.GridDistance(hero.Position, target.Position) <= 1;
+
+        internal void UpdateConsumeTarget(LegacyMobaHeroActor hero)
+        {
+            if (decisions.TryGetValue(hero, out var state) && state.ConsumeTarget is { } target &&
+                (hero.IsDead || target.IsDead || LegacyMobaBattlefield.GridDistance(hero.Position, target.Position) > 1))
+                state.ConsumeTarget = null;
+        }
+
         public void AssignLane(LegacyMobaHeroActor hero, Lane lane)
         {
             if ((uint)lane >= 3)
@@ -138,6 +152,7 @@ namespace ESportsClub.Simulation
                 state.JungleTarget = null;
                 state.Recalling = false;
                 state.ChannelingRecall = false;
+                state.ConsumeTarget = null;
             }
             skills.Tick(hero);
         }
@@ -182,6 +197,7 @@ namespace ESportsClub.Simulation
             {
                 state.Recalling = false;
                 state.ChannelingRecall = false;
+                state.ConsumeTarget = null;
             }
             return true;
         }
@@ -366,6 +382,8 @@ namespace ESportsClub.Simulation
                 return false;
 
             var target = SelectConsumeTarget(hero, enemies);
+            var state = State(hero);
+            state.ConsumeTarget = target;
             if (target.IsInMobaEvent)
                 return false;
 
@@ -380,7 +398,10 @@ namespace ESportsClub.Simulation
                 : new LegacyMobaDefenseModifiers(0, skills.IsRestrained(target, hero));
             int level = target is LegacyMobaFighter targetFighter ? targetFighter.ChampionLevel : 1;
             float defended = LegacyMobaQuickBattle.ComputeDefendedDamage(rolled, level, defense);
-            return target.ReceiveDamage(hero, defended) > 0;
+            bool hit = target.ReceiveDamage(hero, defended) > 0;
+            if (target.IsDead || target.Position != hero.Position)
+                state.ConsumeTarget = null;
+            return hit;
         }
 
         private LegacyMobaBattlefieldPlayer SelectConsumeTarget(LegacyMobaHeroActor hero, List<LegacyMobaBattlefieldPlayer> enemies)
@@ -460,6 +481,7 @@ namespace ESportsClub.Simulation
             public int TemporaryTicks, LastLaneDecisionTick = -1;
             public bool WaitingForGroup, Defending, Recalling, ChannelingRecall;
             public LegacyMobaMonsterCombat JungleTarget;
+            public LegacyMobaBattlefieldPlayer ConsumeTarget;
             public float PushMultiplier = 1;
         }
     }

@@ -227,7 +227,7 @@ namespace ESportsClub.Club
             RefreshPlayerStats();
         }
 
-        internal void AdvanceMap(float fraction) => map.Advance(fraction);
+        internal void AdvanceMap(float fraction, float elapsed) => map.Advance(fraction, elapsed);
 
         internal void Show(LegacyMobaLiveFrame frame, bool advancing = false)
         {

@@ -112,7 +112,7 @@ namespace ESportsClub.Club
                     return;
                 }
             }
-            practiceSpectator.AdvanceMap(travel / interval);
+            practiceSpectator.AdvanceMap(travel / interval, travel);
         }
 
         private void FinishPracticeMatch()

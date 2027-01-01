@@ -87,6 +87,47 @@ namespace ESportsClub.Club
             yield return null;
         }
 
+        private static IEnumerable InspectLaneTrade(Transform hud, Scrollbar bar, int ticks, Action<string> press,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            var map = hud.Find("Map Area/Battlefield");
+            var rings = map.Find("Lane Trades").GetComponentsInChildren<Image>(true);
+            require(rings.Length == 10 && rings.All(r => !r.enabled && !r.raycastTarget),
+                "A fresh replay has no active lane trade.");
+            int tick = 1, index = -1;
+            for (; tick < ticks; tick++)
+            {
+                bar.value = tick / (float)ticks;
+                index = Array.FindIndex(rings, r => r.enabled);
+                if (index >= 0) break;
+                if (tick % 24 == 0) yield return null;
+            }
+            require(index >= 0, "Expected a close-range trade in this cup match.");
+            var ring = rings[index];
+            var icon = (RectTransform)map.Find("Heroes").GetChild(index);
+            bool Aligned() => ((icon.anchorMin + icon.anchorMax) -
+                (ring.rectTransform.anchorMin + ring.rectTransform.anchorMax)).sqrMagnitude < 1e-9f;
+            require(Aligned() && icon.GetComponent<Image>().enabled && ring.sprite.name == "cirle" &&
+                ring.color == Color.red, "Show the original red trade ring on the living attacker after seeking.");
+            foreach (var step in capture("ReplayTrade")) yield return step;
+            press("Btn_Play");
+            float until = Time.realtimeSinceStartup + 2;
+            while (ring.enabled && ring.color.a > .84f && Time.realtimeSinceStartup < until) yield return null;
+            press("Btn_Play");
+            float held = ring.color.a;
+            require(ring.enabled && held < .85f && Aligned(), "The red ring must follow the attacker and pulse.");
+            yield return new WaitForSecondsRealtime(.2f);
+            require(ring.enabled && ring.color.a == held && Aligned(), "Pause must hold the trade effect.");
+            for (tick++; tick < ticks && ring.enabled; tick++)
+            {
+                bar.value = tick / (float)ticks;
+                if (tick % 24 == 0) yield return null;
+            }
+            require(!ring.enabled, "An ended trade must lose its marker.");
+            bar.value = 0f;
+            require(rings.All(r => !r.enabled), "Rewind must clear all trade markers.");
+        }
+
         private static IEnumerable InspectMobaRecall(Transform hud, Scrollbar bar, int ticks, Action<string> press,
             Func<string, IEnumerable> capture, Action<bool, string> require)
         {
@@ -714,8 +755,11 @@ namespace ESportsClub.Club
                 require(!log.text.Contains(award) && MobaKillTips(replayHud).All(t => t.text.Length == 0),
                     "Rewinding to the start must remove later awards from both the roster and the log.");
                 if (phase == "MobaCup")
-                    foreach (var step in InspectMobaRecall(replayHud, bar, games[^1].FinishedTick - MatchClock.StartingTick,
-                                 press, Capture, require)) yield return step;
+                {
+                    int ticks = games[^1].FinishedTick - MatchClock.StartingTick;
+                    foreach (var step in InspectLaneTrade(replayHud, bar, ticks, press, Capture, require)) yield return step;
+                    foreach (var step in InspectMobaRecall(replayHud, bar, ticks, press, Capture, require)) yield return step;
+                }
                 int seconds = int.Parse(firstBlood.Substring(0, 2)) * 60 + int.Parse(firstBlood.Substring(3, 2));
                 bar.value = (seconds / MatchClock.SecondsPerTick - MatchClock.StartingTick) /
                     (float)(games[^1].FinishedTick - MatchClock.StartingTick);
