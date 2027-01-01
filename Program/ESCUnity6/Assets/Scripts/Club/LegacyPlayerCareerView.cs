@@ -1021,11 +1021,7 @@ namespace ESportsClub.Club
         {
             if (career.Node.id == "calendar:train:stamina")
             {
-                // UICareerTrainResult shows the signed value after the subtitle. The plan
-                // already charged stamina on entry to the result, before this acknowledgement.
-                int cost = career.ActiveCareerTrainingPlan.stamina;
-                if (Progress(() => career.Advance(choice)) && cost != 0)
-                    qualifierStory?.ShowTrainingValue(-cost, stamina: true);
+                qualifierStory.AdvanceTrainingCost(career, () => Progress(() => career.Advance(choice)));
                 return;
             }
             if (career.Node.action == "CalendarTrainingAward")

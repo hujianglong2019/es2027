@@ -2832,10 +2832,48 @@ namespace ESportsClub.Club
                 float reward = career.AprilTrainingReward(0);
                 press("Confirm Player Career Training Result");
                 yield return null;
+                const string costAdvance = "Advance Player Career Story";
+                var costSpeech = GetComponentInChildren<LegacyPlayerCareerDialogueReveal>();
+                var costText = costSpeech.GetComponent<Text>();
+                string settledPlan = File.ReadAllText(save);
+                const string receiptName = "Original Career Interview Stress Result";
+                string ValueCard() => GameObject.Find(receiptName)?.transform.Find("Value/Value").GetComponent<Text>().text;
+                if (earned)
+                {
+                    require(costText.text == LegacyTitleGameSettings.Localize("压力增加5。", "Stress +5.") &&
+                        GameObject.Find(receiptName) == null, "The mentor's stress cost must come before stamina.");
+                    PressStoryLine(press, costAdvance);
+                    require(ValueCard() == "+5", "Acknowledge the paid stress once before displaying the stamina cost.");
+                    yield return null;
+                }
                 require(career.Node.id == "calendar:train:stamina" && career.ActiveCareerTrainingPlan.stamina == 90 &&
-                    GetComponentInChildren<LegacyPlayerCareerDialogueReveal>().GetComponent<Text>().text ==
-                        LegacyTitleGameSettings.Localize("行动值减少90", "Stamina -90"),
+                    costText.text == LegacyTitleGameSettings.Localize("行动值减少90", "Stamina -90"),
                     "The purchased or learned plan must display its own cost instead of the standard 40.");
+                if (costSpeech.Printing) press(costAdvance);
+                foreach (var step in Capture("Stamina")) yield return step;
+                press(costAdvance);
+                string traitLabel = $"<color=#FFCF39>[{career.StatusTrait(0).Name}]</color>";
+                require(ValueCard() == "-90" && costText.supportRichText && costText.text == LegacyTitleGameSettings.Localize(
+                    $"社会属性{traitLabel}减少：{cost}。", $"{traitLabel} decreased by {cost}.") &&
+                    File.ReadAllText(save) == settledPlan, "Display the paid trait after stamina without writing a second receipt.");
+                if (costSpeech.Printing) press(costAdvance);
+                foreach (var step in Capture("Trait")) yield return step;
+                press(costAdvance);
+                var ability = GameObject.Find(receiptName)?.transform.Find("Ability");
+                var from = LegacyPlayerCareer.TraitBar(trait);
+                require(career.Node.id == "calendar:train:end03" && ability != null && ability.gameObject.activeInHierarchy &&
+                    !ability.parent.Find("Value").gameObject.activeSelf &&
+                    ability.Find("ProgressText").GetComponent<Text>().text == $"{from.Available}/{from.Span}",
+                    "Start the original attribute animation from the pre-payment balance, even before a level-up.");
+                var balance = career.StatusTrait(0);
+                var progressText = ability.Find("ProgressText").GetComponent<Text>();
+                string finalBalance = $"{balance.Available}/{balance.Span}";
+                float timeout = Time.realtimeSinceStartup + 4f;
+                while (progressText.text != finalBalance && Time.realtimeSinceStartup < timeout)
+                    yield return null;
+                require(ability.gameObject.activeInHierarchy && progressText.text == finalBalance,
+                    "The attribute bar must decrease to the actual saved balance.");
+                foreach (var step in Capture("TraitSpent")) yield return step;
                 var file = LegacyPlayerCareerStore.Discover(Application.persistentDataPath)
                     .Single(entry => entry.Store.FileName == Path.GetFileName(save));
                 var loaded = new LegacyPlayerCareer(file.Store, file.Store.Load());

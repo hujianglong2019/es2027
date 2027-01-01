@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using UnityEngine;
@@ -23,6 +24,8 @@ namespace ESportsClub.Club
         private float blackoutTarget, stressTime;
         private readonly Button advance;
         private Text stressAmount, effectTitle;
+        private readonly Queue<(string Line, string Title, int Change, int Trait)> trainingCosts = new();
+        private LegacyPlayerCareerTraitResult trainingTrait;
         private readonly Button[] choices = new Button[6];
         private readonly Vector2 originalChoiceSize;
         private readonly Font font;
@@ -158,9 +161,57 @@ namespace ESportsClub.Club
                 blackout.alpha = blackoutTarget = 1;
         }
 
-        internal void ShowTrainingValue(int amount, bool stamina = false)
+        // UICareerTrainResult.Close presents the paid plan in this order. The checkpoint
+        // already includes every charge, so reloading only restarts the subtitles.
+        private void PrepareTrainingCosts(LegacyPlayerCareer career, string staminaLine)
         {
-            effectTitle.text = stamina ? LegacyTitleGameSettings.Localize("行动值减少", "Stamina spent") : RewardTitle(false, true);
+            var plan = career.ActiveCareerTrainingPlan;
+            if (plan.stress != 0)
+                trainingCosts.Enqueue((LegacyTitleGameSettings.Localize($"压力增加{plan.stress}。", $"Stress +{plan.stress}."),
+                    RewardTitle(false, false), plan.stress, -1));
+            trainingCosts.Enqueue((staminaLine, LegacyTitleGameSettings.Localize("行动值减少", "Stamina spent"), -plan.stamina, -1));
+            if (plan.fans != 0)
+                trainingCosts.Enqueue((LegacyTitleGameSettings.Localize("粉丝减少了。", "You lost fans."),
+                    LegacyTitleGameSettings.Localize("粉丝减少", "Fans lost"), -plan.fans, -1));
+            if (plan.roleCharacterAbility != 0)
+            {
+                string trait = $"<color=#FFCF39>[{career.StatusTrait(plan.roleCharacter).Name}]</color>";
+                trainingCosts.Enqueue((LegacyTitleGameSettings.Localize($"社会属性{trait}减少：{plan.roleCharacterAbility}。",
+                    $"{trait} decreased by {plan.roleCharacterAbility}."), null, -plan.roleCharacterAbility, plan.roleCharacter));
+            }
+        }
+
+        internal void AdvanceTrainingCost(LegacyPlayerCareer career, Func<bool> finish)
+        {
+            var paid = trainingCosts.Peek();
+            if (trainingCosts.Count == 1)
+            {
+                // Render the next story node first so its reset cannot hide the last effect.
+                if (!finish())
+                    return;
+            }
+            else
+            {
+                trainingCosts.Dequeue();
+                var next = trainingCosts.Peek();
+                ShowLine(career, next.Line, next.Trait >= 0);
+                reveal.Begin(text);
+            }
+            if (paid.Trait < 0)
+                ShowTrainingValue(paid.Change, paid.Title);
+            else
+            {
+                stressTime = 0;
+                stressAmount.transform.parent.gameObject.SetActive(false);
+                stressReceipt.SetActive(true);
+                trainingTrait ??= new LegacyPlayerCareerTraitResult(stressReceipt.transform.Find("Ability"));
+                trainingTrait.Show(career, paid.Trait, paid.Change);
+            }
+        }
+
+        internal void ShowTrainingValue(int amount, string title = null)
+        {
+            effectTitle.text = title ?? RewardTitle(false, true);
             stressAmount.text = amount > 0 ? "+" + amount : amount.ToString();
             stressTime = 1.5f;
             stressReceipt.SetActive(true);
@@ -169,6 +220,9 @@ namespace ESportsClub.Club
         internal void Show(LegacyPlayerCareer career, bool canResume = false)
         {
             stressTime = 0f;
+            trainingCosts.Clear();
+            trainingTrait?.Hide();
+            stressAmount.transform.parent.gameObject.SetActive(true);
             reveal.Complete();
             choiceFade.alpha = 1;
             var node = career.Node;
@@ -351,6 +405,11 @@ namespace ESportsClub.Club
             string copy = ending || map ? "" : node.action == "CalendarTrainingAward"
                 ? LegacyTitleGameSettings.Localize("重试领取训练奖励", "Retry claiming the training reward")
                 : LegacyPlayerCareerView.StoryLine(caption, career.IntroductionText(caption));
+            if (node.id == "calendar:train:stamina")
+            {
+                PrepareTrainingCosts(career, copy);
+                copy = trainingCosts.Peek().Line;
+            }
             ShowLine(career, copy);
             arrow.SetActive(true);
             advance.name = "Advance Player Career Story";
@@ -458,6 +517,11 @@ namespace ESportsClub.Club
             blackout.alpha = Mathf.MoveTowards(blackout.alpha, blackoutTarget, 2 * delta);
             if (stressTime > 0f && (stressTime -= delta) <= 0f)
                 stressReceipt.SetActive(false);
+            if (trainingTrait?.Visible == true && trainingTrait.Tick(delta))
+            {
+                trainingTrait.Hide();
+                stressReceipt.SetActive(false);
+            }
         }
 
         internal bool TryConfirm()
