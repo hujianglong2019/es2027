@@ -76,18 +76,16 @@ namespace ESportsClub.Club
                     Wire(face, $"Activity {index} Member {j}", () =>
                     {
                         var plan = model.ActivePlans.ElementAtOrDefault(index);
-                        if (plan == null || slot >= plan.MemberIds.Count)
+                        if (!face.gameObject.activeInHierarchy || plan == null || slot >= plan.MemberIds.Count)
                             return;
-                        focusedMember = plan.MemberIds[slot];
-                        SwitchPage(Page.Relations);
+                        // UITeamMemberHead.ShowUITeamMember opens this participant's profile.
+                        // Keep the graph on the same player when the sheet closes.
+                        Focus(plan.MemberIds[slot]);
                     });
-                    Place(face, 20 + 79 * j, 36, 52, 66);
                     var name = Copy(face, "nickname");
-                    Place(name.transform, -12, 67, 76, 31);
                     name.alignment = TextAnchor.MiddleCenter;
-                    name.resizeTextMinSize = 11;
+                    name.lineSpacing = .92f;
                     name.resizeTextMaxSize = 18;
-                    name.resizeTextForBestFit = true;
                 }
             }
         }
@@ -98,7 +96,11 @@ namespace ESportsClub.Club
             activeSummary.text = plans.Count == 0 ? Localize("暂无进行中的团建", "No active events") :
                 Localize($"进行中的团建 · {plans.Count} 项", $"Active events · {plans.Count}");
             int count = Math.Min(activityCards.Length, Math.Max(4, plans.Count + 1));
-            Place(activityScroll.content, 0, 0, 324, 187 * count);
+            // Selecting or editing a player refreshes every card, including those below the fold.
+            float height = 187 * count;
+            float offset = Mathf.Clamp(activityScroll.content.anchoredPosition.y, 0,
+                Mathf.Max(0, height - activityScroll.viewport.rect.height));
+            Place(activityScroll.content, 0, -offset, 324, height);
             activityScroll.StopMovement();
             activityInfo.gameObject.SetActive(false);
             for (int i = 0; i < activityCards.Length; i++)
@@ -115,17 +117,35 @@ namespace ESportsClub.Club
                 bool detail = page == Page.Active;
                 var icon = doing.Find("i").GetComponent<Image>();
                 icon.sprite = LegacyOpeningTeamActivityCard.Icon(activity);
-                Place(icon.transform, detail ? 145 : 247, detail ? 104 : 33, detail ? 32 : 58, detail ? 30 : 58);
+                // The authored card has five portrait buttons. Put the activity icon beside
+                // the title for a larger party so every guest has a separate hit target.
+                int participants = plan.MemberIds.Count;
+                bool fullRow = participants > 3;
+                if (detail)
+                    Place(icon.transform, 145, 104, 32, 30);
+                else if (fullRow)
+                    Place(icon.transform, 275, 1, 32, 30);
+                else
+                    Place(icon.transform, 247, 33, 58, 58);
+                float stride = fullRow ? 320f / participants : 79;
+                float left = fullRow ? 2 + (stride - 52) / 2 : 20;
+                float labelWidth = Mathf.Min(76, stride - 3);
                 var members = doing.GetComponentsInChildren<Button>(true);
                 for (int j = 0; j < members.Length; j++)
                 {
                     var person = members[j].transform;
                     var member = j >= plan.MemberIds.Count ? null : roster.FirstOrDefault(m => m.Id == plan.MemberIds[j]);
-                    person.gameObject.SetActive(!detail && j < 3 && member != null);
+                    person.gameObject.SetActive(!detail && member != null);
                     if (member == null || detail)
                         continue;
+                    Place(person, left + stride * j, 34, 52, 66);
                     LegacyOpeningTeamBuildingView.ShowPortrait(person, member);
-                    SetNickname(person, member);
+                    var label = SetNickname(person, member);
+                    Place(label.transform, (52 - labelWidth) / 2, 67, labelWidth, 30);
+                    // The prefab's face layers are 65.5 units wide, wider than a five-person slot.
+                    foreach (Transform layer in person)
+                        if (layer != label.transform)
+                            layer.localScale = Vector3.one * (participants == 5 ? .92f : 1f);
                 }
                 Copy(doing, "Name").text = ActivityName(activity);
                 Copy(doing, "Bg/Text").text = Remaining(plan);

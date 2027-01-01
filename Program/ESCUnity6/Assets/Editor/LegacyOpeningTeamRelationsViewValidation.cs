@@ -280,6 +280,22 @@ namespace ESportsClub.Editor
 
                 InvokeRegionalCup(view, "Show", restored, savedDay);
                 yield return null;
+                for (int slot = 0; slot < expected.Length; slot++)
+                {
+                    Click($"Activity 0 Member {slot}");
+                    yield return null;
+                    string nickname = expected[slot].Draft.PlayerIdentity.Nickname;
+                    Require(LabelNamed("Relation Member Name").text == nickname &&
+                        LabelNamed("Selected Relation Member").text == nickname,
+                        "Reopen each saved participant from the activity card and focus their relationships.");
+                }
+                Click("Close Relation Sidebar");
+                yield return null;
+                Require(!canvas.GetComponentsInChildren<Text>().Any(label => label.name == "Relation Member Name") &&
+                    LabelNamed("Selected Relation Member").text == expected.Last().Draft.PlayerIdentity.Nickname &&
+                    changed == 1 && restored.Balance == balance &&
+                    RegionalCupItems(ReadRegionalCup(restoredModel, "ActivePlans")).Single() == plan,
+                    "Closing the participant profile must preserve the selected player and the original booking.");
                 Click("Show Team Activities");
                 yield return null;
                 foreach (object frame in Choose(specialty))

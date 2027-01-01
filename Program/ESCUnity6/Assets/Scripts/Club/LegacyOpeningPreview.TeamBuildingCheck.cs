@@ -221,7 +221,8 @@ namespace ESportsClub.Club
                 title.cachedTextGenerator.characterCountVisible >= title.text.Length,
                 "Keep the full activity title on the dark portion of its tab.");
             var plan = (activity: -1, organizer: -1, guests: Array.Empty<int>());
-            for (int i = 0; i < model.Activities.Count && plan.activity < 0; i++)
+            // Use the largest eligible party so later portraits are exercised on both rosters.
+            for (int i = 0; i < model.Activities.Count; i++)
             {
                 var item = model.Activities[i];
                 if (item.Type != LegacyOpeningCoachOptions.ActivityType.Normal || item.MinMembers < 2) continue;
@@ -230,11 +231,11 @@ namespace ESportsClub.Club
                     int first = players[j].Id;
                     int[] guests = Enumerable.Range(0, players.Length).Where(k => k != j &&
                             model.ParticipantBlock(item.Id, players[k].Id, false, first).Length == 0)
-                        .Take(item.MinMembers - 1).ToArray();
+                        .Take(item.MaxMembers - 1).ToArray();
+                    if (guests.Length <= plan.guests.Length) continue;
                     if (model.StartBlock(item.Id, new[] { first }.Concat(guests.Select(k => players[k].Id)).ToArray(), day).Length != 0)
                         continue;
                     plan = (i, j, guests);
-                    break;
                 }
             }
             require(plan.activity >= 0, "No eligible team activity.");
@@ -321,10 +322,42 @@ namespace ESportsClub.Club
                 loaded.Balance == balance && league.Balance == balance, "Reload organizers and guests without an extra payment.");
             press("Show Team Relations");
             foreach (var step in Capture("Busy")) yield return step;
-            press("Activity 0 Member 1");
+            var party = new[] { plan.organizer }.Concat(plan.guests).ToArray();
+            bool Selected(int index) => button("Team Relation Member " + index)
+                .transform.Find("Relation Portrait/select").gameObject.activeInHierarchy;
+            for (int slot = 0; slot < party.Length; slot++)
+            {
+                press("Activity 0 Member " + slot);
+                yield return null;
+                require(SideFor(party[slot]) && Selected(party[slot]) &&
+                    home.GetComponentsInChildren<Text>().Count(t => t.name == "Relation Member Name") == 1,
+                    "The organizer and every guest must open their own profile in a single sidebar.");
+            }
+            foreach (var step in Capture("ActivityGuest")) yield return step;
+            int guest = party.Last();
+            int guestId = players[guest].Id;
+            string lastPortrait = "Activity 0 Member " + (party.Length - 1);
+            ClickStandalone(side.GetComponentsInChildren<Button>().Single(item => item.name == "editBtn"));
+            foreach (var step in Capture("ActivityEditor")) yield return step;
+            var nickname = home.GetComponentInChildren<LegacyOpeningPlayerEditView>()
+                .GetComponentsInChildren<TMPro.TMP_InputField>().Single(input => input.name == "NickNameInput");
+            require(nickname.text == players[guest].Draft.PlayerIdentity.Nickname && !button(lastPortrait).IsInteractable(),
+                "Edit the last guest by player ID and block the activity while editing.");
+            nickname.text = "River92";
+            press("Apply Player Identity");
+            foreach (var step in Capture("ActivityEdited")) yield return step;
+            loaded = recoverySave.Load().Restore().League;
+            var savedPlan = loaded.TeamRelations.ActivePlans.Single();
+            require(side.transform.Find("Title/Relation Member Name").GetComponent<Text>().text == "River92" &&
+                button(lastPortrait).transform.Find("nickname").GetComponent<Text>().text == "River92" &&
+                loaded.AllPlayerMembers.Single(m => m.Id == guestId).Draft.PlayerIdentity.Nickname == "River92" &&
+                savedPlan.Id == running.Id && savedPlan.MemberIds.SequenceEqual(ids) && savedPlan.EndsOn == running.EndsOn &&
+                loaded.Balance == balance && league.Balance == balance && home.CurrentDate == day,
+                "Refresh and persist the guest's name without changing the booking, time or balance.");
+            press("Close Relation Sidebar");
             yield return null;
-            require(button("Team Relation Member " + plan.guests[0]).transform.Find("Relation Portrait/select").gameObject.activeInHierarchy,
-                "The activity participant must focus the same person in the graph.");
+            require(!side.activeInHierarchy && Selected(guest) && button(lastPortrait).IsInteractable(),
+                "Closing the profile must leave the selected guest and the activity available.");
             press("Add Team Activity 1");
             yield return null;
             Pick("Team Activity 0");
@@ -672,6 +705,36 @@ namespace ESportsClub.Club
             yield return null;
             press("Close Team Relations");
             yield return null;
+            // The opening coach need not unlock activities 11 or 12. Use a separate
+            // in-memory booking to exercise the fifth portrait and a long reserve name.
+            var full = state.CaptureCheckpoint(day);
+            full.teamRelations.plans = new[]
+            {
+                new LegacyOpeningTeamRelations.PlanEntry
+                {
+                    id = full.teamRelations.nextId++, activity = 11, startedTicks = day.Ticks,
+                    memberIds = new[] { 0, 1, 2, 3, last }.Select(index => roster[index].Id).ToArray()
+                }
+            };
+            fixture.Show(full.Restore().League, day);
+            yield return null;
+            if (button("Close Mailbox") != null) press("Close Mailbox");
+            yield return null;
+            ClickStandalone(fixture.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n =>
+                n.name == "teamrelationmanager").GetComponentInChildren<Button>());
+            foreach (var step in capture("FiveParticipants")) yield return step;
+            var fifth = button("Activity 0 Member 4").transform.Find("nickname").GetComponent<Text>();
+            require(fifth.text == nickname && fifth.cachedTextGenerator.characterCountVisible >= nickname.Length,
+                "The fifth participant must fit the card even with the long reserve nickname.");
+            press("Activity 0 Member 4");
+            foreach (var step in capture("FifthParticipant")) yield return step;
+            require(lastRow.transform.Find("Relation Portrait/select").gameObject.activeInHierarchy &&
+                fixture.GetComponentsInChildren<Text>().Single(t => t.name == "Relation Member Name").text == nickname,
+                "The final portrait must open the tenth squad member, not the fifth.");
+            press("Close Relation Sidebar");
+            yield return null;
+            press("Close Team Relations");
+            yield return null;
             fixture.gameObject.SetActive(false);
             Destroy(fixture.gameObject);
             home = primary;
@@ -883,6 +946,10 @@ namespace ESportsClub.Club
             press("Show Team Relations");
             yield return null;
             press("Activity 0 Member 1");
+            yield return null;
+            require(fixture.GetComponentsInChildren<Text>().Single(text => text.name == "Relation Member Name").text ==
+                LegacyOpeningCommunicationView.MemberName(prospect), "Inspect the player awaiting mediation.");
+            press("Close Relation Sidebar");
             yield return null;
             foreach (var step in Answer(lineup, 0)) yield return step;
             foreach (var step in capture("BothWaiting")) yield return step;
