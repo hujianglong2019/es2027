@@ -2451,11 +2451,16 @@ namespace ESportsClub.Club
             yield return null;
             press("Inspect Scouting Target");
             foreach (var step in Capture("DeskTarget")) yield return step;
+            var deskControls = home.GetComponentsInChildren<CanvasGroup>().Single(group => group.name == "Scouting Panel");
+            require(deskControls.alpha == 0 && !deskControls.interactable && !deskControls.blocksRaycasts,
+                "The original profile must not show the rival list through its translucent paper.");
             require(button("Close Scouting Profile") != null && league.Scouting.ActiveInvestigator(rival.Id, day) == assignedId &&
                 league.Scouting.GetReport(rival.Id, day).Remaining == recoverySave.Load().Restore().League.Scouting.GetReport(rival.Id, day).Remaining,
                 "Inspecting the rival must not restart or transfer the assignment.");
             press("Close Scouting Profile");
             yield return null;
+            require(deskControls.alpha == 1 && deskControls.interactable && deskControls.blocksRaycasts,
+                "Return pointer input to the scouting desk after closing the profile.");
 
             var targets = league.Scouting.OpponentsOn(day).First().Members.Take(3).ToArray();
             Button[] ActiveRows() => home.GetComponentsInChildren<Button>().Where(b => b.name == "Active Investigation").ToArray();

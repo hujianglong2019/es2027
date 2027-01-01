@@ -169,7 +169,7 @@ namespace ESportsClub.Club
             profile.gameObject.SetActive(false);
             UnityEngine.Object.Destroy(profile.gameObject);
             profile = null;
-            scoutingControls.interactable = true;
+            LegacyOpeningTransferWindow.Cover((RectTransform)scoutingControls.transform, false);
         }
 
         private void OpenProfile()
@@ -181,7 +181,7 @@ namespace ESportsClub.Club
             var draft = league.ContractMarket.PlayerAfterAgingOn(member, date).Draft;
             var shell = profile = LegacyOpeningFreeMarketView.ComparisonShell("Scouting Player Profile", root, root, font);
             var controls = LegacyOpeningFreeMarketView.ProfileControls(shell);
-            scoutingControls.interactable = false;
+            LegacyOpeningTransferWindow.Cover((RectTransform)scoutingControls.transform, true);
             shell.Find("TabsBg").gameObject.SetActive(false);
             shell.Find("Title/Text").GetComponent<Text>().text = Localize("考察资料", "Scouting profile");
             LegacyOpeningCareerMenu.Bind(shell, "Btn_Close", "Close Scouting Profile", CloseProfile);
