@@ -1,5 +1,16 @@
 # 原版队名点击和返回
 
+## 1 月 1 日　转会合同卖方兼容性复验
+
+UI102 初版能在合同中点卖方，但连接按钮时改了 Team/clubicon/name 的节点名，原有合同验证按路径读名时找不到节点。现在保留原名并在现有节点接入卖方，原合同字段断言不变。[同一输入 b7f8a437ab182462](unity6-terms-seller-path.sha256) 的 Editor TransferScreens 和 2055 Ledger 两项目市场与球探转会交叉简英双档共 8 段、684 次指针、352 图通过。查卖方、看球员、退回合同和原市场均保留原操作。
+
+## 1 月 1 日　比赛、推进与名单
+
+- UI105　UIMobaSimMain 的 PlayerInfo 下 champion 及 MobaUIPlayerInfo 112–115 使用 HeroIconDetail2、UIHeroMember。经理实战双方十个头像绑定同一份英雄资料，检查暂停时的 BlueHero、RedHero、统计与战术遮挡及选人。[2045 Visual](unity6-moba-live-hero.sha256) a31a6318599d6e13 的 MobaCup、MobaCupNext 简英各双档，另 MobaChartsNext 简中 1080p、英文 720p，共 10 段、817 次指针、603 图。录像复用控件，未单验该悬停。
+- UI106　UINextDayItemMatch.ShowMatch、UIClubIcon 对应推进日期条。看队伍时不提交日期，回到原进度，停下后仅结算一次，优先处理必回赞助信。[2053 Finance](unity6-day-teams.sha256) 4bcb62bc8956e699 的 MobaAdvance、FpsAdvance 简英双档共 8 段、128 次指针、40 图。720p 看客队 UpcomingAway，1080p 看主队 UpcomingHome。初测固定等待 0.38 秒偶遇日历仍在退出，改为等对象销毁、至多 4 秒，仍检查仅过一天、一个检查点。
+- UI107　UIObserverTaskPanel 及 Seek、Investigate 的 Select 和 ShowStaffDetail 同卡绑定。手选分析师时打开本人资料，自动选中不弹。派单、取消、合同编辑与解约沿用职工操作，返回刷新可选名单。[2052 Staff](unity6-scout-card-staff.sha256) 9860c19707a9b147 的两项目 StaffUnlock 简英双档，另 MobaStaff、FpsStaff、MobaScoutMail、FpsScoutMail 交叉语言与分辨率，共 12 段、742 次指针、293 图。
+- UI108　UICareerTeamMember 的 Skill/Hint 与 UIHeroSkillItem.Show 绑定 UICareerSkillHint。己方和可侦察的对手只显示当前可见的已学技巧效果，保留滚动、切人和点击查英雄池。[2059 Career](unity6-career-roster-skill.sha256) 2caa36fe1b7803a5 的 CareerRoster 简英双档 4 段、176 次指针、108 图，见 CareerRosterScoutSkill 与 CareerRosterSkillHint。
+
 ## 1 月 1 日　正式杯赛公告和经理建议
 
 - [2041 Cups](unity6-cup-podium-club.sha256)，`9c49a223a846c042`。UIEmailContentCupOfficialEnd 78 绑定领奖队伍。公告保留发信时的名称、徽标和最佳五人，点击前三名按举办年、赛事、完赛签表查对应俱乐部，未按当前队名字面匹配。MOBA 与 FPS 全球总决赛另存并读回均跑简英双档，再验继续经营、自动或手动领款，共 12 段、258 次指针、142 图。WorldPodium、WorldPlace1–3、WorldPodiumBack 验证原信位置、状态及奖金只领一次。地区杯采用原有当届名次计算，未另计入本次全球赛实点。

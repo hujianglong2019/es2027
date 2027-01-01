@@ -126,9 +126,13 @@
 | UI99 | 经营 | 赛前分析信右侧对手、分局战报双方 → 看球队与成员 → 返回待确认的原信 | Email_Content,GameEndResult | LegacyOpeningMailbox.Match、LegacyOpeningMailbox | NextTeam/clubicon + BindMailClub + MatchMailClub | 已验 | [原版及 Win64 简中、英文 720p、1080p](unity6-club-links.md)查看赛前、三图和五局赛后信。 |
 | UI100 | FPS | 战术页六种经济指令 → 悬停说明 → 预约、撤回及配装 | UIFpsRoundTacticSetting | LegacyOpeningFpsRoundTacticsView | BindBuyHint + BuyDescription + FPS Buy Hint | 已验 | [原版及 Win64 简中、英文 720p、1080p](unity6-fps-shop.md)检查提示范围和选中状态，见 L217。 |
 | UI101 | 人员 | 集训邀请 → 正文发起方 → 阵容与成员 → 回到邀请 | Content_TrainRequest | LegacyOpeningCommunicationView、LegacyOpeningMailbox.Communication | ShowOfferClub + BindMailClub | 已验 | [原版及 Win64 简中、英文 720p、1080p](unity6-club-links.md)实点 InvitingClub、详情与暂缓。 |
-| UI102 | 人员 | 转会合同 → 左上卖方队名或资料侧栏 → 队伍 → 返回原报价 | UIContractTransfer,UITeamMember | LegacyOpeningContractMarketView.PlayerSide | Open Terms Seller + Open Transfer Seller | 已验 | [原版及 Win64 简中、英文 720p、1080p](unity6-club-links.md)查看 TermsClub、CurrentOwner。 |
+| UI102 | 人员 | 转会合同 → 左上卖方队名或资料侧栏 → 队伍 → 返回原报价 | UIContractTransfer,UITeamMember | LegacyOpeningContractMarketView.PlayerSide | UIContractTransfer/Team/clubicon/name + Open Transfer Seller | 已验 | [原版及 Win64 简中、英文 720p、1080p](unity6-club-links.md)查看 TermsClub、CurrentOwner。 |
 | UI103 | 经营 | 世界赛公告 → 前三名队名 → 对应战队及选手 → 保留原信与已领奖金 | Content_CupOfiicialEnd | LegacyOpeningCupNotices、LegacyOpeningMailbox.CupNotices | CupNoticePodium + ShowPodium + BindMailClub | 已验 | [原版及 Win64 简中、英文 720p、1080p](unity6-club-links.md)检查 WorldPlace1–3、WorldPodiumBack。 |
 | UI104 | 经营 | 经理首页 → 建设建议中的队名 → 本队 → 返回再点建议卡片 | UIGameAdvise | LegacyOpeningHomeView.Advice | ClubCard + PlayAdvice(OpenTeamHome) | 已验 | [原版及 Win64 简中、英文 720p、1080p](unity6-club-links.md)检查 AdviceClub、AdviceBack 和实际建设入口。 |
+| UI105 | 比赛 | 经理 MOBA 实战 → 悬停双方出场英雄 → 查看资料 | UIMobaSimMain | LegacyOpeningMobaSpectatorView | BindSummary + Spectator Hero Detail | 已验 | [原版及 Win64 简中、英文 720p、1080p](unity6-club-links.md)核对BlueHero、RedHero 及遮挡。 |
+| UI106 | 经营 | 日历推进 → 主客队 → 队伍资料 → 返回继续 | UINextDay | LegacyOpeningCalendarAdvance | OpenTeam + ViewingTeam | 已验 | [原版及 Win64 简中、英文 720p、1080p](unity6-club-links.md)核对UpcomingAway、UpcomingHome 及暂停。 |
+| UI107 | 经营 | 搜寻或考察 → 分析师卡片 → 本人资料 → 派单 | UIObserverTaskPanel | LegacyOpeningScoutSearchView | OpenSide + Scout Analyst Profile | 已验 | [原版及 Win64 简中、英文 720p、1080p](unity6-club-links.md)核对SearchAnalyst 和派单。 |
+| UI108 | 生涯 | 生涯队员、可侦察对手 → 悬停技巧 → 效果 | UICareerTeamMember | LegacyPlayerCareerCoachRosterView | BindSkillHint + ShowSkillHint | 已验 | [原版及 Win64 简中、英文 720p、1080p](unity6-club-links.md)核对CareerRosterScoutSkill 和 CareerRosterSkillHint。 |
 
 ### 23 时专项反馈
 
