@@ -22,13 +22,28 @@ namespace ESportsClub.Club
         // UIClubIcon's ai_club link always resolves today's roster, even in a past draw or league table.
         internal static System.Action OpenClubLink(Button source, Transform panel, string layerName,
             LegacyOpeningLeague league, System.DateTime fallback, int teamId, System.Action changed, System.Action closed,
-            Font fallbackFont = null, Transform host = null)
+            Font fallbackFont = null, Transform host = null, CanvasGroup keepOpen = null)
         {
             var home = panel.GetComponentInParent<LegacyOpeningHomeView>();
             var day = home != null && home.CurrentDate >= league.OpeningDate ? home.CurrentDate : fallback;
             if (day < league.OpeningDate) return null;
             var layer = LegacyOpeningScheduleView.Rect(layerName, host ?? panel.parent, Vector2.zero, Vector2.one);
             LegacyOpeningTeamHomeView team = null;
+            // UIEmail must stay open for the page history, the facility camera and pending replies.
+            float alpha = keepOpen != null ? keepOpen.alpha : 1f;
+            bool interactive = keepOpen == null || keepOpen.interactable;
+            bool blocks = keepOpen == null || keepOpen.blocksRaycasts;
+            void SetSourceVisible(bool visible)
+            {
+                if (keepOpen == null)
+                    panel.gameObject.SetActive(visible);
+                else
+                {
+                    keepOpen.alpha = visible ? alpha : 0f;
+                    keepOpen.interactable = visible && interactive;
+                    keepOpen.blocksRaycasts = visible && blocks;
+                }
+            }
             void Back()
             {
                 if (layer == null || !layer.gameObject.activeSelf) return;
@@ -36,7 +51,7 @@ namespace ESportsClub.Club
                 team.Close();
                 layer.gameObject.SetActive(false);
                 Object.Destroy(layer.gameObject);
-                panel.gameObject.SetActive(true);
+                SetSourceVisible(true);
             }
             team = new LegacyOpeningTeamHomeView(layer, source.GetComponent<Text>()?.font ?? fallbackFont, null, null, null, null,
                 Back, changed ?? (() => home?.SavePlayerIdentity()));
@@ -47,7 +62,7 @@ namespace ESportsClub.Club
                 return null;
             }
             source.GetComponentInParent<ScrollRect>()?.StopMovement();
-            panel.gameObject.SetActive(false);
+            SetSourceVisible(false);
             return Back;
         }
 

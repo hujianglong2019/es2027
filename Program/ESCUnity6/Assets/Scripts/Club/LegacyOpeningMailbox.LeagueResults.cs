@@ -240,8 +240,9 @@ namespace ESportsClub.Club
                 row.gameObject.SetActive(true);
                 row.GetComponent<Image>().color = index % 2 == 0 ?
                     new Color32(105, 159, 171, 64) : new Color32(78, 105, 127, 64);
-                row.Find("clubicon").GetComponent<LegacyClubBadgeView>()
-                    .ShowNamedBadge(team.Name, team.BadgeFigure, league.IdentityEditConfig.Colors);
+                var badge = row.Find("clubicon").GetComponent<LegacyClubBadgeView>();
+                badge.ShowNamedBadge(team.Name, team.BadgeFigure, league.IdentityEditConfig.Colors);
+                BindMailClub(badge, team.Id);
                 var flag = row.Find("nation").GetComponent<Image>();
                 flag.enabled = leagueResultFlags.TryGetValue(team.Nation.ToLowerInvariant(), out var sprite);
                 flag.sprite = sprite;

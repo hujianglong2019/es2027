@@ -68,8 +68,9 @@ namespace ESportsClub.Club
                 var club = state.GetMatchTeam(season.Data.podium[i]);
                 // The original atlas orders the three divisions from level 2 to level 4.
                 place.GetComponent<Image>().sprite = seasonTrophies[(division.Level - 2) * 3 + i];
-                LegacyClubBadgeView.BindOriginal(place.Find($"clubicon{i + 1}"))
-                    .ShowNamedBadge(club.Name, club.BadgeFigure, state.IdentityEditConfig.Colors);
+                var badge = LegacyClubBadgeView.BindOriginal(place.Find($"clubicon{i + 1}"));
+                badge.ShowNamedBadge(club.Name, club.BadgeFigure, state.IdentityEditConfig.Colors);
+                if (place.IsChildOf(transform)) BindMailClub(badge, club.Id);
                 place.Find($"prize{i + 1}").GetComponent<Text>().text = FormatMoney(division.RankPrize(i + 1));
             }
         }

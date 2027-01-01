@@ -278,7 +278,8 @@ namespace ESportsClub.Club
         }
 
         private IEnumerable InspectClubLink(Graphic name, int teamId, Action<string> press, Func<string, Button> button,
-            Func<string, IEnumerable> capture, Action<bool, string> require, string screen = null)
+            Func<string, IEnumerable> capture, Action<bool, string> require, string screen = null,
+            LegacyOpeningMailbox mail = null)
         {
             bool own = teamId == league.PlayerTeam.Id;
             var team = league.GetMatchTeam(teamId);
@@ -290,7 +291,11 @@ namespace ESportsClub.Club
             ClickStandalone(name.GetComponent<Button>());
             foreach (var step in capture(screen ?? (own ? "DigestCurrentTeam" : "RankedOpponent"))) yield return step;
             var title = home.GetComponentsInChildren<Text>().Single(text => text.name == "Team Home Title");
-            require(!name.gameObject.activeInHierarchy && button("Competition Home") == null &&
+            bool hidden = mail == null ? !name.gameObject.activeInHierarchy :
+                mail.isActiveAndEnabled && home.BlurFacility && home.HasOpenPanel &&
+                mail.GetComponent<CanvasGroup>() is { alpha: 0f, interactable: false, blocksRaycasts: false } &&
+                !name.GetComponent<Button>().IsInteractable();
+            require(hidden && button("Competition Home") == null &&
                 title.text.Contains(LegacyTitleGameSettings.FormatDate(home.CurrentDate)) &&
                 button("Team Member 0").transform.Find("person/nickname").GetComponent<Text>().text == first,
                 "The linked team must show today's roster and date in place of the source panel.");
@@ -384,6 +389,109 @@ namespace ESportsClub.Club
             require(body.Find("Season Mail Standings").gameObject.activeInHierarchy, "Restore clicks on the inline standings link.");
         }
 
+        private IEnumerable InspectClubMail(LegacyOpeningLeague source, string phase, Action<string> press,
+            Func<string, Button> button, Func<string, string> snapshot, Action<bool, string> require)
+        {
+            source.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, true);
+            source.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.LeagueRoundResult, true);
+            source.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.LeagueSeasonResultTeam, true);
+            source.Settings.SetEmailAutoConfirmed(LegacyOpeningSettings.EmailType.LeagueSeasonResultTeam, false);
+            source.ManagerTutorial.SetEnabled(false);
+            source.ConfirmTeam();
+            league = source;
+            IEnumerable Capture(string stage)
+            {
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                foreach (var step in WaitForScreen(snapshot(phase + stage))) yield return step;
+            }
+            IEnumerable ReadLetter(DateTime date, Func<LegacyOpeningMailGroup, bool> choose)
+            {
+                if (home != null)
+                {
+                    Destroy(home.gameObject);
+                    yield return null;
+                }
+                home = Instantiate(homePrefab, transform, false);
+                home.Show(league, date);
+                RefreshFacilityRooms();
+                yield return null;
+                if (button("Close Mailbox") == null)
+                {
+                    ClickStandalone(home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n => n.name == "email")
+                        .GetComponentInChildren<Button>());
+                    yield return null;
+                }
+                var letters = home.GetComponentsInChildren<LegacyOpeningMailGroup>(true).Where(item =>
+                    item.Row != null && item.Row.gameObject.activeInHierarchy && choose(item)).ToArray();
+                require(letters.Length == 1, $"Find one matching letter on {date:d}, got {letters.Length}.");
+                ScrollTo(letters[0].Row);
+                yield return null;
+                ClickStandalone(letters[0].Row.GetComponent<Button>());
+                yield return null;
+                require(letters[0].Read, "Read the selected letter.");
+            }
+            IEnumerable Visit(string stage, int teamId, int count)
+            {
+                var inbox = home.GetComponentInChildren<LegacyOpeningMailbox>();
+                var links = inbox.GetComponentsInChildren<LegacyClubBadgeView>().Where(b =>
+                    b.ClubNameLabel != null && b.ClubNameLabel.GetComponent<Button>() != null).ToArray();
+                require(links.Length == count, $"{stage} requires {count} linked club names, got {links.Length}.");
+                string target = league.GetMatchTeam(teamId).Name;
+                var label = links.Select(b => b.ClubNameLabel).First(name =>
+                    (name is Text text ? text.text : ((TMPro.TMP_Text)name).text) == target);
+                ScrollTo(label.rectTransform);
+                foreach (var step in Capture(stage + "Letter")) yield return step;
+                var scroll = label.GetComponentInParent<ScrollRect>();
+                float y = scroll.verticalNormalizedPosition;
+                int unread = league.UnreadMailCount;
+                long funds = league.Balance;
+                foreach (var step in InspectClubLink(label, teamId, press, button, Capture, require, stage + "Team", inbox))
+                    yield return step;
+                foreach (var step in Capture(stage + "Return")) yield return step;
+                require(inbox.isActiveAndEnabled && label.isActiveAndEnabled && label.GetComponent<Button>().IsInteractable() &&
+                    inbox.GetComponent<CanvasGroup>() is { alpha: 1f, interactable: true, blocksRaycasts: true } &&
+                    Mathf.Abs(scroll.verticalNormalizedPosition - y) < .01f && league.UnreadMailCount == unread &&
+                    league.Balance == funds, "Return to the same letter without losing its position or changing funds.");
+            }
+
+            foreach (var step in ReadLetter(source.OpeningDate, item => item.From == LegacyOpeningLeague.WelcomeLetter.Sender))
+                yield return step;
+            foreach (var step in Visit("Friendly", league.FriendlyFixtures[1].Team2Id, 4)) yield return step;
+            require(league.WelcomeMail.IsRead, "The welcome must stay read.");
+            press("Close Mailbox");
+            yield return null;
+
+            foreach (var step in PrepareFinalTable(source, 1, require)) yield return step;
+            if (source.GameType == LegacyOpeningConfig.Game.MOBA)
+            {
+                var morning = source.RegularFixtures.Max(fixture => fixture.Date.Date).AddDays(1);
+                source.AdvanceLeagueResultMail(morning);
+                var report = source.LeagueResultMail.Visible(morning).Single();
+                foreach (var step in ReadLetter(morning, item => item.Subject ==
+                    LegacyTitleGameSettings.Localize("本轮比赛结果", "Round results"))) yield return step;
+                foreach (var step in Visit("Round", report.Standings.Last().teamId, report.Standings.Count))
+                    yield return step;
+                require(report.IsRead, "Retain the read status of the round result.");
+                press("Close Mailbox");
+                yield return null;
+            }
+            var prior = new DateTime(2017, 6, 1);
+            var delivery = prior.AddDays(1);
+            var state = source.CaptureCheckpoint(prior);
+            state.teamRelations.throughTicks = prior.Ticks;
+            league = state.Restore().League;
+            league.AdvancePromotionThrough(prior);
+            league.AdvanceLeagueResultMail(delivery);
+            var season = league.LeagueResultMail.VisibleTeamSeasons(delivery).Single();
+            foreach (var step in ReadLetter(delivery, item => item.Subject.StartsWith(
+                LegacyTitleGameSettings.Localize("战队赛季结果", "Season results"), StringComparison.Ordinal)))
+                yield return step;
+            foreach (var step in Visit("Champion", season.Data.podium[0], 3)) yield return step;
+            foreach (var step in Visit("RunnerUp", season.Data.podium[1], 3)) yield return step;
+            require(season.Pending && season.Data.read, "Reading the podium must not collect the prize.");
+        }
+
         private IEnumerator InspectLeagueTable(string phase, Action<string> press, Func<string, Button> button,
             Func<string, string> snapshot, Action<bool, string> require)
         {
@@ -414,6 +522,11 @@ namespace ESportsClub.Club
             var club = new LegacyOpeningLeague.ClubIdentity(clubName, "Manager", "1_1_1_1_1_1", "CHN", "Zhejiang");
             var source = new LegacyOpeningLeague(config, club, 17729, 1729);
             source.SelectLeague(config.LeagueOptions.Single(option => option.Level == level).Id);
+            if (phase is "MobaClubMail" or "FpsClubMail")
+            {
+                foreach (var step in InspectClubMail(source, phase, press, button, snapshot, require)) yield return step;
+                yield break;
+            }
             source.Settings.SetEmailEnabled(LegacyOpeningSettings.EmailType.Welcome, false);
             source.ConfirmTeam();
             var day = source.RegularFixtures.Min(match => match.Date).Date;

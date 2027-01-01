@@ -16,6 +16,8 @@ namespace ESportsClub.Club
         private readonly RectTransform overlay, panel;
         private readonly Dropdown dropdown;
         private readonly Column incoming, outgoing;
+        private readonly Text clubStatus;
+        private Action closeClub;
         private readonly List<(Text Label, string Chinese, string English)> captions = new();
         private LegacyOpeningLeague league;
         private DateTime viewDate;
@@ -51,6 +53,7 @@ namespace ESportsClub.Club
             outgoing = new Column(outgoingRoot, "emptyOut", body.Find("value (1)").GetComponent<Text>());
 
             HeaderLabel("Transfer History Heading", panel, font, "转会历史", new Vector2(151, -30), new Vector2(235, 40), 27);
+            clubStatus = HeaderLabel("Transfer Club Status", panel, font, "", new Vector2(577, -30), new Vector2(572, 40), 17);
             var close = CreateRect("Close Transfer History", panel);
             Place(close, new Vector2(997, -30), new Vector2(140, 36));
             close.gameObject.AddComponent<Image>().color = new Color(0.20f, 0.31f, 0.44f);
@@ -110,6 +113,7 @@ namespace ESportsClub.Club
 
         internal void Close()
         {
+            closeClub?.Invoke();
             dropdown.Hide();
             if (profile != null)
                 CloseProfile();
@@ -118,11 +122,24 @@ namespace ESportsClub.Club
 
         private void ChangeSeason(int selection)
         {
+            closeClub?.Invoke();
+            clubStatus.text = "";
             var snapshot = selection >= 0 && selection < seasons.Count
                 ? league.GetTransferHistory(seasons[selection])
                 : new History.Snapshot(Array.Empty<History.Entry>(), Array.Empty<History.Entry>());
-            incoming.Show(snapshot.Incoming, snapshot.Expense, league.IdentityEditConfig.Colors, "Incoming", OpenProfile);
-            outgoing.Show(snapshot.Outgoing, snapshot.Income, league.IdentityEditConfig.Colors, "Outgoing", OpenProfile);
+            incoming.Show(snapshot.Incoming, snapshot.Expense, league.IdentityEditConfig.Colors, "Incoming", OpenProfile, OpenClub);
+            outgoing.Show(snapshot.Outgoing, snapshot.Income, league.IdentityEditConfig.Colors, "Outgoing", OpenProfile, OpenClub);
+        }
+
+        private void OpenClub(Button source, int teamId)
+        {
+            if (closeClub != null || !source.isActiveAndEnabled || !source.IsInteractable()) return;
+            LegacyTitleSettingsView.PlayClick();
+            // UITransferHistoryItem links the counterparty, never the player's later club or a name match.
+            closeClub = LegacyOpeningCupView.OpenClubLink(source, panel, "Transfer History Club", league, viewDate,
+                teamId, null, () => closeClub = null);
+            clubStatus.text = closeClub == null
+                ? LegacyTitleGameSettings.Localize("该战队当前未注册。", "This team is not currently registered.") : "";
         }
 
         private void OpenProfile(Member historical)
@@ -194,7 +211,8 @@ namespace ESportsClub.Club
                 rowHeight = template.rect.height;
             }
 
-            internal void Show(IReadOnlyList<History.Entry> entries, long amount, Color[] palette, string direction, Action<Member> openProfile)
+            internal void Show(IReadOnlyList<History.Entry> entries, long amount, Color[] palette, string direction,
+                Action<Member> openProfile, Action<Button, int> openClub)
             {
                 for (int index = scroll.content.childCount - 1; index >= 0; index--)
                 {
@@ -219,12 +237,13 @@ namespace ESportsClub.Club
                     row.anchorMin = row.anchorMax = new Vector2(0, 1);
                     row.pivot = new Vector2(0, 1);
                     row.anchoredPosition = new Vector2(6, -index * rowHeight);
-                    FormatRow(row, item, palette, openProfile);
+                    FormatRow(row, item, palette, openProfile, openClub);
                     row.gameObject.SetActive(true);
                 }
             }
 
-            private static void FormatRow(Transform row, History.Entry item, Color[] palette, Action<Member> openProfile)
+            private static void FormatRow(Transform row, History.Entry item, Color[] palette, Action<Member> openProfile,
+                Action<Button, int> openClub)
             {
                 row.Find("date").GetComponent<Text>().text = LegacyTitleGameSettings.FormatDate(item.Date);
                 var player = row.Find("player").GetComponent<Text>();
@@ -241,8 +260,16 @@ namespace ESportsClub.Club
                 var badge = row.Find("clubicon").GetComponent<LegacyClubBadgeView>();
                 agent.gameObject.SetActive(item.OtherClub == null);
                 badge.gameObject.SetActive(item.OtherClub != null);
-                if (item.OtherClub != null)
-                    badge.ShowNamedBadge(item.OtherClub.Name, item.OtherClub.BadgeFigure, palette);
+                if (item.OtherClub == null) return;
+                badge.ShowNamedBadge(item.OtherClub.Name, item.OtherClub.BadgeFigure, palette);
+                var name = badge.transform.Find("club").GetComponent<Text>();
+                name.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 42);
+                LegacyOpeningExpenseDialog.FitLine(name, 11, 18);
+                name.color = new Color32(110, 235, 255, 255);
+                name.raycastTarget = true;
+                var link = name.gameObject.AddComponent<Button>();
+                link.targetGraphic = name;
+                link.onClick.AddListener(() => openClub(link, item.OtherClub.Id));
             }
         }
     }

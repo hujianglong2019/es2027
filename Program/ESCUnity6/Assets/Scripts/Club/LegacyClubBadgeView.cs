@@ -17,6 +17,8 @@ namespace ESportsClub.Club
         [SerializeField] private TMP_Text _textMeshName;
         [SerializeField] private Text _name;
 
+        internal Graphic ClubNameLabel => _textMeshName != null ? _textMeshName : _name;
+
         internal const int TeamBadgeCount = 13;
         private static readonly Dictionary<string, Sprite> Sprites = new();
 

@@ -15,12 +15,15 @@ namespace ESportsClub.Club
             public Text date;
             public LegacyClubBadgeView team1, team2;
 
-            public void Show(LegacyOpeningLeague.FriendlyFixture fixture, LegacyOpeningLeague league, Color[] palette)
+            public void Show(LegacyOpeningLeague.FriendlyFixture fixture, LegacyOpeningLeague league,
+                Color[] palette, LegacyOpeningMailbox owner)
             {
                 var first = league.Teams.Single(team => team.Id == fixture.Team1Id);
                 var second = league.Teams.Single(team => team.Id == fixture.Team2Id);
                 team1.ShowNamedBadge(first.Name, first.BadgeFigure, palette);
                 team2.ShowNamedBadge(second.Name, second.BadgeFigure, palette);
+                owner.BindMailClub(team1, first.Id);
+                owner.BindMailClub(team2, second.Id);
                 date.text = LegacyTitleGameSettings.FormatDate(fixture.Date);
             }
         }
@@ -73,8 +76,29 @@ namespace ESportsClub.Club
             preparationShade.gameObject.SetActive(true);
         }
 
+        private Action closeMailClub;
+
+        private void BindMailClub(LegacyClubBadgeView badge, int teamId)
+        {
+            // Source UIClubIcon links the label only. The surrounding letter owns the prize and match actions.
+            var name = badge.ClubNameLabel;
+            var link = name.GetComponent<Button>() ?? name.gameObject.AddComponent<Button>();
+            name.raycastTarget = true;
+            link.targetGraphic = name;
+            link.onClick.RemoveAllListeners();
+            link.onClick.AddListener(() =>
+            {
+                if (closeMailClub != null || !link.isActiveAndEnabled || !link.IsInteractable()) return;
+                LegacyTitleSettingsView.PlayClick();
+                var group = GetComponent<CanvasGroup>() ?? gameObject.AddComponent<CanvasGroup>();
+                closeMailClub = LegacyOpeningCupView.OpenClubLink(link, transform, "Mail Club", league, currentDate,
+                    teamId, null, () => closeMailClub = null, sender.font, keepOpen: group);
+            });
+        }
+
         private void OnDisable()
         {
+            closeMailClub?.Invoke();
             LegacyOpeningResearchForm.Dismiss(researchSpaceDialog);
             masteryHint?.Hide();
             injurySidebar?.ClosePool();
@@ -329,7 +353,7 @@ namespace ESportsClub.Club
             if (league.FriendlyFixtures.Count != friendlies.Length)
                 throw new InvalidOperationException("Welcome mail requires both scheduled friendlies.");
             for (int i = 0; i < friendlies.Length; i++)
-                friendlies[i].Show(league.FriendlyFixtures[i], league, league.IdentityEditConfig.Colors);
+                friendlies[i].Show(league.FriendlyFixtures[i], league, league.IdentityEditConfig.Colors, this);
             groups[welcomeGroup].SetExpanded(true);
             message.SetActive(true);
             LayoutRebuilder.ForceRebuildLayoutImmediate(welcomeLayout);
