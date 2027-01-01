@@ -2817,3 +2817,11 @@ Player Register 改为 Player Registration，增加与同屏其他未开放服�
 ## L238　位置和交换英雄的取消提示（2027 年 1 月 2 日）
 
 首发选择里的 Entry Fragger 在 MOBA 短标签内被拆成两行，后半压到体力条。保留完整角色名，放宽标签、移开星级，单行自适应。FPS 主位置以外仍擅长的职责不提示 −10%。BP 交换原先只提示点自己取消，现为“点击空白处或当前英雄取消 / Click outside or select the current hero to cancel”。[签约首发](unity6-transfer-screens.md)、[交换与返回](unity6-career-swap.md)均核过简英双尺寸。
+
+## L239　撤退失败与报价日期（2027 年 1 月 2 日）
+
+[撤退提醒](unity6-moba-series.md)区分选择前的假设和执行后的结果。失败后明确写“撤退失败，正常交战。 / Escape failed. Fighting normally.”，同时显示发令时概率，避免玩家以为已经重新判定。[签约](unity6-transfer-screens.md)的合同期限菜单用当前日期格式，修复更换日月顺序后旧缓存与签署日期显示不同。
+
+## L240　约训练赛后选择对手（2027 年 1 月 2 日）
+
+原版 PRACTICE.DIALOG.START01 的“一只战队”改为“一支战队”，英文保留“Choose a team as a training opponent.”。这是[约赛成功后的独立旁白](unity6-career-schedule.md)，不显示教练名或头像。

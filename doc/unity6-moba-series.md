@@ -1,5 +1,11 @@
 # MOBA 系列赛、局间换人和手动交锋
 
+## 1 月 2 日　撤退失败之后查成功率
+
+`05b3bed1`。原版 UIMobaSimBattleOptionItem 及 UIMobaSimBattleOptionDetail 在我方撤退旁保留 i。现在实战及战报回看都可查发令时的基础概率、意识差、适用时的态度修正、总概率和失败结果。未记录原始概率时只给结果。未改判定、随机数或存档格式。
+
+[384 项校验](unity6-moba-failed-retreat.sha256)相对 `Builds/Session-20261226`。原版四组 84 图覆盖发令前提示和成功撤退，未拍到原版失败局。Win64 `Review-02-0418`、`Review-02-0425` 合计 8 段、571 次指针、280 图。简中 720p、1080p 及英文 1080p 自然触发失败。看 MobaBattleRetreatOdds、MobaBattleRetreatOrderHint、MobaBattleRetreatReplayHint。英文样例基础 80%，意识差 −7.6%，屏显 72%，两处均保留同一组数。英文 720p 未走到失败。
+
 ## 1 月 2 日　逐局战报和赛后心情
 
 `a3844f5e`。战报操作回到 UIMobaGameController 的 Btn_Finish 与 Btn_GameResult。原版 Content_GameEndResult 的 Morale 区、MoraleItem 和邮件的 UIClubGameEndMoraleItem 共用同一套队员、前后表情与点击资料。读历史局不使用当前首发覆盖当局阵容。世界赛首局五人，第三局换入选手也可查。

@@ -1,5 +1,11 @@
 # 生涯自由活动与日程
 
+## 1 月 2 日　晚间训练赛预约
+
+`5ed7d81b`。按原版 EMCareerActionManager.PracticeMatch 及 UICareerDialogueCustomItem，约好训练赛后先记当晚次数，再显示无署名无立绘的 PRACTICE.DIALOG.START01。点过才进入选对手界面。读回预约或从阵容返回时直接开列表，不重复占用次数。量词见 L240。
+
+[27 项校验](unity6-career-coach-booking.sha256)相对 `Builds/Session-20261226`。Win64 `Review-02-0436` 输入 `12830b7cfb3e51d9`，沿用 AprilCoach 样本（摘要前 12 位 85a79e5efdb7），简中、英文 720p 和 1080p 四段、164 次指针、16 图。新增 AprilCoachScrimPrompt，经过对手列表、阵容返回、重新选择、赛后与次日。未强制图形参数，四次默认启动均为 D3D11、音量 0。
+
 ## 1 月 2 日　首场晚间自选训练赛后的旁白
 
 `be7f50d9`。4 月 10 日选 R.O.S.E. 训练赛，结算、升级或暂缓分点后，在训练室显示原版无署名疲劳旁白。按原版 EMCareerActionManager 的 END02 接次日，不加教练姓名或立绘。仍可外出的日期不走这条捷径。第一次点击补全文字，第二次进入次日，重开不重复结算。

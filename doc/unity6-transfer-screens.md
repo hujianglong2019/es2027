@@ -1,5 +1,11 @@
 # 转会中心与自由市场还原
 
+## 1 月 2 日　自由市场签前阵容与合同
+
+`519c9123`。打开自由选手侧栏的「阵容与合同」，同屏显示原版 player_contract 头像、队员和国旗、player_contract_role 合同菜单与月薪等五个可选项。下拉和相邻箭头用同一组报价，日期格式、币种或月薪系数变化会刷新菜单。了解度为零时按 UITeamMemberItemBaseinfo 隐去具体评分，比较和排序一并处理。此组合页为移植版入口，原版只作组件和规则对照。原预制件为 UIContractPlayer，谈判脚本为 UIContractPlayerNew。
+
+[435 项校验](unity6-transfer-squad-options.sha256)相对 `Builds/Session-20261226`。原版 PlayerTerms01C、TacticsB30 共 107 图。改前见 Review-02-0405/FpsTermsSquad 和中间版 Review-02-0414/PlayerTermsPlanned，图片均在 Standalone/Screens 下。修正英文头像超界、条款缓存和首项在屏幕外的检查问题。最终 Win64 Review-02-0422，输入 `71f974ad87e5eb65`。14 段、628 次指针、303 图，含两项目简中、英文 720p、1080p 的签约流程和比较、续约、满员复验。改薪与恢复、预选第二位首发和改回替补均不扣款，不提前改变队伍。编辑器 TransferScreens 复验通过。此处未证明市场自然抽到了解度为零的人选。
+
 ## 1 月 2 日　签约后指定首发
 
 `25fdc6b9`。签约后点安排首发，从五条临时色块改为原版 `team_init` 选手卡、`moba_tactics` 位置行和原筛选按钮。显示姓名、职责、心情、体力、星级和本队士气。本人主位置橙色推荐。FPS 只在不擅长时显示 −10%，MOBA 只说明非主位置。点击队员或比较可核双方与胜场奖金，再决定换人。原版没有一模一样的提前预选弹窗，移植版沿用这些原控件。签前不展示合同后才可用的比较。
