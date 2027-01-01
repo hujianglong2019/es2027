@@ -124,6 +124,17 @@ namespace ESportsClub.Club
             StartLines(new[] { LegacyPlayerCareer.OriginalCoach.prepare[^1] }, Finish);
         }
 
+        // PracticeMatch spends the attempt before PRACTICE.DIALOG.START01.
+        // Only a new booking shows the subtitle. A resumed booking opens the list directly.
+        internal void ShowPracticePrompt()
+        {
+            Present(career);
+            StartLines(new[] { LegacyTitleGameSettings.Localize("选择一支战队作为训练对手。",
+                "Choose a team as a training opponent.") }, Finish);
+            name.transform.parent.gameObject.SetActive(false);
+            portrait.SetActive(false);
+        }
+
         internal bool TryConfirm()
         {
             if (!next.gameObject.activeInHierarchy)

@@ -2116,12 +2116,35 @@ namespace ESportsClub.Club
             press("Player Career Coach Choice 3");
             yield return null;
             const string next = "Advance Player Career Coach Dialogue";
-            for (int i = 0; i < 20 && button(next) != null; i++)
+            const string confirmOpponent = "Confirm Player Career Evening Opponent";
+            var invitation = GameObject.Find("Player Career Coach Dialogue Line").GetComponent<Text>();
+            var invitationPortrait = invitation.transform.parent.Find("Portrait").gameObject;
+            var invitationName = invitation.transform.parent.Find("NameBG").gameObject;
+            foreach (var line in LegacyPlayerCareer.OriginalCoach.friendly)
             {
+                require(career.DailyPracticeRemaining == 1 && invitation.text == LegacyPlayerCareer.CoachCopy(line) &&
+                    invitationPortrait.activeInHierarchy && invitationName.activeInHierarchy && button(confirmOpponent) == null,
+                    "Keep both coach lines before reserving the evening scrim.");
                 press(next);
                 yield return null;
             }
-            foreach (string id in new[] { "Select Player Career Evening Opponent 102", "Confirm Player Career Evening Opponent",
+            require(career.Node.action == "CalendarFriendlyOpponents" && career.DailyPracticeRemaining == 0 &&
+                invitation.isActiveAndEnabled && !invitationPortrait.activeInHierarchy && !invitationName.activeInHierarchy &&
+                invitation.text == LegacyTitleGameSettings.Localize("选择一支战队作为训练对手。", "Choose a team as a training opponent.") &&
+                invitation.cachedTextGenerator.characterCountVisible >= invitation.text.Length && button(confirmOpponent) == null,
+                "Reserve one attempt before the narrator asks for a rival. The list must wait for input.");
+            foreach (var step in capture("ScrimPrompt")) yield return step;
+            press(next);
+            yield return null;
+            press("Select Player Career Evening Opponent 102");
+            yield return null;
+            press(confirmOpponent);
+            yield return null;
+            press("Return from Player Career Practice Overview");
+            yield return null;
+            require(button(confirmOpponent) != null && button(next) == null && career.DailyPracticeRemaining == 0 &&
+                career.CompletedEveningPracticeCount == 0, "Returning to the booked list must not replay the prompt or spend another attempt.");
+            foreach (string id in new[] { "Select Player Career Evening Opponent 102", confirmOpponent,
                 "Confirm Player Career Practice Lineup", "Proceed to Player Career Draft Tutorial" })
             {
                 press(id);

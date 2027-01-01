@@ -363,13 +363,16 @@ namespace ESportsClub.Club
 
         private bool Progress(Func<bool> move) => Progress(move, false);
 
-        private bool Progress(Func<bool> move, bool returnToLocation)
+        private bool Progress(Func<bool> move, bool returnToLocation, Action afterSave = null)
         {
             try
             {
                 if (!move())
                     return false;
-                RenderStory(returnToLocation);
+                if (afterSave == null)
+                    RenderStory(returnToLocation);
+                else
+                    afterSave();
                 return true;
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -1059,7 +1062,8 @@ namespace ESportsClub.Club
         {
             SetPanel(null);
             eveningCoach ??= new LegacyPlayerCareerCoachView(root, font,
-                OpenEveningLadder, () => Progress(career.TryOpenEveningPracticeOpponents), OpenEveningResearch, OpenCoachRoster, CloseEveningCoach);
+                OpenEveningLadder, () => Progress(career.TryOpenEveningPracticeOpponents, false, eveningCoach.ShowPracticePrompt),
+                OpenEveningResearch, OpenCoachRoster, CloseEveningCoach);
             eveningCoach.FromSchedule = !coachFromFreeTime;
             if (career.CoachAppointmentAvailable)
                 eveningCoach.ShowAppointment(career);
