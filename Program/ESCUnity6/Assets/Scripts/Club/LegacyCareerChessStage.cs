@@ -85,7 +85,9 @@ namespace ESportsClub.Club
             }
         }
         private SpriteRenderer[] rings;
-        private SpriteRenderer towerPortrait;
+        private SpriteRenderer towerPortrait, towerShadow;
+        private Vector3 towerCenter, towerShadowScale;
+        private float towerPhase;
         private readonly List<Mesh> background = new List<Mesh>();
         private readonly Sprite white, walkFrame, hoverFrame;
         private readonly Sprite[] pathTiles;
@@ -169,7 +171,10 @@ namespace ESportsClub.Club
             feedback.Observe(battle, frame, heroes, rings, skip);
 
         internal bool Charging => feedback.Charging;
-        internal bool Striking => feedback.Striking;
+        internal bool Striking => feedback.Striking || feedback.FiringTower;
+        internal bool FiringTower => feedback.FiringTower;
+        internal void BeginTowerShot(LegacyCareerChessAttack hit) =>
+            feedback.BeginTowerShot(hit, towerPortrait.transform.position + Vector3.up * (2.37f - .3f));
         internal void BeginCharge(LegacyCareerChessBoard battle, LegacyCareerChessFrame frame, int index) =>
             feedback.BeginCharge(battle, frame, index, heroes[index], rings[index]);
 
@@ -184,6 +189,14 @@ namespace ESportsClub.Club
 
         internal bool Animate(float seconds)
         {
+            if (towerPortrait != null)
+            {
+                towerPhase = Mathf.Repeat(towerPhase + seconds, 4f);
+                float t = Mathf.PingPong(towerPhase * .5f, 1f);
+                float lift = t * (2 - t);
+                towerPortrait.transform.position = towerCenter + Vector3.up * (.19f * lift);
+                towerShadow.transform.localScale = towerShadowScale * Mathf.Lerp(1f, .7f / .75f, lift);
+            }
             if (selections != null)
                 foreach (var arrows in selections) arrows?.Tick(seconds);
             return feedback.Animate(seconds);
@@ -213,7 +226,7 @@ namespace ESportsClub.Club
 
             overviewDistance = Mathf.Clamp(Mathf.Max(width * 1.52f, height * 1.95f), 15.3f, FarDistance);
             focus = center = Point(new Vector2((width - 1) * .5f, (height - 1) * .5f), .36f);
-            towerPortrait = null;
+            towerPortrait = towerShadow = null;
 
             var board = NewObject("Original Grass, Dirt and Obstacle Meshes", content.transform, StageOrigin).transform;
             dangerZones = NewObject("Career Chess Danger Zones", board, StageOrigin);
@@ -260,9 +273,13 @@ namespace ESportsClub.Club
             if (tower.HasValue)
             {
                 var coordinate = new Vector2(tower.Value.x + .5f, tower.Value.y + .5f);
-                Surface("Original Tower Shadow", board, shadow, Point(coordinate, .016f), 1.5f, Color.white);
+                towerShadow = Surface("Original Tower Shadow", board, shadow, Point(coordinate, .016f), 1.5f, Color.white);
+                towerShadowScale = towerShadow.transform.localScale;
+                // The billboard centre sits .3 above the original tower root (.51 to .70 over two seconds).
+                towerPhase = 0f;
+                towerCenter = Point(coordinate, .81f);
                 towerPortrait = Billboard("Original Defense Tower", board, frame.AttackingSide == 0 ? redTower : blueTower,
-                    Point(coordinate, .81f), 1.46f, Color.white);
+                    towerCenter, 1.46f, Color.white);
             }
 
             heroes = new SpriteRenderer[frame.Pieces.Count];

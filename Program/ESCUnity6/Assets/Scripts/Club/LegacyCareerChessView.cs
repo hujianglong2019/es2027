@@ -561,10 +561,17 @@ namespace ESportsClub.Club
             foreach (var tip in targetTips)
                 tip.Tick(seconds);
             TickCards(seconds);
+            bool wasFiring = stage.FiringTower;
             if (stage.Animate(seconds) && frame != null)
                 for (int i = 0; i < frame.Pieces.Count; i++)
                     if (frame.Pieces[i].IsAlive)
                         PositionHealth(i);
+            if (wasFiring)
+            {
+                if (!stage.FiringTower)
+                    ShowAdvancedFrame();
+                return;
+            }
             if (roster.Open)
             {
                 roster.Fit();
@@ -617,26 +624,39 @@ namespace ESportsClub.Club
                 if (actionClockElapsed < LegacyCareerChessBoard.ActionClockStepSeconds)
                     return;
 
+                var previousAttack = board.LastAttack;
                 bool started = false;
                 while (actionClockElapsed >= LegacyCareerChessBoard.ActionClockStepSeconds && !started && board.Outcome == null)
                 {
                     actionClockElapsed -= LegacyCareerChessBoard.ActionClockStepSeconds;
                     started = board.Advance(LegacyCareerChessBoard.ActionClockStepSeconds);
+                    // The command is complete. Keep the pre-hit health, target and result on screen
+                    // until FireAndWait finishes, even if this shot ends the encounter.
+                    if (board.LastAttack is { IsTower: true } hit && !ReferenceEquals(previousAttack, hit))
+                    {
+                        stage.BeginTowerShot(hit);
+                        return;
+                    }
                 }
-                frame = board.Capture();
-                if (started)
-                {
-                    actionClockElapsed = 0f;
-                    selection = DefaultSelection();
-                    nextAutoAt = Time.unscaledTime + .35f;
-                }
-                RenderFrame();
+                ShowAdvancedFrame();
             }
             else if (!active.Participant.IsManual && Time.unscaledTime >= nextAutoAt)
             {
                 nextAutoAt = Time.unscaledTime + .35f;
                 Run(() => board.TryAutoTurn());
             }
+        }
+
+        private void ShowAdvancedFrame()
+        {
+            frame = board.Capture();
+            if (frame.ActivePiece != null)
+            {
+                actionClockElapsed = 0f;
+                selection = DefaultSelection();
+                nextAutoAt = Time.unscaledTime + .35f;
+            }
+            RenderFrame();
         }
 
         private Selection DefaultSelection() =>
@@ -755,7 +775,7 @@ namespace ESportsClub.Club
 
         private bool Run(Func<bool> change)
         {
-            if (Teaching || roster.Open || ChargingTalent || !change())
+            if (Teaching || roster.Open || ChargingTalent || stage.FiringTower || !change())
                 return false;
             frame = board.Capture();
             selection = DefaultSelection();
@@ -1158,7 +1178,7 @@ namespace ESportsClub.Club
 
         private void OpenRoster(int index, RosterPage page = RosterPage.Stats)
         {
-            if (roster.Open || (uint)index >= frame.Pieces.Count)
+            if (stage.FiringTower || roster.Open || (uint)index >= frame.Pieces.Count)
                 return;
             pausedAt = Time.unscaledTime;
             pointer = null;
@@ -1182,7 +1202,7 @@ namespace ESportsClub.Club
         {
             if (!root.gameObject.activeInHierarchy)
                 return false;
-            if (TryCloseRoster())
+            if (stage.FiringTower || TryCloseRoster())
                 return true;
             if (board?.Outcome == null)
                 return false;
@@ -2663,7 +2683,7 @@ namespace ESportsClub.Club
 
         private void RenderControls()
         {
-            if (ChargingTalent)
+            if (ChargingTalent || stage.FiringTower)
                 return;
             var active = frame.ActivePiece;
             bool complete = board.Outcome != null;

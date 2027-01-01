@@ -16,7 +16,8 @@ namespace ESportsClub.Club
         private readonly AudioSource sound;
         private readonly Func<Vector2, float, Vector3> point;
         private readonly List<Motion> motions = new();
-        private readonly List<Flight> shots = new();
+        private Flight towerShot;
+        internal bool FiringTower => towerShot != null;
         private readonly List<ParticleSystem> bursts = new();
         private LegacyCareerChessFrame previous;
         private const float ChargeSeconds = .8f;
@@ -62,7 +63,7 @@ namespace ESportsClub.Club
             talent = null;
             path = null;
             motions.Clear();
-            shots.Clear();
+            towerShot = null;
             sound.Stop();
             foreach (var system in bursts)
                 Remove(system);
@@ -144,8 +145,6 @@ namespace ESportsClub.Club
                 var cast = board.LastTalent != talent ? board.LastTalent : null;
                 if (moved)
                     Play("移动");
-                if (hit != null && hit.IsTower)
-                    Launch(hit);
                 if (cast != null)
                 {
                     if (cast.Impacts != null)
@@ -203,14 +202,14 @@ namespace ESportsClub.Club
             Play(magic ? "冰系魔法受击" : "光魔法受击");
         }
 
-        private void Launch(LegacyCareerChessAttack shot)
+        internal void BeginTowerShot(LegacyCareerChessAttack shot, Vector3 start)
         {
-            var start = point((Vector2)shot.AttackerPosition + Vector2.one * .5f, 2.37f);
-            shots.Add(new Flight
+            // FireAndWait detaches the projectile as the tower rises. Charge in place, then fly to the target.
+            towerShot = new Flight
             {
                 Trail = Burst(shot.AttackerSide == 0 ? "BulletBlue" : "BulletRed", start),
                 Start = start, End = point(shot.TargetPosition, Height)
-            });
+            };
             Play("防御塔攻击");
         }
 
@@ -223,18 +222,18 @@ namespace ESportsClub.Club
                 if (moving && chargeRemaining <= ChargeSeconds)
                     Charge();
             }
-            for (int i = shots.Count - 1; i >= 0; --i)
+            if (towerShot is { } shot)
             {
-                var shot = shots[i];
                 shot.Elapsed += seconds;
-                float progress = Mathf.Clamp01((shot.Elapsed - .15f) / .15f);
-                shot.Trail.transform.position = Vector3.Lerp(shot.Start, shot.End, progress);
-                if (progress < 1)
-                    continue;
-                shot.Trail.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-                shots.RemoveAt(i);
-                Burst("Hit", shot.End);
-                Play("防御塔受击");
+                float progress = Mathf.Clamp01((shot.Elapsed - .5f) / .5f);
+                shot.Trail.transform.position = Vector3.Lerp(shot.Start, shot.End, progress * (2 - progress));
+                if (progress >= 1)
+                {
+                    shot.Trail.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                    towerShot = null;
+                    Burst("Hit", shot.End);
+                    Play("防御塔受击");
+                }
             }
             for (int i = bursts.Count - 1; i >= 0; --i)
             {

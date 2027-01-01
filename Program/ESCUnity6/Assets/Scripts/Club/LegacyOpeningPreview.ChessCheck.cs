@@ -728,17 +728,45 @@ namespace ESportsClub.Club
             }
             require(board.LastAttack == null && board.TowerTargetIndex >= 0, "Tower must still be charged.");
             Show(board);
+            var targetHealth = GameObject.Find("Career Chess Health " + board.TowerTargetIndex)
+                .transform.Find("HP/value").GetComponent<Image>();
+            var tower = GameObject.Find("Original Defense Tower").transform;
+            var towerShadow = GameObject.Find("Original Tower Shadow").transform;
+            float fullHealth = targetHealth.fillAmount, low = tower.position.y, wide = towerShadow.localScale.x;
             while (board.LastAttack == null) yield return null;
             require(board.LastAttack.IsTower && Has("BulletRed"), "Wrong tower projectile.");
-            // Observe the short impact before waiting on screenshot compression and disk I/O.
+            var trail = effects.GetComponentsInChildren<ParticleSystem>()
+                .First(s => s.name.StartsWith("BulletRed", StringComparison.Ordinal)).transform;
+            Vector3 originShot = trail.position;
             string towerShot = snapshot("ChessTower");
-            while (Has("BulletRed")) yield return null;
-            require(Has("Hit"), "No tower impact.");
+            string flying = null;
+            float flight = 0;
+            require(view.TryBack(), "Do not leave an encounter before the projectile reaches its target.");
+            while (Has("BulletRed") && flight < 3f)
+            {
+                require(targetHealth.fillAmount == fullHealth && !Floating() && !Has("Hit"),
+                    "Do not reveal tower damage before impact.");
+                if (flight < .49f)
+                    require((trail.position - originShot).sqrMagnitude < .0001f, "Charge at the launch point.");
+                if (flight > .6f && flying == null && (trail.position - originShot).sqrMagnitude > .01f)
+                    flying = snapshot("ChessTowerFlight");
+                yield return null;
+                flight += Time.unscaledDeltaTime;
+            }
+            require(flight >= .99f && Has("Hit") && targetHealth.fillAmount < fullHealth,
+                "Update health once on impact after the original half-second charge and flight.");
+            require(tower.position.y > low && towerShadow.localScale.x < wide && flying != null,
+                "Lift the tower, contract its shadow and fly the projectile independently.");
             yield return new WaitForSecondsRealtime(.28f);
             require(Floating() && GetComponentsInChildren<Text>().Any(t => t.name == "Career Chess Floating Result" &&
                 t.text == ((int)board.LastAttack.Damage).ToString()), "The tower caption must show its actual damage.");
             foreach (var item in WaitForScreen(snapshot("ChessTowerHit"))) yield return item;
             foreach (var item in WaitForScreen(towerShot)) yield return item;
+            foreach (var item in WaitForScreen(flying)) yield return item;
+            view.Hide();
+            Show(board);
+            yield return null;
+            require(!Has("BulletRed") && !Floating(), "Reopening a board must not repeat a tower hit.");
             view.Hide();
             board = new LegacyCareerChessBoard(new Random(1729), Gank(true));
             for (int step = 0; step < 1000 && board.Capture().ActivePiece?.Side != 0; step++)
