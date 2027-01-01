@@ -306,14 +306,31 @@ namespace ESportsClub.Club
             for (int i = 0; i < keys.Length; i++)
             {
                 var stat = home.StatusTrait(i);
-                Set("Bg/" + keys[i] + "/Text", stat.Name);
+                var badge = panel.Find("Bg/" + keys[i]);
                 var row = panel.Find("Ability" + keys[i]);
-                Read(row, "ProgressText").text = $"{stat.Available}/{stat.Span}";
-                var fill = (RectTransform)row.Find("ProgressBar/Progress");
+                var name = Read(badge, "Text");
+                var count = Read(row, "ProgressText");
+                var track = (RectTransform)row.Find("ProgressBar");
+                name.text = stat.Name;
+                count.text = $"{stat.Available}/{stat.Span}";
+                // UICareerStatusPanel places a single character in each hexagon in both
+                // original languages. Give full English names a line above the same track.
+                // Use absolute positions so reopening either status panel cannot accumulate offsets.
+                name.alignment = English ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter;
+                name.rectTransform.anchoredPosition = English ? new Vector2(265, 24) : new Vector2(69.3f, 0);
+                name.rectTransform.sizeDelta = English ? new Vector2(240, 36) : new Vector2(64, 64);
+                count.alignment = English ? TextAnchor.MiddleRight : TextAnchor.MiddleCenter;
+                count.fontSize = count.resizeTextMaxSize = English ? 22 : 18;
+                count.rectTransform.anchoredPosition = English ? new Vector2(142.5f, 54) : new Vector2(8.3f, 29.2f);
+                count.rectTransform.sizeDelta = English ? new Vector2(110, 32) : new Vector2(379.88f, 30);
+                ((RectTransform)badge.Find("Image (6)")).anchoredPosition = new Vector2(305.9f, English ? 3.5f : 19.4f);
+                track.anchoredPosition = new Vector2(197.5f, English ? 36.7f : 46.7f);
+                var fill = (RectTransform)track.Find("Progress");
                 fill.sizeDelta = new Vector2(381.9f * stat.Available / stat.Span, fill.sizeDelta.y);
                 // UICareerNavStatusAbility uses one marker per unlocked level over a fixed track.
                 foreach (var layer in new[] { row.Find("Back"), row.Find("Front") })
                 {
+                    ((RectTransform)layer).anchoredPosition = new Vector2(15.4f, English ? -9.4f : .6f);
                     while (layer.childCount < 3)
                         Object.Instantiate(layer.GetChild(0), layer, false);
                     for (int j = 0; j < layer.childCount; j++)

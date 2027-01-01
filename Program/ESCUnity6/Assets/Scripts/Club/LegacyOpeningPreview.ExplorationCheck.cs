@@ -678,6 +678,36 @@ namespace ESportsClub.Club
             Debug.Log($"Standalone {route} completed with {walks} moves, {attacks} attacks and {waits} waits.");
         }
 
+        private static void CheckStatusTraits(Transform panel, LegacyPlayerCareer career, Action<bool, string> require)
+        {
+            Bounds Box(Transform target) => RectTransformUtility.CalculateRelativeRectTransformBounds(panel, target);
+            string[] keys = { "De", "Zhi", "Ti", "Mei", "Lao" };
+            for (int i = 0; i < keys.Length; i++)
+            {
+                var trait = career.StatusTrait(i);
+                var badge = panel.Find("Bg/" + keys[i]);
+                var row = panel.Find("Ability" + keys[i]);
+                var name = badge.Find("Text").GetComponent<Text>();
+                var value = row.Find("ProgressText").GetComponent<Text>();
+                var track = row.Find("ProgressBar");
+                var hex = badge.Find("Image").GetComponent<Image>();
+                require(hex.isActiveAndEnabled && hex.sprite != null && name.text == trait.Name &&
+                    value.text == $"{trait.Available}/{trait.Span}" && name.fontSize >= 24 &&
+                    name.preferredWidth <= name.rectTransform.rect.width + 1 &&
+                    new[] { name, value }.All(t => t.cachedTextGenerator.lineCount == 1 &&
+                        t.cachedTextGenerator.characterCountVisible >= t.text.Length),
+                    $"Show the complete status badge, name and progress for {trait.Name}.");
+                var title = Box(name.transform);
+                var bar = Box(track);
+                var count = Box(value.transform);
+                require(bar.size.x >= 381 && (LegacyTitleGameSettings.English
+                    ? title.min.x > Box(hex.transform).max.x && title.max.x < count.min.x &&
+                        Mathf.Min(title.min.y, count.min.y) > bar.max.y
+                    : title.max.x < bar.min.x && Mathf.Abs(title.center.x - Box(hex.transform).center.x) < 1),
+                    $"Keep {trait.Name} separate from its progress track and value.");
+            }
+        }
+
         private static RectTransform CheckPickerHint(Button target, int hero, Action<bool, string> require)
         {
             Canvas.ForceUpdateCanvases();
@@ -2628,6 +2658,7 @@ namespace ESportsClub.Club
             var status = GetComponentsInChildren<Transform>().Single(t => t.name == "Career Player Status");
             var level = status.Find("StatusPanel/Level").GetComponent<Text>();
             require(level.cachedTextGenerator.characterCountVisible > 0, "Career level is not visible.");
+            CheckStatusTraits(status.Find("StatusPanel"), career, require);
             press("Open Career Status Details");
             foreach (var step in Capture("Member")) yield return step;
             var abilityTitle = GetComponentsInChildren<Text>().Single(t => t.name == "PlayerAbility");
