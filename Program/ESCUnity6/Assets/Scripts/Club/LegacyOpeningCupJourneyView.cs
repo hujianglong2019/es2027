@@ -153,6 +153,13 @@ namespace ESportsClub.Club
                 label.resizeTextMaxSize = Mathf.Clamp(label.fontSize, 17, 25);
                 label.raycastTarget = false;
             }
+            // The prefab's 300-unit name extends past the 272-unit card on both sides.
+            foreach (RectTransform card in template)
+            {
+                var name = card.Find("Name").GetComponent<Text>();
+                name.rectTransform.sizeDelta = new Vector2(card.rect.width - 14, 28);
+                name.resizeTextMinSize = 14;
+            }
             foreach (string tier in Tiers)
             {
                 var toggle = page.Find("Toggles/Toggle" + tier).GetComponent<Toggle>();
@@ -178,7 +185,13 @@ namespace ESportsClub.Club
             float scale = size.x > 0 && size.y > 0 ? Mathf.Min(1, size.x / 1120f, size.y / 900f) : 1;
             shell.localScale = new Vector3(scale, scale, 1);
             shell.anchoredPosition = new Vector2(-76, -8);
-            shell.Find("Title/Text").GetComponent<Text>().text = Localize("冠军之路", "Championship Journey");
+            var tab = (RectTransform)shell.Find("Title");
+            var heading = tab.Find("Text").GetComponent<Text>();
+            heading.text = Localize("冠军之路", "Championship Journey");
+            // Keep the sliced tab flush left and leave its diagonal right edge clear of the last letter.
+            tab.pivot = new Vector2(0, .5f);
+            tab.anchoredPosition = new Vector2(0, tab.anchoredPosition.y);
+            tab.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, Mathf.Max(249.3f, Mathf.Ceil(heading.preferredWidth) + 80));
             Caption(page, "CupPoints/Text", Localize("杯赛积分", "Cup points"));
             Caption(page, "CupPoints/PointsValue", league.CupPoints.ToString(CultureInfo.InvariantCulture));
             foreach (string tier in Tiers)
@@ -187,7 +200,23 @@ namespace ESportsClub.Club
                 toggle.GetComponent<Toggle>().SetIsOnWithoutNotify(filter == tier);
                 Caption(toggle, "Label", tier == "All" ? Localize("全部", "All") : LegacyOpeningCupView.TierName(tier));
             }
+            FitIntercontinentalFilter();
             Refresh(false);
+        }
+
+        private void FitIntercontinentalFilter()
+        {
+            var tier = (RectTransform)page.Find("Toggles/ToggleIC");
+            var label = tier.Find("Label").GetComponent<Text>();
+            label.rectTransform.offsetMin = new Vector2(64, label.rectTransform.offsetMin.y);
+            // Use the gap after All. Keep the checkboxes, icons and the rightmost World filter aligned.
+            float width = Mathf.Max(158, Mathf.Ceil(label.preferredWidth) + 80);
+            float extra = width - tier.rect.width;
+            tier.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width);
+            tier.anchoredPosition -= Vector2.right * (extra / 2);
+            ((RectTransform)tier.Find("Image")).anchoredPosition -= Vector2.right * (extra / 2);
+            ((RectTransform)page.Find("Toggles/ToggleAREA")).anchoredPosition -= Vector2.right * extra;
+            ((RectTransform)page.Find("Toggles/ToggleMINI")).anchoredPosition -= Vector2.right * extra;
         }
 
         private static void Caption(Transform parent, string path, string text) =>

@@ -272,16 +272,53 @@ namespace ESportsClub.Club
             Button[] Cards() => panel.GetComponentsInChildren<Button>()
                 .Where(card => card.name.StartsWith("Cup Journey Event ", StringComparison.Ordinal)).ToArray();
             Toggle Filter(string tier) => panel.Find("Toggles/Toggle" + tier).GetComponent<Toggle>();
+            void CheckCaption(Text label, string expected)
+            {
+                var generated = label.cachedTextGenerator;
+                require(label.isActiveAndEnabled && !label.canvasRenderer.cull && label.text == expected &&
+                    generated.characterCountVisible >= expected.Length && generated.lineCount == 1,
+                    $"Journey caption '{expected}' rendered '{label.text}' with {generated.characterCountVisible} " +
+                    $"of {expected.Length} characters on {generated.lineCount} lines.");
+            }
             require(panel.gameObject.activeInHierarchy && Filter("All").isOn && Cards().Length == 39 &&
                 panel.Find("CupPoints/PointsValue").GetComponent<Text>().text == league.CupPoints.ToString() &&
                 Cards().All(card => card.transform.Find("Optimal/OptimalValue").GetComponent<Text>().text == "—" &&
                     card.transform.Find("Cup").GetComponent<Image>().sprite.name == "cup_4"),
                 "The home cup counter must open the 39 competitions for this game with no invented results.");
             foreach (var step in capture("Journey")) yield return step;
+            var tab = (RectTransform)panel.parent.Find("Title");
+            var heading = tab.Find("Text").GetComponent<Text>();
+            CheckCaption(heading, LegacyTitleGameSettings.Localize("冠军之路", "Championship Journey"));
+            require(tab.GetComponent<Image>().isActiveAndEnabled && tab.GetComponent<Image>().sprite != null &&
+                heading.rectTransform.offsetMin.x + heading.preferredWidth <= tab.rect.width - 48,
+                "The full journey title must fit before the diagonal edge of its original tab.");
+            CheckCaption(panel.Find("CupPoints/Text").GetComponent<Text>(), LegacyTitleGameSettings.Localize("杯赛积分", "Cup points"));
+            foreach (string tier in new[] { "All", "MINI", "AREA", "IC", "WORLD" })
+                CheckCaption(Filter(tier).transform.Find("Label").GetComponent<Text>(), tier == "All"
+                    ? LegacyTitleGameSettings.Localize("全部", "All") : LegacyOpeningCupView.TierName(tier));
             var list = panel.Find("ScrollView").GetComponent<ScrollRect>();
             list.OnScroll(new PointerEventData(EventSystem.current) { scrollDelta = new Vector2(0, -3) });
             yield return null;
             require(list.content.anchoredPosition.y > 0, "The three-column journey must scroll.");
+            // Move every row into the viewport before inspecting its actual generated glyphs.
+            var entries = league.CupJourneyThrough(home.CurrentDate);
+            var allCards = Cards();
+            require(entries.Length == allCards.Length, "The journey must include every original event.");
+            list.StopMovement();
+            for (int first = 0; first < entries.Length; first += 3)
+            {
+                list.verticalNormalizedPosition = 1f - (float)first / (entries.Length - 3);
+                yield return null;
+                for (int index = first; index < first + 3; index++)
+                {
+                    var cup = entries[index].Cup;
+                    var card = (RectTransform)allCards[index].transform;
+                    var label = card.Find("Name").GetComponent<Text>();
+                    require(card.name == "Cup Journey Event " + cup.Id && label.rectTransform.rect.width <= card.rect.width,
+                        $"Journey event {cup.Id} must keep the caption inside its own card.");
+                    CheckCaption(label, LegacyOpeningCupDefinition.DisplayName(cup.Name));
+                }
+            }
             foreach (var (tier, count) in new[] { ("MINI", 20), ("AREA", 13), ("IC", 4), ("WORLD", 2), ("All", 39) })
             {
                 ClickStandalone(Filter(tier));
