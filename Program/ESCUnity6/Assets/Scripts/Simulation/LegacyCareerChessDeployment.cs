@@ -6,11 +6,20 @@ using Slot = ESportsClub.Simulation.LegacyCareerChessCatalog.Slot;
 
 namespace ESportsClub.Simulation
 {
+    // The original formation table uses 1 for advantage, 2 for big and 3 for small.
+    // The sign records which side received the first set of slots.
+    internal enum LegacyCareerChessOpening
+    {
+        Balance = 0, Advantage = 1, BigAdvantage = 2, SmallAdvantage = 3,
+        Disadvantage = -1, BigDisadvantage = -2, SmallDisadvantage = -3
+    }
+
     internal sealed class LegacyCareerChessDeployment
     {
         private readonly LegacyCareerChessTerrain map;
         private readonly Random random;
         internal string Formation { get; }
+        internal LegacyCareerChessOpening Opening { get; }
         internal Slot[] Slots { get; }
 
         internal LegacyCareerChessDeployment(LegacyCareerChessCatalog catalog, LegacyCareerChessTerrain map,
@@ -36,6 +45,7 @@ namespace ESportsClub.Simulation
                 float margin = Mathf.Abs(difference);
                 int state = margin > 15 ? 2 : margin > 10 ? 1 : margin > 5 ? 3 : 0;
                 bool blueInferior = difference < -5;
+                Opening = (LegacyCareerChessOpening)(blueInferior ? -state : state);
                 var choices = new List<LegacyCareerChessCatalog.Formation>();
                 foreach (var formation in catalog.formations)
                     if (formation.state == state)

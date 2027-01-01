@@ -204,6 +204,9 @@ namespace ESportsClub.Club
                     "The actor card must accept inspection only once it has reached its resting position.");
             }
             Show(board);
+            var openingBanner = GameObject.Find("Player Career Chess Viewport").transform.parent
+                .Find("Original Chess Advantage").GetComponent<CanvasGroup>();
+            require(!openingBanner.gameObject.activeSelf, "An ambush is not a formation-based teamfight.");
             foreach (var step in AwaitActorCard()) yield return step;
             Canvas.ForceUpdateCanvases();
             var health = GetComponentsInChildren<Text>()
@@ -685,12 +688,46 @@ namespace ESportsClub.Club
             while (view.ChargingTalent) yield return null;
             view.Hide();
 
+            void CheckOpening(string chinese, string english, bool inferior)
+            {
+                Canvas.ForceUpdateCanvases();
+                var caption = openingBanner.GetComponentInChildren<Text>(true);
+                var color = inferior ? new Color32(255, 28, 97, 255) : new Color32(255, 226, 28, 255);
+                require(openingBanner.gameObject.activeInHierarchy && openingBanner.alpha == 1 &&
+                    !openingBanner.blocksRaycasts && openingBanner.GetComponentsInChildren<Graphic>().All(g => !g.raycastTarget) &&
+                    openingBanner.GetComponent<Image>().sprite.name == "bg_jianbian2" && caption.color == (Color)color &&
+                    caption.text == LegacyTitleGameSettings.Localize(chinese, english) && caption.cachedTextGenerator.vertexCount > 0 &&
+                    GameObject.Find("Player Career Chess Teams") == null && board.Capture().Turn == 0,
+                    "Show the original opening from our side without covering team names or intercepting input: " + english);
+            }
+
+            // Three versus one with two extra skill stars gives a 16–20 power gap, including both rolls.
+            var sides = Gank(true);
+            var lone = new[] { sides.Red[0] };
+            board = new LegacyCareerChessBoard(new Random(1729), new LegacyCareerChessEventInput(
+                LegacyCareerChessEventKind.Teamfight, 1, 0, sides.Blue, lone));
+            Show(board);
+            CheckOpening("大优开战", "Major advantage", false);
+            view.Hide();
+            board = new LegacyCareerChessBoard(new Random(1729), new LegacyCareerChessEventInput(
+                LegacyCareerChessEventKind.Teamfight, 0, 0, lone, sides.Blue));
+            Show(board);
+            CheckOpening("大劣开战", "Major disadvantage", true);
+            foreach (var item in WaitForScreen(snapshot("ChessOpeningDisadvantage"))) yield return item;
+            view.Hide();
+            var automatic = Gank(false);
+            Show(new LegacyCareerChessBoard(new Random(1729), new LegacyCareerChessEventInput(
+                LegacyCareerChessEventKind.Teamfight, 0, 0, automatic.Blue, automatic.Red, quickPass: true)));
+            require(!openingBanner.gameObject.activeSelf, "Quick teamfights must skip the formation banner.");
+            view.Hide();
+
             // Both players are manual, so the assertions are independent of initiative.
             var first = Player(1, 4, 1, 301, 1, 6, 4, 5, 6, new[] { 0, 0, 0, 104, 6, 0 }, true, 29003, 40401011);
             var second = Player(2, 14, 3, 301, 1, 6, 4, 5, 6, new[] { 0, 0, 9, 100, 0, 1 }, true, 29003, 40401011);
             board = new LegacyCareerChessBoard(new Random(1729), new LegacyCareerChessEventInput(
                 LegacyCareerChessEventKind.Teamfight, 0, 0, new[] { first }, new[] { second }));
             Show(board);
+            CheckOpening("均势开战", "Evenly matched", false);
             foreach (var step in AwaitActorCard()) yield return step;
             var start = board.Capture();
             int enemyIndex = 1 - start.ActiveIndex;
@@ -765,9 +802,15 @@ namespace ESportsClub.Club
                 followUpText.rectTransform.rect.height - .1f,
                 "Show both localized action changes without overlapping the triggered technique.");
             foreach (var item in WaitForScreen(snapshot("ChessTechniqueHit"))) yield return item;
+            float openingLimit = Time.realtimeSinceStartup + 5;
+            while (openingBanner.gameObject.activeSelf && Time.realtimeSinceStartup < openingLimit)
+                yield return null;
+            require(!openingBanner.gameObject.activeSelf && GameObject.Find("Player Career Chess Teams") != null,
+                "The opening must fade and restore the team names during play.");
             view.Hide();
             Show(board);
-            require(!Floating() && Silent(), "Reopening the encounter repeated the talent or its follow-up.");
+            require(!openingBanner.gameObject.activeSelf && !Floating() && Silent(),
+                "Reopening the encounter repeated the opening, the talent or its follow-up.");
             view.Hide();
 
             // Put the rear unit's feet over the front enemy's portrait, as in the LG final.

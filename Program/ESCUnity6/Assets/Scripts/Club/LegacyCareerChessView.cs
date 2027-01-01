@@ -67,6 +67,9 @@ namespace ESportsClub.Club
         internal bool ChargingTalent => chargingTalent != null;
         private LegacyCareerChessAttack lastAttack;
         private readonly Text teams, turn, lastAction, targetHint;
+        private readonly CanvasGroup openingBanner;
+        private readonly Text openingCaption;
+        private float openingRemaining;
         private readonly LegacyCareerChessStage stage;
         private readonly LegacyCareerChessPopText popText;
         private readonly Roster roster;
@@ -283,6 +286,17 @@ namespace ESportsClub.Club
             teams.resizeTextForBestFit = true;
             teams.resizeTextMinSize = 14;
             teams.resizeTextMaxSize = 23;
+            // MobaWarChess/Advantage shares this strip with the team names in the migrated HUD.
+            var opening = Rect("Original Chess Advantage", root, new Vector2(.5f, .5f), new Vector2(.5f, .5f));
+            opening.anchoredPosition = new Vector2(0, 350.71f);
+            opening.sizeDelta = new Vector2(636.8f, 74.05f);
+            var backdrop = opening.gameObject.AddComponent<Image>();
+            backdrop.sprite = Resources.LoadAll<Sprite>("PlayerCareer/CareerUI").Single(sprite => sprite.name == "bg_jianbian2");
+            backdrop.raycastTarget = false;
+            openingBanner = opening.gameObject.AddComponent<CanvasGroup>();
+            openingBanner.blocksRaycasts = false;
+            openingCaption = Label("Original Chess Opening", opening, font, "", 40, Vector2.zero, Vector2.one);
+            openingCaption.rectTransform.anchoredPosition = new Vector2(0, -4);
             lastAction = Label("Player Career Chess Action", turnBadge, font, "", 22, new Vector2(-.34f, -.90f), new Vector2(1.34f, -.12f));
             lastAction.supportRichText = false;
             targetHint = Label("Player Career Chess Target Hint", turnBadge, font, "", 21,
@@ -555,6 +569,7 @@ namespace ESportsClub.Club
                 lastTalent = null;
                 chargingTalent = null;
                 lastAttack = null;
+                ShowOpening();
             }
             root.SetAsLastSibling();
             root.gameObject.SetActive(true);
@@ -578,11 +593,36 @@ namespace ESportsClub.Club
         {
             CloseRoster();
             tutorial.gameObject.SetActive(false);
+            openingBanner.gameObject.SetActive(false);
             root.gameObject.SetActive(false);
             stage.SetVisible(false);
             chargingTalent = null;
             resultRemaining = 0;
             popText.Clear();
+        }
+
+        private void ShowOpening()
+        {
+            bool show = !replay && !board.QuickPass && !board.IsComplete &&
+                frame.Kind == LegacyCareerChessEventKind.Teamfight && frame.Turn == 0;
+            openingBanner.gameObject.SetActive(show);
+            if (!show)
+                return;
+
+            // Display the same roll that assigned the formation, including the late-game attitude bonus.
+            openingCaption.text = board.Opening switch
+            {
+                LegacyCareerChessOpening.BigAdvantage => Localize("大优开战", "Major advantage"),
+                LegacyCareerChessOpening.Advantage => Localize("优势开战", "Advantage"),
+                LegacyCareerChessOpening.SmallAdvantage => Localize("小优开局", "Slight advantage"),
+                LegacyCareerChessOpening.SmallDisadvantage => Localize("小劣开战", "Slight disadvantage"),
+                LegacyCareerChessOpening.Disadvantage => Localize("劣势开战", "Disadvantage"),
+                LegacyCareerChessOpening.BigDisadvantage => Localize("大劣开战", "Major disadvantage"),
+                _ => Localize("均势开战", "Evenly matched")
+            };
+            openingCaption.color = (int)board.Opening < 0 ? new Color32(255, 28, 97, 255) : new Color32(255, 226, 28, 255);
+            openingRemaining = 4f;
+            openingBanner.alpha = 1f;
         }
 
         private void PositionSelection()
@@ -604,6 +644,16 @@ namespace ESportsClub.Club
                 if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
                     AdvanceTutorial();
                 return;
+            }
+            if (openingBanner.gameObject.activeSelf)
+            {
+                openingRemaining -= seconds;
+                openingBanner.alpha = Mathf.Clamp01(openingRemaining / 2f);
+                if (openingRemaining <= 0 || board.IsComplete)
+                {
+                    openingBanner.gameObject.SetActive(false);
+                    teams.gameObject.SetActive(true);
+                }
             }
             results.AdvanceEntrance(seconds);
             popText.Tick(seconds);
@@ -939,7 +989,7 @@ namespace ESportsClub.Club
             bool clearing = board.ClearingDanger;
             bool showHint = showDanger && (!aiming || (frame.ActivePiece.Side == frame.AttackingSide &&
                 (board.InDanger(frame.ActivePiece.Location) || clearing)));
-            teams.gameObject.SetActive(!showHint);
+            teams.gameObject.SetActive(!showHint && !openingBanner.gameObject.activeSelf);
             dangerHint.transform.parent.gameObject.SetActive(showHint);
             exitMove.gameObject.SetActive(!aiming && showDanger && suggestedExit.HasValue);
             if (showHint)

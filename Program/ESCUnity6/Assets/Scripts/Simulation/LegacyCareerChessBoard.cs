@@ -26,6 +26,7 @@ namespace ESportsClub.Simulation
         internal bool HeroLinksEnabled { get; }
         internal bool GoldBonusesEnabled { get; }
         internal bool SkillMatchupsEnabled { get; }
+        internal LegacyCareerChessOpening Opening { get; }
         private readonly bool originalDuties;
 
         public LegacyCareerChessBoard(Random random, LegacyCareerChessEventInput input) : this(random, input, true, true) { }
@@ -47,6 +48,7 @@ namespace ESportsClub.Simulation
                 random, input);
             var deployment = new LegacyCareerChessDeployment(config, terrain, random, input);
             formation = deployment.Formation;
+            Opening = deployment.Opening;
             actors = new List<Actor>(input.Blue.Count + input.Red.Count);
             AddParticipants(input.Blue, 0, deployment.Slots, random);
             AddParticipants(input.Red, 1, deployment.Slots, random);
