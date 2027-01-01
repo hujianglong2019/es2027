@@ -16,6 +16,7 @@ namespace ESportsClub.Club
         private RectTransform original, nativeBase, report, trainingDialog;
         private Transform nativeTabs, nativeResearch, counters, baseTab, actionBar;
         private LegacyOpeningTrainingSidebar sidebar;
+        private LegacyOpeningStaffCenterView coachSidebar;
         private LegacyOpeningMobaSkillGuide skillGuide;
         private LegacyOpeningMobaDraftBoard draftAssets;
         private Text noMembers;
@@ -89,7 +90,7 @@ namespace ESportsClub.Club
                 RefreshRoster();
                 if (planWindow != null && planWindow.gameObject.activeSelf)
                 {
-                    DrawPerson(sections[0].Find("Player/person"), members[memberIndex]);
+                    DrawPerson(planPerson.transform, members[memberIndex], planPerson);
                     DrawChoice();
                 }
                 changed();
@@ -197,6 +198,12 @@ namespace ESportsClub.Club
                 foreach (var button in item.GetComponentsInChildren<Button>(true))
                     button.enabled = false;
                 var inspect = BindAction(item.Find("Button"), "Inspect Trainee " + index, () => SelectTrainee(index, false));
+                BindAction(item.Find("Coach/Item/Button"), "Inspect Training Coach " + index, () =>
+                {
+                    var course = league.Training.GetActive(members[index].Id);
+                    if (course?.WithCoach == true)
+                        InspectTrainingCoach(league.TrainingCoach(course.CoachId));
+                });
                 var icon = item.Find("Player/trainIcon").GetComponent<Image>();
                 icon.raycastTarget = true;
                 icon.gameObject.AddComponent<LegacyOpeningTrainingHint>().BindPlan(activePlan, inspect, () =>
@@ -245,8 +252,37 @@ namespace ESportsClub.Club
                 if (index == 0)
                     rosterScroll.verticalNormalizedPosition = 1;
             }
+            if (coachSidebar?.IsOpen == true)
+                coachSidebar.Close();
             sidebar.Show(league, day, members[index]);
             RefreshReport();
+        }
+
+        private void InspectTrainingCoach(LegacyOpeningStaff staff)
+        {
+            if (staff == null || league.StaffRecruitment.TermsFor(staff.Id, day) == null)
+                return;
+            sidebar.Show(league, day, null);
+            coachSidebar ??= new LegacyOpeningStaffCenterView(original, nativeFont, TrainingCoachChanged, null)
+                { EmbeddedProfile = true };
+            coachSidebar.OpenProfile(league, day, staff.Id);
+        }
+
+        private void TrainingCoachChanged()
+        {
+            // Keep the trainee, quote and scroll position while editing a coach in the sidebar.
+            for (int i = 0; i < members.Length; i++)
+                DrawTrainee(trainingRows[i], i);
+            if (planWindow != null && planWindow.gameObject.activeSelf)
+            {
+                ReadTrainingOptions();
+                if (choice != null)
+                    choice = available.FirstOrDefault(plan => plan.Id == choice.Id);
+                if (instructor != null)
+                    instructor = coaches.FirstOrDefault(staff => staff.Id == instructor.Id);
+                Flip(currentPage);
+            }
+            changed();
         }
 
         private void RefreshReport()
@@ -314,6 +350,7 @@ namespace ESportsClub.Club
             CopyText(coach, "training", Localize("教练", "Coach"));
             CopyText(coach, "effect", Localize("训练效果", "Training effect"));
             var item = coach.Find("Item");
+            item.Find("Inspect Training Coach " + index).gameObject.SetActive(instructor != null);
             item.Find("Head (1)").gameObject.SetActive(instructor == null);
             item.Find("Head").gameObject.SetActive(instructor != null);
             item.Find("name").gameObject.SetActive(instructor != null);
@@ -353,7 +390,7 @@ namespace ESportsClub.Club
                 LegacyRosterPortraits.ShowNationFlag(person.Find("nation/img_nation").GetComponent<Image>(), identity.Nation);
             }
             // The expanded badges must render in front of the neighbouring course icon.
-            if (inspect != null)
+            if (inspect != null && inspect != planPerson)
                 person.SetAsLastSibling();
             Positions(person.Find("Position"), member.Draft.Positions, inspect);
         }

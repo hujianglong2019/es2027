@@ -22,7 +22,7 @@ namespace ESportsClub.Club
         private readonly Button[] cards = new Button[2], instructors = new Button[2];
         private readonly List<Button> pageButtons = new();
         private int currentPage, planTrainee;
-        private Button backPage, forwardPage, submit, discard;
+        private Button backPage, forwardPage, submit, discard, planPerson;
         private Text quote;
         private ScrollRect planScroll;
         private Plan choice;
@@ -54,6 +54,8 @@ namespace ESportsClub.Club
                     ArrangeSections();
                 });
             }
+            planPerson = BindAction(sections[0].Find("Player/person"), "Inspect Planned Trainee",
+                () => SelectTrainee(memberIndex, false));
             var pages = sections[1].Find("Title");
             backPage = BindAction(pages.Find("BtnLeft"), "Previous Original Plans", () => Flip(currentPage - 1));
             forwardPage = BindAction(pages.Find("BtnRight"), "Next Original Plans", () => Flip(currentPage + 1));
@@ -74,6 +76,7 @@ namespace ESportsClub.Club
                 {
                     instructor = instructor == coaches[slot] ? null : coaches[slot];
                     DrawChoice();
+                    InspectTrainingCoach(coaches[slot]);
                 });
             }
         }
@@ -95,8 +98,7 @@ namespace ESportsClub.Club
             nativeBase.gameObject.SetActive(false);
             planWindow.gameObject.SetActive(true);
             planWindow.SetAsLastSibling();
-            available = league.Training.PlansOn(day);
-            coaches = league.CoachesOn(day).Select(entry => entry.Staff).ToArray();
+            ReadTrainingOptions();
             choice = null;
             instructor = null;
             Array.Clear(collapsed, 0, collapsed.Length);
@@ -110,11 +112,17 @@ namespace ESportsClub.Club
             CopyText(sections[2], "Title", Localize("教练", "Coach"));
             CopyText(sections[3], "Title", Localize("总结", "Summary"));
             CopyText(sections[2], "CoachGuideWarning", CoachingTip);
-            DrawPerson(sections[0].Find("Player/person"), member);
+            DrawPerson(planPerson.transform, member, planPerson);
             ArrangeSections();
             Flip(0);
             planScroll.StopMovement();
             planScroll.verticalNormalizedPosition = 1;
+        }
+
+        private void ReadTrainingOptions()
+        {
+            available = league.Training.PlansOn(day);
+            coaches = league.CoachesOn(day).Select(entry => entry.Staff).ToArray();
         }
 
         private void ArrangeSections()

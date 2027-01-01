@@ -56,7 +56,7 @@ namespace ESportsClub.Club
             email.SetSelected(false);
             pregameNav.SetSelected(false);
             training ??= new LegacyOpeningTrainingView(transform, funds.font,
-                () => CheckpointChanged?.Invoke(currentDate), CloseTraining, OpenTrainingReports, () => OpenPlayerResearch(),
+                OnClubMailSettlement, CloseTraining, OpenTrainingReports, () => OpenPlayerResearch(),
                 draftBoardPrefab, OpenTrainingContract, OpenTeamRelationsForPlayer);
             trainingNav.SetSelected(true);
             training.Show(league, currentDate);

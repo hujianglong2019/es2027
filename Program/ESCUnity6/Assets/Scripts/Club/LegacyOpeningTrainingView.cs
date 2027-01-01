@@ -262,6 +262,7 @@ namespace ESportsClub.Club
             ClosePlayers();
             CloseCoachPicker();
             pausedForResearch = false;
+            coachSidebar?.Close();
             sidebar.ClosePool();
             root.gameObject.SetActive(false);
         }

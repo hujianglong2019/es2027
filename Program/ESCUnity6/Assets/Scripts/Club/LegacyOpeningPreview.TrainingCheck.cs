@@ -48,6 +48,10 @@ namespace ESportsClub.Club
                 "Return to training without starting a course.");
         }
 
+        private bool ShowsTrainingCoach(LegacyOpeningStaff staff) =>
+            home.GetComponentsInChildren<Transform>().Single(t => t.name == "Original Staff Profile Header")
+                .Find("name/name").GetComponent<Text>().text == staff.Name;
+
         private IEnumerable InspectTwoCoaches(Action<string> press, Func<string, Button> button,
             Func<string, IEnumerable> capture, Action<bool, string> require)
         {
@@ -101,12 +105,32 @@ namespace ESportsClub.Club
             foreach (var step in capture("Compare")) yield return step;
             press("Choose Training Coach 1");
             foreach (var step in capture("Second")) yield return step;
-            require(Count(1) == 2 && Bar(1) < prior && summary.text.Contains(coaches[1].Name) &&
+            require(ShowsTrainingCoach(coaches[1]) && button("Close Training Sidebar") == null &&
+                Count(1) == 2 && Bar(1) < prior && summary.text.Contains(coaches[1].Name) &&
                 summary.text.Contains(existing.Draft.PlayerIdentity.Nickname) &&
                 Coach(1).Find("Select").gameObject.activeInHierarchy, "A second trainee must reduce the selected coach's effect.");
+            long funds = league.Balance;
+            press("Edit Profile Staff");
+            yield return null;
+            var name = home.GetComponentInChildren<LegacyOpeningStaffEditView>().GetComponentInChildren<TMPro.TMP_InputField>();
+            require(name.text == coaches[1].Name, "Open the selected coach in the staff editor.");
+            name.text = LegacyTitleGameSettings.Localize("林远", "Morgan");
+            press("Apply Staff Identity");
+            foreach (var step in capture("CoachEdited")) yield return step;
+            require(ShowsTrainingCoach(coaches[1]) && coaches[1].Name == LegacyTitleGameSettings.Localize("林远", "Morgan") &&
+                Coach(1).Find("name").GetComponent<Text>().text == coaches[1].Name && summary.text.Contains(coaches[1].Name) &&
+                Coach(1).Find("Select").gameObject.activeInHierarchy && button("Confirm Training Selection").IsInteractable() &&
+                training.GetActive(member.Id) == null && league.Balance == funds,
+                "Editing a coach must refresh the quote and keep the pending course uncharged.");
+            press("Open Staff Renewal Offer");
+            foreach (var step in capture("CoachRenewal")) yield return step;
+            press("Close Staff Contract");
+            yield return null;
+            require(ShowsTrainingCoach(coaches[1]) && summary.text.Contains(coaches[1].Name) && Count(1) == 2,
+                "Closing an offer must return to the same coach without discarding the selection.");
             press("Choose Training Coach 0");
             foreach (var step in capture("First")) yield return step;
-            require(Count(0) == 1 && Count(1) == 1 && Mathf.Approximately(Bar(1), prior) &&
+            require(ShowsTrainingCoach(coaches[0]) && Count(0) == 1 && Count(1) == 1 && Mathf.Approximately(Bar(1), prior) &&
                 !Coach(1).Find("Select").gameObject.activeSelf && Coach(0).Find("Select").gameObject.activeInHierarchy &&
                 !summary.text.Contains("→") && summary.text.Contains(coaches[0].Name),
                 "Switch coaches without leaving the other coach's reduced bar or stale trainees.");
@@ -121,7 +145,9 @@ namespace ESportsClub.Club
             var restored = recoverySave.Load().Restore().League;
             require(restored.Training.GetActive(member.Id)?.CoachId == coaches[1].Id &&
                 restored.Training.GetActive(existing.Id)?.CoachId == coaches[1].Id &&
-                restored.CoachesOn(day).Count() == 2, "Reload two teammates trained by the signed coach.");
+                restored.CoachesOn(day).Count() == 2 &&
+                restored.TrainingCoach(coaches[1].Id).Name == coaches[1].Name && restored.Balance == funds,
+                "Reload the edited coach and both trainees.");
         }
 
         private IEnumerable InspectSharedTraining(LegacyOpeningLeague fixtureState, Action<string> press,
@@ -157,7 +183,7 @@ namespace ESportsClub.Club
                     foreach (var step in capture("ShareBefore")) yield return step;
                 press("Choose Training Coach 0");
                 foreach (var step in capture("Guide" + (i + 1))) yield return step;
-                require(count.text == (i + 1).ToString() && summary.text.Contains(coach.Name) &&
+                require(ShowsTrainingCoach(coach) && count.text == (i + 1).ToString() && summary.text.Contains(coach.Name) &&
                     summary.preferredHeight <= summary.rectTransform.rect.height + 1,
                     "Fit the full summary and count the proposed trainee exactly once.");
                 var predicted = slots.Take(i).Select(j =>
@@ -187,6 +213,13 @@ namespace ESportsClub.Club
             }
 
             list.verticalNormalizedPosition = 1;
+            yield return null;
+            press("Inspect Training Coach " + slots[0]);
+            foreach (var step in capture("ActiveCoach")) yield return step;
+            require(ShowsTrainingCoach(coach) && button("Close Training Sidebar") == null &&
+                slots.All(i => training.GetActive(roster[i].Id)?.CoachId == coach.Id),
+                "The running course opens its assigned coach without stopping a trainee.");
+            press("Close Staff Contract Profile");
             yield return null;
             foreach (int index in new[] { 0, 2 })
             {
@@ -218,6 +251,36 @@ namespace ESportsClub.Club
                 stopped.Experience == player.Experience - course.ExperienceCost &&
                 slots.Skip(1).All(i => saved.Training.GetActive(roster[i].Id)?.CoachId == coach.Id),
                 "Stopping one course must not refund costs or stop teammates after reloading.");
+            long funds = league.Balance;
+            long fee = league.StaffRecruitment.TermsFor(coach.Id, day).Value.Penalty;
+            press("Add Training Plan " + slots[0]);
+            yield return null;
+            press("Choose Training Card 0");
+            var picker = button("Choose Training Card 0").GetComponentInParent<ScrollRect>();
+            picker.verticalNormalizedPosition = 0;
+            yield return null;
+            press("Choose Training Coach 0");
+            yield return null;
+            press("Open Staff Dismissal Expense");
+            foreach (var step in capture("CoachExpense")) yield return step;
+            press("Cancel Staff Dismissal");
+            yield return null;
+            require(league.Balance == funds && button("Choose Training Coach 0").transform.Find("Select").gameObject.activeSelf,
+                "Cancelling the expense preserves the proposed coach and funds.");
+            press("Open Staff Dismissal Expense");
+            yield return null;
+            press("Confirm Staff Dismissal");
+            foreach (var step in capture("CoachLeft")) yield return step;
+            var after = recoverySave.Load().Restore().League;
+            require(button("Choose Training Coach 0") == null && button("Close Staff Contract Profile") == null &&
+                button("Choose Training Card 0").transform.Find("Select").gameObject.activeSelf &&
+                after.Balance == funds - fee && !after.CoachesOn(day).Any() && after.Training.GetActive(player.Id) == null &&
+                slots.Skip(1).All(i => after.Training.GetActive(roster[i].Id)?.CoachId == 0),
+                "After dismissal retain the basic course draft, detach the coach from both courses and charge once.");
+            press("Cancel Training Selection");
+            yield return null;
+            require(slots.All(i => button("Inspect Training Coach " + i) == null),
+                "A solo trainee cannot reopen the dismissed coach from the roster.");
             press("Close Club Training");
             yield return null;
 

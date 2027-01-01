@@ -44,6 +44,7 @@ namespace ESportsClub.Club
         private LegacyManagerTutorialOverlay tutorial;
         private LegacyOpeningStaffEditView editor;
         internal Action<bool> OfferVisibilityChanged { get; set; }
+        internal bool EmbeddedProfile { get; set; }
 
         internal bool IsOpen => root.gameObject.activeInHierarchy;
 
@@ -126,6 +127,9 @@ namespace ESportsClub.Club
         private void Activate(GameObject panel)
         {
             RefreshPanelCaptions(panel);
+            // A training sidebar shares the page with the course picker. Offers remain modal.
+            if (EmbeddedProfile)
+                root.GetComponent<Image>().raycastTarget = panel != staffProfile;
             OfferVisibilityChanged?.Invoke(panel == contract);
             if (panel != center)
                 CancelTutorial();

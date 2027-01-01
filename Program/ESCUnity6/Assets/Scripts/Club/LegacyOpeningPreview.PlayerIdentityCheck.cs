@@ -293,6 +293,14 @@ namespace ESportsClub.Club
             yield return null;
             press("Choose Training Coach 0");
             foreach (var step in Capture("Coach")) yield return step;
+            scroll.verticalNormalizedPosition = 1;
+            yield return null;
+            press("Inspect Planned Trainee");
+            foreach (var step in Capture("TraineeAgain")) yield return step;
+            require(button("Close Staff Contract Profile") == null && button("Close Training Sidebar") != null,
+                "Clicking the trainee in the planner must replace the coach's profile.");
+            scroll.verticalNormalizedPosition = 0;
+            yield return null;
             Edit();
             yield return new WaitForSecondsRealtime(.25f);
             Field("NickNameInput").text = "Rook88";
