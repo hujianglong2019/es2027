@@ -219,6 +219,47 @@ namespace ESportsClub.Club
             finally { Destroy(image); }
         }
 
+        private static void CheckStreamOptions(int level, Func<string, Button> buttonFor, Action<bool, string> require)
+        {
+            bool english = LegacyTitleGameSettings.English;
+            string[] topics = english
+                ? new[] { "Share funny team stories", "Discuss news", "Quick quiz", "Work out live", "Sing covers", "Share a ramen hack" }
+                : new[] { "聊一聊一些战队趣事", "聊聊近期热点新闻", "挑战快速问答", "直播运动锻炼", "翻唱几首歌曲", "展示泡面新吃法" };
+            string[] traits = english
+                ? new[] { "Integrity", "Intelligence", "Fitness", "Taste", "Diligence" }
+                : new[] { "德行", "智力", "体质", "审美", "劳动" };
+            var pointer = new PointerEventData(EventSystem.current);
+            var hits = new List<RaycastResult>();
+            for (int i = 0; i < topics.Length; i++)
+            {
+                string expected = topics[i];
+                if (i > 0)
+                    expected += english ? $" ({traits[i - 1]} Lv. {level} recommended)" :
+                        level == 1 ? $"(社会属性[{"德智体美劳"[i - 1]}]达到1级)" : $"(建议{traits[i - 1]}达到{level}级)";
+                var button = buttonFor($"Player Career April Choice {i}");
+                require(button != null && button.IsInteractable(), $"Stream option {i} must remain available below the recommended level.");
+                var label = button.GetComponentInChildren<Text>();
+                var ink = label.canvasRenderer.GetMesh();
+                var layout = label.cachedTextGenerator;
+                require(label.text == expected && label.isActiveAndEnabled && !label.canvasRenderer.cull &&
+                    layout.lineCount == 1 && layout.characterCountVisible >= expected.Length &&
+                    ink != null && ink.vertexCount >= 4 * expected.Count(c => !char.IsWhiteSpace(c)),
+                    $"Render all of '{expected}' on one line. Got '{label.text}' with {layout.characterCountVisible} visible characters.");
+
+                var face = button.targetGraphic.rectTransform;
+                Vector2 OnFace(Vector3 point) => face.InverseTransformPoint(label.rectTransform.TransformPoint(point));
+                Vector2 min = OnFace(ink.bounds.min), max = OnFace(ink.bounds.max);
+                Rect rect = face.rect;
+                require(min.x >= rect.xMin + 16 && max.x <= rect.xMax - 16 &&
+                    min.y >= rect.yMin + 2 && max.y <= rect.yMax - 2 && min.x < max.x && min.y < max.y,
+                    $"Keep '{expected}' clear of the button edges. Ink {min} to {max}, button {rect}.");
+                pointer.position = RectTransformUtility.WorldToScreenPoint(label.canvas.worldCamera, face.TransformPoint(rect.center));
+                EventSystem.current.RaycastAll(pointer, hits);
+                require(hits.Count > 0 && ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject) == button.gameObject,
+                    $"The pointer must reach '{expected}' before selecting a stream topic.");
+            }
+        }
+
         private IEnumerable InspectPreparationGuide(Action<string> press, Action<bool, string> require,
             Func<string, string> snapshot, bool dismiss = false)
         {
@@ -441,6 +482,7 @@ namespace ESportsClub.Club
 
             int salary = 0;
             bool heroSelected = false;
+            int streamRound = phase == "Preview-loss" ? 1 : 0;
             for (int step = 0; step < 600; step++)
             {
                 var node = career.Node;
@@ -468,6 +510,8 @@ namespace ESportsClub.Club
                             career.QualifierTitle == "城市冠军",
                         _ => false
                     };
+                    if (phase is "Preview-stream" or "Preview-loss")
+                        require(streamRound == (phase == "Preview-stream" ? 1 : 3), "Inspect all three June stream questions across both saves.");
                     require(valid, $"Incorrect rewards at {node.id}, balance={career.Money}, fans={career.CareerFans}.");
                     Debug.Log($"Preview end {career.Date:yyyy-MM-dd} {node.id} balance={career.Money} fans={career.CareerFans}.");
                     yield break;
@@ -579,20 +623,13 @@ namespace ESportsClub.Club
                         $"Show the full stream line and staff name separately without a portrait at {node.id}.");
                     require(StreamNameOnPlate(file, speaker), $"Keep every letter of the staff name on the coloured plate at {node.id}.");
                 }
-                if (choices && node.id.StartsWith("may:june:live:", StringComparison.Ordinal) &&
-                    node.choices.Any(choice => choice.Contains("{ability:", StringComparison.Ordinal)))
+                if (node.action == "AprilLivePerformance")
                 {
-                    string[] names = LegacyTitleGameSettings.English
-                        ? new[] { "Integrity", "Intelligence", "Fitness", "Taste", "Diligence" }
-                        : new[] { "德行", "智力", "体质", "审美", "劳动" };
-                    for (int index = 0; index < names.Length; index++)
-                    {
-                        int option = Array.FindIndex(node.choices, choice => choice.Contains($"{{ability:{index}}}", StringComparison.Ordinal));
-                        var button = GetComponentsInChildren<Button>().Single(button => button.name == $"Player Career April Choice {option}");
-                        string label = button.GetComponentInChildren<Text>().text;
-                        require(label.Contains(names[index], StringComparison.Ordinal) && !label.Contains("{ability:", StringComparison.Ordinal),
-                            "The June stream response button must display its localized trait.");
-                    }
+                    int level = career.Date.Month - 3;
+                    require(level is >= 1 and <= 3 && node.choices?.Length == 6, $"Missing stream choices at {node.id}.");
+                    string screen = level == 3 ? $"StreamOptions{++streamRound}" : $"StreamOptionsLv{level}";
+                    foreach (var frame in WaitForScreen(snapshot(screen))) yield return frame;
+                    CheckStreamOptions(level, buttonFor, require);
                 }
                 if (node.action == "OpenUICreateTeam")
                 {

@@ -24,6 +24,7 @@ namespace ESportsClub.Club
         private readonly Button advance;
         private Text stressAmount, effectTitle;
         private readonly Button[] choices = new Button[6];
+        private readonly Vector2 originalChoiceSize;
         private readonly Font font;
         private LegacyPlayerCareerMapSite trainingRoom;
         private Transform phone, firstBubble, secondBubble;
@@ -65,6 +66,7 @@ namespace ESportsClub.Club
             optionPanel = options.parent.gameObject;
             choiceFade = optionPanel.GetComponent<CanvasGroup>() ?? optionPanel.AddComponent<CanvasGroup>();
             var template = options.Find("Option");
+            originalChoiceSize = template.GetComponentInChildren<Text>(true).rectTransform.sizeDelta;
             // Clone before attaching listeners so the copies do not inherit the template's triggers.
             for (int index = 1; index < choices.Length; index++)
                 Object.Instantiate(template, options, false);
@@ -199,6 +201,7 @@ namespace ESportsClub.Club
             var node = career.Node;
             bool interview = career.IsInterviewNarrative;
             var april = node as LegacyPlayerCareer.AprilStoryNode;
+            bool fitStream = node.action == "AprilLivePerformance" && LegacyTitleGameSettings.English;
             for (int index = 0; index < choices.Length; index++)
             {
                 var button = choices[index];
@@ -211,8 +214,18 @@ namespace ESportsClub.Club
                 if (!available)
                     continue;
                 LegacyPlayerCareerTrainingShopView.Highlight(button, false);
+                // The same six buttons also serve interviews and endings. Inset only the stream
+                // captions, leaving the original button graphic and pointer area intact.
+                var label = button.GetComponentInChildren<Text>(true);
+                label.rectTransform.sizeDelta = fitStream ? originalChoiceSize - new Vector2(48, 0) : originalChoiceSize;
+                label.resizeTextForBestFit = fitStream;
+                if (fitStream)
+                {
+                    label.resizeTextMinSize = 30;
+                    label.resizeTextMaxSize = label.fontSize;
+                }
                 // A match ending is already saved. Its first choice rewinds the match day.
-                button.GetComponentInChildren<Text>(true).text = (node.action, index) switch
+                label.text = (node.action, index) switch
                 {
                     ("QualifierEndingOptions", 0) => LegacyTitleGameSettings.Localize("回到比赛日早晨", "Restart Match Day"),
                     ("QualifierEndingOptions" or "InvitationEndingOptions", 2) =>
