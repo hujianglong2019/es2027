@@ -151,6 +151,7 @@
 | UI124 | 生涯 | 战棋 → 选择挨在一起的前排和后排 → 转镜头查看提示 → 出手 | Sim/MobaWarChess | LegacyCareerChessView.Effects、LegacyCareerChessStage | HeroHud/Item/Tip + PositionTargetTips | 已验 | [原版气泡与 Win64 简中、英文 720p、1080p，复核重叠和无遮挡](unity6-chess-feedback.md)。 |
 | UI125 | 生涯 | 本队或赛前对手 → 队员能力 → 雷达、精神和压力说明 → 切人 | UICareerTeamMember | LegacyPlayerCareerCoachRosterView、LegacyOpeningTrainingHint | BindAbilityHints + Career Roster Ability Hint | 已验 | [原版七处悬停和 Win64 简中、英文 720p、1080p](unity6-career-member-heroes.md)。 |
 | UI126 | FPS | 回合记录 → 当局 MVP → 个人交火 → 返回原页和回放 | UIFpsSimMain,GameEndResult | LegacyOpeningFpsSpectatorView | HistoryTeams + Win reason + PinHistoryPlayer + ShowKills | 已验 | [原版记分牌、表头与胜因，Win64 简中、英文 720p、1080p 的扩展 MVP 入口](unity6-fps-observer.md)。 |
+| UI127 | MOBA / FPS | 积分榜 → 前五及助攻榜 → 选手 → 现队资料与返回 | UICompetitionDetail,UITeam | LegacyOpeningStandingsView.Statistics、LegacyOpeningTeamHomeView | InspectLeader + InspectEntrantMember | 已验 | [原版前五底色与 Win64 简中、英文 720p、1080p，完整榜点击为扩展](unity6-league-competition.md)。 |
 
 ### 23 时专项反馈
 
