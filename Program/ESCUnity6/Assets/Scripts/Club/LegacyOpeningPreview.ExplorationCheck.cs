@@ -2199,19 +2199,55 @@ namespace ESportsClub.Club
                 int before = career.HeroUnderstanding(1), trait = career.OutingTrait(0);
                 float xp = career.AccumulatedExperience(0), expectedStress = career.Stress + (earned ? 5 : 0);
                 string pending = File.ReadAllText(save);
+                var trainingCursor = new PointerEventData(EventSystem.current);
+                const string trainingSlot = "Remove Player Career Training Hero";
+                RectTransform TrainingHint(string target)
+                {
+                    ExecuteEvents.Execute(button(target).gameObject, trainingCursor, ExecuteEvents.pointerEnterHandler);
+                    Canvas.ForceUpdateCanvases();
+                    var window = GameObject.Find("UICareerChampionWindow")?.GetComponent<RectTransform>();
+                    require(window != null && !window.GetComponent<CanvasGroup>().blocksRaycasts,
+                        "Training hero hints must not intercept selection or removal.");
+                    var name = window.Find("Name").GetComponent<Text>();
+                    var range = window.Find("bg/OutPut/OffenseAbility").GetComponent<Text>();
+                    require(name.text == button(hero).transform.parent.Find("Name").GetComponent<Text>().text &&
+                        name.cachedTextGenerator.vertexCount > 0 && range.cachedTextGenerator.vertexCount > 0 &&
+                        range.text.StartsWith("1.5", StringComparison.Ordinal) && File.ReadAllText(save) == pending,
+                        "Preview the same fighter and range without spending a training session.");
+                    var corners = new Vector3[4];
+                    window.GetWorldCorners(corners);
+                    var camera = window.GetComponentInParent<Canvas>().worldCamera;
+                    foreach (var corner in corners)
+                    {
+                        var point = RectTransformUtility.WorldToScreenPoint(camera, corner);
+                        require(point.x >= -1 && point.y >= -1 && point.x <= Screen.width + 1 && point.y <= Screen.height + 1,
+                            "The training hero hint must stay on screen.");
+                    }
+                    return window;
+                }
+                var poolHint = TrainingHint(hero);
+                foreach (var step in Capture("PoolHint")) yield return step;
+                ExecuteEvents.Execute(button(hero).gameObject, trainingCursor, ExecuteEvents.pointerExitHandler);
+                require(!poolHint.gameObject.activeSelf && button("Confirm Player Career Training Hero") == null,
+                    "Leaving a training candidate must close its preview without selecting it.");
                 press(hero);
                 foreach (var step in Capture("Pick")) yield return step;
                 CheckCareerHeroTier(career, "Training", button, require);
+                require(TrainingHint(trainingSlot) == poolHint, "The selected slot must reuse the training hero hint.");
+                foreach (var step in Capture("SlotHint")) yield return step;
                 press("Inspect Player Career Training Hero");
                 foreach (var step in Capture("Details")) yield return step;
+                require(!poolHint.gameObject.activeSelf, "A training hint survived opening the full profile.");
                 press("Next Career Catalog Hero");
                 yield return null;
                 press("Back from Career Hero Catalog");
                 foreach (var step in Capture("Return")) yield return step;
                 CheckCareerHeroTier(career, "Training", button, require);
-                press("Remove Player Career Training Hero");
+                TrainingHint(trainingSlot);
+                press(trainingSlot);
                 yield return null;
-                require(File.ReadAllText(save) == pending && button("Confirm Player Career Training Hero") == null,
+                require(!poolHint.gameObject.activeSelf && File.ReadAllText(save) == pending &&
+                    button("Confirm Player Career Training Hero") == null,
                     "Previewing a fighter must not spend stamina, trait points or XP.");
                 press(hero);
                 yield return null;
