@@ -7,6 +7,7 @@ using UnityEditor;
 using UnityEngine;
 using Game = ESportsClub.Club.LegacyOpeningConfig.Game;
 using Finance = ESportsClub.Club.LegacyOpeningConfig.Finance;
+using Position = ESportsClub.Club.LegacyOpeningMobaMatchInput.Position;
 
 namespace ESportsClub.Editor
 {
@@ -1284,6 +1285,35 @@ namespace ESportsClub.Editor
             int Role(object entry, string field) => (int)(LegacyOpeningMobaMatchInput.Position)ReadRegionalCup(entry, field);
             var kills = events.Where(entry => ReadRegionalCup(entry, "Victim") != null).ToArray();
             Require(kills.Length == stats.Sum(player => player.Kills), "Timeline must retain every player kill.");
+            var assists = new int[stats.Length];
+            foreach (var kill in kills)
+            {
+                var helpers = (IReadOnlyList<Position>)ReadRegionalCup(kill, "Assistants");
+                Require(!helpers.Contains((Position)ReadRegionalCup(kill, "Actor")) && helpers.Distinct().Count() == helpers.Count,
+                    "A kill must credit each assistant once and exclude its killer.");
+                foreach (var helper in helpers)
+                    assists[EventSide(kill) * 5 + (int)helper]++;
+            }
+            Require(assists.SequenceEqual(stats.Select(player => player.Assists)),
+                "Timeline assists must match every player's final score.");
+            if (kills.Length > 0)
+            {
+                // Compare independent lists and a reversed pair without modifying the recorded event.
+                var sample = kills[0];
+                var constructor = sample.GetType().GetConstructors(Internal).Single(c => c.GetParameters().Length == 6);
+                object WithHelpers(params Position[] roles) => constructor.Invoke(new object[] {
+                    ReadRegionalCup(sample, "Minute"), EventSide(sample), ReadRegionalCup(sample, "Actor"),
+                    ReadRegionalCup(sample, "Victim"), ReadRegionalCup(sample, "Kills"), Array.AsReadOnly(roles) });
+                var a = (Position)((Role(sample, "Actor") + 1) % 5);
+                var b = (Position)((Role(sample, "Actor") + 2) % 5);
+                var pair = WithHelpers(a, b);
+                var copy = WithHelpers(a, b);
+                var empty = Activator.CreateInstance(sample.GetType());
+                Require(pair.Equals(copy) && pair.GetHashCode() == copy.GetHashCode() &&
+                    !pair.Equals(WithHelpers(b, a)) && !pair.Equals(WithHelpers(a)) &&
+                    empty.Equals(Activator.CreateInstance(sample.GetType())) && !empty.Equals(pair),
+                    "Match events must preserve ordered assists across builds, including empty and default values.");
+            }
             try
             {
                 foreach (int language in new[] { 1, 0 })

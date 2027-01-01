@@ -33,7 +33,7 @@ namespace ESportsClub.Simulation
             }
         }
 
-        internal readonly struct MatchEvent
+        internal readonly struct MatchEvent : IEquatable<MatchEvent>
         {
             internal readonly EventKind Kind;
             internal readonly int Minute, Side;
@@ -51,6 +51,31 @@ namespace ESportsClub.Simulation
             internal MatchEvent(int minute, int side, Position actor, LegacyMobaTowerType tower) =>
                 (Kind, Minute, Side, Actor, Victim, Tower, Kills, Assistants) =
                     (EventKind.Tower, minute, side, actor, null, tower, default, Array.Empty<Position>());
+
+            // Full playback and the final chart rebuild independent read-only lists for each victim.
+            public bool Equals(MatchEvent other) =>
+                Kind == other.Kind && Minute == other.Minute && Side == other.Side && Actor == other.Actor &&
+                Victim == other.Victim && Tower == other.Tower && Kills.Equals(other.Kills) &&
+                (ReferenceEquals(Assistants, other.Assistants) || Assistants != null && other.Assistants != null &&
+                    Assistants.SequenceEqual(other.Assistants));
+
+            public override bool Equals(object obj) => obj is MatchEvent other && Equals(other);
+
+            public override int GetHashCode()
+            {
+                var hash = new HashCode();
+                hash.Add(Kind);
+                hash.Add(Minute);
+                hash.Add(Side);
+                hash.Add(Actor);
+                hash.Add(Victim);
+                hash.Add(Tower);
+                hash.Add(Kills);
+                if (Assistants != null)
+                    foreach (var role in Assistants)
+                        hash.Add(role);
+                return hash.ToHashCode();
+            }
         }
 
         internal sealed class Snapshot
