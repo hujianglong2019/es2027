@@ -1,5 +1,11 @@
 # 生涯战棋表现与参战资料
 
+## 1 月 2 日　护盾完全吸收的实际扣血数
+
+`ffd1bd6d`。原版 MobaCorePlayerChampionNew 第 921–942 行和 EMMobaWarChessTower 第 84–85 行取 DamageInWarChess 返回的整数，包括全吸收时的 0。此前迁移版写出护盾吸收量后跳过了伤害数字。现在上方显示青色吸收量，另显示实际生命损失，物理黄、法术紫、防御塔白。没有改命中和扣盾规则。
+
+[439 项校验](unity6-chess-blocked-hit.sha256)相对 Builds/Session-20261226。Review-02-0404 输入 `7eab4fa66b776cd0`。ChessFX 简英 720p、1080p 四组，ChessFXLow 简中 720p、英文 1080p 两组，共 648 次指针、426 张图，进程音量 0。ChessShieldBlock 使用技能 50007 两层护盾，实点普攻先破一层、第二层剩余，血量不变，吸收数与黄色 0 同时出现，检查飘字分离。该全吸收样本是物理伤害，其他伤害颜色沿用原分类。
+
 ## 1 月 2 日　行动后头像回落
 
 `2eaa5679`。对照原 EMMobaWarChessRole.FinishAction 第 396–404 行和 ProgressItem.OnProgressReset 第 77–96 行。行动后头像在实际保留值处淡入 0.5 秒，并用 0.2 秒从左侧滑回，最多移动 10 像素。相邻头像空间小时缩短位移。连动、死亡、跳过和切盘清理未完成的表现。回合推进和回放计时保持独立。
