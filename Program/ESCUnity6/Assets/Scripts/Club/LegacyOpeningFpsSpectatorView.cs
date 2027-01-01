@@ -52,7 +52,7 @@ namespace ESportsClub.Club
         private (int Index, bool Personal, int ViewedSide, int ViewedSlot, int LogIndex) eventReturn;
         private Action leaveFeed;
         private readonly Button[] clipFights = new Button[2];
-        private Text historyStatus;
+        private ReplayProgress historyStatus;
         private bool resumeAfterHistory;
         private readonly GameObject root;
         private readonly LegacyOpeningFpsSpectatorAudio audio;
@@ -85,7 +85,8 @@ namespace ESportsClub.Club
         private readonly Button olderLog, newerLog;
         private readonly Text logPages;
         private int logPageFromEnd;
-        private readonly string[] teamNames = new string[2];
+        private readonly string[] teamNames = new string[2], teamBadges = new string[2];
+        private readonly Color[] badgeColors;
         private readonly Action<LegacyFpsMatchFrame> completed;
         private readonly Action close;
         private LegacyOpeningMobaFinishView finishTransition;
@@ -105,7 +106,8 @@ namespace ESportsClub.Club
         private readonly Action<LegacyFpsMatchFrame> openRoundReview;
         private readonly List<LegacyFpsMatchFrame> currentFrames = new();
         private readonly List<int> roundEnds = new();
-        private delegate void WatchClip(int round, int tick, int side, int slot, LegacyFpsMatchEvent landing = null);
+        private delegate void WatchClip(int round, int tick, int side, int slot, LegacyFpsMatchEvent landing = null,
+            Action opened = null);
         private readonly WatchClip watchRound;
         private Action prepareRound;
         private Action<int, LegacyFpsBuyMode> editHistoricalBuy;
@@ -203,6 +205,7 @@ namespace ESportsClub.Club
             var secondTeam = IsReplay ? null : league.GetMatchTeam(fixture.Team2Id);
             var liveTeams = new[] { firstTeam, secondTeam };
             liveMembers = new[] { first, second };
+            badgeColors = league.IdentityEditConfig.Colors;
             rosterHeader = headerBars[0];
             for (int side = 0; side < 2; side++)
             {
@@ -210,8 +213,8 @@ namespace ESportsClub.Club
                 int teamNumber = side + 1;
                 var snapshot = IsReplay ? (side == 0 ? archive.Replay.FirstTeam : archive.Replay.SecondTeam) : null;
                 teamNames[side] = IsReplay ? snapshot.Name : liveTeams[side].Name;
-                string figure = IsReplay ? snapshot.BadgeFigure : liveTeams[side].BadgeFigure;
-                score.Find($"clubicon{teamNumber}").GetComponent<LegacyClubBadgeView>().ShowFigure(figure, league.IdentityEditConfig.Colors);
+                teamBadges[side] = IsReplay ? snapshot.BadgeFigure : liveTeams[side].BadgeFigure;
+                score.Find($"clubicon{teamNumber}").GetComponent<LegacyClubBadgeView>().ShowFigure(teamBadges[side], badgeColors);
                 LegacyOpeningFpsPresentation.Label(score, $"txt_team{teamNumber}").text = teamNames[side];
                 scores[side] = LegacyOpeningFpsPresentation.Label(score, $"txt_team{teamNumber}Score");
                 sides[side] = LegacyOpeningFpsPresentation.Label(score, $"txt_team{teamNumber}Side");
@@ -431,7 +434,7 @@ namespace ESportsClub.Club
                 nextPlan.alignment = TextAnchor.MiddleCenter;
                 nextPlan.color = new Color32(255, 219, 143, 255);
                 nextPlan.gameObject.SetActive(false);
-                watchRound = (round, tick, side, slot, landing) => PrepareClip(round, tick, side, slot, landing, ready =>
+                watchRound = (round, tick, side, slot, landing, opened) => PrepareClip(round, tick, side, slot, landing, ready =>
                 {
                     void Return()
                     {
@@ -455,6 +458,7 @@ namespace ESportsClub.Club
                     }
                     instantReplay = new LegacyOpeningFpsSpectatorView(parent, league, fixture, first, second,
                         seed, mapId, null, Return, null, false, null, ready);
+                    opened?.Invoke();
                     audio.Stop();
                     root.SetActive(false);
                 });
@@ -617,6 +621,99 @@ namespace ESportsClub.Club
         internal LegacyOpeningFpsReplay CaptureReplay(LegacyOpeningLeague.LeagueTeam first, LegacyOpeningLeague.LeagueTeam second) =>
             LegacyOpeningFpsReplay.Capture(input, first, second, simulation.TacticCommands, simulation.ElapsedTicks);
 
+        // UILoadingMatch has a reusable matchup and progress board. Replay work is measured in
+        // simulation ticks, so none of the original timed loading animation delays the viewer.
+        private sealed class ReplayProgress
+        {
+            internal readonly RectTransform Board;
+            private readonly Slider bar;
+            private readonly Text status, context;
+
+            internal ReplayProgress(LegacyOpeningFpsSpectatorView viewer, RectTransform parent, Action cancel = null)
+            {
+                var source = Resources.Load<GameObject>("UI/Club/match_loading").transform;
+                Board = UnityEngine.Object.Instantiate((RectTransform)source.Find("GameBoard"), parent, false);
+                Board.name = "Progress";
+                Board.anchorMin = Board.anchorMax = Vector2.one * .5f;
+                Board.anchoredPosition = Vector2.zero;
+                Board.sizeDelta = new Vector2(1920, Board.sizeDelta.y);
+                Board.localScale = Vector3.one * Mathf.Min(1f, parent.rect.width / 1920f, parent.rect.height / 620f);
+
+                Text Caption(Transform node, string key, string value)
+                {
+                    var label = LegacyOpeningFpsPresentation.Label(node, key);
+                    label.font = viewer.mainClock.font;
+                    label.supportRichText = false;
+                    LegacyOpeningFpsPresentation.FitCaption(label, value, label.fontSize);
+                    return label;
+                }
+
+                Caption(Board, "txt_vs", "VS");
+                status = Caption(Board, "txt_loading", "");
+                string map = LegacyOpeningFpsResearch.MapName(viewer.input.MapId);
+                context = Caption(Board, "txt_hintInfo", Localize($"第 {viewer.mapNumber} 图 · {map}",
+                    $"Map {viewer.mapNumber} · {map}"));
+                for (int side = 0; side < 2; side++)
+                {
+                    int number = side + 1;
+                    Caption(Board, $"txt_team{number}", viewer.teamNames[side]);
+                    LegacyClubBadgeView.BindOriginal(Board.Find($"clubicon{number}"))
+                        .ShowFigure(viewer.teamBadges[side], viewer.badgeColors);
+                    var lineup = Board.Find($"players_team{number}");
+                    var players = side == 0 ? viewer.input.First : viewer.input.Second;
+                    var snapshot = side == 0 ? viewer.archive?.Replay.FirstTeam : viewer.archive?.Replay.SecondTeam;
+                    for (int slot = 0; slot < TeamSize; slot++)
+                    {
+                        var head = lineup.GetChild(slot).Find("Head");
+                        var face = LegacyRosterFaceView.Bind(head);
+                        if (snapshot != null)
+                            face.Show(snapshot.Portraits[slot].Figure, snapshot.Portraits[slot].CustomFigure);
+                        else
+                        {
+                            var person = viewer.liveMembers[side][slot].Draft.PlayerIdentity;
+                            face.Show(person.Figure, person.CustomFigure ?? "");
+                        }
+                        LegacyOpeningMatchLoading.FitMemberName(Caption(head, "name", players[slot].Nickname), false);
+                    }
+                }
+                foreach (var graphic in Board.GetComponentsInChildren<Graphic>(true))
+                    graphic.raycastTarget = false;
+                bar = Board.Find("progress").GetComponent<Slider>();
+                bar.transition = Selectable.Transition.None;
+                bar.interactable = false;
+                bar.SetValueWithoutNotify(0);
+                if (cancel == null)
+                    return;
+
+                var backdrop = parent.GetComponent<Image>();
+                backdrop.sprite = source.Find("img_bg").GetComponent<Image>().sprite;
+                backdrop.color = new Color(0, 0, 0, .82f);
+                var button = UnityEngine.Object.Instantiate(Resources.Load<GameObject>("UI/Club/fps_tactic_comparison")
+                    .transform.Find("Btn_Finish").GetComponent<Button>(), parent, false);
+                button.name = "Return";
+                var area = (RectTransform)button.transform;
+                area.anchorMin = area.anchorMax = Vector2.one * .5f;
+                area.localScale = Board.localScale;
+                area.anchoredPosition = Vector2.down * (252 * Board.localScale.y);
+                Caption(area, "Text", Localize("取消载入并返回", "Cancel and return"));
+                button.onClick.AddListener(cancel.Invoke);
+            }
+
+            internal void Show(int tick, int total, int round = 0)
+            {
+                bar.SetValueWithoutNotify((float)tick / total);
+                int percent = (int)(100L * tick / total);
+                status.text = round > 0 ? Localize($"正在回看第 {round} 回合 {percent}%", $"Loading round {round} · {percent}%")
+                    : Localize($"正在核对录像 {percent}%", $"Checking replay {percent}%");
+            }
+
+            internal void Failed()
+            {
+                status.text = Localize("载入失败", "Loading failed");
+                context.text = Localize("无法还原该回合，比赛进度未变。", "Could not replay this round. Match progress is unchanged.");
+            }
+        }
+
         private void PrepareClip(int round, int tick, int side, int slot, LegacyFpsMatchEvent landing, Action<RoundClip> open)
         {
             if (roundReview == null || instantReplay != null || prepareRound != null || round < 1 || round > roundEnds.Count)
@@ -639,7 +736,8 @@ namespace ESportsClub.Club
             var controls = (historyPanel ?? root).GetComponent<CanvasGroup>();
             controls.interactable = false;
             shade.gameObject.AddComponent<CanvasGroup>().ignoreParentGroups = true;
-            var status = HistoryText(shade.transform, "Progress", "", 0, 48, 1200, 60, 30);
+            ReplayProgress progress = null;
+            ReplayProgress Loading() => progress ??= new ReplayProgress(this, shade.rectTransform, Cancel);
             void Cancel()
             {
                 prepareRound = null;
@@ -647,7 +745,6 @@ namespace ESportsClub.Club
                 shade.gameObject.SetActive(false);
                 UnityEngine.Object.Destroy(shade.gameObject);
             }
-            HistoryButton(shade.transform, "Return", Localize("返回", "Back"), 0, -48, Cancel);
             int start = round == 1 ? 0 : roundEnds[round - 2];
             int end = roundEnds[round - 1];
             var frames = new List<LegacyFpsMatchFrame>(end - start);
@@ -671,8 +768,7 @@ namespace ESportsClub.Club
                     }
                     if (replay.ElapsedTicks < end)
                     {
-                        int percent = (int)(100L * replay.ElapsedTicks / end);
-                        status.text = Localize($"正在回看第 {round} 回合 {percent}%", $"Loading round {round} · {percent}%");
+                        Loading().Show(replay.ElapsedTicks, end, round);
                         return;
                     }
                     var expected = history[round - 1];
@@ -687,7 +783,7 @@ namespace ESportsClub.Club
                 catch (Exception error) when (error is InvalidDataException or InvalidOperationException or ArgumentException)
                 {
                     prepareRound = null;
-                    status.text = Localize("无法还原该回合，比赛进度未变。", "Could not replay this round. Match progress is unchanged.");
+                    Loading().Failed();
                     return;
                 }
                 Cancel();
@@ -1033,7 +1129,6 @@ namespace ESportsClub.Club
             {
                 // Build a checked index without seeking the visible replay or touching its event log.
                 historyPlayback ??= ObserverPlayback();
-                historyStatus = HistoryText(panel.transform, "Progress", "", 0, 0, 1100, 64, 28);
                 AdvanceHistory();
                 return;
             }
@@ -1111,14 +1206,19 @@ namespace ESportsClub.Club
                 }
                 if (historyPlayback.ElapsedTicks < archive.Replay.FinishedTick)
                 {
-                    int percent = (int)(100L * historyPlayback.ElapsedTicks / archive.Replay.FinishedTick);
-                    historyStatus.text = Localize($"正在核对录像 {percent}%", $"Checking replay {percent}%");
+                    historyStatus ??= new ReplayProgress(this, (RectTransform)historyPanel.transform.Find("Rounds"));
+                    historyStatus.Show(historyPlayback.ElapsedTicks, archive.Replay.FinishedTick);
                     return;
                 }
                 if (history.Count != archive.PlayerRounds + archive.OpponentRounds)
                     throw new InvalidDataException("The recorded round count differs from the final score.");
                 historyPlayback = null;
-                historyStatus.gameObject.SetActive(false);
+                if (historyStatus != null)
+                {
+                    historyStatus.Board.gameObject.SetActive(false);
+                    UnityEngine.Object.Destroy(historyStatus.Board.gameObject);
+                    historyStatus = null;
+                }
                 ShowIndexedHistory();
             }
             catch (InvalidDataException exception)
@@ -2109,12 +2209,14 @@ namespace ESportsClub.Club
                         CloseHistory(number);
                         return;
                     }
-                    // A local clip never changes the pin in the ongoing match.
-                    if (watched >= first && watched <= last)
-                        table.Find($"Round {watched}").GetComponent<Image>().color = new Color32(59, 103, 158, 255);
-                    watched = number;
-                    table.Find($"Round {number}").GetComponent<Image>().color = new Color32(43, 134, 124, 255);
-                    watchRound(number, 0, side, slot);
+                    // Keep the previous highlight if the viewer cancels while this round is loading.
+                    watchRound(number, 0, side, slot, opened: () =>
+                    {
+                        if (watched >= first && watched <= last)
+                            table.Find($"Round {watched}").GetComponent<Image>().color = new Color32(59, 103, 158, 255);
+                        watched = number;
+                        table.Find($"Round {number}").GetComponent<Image>().color = new Color32(43, 134, 124, 255);
+                    });
                 }
 
                 int half = (stage == 0 ? LegacyFpsMatchSimulation.RegulationRounds : LegacyFpsMatchSimulation.OvertimeRounds) / 2;

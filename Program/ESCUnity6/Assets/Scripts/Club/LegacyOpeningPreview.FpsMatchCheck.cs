@@ -1136,7 +1136,47 @@ namespace ESportsClub.Club
             IEnumerable WatchRound(int round)
             {
                 const string picker = "FPS Round History/Rounds/Round picker";
-                Click(picker + "/Round " + round);
+                var target = hud.Find(picker + "/Round " + round).GetComponent<Button>();
+                var highlight = target.image.color;
+                var original = viewer.DisplayedRound;
+                ClickStandalone(target);
+                if (round == 16)
+                {
+                    // This viewer advances only when the check drives it. Do not slow down the player's replay.
+                    foreach (var item in Capture("Prepare16")) yield return item;
+                    var load = hud.Find("Prepare round");
+                    var board = load.Find("Progress");
+                    var slider = board.Find("progress").GetComponent<Slider>();
+                    var progressText = board.Find("txt_loading").GetComponent<Text>();
+                    string title = LegacyTitleGameSettings.Localize("正在回看第 16 回合", "Loading round 16");
+                    require(!target.IsInteractable() && load.gameObject.activeInHierarchy &&
+                        !slider.interactable && slider.value > 0f && slider.value < 1f &&
+                        slider.fillRect.GetComponent<Image>().sprite != null &&
+                        progressText.text.StartsWith(title, StringComparison.Ordinal) && progressText.text.EndsWith("%") &&
+                        progressText.cachedTextGenerator.characterCountVisible >= progressText.text.Length &&
+                        board.GetComponentsInChildren<LegacyRosterFaceView>().Length == 10 &&
+                        board.GetComponentsInChildren<LegacyClubBadgeView>().Length == 2,
+                        "Load the earlier round with the original team board, portraits and read-only progress.");
+                    for (int side = 1; side <= 2; side++)
+                        require(board.Find($"txt_team{side}").GetComponent<Text>().text ==
+                            hud.Find($"GameScoreBoard/txt_team{side}").GetComponent<Text>().text,
+                            "Use the same teams as the match being watched.");
+                    var progress = slider.value;
+                    if (progress < .5f)
+                    {
+                        viewer.Advance(.1f);
+                        require(slider.value > progress && slider.value < 1f, "Advance the replay progress before cancellation.");
+                    }
+                    Click("Prepare round/Return");
+                    yield return null;
+                    viewer.Advance(.1f);
+                    require(hud.Find("Prepare round") == null && home.transform.Find("FPS Instant Replay") == null &&
+                        target.isActiveAndEnabled && target.IsInteractable() && target.image.color == highlight &&
+                        hud.Find("Player 2-1/selected").gameObject.activeSelf && viewer.DisplayedRound == original && settlements == 0,
+                        "Cancel into the same picker, round and pinned player without a settlement or a late replay.");
+                    foreach (var item in Capture("Cancel16")) yield return item;
+                    ClickStandalone(target);
+                }
                 for (int i = 0; i < 160 && home.transform.Find("FPS Instant Replay") == null; i++)
                 {
                     viewer.Advance(0.1f);
