@@ -147,7 +147,74 @@ namespace ESportsClub.Club
             Click(Dialog(), "btn/Accept");
             yield return null;
             require(accepted && Balances(150, 100, 800, 500, 800), "Apply the draft only once.");
+            CheckSpareShopMatch(source, draft, require);
             Debug.Log("Checked FPS swap, spare, armor transfer and buyer switch. Spend 1650.");
+        }
+
+        private static void CheckSpareShopMatch(LegacyOpeningLeague source, LegacyFpsEquipmentDraft draft,
+            Action<bool, string> require)
+        {
+            var fixture = source.GetNextPlayerFixture(source.OpeningDate, _ => false);
+            var (first, second) = source.GetFpsLineups(fixture);
+            const int map = LegacyFpsBattlefield.DefaultMapId;
+            // In this match #3 and #5 both keep their pistols for the live shop example.
+            const int seed = 102729;
+            var input = source.CreateFpsMatchInput(fixture, first, second, seed, map, false);
+            var game = new LegacyFpsMatchSimulation(input);
+            var opening = game.CreateOpeningEquipmentDraft(0);
+            require(opening.TryBuy(402, 2, 2) &&
+                game.TrySetOpeningRoundPlan(0, null, LegacyFpsBuyMode.Custom, opening.Orders),
+                "Buy the P250 for the previous owner in round one.");
+            while (game.Rounds.Count == 0)
+                game.AdvanceTick();
+            var next = game.CreateNextRoundEquipmentDraft(0);
+            require(next.Orders.Any(line => line.from == 2 && line.itemId == 402) &&
+                next.Orders.Any(line => line.from == 4 && line.itemId == 405),
+                "Both the P250 and Glock18 must survive the first round with their original owners.");
+            var orders = draft.Orders.ToList();
+            foreach (var owned in next.Orders)
+                if (!orders.Any(order => !order.purchase && order.from == owned.from && order.itemId == owned.itemId))
+                    orders.Add(new LegacyFpsEquipmentOrder(owned.itemId, owned.from, -1, false));
+            require(game.TrySetNextRoundPlan(0, null, LegacyFpsBuyMode.Custom, orders),
+                "Keep the additional surviving guns in unassigned inventory.");
+            var spent = new[] { 650, 700, 0, 300, 0 };
+            var pistols = new[] { 401, 402, 405, 405, 402 };
+            void Check(LegacyFpsMatchFrame frame)
+            {
+                var detail = frame.RoundReceipt(0);
+                require(frame.Round == 2 && frame.RoundTick == 1 && detail != null &&
+                    detail.Orders.SequenceEqual(orders), "Restore the exact round two draft in the receipt.");
+                for (int i = 0; i < 5; i++)
+                {
+                    var player = frame.Players.Single(p => p.Side == 0 && p.Slot == i);
+                    require(player.RoundSpend == spent[i] && player.Money == next.StartingMoney(i) - spent[i] &&
+                        detail.Spent(i) == spent[i] && detail.Wallet(i).Money == player.Money &&
+                        player.Armor == (i == 0 ? 100 : 0) && player.SecondaryWeapon == LegacyFpsEquipmentDraft.Item(pistols[i]).name,
+                        $"Round two slot {i}: {player.SecondaryWeapon}, {player.Armor}, {player.Money}, {player.RoundSpend}.");
+                }
+            }
+            game.AdvanceTick();
+            int issued = game.ElapsedTicks;
+            Check(game.Capture());
+            while (game.CanSetNextRoundPlan && game.ElapsedTicks < 40000)
+                game.AdvanceTick();
+            var result = game.Capture();
+            require(result.WinnerSide.HasValue && result.FirstScore == 16 && result.SecondScore == 7 &&
+                issued == 73 && game.ElapsedTicks == 1889, "Play the fixed 16-7 equipment match to completion.");
+            var replay = LegacyOpeningFpsReplay.Capture(input, source.GetMatchTeam(fixture.Team1Id),
+                source.GetMatchTeam(fixture.Team2Id), game.TacticCommands, game.ElapsedTicks);
+            var restored = JsonUtility.FromJson<LegacyOpeningFpsReplay.Saved>(
+                JsonUtility.ToJson(replay.CaptureCheckpoint())).Restore(seed, map);
+            var playback = restored.CreatePlayback(result.FirstScore, result.SecondScore);
+            while (playback.ElapsedTicks < game.ElapsedTicks)
+            {
+                playback.AdvanceTick();
+                if (playback.ElapsedTicks == issued)
+                    Check(playback.Capture());
+            }
+            require(playback.Capture().WinnerSide == result.WinnerSide, "Replay the same map result.");
+            Debug.Log($"Spare shop match and replay verified: seed {seed}, round two at {issued}, " +
+                $"{game.ElapsedTicks} ticks, {result.FirstScore}-{result.SecondScore}.");
         }
 
         private static void DragEquipment(Transform source, Transform target)
