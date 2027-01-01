@@ -137,13 +137,55 @@ def summary(result):
     lines.extend(f"待分诊 {k} / {name}" for k, name in unknown)
     return "\n".join(lines)
 
+def review_screens(inputs):
+    """Flag the flat fills seen in the legacy placeholder dialogs. Never a pass/fail test."""
+    from PIL import Image
+    from PIL.Image import Resampling
+
+    screens = set()
+    for path in inputs:
+        if path.is_dir():
+            found = {p for p in path.rglob("*") if p.is_file() and p.suffix.lower() == ".png"}
+        elif path.is_file() and path.suffix.lower() == ".png":
+            found = {path}
+        else:
+            found = set()
+        if not found:
+            raise ValueError(f"没有可检查的 PNG 图片 {path}")
+        screens.update(found)
+
+    suspects = []
+    for path in sorted(screens):
+        with Image.open(path) as image:
+            sample = image.resize((160, 90), Resampling.NEAREST).convert("RGB")
+        pixels = sample.width * sample.height
+        colors = {rgb: count / pixels for count, rgb in sample.getcolors(pixels)}
+        panel = colors.get((26, 38, 59), 0)
+        button = colors.get((54, 82, 112), 0)
+        rows = colors.get((41, 59, 87), 0)
+        if (panel and button and panel + button >= .04) or rows >= .04:
+            suspects.append(f"{path}  背景 {panel:.1%}  按钮 {button:.1%}  选项行 {rows:.1%}")
+    print(f"抽查 {len(screens)} 张 PNG，疑似旧蓝色占位页 {len(suspects)} 张。颜色仅用于筛查，仍需逐页对照原版。")
+    for line in suspects:
+        print(line)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tree", type=Path, default=Path(__file__).resolve().parents[4])
     parser.add_argument("--strict", action="store_true", help="Report incomplete reviews as nonzero")
+    parser.add_argument("--screens", type=Path, nargs="+", metavar="PNG_OR_DIR",
+                        help="Check selected PNGs or screenshot folders for placeholder colors (Pillow >= 9.1)")
     args = parser.parse_args()
     result = review(args.tree)
     print(summary(result))
+    if args.screens:
+        try:
+            review_screens(args.screens)
+        except ImportError:
+            parser.error("--screens 需要 Pillow 9.1 或以上版本")
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
     items, warnings, unknown = result
     if warnings or (args.strict and (unknown or any(x[2] != "已验" for x in items.values()))):
         raise SystemExit(1)

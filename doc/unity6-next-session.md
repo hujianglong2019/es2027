@@ -1,5 +1,11 @@
 # ES2027 Unity 6 后续验收交接
 
+## 1 月 2 日　首发、球探和 BP 返回
+
+新增 [UI138 签约换人](unity6-transfer-screens.md)、[球探目标](unity6-scout-desk.md)、[交换英雄](unity6-career-swap.md)和 L237、238。三组共 29 段 Win64，1,875 次指针、936 图，进程音量 0。较早编辑器输入 `4c7d365caa959fac` 的 ListedTransferFilters 两项目均通过人员报到、挂牌、阵容和考察、跨级、自由和计划签约、宣传、空缺及续约。[两项校验](unity6-market-filters-ledger-02.sha256)相对 Builds/Session-20261226。
+
+[可选实屏颜色筛查](unity6-ui-secondary-pages.md)用于追加二级入口。待继续阵容与合同和战棋全吸收。本批尚未更新普通版，可玩包仍见[03:31](unity6-jan02-preview.md)。
+
 ## 1 月 2 日　03:31 版和财务复查
 
 [最新普通包、实屏和校验](unity6-jan02-preview.md)基于 `be7f50d9`。普通程序两次启动，湖秀科技签约、回单、重载、球探直达报价与杯赛点不足拦截。独立同源检查 33 段和财务复查 14 段。新增 [UI136 转会与报告](unity6-transfer-screens.md)、[UI137 训练赛旁白](unity6-career-schedule.md)和 L236。两处首发选择仍有临时蓝条，球探了解度为 0 时目标行数与原版实屏不符，下一批修复。全程测试进程零音量，B6、F2 等仍需签收，无新标签。

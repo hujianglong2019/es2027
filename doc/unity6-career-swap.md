@@ -1,5 +1,11 @@
 # 生涯首战的交换英雄与选手状态
 
+## 1 月 2 日　从交换英雄返回原位置
+
+`d602b39a`。BP 底栏沿用准备页的原版返回箭头和主菜单底板，晚间训练赛显示返回，资格赛隐藏。原版 `UICareerStartMatchBP.prefab` 中 HeroExchangePanel 下有两个 Bg，透明按钮宽 3000、高 2500，原回调为将本窗 SetActive(false)。提取到新工程后回调丢失，只剩遮挡点击。现点击外围收起交换条，保留开启前的技巧选手和显隐状态。不穿透到下层主菜单。仍可点自己或按返回取消。
+
+[253 项校验](unity6-career-exchange-close.sha256)相对 `Program/ESCUnity6/Builds/Session-20261226`。原版 `*DraftSkill30B*` 4 组 44 张。Win64 `Review-02-0402` 输入 `ae8ee1fab32dc39b`，FPS-save 准备管理档，Preview-draft 简中和英文 720p、1080p 四组。共 5 段，603 次指针、196 图，进程音量 0。覆盖普通状态箭头与文字的命中、交换遮罩拦截、点自己取消、点空白处取消、回到辅助技巧、悬停预览、成交和重载。检查两次取消前后存档及 BP 顺序一致。看 DraftSupport、DraftDismissed、DraftCoachReturn、DraftPreview 和 DraftSwapped。对比图 Review-02-0356 的 DraftDismissed 误开上单技巧，最终版保持关闭。另两类返回文案按现有条件接入，此组实点为首场教学。
+
 ## 1 月 2 日　赛前返回
 
 `e5d12210`。阵容页和 BP 设置采用原 map_exit 的 buttom_12 与 icon_back，左下避开替补名单。正在换人时第一次返回关闭换人列表。职责、天赋和战术等分支也保留上一步。

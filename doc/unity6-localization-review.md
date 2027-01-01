@@ -2813,3 +2813,7 @@ Player Register 改为 Player Registration，增加与同屏其他未开放服�
 ## L237　未知潜力与没有目标（2027 年 1 月 2 日）
 
 更正 L178 中“不了解就不显示条数”的处理。原版总览对每个目标都创建一行。资料中“未知 / Unknown”可用于当前星级、目标星级或目标条件。原版的“无潜力”仅指列表为空，沿用“暂无潜力目标 / No potential goals”。以两个潜力目标为例，0% 仍显示两行未知，9% 能看当前星级，10% 能看两条目标的星级，50% 才能看第一条条件，100% 能看两条条件和难度。[原版对照及简英 720p、1080p 操作](unity6-scout-desk.md)。
+
+## L238　位置和交换英雄的取消提示（2027 年 1 月 2 日）
+
+首发选择里的 Entry Fragger 在 MOBA 短标签内被拆成两行，后半压到体力条。保留完整角色名，放宽标签、移开星级，单行自适应。FPS 主位置以外仍擅长的职责不提示 −10%。BP 交换原先只提示点自己取消，现为“点击空白处或当前英雄取消 / Click outside or select the current hero to cancel”。[签约首发](unity6-transfer-screens.md)、[交换与返回](unity6-career-swap.md)均核过简英双尺寸。
