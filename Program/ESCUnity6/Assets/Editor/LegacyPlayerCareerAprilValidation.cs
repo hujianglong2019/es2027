@@ -23,6 +23,7 @@ namespace ESportsClub.Editor
             {
                 string path = (string)typeof(LegacyPlayerCareerInterviewValidation).GetMethod("WriteWonWeekend", Static)
                     .Invoke(null, new object[] { directory });
+                VerifyStreamChoices(path);
                 object career = Load(path);
                 Reach(career, April16.AddDays(9), "AprilLiveDecision", path);
                 string livestream = File.ReadAllText(path);
@@ -64,6 +65,92 @@ namespace ESportsClub.Editor
                 foreach (string file in Directory.GetFiles(directory))
                     File.Delete(file);
                 Directory.Delete(directory);
+            }
+        }
+
+        private static void VerifyStreamChoices(string path)
+        {
+            string start = File.ReadAllText(path);
+            var random = UnityEngine.Random.state;
+            try
+            {
+                object career = Load(path);
+                DateTime live = April16.AddDays(9);
+                int shifts = 0;
+                ReachWithVisits(career, live, "AprilLiveDecision", path, () =>
+                {
+                    if (!Read<bool>(career, "IsNoonFreeTime"))
+                        return false;
+                    // The qualifier may leave stress capped. Nap after the shifts so the
+                    // failed broadcast can award all 20 points through normal settlement.
+                    if (shifts == 3)
+                    {
+                        Do(career, "TryBeginDormActivity", false);
+                        return true;
+                    }
+                    // Help at the barbecue and accept the owner's gift. Each shift earns 10 Labour.
+                    Do(career, "TryStartOuting", 7, false);
+                    for (int step = 0; step < 40 && Read<bool>(career, "InOuting"); step++)
+                        Do(career, "Advance", Node(career, "id") == "calendar:outing:7:0:10" ? 1 : 0);
+                    shifts++;
+                    Require((int)Call(Load(path), "OutingTrait", 4) == shifts * 10, "Reload the earned Labour.");
+                    return true;
+                });
+                Require(shifts == 3 && (int)Call(career, "OutingTrait", 0) < 30, "Only Labour should qualify here.");
+                Do(career, "Advance", 1);
+                int fans = Read<int>(career, "CareerFans");
+                float stress = Read<float>(career, "Stress");
+                Require(stress + 20 <= Read<float>(career, "StressLimit"),
+                    $"Expected room for the failed performance after naps, got {stress}/{Read<float>(career, "StressLimit")}.");
+                foreach (var (choice, probe, node, gain, pressure) in new[]
+                {
+                    (5, 41, "177", 100, 0), (1, 40, "101", 100, 0), (1, 41, "119", 0, 20)
+                })
+                {
+                    Reach(career, live, "AprilLivePerformance", path);
+                    int seed = Enumerable.Range(1, 4096).First(value =>
+                    {
+                        UnityEngine.Random.InitState(value);
+                        UnityEngine.Random.Range(1, 6);
+                        return UnityEngine.Random.Range(1, 101) == probe;
+                    });
+                    UnityEngine.Random.InitState(seed);
+                    UnityEngine.Random.Range(1, 6);
+                    if (choice != 5)
+                        UnityEngine.Random.Range(1, 101);
+                    var expected = UnityEngine.Random.state;
+                    UnityEngine.Random.InitState(seed);
+                    Do(career, "Advance", choice);
+                    Require(UnityEngine.Random.state.Equals(expected), "Roll for an unmet requirement only.");
+                    career = Load(path);
+                    Require(Node(career, "id") == "april:live:" + node && Read<int>(career, "CareerFans") == fans &&
+                        Mathf.Approximately(Read<float>(career, "Stress"), stress), "Do not settle an unanswered receipt.");
+                    Reach(career, live, "AprilLiveFinishRound", path);
+                    career = Load(path);
+                    fans += gain;
+                    stress += pressure;
+                    Require(Read<int>(career, "CareerFans") == fans && Mathf.Approximately(Read<float>(career, "Stress"), stress),
+                        "Settle the broadcast once at the original 40/41 boundary.");
+                }
+                // A pre-fix save could have rolled 41 even with level-one Labour.
+                // Reuse the actual failed third round, changing only the selected topic.
+                var saved = Read<object>(career, "current");
+                var rounds = Read<Array>(Read<object>(saved, "april"), "streamChoices");
+                object last = rounds.GetValue(2);
+                Require(Read<int>(rounds.GetValue(0), "roll") == 0 && Read<int>(last, "roll") == 41,
+                    "Keep unrolled and rolled performances distinct.");
+                last.GetType().GetField("choice").SetValue(last, 5);
+                rounds.SetValue(last, 2);
+                File.WriteAllText(path, JsonUtility.ToJson(saved));
+                career = Load(path);
+                Require(Read<int>(career, "CareerFans") == fans && Mathf.Approximately(Read<float>(career, "Stress"), stress),
+                    "An old failed roll must not become a guaranteed win on reload.");
+                Debug.Log("Career livestream passed: three barbecue shifts, Labour 30, rolls 40/41 and legacy loss.");
+            }
+            finally
+            {
+                UnityEngine.Random.state = random;
+                File.WriteAllText(path, start);
             }
         }
 

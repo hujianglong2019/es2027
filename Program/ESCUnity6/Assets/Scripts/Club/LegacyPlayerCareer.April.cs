@@ -30,6 +30,8 @@ namespace ESportsClub.Club
         internal struct AprilStreamChoice
         {
             public int choice, roll;
+            internal bool Failed => roll > 40;
+            internal int Fans => choice == 0 ? 40 : Failed ? 0 : 100;
         }
 
         [Serializable]
@@ -632,10 +634,10 @@ namespace ESportsClub.Club
                     PriorTrainingPlan(save.calendar, TrainingHistoryCount(save, day)).exp) * .8f;
 
         private static int StreamFans(Checkpoint save) => (save.april.streamChoices ?? Array.Empty<AprilStreamChoice>())
-            .Take(save.april.streamSettledRounds).Sum(choice => choice.choice == 0 ? 40 : choice.roll <= 40 ? 100 : 0);
+            .Take(save.april.streamSettledRounds).Sum(choice => choice.Fans);
 
         private static int StreamStress(Checkpoint save) => (save.april.streamChoices ?? Array.Empty<AprilStreamChoice>())
-            .Take(save.april.streamSettledRounds).Count(choice => choice.choice > 0 && choice.roll > 40) * 20;
+            .Take(save.april.streamSettledRounds).Count(choice => choice.Failed) * 20;
 
         private static float ApplyStreamStress(Checkpoint save, float baseStress)
         {
@@ -672,11 +674,9 @@ namespace ESportsClub.Club
                     var played = next.april.streamChoices ?? Array.Empty<AprilStreamChoice>();
                     if (played.Length != next.april.streamSettledRounds || played.Length >= 3)
                         return false;
-                    // The authored graph draws a separate stage roll before each question.
-                    UnityEngine.Random.Range(1, 6);
-                    int roll = choice == 0 ? 0 : UnityEngine.Random.Range(1, 101);
-                    next.april.streamChoices = played.Append(new AprilStreamChoice { choice = choice, roll = roll }).ToArray();
-                    if (roll > 40)
+                    var performance = RollStreamPerformance(next, choice);
+                    next.april.streamChoices = played.Append(performance).ToArray();
+                    if (performance.Failed)
                         destination = AprilLivePrefix + "119";
                     break;
                 case "AprilLiveFinishRound":
@@ -803,7 +803,7 @@ namespace ESportsClub.Club
             if (april.streamRoute is < 0 or > 2 || april.streamLadderBaseline < 0 ||
                 april.streamLadderBaseline > save.calendar.ladderBaseline ||
                 april.streamSettledRounds < 0 || april.streamSettledRounds > choices.Length || choices.Length > 3 ||
-                choices.Any(choice => choice.choice is < 0 or > 5 || (choice.choice == 0 ? choice.roll != 0 : choice.roll is < 1 or > 100)))
+                choices.Any(choice => !ValidStreamChoice(save, AprilLiveDay, choice)))
                 return false;
             if (april.streamRoute != 2 && (choices.Length != 0 || april.streamLadderBaseline != 0) ||
                 april.streamRoute != 1 && april.streamTrainingPaid)
