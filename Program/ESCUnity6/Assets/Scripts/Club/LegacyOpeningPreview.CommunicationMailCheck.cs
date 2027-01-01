@@ -98,6 +98,12 @@ namespace ESportsClub.Club
                 foreach (var step in capture("Details")) yield return step;
                 require(button("Close Club Communication") != null && button("Close Mailbox") == null &&
                     offer.Status == Status.Waiting && !offer.IsDeferred, "Inspect this offer without answering.");
+                if (offer.Kind == LegacyOpeningCommunication.OfferKind.Trade)
+                {
+                    int index = Array.FindIndex(offer.Offered.ToArray(), item => item.Kind == Kind.Experience);
+                    foreach (var step in InspectTradeMember(offer, index, false, false, press, button, capture, require))
+                        yield return step;
+                }
                 press("Close Club Communication");
                 foreach (var step in capture("Back")) yield return step;
                 require(button("View Communication Offer From Mail") != null && button("Close Mailbox") != null &&

@@ -38,6 +38,11 @@ namespace ESportsClub.Club
         private int? selection;
         private int page, durationIndex;
         private Text feedback;
+        private RectTransform memberWindow;
+        private LegacyOpeningPlayerDetail memberProfile;
+        private Text memberTitle;
+        private Button closeMember;
+        private Action refreshMemberCaptions;
 
         internal bool IsOpen => root.gameObject.activeInHierarchy;
 
@@ -105,8 +110,8 @@ namespace ESportsClub.Club
         {
             participants.Clear();
             chosenHeroes.Clear();
-            if (traineeWindow != null)
-                traineeWindow.gameObject.SetActive(false);
+            if (memberWindow != null)
+                memberWindow.gameObject.SetActive(false);
             targetPicker.Hide();
             panel.gameObject.SetActive(true);
             durationIndex = 0;
@@ -125,6 +130,39 @@ namespace ESportsClub.Club
 
         private Transform ListScroll => tab == Kind.Training ? trainingPage.Find("ScrollView") :
             tradePage.Find("AllRequests/ScrollView");
+
+        // Both types of invitation use UITeamMemberHead.ShowUITeamMember. Keep a
+        // single read-only sheet alongside the terms without rebuilding the offer.
+        private void ShowOfferMember(Member member)
+        {
+            if (memberProfile == null)
+            {
+                memberProfile = LegacyOpeningFpsTacticManagerView.CreateProfile(panel, out var window);
+                memberWindow = (RectTransform)window.transform;
+                // UICenterSide is authored relative to the full canvas, not the invitation.
+                memberWindow.anchoredPosition -= panel.anchoredPosition;
+                var scroll = (RectTransform)memberProfile.GetComponentInParent<ScrollRect>(true).transform;
+                scroll.anchoredPosition = new Vector2(232.5f, -460);
+                scroll.sizeDelta = new Vector2(435, 803);
+                closeMember = LegacyOpeningCareerMenu.Bind(memberWindow, "Btn_Close", "Close Communication Trainee",
+                    () => window.SetActive(false));
+                closeMember.transform.SetAsLastSibling();
+                memberTitle = Copy(memberWindow, "Title/Text");
+                LegacyOpeningPlayerDetail.FitIdentity(memberTitle);
+                refreshMemberCaptions = BindCaptions(window);
+            }
+            bool trade = tab == Kind.Trade;
+            memberWindow.name = trade ? "Trade Member Profile" : "Communication Trainee Profile";
+            closeMember.name = trade ? "Close Trade Member" : "Close Communication Trainee";
+            memberWindow.gameObject.SetActive(true);
+            refreshMemberCaptions();
+            memberTitle.text = MemberName(member);
+            memberProfile.SetVisible(true);
+            memberProfile.SetClubAndLeague(league.PlayerClub, league.GetDomesticLeagueName(league.GetEnrolledLeagueId(day)),
+                league.IdentityEditConfig.Colors);
+            memberProfile.Show(member, league, LegacyOpeningCoachView.TrainingPositionName, day);
+            memberProfile.ShowOverview();
+        }
 
         private void Refresh()
         {

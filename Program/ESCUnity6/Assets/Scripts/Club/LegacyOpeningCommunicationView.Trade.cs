@@ -22,6 +22,7 @@ namespace ESportsClub.Club
         private RectTransform tradeContent, picker;
         private Button acceptTrade, refuseTrade, backTrade;
         private Text tradeFeedback, tradeTerms;
+        private int? inspectedRecipient;
 
         private GameObject tradeResult;
         private Text tradeResultText;
@@ -129,8 +130,10 @@ namespace ESportsClub.Club
                     row.Find("AI/Member").gameObject.SetActive(false);
                     ShowClub(row.Find("AI/clubicon"), other, offer.ClubName);
                     var player = row.Find("Player");
-                    player.Find("BtnMember").gameObject.SetActive(false);
+                    int index = i;
+                    var portrait = player.Find("BtnMember");
                     var member = Roster().FirstOrDefault(m => m.Id == item.MemberId);
+                    portrait.gameObject.SetActive(member != null);
                     var invalid = row.Find("Invalid");
                     invalid.gameObject.SetActive(outgoing && waiting && !league.Communication.Afford(item));
                     if (invalid.gameObject.activeSelf)
@@ -156,14 +159,22 @@ namespace ESportsClub.Club
                             member.Draft.GetOverallRating(league.RatingMagnification));
                         LegacyOpeningPlayerStatus.ApplyMorale(person.Find("Morale").GetComponent<Image>(),
                             league.TeamRelations.GetMorale(member.Id));
+                        // The original transparent button covers the portrait only. The
+                        // adjacent BtnChange redirects incoming XP or knowledge separately.
+                        string side = outgoing ? "Source" : "Recipient";
+                        Wire(portrait, $"Inspect Trade {side} {index}", () =>
+                        {
+                            if (!portrait.gameObject.activeInHierarchy || picker.gameObject.activeSelf || Selected != offer)
+                                return;
+                            tradeContent.GetComponentInParent<ScrollRect>().StopMovement();
+                            inspectedRecipient = outgoing ? null : index;
+                            ShowOfferMember(member);
+                        });
                     }
                     var change = player.Find("BtnChange");
                     change.gameObject.SetActive(!outgoing && waiting && item.MemberId > 0);
                     if (change.gameObject.activeSelf)
-                    {
-                        int index = i;
                         Wire(change, $"Change Trade Recipient {index}", () => ChooseRecipient(offer, index, change));
-                    }
                     var detail = row.Find("Detail");
                     detail.Find("To").localEulerAngles = new Vector3(0, 0, outgoing ? 90 : 270);
                     string kind = item.Kind switch
@@ -234,9 +245,12 @@ namespace ESportsClub.Club
                     position.color = nickname.color = new Color(.64f, .9f, .27f);
                 Wire(button, button.name, () =>
                 {
-                    if (league.Communication.TryChooseTradeRecipient(offer.Id, day, index, member.Id))
+                    bool applied = league.Communication.TryChooseTradeRecipient(offer.Id, day, index, member.Id);
+                    if (applied)
                         changed();
                     Refresh();
+                    if (applied && inspectedRecipient == index && memberWindow != null && memberWindow.gameObject.activeInHierarchy)
+                        ShowOfferMember(member);
                 }).interactable = item.MemberId != member.Id;
             }
         }

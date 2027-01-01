@@ -62,6 +62,44 @@ namespace ESportsClub.Club
         private const string TradeClubName = "Northwestern Wolves Academy";
         private const string TradeNickname = "WWWWWWWWWW12";
 
+        private IEnumerable InspectTradeMember(Group.Offer offer, int index, bool outgoing, bool keepOpen,
+            Action<string> press, Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            string role = outgoing ? "Source" : "Recipient";
+            string portrait = $"Inspect Trade {role} {index}";
+            var resource = (outgoing ? offer.Requested : offer.Offered)[index];
+            var member = league.AllPlayerMembers.Single(player => player.Id == resource.MemberId);
+            var scroll = button(portrait).GetComponentInParent<ScrollRect>();
+            var position = scroll.content.anchoredPosition;
+            long funds = league.Balance;
+            float xp = member.Experience;
+            bool allowed = button("Accept Communication Offer").IsInteractable();
+            press(portrait);
+            foreach (var step in capture(role + "Profile")) yield return step;
+            var sheet = button("Close Trade Member").transform.parent;
+            var profile = sheet.GetComponentInChildren<LegacyOpeningPlayerDetail>();
+            var name = sheet.Find("Title/Text").GetComponent<Text>();
+            require(name.text == LegacyOpeningCommunicationView.MemberName(member) &&
+                name.cachedTextGenerator.characterCountVisible >= name.text.Length &&
+                profile.TutorialAbilityTab.IsInteractable() &&
+                !profile.GetComponentsInChildren<Button>().Any(b => b.name == "editBtn"),
+                "The original trade portrait must open the named player's read-only profile.");
+            ClickStandalone(profile.TutorialAbilityTab);
+            foreach (var step in capture(role + "Abilities")) yield return step;
+            require(profile.TutorialOverviewTab.IsInteractable(), "Inspect abilities alongside the same trade.");
+            if (!keepOpen)
+            {
+                press("Close Trade Member");
+                yield return null;
+                require(!sheet.gameObject.activeInHierarchy, "Close only the trade participant's profile.");
+            }
+            require(offer.Status == Status.Waiting && league.Balance == funds && member.Experience == xp &&
+                (outgoing ? offer.Requested : offer.Offered)[index].MemberId == member.Id &&
+                button("Accept Communication Offer").IsInteractable() == allowed &&
+                Vector2.Distance(scroll.content.anchoredPosition, position) < 1,
+                "Inspecting a profile must preserve the scroll, assigned player, resources and acceptance conditions.");
+        }
+
         // Keep a scheduled invitation and its club. Control the mix of resources to cover rare combinations.
         private static void PrepareTradeBundle(LegacyOpeningLeague source, Group.Offer invite, DateTime day,
             bool receiveCash, bool shortfall, Action<bool, string> require)
@@ -149,6 +187,10 @@ namespace ESportsClub.Club
                 Complete(cup.Find("Invalid/Text").GetComponent<Text>(), LegacyTitleGameSettings.Localize("杯赛积分不足", "Not enough cup points"));
             }
             foreach (var step in InspectHeroKnowledge("Given", capture, require)) yield return step;
+            require(button("Inspect Trade Source " + (offer.Requested.Count - 1)) == null &&
+                button(receiveCash ? "Inspect Trade Recipient 0" : "Inspect Trade Source 0") == null,
+                "Money and cup points must not open a player profile.");
+            foreach (var step in InspectTradeMember(offer, 1, true, false, press, button, capture, require)) yield return step;
             require(league.Balance == funds && league.CupPoints == points && league.Communication.AvailableCredit == credit &&
                 league.Communication.HeroUnderstanding(cost.MemberId, cost.HeroId) == knowledge,
                 "Changing recipients and checking an outgoing hero must not spend anything.");
@@ -325,15 +367,22 @@ namespace ESportsClub.Club
                     m.Experience < m.Draft.Growth.ExperienceMax);
                 int member = players[slot].Id;
                 float xp = players[slot].Experience;
+                foreach (var step in InspectTradeMember(offer, index, false, true, press, button, Capture, require)) yield return step;
                 press("Change Trade Recipient " + index);
                 foreach (var step in Capture("Choose")) yield return step;
                 press("Trade Recipient " + slot);
                 foreach (var step in Capture("Selected")) yield return step;
-                require(offer.Offered[index].MemberId == member && league.Balance == cash, "Select a new recipient before paying.");
+                var sheet = button("Close Trade Member").transform.parent;
+                require(offer.Offered[index].MemberId == member && league.Balance == cash &&
+                    sheet.Find("Title/Text").GetComponent<Text>().text == LegacyOpeningCommunicationView.MemberName(players[slot]) &&
+                    sheet.GetComponentInChildren<LegacyOpeningPlayerDetail>().TutorialAbilityTab.IsInteractable() &&
+                    recoverySave.Load().Restore().League.Communication.Offers.Single(o => o.Id == invite.Id)
+                        .Offered[index].MemberId == member, "Retarget the open profile and save the new recipient before paying.");
                 bool decline = phase == "ClubDecline";
                 press(decline ? "Decline Communication Offer" : "Accept Communication Offer");
                 foreach (var step in Capture("Settled")) yield return step;
-                require(button("Accept Communication Offer") == null && button("Acknowledge Trade Result") != null,
+                require(button("Accept Communication Offer") == null && button("Close Trade Member") == null &&
+                    button("Acknowledge Trade Result") != null,
                     "Show the trade result once, without another payment button.");
                 press("Acknowledge Trade Result");
                 yield return null;

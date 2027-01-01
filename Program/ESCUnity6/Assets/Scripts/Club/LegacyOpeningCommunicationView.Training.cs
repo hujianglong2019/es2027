@@ -22,10 +22,7 @@ namespace ESportsClub.Club
         }
 
         private static readonly string[] TraineeStats = { "expBar", "enduranceBar", "Training XP", "Training Stamina" };
-        private RectTransform trainingContent, traineeWindow;
-        private LegacyOpeningPlayerDetail traineeProfile;
-        private Text traineeTitle;
-        private System.Action refreshTraineeCaptions;
+        private RectTransform trainingContent;
         private readonly List<TraineeSlot> memberCards = new();
         private readonly Toggle[] duration = new Toggle[3];
         private Button acceptTraining, refuseTraining, backTraining, reuseTraining;
@@ -100,39 +97,10 @@ namespace ESportsClub.Club
             if (!selected)
                 participants.Remove(memberId);
             Refresh();
-            ShowTrainee(member);
+            ShowOfferMember(member);
             string name = MemberName(member);
             trainingFeedback.text = selected ? Localize($"已选择 {name}", $"Selected {name}") :
                 Localize($"已取消选择 {name}", $"Deselected {name}");
-        }
-
-        private void ShowTrainee(Member member)
-        {
-            if (traineeProfile == null)
-            {
-                traineeProfile = LegacyOpeningFpsTacticManagerView.CreateProfile(trainingPanel, out var window);
-                traineeWindow = (RectTransform)window.transform;
-                window.name = "Communication Trainee Profile";
-                // UICenterSide is authored relative to the full canvas, not the invitation.
-                traineeWindow.anchoredPosition -= panel.anchoredPosition;
-                var scroll = (RectTransform)traineeProfile.GetComponentInParent<ScrollRect>(true).transform;
-                scroll.anchoredPosition = new Vector2(232.5f, -460);
-                scroll.sizeDelta = new Vector2(435, 803);
-                LegacyOpeningCareerMenu.Bind(traineeWindow, "Btn_Close", "Close Communication Trainee",
-                    () => window.SetActive(false)).transform.SetAsLastSibling();
-                traineeTitle = Copy(traineeWindow, "Title/Text");
-                LegacyOpeningPlayerDetail.FitIdentity(traineeTitle);
-                refreshTraineeCaptions = BindCaptions(window);
-            }
-
-            traineeWindow.gameObject.SetActive(true);
-            refreshTraineeCaptions();
-            traineeTitle.text = MemberName(member);
-            traineeProfile.SetVisible(true);
-            traineeProfile.SetClubAndLeague(league.PlayerClub, league.GetDomesticLeagueName(league.GetEnrolledLeagueId(day)),
-                league.IdentityEditConfig.Colors);
-            traineeProfile.Show(member, league, LegacyOpeningCoachView.TrainingPositionName, day);
-            traineeProfile.ShowOverview();
         }
 
         private void ReusePlan()
