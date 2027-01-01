@@ -247,14 +247,40 @@ namespace ESportsClub.Club
         {
             var icon = row.Find(badge);
             var pending = row.Find(missing);
+            var name = icon.Find("name").GetComponent<Text>();
+            var link = name.GetComponent<Button>() ?? name.gameObject.AddComponent<Button>();
+            // Round-robin and knockout rows are recycled across groups, rounds and editions.
+            link.onClick.RemoveAllListeners();
+            link.interactable = name.raycastTarget = team != null;
             icon.gameObject.SetActive(team != null);
             pending.gameObject.SetActive(team == null);
             if (team == null)
             {
+                name.text = "";
                 pending.GetComponentInChildren<Text>(true).text = Localize("待定", "TBD");
                 return;
             }
             LegacyClubBadgeView.BindOriginal(icon).ShowNamedBadge(team.Name, team.BadgeFigure, league.IdentityEditConfig.Colors);
+            if (badge == "Club1Icon")
+            {
+                // The original first label extends 30 units into the score. Keep its left edge and the gold score separate.
+                var rect = name.rectTransform;
+                rect.anchoredPosition = new Vector2(104.3f, rect.anchoredPosition.y);
+                rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 140);
+            }
+            // The winner's highlight sits in front of the link in the original template.
+            if (row.Find("IsPlayer") is { } highlight)
+                highlight.GetComponent<Image>().raycastTarget = false;
+            name.color = new Color32(110, 235, 255, 255);
+            link.targetGraphic = name;
+            link.onClick.AddListener(() =>
+            {
+                if (closeEntrant != null || !link.isActiveAndEnabled || !link.IsInteractable()) return;
+                LegacyTitleSettingsView.PlayClick();
+                closeEntrant = OpenClubLink(link, shell, "Cup Team", league, today, team.Id, onRegistered, () => closeEntrant = null);
+                if (closeEntrant == null)
+                    reportHint.text = Localize("该战队当前未注册。", "This team is not currently registered.");
+            });
         }
 
         private static void ScheduleText(Transform parent, string path, string text) =>

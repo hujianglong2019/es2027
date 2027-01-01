@@ -56,7 +56,7 @@ namespace ESportsClub.Club
                     var source = pool.First(b => b.IsInteractable());
                     ScrollTo((RectTransform)source.transform);
                     foreach (var step in capture("Group")) yield return step;
-                    ClickStandalone(source);
+                    ClickCupScore(source);
                     foreach (var step in capture("GroupReport")) yield return step;
                     require(button("Leave MOBA Result") == null && button("Previous Game") == null, "Group report must be read-only BO1.");
                     press("Close MOBA Result");
@@ -202,6 +202,20 @@ namespace ESportsClub.Club
                 "Return to pregame without starting the next game.");
         }
 
+        private static void ClickCupScore(Button row)
+        {
+            Canvas.ForceUpdateCanvases();
+            var pointer = DraftPointerAt(row.transform.Find("Score"));
+            var hit = pointer.pointerCurrentRaycast.gameObject;
+            if (!row.IsInteractable() || hit == null || ExecuteEvents.GetEventHandler<IPointerClickHandler>(hit) != row.gameObject)
+                throw new InvalidOperationException($"The score of {row.name} must reach the match, hit {hit?.name}.");
+            pointer.pointerPressRaycast = pointer.pointerCurrentRaycast;
+            ExecuteEvents.ExecuteHierarchy(hit, pointer, ExecuteEvents.pointerDownHandler);
+            ExecuteEvents.ExecuteHierarchy(hit, pointer, ExecuteEvents.pointerUpHandler);
+            ExecuteEvents.ExecuteHierarchy(hit, pointer, ExecuteEvents.pointerClickHandler);
+            Debug.Log($"Standalone pointer cup score at {pointer.position}");
+        }
+
         private IEnumerable InspectKnockoutReport(LegacyOpeningLeague.PlayerFixture fixture, Action<string> press,
             Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
         {
@@ -226,7 +240,7 @@ namespace ESportsClub.Club
             var hint = window.Find("Cup Report Hint").GetComponent<Text>();
             require(hint.isActiveAndEnabled && hint.text.Length > 0 && hint.color == row.transform.Find("Score").GetComponent<Text>().color,
                 "Report links must be identifiable before opening them.");
-            ClickStandalone(row);
+            ClickCupScore(row);
             foreach (var step in capture("TreeReport")) yield return step;
             var board = button("Close MOBA Result").transform.parent.Find("MOBA Scoreboard");
             void Check(int game)
@@ -446,6 +460,29 @@ namespace ESportsClub.Club
             }
             Transform[] Rows(string prefix) => home.GetComponentsInChildren<Transform>()
                 .Where(row => row.name.StartsWith(prefix, StringComparison.Ordinal)).ToArray();
+            IEnumerable VisitClub(Transform icon, LegacyOpeningLeague.LeagueTeam team, string stage = null)
+            {
+                var name = icon.Find("name").GetComponent<Text>();
+                var list = name.GetComponentInParent<ScrollRect>();
+                ScrollTo(name.rectTransform);
+                yield return null;
+                var position = list.content.anchoredPosition;
+                require(name.text == team.Name && name.raycastTarget && name.cachedTextGenerator.characterCountVisible >= name.text.Length,
+                    $"The full club name must be clickable for {team.Name}.");
+                ClickStandalone(name.GetComponent<Button>());
+                yield return null;
+                if (stage != null)
+                    foreach (var step in Capture(stage)) yield return step;
+                var first = team.Id == league.PlayerTeam.Id ? league.AllPlayerMembers.First() :
+                    league.GetAiRosterOn(league.GetMatchTeam(team.Id), home.CurrentDate).Members[0];
+                require(!name.gameObject.activeInHierarchy && button("Close Club Cup") == null &&
+                    button("Team Member 0").transform.Find("person/nickname").GetComponent<Text>().text == first.Draft.PlayerIdentity.Nickname,
+                    $"The draw must open the current roster of {team.Name}.");
+                press("Close Team Home");
+                yield return null;
+                require(name.isActiveAndEnabled && name.text == team.Name && Vector2.Distance(position, list.content.anchoredPosition) < 1f,
+                    "The same draw row and scroll position must return after inspecting the team.");
+            }
             int id = game == LegacyOpeningConfig.Game.FPS ? 1000 : 0;
             foreach (var step in InspectCupJourney(id, press, button, Capture, require)) yield return step;
             var cup = league.GetOpeningCup(id + 23);
@@ -485,7 +522,8 @@ namespace ESportsClub.Club
             foreach (var step in Set("Phase", 0)) yield return step;
             yield return null;
             var seed = Rows("Cup Pair ").First().Find("Team2").GetComponent<Button>();
-            ClickStandalone(seed);
+            foreach (var step in VisitClub(seed.transform.Find("ClubIcon"), youth.Matches.First().Second, "BracketClub")) yield return step;
+            ClickCupScore(seed);
             foreach (var step in Capture("TeamGames")) yield return step;
             require(Rows("Cup Record ").Length == 1, "The qualifier seed opens that team's fixtures.");
             press("Close Club Cup");
@@ -531,10 +569,16 @@ namespace ESportsClub.Club
                 standings.Count(row => row.Find("IsPlayer").gameObject.activeInHierarchy) == 1,
                 "The draw must open our own group and include every match.");
             int selected = home.GetComponentsInChildren<Dropdown>().Single(d => d.name == "Group").value;
+            var ownRow = standings.Single(row => row.Find("IsPlayer").gameObject.activeInHierarchy);
+            foreach (var step in VisitClub(ownRow.Find("ClubIcon"), league.PlayerTeam, "PoolClub")) yield return step;
             foreach (var step in Set("Group", 1 - selected)) yield return step;
             foreach (var step in Capture("OtherPool")) yield return step;
             require(!Rows("Cup Standing ").Any(row => row.Find("IsPlayer").gameObject.activeInHierarchy),
                 "Do not retain our highlight on another group.");
+            var fixture = shanghai.Matches.Where(match => match.GroupIndex == 1 - selected).OrderBy(match => match.Fixture.MatchId).First();
+            var record = Rows("Cup Pool Match ").First();
+            foreach (var step in VisitClub(record.Find("Club1Icon"), fixture.First)) yield return step;
+            foreach (var step in VisitClub(record.Find("Club2Icon"), fixture.Second)) yield return step;
             press("Cup Schedule Records");
             foreach (var step in Capture("PoolList")) yield return step;
             press("Cup Next Page");
@@ -570,6 +614,7 @@ namespace ESportsClub.Club
                 Rows("Cup Pair ").All(row => row.Find("Team1/Score").GetComponent<Text>().text != "0" ||
                     row.Find("Team2/Score").GetComponent<Text>().text != "0"),
                 "The bracket follows all completed scores to the actual champion.");
+            foreach (var step in VisitClub(winner, champion)) yield return step;
             foreach (var step in Set("Phase", 0)) yield return step;
             foreach (var step in Capture("Standing")) yield return step;
             var results = london.GetGroupStandings(0);
@@ -603,7 +648,8 @@ namespace ESportsClub.Club
             foreach (var step in Set("Group", 3, "Finals")) yield return step;
             foreach (var step in Capture("WorldLastPool")) yield return step;
             require(Rows("Cup Standing ").Length == 4 && Rows("Cup Pool Match ").Length == 12 &&
-                Rows("Cup Pool Match ").All(row => row.Find("No1").gameObject.activeInHierarchy),
+                Rows("Cup Pool Match ").All(row => row.Find("No1").gameObject.activeInHierarchy &&
+                    !row.Find("Club1Icon/name").GetComponent<Button>().interactable),
                 "Preview both cycles of Group D without revealing a team.");
             foreach (var step in Set("Phase", 1, "Finals")) yield return step;
             foreach (var step in Capture("WorldPlayoff")) yield return step;
