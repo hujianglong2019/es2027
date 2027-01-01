@@ -1217,10 +1217,14 @@ namespace ESportsClub.Club
                 FitCaption(caption, caption.text, i < tabs.Length ? 19 : 22);
             }
 
+            // The map score and team banner stay visible. The historical view also
+            // keeps the original MVP and competition cards beside the growth report.
+            var replaced = root.Find(nextMap.HasValue ? "Common" : "Common/Statistics");
             RectTransform panel = null;
             void Toggle(bool visible)
             {
                 root.GetComponent<CanvasGroup>().interactable = !visible;
+                replaced.gameObject.SetActive(!visible);
                 foreach (var control in footer)
                     control.gameObject.SetActive(!visible);
                 panel.gameObject.SetActive(visible);
@@ -1234,16 +1238,121 @@ namespace ESportsClub.Club
             });
         }
 
+        private static LegacyRosterExperienceBar DevelopmentBar(Transform receipt, Transform parent, bool experience,
+            float x, float y, Font font)
+        {
+            var item = receipt.Find((experience ? "Exp" : "Endurance") + "/Mask0/Item");
+            var bar = (RectTransform)UnityEngine.Object.Instantiate(item.Find("UISizeBar"), parent, false);
+            bar.name = experience ? "XP" : "Stamina";
+            bar.anchorMin = bar.anchorMax = new Vector2(x, y);
+            bar.anchoredPosition = Vector2.zero;
+            if (experience)
+            {
+                var label = Label(bar, "expBar");
+                label.font = font;
+                label.rectTransform.sizeDelta = new Vector2(42, 25);
+                FitCaption(label, Localize("经验", "XP"), 18);
+            }
+            else
+            {
+                var icon = (RectTransform)UnityEngine.Object.Instantiate(item.Find("Icon"), bar, false);
+                icon.name = "Icon";
+                icon.anchoredPosition = new Vector2(-3, 0);
+            }
+            foreach (var graphic in bar.GetComponentsInChildren<Graphic>(true))
+                graphic.raycastTarget = false;
+            return LegacyRosterExperienceBar.BindOriginal(bar);
+        }
+
+        private static void ShowDevelopmentBar(LegacyRosterExperienceBar bar, float before, float after, int limit, bool experience)
+        {
+            // Old scorecards have the changes but no capacities. Never borrow those
+            // limits from today's roster or fabricate a full gauge.
+            bar.gameObject.SetActive(limit > 0);
+            if (limit <= 0)
+                return;
+            int cells = Math.Min(30, limit);
+            float scale = cells / (float)limit;
+            var rect = (RectTransform)bar.transform;
+            // The mail gauge starts 18 units to the right of its icon. Leave room
+            // for that offset and the end padding even in the two-column layout.
+            float width = ((RectTransform)rect.parent).rect.width * (1 - rect.anchorMin.x) - 28;
+            foreach (var grid in bar.GetComponentsInChildren<GridLayoutGroup>())
+            {
+                grid.cellSize = new Vector2(Mathf.Clamp(width / cells - grid.spacing.x, 2, 12), grid.cellSize.y);
+                grid.constraint = GridLayoutGroup.Constraint.FixedRowCount;
+                grid.constraintCount = 1;
+            }
+            if (experience)
+            {
+                bar.ShowGain(after * scale, cells, (after - before) * scale);
+                return;
+            }
+            bar.Show(before * scale, cells);
+            int index = 0;
+            foreach (Transform cell in bar.transform.Find("UIbarFront"))
+                cell.GetComponent<Image>().color = index++ < after * scale
+                    ? new Color32(167, 236, 104, 255) : new Color32(229, 86, 87, 255);
+        }
+
         private static RectTransform BuildDevelopment(Transform root, Font font, LegacyOpeningLeague league,
             LegacyOpeningFpsMatchResult game, int? nextMap, Func<int, Member, Member, bool> apply, Action back)
         {
             var panel = LegacyOpeningScheduleView.Rect("FPS Growth Panel", root, Vector2.zero, Vector2.one);
             panel.gameObject.AddComponent<CanvasGroup>().ignoreParentGroups = true;
-            panel.gameObject.AddComponent<Image>().color = new Color32(10, 19, 32, 250);
+            panel.gameObject.AddComponent<Image>().color = Color.clear;
             var template = root.Find("Btn_Finish").GetComponent<Button>();
             var gold = new Color32(255, 210, 104, 255);
+            var table = root.Find("Common/Statistics");
+            var rowStyle = table.Find("team1/player1").GetComponent<Image>();
+            var portrait = Resources.Load<GameObject>("UI/Club/fps_overview").transform.Find("TeamMembers/KeyPlayer/Head");
+            var receipt = Resources.Load<GameObject>("UI/Club/MatchMail/Content_GameEndResult").transform;
+            float tableBottom = nextMap.HasValue ? .30f : .108f;
+            float rowStep = (.69f - tableBottom - .012f) / 5;
             Text Line(string name, string text, float left, float bottom, float right, float top, int size = 23) =>
                 LegacyOpeningScheduleView.Label(name, panel, font, text, size, new Vector2(left, bottom), new Vector2(right, top));
+
+            RectTransform Frame(string name, float left, float bottom, float right, float top, string title = null)
+            {
+                var frame = LegacyOpeningScheduleView.Rect(name, panel, new Vector2(left, bottom), new Vector2(right, top));
+                var background = frame.gameObject.AddComponent<Image>();
+                background.color = table.GetComponent<Image>().color;
+                background.raycastTarget = false;
+                if (title != null)
+                {
+                    var heading = UnityEngine.Object.Instantiate(table.Find("dk"), frame, false);
+                    heading.name = "dk";
+                    var label = Label(heading, "MVP");
+                    label.rectTransform.anchorMin = Vector2.zero;
+                    label.rectTransform.anchorMax = Vector2.one;
+                    label.rectTransform.offsetMin = new Vector2(26, 0);
+                    label.rectTransform.offsetMax = new Vector2(-16, 0);
+                    FitCaption(label, title, 30);
+                    label.alignment = TextAnchor.MiddleLeft;
+                }
+                return frame;
+            }
+
+            LegacyRosterFaceView PrepareRow(RectTransform row, int slot)
+            {
+                var image = row.GetComponent<Image>() ?? row.gameObject.AddComponent<Image>();
+                image.sprite = rowStyle.sprite;
+                image.type = rowStyle.type;
+                image.color = rowStyle.color;
+                var face = (RectTransform)UnityEngine.Object.Instantiate(portrait, row, false);
+                face.name = "Head";
+                face.anchorMin = face.anchorMax = new Vector2(.052f, .5f);
+                face.anchoredPosition = Vector2.zero;
+                face.localScale = Vector3.one * (row.rect.height * .88f / face.rect.height);
+                var role = (RectTransform)UnityEngine.Object.Instantiate(root.Find("Common/MVP/start"), row, false);
+                role.name = "Role";
+                role.anchorMin = new Vector2(.112f, .105f);
+                role.anchorMax = new Vector2(.29f, .445f);
+                role.offsetMin = role.offsetMax = Vector2.zero;
+                FitCaption(Label(role, "Text"), RoleLabel(LegacyStarterRoster.FpsSlots[slot]), 19);
+                role.gameObject.SetActive(true);
+                return face.GetComponent<LegacyRosterFaceView>();
+            }
             Button Control(string name, string caption, float left, float bottom, float right, float top, Action click = null)
             {
                 var button = UnityEngine.Object.Instantiate(template, panel, false);
@@ -1268,57 +1377,76 @@ namespace ESportsClub.Club
             }
 
             string map = LegacyOpeningFpsResearch.MapName(game.MapId);
-            float left = nextMap.HasValue ? .035f : .21f;
-            float right = nextMap.HasValue ? .49f : .79f;
-            Line("Map", Localize($"第 {game.GameNumber} 图 · {map} · 我方成长", $"Map {game.GameNumber} · {map} · Player growth"),
-                left, .87f, right, .96f, 30).color = gold;
-            Line("Growth Columns", Localize("出场选手    /    体力    /    经验（赛前 → 赛后）",
-                "Player    /    Stamina    /    XP (before → after)"), left, .795f, right, .86f);
+            float left = nextMap.HasValue ? .028f : .262f;
+            float right = nextMap.HasValue ? .492f : .9665f;
+            Frame("Map", left, tableBottom, right, .785f,
+                Localize($"第 {game.GameNumber} 图 · {map} · 我方成长", $"Map {game.GameNumber} · {map} · Player growth"));
+            left += .009f;
+            right -= .009f;
+            float Column(float fraction) => Mathf.Lerp(left, right, fraction);
+            Line("Growth Players", Localize("出场选手", "Player"), Column(.112f), .69f, Column(.39f), .74f, 20)
+                .alignment = TextAnchor.MiddleLeft;
+            Line("Growth Columns", Localize("体力与经验（赛前 → 赛后）", "Stamina and XP (before → after)"),
+                Column(.4f), .69f, right, .74f, 20).alignment = TextAnchor.MiddleLeft;
             Action dismiss = back;
-            Control("Close FPS Growth", Localize("返回战报", "Back to report"), .81f, .045f, .97f, .12f, () => dismiss());
+            Control("Close FPS Growth", Localize("返回战报", "Back to report"), .817f, .015f, .9665f, .068f, () => dismiss());
             if (game.Development.Count == 0)
                 Line("Missing Growth", Localize("本图未记录成长数据", "No growth data recorded for this map"),
-                    left, .48f, right, .61f);
+                    left, tableBottom, right, .69f);
             else
             {
                 // Names and slots belong to the played map, even after a substitution or transfer.
                 foreach (var player in game.Statistics.Players.Where(line => line.Side == 0))
                 {
-                    float y = .77f - player.Slot * .087f;
+                    float y = .69f - player.Slot * rowStep;
+                    float bottom = y - rowStep + .005f;
+                    var row = LegacyOpeningScheduleView.Rect($"Played {player.MemberId}", panel,
+                        new Vector2(left, bottom), new Vector2(right, y));
+                    PrepareRow(row, player.Slot).Show(player.Figure, player.CustomFigure ?? "");
+                    Line($"Player {player.MemberId}", player.Nickname, Column(.112f), (bottom + y) / 2,
+                        Column(.394f), y, 22).alignment = TextAnchor.MiddleLeft;
                     string changes = "—";
                     foreach (var entry in game.Development)
                         if (entry.MemberId == player.MemberId)
                         {
-                            changes = FormattableString.Invariant($"{entry.EnduranceBefore} → {entry.EnduranceAfter}      /      {entry.ExperienceBefore:0.00} → {entry.ExperienceAfter:0.00}");
+                            changes = FormattableString.Invariant($"{entry.EnduranceBefore} → {entry.EnduranceAfter}\n{entry.ExperienceBefore:0.00} → {entry.ExperienceAfter:0.00}");
+                            ShowDevelopmentBar(DevelopmentBar(receipt, row, false, .68f, .73f, font),
+                                entry.EnduranceBefore, entry.EnduranceAfter, entry.EnduranceLimit, false);
+                            ShowDevelopmentBar(DevelopmentBar(receipt, row, true, .68f, .27f, font),
+                                entry.ExperienceBefore, entry.ExperienceAfter, entry.ExperienceLimit, true);
                             break;
                         }
-                    float split = left + (right - left) * .4f;
-                    Line($"Player {player.MemberId}", player.Nickname, left, y - .08f, split, y);
-                    Line($"Growth {player.MemberId}", changes, split, y - .08f, right, y);
+                    var numbers = Line($"Growth {player.MemberId}", changes, Column(.4f), bottom, Column(.635f), y, 21);
+                    numbers.lineSpacing = nextMap.HasValue ? 1.25f : 1.9f;
+                    numbers.alignment = TextAnchor.MiddleRight;
                 }
             }
             if (nextMap is not int next)
                 return panel;
 
             string nextName = LegacyOpeningFpsResearch.MapName(next);
-            Line("Next Map", Localize($"下一图 · {nextName} · 当前首发", $"Next map · {nextName} · Starting lineup"),
-                .51f, .87f, .965f, .96f, 30).color = gold;
-            Line("Lineup Columns", Localize("选择要调整的位置   /   当前体力", "Select a slot to change   /   Current stamina"),
-                .51f, .795f, .965f, .86f);
+            Frame("Next Map", .509f, tableBottom, .9665f, .785f,
+                Localize($"下一图 · {nextName} · 当前首发", $"Next map · {nextName} · Starting lineup"));
+            Line("Lineup Columns", Localize("选择要调整的位置", "Select a slot to change"), .567f, .69f, .757f, .74f, 20)
+                .alignment = TextAnchor.MiddleLeft;
+            Line("Lineup Stamina", Localize("当前体力", "Current stamina"), .765f, .69f, .955f, .74f, 20)
+                .alignment = TextAnchor.MiddleLeft;
             var slots = new Button[LegacyStarterRoster.FpsSlots.Length];
+            var faces = new LegacyRosterFaceView[slots.Length];
+            var staminaBars = new LegacyRosterExperienceBar[slots.Length];
             int selected = -1, candidate = 0;
             Member outgoing = null;
             Member[] choices = Array.Empty<Member>();
-            var cost = Line("Series Win Bonus", "", .035f, .286f, .965f, .34f, 21);
+            Frame("Lineup Summary", .028f, .108f, .9665f, .283f);
+            var cost = Line("Series Win Bonus", "", .035f, .222f, .96f, .28f, 21);
             cost.color = gold;
-            var status = Line("Lineup Status", "", .035f, .222f, .965f, .285f);
-            status.color = gold;
-            var abilities = Line("Slot Abilities", "", .035f, .15f, .965f, .22f, 21);
-            var otherSlot = Control("Switch FPS Slot", "", .81f, .15f, .965f, .22f);
-            var preview = Line("Lineup Preview", "", .145f, .025f, .475f, .14f);
-            var previous = Control("Previous Candidate", Localize("上一位", "Previous"), .035f, .045f, .135f, .12f);
-            var forward = Control("Next Candidate", Localize("下一位", "Next"), .485f, .045f, .585f, .12f);
-            var confirm = Control("Apply FPS Lineup", Localize("确认换人", "Confirm change"), .61f, .045f, .79f, .12f);
+            var status = Line("Lineup Status", "", .035f, .17f, .96f, .222f);
+            var abilities = Line("Slot Abilities", "", .035f, .112f, .96f, .17f, 21);
+            var otherSlot = Control("Switch FPS Slot", "", .81f, .116f, .958f, .166f);
+            var preview = Line("Lineup Preview", "", .136f, .004f, .482f, .096f, 21);
+            var previous = Control("Previous Candidate", Localize("上一位", "Previous"), .028f, .015f, .126f, .068f);
+            var forward = Control("Next Candidate", Localize("下一位", "Next"), .49f, .015f, .59f, .068f);
+            var confirm = Control("Apply FPS Lineup", Localize("确认换人", "Confirm change"), .617f, .015f, .793f, .068f);
             otherSlot.onClick.AddListener(() =>
             {
                 if (selected < 0 || !otherSlot.gameObject.activeInHierarchy)
@@ -1333,8 +1461,19 @@ namespace ESportsClub.Club
             for (int i = 0; i < slots.Length; i++)
             {
                 int slot = i;
-                float y = .77f - slot * .087f;
-                slots[i] = Control($"Change FPS Slot {i}", "", .51f, y - .08f, .965f, y, () => Select(slot));
+                float y = .69f - slot * rowStep;
+                slots[i] = Control($"Change FPS Slot {i}", "", .518f, y - rowStep + .005f, .9575f, y, () => Select(slot));
+                var row = (RectTransform)slots[i].transform;
+                faces[i] = PrepareRow(row, i);
+                var name = Label(row, "Label");
+                name.rectTransform.anchorMin = new Vector2(.112f, .5f);
+                name.rectTransform.anchorMax = new Vector2(.53f, 1);
+                name.alignment = TextAnchor.MiddleLeft;
+                LegacyOpeningScheduleView.Label("Off Role", row, font, Localize("非擅长 −10%", "Off-role −10%"), 19,
+                    new Vector2(.306f, .08f), new Vector2(.53f, .46f), TextAnchor.MiddleLeft).color = gold;
+                LegacyOpeningScheduleView.Label("Current", row, font, "", 21,
+                    new Vector2(.54f, .12f), new Vector2(.64f, .88f), TextAnchor.MiddleRight);
+                staminaBars[i] = DevelopmentBar(receipt, row, false, .68f, .5f, font);
             }
             string hint = Localize("确认后沿用新首发，已赛地图不变。", "Confirmed changes carry over to future maps. Completed maps stay unchanged.");
             dismiss = () => { Refresh(hint); back(); };
@@ -1378,9 +1517,15 @@ namespace ESportsClub.Club
                 {
                     var member = league.PlayerTeam.Members[i];
                     var label = Label(slots[i].transform, "Label");
-                    label.text = $"{Role(i)}   ·   {Name(member)}   ·   {Stamina(member)}" +
-                        (LegacyOpeningLeague.MatchesFpsRole(member, i) ? "" : Localize("   非擅长 −10%", "   Off-role −10%"));
+                    var identity = member.Draft.PlayerIdentity;
+                    faces[i].Show(identity.Figure, identity.CustomFigure ?? "");
+                    label.text = Name(member);
                     label.color = Color.white;
+                    slots[i].image.color = rowStyle.color;
+                    slots[i].transform.Find("Off Role").gameObject.SetActive(!LegacyOpeningLeague.MatchesFpsRole(member, i));
+                    Label(slots[i].transform, "Current").text = Stamina(member);
+                    ShowDevelopmentBar(staminaBars[i], member.Draft.Endurance, member.Draft.Endurance,
+                        member.Draft.Growth.Endurance, false);
                 }
             }
 
@@ -1392,9 +1537,13 @@ namespace ESportsClub.Club
                 if (choice < 0)
                     return;
                 if (selected >= 0)
+                {
                     Label(slots[selected].transform, "Label").color = Color.white;
+                    slots[selected].image.color = rowStyle.color;
+                }
                 selected = slot;
                 Label(slots[selected].transform, "Label").color = gold;
+                slots[selected].image.color = new Color32(74, 103, 145, 255);
                 outgoing = starter;
                 choices = alternatives;
                 candidate = choice;
@@ -1411,7 +1560,7 @@ namespace ESportsClub.Club
                 var incoming = choices[candidate];
                 int other = Array.IndexOf(league.PlayerTeam.Members.ToArray(), incoming);
                 otherSlot.gameObject.SetActive(other >= 0);
-                abilities.rectTransform.anchorMax = new Vector2(other >= 0 ? .795f : .965f, .22f);
+                abilities.rectTransform.anchorMax = new Vector2(other >= 0 ? .795f : .96f, .17f);
                 if (other >= 0)
                     Label(otherSlot.transform, "Label").text = ViewSlotCaption(other);
                 confirm.interactable = other >= 0 || league.HasFpsReserveContract(incoming, game.Fixture.Date);

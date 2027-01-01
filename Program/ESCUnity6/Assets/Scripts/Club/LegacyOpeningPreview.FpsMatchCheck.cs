@@ -109,9 +109,11 @@ namespace ESportsClub.Club
             require(cell.text.Contains("%"), "The other team header restores percentages.");
             ClickStandalone(report.Find("FPS Map Development").GetComponent<Button>());
             foreach (var step in Capture("ReadOnly")) yield return step;
+            CheckFpsGrowthTable(report, result, false, require);
             require(report.Find("FPS Growth Panel/Apply FPS Lineup") == null, "An archived report cannot change the lineup.");
             ClickStandalone(report.Find("FPS Growth Panel/Close FPS Growth").GetComponent<Button>());
             yield return null;
+            require(stats.gameObject.activeInHierarchy && cell.text.Contains("%"), "Restore the original map and accuracy display.");
 
             foreach (int number in new[] { 2, 1 })
             {
@@ -329,6 +331,65 @@ namespace ESportsClub.Club
             }
         }
 
+        private void CheckFpsGrowthTable(Transform report, LegacyOpeningFpsMatchResult game, bool live,
+            Action<bool, string> require)
+        {
+            var panel = report.Find("FPS Growth Panel");
+            var table = report.Find("Common/Statistics");
+            var title = panel.Find("Map/dk");
+            require(report.Find("Team").gameObject.activeInHierarchy && !table.gameObject.activeInHierarchy &&
+                report.Find("Common/MVP").gameObject.activeInHierarchy == !live &&
+                title.GetComponent<Image>().sprite == table.Find("dk").GetComponent<Image>().sprite &&
+                title.Find("MVP").GetComponent<Text>().text.Contains(LegacyOpeningFpsResearch.MapName(game.MapId)) &&
+                (panel.Find("Next Map") != null) == live, "Keep the GameEndResult banner and the correct map's report frame.");
+            foreach (var text in panel.GetComponentsInChildren<Text>().Where(t => !string.IsNullOrEmpty(t.text)))
+                require(text.cachedTextGenerator.characterCountVisible >= text.text.Replace("\n", "").Length,
+                    $"Show the complete growth caption {text.name} '{text.text}'.");
+            if (game.Development.Count == 0)
+                require(panel.Find("Missing Growth") != null, "A score without growth cannot supply historical gauges.");
+            var corners = new Vector3[4];
+            void GaugeFits(Transform row, string key)
+            {
+                var cells = row.Find(key + "/UIbarBG");
+                var last = (RectTransform)cells.Cast<Transform>().Last(c => c.gameObject.activeInHierarchy);
+                last.GetWorldCorners(corners);
+                float end = corners[2].x;
+                ((RectTransform)row).GetWorldCorners(corners);
+                require(end > corners[0].x && end < corners[2].x, $"Keep {key} inside {row.name}.");
+            }
+            foreach (var entry in game.Development)
+            {
+                var played = game.Statistics.Players.Single(p => p.Side == 0 && p.MemberId == entry.MemberId);
+                var row = panel.Find("Played " + entry.MemberId);
+                string values = panel.Find("Growth " + entry.MemberId).GetComponent<Text>().text;
+                require(row.Find("Head/head").GetComponent<Image>().sprite != null &&
+                    row.GetComponent<Image>().sprite == table.Find("team1/player1").GetComponent<Image>().sprite &&
+                    panel.Find("Player " + entry.MemberId).GetComponent<Text>().text == played.Nickname &&
+                    values.Contains($"{entry.EnduranceBefore} → {entry.EnduranceAfter}") &&
+                    values.Contains(FormattableString.Invariant($"{entry.ExperienceBefore:0.00} → {entry.ExperienceAfter:0.00}")),
+                    "A substitution cannot rewrite a played slot, portrait or scorecard.");
+                foreach (var (key, limit) in new[] { ("Stamina", entry.EnduranceLimit), ("XP", entry.ExperienceLimit) })
+                {
+                    var gauge = row.Find(key);
+                    require(gauge.gameObject.activeInHierarchy == (limit > 0) && (limit == 0 ||
+                        gauge.Find("UIbarBG").childCount == Math.Min(limit, 30)), "Draw only recorded growth capacities.");
+                    if (limit > 0) GaugeFits(row, key);
+                }
+            }
+            if (!live) return;
+            for (int i = 0; i < LegacyStarterRoster.FpsSlots.Length; i++)
+            {
+                var member = league.PlayerTeam.Members[i];
+                var row = panel.Find("Change FPS Slot " + i);
+                if (member.Draft.Growth.Endurance > 0) GaugeFits(row, "Stamina");
+                require(row.Find("Head/head").GetComponent<Image>().sprite != null &&
+                    row.Find("Label").GetComponent<Text>().text == member.Draft.PlayerIdentity.Nickname &&
+                    row.Find("Current").GetComponent<Text>().text == $"{member.Draft.Endurance}/{member.Draft.Growth.Endurance}" &&
+                    row.Find("Off Role").gameObject.activeInHierarchy != LegacyOpeningLeague.MatchesFpsRole(member, i),
+                    "The next-map column must show the current starter, stamina and role penalty.");
+            }
+        }
+
         private IEnumerable CheckFpsIntermission(LegacyOpeningFpsMatchResult game, Action<string> press,
             Func<string, string> snapshot, Action<bool, string> require)
         {
@@ -348,6 +409,7 @@ namespace ESportsClub.Club
             foreach (var step in Capture("Report")) yield return step;
             press("FPS Map Development");
             foreach (var step in Capture("Growth")) yield return step;
+            CheckFpsGrowthTable(report, game, true, require);
             var panel = report.Find("FPS Growth Panel");
             string Value(string path) => panel.Find(path).GetComponent<Text>().text;
             string bonus = Value("Series Win Bonus");
@@ -359,11 +421,13 @@ namespace ESportsClub.Club
             string first = Value("Slot Abilities");
             press("Switch FPS Slot");
             foreach (var step in Capture("Other")) yield return step;
+            CheckFpsGrowthTable(report, game, true, require);
             require(Order().SequenceEqual(before) && first != Value("Slot Abilities") &&
                 Value("Series Win Bonus") == bonus && Value("Growth " + originalId) == history,
                 "Previewing the other position must not change history, bonuses, or starters.");
             press("Apply FPS Lineup");
             foreach (var step in Capture("Changed")) yield return step;
+            CheckFpsGrowthTable(report, game, true, require);
             require(Order()[0] == before[1] && Order()[1] == before[0] && Value("Series Win Bonus") == bonus &&
                 Value("Growth " + originalId) == history && Value("Player " + originalId) == oldName,
                 "A starter swap must not change the archived growth or count win bonuses twice.");
