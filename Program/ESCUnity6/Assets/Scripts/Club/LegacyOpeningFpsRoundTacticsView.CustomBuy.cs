@@ -1858,6 +1858,34 @@ namespace ESportsClub.Club
 
         private enum ItemSource { Store, Inventory, Equipment }
 
+        private int? DropRecipient(PointerEventData pointer)
+        {
+            var camera = pointer.pressEventCamera;
+            for (int slot = 0; slot < players.Length; slot++)
+                if (RectTransformUtility.RectangleContainsScreenPoint(players[slot], pointer.position, camera))
+                    return slot;
+
+            // CSUIBuyWeapon.EndDrag accepted a 6.5-unit radius with SimFPS's 23.1 orthographic
+            // half-height. Measure in the original 1080p layout so the tolerance scales with the cards.
+            var strip = (RectTransform)players[0].parent;
+            var hit = pointer.pointerCurrentRaycast.gameObject;
+            if ((hit != panel.gameObject && hit != strip.gameObject) ||
+                !RectTransformUtility.ScreenPointToLocalPointInRectangle(strip, pointer.position, camera, out var point) ||
+                point.y < strip.rect.yMin || point.y > strip.rect.yMax)
+                return null;
+            const float radius = 1080f * 6.5f / (2 * 23.1f);
+            float closest = radius * radius;
+            int? recipient = null;
+            for (int slot = players.Length - 1; slot >= 0; slot--)
+            {
+                float distance = (point - (Vector2)players[slot].localPosition).sqrMagnitude;
+                if (distance >= closest) continue;
+                closest = distance;
+                recipient = slot;
+            }
+            return recipient;
+        }
+
         private void BindItem(Transform source, int itemId, Func<int, bool> move, ItemSource origin,
             int wearer = -1, bool purchased = false, string sourceInfo = null)
         {
@@ -1890,9 +1918,8 @@ namespace ESportsClub.Club
             }
             int? Destination(PointerEventData pointer)
             {
-                for (int slot = 0; slot < players.Length; slot++)
-                    if (RectTransformUtility.RectangleContainsScreenPoint(players[slot], pointer.position, pointer.pressEventCamera))
-                        return slot;
+                if (DropRecipient(pointer) is int recipient)
+                    return recipient;
                 if (origin != ItemSource.Equipment)
                     return null;
                 var camera = pointer.pressEventCamera;

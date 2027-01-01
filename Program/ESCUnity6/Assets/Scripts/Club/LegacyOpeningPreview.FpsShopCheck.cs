@@ -92,6 +92,33 @@ namespace ESportsClub.Club
             int purchase = draft.AssignedGun(0, 1);
             DragEquipment(weapon, panel.Find("BtnReset"));
             require(draft.Orders.SequenceEqual(ordersBefore), "Dropping above the cards must not remove the pistol.");
+            // The five original 266-wide cards have 14-unit gaps. Use real blank panel hits,
+            // both inside one receiver's radius and beyond the reach of either adjacent card.
+            Vector2 Gap(int player, int edge, float height)
+            {
+                var card = (RectTransform)panel.Find($"Player/Player{player}");
+                var point = new Vector2(edge * (card.rect.width * .5f + 4), height);
+                return RectTransformUtility.WorldToScreenPoint(card.GetComponentInParent<Canvas>().worldCamera,
+                    card.TransformPoint(point));
+            }
+            DragEquipment(weapon, panel, Gap(3, -1, 100));
+            require(draft.Orders.SequenceEqual(ordersBefore), "A distant gap must not transfer or unassign the gun.");
+            DragEquipment(weapon, panel, Gap(3, -1, 54), () =>
+            {
+                var receiver = panel.Find("Player/Player3/name/nickName").GetComponent<Text>().text;
+                require(panel.Find("Text").GetComponent<Text>().text ==
+                    LegacyTitleGameSettings.Localize($"目标 · {receiver}", $"Target · {receiver}") &&
+                    draft.Orders.SequenceEqual(ordersBefore), "Preview the gap recipient before releasing the gun.");
+            });
+            foreach (var step in Page("GapTransfer")) yield return step;
+            require(draft.AssignedGun(0, 1) < 0 && draft.AssignedGun(2, 1) == purchase &&
+                draft.Orders[purchase].from == 0 && Balances(500, 100, 800, 800, 800),
+                "Give the pistol to the adjacent player without changing who pays.");
+            DragEquipment(panel.Find($"Weapons/Scroll View/Viewport/Content/Inventory P250 {purchase}"),
+                panel, Gap(1, 1, 54));
+            yield return null;
+            require(draft.Orders.SequenceEqual(ordersBefore) && Balances(500, 100, 800, 800, 800),
+                "Return the assigned inventory item through the opposite edge.");
             var footer = panel.Find("BtnConfirm");
             var drop = DraftPointerAt(footer);
             require(!RectTransformUtility.RectangleContainsScreenPoint((RectTransform)panel.Find("Weapons"),
@@ -750,7 +777,7 @@ namespace ESportsClub.Club
                 $"{game.ElapsedTicks} ticks, {result.FirstScore}-{result.SecondScore}.");
         }
 
-        private static void DragEquipment(Transform source, Transform target)
+        private static void DragEquipment(Transform source, Transform target, Vector2? blank = null, Action preview = null)
         {
             Canvas.ForceUpdateCanvases();
             var camera = source.GetComponentInParent<Canvas>().worldCamera;
@@ -768,12 +795,14 @@ namespace ESportsClub.Club
             input.pointerDrag = source.gameObject;
             ExecuteEvents.Execute(source.gameObject, input, ExecuteEvents.beginDragHandler);
             input.dragging = true;
-            input.position = Center(target);
+            input.position = blank ?? Center(target);
             EventSystem.current.RaycastAll(input, hits);
-            if (hits.Count == 0 || !hits[0].gameObject.transform.IsChildOf(target))
+            if (hits.Count == 0 || !hits[0].gameObject.transform.IsChildOf(target) ||
+                (blank.HasValue && hits[0].gameObject != target.gameObject))
                 throw new InvalidOperationException($"Cannot drop onto {target.name}, hit {hits.FirstOrDefault().gameObject?.name}.");
             input.pointerCurrentRaycast = hits[0];
             ExecuteEvents.Execute(source.gameObject, input, ExecuteEvents.dragHandler);
+            preview?.Invoke();
             ExecuteEvents.Execute(source.gameObject, input, ExecuteEvents.endDragHandler);
             Debug.Log($"Standalone pointer drag {source.name} to {target.name}");
         }
