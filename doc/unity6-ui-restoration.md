@@ -181,6 +181,8 @@
 | UI154 | 生涯 | 自由活动 → 状态 → 队伍 → 英雄 → 返回队伍 → 选人及资料 | UICareerNavigationBar,UICareerTeamMember | LegacyPlayerCareerFreeTimeView、LegacyPlayerCareerCoachRosterView | TryMenuShortcut + MenuTabsVisible + KeyCode.DownArrow when Listing | 已验 | [原版导航与 Win64 简中、英文 720p、1080p](unity6-career-member-heroes.md)用正式按键分发和实屏复验。 |
 | UI155 | 人员 | 战队 → 本队选手资料 → 联赛 → 当季四页 → 原人 | UITeamMember,UITeamInit,UICompetitionDetail | LegacyTeamInitView、LegacyOpeningPlayerDetail、LegacyOpeningStandingsView | BindTeamLeague + Open Team Member League + @UI/Club/team_init#Detail/Member/Scroll View/Viewport/Content/person/competition/Name + @UI/Club/league_competition#Home/Name/cpDate | 已验 | [原版联赛入口，Win64 简中、英文 720p、1080p](unity6-club-links.md)，含普通版晋级后夏季。 |
 | UI156 | 人员 | 升级后战队页 → 历史战绩 → 逐场还原当时所属联赛和图标 | UITeam,UICompetitionDetail | LegacyOpeningTeamHomeView、LegacyOpeningPreview.TransferHistoryCheck | DisplayLeague(match.CompetitionId) + PromotedTeam + @UI/Club/team_home#fighthistory/Scroll View/Item/leagueIcon/name | 已验 | [原版赛事归属及 Win64 简中、英文 720p、1080p](unity6-club-links.md)检查 22 场春季联赛。 |
+| UI157 | 人员 | 总结邮件和活动来信 → 选手 → 所在联赛 → 原人 | UITeamMember,UICompetitionDetail,Content_ThisSeasonResult | LegacyOpeningPlayerDetail、LegacyOpeningTrainingSidebar、LegacyOpeningPreview.LeagueTableCheck | BindProfileLeague + InspectMailMemberLeague + @UI/Club/league_competition#Home/Name/cpDate | 已验 | [原版联赛入口及最佳五人，Win64 简中、英文 720p、1080p](unity6-club-links.md)，含普通包实测。 |
+| UI158 | 生涯 | 初始队伍 → 选手详情和食物预览 → 真实状态上限 | UICareerTeamMember | LegacyPlayerCareer.Preparation、LegacyPlayerCareerCoachRosterView、LegacyOpeningPreview.CareerRosterCheck | ResolveMatchLimits + RefreshCondition + MemberLimits | 已验 | [原版属性显示及早期档，Win64 简中、英文 720p、1080p](unity6-career-member-heroes.md)对照比赛上限。 |
 
 ### 23 时专项反馈
 

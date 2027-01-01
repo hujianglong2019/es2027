@@ -1,5 +1,16 @@
 # 1 月 2 日 Win64 阶段试玩
 
+## 07:45 版
+
+[直接启动](../Program/ESCUnity6/Builds/Preview-20270102-0745/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270102-0745/ESportsClub-Preview-20270102-0745-Win64.zip) · [普通桌面 59 项](unity6-jan02-desktop-0745.sha256) · [同输入与解压 207 项](unity6-jan02-preview-0745.sha256)
+
+`4f0b7449`，输入 `46bccc01a5b06393` 共 4,561 项，逐个核对 07:22 之后的 9 项变更。ZIP 153,020,821 字节，SHA-256 `1f230ca112c4ab132d86e2845ef8e65f8de68d939aa16115f02bc4924b4b16a1`，干净解压 150 项一致。同输入 07:40 专项 8 段。普通程序默认 D3D11，4 次独立档启动退出，53 图，进程音量读回 0，音乐、音效和总音量均为 0。手动档、故事档和偏好未改。未测听感，不打试玩标签。
+
+- [最佳名单第四人](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0745/screens/s08.jpg) → [联赛](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0745/screens/s09.jpg) → [邮件原位置](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0745/screens/s15.jpg)。正文滚轮有效。细滑块小窗口三次拖动未带动列表，已列入下一版。
+- [晋级后七月队名与五月赛果](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0745/screens/u05.jpg)分别为甲级与乙级。本队中单可开[当季甲级](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0745/screens/u07.jpg)，关窗[回同一人](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0745/screens/u11.jpg)。
+- [旧档队友上限](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0745/screens/l10.jpg)与比赛一致，左右切换保留。
+- [财务明细](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0745/screens/m07.jpg) → [湖秀科技合同与 50,000 签约款](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0745/screens/m08.jpg) → [原笔](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0745/screens/m09.jpg)。
+
 ## 07:22 版
 
 [直接启动](../Program/ESCUnity6/Builds/Preview-20270102-0722/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270102-0722/ESportsClub-Preview-20270102-0722-Win64.zip) · [普通桌面 59 项](unity6-jan02-desktop-0722.sha256) · [同输入与解压 408 项](unity6-jan02-preview-0722.sha256)

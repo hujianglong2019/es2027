@@ -1,5 +1,11 @@
 # 原版队名点击和返回
 
+## 1 月 2 日　从联赛邮件打开选手当季联赛
+
+UI157，`318887fa`。07:22 普通版能点最佳五人的 TuGuX，但[点联赛后仍停在个人页](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0722/screens/s09.jpg)。原 UITeamMemberItemBaseinfo 给当前联赛名加链接，由 UITMPTextSelector 打开 UICompetitionDetail。补齐从总结信、队伍活动和训练侧栏进入资料的绑定。按当前注册判定，不给无注册的历史人物添加本队入口。
+
+[简中最佳五人](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0735/Standalone/Screens/MobaTableEndDigestBestLeague-zh-1280x720.png) · [英文单项获得者](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0735/Standalone/Screens/MobaTableEndDigestPlayerLeague-en-1920x1080.png) · [MOBA 活动](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0735/Standalone/Screens/MobaActivityMoraleLeague-zh-1280x720.png) · [FPS 活动](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0735/Standalone/Screens/FpsActivityMoraleLeague-en-1920x1080.png)。[07:35 校验](unity6-league-via-mail-player.sha256)共 10 段、482 次指针、281 图。另在 [07:45 普通版](unity6-jan02-preview.md)从原名单第四人复验。其他级别和海外的转会侧栏单独处理。
+
 ## 1 月 2 日　本队选手的当季联赛与晋级前的历史战绩
 
 UI155。原 UITeamMember 的 person/competition/Name 在 UITeamMemberItemBaseinfo 中使用当前赛季编号，UITMPTextSelector 进入 UICompetitionDetail。开档 UITeamInit 标签未开射线。保留开档行为，补上经理战队页的选择、查看及返回。`f857e87b`，[07:17 校验](unity6-member-league-panel.sha256)为 MOBA 和 FPS 简英各两种尺寸，共 8 段、616 次指针、388 图。切换后[点本队成员](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0717/Standalone/Screens/MobaIdentityMemberLeagueSwitch-zh-1280x720.png)，再看[英文 FPS 联赛](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0717/Standalone/Screens/FpsIdentityMemberLeague-en-1920x1080.png)。验证四页、遮罩、原名单、选手、滚动、时间和余额。[07:22 普通版](unity6-jan02-preview.md)补验晋级后七月从 mini 进入当季。

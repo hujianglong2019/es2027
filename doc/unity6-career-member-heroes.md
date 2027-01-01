@@ -1,5 +1,11 @@
 # 选手资料、对手和英雄池
 
+## 1 月 2 日　早期档的队友状态上限
+
+UI158，`4f0b7449`。07:22 普通版从早期 Unity 6 的 FreeNoon 档进入队伍，部分队友精神、压力都显示 [0/0](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0722/screens/l10.jpg)。原 UICareerTeamMember 分别显示当前值和上限。队友资料与食物预览统一采用比赛计算的缺省上限。只有缺失时才按等级加 49 和 50，保留已有数值、真实 0 压力和新开局的 50、90。无存档格式变化。
+
+[队友详情](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0740/Standalone/Screens/CareerRosterMemberLimits-zh-1280x720.png) · [英文](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0740/Standalone/Screens/CareerRosterMemberLimits-en-1920x1080.png) · [07:40 校验](unity6-career-first-limits.sha256)。四组中英文、720p 和 1080p 轮换所有队员，另测食物使用、返回、压力及天梯。8 段、339 次指针、187 图。07:37 的检查混用本名与昵称，已按详情页昵称修正后重跑。普通包在[队伍返回 Watch](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0745/screens/l12.jpg)显示精神 51/51、压力 0/52。
+
 ## 1 月 2 日　从状态经过队伍切到英雄
 
 UI154，`a5802f52`。对照 UICareerNavigationBar.UpdateHotKey、UICareerNavTeam 与 UICareerTeamMember。队伍列表不再吞掉左右键。上层左右或 A、D 切页，上下循环选人，空格打开，队员详情内左右换人。已查看关系页再回队伍，避免误送到人物详情和食物窗口。
