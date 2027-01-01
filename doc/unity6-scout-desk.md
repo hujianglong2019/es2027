@@ -1,5 +1,13 @@
 # 球探考察的俱乐部与选手长名单
 
+## 1 月 2 日　从球探考察的队徽进对手俱乐部
+
+`beba3568`。[05:31 普通版旧入口](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0531/screens/r17.jpg)还能看到大块单色操作。按 UIClubIcon 的 UITeam 入口，在每行队名左侧绑定队徽，队名仍负责选择考察对象。自由球员搜寻、安排、撤回和其他操作分别取自 free_market、observer_search 及 market_filter_conditions 的原控件。考察工作区拼合这些原控件，并非原版有同样的独立面板。切换档案前移除上次队伍层。
+
+[原版队伍](../Program/ESCUnity6/Builds/Session-20261226/NativeUI/Test/ChineseRivalFps30/RivalTeam.png) · [末队和末位选手](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0549/Standalone/Screens/PlayerMarketRivalLast-zh-1280x720.png) · [点队徽](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0549/Standalone/Screens/PlayerMarketRivalClub-zh-1280x720.png) · [英文资料](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0549/Standalone/Screens/FpsMarketRivalMember-en-1920x1080.png) · [返回原位](../Program/ESCUnity6/Builds/Session-20261226/Review-02-0549/Standalone/Screens/PlayerMarketRivalClubBack-zh-1280x720.png)。
+
+Staff `ec2dc5df628e36a8` 共 12 段、1,630 次指针、835 张图。PlayerMarket 和 FpsMarket 覆盖简中、英文 720p 和 1080p。点最后一队、最后一位成员，再从队徽看该队首位，依次关闭两层，校验原昵称、两列滚动位置差小于 0.5、资金、积分与日期。另测考察调动及来信。[911 项校验](unity6-scouting-rival-club.sha256)相对 Builds/Session-20261226，含原版 8 组 56 图、旧页面及音量 0 的 Win64 测试。编辑器的三参数市场入口保留，返回对手改用专门入口。关注图标校验按 Unity 的空对象规则过滤无图底层，仍要求关闭后 0 个、重开后 1 个选中标记。
+
 ## 1 月 2 日　零了解度时保留尚未看清的目标
 
 `6555d990`。派单页和自由市场对同一位待考察选手应给出相同的信息。按原版 `UITeamMemberEvaluation` 和 [8 组原版对照](unity6-market-player-profile.md)，每个目标各占一行。当前评分按总体了解度大于 0 显示。目标星级按潜力了解度达到 10% 显示。条件和难度只显示前 ⌊潜力了解度 × 目标数⌋ 行。显示未知、已知、再未知时，沿用同一个遮挡文字。没有目标才显示“暂无潜力目标”。
