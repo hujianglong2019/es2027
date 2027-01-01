@@ -1462,11 +1462,68 @@ namespace ESportsClub.Club
             yield return null;
         }
 
+        private IEnumerable InspectLineupPlayers(LegacyPlayerCareer career, Action<string> press,
+            Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            string path = Path.Combine(Application.persistentDataPath, career.SaveFileName);
+            string before = File.ReadAllText(path);
+            var players = career.TeamMembers().ToArray();
+            var opponent = career.ActivePracticeOpponent;
+            const string change = "Switch Player Career Lineup Team";
+            const string back = "Close Player Career Coach Scout";
+            Text Value(string id) => GetComponentsInChildren<Text>().Single(text => text.name == id);
+
+            void Check(bool away, int slot)
+            {
+                int player = players[slot];
+                string name = away ? opponent.opponents[slot].nickname :
+                    player == 0 ? career.PlayerNickname : career.PracticeMember(player).nickname;
+                var label = Value("Player Career Coach Scout Nickname");
+                require(label.text == name && label.cachedTextGenerator.characterCountVisible >= name.Length &&
+                    Value("Player Career Coach Scout Club").text == (away ? opponent.name : career.TeamName) &&
+                    button(change) != null && button("Open Career Member Bag") == null,
+                    $"Wrong lineup profile at side {away}, slot {slot}.");
+            }
+
+            foreach (bool away in new[] { false, true })
+            {
+                press(away ? "Career Practice Rival 4" : "Career Practice Starter 4");
+                yield return new WaitForSecondsRealtime(.55f);
+                Check(away, 4);
+                playerCareer.ConfirmPreparationFromKeyboard();
+                yield return null;
+                Check(away, 4);
+                foreach (var frame in capture(away ? "LineupAway" : "LineupHome")) yield return frame;
+                press("Next Player Career Coach Scout Member");
+                yield return null;
+                Check(away, away ? 0 : 5);
+                press("Open Player Career Coach Scout Talents");
+                yield return null;
+                press(change);
+                yield return null;
+                Check(!away, 0);
+                require(button("Open Player Career Coach Scout Heroes") != null,
+                    "Changing team must retain the talent tab.");
+                foreach (var frame in capture(away ? "SwitchHome" : "SwitchAway")) yield return frame;
+                press("Previous Player Career Coach Scout Member");
+                yield return null;
+                Check(!away, away ? 5 : 4);
+                press(back);
+                yield return null;
+                require(button(back) == null && button("Confirm Player Career Practice Lineup") != null &&
+                    button("Choose Player Career Lineup Slot 5") == null && career.TeamMembers().SequenceEqual(players) &&
+                    File.ReadAllText(path) == before, "Viewing a player changed the lineup, save or preparation step.");
+            }
+            foreach (var frame in capture("LineupBack")) yield return frame;
+        }
+
         private IEnumerable InspectDraftBench(LegacyPlayerCareer career, string phase, Action<string> press,
             Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
         {
             bool equipped = phase == "DraftEquipped", library = phase == "DraftLibrary";
             foreach (var step in SelectDraftOpponent(press, button, capture, require, equipped || library)) yield return step;
+            if (equipped || library)
+                foreach (var step in InspectLineupPlayers(career, press, button, capture, require)) yield return step;
             int slot = library ? Array.IndexOf(career.TeamMembers().ToArray(), 0) : equipped ? 0 : phase[^1] - '0';
             int[] starterPicks = library ? new[] { 5, 6, 22 } : new[] { 1 };
             int[] reservePicks = equipped ? new[] { 9, 27, 28 } : new[] { 2 };

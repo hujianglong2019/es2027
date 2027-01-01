@@ -129,6 +129,8 @@ namespace ESportsClub.Club
 
         internal bool TryBack()
         {
+            if (playerDetails?.TryBack() == true)
+                return true;
             if (swapPanel.gameObject.activeInHierarchy)
                 CloseSwap();
             else if (heroPicker?.IsOpen == true)
@@ -142,6 +144,8 @@ namespace ESportsClub.Club
 
         internal bool TryConfirm()
         {
+            if (playerDetails?.IsOpen == true)
+                return true;
             if (opponent.gameObject.activeInHierarchy)
                 opponent.Find("Confirm Player Career Practice Opponent").GetComponent<Button>().onClick.Invoke();
             else if (!frame.gameObject.activeInHierarchy)

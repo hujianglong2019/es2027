@@ -36,6 +36,8 @@ namespace ESportsClub.Club
         private readonly Action refreshCaptions;
         private readonly Team openingTeam;
         private Team team;
+        private Team lineupHome, lineupAway;
+        private Button switchLineup;
         private LegacyPlayerCareer home, career;
         private LegacyPlayerCareerMemberHeroes memberHeroes;
         private readonly Button food;
@@ -168,21 +170,7 @@ namespace ESportsClub.Club
             home = null;
             food.gameObject.SetActive(false);
             refreshCaptions();
-            team = opponent == null ? openingTeam : new Team
-            {
-                id = opponent.id,
-                name = opponent.name,
-                members = opponent.opponents.Select(member =>
-                {
-                    var role = LegacyPlayerCareer.CoachScoutRole(opponent.id, member.role);
-                    return new Member
-                    {
-                        id = member.id, position = member.position, level = member.level, name = member.name,
-                        nickname = member.nickname, portrait = member.portrait, ability = member.ability, spirit = member.spirit,
-                        stressLimit = member.stressLimit, skills = role.skills, talents = role.talents
-                    };
-                }).ToArray()
-            };
+            team = opponent == null ? openingTeam : RivalTeam(opponent);
             OpenRoster(slot);
         }
 
@@ -195,24 +183,69 @@ namespace ESportsClub.Club
             refreshCaptions();
             food.gameObject.SetActive(state.CanOpenFoodBag);
             food.GetComponentInChildren<Text>(true).text = LegacyTitleGameSettings.Localize("使用食品", "Use food");
-            team = new Team
-            {
-                name = state.TeamName,
-                members = state.TeamMembers().Select(id =>
-                {
-                    var member = state.PracticeMember(id);
-                    return new Member
-                    {
-                        id = id, position = id == 0 ? state.PlayerRole.position : member.position,
-                        name = id == 0 ? state.PlayerName : state.ActorName(id),
-                        nickname = id == 0 ? state.PlayerNickname : member.nickname, portrait = member.portrait,
-                        level = state.SettledMemberLevel(id), ability = state.TeamMemberAttributes(id).Ability,
-                        skills = state.TeamMemberSkills(id), talents = state.ChessOwnedTalents(id, false)
-                    };
-                }).ToArray()
-            };
+            team = HomeTeam(state);
             if (fromStatus) ShowStatus();
             else ShowList();
+        }
+
+        private static Team RivalTeam(LegacyPlayerCareer.PracticeDefinition opponent) => new Team
+        {
+            id = opponent.id,
+            name = opponent.name,
+            members = opponent.opponents.Select(member =>
+            {
+                var role = LegacyPlayerCareer.CoachScoutRole(opponent.id, member.role);
+                return new Member
+                {
+                    id = member.id, position = member.position, level = member.level, name = member.name,
+                    nickname = member.nickname, portrait = member.portrait, ability = member.ability, spirit = member.spirit,
+                    stressLimit = member.stressLimit, skills = role.skills, talents = role.talents
+                };
+            }).ToArray()
+        };
+
+        private static Team HomeTeam(LegacyPlayerCareer state) => new Team
+        {
+            name = state.TeamName,
+            members = state.TeamMembers().Select(id =>
+            {
+                var member = state.PracticeMember(id);
+                return new Member
+                {
+                    id = id, position = id == 0 ? state.PlayerRole.position : member.position,
+                    name = id == 0 ? state.PlayerName : state.ActorName(id),
+                    nickname = id == 0 ? state.PlayerNickname : member.nickname, portrait = member.portrait,
+                    level = state.SettledMemberLevel(id), ability = state.TeamMemberAttributes(id).Ability,
+                    skills = state.TeamMemberSkills(id), talents = state.ChessOwnedTalents(id, false)
+                };
+            }).ToArray()
+        };
+
+        internal void ShowLineup(LegacyPlayerCareer state, bool away, int slot)
+        {
+            Hide();
+            career = state;
+            lineupHome = HomeTeam(state);
+            lineupAway = RivalTeam(state.ActivePracticeOpponent);
+            home = away ? null : state;
+            team = away ? lineupAway : lineupHome;
+            food.gameObject.SetActive(false);
+            refreshCaptions();
+            switchLineup ??= Bind(root.transform.Find("BottomBar"), "BtnChangeTeam",
+                "Switch Player Career Lineup Team", null, SwitchLineup);
+            switchLineup.gameObject.SetActive(true);
+            switchLineup.GetComponentInChildren<Text>(true).text = Localize("切换队伍", "Switch team");
+            OpenRoster(slot);
+        }
+
+        private void SwitchLineup()
+        {
+            if (lineupHome == null || !root.activeInHierarchy)
+                return;
+            home = team == lineupHome ? null : career;
+            team = home == null ? lineupAway : lineupHome;
+            memberIndex = 0;
+            FillMember();
         }
 
         private void ShowStatus()
@@ -437,6 +470,9 @@ namespace ESportsClub.Club
 
         internal void Hide()
         {
+            lineupHome = lineupAway = null;
+            if (switchLineup != null)
+                switchLineup.gameObject.SetActive(false);
             memberHeroes?.Hide();
             if (statusPanel != null)
                 statusPanel.SetActive(false);
@@ -460,6 +496,8 @@ namespace ESportsClub.Club
                 Shortcut(KeyCode.RightArrow);
             else if (Input.GetKeyDown(KeyCode.Space))
                 Shortcut(KeyCode.Space);
+            else if (lineupHome != null && Input.GetKeyDown(KeyCode.Q))
+                Shortcut(KeyCode.Q);
         }
 
         internal void Shortcut(KeyCode key)
@@ -473,6 +511,7 @@ namespace ESportsClub.Club
             }
             switch (key)
             {
+                case KeyCode.Q: SwitchLineup(); break;
                 case KeyCode.LeftArrow: Change(-1); break;
                 case KeyCode.RightArrow: Change(1); break;
                 case KeyCode.Space:
@@ -497,7 +536,7 @@ namespace ESportsClub.Club
 
         private void Close()
         {
-            if (home != null && root.activeSelf)
+            if (home != null && lineupHome == null && root.activeSelf)
             {
                 root.SetActive(false);
                 if (fromStatus)
@@ -596,7 +635,7 @@ namespace ESportsClub.Club
             });
             var head = string.IsNullOrEmpty(member.portrait) ? null : Resources.Load<Sprite>(member.portrait);
             root.SetActive(false);
-            memberHeroes.Show(career, id, head != null ? head : Portrait(member), member.skills, home != null && member.id == 0);
+            memberHeroes.Show(career, id, head != null ? head : Portrait(member), member.skills, home != null && lineupHome == null && member.id == 0);
         }
 
         private void FillHeroes(Member player)

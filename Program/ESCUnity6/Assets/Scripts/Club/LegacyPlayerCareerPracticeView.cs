@@ -28,6 +28,8 @@ namespace ESportsClub.Club
         private readonly Dictionary<int, Sprite> portraits, heroArt;
         private readonly Action<Func<bool>> progress;
         private LegacyPlayerCareerTrainingHeroes heroPicker;
+        private LegacyPlayerCareerCoachRosterView playerDetails;
+        private RectTransform detailsLayer;
         private LegacyPlayerCareer career;
         private int targetSlot;
 
@@ -56,7 +58,8 @@ namespace ESportsClub.Club
                 TextAt(enemyCards[i], "Level").text = $"Lv. {member.level}";
                 TextAt(enemyCards[i], "Position/Text").text = Positions[member.position];
                 enemyCards[i].name = $"Career Practice Opponent {member.nickname}";
-                enemyCards[i].GetComponent<Button>().interactable = false;
+                int slot = i;
+                BindPlayer(enemyCards[i], () => InspectPlayer(true, slot, true));
             }
             var matchButton = opponent.Find("BtnConfirm").GetComponent<Button>();
             matchButton.gameObject.name = "Confirm Player Career Practice Opponent";
@@ -82,9 +85,8 @@ namespace ESportsClub.Club
                 change.gameObject.name = $"Swap Player Career Starter {slot}";
                 LegacyPlayerCareerInterfaceAudio.Bind(change, LegacyPlayerCareerInterfaceAudio.Cue.Select);
                 change.onClick.AddListener(() => OpenSwap(slot));
-                LegacyPlayerCareerInterfaceAudio.Bind(starters[index].GetComponent<Button>(), LegacyPlayerCareerInterfaceAudio.Cue.Select);
-                starters[index].GetComponent<Button>().onClick.AddListener(() => OpenSwap(slot));
-                rivals[index].GetComponent<Button>().interactable = false;
+                BindPlayer(starters[index], () => InspectPlayer(false, slot));
+                BindPlayer(rivals[index], () => InspectPlayer(true, slot));
             }
             reserve = Label("Player Career Practice Reserve", overview, font, "", 19,
                 new Vector2(.204f, .02f), new Vector2(.48f, .075f), TextAnchor.MiddleLeft);
@@ -154,6 +156,9 @@ namespace ESportsClub.Club
         internal void Hide()
         {
             heroPicker?.Hide();
+            playerDetails?.Hide();
+            if (detailsLayer != null)
+                detailsLayer.gameObject.SetActive(false);
             opponent.gameObject.SetActive(false);
             frame.gameObject.SetActive(false);
             overview.gameObject.SetActive(false);
@@ -270,7 +275,41 @@ namespace ESportsClub.Club
             heroPicker.ShowDraft(career, member);
         }
 
-        internal void UpdateShortcuts() => heroPicker?.UpdateShortcuts();
+        private static void BindPlayer(Transform card, Action inspect)
+        {
+            var button = card.GetComponent<Button>();
+            button.interactable = true;
+            LegacyPlayerCareerInterfaceAudio.Bind(button, LegacyPlayerCareerInterfaceAudio.Cue.Select);
+            button.onClick.AddListener(inspect.Invoke);
+        }
+
+        private void InspectPlayer(bool away, int slot, bool selecting = false)
+        {
+            if (playerDetails?.IsOpen == true || swapPanel.gameObject.activeInHierarchy)
+                return;
+            var parent = selecting ? opponent : frame;
+            if (detailsLayer == null)
+            {
+                detailsLayer = Rect("Practice Lineup Profile", parent, Vector2.zero, Vector2.one);
+                detailsLayer.gameObject.AddComponent<Image>().color = Color.clear;
+                playerDetails = new LegacyPlayerCareerCoachRosterView(detailsLayer, reserve.font,
+                    () => detailsLayer.gameObject.SetActive(false));
+            }
+            detailsLayer.SetParent(parent, false);
+            detailsLayer.SetAsLastSibling();
+            detailsLayer.gameObject.SetActive(true);
+            LegacyOpeningModalBackdrop.Show(detailsLayer, .86f);
+            if (selecting)
+                playerDetails.ShowRival(career, rules, slot);
+            else
+                playerDetails.ShowLineup(career, away, slot);
+        }
+
+        internal void UpdateShortcuts()
+        {
+            playerDetails?.UpdateShortcuts();
+            heroPicker?.UpdateShortcuts();
+        }
         private void RenderPriorityIcons(IReadOnlyList<Transform> slots, IReadOnlyList<int> choices)
         {
             for (int index = 0; index < slots.Count; index++)

@@ -425,10 +425,35 @@ namespace ESportsClub.Club
                         foreach (var step in Capture("Opponent")) yield return step;
                         require(state.Node.action == "PracticeOpponent" &&
                             GetComponentsInChildren<Text>().Any(t => t.text == "Gaint"), "Show the first opponent.");
+                        const string closeScout = "Close Player Career Coach Scout";
+                        const string switchRival = "Switch Player Career Lineup Team";
+                        string ScoutName() => GetComponentsInChildren<Text>()
+                            .Single(text => text.name == "Player Career Coach Scout Nickname").text;
+                        press("Career Practice Opponent BigEye");
+                        yield return new WaitForSecondsRealtime(.55f);
+                        require(ScoutName() == "BigEye" && button(switchRival) == null,
+                            "Only the five members of Gaint should be available before confirmation.");
+                        foreach (var step in Capture("FirstOpponentDetail")) yield return step;
+                        press("Next Player Career Coach Scout Member");
+                        yield return null;
+                        require(ScoutName() == "Grrr", "Wrap around the first opponent roster.");
+                        press(closeScout);
+                        yield return null;
+                        require(state.Node.action == "PracticeOpponent", "Inspecting Gaint confirmed the friendly.");
                         press("Confirm Player Career Practice Opponent");
                         foreach (var step in Capture("Lineup")) yield return step;
                         require(state.Node.action == "PracticeLineup", "Open lineup from the first friendly.");
                         int first = state.TeamMembers()[0], reserve = state.TeamMembers()[5];
+                        press("Career Practice Rival 4");
+                        yield return new WaitForSecondsRealtime(.55f);
+                        require(ScoutName() == "BigEye", "Open the same player from the new lineup.");
+                        press(switchRival);
+                        yield return null;
+                        require(ScoutName() == (first == 0 ? state.PlayerNickname : state.PracticeMember(first).nickname),
+                            "Switch from Gaint to the first home starter.");
+                        foreach (var step in Capture("FirstLineupDetail")) yield return step;
+                        press(closeScout);
+                        yield return null;
                         press("Swap Player Career Starter 0");
                         foreach (var step in Capture("Swap")) yield return step;
                         require(button("Choose Player Career Lineup Slot 0") == null &&
