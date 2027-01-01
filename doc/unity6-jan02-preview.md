@@ -1,5 +1,18 @@
 # 1 月 2 日 Win64 阶段试玩
 
+## 03:31 版
+
+[普通程序](../Program/ESCUnity6/Builds/Preview-20270102-0331/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270102-0331/ESportsClub-Preview-20270102-0331-Win64.zip) · [597 项构建和同源回归校验](unity6-jan02-preview-0331.sha256) · [31 项桌面校验](unity6-jan02-desktop-0331.sha256) · [245 项同类账页校验](unity6-jan02-related-finance-0331.sha256)
+
+普通版基于 `be7f50d9`，输入 `7874b8d7d8344c83` 共 4,555 项，含生涯训练室、教练对话、首场训练赛旁白、比较后保留转会报价和球探进度条。ZIP 153,005,639 字节，SHA-256 `52542a66c4245f9227f4578dbe90e759efca2b3f58a4269fc4637359d2963f6d`。解压后 150 项与普通程序目录逐文件相同。另线俱乐部美术不在包内。后续的首发选择、BP 返回键与零了解度目标行修正还未收入此版。
+
+普通程序使用独立简中 720p 档案两次启动，窗口经系统 DPI 缩放，共记录 27 张图。主音量、音乐、音效与测试进程音量都为 0。未动系统音量、个人档案或默认设置。图片相对 `Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0331/screens`。
+
+- [湖秀科技报价](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0331/screens/m04.jpg)签约 23/01/2017 至 23/07/2017。m05 余额从 300,000 增至 350,000。点回执进入流水及[签约款明细](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0331/screens/m08.jpg)，关闭重开后[原签约款](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0331/screens/m27.jpg)仍只有一笔。退出前后核对的三份 JSON 一致。
+- 从球探入口看报价和合同，返回[报价侧栏](../Program/ESCUnity6/Builds/Session-20261226/Desktop-02-0331/screens/m14.jpg)，预选 Faint 替换 psycho，核对时杯赛点不足被拦截。返回后资金仍为 350,000。
+
+独立检查版使用同一输入。Review-02-0331 的建档、续玩、直播、输赢和回退、商业、杯赛、人员、球探、战棋、生涯等 33 段全部通过，共 1,708 次指针操作、551 张图。Review-02-0342 补测双项目代言和宣传、账单、续约邮件和商业页领奖，简中 720p、英文 1080p 各 7 段，共 350 次指针操作、224 张图。复看代言、工资、施工、续约、宣传和奖金的二级明细。两组测试进程均核对零音量。构建校验文件相对 `Program/ESCUnity6/Builds`，桌面和同类账页校验相对其下 `Session-20261226`。未验听感，未打标签。
+
 ## 02:01 版
 
 [普通程序](../Program/ESCUnity6/Builds/Preview-20270102-0201/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270102-0201/ESportsClub-Preview-20270102-0201-Win64.zip) · [284 项构建和同源回归校验](unity6-jan02-preview-0201.sha256) · [57 项桌面校验](unity6-jan02-desktop-0201.sha256)
