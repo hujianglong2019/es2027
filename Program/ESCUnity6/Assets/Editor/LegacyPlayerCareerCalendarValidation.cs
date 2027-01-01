@@ -197,6 +197,7 @@ namespace ESportsClub.Editor
                     "Each day must retain its own legitimate result after reloading the second evening.");
                 LegacyPlayerCareerAbilityAllocationValidation.DismissSettlementAllocation(career);
                 OpenMorning(12, "教练不在");
+                ExportScene(path, "AprilTrainingEarly");
                 string april12 = File.ReadAllText(path);
                 VerifyTraining(1, playerBonus: true, teammateBonus: false);
                 File.WriteAllText(path, april12);
@@ -205,6 +206,7 @@ namespace ESportsClub.Editor
                 FinishMorning();
 
                 OpenMorning(13, "");
+                ExportScene(path, "AprilTrainingCommon");
                 ChoosePlanAndHero();
                 while (CurrentAction() != "TrainingResult")
                     Require(Pass("Advance", 0), "April 13 must keep its normal training.");

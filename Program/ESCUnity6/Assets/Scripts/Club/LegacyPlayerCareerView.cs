@@ -561,7 +561,7 @@ namespace ESportsClub.Club
                 {
                     int gained = career.GameExperience(0) - before;
                     if (gained > 0)
-                        qualifierStory?.ShowTrainingExperience(gained);
+                        qualifierStory?.ShowTrainingValue(gained);
                     return;
                 }
             }
@@ -1016,6 +1016,15 @@ namespace ESportsClub.Club
 
         private void AdvanceQualifier(int choice)
         {
+            if (career.Node.id == "calendar:train:stamina")
+            {
+                // UICareerTrainResult shows the signed value after the subtitle. The plan
+                // already charged stamina on entry to the result, before this acknowledgement.
+                int cost = career.ActiveCareerTrainingPlan.stamina;
+                if (Progress(() => career.Advance(choice)) && cost != 0)
+                    qualifierStory?.ShowTrainingValue(-cost, stamina: true);
+                return;
+            }
             if (career.Node.action == "CalendarTrainingAward")
             {
                 // A failed save left the TakeAction pending. Retry the same guarded award.

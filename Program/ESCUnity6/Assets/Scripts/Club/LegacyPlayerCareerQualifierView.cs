@@ -115,16 +115,44 @@ namespace ESportsClub.Club
             if (career.InIntroduction)
                 return true;
             var node = career.Node;
+            // The plan, hero, results and any level-up at end03 retain their own input handlers.
+            if (node.id.StartsWith("calendar:train:", StringComparison.Ordinal))
+                return string.IsNullOrEmpty(node.action);
             return career.CareerDayOffset == 1 && (string.IsNullOrEmpty(node.action) || node.action == "CalendarTrainingAward") &&
                 (node.id.StartsWith("calendar:digA:", StringComparison.Ordinal) ||
-                 node.id.StartsWith("calendar:digB:", StringComparison.Ordinal) ||
-                 node.id.StartsWith("calendar:train:", StringComparison.Ordinal));
+                 node.id.StartsWith("calendar:digB:", StringComparison.Ordinal));
         }
 
-        internal void ShowTrainingExperience(int amount)
+        private static bool TrainingStory(string id) =>
+            id.StartsWith("april:early-training:", StringComparison.Ordinal) ||
+            id.StartsWith("april:training:", StringComparison.Ordinal) ||
+            id.StartsWith("may:training:", StringComparison.Ordinal);
+
+        // EMCareerActionManager fades to black after START02 and back to the training room
+        // after the result and its value/level-up messages. A resume inside a drill is already dark.
+        private void TrainingBlackout(LegacyPlayerCareer.StoryNode node)
         {
-            effectTitle.text = RewardTitle(false, true);
-            stressAmount.text = "+" + amount;
+            string id = node.id;
+            if (id is "calendar:train:start03" or "calendar:train:common03" or "april:training:start03")
+            {
+                blackout.alpha = 0;
+                blackoutTarget = 1;
+            }
+            else if (id == "calendar:train:end03")
+            {
+                blackout.alpha = 1;
+                blackoutTarget = string.IsNullOrEmpty(node.action) ? 0 : 1;
+            }
+            else if (id is "calendar:train:end01" or "calendar:train:end02" or "calendar:train:stamina" ||
+                id.StartsWith("calendar:digB:", StringComparison.Ordinal) ||
+                TrainingStory(id) && id.Contains(":exercise:", StringComparison.Ordinal))
+                blackout.alpha = blackoutTarget = 1;
+        }
+
+        internal void ShowTrainingValue(int amount, bool stamina = false)
+        {
+            effectTitle.text = stamina ? LegacyTitleGameSettings.Localize("行动值减少", "Stamina spent") : RewardTitle(false, true);
+            stressAmount.text = amount > 0 ? "+" + amount : amount.ToString();
             stressTime = 1.5f;
             stressReceipt.SetActive(true);
         }
@@ -140,6 +168,7 @@ namespace ESportsClub.Club
             if (UsesStoryDialogue(career))
             {
                 ShowStoryDialogue(career, canResume);
+                TrainingBlackout(node);
                 return;
             }
             if (phone != null)
@@ -161,6 +190,7 @@ namespace ESportsClub.Club
             blackoutTarget = node is LegacyPlayerCareer.InterviewNode { blackout: true } || april?.blackout == true ? 1 : 0;
             if (lastCareer != career || hasChoices || node is not LegacyPlayerCareer.InterviewNode)
                 blackout.alpha = blackoutTarget;
+            TrainingBlackout(node);
             lastCareer = career;
             advance.name = settlementLevelUp ? "Advance Player Career Settlement Level Up" :
                 interview ? "Advance Player Career Interview" : april != null
@@ -169,6 +199,7 @@ namespace ESportsClub.Club
             root.SetAsLastSibling();
             string scene = april != null ? april.scene switch
             {
+                2 when TrainingStory(node.id) => "PlayerCareer/FreeTime/club",
                 4 => "PlayerCareer/Qualifier/scene_4",
                 5 => "PlayerCareer/Qualifier/scene_5",
                 7 => "PlayerCareer/Qualifier/scene_7",

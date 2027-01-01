@@ -2046,6 +2046,96 @@ namespace ESportsClub.Club
                 "Fast completion must keep prior decisions and remove both timers.");
         }
 
+        private IEnumerable StartAprilTraining(LegacyPlayerCareer career, Action<string> press, Action<bool, string> require)
+        {
+            for (int i = 0; i < 16 && career.Node.id != "calendar:train:start00"; i++)
+            {
+                PressStoryLine(press, career.IsAprilNarrative ? "Advance Player Career April Story" : "Advance Player Career Story");
+                yield return null;
+            }
+            require(career.Node.id == "calendar:train:start00" &&
+                GetComponentInChildren<LegacyPlayerCareerDialogueReveal>().GetComponent<Text>().text ==
+                    LegacyTitleGameSettings.Localize("战队的日常训练要开始了。", "Time for daily team training."),
+                "Start the team session in the original dialogue.");
+            for (int i = 0; i < 2; i++)
+            {
+                PressStoryLine(press, "Advance Player Career Story");
+                yield return null;
+            }
+            press("Select Player Career Training Plan 10001");
+            yield return null;
+            press("Confirm Player Career Training Plan");
+            yield return null;
+            press("Select Player Career Training Hero 1");
+            yield return null;
+            press("Confirm Player Career Training Hero");
+            yield return null;
+        }
+
+        private IEnumerable InspectMorningTraining(LegacyPlayerCareer career, bool early, Action<string> press,
+            Func<string, IEnumerable> capture, Action<bool, string> require)
+        {
+            const string advance = "Advance Player Career Story", april = "Advance Player Career April Story";
+            var date = new DateTime(2017, 4, early ? 12 : 13);
+            require(career.Date == date && career.Node.id == (early ? "april:early-training:2:intro:2" : "calendar:train:start00"),
+                "Resume the correct authored morning.");
+            float player = career.AccumulatedExperience(0), mid = career.AccumulatedExperience(18);
+            foreach (var step in StartAprilTraining(career, press, require)) yield return step;
+            var speech = GetComponentInChildren<LegacyPlayerCareerDialogueReveal>();
+            var shade = GameObject.Find("Original Career Interview Black Screen").GetComponent<CanvasGroup>();
+            string hero = career.TrainedHero.DisplayName;
+            require(career.Node.id == (early ? "april:training:start02" : "calendar:train:common02") &&
+                speech.GetComponent<Text>().text == LegacyTitleGameSettings.Localize($"使用英雄： {hero} 开始了训练。", $"You start training with {hero}.") &&
+                shade.alpha == 0, "Announce the selected hero in the training room before fading out.");
+            if (speech.Printing) press(advance);
+            foreach (var step in capture("Hero")) yield return step;
+            PressStoryLine(press, early ? april : advance);
+            for (int i = 0; i < 180 && shade.alpha < 1; i++) yield return null;
+            require(shade.alpha == 1 && career.Node.id == (early ? "april:training:start03" : "calendar:train:common03"),
+                "Darken the background while training, keeping the dialogue clickable.");
+            foreach (var step in capture("InProgress")) yield return step;
+            for (int i = 0; i < 12 && career.Node.action != "TrainingResult"; i++)
+            {
+                if (career.Node.id == "april:early-training:2:exercise:4")
+                    press("Player Career April Choice 1");
+                else
+                    PressStoryLine(press, career.IsAprilNarrative ? april : advance);
+                yield return null;
+            }
+            require(career.Node.action == "TrainingResult" && career.Stamina == 50,
+                "Both sessions must charge 40 stamina once on reaching the result.");
+            press("Confirm Player Career Training Result");
+            yield return null;
+            require(career.Node.id == "calendar:train:stamina" && shade.alpha == 1 &&
+                speech.GetComponent<Text>().text == LegacyTitleGameSettings.Localize("行动值减少40", "Stamina -40") &&
+                Mathf.Approximately(career.AccumulatedExperience(0), player + (early ? 7.2f : 4f)) &&
+                Mathf.Approximately(career.AccumulatedExperience(18), mid + 4f),
+                "Show the selected cost and pay only the eligible trainee the exercise bonus.");
+            if (speech.Printing) press(advance);
+            foreach (var step in capture("Stamina")) yield return step;
+            press(advance);
+            var effect = GameObject.Find("Original Career Interview Stress Result");
+            require(career.Node.id == "calendar:train:end03" && career.Stamina == 50 && effect != null &&
+                effect.transform.Find("Value/Title").GetComponent<Text>().text == LegacyTitleGameSettings.Localize("行动值减少", "Stamina spent") &&
+                effect.transform.Find("Value/Value").GetComponent<Text>().text == "-40",
+                "The signed stamina card follows the subtitle without charging again.");
+            foreach (var step in capture("Spent")) yield return step;
+            if (career.Node.action == LegacyPlayerCareer.SettlementLevelUpAction)
+            {
+                press("Advance Player Career Settlement Level Up");
+                yield return null;
+                press("Confirm Player Career Qualifier Ability Points");
+                yield return null;
+            }
+            for (int i = 0; i < 180 && shade.alpha > 0; i++) yield return null;
+            require(shade.alpha == 0 && speech.GetComponent<Text>().text ==
+                LegacyTitleGameSettings.Localize("战队日常训练结束了。", "Daily training is over."), "Restore the room after the receipt.");
+            PressStoryLine(press, advance);
+            for (int i = 0; i < 900 && career.Node.action == "CareerCalendarTransition"; i++) yield return null;
+            require(career.IsNoonFreeTime && career.Date == date && career.Stamina == 50 && !effect.activeInHierarchy &&
+                !career.SettleTraining(), "Leave training at noon with the cost and reward settled once.");
+        }
+
         private IEnumerable InspectAprilTraining(LegacyPlayerCareer career, int answer, Action<string> press,
             Func<string, Button> button, Func<string, IEnumerable> capture, Action<bool, string> require)
         {
@@ -2058,19 +2148,7 @@ namespace ESportsClub.Club
                 GetComponentsInChildren<RawImage>().Any(bg => bg.name == "Original Career Qualifier Scene" &&
                     bg.texture == Resources.Load<Texture2D>("PlayerCareer/FreeTime/club")),
                 "Enter the April 11 briefing in the training room.");
-            for (int i = 0; i < 16 && career.Node.action != "TrainingPlan"; i++)
-            {
-                PressStoryLine(press, advance);
-                yield return null;
-            }
-            press("Select Player Career Training Plan 10001");
-            yield return null;
-            press("Confirm Player Career Training Plan");
-            yield return null;
-            press("Select Player Career Training Hero 1");
-            yield return null;
-            press("Confirm Player Career Training Hero");
-            yield return null;
+            foreach (var step in StartAprilTraining(career, press, require)) yield return step;
             for (int i = 0; i < 12 && career.Node.id != "calendar:digB:12"; i++)
             {
                 PressStoryLine(press, advance);
@@ -2298,6 +2376,11 @@ namespace ESportsClub.Club
 
             var career = playerCareer.StandaloneCareer;
             while (playerCareer.EnteringScene) yield return null;
+            if (phase is "AprilTrainingEarly" or "AprilTrainingCommon")
+            {
+                foreach (var step in InspectMorningTraining(career, phase == "AprilTrainingEarly", press, Capture, require)) yield return step;
+                yield break;
+            }
             if (aprilTraining)
             {
                 int answer = phase == "AprilTraining" ? 0 : phase == "AprilTrainingMid" ? 1 : 2;
@@ -2500,7 +2583,7 @@ namespace ESportsClub.Club
                     require(button(advance) != null, "Expected " + advance + " at " + career.Node.id +
                         " with buttons " + string.Join(", ", GetComponentsInChildren<Button>()
                             .Where(item => item.IsInteractable()).Select(item => item.name).Take(15)));
-                    press(advance);
+                    PressStoryLine(press, advance);
                     yield return null;
                 }
                 var growth = career.TeamMembers().ToDictionary(id => id, id => career.MemberProgress(id, career.AprilTrainingReward(id)));
@@ -2521,6 +2604,10 @@ namespace ESportsClub.Club
                 float reward = career.AprilTrainingReward(0);
                 press("Confirm Player Career Training Result");
                 yield return null;
+                require(career.Node.id == "calendar:train:stamina" && career.ActiveCareerTrainingPlan.stamina == 90 &&
+                    GetComponentInChildren<LegacyPlayerCareerDialogueReveal>().GetComponent<Text>().text ==
+                        LegacyTitleGameSettings.Localize("行动值减少90", "Stamina -90"),
+                    "The purchased or learned plan must display its own cost instead of the standard 40.");
                 var file = LegacyPlayerCareerStore.Discover(Application.persistentDataPath)
                     .Single(entry => entry.Store.FileName == Path.GetFileName(save));
                 var loaded = new LegacyPlayerCareer(file.Store, file.Store.Load());
