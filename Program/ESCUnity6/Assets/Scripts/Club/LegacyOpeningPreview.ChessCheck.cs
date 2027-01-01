@@ -709,6 +709,63 @@ namespace ESportsClub.Club
             CheckMarkers(caster);
             foreach (var item in WaitForScreen(snapshot("ChessExpired"))) yield return item;
 
+            // Two casts of 50007 can absorb a low-level Protect attack. Use
+            // real growth and gold bonuses. Seven kills offset four mastery stars
+            // in the formation roll so this uses the same opening as LockMove.
+            view.Hide();
+            var guardStats = LegacyCareerChessCombatStats.LoadOriginal(17, 18, 402, 6, 4, 12, entryGold: 8000);
+            var strikeStats = LegacyCareerChessCombatStats.LoadOriginal(22, 1, 401, 6, 4, 1);
+            var guard = new LegacyCareerChessParticipant(1, 17, 1, new[] { 0, 0, 0, 104, 6, 0 }, 5, 0,
+                5, 6, 31.2f, guardStats.MoveRange, guardStats.MaximumHealth, true, guardStats, 50007);
+            var striker = new LegacyCareerChessParticipant(2, 22, 3, new[] { 0, 0, 9, 100, 0, 1 }, 1, 7,
+                5, 6, 31.2f, strikeStats.MoveRange, strikeStats.MaximumHealth, true, strikeStats);
+            board = new LegacyCareerChessBoard(new Random(1729), new LegacyCareerChessEventInput(
+                LegacyCareerChessEventKind.Teamfight, 0, 0, new[] { guard }, new[] { striker }));
+            for (int tick = 0; tick < 1000; tick++)
+            {
+                var turn = board.Capture();
+                if (turn.ActivePiece == null)
+                    board.Advance(.1f);
+                else if (turn.ActiveIndex == 0 && turn.ActivePiece.Spirit >= 50)
+                {
+                    if (turn.ActivePiece.Spirit == 100)
+                        require(board.TryMove(board.GetLegalMoves().First(cell =>
+                            (turn.Pieces[1].Location - cell).sqrMagnitude == 2)), "Approach before shielding.");
+                    require(board.TryUseTalent(board.Capture().Pieces[0].Location), "Cast 50007 on the defender.");
+                }
+                else if (turn.ActiveIndex == 1 && turn.Pieces[0].Spirit == 0)
+                    break;
+                else
+                    board.EndTurn();
+            }
+            float ShieldLeft() => board.InspectEffects(0)
+                .Where(effect => effect.Kind == LegacyCareerChessBoard.TalentBuffKind.Shield).Sum(effect => effect.Value);
+            var guarded = board.Capture().Pieces[0];
+            require(ShieldLeft() == 20 && board.GetLegalAttackTargets().Contains(guarded.Location),
+                "Both shields must be present before the physical attack.");
+            Show(board);
+            foreach (var step in AwaitActorCard()) yield return step;
+            CheckMarkers(0, "buff_hp");
+            Command("Attack");
+            yield return null;
+            Tap(guarded.Location);
+            var blocked = board.LastAttack;
+            require(blocked is { Hit: true, IsMagic: false, Damage: 0, ShieldAbsorbed: > 10 and < 20 } &&
+                board.Capture().Pieces[0].Health == guarded.Health && Mathf.Approximately(ShieldLeft(), 20 - blocked.ShieldAbsorbed),
+                "Break the first shield and spend part of the second without losing HP.");
+            string absorbed = LegacyTitleGameSettings.Localize($"护盾吸收 {blocked.ShieldAbsorbed:0.##}", $"Blocked {blocked.ShieldAbsorbed:0.##}");
+            Text ReadHit(string value) => GetComponentsInChildren<Text>().FirstOrDefault(label =>
+                label.name == "Career Chess Floating Result" && label.text == value && label.GetComponent<CanvasGroup>().alpha > .25f);
+            float blockDeadline = Time.realtimeSinceStartup + 3;
+            while (ReadHit("0") == null && Time.realtimeSinceStartup < blockDeadline) yield return null;
+            var zero = ReadHit("0");
+            var absorbedText = ReadHit(absorbed);
+            require(zero != null && absorbedText != null && zero.color == new Color32(238, 211, 26, 255),
+                "A blocked hit must show both the shield cost and the original yellow zero.");
+            CheckFloatingPaths(absorbedText, zero);
+            CheckMarkers(0, "buff_hp");
+            foreach (var item in WaitForScreen(snapshot("ChessShieldBlock"))) yield return item;
+
             board = new LegacyCareerChessBoard(new Random(1729), Gank(true, ability: 0));
             Show(board);
             foreach (var step in AwaitActorCard()) yield return step;

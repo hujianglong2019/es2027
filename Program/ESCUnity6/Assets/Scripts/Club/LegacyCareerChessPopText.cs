@@ -53,13 +53,12 @@ namespace ESportsClub.Club
             }
             if (!hit.DealsDamage)
                 return;
+            // The original attack log and tower both show the integer damage
+            // returned by DamageInWarChess, including a fully absorbed hit.
+            // Keep the extra shield caption above that number while both rise.
             if (hit.ShieldAbsorbed > 0)
-            {
                 Add(hit.TargetPosition, Localize($"护盾吸收 {hit.ShieldAbsorbed:0.##}", $"Blocked {hit.ShieldAbsorbed:0.##}"),
-                    new Color32(109, 230, 255, 255));
-                if (hit.Damage == 0)
-                    return;
-            }
+                    new Color32(109, 230, 255, 255), lift: CaptionHeight - Rise * Stagger + 4f);
             Color32 color = hit.IsTower ? new Color32(255, 255, 255, 255) : hit.IsMagic ?
                 new Color32(209, 27, 255, 255) : new Color32(238, 211, 26, 255);
             Add(hit.TargetPosition, ((int)hit.Damage).ToString(), color, hit.Advantage);
