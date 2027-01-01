@@ -23,6 +23,8 @@ namespace ESportsClub.Club
         private Button confirmEndorsement, nextEndorsement, locateEndorsement, endorsementLedger, backToCupSponsors;
         private bool allowEndorsementActions;
         private Receipt selectedEndorsement;
+        private LegacyOpeningTrainingSidebar endorsementSidebar;
+        private int inspectedEndorsementLine;
         private Color endorsementCaptionColor;
         internal Payment? FocusedEndorsementPayment { get; private set; }
 
@@ -97,8 +99,7 @@ namespace ESportsClub.Club
                 body.Find("BtnLock").gameObject.SetActive(false);
                 body.Find("Active").gameObject.SetActive(true);
                 body.Find("Active/days/Slider").gameObject.SetActive(false);
-                FillPlayer(body.Find("Active/head"),
-                    league.AllPlayerMembers.FirstOrDefault(member => member.Id == plan.member), sender.font);
+                BindEndorsementPlayer(receipt, i);
             }
 
             bool changed = !receipt.read;
@@ -110,6 +111,44 @@ namespace ESportsClub.Club
             ResetFinanceMailScroll(endorsementScroll);
             if (changed)
                 EndorsementMailChanged?.Invoke();
+        }
+
+        private void BindEndorsementPlayer(Receipt receipt, int index)
+        {
+            var plan = league.Endorsements.PlanFor(receipt.lines[index]);
+            var player = plan.member == 0 ? null : LetterPlayer(plan.member).Player;
+            FillPlayer(endorsementRows[index].Find("ProductItem/Active/head"), player, sender.font,
+                inspect: () => ShowEndorsementPlayer(receipt, index));
+        }
+
+        private void ShowEndorsementPlayer(Receipt receipt, int index)
+        {
+            if (receipt != selectedEndorsement || !endorsementPaper.gameObject.activeInHierarchy ||
+                (uint)index >= receipt.lines.Length) return;
+            // Resolve this installment's original plan. A later plan can reuse both the product and the slot.
+            var plan = league.Endorsements.PlanFor(receipt.lines[index]);
+            if (plan.member == 0) return;
+            var (player, _, owned) = LetterPlayer(plan.member);
+            if (player == null) return;
+            if (!owned)
+            {
+                endorsementSidebar?.Show(league, currentDate, null);
+                ShowFormerMember(player);
+                return;
+            }
+
+            if (departureSidebar != null) departureSidebar.gameObject.SetActive(false);
+            inspectedEndorsementLine = index;
+            endorsementSidebar ??= CreateMailSidebar("Endorsement", () =>
+            {
+                // Rebind edited names without reopening (and potentially collecting) the result letter.
+                if (selectedEndorsement is not { } current) return;
+                for (int i = 0; i < current.lines.Length; i++)
+                    BindEndorsementPlayer(current, i);
+                ShowEndorsementPlayer(current, inspectedEndorsementLine);
+                EndorsementMailChanged?.Invoke();
+            });
+            endorsementSidebar.Show(league, currentDate, player);
         }
 
         internal void FocusEndorsementPayment(Payment payment, bool reveal = true)
@@ -333,6 +372,8 @@ namespace ESportsClub.Club
 
         private void HideEndorsementMail()
         {
+            endorsementSidebar?.ClosePool();
+            endorsementSidebar?.Show(league, currentDate, null);
             selectedEndorsement = null;
             FocusedEndorsementPayment = null;
             endorsementPaper?.gameObject.SetActive(false);

@@ -196,6 +196,11 @@ namespace ESportsClub.Club
                 arrivalSidebar.Show(league, currentDate, player);
                 return;
             }
+            ShowFormerMember(player);
+        }
+
+        private void ShowFormerMember(LegacyOpeningLeague.LeagueMember player)
+        {
             if (departureSidebar == null)
             {
                 departureProfile = LegacyOpeningFpsTacticManagerView.CreateProfile(transform, out var frame);

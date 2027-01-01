@@ -289,7 +289,15 @@ namespace ESportsClub.Club
                 TextLabel(progress, "Text", Days(Math.Max(0, (plan.End - day).Days)));
                 progress.gameObject.SetActive(true);
                 row.Find("Active/days/Panel").gameObject.SetActive(false);
-                FillPlayer(row.Find("Active/head"), league.AllPlayerMembers.FirstOrDefault(player => player.Id == plan.member), font);
+                var owner = league.AllPlayerMembers.FirstOrDefault(player => player.Id == plan.member);
+                FillPlayer(row.Find("Active/head"), owner, font, inspect: () =>
+                {
+                    if (!overview.gameObject.activeInHierarchy || business.ActiveIn(index) != plan)
+                        return;
+                    var current = league.AllPlayerMembers.FirstOrDefault(player => player.Id == plan.member);
+                    if (current != null)
+                        openPlayer(current);
+                });
             });
         }
 
@@ -538,6 +546,12 @@ namespace ESportsClub.Club
 
         internal void SuspendAssignment()
         {
+            if (overview.gameObject.activeInHierarchy)
+            {
+                reviewingPlayer = true;
+                overviewShell.gameObject.SetActive(false);
+                return;
+            }
             if (!assign.gameObject.activeInHierarchy)
                 return;
             reviewingPlayer = true;
@@ -549,6 +563,12 @@ namespace ESportsClub.Club
             if (!reviewingPlayer || !IsOpen)
                 return;
             reviewingPlayer = false;
+            if (overview.gameObject.activeSelf)
+            {
+                // A player edit or departure can also change a running plan while the profile is open.
+                Activate(overview);
+                return;
+            }
             assign.gameObject.SetActive(true);
             // The contract screen can change the lineup, listing, salary and cash before this plan starts.
             if (!league.AllPlayerMembers.Any(player => player.Id == member))
@@ -791,7 +811,8 @@ namespace ESportsClub.Club
             };
         }
 
-        internal static void FillPlayer(Transform portrait, Member player, Font font, bool compact = false)
+        internal static void FillPlayer(Transform portrait, Member player, Font font, bool compact = false,
+            Action inspect = null)
         {
             if (portrait == null)
                 return;
@@ -814,11 +835,23 @@ namespace ESportsClub.Club
             name.rectTransform.sizeDelta = new Vector2(compact ? 96 : 138, 30);
             name.font = font;
             name.alignment = TextAnchor.MiddleCenter;
-            name.raycastTarget = false;
+            name.raycastTarget = inspect != null;
             name.supportRichText = false;
-            name.color = Color.white;
+            name.color = inspect == null ? Color.white : new Color32(126, 224, 255, 255);
             LegacyOpeningExpenseDialog.FitLine(name, 12, 17);
             name.text = person.Nickname;
+            // UITeamMemberHead._namePro is an ai_teammember link on the active plan and mail 204.
+            if (inspect != null)
+            {
+                if (!name.TryGetComponent<Button>(out var link))
+                    link = name.gameObject.AddComponent<Button>();
+                link.targetGraphic = name;
+                SetClick(link, () =>
+                {
+                    if (link.isActiveAndEnabled && link.IsInteractable())
+                        inspect();
+                });
+            }
             void FillPart(string name, Sprite sprite)
             {
                 var image = portrait.Find(name).GetComponent<Image>();

@@ -240,6 +240,9 @@ namespace ESportsClub.Club
             Debug.Log("Standalone sponsor navigation complete: both directions, fourteen steps.");
         }
 
+        private static Button EndorserLink(Transform panel) => panel.GetComponentsInChildren<Text>()
+            .Single(label => label.name == "name" && label.transform.parent.name == "head").GetComponent<Button>();
+
         private IEnumerable InspectEndorsementResults(Action<string> press, Func<string, Button> button,
             Func<string, IEnumerable> capture, Action<bool, string> require)
         {
@@ -266,12 +269,35 @@ namespace ESportsClub.Club
                 require(((Color32)label.color).Equals(accent) && clip.rect.Contains(location) &&
                     label.text.Contains(origin.Plan.nickname), "Highlight and reveal the exact installment, including later lines.");
             }
+            IEnumerable InspectOwner(string stage)
+            {
+                var link = EndorserLink(SelectedRow());
+                string name = league.AllPlayerMembers.Single(m => m.Id == origin.Plan.member).Draft.PlayerIdentity.Nickname;
+                var label = link.GetComponent<Text>();
+                require(label.text == name && !label.supportRichText && label.cachedTextGenerator.characterCountVisible == name.Length,
+                    "The result must show the complete literal name of its endorser.");
+                var scroll = link.GetComponentInParent<ScrollRect>();
+                float position = scroll.verticalNormalizedPosition;
+                long cash = league.Balance, paid = origin.Report.paid;
+                ClickStandalone(link);
+                foreach (var step in capture(stage)) yield return step;
+                var heading = GameObject.Find("Endorsement Member Name").GetComponent<Text>();
+                require(heading.text == name && !heading.supportRichText, "Inspect the player from this report line.");
+                press("Close Endorsement Sidebar");
+                yield return null;
+                CheckSelection();
+                require(button("Close Endorsement Sidebar") == null && origin.Report.paid == paid &&
+                    league.Balance == cash && Mathf.Abs(scroll.verticalNormalizedPosition - position) < .005f,
+                    "Keep this installment, payment state and scroll position after profile review.");
+            }
             press("Business Report 1");
             foreach (var step in capture("Mail")) yield return step;
             CheckSelection();
+            foreach (var step in InspectOwner("UnclaimedOwner")) yield return step;
             require(reports.All(r => r.Pending) && league.Balance == before, "Opening a manual report cannot pay it.");
             press("Confirm Endorsement Result");
             foreach (var step in capture("Collected")) yield return step;
+            foreach (var step in InspectOwner("PaidOwner")) yield return step;
             require(reports.Count(r => !r.Pending) == 1 &&
                 league.Balance == before + business.Total(reports.Single(r => !r.Pending)),
                 "Only credit the current report.");
@@ -379,6 +405,51 @@ namespace ESportsClub.Club
                 restored.Endorsements.Visible(home.CurrentDate).All(r => !r.Pending) &&
                 business.ActiveIn(0) == null && business.ActiveIn(1) == null,
                 "Reloading the receipt must not restore claims or commit a canceled repeat.");
+            if (reports.Length == 1)
+                foreach (var step in InspectFormerEndorser(restored, capture, require)) yield return step;
+        }
+
+        // Reuse the product and slot in a detached copy. The old report must still identify its own player.
+        private IEnumerable InspectFormerEndorser(LegacyOpeningLeague restored, Func<string, IEnumerable> capture,
+            Action<bool, string> require)
+        {
+            var day = home.CurrentDate;
+            var business = restored.Endorsements;
+            var report = business.Visible(day).Single();
+            var original = business.PlanFor(report.lines[0]);
+            var replacement = restored.AllPlayerMembers.FirstOrDefault(player => player.Id != original.member &&
+                business.StartBlock(original.slot, original.Product, player.Id, day).Length == 0);
+            require(replacement != null && business.TryStart(original.slot, original.Product, replacement.Id, day),
+                "Start a second contract on the same product with another available player.");
+            while (day.Month == report.Day.Month)
+                restored.AdvanceManagementDay(day = day.AddDays(1));
+            var former = restored.AllPlayerMembers.Single(player => player.Id == original.member);
+            require(restored.TryTerminatePlayer(former, day, restored.ContractAt(former, day).Penalty),
+                "Release the original endorser after settlement.");
+            long cash = restored.Balance, paid = report.paid;
+            var copy = Instantiate(Resources.Load<LegacyOpeningMailbox>("UI/Club/mailbox"), home.transform, false);
+            try
+            {
+                copy.ShowInbox(restored, day, false, endorsement: report);
+                yield return null;
+                var mail = copy.GetComponentsInChildren<Transform>().Single(t => t.name == "Content_EndorsementResult");
+                ClickStandalone(EndorserLink(mail.Find("Items").GetChild(0)));
+                foreach (var step in capture("FormerOwner")) yield return step;
+                var side = copy.transform.Find("Departure Sidebar");
+                require(side.gameObject.activeInHierarchy && side.Find("Title/Text").GetComponent<Text>().text == original.nickname &&
+                    side.GetComponentsInChildren<Button>().All(b => b.name != "btnRenewal"),
+                    "The former endorser opens read-only, not the new occupant of the same slot.");
+                ClickStandalone(side.Find("Close Departure Sidebar").GetComponent<Button>());
+                yield return null;
+                require(mail.gameObject.activeInHierarchy && !side.gameObject.activeSelf && report.paid == paid &&
+                    restored.Balance == cash && business.ActiveIn(original.slot)?.member == replacement.Id,
+                    "Reviewing a previous month's receipt cannot affect the next endorsement or credit it again.");
+            }
+            finally
+            {
+                copy.gameObject.SetActive(false);
+                Destroy(copy.gameObject);
+            }
         }
 
         private static IEnumerable InspectClubTip(Button source, string name, string stage, string title,
@@ -688,9 +759,21 @@ namespace ESportsClub.Club
                 (!endorsement || league.AllPlayerMembers.Single(p => p.Id == playerId).Draft.Endurance == energy - product.Cost),
                 "Confirm exactly one investment cost or stamina deduction.");
             if (endorsement)
-                require(home.GetComponentsInChildren<Text>().Any(label => label.name == "name" &&
-                    label.text == plan.nickname && label.cachedTextGenerator.characterCountVisible > 0),
+            {
+                var owner = EndorserLink(GameObject.Find("Peripheral").transform);
+                var caption = owner.GetComponent<Text>();
+                require(caption.text == plan.nickname && caption.cachedTextGenerator.characterCountVisible == caption.text.Length,
                     "Active endorsement must show the selected player.");
+                ClickStandalone(owner);
+                foreach (var step in capture("ActiveOwner")) yield return step;
+                require(home.GetComponentInChildren<LegacyTeamInitView>().ProfileMemberId == playerId,
+                    "The running plan links to its actual endorser.");
+                press("Close Team Member");
+                yield return null;
+                require(owner.IsInteractable() && owner.gameObject.activeInHierarchy && business.ActiveIn(0) == plan &&
+                    league.Balance == cash && league.AllPlayerMembers.Single(p => p.Id == playerId).Draft.Endurance == energy - product.Cost,
+                    "Return to the same running endorsement without paying its cost twice.");
+            }
             press("Open Business Payments");
             foreach (var step in capture("Installments")) yield return step;
             press("Back To Business Plans");
