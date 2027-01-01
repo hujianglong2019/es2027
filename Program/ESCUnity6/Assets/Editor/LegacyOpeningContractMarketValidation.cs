@@ -3732,6 +3732,7 @@ namespace ESportsClub.Editor
             Click(home, "Submit Renewal Offer");
             Click(home, "Send Player Terms");
             Click(home, "Confirm Player Terms");
+            Click(home, "Confirm Renewal Payment");
             Check(league.Balance == before - fee - renewalFee && Invoke(market, "PendingContract", requester, date) != null,
                 "The original terms survive the search and only the two confirmed fees are paid.");
         }
@@ -3975,6 +3976,7 @@ namespace ESportsClub.Editor
             Click(home, "Submit Renewal Offer");
             Click(home, "Send Player Terms");
             Click(home, "Confirm Player Terms");
+            Click(home, "Confirm Renewal Payment");
             Click(home, "Adjust Renewed Lineup");
             Click(home, "Renewal Swap 2");
             Check(league.Balance == balance - fee, "Only the confirmed renewal charges a signing fee.");
@@ -4077,6 +4079,52 @@ namespace ESportsClub.Editor
             FollowReserve();
         }
 
+        private static void ValidateRenewalCancellation(LegacyOpeningHomeView home, LegacyOpeningLeague state, DateTime date)
+        {
+            var player = Reserves(state).Single();
+            var market = Read(state, "ContractMarket");
+            long balance = state.Balance;
+            int chances = (int)Invoke(market, "PatienceRemaining", player, date);
+            ShowMarket(home, state, date, "Open Contract Renewals");
+            Click(home, "Next Expiring Contract");
+            foreach (int index in new[] { 0, 1, 1, 1, 4, 5 })
+                Click(home, "Next Renewal Clause " + index);
+            Click(home, "Submit Renewal Offer");
+            Click(home, "Send Player Terms");
+            var terms = Invoke(Read(home, "contractMarketView"), "CurrentChoice");
+            Click(home, "Confirm Player Terms");
+            var pay = ButtonByName(home, "Confirm Renewal Payment");
+            var cancel = ButtonByName(home, "Cancel Renewal Payment");
+            Check(state.Balance == balance && Invoke(market, "PendingContract", player, date) == null &&
+                Control<Text>(home, "Renewal Cancellation Warning").text.Contains("15"), "Review before committing the renewal.");
+            Click(home, "Cancel Renewal Payment");
+            cancel.onClick.Invoke();
+            pay.onClick.Invoke();
+            Click(home, "Acknowledge Cancelled Renewal");
+            Check(state.Balance == balance && !ButtonByName(home, "Submit Renewal Offer").IsInteractable() &&
+                !ButtonByName(home, "Confirm Contract Transaction").IsInteractable() &&
+                !ButtonByName(home, "Next Renewal Clause 1").IsInteractable() &&
+                Control<Text>(home, "Contract Status").text.Contains("未扣费"),
+                "Only cancelling the expense locks further offers. Repeated payment callbacks cannot sign.");
+
+            var saved = Restore(state, date);
+            var restored = Reserves(saved).Single();
+            market = Read(saved, "ContractMarket");
+            var last = date.AddDays(14);
+            var next = date.AddDays(15);
+            Check(saved.Balance == balance && Invoke(market, "PendingContract", restored, date) == null &&
+                (int)Invoke(market, "PatienceRemaining", restored, date) == chances &&
+                (DateTime)Invoke(market, "RenewalPausedUntil", restored, last) == next &&
+                !(bool)Invoke(market, "TryRenew", restored, last, terms, true) &&
+                Invoke(market, "RenewalPausedUntil", restored, next) == null &&
+                (bool)Invoke(market, "TryRenew", restored, next, terms, true),
+                "Cancellation survives reload without costing patience. Day 14 is blocked and day 15 is eligible again.");
+            var paid = Restore(saved, next);
+            Check(paid.Balance == saved.Balance && paid.Balance < balance &&
+                Invoke(Read(paid, "ContractMarket"), "PendingContract", Reserves(paid).Single(), next) != null,
+                "The later renewal must replay with just its own fee.");
+        }
+
         private static IEnumerator ValidateRenewalLineup(LegacyOpeningHomeView home, LegacyOpeningConfig config,
             LegacyOpeningLeague.ClubIdentity club)
         {
@@ -4116,6 +4164,7 @@ namespace ESportsClub.Editor
             league.Settings.SetEmailEnabled(Email.PlayerRenewal, true);
             league.Settings.SetEmailAutoConfirmed(Email.PlayerRenewal, false);
             Invoke(league, "ProcessContractReminders", date);
+            ValidateRenewalCancellation(home, Restore(league, date), date);
             foreach (var frame in ValidateRenewalConcerns(home, Restore(league, date), date))
                 yield return frame;
             if (league.GameType == LegacyOpeningConfig.Game.MOBA)
@@ -4219,6 +4268,9 @@ namespace ESportsClub.Editor
                 Control<Text>(home, "Renewal Value 4").text == fee && league.Balance == before,
                 "Returning to an accepted offer must not resubmit it or charge a fee before confirmation.");
             Click(home, "Confirm Contract Transaction");
+            Check(league.Balance == before && Invoke(Read(league, "ContractMarket"), "PendingContract", recruit, date) == null,
+                "Reopening accepted terms from the market must still require payment approval.");
+            Click(home, "Confirm Renewal Payment");
             long paid = league.Balance;
             var pending = (Terms)Invoke(Read(league, "ContractMarket"), "PendingContract", recruit, date);
             var settings = typeof(LegacyOpeningLeague).Assembly.GetType("ESportsClub.Club.LegacyTitleGameSettings", true);
@@ -4569,7 +4621,10 @@ namespace ESportsClub.Editor
             Click(home, "Send Player Terms");
             var confirm = ButtonByName(home, "Confirm Player Terms");
             Click(home, "Confirm Player Terms");
+            var payment = ButtonByName(home, "Confirm Renewal Payment");
+            Click(home, "Confirm Renewal Payment");
             long settled = league.Balance;
+            payment.onClick.Invoke();
             confirm.onClick.Invoke();
             var next = (Terms)Invoke(market, "PendingContract", recruit, date);
             Check(next.StartDate == new DateTime(2017, 7, 1) && next.MonthlySalary != old.MonthlySalary,
@@ -4619,6 +4674,7 @@ namespace ESportsClub.Editor
             fee.value++;
             Click(home, "Send Player Terms");
             Click(home, "Confirm Player Terms");
+            Click(home, "Confirm Renewal Payment");
             ButtonByName(home, "Confirm Contract Transaction").onClick.Invoke();
             Click(home, "Dismiss Contract Market");
             bool english = PlayerPrefs.GetInt("ESC2027.Language", 0) == 1;

@@ -303,6 +303,19 @@ namespace ESportsClub.Club
             require(button("Confirm Player Terms")?.IsInteractable() == true && league.Balance == cash &&
                 !market.PendingContract(reserve, day).HasValue, "An accepted renewal needs a final signature.");
             press("Confirm Player Terms");
+            foreach (var step in capture("Payment")) yield return step;
+            var pane = button("Confirm Renewal Payment").transform.parent;
+            var charges = pane.Find("detailMultiple/Scroll View/Viewport/Content");
+            var warning = charges.Find("Renewal Cancellation Warning").GetComponent<Text>();
+            var debit = LegacyTitleGameSettings.FormatMoney(-quote.SigningFee);
+            require(league.Balance == cash && !market.PendingContract(reserve, day).HasValue &&
+                charges.Find("detailDouble/cost").GetComponent<Text>().text == debit &&
+                charges.Find("Renewal Transfer Fee/cost").GetComponent<Text>().text == LegacyTitleGameSettings.FormatMoney(0) &&
+                pane.Find("total/cost").GetComponent<Text>().text == debit &&
+                pane.Find("current/finance").GetComponent<Text>().text == LegacyTitleGameSettings.FormatMoney(cash) &&
+                warning.text.Contains("15") && warning.cachedTextGenerator.characterCountVisible >= warning.text.Length &&
+                !warning.canvasRenderer.cull, "Check the fee, zero transfer cost, available cash and cancellation warning before signing.");
+            press("Confirm Renewal Payment");
             foreach (var step in capture("Signed")) yield return step;
             bool Valid(LegacyOpeningLeague state)
             {
@@ -326,6 +339,42 @@ namespace ESportsClub.Club
                 require(side != null && side.transform.Find("Title/Relation Member Name").GetComponent<Text>().text ==
                     LegacyOpeningCommunicationView.MemberName(reserve) && button("Close Team Relations") != null &&
                     Valid(league), "Return to the same player with one signed renewal.");
+            }
+            if (phase == "PlayerRenew")
+            {
+                // Use the earlier refusal checkpoint for an independent cancellation in the market.
+                press("Close Contract Market");
+                yield return null;
+                league = rejected;
+                home.Show(league, day);
+                yield return null;
+                if (button("Close Mailbox") != null) press("Close Mailbox");
+                yield return null;
+                ClickStandalone(home.GetComponentsInChildren<LegacyOpeningHomeNav>().Single(n => n.name == "scouting")
+                    .GetComponentInChildren<Button>());
+                yield return null;
+                foreach (var step in new[] { "Browse Rival Clubs", "Open Free Market", "Open Contract Renewals", "Next Expiring Contract",
+                    "Next Renewal Clause 0", "Next Renewal Clause 1", "Next Renewal Clause 1", "Next Renewal Clause 1",
+                    "Next Renewal Clause 4", "Next Renewal Clause 5", "Submit Renewal Offer", "Send Player Terms",
+                    "Confirm Player Terms" })
+                {
+                    press(step);
+                    yield return null;
+                }
+                press("Cancel Renewal Payment");
+                foreach (var step in capture("Cancelled")) yield return step;
+                press("Acknowledge Cancelled Renewal");
+                foreach (var step in capture("Paused")) yield return step;
+                var cancelled = recoverySave.Load().Restore().League;
+                var player = cancelled.Reserves.Single();
+                var reopen = day.AddDays(15);
+                require(cancelled.Balance == cash && cancelled.ContractMarket.PendingContract(player, day) == null &&
+                    cancelled.ContractMarket.PatienceRemaining(player, day) == attempts - 1 &&
+                    cancelled.ContractMarket.RenewalPausedUntil(player, day.AddDays(14)) == reopen &&
+                    !cancelled.ContractMarket.RenewalPausedUntil(player, reopen).HasValue &&
+                    !button("Submit Renewal Offer").IsInteractable() &&
+                    home.GetComponentsInChildren<Text>().Single(t => t.name == "Contract Status").text.Contains(
+                        LegacyTitleGameSettings.FormatDate(reopen)), "Declining payment must save the exact 15-day pause without a charge.");
             }
             Debug.Log($"Standalone renewal passed: {phase}, {reserve.Draft.PlayerIdentity.Nickname}, patience {attempts}, fee {quote.SigningFee}.");
         }

@@ -18,7 +18,9 @@ namespace ESportsClub.Club
         private const int RenewalImpressionMinimum = -5;
         private const int MinimumMatchStarters = LegacyOpeningMobaTactics.StarterCount;
 
-        internal enum Operation { Transfer, Renew, Refusal, DirectTransfer }
+        // Stored as integers in the contract journal. Keep the old operation values stable.
+        internal enum Operation { Transfer, Renew, Refusal, DirectTransfer, CancelRenewal }
+        internal const int CancelledRenewalDays = 15;
         internal enum FilterKind { Position, Age, Nation, Value, Ability, League, Contract }
         internal enum Comparison { Equal, Unequal, AtLeast, AtMost, Between, Outside }
 
@@ -727,6 +729,17 @@ namespace ESportsClub.Club
 
         internal string RenewalBlock(Member member, DateTime day) => RenewalBlock(member, day, restoring: false);
 
+        internal DateTime? RenewalPausedUntil(Member member, DateTime day)
+        {
+            // EMTeamMemberContract.ContinueContract decrements CanceledNegotiation once per
+            // calendar day, independently of the transfer window and refusal patience.
+            var last = records.LastOrDefault(entry => entry.operation == Operation.CancelRenewal &&
+                entry.memberId == member.Id && entry.dayTicks <= day.Date.Ticks);
+            if (last.operation != Operation.CancelRenewal) return null;
+            var resume = new DateTime(last.dayTicks).AddDays(CancelledRenewalDays);
+            return day.Date < resume ? resume : null;
+        }
+
         private string RenewalBlock(Member member, DateTime day, bool restoring)
         {
             if (!league.AllPlayerMembers.Contains(member) || league.RunningMobaDraft != null)
@@ -736,6 +749,12 @@ namespace ESportsClub.Club
                 return LegacyTitleGameSettings.Localize("本合同已到期。", "Contract expired.");
             if (PendingContract(member, day) != null)
                 return LegacyTitleGameSettings.Localize("新合同已签，等待生效。", "Renewal already signed.");
+            if (RenewalPausedUntil(member, day) is { } resume)
+            {
+                string next = LegacyTitleGameSettings.FormatDate(resume);
+                return LegacyTitleGameSettings.Localize($"已取消付款，未扣费。选手在 {next} 前拒绝续约。",
+                    $"Payment cancelled. No charge. The player will not negotiate until {next}.");
+            }
             if (day.Date < current.RenewalWindowStart)
                 return LegacyTitleGameSettings.Localize($"距到期 90 天内才可协商。{LegacyTitleGameSettings.FormatDate(current.RenewalWindowStart)} 开始。", $"Renewals open 90 days before expiry on {LegacyTitleGameSettings.FormatDate(current.RenewalWindowStart)}.");
             // The checkpoint stores current concerns, not their state on each past offer date.
@@ -780,6 +799,15 @@ namespace ESportsClub.Club
 
         internal bool TryRenew(Member member, DateTime day, Choice choice, bool starter) =>
             TryRenew(member, day, choice, starter, restoring: false, null);
+
+        internal bool TryCancelRenewal(Member member, DateTime day, Choice choice, bool restoring = false)
+        {
+            if (RenewalBlock(member, day, restoring).Length != 0 || !config.Contracts.FreeAgentOffers.Contains(choice) ||
+                !QuoteRenewal(member, day, choice, choice.Starter).Accepted)
+                return false;
+            RecordOffer(Operation.CancelRenewal, member, day, choice, choice.Starter);
+            return true;
+        }
 
         private bool TryRenew(Member member, DateTime day, Choice choice, bool starter, bool restoring,
             float[] renewalAbilities, string receiptName = null)
@@ -1071,6 +1099,8 @@ namespace ESportsClub.Club
                     {
                         Operation.Renew => TryRenew(player, changed, choice, entry.starter, restoring: true, entry.renewalAbilities, receiptName),
                         Operation.Refusal => RestoreRefusal(player, changed, choice, entry.starter),
+                        Operation.CancelRenewal => !entry.hasReceiptName && string.IsNullOrEmpty(entry.receiptName) &&
+                            TryCancelRenewal(player, changed, choice, restoring: true),
                         _ => false
                     });
                 }

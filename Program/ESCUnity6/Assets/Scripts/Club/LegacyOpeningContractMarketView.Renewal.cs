@@ -12,6 +12,8 @@ namespace ESportsClub.Club
         private LegacyOpeningPlayerContractSheet renewalSheet;
         private Member renewalPlayer;
         private Text renewalSchedule;
+        private GameObject renewalExpense, renewalCancelled;
+        private Action<bool> renewalDecision;
 
         internal void OpenRenewalContract()
         {
@@ -105,8 +107,137 @@ namespace ESportsClub.Club
             Confirm();
         }
 
+        private void CreateRenewalExpense()
+        {
+            renewalExpense = LegacyOpeningCareerMenu.Instantiate("UI/Club/health_treatment_expense", root,
+                "Renewal Expense", font);
+            var pane = renewalExpense.transform.Find("Panel");
+            LegacyOpeningCareerMenu.Bind(pane, "btnCancel", "Cancel Renewal Payment", () => Decide(false));
+            LegacyOpeningCareerMenu.Bind(pane, "btnConfirm", "Confirm Renewal Payment", () => Decide(true));
+            var content = pane.Find("detailMultiple/Scroll View/Viewport/Content");
+            var fee = (RectTransform)content.Find("detailDouble");
+            var transfer = UnityEngine.Object.Instantiate(fee, content, false);
+            transfer.name = "Renewal Transfer Fee";
+            transfer.anchorMin = transfer.anchorMax = transfer.pivot = Vector2.up;
+            transfer.anchoredPosition = Vector2.down * fee.rect.height;
+            var warning = Label("Renewal Cancellation Warning", content, "", 18, 0, 1, 0, 1, TextAnchor.MiddleLeft);
+            warning.rectTransform.offsetMin = new Vector2(10, -150);
+            warning.rectTransform.offsetMax = new Vector2(fee.rect.width - 10, -2 * fee.rect.height);
+            warning.color = new Color32(255, 193, 113, 255);
+            foreach (var text in pane.GetComponentsInChildren<Text>(true))
+            {
+                text.supportRichText = false;
+                LegacyOpeningExpenseDialog.FitLine(text, 12, text.fontSize);
+            }
+
+            void Decide(bool pay)
+            {
+                if (!renewalExpense.activeInHierarchy || renewalDecision == null) return;
+                var decision = renewalDecision;
+                CloseRenewalPayment();
+                decision(pay);
+            }
+        }
+
+        // UIContractPlayerNew.Transfer shows two expense lines even on renewals, which have
+        // no transfer fee. Only cancelling this payment triggers CanceledNegotiation.
+        private void ReviewRenewalPayment()
+        {
+            if (!accepted || renewalDecision != null) return;
+            var market = league.ContractMarket;
+            var player = member;
+            var offeredOn = date;
+            var terms = CurrentChoice();
+            var quote = market.QuoteRenewal(player, date, terms, terms.Starter);
+            bool Current() => member == player && date == offeredOn && league.ContractMarket == market &&
+                accepted && terms.Equals(CurrentChoice()) &&
+                market.RenewalBlock(player, date).Length == 0 && quote.Accepted && league.Recruitment.CanAfford(quote) &&
+                quote.Equals(market.QuoteRenewal(player, date, terms, terms.Starter));
+            void Invalid()
+            {
+                accepted = false;
+                feedback.text = Localize("续约未完成，请重新报价。未扣费。", "Renewal failed. No charge. Submit a new offer.");
+                Refresh();
+            }
+            if (!Current())
+            {
+                Invalid();
+                return;
+            }
+            if (renewalExpense == null) CreateRenewalExpense();
+            var pane = renewalExpense.transform.Find("Panel");
+            var list = pane.Find("detailMultiple/Scroll View").GetComponent<ScrollRect>();
+            var row = list.content.Find("detailDouble");
+            string name = player.Draft.PlayerIdentity.Nickname;
+            pane.Find("title").GetComponent<Text>().text = Localize($"{name} · 续约付款", $"{name} · Renewal payment");
+            row.Find("name").GetComponent<Text>().text = Localize("签字费", "Signing fee");
+            row.Find("cost").GetComponent<Text>().text = pane.Find("total/cost").GetComponent<Text>().text = Money(-quote.SigningFee);
+            list.content.Find("Renewal Transfer Fee/name").GetComponent<Text>().text = Localize("转会费", "Transfer fee");
+            list.content.Find("Renewal Transfer Fee/cost").GetComponent<Text>().text = Money(0);
+            int days = LegacyOpeningContractMarket.CancelledRenewalDays;
+            list.content.Find("Renewal Cancellation Warning").GetComponent<Text>().text = Localize(
+                $"取消付款后，选手将在 {days} 天内拒绝续约。", $"Cancelling payment stops renewal talks for {days} days.");
+            pane.Find("current/finance").GetComponent<Text>().text = Money(league.Balance);
+            pane.Find("Cancel Renewal Payment/Text").GetComponent<Text>().text = Localize("取消付款", "Cancel payment");
+            pane.Find("Confirm Renewal Payment/Text").GetComponent<Text>().text = Localize("确认续约", "Confirm renewal");
+            list.StopMovement();
+            list.content.anchoredPosition = Vector2.zero;
+            renewalDecision = pay =>
+            {
+                if (!Current() || !(pay ? market.TryRenew(player, date, terms, terms.Starter) :
+                    market.TryCancelRenewal(player, date, terms)))
+                {
+                    Invalid();
+                    return;
+                }
+                accepted = false;
+                Refresh();
+                if (pay)
+                {
+                    string fee = Money(quote.SigningFee);
+                    feedback.text = Localize($"续约成功，已付签字费 {fee}。当前阵容不变。", $"Renewed. Signing fee paid: {fee}. Lineup unchanged.");
+                }
+                else ShowCancelledRenewal();
+                changed();
+            };
+            offerControls.interactable = false;
+            LegacyOpeningExpenseDialog.Show(pane);
+        }
+
+        private void ShowCancelledRenewal()
+        {
+            if (renewalCancelled == null)
+            {
+                renewalCancelled = LegacyOpeningCareerMenu.Instantiate("Title/dialog", root, "Renewal Cancelled", font);
+                var shade = renewalCancelled.GetComponent<Image>();
+                shade.enabled = shade.raycastTarget = true;
+                shade.color = new Color(0, 0, 0, .6f);
+                var panel = renewalCancelled.transform.Find("Animation");
+                panel.Find("btn/btnCancel").gameObject.SetActive(false);
+                var ok = LegacyOpeningCareerMenu.Bind(panel, "btn/btnConfirm", "Acknowledge Cancelled Renewal", CloseRenewalPayment);
+                ((RectTransform)ok.transform).anchoredPosition = Vector2.zero;
+            }
+            var box = renewalCancelled.transform.Find("Animation");
+            ContractText(box, "title", Localize("续约未完成", "Renewal cancelled"));
+            ContractText(box, "content", feedback.text);
+            ContractText(box, "btn/Acknowledge Cancelled Renewal/Text", Localize("知道了", "OK"));
+            offerControls.interactable = false;
+            renewalCancelled.transform.SetAsLastSibling();
+            renewalCancelled.SetActive(true);
+        }
+
+        private void CloseRenewalPayment()
+        {
+            if (renewalDecision == null && renewalCancelled?.activeSelf != true) return;
+            renewalDecision = null;
+            renewalExpense?.SetActive(false);
+            renewalCancelled?.SetActive(false);
+            offerControls.interactable = true;
+        }
+
         private void CloseRenewalContract()
         {
+            CloseRenewalPayment();
             if (renewalSheet == null) return;
             renewalSheet.Close();
             renewalSheet = null;

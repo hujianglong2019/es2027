@@ -1885,6 +1885,8 @@ namespace ESportsClub.Club
             {
                 var quote = market.QuoteRenewal(member, date, CurrentChoice(), starter);
                 budget.Refresh(budgetButton, league, date, quote);
+                bool paused = market.RenewalPausedUntil(member, date).HasValue;
+                budgetButton.interactable = !paused;
                 selections[0].text = starter ? Localize("首发", "Starter") : Localize("替补", "Bench");
                 selections[1].text = Money(quote.Terms.MonthlySalary);
                 selections[2].text = FormatContractSeasons(quote.Terms.Seasons);
@@ -1893,7 +1895,7 @@ namespace ESportsClub.Club
                 selections[5].text = Money(quote.Terms.MatchBonus);
                 int left = market.PatienceRemaining(member, date);
                 reactions.Refresh(market.KnownReactions(member, date, CurrentChoice()));
-                bool editable = left > 0 && !ConcernBlocksOffer;
+                bool editable = left > 0 && !paused && !ConcernBlocksOffer;
                 foreach (var step in renewalSteps)
                     step.interactable = editable;
                 titleBonus.Refresh(league.Recruitment.Rules, quote, choice[5], editable);
@@ -1981,7 +1983,8 @@ namespace ESportsClub.Club
 
         private void Alter(int index, int direction)
         {
-            if (member == null || ConcernBlocksOffer || league.ContractMarket.PatienceRemaining(member, date) == 0)
+            if (member == null || ConcernBlocksOffer || league.ContractMarket.PatienceRemaining(member, date) == 0 ||
+                league.ContractMarket.RenewalPausedUntil(member, date).HasValue)
                 return;
             if (index == 0)
                 starter = !starter;
@@ -2021,20 +2024,8 @@ namespace ESportsClub.Club
                 return;
             if (renewing)
             {
-                if (!accepted)
-                    return;
-                long before = league.Balance;
-                if (!league.ContractMarket.TryRenew(member, date, CurrentChoice(), starter))
-                {
-                    accepted = false;
-                    feedback.text = Localize("续约未完成，请重新报价。", "Renewal failed. Submit a new offer.");
-                    Refresh();
-                    return;
-                }
-                accepted = false;
-                Refresh();
-                string fee = Money(before - league.Balance);
-                feedback.text = Localize($"续约成功，已付签字费 {fee}。当前阵容不变。", $"Renewed. Signing fee paid: {fee}. Lineup unchanged.");
+                ReviewRenewalPayment();
+                return;
             }
             else
             {
