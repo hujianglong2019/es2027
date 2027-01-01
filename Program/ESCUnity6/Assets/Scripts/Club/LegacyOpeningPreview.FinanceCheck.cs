@@ -58,6 +58,9 @@ namespace ESportsClub.Club
             var asOf = result.Day.AddDays(31);
             require(!result.Pending && !league.LeagueResultMail.VisibleTeamSeasons(asOf).Contains(result),
                 "The paid result must have left the mailbox after 30 days.");
+            // Project at least two splits for the journal picker, without advancing the club.
+            if (asOf < league.NextSeasonStartDate)
+                asOf = league.NextSeasonStartDate;
             home.InspectFinanceOn(asOf);
             press("Open Season Finance");
             yield return null;
@@ -89,6 +92,42 @@ namespace ESportsClub.Club
             yield return null;
             require(button("Finance Transaction 0 2").GetComponent<Text>().text.StartsWith("> ", StringComparison.Ordinal) &&
                 !podium.gameObject.activeInHierarchy, "Returning must select the historical award.");
+            var journal = button("Next Finance Season").transform.parent;
+            var picker = journal.Find("Finance Journal Season").GetComponent<Dropdown>();
+            var starts = league.FinanceLedger.SeasonStarts(asOf);
+            int source = Array.FindLastIndex(starts, start => start <= posted);
+            var report = league.FinanceLedger.Report(starts[source], asOf);
+            var title = journal.GetComponentsInChildren<Text>().Single(t => t.name == "Finance Transaction 0 1");
+            var category = journal.GetComponentsInChildren<Button>().Single(b => b.name.StartsWith("Finance Category ") &&
+                b.transform.Find("Title").GetComponent<Text>().text == title.text);
+            var cost = category.transform.Find("Cost").GetComponent<Text>();
+            long prizes = report.Entries.Where(e => e.kind == Kind.TournamentPrize).Sum(e => e.amount);
+            require(starts.Length > 1 && picker.value == source && picker.options.Count == starts.Length &&
+                cost.text == LegacyTitleGameSettings.FormatMoney(prizes, true) &&
+                cost.cachedTextGenerator.characterCountVisible >= cost.text.Length && cost.color.g > cost.color.r,
+                "Keep the selected season and its separate positive prize subtotal after closing a receipt.");
+            int target = source == 0 ? starts.Length - 1 : 0;
+            ClickStandalone(picker);
+            yield return null;
+            var choice = picker.transform.Find("Dropdown List").GetComponentsInChildren<Toggle>()[target];
+            ScrollTo((RectTransform)choice.transform);
+            foreach (var frame in capture("JournalSeasons")) yield return frame;
+            ClickStandalone(choice);
+            for (int i = 0; i < 60 && picker.transform.Find("Dropdown List") != null; i++) yield return null;
+            foreach (var frame in capture("JournalSelected")) yield return frame;
+            var selected = league.FinanceLedger.Report(starts[target], asOf);
+            var closing = journal.GetComponentsInChildren<Text>().Single(t => t.name == "Finance Closing");
+            require(picker.value == target && picker.captionText.text.Contains(LegacyTitleGameSettings.FormatShortDate(selected.Through)) &&
+                closing.text == LegacyTitleGameSettings.FormatMoney(selected.Closing) &&
+                button("Previous Finance Season").IsInteractable() == (target > 0) &&
+                button("Next Finance Season").IsInteractable() == (target + 1 < starts.Length),
+                "A direct ledger season selection must refresh the dates, cash and navigation together.");
+            press("Back To Finance Overview");
+            yield return null;
+            var overview = button("Open Finance Transactions").transform.parent;
+            require(overview.Find("Dropdown").GetComponent<Dropdown>().value == target &&
+                overview.Find("Current Fund/Current Fund Value").GetComponent<Text>().text == closing.text,
+                "Keep the ledger's selected season on the original overview.");
             home.InspectFinanceOn(home.CurrentDate);
             yield return null;
         }

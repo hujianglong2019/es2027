@@ -28,7 +28,7 @@ namespace ESportsClub.Club
         private readonly RectTransform sponsorCard, prizePodium;
         private readonly Image[] transactionStripes = new Image[8];
         private readonly Font font;
-        private readonly Text period, opening, income, expense, net, closing, cutover, empty, transactionPage;
+        private readonly Text opening, income, expense, net, closing, cutover, empty, transactionPage;
         private readonly Button priorPeriod, nextPeriod, priorPage, nextPage, allCategories;
         private readonly Button[] categories = new Button[Enum.GetValues(typeof(Kind)).Length];
         private readonly Text[][] transactions = new Text[8][];
@@ -72,7 +72,7 @@ namespace ESportsClub.Club
         private bool? incomeOnly;
         private readonly RectTransform shell, overview, tabs;
         internal RectTransform CurrentReport { get; }
-        private readonly Dropdown seasonPicker;
+        private readonly Dropdown seasonPicker, journalPicker;
         private readonly Button earlier, later, details, backToOverview;
         private readonly List<(Kind Kind, bool Credit, Button Button)> overviewRows = new();
 
@@ -135,7 +135,14 @@ namespace ESportsClub.Club
             ledger = Rect("Finance Journal", card, Vector2.zero, Vector2.one);
             priorPeriod = PeriodArrow("Previous Finance Season", earlier, .005f, -1);
             nextPeriod = PeriodArrow("Next Finance Season", later, .607f, 1);
-            period = Line("Finance Season Period", ledger, "", 23, .085f, .928f, .598f, .99f, TextAnchor.MiddleCenter);
+            journalPicker = UnityEngine.Object.Instantiate(seasonPicker, ledger, false);
+            journalPicker.name = "Finance Journal Season";
+            Fit((RectTransform)journalPicker.transform, .085f, .935f, .598f, .987f);
+            journalPicker.captionText.name = "Finance Season Period";
+            journalPicker.captionText.alignment = TextAnchor.MiddleCenter;
+            journalPicker.captionText.resizeTextMaxSize = 22;
+            journalPicker.onValueChanged = new Dropdown.DropdownEvent();
+            journalPicker.onValueChanged.AddListener(SelectPeriod);
 
             var totals = Band("Season Finance Summary", ledger, "bg", .005f, .767f, .995f, .9f);
             opening = Metric(totals, 0, "期初资金", "Finance Opening");
@@ -284,6 +291,12 @@ namespace ESportsClub.Club
             periodIndex = periods.Length - 1;
             seasonPicker.ClearOptions();
             seasonPicker.AddOptions(periods.Select(PeriodName).ToList());
+            journalPicker.ClearOptions();
+            journalPicker.AddOptions(periods.Select((start, index) =>
+            {
+                var through = index + 1 < periods.Length ? periods[index + 1].AddDays(-1) : day;
+                return $"{seasonPicker.options[index].text} · {FormatShortDate(start)}–{FormatShortDate(through)}";
+            }).ToList());
         }
 
         internal bool LocatePayment(SponsorPayment payment)
@@ -509,10 +522,16 @@ namespace ESportsClub.Club
             if (index < 0 || index >= periods.Length || periodIndex == index)
                 return;
             periodIndex = index;
-            if (card.gameObject.activeSelf)
-                ShowDetails(null, null);
-            else
+            if (!card.gameObject.activeSelf)
+            {
                 ShowOverview();
+                return;
+            }
+            // Keep the active Dropdown alive while Unity dismisses its option list.
+            category = null;
+            incomeOnly = null;
+            pageIndex = 0;
+            Refresh();
         }
 
         private void MovePage(int offset)
@@ -590,7 +609,7 @@ namespace ESportsClub.Club
             receipt.gameObject.SetActive(false);
             ledger.gameObject.SetActive(true);
             var report = Report();
-            period.text = $"{PeriodName(report.Start)} · {FormatShortDate(report.Start)}–{FormatShortDate(report.Through)}";
+            journalPicker.SetValueWithoutNotify(periodIndex);
             priorPeriod.interactable = periodIndex > 0;
             nextPeriod.interactable = periodIndex + 1 < periods.Length;
             opening.text = Cash(report.Opening);
@@ -624,7 +643,10 @@ namespace ESportsClub.Club
                 button.image.color = group.Key == category ? ActiveColor : ButtonColor;
                 bool? credit = group.Key == category ? incomeOnly : null;
                 long subtotal = group.Where(entry => credit == null || (IsCredit(entry)) == credit).Sum(entry => entry.amount);
-                button.GetComponentInChildren<Text>().text = $"{CategoryName(group.Key, credit)}  {Cash(subtotal, true)}";
+                button.transform.Find("Title").GetComponent<Text>().text = CategoryName(group.Key, credit);
+                var amount = button.transform.Find("Cost").GetComponent<Text>();
+                amount.text = Cash(subtotal, true);
+                amount.color = subtotal > 0 ? IncomeColor : subtotal < 0 ? ExpenseColor : Muted;
             }
 
             var entries = report.Entries.Where(entry => (category == null || entry.kind == category) &&
@@ -1234,10 +1256,21 @@ namespace ESportsClub.Club
 
         private Button CategoryButton(string name, RectTransform parent, string caption, Action click)
         {
-            var item = Rect(name, parent, Vector2.zero, Vector2.one);
+            // Use the season report's UIClubFinanceIncomeItem columns even in the narrow journal list.
+            var source = (RectTransform)overview.Find("Scroll ViewIncome/Viewport/Item (1)");
+            var item = UnityEngine.Object.Instantiate(source, parent, false);
+            item.gameObject.SetActive(true);
             var button = item.gameObject.AddComponent<Button>();
             button.targetGraphic = item.gameObject.AddComponent<Image>();
-            Line("Text", item, caption, 19, .03f, 0, .98f, 1);
+            var title = item.Find("Title").GetComponent<Text>();
+            var amount = item.Find("Cost").GetComponent<Text>();
+            bool subtotal = caption.Length == 0;
+            title.text = caption;
+            title.color = Color.white;
+            Fit(title.rectTransform, .025f, 0, subtotal ? .608f : .975f, 1);
+            amount.gameObject.SetActive(subtotal);
+            amount.alignment = TextAnchor.MiddleRight;
+            Fit(amount.rectTransform, .618f, 0, .975f, 1);
             return BindAction(button, name, click);
         }
 
