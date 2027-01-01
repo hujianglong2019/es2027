@@ -1,5 +1,13 @@
 # 1 月 1 日 Win64 阶段试玩
 
+## 23:28 版
+
+[试玩程序](../Program/ESCUnity6/Builds/Preview-20270101-2328/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270101-2328/ESportsClub-Preview-20270101-2328-Win64.zip) · [471 项校验](unity6-jan01-preview-2328.sha256)
+
+代码 `295f9398`，冻结输入 `ff655cf2a4ee2175`，4,547 项。ZIP 152,992,298 字节，SHA-256 `c35823acc72a3c5bd408fa9548d338b73f62505d525328b97e53632e385036d5`。空目录解压后 150 个文件逐个一致，普通包内未检出隔离入口。包含世界赛日历、英文属性、战棋飘字及剑形提示、个人榜、FPS 回合 MVP、经理旧档单伤付款接续、经理 BP 保留待选和助攻名单重建修正。
+
+同一份源码另建隔离测试包，33 段完成，1,278 次指针、429 张图。经理双项目保存重读、故事和冠军线路、世界赛、存档槽、课程与青训外，加验健康、联赛赞助回单、榜单和 FPS 比赛。另测四段[经理 BP](unity6-manager-draft-detail.md)。普通桌面实机和听感不由此推定。此后餐馆数量、FPS 拖回库存、职员合同反馈另行验证，未进本包。
+
 ## 22:06 版
 
 [试玩程序](../Program/ESCUnity6/Builds/Preview-20270101-2206/Win64/ESportsClub.exe) · [完整 ZIP](../Program/ESCUnity6/Builds/Preview-20270101-2206/ESportsClub-Preview-20270101-2206-Win64.zip) · [264 项校验](unity6-jan01-preview-2206.sha256)

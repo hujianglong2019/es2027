@@ -1,5 +1,11 @@
 # 在职资料、分析师任务和招聘结果
 
+## 1 月 1 日　职员还价时查看以前的反馈
+
+`c88028b1`。按 UIContractStaff.Update / ShowSmilePosition 第 270–289 行和原 UIContractStaff 的三个下拉模板，展开月薪、期限和违约金时，已试选项旁显示本人的反馈图标，当前值仍有原来的表情。不替未试过的报价作判断。切换候选人和重新打开菜单都按本人重新取记录。
+
+[MobaHire、FpsHire](unity6-staff-offer-choices.sha256)，输入 `915d576e41c6b6e4`，简中和英文 720p、1080p 共八段 352 次指针和 164 张图。首份报价被拒后改看第二人，未试行为空。回到第一人，分别展开三个菜单、改价、确认签约及重开。OfferChoices0–2 可查菜单实屏。
+
 ## 从空位进入招聘（2027 年 1 月 1 日）
 
 原 `UITeam.prefab` 的两个教练空位调用 `UITeamCoach.OpenStaffCenter`，职员中心中两个教练和五个分析师空位分别通向对应地区招聘。原入口见 `UIStaffCenter.prefab` 与 `UITransferObserver`。迁移版原先只能通过另一个招聘按钮操作。现在可直接点空位的加号，未解锁的席位保留原锁定说明。委托期间可以看进展，不能重复发布。关闭职员中心后返回先前的战队名单滚动位置。
