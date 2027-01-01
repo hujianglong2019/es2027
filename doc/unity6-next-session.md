@@ -1,5 +1,9 @@
 # ES2027 Unity 6 后续验收交接
 
+## 1 月 2 日　分析师与转会按钮
+
+[赛区知识与折叠](unity6-staff-profiles.md)和[满员查看合同](unity6-transfer-screens.md)共 42 段 Win64、3,264 次指针、1,549 张图。另有 44 张原版隔离对照图与编辑器 Staff。未改存档格式，未更新普通包或打标签。接续检查转会名单中比较后返回报价的版式。
+
 ## 1 月 2 日　02:01 之后的三项专项
 
 [战棋头像回落](unity6-chess-feedback.md)、[月薪好感](unity6-transfer-screens.md)和[商业与杯赛提示](unity6-sponsor-payments.md)共 35 段 Win64，1,810 次指针、1,110 张图。分别核输入与测试进程零音量，另有原版 16 图和 Finance。三项不在 02:01 普通包。

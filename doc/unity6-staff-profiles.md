@@ -1,5 +1,13 @@
 # 在职资料、分析师任务和招聘结果
 
+## 1 月 2 日　分析师的赛区和任务折叠
+
+`c22b3d74`。按原版 UIStaffDetail/Observer/Viewport/Content，给 team_init 的 area/Title 放回原 CupTip 图标，标题旁为原 UITips。各行使用原 hint 和 UIHint，按当前赛区对应的类型说明，切换任务或移出后隐藏。UIStaffDetailObserver 管理任务切换，UIStaffObserverAreaItem 的第 51、62 行依次映射实用型、平衡型和潜力型。搜寻仍由对应赛区和类型的候选配置决定。
+
+原版 area、seek、investigate 的按钮都横跨标题，开场预制体仅 22.7 像素。已按原件恢复宽 441.4 的点击区和右侧箭头。原版隔离实点记录为 243、93、204 收至 33 后恢复。迁移版在搜寻进行中和三项考察进行中分别点标题，展开后检查人员和任务，再实际撤回。
+
+[对照清单](unity6-staff-division-help.sha256) 输入 `79c11951fabc6c31`，原版 ObserverTips02、ObserverFold02 和 FPS 1080p 对应目录共 24 张。Win64 的 MobaStaff、FpsStaff 为简中和英文各 720p、1080p，另有 MobaHire 和 FpsHire，合计 10 段、896 次指针、409 张图。看 ObserverHelp、ObserverType、FoldDivision、FoldSearch、FoldInvestigations。编辑器 Staff 同输入通过，测试均静音。
+
 ## 1 月 1 日　职员还价时查看以前的反馈
 
 `c88028b1`。按 UIContractStaff.Update / ShowSmilePosition 第 270–289 行和原 UIContractStaff 的三个下拉模板，展开月薪、期限和违约金时，已试选项旁显示本人的反馈图标，当前值仍有原来的表情。不替未试过的报价作判断。切换候选人和重新打开菜单都按本人重新取记录。

@@ -1,5 +1,13 @@
 # 转会中心与自由市场还原
 
+## 1 月 2 日　队伍满员仍可看合同，锁定席位可看解锁条件
+
+`da08cb7d`。原 UITransfers 两处 Item/signbtn 同接 UITransferMarketResultItem.OnClickTransfer。原 Show 第 73–96 行的满员状态使用灰色并允许点击，UIContractPlayerNew 580–584 和 UIContractTransfer 179–183 在合同页禁掉提交。已恢复自由市场、所有选手里的自由选手及带约选手三条预览。返回原名单后，复核选手、余额、杯赛积分、阵容和剩余谈判机会不变。窗口关闭的带约选手和本队选手仅提示原因，仍可查资料、查看关系。满员又是本队时优先拦下自买，避免进入无效交易。
+
+独立原版副本用 10 人名单查原件。UITransferObserverItem.Show 已写文本，原版实屏只能看见锁。迁移版用同一组职员中心规则，把条件显示到原 Locked/Text。初始自由市场依次为打 3 场、胜 5 场、进入甲级和进入超级联赛。招聘中的解锁位置仍能看剩余时间。旧 UITransfersSeekInvestigate 没有正式绑定，不另造入口。
+
+[原版 20 图和 Win64 清单](unity6-market-capacity.sha256)，输入 `cf49f49b933e22bc`。原版 CapacityC02、FpsLabCapacityC021080 的简中、英文副本在内存用有合同的真实选手补齐人数，依次点灰色自由签约和转会，确认只能查看，取消后返回。用途为验证按钮与文案，未用作原版正常十人签约的证据。Win64 在两种语言和两种分辨率分别跑 MobaRelationFull、FpsRelationFull、MobaStaffUnlock、FpsStaffUnlock、PlayerMarket、FpsMarket、MobaClosed 和 FpsClosed，共 32 段、2,368 次指针、1,140 张图。可查 FullFree、FullTransfer、FullAgent 的 Hint、Terms、Return 以及 MarketVacancy、MarketRecruiting、ClosedHint 和 OwnHint。测试进程音量回读均为 0。
+
 ## 1 月 2 日　选手好感对月薪的影响
 
 `438dd9e6`。对照 UIContractPlayerNew.Salary 第 366–385、809–826 行。自由签约和续约时，月薪档位及当前值显示选手好感带来的金额差。悬停说明来源。差额取实际报价减去同档未调薪的取整值，避免再次取整。好感中性或条款已锁定时保持短标签。报价和结算规则未改。
