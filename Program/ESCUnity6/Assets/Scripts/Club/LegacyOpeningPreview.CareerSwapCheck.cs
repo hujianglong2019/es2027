@@ -741,6 +741,40 @@ namespace ESportsClub.Club
             require(playerCareer.StandaloneHasBoard && Saved() == ready, "Enter the original board before settling the match.");
             foreach (var frame in WaitForScreen(snapshot("DraftBoard"))) yield return frame;
             Debug.Log($"Practice live encounter entered for {cards.Length} participants without changing the match save.");
+            // Inject only the error condition. All navigation, save and match state belong to the live scrim.
+            var stopped = playerCareer.StandaloneMatch;
+            int beforeFailure = stopped.TickCount;
+            bool unsupported = Screen.width == 1920;
+            playerCareer.SimulateEncounterFailure(unsupported);
+            playerCareer.AdvancePracticeMatch(8);
+            yield return null;
+            foreach (var frame in WaitForScreen(snapshot(unsupported ? "DraftUnsupported" : "DraftMissing"))) yield return frame;
+            var message = feed.Find("Simple/SimpleText").GetComponent<Text>();
+            string expectedNotice = unsupported ? LegacyTitleGameSettings.Localize("规则", "rules")
+                : LegacyTitleGameSettings.Localize("战斗数据", "battle data");
+            require(message.isActiveAndEnabled && message.text.Contains(expectedNotice) &&
+                message.cachedTextGenerator.characterCountVisible >= message.text.Length &&
+                !Control("Btn_Tactic").GetComponent<Button>().IsInteractable() &&
+                !Control("Btn_Statistic").GetComponent<Button>().IsInteractable() &&
+                !Control("Btn_Economic").GetComponent<Button>().IsInteractable() &&
+                stopped.TickCount == beforeFailure && stopped.Result == null && Saved() == ready,
+                "Explain the failure without advancing the stopped match or rewriting the checkpoint.");
+            var hud = GetComponentsInChildren<Transform>().Single(t => t.name == "Original Player Career Match Spectator");
+            ClickStandalone(hud.GetComponentsInChildren<Button>().Single(b => b.name == "Btn_Back"));
+            yield return null;
+            require(!playerCareer.StandaloneMatchReady && Saved() == ready, "Leave the interrupted encounter.");
+            foreach (var frame in WaitForScreen(snapshot("DraftBackToCareer"))) yield return frame;
+            press("Continue Player Career");
+            while (loadingProfile) yield return null;
+            yield return null;
+            float reloadLimit = Time.realtimeSinceStartup + 12;
+            while (!playerCareer.StandaloneMatchReady && Time.realtimeSinceStartup < reloadLimit) yield return null;
+            yield return null;
+            foreach (var frame in WaitForScreen(snapshot("DraftReload"))) yield return frame;
+            require(playerCareer.StandaloneMatchReady && playerCareer.StandaloneMatch != stopped &&
+                playerCareer.StandaloneMatch.Result == null &&
+                playerCareer.StandaloneMatch.TickCount < beforeFailure && Saved() == ready,
+                "Restart the same scrim from the unchanged pre-match save.");
         }
     }
 }

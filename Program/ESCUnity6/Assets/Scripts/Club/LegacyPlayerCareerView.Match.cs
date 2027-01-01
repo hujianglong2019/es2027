@@ -141,14 +141,19 @@ namespace ESportsClub.Club
             }
             catch (Exception error) when (error is InvalidDataException or NotSupportedException)
             {
-                // A missing input is not proof that a board rule is absent.
-                // Do not advance the map or award an outcome on a failed load.
-                practiceMatchStopped = true;
-                practiceChess?.Hide();
-                practiceBoard = null;
-                practiceSpectator.ShowEncounterFailure(error is NotSupportedException);
+                StopOnEncounterFailure(error is NotSupportedException);
                 Debug.LogWarning(error.Message);
             }
+        }
+
+        private void StopOnEncounterFailure(bool unsupported)
+        {
+            // A missing input is not proof that a board rule is absent.
+            // Do not advance the map or award an outcome on a failed load.
+            practiceMatchStopped = true;
+            practiceChess?.Hide();
+            practiceBoard = null;
+            practiceSpectator.ShowEncounterFailure(unsupported);
         }
 
         private void RetreatFromPracticeEncounter()

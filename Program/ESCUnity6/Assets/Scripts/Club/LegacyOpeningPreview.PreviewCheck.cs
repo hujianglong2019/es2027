@@ -50,6 +50,7 @@ namespace ESportsClub.Club
         internal LegacyCareerPracticeMatch StandaloneMatch => practiceMatch;
         internal LegacyCareerChessBoard StandaloneBoard => practiceBoard;
         internal LegacyCareerChessView StandaloneChess => practiceChess;
+        internal void SimulateEncounterFailure(bool unsupported) => StopOnEncounterFailure(unsupported);
 
         internal void PlayStandaloneFinal(bool champion)
         {
